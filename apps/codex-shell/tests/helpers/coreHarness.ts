@@ -1,5 +1,6 @@
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { createHash } from "node:crypto";
+import { vi } from "vitest";
 import { CodexShellCore, type ShellCoreConfig } from "../../src/core/shellCore.js";
 import { createPluginContext } from "../../src/shared/pluginContext.js";
 import type { QueuedRunMessage } from "../../src/shared/types.js";
@@ -295,6 +296,16 @@ export function defaultRunEvents(): ThreadEvent[] {
       usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 2, reasoning_output_tokens: 0 },
     } satisfies ThreadEvent,
   ];
+}
+
+/** Silences console.error and returns the lines written since then. */
+export function captureErrors() {
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  return () => {
+    const lines = log.mock.calls.map(([line]) => JSON.parse(line as string));
+    log.mockRestore();
+    return lines;
+  };
 }
 
 function testIdempotencyKey(body: unknown): string {
