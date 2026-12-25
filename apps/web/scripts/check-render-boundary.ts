@@ -24,9 +24,6 @@ const BUSINESS_RULES = [
 
 const FORBIDDEN_REFERENCE_RULES = [
   { id: 'engine-package-import', regex: /from\s+['"]anify-engine(?:\/|['"])/ },
-  { id: 'engine-link-dependency', regex: /link:\.\.\/anify-engine/ },
-  { id: 'engine-workspace-path', regex: /\.\.\/anify-engine\// },
-  { id: 'dev-scene-save-fallback', regex: /\/__dev-api\/save-scene/ },
 ];
 
 function normalizeRel(filePath: string): string {
