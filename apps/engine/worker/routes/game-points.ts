@@ -13,7 +13,7 @@ interface PublishedGame {
 }
 
 type GameContext = {
-  Bindings: Env & { GAME_STUDIO?: GameStudio; GAME_ORIGIN?: string };
+  Bindings: Env & { GAME_STUDIO?: GameStudio };
   Variables: { auth: AuthPayload; games: { studio: GameStudio; origin: string } };
 };
 
