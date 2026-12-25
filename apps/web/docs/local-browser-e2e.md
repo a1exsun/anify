@@ -59,7 +59,6 @@ The Playwright web server starts Vite with:
 
 ```text
 VITE_E2E=1
-TSR_ENABLE_ROUTE_GENERATION=false
 ```
 
 In development E2E mode, the app uses a deterministic auth user and Playwright route mocks for game/world/save APIs. The E2E mode is gated by `import.meta.env.DEV`, so production builds do not enable the fake auth path.

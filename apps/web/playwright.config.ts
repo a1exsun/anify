@@ -14,7 +14,6 @@ const nowhere = 'http://127.0.0.1:9';
 const buildDir = './node_modules/.cache/e2e-build';
 
 const appEnv = {
-  TSR_ENABLE_ROUTE_GENERATION: 'false',
   // Firebase refuses to start without these names. Any value will do, as nothing reaches it.
   VITE_FIREBASE_API_KEY: 'placeholder',
   VITE_FIREBASE_APP_ID: 'placeholder',

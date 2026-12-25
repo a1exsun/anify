@@ -201,7 +201,6 @@ export default defineConfig(({ command, mode }) => {
     if (missing.length > 0) throw new Error(`Missing build variables: ${missing.join(", ")}`);
   }
   const env = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
-  const enableRouteGeneration = process.env.TSR_ENABLE_ROUTE_GENERATION !== "false";
 const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost:18787";
   const codexShellProxyTarget = env.VITE_CODEX_SHELL_PROXY_TARGET?.trim() || "http://127.0.0.1:28787";
   const webWorkerProxyTarget = env.VITE_WEB_WORKER_PROXY_TARGET?.trim()
@@ -214,10 +213,7 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
       isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, env.VITE_GAME_ORIGINS),
       workerDevProxyPlugin(webWorkerProxyTarget),
       noticesPlugin(["THIRD_PARTY_NOTICES.md", "src/components/ui/THIRD_PARTY_LICENSES.md", "node_modules/tailwindcss/LICENSE"]),
-      tanstackRouter({
-        enableRouteGeneration,
-        autoCodeSplitting: true,
-      }),
+      tanstackRouter({ autoCodeSplitting: true }),
       react(),
       VitePWA({
         injectRegister: false,
