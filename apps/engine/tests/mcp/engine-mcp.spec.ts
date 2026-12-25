@@ -2630,19 +2630,78 @@ test('every Campaign 0 player turn must commit an Anify feature', async () => {
     const result = await callTool(env, 'anify_apply_gm_resolution', { operation_id: turn, resolution: { ...plain, ...feature } });
     assert.equal(result.result.structuredContent.committed, true);
   }
-  const battleTurn = await playCampaignZeroCheck(env, 'Shield the repair crew');
-  const battle = await callTool(env, 'anify_apply_gm_resolution', {
-    operation_id: battleTurn,
-    resolution: { type: 'adventure', narrative: 'A corrupted beast claws out of the hole.', choices: [], battle: { enemyId: 'corrupted-forest-wolf' } },
-  });
-  assert.equal(battle.result.structuredContent.save.game.resumeCheckpoint.stateNode, 'battle.await_action');
+});
+
+test('Campaign 0 delivers its ten steps in order and corrects a stray turn on the same check', async () => {
+  const world = campaignZeroWorld();
+  world.enemies!.find((enemy) => enemy.id === 'corrupted-forest-wolf')!.health = 1;
+  const env = createEnv({ world });
+  await callTool(env, 'anify_save_initialize', { operation_id: 'zero-setup', name: 'Mira', profession: 'Archivist', gender: 'Female' });
+  await openPainting(env);
+  const { sessionId } = (await readUserState(env.USER_STATE, 'e2e-user')).save!.game.adventure!;
+  const three = { type: 'adventure', narrative: 'The story moves on.', choices: ['A', 'B', 'C'] };
+  const ending = { ...three, choices: [] };
+  const gold = { ...three, gold: 5 };
+  const battle = { ...ending, battle: { enemyId: 'corrupted-forest-wolf' } };
+  const finale = { ...ending, adventureEnd: { reason: 'completed', destinationAreaId: 'aurora-crystal-healer' } };
+  // Combat wording never forces a battle into a door step, nor a second one into the finale.
+  const check = async (step: number) => {
+    const { result } = await callTool(env, 'roll_check', { action: 'Attack whatever comes next', ability: 'STR', dc: 12, stakes: 'Press on.' });
+    assert.equal(result.structuredContent.actionKind, 'combat');
+    assert.equal(result.structuredContent.campaignZeroStep.step, step);
+    return result.structuredContent;
+  };
+  const commit = (operation_id: string, resolution: object) => callTool(env, 'anify_apply_gm_resolution', { operation_id, resolution });
+  const refuse = async (checked: any, resolutions: object[]) => {
+    const before = await readUserState(env.USER_STATE, 'e2e-user');
+    for (const resolution of resolutions) {
+      const { error } = (await callToolAllowError(env, 'anify_apply_gm_resolution', { operation_id: checked.operation_id, resolution })).result.structuredContent;
+      assert.equal(error.code, 'GM_FEATURE_REQUIRED');
+      assert.ok(error.message.includes(`step ${checked.campaignZeroStep.step} of 10`));
+      assert.ok(error.message.includes(checked.campaignZeroStep.story));
+      assert.ok(error.message.includes(checked.campaignZeroStep.commit));
+      assert.deepEqual(await readUserState(env.USER_STATE, 'e2e-user'), before);
+    }
+  };
+
+  for (const step of [1, 2, 3]) {
+    const { result } = await callTool(env, 'roll_check', { action: 'Press on', ability: 'INT', dc: 12, stakes: 'Press on.' });
+    assert.equal(result.structuredContent.campaignZeroStep.step, step);
+    await refuse(result.structuredContent, [three]);
+    await commit(result.structuredContent.operation_id, gold);
+  }
+  for (const [step, showcase] of [[4, 'illustration'], [5, 'illustration'], [6, 'illustration'], [7, 'video'], [8, 'image']] as const) {
+    const checked = await check(step);
+    const other = showcase === 'video' ? 'image' : 'video';
+    await refuse(checked, [three, gold, { ...three, showcase: other }, battle, finale, { ...finale, showcase }]);
+    if (showcase === 'illustration') {
+      await callTool(env, 'anify_generate_adventure_image', { adventure_session_id: sessionId, operation_id: checked.operation_id, summary: 'The door.', prompt: 'A door.' });
+    }
+    const committed = await commit(checked.operation_id, { ...three, showcase });
+    assert.equal(committed.result.structuredContent.save.turn_log.at(-1).check.check_id, checked.check_id);
+  }
+
+  const beast = await check(9);
+  await refuse(beast, [three, gold, finale]);
+  await commit(beast.operation_id, battle);
   const battling = await readUserState(env.USER_STATE, 'e2e-user');
+  assert.equal(battling.save!.game.resumeCheckpoint.stateNode, 'battle.await_action');
   for (const key of ['painting', 'battle']) {
     const result = await (await paintingRequest(env, key)).json() as any;
     assert.equal(result.record.game.resumeCheckpoint.stateNode, 'battle.await_action');
     assert.equal(result.prologue, 'resume');
   }
   assert.deepEqual(await readUserState(env.USER_STATE, 'e2e-user'), battling);
+  for (let turn = 1; (await readUserState(env.USER_STATE, 'e2e-user')).save!.game.battleState; turn += 1) {
+    assert.ok(turn <= 20, 'A beast with one health must fall.');
+    await callTool(env, 'anify_game_action', { operation_id: `strike-${turn}`, command: 'battle.attack corrupted-forest-wolf' });
+  }
+
+  const fall = await check(10);
+  await refuse(fall, [three, gold, battle]);
+  const completed = await commit(fall.operation_id, finale);
+  assert.equal(completed.result.structuredContent.save.game.adventure, null);
+  assert.equal(completed.result.structuredContent.save.game.currentAreaId, 'aurora-crystal-healer');
 });
 
 test('Campaign 0 showcase serves fixed media through the regular tools and commits its steps in order', async () => {
@@ -2675,7 +2734,7 @@ test('Campaign 0 showcase serves fixed media through the regular tools and commi
   }
   const videoTurn = await playCampaignZeroCheck(env, 'Approach the girl in the star sea');
   await assert.rejects(media('image', { operation_id: videoTurn }), /only its three door scenes/);
-  await assert.rejects(commit(videoTurn, 'image'), /expects the showcase step "video" next/);
+  await assert.rejects(commit(videoTurn, 'image'), /step 7 of 10/);
   await commit(videoTurn, 'video');
   assert.deepEqual(await unlocked(), { image: false, video: true });
   const video = (await media('video')).result.structuredContent;

@@ -7,7 +7,7 @@ import { adventureMediaTools, generateAdventureMedia, adventureMediaStatus } fro
 import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
 import { resolveWorldDefaultAreaId } from '../src/app/world/resolveWorldDefaultArea.ts';
 import type { AdventureResolution, AdventureRuleDelta, CampaignZeroShowcaseStep } from '../src/types.ts';
-import { CAMPAIGN_ZERO_SHOWCASE } from '../src/app/adventure/campaign-zero-showcase.ts';
+import { CAMPAIGN_ZERO_SHOWCASE, campaignZeroStep, deliversCampaignZeroStep } from '../src/app/adventure/campaign-zero-showcase.ts';
 import type { WorldMetadata } from '../src/types/world-metadata.ts';
 import { bearerToken, isE2EAuthEnabled, resolveAuthPayloadFromToken, type AuthPayload } from './auth.ts';
 import { isFirebaseFunctionsApiPath, proxyFirebaseFunctionsRequest } from './firebase-api.ts';
@@ -1140,14 +1140,19 @@ async function applyGmResolution(
           },
         });
       }
+      const startsBattle = Object.keys(battle).length > 0;
+      const endsAdventure = Object.keys(adventureEnd).length > 0;
+      const campaignStep = campaignZeroStep(save.game.adventure);
+      // From step 4 on, the Campaign 0 step alone decides whether this turn is a battle.
       if (
         pending?.kind === 'resolution'
         && pending.turn_context.action_kind === 'combat'
-        && Object.keys(battle).length === 0
+        && !startsBattle
+        && (!campaignStep || campaignStep.step <= 3)
       ) {
         throw new Error('Combat resolutions must start an Engine battle. Provide resolution.battle and no choices.');
       }
-      const endsTurn = Object.keys(battle).length > 0 || Object.keys(adventureEnd).length > 0;
+      const endsTurn = startsBattle || endsAdventure;
       if ((!endsTurn && choices.length !== 3) || (endsTurn && choices.length !== 0)) {
         throw new Error('Adventure resolution choices must contain exactly three entries, or zero for battle/end.');
       }
@@ -1187,10 +1192,12 @@ async function applyGmResolution(
           || pending.resolution.revision !== revision) {
           throw new Error('Canonical adventure changed after the check; the pending turn cannot be applied to a different session or revision.');
         }
-        if (save.game.adventure.campaignZero && !endsTurn && !items?.length && gold === undefined && !questOffers?.length && !showcase) {
+        if (campaignStep && !deliversCampaignZeroStep(save.game.adventure, campaignStep, {
+          items, gold, questOffers, showcase, battle: startsBattle, adventureEnd: endsAdventure,
+        })) {
           throw new GmResolutionRejected({
             code: 'GM_FEATURE_REQUIRED',
-            message: 'Every Campaign 0 player turn must commit at least one Anify feature: items, gold, questOffers, showcase, battle or adventureEnd.',
+            message: `Campaign 0 is at step ${campaignStep.step} of 10, and this commit does not deliver it. Story: ${campaignStep.story} Commit: ${campaignStep.commit}`,
             operation_id: operationId,
             pending_kind: pending.kind,
             next_step: {
@@ -1214,7 +1221,7 @@ async function applyGmResolution(
       }
 
       let normalizedAdventureEnd: AdventureResolution['adventureEnd'];
-      if (Object.keys(adventureEnd).length > 0) {
+      if (endsAdventure) {
         const reason = requiredString(adventureEnd.reason, 'resolution.adventureEnd.reason');
         if (reason !== 'completed' && reason !== 'death') {
           throw new Error('resolution.adventureEnd.reason must be completed or death.');
@@ -1240,7 +1247,7 @@ async function applyGmResolution(
         questOffers,
         gold,
         showcase,
-        battle: Object.keys(battle).length > 0
+        battle: startsBattle
           ? { enemyId: requiredString(battle.enemyId, 'resolution.battle.enemyId') }
           : undefined,
         adventureEnd: normalizedAdventureEnd,
@@ -1429,6 +1436,7 @@ async function rollCheck(
           ...state.pending.check_result,
           actionKind: state.pending.turn_context.action_kind,
           ruleAdvice: buildRuleAdvice(state.pending.turn_context.action_kind, state.pending.turn_context.outcome),
+          ...(save?.game.adventure?.campaignZero ? { campaignZeroStep: campaignZeroStep(save.game.adventure) } : {}),
           save,
         };
       }
@@ -1496,7 +1504,9 @@ async function rollCheck(
         turn_context: { action, action_kind: actionKind, outcome, check: result },
       };
       const party = partyContext(save);
-      return { ...result, status: 'resolved', actionKind, ruleAdvice: buildRuleAdvice(actionKind, outcome), ...(party ? { party } : {}) };
+      const campaignStep = campaignZeroStep(save.game.adventure);
+      return { ...result, status: 'resolved', actionKind, ruleAdvice: buildRuleAdvice(actionKind, outcome),
+        ...(campaignStep ? { campaignZeroStep: campaignStep } : {}), ...(party ? { party } : {}) };
     },
   });
 }

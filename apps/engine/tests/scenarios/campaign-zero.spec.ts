@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { adventureMediaUnlocked } from '../../src/app/adventure/campaign-zero-showcase.ts';
+import { adventureMediaUnlocked, campaignZeroStep } from '../../src/app/adventure/campaign-zero-showcase.ts';
 import { GameEngine } from '../../src/engine.ts';
 import type { DataProvider, StateStorage } from '../../src/interfaces.ts';
 import type { CoreSaveData } from '../../src/types.ts';
@@ -185,6 +185,19 @@ test('Campaign 0 commits its showcase steps only in their fixed order and unlock
   assert.deepEqual(unlocked(), [true, true]);
   assert.equal(save.adventure?.showcase, 5);
   assert.match(commit('image').message, /already completed every showcase step/);
+});
+
+test('a Campaign 0 save that wandered past its steps resumes at the first missing one', async () => {
+  const engine = await createEngine();
+  const save = engine.getSave()!;
+  const adventure = save.adventure!;
+  adventure.turnCount = 16;
+  const steps = [0, 1, 2, 3, 4, 5].map((showcase) => campaignZeroStep({ ...adventure, showcase })!.step);
+  assert.deepEqual(steps, [4, 5, 6, 7, 8, 9]);
+  // A battle fought before the showcase was complete does not stand in for step 9.
+  assert.equal(campaignZeroStep({ ...adventure, showcase: 2, choices: [] })!.step, 6);
+  assert.equal(campaignZeroStep({ ...adventure, showcase: 5, choices: [] })!.step, 10);
+  assert.equal(campaignZeroStep({ ...adventure, campaignZero: false }), null);
 });
 
 test('regular adventures have no showcase steps and never lock memories', async () => {

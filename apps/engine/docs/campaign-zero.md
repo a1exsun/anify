@@ -10,7 +10,18 @@ When the world defines Campaign 0, a new save starts in the origin town and Engi
 
 Return Scrolls and deaths use the unified rules and land in the origin town. Starting an adventure from that town always restarts Campaign 0 with the same committed opening, and the origin cannot start any other area. Completed adventures never settle in the origin, so Campaign 0 completion lands in the area's regular adjacent town.
 
-Each Campaign 0 player-turn commit must contain at least one Anify feature: `items`, `gold`, `questOffers`, `showcase`, `battle` or `adventureEnd`. Flags and relationship changes do not count. A commit without a feature is rejected as `GM_FEATURE_REQUIRED` and leaves the pending turn intact. Its `next_step` is the same commit plus the Studio-editable `engine.protocol.028` instruction.
+Campaign 0 has ten steps, one per player turn, and Engine keeps the story on them. `src/app/adventure/campaign-zero-showcase.ts` holds the only step table in Engine: what happens in each step and what its commit must contain.
+
+| Step | Required in the commit |
+| --- | --- |
+| 1–3 | At least one Anify feature: `items`, `gold`, `questOffers`, `showcase`, `battle` or `adventureEnd`. Flags and relationship changes do not count. |
+| 4–8 | The next `showcase` step, without `battle` or `adventureEnd`. |
+| 9 | `battle`. |
+| 10 | `adventureEnd`. |
+
+Engine derives the step from the save. Turns 1–3 follow `adventure.turnCount`; after that `adventure.showcase` counts the progress, so a save that wandered off resumes at its first missing step. Once the showcase is complete, an empty `adventure.choices` means the battle was fought, because only a battle clears the choices of a running adventure.
+
+`roll_check` returns the current step as `campaignZeroStep` so the GM can write the right scene at once. A commit that does not deliver it is rejected as `GM_FEATURE_REQUIRED` and leaves the pending turn intact. The message names the step, its story and the required content, and `next_step` is the same commit plus the Studio-editable `engine.protocol.028` instruction, so the GM corrects it with the same `operation_id` and check. From step 4 on, a player action worded as combat does not force a battle.
 
 Step 1 offers the Campaign 0 quest; step 7, the turn after the player disables immersive mode, commits the flag that completes it, and the finale commits it again so a missed step 7 cannot leave the quest unfinishable. Engine rejects a quest offer whose ID already exists, so a replay of Campaign 0 grants gold in step 1 instead of offering the quest again.
 
