@@ -1,51 +1,31 @@
 import { SignJWT, generateKeyPair } from "jose";
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { verifyFirebaseJwtWithKey } from "../src/worker/firebaseJwt.js";
 
-describe("verifyFirebaseJwtWithKey", () => {
-  it("returns the uid from a valid Firebase-shaped JWT", async () => {
-    const { privateKey, publicKey } = await generateKeyPair("RS256");
-    const expiresAt = Math.floor(Date.now() / 1000) + 300;
-    const token = await new SignJWT({})
-      .setProtectedHeader({ alg: "RS256" })
-      .setIssuer("https://securetoken.google.com/demo-project")
-      .setAudience("demo-project")
-      .setSubject("user-123")
-      .setIssuedAt()
-      .setExpirationTime(expiresAt)
-      .sign(privateKey);
+const { privateKey, publicKey } = await generateKeyPair("RS256");
+const EXPIRES_AT = Math.floor(Date.now() / 1000) + 300;
 
-    await expect(verifyFirebaseJwtWithKey(token, publicKey, "demo-project")).resolves.toEqual({
-      uid: "user-123",
-      firebaseIdToken: token,
-      firebaseIdTokenExpiresAt: expiresAt,
-    });
+const sign = (project: string, claims: object) => new SignJWT({ ...claims })
+  .setProtectedHeader({ alg: "RS256" })
+  .setIssuer(`https://securetoken.google.com/${project}`)
+  .setAudience(project)
+  .setIssuedAt()
+  .sign(privateKey);
+
+it("returns the uid from a valid Firebase-shaped JWT", async () => {
+  const token = await sign("demo-project", { sub: "user-123", exp: EXPIRES_AT });
+  await expect(verifyFirebaseJwtWithKey(token, publicKey, "demo-project")).resolves.toEqual({
+    uid: "user-123",
+    firebaseIdToken: token,
+    firebaseIdTokenExpiresAt: EXPIRES_AT,
   });
+});
 
-  it("rejects a token for a different Firebase project", async () => {
-    const { privateKey, publicKey } = await generateKeyPair("RS256");
-    const token = await new SignJWT({})
-      .setProtectedHeader({ alg: "RS256" })
-      .setIssuer("https://securetoken.google.com/other-project")
-      .setAudience("other-project")
-      .setSubject("user-123")
-      .setIssuedAt()
-      .setExpirationTime("5m")
-      .sign(privateKey);
-
-    await expect(verifyFirebaseJwtWithKey(token, publicKey, "demo-project")).rejects.toThrow();
-  });
-
-  it("rejects a verified-shape token without an explicit expiry", async () => {
-    const { privateKey, publicKey } = await generateKeyPair("RS256");
-    const token = await new SignJWT({})
-      .setProtectedHeader({ alg: "RS256" })
-      .setIssuer("https://securetoken.google.com/demo-project")
-      .setAudience("demo-project")
-      .setSubject("user-123")
-      .setIssuedAt()
-      .sign(privateKey);
-
-    await expect(verifyFirebaseJwtWithKey(token, publicKey, "demo-project")).rejects.toThrow(/missing exp/u);
-  });
+it.each([
+  ["for a different Firebase project", "other-project", { sub: "user-123", exp: EXPIRES_AT }],
+  ["that has expired", "demo-project", { sub: "user-123", exp: EXPIRES_AT - 600 }],
+  ["without an expiry", "demo-project", { sub: "user-123" }],
+  ["without a user", "demo-project", { exp: EXPIRES_AT }],
+])("rejects a token %s", async (_name, project, claims) => {
+  await expect(verifyFirebaseJwtWithKey(await sign(project, claims), publicKey, "demo-project")).rejects.toMatchObject({ statusCode: 401 });
 });
