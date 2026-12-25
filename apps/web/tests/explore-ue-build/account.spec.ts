@@ -21,7 +21,7 @@ async function installAccounts(context: BrowserContext) {
     const { pathname } = new URL(route.request().url());
     const body = route.request().postDataJSON() as { email?: string; password?: string; idToken?: string };
     if (pathname.endsWith(':signInWithPassword') && body.password !== 'synthetic') {
-      return route.fulfill({ status: 400, json: { error: { code: 400, message: 'INVALID_LOGIN_CREDENTIALS' } } });
+      return route.fulfill({ status: 400, json: { error: { code: 400, message: /^[A-Z_]+$/.test(body.password!) ? body.password : 'INVALID_LOGIN_CREDENTIALS' } } });
     }
     if (/:(signInWithPassword|signUp)$/.test(pathname)) {
       const uid = body.email!.split('@')[0];
@@ -78,6 +78,20 @@ test('an unverified email is explained, the form keeps its input and nobody is s
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/settings');
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test('a refused sign-in says why, but never whether the account exists', async ({ context }) => {
+  const page = await openPage(context, '/login');
+  // The synthetic service answers with the error that is sent as the password.
+  for (const [error, message] of [
+    ['TOO_MANY_ATTEMPTS_TRY_LATER', 'Too many attempts. Please try again later.'],
+    ['EMAIL_NOT_FOUND', 'Login failed. Please check your email and password.'],
+    ['USER_DISABLED', 'This account has been disabled.'],
+    ['INVALID_PASSWORD', 'Login failed. Please check your email and password.'],
+  ]) {
+    await submit(page, 'player-a@example.test', error);
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+  }
 });
 
 test('registration sends the verification email and signs nobody in', async ({ context }) => {

@@ -235,6 +235,17 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
     }));
   };
 
+  // A wrong password and an unknown email share the fallback, so that nobody can find out who has an account.
+  const describeLoginError = (error: unknown, fallback: string) => {
+    switch (getAccountErrorCode(error)) {
+      case "email-unverified": return t("auth.login.errors.verifyEmailFirst");
+      case "auth/too-many-requests": return t("auth.login.errors.tooManyRequests");
+      case "auth/user-disabled": return t("auth.login.errors.accountDisabled");
+      case "auth/network-request-failed": return t("common.accountBootstrap.categories.offline");
+      default: return fallback;
+    }
+  };
+
   const handleLoginSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setLoginError(null);
@@ -252,21 +263,8 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
       await loginWithPassword(email, password);
       completeSuccessfulLogin();
     } catch (error) {
-      const code = getAccountErrorCode(error);
-      let message = t("auth.login.errors.loginFailed");
-
-      if (code === "email-unverified") {
-        message = t("auth.login.errors.verifyEmailFirst");
-      } else if (code === "user-not-found") {
-        message = t("auth.login.errors.noAccountFound");
-      } else if (code === "invalid-credentials") {
-        message = t("auth.login.errors.wrongPassword");
-      } else if (code === "rate-limited") {
-        message = t("auth.login.errors.tooManyRequests");
-      }
-
       console.error("Email sign-in error:", error);
-      setLoginError(message);
+      setLoginError(describeLoginError(error, t("auth.login.errors.loginFailed")));
     } finally {
       setPendingMethod(null);
     }
@@ -287,7 +285,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
       const code = getAccountErrorCode(error);
       const message = code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request"
         ? t("auth.login.canceled")
-        : fallbackMessage;
+        : describeLoginError(error, fallbackMessage);
 
       console.error(`${method} sign-in error:`, error);
       setLoginError(message);

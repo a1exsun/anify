@@ -2,7 +2,6 @@ export type AccountErrorCode =
   | 'email-in-use'
   | 'email-unverified'
   | 'expired-oob-code'
-  | 'invalid-credentials'
   | 'invalid-email'
   | 'invalid-oob-code'
   | 'offline'
