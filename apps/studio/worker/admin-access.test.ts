@@ -121,6 +121,9 @@ it('defaults all users to member and never promotes world owners, editors or cal
     expect((await f.check(uid)).status).toBe(403)
   }
   expect((await f.request(null, '/api/admin/test-players')).status).toBe(401)
+  const refused = await f.request('unknown', '/api/admin/test-players')
+  expect(refused.status).toBe(401)
+  expect(await refused.json()).toEqual({ error: 'Sign in is required' })
   expect(f.engine).not.toHaveBeenCalled()
   expect(() =>
     f.db.exec("UPDATE users SET role='owner' WHERE uid='member'")
