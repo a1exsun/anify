@@ -136,11 +136,12 @@ export function parseBattleShowData(
 function mapPlayerCombatant(
   battle: BattleState,
   save: CoreSaveData,
+  playerName?: string,
 ): BattleCombatant {
   const player = battle.playerCombatant;
   return {
     id: player.id,
-    name: player.name,
+    name: playerName || player.name,
     avatar: FALLBACK_PLAYER_AVATAR,
     hp: player.hp,
     maxHp: player.maxHp,
@@ -170,9 +171,10 @@ function mapEnemyCombatant(enemy: BattleState['enemies'][number]): BattleCombata
 export function mapBattleStateToCombatants(
   battle: BattleState,
   save: CoreSaveData,
+  playerName?: string,
 ): { party: BattleCombatant[]; enemies: BattleCombatant[] } {
   return {
-    party: [mapPlayerCombatant(battle, save)],
+    party: [mapPlayerCombatant(battle, save, playerName)],
     enemies: battle.enemies.map((enemy) => mapEnemyCombatant(enemy)),
   };
 }

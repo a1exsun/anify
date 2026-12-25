@@ -83,7 +83,7 @@ function isAliveEnemyTarget(save: CoreSaveData | null, targetId: string | undefi
 
 export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
   const { enabled, world, initKey } = options;
-  const { save: liveSave } = useSave();
+  const { save: liveSave, record } = useSave();
   const { dispatch, dispatchExplained } = useDispatch();
 
   const sourceSave: CoreSaveData | null = liveSave;
@@ -420,7 +420,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
       };
     }
 
-    const mapped = mapBattleStateToCombatants(battle, sourceSave);
+    const mapped = mapBattleStateToCombatants(battle, sourceSave, record?.profile.name);
     const phase = (battle.playerCombatant?.hp ?? 1) <= 0 ? 'defeat' : 'active';
 
     return {
@@ -452,6 +452,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     partyDamageFlashTargetId,
     partyDamageFlashVersion,
     selection,
+    record?.profile.name,
     skills,
     sourceSave,
     world,

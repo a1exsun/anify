@@ -515,7 +515,7 @@ export const zh = {
     questCompleted: '任务完成：{{name}}',
     levelUp: '等级 {{from}} → {{to}}',
     noSkills: '当前没有可用技能。',
-    noItems: '当前没有可用道具。',
+    noItems: '没有战斗中能用的道具。',
     action: {
       attack: '攻击',
       skill: '技能',

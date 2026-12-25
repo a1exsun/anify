@@ -515,7 +515,7 @@ export const en = {
     questCompleted: 'Quest complete: {{name}}',
     levelUp: 'Level {{from}} → {{to}}',
     noSkills: 'No skills are available.',
-    noItems: 'No items are available.',
+    noItems: 'You have no items to use in battle.',
     action: {
       attack: 'Attack',
       skill: 'Skill',
