@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { AdventureBackend } from './fixtures/adventureEntryMock';
 import { EngineFixture } from './fixtures/engineFixture';
@@ -22,19 +22,24 @@ type Language = keyof typeof TEXT;
 
 let engine: EngineFixture;
 let backend: AdventureBackend;
+let served: BrowserContext;
 
-test.beforeEach(async ({ context }) => {
+async function start(context: BrowserContext) {
   engine = await EngineFixture.start();
   backend = new AdventureBackend(engine);
+  served = context;
   await backend.install(context, A);
-});
+}
 
-test.afterEach(async ({ context }) => {
+async function stop() {
   backend?.assertIsolated();
   // The page keeps reading its save and media, and those requests still need the Engine.
-  await context.unrouteAll({ behavior: 'wait' });
+  await served?.unrouteAll({ behavior: 'wait' });
   await engine?.stop();
-});
+}
+
+test.beforeEach(({ context }) => start(context));
+test.afterEach(stop);
 
 const listed = async () => ((await engine.request(A, 'GET', `/api/v1${LIST}`, null)).json as { items: Array<{ taskId: string }> }).items.map(({ taskId }) => taskId);
 const posts = () => backend.requests.filter(({ method }) => method === 'POST').map(({ path, body }) => `${path} ${String(body?.input ?? body?.saved ?? '')}`.trim());
@@ -148,20 +153,44 @@ for (const language of ['en', 'zh'] as const) for (const size of WINDOWS) {
   }
   // Two quick presses, each where a close button was before the first one. Nothing of the page may answer.
   for (const [first, second] of [['explanation', 'error'], ['error', 'explanation'], ['explanation', 'explanation'], ['error', 'error']] as const) for (const pause of [0, 300]) {
-    test(`${name}: pressing close of the ${first} and then of the ${second} ${pause}ms later does only that`, async ({ page }, testInfo) => {
-      const on = await showBoth(page, language, size);
-      const places = { explanation: await middle(on.closeExplanation), error: await middle(on.closeError) };
-      const before = posts();
-      const under = await page.evaluate((points) => points.map(({ x, y }) => document.elementsFromPoint(x, y)
-        .find((element) => element.closest('#app-viewport-root'))?.closest('button, a, [data-testid]')?.outerHTML.slice(0, 160) ?? null), Object.values(places));
-      const url = page.url();
-      await page.mouse.click(places[first].x, places[first].y);
-      await page.waitForTimeout(pause);
-      await page.mouse.click(places[second].x, places[second].y);
+    test(`${name}: pressing close of the ${first} and then of the ${second} ${pause}ms later does only that`, async ({ page: firstPage, browser }, testInfo) => {
+      let page = firstPage;
+      const press = async () => {
+        const on = await showBoth(page, language, size);
+        const places = { explanation: await middle(on.closeExplanation), error: await middle(on.closeError) };
+        const before = posts();
+        const under = await page.evaluate((points) => points.map(({ x, y }) => document.elementsFromPoint(x, y)
+          .find((element) => element.closest('#app-viewport-root'))?.closest('button, a, [data-testid]')?.outerHTML.slice(0, 160) ?? null), Object.values(places));
+        const url = page.url();
+        const clicks = await page.evaluateHandle(() => {
+          const times: number[] = [];
+          window.addEventListener('click', ({ timeStamp }) => times.push(timeStamp), true);
+          return times;
+        });
+        await page.mouse.click(places[first].x, places[first].y);
+        await page.waitForTimeout(pause);
+        await page.mouse.click(places[second].x, places[second].y);
+        const times = await clicks.jsonValue();
+        expect(times, 'both presses reach the page').toHaveLength(2);
+        return { on, places, before, under, url, gap: Math.round(times[1] - times[0]) };
+      };
+      // A closed message keeps its place for 0.6s. A second press after that tests something else, so it starts over from nothing.
+      let pressed = await press();
+      const gaps = [pressed.gap];
+      while (pressed.gap > 600 && gaps.length < 3) {
+        await stop();
+        await page.close();
+        page = await (await browser.newContext()).newPage();
+        await start(page.context());
+        pressed = await press();
+        gaps.push(pressed.gap);
+      }
+      expect(pressed.gap, `机器太慢，未能在 0.6 秒内点第二下；三次实测间隔（毫秒）：${gaps.join('、')}`).toBeLessThanOrEqual(600);
+      const { on, places, before, under, url } = pressed;
       await page.waitForTimeout(1500);
       await page.screenshot({ path: testInfo.outputPath('closed.png') });
       const open = { explanation: await on.explanation.count(), error: await on.error.count() };
-      await record(testInfo, { places, under, before, sent: posts().slice(before.length), open });
+      await record(testInfo, { gaps, places, under, before, sent: posts().slice(before.length), open });
 
       expect(open, 'the other message is only closed by its own button').toEqual({
         explanation: first === 'explanation' || second === 'explanation' ? 0 : 1, error: first === 'error' || second === 'error' ? 0 : 1,
