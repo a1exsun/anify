@@ -36,6 +36,6 @@ export default {
       ANIFY_E2E_AUTH_UID: `creator-${account}`,
       ANIFY_E2E_AUTH_EMAIL: `creator-${account}@test.invalid`,
     }
-    return studio.fetch(request, { ...env, ...identity } as unknown as Env, ctx)
+    return studio.fetch(request, { ...env, ...identity }, ctx)
   },
 }

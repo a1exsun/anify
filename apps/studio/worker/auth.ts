@@ -7,8 +7,7 @@ interface AuthUser {
   testSession?: boolean
 }
 
-type AuthBindings = Omit<Env, 'ENVIRONMENT'> & {
-  ENVIRONMENT: string
+type AuthBindings = Env & {
   ANIFY_E2E_AUTH_TOKEN?: string
 }
 

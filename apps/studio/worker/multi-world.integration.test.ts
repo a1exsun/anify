@@ -67,7 +67,7 @@ async function discover(): Promise<string[]> {
 beforeAll(async () => {
   await server.listen()
   await worker().applyD1Migrations('CONTENT_DB')
-  const env = await worker().getEnv() as unknown as Env
+  const env = await worker().getEnv()
   db = env.CONTENT_DB
   kv = env.WORLD_DATA
 }, 60_000)
