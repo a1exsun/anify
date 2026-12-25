@@ -282,7 +282,7 @@ function IntroPage() {
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-5 pb-6 sm:px-8 sm:pb-8">
-        <div className="mx-auto flex max-w-5xl items-center justify-end gap-6 text-base uppercase tracking-[0.32em] text-white/55">
+        <div className="mx-auto flex max-w-5xl items-center justify-end gap-6 whitespace-nowrap text-base uppercase tracking-[0.32em] text-white/55 max-[389px]:tracking-normal">
           <span>{activeIndex + 1} / {INTRO_IMAGE_URLS.length}</span>
           <span>{activeIndex >= INTRO_IMAGE_URLS.length - 1 ? t("intro.tapToEnter") : t("intro.tapToContinue")}</span>
         </div>

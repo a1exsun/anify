@@ -1110,7 +1110,7 @@ function AdventurePage() {
 
               <div className="min-w-0 flex-1 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded-full border px-2.5 py-1 text-base font-medium tracking-[0.24em] uppercase ${tone.tagClass}`}>
+                  <span className={`whitespace-nowrap rounded-full border px-2.5 py-1 text-base font-medium tracking-[0.24em] uppercase max-[359px]:px-2 max-[359px]:tracking-normal ${tone.tagClass}`}>
                     {t("adventure.page.d20CheckLabel")}
                   </span>
                 </div>

@@ -47,7 +47,7 @@ function AnimatedNotice({ id, text, role = "status" }: AdventureStatusNotice) {
                 : "none",
             }}
           >
-            {char === " " ? "\u00A0" : char}
+            {char}
           </span>
         );
       })}
