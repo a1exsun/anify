@@ -246,6 +246,49 @@ test('the map opens from the dock and closes again', async ({ page }) => {
   await expect(page.getByTestId('adventure-page')).toBeVisible();
 });
 
+test('a save that arrives late keeps the open settings tab and the typed name', async ({ page }) => {
+  await installGameApiMock(page);
+  let releaseSave!: () => void;
+  const saveReady = new Promise<void>((resolve) => { releaseSave = resolve; });
+  await page.route('**/api/v1/player/save', async (route) => {
+    await saveReady;
+    await route.fallback();
+  });
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'E2E Player', exact: true }).click();
+  await page.getByPlaceholder('Enter your name').fill('Half typed');
+  await page.getByRole('button', { name: /Developer/u }).click();
+  await expect(page.getByRole('button', { name: 'Reset World', exact: true })).toBeVisible();
+
+  const saved = page.waitForResponse('**/api/v1/player/save');
+  releaseSave();
+  await saved;
+  // Nothing on this page shows the save, so give React time to render it.
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('button', { name: 'Reset World', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Account/u }).click();
+  await expect(page.getByRole('button', { name: 'Half typed', exact: true })).toBeVisible();
+});
+
+for (const [name, change] of [['another world', { worldId: 'another-world' }], ['a reset', null]] as const) {
+  test(`the save of ${name} closes what was open for the previous one`, async ({ page }) => {
+    const save = createTownSave();
+    await installGameApiMock(page, { initialSave: save });
+    const saved = page.waitForResponse('**/api/v1/player/save');
+    await page.goto('/settings');
+    await saved;
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: /Developer/u }).click();
+    await expect(page.getByRole('button', { name: 'Reset World', exact: true })).toBeVisible();
+
+    await page.evaluate(async (next) => {
+      const { mutateSave } = await import('/src/hooks/useSave.ts' as string);
+      await mutateSave(next, false);
+    }, change && { ...save, ...change });
+    await expect(page.getByRole('button', { name: 'Reset World', exact: true })).toHaveCount(0);
+  });
+}
+
 test('reset world deletes Shell data before Engine state and returns to onboarding', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createTownSave() });
   const resetRequests: string[] = [];

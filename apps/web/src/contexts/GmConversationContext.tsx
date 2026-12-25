@@ -29,7 +29,11 @@ const Context = createContext<GmContext | null>(null);
 export function GmConversationProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { save } = useSave();
-  return <GmSession key={`${user?.uid ?? ''}:${save?.worldId ?? ''}:${save?.companion?.id ?? ''}`}>{children}</GmSession>;
+  const owner = save ? `${user?.uid ?? ''}:${save.worldId}:${save.companion?.id ?? ''}` : null;
+  const [session, setSession] = useState({ owner, id: 0 });
+  // Another save, or none, starts a new session. The first save only fills the open one, so the pages stay as they are.
+  if (session.owner !== owner) setSession({ owner, id: session.owner === null ? session.id : session.id + 1 });
+  return <GmSession key={session.id}>{children}</GmSession>;
 }
 
 function GmSession({ children }: { children: ReactNode }) {
