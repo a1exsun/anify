@@ -31,6 +31,7 @@ test('stackable grants fill 100-unit slots; equipment and nonstackable items use
   grantItem(world, save, 'relic', 2);
   grantItem(world, save, 'sword', 2);
   assert.deepEqual(save.inventory.slice(3).map((entry) => entry.quantity), [1, 1, 1, 1]);
+  assert.equal(grantItem(world, save, 'missing-item', 1).errorCode, 'E_TARGET_NOT_FOUND');
 });
 
 test('full inventory preserves overflow and claims only what fits without duplication', () => {

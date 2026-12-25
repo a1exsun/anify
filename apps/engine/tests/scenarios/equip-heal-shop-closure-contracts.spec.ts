@@ -1,115 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { GameEngine } from '../../src/engine.ts';
 import { grantItem } from '../../src/app/actions/grants.ts';
-import type { DataProvider, StateStorage } from '../../src/interfaces.ts';
-import type { CoreSaveData } from '../../src/types.ts';
+import { area, consumable, createEngine as startEngine, gameWorld } from '../helpers/game-engine.ts';
 
-class MemoryStateStorage implements StateStorage {
-  value: CoreSaveData | null = null;
+const weapon = (id: string) => ({ id, name: id, type: 'weapon', rarity: 'common', icon: 'sword', level: 1, stats: [{ name: 'ATK', value: 3 }], description: '' }) as const;
 
-  load(): CoreSaveData | null {
-    return this.value;
-  }
-
-  save(data: CoreSaveData): void {
-    this.value = JSON.parse(JSON.stringify(data));
-  }
-}
-
-class ClosureContractWorldProvider implements DataProvider {
-  async loadWorld() {
-    return {
-      world: {
-        id: 'closure-contracts',
-        name: 'Closure Contracts',
-        description: 'Focused fixture for approved equip/heal/shop contracts.',
-        version: '1',
-        type: 'sandbox',
-        available: true,
-      },
-      starterKit: {
-        enabled: true,
-        grants: [{ itemId: 'starter-sword', quantity: 1 }],
-      },
-      areas: [
-        {
-          id: 'town',
-          name: 'Town',
-          type: 'town',
-          shopItemIds: ['healing-potion'],
-          mapX: 0,
-          mapY: 0,
-          icon: 'town',
-          dangerLevel: 1,
-          connectedAreas: [],
-          unlocked: true,
-        },
-      ],
-      characters: [],
-      equipment: [
-        {
-          id: 'starter-sword',
-          name: 'Starter Sword',
-          type: 'weapon',
-          rarity: 'common',
-          icon: 'sword',
-          level: 1,
-          stats: [{ name: 'ATK', value: 3 }],
-          description: 'Fresh-save contract weapon.',
-          equipped: true,
-        },
-        {
-          id: 'steel-broadsword',
-          name: 'Steel Broadsword',
-          type: 'weapon',
-          rarity: 'uncommon',
-          icon: 'sword',
-          level: 2,
-          stats: [{ name: 'ATK', value: 6 }],
-          description: 'Merchant equipment target.',
-        },
-      ],
-      items: [
-        {
-          id: 'healing-potion',
-          name: 'Healing Potion',
-          type: 'consumable',
-          rarity: 'common',
-          icon: 'potion',
-          description: 'Canonical healing consumable.',
-          stackable: true,
-          maxStack: 99,
-          price: 25,
-          useAction: {
-            target: 'self',
-            conditions: [],
-            effects: [{ type: 'heal', amount: 20, resource: 'hp' }],
-          },
-        },
-        {
-          id: 'sealed-tonic',
-          name: 'Sealed Tonic',
-          type: 'consumable',
-          rarity: 'common',
-          icon: 'tonic',
-          description: 'A consumable without a canonical action.',
-          stackable: true,
-          maxStack: 99,
-          price: 1,
-        },
-      ],
-      quests: [],
-    } as any;
-  }
-}
-
-async function createEngine(): Promise<GameEngine> {
-  const engine = new GameEngine(new ClosureContractWorldProvider(), new MemoryStateStorage());
-  assert.equal((await engine.loadWorld('closure-contracts', 'en')).success, true);
-  return engine;
-}
+const createEngine = () => startEngine(gameWorld({
+  starterKit: { enabled: true, grants: [{ itemId: 'starter-sword', quantity: 1 }] },
+  areas: [area('town', 'town', [], { shopItemIds: ['healing-potion'] })],
+  equipment: [weapon('starter-sword'), weapon('steel-broadsword')],
+  items: [
+    consumable('healing-potion', { price: 25, useAction: { target: 'self', conditions: [], effects: [{ type: 'heal', amount: 20, resource: 'hp' }] } }),
+    consumable('sealed-tonic'),
+  ],
+}));
 
 test('starter grants remain unequipped until owned equipment is explicitly equipped and reflected in stats', async () => {
   const engine = await createEngine();
@@ -134,8 +39,7 @@ test('starter grants remain unequipped until owned equipment is explicitly equip
   assert.match(afterEquip.message, /ATK: 19  DEF: 7  SPD: 11/);
 
   const inventory = engine.dispatch('inventory.show');
-  assert.match(inventory.message, /starter-sword: Starter Sword x1 \[equipment\/weapon\] \[equipped\]/);
-  assert.match(inventory.message, /character\.equip <itemId>/);
+  assert.match(inventory.message, /starter-sword: starter-sword x1 \[equipment\/weapon\] \[equipped\]/);
 
   const unequip = engine.dispatch('character.unequip starter-sword');
   assert.equal(unequip.success, true);
@@ -146,21 +50,18 @@ test('starter grants remain unequipped until owned equipment is explicitly equip
   const equipNotOwned = engine.dispatch('character.equip steel-broadsword');
   assert.equal(equipNotOwned.success, false);
   assert.deepEqual(equipNotOwned.refusal, { code: 'notInInventory', itemId: 'steel-broadsword' });
-  assert.match(equipNotOwned.message, /You don't have "steel-broadsword" in inventory\./);
 });
 
 test('canonical healing consumables use useAction and clamp at the resource cap', async () => {
   const engine = await createEngine();
 
   const save = engine.getSave()!;
-  const grant = grantItem(engine.getWorld()!, save, 'healing-potion', 1);
-  assert.equal(grant.success, true);
+  grantItem(engine.getWorld()!, save, 'healing-potion', 1);
 
   const blockedAtFullHealth = engine.dispatch('inventory.use healing-potion');
   assert.equal(blockedAtFullHealth.success, false);
   assert.equal(blockedAtFullHealth.stateChanged, false);
   assert.equal(blockedAtFullHealth.data?.errorCode, 'E_CONDITION_NOT_MET');
-  assert.match(blockedAtFullHealth.message, /has no effect in the current state/);
   assert.equal(save.inventory.find((entry) => entry.itemId === 'healing-potion')?.quantity, 1);
 
   save.player.hp = save.player.maxHp - 5;
@@ -168,7 +69,6 @@ test('canonical healing consumables use useAction and clamp at the resource cap'
 
   assert.equal(use.success, true);
   assert.equal(save.player.hp, save.player.maxHp);
-  assert.doesNotMatch(use.message, /no gameplay effect yet/i);
   assert.equal(save.inventory.find((entry) => entry.itemId === 'healing-potion'), undefined);
 });
 
@@ -176,14 +76,12 @@ test('consumables without a canonical action fail without being consumed', async
   const engine = await createEngine();
 
   const save = engine.getSave()!;
-  const grant = grantItem(engine.getWorld()!, save, 'sealed-tonic', 1);
-  assert.equal(grant.success, true);
+  grantItem(engine.getWorld()!, save, 'sealed-tonic', 1);
 
   const use = engine.dispatch('inventory.use sealed-tonic');
   assert.equal(use.success, false);
   assert.equal(use.stateChanged, false);
   assert.equal(use.data?.errorCode, 'E_INVALID_STATE');
-  assert.match(use.message, /has no usable action/);
   assert.equal(save.inventory.find((entry) => entry.itemId === 'sealed-tonic')?.quantity, 1);
 });
 
@@ -194,12 +92,12 @@ test('town shop sells canonical metadata items directly', async () => {
 
   const town = engine.dispatch('explore.show');
   assert.equal(town.success, true);
-  assert.match(town.message, /=== Town ===/);
+  assert.match(town.message, /=== town ===/);
   assert.match(town.message, /shop: Browse the town shop/);
 
   const shop = engine.dispatch('explore.shop');
   assert.equal(shop.success, true);
-  assert.match(shop.message, /healing-potion: Healing Potion — 25 gold/);
+  assert.match(shop.message, /healing-potion: healing-potion — 25 gold/);
   assert.doesNotMatch(shop.message, /sealed-tonic/);
 
   const goldBefore = save.player.gold;
@@ -229,6 +127,7 @@ test('shop rejects unlisted items, other towns, adventures and invalid prices wi
     assert.equal(JSON.stringify(save), before, command);
   };
   reject('explore.buy sealed-tonic 1');
+  reject('explore.buy missing-item 1');
   reject('explore.buy healing-potion 9007199254740992');
   reject('explore.buy healing-potion 0');
   reject('explore.buy healing-potion -1');

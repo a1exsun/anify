@@ -1,199 +1,71 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { DataProvider, StateStorage } from '../../src/interfaces.ts';
-import { GameEngine } from '../../src/engine.ts';
-import type { CoreSaveData } from '../../src/types.ts';
+import { applyRewards } from '../../src/quest-engine.ts';
+import type { WorldMetadata } from '../../src/types/world-metadata.ts';
+import { area, createEngine, gameWorld, MemoryStateStorage, resolveTurn } from '../helpers/game-engine.ts';
 
-class MemoryStateStorage implements StateStorage {
-  value: CoreSaveData | null = null;
+const inRegion = { realmId: 'realm-alpha', regionId: 'region-central' };
 
-  load(): CoreSaveData | null {
-    return this.value;
-  }
-
-  save(data: CoreSaveData): void {
-    this.value = JSON.parse(JSON.stringify(data));
-  }
-}
-
-class QuestWorldProvider implements DataProvider {
-  private readonly withRewards: boolean;
-
-  constructor(withRewards = false) {
-    this.withRewards = withRewards;
-  }
-  async loadWorld() {
-    return {
-      world: {
-        id: 'alpha',
-        name: 'Alpha World',
-        description: 'test world',
-        version: '1',
-        type: 'sandbox',
-        available: true,
+function questWorld(change: Partial<WorldMetadata> = {}): WorldMetadata {
+  return gameWorld({
+    areas: [area('town', 'town', ['forest'], { name: 'Town', ...inRegion }), area('forest', 'adventure', ['town'], { name: 'Forest', ...inRegion })],
+    realms: [
+      { id: 'realm-alpha', name: 'Alpha Realm', accessible: true, defaultAreaId: 'town', connectedRealms: ['realm-sealed'], requirements: [] },
+      { id: 'realm-sealed', name: 'Sealed Realm', accessible: false, defaultAreaId: null, connectedRealms: ['realm-alpha'], requirements: ['complete-alpha'] },
+    ],
+    regions: [
+      { id: 'region-central', name: 'Central Region', realmId: 'realm-alpha', unlocked: true, requirements: [], defaultAreaId: 'town' },
+      { id: 'region-locked', name: 'Locked Region', realmId: 'realm-alpha', unlocked: false, requirements: ['find-key'], defaultAreaId: null },
+    ],
+    quests: [
+      {
+        id: 'welcome', name: 'Welcome', description: 'Visit the forest', category: 'main', level: 1, nextQuest: 'meet-scout',
+        objectives: [{ id: 'visit-forest', description: 'Visit forest', type: 'explore', target: 'forest', count: 1 }],
+        rewards: [{ type: 'exp', amount: 40 }, { type: 'gold', amount: 25 }],
       },
-      areas: [
-        {
-          id: 'town',
-          name: 'Town',
-          type: 'town',
-          mapX: 0,
-          mapY: 0,
-          icon: 'town',
-          dangerLevel: 1,
-          connectedAreas: ['forest'],
-          unlocked: true,
-          realmId: 'realm-alpha',
-          regionId: 'region-central',
-        },
-        {
-          id: 'forest',
-          name: 'Forest',
-          type: 'adventure',
-          mapX: 1,
-          mapY: 1,
-          icon: 'forest',
-          dangerLevel: 2,
-          connectedAreas: ['town'],
-          unlocked: true,
-          realmId: 'realm-alpha',
-          regionId: 'region-central',
-        },
-      ],
-      realms: [
-        {
-          id: 'realm-alpha',
-          name: 'Alpha Realm',
-          description: 'The accessible test realm.',
-          icon: 'sun',
-          accessible: true,
-          defaultAreaId: 'town',
-          connectedRealms: ['realm-sealed'],
-          requirements: [],
-          mapX: 0,
-          mapY: 0,
-        },
-        {
-          id: 'realm-sealed',
-          name: 'Sealed Realm',
-          description: 'A locked test realm.',
-          icon: 'lock',
-          accessible: false,
-          defaultAreaId: null,
-          connectedRealms: ['realm-alpha'],
-          requirements: ['complete-alpha'],
-          mapX: 1,
-          mapY: 0,
-        },
-      ],
-      regions: [
-        {
-          id: 'region-central',
-          name: 'Central Region',
-          realmId: 'realm-alpha',
-          description: 'The starting region.',
-          unlocked: true,
-          requirements: [],
-          defaultAreaId: 'town',
-          mapX: 0,
-          mapY: 0,
-        },
-        {
-          id: 'region-locked',
-          name: 'Locked Region',
-          realmId: 'realm-alpha',
-          description: 'A locked region.',
-          unlocked: false,
-          requirements: ['find-key'],
-          defaultAreaId: null,
-          mapX: 1,
-          mapY: 0,
-        },
-      ],
-      characters: [],
-      equipment: [],
-      items: [],
-      quests: [
-        {
-          id: 'welcome',
-          name: 'Welcome',
-          description: 'Visit the forest',
-          category: 'main',
-          level: 1,
-          objectives: [
-            { id: 'visit-forest', description: 'Visit forest', type: 'explore', target: 'forest', count: 1 },
-          ],
-          nextQuest: 'meet-scout',
-          rewards: this.withRewards ? [{ type: 'exp', amount: 40 }, { type: 'gold', amount: 25 }] : [],
-        },
-        {
-          id: 'meet-scout',
-          name: 'Meet Scout',
-          description: 'Talk with the scout',
-          category: 'side',
-          level: 1,
-          prerequisites: ['welcome'],
-          objectives: [
-            { id: 'talk-scout', description: 'Talk to Scout', type: 'talk', target: 'scout', count: 1 },
-          ],
-          rewards: [],
-        },
-      ],
-    } as any;
-  }
+      {
+        id: 'meet-scout', name: 'Meet Scout', description: 'Talk with the scout', category: 'side', level: 1, prerequisites: ['welcome'],
+        objectives: [{ id: 'talk-scout', description: 'Talk to Scout', type: 'talk', target: 'scout', count: 1 }], rewards: [],
+      },
+    ],
+    ...change,
+  } as unknown as Partial<WorldMetadata>);
 }
 
-test('canonical adventure actions and GM resolutions advance static quest chains', async () => {
-  const storage = new MemoryStateStorage();
-  const engine = new GameEngine(new QuestWorldProvider(true), storage);
-  await engine.loadWorld('alpha', 'en');
+/** A pending side quest that completes on one condition. */
+const offer = (id: string, completionCondition: object, reward: object) => ({
+  id, name: id, description: id, category: 'side', giver: 'iris', location: 'forest',
+  objectives: [{ id: 'only', description: id }], rewards: [reward], completionConditions: [completionCondition],
+}) as never;
 
-  const save = engine.getSave();
-  assert.ok(save);
+test('entering an area and GM flags advance the static quest chain, and its rewards survive a reload once', async () => {
+  const storage = new MemoryStateStorage();
+  const engine = await createEngine(questWorld(), { storage });
+  const save = engine.getSave()!;
   assert.deepEqual(save.quests.activeQuests, ['welcome']);
   assert.match(engine.dispatch('quest.active').message, /welcome: Welcome/);
   assert.match(engine.dispatch('quest.info welcome').message, /Welcome \[ACTIVE\]/);
-  const initialExp = save.player.exp;
-  const initialGold = save.player.gold;
+  const { exp, gold } = save.player;
 
-  const enterAdventure = engine.startAdventure('forest');
-  assert.equal(enterAdventure.success, true);
-
-  const afterVisit = engine.getSave();
-  assert.ok(afterVisit);
-  assert.equal(afterVisit.visitedAreas.includes('forest'), true);
-  assert.equal(afterVisit.quests.completedQuests.includes('welcome'), true);
-  assert.equal(afterVisit.quests.activeQuests.includes('welcome'), false);
-  assert.equal(afterVisit.quests.activeQuests.includes('meet-scout'), true);
+  assert.equal(engine.startAdventure('forest').success, true);
+  assert.ok(save.visitedAreas.includes('forest'));
+  assert.deepEqual([save.quests.completedQuests, save.quests.activeQuests], [['welcome'], ['meet-scout']]);
   assert.match(engine.dispatch('quest.info welcome').message, /Welcome \[COMPLETED\]/);
   assert.match(engine.dispatch('quest.active').message, /meet-scout: Meet Scout/);
-  assert.equal(afterVisit.player.exp, initialExp + 40);
-  assert.equal(afterVisit.player.gold, initialGold + 25);
+  assert.equal(resolveTurn(engine, { flags: ['talked:scout'] }).success, true);
 
-  const talk = engine.applyGmResolution({
-    type: 'adventure',
-    revision: afterVisit.resumeCheckpoint.revision,
-    narrative: 'The scout shares the route ahead.',
-    choices: ['Continue through the forest', 'Study the scout map', 'Return to the path'],
-    flags: ['talked:scout'],
-  });
-  assert.equal(talk.success, true);
-  assert.equal(engine.getSave()!.quests.completedQuests.includes('meet-scout'), true);
-  const reloaded = new GameEngine(new QuestWorldProvider(true), storage);
-  await reloaded.loadWorld('alpha', 'en');
-  assert.equal(reloaded.getSave()!.player.exp, initialExp + 40);
-  assert.equal(reloaded.getSave()!.player.gold, initialGold + 25);
-  assert.deepEqual(reloaded.getSave()!.quests.completedQuests, ['welcome', 'meet-scout']);
+  const reloaded = (await createEngine(questWorld(), { storage })).getSave()!;
+  assert.deepEqual([reloaded.player.exp, reloaded.player.gold], [exp + 40, gold + 25]);
+  assert.deepEqual(reloaded.quests.completedQuests, ['welcome', 'meet-scout']);
 });
 
 test('map commands expose the complete realm, region, and area hierarchy', async () => {
-  const engine = new GameEngine(new QuestWorldProvider(), new MemoryStateStorage());
-  await engine.loadWorld('alpha', 'en');
+  const engine = await createEngine(questWorld());
 
   const worlds = engine.dispatch('map.worlds');
   assert.equal(worlds.success, true);
-  assert.match(worlds.message, /alpha: Alpha World \[CURRENT\]/);
+  assert.match(worlds.message, /test-world: Test World \[CURRENT\]/);
   assert.match(worlds.message, /Alpha Realm.*\[HERE\]/);
   assert.match(worlds.message, /Sealed Realm.*\[LOCKED\]/);
 
@@ -222,213 +94,102 @@ test('map commands expose the complete realm, region, and area hierarchy', async
 });
 
 test('death returns to origin town, clears gear and items, and halves gold', async () => {
-  const engine = new GameEngine(new QuestWorldProvider(), new MemoryStateStorage());
-  await engine.loadWorld('alpha', 'en');
-
-  const enter = engine.startAdventure('forest');
-  assert.equal(enter.success, true);
-  const save = engine.getSave()!;
-  save.player.maxHp = 100;
-  save.player.hp = 1;
-  save.player.gold = 121;
-  save.inventory = [{ itemId: 'test-item', quantity: 2 } as any];
-  save.equippedItems = ['test-item'];
-
-  const death = engine.applyGmResolution({
-    type: 'adventure',
-    revision: save.resumeCheckpoint.revision,
-    narrative: 'The party falls.',
-    choices: [],
-    adventureEnd: { reason: 'death' },
-  });
-  assert.equal(death.success, true);
-  assert.equal(save.adventure, null);
-  assert.equal(save.currentAreaId, 'town');
-  assert.equal(save.player.hp, 30);
-  assert.equal(save.player.gold, 60);
-  assert.equal(save.narrative.adventureProgress.forest?.completed, false);
-  assert.deepEqual(save.inventory, []);
-  assert.deepEqual(save.equippedItems, []);
-});
-
-test('quest offer commands accept/reject/shelve with server-side state updates', async () => {
-  const engine = new GameEngine(new QuestWorldProvider(), new MemoryStateStorage());
-  await engine.loadWorld('alpha', 'en');
-
-  const save = engine.getSave()!;
-  save.pendingQuestOffers = [
-    {
-      id: 'offer-find-herb',
-      name: 'Find Herb',
-      description: 'Bring a herb from forest.',
-      category: 'side',
-      giver: 'iris',
-      location: 'forest',
-      objectives: [{ id: 'obj-1', description: 'Collect herb' }],
-      rewards: [{ type: 'gold', amount: 20 }],
-      completionConditions: [{ type: 'flag_set', target: 'quest-offer-find-herb-done' }],
-    },
-    {
-      id: 'offer-hunt-wolf',
-      name: 'Hunt Wolf',
-      description: 'Defeat a wolf in forest.',
-      category: 'side',
-      giver: 'iris',
-      location: 'forest',
-      objectives: [{ id: 'obj-1', description: 'Defeat wolf' }],
-      rewards: [{ type: 'exp', amount: 50 }],
-      completionConditions: [{ type: 'enemy_defeated', target: 'wolf', count: 1 }],
-    },
-  ];
-
-  const pending = engine.dispatch('quest.active');
-  assert.equal(pending.success, true);
-  assert.match(pending.message, /=== Pending Quest Offers ===/);
-  assert.match(pending.message, /offer-find-herb: Find Herb \[side\]/);
-  assert.match(pending.message, /offer-hunt-wolf: Hunt Wolf \[side\]/);
-
-  const shelve = engine.dispatch('quest.offer-shelve offer-find-herb');
-  assert.equal(shelve.success, true);
-  assert.equal(save.pendingQuestOffers.length, 2);
-  assert.equal(save.flags['quest-offer-shelved:offer-find-herb'], true);
-
-  const accept = engine.dispatch('quest.offer-accept offer-find-herb');
-  assert.equal(accept.success, true);
-  assert.equal(save.dynamicQuests.quests.some((quest) => quest.id === 'offer-find-herb'), true);
-  assert.equal(save.dynamicQuests.activeQuestIds.includes('offer-find-herb'), true);
-  assert.equal(save.pendingQuestOffers.some((offer) => offer.id === 'offer-find-herb'), false);
-
-  const info = engine.dispatch('quest.info offer-find-herb');
-  assert.equal(info.success, true);
-  assert.match(info.message, /=== Find Herb \[ACTIVE\] ===/);
-  assert.match(info.message, /Giver: iris/);
-  assert.match(info.message, /flag_set: quest-offer-find-herb-done/);
-
-  const reject = engine.dispatch('quest.offer-reject offer-hunt-wolf');
-  assert.equal(reject.success, true);
-  assert.equal(save.pendingQuestOffers.length, 0);
-  assert.equal(save.flags['quest-offer-rejected:offer-hunt-wolf'], true);
-});
-
-test('dynamic quests auto-complete when GM-set flags satisfy their completion conditions', async () => {
-  const engine = new GameEngine(new QuestWorldProvider(), new MemoryStateStorage());
-  await engine.loadWorld('alpha', 'en');
-
-  const save = engine.getSave()!;
-  const startingGold = save.player.gold;
-  save.pendingQuestOffers = [
-    {
-      id: 'offer-fix-sigil',
-      name: 'Fix Sigil',
-      description: 'Restore the damaged forest sigil.',
-      category: 'side',
-      giver: 'iris',
-      location: 'forest',
-      objectives: [{ id: 'obj-1', description: 'Stabilize the sigil in the ruins' }],
-      rewards: [{ type: 'gold', amount: 35 }],
-      completionConditions: [{ type: 'flag_set', target: 'quest-fix-sigil-done' }],
-    },
-  ];
-
-  const accept = engine.dispatch('quest.offer-accept offer-fix-sigil');
-  assert.equal(accept.success, true);
-  assert.equal(save.dynamicQuests.activeQuestIds.includes('offer-fix-sigil'), true);
-  assert.equal(save.dynamicQuests.completedQuestIds.includes('offer-fix-sigil'), false);
-  assert.equal(save.player.gold, startingGold);
-
-  const enter = engine.startAdventure('forest');
-  assert.equal(enter.success, true);
-  const setFlag = engine.applyGmResolution({
-    type: 'adventure',
-    revision: save.resumeCheckpoint.revision,
-    narrative: 'The repaired sigil flares back to life.',
-    choices: ['Inspect the restored sigil', 'Report to Iris', 'Continue into the ruins'],
-    flags: ['quest-fix-sigil-done'],
-  });
-  assert.equal(setFlag.success, true);
-  assert.equal(save.flags['quest-fix-sigil-done'], true);
-  assert.equal(save.dynamicQuests.activeQuestIds.includes('offer-fix-sigil'), false);
-  assert.equal(save.dynamicQuests.completedQuestIds.includes('offer-fix-sigil'), true);
-  assert.equal(save.player.gold, startingGold + 35);
-});
-
-
-test('a quest whose flag was committed before acceptance completes on accept', async () => {
-  const engine = new GameEngine(new QuestWorldProvider(), new MemoryStateStorage());
-  await engine.loadWorld('alpha', 'en');
-  const save = engine.getSave()!;
+  const engine = await createEngine(questWorld());
   assert.equal(engine.startAdventure('forest').success, true);
-  const offered = engine.applyGmResolution({
-    type: 'adventure',
-    revision: save.resumeCheckpoint.revision,
-    narrative: 'Iris asks you to trace the sigil and you already read its mark.',
-    choices: ['A', 'B', 'C'],
-    flags: ['sigil-traced'],
-    questOffers: [{ id: 'trace-sigil', name: 'Trace Sigil', description: 'Trace the sigil.', rewards: [{ type: 'gold', amount: 11 }], completionConditions: [{ type: 'flag_set', target: 'sigil-traced' }] }],
-  });
-  assert.equal(offered.success, true);
-  const gold = save.player.gold;
-  assert.equal(engine.dispatch('quest.offer-accept trace-sigil').success, true);
-  assert.deepEqual(save.dynamicQuests.completedQuestIds, ['trace-sigil']);
-  assert.equal(save.player.gold, gold + 11);
+  const save = engine.getSave()!;
+  Object.assign(save.player, { maxHp: 100, hp: 1, gold: 121 });
+  save.inventory = [{ itemId: 'test-item', quantity: 2 }];
+  save.equippedItems = ['test-item'];
+  assert.equal(resolveTurn(engine, { choices: [], adventureEnd: { reason: 'death' } }).success, true);
+  assert.deepEqual([save.adventure, save.currentAreaId], [null, 'town']);
+  assert.deepEqual([save.player.hp, save.player.gold], [30, 60]);
+  assert.equal(save.narrative.adventureProgress.forest?.completed, false);
+  assert.deepEqual([save.inventory, save.equippedItems], [[], []]);
+});
+
+test('a pending quest offer can be shelved, accepted or rejected', async () => {
+  const engine = await createEngine(questWorld());
+  const save = engine.getSave()!;
+  save.pendingQuestOffers = [
+    offer('find-herb', { type: 'flag_set', target: 'herb-found' }, { type: 'gold', amount: 20 }),
+    offer('hunt-wolf', { type: 'enemy_defeated', target: 'wolf', count: 1 }, { type: 'exp', amount: 50 }),
+  ];
+  assert.match(engine.dispatch('quest.active').message, /=== Pending Quest Offers ===[\s\S]*find-herb \[side\][\s\S]*hunt-wolf \[side\]/);
+
+  assert.equal(engine.dispatch('quest.offer-shelve find-herb').success, true);
+  assert.equal(save.pendingQuestOffers.length, 2);
+  assert.equal(save.flags['quest-offer-shelved:find-herb'], true);
+
+  assert.equal(engine.dispatch('quest.offer-accept find-herb').success, true);
+  assert.deepEqual(save.dynamicQuests.activeQuestIds, ['find-herb']);
+  assert.deepEqual(save.pendingQuestOffers.map(({ id }) => id), ['hunt-wolf']);
+  assert.match(engine.dispatch('quest.info find-herb').message, /=== find-herb \[ACTIVE\] ===[\s\S]*Giver: iris[\s\S]*flag_set: herb-found/);
+
+  assert.equal(engine.dispatch('quest.offer-reject hunt-wolf').success, true);
+  assert.deepEqual(save.pendingQuestOffers, []);
+  assert.equal(save.flags['quest-offer-rejected:hunt-wolf'], true);
+});
+
+test('an accepted quest completes and pays when its flag is set, also when the flag came first', async () => {
+  for (const flagFirst of [false, true]) {
+    const engine = await createEngine(questWorld());
+    const save = engine.getSave()!;
+    assert.equal(engine.startAdventure('forest').success, true);
+    const { gold } = save.player;
+    const questOffers = [offer('trace-sigil', { type: 'flag_set', target: 'sigil-traced' }, { type: 'gold', amount: 35 })];
+    assert.equal(resolveTurn(engine, { questOffers, ...(flagFirst ? { flags: ['sigil-traced'] } : {}) }).success, true);
+    assert.equal(engine.dispatch('quest.offer-accept trace-sigil').success, true);
+    if (!flagFirst) {
+      assert.deepEqual([save.dynamicQuests.activeQuestIds, save.player.gold], [['trace-sigil'], gold]);
+      assert.equal(resolveTurn(engine, { flags: ['sigil-traced'] }).success, true);
+    }
+    assert.deepEqual([save.dynamicQuests.activeQuestIds, save.dynamicQuests.completedQuestIds], [[], ['trace-sigil']]);
+    assert.equal(save.player.gold, gold + 35);
+  }
 });
 
 test('normal adventure completion records progress and completes a narrative-condition quest once', async () => {
   const storage = new MemoryStateStorage();
-  const engine = new GameEngine(new QuestWorldProvider(), storage);
-  await engine.loadWorld('alpha', 'en');
+  const engine = await createEngine(questWorld(), { storage });
   const save = engine.getSave()!;
-  save.pendingQuestOffers = [{
-    id: 'finish-forest', name: 'Finish forest', description: 'Finish the adventure.', category: 'side',
-    objectives: [{ id: 'finish', description: 'Finish forest.' }],
-    rewards: [{ type: 'gold', amount: 43 }],
-    completionConditions: [{ type: 'adventure_completed', target: 'forest' }],
-  }];
+  save.pendingQuestOffers = [offer('finish-forest', { type: 'adventure_completed', target: 'forest' }, { type: 'gold', amount: 43 })];
   assert.equal(engine.dispatch('quest.offer-accept finish-forest').success, true);
   assert.equal(engine.startAdventure('forest').success, true);
   assert.equal(save.narrative.adventureProgress.forest?.completed, false);
-  const beforeGold = save.player.gold;
-  const result = engine.applyGmResolution({
-    type: 'adventure', revision: save.resumeCheckpoint.revision,
-    narrative: 'The expedition is complete.', choices: [], adventureEnd: { reason: 'completed' },
-  });
-  assert.equal(result.success, true, result.message);
+  const { gold } = save.player;
+  assert.equal(resolveTurn(engine, { choices: [], adventureEnd: { reason: 'completed' } }).success, true);
   assert.equal(save.narrative.adventureProgress.forest?.completed, true);
   assert.ok(save.dynamicQuests.completedQuestIds.includes('finish-forest'));
-  assert.equal(save.player.gold, beforeGold + 43);
-  const reloaded = new GameEngine(new QuestWorldProvider(), storage);
-  await reloaded.loadWorld('alpha', 'en');
+  assert.equal(save.player.gold, gold + 43);
+  const reloaded = await createEngine(questWorld(), { storage });
   reloaded.dispatch('quest.active');
-  assert.equal(reloaded.getSave()!.player.gold, beforeGold + 43);
+  assert.equal(reloaded.getSave()!.player.gold, gold + 43);
 });
 
 test('empty static quests stay active without rewards while explicit conditions can complete', async () => {
-  class EmptyQuestProvider extends QuestWorldProvider {
-    override async loadWorld() {
-      const world = await super.loadWorld();
-      world.quests = [{
-        id: 'empty-quest', name: 'Unfinished quest', description: 'No rules yet.',
-        category: 'main', level: 1, objectives: [], rewards: [{ type: 'gold', amount: 31 }],
-      }];
-      return world;
-    }
-  }
-  const engine = new GameEngine(new EmptyQuestProvider(), new MemoryStateStorage());
-  await engine.loadWorld('alpha', 'en');
+  const engine = await createEngine(questWorld({ quests: [{
+    id: 'empty-quest', name: 'Unfinished quest', description: 'No rules yet.', category: 'main', level: 1, objectives: [], rewards: [{ type: 'gold', amount: 31 }],
+  }] }));
   const save = engine.getSave()!;
-  const beforeGold = save.player.gold;
+  const { gold } = save.player;
   assert.equal(engine.startAdventure('forest').success, true);
-  assert.deepEqual(save.quests.activeQuests, ['empty-quest']);
-  assert.deepEqual(save.quests.completedQuests, []);
-  assert.equal(save.player.gold, beforeGold);
+  assert.deepEqual([save.quests.activeQuests, save.quests.completedQuests, save.player.gold], [['empty-quest'], [], gold]);
 
   engine.getWorld()!.quests[0]!.completionConditions = [{ type: 'flag_set', target: 'empty-quest-ready' }];
-  const result = engine.applyGmResolution({
-    type: 'adventure', revision: save.resumeCheckpoint.revision,
-    narrative: 'The explicit completion event occurs.', choices: ['Continue', 'Observe', 'Wait'],
-    flags: ['empty-quest-ready'],
-  });
-  assert.equal(result.success, true, result.message);
-  assert.deepEqual(save.quests.completedQuests, ['empty-quest']);
-  assert.equal(save.player.gold, beforeGold + 31);
+  assert.equal(resolveTurn(engine, { flags: ['empty-quest-ready'] }).success, true);
+  assert.deepEqual([save.quests.completedQuests, save.player.gold], [['empty-quest'], gold + 31]);
+});
+
+test('experience of quests and of GM turns levels the player up and restores health', async () => {
+  const engine = await createEngine(questWorld({ quests: [] }));
+  const save = engine.getSave()!;
+  Object.assign(save.player, { exp: 90, hp: 25, mp: 10 });
+  assert.deepEqual(applyRewards([{ type: 'exp', amount: 15 }], save, engine.getWorld()!), ['+15 EXP', 'Level up! Now level 2. (HP+10, MP+5)']);
+  const stats = () => { const { exp, level, maxHp, maxMp, hp, mp } = save.player; return { exp, level, maxHp, maxMp, hp, mp }; };
+  assert.deepEqual(stats(), { exp: 105, level: 2, maxHp: 110, maxMp: 55, hp: 110, mp: 55 });
+
+  Object.assign(save.player, { exp: 195, hp: 30, mp: 20 });
+  assert.equal(engine.startAdventure('forest').success, true);
+  assert.equal(resolveTurn(engine, { ruleDelta: { player: { exp: 10 }, inventory: [], flags: [] } }).success, true);
+  assert.deepEqual(stats(), { exp: 205, level: 3, maxHp: 120, maxMp: 60, hp: 120, mp: 60 });
 });
