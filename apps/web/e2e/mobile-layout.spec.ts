@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   expectLocatorInViewport,
@@ -39,6 +39,20 @@ async function expectMobileOverlaySafePadding(locator: Locator): Promise<void> {
   expect(padding.bottom).toBeGreaterThanOrEqual(padding.expectedBottom);
 }
 
+/** This server has no scene address, so name one that never answers: the page then waits in its loading state. */
+async function openExplore(page: Page, webGpu: boolean): Promise<void> {
+  await page.addInitScript((gpu) => {
+    Object.defineProperty(window, 'crossOriginIsolated', { value: true });
+    Object.defineProperty(navigator, 'gpu', { value: gpu });
+  }, webGpu ? {} : undefined);
+  await page.route('**/src/explore-ue/scenes.ts*', (route) => route.fulfill({
+    contentType: 'text/javascript',
+    body: "export const apartmentUrl = 'http://localhost:9/'; export const isolationConfigured = false;",
+  }));
+  await page.route('http://localhost:9/', (route) => route.fulfill({ contentType: 'text/html', body: '' }));
+  await page.goto('/explore');
+}
+
 test.describe('mobile layout launch checks', () => {
   test.beforeEach(async ({ page }) => {
     await installGameApiMock(page);
@@ -69,57 +83,53 @@ test.describe('mobile layout launch checks', () => {
     await expect(bottomDock).toBeVisible();
   });
 
-  test('explore keeps mobile controls, top dock, and music button inside the mobile viewport', async ({ page }) => {
-    await installGameApiMock(page, {
-      initialSave: createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'] }),
-    });
-    await page.goto('/explore?world=e2e-world&area=town');
-
-    const joystick = page.getByTestId('mobile-joystick-left');
-    const actionCluster = page.getByTestId('mobile-action-cluster');
+  test('explore keeps the scene status, top dock and music button apart, and every panel fits and closes', async ({ page }) => {
+    await openExplore(page, true);
     const topDock = page.getByTestId('game-top-nav-root');
-    const musicButton = page.getByTestId('background-music-button');
-
-    await expectLocatorInViewport(joystick, 'explore mobile joystick');
-    await expectLocatorInViewport(actionCluster, 'explore mobile action cluster');
-    await expectLocatorInViewport(topDock, 'explore top dock');
-    await expectLocatorInViewport(musicButton, 'explore music button');
-    await musicButton.click({ trial: true });
-    await expectNoLocatorOverlap(joystick, musicButton, 'explore joystick and music button');
-    await expectNoLocatorOverlap(actionCluster, musicButton, 'explore actions and music button');
+    const parts = {
+      status: page.getByTestId('scene-status'),
+      dock: topDock,
+      music: page.getByTestId('background-music-button'),
+    };
+    for (const [name, part] of Object.entries(parts)) await expectLocatorInViewport(part, `explore ${name}`);
+    await parts.music.click({ trial: true });
+    await expectNoLocatorOverlap(parts.status, parts.dock, 'scene status and top dock');
+    await expectNoLocatorOverlap(parts.status, parts.music, 'scene status and music button');
+    await expectNoLocatorOverlap(parts.dock, parts.music, 'top dock and music button');
     await expectNoHorizontalOverflow(page);
-  });
 
-  test('map and shop overlays stay inside the mobile viewport', async ({ page }) => {
-    test.slow();
-
-    await installGameApiMock(page, {
-      initialSave: createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'] }),
-    });
-    await page.goto('/explore?world=e2e-world&area=town');
+    const panel = page.getByTestId('game-overlay-panel');
+    for (const name of ['Character', 'Inventory', 'Tasks']) {
+      await topDock.getByRole('button', { name }).tap();
+      await expectLocatorInViewport(panel, `${name} panel`);
+      if (name === 'Character') {
+        await panel.getByRole('button', { name: 'Stats' }).tap();
+        await expectLocatorInViewport(page.getByTestId('character-panel'), 'character panel');
+      }
+      await expectNoHorizontalOverflow(page);
+      await panel.getByRole('button', { name: 'Close' }).tap();
+      await expect(panel).toHaveCount(0);
+    }
 
     const mapPanel = page.getByTestId('map-panel');
-
-    await page.getByTestId('game-top-nav-root').locator('svg.lucide-map').tap();
+    await topDock.getByRole('button', { name: 'Map' }).tap();
     await expectMobileOverlaySafePadding(mapPanel);
     await expectLocatorInViewport(mapPanel, 'map overlay');
     await expectNoHorizontalOverflow(page);
     await page.getByTestId('map-panel-close').tap();
     await expect(mapPanel).toBeHidden();
-
-    await page.getByTestId('explore-interact-town-shop').tap();
-    await expectLocatorInViewport(page.getByTestId('game-overlay-panel'), 'shop overlay');
-    await page.getByTestId('shop-buy-healing-potion').click();
-    await expect(page.getByTestId('shop-gold')).toHaveText('90');
-    await expectLocatorInViewport(page.getByTestId('shop-buy-healing-potion'), 'shop purchase button');
-    await expectNoHorizontalOverflow(page);
   });
 
-  test('the character panel scrolls inside its frame', async ({ page }) => {
-    await page.goto('/adventure?world=e2e-world&area=forest');
-    await page.getByRole('button', { name: 'Character' }).tap();
-    await page.getByRole('button', { name: 'Stats' }).tap();
-    await expectLocatorInViewport(page.getByTestId('character-panel'), 'character panel');
+  test('a phone without WebGPU gets a notice that fits and a way home', async ({ page }) => {
+    await openExplore(page, false);
+    const notice = page.getByTestId('explore-ue-failed');
+    await expect(notice).toHaveAttribute('data-code', 'unsupported');
+    const home = notice.getByRole('button', { name: 'Return home' });
+    await expectLocatorInViewport(home, 'way home');
+    await expectNoLocatorOverlap(notice.locator('> div'), page.getByTestId('background-music-button'), 'notice and music button');
+    await expectNoHorizontalOverflow(page);
+    await home.tap();
+    await expect(page).toHaveURL(/\/$/u);
   });
 
   test('adventure and battle bottom bars remain visible after input focus', async ({ page }) => {
