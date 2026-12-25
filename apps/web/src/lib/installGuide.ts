@@ -6,7 +6,9 @@ export type GuideStep = (typeof GUIDE_STEPS)[number];
 export type InstallTarget =
   | "installed"
   | "iphoneSafari"
+  | "iphoneSafari26"
   | "ipadSafari"
+  | "ipadSafari26"
   | "iosChrome"
   | "openInSafari"
   | "androidChrome"
@@ -26,7 +28,10 @@ export function detectInstallTarget(userAgent: string, maxTouchPoints: number, i
   // Safari on iPad reports itself as a Mac.
   if (isIPhone || /iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)) {
     if (/CriOS\//.test(userAgent)) return "iosChrome";
-    if (!PLAIN_SAFARI.test(userAgent)) return "openInSafari";
+    const version = Number(PLAIN_SAFARI.exec(userAgent)?.[1]);
+    if (!version) return "openInSafari";
+    // Safari 27 moved the page menu and renamed a step of the share sheet.
+    if (version < 27) return isIPhone ? "iphoneSafari26" : "ipadSafari26";
     return isIPhone ? "iphoneSafari" : "ipadSafari";
   }
 

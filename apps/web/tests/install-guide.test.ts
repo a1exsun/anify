@@ -12,6 +12,8 @@ const DESKTOP_CHROME = `${MAC} AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147
 const cases: [string, string, number, InstallTarget][] = [
   ["iPhone Safari", `${IPHONE} Version/27.2 Mobile/15E148 Safari/604.1`, 5, "iphoneSafari"],
   ["iPad Safari", MAC_SAFARI, 5, "ipadSafari"],
+  ["iPhone Safari 26", `${IPHONE} Version/26.2 Mobile/15E148 Safari/604.1`, 5, "iphoneSafari26"],
+  ["iPad Safari 26", MAC_SAFARI.replace("27.2", "26.2"), 5, "ipadSafari26"],
   ["iPhone Chrome", `${IPHONE} CriOS/147.0.0.0 Mobile/15E148 Safari/604.1`, 5, "iosChrome"],
   ["iPhone WeChat", `${IPHONE} Mobile/15E148 MicroMessenger/8.0.60(0x18003c2f) NetType/WIFI Language/zh_CN`, 5, "openInSafari"],
   ["iPhone Firefox", `${IPHONE} FxiOS/147.0 Mobile/15E148 Safari/605.1.15`, 5, "openInSafari"],

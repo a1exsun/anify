@@ -3,6 +3,7 @@ import {
   AppWindow,
   ChevronDown,
   Download,
+  Ellipsis,
   EllipsisVertical,
   File,
   type LucideIcon,
@@ -33,9 +34,11 @@ const HOME_SCREEN_STEPS = [
 
 const MENU_STEPS = {
   iphoneSafari: [[Menu, "pageMenu"], [Share, "share"], [ChevronDown, "viewMore"], ...HOME_SCREEN_STEPS],
+  iphoneSafari26: [[Ellipsis, "moreByAddressBar"], [Share, "share"], [Ellipsis, "moreInBottomRow"], ...HOME_SCREEN_STEPS],
   ipadSafari: [[Share, "shareTopRight"], [ChevronDown, "viewMore"], ...HOME_SCREEN_STEPS],
+  ipadSafari26: [[Share, "shareTopRight"], [Ellipsis, "moreInBottomRow"], ...HOME_SCREEN_STEPS],
   iosChrome: [[Share, "shareAddressBar"], [ChevronDown, "viewMore"], ...HOME_SCREEN_STEPS],
-  androidChrome: [[EllipsisVertical, "chromeMenuTap"], [SquarePlus, "chromeShortcut"], [Download, "chromeInstall"]],
+  androidChrome: [[EllipsisVertical, "moreByAddressBar"], [SquarePlus, "chromeShortcut"], [Download, "chromeInstall"]],
   desktopChrome: [[EllipsisVertical, "chromeMenuClick"], [Share, "chromeSaveAndShare"], [AppWindow, "chromeInstallPage"]],
   macSafari: [[File, "fileMenu"], [SquarePlus, "addToDock"], [Download, "add"]],
 } as const satisfies Partial<Record<InstallTarget, readonly (readonly [LucideIcon, string])[]>>;
@@ -137,7 +140,7 @@ export function InstallGuide({ step: requestedStep }: { step: GuideStep }) {
           <p className="auth-page__card-description">
             {t(`auth.register.guide.open.${target === "macSafari" ? "dock" : target === "desktopChrome" || target === "unsupported" ? "desktop" : "homeScreen"}`, { email })}
           </p>
-          {target === "macSafari" || target === "iphoneSafari" || target === "ipadSafari" || target === "iosChrome" ? (
+          {/Safari|iosChrome/.test(target) ? (
             <p className="auth-page__card-description">{t("auth.register.guide.open.separateLogin")}</p>
           ) : null}
         </>
