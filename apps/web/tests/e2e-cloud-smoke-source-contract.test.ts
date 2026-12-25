@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const smokeScript = readFileSync(resolve(repoRoot, 'scripts/e2e-cloud-smoke.mjs'), 'utf8');
+const deployWorkflow = readFileSync(resolve(repoRoot, '../../.github/workflows/deploy-web.yml'), 'utf8');
 const appHtml = readFileSync(resolve(repoRoot, 'index.html'), 'utf8');
 
 test('cloud smoke does not hide Cloudflare Access redirects', () => {
@@ -47,4 +48,25 @@ test('cloud smoke can send a Cloudflare Access application token header', () => 
   assert.match(smokeScript, /CF_ACCESS_TOKEN/);
   assert.match(smokeScript, /cf-access-token/);
   assert.match(smokeScript, /Set either Cloudflare Access service-token headers or a Cloudflare Access JWT/);
+});
+
+test('cloud deploy workflow passes cloud smoke access and API status settings', () => {
+  assert.match(deployWorkflow, /https:\/\/anify-engine-mcp-preview\.xsun\.workers\.dev\/health/);
+  assert.match(deployWorkflow, /E2E_CF_ACCESS_CLIENT_ID:\s*\$\{\{ secrets\.E2E_CF_ACCESS_CLIENT_ID \}\}/);
+  assert.match(deployWorkflow, /E2E_CF_ACCESS_CLIENT_SECRET:\s*\$\{\{ secrets\.E2E_CF_ACCESS_CLIENT_SECRET \}\}/);
+});
+
+test('preview deploys a version without mutating production route triggers', () => {
+  assert.match(deployWorkflow, /wrangler versions upload --env preview/);
+  assert.match(deployWorkflow, /wrangler versions deploy --env preview/);
+  assert.match(deployWorkflow, /deployment_url="https:\/\/anify-web-preview\.xsun\.workers\.dev"/);
+  assert.doesNotMatch(deployWorkflow, /wrangler deploy/u);
+});
+
+test('cloud deploy workflow keeps browser Engine traffic on the same-origin Worker gateway', () => {
+  assert.doesNotMatch(deployWorkflow, /VITE_GAME_SERVER_URL/);
+  assert.doesNotMatch(deployWorkflow, /VITE_API_URL/);
+  assert.doesNotMatch(deployWorkflow, /vars\.VITE_GAME_SERVER_URL/);
+  assert.doesNotMatch(deployWorkflow, /vars\.VITE_API_URL/);
+  assert.doesNotMatch(deployWorkflow, /vars\.E2E_API_STATUS_URL/);
 });

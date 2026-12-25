@@ -24,3 +24,13 @@ jobs:
       - run: node --run hygiene
       - run: node --run check
       - run: node --run test
+      - run: node --run ci:guard
+        working-directory: apps/web
+        # The build needs these names. Any value will do, as nothing is deployed from here.
+        env:
+          VITE_FIREBASE_API_KEY: placeholder
+          VITE_FIREBASE_APP_ID: placeholder
+          VITE_FIREBASE_AUTH_DOMAIN: placeholder.firebaseapp.com
+          VITE_FIREBASE_MESSAGING_SENDER_ID: placeholder
+          VITE_FIREBASE_PROJECT_ID: placeholder
+          VITE_FIREBASE_STORAGE_BUCKET: placeholder
