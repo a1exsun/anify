@@ -41,7 +41,9 @@
             "class_name": "CodexShell",
             "name": "CODEX_SHELL"
           }
-        ]
+        ],
+        // By default a deployment resets every object still running after 300 seconds, which cuts off the turn in progress. An hour outlasts any turn.
+        "code_update_strategy": { "mode": "deferred", "max_delay": 3600 }
       },
       "migrations": [
         {

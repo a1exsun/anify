@@ -99,6 +99,11 @@ node_modules/.bin/wrangler deploy --env preview --dry-run    # needs Docker
 Pushing changes of the Shell or its image to the `preview` branch runs the full check and test suites,
 then deploys only `anify-codex-shell-preview`.
 
+An active player keeps the previous Worker code for up to an hour. When a release must reach everyone at once, for example
+because it changes the requests between Worker and container, run
+`node_modules/.bin/wrangler versions deploy --env preview --durable-objects-code-update-mode immediate` after the workflow
+and pick the new version; this cuts off the turns in progress.
+
 ## Cloud resource prerequisites
 
 Create these once before the first deployment. The names must match `wrangler.jsonc`:

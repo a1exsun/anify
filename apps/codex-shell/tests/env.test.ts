@@ -244,7 +244,7 @@ describe("Wrangler deployment environments", () => {
       routes?: unknown;
       env: { preview: Omit<DeploymentConfig, "env"> };
     };
-    const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8")) as Pick<DeploymentConfig, "env">;
+    const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gmu, "")) as Pick<DeploymentConfig, "env">;
     const preview = config.env.preview;
 
     expect(Object.keys(config.env)).toEqual(["preview"]);
@@ -261,7 +261,10 @@ describe("Wrangler deployment environments", () => {
     expect(preview.preview_urls).toBe(false);
     expect(preview.vars.ANIFY_ENGINE_MCP_URL).toContain("preview");
     expect(preview.containers[0]?.max_instances).toBe(10);
-    expect(preview.durable_objects).toEqual({ bindings: [{ class_name: "CodexShell", name: "CODEX_SHELL" }] });
+    expect(preview.durable_objects).toEqual({
+      bindings: [{ class_name: "CodexShell", name: "CODEX_SHELL" }],
+      code_update_strategy: { mode: "deferred", max_delay: 3_600 },
+    });
     expect(preview.migrations).toEqual([{ new_sqlite_classes: ["CodexShell"], tag: "v1" }]);
     expect(preview.limits.cpu_ms).toBe(300_000);
     expect(preview.queues.consumers[0]).toMatchObject({ max_batch_size: 1, max_concurrency: 10 });
