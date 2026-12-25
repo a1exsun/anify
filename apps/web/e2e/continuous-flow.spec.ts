@@ -69,6 +69,8 @@ for (const language of ['zh', 'en'] as const) {
     expect(commands.some(command => /^(inventory.use|adventure.return)/u.test(String(command)))).toBe(false);
     const itemRuns = requests.filter(r => r.path === '/api/codex/v1/runs' && /^(使用道具：|Use item: )/u.test(String(r.body.input)));
     expect(itemRuns).toHaveLength(2);
+    // Engine and Shell repeat the first answer for a key they know, so a lost answer never charges or acts twice.
+    expect(requests.filter(r => !r.key).map(r => r.path)).toEqual([]);
     await page.goto('/me?cat=inventory&tab=consumable');
     await expect(page.getByTestId('inventory-quantity-healing-potion')).toHaveText('×1');
     await expect(page.getByTestId('inventory-item-return-scroll')).toHaveCount(0);

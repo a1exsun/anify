@@ -382,13 +382,16 @@ for (const [name, change] of [['another world', { worldId: 'another-world' }], [
   });
 }
 
-test('reset world deletes Shell data before Engine state and returns to onboarding', async ({ page }) => {
+test('reset world deletes Shell data before Engine state, and the new character is created once', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createTownSave() });
   const resetRequests: string[] = [];
+  const creations: unknown[] = [];
   page.on('request', (request) => {
-    if (request.method() === 'DELETE') {
-      resetRequests.push(new URL(request.url()).pathname);
-    }
+    const { pathname } = new URL(request.url());
+    if (request.method() === 'DELETE') resetRequests.push(pathname);
+    if (pathname !== '/api/v1/player/save' || request.method() === 'GET') return;
+    expect(request.headers()['idempotency-key'], request.method()).toBeTruthy();
+    if (request.method() === 'POST') creations.push(request.postDataJSON());
   });
 
   await page.goto('/settings');
@@ -400,6 +403,48 @@ test('reset world deletes Shell data before Engine state and returns to onboardi
     '/api/codex/v1/user-data',
     '/api/v1/player/save',
   ]);
+
+  await page.getByRole('textbox').fill('Second life');
+  await page.getByRole('button', { name: 'Begin Adventure' }).dblclick();
+  await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/u);
+  expect(creations).toEqual([expect.objectContaining({ name: 'Second life' })]);
+});
+
+for (const path of ['/', '/explore']) {
+  test(`a player without a character is led from ${path} to its creation`, async ({ page }) => {
+    await installGameApiMock(page, { initialized: false, introCompleted: false });
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/landing$/u);
+    await expect(page.getByRole('button', { name: /English/u })).toBeVisible();
+  });
+}
+
+test('a player with a character cannot create another one', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createTownSave() });
+  await page.goto('/landing');
+  await expect(page).toHaveURL(/\/$/u);
+  await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
+});
+
+test('a save that cannot be read is explained on the home page, never taken for a new player, and read again on request', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createTownSave() });
+  let fails = true;
+  await page.route('**/api/v1/player/save', (route) => (fails ? route.fulfill({ status: 503, json: { error: 'Unavailable' } }) : route.fallback()));
+  await page.goto('/');
+  const notice = page.getByRole('heading', { name: 'Account service is temporarily unavailable' });
+  await expect(notice).toBeVisible();
+  await expect(page.getByTestId('global-request-error')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/u);
+  fails = false;
+  // Without the button the save is read again only after five seconds.
+  const read = page.waitForResponse('**/api/v1/player/save', { timeout: 3000 });
+  await page.getByRole('button', { name: 'Retry account sync' }).click();
+  await read;
+  await expect(notice).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/u);
 });
 
 test('Web save inspector is read-only and directs test editing to Studio', async ({ page }) => {

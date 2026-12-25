@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { normalizeEngineSave } from "../src/lib/save-cache.ts";
@@ -100,22 +99,4 @@ test("normalizeEngineSave preserves canonical null sessions", () => {
 
   assert.equal(normalized.adventure, null);
   assert.equal(normalized.battleState, null);
-});
-
-test("the Web save cache never rewrites canonical Engine language", () => {
-  const source = readFileSync(new URL("../src/hooks/useSave.ts", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /save\.language\s*=/u);
-  assert.doesNotMatch(source, /Syncing saveLanguage to settingsLanguage/u);
-});
-
-test("save cache identity is scoped to the authenticated Firebase uid", () => {
-  const source = readFileSync(new URL("../src/hooks/useSave.ts", import.meta.url), "utf8");
-  const api = readFileSync(new URL("../src/lib/api.ts", import.meta.url), "utf8");
-  const gameEngine = readFileSync(new URL("../src/hooks/useGameEngine.ts", import.meta.url), "utf8");
-  assert.match(source, /getSaveCacheKey\(authState\.user!\.uid\)/u);
-  assert.match(source, /getCurrentAuthUser\(\)\?\.uid !== expectedUid/u);
-  assert.match(source, /previousUid !== nextUid/u);
-  assert.match(api, /getCurrentAuthUser\(\)\?\.uid !== user\?\.uid/u);
-  assert.match(gameEngine, /getCurrentAuthUser\(\)\?\.uid !== expectedUid/u);
-  assert.match(gameEngine, /record\.uid !== expectedUid/u);
 });

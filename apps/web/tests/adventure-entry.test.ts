@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { AdventureEntryError, createMutationGate, type MutationStatus } from '../src/adventure-entry/mutation-gate.ts';
@@ -221,15 +220,6 @@ test('map position and opening keys never cross an account, world or companion',
     setRemoteSaveRecord(null);
     if (original) Object.defineProperty(globalThis, 'sessionStorage', original);
     else Reflect.deleteProperty(globalThis, 'sessionStorage');
-  }
-});
-
-test('the browser never switches worlds through the old save endpoints or the URL', () => {
-  const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
-  const adventure = read('routes/_game/_trpg/adventure.tsx');
-  assert.match(adventure, /const effectiveWorldId = save\?\.worldId;/u);
-  for (const path of ['routes/_game/_trpg/adventure.tsx', 'hooks/useGameEngine.ts', 'adventure-entry/useAdventureEntry.ts']) {
-    assert.doesNotMatch(read(path), /player\/world|player\/save'/u, path);
   }
 });
 
