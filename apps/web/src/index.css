@@ -414,13 +414,15 @@ body.bg-transparent {
     padding-top: 0;
   }
 
-  body > .fixed.inset-0 {
+  body > .fixed.inset-0,
+  .fixed.inset-0[class*="bg-black/"] {
     top: 6px;
   }
 
   /* The installed app has no toolbar, so its panels keep the full height. A game is black itself, also at the toolbar. */
   @media (display-mode: browser) {
-    body > .fixed.inset-0:not(.bg-black) {
+    body > .fixed.inset-0:not(.bg-black),
+    .fixed.inset-0[class*="bg-black/"] {
       bottom: 6px;
     }
   }

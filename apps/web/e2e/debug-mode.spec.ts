@@ -96,12 +96,11 @@ test('no fixed layer spans the top edge or holds the dock on iOS in debug mode, 
       const { top, bottom, width } = element.getBoundingClientRect();
       return getComputedStyle(element).position === 'fixed' && width >= innerWidth && top < 6 && bottom > 0;
     }).map((element) => element.className)), path).toEqual([]);
-    if (path === '/') {
-      // The media query for the browser is copied too. A panel over the whole page stops short of the toolbar.
-      await page.getByText('Contacts', { exact: true }).locator('..').click();
-      await expect(page.getByTestId('game-overlay-panel')).toBeVisible();
-      const layer = page.locator('body > .fixed.inset-0');
-      expect(await layer.evaluate((element) => { const { top, bottom } = element.getBoundingClientRect(); return [top, innerHeight - bottom]; })).toEqual([6, 6]);
-    }
+    // The media query for the browser is copied too. A panel over the whole page, also a dark one inside it, stops short of both edges.
+    const layer = page.locator(path === '/' ? 'body > .fixed.inset-0' : '.fixed.inset-0[class*="bg-black/"]');
+    if (path === '/') await page.getByText('Contacts', { exact: true }).locator('..').click();
+    else if (path === '/settings') await page.locator('input[type=file]').setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: Buffer.from('') });
+    else continue;
+    expect(await layer.evaluate((element) => { const { top, bottom } = element.getBoundingClientRect(); return [top, innerHeight - bottom]; }), path).toEqual([6, 6]);
   }
 });
