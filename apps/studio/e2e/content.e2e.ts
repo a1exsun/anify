@@ -1,0 +1,383 @@
+import { expect, type Page } from '@playwright/test'
+import { createEmptyWorldSource } from '../worker/content-contract.ts'
+import { answer, nameField, open, questionOf, test, textField } from './studio.ts'
+
+const updated = 'This world has been updated.'
+const focusWindow = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+
+test('unsaved content edits are only left or refreshed after a question', async ({ page }) => {
+  await open(page, '/content?dimension=metadata:world')
+  await nameField(page).fill('Unsaved')
+
+  let asked = 0
+  page.once('dialog', (dialog) => {
+    asked++
+    void dialog.dismiss()
+  })
+  await page.reload({ timeout: 2_000 }).catch(() => undefined)
+  expect(asked).toBe(1)
+
+  const question = questionOf(page)
+  for (const link of ['Starter Kit', 'Games']) {
+    await page.getByRole('link', { name: link }).click()
+    await expect(question).toContainText('Discard unsaved changes?')
+    await answer(page, 'Cancel')
+    await expect(nameField(page)).toHaveValue('Unsaved')
+  }
+  await page.getByRole('link', { name: 'Games' }).click()
+  await answer(page, 'Discard and leave')
+  await expect(page).toHaveURL(/\/games$/)
+})
+
+test('a newer revision waits for the writer and replaces the page only without unsaved edits', async ({ page, backend }) => {
+  await page.clock.install()
+  await open(page, '/content?dimension=metadata:world')
+  await expect(nameField(page)).toHaveValue('First r1')
+
+  backend.revision = 2
+  await page.clock.fastForward(11_000)
+  await focusWindow(page)
+  await expect(nameField(page)).toHaveValue('First r2')
+
+  await nameField(page).fill('Mine')
+  backend.revision = 3
+  await page.clock.fastForward(11_000)
+  await focusWindow(page)
+  await expect(page.getByText(updated)).toBeVisible()
+  await expect(nameField(page)).toHaveValue('Mine')
+  await page.getByRole('button', { name: 'Load latest version' }).click()
+  await expect(nameField(page)).toHaveValue('First r3')
+  await expect(page.getByText(updated)).toHaveCount(0)
+
+  // Someone else saves first, and the save is refused.
+  await nameField(page).fill('Mine again')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText(updated)).toBeVisible()
+  await expect(page.getByText('since it was loaded')).toHaveCount(0)
+  await expect(nameField(page)).toHaveValue('Mine again')
+  await page.getByRole('button', { name: 'Load latest version' }).click()
+  await expect(nameField(page)).toHaveValue('First r4')
+
+  // Another world is another page to leave for.
+  await nameField(page).fill('Still mine')
+  const chooseSecond = async () => {
+    await page.getByRole('button', { name: /Revision/ }).click()
+    await page.getByRole('menuitem', { name: 'Second' }).click()
+  }
+  await chooseSecond()
+  await answer(page, 'Cancel')
+  await expect(nameField(page)).toHaveValue('Still mine')
+  await chooseSecond()
+  await answer(page, 'Discard and switch')
+  await expect(nameField(page)).toHaveValue('Second r4')
+})
+
+test('a new quest lists the required fields apart from the suggestions', async ({ page }) => {
+  await open(page, '/content?dimension=metadata:quests')
+  await page.getByRole('button', { name: 'Add Quest' }).click()
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'before saving' })
+  ).toContainText('Enter the English name.')
+  const suggestions = page
+    .getByRole('status')
+    .filter({ hasText: 'not needed to save' })
+  await expect(suggestions).toContainText('This quest has no objectives yet.')
+  await expect(suggestions).not.toContainText('Enter the')
+})
+
+test('saving keeps the open entry, and the next save builds on it', async ({ page, backend }) => {
+  backend.acceptSaves = true
+  await open(page, '/content?dimension=metadata:realms')
+  await page.getByRole('button', { name: 'Add Realm' }).click()
+  for (const field of ['Name', 'Description']) {
+    await textField(page, field).fill('zh')
+    await page
+      .getByRole('tablist', { name: `${field} language` })
+      .getByRole('tab', { name: 'EN' })
+      .click()
+    await textField(page, field, 'English').fill('en')
+  }
+  const name = textField(page, 'Name', 'English')
+  const save = page.getByRole('button', { name: 'Save draft' })
+  for (const [text, revision] of [
+    ['First', 2],
+    ['Second', 3],
+  ] as const) {
+    await name.fill(text)
+    await save.click()
+    await expect.poll(() => backend.revision).toBe(revision)
+    await expect(page.getByText('Draft saved', { exact: true })).not.toHaveCount(
+      0
+    )
+    await expect(save).toBeDisabled()
+    await expect(name).toHaveValue(text)
+    await expect(name).toBeEnabled()
+  }
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Second' })).toBeVisible()
+})
+
+test('an expired session leaves unsaved edits until the writer lets them go', async ({ page, backend }) => {
+  await page.clock.install()
+  await open(page, '/content?dimension=metadata:world')
+  await nameField(page).fill('Mine')
+  backend.worldsStatus = 401
+  await page.clock.fastForward(11_000)
+  await focusWindow(page)
+  const question = questionOf(page)
+  await expect(question).toContainText('Discard unsaved changes?')
+  await answer(page, 'Cancel')
+  await expect(nameField(page)).toHaveValue('Mine')
+})
+
+test('a refused save gives its reasons once and keeps the edits', async ({ page, backend }) => {
+  backend.saveIssue = 'locales.zh.metadata.world.version must be a string'
+  await open(page, '/content?dimension=metadata:world')
+  await nameField(page).fill('Mine')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  const reason = page.getByText('World Definition › Version (Chinese)')
+  await expect(reason).toBeVisible()
+  await expect(reason).toHaveCount(1)
+  await expect(nameField(page)).toHaveValue('Mine')
+})
+
+test('the text of an empty list fits on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/worlds')
+  for (const [section, text] of [
+    ['metadata:equipment', 'No equipment yet.'],
+    ['metadata:quests', 'No quests yet.'],
+    ['campaigns', 'No campaigns yet.'],
+  ]) {
+    await page.goto(`/content?dimension=${section}`)
+    await expect(page.getByText(text)).toBeInViewport({ ratio: 1 })
+  }
+})
+
+test('text typed right after an ID is changed goes into the chosen field', async ({ page }) => {
+  const input = (label: string) =>
+    page
+      .getByText(label, { exact: true })
+      .first()
+      .locator('xpath=following::input[1]')
+  /** Uses the mouse and the keyboard, because only they lose what is typed without focus. */
+  const rename = async (label: string) => {
+    await input(label).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('renamed')
+  }
+  await open(page, '/worlds')
+  for (const [section, name, label] of [
+    ['metadata:areas', 'Location', 'Name'],
+    ['metadata:realms', 'Realm', 'Name'],
+    ['metadata:regions', 'Region', 'Name'],
+    ['metadata:characters', 'Character', 'Name'],
+    ['metadata:enemies', 'Enemy', 'Name'],
+    ['metadata:grimoire', 'Ability', 'Name'],
+    ['metadata:items', 'Item', 'Name'],
+    ['metadata:equipment', 'Equipment', 'Name'],
+    ['metadata:outfits', 'Outfit', 'Name'],
+    ['metadata:quests', 'Quest', 'Name'],
+    ['campaigns', 'Campaign', 'Title'],
+  ]) {
+    await page.goto(`/content?dimension=${section}`)
+    await page.getByRole('button', { name: `Add ${name}` }).click()
+    const text = textField(page, label)
+    await rename('ID')
+    await text.click()
+    await page.keyboard.type('typed')
+    await expect(text, section).toHaveValue('typed')
+    await expect(input('ID'), section).toHaveValue('renamed')
+
+    // A refused ID gives its reason and comes back.
+    await input('ID').fill('')
+    await input('ID').press('Enter')
+    await expect(input('ID'), section).toHaveValue('renamed')
+    // Escape gives the typed ID up.
+    await input('ID').fill('other')
+    await input('ID').press('Escape')
+    await expect(input('ID'), section).toHaveValue('renamed')
+    // Nothing was saved, so the browser asks before the next section opens.
+    page.once('dialog', (dialog) => void dialog.accept())
+  }
+
+  // The parts of an entry have IDs too.
+  await page.getByRole('button', { name: 'Add task' }).click()
+  await rename('Task ID')
+  await input('Completion flag key').click()
+  await page.keyboard.type('typed')
+  await expect(input('Completion flag key')).toHaveValue('typed')
+  await page.getByRole('button', { name: 'Add character' }).click()
+  await rename('Character ID')
+  await expect(input('Character ID')).toHaveValue('renamed')
+
+  await page.goto('/content?dimension=metadata:quests')
+  await page.getByRole('button', { name: 'Add Quest' }).click()
+  for (let added = 0; added < 2; added++)
+    await page.getByRole('button', { name: 'Add objective' }).click()
+  await rename('Objective ID')
+  await input('Target ID').click()
+  await page.keyboard.type('typed')
+  await expect(input('Target ID')).toHaveValue('typed')
+  // The next objective moves up with its own ID.
+  await page.getByRole('button', { name: 'Delete objective renamed' }).click()
+  await expect(input('Objective ID')).not.toHaveValue('renamed')
+})
+
+test('a number can be cleared and typed again, and is corrected when it is left', async ({ page }) => {
+  await open(page, '/content?dimension=metadata:enemies')
+  await page.getByRole('button', { name: 'Add Enemy' }).click()
+  const health = page
+    .getByText('Health', { exact: true })
+    .locator('xpath=following::input[1]')
+  await expect(health).toHaveValue('100')
+  await health.click()
+  await page.keyboard.press('End')
+  for (let digit = 0; digit < 3; digit++)
+    await page.keyboard.press('Backspace')
+  await expect(health).toHaveValue('')
+  await page.keyboard.type('30')
+  await expect(health).toHaveValue('30')
+  await health.blur()
+  await expect(health).toHaveValue('30')
+
+  for (const text of ['', '-5']) {
+    await health.fill(text)
+    await expect(health).toHaveValue(text)
+    await health.blur()
+    await expect(health).toHaveValue('1')
+  }
+})
+
+test('deleting entries is confirmed first, with the places that use them', async ({ page, backend }) => {
+  const source = createEmptyWorldSource('First', 'First')
+  for (const locale of Object.values(source.locales)) {
+    locale.metadata.items = [{ id: 'letter', name: 'Old Letter' }]
+    locale.metadata.quests = [
+      {
+        id: 'find',
+        name: 'Find It',
+        description: 'x',
+        objectives: [],
+        rewards: [{ type: 'item', id: 'letter', amount: 1 }],
+        prerequisites: [],
+      },
+    ]
+    locale.campaigns = [
+      {
+        id: 'story',
+        title: 'Story',
+        summary: 'x',
+        worldview: 'x',
+        presetStory: 'x',
+        presetCharacters: [],
+        tasks: [],
+      },
+    ]
+  }
+  backend.saved = source
+  const question = questionOf(page)
+  await open(page, '/worlds')
+  for (const [section, title, usedIn] of [
+    ['metadata:items', 'Old Letter', 'Quests › "find" › Rewards › #1 › ID'],
+    ['metadata:quests', 'Find It', ''],
+    ['campaigns', 'Story', ''],
+  ]) {
+    await page.goto(`/content?dimension=${section}`)
+    const row = page.getByRole('button', { name: title, exact: true })
+    const fromForm = async () => {
+      await row.click()
+      await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    }
+    const fromList = async () => {
+      await page.getByRole('button', { name: /^(Quest a|A)ctions for/ }).click()
+      await page.getByRole('menuitem', { name: /^Delete/ }).click()
+    }
+    const check = async () => {
+      await expect(question).toContainText(`Delete "${title}"?`)
+      await expect(question.getByRole('listitem')).toHaveText(
+        usedIn ? [usedIn] : []
+      )
+    }
+    await fromForm()
+    await check()
+    await answer(page, 'Cancel')
+    await page.getByRole('button', { name: /^Back to/ }).click()
+    await fromList()
+    await check()
+    await answer(page, 'Cancel')
+    await expect(row).toBeVisible()
+
+    const select = page.getByRole('checkbox', { name: /^Select (?!all)/ })
+    const deleteSelected = async () => {
+      await select.click()
+      await page.getByRole('button', { name: 'Delete 1' }).click()
+      await expect(question).toContainText('Delete 1 entry?')
+    }
+    await deleteSelected()
+    await expect(question.getByRole('listitem')).toHaveCount(usedIn ? 1 : 0)
+    await answer(page, 'Cancel')
+    await expect(row).toBeVisible()
+    await select.click()
+
+    if (usedIn) await fromList()
+    else await fromForm()
+    await answer(page, 'Delete')
+    await expect(row).toHaveCount(0)
+    // The page still answers after the question closed.
+    await page.getByRole('button', { name: /^Add/ }).click()
+    await page.getByRole('button', { name: /^Back to/ }).click()
+    await deleteSelected()
+    await answer(page, 'Delete')
+    await expect(page.getByText(/^No .* yet\./)).toBeVisible()
+    // Nothing was saved, so the browser asks before the next section opens.
+    page.once('dialog', (dialog) => void dialog.accept())
+  }
+})
+
+test('switching Campaign 0 off asks before its written opening is lost', async ({ page }) => {
+  await open(page, '/content?dimension=metadata:world')
+  const campaignZero = page.getByRole('switch', { name: /Campaign 0/ })
+  const opening = textField(page, 'Opening narrative')
+  const question = questionOf(page)
+
+  // Nothing is written yet, so nothing can be lost.
+  await campaignZero.click()
+  await campaignZero.click()
+  await expect(opening).toHaveCount(0)
+
+  await campaignZero.click()
+  await opening.fill('雾')
+  await campaignZero.click()
+  await expect(question).toContainText('Delete the opening of Campaign 0?')
+  await answer(page, 'Cancel')
+  await expect(opening).toHaveValue('雾')
+  await campaignZero.click()
+  await answer(page, 'Delete and switch off')
+  await expect(campaignZero).not.toBeChecked()
+  await expect(opening).toHaveCount(0)
+})
+
+test('a disabled save button says why next to it', async ({ page }) => {
+  await open(page, '/content?dimension=metadata:areas')
+  const save = page.getByRole('button', { name: 'Save draft' })
+  await expect(save).toBeDisabled()
+  await expect(page.getByText('No unsaved changes.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Add Location' }).click()
+  const reason = page.getByText('Cannot save yet: Locations › "new-area" › Name')
+  await expect(reason).toBeVisible()
+  await expect(save).toBeDisabled()
+  const top = async () => (await nameField(page).boundingBox())!.y
+  const before = await top()
+  await nameField(page).fill('雾港 with a long name for the title')
+  await expect(reason).toBeVisible()
+  expect(await top()).toBe(before)
+  await page.getByRole('tab', { name: 'EN' }).click()
+  await textField(page, 'Name', 'English').fill('Fog Harbor')
+  await expect(reason).toHaveCount(0)
+  await expect(save).toBeEnabled()
+  await page.getByRole('tab', { name: '中文' }).click()
+  expect(await top()).toBe(before)
+})
