@@ -219,7 +219,7 @@ export function CampaignVisualEditor({
             Manage campaign stories, preset characters, and task chains.
           </p>
         </div>
-        <div className='flex flex-wrap items-center justify-end gap-2'>
+        <div className='flex flex-wrap items-start justify-end gap-2'>
           {actions}
           <Button type='button' onClick={add}>
             Add Campaign <Plus className='size-4' />

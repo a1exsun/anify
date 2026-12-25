@@ -625,41 +625,48 @@ function DimensionWorkspace({
     Boolean(editorBlockingMessage) ||
     Boolean(publishBlockingMessage)
 
+  const saveHint = !dirty
+    ? 'No unsaved changes.'
+    : outdated
+      ? 'Cannot save: load the latest version first.'
+      : editorBlockingMessage && `Cannot save yet: ${editorBlockingMessage}`
+
   const workspaceActions = (
-    <div className='flex flex-wrap gap-2'>
-      {hasVisualEditor && (
-        <div className='flex rounded-md border p-0.5'>
-          {(['visual', 'json'] as const).map((mode) => (
-            <Button
-              key={mode}
-              type='button'
-              size='sm'
-              variant={editorMode === mode ? 'secondary' : 'ghost'}
-              className='h-7 capitalize'
-              onClick={() => setEditorMode(mode)}
-            >
-              {mode}
-            </Button>
-          ))}
-        </div>
-      )}
-      <Button
-        variant='outline'
-        disabled={saveDisabled}
-        title={editorBlockingMessage ?? undefined}
-        onClick={save}
-      >
-        <Save className='me-2 size-4' />
-        {saveMutation.isPending ? 'Saving…' : 'Save draft'}
-      </Button>
-      <Button
-        disabled={publishDisabled}
-        title={editorBlockingMessage ?? publishBlockingMessage ?? undefined}
-        onClick={publish}
-      >
-        <CloudUpload className='me-2 size-4' />
-        {publishMutation.isPending ? 'Publishing…' : 'Publish to Engine'}
-      </Button>
+    <div className='space-y-1'>
+      <div className='flex flex-wrap gap-2'>
+        {hasVisualEditor && (
+          <div className='flex rounded-md border p-0.5'>
+            {(['visual', 'json'] as const).map((mode) => (
+              <Button
+                key={mode}
+                type='button'
+                size='sm'
+                variant={editorMode === mode ? 'secondary' : 'ghost'}
+                className='h-7 capitalize'
+                onClick={() => setEditorMode(mode)}
+              >
+                {mode}
+              </Button>
+            ))}
+          </div>
+        )}
+        <Button variant='outline' disabled={saveDisabled} onClick={save}>
+          <Save className='me-2 size-4' />
+          {saveMutation.isPending ? 'Saving…' : 'Save draft'}
+        </Button>
+        <Button
+          disabled={publishDisabled}
+          title={editorBlockingMessage ?? publishBlockingMessage ?? undefined}
+          onClick={publish}
+        >
+          <CloudUpload className='me-2 size-4' />
+          {publishMutation.isPending ? 'Publishing…' : 'Publish to Engine'}
+        </Button>
+      </div>
+      {/* Always two lines high and as wide as the buttons, so that the form stays in place while the writer types. */}
+      <p className='min-h-8 w-0 min-w-full text-xs text-muted-foreground'>
+        {saveHint}
+      </p>
     </div>
   )
 
@@ -677,43 +684,7 @@ function DimensionWorkspace({
               {response.publishedRevision ?? 'never'}
             </p>
           </div>
-          <div className='flex flex-wrap gap-2'>
-            {hasVisualEditor && (
-              <div className='flex rounded-md border p-0.5'>
-                {(['visual', 'json'] as const).map((mode) => (
-                  <Button
-                    key={mode}
-                    type='button'
-                    size='sm'
-                    variant={editorMode === mode ? 'secondary' : 'ghost'}
-                    className='h-7 capitalize'
-                    onClick={() => setEditorMode(mode)}
-                  >
-                    {mode}
-                  </Button>
-                ))}
-              </div>
-            )}
-            <Button
-              variant='outline'
-              disabled={saveDisabled}
-              title={editorBlockingMessage ?? undefined}
-              onClick={save}
-            >
-              <Save className='me-2 size-4' />
-              {saveMutation.isPending ? 'Saving…' : 'Save draft'}
-            </Button>
-            <Button
-              disabled={publishDisabled}
-              title={
-                editorBlockingMessage ?? publishBlockingMessage ?? undefined
-              }
-              onClick={publish}
-            >
-              <CloudUpload className='me-2 size-4' />
-              {publishMutation.isPending ? 'Publishing…' : 'Publish to Engine'}
-            </Button>
-          </div>
+          {workspaceActions}
         </div>
       )}
 

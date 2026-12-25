@@ -126,7 +126,7 @@ export function EntityCollectionList({
           <h2 className='text-2xl font-bold tracking-tight'>{title}</h2>
           <p className='text-sm text-muted-foreground'>{description}</p>
         </div>
-        <div className='flex flex-wrap items-center justify-end gap-2'>
+        <div className='flex flex-wrap items-start justify-end gap-2'>
           {actions}
           <Button type='button' onClick={onAdd}>
             {addLabel} <Plus className='size-4' />

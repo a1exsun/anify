@@ -830,3 +830,32 @@ test('switching Campaign 0 off asks before its written opening is lost', async (
   await expect(campaignZero).not.toBeChecked()
   await expect(opening).toHaveCount(0)
 })
+
+test('a disabled save button says why next to it', async ({
+  page,
+  backend: _,
+}) => {
+  await open(page, '/content?dimension=metadata:areas')
+  const save = page.getByRole('button', { name: 'Save draft' })
+  await expect(save).toBeDisabled()
+  await expect(page.getByText('No unsaved changes.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Add Location' }).click()
+  const reason = page.getByText('Cannot save yet: Locations › "new-area" › Name')
+  await expect(reason).toBeVisible()
+  await expect(save).toBeDisabled()
+  const top = async () => (await nameField(page).boundingBox())!.y
+  const before = await top()
+  await nameField(page).fill('雾港 with a long name for the title')
+  await expect(reason).toBeVisible()
+  expect(await top()).toBe(before)
+  await page.getByRole('tab', { name: 'EN' }).click()
+  await page
+    .getByRole('tabpanel', { name: 'Name English' })
+    .getByRole('textbox')
+    .fill('Fog Harbor')
+  await expect(reason).toHaveCount(0)
+  await expect(save).toBeEnabled()
+  await page.getByRole('tab', { name: '中文' }).click()
+  expect(await top()).toBe(before)
+})
