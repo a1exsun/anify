@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ImageIcon, Plus, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
+import { IdInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -88,7 +88,6 @@ export function GrimoireVisualEditor({ collection, actions, onChange }: Props) {
           onBack={() => setSelectedId('')}
         />
         <AbilityDetails
-          key={activeId}
           collection={collection}
           zhAbility={zhAbility}
           enAbility={enAbility}
@@ -155,25 +154,11 @@ function AbilityDetails({
   enAbility: AbilityRecord
   onSelect: (id: string) => void
 }) {
-  const [idDraft, setIdDraft] = useState(zhAbility.id)
   const preview = resolveAnifyAssetUrl(zhAbility.icon)
   const changeShared = (patch: AbilitySharedPatch) =>
     onChange(updateAbilityPair(collection, zhAbility.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: AbilityLocalizedPatch) =>
     onChange(updateAbilityPair(collection, zhAbility.id, { [locale]: patch }))
-  const commitId = () => {
-    try {
-      const id = idDraft.trim()
-      onChange(renameAbilityPair(collection, zhAbility.id, id))
-      onSelect(id)
-      setIdDraft(id)
-    } catch (error) {
-      setIdDraft(zhAbility.id)
-      toast.error(
-        error instanceof Error ? error.message : 'Unable to rename ability.'
-      )
-    }
-  }
   const remove = () => {
     onChange(deleteAbilityPair(collection, zhAbility.id))
   }
@@ -196,11 +181,12 @@ function AbilityDetails({
         <CardContent className='space-y-5'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
             <Field label='ID' className='md:col-span-2'>
-              <Input
-                className='font-mono'
-                value={idDraft}
-                onChange={(event) => setIdDraft(event.target.value)}
-                onBlur={commitId}
+              <IdInput
+                id={zhAbility.id}
+                onRename={(nextId) => {
+                  onChange(renameAbilityPair(collection, zhAbility.id, nextId))
+                  onSelect(nextId)
+                }}
               />
             </Field>
             <div className='md:col-span-2 xl:col-span-4'>

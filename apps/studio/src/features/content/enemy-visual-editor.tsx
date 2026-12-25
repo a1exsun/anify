@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ImageIcon, Plus, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
+import { IdInput } from './draft-input'
 import {
   addEnemyPair,
   deleteEnemyPair,
@@ -101,7 +101,6 @@ export function EnemyVisualEditor({
           onBack={() => setSelectedId('')}
         />
         <EnemyDetails
-          key={activeId}
           collection={collection}
           zhEnemy={zhEnemy}
           enEnemy={enEnemy}
@@ -178,27 +177,12 @@ function EnemyDetails({
   onChange: (collection: EnemyCollection) => void
   onSelect: (id: string) => void
 }) {
-  const [idDraft, setIdDraft] = useState(zhEnemy.id)
   const portrait = stringValue(zhEnemy, 'portrait')
   const previewUrl = resolveAnifyAssetUrl(portrait)
   const changeShared = (patch: EnemySharedPatch) =>
     onChange(updateEnemyPair(collection, zhEnemy.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: EnemyLocalizedPatch) =>
     onChange(updateEnemyPair(collection, zhEnemy.id, { [locale]: patch }))
-
-  const commitId = () => {
-    try {
-      const nextId = idDraft.trim()
-      onChange(renameEnemyPair(collection, zhEnemy.id, nextId))
-      onSelect(nextId)
-      setIdDraft(nextId)
-    } catch (error) {
-      setIdDraft(zhEnemy.id)
-      toast.error(
-        error instanceof Error ? error.message : 'Unable to rename enemy.'
-      )
-    }
-  }
 
   const remove = () => {
     onChange(deleteEnemyPair(collection, zhEnemy.id))
@@ -238,17 +222,11 @@ function EnemyDetails({
         <CardContent className='space-y-5'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
             <Field label='ID' className='md:col-span-2'>
-              <Input
-                value={idDraft}
-                className='font-mono'
-                onChange={(event) => setIdDraft(event.target.value)}
-                onBlur={commitId}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur()
-                  if (event.key === 'Escape') {
-                    setIdDraft(zhEnemy.id)
-                    event.currentTarget.blur()
-                  }
+              <IdInput
+                id={zhEnemy.id}
+                onRename={(nextId) => {
+                  onChange(renameEnemyPair(collection, zhEnemy.id, nextId))
+                  onSelect(nextId)
                 }}
               />
             </Field>

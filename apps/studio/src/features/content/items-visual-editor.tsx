@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ImageIcon, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -16,6 +15,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
+import { IdInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -49,21 +49,7 @@ export function ItemsVisualEditor({
   actions,
   onChange,
 }: ItemsVisualEditorProps) {
-  const ids = useMemo(
-    () => collection.zh.map((item) => item.id),
-    [collection.zh]
-  )
   const [selectedId, setSelectedId] = useState('')
-  const [idDraft, setIdDraft] = useState(selectedId)
-
-  useEffect(() => {
-    if (!selectedId || ids.includes(selectedId)) return
-    setSelectedId('')
-  }, [ids, selectedId])
-
-  useEffect(() => {
-    setIdDraft(selectedId)
-  }, [selectedId])
 
   const zhItem = collection.zh.find((item) => item.id === selectedId)
   const enItem = collection.en.find((item) => item.id === selectedId)
@@ -87,18 +73,6 @@ export function ItemsVisualEditor({
     const result = addItemPair(collection)
     onChange(result.collection)
     setSelectedId(result.id)
-  }
-
-  const commitId = () => {
-    if (!selectedId || idDraft === selectedId) return
-    try {
-      const renamed = renameItemPair(collection, selectedId, idDraft)
-      onChange(renamed)
-      setSelectedId(idDraft.trim())
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Invalid item ID.')
-      setIdDraft(selectedId)
-    }
   }
 
   const removeItem = () => {
@@ -175,12 +149,11 @@ export function ItemsVisualEditor({
           </CardHeader>
           <CardContent className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>
             <Field label='ID'>
-              <Input
-                value={idDraft}
-                onBlur={commitId}
-                onChange={(event) => setIdDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur()
+              <IdInput
+                id={zhItem.id}
+                onRename={(nextId) => {
+                  onChange(renameItemPair(collection, selectedId, nextId))
+                  setSelectedId(nextId)
                 }}
               />
             </Field>

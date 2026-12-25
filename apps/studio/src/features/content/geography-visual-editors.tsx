@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ImageIcon, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
+import { IdInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -235,7 +235,6 @@ export function RealmVisualEditor({
           onBack={() => setSelectedId('')}
         />
         <RealmDetails
-          key={activeId}
           collection={collection}
           zhRealm={zhRealm}
           enRealm={enRealm}
@@ -301,27 +300,12 @@ function RealmDetails({
   enRealm: RealmRecord
   onSelect: (id: string) => void
 }) {
-  const [idDraft, setIdDraft] = useState(zhRealm.id)
   const realmIds = collection.zh.map((realm) => realm.id)
   const iconPreview = resolveAnifyAssetUrl(zhRealm.icon)
   const changeShared = (patch: RealmSharedPatch) =>
     onChange(updateRealmPair(collection, zhRealm.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: RealmLocalizedPatch) =>
     onChange(updateRealmPair(collection, zhRealm.id, { [locale]: patch }))
-
-  const commitId = () => {
-    try {
-      const nextId = idDraft.trim()
-      onChange(renameRealmPair(collection, zhRealm.id, nextId))
-      onSelect(nextId)
-      setIdDraft(nextId)
-    } catch (error) {
-      setIdDraft(zhRealm.id)
-      toast.error(
-        error instanceof Error ? error.message : 'Unable to rename realm.'
-      )
-    }
-  }
 
   const remove = () => {
     onChange(deleteRealmPair(collection, zhRealm.id))
@@ -346,17 +330,11 @@ function RealmDetails({
         <CardContent className='space-y-5'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
             <Field label='ID' className='md:col-span-2'>
-              <Input
-                value={idDraft}
-                className='font-mono'
-                onChange={(event) => setIdDraft(event.target.value)}
-                onBlur={commitId}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur()
-                  if (event.key === 'Escape') {
-                    setIdDraft(zhRealm.id)
-                    event.currentTarget.blur()
-                  }
+              <IdInput
+                id={zhRealm.id}
+                onRename={(nextId) => {
+                  onChange(renameRealmPair(collection, zhRealm.id, nextId))
+                  onSelect(nextId)
                 }}
               />
             </Field>
@@ -544,7 +522,6 @@ export function RegionVisualEditor({
           onBack={() => setSelectedId('')}
         />
         <RegionDetails
-          key={activeId}
           collection={collection}
           zhRegion={zhRegion}
           enRegion={enRegion}
@@ -612,25 +589,10 @@ function RegionDetails({
   enRegion: RegionRecord
   onSelect: (id: string) => void
 }) {
-  const [idDraft, setIdDraft] = useState(zhRegion.id)
   const changeShared = (patch: RegionSharedPatch) =>
     onChange(updateRegionPair(collection, zhRegion.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: RegionLocalizedPatch) =>
     onChange(updateRegionPair(collection, zhRegion.id, { [locale]: patch }))
-
-  const commitId = () => {
-    try {
-      const nextId = idDraft.trim()
-      onChange(renameRegionPair(collection, zhRegion.id, nextId))
-      onSelect(nextId)
-      setIdDraft(nextId)
-    } catch (error) {
-      setIdDraft(zhRegion.id)
-      toast.error(
-        error instanceof Error ? error.message : 'Unable to rename region.'
-      )
-    }
-  }
 
   const remove = () => {
     onChange(deleteRegionPair(collection, zhRegion.id))
@@ -656,17 +618,11 @@ function RegionDetails({
         <CardContent className='space-y-5'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
             <Field label='ID' className='md:col-span-2'>
-              <Input
-                value={idDraft}
-                className='font-mono'
-                onChange={(event) => setIdDraft(event.target.value)}
-                onBlur={commitId}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur()
-                  if (event.key === 'Escape') {
-                    setIdDraft(zhRegion.id)
-                    event.currentTarget.blur()
-                  }
+              <IdInput
+                id={zhRegion.id}
+                onRename={(nextId) => {
+                  onChange(renameRegionPair(collection, zhRegion.id, nextId))
+                  onSelect(nextId)
                 }}
               />
             </Field>

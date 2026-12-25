@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ImageIcon, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -29,6 +28,7 @@ import {
 } from './area-editor-model'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
+import { IdInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -118,7 +118,6 @@ export function AreaVisualEditor({
           onBack={() => setSelectedId('')}
         />
         <AreaDetails
-          key={activeId}
           collection={collection}
           zhArea={zhArea}
           enArea={enArea}
@@ -188,27 +187,12 @@ function AreaDetails({
   onChange: (collection: AreaCollection) => void
   onSelect: (id: string) => void
 }) {
-  const [idDraft, setIdDraft] = useState(zhArea.id)
   const backgroundUrl = stringValue(zhArea, 'backgroundUrl')
   const backgroundPreviewUrl = resolveAnifyAssetUrl(backgroundUrl)
   const changeShared = (patch: AreaSharedPatch) =>
     onChange(updateAreaPair(collection, zhArea.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: AreaLocalizedPatch) =>
     onChange(updateAreaPair(collection, zhArea.id, { [locale]: patch }))
-
-  const commitId = () => {
-    try {
-      const nextId = idDraft.trim()
-      onChange(renameAreaPair(collection, zhArea.id, nextId))
-      onSelect(nextId)
-      setIdDraft(nextId)
-    } catch (error) {
-      setIdDraft(zhArea.id)
-      toast.error(
-        error instanceof Error ? error.message : 'Unable to rename area.'
-      )
-    }
-  }
 
   const remove = () => {
     onChange(deleteAreaPair(collection, zhArea.id))
@@ -242,17 +226,11 @@ function AreaDetails({
         <CardContent className='space-y-4'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
             <Field label='ID' className='md:col-span-2'>
-              <Input
-                value={idDraft}
-                className='font-mono'
-                onChange={(event) => setIdDraft(event.target.value)}
-                onBlur={commitId}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur()
-                  if (event.key === 'Escape') {
-                    setIdDraft(zhArea.id)
-                    event.currentTarget.blur()
-                  }
+              <IdInput
+                id={zhArea.id}
+                onRename={(nextId) => {
+                  onChange(renameAreaPair(collection, zhArea.id, nextId))
+                  onSelect(nextId)
                 }}
               />
             </Field>

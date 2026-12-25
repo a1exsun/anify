@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ImageIcon, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,6 +14,7 @@ import {
 } from '@/components/ui/select'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
+import { IdInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -82,7 +82,6 @@ export function OutfitVisualEditor({
           onBack={() => setSelectedId('')}
         />
         <OutfitDetails
-          key={activeId}
           collection={collection}
           zhOutfit={zhOutfit}
           enOutfit={enOutfit}
@@ -144,27 +143,12 @@ function OutfitDetails({
   onChange: (collection: OutfitCollection) => void
   onSelect: (id: string) => void
 }) {
-  const [idDraft, setIdDraft] = useState(zhOutfit.id)
   const thumbnail = stringValue(zhOutfit, 'thumbnail')
   const portrait = stringValue(zhOutfit, 'portrait')
   const changeShared = (patch: OutfitSharedPatch) =>
     onChange(updateOutfitPair(collection, zhOutfit.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: OutfitLocalizedPatch) =>
     onChange(updateOutfitPair(collection, zhOutfit.id, { [locale]: patch }))
-
-  const commitId = () => {
-    try {
-      const nextId = idDraft.trim()
-      onChange(renameOutfitPair(collection, zhOutfit.id, nextId))
-      onSelect(nextId)
-      setIdDraft(nextId)
-    } catch (error) {
-      setIdDraft(zhOutfit.id)
-      toast.error(
-        error instanceof Error ? error.message : 'Unable to rename outfit.'
-      )
-    }
-  }
 
   const remove = () => {
     onChange(deleteOutfitPair(collection, zhOutfit.id))
@@ -238,17 +222,11 @@ function OutfitDetails({
         <CardContent>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
             <Field label='ID' className='md:col-span-2'>
-              <Input
-                value={idDraft}
-                className='font-mono'
-                onChange={(event) => setIdDraft(event.target.value)}
-                onBlur={commitId}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur()
-                  if (event.key === 'Escape') {
-                    setIdDraft(zhOutfit.id)
-                    event.currentTarget.blur()
-                  }
+              <IdInput
+                id={zhOutfit.id}
+                onRename={(nextId) => {
+                  onChange(renameOutfitPair(collection, zhOutfit.id, nextId))
+                  onSelect(nextId)
                 }}
               />
             </Field>

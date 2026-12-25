@@ -8,7 +8,6 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -56,6 +55,7 @@ import {
   type CampaignTaskRecord,
   type CampaignTaskSharedPatch,
 } from './campaign-editor-model'
+import { IdInput } from './draft-input'
 import { EditorTablePagination } from './editor-table-pagination'
 import { DeleteSelectedButton, EmptyRow } from './entity-collection-layout'
 
@@ -188,7 +188,6 @@ export function CampaignVisualEditor({
           </div>
         </div>
         <CampaignDetails
-          key={activeId}
           collection={collection}
           areaIds={areaIds}
           zh={zh}
@@ -477,24 +476,12 @@ function CampaignDetails({
   en: CampaignRecord
   onSelect: (id: string) => void
 }) {
-  const [idDraft, setIdDraft] = useState(zh.id)
   const changeShared = (patch: CampaignSharedPatch) =>
     onChange(updateCampaignPair(collection, zh.id, { shared: patch }))
   const changeLocalized = (
     locale: 'zh' | 'en',
     patch: CampaignLocalizedPatch
   ) => onChange(updateCampaignPair(collection, zh.id, { [locale]: patch }))
-  const commitId = () => {
-    try {
-      const id = idDraft.trim()
-      onChange(renameCampaignPair(collection, zh.id, id))
-      onSelect(id)
-      setIdDraft(id)
-    } catch (error) {
-      setIdDraft(zh.id)
-      toast.error(error instanceof Error ? error.message : 'Unable to rename.')
-    }
-  }
   const remove = () => {
     onChange(deleteCampaignPair(collection, zh.id))
   }
@@ -521,11 +508,12 @@ function CampaignDetails({
         </CardHeader>
         <CardContent className='space-y-5'>
           <Field label='ID' className='md:max-w-[50%]'>
-            <Input
-              className='font-mono'
-              value={idDraft}
-              onChange={(event) => setIdDraft(event.target.value)}
-              onBlur={commitId}
+            <IdInput
+              id={zh.id}
+              onRename={(nextId) => {
+                onChange(renameCampaignPair(collection, zh.id, nextId))
+                onSelect(nextId)
+              }}
             />
           </Field>
           <BilingualField
@@ -615,7 +603,7 @@ function CharactersEditor({
       ) : (
         zh.map((character, index) => (
           <CharacterEditor
-            key={`${character.id ?? 'character'}-${index}`}
+            key={index}
             collection={collection}
             campaignId={campaignId}
             index={index}
@@ -726,7 +714,7 @@ function TasksEditor({
       ) : (
         zh.map((task, index) => (
           <TaskEditor
-            key={task.id}
+            key={index}
             collection={collection}
             campaignId={campaignId}
             zh={task}
@@ -752,31 +740,23 @@ function TaskEditor({
   en: CampaignTaskRecord
   onChange: (collection: CampaignCollection) => void
 }) {
-  const [idDraft, setIdDraft] = useState(zh.id)
   const update = (patches: {
     shared?: CampaignTaskSharedPatch
     zh?: CampaignTaskLocalizedPatch
     en?: CampaignTaskLocalizedPatch
   }) => onChange(updateCampaignTaskPair(collection, campaignId, zh.id, patches))
-  const commitId = () => {
-    try {
-      const id = idDraft.trim()
-      onChange(renameCampaignTaskPair(collection, campaignId, zh.id, id))
-      setIdDraft(id)
-    } catch (error) {
-      setIdDraft(zh.id)
-      toast.error(error instanceof Error ? error.message : 'Unable to rename.')
-    }
-  }
+
   return (
     <div className='space-y-4 rounded-md border p-4'>
       <div className='grid items-end gap-4 lg:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]'>
         <Field label='Task ID'>
-          <Input
-            className='font-mono'
-            value={idDraft}
-            onChange={(event) => setIdDraft(event.target.value)}
-            onBlur={commitId}
+          <IdInput
+            id={zh.id}
+            onRename={(nextId) =>
+              onChange(
+                renameCampaignTaskPair(collection, campaignId, zh.id, nextId)
+              )
+            }
           />
         </Field>
         <Field label='Location area ID'>

@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ImageIcon, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -31,6 +30,7 @@ import {
   type CharacterRecord,
   type CharacterSharedPatch,
 } from './character-editor-model'
+import { IdInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -118,7 +118,6 @@ export function CharacterVisualEditor({
           onBack={() => setSelectedId('')}
         />
         <CharacterDetails
-          key={activeSelectedId}
           collection={collection}
           zhCharacter={zhCharacter}
           enCharacter={enCharacter}
@@ -185,7 +184,6 @@ function CharacterDetails({
   onChange: (collection: CharacterCollection) => void
   onSelect: (id: string) => void
 }) {
-  const [idDraft, setIdDraft] = useState(zhCharacter.id)
   const portrait = stringValue(zhCharacter, 'portrait')
   const portraitPreviewUrl = resolveAnifyAssetUrl(portrait)
   const questIds = stringListValue(zhCharacter, 'quests')
@@ -201,21 +199,6 @@ function CharacterDetails({
     onChange(
       updateCharacterPair(collection, zhCharacter.id, { [locale]: patch })
     )
-  }
-
-  const commitId = () => {
-    try {
-      const next = renameCharacterPair(collection, zhCharacter.id, idDraft)
-      const nextId = idDraft.trim()
-      onChange(next)
-      onSelect(nextId)
-      setIdDraft(nextId)
-    } catch (error) {
-      setIdDraft(zhCharacter.id)
-      toast.error(
-        error instanceof Error ? error.message : 'Unable to rename character.'
-      )
-    }
   }
 
   const deleteCharacter = () => {
@@ -240,17 +223,13 @@ function CharacterDetails({
         <CardContent className='space-y-4'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
             <Field label='ID' className='md:col-span-2'>
-              <Input
-                value={idDraft}
-                className='font-mono'
-                onChange={(event) => setIdDraft(event.target.value)}
-                onBlur={commitId}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur()
-                  if (event.key === 'Escape') {
-                    setIdDraft(zhCharacter.id)
-                    event.currentTarget.blur()
-                  }
+              <IdInput
+                id={zhCharacter.id}
+                onRename={(nextId) => {
+                  onChange(
+                    renameCharacterPair(collection, zhCharacter.id, nextId)
+                  )
+                  onSelect(nextId)
                 }}
               />
             </Field>

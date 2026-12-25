@@ -10,7 +10,6 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -37,6 +36,7 @@ import {
 } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
+import { IdInput } from './draft-input'
 import { EditorTablePagination } from './editor-table-pagination'
 import { DeleteSelectedButton, EmptyRow } from './entity-collection-layout'
 import {
@@ -313,7 +313,6 @@ export function QuestVisualEditor({
         </div>
         <BilingualRequirement />
         <QuestDetails
-          key={activeId}
           collection={collection}
           validationIssues={validationIssues.filter(
             (issue) => issue.questId === activeId
@@ -663,27 +662,12 @@ function QuestDetails({
   enQuest: QuestRecord
   onSelect: (id: string) => void
 }) {
-  const [idDraft, setIdDraft] = useState(zhQuest.id)
   const catalogIds = [...new Set([...itemIds, ...equipmentIds])].sort()
   const questIds = collection.zh.map((quest) => quest.id)
   const changeShared = (patch: QuestSharedPatch) =>
     onChange(updateQuestPair(collection, zhQuest.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: QuestLocalizedPatch) =>
     onChange(updateQuestPair(collection, zhQuest.id, { [locale]: patch }))
-
-  const commitId = () => {
-    try {
-      const nextId = idDraft.trim()
-      onChange(renameQuestPair(collection, zhQuest.id, nextId))
-      onSelect(nextId)
-      setIdDraft(nextId)
-    } catch (error) {
-      setIdDraft(zhQuest.id)
-      toast.error(
-        error instanceof Error ? error.message : 'Unable to rename quest.'
-      )
-    }
-  }
 
   const remove = () => {
     onChange(deleteQuestPair(collection, zhQuest.id))
@@ -712,17 +696,11 @@ function QuestDetails({
         </CardHeader>
         <CardContent className='space-y-5'>
           <Field label='ID' className='md:max-w-[50%]'>
-            <Input
-              value={idDraft}
-              className='font-mono'
-              onChange={(event) => setIdDraft(event.target.value)}
-              onBlur={commitId}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.currentTarget.blur()
-                if (event.key === 'Escape') {
-                  setIdDraft(zhQuest.id)
-                  event.currentTarget.blur()
-                }
+            <IdInput
+              id={zhQuest.id}
+              onRename={(nextId) => {
+                onChange(renameQuestPair(collection, zhQuest.id, nextId))
+                onSelect(nextId)
               }}
             />
           </Field>
@@ -886,7 +864,7 @@ function ObjectivesSection({
         ) : (
           quest.objectives.map((objective, index) => (
             <ObjectiveEditor
-              key={`${objective.id}:${index}`}
+              key={index}
               collection={collection}
               questId={quest.id}
               objective={objective}
@@ -924,7 +902,6 @@ function ObjectiveEditor({
   }
   onChange: (collection: QuestCollection) => void
 }) {
-  const [idDraft, setIdDraft] = useState(objective.id)
   const target = typeof objective.target === 'string' ? objective.target : ''
   const targetReference = referencesForObjective(objective.type, references)
   const listId = `quest-${questId}-objective-${index}-targets`
@@ -934,19 +911,6 @@ function ObjectiveEditor({
     enDescription?: string
   }) => onChange(updateObjectivePair(collection, questId, index, patches))
 
-  const commitId = () => {
-    try {
-      const nextId = idDraft.trim()
-      onChange(renameObjectivePair(collection, questId, index, nextId))
-      setIdDraft(nextId)
-    } catch (error) {
-      setIdDraft(objective.id)
-      toast.error(
-        error instanceof Error ? error.message : 'Unable to rename objective.'
-      )
-    }
-  }
-
   return (
     <div className='space-y-4 rounded-md border p-4'>
       {targetReference && (
@@ -954,11 +918,11 @@ function ObjectiveEditor({
       )}
       <div className='grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_minmax(0,1fr)_130px_auto]'>
         <Field label='Objective ID'>
-          <Input
-            value={idDraft}
-            className='font-mono'
-            onChange={(event) => setIdDraft(event.target.value)}
-            onBlur={commitId}
+          <IdInput
+            id={objective.id}
+            onRename={(nextId) =>
+              onChange(renameObjectivePair(collection, questId, index, nextId))
+            }
           />
         </Field>
         <Field label='Type'>

@@ -580,3 +580,78 @@ test('the build publishes the licenses of everything in it', async ({
     expect(text).toContain(notice)
   }
 })
+
+test('text typed right after an ID is changed goes into the chosen field', async ({
+  page,
+  backend: _,
+}) => {
+  const input = (label: string) =>
+    page
+      .getByText(label, { exact: true })
+      .first()
+      .locator('xpath=following::input[1]')
+  /** Uses the mouse and the keyboard, because only they lose what is typed without focus. */
+  const rename = async (label: string) => {
+    await input(label).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('renamed')
+  }
+  await open(page, '/worlds')
+  for (const [section, name, label] of [
+    ['metadata:areas', 'Location', 'Name'],
+    ['metadata:realms', 'Realm', 'Name'],
+    ['metadata:regions', 'Region', 'Name'],
+    ['metadata:characters', 'Character', 'Name'],
+    ['metadata:enemies', 'Enemy', 'Name'],
+    ['metadata:grimoire', 'Ability', 'Name'],
+    ['metadata:items', 'Item', 'Name'],
+    ['metadata:equipment', 'Equipment', 'Name'],
+    ['metadata:outfits', 'Outfit', 'Name'],
+    ['metadata:quests', 'Quest', 'Name'],
+    ['campaigns', 'Campaign', 'Title'],
+  ]) {
+    await page.goto(`/content?dimension=${section}`)
+    await page.getByRole('button', { name: `Add ${name}` }).click()
+    const text = page
+      .getByRole('tabpanel', { name: `${label} 中文` })
+      .getByRole('textbox')
+    await rename('ID')
+    await text.click()
+    await page.keyboard.type('typed')
+    await expect(text, section).toHaveValue('typed')
+    await expect(input('ID'), section).toHaveValue('renamed')
+
+    // A refused ID gives its reason and comes back.
+    await input('ID').fill('')
+    await input('ID').press('Enter')
+    await expect(input('ID'), section).toHaveValue('renamed')
+    // Escape gives the typed ID up.
+    await input('ID').fill('other')
+    await input('ID').press('Escape')
+    await expect(input('ID'), section).toHaveValue('renamed')
+    // Nothing was saved, so the browser asks before the next section opens.
+    page.once('dialog', (dialog) => void dialog.accept())
+  }
+
+  // The parts of an entry have IDs too.
+  await page.getByRole('button', { name: 'Add task' }).click()
+  await rename('Task ID')
+  await input('Completion flag key').click()
+  await page.keyboard.type('typed')
+  await expect(input('Completion flag key')).toHaveValue('typed')
+  await page.getByRole('button', { name: 'Add character' }).click()
+  await rename('Character ID')
+  await expect(input('Character ID')).toHaveValue('renamed')
+
+  await page.goto('/content?dimension=metadata:quests')
+  await page.getByRole('button', { name: 'Add Quest' }).click()
+  for (let added = 0; added < 2; added++)
+    await page.getByRole('button', { name: 'Add objective' }).click()
+  await rename('Objective ID')
+  await input('Target ID').click()
+  await page.keyboard.type('typed')
+  await expect(input('Target ID')).toHaveValue('typed')
+  // The next objective moves up with its own ID.
+  await page.getByRole('button', { name: 'Delete objective renamed' }).click()
+  await expect(input('Objective ID')).not.toHaveValue('renamed')
+})
