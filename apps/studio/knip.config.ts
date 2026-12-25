@@ -11,7 +11,6 @@ const config: KnipConfig = {
     'tests/fixtures/minimal-game/**',
   ],
   ignore: [
-    'src/components/ui/**',
     'src/routeTree.gen.ts',
     'worker-configuration.d.ts',
   ],
