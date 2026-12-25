@@ -23,7 +23,7 @@ Anify 新框架的起点。目前有这些部分：
 - `apps/home`：正在迁入的原版界面。目前有底部和顶部 Dock、面板外框，用 `node --run dev:home` 打开。页面和面板内容还没有迁入，玻璃和 Dock 底座是占位容器，原因见[来源清单](docs/provenance.md#许可状态)。
 - `apps/web`：竖屏工程验证页，不是产品界面；以及 `/adventure/` 下的本地冒险样例。
 - `deploy/preview`：首个预览的目标配置。验证页曾经上线，但没有通过维护者验收，旧预览已恢复，见[说明](docs/preview-release.md)。
-- `tools/progress`：离线工程进度看板，直接打开 `index.html` 即可，用法见[说明](tools/progress/README.md)。
+- `tools/progress`：小时交付看板，执行 `node tools/progress/hourly.mjs ../anify-progress.html` 后打开生成的 HTML，用法见[说明](tools/progress/README.md)。
 - `tools/e2e-overlay`：UE 悬浮调试面板，只用于开发和测试构建。本仓只带模拟演示；面板已在仓外的独立测试场景里连上真实 UE，范围见[说明](tools/e2e-overlay/README.md)。
 
 网页和样例按固定规则在本地运行，不含 AI，也不含 UE。小镇、AI 陪伴和 UE 场景都还没有接入。

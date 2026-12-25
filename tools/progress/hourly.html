@@ -1,0 +1,67 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none'">
+<title>Anify · 每小时工程进度</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f5f8;color:#172538;font:14px/1.65 system-ui,sans-serif;margin:0}main{max-width:1180px;margin:auto;padding:28px 24px}header,.line,nav,.task{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.line{justify-content:space-between}b.brand{font-size:21px;letter-spacing:-.6px}small,time,.sub{color:#576881;font-size:13px}a{color:#1554ad;text-decoration:none}a:hover{text-decoration:underline}h1{font-size:clamp(21px,2.5vw,30px);line-height:1.45;max-width:760px;margin:10px 0 16px}h2{font-size:17px;margin:0 0 12px}p{margin:6px 0}section,details{background:white;border:1px solid #dfe5ee;border-radius:16px;padding:19px;margin-bottom:14px}section.hero{margin-top:20px;background:#10243d;color:white;padding:25px;border:0}.hero a,.hero small{color:#93e9d9}.hero p{color:#dae4f4}nav{margin:16px 0}button{cursor:pointer;border:1px solid #cdd6e3;background:white;color:#344863;border-radius:24px;padding:7px 14px;font:inherit}button[aria-pressed=true]{background:#18365e;color:white;border-color:#18365e}.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:20px}.grid>*{min-width:0}.task{border-top:1px solid #eef1f6;padding:11px 0}.task>div{flex:1;min-width:100px;overflow-wrap:anywhere}.task small{display:block}i{font-style:normal;border-radius:6px;font-size:12px;background:#eff2f7;color:#455571;padding:3px 8px;white-space:nowrap}i[data-s="公开"],i[data-s="验证中"]{color:#154eac;background:#e6efff}i[data-s="本机"]{color:#6940ad;background:#f1ebff}i[data-s="等待"],i[data-s="受阻"],i[data-s="失败"]{color:#aa3030;background:#ffe8e6}i[data-s="进行中"]{color:#895006;background:#fff0d6}i[data-s="完成"],i[data-s="通过"],i[data-s="已上线"]{color:#006956;background:#d9f7eb}summary{font-weight:650;cursor:pointer;padding-bottom:6px}summary small{float:right;font-weight:400}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stats section{padding:14px 18px;margin:0}.stats strong{display:block;font-size:26px;letter-spacing:-.6px}.stats strong a{font-size:21px}code{font:13px monospace}.bar{display:flex;gap:3px;margin:9px 0 12px}.bar span{height:5px;flex:1;border-radius:4px;background:#e0e6ef}.bar .公开{background:#3474da}.bar .本机{background:#9870d9}.bar .等待,.bar .受阻{background:#db625c}.bar .进行中{background:#e1a437}.bar .完成,.bar .已上线{background:#149b7a}.hour{border-left:2px solid #dde5ef;padding:0 0 15px 16px}.hour b{display:block;margin-bottom:4px}.hour:first-child{border-color:#129f87}.hour .task{font-size:13px;line-height:1.45}.hour a{font-family:monospace}.hour .task>div{min-width:115px}footer{font-size:12px;color:#55667a;margin:12px 0}
+@media(max-width:760px){main{padding:15px 12px}.grid{display:flex;flex-direction:column-reverse;gap:0}.stats{grid-template-columns:repeat(2,1fr);gap:8px}section,details,section.hero{padding:15px}nav{gap:6px}button{padding:6px 10px}summary small{float:none;margin-left:8px}.stats section{padding:10px}.stats strong{font-size:21px}.stats strong a{font-size:18px}}
+</style>
+<main><header><b class="brand">Anify　工程进度</b><time id="stamp"></time></header>
+<section class="hero"><small>当前主线　/　Web 迁移</small><h1 id="focus"></h1><p id="next"></p></section>
+<div class="stats" id="stats"></div>
+<nav id="filters"></nav>
+<div class="grid"><div id="groups"></div><aside>
+<section><div class="line"><h2>Preview 可测范围</h2><a href="https://preview.anify.ai/">打开站点 ↗</a></div><p id="preview"></p><small>上线状态单独核验，CI 通过不会自动计为上线。</small></section>
+<section><div class="line"><h2>逐小时交付</h2><a href="https://github.com/a1exsun/anify/actions">Actions ↗</a></div><div id="hours"></div></section>
+</aside></div><footer>墨尔本时间 · 最近 100 个 dev 提交 · 本机含模拟验证 · 分组数字为公开代码项数，不代表产品验收率。附件是导出时的快照。</footer></main>
+<script>
+const data=/*SNAPSHOT*/null
+const get=id=>document.getElementById(id)
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const base='https://github.com/a1exsun/anify/'
+const badge=s=>'<i data-s="'+s+'">'+s+'</i>'
+const shaLink=s=>'<a href="'+base+'commit/'+s+'"><code>'+s.slice(0,7)+'</code></a>'
+const date=t=>new Date(t).toLocaleString('sv-SE',{timeZone:'Australia/Melbourne'}).slice(0,16)
+function draw({plan,commits,runs,at}){
+const hour=t=>Math.floor(new Date(t).getTime()/3600000)
+const now=hour(at)
+const run=c=>runs.find(r=>r.headSha===c.sha)
+const result=r=>!r?'未运行':r.status!=='completed'?'验证中':({success:'通过',failure:'失败',cancelled:'取消',timed_out:'超时'}[r.conclusion]||'未通过')
+const ci=r=>r?'<a href="'+base+'actions/runs/'+Number(r.databaseId)+'">'+badge(result(r))+'</a>':badge('未运行')
+get('stamp').textContent='更新于 '+date(at)+' · 墨尔本'
+get('focus').textContent=plan.focus
+get('next').textContent='下一步　'+plan.next
+get('preview').textContent=plan.preview
+const orca=plan.items?.length>0
+const groups=orca?plan.items.reduce((g,t)=>{(g[t[4]]??=[]).push(t);return g},{}):plan.groups
+const all=Object.values(groups).flat()
+const stats=[['本小时提交',commits.filter(c=>hour(c.at)===now).length],['公开 dev',shaLink(commits[0].sha)],['最新 CI',ci(run(commits[0]))],['迁移版已上线',all.filter(t=>t[1]==='已上线').length+' 项']]
+get('stats').innerHTML=stats.map(([k,v])=>'<section><small>'+k+'</small><strong>'+v+'</strong></section>').join('')
+function filter(key){
+for(const b of get('filters').children)b.setAttribute('aria-pressed',String(b.value===key))
+get('groups').innerHTML=Object.entries(groups).map(([name,tasks])=>{
+const shown=tasks.filter(t=>key==='全部'||t[1]===key)
+if(!shown.length)return ''
+const complete=tasks.filter(t=>t[1]===(orca?'完成':'公开')).length
+return '<details open><summary>'+esc(name)+'<small>'+(orca?'完成 ':'公开 ')+complete+' / '+tasks.length+'</small></summary><div class="bar">'+tasks.map(t=>'<span class="'+t[1]+'"></span>').join('')+'</div>'+shown.map(([label,s,p,desc,group,id])=>'<div class="task">'+badge(s)+'<div>'+(id?'<b>#'+Number(id)+'</b>　':'')+esc(label)+'<small>'+esc(s==='公开'?desc||'':p||'')+'</small></div>'+(s==='公开'?shaLink(p):'')+'</div>').join('')+'</details>'
+}).join('')||'<section>当前没有这一状态的任务。</section>'
+}
+for(const k of orca?['全部','进行中','等待','待做','完成','待答复','已取消']:['全部','公开','本机','进行中','受阻','待做','已上线']){
+if(k!=='全部'&&!all.some(t=>t[1]===k))continue;const b=document.createElement('button');b.value=k;b.textContent=k+' '+all.filter(t=>k==='全部'||t[1]===k).length;b.onclick=()=>filter(k);get('filters').append(b)}
+filter('全部')
+if(orca){
+ document.querySelector('footer').textContent='墨尔本时间 · Orca 任务按状态同步，完成数不代表上线数。提交和 CI 从 GitHub 读取，附件为导出快照。'
+ get('stats').lastElementChild.innerHTML='<small>Orca 完成 / 总项</small><strong>'+all.filter(t=>t[1]==='完成').length+' / '+all.length+'</strong>'
+}
+const names={'9f2e724':'框架、独立样例和 CI','2474208':'下载已验证的试玩包','61e48c4':'自动检查独立冒险','8a7ec0b':'键盘调光逐步验证','84f3753':'浏览器测试场景隔离','0e4628f':'修正来源检查路径识别','fe654ae':'原版游戏入口校验','2cc3610':'游戏会话通信','8916c27':'原版 Dock 与面板外框','826ab9c':'冒险请求重试和去重'}
+for(let h=now;h>now-6;h--){
+const list=commits.filter(c=>hour(c.at)===h)
+const key=date(h*3600000).slice(0,13)
+const note=plan.hours?.[key]
+get('hours').insertAdjacentHTML('beforeend','<div class="hour"><b>'+key.slice(5)+':00 · '+list.length+' 次提交</b>'+(note?'<p>'+esc(note)+'</p>':'')+list.map(c=>'<div class="task"><div>'+esc(names[c.sha.slice(0,7)]||c.title)+'<small>'+date(c.at).slice(-5)+'　'+shaLink(c.sha)+'</small></div>'+ci(run(c))+'</div>').join('')+(!list.length&&!note?'<small>暂无公开提交或交付记录</small>':'')+'</div>')
+}}
+if(data){
+ draw(data)
+ const warn=()=>{if(Date.now()-Date.parse(data.at)>3600000)get('stamp').textContent='快照已超过一小时 · '+date(data.at)+' 墨尔本'}
+ warn();setInterval(warn,60000)
+}else get('focus').textContent='请先使用 hourly.mjs 生成进度快照'
+</script></html>
