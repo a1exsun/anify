@@ -9,20 +9,10 @@
     "node": "24.14.1"
   },
   "scripts": {
-    "dev": "vite samples/verification-page",
-    "dev:home": "vite apps/home",
     "check": "tsc",
-    "test": "node --test 'scripts/*.test.ts' '{apps,packages,samples}/*/src/*.test.ts' 'samples/*/*.test.ts' 'tools/progress/*.test.mjs' && node --conditions=anify-e2e --test 'tools/e2e-overlay/test/*.test.mjs'",
-    "build": "vite build samples/verification-page && vite build apps/home && node scripts/hygiene.ts && node --run isolation",
-    "isolation": "node tools/e2e-overlay/scripts/check-package.mjs samples/verification-page/dist samples/verification-page/src/e2e-models.ts",
-    "preview": "vite preview samples/verification-page",
-    "preview:home": "vite preview apps/home",
-    "e2e": "node --run build && playwright test",
-    "progress": "node tools/progress/cli.mjs check && node tools/progress/verify-browser.mjs",
-    "overlay": "node tools/e2e-overlay/test/browser.mjs",
-    "release:check": "node scripts/release.ts check",
-    "drill": "node scripts/drill.ts",
-    "verify": "node --run check && node --run test && node --run progress && node --run overlay && node --run e2e && node --run drill"
+    "test": "node --test 'scripts/*.test.ts' 'packages/*/src/*.test.ts' 'samples/*/*.test.ts' && node --conditions=anify-e2e --test 'tools/e2e-overlay/test/*.test.mjs'",
+    "hygiene": "node scripts/hygiene.ts",
+    "overlay": "node tools/e2e-overlay/test/browser.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
@@ -30,7 +20,6 @@
     "@playwright/test": "1.64.1",
     "@types/node": "24.19.5",
     "typescript": "7.1.2",
-    "vite": "8.4.5",
-    "wrangler": "4.173.1"
+    "vite": "8.4.5"
   }
 }

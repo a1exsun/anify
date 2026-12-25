@@ -52,7 +52,7 @@ node --conditions=anify-e2e --test test/*.test.mjs
 node test/browser.mjs [仓外截图目录]
 ```
 
-`build.test.mjs` 用 Vite 真实构建一个接入了面板的页面：普通构建必须干净，也不含测试模型的名称和文字；带 `anify-e2e` 条件的构建、残留文件和写在页面里的名单必须被产物检查拒绝。根目录的 `node --run verify` 会运行以上全部测试，`node --run build` 会检查网页产物，名单取自 `samples/verification-page/src/e2e-models.ts`。
+`build.test.mjs` 用 Vite 真实构建一个接入了面板的页面：普通构建必须干净，也不含测试模型的名称和文字；带 `anify-e2e` 条件的构建、残留文件和写在页面里的名单必须被产物检查拒绝。根目录的 `node --run test` 会运行单元测试，`node --run overlay` 运行浏览器测试。
 
 浏览器测试使用本机 Chrome 和 Playwright 的 WebKit，覆盖手机竖屏、横屏和桌面，任何非本机请求都会失败。截图不入库，需要时传入仓外目录生成。
 

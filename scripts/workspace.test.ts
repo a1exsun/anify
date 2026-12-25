@@ -17,13 +17,9 @@ test('the running Node is the pinned one', () => {
 })
 
 test('dependencies are exact and resolve inside this repository, not a parent folder', () => {
-  const home = JSON.parse(read('apps/home/package.json')) as Record<'dependencies' | 'devDependencies', Record<string, string>>
-  for (const [folder, name, version] of [
-    ...Object.entries(manifest.devDependencies).map((entry) => ['', ...entry] as const),
-    ...Object.entries({ ...home.dependencies, ...home.devDependencies }).map((entry) => ['apps/home/', ...entry] as const),
-  ]) {
+  for (const [name, version] of Object.entries(manifest.devDependencies)) {
     assert.match(version, /^\d+\.\d+\.\d+$/, name)
-    const path = realpathSync(`${root}/${folder}node_modules/${name}/package.json`)
+    const path = realpathSync(`${root}/node_modules/${name}/package.json`)
     assert.ok(path.startsWith(`${root}/node_modules/.pnpm/`), name)
     assert.equal((JSON.parse(readFileSync(path, 'utf8')) as { version: string }).version, version, name)
   }
@@ -40,7 +36,7 @@ test('the license is the official MITNC-1.0 text with only the copyright line ch
   const official = read('LICENSE').replace('Copyright (c) 2026 Anify contributors\n', 'Copyright (c) 2026 The Shop\n')
   const blob = createHash('sha1').update(`blob ${Buffer.byteLength(official)}\0${official}`).digest('hex')
   assert.equal(blob, '52c7eee9b8e8f71d992f3824ba33809580a2261d')
-  for (const path of ['package.json', 'apps/home/package.json', 'samples/verification-page/package.json', 'packages/core/package.json', 'samples/starter/package.json', 'tools/e2e-overlay/package.json']) assert.equal(JSON.parse(read(path)).license, 'SEE LICENSE IN LICENSE')
+  for (const path of ['package.json', 'packages/core/package.json', 'samples/starter/package.json', 'tools/e2e-overlay/package.json']) assert.equal(JSON.parse(read(path)).license, 'SEE LICENSE IN LICENSE')
 })
 
 test('the rules package stays pure and knows no sample or app', () => {
