@@ -60,7 +60,7 @@ open "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor.app" --args "$PWD/AnifyUE.uproje
 node --run check && node --run test
 ```
 
-UE 的编译和 42 个自动化测试只在本机运行，GitHub 的公共机器装不下引擎。改了 `Source`、`Config` 或 `Content` 就要跑：
+UE 的编译和自动化测试只在本机运行，GitHub 的公共机器装不下引擎。改了 `Source`、`Config` 或 `Content` 就要跑：
 
 ```bash
 "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/AnifyUE.uproject" /Game/Solace/Lvl_Solace -game -nullrhi \

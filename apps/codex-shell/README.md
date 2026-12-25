@@ -87,6 +87,7 @@ container requests keep them awake, and the idle timer restarts after the last r
 overrides are capped at 840 seconds to stay below the Queue consumer's 15-minute limit.
 
 The Engine URL is fixed in `wrangler.jsonc`. To use a local Engine, set `ANIFY_ENGINE_MCP_URL` in `.env`.
+`node --run cf-typegen` also reads `.env` and stops when the file does not exist.
 
 Useful verification commands:
 

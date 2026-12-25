@@ -53,7 +53,7 @@ node --run hygiene && node --run check && node --run test
 (cd apps/studio && node --run test:e2e)  # Studio 的浏览器测试
 ```
 
-提交信息用英文 Conventional Commits。推送到 `preview` 分支会由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)、[deploy-studio.yml](.github/workflows/deploy-studio.yml) 和 [deploy-ue.yml](.github/workflows/deploy-ue.yml) 发布预览。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布。
+提交信息用英文 Conventional Commits。推送到 `preview` 分支会由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)、[deploy-studio.yml](.github/workflows/deploy-studio.yml) 和 [deploy-ue.yml](.github/workflows/deploy-ue.yml) 发布预览，发布完成后 [acceptance.yml](.github/workflows/acceptance.yml) 用验收账号在预览上走一遍。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布。
 
 ## 许可
 
