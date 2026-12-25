@@ -25,7 +25,7 @@ const TEXT_SIZES = {
 } as const;
 
 export function ItemIcon({ icon, size = 'md', className }: ItemIconProps) {
-  const isUrl = icon.startsWith('http');
+  const isUrl = icon.startsWith('http') || icon.startsWith('/');
 
   return (
     <div className={cn(

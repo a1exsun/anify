@@ -99,6 +99,16 @@ test('background music downloads nothing until the player starts it and never re
   expect(downloads[0]).toMatch(/^\/r2\/web\/v1\/music\/explore-0[1-4]\.mp3$/u);
 });
 
+test('an item picture from the storage of Anify is drawn as a picture, not as its address', async ({ page }) => {
+  const icon = '/r2/web/v1/worlds/sword.png';
+  const save = createTownSave();
+  save.inventory = [{ ...save.inventory[0]!, icon }];
+  await installGameApiMock(page, { initialSave: save });
+  await page.goto('/me?cat=inventory&tab=equipment');
+  await expect(page.locator(`img[src="${icon}"]`)).toHaveCount(1);
+  await expect(page.getByText(icon)).toHaveCount(0);
+});
+
 test('admin save remains accessible during an active adventure', async ({ page }) => {
   await installGameApiMock(page);
   await page.goto('/admin/save');
