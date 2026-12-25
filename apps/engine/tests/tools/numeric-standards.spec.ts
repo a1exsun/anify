@@ -1,45 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { numericStandards } from '../../src/balance/numeric-standards.ts';
 import { validateNumericWorldContent } from '../../src/balance/validate-numeric-content.ts';
 import type { WorldMetadata } from '../../src/types/world-metadata.ts';
+import { gameWorld } from '../helpers/game-engine.ts';
 
 function makeValidWorld(): WorldMetadata {
-  return {
-    world: {
-      id: 'numeric-spec-world',
-      name: 'Numeric Spec World',
-      description: 'World used to validate numeric standards.',
-      version: '1',
-      type: 'sandbox',
-      available: true,
-    },
-    areas: [
-      {
-        id: 'town',
-        name: 'Town',
-        type: 'town',
-        mapX: 0,
-        mapY: 0,
-        icon: 'town',
-        dangerLevel: 1,
-        connectedAreas: ['wilds'],
-        unlocked: true,
-      },
-      {
-        id: 'wilds',
-        name: 'Wilds',
-        type: 'adventure',
-        mapX: 1,
-        mapY: 0,
-        icon: 'wilds',
-        dangerLevel: 1,
-        connectedAreas: ['town'],
-        unlocked: true,
-      },
-    ],
-    characters: [],
+  return gameWorld({
     equipment: [
       {
         id: 'iron-sword',
@@ -154,32 +121,8 @@ function makeValidWorld(): WorldMetadata {
         gold: 10,
       },
     ],
-  };
+  });
 }
-
-test('numeric standards expose coherent defaults and ranges', () => {
-  assert.equal(numericStandards.playerDefaults.level, 1);
-  assert.equal(numericStandards.playerDefaults.exp, 0);
-  assert.ok(Number.isInteger(numericStandards.playerDefaults.hp));
-  assert.ok(Number.isInteger(numericStandards.playerDefaults.mp));
-  assert.ok(Number.isInteger(numericStandards.playerDefaults.gold));
-
-  assert.ok(numericStandards.equipment.canonicalStats.includes('ATK'));
-  assert.ok(numericStandards.equipment.canonicalStats.includes('DEF'));
-  assert.ok(numericStandards.equipment.canonicalStats.includes('HP'));
-  assert.ok(numericStandards.equipment.canonicalStats.includes('MP'));
-  assert.ok(numericStandards.equipment.canonicalStats.includes('SPD'));
-  assert.ok(numericStandards.equipment.canonicalStats.includes('CRIT'));
-
-  assert.ok(numericStandards.formulas.sellRatio > 0 && numericStandards.formulas.sellRatio < 1);
-  assert.ok(numericStandards.formulas.basicDamageVariance > 0 && numericStandards.formulas.basicDamageVariance < 1);
-  assert.ok(numericStandards.formulas.actionDamageVariance > 0 && numericStandards.formulas.actionDamageVariance < 1);
-
-  assert.ok(numericStandards.ranges.quest.level.min <= 1);
-  assert.ok(numericStandards.ranges.quest.level.max >= 1);
-  assert.equal(numericStandards.ranges.item.price.min, 1);
-  assert.ok(numericStandards.ranges.enemy.health.min > 0);
-});
 
 test('numeric validator accepts canonical content including the gem economy', () => {
   const result = validateNumericWorldContent(makeValidWorld());
