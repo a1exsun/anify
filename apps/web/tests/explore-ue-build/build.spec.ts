@@ -109,6 +109,8 @@ test.describe('393x852', () => {
     await useBuild(page, 'new');
     await page.goto('/login');
     await signIn(page);
+    // Signing in ends with a page load of its own, which would interrupt the next one.
+    await page.waitForFunction(() => crossOriginIsolated);
     await page.goto('/explore');
     await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
     await page.getByTestId(`explore-point-${GAME}`).click();
