@@ -8,7 +8,8 @@ const nowhere = 'http://127.0.0.1:9';
 
 export default defineConfig({
   testDir: './e2e',
-  timeout: 45_000,
+  // Only a guard against a hang: the longest flows take 45 s on a CI machine. Every single expectation has its own limit below.
+  timeout: 120_000,
   expect: {
     timeout: 10_000,
   },

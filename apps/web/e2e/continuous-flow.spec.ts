@@ -4,7 +4,6 @@ import { createAdventureSession, createBaseSave } from './fixtures/save';
 
 for (const language of ['zh', 'en'] as const) {
   test(`${language} creation, equipment, intro, combat and return survive reload`, async ({ page }) => {
-    test.setTimeout(60000);
     page.setDefaultTimeout(10000);
     // The first page of a fresh development server compiles the whole app.
     page.setDefaultNavigationTimeout(30000);
@@ -53,7 +52,8 @@ for (const language of ['zh', 'en'] as const) {
     await page.getByRole('textbox').fill('start_battle');
     await page.getByRole('textbox').press('Enter');
     await expect(page.getByTestId('battle-page')).toBeVisible();
-    await page.getByTestId('battle-action-attack').click();
+    // The browser draws the 3D scene without a graphics card, and its first frame can hold the page for seconds.
+    await page.getByTestId('battle-action-attack').click({ timeout: 30000 });
     await expect(page.getByTestId('adventure-page')).toBeVisible();
     await page.getByTestId('game-top-nav-root').locator('svg.lucide-backpack').click();
     await page.getByTestId('inventory-panel-subtab-consumable').click();

@@ -399,7 +399,6 @@ for (const [kind, talkMs, reload] of [
   ['image', 0, false], ['image', 0, true], ['video', 0, false], ['video', 0, true], ['image', 6000, false], ['video', 6000, true],
 ] as const) {
   test(`a long ${kind} render appears by itself when its conversation ends ${talkMs ? 'six seconds' : 'right'} after the task was made${reload ? ', with a reload in between' : ''}`, async ({ page }) => {
-    test.setTimeout(90_000);
     await engine.holdRenders(true);
     let makeTask!: () => void;
     backend.mediaGate = new Promise<void>((resolve) => { makeTask = resolve; });
