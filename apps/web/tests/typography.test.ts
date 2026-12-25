@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
+// The browser tests measure only the pages they open. This rule also covers the states that they do not reach.
 test('application styles never opt into a font size below the base type scale', () => {
   const root = new URL('../src/', import.meta.url);
   const violations: string[] = [];

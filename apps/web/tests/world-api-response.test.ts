@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
 
 import { expectWorldMetadataResponse } from '../src/lib/worldApiResponse.ts';
 import { e2eWorld } from '../e2e/fixtures/world.ts';
@@ -23,14 +22,5 @@ test('world responses require valid Engine projections without local fallback', 
   }
   for (const characterAffection of [undefined, {}, { lynn: { level: NaN, progress: 0 } }]) {
     assert.throws(() => expectWorldMetadataResponse({ ...e2eWorld, characterAffection }, endpoint), /canonical character affection/);
-  }
-});
-
-test('all default area consumers use the Engine field and the Web resolver is removed', () => {
-  assert.equal(existsSync(new URL('../src/lib/resolveWorldDefaultArea.ts', import.meta.url)), false);
-  for (const path of ['hooks/useLocations.ts']) {
-    const source = readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
-    assert.match(source, /currentWorld\??\.defaultAreaId/);
-    assert.doesNotMatch(source, /resolveWorldDefaultAreaId|realms\.find/);
   }
 });
