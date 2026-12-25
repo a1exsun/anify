@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type Page, type Request } from '@playwright/test'
 import { createEmptyWorldSource } from '../worker/content-contract.ts'
 
 const email = 'owner@example.test'
@@ -20,6 +20,8 @@ class Backend {
     },
   ]
   writes: string[] = []
+  acceptSaves = false
+  saved: unknown
 
   async install(page: Page, origin: string) {
     await page.route(
@@ -54,16 +56,17 @@ class Backend {
           return reply({ users: [user] })
         }
         if (url.port !== '9') return route.abort()
-        return this.api(request.method(), url.pathname, reply)
+        return this.api(request, url.pathname, reply)
       }
     )
   }
 
   private api(
-    method: string,
+    request: Request,
     path: string,
     reply: (json: unknown, status?: number) => Promise<void>
   ) {
+    const method = request.method()
     const name = path.split('/')[3]
     if (method === 'GET') {
       if (path === '/api/session')
@@ -95,15 +98,21 @@ class Backend {
         return reply({
           baseRevision: this.revision,
           publishedRevision: null,
-          source,
+          source: this.saved ?? source,
         })
       }
       return reply({ error: 'Not found' }, 404)
     }
     this.writes.push(`${method} ${path}`)
-    // Every save arrives after someone else's.
     if (method === 'PUT') {
+      const { baseRevision, source } = request.postDataJSON()
+      const accepted = this.acceptSaves && baseRevision === this.revision
       this.revision++
+      if (accepted) {
+        this.saved = source
+        return reply({ revision: this.revision })
+      }
+      // Someone else saved first.
       return reply({ error: 'World changed since it was loaded' }, 409)
     }
     return reply({})
@@ -302,4 +311,44 @@ test('a new quest lists the required fields apart from the suggestions', async (
     .filter({ hasText: 'not needed to save' })
   await expect(suggestions).toContainText('This quest has no objectives yet.')
   await expect(suggestions).not.toContainText('Enter the')
+})
+
+test('saving keeps the open entry, and the next save builds on it', async ({
+  page,
+  backend,
+}) => {
+  backend.acceptSaves = true
+  await open(page, '/content?dimension=metadata:realms')
+  await page.getByRole('button', { name: 'Add Realm' }).click()
+  for (const field of ['Name', 'Description']) {
+    await page
+      .getByRole('tabpanel', { name: `${field} 中文` })
+      .getByRole('textbox')
+      .fill('zh')
+    await page
+      .getByRole('tablist', { name: `${field} language` })
+      .getByRole('tab', { name: 'EN' })
+      .click()
+    await page
+      .getByRole('tabpanel', { name: `${field} English` })
+      .getByRole('textbox')
+      .fill('en')
+  }
+  const name = page
+    .getByRole('tabpanel', { name: 'Name English' })
+    .getByRole('textbox')
+  const save = page.getByRole('button', { name: 'Save draft' })
+  for (const [text, revision] of [
+    ['First', 2],
+    ['Second', 3],
+  ] as const) {
+    await name.fill(text)
+    await save.click()
+    await expect.poll(() => backend.revision).toBe(revision)
+    await expect(save).toBeDisabled()
+    await expect(name).toHaveValue(text)
+    await expect(name).toBeEnabled()
+  }
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Second' })).toBeVisible()
 })

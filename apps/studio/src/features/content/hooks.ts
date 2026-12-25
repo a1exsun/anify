@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { StudioApiError } from '@/api/studio-api'
 import { worldsKeys } from '@/features/worlds/hooks/use-worlds'
 import { contentApi } from './api'
-import type { WorldSourceSnapshot } from './types'
+import type { WorldSourceResponse, WorldSourceSnapshot } from './types'
 
 export const isRevisionConflict = (error: unknown) =>
   error instanceof StudioApiError && error.status === 409
@@ -31,7 +31,14 @@ export function useSaveWorldSourceMutation(worldId: string) {
       baseRevision: number
       source: WorldSourceSnapshot
     }) => contentApi.saveSource(worldId, baseRevision, source),
-    onSuccess: () => {
+    onSuccess: async ({ revision }, { source }) => {
+      const queryKey = contentKeys.source(worldId)
+      // A read that started before the save would bring the old revision back.
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData<WorldSourceResponse>(
+        queryKey,
+        (current) => current && { ...current, baseRevision: revision, source }
+      )
       queryClient.invalidateQueries({ queryKey: worldsKeys.all })
       toast.success('Draft saved to Studio D1')
     },

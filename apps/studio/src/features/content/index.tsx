@@ -224,8 +224,13 @@ function DimensionContent({ dimension }: { dimension: Dimension }) {
   const latest = sourceQuery.data
   const [dirty, setDirty] = useState(false)
   const [edited, setEdited] = useState(latest)
+  // Another revision than the one on screen starts the editor again.
+  const [loads, setLoads] = useState(0)
   // Unsaved edits belong to the revision they started from, so newer data waits until they are saved or given up.
-  if (!dirty && edited !== latest) setEdited(latest)
+  if (!dirty && edited !== latest) {
+    setEdited(latest)
+    if (edited?.baseRevision !== latest?.baseRevision) setLoads(loads + 1)
+  }
   const response = dirty ? edited : latest
   const worldId = response?.source.worldId
   const switchedWorld = dirty && worldId !== activeWorldId
@@ -246,13 +251,17 @@ function DimensionContent({ dimension }: { dimension: Dimension }) {
       )}
       {response && (
         <DimensionWorkspace
-          key={`${worldId}:${response.baseRevision}:${response.publishedRevision}`}
+          key={`${worldId}:${loads}`}
           activeWorld={worlds.find((world) => world.id === worldId)}
           dimension={dimension}
           response={response}
           refetch={sourceQuery.refetch}
           dirty={dirty}
           setDirty={setDirty}
+          onSaved={(revision) => {
+            setEdited({ ...response, baseRevision: revision })
+            setDirty(false)
+          }}
           outdated={outdated}
         />
       )}
@@ -279,6 +288,7 @@ function DimensionWorkspace({
   refetch,
   dirty,
   setDirty,
+  onSaved,
   outdated,
 }: {
   activeWorld: World | undefined
@@ -287,6 +297,7 @@ function DimensionWorkspace({
   refetch: () => Promise<unknown>
   dirty: boolean
   setDirty: (dirty: boolean) => void
+  onSaved: (revision: number) => void
   outdated: boolean
 }) {
   const [zhText, setZhText] = useState(() =>
@@ -462,12 +473,11 @@ function DimensionWorkspace({
       const nextSource = structuredClone(response.source)
       dimension.write(nextSource, 'zh', zhValue)
       dimension.write(nextSource, 'en', enValue)
-      await saveMutation.mutateAsync({
+      const { revision } = await saveMutation.mutateAsync({
         baseRevision: response.baseRevision,
         source: nextSource,
       })
-      setDirty(false)
-      await refetch()
+      onSaved(revision)
     } catch (error) {
       if (error instanceof SyntaxError) {
         toast.error(`Invalid JSON: ${error.message}`)
@@ -712,7 +722,10 @@ function DimensionWorkspace({
         </div>
       )}
 
-      <div className='grid min-h-0 flex-1 gap-4'>
+      <fieldset
+        disabled={saveMutation.isPending}
+        className='grid min-h-0 min-w-0 flex-1 gap-4'
+      >
         {hasVisualEditor && editorMode === 'visual' ? (
           isWorldDimension && parsedWorld?.pair ? (
             <WorldVisualEditor
@@ -876,7 +889,7 @@ function DimensionWorkspace({
             </div>
           </div>
         )}
-      </div>
+      </fieldset>
     </>
   )
 }
