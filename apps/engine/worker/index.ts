@@ -1774,12 +1774,12 @@ function optionalItemGrants(
     if (quantity < 1) {
       throw new Error(`${name}[${index}].quantity must be a positive integer.`);
     }
-    // Web draws http(s) icons as images and anything else as text, so a bare filename would show as text.
+    // Web draws http(s) and /r2/ icons as images and anything else as text, so a bare filename would show as text.
     if (item.icon !== undefined && !(
-      /^https?:\/\/\S+$/u.test(String(item.icon))
+      /^(?:https?:\/\/|\/r2\/(?!\S*\.\.))\S+$/u.test(String(item.icon))
       || (/\p{Extended_Pictographic}/u.test(String(item.icon)) && [...new Intl.Segmenter().segment(String(item.icon))].length === 1)
     )) {
-      throw new Error(`${name}[${index}].icon must be an http(s) URL or a single emoji; omit it when unknown.`);
+      throw new Error(`${name}[${index}].icon must be an http(s) URL, a /r2/ path or a single emoji; omit it when unknown.`);
     }
     return {
       itemId: requiredString(item.itemId, `${name}[${index}].itemId`),

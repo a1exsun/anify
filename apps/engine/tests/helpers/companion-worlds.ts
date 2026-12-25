@@ -22,7 +22,7 @@ export function companionWorld(id: string, options: { campaignZero?: boolean } =
     }],
     starterKit: { enabled: true, grants: [{ itemId: 'potion', quantity: 5 }] },
     equipment: [],
-    items: [{ id: 'potion', name: 'Potion', description: 'Restores health.', type: 'consumable', rarity: 'common', icon: 'potion', stackable: true, maxStack: 99, price: 1 }],
+    items: [{ id: 'potion', name: 'Potion', description: 'Restores health.', type: 'consumable', rarity: 'common', icon: '/r2/web/v1/worlds/potion.png', stackable: true, maxStack: 99, price: 1 }],
     quests: [],
     enemies: [],
     grimoire: [],

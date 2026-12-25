@@ -2593,20 +2593,21 @@ test('every Campaign 0 player turn must commit an Anify feature', async () => {
     assert.deepEqual(await readUserState(env.USER_STATE, 'e2e-user'), before);
   }
   const decree = { itemId: 'original-oracle-decree-copy', quantity: 1, name: 'Original Oracle Decree Copy' };
-  const filenameIcon = await callToolAllowError(env, 'anify_apply_gm_resolution', {
-    operation_id,
-    resolution: { ...plain, items: [{ ...decree, icon: 'decree.png' }] },
-  });
-  assert.match(filenameIcon.error.message, /icon must be an http\(s\) URL or a single emoji/);
+  for (const icon of ['decree.png', '/decree.png', '/r2/', '/r2/web/a decree.png', '/r2/web/../decree.png']) {
+    const refused = await callToolAllowError(env, 'anify_apply_gm_resolution', { operation_id, resolution: { ...plain, items: [{ ...decree, icon }] } });
+    assert.match(refused.error.message, /icon must be an http\(s\) URL, a \/r2\/ path or a single emoji/, icon);
+  }
   assert.deepEqual(await readUserState(env.USER_STATE, 'e2e-user'), before);
   const committed = await callTool(env, 'anify_apply_gm_resolution', {
     operation_id,
-    resolution: { ...plain, items: [{ ...decree, icon: '📜' }] },
+    resolution: { ...plain, items: [{ ...decree, icon: '📜' }, { ...decree, itemId: 'sealed-copy', icon: '/r2/web/v1/worlds/印章.png' }] },
   });
   const save = committed.result.structuredContent.save;
   assert.equal(save.turn_log.length, 2);
   assert.equal(save.game.adventure.turnCount, 2);
-  assert.ok(save.game.inventory.some((entry: { itemId: string }) => entry.itemId === 'original-oracle-decree-copy'));
+  const icons = Object.fromEntries(save.game.inventory.map((entry: { itemId: string; icon?: string }) => [entry.itemId, entry.icon]));
+  assert.equal(icons['original-oracle-decree-copy'], '📜');
+  assert.equal(icons['sealed-copy'], '/r2/web/v1/worlds/印章.png');
 
   for (const feature of [
     { gold: 120 },
