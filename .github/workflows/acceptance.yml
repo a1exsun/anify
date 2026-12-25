@@ -30,6 +30,9 @@ jobs:
           package-manager-cache: false
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter @anify/web
 
+      # The runner has no Chinese font, so a screenshot would show boxes instead of text.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk
+
       - name: Wait for the deployments of this commit
         env:
           GH_TOKEN: ${{ github.token }}
