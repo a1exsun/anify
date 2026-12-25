@@ -537,11 +537,6 @@ function BattlePage() {
 
   const targetHint = needsEnemyTarget ? t('battle.targetHint.enemy') : null;
 
-  useEffect(() => {
-    if (!isE2EMode() || !enemy || focusedPortraitId) return;
-    setFocusedPortraitId(enemy.id);
-  }, [enemy, focusedPortraitId]);
-
   const portraits = useMemo<BattlePortrait[]>(() => {
     const entries: BattlePortrait[] = [];
 
@@ -1032,10 +1027,11 @@ function BattlePage() {
 
       {targetHint && (
         <div
-          className="pointer-events-none fixed right-4 top-4 z-[201]"
-          style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9), 0 0 12px rgba(0,0,0,0.6)' }}
+          // Just below the dock (58px high), and above the lists that open from it.
+          className="pointer-events-none fixed inset-x-0 top-[calc(var(--mobile-dock-top)+58px+0.25rem)] z-[231] flex justify-center px-4"
+          data-testid="battle-target-hint"
         >
-          <span className="text-base font-medium text-cyan-200">{targetHint}</span>
+          <span className="rounded-full bg-black/55 px-3 text-base font-medium leading-5 text-cyan-200">{targetHint}</span>
         </div>
       )}
 

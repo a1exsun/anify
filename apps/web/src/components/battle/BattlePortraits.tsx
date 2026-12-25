@@ -545,6 +545,7 @@ function ImagePortrait({ allyPortraits, groundY, onSelect, portrait }: SinglePor
         >
           <div
             className="text-base"
+            data-testid="battle-enemy-status"
             style={{
               width: statusDisplayMode === "full" ? "160px" : "112px",
               padding: "2px 4px",

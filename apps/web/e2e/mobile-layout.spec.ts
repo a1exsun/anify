@@ -5,6 +5,7 @@ import {
   expectNoHorizontalOverflow,
   expectNoLocatorOverlap,
 } from './mobile-layout-assertions';
+import { clickEnemy } from './fixtures/battle';
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { createBaseSave, createBattleSave } from './fixtures/save';
 
@@ -198,6 +199,29 @@ test.describe('mobile layout launch checks', () => {
       await page.setViewportSize({ width, height: 640 });
       await expectNoLocatorOverlap(page.getByTestId('battle-chat-input').getByRole('textbox'), musicButton, `battle input at ${width}px`);
     }
+  });
+
+  test('an attack without a target asks for one in full view, and choosing the enemy attacks', async ({ page }) => {
+    await installGameApiMock(page, { initialSave: createBattleSave() });
+    const attacks: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/api/v1/player/action') && request.postData()?.includes('battle.attack')) attacks.push(request.postData()!);
+    });
+    await page.goto('/battle');
+    const status = page.getByTestId('battle-enemy-status');
+    await expect(status).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('battle-action-attack').click();
+
+    const hint = page.getByTestId('battle-target-hint').locator('span');
+    await expectLocatorInViewport(hint, 'target hint');
+    await expectNoLocatorOverlap(hint, page.getByTestId('battle-top-nav-root').locator(':scope > div'), 'target hint and top dock');
+    await expectNoLocatorOverlap(hint, status, 'target hint and enemy status');
+    await expectNoLocatorOverlap(hint, page.getByTestId('battle-action-grid'), 'target hint and actions');
+    expect(attacks).toEqual([]);
+
+    await clickEnemy(page);
+    await expect(hint).toHaveCount(0);
+    await expect.poll(() => attacks.length).toBe(1);
   });
 
   test('adventure and battle bottom bars remain visible after input focus', async ({ page }) => {

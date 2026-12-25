@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { clickEnemy } from './fixtures/battle';
 import { createRemoteRecord, installGameApiMock } from './fixtures/gameApiMock';
 import { createBaseSave, createBattleSave } from './fixtures/save';
 import type { Refusal } from '@/types/engine';
@@ -72,6 +73,7 @@ test('a rejected battle command tells the player why', async ({ page }) => {
   await page.goto('/battle');
   // The browser draws the 3D scene without a graphics card, and its first frame can hold the page for seconds.
   await page.getByTestId('battle-action-attack').click({ timeout: 30000 });
+  await clickEnemy(page);
   await expect(page.getByText('This target can no longer be attacked. Choose another one.')).toBeVisible();
   await expect(page.getByTestId('battle-action-attack')).toBeEnabled();
 });

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { clickEnemy } from './fixtures/battle';
 import { installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
 import { createBaseSave, createBattleSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
@@ -253,6 +254,7 @@ test('an Engine-committed battle wins and returns to the active adventure', asyn
 
   // The browser draws the 3D scene without a graphics card, and its first frame can hold the page for seconds.
   await page.getByTestId('battle-action-attack').click({ timeout: 30000 });
+  await clickEnemy(page);
   await expect(page).toHaveURL(/\/adventure/);
   await expect(page.getByTestId('adventure-page')).toBeVisible();
 });
