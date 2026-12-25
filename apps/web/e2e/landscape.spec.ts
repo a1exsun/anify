@@ -43,21 +43,23 @@ test('the notch of a phone on its side does not cover the music button of the ap
   await expectNoLocatorOverlap(music, page.getByTestId('game-top-nav-root').locator(':scope > div'), 'music button and top dock');
 });
 
-for (const size of [landscape, { width: 844, height: 390 }, { width: 812, height: 375 }]) {
-  test(`the request for a target hides neither the enemy nor a button at ${size.width}x${size.height}`, async ({ page }) => {
+test('the request for a target hides neither the enemy nor a button on phones of three sizes', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBattleSave() });
+  await page.goto('/battle');
+  await page.evaluate(() => document.documentElement.style.setProperty('--mobile-safe-bottom', '20px'));
+  const status = page.getByTestId('battle-enemy-status');
+  const hint = page.getByTestId('battle-target-hint').locator('span');
+  await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
+  await page.getByTestId('battle-action-attack').tap();
+  for (const size of [landscape, { width: 844, height: 390 }, { width: 812, height: 375 }]) {
     await page.setViewportSize(size);
-    await installGameApiMock(page, { initialSave: createBattleSave() });
-    await page.goto('/battle');
-    await page.evaluate(() => document.documentElement.style.setProperty('--mobile-safe-bottom', '20px'));
-    const status = page.getByTestId('battle-enemy-status');
-    await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
-    await page.getByTestId('battle-action-attack').tap();
-    const hint = page.getByTestId('battle-target-hint').locator('span');
-    await expectNoLocatorOverlap(hint, status, 'hint and enemy');
-    await expectNoLocatorOverlap(hint, page.getByTestId('battle-top-nav-root').locator(':scope > div'), 'hint and top dock');
-    await expectNoLocatorOverlap(hint, page.getByTestId('battle-action-grid'), 'hint and actions');
-  });
-}
+    // The scene moves the status with its next frame.
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await expectNoLocatorOverlap(hint, status, `hint and enemy at ${size.width}px`);
+    await expectNoLocatorOverlap(hint, page.getByTestId('battle-top-nav-root').locator(':scope > div'), `hint and top dock at ${size.width}px`);
+    await expectNoLocatorOverlap(hint, page.getByTestId('battle-action-grid'), `hint and actions at ${size.width}px`);
+  }
+});
 
 test('the page fills the screen again after the phone was turned', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
