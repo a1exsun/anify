@@ -6,10 +6,7 @@ import { motion, AnimatePresence } from "motion/react";
 
 import { useAppI18n } from "@/i18n/useAppI18n";
 
-// Only isolated builds need the Web proxy. The main site has no /gallery/* Worker route.
-const DRAGON_VIDEO = import.meta.env.VITE_UE_SCENE_URL?.trim()
-  ? "/gallery/dragon-flight.mp4"
-  : "https://pub-83f9b19206024371b0203adc3cf3c13b.r2.dev/Wan22_I2V_1776567741_00001.mp4";
+const DRAGON_VIDEO = "/r2/web/v1/gallery/dragon-flight.mp4";
 
 type GalleryItem = {
   id: number;

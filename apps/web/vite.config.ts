@@ -8,7 +8,6 @@ import { VitePWA } from "vite-plugin-pwa";
 
 import { isolatedDocumentsPlugin, ueOrigins } from "./scripts/explore-ue-vite.ts";
 import { gameFrameSourcePlugin } from "./scripts/game-host-vite.ts";
-import { GALLERY_VIDEO_PATH, serveGalleryVideo } from "./server/gallery-media.ts";
 
 const WORKER_DEV_PROXY_PATHS = new Set([
   "/.well-known/oauth-authorization-server",
@@ -53,19 +52,6 @@ function workerDevProxyPlugin(target: string): Plugin {
         } catch (error) {
           next(error);
         }
-      });
-    },
-  };
-}
-
-function galleryVideoDevPlugin(): Plugin {
-  return {
-    name: "gallery-video-dev",
-    configureServer(server) {
-      server.middlewares.use(GALLERY_VIDEO_PATH, (request, response, next) => {
-        serveGalleryVideo(new Request("http://localhost", { method: request.method, headers: proxyHeaders(request.headers) }))
-          .then((result) => writeStreamingWebResponse(response, result))
-          .catch(next);
       });
     },
   };
@@ -225,7 +211,6 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
       // Only the frame policy lists UE. The game host keeps trusting VITE_GAME_ORIGINS alone.
       gameFrameSourcePlugin([env.VITE_GAME_ORIGINS, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(",")),
       isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, env.VITE_GAME_ORIGINS),
-      galleryVideoDevPlugin(),
       workerDevProxyPlugin(webWorkerProxyTarget),
       tanstackRouter({
         enableRouteGeneration,

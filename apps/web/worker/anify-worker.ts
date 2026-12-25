@@ -18,7 +18,6 @@ import {
   unauthenticatedMcpResponse,
   type AnifyOAuthProps,
 } from "../server/anify-oauth.ts";
-import { GALLERY_VIDEO_PATH, serveGalleryVideo } from "../server/gallery-media.ts";
 
 type OAuthEnv = Env & {
   OAUTH_PROVIDER: OAuthHelpers;
@@ -53,9 +52,6 @@ class AnifyDefaultHandler extends WorkerEntrypoint<OAuthEnv> {
     }
     if (url.pathname === "/mcp") {
       return unauthenticatedMcpResponse(request);
-    }
-    if (url.pathname === GALLERY_VIDEO_PATH) {
-      return serveGalleryVideo(request);
     }
     return this.env.ASSETS.fetch(request);
   }
