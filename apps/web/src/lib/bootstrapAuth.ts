@@ -1,5 +1,3 @@
-// bootstrapAuth — inlined from anify-engine/src/runtime/bootstrapAuthAndPlayerState.ts
-
 import type {
   BootstrapErrorCategory,
 } from '@/types/engine';

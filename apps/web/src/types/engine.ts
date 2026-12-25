@@ -1,4 +1,4 @@
-// Core engine types — inlined from anify-engine for web decoupling
+// Core engine types, kept apart from apps/engine so that Web does not depend on it
 
 import type {
   SaveData,

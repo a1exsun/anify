@@ -1,4 +1,4 @@
-// World metadata types — inlined from anify-engine
+// World metadata types, kept apart from apps/engine so that Web does not depend on it
 
 // ============================================================================
 // ENUMS

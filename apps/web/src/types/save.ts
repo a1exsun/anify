@@ -1,4 +1,4 @@
-// Save data types — inlined from anify-engine
+// Save data types, kept apart from apps/engine so that Web does not depend on it
 
 // ============================================================================
 // Story Campaign & Dynamic Quest Types (from campaign-types.ts)

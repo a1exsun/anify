@@ -116,7 +116,7 @@ app.get('/save', async (c) => {
 });
 
 // POST /save — create the player's only reality save; replacing one takes an explicit DELETE first
-// Body shape (from anify-web/src/routes/landing.tsx):
+// Body shape (from apps/web/src/routes/landing.tsx):
 //   { name: string, worldId?: string, language?: 'en' | 'zh' }
 // Other worlds are entered with a companion through /adventure/enter.
 app.post('/save', async (c) => {
