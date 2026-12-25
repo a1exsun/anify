@@ -81,11 +81,12 @@ export const authMiddleware = createMiddleware<StudioWorkerContext>(
       user =
         resolvePreviewToken(token, c.env) ??
         (await verifyFirebaseToken(token, c.env.FIREBASE_PROJECT_ID))
-      await upsertUser(c.env.CONTENT_DB, user)
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Invalid token'
       return c.json({ error: message }, 401)
     }
+    // Outside the check above: a failing database is no reason to sign the user out.
+    await upsertUser(c.env.CONTENT_DB, user)
 
     c.set('auth', user)
     await next()

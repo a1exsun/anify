@@ -30,8 +30,6 @@ export function Games() {
   const upload = useMutation({
     mutationFn: gamesApi.upload,
     onSuccess: ({ title }) => toast.success(`${title} uploaded as private`),
-    // The form shows the reasons; this replaces the generic error toast.
-    onError: () => undefined,
     onSettled,
   })
   const publish = useMutation({

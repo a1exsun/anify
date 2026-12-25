@@ -109,3 +109,9 @@ it('recognizes a concurrent committed revision when the losing batch fails', asy
   const saved = await (await f.request('owner', '/worlds/draft/source')).json()
   expect(saved).toMatchObject({ baseRevision: 2, source: winningSource })
 })
+
+it('reports a failing user table as a server error, not as an invalid session', async () => {
+  const { db, request } = fixture()
+  db.exec('ALTER TABLE users RENAME TO unavailable')
+  expect((await request('owner', '/worlds')).status).toBe(500)
+})

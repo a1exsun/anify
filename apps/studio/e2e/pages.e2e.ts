@@ -468,3 +468,45 @@ test('the theme settings open with their description and without a warning', asy
   ).toHaveAccessibleDescription(/^Adjust the appearance/)
   expect(messages).toEqual([])
 })
+
+test('an expired session leads to the sign-in page and back', async ({
+  page,
+  backend,
+}) => {
+  const address = /\/content\?dimension=metadata(:|%3A)world$/
+  await open(page, '/worlds')
+  backend.worldsStatus = 401
+  await page.goto('/content?dimension=metadata:world')
+  await expect(page).toHaveURL(/\/sign-in\?redirect=/)
+  await expect(page.getByText('Your session has expired.')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  backend.worldsStatus = 200
+  await signIn(page)
+  await expect(page).toHaveURL(address)
+  await expect(nameField(page)).toHaveValue('First r1')
+})
+
+test('an expired session leaves unsaved edits until the writer lets them go', async ({
+  page,
+  backend,
+}) => {
+  await page.clock.install()
+  await open(page, '/content?dimension=metadata:world')
+  await nameField(page).fill('Mine')
+  backend.worldsStatus = 401
+  await page.clock.fastForward(11_000)
+  await focusWindow(page)
+  const question = page.getByRole('alertdialog')
+  await expect(question).toContainText('Discard unsaved changes?')
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(nameField(page)).toHaveValue('Mine')
+})
+
+test('a first visit without an account mentions no expired session', async ({
+  page,
+  backend: _,
+}) => {
+  await page.goto('/worlds')
+  await expect(page.getByLabel('Email')).toBeVisible()
+  await expect(page.getByText('Your session has expired.')).toHaveCount(0)
+})

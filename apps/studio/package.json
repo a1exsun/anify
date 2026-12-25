@@ -46,7 +46,6 @@
     "@tailwindcss/vite": "4.1.18",
     "@tanstack/react-query": "5.90.12",
     "@tanstack/react-router": "catalog:",
-    "axios": "1.13.2",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "cmdk": "1.1.1",

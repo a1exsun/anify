@@ -1,6 +1,5 @@
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
-import { AxiosError } from 'axios'
 import {
   QueryCache,
   QueryClient,
@@ -9,7 +8,6 @@ import {
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { auth } from '@/firebase'
 import { toast } from 'sonner'
-import { handleServerError } from '@/lib/handle-server-error'
 import { StudioApiError } from './api/studio-api'
 import { DirectionProvider } from './context/direction-provider'
 import { FontProvider } from './context/font-provider'
@@ -30,34 +28,19 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: import.meta.env.PROD,
       staleTime: 10 * 1000, // 10s
     },
-    mutations: {
-      onError: (error) => {
-        handleServerError(error)
-
-        if (error instanceof AxiosError) {
-          if (error.response?.status === 304) {
-            toast.error('Content not modified!')
-          }
-        }
-      },
-    },
   },
   queryCache: new QueryCache({
+    // The API no longer accepts the account. Without one, the root route leads to the sign-in page and back.
     onError: (error) => {
-      if (error instanceof AxiosError) {
-        if (error.response?.status === 401) {
-          toast.error('Session expired!')
-          auth.signOut()
-          const redirect = `${router.history.location.href}`
-          router.navigate({ to: '/sign-in', search: { redirect } })
-        }
-        if (error.response?.status === 500) {
-          toast.error('Internal Server Error!')
-          // Only navigate to error page in production to avoid disrupting HMR in development
-          if (import.meta.env.PROD) {
-            router.navigate({ to: '/500' })
-          }
-        }
+      if (
+        error instanceof StudioApiError &&
+        error.status === 401 &&
+        auth.currentUser
+      ) {
+        toast.error('Your session has expired. Sign in again.', {
+          id: 'session-expired',
+        })
+        void auth.signOut()
       }
     },
   }),
