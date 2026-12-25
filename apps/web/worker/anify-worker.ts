@@ -19,7 +19,17 @@ import {
   type AnifyOAuthProps,
 } from "../server/anify-oauth.ts";
 
-type OAuthEnv = Env & {
+declare global {
+  namespace Cloudflare {
+    // The generated types leave out the static files and the value that the deployment passes with --var.
+    interface Env {
+      ASSETS: Fetcher;
+      FIREBASE_API_KEY: string;
+    }
+  }
+}
+
+type OAuthEnv = Cloudflare.Env & {
   OAUTH_PROVIDER: OAuthHelpers;
 };
 
