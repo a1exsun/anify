@@ -850,7 +850,6 @@ export const en = {
   quest: {
     list: {
       category: {
-        all: 'All',
         main: 'Main',
         side: 'Side',
         daily: 'Daily',

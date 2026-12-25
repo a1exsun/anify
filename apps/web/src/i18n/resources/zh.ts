@@ -850,7 +850,6 @@ export const zh = {
   quest: {
     list: {
       category: {
-        all: '全部',
         main: '主线',
         side: '支线',
         daily: '日常',
