@@ -139,6 +139,12 @@ describe("CodexShellCore resource API", () => {
     expect(harness.queued).toEqual([]);
   });
 
+  it("does not forward the internal paths of the container", async () => {
+    const harness = createCoreHarness();
+    expect((await harness.core.fetch(authedGet("/internal/ready"))).status).toBe(404);
+    expect(harness.container.calls).toEqual([]);
+  });
+
   it("[WORKER-AUTH-001] keeps the runs of one player out of reach of another", async () => {
     const harness = createCoreHarness();
     harness.container.openRunStream();
