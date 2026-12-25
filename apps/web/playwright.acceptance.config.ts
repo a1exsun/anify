@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
+/** The Linux runners of GitHub draw the scene in software, where one frame can take seconds. */
+const noGpu = process.platform === 'linux';
+
 // The deployed Preview with a real account, Engine and scene. Debug mode answers with fixed replies, so no model runs.
 export default defineConfig({
   testDir: './tests/acceptance',
@@ -14,16 +17,18 @@ export default defineConfig({
     // The scene needs WebGPU, which the bundled headless browser does not offer.
     channel: 'chrome',
     headless: false,
-    // The Linux runners of GitHub have no GPU, so Chrome renders the scene in software there. The page has to use the same
-    // software Vulkan as WebGPU: with OpenGL the two cannot share the canvas, and Chrome drops WebGPU while the scene loads.
-    launchOptions: { args: ['--mute-audio', ...(process.platform === 'linux' ? [
+    // The page has to use the same software Vulkan as WebGPU: with OpenGL the two cannot share the canvas, and Chrome drops
+    // WebGPU while the scene loads.
+    launchOptions: { args: ['--mute-audio', ...(noGpu ? [
       '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader',
     ] : [])] },
     baseURL: 'https://preview.anify.ai',
-    actionTimeout: 20_000,
+    // A click waits until its target has kept its place for two frames.
+    actionTimeout: noGpu ? 60_000 : 20_000,
     navigationTimeout: 30_000,
     viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 2,
+    // A quarter of the pixels to draw.
+    deviceScaleFactor: noGpu ? 1 : 2,
     isMobile: true,
     hasTouch: true,
     locale: 'zh-CN',
