@@ -136,7 +136,7 @@ test('a paused reality adventure permits games without changing its session or r
     (s: Snapshot) => { s.save!.game.adventure!.returnTownAreaId = 'gone'; },
     (s: Snapshot) => { s.save!.game.adventure!.areaId = 'gone'; },
     (s: Snapshot) => { s.save!.game.adventure!.phase = 'opening'; },
-    (s: Snapshot) => { s.save!.game.resumeCheckpoint.stateNode = 'adventure.resolving'; },
+    (s: Snapshot) => { s.save!.game.resumeCheckpoint.stateNode = 'adventure.ready'; },
     (s: Snapshot) => { s.save!.game.companion = {} as never; },
   ]) {
     const copy = structuredClone(before);
@@ -171,7 +171,6 @@ test('invalid reality states are refused', async () => {
     'active adventure': (state) => { state.save!.game.adventure = { phase: 'active' } as never; },
     'missing adventure field': (state) => { delete (state.save!.game as unknown as Record<string, unknown>).adventure; },
     battle: (state) => { state.save!.game.battleState = { turn: 1 } as never; },
-    'error recovery': (state) => { state.save!.game.resumeCheckpoint.stateNode = 'error_recovery'; },
     'unknown node': (state) => { state.save!.game.resumeCheckpoint.stateNode = 'slot.selected' as never; },
   };
   for (const [name, change] of Object.entries(cases)) {

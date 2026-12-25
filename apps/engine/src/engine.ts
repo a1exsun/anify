@@ -10,7 +10,7 @@ import { tickCampaigns, getActiveCampaignName } from './campaign-engine.ts';
 import { applyRewards, completeDynamicQuest, evaluateCondition } from './quest-engine.ts';
 import { resolveWorldDefaultAreaId } from './app/world/resolveWorldDefaultArea.ts';
 import { applyEngineEvent } from './state-machine.ts';
-import type { GmResolution } from './types.ts';
+import type { AdventureResolution } from './types.ts';
 import { validateNumericWorldContent } from './balance/validate-numeric-content.ts';
 
 function cloneCanonicalSave(input: CoreSaveData): CoreSaveData {
@@ -360,7 +360,7 @@ export class GameEngine {
     }));
   }
 
-  applyGmResolution(resolution: GmResolution): ActionResult {
+  applyGmResolution(resolution: AdventureResolution): ActionResult {
     const ctx = this.getContext();
     if (!ctx || !this.save) {
       return {

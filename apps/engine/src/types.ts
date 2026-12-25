@@ -107,10 +107,7 @@ export type EngineStateNode =
   | 'town'
   | 'adventure.ready'
   | 'adventure.await_choice'
-  | 'adventure.resolving'
-  | 'battle.await_action'
-  | 'battle.resolving'
-  | 'error_recovery';
+  | 'battle.await_action';
 
 interface ResumeCheckpoint {
   revision: number;
@@ -169,21 +166,6 @@ export interface AdventureResolution {
   /** Campaign 0 only: the showcase step this turn completes. */
   showcase?: CampaignZeroShowcaseStep;
 }
-
-export interface BattleResolution {
-  type: 'battle';
-  revision: number;
-  narrative: string;
-  playerHpAfter: number;
-  enemyHpAfter: Array<{ enemyId: string; hp: number }>;
-  rewards?: GmRewardGrant[];
-  statusEffects?: string[];
-  battleEnd?: {
-    outcome: 'victory' | 'defeat' | 'fled';
-  } | null;
-}
-
-export type GmResolution = AdventureResolution | BattleResolution;
 
 export interface PlayerCompanion {
   id: string;

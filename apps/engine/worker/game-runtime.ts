@@ -2,7 +2,7 @@ import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
 import { GameEngine } from '../src/engine.ts';
 import { listScreens } from '../src/screens/index.ts';
 import type { ActionResult, DataProvider, StateStorage } from '../src/interfaces.ts';
-import type { CoreSaveData, GmResolution, PlayerCompanion, SaveLanguage } from '../src/types.ts';
+import type { CoreSaveData, AdventureResolution, PlayerCompanion, SaveLanguage } from '../src/types.ts';
 
 import {
   createCanonicalSaveRecord,
@@ -177,7 +177,7 @@ export async function loadCanonicalWorld(input: {
 export async function applyCanonicalGmResolution(input: {
   worldData: KVNamespace;
   record: CanonicalSaveRecord;
-  resolution: GmResolution;
+  resolution: AdventureResolution;
 }): Promise<ActionResult> {
   const { engine, storage } = await hydrateEngine(
     new KvDataProvider(input.worldData),

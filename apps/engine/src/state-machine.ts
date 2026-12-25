@@ -2,7 +2,6 @@ import type { ActionResult, GameContext } from './interfaces.ts';
 import type { Refusal } from './refusal.ts';
 import { getScreen, listScreens } from './screens/index.ts';
 import { appendNarrativeTranscript, updateAreaProgress, updateCharacterRelation } from './narrative-types.ts';
-import { recordEnemyDefeats } from './quest-engine.ts';
 import { numericStandards } from './balance/numeric-standards.ts';
 import { initBattle } from './combat-engine.ts';
 import { grantExperience, grantItem } from './app/actions/grants.ts';
@@ -11,10 +10,8 @@ import { nextShowcaseStep } from './app/adventure/campaign-zero-showcase.ts';
 import type {
   AdventureResolution,
   AdventureRuleDelta,
-  BattleResolution,
   CoreSaveData,
   EngineStateNode,
-  GmResolution,
   QuestOfferPayload,
   SavePlayerStats,
 } from './types.ts';
@@ -22,7 +19,7 @@ import type {
 type EngineEvent =
   | { type: 'command'; command: string }
   | { type: 'start_adventure'; areaId: string; gmThreadId: string | null }
-  | { type: 'gm_resolution'; resolution: GmResolution };
+  | { type: 'gm_resolution'; resolution: AdventureResolution };
 
 function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -43,28 +40,11 @@ function parseCommand(command: string): { screenName: string; action: string; ar
 
 function deriveStateNode(save: CoreSaveData | null): EngineStateNode {
   if (!save) return 'idle';
-  const checkpoint = save.resumeCheckpoint?.stateNode;
-  if (checkpoint === 'error_recovery') return checkpoint;
-  if (save.battleState) {
-    return checkpoint === 'battle.resolving' ? checkpoint : 'battle.await_action';
-  }
-  if (save.adventure) {
-    return checkpoint === 'adventure.resolving' ? checkpoint : 'adventure.await_choice';
-  }
+  if (save.battleState) return 'battle.await_action';
+  if (save.adventure) return 'adventure.await_choice';
   if (save.pendingAdventureOriginAreaId) return 'adventure.ready';
   if (save.currentAreaId) return 'town';
   return 'idle';
-}
-
-function isReadonlyAction(action: string): boolean {
-  return new Set([
-    'show',
-    'info',
-    'active',
-    'worlds',
-    'realms',
-    'regions',
-  ]).has(action);
 }
 
 function validateCommandForNode(save: CoreSaveData, command: string): { refusal?: Refusal; message: string } | null {
@@ -72,24 +52,12 @@ function validateCommandForNode(save: CoreSaveData, command: string): { refusal?
   if (!parsed) return { refusal: { code: 'invalidCommand' }, message: 'Invalid command format.' };
   const node = deriveStateNode(save);
 
-  if (node === 'error_recovery' && !isReadonlyAction(parsed.action)) {
-    return { refusal: { code: 'turnUnfinished' }, message: 'Engine is in error recovery mode. Resolve the failed turn before issuing write commands.' };
-  }
-
   if (parsed.screenName === 'battle' && parsed.action !== 'start' && !node.startsWith('battle')) {
     return { refusal: { code: 'notInBattle' }, message: 'Battle commands require battle.await_action state.' };
   }
 
   if (parsed.screenName === 'adventure' && !node.startsWith('adventure')) {
     return { message: 'Adventure command requires an active adventure state.' };
-  }
-
-  if (parsed.screenName !== 'battle' && node === 'battle.resolving' && !isReadonlyAction(parsed.action)) {
-    return { refusal: { code: 'turnUnfinished' }, message: 'Only battle resolution may mutate state while battle.resolving is active.' };
-  }
-
-  if (parsed.screenName !== 'adventure' && node === 'adventure.resolving' && !isReadonlyAction(parsed.action)) {
-    return { refusal: { code: 'turnUnfinished' }, message: 'Only adventure resolution may mutate state while adventure.resolving is active.' };
   }
 
   return null;
@@ -108,7 +76,7 @@ function updateCheckpoint(save: CoreSaveData, commandId: string, nextNode?: Engi
 function applyRewardItems(
   ctx: GameContext,
   save: CoreSaveData,
-  items: NonNullable<AdventureResolution['items'] | BattleResolution['rewards']>,
+  items: NonNullable<AdventureResolution['items']>,
 ): string | null {
   for (const item of items) {
     const granted = grantItem(
@@ -159,16 +127,16 @@ function applyAdventureRuleDelta(ctx: GameContext, save: CoreSaveData, delta: Ad
   return null;
 }
 
-function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution: GmResolution): string | null {
+function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution: AdventureResolution): string | null {
   const narrativeText = resolution.narrative.trim();
   const scopeId = save.adventure?.areaId ?? save.currentAreaId ?? 'global';
   appendNarrativeTranscript(save.narrative, {
-    channel: resolution.type === 'battle' ? 'battle' : 'adventure',
+    channel: 'adventure',
     scopeType: 'area',
     scopeId,
     text: narrativeText,
   });
-  if (resolution.type === 'adventure' && save.adventure) {
+  if (save.adventure) {
     if (resolution.ruleDelta) {
       const ruleDeltaError = applyAdventureRuleDelta(ctx, save, resolution.ruleDelta);
       if (ruleDeltaError) return ruleDeltaError;
@@ -229,37 +197,6 @@ function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution
     return null;
   }
 
-  if (resolution.type === 'battle' && save.battleState) {
-    const livingEnemies = save.battleState.enemies.filter((enemy) => enemy.hp > 0);
-    save.battleState.playerCombatant.hp = resolution.playerHpAfter;
-    for (const enemyResult of resolution.enemyHpAfter) {
-      const target = save.battleState.enemies.find((enemy) => enemy.id === enemyResult.enemyId);
-      if (target) target.hp = enemyResult.hp;
-    }
-    recordEnemyDefeats(save, livingEnemies.filter((enemy) => enemy.hp <= 0).map((enemy) => enemy.id));
-    save.player.hp = resolution.playerHpAfter;
-    save.battleState.log.push(narrativeText);
-    save.battleState.log = save.battleState.log.slice(-30);
-    if (resolution.rewards?.length) {
-      const itemError = applyRewardItems(ctx, save, resolution.rewards);
-      if (itemError) return itemError;
-    }
-    if (resolution.statusEffects?.length) {
-      save.statusEffects = [...new Set([...(save.statusEffects ?? []), ...resolution.statusEffects])];
-    }
-    if (resolution.battleEnd) {
-      save.battleState = null;
-      save.resumeCheckpoint.stateNode = resolution.battleEnd.outcome === 'defeat'
-        ? 'error_recovery'
-        : save.adventure
-          ? 'adventure.await_choice'
-          : 'town';
-    } else {
-      save.resumeCheckpoint.stateNode = 'battle.await_action';
-    }
-    return null;
-  }
-
   return null;
 }
 
@@ -307,26 +244,22 @@ function validateQuestOffers(ctx: GameContext, save: CoreSaveData, offers: Quest
   return null;
 }
 
-function validateGmResolution(ctx: GameContext, save: CoreSaveData, resolution: GmResolution): string | null {
+function validateGmResolution(ctx: GameContext, save: CoreSaveData, resolution: AdventureResolution): string | null {
   const expectedRevision = save.resumeCheckpoint?.revision ?? 0;
   if (resolution.revision !== expectedRevision) {
     return `Resolution revision mismatch. Expected ${expectedRevision}, received ${resolution.revision}.`;
   }
 
-  const node = deriveStateNode(save);
-  if (resolution.type === 'adventure' && (!save.adventure || save.battleState)) {
-    return `Adventure resolution requires an active adventure without a battle, received ${node}.`;
+  if (!save.adventure || save.battleState) {
+    return `Adventure resolution requires an active adventure without a battle, received ${deriveStateNode(save)}.`;
   }
-  if (resolution.type === 'adventure' && save.currentAreaId !== save.adventure?.areaId) {
+  if (save.currentAreaId !== save.adventure.areaId) {
     return 'Canonical currentAreaId must match the active adventure area.';
   }
-  if (
-    resolution.type === 'adventure'
-    && ctx.world.areas.find((area) => area.id === save.currentAreaId)?.type !== 'adventure'
-  ) {
+  if (ctx.world.areas.find((area) => area.id === save.currentAreaId)?.type !== 'adventure') {
     return 'Adventure resolution requires the canonical current location to be an adventure area.';
   }
-  if (resolution.type === 'adventure' && resolution.gold !== undefined) {
+  if (resolution.gold !== undefined) {
     if (
       !Number.isInteger(resolution.gold)
       || resolution.gold <= 0
@@ -338,11 +271,11 @@ function validateGmResolution(ctx: GameContext, save: CoreSaveData, resolution: 
       return 'A death resolution cannot grant gold.';
     }
   }
-  if (resolution.type === 'adventure' && resolution.battle && resolution.adventureEnd) {
+  if (resolution.battle && resolution.adventureEnd) {
     return 'Adventure resolution cannot start a battle and end the adventure in the same turn.';
   }
-  if (resolution.type === 'adventure' && resolution.showcase) {
-    if (!save.adventure?.campaignZero) return 'Only Campaign 0 has showcase steps.';
+  if (resolution.showcase) {
+    if (!save.adventure.campaignZero) return 'Only Campaign 0 has showcase steps.';
     const expected = nextShowcaseStep(save.adventure);
     if (resolution.showcase !== expected) {
       return expected
@@ -350,39 +283,18 @@ function validateGmResolution(ctx: GameContext, save: CoreSaveData, resolution: 
         : 'Campaign 0 has already completed every showcase step.';
     }
   }
-  if (resolution.type === 'adventure' && resolution.questOffers?.length) {
+  if (resolution.questOffers?.length) {
     const questOfferError = validateQuestOffers(ctx, save, resolution.questOffers);
     if (questOfferError) return questOfferError;
   }
-  if (resolution.type === 'adventure' && resolution.battle) {
+  if (resolution.battle) {
     const enemyId = resolution.battle.enemyId;
     const enemy = ctx.world.enemies?.find((entry) => entry.id === enemyId);
     if (!enemy) return `Enemy "${resolution.battle.enemyId}" not found.`;
   }
-  if (resolution.type === 'battle') {
-    if (node !== 'battle.resolving' || !save.battleState) {
-      return `Battle resolution requires battle.resolving with active battle state, received ${node}.`;
-    }
-    if (resolution.playerHpAfter < 0 || resolution.playerHpAfter > save.player.maxHp) {
-      return 'playerHpAfter is outside legal bounds.';
-    }
-    const enemyIds = new Set(save.battleState.enemies.map((enemy) => enemy.id));
-    for (const enemy of resolution.enemyHpAfter) {
-      if (!enemyIds.has(enemy.enemyId)) return `Unknown battle target: ${enemy.enemyId}`;
-      const target = save.battleState.enemies.find((entry) => entry.id === enemy.enemyId)!;
-      if (enemy.hp < 0 || enemy.hp > target.maxHp) {
-        return `Enemy hp is outside legal bounds for ${enemy.enemyId}.`;
-      }
-    }
-    if (resolution.battleEnd?.outcome === 'victory' && resolution.enemyHpAfter.some((enemy) => enemy.hp > 0)) {
-      return 'Battle victory requires every enemy to have hp <= 0.';
-    }
-  }
-  if (resolution.type === 'adventure') {
-    const endsTurn = Boolean(resolution.adventureEnd || resolution.battle);
-    if ((!endsTurn && resolution.choices.length !== 3) || (endsTurn && resolution.choices.length !== 0)) {
-      return 'Adventure resolution choices must contain exactly three entries, or zero for battle/end.';
-    }
+  const endsTurn = Boolean(resolution.adventureEnd || resolution.battle);
+  if ((!endsTurn && resolution.choices.length !== 3) || (endsTurn && resolution.choices.length !== 0)) {
+    return 'Adventure resolution choices must contain exactly three entries, or zero for battle/end.';
   }
 
   return null;
@@ -469,7 +381,6 @@ export function applyEngineEvent(
 
   const validationError = validateGmResolution(workingContext, workingSave, event.resolution);
   if (validationError) {
-    workingSave.resumeCheckpoint.stateNode = 'error_recovery';
     return {
       result: {
         success: false,
@@ -493,11 +404,11 @@ export function applyEngineEvent(
       nextSave: workingSave,
     };
   }
-  updateCheckpoint(workingSave, `gm:${event.resolution.type}`, deriveStateNode(workingSave));
+  updateCheckpoint(workingSave, 'gm:adventure', deriveStateNode(workingSave));
   return {
     result: {
       success: true,
-      message: `${event.resolution.type} resolution committed.`,
+      message: 'adventure resolution committed.',
       stateChanged: true,
     },
     nextSave: workingSave,

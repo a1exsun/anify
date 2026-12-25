@@ -712,21 +712,13 @@ test('quest kills begin at acceptance, survive reload, and reward once across ba
   let engine = new GameEngine(provider, storage);
   await engine.loadWorld('battle-test-world', 'en');
   assert.equal(engine.startAdventure('dungeon').success, true);
-  const defeatWithResolution = () => {
+  const defeat = () => {
     startBattle(engine, 'slime');
-    const save = engine.getSave()!;
-    save.resumeCheckpoint.stateNode = 'battle.resolving';
-    const resolution = {
-      type: 'battle' as const, revision: save.resumeCheckpoint.revision,
-      narrative: 'The slime falls.', playerHpAfter: save.player.hp,
-      enemyHpAfter: [{ enemyId: 'slime', hp: 0 }],
-      battleEnd: { outcome: 'victory' as const },
-    };
-    const result = engine.applyGmResolution(resolution);
+    engine.getSave()!.battleState!.enemies[0]!.hp = 1;
+    const result = withRandom(0.5, () => engine.dispatch('battle.attack slime'));
     assert.equal(result.success, true, result.message);
-    return resolution;
   };
-  defeatWithResolution();
+  defeat();
   let save = engine.getSave()!;
   save.pendingQuestOffers = [{
     id: 'hunt-two', name: 'Hunt two', description: 'Defeat two new slimes.', category: 'side',
@@ -737,28 +729,25 @@ test('quest kills begin at acceptance, survive reload, and reward once across ba
   assert.equal(engine.dispatch('quest.offer-accept hunt-two').success, true);
   assert.deepEqual(save.dynamicQuests.enemyDefeats?.['hunt-two'], {});
   assert.match(engine.dispatch('quest.active').message, /slime \(0\/2\)/);
-  const first = defeatWithResolution();
+  defeat();
   assert.equal(save.dynamicQuests.enemyDefeats?.['hunt-two']?.slime, 1);
   assert.deepEqual(save.dynamicQuests.completedQuestIds, []);
-  assert.equal(engine.applyGmResolution(first).success, false);
+  assert.equal(engine.dispatch('battle.attack slime').success, false);
   engine = new GameEngine(provider, storage);
   await engine.loadWorld('battle-test-world', 'en');
   save = engine.getSave()!;
   assert.equal(save.dynamicQuests.enemyDefeats?.['hunt-two']?.slime, 1);
-  startBattle(engine, 'slime');
-  save.battleState!.enemies[0]!.hp = 1;
   const beforeGold = save.player.gold;
-  const result = withRandom(0.5, () => engine.dispatch('battle.attack slime'));
-  assert.equal(result.success, true, result.message);
+  defeat();
   assert.equal(save.dynamicQuests.enemyDefeats?.['hunt-two']?.slime, 2);
   assert.deepEqual(save.dynamicQuests.completedQuestIds, ['hunt-two']);
   assert.ok(save.player.gold >= beforeGold + 37);
   const rewardedGold = save.player.gold;
   engine.dispatch('quest.active');
   assert.equal(save.player.gold, rewardedGold);
-  defeatWithResolution();
+  defeat();
   assert.equal(save.dynamicQuests.enemyDefeats?.['hunt-two']?.slime, 2);
-  assert.equal(save.player.gold, rewardedGold);
+  assert.ok(save.player.gold < rewardedGold + 37);
 });
 
 
@@ -796,4 +785,28 @@ test('static kill objectives count separately and chained quests exclude the pre
   assert.deepEqual(save.quests.completedQuests, ['hunt', 'follow-up']);
   assert.equal(save.quests.enemyDefeats?.hunt?.slime, 2);
   assert.equal(save.quests.enemyDefeats?.['follow-up']?.slime, 1);
+});
+
+test('a save that holds a retired state node loads and its next command writes a current one', async () => {
+  for (const retired of ['battle.resolving', 'adventure.resolving', 'error_recovery']) {
+    const storage = new MemoryStateStorage();
+    const provider = new BattleTestWorldProvider();
+    let engine = new GameEngine(provider, storage);
+    await engine.loadWorld('battle-test-world', 'en');
+    assert.equal(engine.startAdventure('dungeon').success, true);
+    startBattle(engine, 'slime');
+    storage.value!.resumeCheckpoint.stateNode = retired as never;
+    engine = new GameEngine(provider, storage);
+    assert.equal((await engine.loadWorld('battle-test-world', 'en')).success, true);
+    engine.getSave()!.battleState!.enemies[0]!.hp = 1;
+    const won = withRandom(0.5, () => engine.dispatch('battle.attack slime'));
+    assert.equal(won.success, true, won.message);
+    assert.equal(engine.getSave()!.resumeCheckpoint.stateNode, 'adventure.await_choice');
+    engine.getSave()!.resumeCheckpoint.stateNode = retired as never;
+    const told = engine.applyGmResolution({
+      type: 'adventure', revision: engine.getSave()!.resumeCheckpoint.revision, narrative: 'The road goes on.', choices: ['A', 'B', 'C'],
+    });
+    assert.equal(told.success, true, told.message);
+    assert.equal(engine.getSave()!.resumeCheckpoint.stateNode, 'adventure.await_choice');
+  }
 });

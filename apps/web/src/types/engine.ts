@@ -116,10 +116,7 @@ type EngineStateNode =
   | 'town'
   | 'adventure.ready'
   | 'adventure.await_choice'
-  | 'adventure.resolving'
-  | 'battle.await_action'
-  | 'battle.resolving'
-  | 'error_recovery';
+  | 'battle.await_action';
 
 /** @internal Exported only for test fixtures. */
 export interface ResumeCheckpoint {
