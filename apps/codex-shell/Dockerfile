@@ -37,7 +37,10 @@ COPY apps/codex-shell/scripts ./scripts
 COPY apps/codex-shell/marketplace/.agents /opt/anify/.agents
 COPY apps/codex-shell/plugins/anify-codex /opt/anify/plugins/anify-codex
 
-RUN mkdir -p /home/codex/.codex \
+# The characters share one chat skill, and Codex needs it inside each plugin.
+RUN cd /opt/anify/plugins/anify-codex \
+  && for plugin in plugins/*; do cp -R shared/anify-character/skills/. "$plugin/skills/" || exit 1; done \
+  && mkdir -p /home/codex/.codex \
   && chown -R codex:codex /home/codex \
   && chmod -R a+rX /opt/anify /app \
   && chmod -R go-w /opt/anify /app \

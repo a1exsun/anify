@@ -79,11 +79,8 @@ describe("Shell packaging", () => {
       expect(content).toContain("Do not use a cached earlier version");
       expect(content.length).toBeLessThan(1500);
     }
-    for (const role of ["anify-lynn", "anify-thera", "anify-lyra"]) {
-      expect(await readFile(
-        join(projectRoot, "plugins/anify-codex/plugins", role, "skills/anify-character-chat/SKILL.md"),
-        "utf8",
-      )).toBe(characterContract);
-    }
+    expect(await readFile(join(projectRoot, "Dockerfile"), "utf8")).toContain(
+      'for plugin in plugins/*; do cp -R shared/anify-character/skills/. "$plugin/skills/"',
+    );
   });
 });
