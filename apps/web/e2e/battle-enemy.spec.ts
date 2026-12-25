@@ -134,3 +134,47 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     });
   });
 }
+
+for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+  for (const failed of [false, true]) {
+    test(`the words of the player stay until the ally ${failed ? 'fails to answer, with the reason' : 'answers'} at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await openBattle(page, '/assets/characters/Cas-Oravita.png');
+      let answer = () => {};
+      const answered = new Promise<void>((resolve) => { answer = resolve; });
+      const event = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ version: 1, runId: 'e2e-run', ...data })}\n\n`;
+      await page.route('**/api/codex/v1/runs/e2e-run/events', async (route) => {
+        await answered;
+        await route.fulfill({ contentType: 'text/event-stream', body: failed
+          ? event('run.failed', { status: 'failed', error: 'RUN_TIMEOUT' })
+          : event('message.completed', { messageId: 'm', text: 'I will go left.' }) + event('run.completed', { status: 'completed' }) });
+      });
+      await page.route('**/api/codex/v1/runs/e2e-run', (route) => route.fulfill({ json: {
+        runId: 'e2e-run', thread: { id: 'character:anify-lynn', kind: 'character' },
+        ...(failed ? { status: 'failed', error: 'RUN_TIMEOUT', finalResponse: null } : { status: 'completed', error: null, finalResponse: 'I will go left.' }),
+      } }));
+      await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
+      await page.mouse.click(viewport.width / 2 - viewport.height * 0.123, viewport.height * 0.44);
+      const input = page.getByTestId('battle-chat-input').getByRole('textbox');
+      const dialogue = page.getByTestId('battle-dialogue');
+      const words = dialogue.getByText('Which side do you take?');
+      await input.fill('Which side do you take?');
+      await input.press('Enter');
+
+      await expect(dialogue.getByLabel('Typing')).toBeVisible();
+      // Longer than a change of bubbles takes.
+      await page.waitForTimeout(600);
+      await expect(words).toBeVisible();
+      answer();
+      if (failed) {
+        await expect(dialogue.getByText('AI response timed out. Please retry.')).toBeVisible();
+        await expect(words).toBeVisible();
+      } else {
+        await expect(dialogue.getByText('I will go left.')).toBeVisible();
+        await expect(words).toHaveCount(0);
+      }
+      await expect(dialogue.getByLabel('Typing')).toHaveCount(0);
+      await expect(input).toBeEnabled();
+    });
+  }
+}

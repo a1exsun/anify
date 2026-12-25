@@ -22,6 +22,22 @@ export interface ChatBubbleMessage {
   speakerName?: string;
 }
 
+/** The three dots of a character that is about to answer. */
+export function TypingIndicator() {
+  const { t } = useAppI18n();
+  return (
+    <div className="flex items-center justify-center gap-1.5 py-1 text-slate-500" aria-label={t("chat.bubble.typingAria")}>
+      {[0, 1, 2].map((index) => (
+        <span
+          key={index}
+          className="h-2 w-2 animate-bounce rounded-full bg-slate-400/90"
+          style={{ animationDelay: `${index * 0.14}s`, animationDuration: "0.9s" }}
+        />
+      ))}
+    </div>
+  );
+}
+
 interface ChatBubbleProps {
   message: ChatBubbleMessage;
 }
@@ -49,18 +65,6 @@ export function ChatBubble({ message }: ChatBubbleProps) {
   const npcAvatarInitial = senderDisplayName.trim().charAt(0).toUpperCase() || "?";
   const isTypingPlaceholder = !isPlayer && !isSystemMessage && message.status === "streaming" && !message.content.trim();
   const segments = isPlayer || isSystemMessage ? [] : parseChatContent(message.content);
-
-  const typingIndicator = (
-    <div className="flex items-center justify-center gap-1.5 py-1 text-slate-500" aria-label={t("chat.bubble.typingAria")}>
-      {[0, 1, 2].map((index) => (
-        <span
-          key={`${message.id}-typing-${index}`}
-          className="h-2 w-2 animate-bounce rounded-full bg-slate-400/90"
-          style={{ animationDelay: `${index * 0.14}s`, animationDuration: "0.9s" }}
-        />
-      ))}
-    </div>
-  );
 
   const renderNarrativeSegment = (segment: ChatSegment, key: string) => (
     <motion.div
@@ -146,7 +150,7 @@ export function ChatBubble({ message }: ChatBubbleProps) {
         </div>
         <div className="min-w-0 flex-1">
           <div className={otherBubbleClass}>
-            {typingIndicator}
+            <TypingIndicator />
           </div>
         </div>
       </div>

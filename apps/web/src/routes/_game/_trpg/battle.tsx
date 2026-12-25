@@ -10,6 +10,7 @@ import { BattleCamera } from '@/components/battle/BattleCamera';
 import { BattlePortraits } from '@/components/battle/BattlePortraits';
 import type { BattlePortrait } from '@/components/battle/types';
 import { AdventureCompanionBadge } from '@/components/adventure/AdventureCompanionBadge';
+import { TypingIndicator } from '@/components/chat/ChatBubble';
 import { ChatInput } from '@/components/ChatInput';
 import { TwoByTwoActionGrid } from '@/components/TwoByTwoActionGrid';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
@@ -298,6 +299,8 @@ function BattlePage() {
   const [viewportWidth, setViewportWidth] = useState(() => (typeof window === 'undefined' ? 1024 : window.innerWidth));
   const [battleDialogueEntries, setBattleDialogueEntries] = useState<Record<string, BattleDialogueEntry>>({});
   const allyPortraitSpacing = useMemo(() => getBattleAllySpacing(viewportWidth), [viewportWidth]);
+  const lastAllyMessage = allyConversation.messages.at(-1);
+  const allyFailure = lastAllyMessage?.systemType === 'error' ? lastAllyMessage.content : null;
   const allyDialoguePendingRef = useRef(false);
   const damageFeedbackDelayTimeoutRef = useRef<number | null>(null);
   const damageVignetteTimeoutRef = useRef<number | null>(null);
@@ -593,14 +596,15 @@ function BattlePage() {
 
   useEffect(() => {
     if (!focusedAllyPortraitId) return;
-    const latestReply = [...allyConversation.messages].reverse().find(
-      (message) => message.sender !== 'player' && message.sender !== 'system',
+    // The words of the player stay until the ally has said something, and also when no answer comes.
+    const latest = [...allyConversation.messages].reverse().find(
+      (message) => message.sender !== 'system' && message.systemType !== 'error' && message.content.trim(),
     );
-    if (!latestReply) return;
+    if (!latest) return;
     setDialogueMessage(focusedAllyPortraitId, {
-      id: latestReply.id,
-      speaker: 'combatant',
-      text: latestReply.content,
+      id: latest.id,
+      speaker: latest.sender === 'player' ? 'player' : 'combatant',
+      text: latest.content,
     });
   }, [allyConversation.messages, focusedAllyPortraitId, setDialogueMessage]);
 
@@ -713,18 +717,12 @@ function BattlePage() {
 
   const handleBattleDialogueSend = useCallback(() => {
     const trimmedInput = battleInput.trim();
-    const activeCombatantId = focusedAllyPortraitId;
-    if (!trimmedInput || !activeCombatantId) return;
+    if (!trimmedInput || !focusedAllyPortraitId) return;
     if (allyConversation.streaming || allyDialoguePendingRef.current) return;
 
     allyDialoguePendingRef.current = true;
     void allyConversation.sendMessage(trimmedInput, {
       onAccepted: () => {
-        setDialogueMessage(activeCombatantId, {
-          id: createBattleDialogueMessageId(`${activeCombatantId}-player`),
-          speaker: 'player',
-          text: trimmedInput,
-        });
         setBattleInput((current) => current === trimmedInput ? '' : current);
       },
       onAttached: () => {
@@ -733,7 +731,7 @@ function BattlePage() {
     }).finally(() => {
       allyDialoguePendingRef.current = false;
     });
-  }, [allyConversation.sendMessage, allyConversation.streaming, battleInput, focusedAllyPortraitId, setDialogueMessage]);
+  }, [allyConversation.sendMessage, allyConversation.streaming, battleInput, focusedAllyPortraitId]);
 
   const startEnemyPortraitFocus = useCallback((portrait: BattlePortrait) => {
     const requestId = `battle-focus-${portrait.id}-${Date.now()}`;
@@ -1170,8 +1168,13 @@ function BattlePage() {
                 >
                   {activeDialogue.currentMessage.speaker === 'player' ? (
                     <>
-                      <div className="pointer-events-auto ml-16 min-w-0 flex-1 overflow-y-auto">
-                        <BattleDialogueBubble message={activeDialogue.currentMessage} />
+                      <div className="ml-16 flex min-w-0 flex-1 flex-col items-end gap-1">
+                        <div className="pointer-events-auto min-h-0 w-full overflow-y-auto">
+                          <BattleDialogueBubble message={activeDialogue.currentMessage} />
+                        </div>
+                        <div className="shrink-0 self-start rounded-2xl bg-black/55 px-3 text-base text-red-200" role="status">
+                          {allyConversation.streaming ? <TypingIndicator /> : allyFailure}
+                        </div>
                       </div>
                       <div className="w-16 shrink-0 self-end">
                         <PlayerAvatar src={playerAvatarUrl} size="md" />
