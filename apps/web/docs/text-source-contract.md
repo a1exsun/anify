@@ -82,10 +82,9 @@
 
 | 场景 | 归类 | 说明 |
 |------|------|------|
-| `t('chatSystem.connectionError', { message })` | A + 动态插值 | 句式走 i18n，`message` 为服务端原文——**允许** |
+| `t('chatSystem.voiceSendFailed', { message })` | A + 动态插值 | 句式走 i18n，`message` 为服务端原文——**允许** |
 | B/C 同源气泡 | 按来源归类 | 长文可能来自 B 或 C，按数据来源判断，不要求对 C 使用 `t()` |
 | 开发用 Mock | 非 A/B/C | 应标注 dev-only；新增生产文案时不可沿用 Mock 模式 |
-| 存量 `useTranslation` / 硬编码 | 历史债务 | 新功能**不得**再增加；重构时顺带收敛 |
 
 ---
 
@@ -96,20 +95,7 @@
 
 ---
 
-## 7. 待明确项
-
-以下不影响 A/B/C 大方向，建议后续拍板后补入本文或 PR 模板：
-
-| 主题 | 说明 |
-|------|------|
-| **后端下发的非 world JSON 文案** | 活动公告、运营配置句等：算 B 的延伸还是需单独归类？ |
-| **`systemResult` tier 标签** | 「D20 CHECK」等若需随 UI 语言切换，需明确 A key + 数据枚举的组合边界 |
-| **缺 key / 单侧语言检测** | 是否启用 `saveMissing`、CI 是否校验 en/zh key 对齐 |
-| **C/B 长文 XSS** | 统一 sanitize 策略归属（组件层 vs 工具层） |
-
----
-
-## 8. 相关路径
+## 7. 相关路径
 
 - i18n Hook：`src/i18n/useAppI18n.ts`
 - i18n 资源：`src/i18n/resources/`、`src/i18n/index.ts`

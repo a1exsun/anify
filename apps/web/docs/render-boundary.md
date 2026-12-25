@@ -23,4 +23,4 @@
 ## Review Rule
 
 - Web 层只负责渲染、状态订阅、事件转发。
-- 业务编排统一进入 `apps/engine` 的 `app`/`runtime`。
+- 业务编排统一进入 `apps/engine`。
