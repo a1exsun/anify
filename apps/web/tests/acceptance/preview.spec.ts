@@ -76,6 +76,7 @@ test('a new save begins', async () => {
     await page.goto('/settings');
     await button(/开发/).click();
     await button('重置世界').click();
+    await button('确认').click();
     await page.waitForURL(path('/landing'));
   }
   const name = page.locator('form input');

@@ -397,6 +397,7 @@ test('reset world deletes Shell data before Engine state, and the new character 
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Developer' }).click();
   await page.getByRole('button', { name: 'Reset World' }).click();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
 
   await expect(page).toHaveURL(/\/landing/u);
   expect(resetRequests).toEqual([

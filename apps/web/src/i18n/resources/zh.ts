@@ -279,6 +279,7 @@ export const zh = {
       resetWorldTitle: '重置世界（开发）',
       resetWorldDesc: '清空当前世界存档并回到初始状态。',
       resetWorldAction: '重置世界',
+      resetWorldConfirm: '会立即删除你的角色、背包、任务、队友、所有世界的冒险进度、全部对话和画廊回忆，然后重新创建角色。此操作无法撤销。是否继续？',
       resetWorldFoot: '会删除当前世界进度、清空首页聊天记录，并跳回首页。',
       resetWorldFailed: '重置世界失败，请稍后重试。',
     },

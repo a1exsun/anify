@@ -279,6 +279,7 @@ export const en = {
       resetWorldTitle: 'Reset World (Dev)',
       resetWorldDesc: 'Clear the current world save and return to the initial state.',
       resetWorldAction: 'Reset World',
+      resetWorldConfirm: 'This immediately deletes your character, inventory, quests, companions, adventure progress in every world, all conversations and gallery memories. You then create a new character. This cannot be undone. Continue?',
       resetWorldFoot: 'Deletes the current world progress, clears the home chat history, and returns to the home page.',
       resetWorldFailed: 'Failed to reset world. Please try again later.',
     },

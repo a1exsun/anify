@@ -53,6 +53,7 @@ type SettingSectionId =
 type SettingsModalState =
   | { type: 'language-reset'; nextLanguage: Language; nextLanguageLabel: string }
   | { type: 'r18-reset'; nextNsfwEnabled: boolean }
+  | { type: 'world-reset' }
   | { type: 'reset-all' }
   | { type: 'error'; message: string };
 
@@ -382,6 +383,11 @@ function SettingsPage() {
       return;
     }
 
+    if (modalState.type === 'world-reset') {
+      void handleResetWorld({ nextLanguage: display.language });
+      return;
+    }
+
     if (modalState.type === 'r18-reset') {
       void handleResetWorld({
         nextLanguage: display.language,
@@ -413,11 +419,13 @@ function SettingsPage() {
       ? t('settings.display.languageResetTitle')
       : modalState?.type === 'r18-reset'
         ? t('settings.developer.r18ResetTitle')
-        : modalState?.type === 'reset-all'
-          ? t('settings.about.resetAllTitle')
-          : modalState?.type === 'error'
-            ? t('common.error')
-            : '';
+        : modalState?.type === 'world-reset'
+          ? t('settings.developer.resetWorldAction')
+          : modalState?.type === 'reset-all'
+            ? t('settings.about.resetAllTitle')
+            : modalState?.type === 'error'
+              ? t('common.error')
+              : '';
 
   const modalMessage =
     modalState?.type === 'language-reset'
@@ -426,14 +434,16 @@ function SettingsPage() {
         ? t(modalState.nextNsfwEnabled
           ? 'settings.developer.r18EnableConfirm'
           : 'settings.developer.r18DisableConfirm')
-        : modalState?.type === 'reset-all'
-          ? [
-            t('settings.about.resetAllConfirm'),
-            game.nsfwEnabled ? t('settings.developer.r18DisableConfirm') : '',
-          ].filter(Boolean).join(' ')
-          : modalState?.type === 'error'
-            ? modalState.message
-            : '';
+        : modalState?.type === 'world-reset'
+          ? t('settings.developer.resetWorldConfirm')
+          : modalState?.type === 'reset-all'
+            ? [
+              t('settings.about.resetAllConfirm'),
+              game.nsfwEnabled ? t('settings.developer.r18DisableConfirm') : '',
+            ].filter(Boolean).join(' ')
+            : modalState?.type === 'error'
+              ? modalState.message
+              : '';
 
   const themeOptions = [
     { value: 'dark', label: t('settings.options.theme.dark') },
@@ -779,9 +789,7 @@ function SettingsPage() {
                   variant="danger"
                   className="w-full"
                   disabled={!accountUser || isResettingWorld}
-                  onClick={() => {
-                    void handleResetWorld({ nextLanguage: display.language });
-                  }}
+                  onClick={() => setModalState({ type: 'world-reset' })}
                 >
                   {isResettingWorld ? t('common.loading') : t('settings.developer.resetWorldAction')}
                 </GlassButton>
