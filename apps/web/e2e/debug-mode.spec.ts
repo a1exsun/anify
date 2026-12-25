@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
+import { e2eWorld } from './fixtures/world';
 import { expectNoLocatorOverlap } from './mobile-layout-assertions';
 
 const badge = (page: Page) => page.getByTestId('debug-mode-badge');
@@ -58,6 +59,14 @@ for (const width of [320, 390]) {
     }
   });
 }
+
+test('the debug badge stays clear of a long name of a character on the home page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { debugMode: true }, version: 0 })));
+  await installGameApiMock(page, { world: { ...e2eWorld, characters: e2eWorld.characters.map((character) => ({ ...character, name: 'Lyra Oravia' })) } });
+  await page.goto('/');
+  await expectNoLocatorOverlap(badge(page), page.locator('.home-container').getByText('Lyra Oravia', { exact: true }), 'badge and name');
+});
 
 test('no fixed layer of an installed app spans its top edge in debug mode, where iOS takes the status bar color', async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 812 });

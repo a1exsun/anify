@@ -152,7 +152,8 @@ function Dashboard() {
       {/* Left side status indicators */}
       <div className="fixed left-4 top-4 z-50 flex flex-col gap-4 items-start">
         {/* Character Name */}
-        <div className="flex items-center gap-2">
+        {/* The debug badge ends 4px below the top of this column. */}
+        <div className="relative top-1 flex items-center gap-2">
           <div className="flex w-8 items-center justify-center">
             <Sparkles
               size={26}
