@@ -27,7 +27,7 @@ Old local directories do not select old releases and are not an authoring source
 not editable runtime defaults. The tests also read `prompts/updates/`. The live text is
 only in Studio: author every change there, on top of the latest draft, and never
 overwrite it from either source.
-`pnpm db:migrate:preview` creates the registry; `pnpm prompts:bootstrap:preview`
+`node --run db:migrate:preview` creates the registry; `node --run prompts:bootstrap:preview`
 uploads only the original immutable seed, never changing the current published head.
 Run this one-time initialization with an operator credential before deploying. The
 Engine deploy credential needs Worker deployment access, not D1 administration.
