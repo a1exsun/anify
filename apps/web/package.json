@@ -13,6 +13,7 @@
   ],
   "scripts": {
     "dev": "vite",
+    "icons": "node scripts/generate-icons.ts",
     "web:unit-and-source-contract": "node --experimental-strip-types --test tests/*.test.ts",
     "test": "node --run web:unit-and-source-contract",
     "build": "tsc -b && vite build",
