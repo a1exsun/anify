@@ -86,11 +86,10 @@ export function ShopPanel() {
             </article>
           );
         })}
+        {items.length === 0 && (
+          <p className="col-span-full py-8 text-center text-base text-white/50">{t('panel.shop.empty')}</p>
+        )}
       </div>
-
-      {items.length === 0 && (
-        <p className="py-8 text-center text-base text-white/50">{t('panel.shop.empty')}</p>
-      )}
     </div>
   );
 }
