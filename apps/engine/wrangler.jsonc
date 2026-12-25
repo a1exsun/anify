@@ -34,10 +34,7 @@
     ]
   },
   "migrations": [
-    { "tag": "v1-player-state-sqlite", "new_sqlite_classes": ["PlayerStateDO"] },
-    { "tag": "v2-user-state-sqlite", "new_sqlite_classes": ["UserStateDO"] },
-    { "tag": "v3-delete-retired-player-state", "deleted_classes": ["PlayerStateDO"] },
-    { "tag": "v4-adventure-media", "new_sqlite_classes": ["AdventureMedia"] }
+    { "tag": "v5-delete-comfyui", "new_sqlite_classes": ["UserStateDO", "AdventureMedia"] }
   ],
   "env": {
     "local": {
@@ -119,10 +116,7 @@
         ]
       },
       "migrations": [
-        { "tag": "v1-player-state-sqlite", "new_sqlite_classes": ["PlayerStateDO"] },
-        { "tag": "v2-user-state-sqlite", "new_sqlite_classes": ["UserStateDO"] },
-        { "tag": "v3-delete-retired-player-state", "deleted_classes": ["PlayerStateDO"] },
-        { "tag": "v4-adventure-media", "new_sqlite_classes": ["AdventureMedia"] }
+        { "tag": "v5-delete-comfyui", "new_sqlite_classes": ["UserStateDO", "AdventureMedia"] }
       ]
     }
   }

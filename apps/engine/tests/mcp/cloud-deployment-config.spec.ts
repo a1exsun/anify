@@ -4,7 +4,6 @@ import test from 'node:test';
 
 type Migration = {
   tag: string;
-  deleted_classes?: string[];
   new_sqlite_classes?: string[];
 };
 
@@ -80,21 +79,14 @@ test('local media uses preview tasks, private assets and the HTTPS asset origin'
   });
 });
 
-test('Cloudflare environments delete the retired PlayerStateDO after creating UserStateDO', () => {
+test('Cloudflare environments create both player-state classes in one migration', () => {
   const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')) as DeploymentConfig;
 
-  for (const migrations of [
-    config.migrations,
-    config.env.preview.migrations,
-  ]) {
-    assert.deepEqual(migrations?.slice(0, 3), [
-      { tag: 'v1-player-state-sqlite', new_sqlite_classes: ['PlayerStateDO'] },
-      { tag: 'v2-user-state-sqlite', new_sqlite_classes: ['UserStateDO'] },
-      { tag: 'v3-delete-retired-player-state', deleted_classes: ['PlayerStateDO'] },
+  for (const migrations of [config.migrations, config.env.preview.migrations]) {
+    assert.deepEqual(migrations, [
+      { tag: 'v5-delete-comfyui', new_sqlite_classes: ['UserStateDO', 'AdventureMedia'] },
     ]);
   }
-  assert.deepEqual(config.migrations?.slice(3), [{ tag: 'v4-adventure-media', new_sqlite_classes: ['AdventureMedia'] }]);
-  assert.deepEqual(config.env.preview.migrations?.slice(3), [{ tag: 'v4-adventure-media', new_sqlite_classes: ['AdventureMedia'] }]);
 });
 
 test('cloud smoke follows the transactional MCP turn contract without legacy save updates', () => {
