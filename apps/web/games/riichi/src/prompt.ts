@@ -12,7 +12,12 @@ export function prompt(human: Human, riichi = false) {
     const turn = model.lunban;
     return (turn < 0 ? "正在发牌。" : turn === human._menfeng ? "你已行动，等待其他人。" : `等待${seatName(model, turn)}。`) + hint;
   }
-  if (options.turn) return (riichi ? "立直：请选择亮起的牌，再按「出牌」。" : "轮到你出牌：选一张手牌，再按「出牌」。") + hint;
+  if (options.turn) {
+    const turn = riichi ? "立直：请选择亮起的牌，再按「出牌」。"
+      : options.hule ? "轮到你，可以和牌：按「自摸」就赢下这一局，也可以继续出牌。"
+      : "轮到你出牌：选一张手牌，再按「出牌」。";
+    return turn + hint;
+  }
   const tile = `${seatName(model, options.from)}${model.lunban === options.from ? "打出" : ""} ${tileName(options.tile)}`;
   return `${tile}，${options.hule ? "可以和牌：按「荣和」就赢下这一局，或按「过」放弃。" : "是否回应？"}${hint}`;
 }
