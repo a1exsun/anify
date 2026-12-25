@@ -104,6 +104,91 @@ test('an installed service worker moves to the isolated page and leaves the logi
   expect(await registrations()).toEqual(['/']);
 });
 
+/** Puts the new version online and lets the page find it, as its timer does every minute. */
+async function release(page: Page) {
+  await useBuild(page, 'new');
+  await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
+}
+
+test('a new version waits for the page where a message is being typed and sent, not for the other tab', async ({ page, context }, testInfo) => {
+  const gameOrigin = testInfo.config.metadata.sceneGameOrigin as string;
+  await installIdentity(page, gameOrigin);
+  await useBuild(page, 'old');
+  await page.goto('/login');
+  await signIn(page);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await page.locator('.home-container').getByText('Dialogue', { exact: true }).locator('xpath=..').click();
+  const input = page.locator('#anify-chat-message');
+  await input.fill('half a sen');
+
+  const other = await context.newPage();
+  await installIdentity(other, gameOrigin);
+  await other.goto('/');
+  await expect(other.locator('#anify-chat-message')).toBeVisible();
+  // Only the new version isolates its pages.
+  await release(other);
+  await other.waitForFunction(() => crossOriginIsolated);
+  await expect(input).toHaveValue('half a sen');
+  expect(await isolated(page)).toBe(false);
+
+  // The field is empty from here on, but the message has not arrived yet.
+  let deliver = () => {};
+  const delivery = new Promise<void>((resolve) => { deliver = resolve; });
+  const sent: string[] = [];
+  await page.route('**/api/codex/v1/runs', async (route) => {
+    sent.push(route.request().postDataJSON().input);
+    await delivery;
+    await route.fallback();
+  });
+  await input.fill('half a sentence');
+  await input.press('Enter');
+  await expect.poll(() => sent).toEqual(['half a sentence']);
+  await expect(input).toHaveValue('');
+  expect(await isolated(page)).toBe(false);
+  const accepted = page.waitForResponse('**/api/codex/v1/runs');
+  deliver();
+  expect((await accepted).ok()).toBe(true);
+  await page.waitForFunction(() => crossOriginIsolated);
+  expect(sent).toEqual(['half a sentence']);
+});
+
+test('a new version waits for a typed password and for a new name that is not saved yet', async ({ page }, testInfo) => {
+  await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
+  await useBuild(page, 'old');
+  await page.goto('/login');
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const password = page.locator('input[name="password"]');
+  await password.fill('synth');
+  await page.evaluate(() => { document.documentElement.dataset.version = 'old'; });
+  const marked = page.locator('html[data-version=old]');
+  const changed = page.evaluate(() => new Promise<void>((resolve) => { navigator.serviceWorker.addEventListener('controllerchange', () => setTimeout(resolve, 500)); }));
+  await release(page);
+  await changed;
+  await expect(password).toHaveValue('synth');
+  await expect(marked).toHaveCount(1);
+  await password.fill('');
+  await expect(marked).toHaveCount(0);
+
+  await useBuild(page, 'old');
+  await page.goto('/login');
+  await signIn(page);
+  await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
+  await page.waitForFunction(() => !crossOriginIsolated);
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Unnamed user' }).click();
+  const name = page.locator('input[maxlength="20"]');
+  await name.fill('Traveler');
+  // The field goes away here, and the name waits for the save button.
+  await name.press('Enter');
+  const settled = page.evaluate(() => new Promise<void>((resolve) => { navigator.serviceWorker.addEventListener('controllerchange', () => setTimeout(resolve, 500)); }));
+  await release(page);
+  await settled;
+  await expect(page.getByRole('button', { name: 'Traveler' })).toBeVisible();
+  expect(await isolated(page)).toBe(false);
+  await navigate(page, '/');
+  await page.waitForFunction(() => crossOriginIsolated);
+});
+
 test('an installed app opens the licenses of everything in the build', async ({ page }) => {
   await useBuild(page, 'new');
   await page.goto('/login');
