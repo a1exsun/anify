@@ -14,7 +14,7 @@ import { promptDocuments, promptValues } from './prompt-fixture.ts';
 
 // Both ship inside wrangler, which is the declared dependency.
 const wranglerRequire = createRequire(createRequire(import.meta.url).resolve('wrangler/package.json'));
-const { Miniflare } = wranglerRequire('miniflare');
+const { Miniflare, convertV4MiniflareOptions } = wranglerRequire('miniflare');
 const { build } = wranglerRequire('esbuild');
 
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
@@ -125,7 +125,7 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
   };
   assertLocalOnly(config);
 
-  const runtime = new Miniflare(config);
+  const runtime = new Miniflare(convertV4MiniflareOptions(config));
   const dispose = async () => {
     await runtime.dispose();
     removeStorage();
@@ -180,7 +180,7 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
         await (await runtime.getR2Bucket('ANIFY_MEDIA_ASSETS')).put(key, bytes, { httpMetadata });
       },
       /** Restart workerd on the same storage, as an eviction or redeploy would. */
-      reload: async () => { await runtime.setOptions({ ...config, port: Number(url.port) }); await runtime.ready; },
+      reload: async () => { await runtime.setOptions(convertV4MiniflareOptions({ ...config, port: Number(url.port) })); await runtime.ready; },
     };
   } catch (error) {
     await dispose();

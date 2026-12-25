@@ -9,6 +9,8 @@ const read = (path: string) => readFileSync(`${root}/${path}`, 'utf8')
 const manifest = JSON.parse(read('package.json')) as {
   engines: { node: string }; packageManager: string; devDependencies: Record<string, string>
 }
+const catalog = Object.fromEntries([...read('pnpm-workspace.yaml').match(/^catalog:\n((?: {2}.+\n)+)/m)![1]!.matchAll(/^ {2}'?([^':]+)'?: (.+)$/gm)].map(([, name, version]) => [name, version!]))
+const pinned = (name: string, range: string) => range === 'catalog:' ? catalog[name]! : range
 
 test('the running Node is the pinned one', () => {
   assert.equal(process.versions.node, read('.node-version').trim())
@@ -23,7 +25,7 @@ test('dependencies are exact and resolve inside this repository, not a parent fo
     ...Object.entries({ ...web.dependencies, ...web.devDependencies }).map((entry) => ['apps/web/', ...entry] as const),
   ]) {
     // The product builds with rolldown-vite under the name vite.
-    const version = range.replace('npm:rolldown-vite@', '')
+    const version = pinned(name, range).replace('npm:rolldown-vite@', '')
     assert.match(version, /^\d+\.\d+\.\d+$/, name)
     const path = realpathSync(`${root}/${folder}node_modules/${name}/package.json`)
     assert.ok(path.startsWith(`${root}/node_modules/.pnpm/`), name)
@@ -35,7 +37,7 @@ test('the services and Studio pin exact versions too', () => {
   // The job that runs this test does not install them.
   for (const path of ['apps/engine/package.json', 'apps/codex-shell/package.json', 'apps/studio/package.json']) {
     const { dependencies, devDependencies } = JSON.parse(read(path)) as Record<'dependencies' | 'devDependencies', Record<string, string>>
-    for (const [name, version] of Object.entries({ ...dependencies, ...devDependencies })) assert.match(version, /^\d+\.\d+\.\d+$/, `${path} ${name}`)
+    for (const [name, version] of Object.entries({ ...dependencies, ...devDependencies })) assert.match(pinned(name, version), /^\d+\.\d+\.\d+$/, `${path} ${name}`)
   }
 })
 

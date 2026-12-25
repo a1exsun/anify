@@ -109,20 +109,20 @@ const AuthenticatedSettingsAppearanceRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
+  '/': typeof AuthenticatedIndexRoute
   '/settings': typeof AuthenticatedSettingsRouteRouteWithChildren
   '/forgot-password': typeof authForgotPasswordRoute
   '/sign-in': typeof authSignInRoute
   '/sign-up': typeof authSignUpRoute
   '/500': typeof errors500Route
-  '/': typeof AuthenticatedIndexRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
-  '/collaborators': typeof AuthenticatedCollaboratorsIndexRoute
-  '/content': typeof AuthenticatedContentIndexRoute
-  '/games': typeof AuthenticatedGamesIndexRoute
-  '/player-saves': typeof AuthenticatedPlayerSavesIndexRoute
-  '/prompts': typeof AuthenticatedPromptsIndexRoute
+  '/collaborators/': typeof AuthenticatedCollaboratorsIndexRoute
+  '/content/': typeof AuthenticatedContentIndexRoute
+  '/games/': typeof AuthenticatedGamesIndexRoute
+  '/player-saves/': typeof AuthenticatedPlayerSavesIndexRoute
+  '/prompts/': typeof AuthenticatedPromptsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
-  '/worlds': typeof AuthenticatedWorldsIndexRoute
+  '/worlds/': typeof AuthenticatedWorldsIndexRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof authForgotPasswordRoute
@@ -160,20 +160,20 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/'
     | '/settings'
     | '/forgot-password'
     | '/sign-in'
     | '/sign-up'
     | '/500'
-    | '/'
     | '/settings/appearance'
-    | '/collaborators'
-    | '/content'
-    | '/games'
-    | '/player-saves'
-    | '/prompts'
+    | '/collaborators/'
+    | '/content/'
+    | '/games/'
+    | '/player-saves/'
+    | '/prompts/'
     | '/settings/'
-    | '/worlds'
+    | '/worlds/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -221,7 +221,7 @@ declare module '@tanstack/react-router' {
     '/_authenticated': {
       id: '/_authenticated'
       path: ''
-      fullPath: ''
+      fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
@@ -270,7 +270,7 @@ declare module '@tanstack/react-router' {
     '/_authenticated/worlds/': {
       id: '/_authenticated/worlds/'
       path: '/worlds'
-      fullPath: '/worlds'
+      fullPath: '/worlds/'
       preLoaderRoute: typeof AuthenticatedWorldsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
@@ -284,35 +284,35 @@ declare module '@tanstack/react-router' {
     '/_authenticated/prompts/': {
       id: '/_authenticated/prompts/'
       path: '/prompts'
-      fullPath: '/prompts'
+      fullPath: '/prompts/'
       preLoaderRoute: typeof AuthenticatedPromptsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/player-saves/': {
       id: '/_authenticated/player-saves/'
       path: '/player-saves'
-      fullPath: '/player-saves'
+      fullPath: '/player-saves/'
       preLoaderRoute: typeof AuthenticatedPlayerSavesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/games/': {
       id: '/_authenticated/games/'
       path: '/games'
-      fullPath: '/games'
+      fullPath: '/games/'
       preLoaderRoute: typeof AuthenticatedGamesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/content/': {
       id: '/_authenticated/content/'
       path: '/content'
-      fullPath: '/content'
+      fullPath: '/content/'
       preLoaderRoute: typeof AuthenticatedContentIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/collaborators/': {
       id: '/_authenticated/collaborators/'
       path: '/collaborators'
-      fullPath: '/collaborators'
+      fullPath: '/collaborators/'
       preLoaderRoute: typeof AuthenticatedCollaboratorsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }

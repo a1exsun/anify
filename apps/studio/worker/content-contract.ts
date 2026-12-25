@@ -3,7 +3,7 @@ import { contentShapeIssues } from './content-shapes.ts'
 import { sharedLocaleIssues } from './content-parity.ts'
 import { contentReferenceIssues } from './content-references.ts'
 
-export const CONTENT_SCHEMA_VERSION = 1 as const
+const CONTENT_SCHEMA_VERSION = 1 as const
 export const ENGINE_WORLD_ID = 'anthromyth'
 const MAX_SOURCE_BYTES = 900_000
 
