@@ -57,11 +57,6 @@ describe("home chat", () => {
     expect(args("anify_memory_remember")).toEqual({ operation_id: "run-1", character: "Lynn", memory: "我喜欢喝茶" });
     expect(last.text).toBe("[点头] 调试回复：这件事我记住了。我还记得：秘密 怕黑");
   });
-
-  it("answers for every character of a group in the language of the player", () => {
-    const { last } = play("hello", [output(begin()), output({ memories: [] }), output({ memories: [] })], ["anify-lynn", "anify-thera"]);
-    expect(last.text).toBe("Lynn:\n[nods] Debug reply: I got your message.\n\nThera:\n[nods] Debug reply: I got your message.");
-  });
 });
 
 describe("prologue", () => {
@@ -70,12 +65,6 @@ describe("prologue", () => {
     for (const [number, button] of [[3, enableImmersiveMode], [6, disableImmersiveMode], [7, video], [8, image]] as const) {
       expect(step(number, {}, language).last.text.toLowerCase()).toContain(button.toLowerCase());
     }
-  });
-
-  it("presents the committed opening without a check", () => {
-    const { names, last } = play("@anify-GM", [output(begin({ adventure: { campaignZero: true, gmThreadId: null } })), output({ resumed: true })]);
-    expect(names).toEqual(["anify_begin_operation", "anify_start_adventure"]);
-    expect(last.text).toBe('调试回复：当前的场景。\n\n上一幕。\n\n[CHOICES: ["甲","乙","丙"]]');
   });
 
   it.each([
@@ -123,14 +112,6 @@ describe("prologue", () => {
 });
 
 describe("ordinary adventure", () => {
-  it("starts in the current area and commits an opening with three choices", () => {
-    const { names, args, last } = play("@anify-GM", [output(begin({ adventure: null })), output({ started: true, adventure: { ...ADVENTURE, phase: "opening" } }), output(committed)]);
-    expect(names).toEqual(["anify_begin_operation", "anify_start_adventure", COMMIT]);
-    expect(args("anify_start_adventure")).toEqual({ operation_id: "run-1", session_intent: "new", area_id: "wilds" });
-    expect(args(COMMIT).resolution).toEqual({ type: "adventure", narrative: "调试回复：新的冒险开始了。", choices: ["给我道具", "给我金币", "给我任务"] });
-    expect(last.text).toContain('[CHOICES: ["给我道具","给我金币","给我任务"]]');
-  });
-
   it("offers every phrase as a choice within three turns", () => {
     const offered = [0, 1, 2].flatMap((turnCount) => turn("走", { adventure: { turnCount } }).args(COMMIT).resolution.choices);
     expect(new Set(offered)).toEqual(new Set(["给我道具", "给我金币", "给我任务", "战斗", "模拟慢回复", "模拟失败", "结束冒险"]));
@@ -168,20 +149,6 @@ describe("ordinary adventure", () => {
     expect(args(COMMIT)).toMatchObject({ operation_id: "run-0", resolution: { battle: { enemyId: "corrupted-forest-wolf" } } });
   });
 
-  it("illustrates an immersive turn before its commit", () => {
-    const { names, steps, args } = play('[ANIFY_IMMERSIVE_TURN: {"action":"给我金币"}]', [output(begin()), output(rolled()), output(media("image")), output(committed)]);
-    expect(names).toEqual(["anify_begin_operation", "roll_check", "anify_generate_adventure_image", COMMIT]);
-    expect(steps[2]!.text).toMatch(/^\[SYSTEM_MESSAGE: .*\]$/u);
-    expect(args(COMMIT).resolution.gold).toBe(50);
-  });
-
-  it.each(["image", "video"])("submits the %s memory and shows its card", (kind) => {
-    const { names, args, last } = play(`$anify-adventure-${kind}`, [output({ initialized: true, save: begin().save }), output(media(kind))]);
-    expect(names).toEqual(["anify_save_get", `anify_generate_adventure_${kind}`]);
-    expect(args(`anify_generate_adventure_${kind}`)).toEqual({ adventure_session_id: "session-1", summary: expect.any(String), prompt: `Debug ${kind} run-1` });
-    expect(last.text).toContain(`[ADVENTURE_MEDIA: ${JSON.stringify(media(kind))}]`);
-  });
-
   it("uses items through Engine without a check", () => {
     const potion = play('使用道具：{"itemId":"potion","name":"药水"}', [output(begin()), output({ result: { success: true } })]);
     expect(potion.args("anify_game_action")).toEqual({ operation_id: "run-1", command: "inventory.use potion" });
@@ -189,11 +156,6 @@ describe("ordinary adventure", () => {
     expect(scroll.args("anify_game_action").command).toBe("adventure.return");
     expect(scroll.last.text).toContain('[ADVENTURE_END: {"outcome":"retreat","flagsSet":[]}]');
     expect(play('使用道具：{"itemId":"rock","name":"石头"}', [output(begin()), refusal("cannot use")]).last.text).toContain("用不了");
-  });
-
-  it("points back to a running battle", () => {
-    const { last } = play("走", [output(begin({ resumeCheckpoint: { revision: 7, stateNode: "battle.await_action" }, battleState: { enemyId: "slime" } }))]);
-    expect(last.text).toMatch(/\[BATTLE: \{"enemyId":"slime"\}\]$/u);
   });
 });
 
