@@ -104,6 +104,8 @@ const PUBLIC_PATHS = ["/authorize", "/login", "/register"] as const;
 const ONBOARDING_OPTIONAL_PATHS = ["/admin"] as const;
 const THEME_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 const DEFAULT_MAIN_WORLD = "anthromyth";
+/** After this the page shows in the language of the device; a save that still arrives changes it. */
+const SAVE_LANGUAGE_WAIT_MS = 3000;
 
 function matchPath(pathname: string, routes: readonly string[]): boolean {
   return routes.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -159,9 +161,9 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   const isHomePage = location.pathname === "/";
   const showBackground = isSceneBackgroundRoute || isPublic;
   const needsWorldData = matchPath(location.pathname, WORLD_DATA_PATHS);
-  // The save decides the language, so after a login no page is shown before it has been read or has failed once.
-  const [saveAnswered, setSaveAnswered] = React.useState(false);
-  const languageKnown = useSettingsStore((state) => state.languageFromSave) || saveAnswered;
+  // The save decides the language, so after a login no page is shown before it has been read, has failed once or takes too long.
+  const [waitedForSave, setWaitedForSave] = React.useState(false);
+  const languageKnown = useSettingsStore((state) => state.languageFromSave) || waitedForSave;
   const defaultWorldLoadAttemptedRef = React.useRef(false);
   const handledBootstrapRetryRef = React.useRef(bootstrapRetryToken);
   React.useLayoutEffect(() => {
@@ -206,7 +208,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   React.useEffect(() => {
     if (isAuthenticated !== true) {
       defaultWorldLoadAttemptedRef.current = false;
-      setSaveAnswered(false);
+      setWaitedForSave(false);
       markBootstrapIdle();
       return;
     }
@@ -214,7 +216,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
       applyBootstrapRuntimeState({ status: "loading" });
       return;
     }
-    setSaveAnswered(true);
+    setWaitedForSave(true);
     if (playerStateError) {
       const error = playerStateError instanceof Error ? playerStateError : new Error(String(playerStateError));
       applyBootstrapRuntimeState({
@@ -235,6 +237,12 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
     playerStateError,
     playerStateLoading,
   ]);
+
+  React.useEffect(() => {
+    if (isAuthenticated !== true || languageKnown) return;
+    const timer = window.setTimeout(() => setWaitedForSave(true), SAVE_LANGUAGE_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isAuthenticated, languageKnown]);
 
   React.useEffect(() => {
     if (handledBootstrapRetryRef.current === bootstrapRetryToken) return;

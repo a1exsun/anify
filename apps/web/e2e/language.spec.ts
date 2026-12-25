@@ -150,3 +150,14 @@ for (const [stored, language, word, wrong] of [['en', 'zh', '通讯录', 'Contac
     await expect(page.getByTestId('map-panel')).toContainText(area(language));
   });
 }
+
+test('a save that never answers does not keep the page away, and its language still comes with a late answer', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language: 'zh' }) });
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('**/api/v1/player/save', async (route) => { await answered; await route.fallback(); });
+  await page.goto('/');
+  await expect(page.getByText('Contacts', { exact: true })).toBeVisible();
+  answer();
+  await expect(page.getByText('通讯录', { exact: true })).toBeVisible();
+});
