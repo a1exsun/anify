@@ -1,7 +1,6 @@
-"use strict";
-const { defineConfig } = require("@playwright/test");
+import { defineConfig } from "@playwright/test";
 
-module.exports = defineConfig({
+export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
   timeout: 120_000,

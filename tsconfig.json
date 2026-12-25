@@ -20,5 +20,5 @@
       "@anify-open/e2e-overlay/game": ["./tools/e2e-overlay/src/disabled.ts"]
     }
   },
-  "include": ["scripts", "tools"]
+  "include": ["scripts", "tools", "apps/web/games"]
 }

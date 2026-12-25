@@ -1,19 +1,42 @@
-"use strict";
 // Timer-free, deterministic match engine on top of @kobalab/majiang-core.
 // The caller advances it with step(); it stops when a human reply or an acknowledgement is needed.
-const Majiang = require("@kobalab/majiang-core");
+import Majiang from "@kobalab/majiang-core";
+import type { Callback, Events, Message, Reply } from "@kobalab/majiang-core";
+
+export { Majiang };
+export type { Reply };
 
 const RECORD_VERSION = 1;
 const ENGINE = "@kobalab/majiang-core@1.4.1";
 // Dealer repeats have no upper limit, so the in-memory record keeps only the latest hands.
-const MAX_RECORDED_ROUNDS = 40;
-const RULE = Object.freeze(Majiang.rule({ "場数": 1, "延長戦方式": 0 }));
+export const MAX_RECORDED_ROUNDS = 40;
+export const RULE = Object.freeze(Majiang.rule({ "場数": 1, "延長戦方式": 0 }));
 
-function rng(seed) {
-  const s = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35].map((h) => {
-    for (const c of String(seed)) h = Math.imul(h ^ c.codePointAt(0), 0x01000193) ^ (h >>> 15);
+/** One player's decision on its own turn. */
+export interface Turn { turn: true; hule: boolean; lizhi: string[]; gang: string[]; daopai: boolean; dapai: string[] }
+/** One player's answer to another's tile. */
+export interface Call { turn?: undefined; tile: string; from: number; hule: boolean; chi: string[]; peng: string[]; gang: string[] }
+export type Options = Turn | Call;
+type LogEntry = { [K in keyof Events]: [type: K, data: Events[K]] }[keyof Events];
+type Players = ConstructorParameters<typeof Majiang.Game>[0];
+
+interface Round {
+  tick: number;
+  wall: string[];
+  start: { zhuangfeng: number; jushu: number; changbang: number; lizhibang: number; defen: number[] };
+  actions: [tick: number, id: number, reply: Reply][];
+}
+interface RecordedRound extends Omit<Round, "tick"> {
+  result: { events: Message[]; steps: number; defen: number[]; changbang: number; lizhibang: number; dealerStays: boolean };
+}
+export type MatchRecord = ReturnType<Table["record"]>;
+
+function rng(seed: string) {
+  const hash = (h: number) => {
+    for (const c of seed) h = Math.imul(h ^ c.codePointAt(0)!, 0x01000193) ^ (h >>> 15);
     return h | 0;
-  });
+  };
+  const s: [number, number, number, number] = [hash(0x811c9dc5), hash(0x9e3779b9), hash(0x85ebca6b), hash(0xc2b2ae35)];
   // sfc32
   const next = () => {
     const t = (((s[0] + s[1]) | 0) + s[3]) | 0;
@@ -28,53 +51,60 @@ function rng(seed) {
   return next;
 }
 
-function randomSeed() {
+export function randomSeed() {
   return Array.from(globalThis.crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, "0")).join("");
 }
 
-function shuffledWall(seed) {
+export function shuffledWall(seed: string) {
   const random = rng(seed);
   const wall = new Majiang.Shan(RULE)._pai.sort();
   for (let i = wall.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
-    [wall[i], wall[j]] = [wall[j], wall[i]];
+    [wall[i], wall[j]] = [wall[j]!, wall[i]!];
   }
   return wall;
 }
 
-function shanFrom(wall) {
+function shanFrom(wall: string[]) {
   const shan = new Majiang.Shan(RULE);
   shan._pai = wall.slice();
-  shan._baopai = [wall[4]];
-  shan._fubaopai = [wall[9]];
+  shan._baopai = [wall[4]!];
+  shan._fubaopai = [wall[9]!];
   return shan;
 }
 
-class Table extends Majiang.Game {
+interface Setup { seed: string; qijia?: number; walls?: string[][]; names?: string[] }
+
+export class Table extends Majiang.Game {
+  _seed: string;
+  _walls: string[][];
+  _firstDealer: number;
+  _pending: (() => void) | null;
+  _rounds: RecordedRound[] = [];
+  _dealt = 0;
+  _round: Round | null = null;
+  roundEnded = false;
+  finished = false;
+
   /** walls: fixed walls by round index (tests and replay); later rounds fall back to the seed. */
-  constructor(players, { seed, qijia, walls = [], names } = {}) {
+  constructor(players: Players, { seed, qijia, walls = [], names }: Setup) {
     super(players, null, RULE, "riichi");
     this._sync = true;
     this._model.player = names || ["P0", "P1", "P2", "P3"];
-    this._seed = String(seed);
+    this._seed = seed;
     this._walls = walls;
     this._firstDealer = qijia ?? Math.floor(rng(`${seed}/dealer`)() * 4);
     this._pending = () => this.kaiju(this._firstDealer);
-    this._rounds = [];
-    this._dealt = 0;
-    this._round = null;
-    this.roundEnded = false;
-    this.finished = false;
   }
 
-  delay(callback) { this._pending = callback; }
+  delay(callback: () => void) { this._pending = callback; }
 
-  call_players(type, msg, timeout) {
+  call_players(type: string, msg: Message[], timeout?: number) {
     if (this._round) this._round.tick++;
     super.call_players(type, msg, timeout);
   }
 
-  reply(id, reply = {}) {
+  reply(id: number, reply: Reply = {}) {
     super.reply(id, reply);
     if (this._round && Object.keys(reply).length) this._round.actions.push([this._round.tick, id, reply]);
   }
@@ -95,9 +125,9 @@ class Table extends Majiang.Game {
 
   // Every hand passes through here after its points were applied: freeze the record and wait.
   last() {
-    const { wall, start, actions } = this._round;
+    const { wall, start, actions } = this._round!;
     const { defen, changbang, lizhibang } = this._model;
-    const log = this._paipu.log[this._paipu.log.length - 1];
+    const log = this._paipu.log[this._paipu.log.length - 1]!;
     this._rounds.push(clone({
       wall, start, actions,
       result: {
@@ -153,58 +183,65 @@ class Table extends Majiang.Game {
   }
 }
 
-const clone = (value) => JSON.parse(JSON.stringify(value));
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** The one event a message holds. */
+export const entryOf = (message: Message) => Object.entries(message)[0] as LogEntry;
 
 /** Re-run one recorded hand from its wall and actions. Throws when the outcome differs from the record. */
-function replayRound(record, index) {
+export function replayRound(record: MatchRecord, index: number) {
   if (record.schema !== "riichi.record" || record.version !== RECORD_VERSION || record.engine !== ENGINE
     || JSON.stringify(record.rule) !== JSON.stringify(RULE)) {
     throw new Error("Unsupported record version");
   }
-  const { wall, start, actions, result } = record.rounds[index];
+  const { wall, start, actions, result } = record.rounds[index]!;
   const script = new Map(actions.map(([tick, id, reply]) => [`${tick}/${id}`, reply]));
-  let table;
   const players = [0, 1, 2, 3].map((id) => ({
-    action(msg, callback) {
+    action(_: Message, callback?: Callback) {
       if (callback) callback(script.get(`${table._round ? table._round.tick : -1}/${id}`));
     },
   }));
-  table = new Table(players, { seed: "", qijia: record.firstDealer, walls: [wall], names: record.players });
+  const table: Table = new Table(players, { seed: "", qijia: record.firstDealer, walls: [wall], names: record.players });
   table.step();
   Object.assign(table._model, clone(start));
   while (table.step());
   const replayed = table._rounds[0];
   if (!replayed || JSON.stringify(replayed.result) !== JSON.stringify(result)) throw new Error("Replay does not match the record");
-  return table._paipu.log[0];
+  return table._paipu.log[0]!;
 }
 
 /** Open board after the first `count` log entries of a replayed hand. */
-function boardAt(record, log, count) {
+export function boardAt(record: MatchRecord, log: Message[], count: number) {
   const board = new Majiang.Board({ title: "", player: record.players, qijia: record.firstDealer });
   for (const event of log.slice(0, count)) applyEvent(board, event);
   return board;
 }
 
-function applyEvent(board, event) {
-  const [type, data] = Object.entries(clone(event))[0];
-  board[type === "gangzimo" ? "zimo" : type](data);
+function applyEvent(board: object, event: Message) {
+  const [type, data] = entryOf(clone(event));
+  (board as Record<string, (data: unknown) => void>)[type === "gangzimo" ? "zimo" : type]!(data);
 }
 
-const isClosedKan = (m) => /^[mpsz]\d{4}$/.test(m);
+export const isClosedKan = (m: string) => /^[mpsz]\d{4}$/.test(m);
 
 /** A player that only ever sees the masked messages the engine sends to its own seat. */
-class Seat extends Majiang.Player {
-  constructor(onEvent) {
+export class Seat extends Majiang.Player {
+  _onEvent: ((msg: Message) => void) | undefined;
+
+  constructor(onEvent?: (msg: Message) => void) {
     super();
     this._onEvent = onEvent;
   }
 
-  action(msg, callback) {
+  action(msg: Message, callback?: Callback) {
     super.action(msg, callback);
     if (this._onEvent) this._onEvent(msg);
   }
 
-  answer(options) { this._callback(options ? this.decide(options) : {}); }
+  /** Subclasses choose; Human answers through respond() instead. */
+  decide(_: Options): Reply { return {}; }
+
+  answer(options: Options | null) { this._callback(options ? this.decide(options) : {}); }
 
   action_kaiju() { this._callback({}); }
   action_qipai() { this._callback({}); }
@@ -212,7 +249,7 @@ class Seat extends Majiang.Player {
   action_pingju() { this._callback({}); }
   action_jieju() { this._callback({}); }
 
-  action_zimo(zimo, afterKan) {
+  action_zimo(zimo: Events["zimo"], afterKan?: boolean) {
     if (zimo.l !== this._menfeng) return this._callback({});
     const hand = this.shoupai;
     this.answer({
@@ -221,58 +258,54 @@ class Seat extends Majiang.Player {
       lizhi: this.allow_lizhi(hand) || [],
       gang: this.get_gang_mianzi(hand) || [],
       daopai: this.allow_pingju(hand),
-      dapai: this.get_dapai(hand),
+      dapai: this.get_dapai(hand)!,
     });
   }
 
-  action_fulou(fulou) {
+  action_fulou(fulou: Events["fulou"]) {
     if (fulou.l !== this._menfeng || /\d{4}/.test(fulou.m.replace(/[+=-]/g, ""))) return this._callback({});
-    this.answer({ turn: true, hule: false, lizhi: [], gang: [], daopai: false, dapai: this.get_dapai(this.shoupai) });
+    this.answer({ turn: true, hule: false, lizhi: [], gang: [], daopai: false, dapai: this.get_dapai(this.shoupai)! });
   }
 
-  action_dapai(dapai) {
+  action_dapai(dapai: Events["dapai"]) {
     if (dapai.l === this._menfeng) return this._callback({});
     const tile = dapai.p.slice(0, 2) + this.from(dapai.l);
     const hand = this.shoupai;
     this.offer({
       tile, from: dapai.l,
       hule: this.allow_hule(hand, tile),
-      chi: this.get_chi_mianzi(hand, tile),
-      peng: this.get_peng_mianzi(hand, tile),
-      gang: this.get_gang_mianzi(hand, tile),
+      chi: this.get_chi_mianzi(hand, tile)!,
+      peng: this.get_peng_mianzi(hand, tile)!,
+      gang: this.get_gang_mianzi(hand, tile)!,
     });
   }
 
-  action_gang(gang) {
+  action_gang(gang: Events["gang"]) {
     if (gang.l === this._menfeng || isClosedKan(gang.m)) return this._callback({});
-    const tile = gang.m[0] + gang.m.slice(-1) + this.from(gang.l);
+    const tile = gang.m[0]! + gang.m.slice(-1) + this.from(gang.l);
     this.offer({ tile, from: gang.l, hule: this.allow_hule(this.shoupai, tile, true), chi: [], peng: [], gang: [] });
   }
 
-  from(l) { return "_+=-"[(4 + l - this._menfeng) % 4]; }
+  from(l: number) { return "_+=-"[(4 + l - this._menfeng) % 4]; }
 
-  offer(options) {
+  offer(options: Call) {
     this.answer(options.hule || options.chi.length || options.peng.length || options.gang.length ? options : null);
   }
 }
 
 /** Seat whose decisions arrive later through respond(). */
-class Human extends Seat {
-  constructor(onEvent) {
-    super(onEvent);
-    this.options = null;
-    this.skipCalls = false;
-  }
+export class Human extends Seat {
+  options: Options | null = null;
+  skipCalls = false;
 
-  answer(options) {
-    const onlyDrawn = options && options.turn && this.shoupai.lizhi && !options.hule && !options.gang.length;
+  answer(options: Options | null) {
     const onlyCalls = options && !options.turn && !options.hule && this.skipCalls;
     if (!options || onlyCalls) return this._callback({});
-    if (onlyDrawn) return this._callback({ dapai: options.dapai[0] });
+    if (options.turn && this.shoupai.lizhi && !options.hule && !options.gang.length) return this._callback({ dapai: options.dapai[0] });
     this.options = options;
   }
 
-  respond(reply) {
+  respond(reply: Reply) {
     if (!isLegal(this.options, reply)) return false;
     this.options = null;
     this._callback(reply);
@@ -282,16 +315,14 @@ class Human extends Seat {
   get furiten() { return !this._neng_rong; }
 }
 
-function isLegal(options, reply) {
+export function isLegal(options: Options | null, reply: Reply) {
   if (!options) return false;
-  const [type, value] = Object.entries(reply)[0] || [];
+  const [type, value = ""] = Object.entries(reply)[0] || [];
   if (!type) return !options.turn;
   if (type === "hule") return options.hule;
-  if (type === "daopai") return !!options.daopai;
+  if (type === "daopai") return !!options.turn && options.daopai;
   if (type === "gang") return !!options.turn && options.gang.includes(value);
   if (type === "fulou") return !options.turn && [...options.chi, ...options.peng, ...options.gang].includes(value);
   if (type !== "dapai" || !options.turn) return false;
   return value.endsWith("*") ? options.lizhi.includes(value.slice(0, -1)) : options.dapai.includes(value);
 }
-
-module.exports = { Majiang, RULE, MAX_RECORDED_ROUNDS, Table, Seat, Human, isLegal, randomSeed, shuffledWall, replayRound, boardAt, isClosedKan };

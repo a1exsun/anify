@@ -18,12 +18,12 @@ node --run test:e2e  # 先构建；从 ZIP 内的字节提供页面，截图写�
 
 | 文件 | 职责 |
 | --- | --- |
-| `src/engine.js` | 无计时器的单步状态机、种子牌山、牌谱与重放、每个座位的可见信息和合法选项 |
-| `src/ai.js` | 电脑决策，只读自己座位收到的消息 |
-| `src/pacer.js` | 全游戏唯一的计时器；暂停后保留待办，恢复时重新等满间隔 |
-| `src/bridge.js` | 宿主消息 |
-| `src/main.js`、`src/view.js`、`src/tiles.js`、`src/sound.js` | 界面、原创 SVG 牌面、合成音效 |
-| `src/rules.js` | 游戏内规则页；`test/rules-text.test.js` 保证与引擎配置一致 |
+| `src/engine.ts` | 无计时器的单步状态机、种子牌山、牌谱与重放、每个座位的可见信息和合法选项 |
+| `src/ai.ts` | 电脑决策，只读自己座位收到的消息 |
+| `src/pacer.ts` | 全游戏唯一的计时器；暂停后保留待办，恢复时重新等满间隔 |
+| `src/bridge.ts` | 宿主消息 |
+| `src/main.ts`、`src/view.ts`、`src/tiles.ts`、`src/sound.ts` | 界面、原创 SVG 牌面、合成音效 |
+| `src/rules.ts` | 游戏内规则页；`test/rules-text.test.ts` 保证与引擎配置一致 |
 
 规则底座是 `@kobalab/majiang-core` 1.4.1（MIT，Satoshi Kobayashi），许可全文在 `game.js` 开头。和牌与点数由它计算，具体规则见游戏内「规则」。
 

@@ -1,11 +1,10 @@
-"use strict";
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const { Pacer } = require("../src/pacer");
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Pacer } from "../src/pacer.ts";
 
 test("pausing freezes the single pending step and resuming never catches up", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const ran = [];
+  const ran: number[] = [];
   const pacer = new Pacer();
   const loop = () => { ran.push(1); pacer.after(100, loop); };
   pacer.after(100, loop);

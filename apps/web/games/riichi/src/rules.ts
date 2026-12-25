@@ -1,6 +1,5 @@
-"use strict";
-// Player-facing rules. test/rules-text.test.js keeps the numbers in step with the engine configuration.
-module.exports = [
+// Player-facing rules. test/rules-text.test.ts keeps the numbers in step with the engine configuration.
+const RULES: [title: string, items: string[]][] = [
   ["怎样获胜", [
     "四人轮流摸一张、打一张，先凑成四组面子加一对雀头者和牌。面子是三张连续的同花色数牌，或三张、四张相同的牌。七对子和国士无双是例外牌型。",
     "和牌必须至少有一个役。宝牌、赤宝牌和里宝牌只加番，不算役。没有役时不会出现和牌按钮。",
@@ -42,3 +41,4 @@ module.exports = [
     "和牌、点数与行牌规则使用 @kobalab/majiang-core 1.4.1，版权归 Satoshi Kobayashi 所有，按 MIT 许可使用，许可全文保留在 game.js 开头。",
   ]],
 ];
+export default RULES;

@@ -1,15 +1,20 @@
-"use strict";
-const path = require("node:path");
-const { test: base, expect } = require("@playwright/test");
-const { serve } = require("./server");
+import path from "node:path";
+import { test as base, expect } from "@playwright/test";
+import type { Frame, FrameLocator, Page, TestInfo } from "@playwright/test";
+import { serve } from "./server.ts";
 
-const EVIDENCE = path.join(__dirname, "../evidence");
+const EVIDENCE = path.join(import.meta.dirname, "../evidence");
 
-const test = base.extend({
+type Servers = Awaited<ReturnType<typeof serve>>;
+type Root = Page | FrameLocator;
+/** What host.html leaves on its window. */
+type Host = Window & { log: unknown[]; port: MessagePort; readyCount: number; readyMessage: unknown; readyOrigin: string };
+
+const test = base.extend<object, { servers: Servers }>({
   servers: [async ({}, use) => { const s = await serve(); await use(s); await s.close(); }, { scope: "worker" }],
   // Any page error, console error or request outside the packaged files fails the test.
   page: async ({ page, servers }, use) => {
-    const problems = [];
+    const problems: string[] = [];
     page.on("pageerror", (e) => problems.push(e.message));
     page.on("console", (m) => { if (["error", "warning"].includes(m.type())) problems.push(m.text()); });
     page.on("request", (r) => {
@@ -25,13 +30,13 @@ const test = base.extend({
   },
 });
 
-const button = (root, name) => root.getByRole("button", { name, exact: typeof name === "string" });
-const hand = (root) => root.getByRole("group", { name: "手牌", exact: true }).getByRole("button", { name: /^手牌 \d+：/ });
-const log = (root) => root.getByRole("log");
-const shot = (page, info, name) => page.screenshot({ path: path.join(EVIDENCE, `${info.project.name}-${name}.png`) });
+const button = (root: Root, name: string) => root.getByRole("button", { name, exact: true });
+const hand = (root: Root) => root.getByRole("group", { name: "手牌", exact: true }).getByRole("button", { name: /^手牌 \d+：/ });
+const log = (root: Root) => root.getByRole("log");
+const shot = (page: Page, info: TestInfo, name: string) => page.screenshot({ path: path.join(EVIDENCE, `${info.project.name}-${name}.png`) });
 
 /** Advance fake time until it is the player's turn to discard, declining every call. */
-async function untilMyTurn(page, root) {
+async function untilMyTurn(page: Page, root: Root) {
   for (let i = 0; i < 200; i++) {
     await page.clock.runFor(400);
     if (await button(root, "过").isVisible()) await button(root, "过").click();
@@ -41,9 +46,9 @@ async function untilMyTurn(page, root) {
   throw new Error("no turn");
 }
 
-async function discard(page, root) {
+async function discard(page: Page, root: Root) {
   const tile = hand(root).and(root.locator(":enabled")).last();
-  const name = (await tile.getAttribute("aria-label")).replace(/^手牌 \d+：|（.*$/g, "");
+  const name = (await tile.getAttribute("aria-label"))!.replace(/^手牌 \d+：|（.*$/g, "");
   await tile.click();
   await expect(tile).toHaveAttribute("aria-pressed", "true");
   await button(root, "出牌").click();
@@ -53,22 +58,22 @@ async function discard(page, root) {
 }
 
 /** Play in the page itself, so a whole match takes seconds. */
-const autoplay = (page) => page.evaluate(() => {
-  const q = (s) => document.querySelector(s);
+const autoplay = (page: Page | Frame) => page.evaluate(() => {
+  const q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
   if (!q("#result").hidden || !q("#final").hidden) return "stop";
-  const win = [...document.querySelectorAll("#actions button")].find((b) => /^(自摸|荣和)/.test(b.textContent));
-  const pass = [...document.querySelectorAll("#actions button")].find((b) => b.textContent === "过");
+  const win = [...document.querySelectorAll<HTMLButtonElement>("#actions button")].find((b) => /^(自摸|荣和)/.test(b.textContent!));
+  const pass = [...document.querySelectorAll<HTMLButtonElement>("#actions button")].find((b) => b.textContent === "过");
   if (win) win.click();
   else if (pass) pass.click();
-  else if (q("#status").textContent.startsWith("轮到你")) {
-    [...document.querySelectorAll("#hand button")].filter((b) => !b.hidden && !b.disabled).pop().click();
+  else if (q("#status").textContent!.startsWith("轮到你")) {
+    [...document.querySelectorAll<HTMLButtonElement>("#hand button")].filter((b) => !b.hidden && !b.disabled).pop()!.click();
     q("#discard").click();
   }
   return "play";
 });
 
 /** `root` is the page or frame holding the game; `page` owns the clock. */
-async function finishHand(root, page = root) {
+async function finishHand(root: Page | Frame, page: Page) {
   for (let i = 0; i < 400; i++) {
     if (await autoplay(root) === "stop") return;
     await page.clock.runFor(1500);
@@ -91,7 +96,7 @@ test("standalone: opens on the start page, plays a discard, hides every other ha
   await expect(page.locator("#felt [aria-label=暗牌]")).toHaveCount(0);
   expect(await page.evaluate(() => {
     const clean = document.body.appendChild(document.createElement("iframe"));
-    const names = Object.getOwnPropertyNames(window).filter((k) => !(k in clean.contentWindow) && !/^(__|\d)/.test(k));
+    const names = Object.getOwnPropertyNames(window).filter((k) => !(k in clean.contentWindow!) && !/^(__|\d)/.test(k));
     clean.remove();
     return names;
   })).toEqual([]);
@@ -103,7 +108,7 @@ test("standalone: whole match, result, step and autoplay replay, restart", async
   await button(page, "开始对局").click();
   let hands = 0;
   for (; hands < 30; hands++) {
-    await finishHand(page);
+    await finishHand(page, page);
     if (await page.locator("#final").isVisible()) break;
     if (hands === 0) {
       await shot(page, info, "result");
@@ -148,25 +153,25 @@ test("standalone: whole match, result, step and autoplay replay, restart", async
   await discard(page, page);
 });
 
-async function openHost(page, servers, seed = "embedded") {
+async function openHost(page: Page, servers: Servers, seed = "embedded") {
   await page.goto(`${servers.hostUrl}&seed=${seed}`);
-  await expect.poll(() => page.evaluate(() => window.readyCount)).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Host).readyCount)).toBe(1);
   return page.frameLocator("iframe");
 }
-const send = (page, data) => page.evaluate((d) => window.port.postMessage(d), data);
+const send = (page: Page, data: unknown) => page.evaluate((d) => (window as unknown as Host).port.postMessage(d), data);
 const start = { type: "anify.game.start", v: 1 };
 const pause = { type: "anify.game.pause", v: 1 };
 const resume = { type: "anify.game.resume", v: 1 };
 const exit = { type: "anify.game.exit", v: 1 };
 /** Let posted messages reach the frame. */
-const settle = async (page) => { for (let i = 0; i < 3; i++) await page.evaluate(() => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); })); await page.clock.runFor(1); };
+const settle = async (page: Page) => { for (let i = 0; i < 3; i++) await page.evaluate(() => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); })); await page.clock.runFor(1); };
 
 test("embedded: waits for a valid start, ignores bad and repeated messages, exit can be cancelled", async ({ page, servers }, info) => {
   const game = await openHost(page, servers);
-  expect(await page.evaluate(() => [window.readyMessage, window.readyOrigin])).toEqual([{ type: "anify.game.ready", v: 1 }, "null"]);
+  expect(await page.evaluate(() => { const { readyMessage, readyOrigin } = window as unknown as Host; return [readyMessage, readyOrigin]; })).toEqual([{ type: "anify.game.ready", v: 1 }, "null"]);
   for (const bad of [null, "anify.game.start", {}, { type: "anify.game.start" }, { type: "anify.game.start", v: 2 }, { type: "other", v: 1 }]) await send(page, bad);
   // A start sent on the window instead of the port must not count.
-  await page.evaluate((m) => document.querySelector("iframe").contentWindow.postMessage(m, "*"), start);
+  await page.evaluate((m) => document.querySelector("iframe")!.contentWindow!.postMessage(m, "*"), start);
   await settle(page);
   await expect(game.getByRole("status")).toHaveText("正在等待探索页开始游戏…");
   await expect(button(game, "开始对局")).toBeHidden();
@@ -181,19 +186,19 @@ test("embedded: waits for a valid start, ignores bad and repeated messages, exit
   await settle(page);
   expect(await log(game).innerText()).toBe(before);
   await shot(page, info, "embedded");
-  const normal = page.viewportSize();
+  const normal = page.viewportSize()!;
   await page.setViewportSize({ width: 320, height: 568 });
   for (const name of ["不鸣牌", "规则", "声音", "返回探索"]) {
-    const box = await button(game, name).boundingBox();
+    const box = (await button(game, name).boundingBox())!;
     expect(box.x >= 0 && box.x + box.width <= 320 && box.height >= 44, name).toBe(true);
   }
   await expect(game.locator("#round-info")).toBeInViewport({ ratio: 1 });
-  expect(await page.frames()[1].evaluate(() => { const p = document.querySelector("#round-info"); return p.scrollWidth - p.clientWidth; })).toBeLessThanOrEqual(0);
+  expect(await page.frames()[1]!.evaluate(() => { const p = document.querySelector("#round-info")!; return p.scrollWidth - p.clientWidth; })).toBeLessThanOrEqual(0);
   await page.setViewportSize(normal);
 
   for (let round = 1; round <= 2; round++) {
     await button(game, "返回探索").click();
-    await expect.poll(() => page.evaluate(() => window.log)).toEqual(Array(round).fill(exit));
+    await expect.poll(() => page.evaluate(() => (window as unknown as Host).log)).toEqual(Array(round).fill(exit));
     await send(page, pause);
     await settle(page);
     await page.clock.runFor(60_000);
@@ -204,7 +209,7 @@ test("embedded: waits for a valid start, ignores bad and repeated messages, exit
   }
   await discard(page, game);
   await untilMyTurn(page, game);
-  expect(await page.evaluate(() => [window.readyCount, window.log.length])).toEqual([1, 2]);
+  expect(await page.evaluate(() => { const { readyCount, log } = window as unknown as Host; return [readyCount, log.length]; })).toEqual([1, 2]);
 });
 
 test("embedded: hidden page and host pause are independent and freeze play, input and replay", async ({ page, servers }) => {
@@ -212,20 +217,20 @@ test("embedded: hidden page and host pause are independent and freeze play, inpu
   await send(page, start);
   await button(game, "开始对局").click();
   await untilMyTurn(page, game);
-  const frame = page.frames()[1];
+  const frame = page.frames()[1]!;
   // Headless pages never become hidden for real, so the property is simulated here.
-  const setHidden = (hidden) => frame.evaluate((h) => {
+  const setHidden = (hidden: boolean) => frame.evaluate((h) => {
     Object.defineProperty(document, "hidden", { configurable: true, get: () => h });
     document.dispatchEvent(new Event("visibilitychange"));
   }, hidden);
-  const state = () => frame.evaluate(() => document.querySelector("main").innerText + document.querySelectorAll("#log li").length + document.querySelector("#hand [aria-pressed=true]"));
-  const poke = () => frame.evaluate(() => document.querySelectorAll("button:not([hidden])").forEach((b) => { if (b.offsetParent) b.click(); }));
+  const state = () => frame.evaluate(() => document.querySelector("main")!.innerText + document.querySelectorAll("#log li").length + document.querySelector("#hand [aria-pressed=true]"));
+  const poke = () => frame.evaluate(() => document.querySelectorAll<HTMLElement>("button:not([hidden])").forEach((b) => { if (b.offsetParent) b.click(); }));
   const frozen = async () => {
     const before = await state();
     await poke();
     await page.clock.runFor(60_000);
     expect(await state()).toBe(before);
-    expect(await page.evaluate(() => window.log)).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as Host).log)).toEqual([]);
   };
 
   // Computers are about to act: pause in every order, with duplicates.
@@ -288,7 +293,7 @@ test("keyboard alone can start, pick a tile and discard; rules pause the table",
   expect(await page.locator("#log li").count()).toBe(count);
 });
 
-for (const [width, height] of [[320, 568], [375, 667], [430, 932], [667, 375], [844, 390], [768, 1024], [1280, 720], [1920, 1080]]) {
+for (const [width, height] of [[320, 568], [375, 667], [430, 932], [667, 375], [844, 390], [768, 1024], [1280, 720], [1920, 1080]] as const) {
   test(`layout ${width}x${height}: nothing is cut off and targets stay large`, async ({ page, servers }, info) => {
     test.skip(info.project.name !== "desktop", "viewport is set here");
     await page.setViewportSize({ width, height });
@@ -313,7 +318,7 @@ for (const [width, height] of [[320, 568], [375, 667], [430, 932], [667, 375], [
     await untilMyTurn(page, page);
     await page.screenshot({ path: path.join(EVIDENCE, `layout-${width}x${height}.png`) });
     for (const target of [...await hand(page).all(), button(page, "出牌")]) {
-      const box = await target.boundingBox();
+      const box = (await target.boundingBox())!;
       expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height).toBe(true);
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(34);
     }

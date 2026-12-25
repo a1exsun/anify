@@ -1,40 +1,42 @@
-"use strict";
-const { Majiang, isClosedKan } = require("./engine");
-const { WINDS, tileName, meldTiles, meldKind } = require("./names");
-const { tileImage } = require("./tiles");
+import type { Board, He, Shoupai } from "@kobalab/majiang-core";
+import { isClosedKan, Majiang } from "./engine.ts";
+import { meldKind, meldTiles, tileName, WINDS } from "./names.ts";
+import { tileImage } from "./tiles.ts";
 
-function el(tag, props = {}, ...children) {
+type Child = Node | string | null;
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: Child[]) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
-    if (k in node) node[k] = v;
-    else node.setAttribute(k, v);
+    if (k in node) Object.assign(node, { [k]: v });
+    else node.setAttribute(k, String(v));
   }
   node.append(...children.filter((c) => c != null));
   return node;
 }
 
 /** Closed tiles in display order, with the freshly drawn tile split off. */
-function splitHand(hand) {
-  const text = hand.toString().split(",")[0].replace("*", "");
-  const tiles = [];
+export function splitHand(hand: Shoupai) {
+  const text = hand.toString().split(",")[0]!.replace("*", "");
+  const tiles: string[] = [];
   for (const group of text.match(/[mpsz]\d+|_/g) || []) {
     if (group === "_") tiles.push("_");
-    else for (const n of group.slice(1)) tiles.push(group[0] + n);
+    else for (const n of group.slice(1)) tiles.push(group[0]! + n);
   }
-  const drawn = hand._zimo && hand._zimo.length <= 2 ? tiles.pop() : null;
+  const drawn = hand._zimo && hand._zimo.length <= 2 ? tiles.pop()! : null;
   return { tiles, drawn };
 }
 
-function meldView(m) {
+function meldView(m: string) {
   const tiles = meldTiles(m);
   const claimed = m.match(/\d(?=[+=-])/);
-  const claimedAt = claimed ? (m.slice(1, claimed.index).match(/\d/g) || []).length : -1;
+  const claimedAt = claimed ? (m.slice(1, claimed.index!).match(/\d/g) || []).length : -1;
   return el("span", { className: "meld", role: "img", ariaLabel: `${meldKind(m)} ${tiles.map(tileName).join(" ")}` },
     ...tiles.map((p, i) => tileImage(isClosedKan(m) && (i === 0 || i === 3) ? "_" : p,
       { decorative: true, className: i === claimedAt ? "claimed" : "" })));
 }
 
-function riverView(river, fresh) {
+function riverView(river: He, fresh: boolean) {
   return river._pai.map((raw, i) => {
     const flags = [
       raw.includes("_") && "drawn", raw.includes("*") && "riichi", /[+=-]$/.test(raw) && "taken",
@@ -44,7 +46,7 @@ function riverView(river, fresh) {
   });
 }
 
-function createFelt(root, { open = false } = {}) {
+export function createFelt(root: HTMLElement, { open = false } = {}) {
   const parts = ["self", "right", "across", "left"].map((side) => {
     const zone = el("section", { className: `zone ${side}` });
     root.append(zone);
@@ -54,19 +56,19 @@ function createFelt(root, { open = false } = {}) {
   root.append(centre);
 
   return {
-    render(board, { fresh = -1 } = {}) {
+    render(board: Board, { fresh = -1 } = {}) {
       for (let l = 0; l < 4; l++) {
-        const id = board.player_id[l];
-        const hand = board.shoupai[l];
+        const id = board.player_id[l]!;
+        const hand = board.shoupai[l]!;
         const { tiles, drawn } = splitHand(hand);
-        const name = board.player[id];
-        const zone = parts[id];
+        const name = board.player[id]!;
+        const zone = parts[id]!;
         const shown = open || (id !== 0 && hand._bingpai._ === 0);
         zone.classList.toggle("active", board.lunban === l);
         zone.setAttribute("aria-label", `${name}，${WINDS[l]}家，${board.defen[id]} 点`);
         zone.replaceChildren(
           el("header", {},
-            el("b", { className: l === 0 ? "wind dealer" : "wind", title: l === 0 ? "庄家" : "" }, WINDS[l]),
+            el("b", { className: l === 0 ? "wind dealer" : "wind", title: l === 0 ? "庄家" : "" }, WINDS[l]!),
             el("span", { className: "name" }, name),
             hand.lizhi ? el("em", {}, "立直") : null,
             id === 0 ? null : el("small", {}, `手牌 ${tiles.length + (drawn ? 1 : 0)}`),
@@ -74,7 +76,7 @@ function createFelt(root, { open = false } = {}) {
           shown ? el("div", { className: "reveal", role: "group", ariaLabel: `${name}的手牌` },
             ...tiles.map((p) => tileImage(p)), drawn ? tileImage(drawn, { className: "just-drawn" }) : null) : "",
           hand._fulou.length ? el("div", { className: "melds" }, ...hand._fulou.map(meldView)) : "",
-          el("ol", { className: "river", ariaLabel: `${name}的牌河` }, ...riverView(board.he[l], fresh === l)));
+          el("ol", { className: "river", ariaLabel: `${name}的牌河` }, ...riverView(board.he[l]!, fresh === l)));
         if (!open) zone.scrollTop = zone.scrollHeight; // a very long river keeps its newest row in view
       }
       const dora = board.shan.baopai;
@@ -85,20 +87,18 @@ function createFelt(root, { open = false } = {}) {
           el("span", {}, `余 ${board.shan.paishu} 张`), el("span", {}, `${board.changbang} 本场`), el("span", {}, `供托 ${board.lizhibang}`)));
     },
     /** Short call-out over a seat. */
-    shout(id, text) {
+    shout(id: number, text: string) {
       const bubble = el("strong", { className: "shout", ariaHidden: "true" }, text);
       bubble.addEventListener("animationend", () => bubble.remove());
-      parts[id].append(bubble);
+      parts[id]!.append(bubble);
     },
   };
 }
 
-function handView(paistr) {
+export function handView(paistr: string) {
   const hand = Majiang.Shoupai.fromString(paistr);
   const { tiles, drawn } = splitHand(hand);
   return el("div", { className: "shown-hand" },
     ...tiles.map((p) => tileImage(p)), drawn ? tileImage(drawn, { className: "just-drawn" }) : null,
     ...hand._fulou.map(meldView));
 }
-
-module.exports = { el, splitHand, createFelt, handView };

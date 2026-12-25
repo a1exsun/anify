@@ -1,9 +1,11 @@
-"use strict";
 // Synthesised sound effects; no audio files.
-let context = null;
+let context: AudioContext | null = null;
 let enabled = true;
 
-function tone(freq, start, length, { type = "sine", gain = 0.12, to = freq } = {}) {
+type Shape = { type?: OscillatorType; gain?: number; to?: number };
+
+function tone(freq: number, start: number, length: number, { type = "sine", gain = 0.12, to = freq }: Shape = {}) {
+  if (!context) return;
   const at = context.currentTime + start;
   const osc = context.createOscillator();
   const amp = context.createGain();
@@ -26,15 +28,15 @@ const EFFECTS = {
   over() { tone(330, 0, 0.3); tone(247, 0.2, 0.45); },
 };
 
-module.exports = {
+export default {
   /** Must run inside a user gesture. */
   unlock() {
-    const Context = window.AudioContext || window.webkitAudioContext;
+    const Context = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!context && Context) context = new Context();
     if (context && context.state === "suspended") context.resume().catch(() => {});
   },
-  play(name) { if (enabled && context && context.state === "running") EFFECTS[name](); },
-  pause(paused) { if (context) (paused ? context.suspend() : context.resume()).catch(() => {}); },
+  play(name: keyof typeof EFFECTS) { if (enabled && context && context.state === "running") EFFECTS[name](); },
+  pause(paused: boolean) { if (context) (paused ? context.suspend() : context.resume()).catch(() => {}); },
   toggle() { enabled = !enabled; return enabled; },
   close() { if (context) context.close().catch(() => {}); context = null; enabled = false; },
 };

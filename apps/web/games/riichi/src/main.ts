@@ -1,36 +1,44 @@
-"use strict";
-const { Table, Human, randomSeed, replayRound, boardAt } = require("./engine");
-const { Cpu } = require("./ai");
-const { Pacer } = require("./pacer");
-const { connect } = require("./bridge");
-const { installTiles, tileImage } = require("./tiles");
-const { el, splitHand, createFelt, handView } = require("./view");
-const { tileName, yakuName, drawName, meldTiles, meldKind, roundName, limitName } = require("./names");
-const RULES = require("./rules");
-const sound = require("./sound");
+import type { Board, Events, Message } from "@kobalab/majiang-core";
+import { Cpu } from "./ai.ts";
+import { connect } from "./bridge.ts";
+import type { MatchRecord, Reply } from "./engine.ts";
+import { boardAt, entryOf, Human, randomSeed, replayRound, Table } from "./engine.ts";
+import { drawName, limitName, meldKind, meldTiles, roundName, tileName, yakuName } from "./names.ts";
+import { Pacer } from "./pacer.ts";
+import RULES from "./rules.ts";
+import sound from "./sound.ts";
+import { installTiles, tileImage } from "./tiles.ts";
+import { createFelt, el, handView, splitHand } from "./view.ts";
 
 const NAMES = ["你", "听竹", "松涛", "云栖"];
-const DELAY = { qipai: 700, zimo: 260, gangzimo: 320, dapai: 420, fulou: 750, gang: 750, hule: 1700, pingju: 1300 };
+const DELAY: Partial<Record<keyof Events, number>> = { qipai: 700, zimo: 260, gangzimo: 320, dapai: 420, fulou: 750, gang: 750, hule: 1700, pingju: 1300 };
 const REPLAY_DELAY = 700;
-const SCREENS = ["waiting", "start", "table", "result", "final", "replay", "rules"];
-const $ = (id) => document.getElementById(id);
+const SCREENS = ["waiting", "start", "table", "result", "final", "replay", "rules"] as const;
+type Screen = typeof SCREENS[number];
+/** The board shows a tile and the value that discards it; a drawn tile has its own value. */
+type Slot = { p: string; value: string; drawn?: boolean } | null;
+interface Replay { record: MatchRecord; back: "result" | "final"; playing: boolean; log: Message[] | null; position: number }
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const button = (id: string) => $<HTMLButtonElement>(id);
 
 const pacer = new Pacer();
-let screen = "waiting";
+let screen: Screen = "waiting";
 let hostPaused = false;
 let blocked = false;
-let focusBeforeBlock = null;
-let beforeRules = null;
-let table = null;
-let human = null;
-let felt, replayFelt;
+let focusBeforeBlock: Element | null = null;
+let beforeRules: Screen = "start";
+// These two exist from the first match on.
+let table: Table;
+let human: Human;
+let felt: ReturnType<typeof createFelt>, replayFelt: typeof felt;
 let stepDelay = 0;
 let selected = -1;
 let riichi = false;
-let slots = [];
-let replay = null;
+let slots: Slot[] = [];
+let replay: Replay | null = null;
 
-function show(name, focus) {
+function show(name: Screen, focus?: string) {
   screen = name;
   for (const id of SCREENS) $(id).hidden = id !== name;
   $("skip-calls").hidden = name !== "table";
@@ -47,7 +55,7 @@ function updatePause() {
   if (block) focusBeforeBlock = document.activeElement;
   document.body.inert = block;
   document.body.classList.toggle("paused", block);
-  if (!block && focusBeforeBlock) focusBeforeBlock.focus();
+  if (!block && focusBeforeBlock instanceof HTMLElement) focusBeforeBlock.focus();
   sound.pause(block);
 }
 
@@ -73,11 +81,11 @@ function advance() {
   else if (table.roundEnded) showResult();
 }
 
-const seatName = (board, l) => board.player[board.player_id[l]];
+const seatName = (board: Board, l: number) => board.player[board.player_id[l]!]!;
 
 /** One line of table talk for an event, from what `board` shows. */
-function describe(board, [type, data]) {
-  const who = seatName(board, data.l);
+function describe(board: Board, [type, data]: ReturnType<typeof entryOf>) {
+  const who = "l" in data ? seatName(board, data.l) : "";
   switch (type) {
     case "qipai": return `${roundName(data)}开始，${seatName(board, 0)}坐庄`;
     case "zimo": case "gangzimo":
@@ -92,11 +100,14 @@ function describe(board, [type, data]) {
 }
 
 /** Receives only the messages the engine masks for the human seat. */
-function onEvent(msg) {
-  const [type, data] = Object.entries(msg)[0];
+function onEvent(msg: Message) {
+  const event = entryOf(msg);
+  const [type, data] = event;
   if (type === "kaiju" || type === "jieju") return;
   const board = human.model;
-  const mine = data.l === human._menfeng;
+  const seat = "l" in data ? data.l : -1;
+  const player = board.player_id[seat] ?? -1;
+  const mine = seat === human._menfeng;
   stepDelay = Math.max(stepDelay, DELAY[type] || 0);
 
   if (type === "qipai") {
@@ -105,28 +116,28 @@ function onEvent(msg) {
     selected = -1;
   }
   if (type !== "zimo" || mine) {
-    $("log").append(el("li", { "data-event": type, "data-seat": data.l == null ? "" : board.player_id[data.l], "data-tile": data.p ? data.p.slice(0, 2) : "" },
-      describe(board, [type, data])));
+    $("log").append(el("li", { "data-event": type, "data-seat": player < 0 ? "" : player, "data-tile": "p" in data ? data.p.slice(0, 2) : "" },
+      describe(board, event)));
     $("log").scrollTop = $("log").scrollHeight;
   }
 
-  felt.render(board, { fresh: type === "dapai" ? data.l : -1 });
+  felt.render(board, { fresh: type === "dapai" ? seat : -1 });
   if (type === "dapai") {
-    if (data.p.includes("*")) { felt.shout(board.player_id[data.l], "立直"); sound.play("riichi"); } else sound.play("discard");
+    if (data.p.includes("*")) { felt.shout(player, "立直"); sound.play("riichi"); } else sound.play("discard");
   } else if (type === "fulou" || type === "gang") {
-    felt.shout(board.player_id[data.l], meldKind(data.m).slice(-1));
+    felt.shout(player, meldKind(data.m).slice(-1));
     sound.play("call");
   } else if (type === "hule") {
-    felt.shout(board.player_id[data.l], data.baojia == null ? "自摸" : "荣");
+    felt.shout(player, data.baojia == null ? "自摸" : "荣");
     sound.play("win");
   } else if (type === "pingju") sound.play("over");
   else if (mine && type === "zimo") sound.play("draw");
   riichi = false;
   renderConsole();
-  if (type === "hule" || type === "pingju") $("status").textContent = describe(board, [type, data]);
+  if (type === "hule" || type === "pingju") $("status").textContent = describe(board, event);
 }
 
-function canDiscard(slot) {
+function canDiscard(slot: Slot | undefined): slot is NonNullable<Slot> {
   const options = human.options;
   if (!options || !options.turn || !slot) return false;
   return (riichi ? options.lizhi : options.dapai).includes(slot.value);
@@ -134,16 +145,17 @@ function canDiscard(slot) {
 
 function renderConsole() {
   const { tiles, drawn } = splitHand(human.shoupai);
-  const next = tiles.map((p) => ({ p, value: p }));
+  const next: Slot[] = tiles.map((p) => ({ p, value: p }));
   while (next.length < 13) next.push(null);
   next.push(drawn ? { p: drawn, value: `${drawn}_`, drawn: true } : null);
   // Keep a tile picked in advance unless the hand around it changed.
-  if (!next[selected] || !slots[selected] || next[selected].value !== slots[selected].value) selected = -1;
+  const picked = next[selected];
+  if (!picked || picked.value !== slots[selected]?.value) selected = -1;
   slots = next;
   if (human.options && human.options.turn && selected >= 0 && !canDiscard(slots[selected])) selected = -1;
 
   const choosing = !!(human.options && human.options.turn);
-  [...$("hand").children].forEach((button, i) => {
+  $("hand").querySelectorAll("button").forEach((button, i) => {
     const slot = slots[i];
     button.hidden = !slot;
     if (!slot) return;
@@ -151,15 +163,17 @@ function renderConsole() {
     button.setAttribute("aria-pressed", String(i === selected));
     button.dataset.tile = slot.p;
     button.disabled = choosing && !canDiscard(slot);
-    button.firstChild.firstChild.setAttribute("href", `#t-${slot.p}`);
+    button.querySelector("use")!.setAttribute("href", `#t-${slot.p}`);
   });
   $("hand").classList.toggle("my-turn", choosing);
-  $("discard").disabled = !canDiscard(slots[selected]);
+  button("discard").disabled = !canDiscard(slots[selected]);
   renderActions();
   renderStatus();
 }
 
-function action(label, run, { strong = false, tiles = [], pressed } = {}) {
+interface ActionStyle { strong?: boolean; tiles?: string[]; pressed?: boolean }
+
+function action(label: string, run: () => void, { strong = false, tiles = [], pressed }: ActionStyle = {}) {
   const button = el("button", { type: "button", className: strong ? "strong" : "", onclick: run },
     label, ...tiles.map((p) => tileImage(p, { decorative: true })));
   button.setAttribute("aria-label", [label, ...tiles.map(tileName)].join(" "));
@@ -169,9 +183,9 @@ function action(label, run, { strong = false, tiles = [], pressed } = {}) {
 
 function renderActions() {
   const options = human.options;
-  const list = [];
+  const list: HTMLElement[] = [];
   if (options) {
-    const meld = (m) => action(meldKind(m), () => respond(options.turn ? { gang: m } : { fulou: m }), { tiles: meldTiles(m) });
+    const meld = (m: string) => action(meldKind(m), () => respond(options.turn ? { gang: m } : { fulou: m }), { tiles: meldTiles(m) });
     if (options.hule) list.push(action(options.turn ? "自摸" : "荣和", () => respond({ hule: "-" }), { strong: true }));
     if (options.turn) {
       if (options.lizhi.length) list.push(action("立直", () => { riichi = !riichi; renderConsole(); }, { strong: true, pressed: riichi }));
@@ -201,7 +215,7 @@ function renderStatus() {
   $("status").textContent = text + hint;
 }
 
-function respond(reply) {
+function respond(reply: Reply) {
   if (!human.respond(reply)) return;
   riichi = false;
   renderConsole();
@@ -215,19 +229,19 @@ function discardSelected() {
 
 // ---------- results ----------
 
-const signed = (n) => (n > 0 ? `+${n}` : String(n).replace("-", "−"));
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n).replace("-", "−"));
 
-function scoreTable(rows, heads) {
+function scoreTable(rows: [name: string, ...cells: (string | number)[]][], heads: string[]) {
   return el("table", {},
     el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", { scope: "col" }, h)))),
     el("tbody", {}, ...rows.map(([name, ...cells]) => el("tr", {}, el("th", { scope: "row" }, name), ...cells.map((c) => el("td", {}, String(c)))))));
 }
 
-function winView(win, nameAt, board) {
+function winView(win: Events["hule"], nameAt: (l: number) => string, board: Board) {
   const { hupai = [], fu, fanshu, damanguan, defen } = win;
   const limit = limitName(win);
   const total = damanguan ? limit : `${fanshu} 番 ${fu} 符${limit ? ` ${limit}` : ""}`;
-  const indicators = (label, tiles) => el("p", { className: "dora" }, el("span", {}, label), ...tiles.map((p) => tileImage(p)));
+  const indicators = (label: string, tiles: string[]) => el("p", { className: "dora" }, el("span", {}, label), ...tiles.map((p) => tileImage(p)));
   return el("article", { className: "win" },
     el("h3", {}, win.baojia == null ? `${nameAt(win.l)} 自摸` : `${nameAt(win.l)} 荣和，${nameAt(win.baojia)} 放铳`),
     handView(win.shoupai),
@@ -239,89 +253,92 @@ function winView(win, nameAt, board) {
 
 function showResult() {
   const record = table.record();
-  const { start, result } = record.rounds[record.rounds.length - 1];
+  const { start, result } = record.rounds[record.rounds.length - 1]!;
   const board = human.model;
-  const nameAt = (l) => seatName(board, l);
-  const draw = result.events[0].pingju;
+  const nameAt = (l: number) => seatName(board, l);
+  const draw = result.events[0]!.pingju;
   const body = draw
-    ? draw.shoupai.map((hand, l) => (hand ? el("article", { className: "win" }, el("h3", {}, nameAt(l)), handView(hand)) : null)).filter(Boolean)
-    : result.events.map((e) => winView(e.hule, nameAt, board));
+    ? draw.shoupai.map((hand, l) => (hand ? el("article", { className: "win" }, el("h3", {}, nameAt(l)), handView(hand)) : null)).filter((view) => view !== null)
+    : result.events.map((e) => winView(e.hule!, nameAt, board));
   if (draw && draw.name === "荒牌平局") body.unshift(el("p", {}, body.length ? "以下玩家听牌：" : "四家均未听牌。"));
   $("result-title").textContent = `${roundName(start)} ${start.changbang} 本场：${draw ? drawName(draw.name) : "和牌"}`;
   $("result-body").replaceChildren(...body, scoreTable(
-    NAMES.map((name, id) => [name, start.defen[id], signed(result.defen[id] - start.defen[id]), result.defen[id]]),
+    NAMES.map((name, id) => [name, start.defen[id]!, signed(result.defen[id]! - start.defen[id]!), result.defen[id]!]),
     ["玩家", "局前", "增减", "局后"]));
   show("result", "result-title");
 }
 
 function showFinal() {
-  const { final } = table.record();
-  const order = [0, 1, 2, 3].sort((a, b) => final.rank[a] - final.rank[b]);
+  const final = table.record().final!;
+  const order = [0, 1, 2, 3].sort((a, b) => final.rank[a]! - final.rank[b]!);
   $("final-title").textContent = `终局：你是第 ${final.rank[0]} 名`;
   $("final-body").replaceChildren(scoreTable(
-    order.map((id) => [`${final.rank[id]}. ${NAMES[id]}`, final.defen[id], signed(+final.point[id])]), ["名次", "点数", "终局得分"]));
+    order.map((id) => [`${final.rank[id]}. ${NAMES[id]}`, final.defen[id]!, signed(Number(final.point[id]))]), ["名次", "点数", "终局得分"]));
   $("round-info").textContent = "";
   show("final", "final-title");
 }
 
 // ---------- replay of finished hands ----------
 
-function openReplay(index, back) {
+function openReplay(index: number, back: Replay["back"]) {
   const record = table.record();
   $("replay-round").replaceChildren(...record.rounds.map((r, i) => el("option", { value: i }, `${roundName(r.start)} ${r.start.changbang} 本场`)));
-  replay = { record, back, playing: false };
+  replay = { record, back, playing: false, log: null, position: 1 };
   loadReplay(index < 0 ? record.rounds.length - 1 : index);
   show("replay", "replay-play");
 }
 
-function loadReplay(index) {
+function loadReplay(index: number) {
+  const current = replay!;
   pacer.clear();
-  $("replay-round").value = index;
+  $<HTMLSelectElement>("replay-round").value = String(index);
   try {
-    replay.log = replayRound(replay.record, index);
+    current.log = replayRound(current.record, index);
   } catch {
-    replay.log = null;
+    current.log = null;
     $("replay-status").textContent = "这局牌谱校验失败，无法回放。";
     return;
   }
-  $("replay-position").max = replay.log.length;
+  $<HTMLInputElement>("replay-position").max = String(current.log.length);
   seek(1);
 }
 
-function seek(position) {
-  if (!replay.log) return;
+function seek(position: number) {
+  if (!replay?.log) return;
   replay.position = Math.min(Math.max(position, 1), replay.log.length);
-  const event = Object.entries(replay.log[replay.position - 1])[0];
+  const event = entryOf(replay.log[replay.position - 1]!);
   const board = boardAt(replay.record, replay.log, replay.position);
   replayFelt.render(board, { fresh: event[0] === "dapai" ? event[1].l : -1 });
   const text = `第 ${replay.position} / ${replay.log.length} 步：${describe(board, event)}`;
   $("replay-status").textContent = text;
-  $("replay-position").value = replay.position;
+  $<HTMLInputElement>("replay-position").value = String(replay.position);
   $("replay-position").setAttribute("aria-valuetext", text);
-  $("replay-prev").disabled = $("replay-first").disabled = replay.position === 1;
-  $("replay-next").disabled = $("replay-last").disabled = replay.position === replay.log.length;
+  button("replay-prev").disabled = button("replay-first").disabled = replay.position === 1;
+  button("replay-next").disabled = button("replay-last").disabled = replay.position === replay.log.length;
   if (replay.position === replay.log.length) setPlaying(false);
 }
 
-function setPlaying(playing) {
+function setPlaying(playing: boolean) {
+  if (!replay) return;
   replay.playing = playing && !!replay.log;
   $("replay-play").textContent = replay.playing ? "暂停" : "播放";
   if (!replay.playing) return pacer.clear();
-  if (replay.position === replay.log.length) seekFromStart();
+  if (replay.position === replay.log?.length) seekFromStart();
   pacer.after(REPLAY_DELAY, playNext);
 }
 
 function seekFromStart() {
   seek(1);
-  replay.playing = true;
+  replay!.playing = true;
 }
 
 function playNext() {
+  if (!replay) return;
   seek(replay.position + 1);
   if (replay.playing) pacer.after(REPLAY_DELAY, playNext);
 }
 
-function manualSeek(position) {
+function manualSeek(position: number) {
   setPlaying(false);
   seek(position);
 }
@@ -331,11 +348,11 @@ function manualSeek(position) {
 function destroy() {
   pacer.clear();
   sound.close();
-  table = human = replay = null;
+  replay = null;
 }
 
-function wire(host) {
-  const on = (id, run) => $(id).addEventListener("click", run);
+function wire(host: ReturnType<typeof connect>) {
+  const on = (id: string, run: () => void) => $(id).addEventListener("click", run);
   on("begin", begin);
   on("again", begin);
   on("discard", discardSelected);
@@ -343,17 +360,17 @@ function wire(host) {
   on("review", () => openReplay(-1, "result"));
   on("review-match", () => openReplay(0, "final"));
   on("replay-first", () => manualSeek(1));
-  on("replay-prev", () => manualSeek(replay.position - 1));
-  on("replay-next", () => manualSeek(replay.position + 1));
-  on("replay-last", () => manualSeek(replay.log.length));
-  on("replay-play", () => setPlaying(!replay.playing));
-  on("replay-close", () => { const { back } = replay; setPlaying(false); replay = null; show(back, `${back}-title`); });
-  $("replay-position").addEventListener("input", (e) => manualSeek(+e.target.value));
-  $("replay-round").addEventListener("change", (e) => { setPlaying(false); loadReplay(+e.target.value); });
+  on("replay-prev", () => manualSeek(replay!.position - 1));
+  on("replay-next", () => manualSeek(replay!.position + 1));
+  on("replay-last", () => manualSeek(replay!.log!.length));
+  on("replay-play", () => setPlaying(!replay!.playing));
+  on("replay-close", () => { const { back } = replay!; setPlaying(false); replay = null; show(back, `${back}-title`); });
+  $("replay-position").addEventListener("input", () => manualSeek(Number($<HTMLInputElement>("replay-position").value)));
+  $("replay-round").addEventListener("change", () => { setPlaying(false); loadReplay(Number($<HTMLSelectElement>("replay-round").value)); });
   on("open-rules", () => { if (screen !== "rules") { beforeRules = screen; show("rules", "rules-title"); } });
   on("close-rules", () => show(beforeRules, "open-rules"));
-  on("sound", (e) => { sound.unlock(); e.target.setAttribute("aria-pressed", String(sound.toggle())); });
-  on("skip-calls", (e) => { human.skipCalls = !human.skipCalls; e.target.setAttribute("aria-pressed", String(human.skipCalls)); });
+  on("sound", () => { sound.unlock(); $("sound").setAttribute("aria-pressed", String(sound.toggle())); });
+  on("skip-calls", () => { human.skipCalls = !human.skipCalls; $("skip-calls").setAttribute("aria-pressed", String(human.skipCalls)); });
   on("exit", () => host.requestExit());
   // Backs up `inert` on browsers that lack it.
   for (const type of ["click", "input", "change", "keydown", "pointerdown"]) {

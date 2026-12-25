@@ -1,18 +1,17 @@
-"use strict";
 // Builds dist/package (the standalone site) and a byte-for-byte reproducible dist/riichi-<version>.zip.
-const fs = require("node:fs");
-const path = require("node:path");
-const zlib = require("node:zlib");
-const { createHash } = require("node:crypto");
-const esbuild = require("esbuild");
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import esbuild from "esbuild";
 
-const root = path.join(__dirname, "..");
+const root = path.join(import.meta.dirname, "..");
 const out = path.join(root, "dist", "package");
 const license = fs.readFileSync(path.join(root, "node_modules/@kobalab/majiang-core/LICENSE"), "utf8");
 
 /** Stored entries with fixed timestamps, so the bytes never depend on the clock or the zlib build. */
-function zip(files) {
-  const locals = [], centrals = [];
+function zip(files: [name: string, data: Buffer][]) {
+  const locals: Buffer[] = [], centrals: Buffer[] = [];
   let offset = 0;
   for (const [name, data] of files) {
     const meta = Buffer.alloc(26);
@@ -44,13 +43,14 @@ fs.mkdirSync(out, { recursive: true });
 for (const name of ["index.html", "manifest.json"]) fs.copyFileSync(path.join(root, "static", name), path.join(out, name));
 esbuild.buildSync({
   absWorkingDir: root,
-  entryPoints: { game: "src/main.js" },
+  entryPoints: { game: "src/main.ts" },
   outdir: out,
   bundle: true,
   minify: true,
   format: "iife",
   charset: "utf8",
   target: "es2019",
+  tsconfigRaw: { compilerOptions: { strict: true } }, // keeps the bundle in strict mode
   legalComments: "inline",
   banner: { js: `/*! @kobalab/majiang-core 1.4.1\n${license}*/` },
 });
@@ -58,8 +58,8 @@ esbuild.buildSync({
   absWorkingDir: root, entryPoints: ["static/game.css"], outdir: out, minify: true, target: ["chrome80", "safari14", "firefox78"],
 });
 
-const { id, version } = JSON.parse(fs.readFileSync(path.join(out, "manifest.json"), "utf8"));
-const files = fs.readdirSync(out).sort().map((name) => [name, fs.readFileSync(path.join(out, name))]);
+const { id, version } = JSON.parse(fs.readFileSync(path.join(out, "manifest.json"), "utf8")) as { id: string; version: string };
+const files = fs.readdirSync(out).sort().map((name): [string, Buffer] => [name, fs.readFileSync(path.join(out, name))]);
 const archive = zip(files);
 const target = path.join(root, "dist", `${id}-${version}.zip`);
 fs.writeFileSync(target, archive);

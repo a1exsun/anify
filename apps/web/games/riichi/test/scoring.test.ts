@@ -1,17 +1,17 @@
-"use strict";
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const { Majiang, RULE } = require("../src/engine");
-const { YAKU, DRAWS, yakuName, limitName } = require("../src/names");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import type { Score } from "@kobalab/majiang-core";
+import { Majiang, RULE } from "../src/engine.ts";
+import { DRAWS, limitName, YAKU, yakuName } from "../src/names.ts";
 
-function score(hand, ron, param = {}) {
-  return Majiang.Util.hule(Majiang.Shoupai.fromString(hand), ron || null, Majiang.Util.hule_param({ rule: RULE, ...param }));
+function score(hand: string, ron: string | null, param = {}) {
+  return Majiang.Util.hule(Majiang.Shoupai.fromString(hand), ron || null, Majiang.Util.hule_param({ rule: RULE, ...param }))!;
 }
-const names = (r) => r.hupai.map((h) => h.name);
+const names = (r: Score) => r.hupai!.map((h) => h.name);
 
 test("special shapes and limit hands", () => {
-  const cases = [
+  const cases: [hand: string, ron: string | null, yaku: string | null, times?: number][] = [
     ["m119p19s19z123456z7", null, "国士無双", 1],
     ["m19p19s19z1234567m1", null, "国士無双十三面", 2],
     ["m1112345678999m5", null, "純正九蓮宝燈", 2],
@@ -29,7 +29,7 @@ test("special shapes and limit hands", () => {
     if (!yaku) assert.ok(!names(r).some((n) => n.startsWith("四暗刻")), hand);
     else {
       assert.ok(names(r).includes(yaku), `${hand}: ${names(r)}`);
-      assert.ok(r.damanguan >= times, hand);
+      assert.ok(r.damanguan! >= times!, hand);
     }
   }
 });
@@ -41,7 +41,7 @@ test("seven pairs is 25 fu, and two identical runs twice outrank it", () => {
 });
 
 test("fu and points match the published table", () => {
-  const all = (r) => [r.fu, r.fanshu, r.defen];
+  const all = (r: Score) => [r.fu, r.fanshu, r.defen];
   assert.deepEqual(all(score("m234567p34s23477p5", null, { lizhi: 1 })), [20, 4, 5200], "pinfu tsumo tanyao riichi");
   assert.deepEqual(all(score("m234567p34s23477", "p5+", { lizhi: 1 })), [30, 3, 3900]);
   assert.deepEqual(all(score("m234567p34s23477", "p5+", { lizhi: 1, yifa: true })), [30, 4, 7700], "no rounding up to mangan");
@@ -68,22 +68,22 @@ test("dora count but are not a yaku", () => {
   const red = score("m34p345s678z55,s222+", "m0+", { baopai: ["m4"] });
   assert.equal(red.hupai, undefined);
   const riichi = score("m234p340s67z22s345", "s8+", { lizhi: 1, baopai: ["z1"], fubaopai: ["s7"] });
-  assert.deepEqual(riichi.hupai.map((h) => [h.name, h.fanshu]), [["立直", 1], ["ドラ", 2], ["赤ドラ", 1], ["裏ドラ", 1]]);
+  assert.deepEqual(riichi.hupai!.map((h) => [h.name, h.fanshu]), [["立直", 1], ["ドラ", 2], ["赤ドラ", 1], ["裏ドラ", 1]]);
 });
 
 test("limit names", () => {
-  const limit = (fanshu, fu) => limitName({ fanshu, fu });
+  const limit = (fanshu: number, fu: number) => limitName({ fanshu, fu });
   assert.deepEqual([limit(4, 30), limit(4, 40), limit(3, 70), limit(5, 30), limit(6, 30), limit(8, 30), limit(11, 30), limit(13, 30)],
     ["", "满贯", "满贯", "满贯", "跳满", "倍满", "三倍满", "累计役满"]);
   assert.equal(limitName({ damanguan: 2 }), "二倍役满");
 });
 
 test("every yaku and draw name the library can emit has a Chinese name", () => {
-  const read = (f) => fs.readFileSync(require.resolve("@kobalab/majiang-core").replace("index.js", f), "utf8");
-  const yaku = [...read("hule.js").matchAll(/name: '([^']+)'/g)].map((m) => m[1]).filter((n) => !/風 $/.test(n));
+  const read = (f: string) => fs.readFileSync(new URL(f, import.meta.resolve("@kobalab/majiang-core")), "utf8");
+  const yaku = [...read("hule.js").matchAll(/name: '([^']+)'/g)].map((m) => m[1]!).filter((n) => !/風 $/.test(n));
   assert.ok(yaku.length > 45);
   for (const n of yaku) assert.ok(YAKU[n], n);
   assert.equal(yakuName("場風 東"), "场风 东");
-  const draws = [...read("game.js").matchAll(/pingju\('([^']+)'/g)].map((m) => m[1]);
+  const draws = [...read("game.js").matchAll(/pingju\('([^']+)'/g)].map((m) => m[1]!);
   for (const n of [...draws, "荒牌平局", "流し満貫"]) assert.ok(DRAWS[n], n);
 });

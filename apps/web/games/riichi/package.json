@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
-  "type": "commonjs",
+  "type": "module",
   "scripts": {
-    "build": "node scripts/build.js",
-    "test": "node --test test/*.test.js",
+    "build": "node scripts/build.ts",
+    "test": "node --test 'test/*.test.ts'",
     "test:e2e": "playwright test",
     "verify": "node --run test && node --run build && node --run test:e2e"
   },

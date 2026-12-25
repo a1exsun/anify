@@ -1,11 +1,12 @@
-"use strict";
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const { RULE, MAX_RECORDED_ROUNDS } = require("../src/engine");
-const text = JSON.stringify(require("../src/rules"));
+import assert from "node:assert/strict";
+import test from "node:test";
+import { MAX_RECORDED_ROUNDS, RULE } from "../src/engine.ts";
+import RULES from "../src/rules.ts";
+
+const text = JSON.stringify(RULES);
 
 test("the rules page describes the configured rules", () => {
-  const facts = {
+  const facts: Record<string, [value: unknown, phrase: string]> = {
     "配給原点": [25000, "每人 25000 点起"], "場数": [1, "东风战共四局"], "延長戦方式": [0, "没有延长赛"],
     "連荘方式": [2, "庄家和牌或流局时听牌则连庄"], "最大同時和了数": [2, "两家可以同时荣和"], "トビ終了あり": [true, "低于 0 时立即终局"],
     "オーラス止めあり": [true, "已是第一且不低于 30000 点"], "クイタンあり": [true, "采用食断"], "喰い替え許可レベル": [0, "禁止食替"],
