@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useWorld } from '@/context/world-context'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -33,6 +34,7 @@ export function CreateWorldDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const { setActiveWorldId } = useWorld()
   const createMutation = useCreateWorldMutation()
   const form = useForm<CreateWorldForm>({
     resolver: zodResolver(formSchema),
@@ -40,7 +42,8 @@ export function CreateWorldDialog({
   })
 
   const onSubmit = async ({ name }: CreateWorldForm) => {
-    await createMutation.mutateAsync(name)
+    const world = await createMutation.mutateAsync(name)
+    setActiveWorldId(world.id)
     form.reset()
     onOpenChange(false)
   }

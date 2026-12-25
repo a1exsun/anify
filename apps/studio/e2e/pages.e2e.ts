@@ -28,6 +28,21 @@ class Backend {
   worldsReads = 0
   saved: unknown
 
+  private world(name: string) {
+    return {
+      id: name,
+      name,
+      ownerUid: 'owner',
+      role: 'owner',
+      currentRevision: this.revision,
+      publishedRevision: null,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+      publishedAt: null,
+      isDefault: false,
+    }
+  }
+
   async install(page: Page, origin: string) {
     await page.route(
       (url) => url.origin !== origin,
@@ -81,18 +96,7 @@ class Backend {
         if (this.worldsStatus !== 200)
           return reply({ error: 'Not now' }, this.worldsStatus)
         return reply({
-          worlds: this.worlds.map((world) => ({
-            id: world,
-            name: world,
-            ownerUid: 'owner',
-            role: 'owner',
-            currentRevision: this.revision,
-            publishedRevision: null,
-            createdAt: '2026-01-01',
-            updatedAt: '2026-01-01',
-            publishedAt: null,
-            isDefault: false,
-          })),
+          worlds: this.worlds.map((world) => this.world(world)),
         })
       }
       if (path.endsWith('/members')) return reply({ members: this.members })
@@ -113,6 +117,11 @@ class Backend {
       return reply({ error: 'Not found' }, 404)
     }
     this.writes.push(`${method} ${path}`)
+    if (path === '/api/worlds') {
+      const { name } = request.postDataJSON()
+      this.worlds.push(name)
+      return reply({ world: this.world(name) }, 201)
+    }
     if (method === 'PUT') {
       if (this.saveIssue)
         return reply({ error: 'Not saved', issues: [this.saveIssue] }, 400)
@@ -762,4 +771,34 @@ test('deleting one entry is confirmed by name with the places that use it', asyn
     await expect(page.getByRole('button', { name: /^Back to/ })).toBeVisible()
     page.once('dialog', (dialog) => void dialog.accept())
   }
+})
+
+test('a new world is selected at once, wherever it is created', async ({
+  page,
+  backend: _,
+}) => {
+  await open(page, '/worlds')
+  const current = page.getByRole('button', { name: /Revision/ })
+  await expect(current).toContainText('First')
+  for (const [name, create] of [
+    [
+      'Third',
+      () => page.getByRole('button', { name: 'Create world' }).click(),
+    ],
+    [
+      'Fourth',
+      async () => {
+        await current.click()
+        await page.getByRole('menuitem', { name: 'Create new world' }).click()
+      },
+    ],
+  ] as const) {
+    await create()
+    await page.getByRole('textbox', { name: 'Name' }).fill(name)
+    await page.getByRole('button', { name: 'Create', exact: true }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(current).toContainText(name)
+  }
+  await page.reload()
+  await expect(current).toContainText('Fourth')
 })

@@ -19,8 +19,9 @@ export function useCreateWorldMutation() {
   return useMutation({
     mutationFn: (name: string) => worldsApi.create(name),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: worldsKeys.all })
       toast.success('World created')
+      // The list must have the new world before it can be selected.
+      return queryClient.invalidateQueries({ queryKey: worldsKeys.all })
     },
     onError: (error) => toast.error(error.message),
   })
