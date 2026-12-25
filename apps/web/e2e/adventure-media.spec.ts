@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Request } from '@playwright/test';
 import { installGameApiMock, openingNarrative } from './fixtures/gameApiMock';
 import { createBaseSave } from './fixtures/save';
 
@@ -153,9 +153,18 @@ test('a task that lands after its conversation is polled until it ends, then onl
   });
   const button = page.getByTestId('adventure-summary-button');
   const pending = page.getByTestId('adventure-media-pending-image');
-  // Small steps, so a timer set by an answer still counts from that answer.
+  const unanswered = new Set<Request>();
+  page.on('request', (request) => { if (request.url().includes('/api/')) unanswered.add(request); });
+  for (const end of ['requestfinished', 'requestfailed'] as const) page.on(end as 'requestfinished', (request) => unanswered.delete(request));
+  // Small steps that wait for their answers, so a timer set by an answer still counts from that answer.
   const pass = async (seconds: number, step = seconds < 60 ? 1 : 10) => {
-    for (let i = 0; i < seconds; i += step) { await page.clock.runFor(step * 1000); await page.waitForTimeout(20); }
+    for (let i = 0; i < seconds; i += step) {
+      await page.clock.runFor(step * 1000);
+      await page.waitForTimeout(20);
+      if (unanswered.size === 0) continue;
+      await expect.poll(() => unanswered.size, { intervals: [20] }).toBe(0);
+      await page.waitForTimeout(20);
+    }
   };
   const readsDuring = async (seconds: number) => { const before = reads; await pass(seconds); return reads - before; };
   const generate = async () => {

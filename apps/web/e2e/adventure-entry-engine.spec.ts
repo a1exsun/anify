@@ -322,7 +322,8 @@ test('a save whose answer was lost is retried with its key, but saving again aft
   await expect(page.getByText('Request failed')).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   expect((await bookmark(false, 'other-device-remove')).status).toBe(200);
-  await page.waitForTimeout(2100);
+  // The page repeats no read within two seconds. A timer of its own ends after the one that counts them, however slow it is.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 2000)));
   await readAgain();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
