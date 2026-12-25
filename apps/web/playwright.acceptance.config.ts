@@ -16,9 +16,9 @@ export default defineConfig({
     headless: false,
     // The Linux runners of GitHub have no GPU, so Chrome renders the scene in software there. The page has to use the same
     // software Vulkan as WebGPU: with OpenGL the two cannot share the canvas, and Chrome drops WebGPU while the scene loads.
-    launchOptions: { args: process.platform === 'linux' ? [
+    launchOptions: { args: ['--mute-audio', ...(process.platform === 'linux' ? [
       '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader',
-    ] : [] },
+    ] : [])] },
     baseURL: 'https://preview.anify.ai',
     actionTimeout: 30_000,
     navigationTimeout: 60_000,
