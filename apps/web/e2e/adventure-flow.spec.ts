@@ -133,6 +133,22 @@ test('a failed attempt to flee is said, and the health of the player follows', a
   await expect(health).toContainText(`${hp - 7}/${maxHp}`);
 });
 
+test('a failed attempt to flee is said while an ally is selected', async ({ page }) => {
+  const viewport = { width: 390, height: 844 };
+  await page.setViewportSize(viewport);
+  const initialSave = createBattleSave();
+  await installGameApiMock(page, { initialSave });
+  await page.route('**/api/v1/player/action', (route) => (route.request().postDataJSON().command === 'battle.flee'
+    ? route.fulfill({ json: answer('Failed to flee!\nThe wolf bites for 7 damage.', initialSave) })
+    : route.fallback()));
+  await page.goto('/battle');
+  await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
+  await page.mouse.click(viewport.width / 2 - viewport.height * 0.123, viewport.height * 0.44);
+  await expect(page.getByTestId('battle-chat-input').getByRole('textbox')).toBeEnabled();
+  await page.getByTestId('battle-action-flee').click();
+  await expect(page.getByTestId('battle-dialogue').getByText('Failed to flee!')).toBeVisible();
+});
+
 test('the middle of the battle dock goes home and keeps the battle', async ({ page }) => {
   const commands = commandsOf(page);
   await installGameApiMock(page, { initialSave: createBattleSave() });

@@ -366,9 +366,11 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     executeSelectedTargetAction(targetId);
   }, [executeSelectedTargetAction]);
 
-  const flee = useCallback(() => {
-    if (!battle || requestPending) return;
-    void settleBattleAction('battle.flee');
+  /** Resolves with whether the player is still in the battle after trying. */
+  const flee = useCallback(async () => {
+    if (!battle || requestPending) return false;
+    const result = await settleBattleAction('battle.flee');
+    return result.success && !!(result.data?.save as CoreSaveData | undefined)?.battleState;
   }, [battle, requestPending, settleBattleAction]);
 
   const resetSession = useCallback(() => {

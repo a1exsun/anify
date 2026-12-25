@@ -675,10 +675,23 @@ function BattlePage() {
     save?.adventure?.areaId,
   ]);
 
+  const resetPortraitFocus = useCallback(() => {
+    pendingEnemyFocusRef.current = null;
+    const requestId = `battle-reset-${Date.now()}`;
+    focusRequestIdRef.current = requestId;
+    document.dispatchEvent(new CustomEvent('battle:cameraReset', {
+      detail: {
+        durationMs: BATTLE_CAMERA_RESET_MS,
+        requestId,
+      },
+    }));
+  }, []);
+
   const handleAction = useCallback(
     (action: 'attack' | 'skill' | 'item' | 'flee') => {
       if (action === 'flee') {
-        flee();
+        // The reason is a line of the enemy, which a selected ally would hide.
+        void flee().then((failed) => { if (failed) resetPortraitFocus(); });
         return;
       }
       const focusedEnemyId = focusedPortraitId && combatantById.get(focusedPortraitId)?.isEnemy ? focusedPortraitId : undefined;
@@ -687,7 +700,7 @@ function BattlePage() {
       }
       selectAction(action, focusedEnemyId);
     },
-    [combatantById, flee, focusedPortraitId, markEnemyResponsePending, selectAction],
+    [combatantById, flee, focusedPortraitId, markEnemyResponsePending, resetPortraitFocus, selectAction],
   );
 
   const handleSkillSelect = useCallback((skillId: string) => {
@@ -772,18 +785,6 @@ function BattlePage() {
       },
     }));
   }, [focusedAllyPortraitId, startEnemyPortraitFocus]);
-
-  const resetPortraitFocus = useCallback(() => {
-    pendingEnemyFocusRef.current = null;
-    const requestId = `battle-reset-${Date.now()}`;
-    focusRequestIdRef.current = requestId;
-    document.dispatchEvent(new CustomEvent('battle:cameraReset', {
-      detail: {
-        durationMs: BATTLE_CAMERA_RESET_MS,
-        requestId,
-      },
-    }));
-  }, []);
 
   useEffect(() => {
     const onFocusComplete = (event: CustomEvent<{ mode: 'focus' | 'reset'; requestId?: string }>) => {
