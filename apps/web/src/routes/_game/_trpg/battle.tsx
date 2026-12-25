@@ -13,6 +13,7 @@ import { AdventureCompanionBadge } from '@/components/adventure/AdventureCompani
 import { TypingIndicator } from '@/components/chat/ChatBubble';
 import { ChatInput } from '@/components/ChatInput';
 import { TwoByTwoActionGrid } from '@/components/TwoByTwoActionGrid';
+import { GlassProgressBar } from '@/components/ui/glass-card';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { ItemIcon } from '@/components/ui/ItemIcon';
 import { useEngineBattleSession } from '@/hooks/useEngineBattleSession';
@@ -1225,7 +1226,14 @@ function BattlePage() {
             )}
           </div>
 
-          {save?.companion && <AdventureCompanionBadge companion={save.companion} />}
+          {/* Side by side on a low screen, where a second row would cover the enemy's name and bars. */}
+          <div className="contents [@media(max-height:600px)]:flex [@media(max-height:600px)]:items-center [@media(max-height:600px)]:gap-2 [@media(max-height:600px)]:[&>*]:flex-1 [@media(max-height:600px)]:[&>*]:min-w-0">
+            {save?.companion && <AdventureCompanionBadge companion={save.companion} />}
+            <div className="flex shrink-0 items-center gap-2 rounded-full bg-black/55 px-3 text-base text-white" data-testid="battle-player-hp">
+              <span className="tabular-nums">{t('status.hp')} {currentTurn.hp}/{currentTurn.maxHp}</span>
+              <GlassProgressBar className="flex-1" max={currentTurn.maxHp} showLabel={false} size="sm" value={currentTurn.hp} variant="hp" />
+            </div>
+          </div>
           <div data-testid="battle-action-grid">
             <TwoByTwoActionGrid
               disabled={actionGridDisabled}

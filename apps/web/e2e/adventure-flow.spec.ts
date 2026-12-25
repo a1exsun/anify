@@ -114,15 +114,21 @@ for (const { name, command, settled } of [
   });
 }
 
-test('a failed attempt to flee is said', async ({ page }) => {
+test('a failed attempt to flee is said, and the health of the player follows', async ({ page }) => {
   const initialSave = createBattleSave();
   await installGameApiMock(page, { initialSave });
+  const hurt = structuredClone(initialSave);
+  hurt.battleState!.playerCombatant.hp -= 7;
   await page.route('**/api/v1/player/action', (route) => (route.request().postDataJSON().command === 'battle.flee'
-    ? route.fulfill({ json: answer('Failed to flee!\nThe wolf bites for 7 damage.', initialSave) })
+    ? route.fulfill({ json: answer('Failed to flee!\nThe wolf bites for 7 damage.', hurt) })
     : route.fallback()));
   await page.goto('/battle');
-  await page.getByTestId('battle-action-flee').click({ timeout: 30_000 });
+  const { hp, maxHp } = initialSave.battleState!.playerCombatant;
+  const health = page.getByTestId('battle-player-hp');
+  await expect(health).toContainText(`${hp}/${maxHp}`, { timeout: 30_000 });
+  await page.getByTestId('battle-action-flee').click();
   await expect(page.getByText('Failed to flee!')).toBeVisible();
+  await expect(health).toContainText(`${hp - 7}/${maxHp}`);
 });
 
 test('the middle of the battle dock goes home and keeps the battle', async ({ page }) => {
