@@ -183,7 +183,7 @@ for (const { name, initialSave } of [
 
     await page.getByRole('button', { name: 'About' }).click();
     const license = page.getByRole('link', { name: 'Open Source Licenses' });
-    await expect(license).toHaveAttribute('href', 'https://github.com/a1exsun/anify/blob/dev/LICENSE');
+    await expect(license).toHaveAttribute('href', '/licenses.txt');
     await expect(license).toHaveCSS('color', /[ ,]0\.7\)$/u);
     await expect(page.getByText(/Terms of Service|Privacy Policy/u)).toHaveCount(0);
 
