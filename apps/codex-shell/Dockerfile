@@ -35,7 +35,7 @@ COPY --from=build /prod/node_modules ./node_modules
 COPY --from=build /repo/apps/codex-shell/dist ./dist
 COPY apps/codex-shell/scripts ./scripts
 COPY apps/codex-shell/marketplace/.agents /opt/anify/.agents
-COPY apps/codex-shell/vendor/anify-codex /opt/anify/plugins/anify-codex
+COPY apps/codex-shell/plugins/anify-codex /opt/anify/plugins/anify-codex
 
 RUN mkdir -p /home/codex/.codex \
   && chown -R codex:codex /home/codex \

@@ -4,7 +4,7 @@ Prompt wording is authored in Studio and served by Engine's authenticated
 `/api/v1/prompts/latest`. Every run checks the current published head, including
 resumed conversations. Conditional HTTP reads reuse only the identical current
 bundle. An unavailable authority or corrupt release fails the run; there is no
-vendored prompt fallback.
+bundled prompt fallback.
 
 The host downloads and verifies one SHA-256 document bundle, writes native skill
 files under `CODEX_HOME/anify-prompts/<hash>/.agents/skills`, and makes that directory
@@ -14,8 +14,9 @@ Codex runtime; arbitrary undiscovered skill paths are silently ignored by Codex.
 Host rules and turn templates come from the same bundle. Existing Codex thread IDs
 and snapshots remain intact; a publication changes instructions on the next run.
 
-`vendor/anify-codex` contains plugin manifests and lightweight remote instruction
-entry points. It is not the prompt source. `tests/fixtures/host-prompts.json` is a
+`plugins/anify-codex` is the source of the plugin manifests and lightweight remote
+instruction entry points. It is not the prompt source. The character entry point in
+`shared/anify-character` is repeated in each role plugin; change all copies together. `tests/fixtures/host-prompts.json` is a
 frozen migration fixture for assertions, not a runtime default.
 
 GM runs attach the GM workflow plus selected party personas. Character chat attaches

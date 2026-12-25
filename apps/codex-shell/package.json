@@ -25,7 +25,6 @@
     "e2e:cloud": "node --experimental-strip-types scripts/e2e-cloud.ts",
     "test:report": "node --run test:clean && ALLURE_ENABLED=1 vitest run -c vitest.config.ts --coverage --reporter=default --reporter=json --reporter=junit --reporter=html --reporter=allure-vitest/reporter --outputFile.json=test-results/vitest-node.json --outputFile.junit=test-results/junit-node.xml --outputFile.html=test-results/vitest-node.html && node --run codex-shell:worker-runtime-tests -- --coverage --reporter=default --reporter=json --reporter=junit --outputFile.json=test-results/vitest-worker.json --outputFile.junit=test-results/junit-worker.xml && node --run codex-shell:scenario-matrix-generation && allure generate allure-results -o allure-report --clean",
     "test:report:open": "allure open allure-report",
-    "vendor:anify": "node scripts/vendor-anify-plugin.mjs",
     "deploy:preview": "wrangler deploy --env preview"
   },
   "dependencies": {

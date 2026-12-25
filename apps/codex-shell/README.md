@@ -425,5 +425,5 @@ without buffering it.
 
 ## Image license
 
-The images under `vendor/` are not covered by the code license. All rights are reserved by the copyright
-holders named in the repository `LICENSE`, see [`vendor/ASSETS-LICENSE.md`](vendor/ASSETS-LICENSE.md).
+The images under `plugins/` are not covered by the code license. All rights are reserved by the copyright
+holders named in the repository `LICENSE`, see [`plugins/ASSETS-LICENSE.md`](plugins/ASSETS-LICENSE.md).

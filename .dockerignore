@@ -10,4 +10,4 @@
 !apps/codex-shell/src
 !apps/codex-shell/scripts
 !apps/codex-shell/marketplace/.agents
-!apps/codex-shell/vendor/anify-codex
+!apps/codex-shell/plugins/anify-codex
