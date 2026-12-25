@@ -4,7 +4,7 @@ This project has a local Playwright browser flow for the main Anify web paths. I
 
 ## Commands
 
-Run the browser E2E suite from `anify-web`:
+Run the browser E2E suite from `apps/web`:
 
 ```bash
 pnpm run test:e2e
@@ -82,7 +82,7 @@ Playwright output is written to:
 
 ## Mobile Launch Lane
 
-Run from `anify-web`:
+Run from `apps/web`:
 
 ```bash
 pnpm run test:e2e:mobile

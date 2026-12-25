@@ -28,8 +28,6 @@ Deploy preview with this entrypoint before starting local development. Set
 the preview DO runs generation with its existing Oiy configuration, so local development
 does not need an Oiy API key or a separate media task database.
 
-The preview Engine must contain that entrypoint before local development starts:
-
 `pnpm run dev` first checks that Preview's contract version matches local code. A mismatch
 stops startup: local gameplay uses the remote Preview DO, so deploy the matching Preview
 Engine before restarting local development after a protocol or storage-contract change.
@@ -63,9 +61,7 @@ commits do not write a save or consume the operation's commit receipt.
 
 ### Admin test-save API
 
-Ordinary `PUT /api/v1/player/save` has been removed. Player reads, initialization,
-actions and reset retain their existing routes. Complete save replacement is
-available only through `GET` / `PUT /api/v1/admin/players/:uid/save` in preview or
+Complete save replacement is available only through `GET` / `PUT /api/v1/admin/players/:uid/save` in preview or
 local development. A verified Firebase bearer, a Studio platform admin role and
 an explicitly designated Studio test-account UID are all required. E2E auth
 bypass tokens are rejected. The `STUDIO_ADMIN_ACCESS` service binding targets

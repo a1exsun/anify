@@ -1,6 +1,6 @@
 # 文本来源契约与 i18n 规范
 
-本文档定义 `anify-web` 中三类文案的**边界、处理方式与强制规则**。与 [render-boundary.md](./render-boundary.md) 正交：后者管「谁算业务、谁只渲染」，本文管「这段字从哪来、该不该走 i18n」。
+本文档定义 `apps/web` 中三类文案的**边界、处理方式与强制规则**。与 [render-boundary.md](./render-boundary.md) 正交：后者管「谁算业务、谁只渲染」，本文管「这段字从哪来、该不该走 i18n」。
 
 ---
 
@@ -9,7 +9,7 @@
 | 类型 | 名称 | 判定标准 |
 |------|------|----------|
 | **A** | 壳层 UI 文本 | 不随存档/世界/会话变化；由产品决定措辞；应随用户语言（en/zh）切换 |
-| **B** | 静态内容数据 | 随世界或资源包发布；存在于 `public/worlds/{worldId}/` 等元数据 |
+| **B** | 静态内容数据 | 随世界或资源包发布；存在于 Engine 返回的世界元数据 |
 | **C** | 运行时 AI/NPC/流式文本 | 由 codex-shell 插件会话和 SSE 在运行时生成；同一上下文每次内容可变 |
 
 ## 2. 处理方式
@@ -17,7 +17,7 @@
 | 类型 | 存储/来源 | 渲染方式 | 语言由谁负责 |
 |------|-----------|----------|----------------|
 | A | `src/i18n/resources/en.ts` · `zh.ts` | `useAppI18n()` → `t()` | 前端 i18n + 用户语言设置 |
-| B | `public/worlds/**/*.json` 等 | 字段直出（可加轻量格式化） | 策划/数据管线 |
+| B | Engine 的世界元数据 | 字段直出（可加轻量格式化） | 策划/数据管线 |
 | C | WS/API 流式 | 直出 + Markdown/安全渲染 | 模型/服务端（请求层带 locale） |
 
 ---
@@ -49,7 +49,7 @@
 
 世界剧情、任务名、物品描述、对话树节点正文等，**不得**堆进 `en.ts`/`zh.ts`。由 `WorldContext` / `useWorld*` 等数据管线读取后直出。
 
-若需 B 类多语言：优先数据层方案（分世界目录、JSON `locale` 字段、或嵌套 translations），与壳层 `t()` 分离。
+若需 B 类多语言：优先数据层方案（Studio 为每个世界分别发布 `zh` 和 `en`），与壳层 `t()` 分离。
 
 ### 3.5 C 类：必须直接渲染
 
@@ -67,14 +67,14 @@
 
 ### B — 静态内容
 
-- **资源**：`public/worlds/**/*.json`（`items.json`、`quests.json`、`dialogues.json`、`areas.json`、`characters.json` 等）
-- **取用**：`WorldContext` / `useWorld*`；对话首句来自 `dialogues` 节点 `content`
+- **资源**：Engine 的 `/api/v1/worlds/{worldId}/metadata`，由 Studio 发布
+- **取用**：`WorldContext` / `useWorld*`
 - **协议字段**：`itemGain`、`systemResult` 等由引擎/后端填充的展示字段——视为内容数据，不是 i18n key
 
 ### C — 运行时 AI
 
 - **来源**：`useCharacterChatSession` / `useCodexConversation` 消费的稳定 SSE 消息事件
-- **渲染**：`ChatBubble`、`CharacterChatTranscript`、`adventure.tsx` 叙事区、`VoiceChat` 的 `transcript`
+- **渲染**：`ChatBubble`、`CharacterChatTranscript`、`adventure.tsx` 叙事区
 
 ---
 
@@ -114,7 +114,6 @@
 - i18n Hook：`src/i18n/useAppI18n.ts`
 - i18n 资源：`src/i18n/resources/`、`src/i18n/index.ts`
 - 格式化工具：`src/i18n/format.ts`
-- 世界数据：`public/worlds/`
+- 世界数据：`src/lib/adapters/WebDataProvider.ts`、`src/contexts/WorldContext.tsx`
 - 首页聊天：`src/contexts/GameDataContext.tsx`、`src/hooks/useCharacterChatSession.ts`、`src/components/chat/ChatBubble.tsx`
-- 探索对话：`src/components/InteractionDialog.tsx`、`src/components/GalgameDialogBox.tsx`
 - 文字冒险：`src/routes/_game/_trpg/adventure.tsx`

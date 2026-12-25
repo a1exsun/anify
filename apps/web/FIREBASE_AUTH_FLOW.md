@@ -6,7 +6,7 @@ Anify 当前只保留线上 Firebase Auth 作为身份源：
 
 1. 浏览器使用 Firebase Auth 维护登录态。
 2. 前端在发起 API 请求前获取 Firebase ID token。
-3. `anify-engine` Worker 校验 token，提取 Firebase UID。
+3. `apps/engine` Worker 校验 token，提取 Firebase UID。
 4. 服务端基于 UID 绑定 Durable Object 中的玩家会话与游戏状态。
 5. 直接安装的 Codex 插件通过 Web Worker OAuth 获取不透明 Anify token；Web Worker 在服务端管理对应的 Firebase 会话并向 Engine 转发当前 Firebase ID token。
 
@@ -57,4 +57,4 @@ const headers = {
 
 - 浏览器认证入口：`src/routes/__root.tsx`
 - 共享 API 封装：`src/lib/api.ts`
-- 服务端鉴权与会话：`anify-engine/worker`
+- 服务端鉴权与会话：`apps/engine/worker/auth.ts`

@@ -17,7 +17,7 @@ flowchart LR
 - D1 is the only authoring source of truth.
 - Every save creates an immutable D1 revision. Saving does not change Engine runtime content.
 - Publishing validates the current revision and writes one complete bundle to `worlds:<worldId>:published`.
-- KV is the Engine runtime source. The old file seed and split-key content paths are not part of this system.
+- KV is the Engine runtime source.
 - Owners and editors can publish any world they can access. Engine discovers published worlds by paging through the `worlds:` KV prefix; Studio never writes a shared `worlds:index`.
 - Published content is public; drafts stay visible only to the owner and editors. `available: true` lists the world for adventures and lets players enter it. `available: false` hides it from that list and blocks entry, but does not make it private or undo publication. Changes take effect on the next publication.
 - Publication requires a playable entry: new saves must start in an unlocked town connected in both directions to an unlocked adventure area. 3D scenes are optional.

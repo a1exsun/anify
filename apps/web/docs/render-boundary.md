@@ -1,4 +1,4 @@
-# anify-web 渲染边界
+# apps/web 渲染边界
 
 ## Allowed
 
@@ -12,15 +12,15 @@
 - 业务规则与流程编排
 - 直接调用 `fetch`/`WebSocket`/`firebase`/`localStorage`
 - 直接调用 `node:*` 模块
-- 在 `anify-web` 本地实现 marker/chat/adventure/campaign 等业务状态机
+- 在 `apps/web` 本地实现 marker/chat/adventure/campaign 等业务状态机
 
 ## Exceptions
 
 - 例外必须按文件逐条登记在 allowlist，并写清原因。
 - 禁止按目录整段放行。
-- 例外文件中必须附注释说明为何不能下沉到 `anify-engine`。
+- 例外文件中必须附注释说明为何不能下沉到 `apps/engine`。
 
 ## Review Rule
 
 - Web 层只负责渲染、状态订阅、事件转发。
-- 业务编排统一进入 `anify-engine` 的 `app`/`runtime`。
+- 业务编排统一进入 `apps/engine` 的 `app`/`runtime`。

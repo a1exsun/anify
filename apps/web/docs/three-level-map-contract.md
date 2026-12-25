@@ -1,6 +1,6 @@
 # Three-Level Map Contract
 
-本文档定义 `anify-web` 与 `anify-engine` 在三层地图上的唯一数据契约。
+本文档定义 `apps/web` 与 `apps/engine` 在三层地图上的唯一数据契约。
 
 ## 1. 目标层级
 
@@ -16,8 +16,8 @@
 
 ## 3. 权威数据来源
 
-`anify-engine` 返回的世界 metadata 是唯一来源。Anthromyth 规范化流程负责生成完整的
-`realms`、`regions` 和区域归属；`anify-web` 只投影这些权威数据，不生成 realm、region
+`apps/engine` 返回的世界 metadata 是唯一来源。Anthromyth 规范化流程负责生成完整的
+`realms`、`regions` 和区域归属；`apps/web` 只投影这些权威数据，不生成 realm、region
 或 location。
 
 共享世界类型仍允许不参与三层地图的内容省略 `regions` 或 `Area.regionId`；这些内容不会被
