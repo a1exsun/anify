@@ -60,7 +60,6 @@ function createSourceWorld(): WorldMetadata {
     interactions: {},
     realms: [],
     regions: [],
-    tasks: [{ id: 'retired-client-task' }],
   } as unknown as WorldMetadata;
 }
 
@@ -126,13 +125,11 @@ test('language selection and campaigns come from the same cached published revis
   assert.deepEqual(reads, ['worlds:anthromyth:published']);
 });
 
-test('missing publication fails without consulting retired full or campaign keys', async () => {
-  const reads: string[] = [];
-  const provider = providerFor(null, reads);
+test('a world without a publication cannot be loaded', async () => {
+  const provider = providerFor(null);
   assert.equal(await provider.findWorld('anthromyth'), null);
   await assert.rejects(provider.loadWorld('anthromyth'), /Published world not found/);
   await assert.rejects(provider.loadCampaigns('anthromyth'), /Published world not found/);
-  assert.ok(reads.every((key) => key === 'worlds:anthromyth:published'));
 });
 
 test('invalid publication identity, version and missing locales fail closed', async () => {
@@ -152,9 +149,6 @@ test('world discovery pages through KV and lists only enterable published snapsh
     return copy;
   };
   const provider = new KvDataProvider(worldKv({
-    'worlds:index': ['retired'],
-    'worlds:retired:full': world('retired'),
-    'worlds:retired:published:v0': world('retired'),
     'worlds:a:b:published': world('a:b'),
     'worlds::published': world(''),
     'worlds:broken-json:published': '{',

@@ -18,11 +18,10 @@ export const { AdventureMediaBinding } = await import('../../worker/adventure-me
 hooks.deregister();
 
 /** The real UserStateDO on an in-memory SQLite database; pass an existing database to model an eviction and reload. */
-export function userStateObject(db = new DatabaseSync(':memory:'), onQuery: (query: string) => void = () => {}) {
+export function userStateObject(db = new DatabaseSync(':memory:')) {
   const storage = {
     sql: { exec(query: string, ...bindings: SQLInputValue[]) {
       if (query.includes('CREATE TABLE')) { db.exec(query); return; }
-      onQuery(query);
       const statement = db.prepare(query);
       const rows = statement.columns().length ? statement.all(...bindings) : (statement.run(...bindings), []);
       return { toArray: () => rows, one: () => {

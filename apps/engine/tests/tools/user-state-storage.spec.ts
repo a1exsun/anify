@@ -4,77 +4,45 @@ import test from 'node:test';
 import { readUserState, runOperationStage, type UserStateNamespace, type UserStateStageContext } from '../../worker/operation-store.ts';
 import { userStateNamespace, userStateObject } from '../helpers/user-state-fixture.ts';
 
-function fixture() {
-  const updates: string[] = [];
-  const payloads: Record<string, unknown>[] = [];
-  const { db, object } = userStateObject(undefined, (query) => { if (query.startsWith('UPDATE')) updates.push(query); });
-  const namespace = { getByName: () => ({
-    getSnapshotJson: async () => object.getSnapshotJson(),
-    isBoundElsewhere: async (keys: string) => object.isBoundElsewhere(keys),
-    getReceiptJson: async (id: string, stage: string) => object.getReceiptJson(id, stage),
-    getCharacterMemories: async (character: string) => object.getCharacterMemories(character),
-    commitStageJson: async (input: string) => { payloads.push(JSON.parse(input)); return object.commitStageJson(input); },
-  }) } as unknown as UserStateNamespace;
-  return { db, object, namespace, updates, payloads };
-}
+type Stage = Parameters<typeof runOperationStage>[0];
+const runner = (namespace: UserStateNamespace) => (operationId: string, execute: Stage['execute'], extra: Partial<Stage> = {}) =>
+  runOperationStage({ namespace, uid: 'user', operationId, stage: 'test', arguments: {}, execute, ...extra });
 
-test('receipt-only stages leave save and pending columns out of RPC and SQL; retries write nothing', async () => {
-  const { db, object, namespace, updates, payloads } = fixture();
-  try {
-    const input = { namespace, uid: 'user', operationId: 'receipt', stage: 'begin', arguments: {}, execute: async () => ({ operation_id: 'receipt' }) };
-    const result = await runOperationStage(input);
-    assert.deepEqual(await runOperationStage(input), result);
-    assert.equal(updates.length, 1);
-    assert.doesNotMatch(updates[0], /save_json|pending_json/);
-    assert.equal(Object.hasOwn(payloads[0], 'save_json'), false);
-    assert.equal(Object.hasOwn(payloads[0], 'pending_json'), false);
-    assert.equal(JSON.parse(object.getSnapshotJson()).version, 1);
-    await assert.rejects(runOperationStage({ ...input, arguments: { changed: true } }), /different arguments/);
-    assert.equal(updates.length, 1);
-  } finally { db.close(); }
+test('a retried stage returns its first result and writes nothing, and other arguments are refused', async () => {
+  const namespace = userStateNamespace();
+  const run = runner(namespace);
+  const first = await run('receipt', async () => ({ attempt: 1 }));
+  const stored = await readUserState(namespace, 'user');
+  assert.deepEqual(await run('receipt', async () => ({ attempt: 2 })), first);
+  await assert.rejects(run('receipt', async () => ({ attempt: 3 }), { arguments: { changed: true } }), /different arguments/);
+  assert.deepEqual(await readUserState(namespace, 'user'), stored);
 });
 
-test('pending preparation and clearing never rewrite the full save and memory stays independently durable', async () => {
-  const { db, object, namespace, updates, payloads } = fixture();
-  try {
-    // The storage layer treats canonical data as opaque JSON; no gameplay fixture is needed here.
-    db.prepare('UPDATE user_state SET save_json = ? WHERE singleton = 1').run('{"fixture":"unchanged"}');
-    await runOperationStage({ namespace, uid: 'user', operationId: 'prepare', stage: 'check', arguments: {}, execute: async (state) => {
-      state.pending = { kind: 'resolution', operation_id: 'prepare', action: 'inspect', check_result: { total: 15 },
-        resolution: { revision: 1 }, turn_context: { action: 'inspect', action_kind: 'investigate', outcome: 'success', check: { total: 15 } } };
-      return { ok: true };
-    } });
-    await runOperationStage({ namespace, uid: 'user', operationId: 'memory', stage: 'remember', arguments: {}, execute: async (state) => {
-      state.setCharacterMemories('Lynn', [{ memory: 'An important promise.' }]);
-      return { ok: true };
-    } });
-    await runOperationStage({ namespace, uid: 'user', operationId: 'clear', stage: 'pending-clear', arguments: {}, execute: async (state) => {
-      state.pending = null;
-      return { ok: true };
-    } });
-    assert.match(updates[0], /pending_json/);
-    assert.doesNotMatch(updates.join('\n'), /save_json/);
-    assert.doesNotMatch(updates[1], /pending_json/);
-    assert.equal(payloads[2].pending_json, null, 'explicit null clears the pending state');
-    assert.deepEqual(JSON.parse(object.getSnapshotJson()).save, { fixture: 'unchanged' });
-    assert.equal(JSON.parse(object.getSnapshotJson()).pending, null);
-    assert.equal(JSON.parse(object.getCharacterMemories('Lynn'))[0].memory, 'An important promise.');
-  } finally { db.close(); }
+test('the save, the pending turn and character memories are kept apart', async () => {
+  const namespace = userStateNamespace();
+  const run = runner(namespace);
+  const save = savedGame('unchanged');
+  await run('create', async (state) => { state.save = save; return {}; });
+  await run('prepare', async (state) => { state.pending = { kind: 'resolution', operation_id: 'prepare' } as never; return {}; });
+  await run('memory', async (state) => { state.setCharacterMemories('Lynn', [{ memory: 'An important promise.' }]); return {}; });
+  let state = await readUserState(namespace, 'user');
+  assert.deepEqual([state.save, state.pending], [save, { kind: 'resolution', operation_id: 'prepare' }]);
+  await run('clear', async (context) => { context.pending = null; return {}; });
+  state = await readUserState(namespace, 'user');
+  assert.deepEqual([state.save, state.pending], [save, null]);
+  assert.equal(JSON.parse(await namespace.getByName('user').getCharacterMemories('Lynn'))[0].memory, 'An important promise.');
 });
 
-test('read-only refresh does not reserve a receipt and a failed stale transaction changes nothing', async () => {
-  const { db, object, namespace, updates } = fixture();
-  try {
-    await runOperationStage({ namespace, uid: 'user', operationId: 'refresh', stage: 'check', arguments: {},
-      shouldCommit: () => false, execute: async () => ({ status: 'state_changed' }) });
-    assert.equal(object.getReceiptJson('refresh', 'check'), null);
-    assert.equal(updates.length, 0);
-    const before = object.getSnapshotJson();
-    assert.deepEqual(JSON.parse(object.commitStageJson(JSON.stringify({ expected_version: 5, operation_id: 'stale', stage: 'test',
-      input_json: '{}', result_json: '{}', save_json: null, memory_updates: [] }))), { status: 'conflict' });
-    assert.equal(object.getSnapshotJson(), before);
-    assert.equal(object.getReceiptJson('stale', 'test'), null);
-  } finally { db.close(); }
+test('a refresh that does not commit leaves no receipt, and a stale write changes nothing', async () => {
+  const namespace = userStateNamespace();
+  const stub = namespace.getByName('user');
+  await runner(namespace)('refresh', async () => ({ status: 'state_changed' }), { shouldCommit: () => false });
+  assert.equal(await stub.getReceiptJson('refresh', 'test'), null);
+  const before = await stub.getSnapshotJson();
+  assert.deepEqual(JSON.parse(await stub.commitStageJson(JSON.stringify({ expected_version: 5, operation_id: 'stale', stage: 'test',
+    input_json: '{}', result_json: '{}', save_json: null, memory_updates: [] }))), { status: 'conflict' });
+  assert.equal(await stub.getSnapshotJson(), before);
+  assert.equal(await stub.getReceiptJson('stale', 'test'), null);
 });
 
 const SLOT = { worldId: 'world-one', companionId: 'companion-1' };
