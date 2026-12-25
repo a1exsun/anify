@@ -8,12 +8,14 @@ import { createRoot } from "react-dom/client";
 // Import the route tree
 import { routeTree } from "./routeTree.gen";
 import { initSentry, SentryErrorBoundary } from "./lib/observability/sentry";
+import { captureInstallPrompt } from "./lib/installGuide";
 import { registerServiceWorker } from "./lib/registerServiceWorker";
 import { subscribeAuthState } from "./lib/auth/current-user";
 import { warmCodexShellForUser } from "./lib/codex-shell/warmup";
 import { warmCodexShell } from "./lib/codex-shell/client";
 
 initSentry();
+captureInstallPrompt();
 registerServiceWorker();
 
 const stopShellWarmup = subscribeAuthState((user) => {
@@ -28,6 +30,10 @@ const router = createRouter({ routeTree });
 declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;
+  }
+
+  interface HistoryState {
+    registeredEmail?: string;
   }
 }
 

@@ -23,7 +23,7 @@ function readRegisterSubmitBlock(): string {
   return match[1];
 }
 
-test("register submit trims credentials, blocks invalid input, maps stable errors, and stays on the auth page", () => {
+test("register submit trims credentials, blocks invalid input, maps stable errors, and opens the install guide", () => {
   const registerSubmit = readRegisterSubmitBlock();
 
   assert.match(
@@ -48,8 +48,8 @@ test("register submit trims credentials, blocks invalid input, maps stable error
   );
   assert.match(
     registerSubmit,
-    /setRegisterSuccess\(t\("auth\.register\.success", \{ email \}\)\);/,
-    "register success feedback should echo the submitted trimmed email",
+    /await registerWithPassword\(email,\s*password\);\s*await navigate\(\{ to: "\/register", search: \{ guide: "verify" \}, state: \{ registeredEmail: email \} \}\);/,
+    "register success should open the guide with the submitted trimmed email kept out of the URL",
   );
   assert.doesNotMatch(
     registerSubmit,

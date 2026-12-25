@@ -511,6 +511,66 @@
     0 12px 32px rgba(0, 0, 0, 0.18);
 }
 
+.auth-page__guide-progress,
+.auth-page__guide-steps {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auth-page__guide-progress {
+  gap: 0.5rem;
+}
+
+.auth-page__guide-dot:enabled {
+  cursor: pointer;
+}
+
+.auth-page__guide-dot span {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(245, 248, 252, 0.72);
+  font-weight: 600;
+}
+
+.auth-page__guide-dot[aria-current] span {
+  background: rgba(232, 204, 166, 0.45);
+  color: #fff8f1;
+}
+
+.auth-page__guide-dot:focus-visible {
+  outline: 2px solid rgba(255, 239, 214, 0.85);
+  outline-offset: 2px;
+}
+
+.auth-page__guide-steps {
+  flex-direction: column;
+  gap: 0.5rem;
+  color: rgba(245, 248, 252, 0.9);
+  line-height: 1.35;
+}
+
+.auth-page__guide-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.auth-page__guide-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.7rem;
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .auth-page__note,
 .auth-page__footer {
   @apply text-base;

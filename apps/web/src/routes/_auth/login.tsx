@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import React, { type ChangeEvent, type FormEvent } from "react";
 
+import { AuthLanguageSwitcher } from "@/components/auth/AuthLanguageSwitcher";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { useAppI18n } from "@/i18n/useAppI18n";
@@ -76,7 +77,7 @@ function Login() {
 
 export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProps) {
   const navigate = useNavigate();
-  const { language, setLanguage, t } = useAppI18n();
+  const { t } = useAppI18n();
   const loginEmailFieldId = React.useId();
   const loginPasswordFieldId = React.useId();
   const loginErrorId = React.useId();
@@ -102,7 +103,6 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
   });
   const [loginError, setLoginError] = React.useState<string | null>(null);
   const [registerError, setRegisterError] = React.useState<string | null>(null);
-  const [registerSuccess, setRegisterSuccess] = React.useState<string | null>(null);
   const [forgotPasswordEmail, setForgotPasswordEmail] = React.useState("");
   const [forgotPasswordError, setForgotPasswordError] = React.useState<string | null>(null);
   const [forgotPasswordSuccess, setForgotPasswordSuccess] = React.useState<string | null>(null);
@@ -121,7 +121,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
   const showForgotPasswordPanel = isLoginMode && !isPasswordResetView && loginSearch?.recover === "true";
   const isLoginSubmitting = pendingMethod !== null;
   const hasLoginError = loginError !== null;
-  const hasRegisterFeedback = registerError !== null || registerSuccess !== null;
+  const hasRegisterFeedback = registerError !== null;
   const hasForgotPasswordFeedback = forgotPasswordError !== null || forgotPasswordSuccess !== null;
   const hasResetFeedback = resetError !== null || resetSuccess !== null;
   const isResetLinkInvalid = isPasswordResetView && !isResetVerifying && resetError !== null && resetSuccess === null && !resetEmail;
@@ -299,7 +299,6 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
   const handleRegisterSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setRegisterError(null);
-    setRegisterSuccess(null);
 
     const email = registerForm.email.trim();
     const password = registerForm.password.trim();
@@ -312,7 +311,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
     try {
       setIsRegisterSending(true);
       await registerWithPassword(email, password);
-      setRegisterSuccess(t("auth.register.success", { email }));
+      await navigate({ to: "/register", search: { guide: "verify" }, state: { registeredEmail: email } });
     } catch (error) {
       const code = getAccountErrorCode(error);
       let message = t("auth.register.errors.failed");
@@ -407,14 +406,6 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
     }
   };
 
-  const handleLanguageChange = (nextLanguage: "en" | "zh") => {
-    if (nextLanguage === language) {
-      return;
-    }
-
-    void setLanguage(nextLanguage);
-  };
-
   const completeSuccessfulLogin = () => {
     if (oauthCallback) {
       window.location.assign(oauthCallback);
@@ -449,32 +440,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
           </Link>
         </p>
       )}
-      topAccessory={(
-        <LiquidGlass
-          backgroundColor="rgba(8, 10, 14, 0.34)"
-          blurAmount={14}
-          className="auth-page__language-switcher-shell"
-          cornerRadius={999}
-          padding="4px"
-        >
-          <div className="auth-page__language-switcher" role="group" aria-label={t("settings.display.language")}>
-            <button
-              type="button"
-              className={`auth-page__language-option${language === "en" ? " auth-page__language-option--active" : ""}`}
-              onClick={() => handleLanguageChange("en")}
-            >
-              {t("common.language.en")}
-            </button>
-            <button
-              type="button"
-              className={`auth-page__language-option${language === "zh" ? " auth-page__language-option--active" : ""}`}
-              onClick={() => handleLanguageChange("zh")}
-            >
-              {t("common.language.zh")}
-            </button>
-          </div>
-        </LiquidGlass>
-      )}
+      topAccessory={<AuthLanguageSwitcher />}
     >
       {isPasswordResetView ? (
         isResetVerifying ? (
@@ -807,11 +773,6 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
           {registerError ? (
             <p aria-live="polite" className="auth-page__feedback auth-page__feedback--error" id={registerFeedbackId}>
               {registerError}
-            </p>
-          ) : null}
-          {registerSuccess ? (
-            <p aria-live="polite" className="auth-page__feedback auth-page__feedback--success" id={registerFeedbackId}>
-              {registerSuccess}
             </p>
           ) : null}
 
