@@ -19,14 +19,14 @@ const INTERNAL_TOKEN = "internal-test-token-0123456789abcdef";
 type PluginRuntimePort = NonNullable<CreateServerOptions["pluginRuntime"]>;
 
 describe("createServer internal API", () => {
-  it.each([undefined, null, "true", 1])("rejects an invalid internal R18 preference: %j", async (nsfwEnabled) => {
+  it.each([["nsfwEnabled", undefined], ...["nsfwEnabled", "debug"].flatMap((mode) => [null, "true", 1].map((value) => [mode, value] as const))] as const)("rejects an invalid internal %s: %j", async (mode, value) => {
     const app = createServer({ config: testConfig(), runner: fakeRunner([]), pluginRuntime: fakePluginRuntime() });
     const response = await app.inject({
       method: "POST", url: "/internal/run-stream", headers: authHeaders(),
-      payload: { ...internalRunPayload(), nsfwEnabled },
+      payload: { ...internalRunPayload(), [mode]: value },
     });
     expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual({ error: "nsfwEnabled must be a boolean." });
+    expect(response.json()).toEqual({ error: `${mode} must be a boolean.` });
     await app.close();
   });
 

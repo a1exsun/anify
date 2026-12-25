@@ -362,6 +362,7 @@ function baseRequest(codexThreadId: string | null) {
     codexThreadId,
     input: "hello",
     nsfwEnabled: false,
+    debug: false,
     pluginContext: {
       key: "anify-gm+anify-lynn",
       plugins: ["anify-gm", "anify-lynn"],

@@ -200,6 +200,7 @@ function validateRunRequest(body: InternalRunRequest, maxRunTimeoutMs: number): 
   if (body.thread.codexThreadId !== null && typeof body.thread.codexThreadId !== "string") return "thread.codexThreadId must be a string or null.";
   if (typeof body.input !== "string" || body.input.trim() === "") return "input is required.";
   if (typeof body.nsfwEnabled !== "boolean") return "nsfwEnabled must be a boolean.";
+  if (body.debug !== undefined && typeof body.debug !== "boolean") return "debug must be a boolean.";
   if (!body.pluginContext || typeof body.pluginContext !== "object") return "pluginContext is required.";
   if (typeof body.pluginContext.key !== "string" || body.pluginContext.key.trim() === "") return "pluginContext.key is required.";
   if (body.thread.pluginKey !== body.pluginContext.key) return "thread.pluginKey must match pluginContext.key.";

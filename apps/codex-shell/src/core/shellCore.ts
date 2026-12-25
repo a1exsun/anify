@@ -291,6 +291,7 @@ export class CodexShellCore {
       codexThreadId: run.codexThreadId,
       input: run.input,
       nsfwEnabled: run.nsfwEnabled,
+      ...(run.debug ? { debug: true } : {}),
       pluginContext: run.pluginContext,
       thread: run.thread,
       anifyAuth: authContextForRun(run),
@@ -397,7 +398,8 @@ export class CodexShellCore {
     const pluginContext = await this.resolvePluginContext(body.plugins);
     const threadSelection = sanitizeThreadSelection(body.thread);
     const nsfwEnabled = body.nsfwEnabled ?? false;
-    const fingerprint = createIdempotencyFingerprint(body.input, pluginContext, nsfwEnabled, threadSelection);
+    const debug = body.debug ?? false;
+    const fingerprint = createIdempotencyFingerprint(body.input, pluginContext, nsfwEnabled, debug, threadSelection);
     const auth = anifyAuthContextFromUser(user);
     if (!auth) {
       return json(anifyLoginRequiredPayload("Anify Firebase login required."), 401);
@@ -455,6 +457,7 @@ export class CodexShellCore {
       codexThreadId: thread.codexThreadId,
       input: body.input,
       nsfwEnabled,
+      debug,
       idempotencyKey,
       idempotencyFingerprint: fingerprint,
       createdNewThread: threadSelection?.mode === "new",
@@ -1065,7 +1068,7 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
     throw new HttpError("Expected a JSON object.", 400);
   }
   const raw = value as Record<string, unknown>;
-  const unknownFields = Object.keys(raw).filter((key) => !["input", "plugins", "thread", "nsfwEnabled"].includes(key));
+  const unknownFields = Object.keys(raw).filter((key) => !["input", "plugins", "thread", "nsfwEnabled", "debug"].includes(key));
   if (unknownFields.length > 0) {
     throw new HttpError(`Unknown run field '${unknownFields[0]}'.`, 400);
   }
@@ -1082,11 +1085,13 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
     throw new HttpError("plugins must contain non-empty strings.", 400);
   }
   const request: ThreadRunRequest = { input: raw.input, plugins: raw.plugins as string[] };
-  if (raw.nsfwEnabled !== undefined) {
-    if (typeof raw.nsfwEnabled !== "boolean") {
-      throw new HttpError("nsfwEnabled must be a boolean.", 400);
+  for (const key of ["nsfwEnabled", "debug"] as const) {
+    const value = raw[key];
+    if (value === undefined) continue;
+    if (typeof value !== "boolean") {
+      throw new HttpError(`${key} must be a boolean.`, 400);
     }
-    request.nsfwEnabled = raw.nsfwEnabled;
+    request[key] = value;
   }
   if (raw.thread !== undefined) {
     const thread = sanitizeThreadSelection(raw.thread);
@@ -1139,9 +1144,9 @@ function sanitizeThreadSelection(selection: unknown): ThreadSelection | undefine
   return sanitized;
 }
 
-function createIdempotencyFingerprint(input: string, pluginContext: PluginContext, nsfwEnabled: boolean, selection?: ThreadSelection): string {
+function createIdempotencyFingerprint(input: string, pluginContext: PluginContext, nsfwEnabled: boolean, debug: boolean, selection?: ThreadSelection): string {
   const thread = selection?.mode === "new" ? { mode: "new" as const } : selection?.id ? { id: selection.id } : null;
-  return JSON.stringify({ input, pluginKey: pluginContext.key, thread, nsfwEnabled });
+  return JSON.stringify({ input, pluginKey: pluginContext.key, thread, nsfwEnabled, debug });
 }
 
 function normalizeThreadId(value: string): string {

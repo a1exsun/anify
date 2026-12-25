@@ -49,6 +49,8 @@ export type PublicPluginContext = Pick<PluginContext, "key" | "plugins">;
 export type ThreadRunRequest = {
   input: string;
   nsfwEnabled?: boolean;
+  /** Replaces the model with fixed template replies. */
+  debug?: boolean;
   plugins: string[];
   thread?: ThreadSelection;
 };
@@ -88,6 +90,7 @@ export type StoredRunRecord = {
   input: string;
   idempotencyKey: string;
   nsfwEnabled: boolean;
+  debug: boolean;
   idempotencyFingerprint: string;
   createdNewThread: boolean;
   enqueuedAt: string | null;
@@ -204,6 +207,7 @@ export type InternalRunRequest = {
   codexThreadId: string | null;
   input: string;
   nsfwEnabled: boolean;
+  debug?: boolean;
   pluginContext: PluginContext;
   thread: ShellThread;
   anifyAuth: AnifyAuthContext;

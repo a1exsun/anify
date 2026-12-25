@@ -11,13 +11,13 @@ const registryFactories: Array<[string, () => RuntimeRegistry]> = [
 ];
 
 describe.each(registryFactories)("%s", (_name, createRegistry) => {
-  it.each([false, true])("retains the queued mode %s when claiming a run", (nsfwEnabled) => {
+  it.each([false, true])("retains the queued modes %s when claiming a run", (mode) => {
     const registry = createRegistry();
-    const run = baseRun({ nsfwEnabled });
+    const run = baseRun({ nsfwEnabled: mode, debug: !mode });
     registry.createQueuedRun(run, userMessage(run));
-    expect(registry.getRun("run-1")?.nsfwEnabled).toBe(nsfwEnabled);
+    expect(registry.getRun("run-1")).toMatchObject({ nsfwEnabled: mode, debug: !mode });
     registry.claimQueuedRun("run-1", false, "2026-01-01T00:00:01.000Z", TOKEN_EXPIRES_AT);
-    expect(registry.getRun("run-1")?.nsfwEnabled).toBe(nsfwEnabled);
+    expect(registry.getRun("run-1")).toMatchObject({ nsfwEnabled: mode, debug: !mode });
   });
 
   it("persists one stable per-shard internal control token", () => {
@@ -318,7 +318,7 @@ describe("DurableObjectRuntimeRegistry schema", () => {
   it("preserves current-schema records when a new registry instance starts", () => {
     const database = new DatabaseSync(":memory:");
     const first = createDurableRegistry(database);
-    first.createQueuedRun(baseRun({ nsfwEnabled: true }), userMessage(baseRun()));
+    first.createQueuedRun(baseRun({ nsfwEnabled: true, debug: true }), userMessage(baseRun()));
 
     const restarted = createDurableRegistry(database);
 
@@ -326,6 +326,7 @@ describe("DurableObjectRuntimeRegistry schema", () => {
       uid: "u1",
       status: "queued",
       nsfwEnabled: true,
+      debug: true,
     });
     expect(restarted.listMessages("u1", "gm:default", 10).messages).toMatchObject([
       { role: "user", content: "hello" },
@@ -333,26 +334,27 @@ describe("DurableObjectRuntimeRegistry schema", () => {
     database.close();
   });
 
-  it("upgrades the current deployed schema without losing queued runs, messages, or idempotency", () => {
+  it.each([4, 5])("upgrades schema version %s without losing queued runs, messages, or idempotency", (version) => {
     const database = new DatabaseSync(":memory:");
     const first = createDurableRegistry(database);
-    const oldFingerprint = { input: "hello", pluginKey: "anify-gm", thread: null };
+    const oldFingerprint = { input: "hello", pluginKey: "anify-gm", thread: null, ...(version === 5 ? { nsfwEnabled: false } : {}) };
     const run = baseRun({ idempotencyFingerprint: JSON.stringify(oldFingerprint) });
     first.createQueuedRun(run, userMessage(run));
-    database.exec("ALTER TABLE runs DROP COLUMN nsfw_enabled");
-    database.exec("UPDATE shell_schema SET version = 4");
+    database.exec("ALTER TABLE runs DROP COLUMN debug");
+    if (version === 4) database.exec("ALTER TABLE runs DROP COLUMN nsfw_enabled");
+    database.prepare("UPDATE shell_schema SET version = ?").run(version);
 
     const upgraded = createDurableRegistry(database);
     expect(upgraded.getRun("run-1")).toMatchObject({
-      status: "queued", nsfwEnabled: false,
-      idempotencyFingerprint: JSON.stringify({ ...oldFingerprint, nsfwEnabled: false }),
+      status: "queued", nsfwEnabled: false, debug: false,
+      idempotencyFingerprint: JSON.stringify({ ...oldFingerprint, nsfwEnabled: false, debug: false }),
     });
     expect(upgraded.listMessages("u1", "gm:default", 10).messages[0]?.content).toBe("hello");
     expect(createDurableRegistry(database).getRun("run-1")).toEqual(upgraded.getRun("run-1"));
     database.close();
   });
 
-  it.each([3, 6])("rejects schema version %s without deleting existing data", (version) => {
+  it.each([3, 7])("rejects schema version %s without deleting existing data", (version) => {
     const database = new DatabaseSync(":memory:");
     database.exec(`
       CREATE TABLE shell_schema (
@@ -425,6 +427,7 @@ function baseRun(overrides: Partial<StoredRunRecord> = {}): StoredRunRecord {
     codexThreadId: null,
     input: "hello",
     nsfwEnabled: false,
+    debug: false,
     idempotencyKey: "request-1",
     idempotencyFingerprint: "fingerprint-1",
     createdNewThread: true,

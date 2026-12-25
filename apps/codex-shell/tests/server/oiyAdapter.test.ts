@@ -442,7 +442,7 @@ it("starts and resumes every Preview character and GM on Oiy and rejects foreign
     const gm = key === "anify-gm";
     const seen: ThreadEvent[] = [];
     for await (const event of runner.run({
-      uid: "u", anifyAuth: { uid: "u", firebaseIdToken: "synthetic" }, runId: "run-1", codexThreadId, input: "继续", nsfwEnabled: false, runTimeoutMs: 20_000,
+      uid: "u", anifyAuth: { uid: "u", firebaseIdToken: "synthetic" }, runId: "run-1", codexThreadId, input: "继续", nsfwEnabled: false, debug: false, runTimeoutMs: 20_000,
       pluginContext: { key, plugins: [key], skills: [] },
       thread: { uid: "u", id: gm ? "gm:synthetic" : `character:${key}`, kind: gm ? "gm" : "character", pluginKey: key, codexThreadId, sessionSnapshot, createdAt: "", updatedAt: "" },
     })) seen.push(event);

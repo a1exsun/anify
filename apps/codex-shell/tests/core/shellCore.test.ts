@@ -12,31 +12,33 @@ import {
 } from "../helpers/coreHarness.js";
 
 describe("CodexShellCore resource API", () => {
-  it.each([undefined, false, true])("persists mode %s through the queue without changing visible input", async (nsfwEnabled) => {
+  it.each((["nsfwEnabled", "debug"] as const).flatMap((mode) => [undefined, false, true].map((value) => [mode, value] as const)))("persists %s=%s through the queue without changing visible input", async (mode, value) => {
     const harness = createCoreHarness();
     harness.failNextEnqueues();
-    const body = { ...runBody("hello"), nsfwEnabled };
+    const body = { ...runBody("hello"), [mode]: value };
     const first = await harness.core.fetch(jsonRequest("/v1/runs", body, "user-1", "mode-retry"));
     expect(first.status).toBe(503);
-    expect(harness.registry.getRun("run-1")?.nsfwEnabled).toBe(nsfwEnabled ?? false);
+    expect(harness.registry.getRun("run-1")?.[mode]).toBe(value ?? false);
     const replay = await harness.core.fetch(jsonRequest("/v1/runs", body, "user-1", "mode-retry"));
     expect(replay.status).toBe(202);
     await harness.drain();
-    expect(harness.container.runPayloads()).toMatchObject([{ input: "hello", nsfwEnabled: nsfwEnabled ?? false }]);
+    expect(harness.container.runPayloads()).toMatchObject([{ input: "hello", nsfwEnabled: mode === "nsfwEnabled" && value === true }]);
+    // The container of a new release also gets requests from a Worker that does not know the field yet.
+    expect((harness.container.runPayloads()[0] as { debug?: boolean }).debug).toBe(mode === "debug" && value ? true : undefined);
     expect(harness.registry.listMessages("user-1", "gm:anify-gm:default", 10).messages[0]?.content).toBe("hello");
     const changed = await harness.core.fetch(jsonRequest("/v1/runs", {
-      ...body, nsfwEnabled: !(nsfwEnabled ?? false),
+      ...body, [mode]: !(value ?? false),
     }, "user-1", "mode-retry"));
     expect(changed.status).toBe(409);
     expect(await changed.json()).toMatchObject({ code: "IDEMPOTENCY_KEY_REUSED" });
     expect(harness.container.runPayloads()).toHaveLength(1);
   });
 
-  it.each([null, "true", 1, {}, []])("rejects an invalid R18 preference: %j", async (nsfwEnabled) => {
+  it.each(["nsfwEnabled", "debug"].flatMap((mode) => [null, "true", 1, {}, []].map((value) => [mode, value] as const)))("rejects an invalid %s: %j", async (mode, value) => {
     const harness = createCoreHarness();
-    const response = await harness.core.fetch(jsonRequest("/v1/runs", { ...runBody("hello"), nsfwEnabled }));
+    const response = await harness.core.fetch(jsonRequest("/v1/runs", { ...runBody("hello"), [mode]: value }));
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "nsfwEnabled must be a boolean." });
+    expect(await response.json()).toEqual({ error: `${mode} must be a boolean.` });
     expect(harness.registry.countActiveRuns()).toBe(0);
   });
 
@@ -539,7 +541,7 @@ describe("CodexShellCore resource API", () => {
     const harness = createCoreHarness();
     const queued = baseRun({
       idempotencyKey: "stale-queued-run",
-      idempotencyFingerprint: JSON.stringify({ input: "hello", pluginKey: "anify-gm", thread: null, nsfwEnabled: false }),
+      idempotencyFingerprint: JSON.stringify({ input: "hello", pluginKey: "anify-gm", thread: null, nsfwEnabled: false, debug: false }),
       enqueuedAt: "2026-07-10T00:00:00.000Z",
     });
     harness.registry.createQueuedRun(queued, seededUserMessage(queued));
@@ -1125,6 +1127,7 @@ export function baseRun(overrides: Partial<StoredRunRecord> = {}): StoredRunReco
     codexThreadId: null,
     input: "hello",
     nsfwEnabled: false,
+    debug: false,
     idempotencyKey: "base-run",
     idempotencyFingerprint: "base-run",
     createdNewThread: false,

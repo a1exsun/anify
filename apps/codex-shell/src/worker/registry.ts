@@ -28,7 +28,7 @@ type TransactionalStorage = {
   transactionSync<T>(callback: () => T): T;
 };
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 const INTERNAL_TOKEN_KEY = "internal_control_token";
 
 export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
@@ -53,7 +53,7 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
     const version = Number(
       this.sql.exec("SELECT MAX(version) AS version FROM shell_schema").toArray()[0]?.version ?? 0,
     );
-    if (version !== 0 && version !== 4 && version !== SCHEMA_VERSION) {
+    if (![0, 4, 5, SCHEMA_VERSION].includes(version)) {
       throw new Error(`Unsupported Shell schema version ${version}.`);
     }
 
@@ -90,6 +90,7 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
         session_snapshot_json TEXT,
         input TEXT NOT NULL,
         nsfw_enabled INTEGER NOT NULL DEFAULT 0 CHECK (nsfw_enabled IN (0, 1)),
+        debug INTEGER NOT NULL DEFAULT 0 CHECK (debug IN (0, 1)),
         idempotency_key TEXT NOT NULL,
         idempotency_fingerprint TEXT NOT NULL,
         created_new_thread INTEGER NOT NULL,
@@ -135,11 +136,17 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
       CREATE INDEX IF NOT EXISTS idx_messages_uid_thread_sequence
       ON messages(uid, thread_id, sequence DESC)
     `);
-    if (version === 4) {
+    if (version === 4 || version === 5) {
       this.storage.transactionSync(() => {
-        this.sql.exec("ALTER TABLE runs ADD COLUMN nsfw_enabled INTEGER NOT NULL DEFAULT 0 CHECK (nsfw_enabled IN (0, 1))");
+        if (version === 4) {
+          this.sql.exec("ALTER TABLE runs ADD COLUMN nsfw_enabled INTEGER NOT NULL DEFAULT 0 CHECK (nsfw_enabled IN (0, 1))");
+          this.sql.exec(
+            "UPDATE runs SET idempotency_fingerprint = json_set(idempotency_fingerprint, '$.nsfwEnabled', json('false'))",
+          );
+        }
+        this.sql.exec("ALTER TABLE runs ADD COLUMN debug INTEGER NOT NULL DEFAULT 0 CHECK (debug IN (0, 1))");
         this.sql.exec(
-          "UPDATE runs SET idempotency_fingerprint = json_set(idempotency_fingerprint, '$.nsfwEnabled', json('false'))",
+          "UPDATE runs SET idempotency_fingerprint = json_set(idempotency_fingerprint, '$.debug', json('false'))",
         );
         this.sql.exec("INSERT INTO shell_schema(version, applied_at) VALUES (?, ?)", SCHEMA_VERSION, new Date().toISOString());
       });
@@ -527,10 +534,10 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
       `
         INSERT INTO runs(
           run_id, uid, thread_id, thread_kind, plugin_key, plugins_json, skills_json, status,
-          codex_thread_id, session_snapshot_json, input, nsfw_enabled, idempotency_key, idempotency_fingerprint,
+          codex_thread_id, session_snapshot_json, input, nsfw_enabled, debug, idempotency_key, idempotency_fingerprint,
           created_new_thread, enqueued_at, engine_bearer_token, engine_bearer_expires_at,
           final_response, usage_json, error, created_at, updated_at, completed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       record.runId,
       record.uid,
@@ -544,6 +551,7 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
       record.thread.sessionSnapshot ? JSON.stringify(record.thread.sessionSnapshot) : null,
       record.input,
       record.nsfwEnabled ? 1 : 0,
+      record.debug ? 1 : 0,
       record.idempotencyKey,
       record.idempotencyFingerprint,
       record.createdNewThread ? 1 : 0,
@@ -651,6 +659,7 @@ function rowToRun(row: Record<string, unknown> | undefined): StoredRunRecord | n
     codexThreadId: typeof row.codex_thread_id === "string" ? row.codex_thread_id : null,
     input: String(row.input),
     nsfwEnabled: Number(row.nsfw_enabled) === 1,
+    debug: Number(row.debug) === 1,
     idempotencyKey: String(row.idempotency_key),
     idempotencyFingerprint: String(row.idempotency_fingerprint),
     createdNewThread: Number(row.created_new_thread) === 1,
