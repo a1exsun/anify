@@ -1,0 +1,57 @@
+name: Acceptance
+
+on:
+  push:
+    branches: [preview]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+# The runs share one account, so only one may play at a time.
+concurrency:
+  group: acceptance
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: preview
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter @anify/web
+
+      - name: Wait for the deployments of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 20
+          deployments() { gh run list -R "$GITHUB_REPOSITORY" --branch preview --commit "$GITHUB_SHA" --json name,status,conclusion --jq "[.[] | select(.name | startswith(\"Deploy\")) | select($1)] | length"; }
+          until [ "$(deployments '.status != "completed"')" = 0 ]; do sleep 15; done
+          [ "$(deployments '.conclusion != "success"')" = 0 ] || { echo "A deployment did not succeed." >&2; exit 1; }
+          # The Codex Shell containers roll over after its deployment and end the turns they are running.
+          sleep 120
+
+      - name: Play through Preview
+        working-directory: apps/web
+        env:
+          ACCEPTANCE_EMAIL: ${{ secrets.ACCEPTANCE_EMAIL }}
+          ACCEPTANCE_PASSWORD: ${{ secrets.ACCEPTANCE_PASSWORD }}
+        run: xvfb-run -a node_modules/.bin/playwright test -c playwright.acceptance.config.ts
+
+      # Only the screenshot: the page snapshot beside it is not masked.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failure
+          path: apps/web/test-results/acceptance/**/failure.png
+          if-no-files-found: ignore
