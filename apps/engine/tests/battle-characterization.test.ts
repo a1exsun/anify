@@ -210,7 +210,7 @@ test('fleeing ends the battle, and a failed attempt says so and costs a turn', a
   assert.equal(save.battleState, null);
 });
 
-test('critical hits, dodges, and enemy healing carry explicit event outcomes', async () => {
+test('critical hits, dodges, and enemy skills carry explicit event outcomes', async () => {
   const { engine, save } = await inAdventure('zh');
   startBattle(engine, 'goblin');
   const battle = save.battleState!;
@@ -232,6 +232,12 @@ test('critical hits, dodges, and enemy healing carry explicit event outcomes', a
     type: 'heal', actorId: 'goblin', targetId: 'goblin', actionId: 'enemy-heal', resource: 'hp', amount: 10,
     text: 'Goblin使用恢复，恢复 10 点生命。（生命 30/50）',
   });
+  battle.enemies[0]!.abilities = ['fireball'];
+  const hp = battle.playerCombatant.hp;
+  const [burn] = withRandom(0.4, () => enemyTurn(battle, battleWorld().grimoire!, 'zh')).events;
+  assert.deepEqual(burn?.type === 'damage' && [burn.actionId, burn.amount], ['fireball', hp - battle.playerCombatant.hp]);
+  const [waiting] = withRandom(0.4, () => enemyTurn(battle, battleWorld().grimoire!, 'zh')).events;
+  assert.notEqual(waiting?.type === 'damage' && waiting.actionId, 'fireball', 'its skill cools down');
 });
 
 test('an equipped weapon raises the attack of the next battle', async () => {

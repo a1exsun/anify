@@ -12,6 +12,7 @@ function createWorld(): WorldMetadata {
       mapX: 0, mapY: 0, icon: '', dangerLevel: 0, connectedAreas: [], unlocked: true,
     })),
     realms: [
+      { id: 'locked', name: 'Locked', accessible: false, defaultAreaId: 'town' },
       { id: 'invalid', name: 'Invalid', accessible: true, defaultAreaId: 'missing' },
       { id: 'valid', name: 'Valid', accessible: true, defaultAreaId: 'forest' },
     ],
