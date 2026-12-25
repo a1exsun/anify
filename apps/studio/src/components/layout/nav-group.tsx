@@ -35,7 +35,13 @@ import {
 
 export function NavGroup({ title, items }: NavGroupProps) {
   const { state, isMobile } = useSidebar()
-  const href = useLocation({ select: (location) => location.href })
+  // The address writes the colon of a section as %3A, so compare the parsed value.
+  const href = useLocation({
+    select: ({ pathname, search }) =>
+      'dimension' in search
+        ? `${pathname}?dimension=${search.dimension}`
+        : pathname,
+  })
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{title}</SidebarGroupLabel>

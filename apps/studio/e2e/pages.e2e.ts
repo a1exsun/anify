@@ -272,3 +272,18 @@ test('every page keeps the menu button and account menu on a phone', async ({
     await expect(page.getByRole('link', { name: 'Worlds' })).toBeVisible()
   }
 })
+
+test('the menu opens the group of the current section and marks it', async ({
+  page,
+  backend: _,
+}) => {
+  await open(page, '/content?dimension=metadata:items')
+  await expect(page.getByRole('link', { name: 'Items' })).toHaveAttribute(
+    'data-active',
+    'true'
+  )
+  await expect(page.getByRole('link', { name: 'Equipment' })).toHaveAttribute(
+    'data-active',
+    'false'
+  )
+})
