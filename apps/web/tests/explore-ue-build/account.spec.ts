@@ -119,3 +119,18 @@ test('signing out while the inventory is open leads to a working login page', as
   await expect(page.locator('input[name="email"]')).toBeVisible();
   await expect(page.getByText('Iron Sword')).toHaveCount(0);
 });
+
+test('signing out turns debug mode off', async ({ context }) => {
+  const page = await openPage(context, '/login');
+  await submit(page, 'player-a@example.test');
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await page.goto('/settings');
+  await page.getByRole('button', { name: /Developer/ }).click();
+  await page.getByRole('button', { name: 'Toggle Debug mode' }).click();
+  await page.reload();
+  await expect(page.getByTestId('debug-badge')).toBeVisible();
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('input[name="email"]')).toBeVisible();
+  await expect(page.getByTestId('debug-badge')).toHaveCount(0);
+});

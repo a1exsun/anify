@@ -1,4 +1,5 @@
 import { getAuthToken } from "@/lib/auth/current-user";
+import { useSettingsStore } from "@/stores/settingsStore";
 
 import { decodeSseStream } from "./sse";
 import { isCodexActiveRunConflict, isRetryableCodexShellStatus } from "./types";
@@ -72,7 +73,7 @@ async function expectJson<T>(response: Response): Promise<T> {
 }
 
 export async function createCodexRun(
-  request: CreateCodexRunRequest,
+  request: Omit<CreateCodexRunRequest, "debug">,
   signal?: AbortSignal,
   idempotencyKey: string = crypto.randomUUID(),
 ): Promise<CreateCodexRunResponse> {
@@ -84,7 +85,10 @@ export async function createCodexRun(
         "content-type": "application/json",
         "idempotency-key": idempotencyKey,
       },
-      body: JSON.stringify(request),
+      body: JSON.stringify({
+        ...request,
+        ...(useSettingsStore.getState().debugMode && { debug: true }),
+      } satisfies CreateCodexRunRequest),
       signal,
     },
     CODEX_RUN_MINIMUM_TOKEN_VALIDITY_MS,

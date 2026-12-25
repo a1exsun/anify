@@ -30,6 +30,8 @@ interface SettingsState {
   audio: AudioSettings;
   notifications: NotificationSettings;
   game: GameSettings;
+  /** Runs ask for fixed replies instead of a model. */
+  debugMode: boolean;
 }
 
 interface SettingsActions {
@@ -37,6 +39,7 @@ interface SettingsActions {
   updateAudio: (settings: Partial<AudioSettings>) => void;
   updateNotifications: (settings: Partial<NotificationSettings>) => void;
   updateGame: (settings: Partial<GameSettings>) => void;
+  setDebugMode: (debugMode: boolean) => void;
   resetSettings: () => void;
 }
 
@@ -60,6 +63,7 @@ const defaultSettings: SettingsState = {
   game: {
     nsfwEnabled: false,
   },
+  debugMode: false,
 };
 
 export const useSettingsStore = create<SettingsStore>()(
@@ -86,6 +90,8 @@ export const useSettingsStore = create<SettingsStore>()(
         set((state) => ({
           game: { ...state.game, ...settings },
         })),
+
+      setDebugMode: (debugMode) => set({ debugMode }),
 
       resetSettings: () => set(defaultSettings),
     }),

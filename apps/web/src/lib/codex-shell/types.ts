@@ -22,6 +22,7 @@ export interface CodexThreadList {
 export interface CreateCodexRunRequest {
   input: string;
   nsfwEnabled?: boolean;
+  debug?: boolean;
   plugins: CodexPluginId[];
   thread?: CodexThreadRef;
 }

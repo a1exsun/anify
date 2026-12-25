@@ -93,10 +93,12 @@ function SettingsPage() {
     audio,
     notifications,
     game,
+    debugMode,
     updateDisplay,
     updateAudio,
     updateNotifications,
     updateGame,
+    setDebugMode,
     resetSettings,
   } = useSettingsStore();
 
@@ -734,6 +736,14 @@ function SettingsPage() {
       case 'developer':
         return (
           <div className="space-y-6">
+            <SettingsGroup title={t('settings.developer.debug')}>
+              <SettingsToggle
+                label={t('settings.developer.debugMode')}
+                description={t('settings.developer.debugModeDesc')}
+                value={debugMode}
+                onChange={setDebugMode}
+              />
+            </SettingsGroup>
             <SettingsGroup title={t('settings.developer.storyModeTitle')}>
               <SettingsToggle
                 label={t('settings.developer.r18Enabled')}

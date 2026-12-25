@@ -6,6 +6,7 @@ import { AppDock } from "../components/AppDock";
 import { AccountBootstrapNotice } from "../components/AccountBootstrapNotice";
 import { BackgroundMusicPlayer } from "../components/BackgroundMusicPlayer";
 import { ChatInput } from "../components/ChatInput";
+import { DebugBadge } from "../components/DebugBadge";
 import { NotFound } from "../components/NotFound";
 import { GamePanel, MapPanel } from "../components/panels";
 import { ChatModeProvider, useChatMode } from "../contexts/ChatModeContext";
@@ -64,6 +65,7 @@ function RootComponent() {
   return (
     <>
       <InteractionFeedback routeKey={location.pathname} />
+      <DebugBadge />
       <AuthProvider>
         <WorldProvider>
           <GameEngineProvider>
@@ -192,6 +194,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   React.useEffect(() => {
     return observeAccountSession((session) => {
       setIsAuthenticated(session ? true : false);
+      if (!session) useSettingsStore.getState().setDebugMode(false);
     });
   }, []);
 

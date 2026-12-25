@@ -254,6 +254,9 @@ export const zh = {
       usageRecentEmpty: '暂无最近用量记录。',
     },
     developer: {
+      debug: '调试',
+      debugMode: '调试模式',
+      debugModeDesc: '用固定回复，不调用 AI',
       storyModeTitle: '故事模式',
       r18Enabled: '开启R18模式',
       r18Description: '让冒险故事和角色对话采用成人向风格。开启或关闭都会要求重置世界。',

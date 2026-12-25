@@ -254,6 +254,9 @@ export const en = {
       usageRecentEmpty: 'No recent usage events.',
     },
     developer: {
+      debug: 'Debug',
+      debugMode: 'Debug mode',
+      debugModeDesc: 'Fixed replies, no AI calls.',
       storyModeTitle: 'Story Mode',
       r18Enabled: 'Enable R18 Mode',
       r18Description: 'Use an adult-oriented tone for adventures and character dialogue. Turning this on or off requires a world reset.',
