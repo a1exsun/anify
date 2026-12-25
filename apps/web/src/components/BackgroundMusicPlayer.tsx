@@ -189,9 +189,6 @@ export function BackgroundMusicPlayer() {
   const playLabel = t("audioPlayer.backgroundMusic.playAction");
   const muteLabel = t("audioPlayer.backgroundMusic.keepMuted");
   const Icon = musicEnabled && !autoplayBlocked ? Volume2 : VolumeX;
-  const buttonStyle = location.pathname === "/explore"
-    ? { bottom: "calc(var(--mobile-control-bottom) + 120px + 0.75rem)" }
-    : undefined;
 
   const handlePromptPlay = async () => {
     musicEnabledRef.current = true;
@@ -263,8 +260,7 @@ export function BackgroundMusicPlayer() {
         onClick={() => {
           void handleToggle();
         }}
-        style={buttonStyle}
-        className={`pointer-events-auto fixed bottom-[calc(var(--mobile-safe-bottom)+0.75rem)] left-3 z-[10010] border-0 bg-transparent p-0 text-white transition hover:scale-[1.04] active:scale-95 ${location.pathname === "/explore" ? "[@media(max-height:360px)]:left-52" : ""}`}
+        className="pointer-events-auto fixed bottom-[calc(var(--mobile-safe-bottom)+0.75rem)] left-3 z-[10010] border-0 bg-transparent p-0 text-white transition hover:scale-[1.04] active:scale-95"
       >
         <LiquidGlass
           backgroundColor="rgba(8, 10, 14, 0.34)"
