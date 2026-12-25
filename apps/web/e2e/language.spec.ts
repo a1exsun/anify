@@ -103,3 +103,18 @@ for (const [name, emailVerified, status, answer, message] of [
     expect(sent).toEqual(emailVerified ? ['POST'] : []);
   });
 }
+
+for (const [language, title, hide, show] of [['en', 'Something went wrong', 'Hide Error', 'Show Error'], ['zh', '出错了', '隐藏错误', '显示错误']] as const) {
+  test(`a page that crashes says so in ${language}`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: value } }, version: 0 })), language);
+    await installGameApiMock(page);
+    await page.route('**/src/components/gallery/Gallery.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export function Gallery() { throw new Error("Synthetic crash"); }' }));
+    await page.goto('/gallery');
+    await expect(page.getByText(title, { exact: true })).toBeVisible();
+    await expect(page.getByText(title, { exact: true })).toHaveCSS('color', 'rgb(238, 242, 255)');
+    await expect(page.getByText('Synthetic crash', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: hide, exact: true }).click();
+    await expect(page.getByText('Synthetic crash', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: show, exact: true })).toBeVisible();
+  });
+}

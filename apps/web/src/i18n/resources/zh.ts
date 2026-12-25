@@ -12,6 +12,11 @@ export const zh = {
     levelPrefix: 'Lv.',
     retry: '重试',
     waiting: '等待中...',
+    crash: {
+      title: '出错了',
+      show: '显示错误',
+      hide: '隐藏错误',
+    },
     notFound: {
       title: '这个页面不存在',
       home: '返回主页',

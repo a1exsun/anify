@@ -1,5 +1,5 @@
 import "./index.css";
-import "./i18n";
+import i18n from "./i18n";
 
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
@@ -42,8 +42,8 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <SentryErrorBoundary
       fallback={({ error }) => (
-        <div role="alert" style={{ padding: 16 }}>
-          <h2>Something went wrong</h2>
+        <div role="alert" style={{ color: "#eef2ff", padding: 16 }}>
+          <h2>{i18n.t("common.crash.title")}</h2>
           <pre>{error instanceof Error ? error.message : String(error)}</pre>
         </div>
       )}

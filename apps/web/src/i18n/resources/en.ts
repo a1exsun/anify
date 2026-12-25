@@ -12,6 +12,11 @@ export const en = {
     levelPrefix: 'Lv.',
     retry: 'Retry',
     waiting: 'Waiting...',
+    crash: {
+      title: 'Something went wrong',
+      show: 'Show Error',
+      hide: 'Hide Error',
+    },
     notFound: {
       title: 'This page does not exist',
       home: 'Return home',

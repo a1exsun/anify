@@ -6,6 +6,7 @@ import { AppDock } from "../components/AppDock";
 import { AccountBootstrapNotice } from "../components/AccountBootstrapNotice";
 import { BackgroundMusicPlayer } from "../components/BackgroundMusicPlayer";
 import { ChatInput } from "../components/ChatInput";
+import { CrashPage } from "../components/CrashPage";
 import { DebugBadge } from "../components/DebugBadge";
 import { NotFound } from "../components/NotFound";
 import { GamePanel, MapPanel } from "../components/panels";
@@ -32,6 +33,7 @@ import { isolationConfigured } from "@/explore-ue/scenes";
 
 export const Route = createRootRoute({
   component: RootComponent,
+  errorComponent: CrashPage,
   notFoundComponent: NotFound,
 });
 
