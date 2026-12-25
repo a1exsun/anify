@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "cd apps/web && node --run dev --",
     "check": "tsc",
-    "test": "node --test 'scripts/*.test.ts' && node --conditions=anify-e2e --test 'tools/e2e-overlay/test/*.test.ts'",
+    "test": "node --test 'scripts/*.test.ts' && node --conditions=anify-e2e --test 'tools/e2e-overlay/test/*.test.ts' && node --test 'apps/web/games/riichi/test/*.test.ts'",
     "hygiene": "node scripts/hygiene.ts",
     "overlay": "node tools/e2e-overlay/test/browser.ts"
   },
