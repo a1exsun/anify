@@ -33,6 +33,8 @@ const allowed: Record<string, RegExp> = {
   // Part of a copyright line that has to stay as it is.
   'apps/studio/THIRD_PARTY_NOTICES.md': /thekashey@gmail\.com/g,
   'apps/studio/worker/auth.ts': googleSigner,
+  // Part of a copyright line that has to stay as it is.
+  'apps/web/src/components/ui/THIRD_PARTY_LICENSES.md': /team@latofonts\.com/g,
 }
 
 export function inspect(path: string, bytes: Buffer): string[] {

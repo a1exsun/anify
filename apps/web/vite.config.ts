@@ -270,8 +270,12 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
         },
       }),
     ],
-    // Keeps the @license comments, which GSAP forbids to remove.
-    build: { rollupOptions: { output: { legalComments: "inline" } } },
+    build: {
+      // An inlined font travels with the stylesheet, which delays the first page, even when no text needs it.
+      assetsInlineLimit: (file) => (/\.woff2?$/u.test(file) ? false : undefined),
+      // Keeps the @license comments, which GSAP forbids to remove.
+      rollupOptions: { output: { legalComments: "inline" } },
+    },
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

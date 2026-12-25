@@ -1,3 +1,7 @@
+import "@fontsource/cinzel/400.css";
+import "@fontsource/cinzel/700.css";
+import "@fontsource/lato/400.css";
+import "@fontsource/lato/700.css";
 import "./index.css";
 import i18n from "./i18n";
 
