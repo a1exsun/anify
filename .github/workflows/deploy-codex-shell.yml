@@ -1,7 +1,14 @@
 name: Deploy Codex Shell
 
 on:
-  # No push trigger until the API token may edit Containers, which this Worker needs besides Workers Scripts.
+  push:
+    branches: [preview]
+    paths:
+      - apps/codex-shell/**
+      - .dockerignore
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
   workflow_dispatch:
 
 concurrency:

@@ -89,8 +89,8 @@ pnpm run build
 pnpm exec wrangler deploy --env preview --dry-run
 ```
 
-Running the Deploy Codex Shell workflow on the `preview` branch runs the full check and test suites,
-then deploys only `anify-codex-shell-preview`. Pushes do not trigger it yet.
+Pushing changes of the Shell or its image to the `preview` branch runs the full check and test suites,
+then deploys only `anify-codex-shell-preview`.
 
 ## Cloud resource prerequisites
 
