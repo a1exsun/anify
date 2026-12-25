@@ -711,7 +711,6 @@ export const zh = {
       noTarget: '没有可以攻击的目标。',
       conditionNotMet: '还不满足使用条件。',
       notUsable: '现在不能使用。',
-      turnUnfinished: '上一回合还没有处理完，请先完成它。',
       invalidCommand: '无法识别这个操作，请刷新页面后再试。',
     } satisfies Record<Refusal['code'], string>,
   },

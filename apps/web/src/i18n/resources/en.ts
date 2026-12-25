@@ -711,7 +711,6 @@ export const en = {
       noTarget: 'There is nothing to attack.',
       conditionNotMet: 'The conditions for using this are not met yet.',
       notUsable: 'This cannot be used right now.',
-      turnUnfinished: 'The previous turn is not finished yet. Complete it first.',
       invalidCommand: 'This action was not recognized. Refresh the page and try again.',
     } satisfies Record<Refusal['code'], string>,
   },

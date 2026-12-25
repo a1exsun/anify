@@ -5,4 +5,4 @@ export type Refusal =
   | { code: `${'hp' | 'mp' | 'sp'}TooLow`; need: number; have: number }
   | { code: 'onCooldown'; turns: number }
   | { code: 'nothingToClaim' | 'inventoryFull' | 'notInBattle' | 'outsideBattleOnly' | 'targetRequired' | 'targetGone' | 'noTarget'
-    | 'conditionNotMet' | 'notUsable' | 'turnUnfinished' | 'invalidCommand' };
+    | 'conditionNotMet' | 'notUsable' | 'invalidCommand' };
