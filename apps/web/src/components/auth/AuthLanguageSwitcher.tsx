@@ -26,14 +26,14 @@ export function AuthLanguageSwitcher() {
           className={`auth-page__language-option${language === "en" ? " auth-page__language-option--active" : ""}`}
           onClick={() => handleLanguageChange("en")}
         >
-          {t("common.language.en")}
+          <span>{t("common.language.en")}</span>
         </button>
         <button
           type="button"
           className={`auth-page__language-option${language === "zh" ? " auth-page__language-option--active" : ""}`}
           onClick={() => handleLanguageChange("zh")}
         >
-          {t("common.language.zh")}
+          <span>{t("common.language.zh")}</span>
         </button>
       </div>
     </LiquidGlass>

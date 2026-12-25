@@ -28,27 +28,24 @@
 }
 
 .auth-page__language-option {
-  @apply text-base;
   min-width: 4rem;
   min-height: 2rem;
-  padding: 0 0.9rem;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(248, 251, 255, 0.72);
-  font: inherit;
-  font-weight: 600;
-  letter-spacing: 0.04em;
   cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-  transition:
-    background-color 180ms ease,
-    color 180ms ease,
-    transform 180ms ease;
 }
 
-.auth-page__language-option:hover {
+/* The build gives the default button reset a higher priority than a class, so the look sits on the label inside. */
+.auth-page__language-option span {
+  display: grid;
+  place-items: center;
+  min-height: inherit;
+  border-radius: 999px;
+  color: rgba(248, 251, 255, 0.72);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.auth-page__language-option:hover span {
   color: rgba(255, 255, 255, 0.94);
 }
 
@@ -57,8 +54,8 @@
   outline-offset: 2px;
 }
 
-.auth-page__language-option--active {
-  background: rgba(255, 255, 255, 0.16);
+.auth-page__language-option--active span {
+  background: rgba(232, 204, 166, 0.45);
   color: #fff8f1;
 }
 
@@ -619,9 +616,7 @@
   }
 
   .auth-page__language-option {
-    min-width: 3.6rem;
     min-height: 1.85rem;
-    padding: 0 0.75rem;
   }
 
   .auth-page__content {
