@@ -257,7 +257,7 @@ function Dashboard() {
 
       {/* Chat messages container - only visible in text mode */}
       {chatMode === "text" && (
-        <ChatPanelLayout>
+        <ChatPanelLayout onClose={() => setChatMode("off")}>
           <CharacterChatTranscript
             messages={messages}
             loadingNotice={isHistoryLoading && messages.length === 0 ? (
