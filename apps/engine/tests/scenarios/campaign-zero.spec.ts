@@ -2,69 +2,24 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { adventureMediaUnlocked, campaignZeroStep } from '../../src/app/adventure/campaign-zero-showcase.ts';
-import { GameEngine } from '../../src/engine.ts';
-import type { DataProvider, StateStorage } from '../../src/interfaces.ts';
-import type { CoreSaveData } from '../../src/types.ts';
-import type { WorldMetadata } from '../../src/types/world-metadata.ts';
-
-class MemoryStateStorage implements StateStorage {
-  value: CoreSaveData | null = null;
-  load(): CoreSaveData | null { return this.value; }
-  save(data: CoreSaveData): void { this.value = structuredClone(data); }
-}
+import { area, consumable, createEngine as startEngine, gameWorld, resolveTurn } from '../helpers/game-engine.ts';
 
 const opening = {
   narrative: 'Candles gutter in the sealed archive while the decree timestamp refuses to match.',
   choices: ['Wake the night clerk', 'Slip past the grille', 'Copy the mismatch'],
 };
 
-function area(id: string, type: 'town' | 'adventure', connectedAreas: string[]) {
-  return { id, name: id, type, mapX: 0, mapY: 0, icon: type, dangerLevel: 1, connectedAreas, unlocked: true };
-}
-
-function campaignZeroWorld(): WorldMetadata {
-  return {
-    world: {
-      id: 'zero-world',
-      name: 'Zero World',
-      description: 'Campaign 0 contract.',
-      version: '1',
-      type: 'campaign',
-      available: true,
-      campaignZero: { originAreaId: 'chaos', areaId: 'prologue', opening },
-    },
+function campaignZeroWorld() {
+  const world = gameWorld({
     starterKit: { enabled: true, grants: [{ itemId: 'return-scroll', quantity: 10 }] },
-    areas: [
-      area('chaos', 'town', ['prologue']),
-      area('prologue', 'adventure', ['chaos', 'plaza']),
-      area('plaza', 'town', ['road']),
-      area('road', 'adventure', ['plaza']),
-    ],
-    characters: [],
-    equipment: [],
-    items: [{
-      id: 'return-scroll',
-      name: 'Return Scroll',
-      type: 'consumable',
-      rarity: 'common',
-      icon: 'scroll',
-      description: 'Return to the origin town.',
-      stackable: true,
-      maxStack: 99,
-      price: 1,
-    }],
-    quests: [],
-  };
+    areas: [area('chaos', 'town', ['prologue']), area('prologue', 'adventure', ['chaos', 'plaza']), area('plaza', 'town', ['road']), area('road', 'adventure', ['plaza'])],
+    items: [consumable('return-scroll')],
+  });
+  world.world.campaignZero = { originAreaId: 'chaos', areaId: 'prologue', opening };
+  return world;
 }
 
-async function createEngine(world = campaignZeroWorld()) {
-  const provider: DataProvider = {
-    async loadWorld() { return structuredClone(world); },
-  };
-  const engine = new GameEngine(provider, new MemoryStateStorage());
-  await engine.loadWorld('zero-world', 'en');
-  return engine;
-}
+const createEngine = (world = campaignZeroWorld()) => startEngine(world);
 
 test('a new save starts inside Campaign 0 with its pre-authored opening committed', async () => {
   const engine = await createEngine();
@@ -95,22 +50,10 @@ test('worlds without Campaign 0 keep new saves in their default town', async () 
 test('Campaign 0 completion settles in the regular town, never in its origin', async () => {
   const engine = await createEngine();
   const save = engine.getSave()!;
-  const intoOrigin = engine.applyGmResolution({
-    type: 'adventure',
-    revision: save.resumeCheckpoint.revision,
-    narrative: 'The party drifts back into chaos.',
-    choices: [],
-    adventureEnd: { reason: 'completed', destinationAreaId: 'chaos' },
-  });
+  const intoOrigin = resolveTurn(engine, { choices: [], adventureEnd: { reason: 'completed', destinationAreaId: 'chaos' } });
   assert.equal(intoOrigin.success, false);
   assert.match(intoOrigin.message, /not an adjacent unlocked town/);
-  const completed = engine.applyGmResolution({
-    type: 'adventure',
-    revision: save.resumeCheckpoint.revision,
-    narrative: 'A falling star lands on the plaza.',
-    choices: [],
-    adventureEnd: { reason: 'completed', flagsSet: ['campaign-zero-falling-star'] },
-  });
+  const completed = resolveTurn(engine, { choices: [], adventureEnd: { reason: 'completed', flagsSet: ['campaign-zero-falling-star'] } });
   assert.equal(completed.success, true);
   assert.equal(save.currentAreaId, 'plaza');
   assert.equal(save.adventure, null);
@@ -135,40 +78,16 @@ test('Return Scrolls and deaths land in the origin, which only restarts Campaign
   assert.deepEqual(save.adventure?.choices, opening.choices);
   assert.equal(save.narrative.adventureProgress.prologue?.timesEntered, 2);
 
-  const died = engine.applyGmResolution({
-    type: 'adventure',
-    revision: save.resumeCheckpoint.revision,
-    narrative: 'The fall goes wrong.',
-    choices: [],
-    adventureEnd: { reason: 'death' },
-  });
+  const died = resolveTurn(engine, { choices: [], adventureEnd: { reason: 'death' } });
   assert.equal(died.success, true);
   assert.equal(save.currentAreaId, 'chaos');
   assert.deepEqual(save.inventory, []);
 });
 
-test('regular adventures from other towns are not Campaign 0', async () => {
-  const engine = await createEngine();
-  const save = engine.getSave()!;
-  engine.applyGmResolution({
-    type: 'adventure',
-    revision: save.resumeCheckpoint.revision,
-    narrative: 'A falling star lands on the plaza.',
-    choices: [],
-    adventureEnd: { reason: 'completed' },
-  });
-  assert.equal(engine.startAdventure('road').success, true);
-  assert.equal(save.adventure?.campaignZero, false);
-  assert.equal(save.adventure?.phase, 'opening');
-  assert.deepEqual(save.adventure?.choices, []);
-});
-
 test('Campaign 0 commits its showcase steps only in their fixed order and unlocks memories along them', async () => {
   const engine = await createEngine();
   const save = engine.getSave()!;
-  const commit = (showcase: 'illustration' | 'video' | 'image') => engine.applyGmResolution({
-    type: 'adventure', revision: save.resumeCheckpoint.revision, narrative: 'The sealed door answers.', choices: ['A', 'B', 'C'], showcase,
-  });
+  const commit = (showcase: 'illustration' | 'video' | 'image') => resolveTurn(engine, { showcase });
   const unlocked = () => [adventureMediaUnlocked(save.adventure!, 'video'), adventureMediaUnlocked(save.adventure!, 'image')];
   assert.match(commit('video').message, /expects the showcase step "illustration" next/);
   for (const step of ['illustration', 'illustration', 'illustration'] as const) assert.equal(commit(step).success, true);
@@ -206,17 +125,14 @@ test('no Campaign 0 step tells the GM the real name of the girl in the star sea'
   assert.doesNotMatch(JSON.stringify(steps), /Lynn/iu);
 });
 
-test('regular adventures have no showcase steps and never lock memories', async () => {
+test('regular adventures are not Campaign 0: no showcase steps, and memories are never locked', async () => {
   const engine = await createEngine();
   const save = engine.getSave()!;
-  engine.applyGmResolution({
-    type: 'adventure', revision: save.resumeCheckpoint.revision, narrative: 'A falling star lands on the plaza.', choices: [], adventureEnd: { reason: 'completed' },
-  });
+  resolveTurn(engine, { choices: [], adventureEnd: { reason: 'completed' } });
   assert.equal(engine.startAdventure('road').success, true);
-  engine.applyGmResolution({ type: 'adventure', revision: save.resumeCheckpoint.revision, narrative: 'The road opens.', choices: ['A', 'B', 'C'] });
-  const illustrated = engine.applyGmResolution({
-    type: 'adventure', revision: save.resumeCheckpoint.revision, narrative: 'A door appears.', choices: ['A', 'B', 'C'], showcase: 'illustration',
-  });
+  assert.deepEqual([save.adventure?.campaignZero, save.adventure?.phase, save.adventure?.choices], [false, 'opening', []]);
+  resolveTurn(engine);
+  const illustrated = resolveTurn(engine, { showcase: 'illustration' });
   assert.match(illustrated.message, /Only Campaign 0 has showcase steps/);
   assert.equal(adventureMediaUnlocked(save.adventure!, 'video'), true);
   assert.equal(adventureMediaUnlocked(save.adventure!, 'image'), true);

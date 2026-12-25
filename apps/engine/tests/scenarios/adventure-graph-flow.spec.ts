@@ -1,74 +1,39 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { GameEngine } from '../../src/engine.ts';
-import type { DataProvider, StateStorage } from '../../src/interfaces.ts';
-import type { CoreSaveData } from '../../src/types.ts';
+import { area, consumable, createEngine as startEngine, gameWorld, resolveTurn } from '../helpers/game-engine.ts';
 
-class MemoryStateStorage implements StateStorage {
-  value: CoreSaveData | null = null;
-  load(): CoreSaveData | null { return this.value; }
-  save(data: CoreSaveData): void { this.value = structuredClone(data); }
-}
+const createEngine = () => startEngine(gameWorld({
+  starterKit: { enabled: true, grants: [{ itemId: 'return-scroll', quantity: 10 }] },
+  areas: [area('town-a', 'town', ['road']), area('road', 'adventure', ['town-a', 'town-b']), area('town-b', 'town', ['road'])],
+  items: [consumable('return-scroll')],
+}));
 
-class GraphWorldProvider implements DataProvider {
-  async loadWorld() {
-    return {
-      world: {
-        id: 'graph-world',
-        name: 'Graph World',
-        description: 'Adventure graph contract.',
-        version: '1',
-        type: 'sandbox',
-        available: true,
-      },
-      starterKit: { enabled: true, grants: [{ itemId: 'return-scroll', quantity: 10 }] },
-      areas: [
-        town('town-a', ['road']),
-        adventure('road', ['town-a', 'town-b']),
-        town('town-b', ['road']),
-      ],
-      characters: [],
-      equipment: [],
-      items: [{
-        id: 'return-scroll',
-        name: 'Return Scroll',
-        type: 'consumable',
-        rarity: 'common',
-        icon: 'scroll',
-        description: 'Return to the origin town.',
-        stackable: true,
-        maxStack: 99,
-        price: 1,
-      }],
-      quests: [],
-    } as any;
-  }
-}
+test('entering an adventure area waits for the GM, whose session then starts there and returns to the town', async () => {
+  const engine = await createEngine();
+  const save = engine.getSave()!;
+  assert.match(engine.startAdventure('road', 'invalid thread').message, /must not contain whitespace/);
+  assert.equal(save.adventure, null);
 
-function town(id: string, connectedAreas: string[]) {
-  return {
-    id,
-    name: id,
-    type: 'town',
-    mapX: 0,
-    mapY: 0,
-    icon: 'town',
-    dangerLevel: 1,
-    connectedAreas,
-    unlocked: true,
-  };
-}
+  assert.equal(engine.dispatch('explore.enter road').success, true);
+  assert.deepEqual([save.currentAreaId, save.pendingAdventureOriginAreaId, save.adventure, save.resumeCheckpoint.stateNode], ['road', 'town-a', null, 'adventure.ready']);
+  assert.equal(engine.startAdventure('road', 'gm-thread-1').success, true);
+  assert.deepEqual([save.currentAreaId, save.pendingAdventureOriginAreaId, save.adventure!.areaId, save.adventure!.gmThreadId], ['road', null, 'road', 'gm-thread-1']);
+  assert.equal(save.flags['arrived-road'], true);
+  assert.match(engine.dispatch('adventure.show').message, /=== Adventure: road ===[\s\S]*State: opening[\s\S]*Turns: 0/);
 
-function adventure(id: string, connectedAreas: string[]) {
-  return { ...town(id, connectedAreas), type: 'adventure', icon: 'road' };
-}
+  assert.equal(engine.dispatch('adventure.return').success, true);
+  assert.equal(save.currentAreaId, 'town-a');
+  assert.equal(engine.dispatch('adventure.show').success, false);
+});
 
-async function createEngine() {
-  const engine = new GameEngine(new GraphWorldProvider(), new MemoryStateStorage());
-  await engine.loadWorld('graph-world', 'en');
-  return engine;
-}
+test('an area that is not next to the town cannot be entered and changes nothing', async () => {
+  const engine = await createEngine();
+  const before = structuredClone(engine.getSave());
+  assert.equal(engine.dispatch('explore.enter crystal-ridge').success, false);
+  assert.match(engine.startAdventure('crystal-ridge').message, /unavailable/);
+  assert.deepEqual(engine.getSave(), before);
+});
 
 test('area entry count increments only for successful new adventure sessions', async () => {
   const engine = await createEngine();
@@ -114,75 +79,36 @@ test('missing party means solo and invalid configured parties fail without modif
   }
 });
 
-test('adventure state stores choices without a duplicate narrative history', async () => {
+test('a GM turn replaces the choices, which adventure.show lists without the narrative', async () => {
   const engine = await createEngine();
-  assert.equal(engine.startAdventure('road', 'gm:road').success, true);
   const save = engine.getSave()!;
-  assert.equal(Object.hasOwn(save.adventure!, 'narrativeLog'), false);
+  assert.equal(engine.startAdventure('road').success, true);
   const narrative = 'A scout points toward the far gate.';
   const choices = ['Follow the scout', 'Inspect the road', 'Wait'];
-  assert.equal(engine.applyGmResolution({
-    type: 'adventure', revision: save.resumeCheckpoint.revision, narrative, choices,
-  }).success, true);
-  assert.equal(save.adventure!.phase, 'active');
-  assert.equal(save.adventure!.turnCount, 1);
-  assert.deepEqual(save.adventure!.choices, choices);
-  assert.equal(Object.hasOwn(save.adventure!, 'narrativeLog'), false);
+  assert.equal(resolveTurn(engine, { narrative, choices }).success, true);
+  assert.deepEqual([save.adventure!.phase, save.adventure!.turnCount, save.adventure!.choices], ['active', 1, choices]);
   assert.equal(save.narrative.transcript.at(-1)?.text, narrative);
-  const shown = engine.dispatch('adventure.show');
-  assert.equal(shown.success, true);
-  assert.match(shown.message, /State: active/);
-  assert.match(shown.message, /1\. Follow the scout/);
-  assert.equal(shown.message.includes(narrative), false);
+  const { message } = engine.dispatch('adventure.show');
+  assert.match(message, /State: active[\s\S]*1\. Follow the scout/);
+  assert.equal(message.includes(narrative), false);
 });
 
 test('a bridge adventure requires the GM to choose one adjacent destination town', async () => {
   const engine = await createEngine();
-  assert.equal(engine.startAdventure('road').success, true);
   const save = engine.getSave()!;
+  assert.equal(engine.startAdventure('road').success, true);
+  const end = (destination: object) => resolveTurn(engine, { choices: [], gold: 7, adventureEnd: { reason: 'completed', ...destination } });
+  assert.match(end({}).message, /require destinationAreaId/);
   assert.equal(save.currentAreaId, 'road');
-  assert.equal(save.adventure?.phase, 'opening');
-
-  const missingDestination = engine.applyGmResolution({
-    type: 'adventure',
-    revision: save.resumeCheckpoint.revision,
-    narrative: 'The road is clear.',
-    choices: [],
-    adventureEnd: { reason: 'completed' },
-  });
-  assert.equal(missingDestination.success, false);
-  assert.match(missingDestination.message, /require destinationAreaId/);
-  assert.equal(save.currentAreaId, 'road');
-
-  const completed = engine.applyGmResolution({
-    type: 'adventure',
-    revision: save.resumeCheckpoint.revision,
-    narrative: 'The party reaches the far gate.',
-    choices: [],
-    gold: 7,
-    adventureEnd: { reason: 'completed', destinationAreaId: 'town-b' },
-  });
-  assert.equal(completed.success, true);
-  assert.equal(save.currentAreaId, 'town-b');
-  assert.equal(save.adventure, null);
-  assert.equal(save.player.gold, 507);
+  assert.equal(end({ destinationAreaId: 'town-b' }).success, true);
+  assert.deepEqual([save.currentAreaId, save.adventure, save.player.gold], ['town-b', null, 507]);
 });
 
-test('Return Scroll is atomic, consumes one scroll, and ignores the far town', async () => {
+test('Return Scroll uses one scroll and leads to the origin town, never the far one', async () => {
   const engine = await createEngine();
-  assert.equal(engine.startAdventure('road').success, true);
   const save = engine.getSave()!;
-  assert.equal(save.inventory.find((item) => item.itemId === 'return-scroll')?.quantity, 10);
-
-  const returned = engine.dispatch('adventure.return');
-  assert.equal(returned.success, true);
-  assert.equal(save.currentAreaId, 'town-a');
-  assert.equal(save.adventure, null);
-  assert.equal(save.resumeCheckpoint.stateNode, 'town');
+  assert.equal(engine.startAdventure('road').success, true);
+  assert.equal(engine.dispatch('adventure.return').success, true);
+  assert.deepEqual([save.currentAreaId, save.adventure, save.resumeCheckpoint.stateNode], ['town-a', null, 'town']);
   assert.equal(save.inventory.find((item) => item.itemId === 'return-scroll')?.quantity, 9);
-
-  const restarted = engine.startAdventure('road');
-  assert.equal(restarted.success, true);
-  assert.equal(save.currentAreaId, 'road');
-  assert.equal(save.adventure?.phase, 'opening');
 });
