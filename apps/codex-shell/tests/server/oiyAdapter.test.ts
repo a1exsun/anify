@@ -242,8 +242,8 @@ describe("Oiy adapter translation", () => {
     ["[DONE] without a finish reason", [pendingCall, DONE], "model stream ended early"],
     ["a malformed chunk", [pendingCall, "data: {oops\n\n"], "model stream was malformed"],
     ["an in-band error", [pendingCall, "data: {\"error\":{\"message\":\"secret\"}}\n\n"], "model reported an error"],
-    ["an unknown tool", [tool(0, "{}", "call-a", "missing"), chunk({}, "tool_calls"), DONE], "model returned an unknown tool call"],
-    ["a call without an id", [tool(0, "{}", undefined, "mcp__anify__look"), chunk({}, "tool_calls"), DONE], "model returned an unknown tool call"],
+    ["a call without a name", [tool(0, "{}", "call-a"), chunk({}, "tool_calls"), DONE], "model returned an incomplete tool call"],
+    ["a call without an id", [tool(0, "{}", undefined, "mcp__anify__look"), chunk({}, "tool_calls"), DONE], "model returned an incomplete tool call"],
   ])("fails on %s without releasing any tool call", async (_name, parts, detail) => {
     upstream = () => sse(...parts);
     const received = await events(await post({ input: [], tools: roomTools }));
@@ -351,6 +351,18 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
     upstream = () => sse(chunk({ content: "继续。" }, "stop"), DONE);
     expect((await run(threadId, "下一步")).at(-1)?.type).toBe("turn.completed");
     expect(JSON.stringify(upstreamCalls[3]?.body.messages)).toContain("月光落下。");
+
+    upstreamCalls.length = 0;
+    const corrected = [
+      sse(tool(0, "{\"reason\":\"漏了前缀\"}", "c5", "look"), chunk({}, "tool_calls"), DONE),
+      sse(tool(0, "{\"reason\":\"改正\"}", "c6", "mcp__anify__look"), chunk({}, "tool_calls"), DONE),
+      sse(chunk({ content: "看清了。" }, "stop"), DONE),
+    ];
+    upstream = () => corrected.shift()!;
+    expect((await run(threadId, "再看看")).at(-1)?.type).toBe("turn.completed");
+    expect(upstreamCalls).toHaveLength(3);
+    expect(upstreamCalls[1]?.body.messages.find((message) => message.tool_call_id === "c5")?.content).toBe("unsupported call: look");
+    expect(mcpCalls.splice(3)).toEqual([{ name: "look", arguments: { reason: "改正" } }]);
 
     for (const [reply, message] of [
       [() => new Response("", { status: 503 }), "503"],

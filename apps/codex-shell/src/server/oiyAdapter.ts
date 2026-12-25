@@ -274,8 +274,9 @@ async function* responseEvents(
   if (finish !== "stop" && finish !== "tool_calls") throw new UpstreamError("model stream ended early");
   // Codex runs a tool as soon as it sees the call, so calls are released only after the stream is known complete.
   const toolItems = calls.filter(Boolean).map((call) => {
-    const tool = tools.get(call.name);
-    if (!tool || !call.id) throw new UpstreamError("model returned an unknown tool call");
+    if (!call.name || !call.id) throw new UpstreamError("model returned an incomplete tool call");
+    // Codex itself answers an unknown name with "unsupported call", so the model can correct it within the turn.
+    const tool = tools.get(call.name) ?? { name: call.name };
     return { type: "function_call", id: `fc_${randomUUID()}`, call_id: call.id, ...tool, arguments: call.arguments || "{}" };
   });
   if (thinking && !text) yield { type: "response.output_item.done", item: reasoning };
