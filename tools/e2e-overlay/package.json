@@ -1,0 +1,25 @@
+{
+  "name": "@anify-open/e2e-overlay",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "description": "仅用于开发与授权测试构建的 UE 悬浮调试工具",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "anify-e2e": "./src/overlay.js",
+      "default": "./src/disabled.js"
+    },
+    "./game": {
+      "types": "./src/index.d.ts",
+      "anify-e2e": "./src/game-port.js",
+      "default": "./src/disabled.js"
+    }
+  },
+  "scripts": {
+    "demo": "node demo/serve.mjs",
+    "test": "node --conditions=anify-e2e --test test/*.test.mjs",
+    "test:browser": "node test/browser.mjs"
+  }
+}

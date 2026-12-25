@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#0e3b3a" />
+    <title>本地冒险样例 · Anify Open</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <p>本地规则样例，不含 AI，不含 UE</p>
+      <h1 id="title">冒险样例</h1>
+    </header>
+    <main id="game">
+      <section><p>需要启用 JavaScript 才能开始。</p></section>
+    </main>
+    <form id="choice"><button disabled>确定</button></form>
+    <dialog id="restart" aria-labelledby="restart-title">
+      <form method="dialog">
+        <h2 id="restart-title">清除进度，重新开始？</h2>
+        <p>当前的进度、物品和奖励会全部清除，无法找回。</p>
+        <button value="cancel" autofocus>取消</button>
+        <button value="restart" class="danger">清除并重新开始</button>
+      </form>
+    </dialog>
+    <script type="module" src="/src/adventure.ts"></script>
+  </body>
+</html>

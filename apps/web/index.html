@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#0e3b3a" />
+    <title>Anify Open 验证页</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <p>Anify Open 新框架预览，不含 AI，不含 UE</p>
+      <h1>工程验证页</h1>
+    </header>
+    <main>
+      <section aria-labelledby="check-title">
+        <h2 id="check-title">版本核对</h2>
+        <p id="status" role="status">版本尚未核对，需要启用 JavaScript。</p>
+        <button id="retry" type="button" disabled>重新核对</button>
+      </section>
+      <section aria-labelledby="build-title">
+        <h2 id="build-title">本次构建</h2>
+        <dl>
+          <div><dt>框架版本</dt><dd id="version">未知</dd></div>
+          <div><dt>提交</dt><dd id="commit">未知</dd></div>
+          <div><dt>源文件</dt><dd id="source">未知</dd></div>
+          <div><dt>当前窗口</dt><dd id="viewport">未知</dd></div>
+        </dl>
+      </section>
+      <section aria-labelledby="scope-title">
+        <h2 id="scope-title">这个页面的范围</h2>
+        <p>它检查网页能否正确构建、打开和核对版本。小镇、AI 陪伴和 UE 场景都还没有接入。</p>
+        <p><a href="/adventure/">试玩本地冒险样例</a></p>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

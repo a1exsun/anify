@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#e2e-models": {
+      "anify-e2e": "./e2e-models.js",
+      "default": "./no-models.js"
+    }
+  }
+}

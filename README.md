@@ -1,0 +1,47 @@
+# Anify Open
+
+Anify 新框架的起点。目前有这些部分：
+
+- `packages/core`：纯规则，包含 D20 检定、任务、物品、装备、奖励和存档校验。它不依赖浏览器、网络或任何样例。
+- `samples/starter`：一段原创短冒险，只有一个 JSON 文件。改完后执行 `node --run build`，写错的地方会逐条列出。
+- `apps/web`：竖屏工程验证页，不是产品界面；以及 `/adventure/` 下的本地冒险样例。
+- `deploy/preview`：首个预览的目标配置。验证页曾经上线，但没有通过维护者验收，旧预览已恢复，见[说明](docs/preview-release.md)。
+- `tools/progress`：离线工程进度看板，直接打开 `index.html` 即可，用法见[说明](tools/progress/README.md)。
+- `tools/e2e-overlay`：UE 悬浮调试面板，只用于开发和测试构建。本仓只带模拟演示；面板已在仓外的独立测试场景里连上真实 UE，范围见[说明](tools/e2e-overlay/README.md)。
+
+网页和样例按固定规则在本地运行，不含 AI，也不含 UE。小镇、AI 陪伴和 UE 场景都还没有接入。
+
+下一步是把原版界面搬进来，目前还没有合入，门槛见[验证清单](docs/verification.md#原版界面迁移门槛)。
+
+## 开始
+
+需要 `.node-version` 指定的 Node（自带 Corepack）、本机 Google Chrome，以及 Playwright 的 WebKit。
+
+请用 `git clone` 取得代码。构建、测试和发布检查要读取 Git 信息，下载的 ZIP 用不了。
+
+```sh
+corepack pnpm install --frozen-lockfile
+git config core.hooksPath .githooks
+node --run dev
+```
+
+第一次跑浏览器测试前，如果缺少 WebKit，执行 `node_modules/.bin/playwright install webkit`。
+
+提交前执行 `node --run verify`。各命令的范围见[验证清单](docs/verification.md)，文件来源见[来源清单](docs/provenance.md)。
+
+## 约定
+
+- 只通过 `corepack pnpm` 安装依赖。版本写死，不运行生命周期脚本。
+- 提交信息用英文 Conventional Commits，由 commitlint 检查。
+- 不提交密钥、账号标识、本机路径或来源不明的素材。新文件要登记来源。
+
+## 许可
+
+原创代码和素材采用 [MITNC-1.0](LICENSE)（`LicenseRef-MITNC-1.0`）。
+
+- 这是源码可用（source-available）许可，不是 OSI 认可的开源许可，因为它排除了特定主体。
+- 除被排除的主体外，任何人都可以使用、修改、分发和销售，商业用途也可以。
+- 被排除的是 Anthropic, PBC、其关联公司，以及为其利益运行的人员、爬虫和系统。独立使用者可以为自己的目的选用任何工具处理本仓内容。准确范围以许可正文为准。
+- 再分发时要保留版权声明、许可声明和第 2 节。
+
+第三方依赖各自保留原许可，见[来源清单](docs/provenance.md)。

@@ -1,0 +1,17 @@
+{
+  "name": "@anify-open/web",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "imports": {
+    "#e2e-models": {
+      "anify-e2e": "./src/e2e-models.ts",
+      "default": "./src/no-models.ts"
+    }
+  },
+  "dependencies": {
+    "@anify-open/core": "workspace:*",
+    "@anify-open/starter": "workspace:*"
+  }
+}

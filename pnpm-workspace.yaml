@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+  - samples/*
+  - tools/e2e-overlay
+
+registries:
+  default: https://registry.npmjs.org/
+
+engineStrict: true
+ignoreScripts: true
+savePrefix: ''

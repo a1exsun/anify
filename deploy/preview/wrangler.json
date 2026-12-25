@@ -1,0 +1,11 @@
+{
+  "name": "anify-web-preview",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  "assets": {
+    "directory": "../../apps/web/dist",
+    "not_found_handling": "404-page"
+  }
+}
