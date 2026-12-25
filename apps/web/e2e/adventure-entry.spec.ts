@@ -494,8 +494,7 @@ test('entering again after leaving is a new request even when the answer to the 
   expect(enters[1].key).not.toBe(enters[0].key);
 });
 
-// Known defect: after a lost answer the retry reads the lists but never the save, which leaves the selector empty.
-test.fixme('a committed entry whose answer was lost can be continued from the same selector', async ({ page }) => {
+test('a committed entry whose answer was lost can be continued from the same selector', async ({ page }) => {
   await page.goto('/explore');
   await openEntry(page);
   await createCompanion(page, 'Mira');
@@ -505,6 +504,45 @@ test.fixme('a committed entry whose answer was lost can be continued from the sa
   await page.getByTestId('adventure-entry-retry').click();
   await page.getByTestId('adventure-entry-continue').click();
   await expect(page.getByTestId('adventure-destination')).toContainText('You and Mira');
+});
+
+test('a retry and a continuation that cannot be read say so and can be repeated', async ({ page }) => {
+  await page.goto('/explore');
+  await openEntry(page);
+  await createCompanion(page, 'Mira');
+  backend.faults.set(`POST ${ENTER}`, async (route, commit) => { await commit(); await route.abort('connectionreset'); });
+  await page.getByTestId('adventure-entry-world-sky').click();
+  await page.getByTestId('adventure-entry-enter').click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Request failed');
+  backend.faults.set(`GET ${COMPANIONS}`, (route) => route.fulfill({ status: 503, json: { error: 'list_read_failed' } }));
+  await page.getByTestId('adventure-entry-retry').click();
+  await expect(alert).toContainText('list_read_failed');
+  await page.getByTestId('adventure-entry-retry').click();
+  await expect(alert).toHaveCount(0);
+  backend.faults.set('GET /player/save', (route) => route.fulfill({ status: 503, json: { error: 'save_read_failed' } }));
+  await page.getByTestId('adventure-entry-continue').click();
+  await expect(alert).toContainText('save_read_failed');
+  await page.getByTestId('adventure-entry-continue').click();
+  await expect(page.getByTestId('adventure-destination')).toContainText('You and Mira');
+  expect(backend.posts(ENTER)).toHaveLength(1);
+});
+
+test('a committed return whose answer was lost is completed by a retry from the same selector', async ({ page }) => {
+  await page.goto('/explore');
+  await openEntry(page);
+  await createCompanion(page, 'Mira');
+  await enterWorld(page, 'sky');
+  await startAdventure(page, 'sky');
+  await page.getByTestId('adventure-quick-actions-toggle').click();
+  await page.getByTestId('adventure-worlds').click();
+  backend.faults.set(`POST ${LEAVE}`, async (route, commit) => { await commit(); await route.abort('connectionreset'); });
+  await page.getByTestId('adventure-entry-leave').click();
+  await page.getByTestId('adventure-entry-retry').click();
+  await expect(page).toHaveURL(/\/explore$/u);
+  await openEntry(page);
+  await expect(page.getByTestId('adventure-entry-enter')).toBeVisible();
+  expect(backend.posts(LEAVE)).toHaveLength(1);
 });
 
 test('accounts are isolated, including a response that arrives after switching accounts', async ({ page, browser, baseURL }) => {

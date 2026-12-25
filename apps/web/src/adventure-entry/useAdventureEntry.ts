@@ -193,9 +193,15 @@ export function useAdventureEntry(): AdventureEntryState {
   }, [perform, readCompanions, streaming, synchronize]);
 
   const retry = useCallback(() => {
-    clearAdventureEntryError();
-    refreshLists();
-  }, [refreshLists]);
+    void mutate(worldsKey);
+    // A write whose answer was lost may have changed the save, which decides what the selector offers.
+    void run(`${uid}:retry`, async () => {
+      const state = await fetchCompanions();
+      await mutate(companionsKey, state, { revalidate: false });
+      // Publishing the save of another adventure remounts the page and closes the selector; continuing it does that.
+      if (!state.active) await reloadSave();
+    }, () => undefined).catch(() => undefined);
+  }, [companionsKey, mutate, uid, worldsKey]);
 
   const ownStatus = uid && status.signature?.startsWith(`${uid}:`) ? status : null;
   const cause = ownStatus?.error ?? companions.error ?? worlds.error;

@@ -52,6 +52,8 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
   const { save, record } = useSave();
   const actions = save && paintingActions(save, getPaintingState());
   const destination = actions?.destination;
+  // The answer to an entry was lost: Engine is in an adventure this page has not read yet.
+  const unread = active && save && (save.worldId !== active.worldId || save.companion?.id !== active.companionId) ? active : null;
   const begin = () => {
     if (!record) return;
     void startPrologue().then((sessionId) => {
@@ -112,12 +114,13 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
           </p>
         )}
 
-        {destination && (
+        {(unread || destination) && (
           <button className={PRIMARY_BUTTON} data-testid="adventure-entry-continue" disabled={busy} onClick={() => {
+            if (unread) return start(unread);
             onClose();
-            void router.navigate({ to: destination });
+            void router.navigate({ to: destination! });
           }} type="button">
-            {t(destination === '/battle' ? 'adventureEntry.continueBattle' : 'adventureEntry.continue')}
+            {t(!unread && destination === '/battle' ? 'adventureEntry.continueBattle' : 'adventureEntry.continue')}
           </button>
         )}
         {actions?.canStart && !active && (
