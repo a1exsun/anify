@@ -8,7 +8,7 @@
 
 ```sh
 node --run test      # 规则、牌谱、多局自动对局
-node --run build     # dist/package/ 与 dist/riichi-1.0.0.zip，打印 SHA256
+node --run build     # dist/package/ 与 dist/riichi-1.0.1.zip，打印 SHA256
 node --run test:e2e  # 要先运行 build；从 ZIP 内的字节提供页面，截图写入 evidence/
 ```
 

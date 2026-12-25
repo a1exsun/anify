@@ -25,7 +25,7 @@ const listen = (handler: http.RequestListener) => new Promise<http.Server>((reso
 const port = (server: http.Server) => (server.address() as AddressInfo).port;
 
 export async function serve() {
-  const files = unzipStored(path.join(import.meta.dirname, "../dist/riichi-1.0.0.zip"));
+  const files = unzipStored(path.join(import.meta.dirname, "../dist/riichi-1.0.1.zip"));
   const game = await listen((req, res) => {
     const name = new URL(req.url!, "http://x").pathname.slice(1) || "index.html";
     const origin = `http://${req.headers.host}`, body = files.get(name);
