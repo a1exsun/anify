@@ -42,6 +42,13 @@ async function enterWorld(page: Page, world: string) {
   await expect(page).toHaveURL(/\/adventure/u);
 }
 
+/** A refusal reads the real state once. The page it opens reads the save again only when the last read is over two seconds old. */
+function expectOneReload(requests: AdventureBackend['requests']) {
+  const reads = requests.map(({ path }) => path).filter((path) => path === '/player/save' || path === COMPANIONS);
+  expect(reads[0]).toBe(COMPANIONS);
+  expect([1, 2]).toContain(reads.filter((path) => path === '/player/save').length);
+}
+
 /** The page still shows reality while Engine is in a world; the refusal of any other action makes the page read its real save. */
 async function resynchronize(page: Page) {
   await page.getByTestId('game-overlay-panel').getByRole('button', { name: 'Close' }).click();
@@ -656,9 +663,7 @@ test('a refused entry from a stale page keeps its reason through the remount, ro
   await expect(notice).toContainText('Your last action did not take effect');
   await expect(notice).toContainText('Leave the current world before entering another one.');
   expect(backend.posts(ENTER).map(({ body }) => body)).toEqual([{ worldId: 'sea', companionId: 'companion-2', language: 'en' }]);
-  const reads = backend.requests.slice(before).filter(({ method }) => method === 'GET').map(({ path }) => path);
-  expect(reads.filter((path) => path === '/player/save')).toHaveLength(1);
-  expect(reads).toContain(COMPANIONS);
+  expectOneReload(backend.requests.slice(before));
   expect(backend.player('player-a').save.worldId).toBe('sky');
   // The apartment stays open, and its painting now leads to the adventure that is active.
   await expect(page).toHaveURL(/\/explore$/u);
@@ -710,8 +715,7 @@ test('an area refused because another device returned to reality explains itself
   expect(after.filter(({ method }) => method === 'POST').map(({ path, body }) => [path, body])).toEqual([
     ['/player/action', { command: 'explore.enter forest', active: { worldId: 'sky', companionId: 'companion-1' } }],
   ]);
-  expect(after.filter(({ path }) => path === '/player/save')).toHaveLength(1);
-  expect(after.some(({ method, path }) => method === 'GET' && path === COMPANIONS)).toBe(true);
+  expectOneReload(after);
   expect(JSON.stringify(backend.player('player-a').save)).toBe(reality);
 
   const box = (await notice.boundingBox())!;
