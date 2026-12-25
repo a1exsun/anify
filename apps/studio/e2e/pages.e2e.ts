@@ -181,6 +181,26 @@ test('unsaved content edits are only left or refreshed after a question', async 
   await expect(page).toHaveURL(/\/games$/)
 })
 
+test('the skip link moves the focus to the main content', async ({
+  page,
+  backend: _,
+}) => {
+  await open(page, '/worlds')
+  const link = page.getByRole('link', { name: 'Skip to Main' })
+  await expect(link).toBeAttached()
+  await page.keyboard.press('Tab')
+  await expect(link).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+
+  // Not a way to leave the page, so unsaved edits raise no question.
+  await page.goto('/content?dimension=metadata:world')
+  await nameField(page).fill('Unsaved')
+  await link.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+})
+
 const updated = 'This world has been updated.'
 const focusWindow = (page: Page) =>
   page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
