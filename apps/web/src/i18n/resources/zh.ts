@@ -212,7 +212,7 @@ export const zh = {
       groupVolume: '音量设置',
       bgm: '背景音乐',
       masterVolume: '主音量',
-      music: '音乐',
+      music: '音乐音量',
     },
     notifications: {
       group: '通知偏好',

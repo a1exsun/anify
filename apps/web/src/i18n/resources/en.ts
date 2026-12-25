@@ -279,7 +279,7 @@ export const en = {
       resetWorldTitle: 'Reset World (Dev)',
       resetWorldDesc: 'Clear the current world save and return to the initial state.',
       resetWorldAction: 'Reset World',
-      resetWorldConfirm: 'This immediately deletes your character, inventory, quests, companions, adventure progress in every world, all conversations and gallery memories. You then go to the page where you create a new character. This cannot be undone. Continue?',
+      resetWorldConfirm: 'This immediately deletes your character, inventory, quests, companions, adventure progress in every world, all conversations and all saved memories. You then go to the page where you create a new character. This cannot be undone. Continue?',
       resetWorldFoot: 'Deletes all your progress and conversations, then leads you to create a new character.',
       resetWorldFailed: 'Failed to reset world. Please try again later.',
     },
@@ -444,7 +444,7 @@ export const en = {
   },
   home: {
     unselectedCharacter: 'No character selected',
-    characterImageAlt: 'Character Stand-in',
+    characterImageAlt: 'Character portrait',
     syncingConversation: 'Syncing conversation...',
     menu: {
       contacts: 'Contacts',
@@ -736,7 +736,7 @@ export const en = {
     isolation: 'This page needs cross-origin isolation to load the apartment.',
     unsupported: 'The apartment requires a device and browser with WebGPU support.',
     session: 'Apartment access could not be verified. Please try again.',
-    save: 'Your save could not be loaded.',
+    save: 'Your save could not be loaded. Please try again.',
     retry: 'Try again',
     home: 'Return home',
   },
