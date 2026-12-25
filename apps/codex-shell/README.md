@@ -21,7 +21,7 @@ Browser POST + SSE
   -> Engine MCP
 
 Successful turn
-  -> stream and gzip the canonical Codex rollout
+  -> leave out what Codex does not read again, stream and gzip the canonical Codex rollout
   -> immutable R2 session snapshot
   -> atomic Durable Object commit of snapshot pointer, messages, events, and run completion
 ```
@@ -55,6 +55,10 @@ after its canonical rollout has been validated, streamed to the environment's R2
 pointer has been committed atomically with the final public messages/events. A resumed Codex
 thread is restored from that exact snapshot before `resumeThread`; a missing or invalid snapshot
 fails closed. Engine remains the authority for game saves and character memory.
+
+A snapshot starts at the last user turn before the latest compaction and has no `mcp_tool_call_end` records,
+so it does not grow with the length of an adventure (`src/server/tidyRollout.ts`). Check this against
+`rollout_reconstruction.rs` of Codex when `@openai/codex` is updated.
 
 Raw Codex SDK events stay inside the Shell. Reasoning, tool calls, MCP arguments/results, filesystem activity, and Codex SDK thread ids are never exposed to the browser.
 

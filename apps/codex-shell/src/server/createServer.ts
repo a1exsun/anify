@@ -172,6 +172,7 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
       return reply.send(exported.stream);
     } catch (error) {
       const code = error instanceof SnapshotError ? error.code : "SNAPSHOT_EXPORT_FAILED";
+      console.error(JSON.stringify({ code: "SNAPSHOT_EXPORT_FAILED", reason: code }));
       await reply.code(422).send({ error: "Snapshot export failed.", code });
     }
   });

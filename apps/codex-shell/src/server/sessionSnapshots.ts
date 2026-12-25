@@ -10,6 +10,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { OIY_PROVIDER } from "../shared/oiyGateway.js";
+import { tidyRollout } from "./tidyRollout.js";
 import type { SessionExportDescriptor, SessionSnapshotPointer } from "../shared/types.js";
 
 const FIRST_LINE_MAX_BYTES = 64 * 1024;
@@ -37,11 +38,13 @@ export class SessionSnapshotService {
   async exportSession(codexThreadId: string): Promise<ExportedSnapshot> {
     validateThreadId(codexThreadId);
     const located = await this.locateRollout(codexThreadId);
-    const before = await checkedFileStat(located.absolutePath, this.maxBytes);
-    const inspected = await inspectRollout(located.absolutePath, codexThreadId, this.maxBytes);
-    if (inspected.byteLength !== before.size) {
-      throw new SnapshotError("SNAPSHOT_SOURCE_CHANGED");
+    // Only the tidied session has to fit, so one that has outgrown the limit recovers.
+    const before = await checkedFileStat(located.absolutePath);
+    const tidy = await tidyRollout(located.absolutePath);
+    if (tidy.firstLine.at(-1) !== 0x0a || tidy.firstLine.byteLength > FIRST_LINE_MAX_BYTES + 1) {
+      throw new SnapshotError("SNAPSHOT_SESSION_META_INVALID");
     }
+    validateSessionMeta(tidy.firstLine.toString("utf8"), codexThreadId);
 
     const gzipPath = join(dirname(located.absolutePath), `.snapshot-export-${randomUUID()}.jsonl.gz`);
     const rawDigest = createHash("sha256");
@@ -49,10 +52,10 @@ export class SessionSnapshotService {
     let rawByteLength = 0;
     let gzipByteLength = 0;
     const rawMeter = new Transform({
-      transform(chunk: Buffer, _encoding, callback) {
+      transform: (chunk: Buffer, _encoding, callback) => {
         rawByteLength += chunk.byteLength;
-        if (rawByteLength > inspected.byteLength || rawByteLength > before.size) {
-          callback(new SnapshotError("SNAPSHOT_SOURCE_CHANGED"));
+        if (rawByteLength > this.maxBytes) {
+          callback(new SnapshotError("SNAPSHOT_TOO_LARGE"));
           return;
         }
         rawDigest.update(chunk);
@@ -68,20 +71,14 @@ export class SessionSnapshotService {
     });
     try {
       await pipeline(
-        createReadStream(located.absolutePath),
+        tidy.lines(),
         rawMeter,
         createGzip({ level: 9 }),
         gzipMeter,
         createWriteStream(gzipPath, { flags: "wx", mode: 0o600 }),
       );
-      const after = await checkedFileStat(located.absolutePath, this.maxBytes);
+      const after = await checkedFileStat(located.absolutePath);
       if (!sameFileVersion(before, after)) {
-        throw new SnapshotError("SNAPSHOT_SOURCE_CHANGED");
-      }
-      if (
-        rawByteLength !== inspected.byteLength ||
-        rawDigest.digest("hex") !== inspected.sha256
-      ) {
         throw new SnapshotError("SNAPSHOT_SOURCE_CHANGED");
       }
       const gzipStat = await fs.stat(gzipPath);
@@ -91,8 +88,8 @@ export class SessionSnapshotService {
       const descriptor: SessionExportDescriptor = {
         relativeRolloutPath: located.relativePath,
         codexThreadId,
-        sha256: inspected.sha256,
-        byteLength: inspected.byteLength,
+        sha256: rawDigest.digest("hex"),
+        byteLength: rawByteLength,
         gzipSha256: gzipDigest.digest("hex"),
         gzipByteLength,
         formatVersion: 1,
@@ -295,39 +292,7 @@ export class SnapshotError extends Error {
   }
 }
 
-async function inspectRollout(
-  path: string,
-  codexThreadId: string,
-  maxBytes: number,
-): Promise<{ sha256: string; byteLength: number }> {
-  const digest = createHash("sha256");
-  let byteLength = 0;
-  let firstLine = Buffer.alloc(0);
-  let firstLineComplete = false;
-  for await (const chunk of createReadStream(path)) {
-    byteLength += chunk.byteLength;
-    if (byteLength > maxBytes) {
-      throw new SnapshotError("SNAPSHOT_TOO_LARGE");
-    }
-    digest.update(chunk);
-    if (!firstLineComplete) {
-      const newline = chunk.indexOf(0x0a);
-      const prefix = newline >= 0 ? chunk.subarray(0, newline) : chunk;
-      if (firstLine.byteLength + prefix.byteLength > FIRST_LINE_MAX_BYTES) {
-        throw new SnapshotError("SNAPSHOT_SESSION_META_INVALID");
-      }
-      firstLine = Buffer.concat([firstLine, prefix]);
-      firstLineComplete = newline >= 0;
-    }
-  }
-  if (!firstLineComplete || byteLength <= 0) {
-    throw new SnapshotError("SNAPSHOT_SESSION_META_INVALID");
-  }
-  validateSessionMeta(firstLine.toString("utf8"), codexThreadId);
-  return { sha256: digest.digest("hex"), byteLength };
-}
-
-async function checkedFileStat(path: string, maxBytes: number): Promise<Stats> {
+async function checkedFileStat(path: string, maxBytes = Number.POSITIVE_INFINITY): Promise<Stats> {
   const stat = await fs.stat(path);
   if (!stat.isFile() || stat.size <= 0 || stat.size > maxBytes) {
     throw new SnapshotError(stat.size > maxBytes ? "SNAPSHOT_TOO_LARGE" : "SNAPSHOT_ROLLOUT_INVALID");

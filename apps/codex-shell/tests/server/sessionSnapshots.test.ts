@@ -51,8 +51,26 @@ describe("SessionSnapshotService", () => {
 
     await fs.rm(home, { recursive: true, force: true });
     await fs.mkdir(home, { recursive: true });
-    await writeRollout(home, Buffer.concat([rolloutBytes(THREAD_ID), Buffer.alloc(512, 0x61)]));
+    await writeRollout(home, Buffer.concat([rolloutBytes(THREAD_ID), Buffer.alloc(512, 0x61), Buffer.from("\n")]));
     await expect(service.exportSession(THREAD_ID)).rejects.toMatchObject({ code: "SNAPSHOT_TOO_LARGE" });
+  });
+
+  it("stores a session above the limit once the unused records are left out, so an outgrown session recovers", async () => {
+    const home = await testHome();
+    const limit = 16 * 1024 * 1024;
+    const record = (type: string, payload: object) => `${JSON.stringify({ timestamp: "2026-07-10T00:00:01.000Z", type, payload })}\n`;
+    const reply = record("response_item", { type: "message", role: "assistant", text: "the reply" });
+    await writeRollout(home, Buffer.concat([
+      rolloutBytes(THREAD_ID),
+      ...Array.from({ length: 17 }, () => Buffer.from(record("event_msg", { type: "mcp_tool_call_end", result: "x".repeat(1024 * 1024) }))),
+      Buffer.from(reply),
+    ]));
+    expect((await fs.stat(join(home, RELATIVE))).size).toBeGreaterThan(limit);
+    const service = new SessionSnapshotService(home, limit);
+
+    const exported = await service.exportSession(THREAD_ID);
+    await service.restoreSession(Readable.from(await collect(exported.stream)), exported.descriptor);
+    await expect(fs.readFile(join(home, RELATIVE), "utf8")).resolves.toBe(rolloutBytes(THREAD_ID).toString() + reply);
   });
 
   it("rejects path injection before writing and rejects a tampered gzip stream", async () => {
