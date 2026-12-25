@@ -28,7 +28,7 @@ const allowed: Record<string, RegExp> = {
   'apps/codex-shell/tests/env.test.ts': /\/home\/codex\b|password@host\.docker\.internal/g,
   'apps/engine/tests/helpers/game-points-fixture.ts': googleSigner,
   'apps/engine/tests/helpers/local-engine.ts': googleSigner,
-  'apps/engine/tests/mcp/engine-mcp.spec.ts': /sk-super[-]secret-provider-key|securetoken@system\.gserviceaccount\.com/g,
+  'apps/engine/tests/mcp/engine-mcp.spec.ts': /sk-super[-]secret-provider-key/g,
   'apps/engine/worker/auth.ts': googleSigner,
   // Part of a copyright line that has to stay as it is.
   'apps/studio/THIRD_PARTY_NOTICES.md': /thekashey@gmail\.com/g,
