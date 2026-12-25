@@ -42,20 +42,18 @@ function collectMatches(content: string): MatchInfo[] {
   return list;
 }
 
-/** Find the latest unmatched opening square bracket in the trailing text. */
+/** Find the first unmatched opening square bracket in the trailing text. */
 function findTrailingOpenActionStart(content: string, fromIndex: number): number | null {
   const segment = content.slice(fromIndex);
-  const squareOpen = segment.lastIndexOf("[");
-  const squareClose = segment.lastIndexOf("]");
-  if (squareOpen <= squareClose) return null;
-  return fromIndex + squareOpen;
+  const squareOpen = segment.indexOf("[", segment.lastIndexOf("]") + 1);
+  return squareOpen < 0 ? null : fromIndex + squareOpen;
 }
 
-/** Split content into ordered segments. Square-bracket spans = narrative, gaps = dialogue. */
-export function parseChatContent(content: string): ChatSegment[] {
-  const trimmed = content.trim();
-  if (!trimmed) return [];
-
+/**
+ * Split content into ordered segments. Square-bracket spans = narrative, gaps = dialogue.
+ * An action that is still open stays hidden while the reply streams, and shows as it is once the reply has ended.
+ */
+export function parseChatContent(content: string, streaming: boolean): ChatSegment[] {
   const matches = collectMatches(content);
   const segments: ChatSegment[] = [];
   let lastEnd = 0;
@@ -69,18 +67,11 @@ export function parseChatContent(content: string): ChatSegment[] {
     lastEnd = m.endIndex;
   }
 
-  const trailingOpenActionStart = findTrailingOpenActionStart(content, lastEnd);
-  if (trailingOpenActionStart != null) {
-    const gap = content.slice(lastEnd, trailingOpenActionStart).trim();
-    if (gap) {
-      segments.push({ type: "dialogue", text: gap });
-    }
-  } else {
-    const tail = content.slice(lastEnd).trim();
-    if (tail) {
-      segments.push({ type: "dialogue", text: tail });
-    }
+  const openActionStart = streaming ? findTrailingOpenActionStart(content, lastEnd) : null;
+  const tail = content.slice(lastEnd, openActionStart ?? undefined).trim();
+  if (tail) {
+    segments.push({ type: "dialogue", text: tail });
   }
 
-  return segments.length > 0 ? segments : [{ type: "dialogue", text: trimmed }];
+  return segments;
 }

@@ -56,8 +56,9 @@ export function ChatBubble({ message }: ChatBubbleProps) {
   const isErrorMessage = message.sender === "system" && message.systemType === "error";
   const npcAvatarUrl = senderCharacter?.portrait ?? null;
   const npcAvatarInitial = senderDisplayName.trim().charAt(0).toUpperCase() || "?";
-  const isTypingPlaceholder = !isPlayer && !isSystemMessage && message.status === "streaming" && !message.content.trim();
-  const segments = isPlayer || isSystemMessage ? [] : parseChatContent(message.content);
+  const isStreaming = message.status === "streaming";
+  const segments = isPlayer || isSystemMessage ? [] : parseChatContent(message.content, isStreaming);
+  const isTypingPlaceholder = !isPlayer && !isSystemMessage && isStreaming && segments.length === 0;
 
   const renderNarrativeSegment = (segment: ChatSegment, key: string) => (
     <motion.div

@@ -12,6 +12,7 @@ import {
   setAdventureOpeningFailure,
 } from "../src/lib/adventure-run-guard.ts";
 import { buildBattleDisplayAllies } from "../src/lib/battle-display-allies.ts";
+import { parseChatContent } from "../src/lib/parseChatSegments.ts";
 import { publicCodexRunFailureMessage, formatCodexRunFailure } from "../src/lib/codex-shell/errors.ts";
 import {
   itemMetadataById,
@@ -179,6 +180,21 @@ test("ITEM_GIVE projection resolves GM-created items from the committed save", (
     icon: "📜",
   });
   assert.equal(resolveItemGiveMarker({ itemId: "common-longsword", quantity: 1 }, items)?.name, "Common Longsword");
+});
+
+test("an action that is still open stays hidden while the reply streams, and shows as it is after the end", () => {
+  const says = (text: string) => ({ type: "dialogue", text });
+  const does = (text: string) => ({ type: "narrative", text });
+  for (const [content, streamed, ended] of [
+    ["[点头", [], [says("[点头")]],
+    ["[点头] 走吧。", [does("点头"), says("走吧。")], [does("点头"), says("走吧。")]],
+    ["走吧。[举起提灯", [says("走吧。")], [says("走吧。[举起提灯")]],
+    ["[nods] Come on. [lifts the", [does("nods"), says("Come on.")], [does("nods"), says("Come on. [lifts the")]],
+    ["Come on. [lifts [the", [says("Come on.")], [says("Come on. [lifts [the")]],
+  ] as const) {
+    assert.deepEqual(parseChatContent(content, true), streamed, `${content} while it streams`);
+    assert.deepEqual(parseChatContent(content, false), ended, `${content} after the end`);
+  }
 });
 
 test("group character parser assigns each named block to its speaker", () => {
