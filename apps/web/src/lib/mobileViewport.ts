@@ -148,17 +148,19 @@ export function installMobileViewportMetrics(): Cleanup {
   let iphoneSafariCleanup: Cleanup = noopCleanup;
   let iosInstallTimer: ReturnType<typeof setTimeout>;
   // The lock keeps the height and the scroll position of one orientation, so a turn of the phone needs a new one.
-  const lockIPhoneSafari = () => {
+  const lockIPhoneSafari = (delay: number) => {
     clearTimeout(iosInstallTimer);
     iosInstallTimer = setTimeout(() => {
       iphoneSafariCleanup();
       iphoneSafariCleanup = installIPhoneSafariLock();
-    }, 100);
+    }, delay);
   };
-  lockIPhoneSafari();
+  lockIPhoneSafari(100);
+  // Safari puts back its own scroll position when the turn ends, about 400ms after this event.
+  const lockAfterTurn = () => lockIPhoneSafari(600);
   const visualViewport = window.visualViewport;
 
-  window.addEventListener("orientationchange", lockIPhoneSafari);
+  window.addEventListener("orientationchange", lockAfterTurn);
   window.addEventListener("resize", syncViewportMetrics);
 
   if (visualViewport) {
@@ -170,7 +172,7 @@ export function installMobileViewportMetrics(): Cleanup {
     clearTimeout(iosInstallTimer);
     iphoneSafariCleanup();
 
-    window.removeEventListener("orientationchange", lockIPhoneSafari);
+    window.removeEventListener("orientationchange", lockAfterTurn);
     window.removeEventListener("resize", syncViewportMetrics);
 
     if (visualViewport) {

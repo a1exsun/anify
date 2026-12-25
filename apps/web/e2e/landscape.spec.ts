@@ -65,10 +65,11 @@ test('the page fills the screen again after the phone was turned', async ({ page
   await expect(page.locator('html.scroll-locked')).toHaveCount(1);
   for (const size of [portrait, landscape]) {
     await page.setViewportSize(size);
-    // iOS moves the page by the height of the status bar, up to a black bar at the top.
-    await page.evaluate(() => {
-      window.scrollTo(0, 0);
+    // iOS moves the page by the height of the status bar, up to a black bar at the top, and does it again when the turn ends.
+    await page.evaluate(async () => {
       window.dispatchEvent(new Event('orientationchange'));
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      window.scrollTo(0, 0);
     });
     await expect.poll(() => page.evaluate(() => window.scrollY), `scroll position at ${size.width}px`).toBe(62);
     const { top, bottom } = await page.locator('.app-viewport').evaluate((element) => element.getBoundingClientRect().toJSON());
