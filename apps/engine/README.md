@@ -4,11 +4,33 @@ Engine is the shared business server for the Codex plugins and Web GUI. Both MCP
 calls use the same game runtime and transactional user-state store. World metadata lives in KV,
 fixed Campaign 0 media in R2, and player state in SQLite Durable Objects.
 
-## Local development with preview data
+## Local development
+
+Install the dependencies first, in this directory:
 
 ```sh
-corepack pnpm install --ignore-scripts
-pnpm run dev
+corepack pnpm install --frozen-lockfile --ignore-scripts
+```
+
+### Without Cloudflare access
+
+Run the isolated fixture. It serves the real Worker on `http://127.0.0.1:18979` with synthetic
+accounts and temporary data, and needs no login, secret or resource ID:
+
+```sh
+node --experimental-strip-types tests/helpers/local-engine.ts
+```
+
+[Isolated local fixture](docs/companion-adventures.md#isolated-local-fixture) describes its accounts and options.
+
+### With preview data
+
+Log in to a Cloudflare account that can reach the preview resources. If the login covers several
+accounts, also set `CLOUDFLARE_ACCOUNT_ID`.
+
+```sh
+node_modules/.bin/wrangler login
+node --run dev
 ```
 
 `wrangler.jsonc` holds placeholders for the preview resource IDs. Replace `WORLD_DATA_ID_VALUE` and
@@ -28,19 +50,19 @@ Deploy preview with this entrypoint before starting local development. Set
 the preview DO runs generation with its existing Oiy configuration, so local development
 does not need an Oiy API key or a separate media task database.
 
-`pnpm run dev` first checks that Preview's contract version matches local code. A mismatch
+`node --run dev` first checks that Preview's contract version matches local code. A mismatch
 stops startup: local gameplay uses the remote Preview DO, so deploy the matching Preview
 Engine before restarting local development after a protocol or storage-contract change.
 
 ```sh
-pnpm run check
-pnpm test
-pnpm run deploy:preview
+node --run check
+node --run test
+node --run deploy:preview
 ```
 
 Use local `anify-codex-shell` on `28787` with the same model settings as Preview,
 and Web on an available local Vite port. Firebase provides account authentication; gameplay
-and character memory remain in Engine. Regenerate binding types with `pnpm run cf-typegen`
+and character memory remain in Engine. Regenerate binding types with `node --run cf-typegen`
 after changing Wrangler configuration.
 
 For local E2E login, set `ANIFY_ENABLE_E2E_AUTH=1`, `ANIFY_E2E_AUTH_TOKEN=local-e2e-token` and
