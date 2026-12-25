@@ -2,7 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { createBaseSave, createBattleSave } from './fixtures/save';
-import { expectLocatorInViewport } from './mobile-layout-assertions';
+import { expectLocatorInViewport, expectNoLocatorOverlap } from './mobile-layout-assertions';
 
 const lines = (text: Locator) => text.evaluate((element) => {
   const range = document.createRange();
@@ -30,6 +30,15 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
       for (const tab of ['equipment', 'consumable', 'material', 'other']) {
         await expect(panel.getByTestId(`inventory-panel-subtab-${tab}`)).toBeInViewport({ ratio: 1 });
       }
+    });
+
+    test('the music button does not cover the last line of the sign-in card when it explains an error', async ({ page }) => {
+      await page.goto('/login');
+      await page.locator('button[type="submit"]').click();
+      await expect(page.getByText('Please enter both email and password.')).toBeVisible();
+      const create = page.getByText("Don't have an account?");
+      await expectLocatorInViewport(create, 'last line');
+      await expectNoLocatorOverlap(create, page.getByTestId('background-music-button'), 'last line and music button');
     });
 
     test('a battle names the player and the enemy in full', async ({ page }) => {

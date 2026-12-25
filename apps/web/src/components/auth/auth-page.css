@@ -486,3 +486,27 @@
     min-height: 2.95rem;
   }
 }
+
+/* On a short phone the card reaches the bottom, so it is tighter and leaves the room of the 40px music button free. */
+@media (max-width: 640px) and (max-height: 700px) {
+  .auth-page {
+    overflow-y: auto;
+  }
+
+  .auth-page__content {
+    height: auto;
+    min-height: 100%;
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+    padding-bottom: calc(var(--music-button-bottom) + 40px + 0.5rem);
+  }
+
+  .auth-page__card {
+    gap: 0.7rem;
+    padding-block: 0.75rem;
+  }
+
+  .auth-page__form-block,
+  .auth-page__form {
+    gap: 0.6rem;
+  }
+}
