@@ -466,7 +466,7 @@ function AdventurePage() {
   const selectedMedia = media.tasks.find((task) => task.task_id === selectedMediaTaskId && task.status === 'completed');
   const isChatCollapsed = !!selectedMedia;
   const latestInputIndex = messages.map((message) => message.type).lastIndexOf('choice');
-  const { viewportRef, inputRef, responseRef } = useAdventureScroll({
+  const { viewportRef, inputRef, responseRef, storyRef } = useAdventureScroll({
     visible: isGMTab && !isChatCollapsed,
     ready: gmConversation.ready && !gmConversation.historyLoading && !media.historyLoading,
     running: gmConversation.streaming,
@@ -1269,8 +1269,8 @@ function AdventurePage() {
                       </div>
                     ))}
                     <div ref={responseRef} className="flex shrink-0 flex-col gap-3" data-testid="adventure-response">
-                      {messages.slice(latestInputIndex + 1).map((message) => (
-                        <div key={message.id} data-testid="adventure-message">
+                      {messages.slice(latestInputIndex + 1).map((message, _index, answer) => (
+                        <div key={message.id} ref={message === answer.find(({ type }) => type === "narrative") ? storyRef : undefined} data-testid="adventure-message">
                           {renderChatBubble(message)}
                         </div>
                       ))}

@@ -1,5 +1,8 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 
+/** Two lines of a story (28px each) are enough to see that it goes on. */
+const STORY_START = 56;
+
 /** Center each new player turn once and show its answer from the start when it ends; leave other reading to the player. */
 export function useAdventureScroll({
   visible,
@@ -17,6 +20,7 @@ export function useAdventureScroll({
   const viewportRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLDivElement>(null);
   const responseRef = useRef<HTMLDivElement>(null);
+  const storyRef = useRef<HTMLDivElement>(null);
   const previousRef = useRef<{ sessionId: string | undefined; inputId: string | undefined } | null>(null);
   const reserveSpaceRef = useRef(false);
   const runningRef = useRef(running);
@@ -31,7 +35,11 @@ export function useAdventureScroll({
     const bottom = viewport.scrollHeight - viewport.clientHeight;
     if (Math.abs(viewport.scrollTop - Math.min(placedRef.current, bottom)) > 2) return;
     const { top } = viewport.getBoundingClientRect();
-    const start = response.getBoundingClientRect().top - top - parseFloat(getComputedStyle(viewport).paddingTop);
+    const padding = parseFloat(getComputedStyle(viewport).paddingTop);
+    const story = storyRef.current?.getBoundingClientRect();
+    let start = response.getBoundingClientRect().top - top - padding;
+    // On a small screen the check card alone fills the view, so the answer starts at its story there.
+    if (story && story.top + Math.min(story.height, STORY_START) - top - start > viewport.clientHeight) start = story.top - top - padding;
     const end = (response.lastElementChild ?? response).getBoundingClientRect().bottom - top;
     // An answer that is on screen as a whole stays where it is.
     viewport.scrollTop += Math.min(start, Math.max(0, end - viewport.clientHeight));
@@ -92,5 +100,5 @@ export function useAdventureScroll({
     if (!running) showAnswer();
   }, [running, showAnswer]);
 
-  return { viewportRef, inputRef, responseRef };
+  return { viewportRef, inputRef, responseRef, storyRef };
 }

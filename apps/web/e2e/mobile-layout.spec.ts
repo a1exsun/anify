@@ -7,7 +7,7 @@ import {
 } from './mobile-layout-assertions';
 import { clickEnemy } from './fixtures/battle';
 import { installGameApiMock } from './fixtures/gameApiMock';
-import { createBaseSave, createBattleSave } from './fixtures/save';
+import { createAdventureSession, createBaseSave, createBattleSave } from './fixtures/save';
 
 async function focusFirstTextInput(label: string, locator: Locator): Promise<void> {
   const textInput = locator.locator('input, textarea, [contenteditable="true"]').first();
@@ -200,6 +200,31 @@ test.describe('mobile layout launch checks', () => {
       await expectNoLocatorOverlap(page.getByTestId('battle-chat-input').getByRole('textbox'), musicButton, `battle input at ${width}px`);
     }
   });
+
+  for (const [width, height, party] of [[320, 568, false], [320, 568, true], [390, 844, true]] as const) {
+    test(`a finished turn with a check shows the start of its story (${width}x${height}${party ? ', with a companion' : ''})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const story = Array.from({ length: 12 }, (_, index) => `Forest path ${index + 1}. The lantern lights the way.`).join('\n\n');
+      const check = { tier: 'failure', title: 'Perception (awareness)', description: '8 vs DC 12, so the check is a failure.' };
+      await installGameApiMock(page, {
+        initialSave: createBaseSave(party ? {} : { adventure: createAdventureSession({ partyCharacterIds: [] }) }),
+        codexOutput: `[SYSTEM_MESSAGE: ${JSON.stringify(check)}]\n${story}\n[CHOICES: ["Go on","Look around","Wait"]]`,
+      });
+      await page.goto('/adventure');
+      await page.getByTestId('adventure-choice-0').click();
+      const response = page.getByTestId('adventure-response');
+      const start = response.getByText('Forest path 1.');
+      await expect(start).toBeVisible();
+      await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
+      // The first two lines, 28px each, are in view, and so is the check wherever both fit.
+      await expect.poll(() => start.evaluate((element) => {
+        const view = element.closest('[data-testid="adventure-history"]')!.getBoundingClientRect();
+        const { top } = element.getBoundingClientRect();
+        return top >= view.top && top + 56 <= view.bottom;
+      })).toBe(true);
+      if (width === 390) await expect(response.getByRole('heading', { name: check.title })).toBeInViewport({ ratio: 1 });
+    });
+  }
 
   test('an attack without a target asks for one in full view, and choosing the enemy attacks', async ({ page }) => {
     await installGameApiMock(page, { initialSave: createBattleSave() });

@@ -108,8 +108,11 @@ async function answer(page: Page) {
   return page.getByTestId('adventure-history').evaluate(viewport => {
     const parts = viewport.querySelectorAll('[data-testid="adventure-response"] > [data-testid="adventure-message"]');
     const from = viewport.getBoundingClientRect().top;
+    // Where the check card leaves no room for two lines (56px) of the story, the answer starts at the story.
+    const [first, story = first] = parts;
+    const room = viewport.clientHeight - (story.getBoundingClientRect().top - first.getBoundingClientRect().top);
     return {
-      start: parts[0].getBoundingClientRect().top - from,
+      start: (room < Math.min(56, story.getBoundingClientRect().height) ? story : first).getBoundingClientRect().top - from,
       end: parts[parts.length - 1].getBoundingClientRect().bottom - from,
       height: viewport.clientHeight,
     };
