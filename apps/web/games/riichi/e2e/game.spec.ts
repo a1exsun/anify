@@ -303,7 +303,7 @@ for (const [width, height] of [[320, 568], [375, 667], [430, 932], [667, 375], [
     for (let i = 0; i < 60; i++) {
       await page.clock.runFor(1500);
       if (await autoplay(page) === "stop") break;
-      worst = Math.max(worst, await page.evaluate(() => Math.max(...[...document.querySelectorAll("#felt .zone")].map((z) => z.scrollHeight - z.clientHeight))));
+      worst = Math.max(worst, await page.evaluate(() => Math.max(...[...document.querySelectorAll("#felt .laid")].map((z) => z.scrollHeight - z.clientHeight))));
       expect(await page.evaluate(() => [...document.querySelectorAll("#felt .zone")].every((z) => {
         const last = z.querySelector(".river li:last-child");
         return !last || last.getBoundingClientRect().bottom <= z.getBoundingClientRect().bottom + 1;
@@ -324,3 +324,34 @@ for (const [width, height] of [[320, 568], [375, 667], [430, 932], [667, 375], [
     }
   });
 }
+
+test("320x500, the smallest phone below the bar of the host: every seat keeps its wind, name, points and riichi mark", async ({ page, servers }, info) => {
+  test.skip(info.project.name !== "desktop", "viewport is set here");
+  await page.setViewportSize({ width: 320, height: 500 });
+  await page.goto(`${servers.gameUrl}?seed=layout`);
+  await button(page, "开始对局").click();
+  let scrolled = 0, riichi = 0;
+  for (let hands = 0; hands < 4;) {
+    await page.clock.runFor(400);
+    const seats = await page.evaluate(() => [...document.querySelectorAll("#table:not([hidden]) .zone")].map((zone) => {
+      const area = zone.getBoundingClientRect();
+      const parts = [...zone.querySelectorAll("header > .wind, header > .name, header > em, header > output")];
+      return {
+        riichi: !!zone.querySelector("header > em"),
+        scrolled: zone.querySelector(".laid")!.scrollTop > 0,
+        hidden: parts.filter((part) => {
+          const box = part.getBoundingClientRect();
+          return box.top < area.top || box.bottom > area.bottom || box.left < area.left || box.right > area.right || part.scrollWidth > part.clientWidth + 1;
+        }).map((part) => part.textContent),
+      };
+    }));
+    for (const seat of seats) {
+      expect(seat.hidden).toEqual([]);
+      scrolled += Number(seat.scrolled);
+      riichi += Number(seat.riichi);
+    }
+    if (await autoplay(page) === "stop") { hands++; await button(page, "继续").click(); }
+  }
+  expect([scrolled > 0, riichi > 0], "the match had long rivers and a riichi").toEqual([true, true]);
+  await shot(page, info, "smallest");
+});

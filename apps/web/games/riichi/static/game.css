@@ -67,12 +67,14 @@ main { flex: 1; min-height: 0; display: flex; }
   background: repeating-linear-gradient(45deg, transparent 0 11px, rgba(255, 255, 255, .018) 11px 12px), radial-gradient(circle at 50% 45%, #27605f, var(--felt) 65%);
 }
 .zone {
-  position: relative; min-width: 0; min-height: 0; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px;
-  background: rgba(10, 32, 35, .45); display: flex; flex-direction: column; gap: 6px; transition: border-color .2s, box-shadow .2s;
+  position: relative; min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: 10px;
+  background: rgba(10, 32, 35, .45); display: flex; flex-direction: column; transition: border-color .2s, box-shadow .2s;
 }
 .zone.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .self { grid-area: self; } .right { grid-area: right; } .across { grid-area: across; } .left { grid-area: left; } .centre { grid-area: centre; }
-.zone header { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; line-height: 22px; }
+/* Only the tiles scroll, so the seat always shows whose they are. */
+.laid { flex: 1; min-height: 0; overflow: auto; padding: 3px 8px 6px; display: flex; flex-direction: column; gap: 6px; }
+.zone header { padding: 6px 8px 3px; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; line-height: 22px; }
 .zone .wind { width: 22px; border-radius: 5px; text-align: center; background: var(--felt); }
 .zone .wind.dealer { background: var(--accent); color: var(--accent-ink); }
 .zone .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
@@ -149,8 +151,8 @@ thead { color: var(--muted); font-size: 14px; }
     --tw: clamp(15px, 4.95vw, 34px); gap: 5px; padding: 5px;
     grid-template: "centre centre" auto "across right" minmax(0, 1fr) "left self" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
   }
-  .zone { padding: 4px 5px; gap: 4px; }
-  .zone header { font-size: 13px; gap: 4px; }
+  .laid { padding: 2px 5px 4px; gap: 4px; }
+  .zone header { padding: 4px 5px 2px; font-size: 13px; gap: 4px; }
   .river { gap: 2px; max-width: none; }
   .melds, .reveal { --tw: clamp(16px, 4.7vw, 28px); }
   .centre, .centre .dora span { font-size: 13px; }
@@ -197,8 +199,8 @@ thead { color: var(--muted); font-size: 14px; }
     --tw: clamp(17px, 2.5vw, 24px); gap: 4px; padding: 4px;
     grid-template: "centre centre centre centre" auto "left across right self" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
   }
-  .zone { padding: 3px 5px; gap: 3px; }
-  .zone header { font-size: 12px; gap: 4px; line-height: 18px; }
+  .laid { padding: 2px 5px 3px; gap: 3px; }
+  .zone header { padding: 3px 5px 1px; font-size: 12px; gap: 4px; line-height: 18px; }
   .zone small { display: none; }
   .river { gap: 2px; max-width: none; }
   .melds, .reveal { --tw: 17px; }

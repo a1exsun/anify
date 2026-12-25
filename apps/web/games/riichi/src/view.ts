@@ -66,6 +66,11 @@ export function createFelt(root: HTMLElement, { open = false } = {}) {
         const shown = open || (id !== 0 && hand._bingpai._ === 0);
         zone.classList.toggle("active", board.lunban === l);
         zone.setAttribute("aria-label", `${name}，${WINDS[l]}家，${board.defen[id]} 点`);
+        const laid = el("div", { className: "laid" },
+          shown ? el("div", { className: "reveal", role: "group", ariaLabel: `${name}的手牌` },
+            ...tiles.map((p) => tileImage(p)), drawn ? tileImage(drawn, { className: "just-drawn" }) : null) : null,
+          hand._fulou.length ? el("div", { className: "melds" }, ...hand._fulou.map(meldView)) : null,
+          el("ol", { className: "river", ariaLabel: `${name}的牌河` }, ...riverView(board.he[l]!, fresh === l)));
         zone.replaceChildren(
           el("header", {},
             el("b", { className: l === 0 ? "wind dealer" : "wind", title: l === 0 ? "庄家" : "" }, WINDS[l]!),
@@ -73,11 +78,8 @@ export function createFelt(root: HTMLElement, { open = false } = {}) {
             hand.lizhi ? el("em", {}, "立直") : null,
             id === 0 ? null : el("small", {}, `手牌 ${tiles.length + (drawn ? 1 : 0)}`),
             el("output", {}, String(board.defen[id]))),
-          shown ? el("div", { className: "reveal", role: "group", ariaLabel: `${name}的手牌` },
-            ...tiles.map((p) => tileImage(p)), drawn ? tileImage(drawn, { className: "just-drawn" }) : null) : "",
-          hand._fulou.length ? el("div", { className: "melds" }, ...hand._fulou.map(meldView)) : "",
-          el("ol", { className: "river", ariaLabel: `${name}的牌河` }, ...riverView(board.he[l]!, fresh === l)));
-        if (!open) zone.scrollTop = zone.scrollHeight; // a very long river keeps its newest row in view
+          laid);
+        if (!open) laid.scrollTop = laid.scrollHeight; // a very long river keeps its newest row in view
       }
       const dora = board.shan.baopai;
       centre.replaceChildren(
