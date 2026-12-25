@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { NumberInput } from './draft-input'
 import {
   addStarterGrant,
   deleteStarterGrant,
@@ -108,8 +109,7 @@ export function StarterKitVisualEditor({
                   </div>
                   <div className='space-y-2'>
                     <Label>Quantity</Label>
-                    <Input
-                      type='number'
+                    <NumberInput
                       min={1}
                       step={1}
                       value={grant.quantity}

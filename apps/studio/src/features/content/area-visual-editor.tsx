@@ -28,7 +28,7 @@ import {
 } from './area-editor-model'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput } from './draft-input'
+import { IdInput, NumberInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -274,8 +274,7 @@ function AreaDetails({
             </Field>
             {(['mapX', 'mapY', 'dangerLevel'] as const).map((key) => (
               <Field key={key} label={key}>
-                <Input
-                  type='number'
+                <NumberInput
                   step={1}
                   min={key === 'dangerLevel' ? 0 : undefined}
                   value={numberValue(

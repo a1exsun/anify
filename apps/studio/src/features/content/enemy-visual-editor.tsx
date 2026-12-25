@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput } from './draft-input'
+import { IdInput, NumberInput } from './draft-input'
 import {
   addEnemyPair,
   deleteEnemyPair,
@@ -307,8 +307,7 @@ function EnemyDetails({
               ] as const
             ).map(([label, key, range]) => (
               <Field key={key} label={label}>
-                <Input
-                  type='number'
+                <NumberInput
                   min={range.min}
                   max={range.max}
                   step={1}
@@ -349,8 +348,7 @@ function EnemyDetails({
             <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-5'>
               {ENEMY_ATTRIBUTE_NAMES.map((name) => (
                 <Field key={name} label={name}>
-                  <Input
-                    type='number'
+                  <NumberInput
                     step={1}
                     value={zhEnemy.attributes[name]}
                     onChange={(event) =>
@@ -423,8 +421,7 @@ function EnemyDetails({
                   )}
                 </Field>
                 <Field label='Chance'>
-                  <Input
-                    type='number'
+                  <NumberInput
                     min={0}
                     max={1}
                     step={0.01}

@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput } from './draft-input'
+import { IdInput, NumberInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -168,8 +168,7 @@ function MapCoordinates({
   return (
     <div className='grid gap-3 sm:grid-cols-2'>
       <Field label='Map X'>
-        <Input
-          type='number'
+        <NumberInput
           step='any'
           value={mapX}
           onChange={(event) =>
@@ -180,8 +179,7 @@ function MapCoordinates({
         />
       </Field>
       <Field label='Map Y'>
-        <Input
-          type='number'
+        <NumberInput
           step='any'
           value={mapY}
           onChange={(event) =>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 
@@ -36,6 +36,30 @@ export function IdInput({
         if (event.key === 'Enter') event.currentTarget.blur()
         if (event.key === 'Escape') setDraft(null)
       }}
+    />
+  )
+}
+
+/**
+ * Shows exactly what is typed until the field is left, so that it can be empty meanwhile. The entry
+ * always gets the number that `onChange` makes of it, and the field shows that number afterwards.
+ */
+export function NumberInput({
+  value,
+  onChange,
+  ...props
+}: Omit<ComponentProps<typeof Input>, 'type' | 'onBlur'>) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <Input
+      {...props}
+      type='number'
+      value={draft ?? value}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        onChange?.(event)
+      }}
+      onBlur={() => setDraft(null)}
     />
   )
 }

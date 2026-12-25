@@ -36,7 +36,7 @@ import {
 } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput } from './draft-input'
+import { IdInput, NumberInput } from './draft-input'
 import { EditorTablePagination } from './editor-table-pagination'
 import { DeleteSelectedButton, EmptyRow } from './entity-collection-layout'
 import {
@@ -735,8 +735,7 @@ function QuestDetails({
               />
             </Field>
             <Field label='Level'>
-              <Input
-                type='number'
+              <NumberInput
                 min={QUEST_LEVEL_RANGE.min}
                 max={QUEST_LEVEL_RANGE.max}
                 step={1}
@@ -944,8 +943,7 @@ function ObjectiveEditor({
           }
         />
         <Field label='Count'>
-          <Input
-            type='number'
+          <NumberInput
             min={1}
             step={1}
             value={objective.count}
@@ -1093,8 +1091,7 @@ function RewardEditor({
         onChange={(id) => change({ id: optionalString(id) })}
       />
       <Field label='Amount'>
-        <Input
-          type='number'
+        <NumberInput
           min={QUEST_REWARD_RANGE.min}
           max={QUEST_REWARD_RANGE.max}
           step={1}
@@ -1261,8 +1258,7 @@ function CompletionConditionEditor({
             />
           </Field>
           <Field label='Value'>
-            <Input
-              type='number'
+            <NumberInput
               step={1}
               value={numericValue('value', 0)}
               onChange={(event) =>
@@ -1280,8 +1276,7 @@ function CompletionConditionEditor({
       {(condition.type === 'item_acquired' ||
         condition.type === 'enemy_defeated') && (
         <Field label='Count' className='max-w-52'>
-          <Input
-            type='number'
+          <NumberInput
             min={1}
             step={1}
             value={numericValue('count', 1)}

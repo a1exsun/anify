@@ -30,7 +30,7 @@ import {
   type CharacterRecord,
   type CharacterSharedPatch,
 } from './character-editor-model'
-import { IdInput } from './draft-input'
+import { IdInput, NumberInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -355,8 +355,7 @@ function CharacterDetails({
               />
             </Field>
             <Field label='Base favorability'>
-              <Input
-                type='number'
+              <NumberInput
                 min={FAVORABILITY_RANGE.min}
                 max={FAVORABILITY_RANGE.max}
                 step={1}
@@ -392,8 +391,7 @@ function CharacterDetails({
             <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-5'>
               {CHARACTER_ATTRIBUTE_NAMES.map((name) => (
                 <Field key={name} label={name}>
-                  <Input
-                    type='number'
+                  <NumberInput
                     step={1}
                     value={zhCharacter.attributes[name]}
                     onChange={(event) =>

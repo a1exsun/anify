@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/select'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput } from './draft-input'
+import { IdInput, NumberInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -306,8 +306,7 @@ function EquipmentDetails({
               )}
             </div>
             <Field label='Required level'>
-              <Input
-                type='number'
+              <NumberInput
                 min={EQUIPMENT_LEVEL_RANGE.min}
                 max={EQUIPMENT_LEVEL_RANGE.max}
                 step={1}
@@ -382,9 +381,8 @@ function EquipmentDetails({
                         ))}
                       </SelectContent>
                     </Select>
-                    <Input
+                    <NumberInput
                       aria-label={`${stat.name} value`}
-                      type='number'
                       min={EQUIPMENT_STAT_RANGE.min}
                       max={EQUIPMENT_STAT_RANGE.max}
                       step={1}

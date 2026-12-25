@@ -15,7 +15,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput } from './draft-input'
+import { IdInput, NumberInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -247,8 +247,7 @@ export function ItemsVisualEditor({
               <Input type='number' value={stackable ? 100 : 1} disabled />
             </Field>
             <Field label='Price (optional)'>
-              <Input
-                type='number'
+              <NumberInput
                 min={ITEM_PRICE_RANGE.min}
                 max={ITEM_PRICE_RANGE.max}
                 step={1}

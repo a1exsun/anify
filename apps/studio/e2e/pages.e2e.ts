@@ -655,3 +655,31 @@ test('text typed right after an ID is changed goes into the chosen field', async
   await page.getByRole('button', { name: 'Delete objective renamed' }).click()
   await expect(input('Objective ID')).not.toHaveValue('renamed')
 })
+
+test('a number can be cleared and typed again, and is corrected when it is left', async ({
+  page,
+  backend: _,
+}) => {
+  await open(page, '/content?dimension=metadata:enemies')
+  await page.getByRole('button', { name: 'Add Enemy' }).click()
+  const health = page
+    .getByText('Health', { exact: true })
+    .locator('xpath=following::input[1]')
+  await expect(health).toHaveValue('100')
+  await health.click()
+  await page.keyboard.press('End')
+  for (let digit = 0; digit < 3; digit++)
+    await page.keyboard.press('Backspace')
+  await expect(health).toHaveValue('')
+  await page.keyboard.type('30')
+  await expect(health).toHaveValue('30')
+  await health.blur()
+  await expect(health).toHaveValue('30')
+
+  for (const text of ['', '-5']) {
+    await health.fill(text)
+    await expect(health).toHaveValue(text)
+    await health.blur()
+    await expect(health).toHaveValue('1')
+  }
+})

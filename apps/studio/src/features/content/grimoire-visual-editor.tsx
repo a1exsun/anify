@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput } from './draft-input'
+import { IdInput, NumberInput } from './draft-input'
 import {
   EntityCollectionList,
   EntityEditorHeader,
@@ -679,8 +679,7 @@ function OptionalInteger({
 }) {
   return (
     <Field label={label}>
-      <Input
-        type='number'
+      <NumberInput
         min={min}
         max={max}
         step={1}
@@ -712,8 +711,7 @@ function NumberField({
 }) {
   return (
     <Field label={label}>
-      <Input
-        type='number'
+      <NumberInput
         min={min}
         step={1}
         value={value}
@@ -743,8 +741,7 @@ function RangedInteger({
 }) {
   return (
     <Field label={label}>
-      <Input
-        type='number'
+      <NumberInput
         min={range.min}
         max={range.max}
         step={1}

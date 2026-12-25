@@ -55,7 +55,7 @@ import {
   type CampaignTaskRecord,
   type CampaignTaskSharedPatch,
 } from './campaign-editor-model'
-import { IdInput } from './draft-input'
+import { IdInput, NumberInput } from './draft-input'
 import { EditorTablePagination } from './editor-table-pagination'
 import { DeleteSelectedButton, EmptyRow } from './entity-collection-layout'
 
@@ -898,8 +898,7 @@ function OptionalNumberField({
 }) {
   return (
     <Field label={label}>
-      <Input
-        type='number'
+      <NumberInput
         value={value ?? ''}
         placeholder='Optional'
         onChange={(event) => {
