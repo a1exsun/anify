@@ -5,6 +5,8 @@
 > Default test entrypoint: run `node --run test` inside `apps/web`. It executes the root Web/GUI Node test suite in `tests/*.test.ts`.
 > Release/deploy guardrails live in `node --run ci:guard`: Web tests + app typecheck + build + boundary lint.
 
+> Guides: [sign-in and tokens](FIREBASE_AUTH_FLOW.md), [browser tests](docs/local-browser-e2e.md), [mobile release checks](docs/mobile-launch-readiness.md).
+
 > 📝 Anify is an **AI companion app** and an **AI-driven adventure game** prototype built during UNIHACK.
 
 <p align="center">
