@@ -44,7 +44,7 @@ node --run dev    # http://localhost:5173
 git config core.hooksPath .githooks
 node --run hygiene && node --run check && node --run test
 (cd apps/web && node --run ci:guard)
-(cd apps/web && node --run test:e2e)     # 首次先运行 ./node_modules/.bin/playwright install chromium
+(cd apps/web && node --run test:e2e)     # 首次先运行 ./node_modules/.bin/playwright install chromium webkit
 (cd apps/engine && node --run check && node --run test)
 (cd apps/codex-shell && node --run check && node --run test)
 (cd apps/studio && node --run verify)    # 需要上面的 6 个 Firebase 变量

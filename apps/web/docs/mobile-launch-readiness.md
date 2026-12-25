@@ -2,8 +2,8 @@
 
 ## Required Automated Checks
 
-- `pnpm run verify:mobile`
-- `pnpm run ci:guard`
+- `node --run test:e2e`
+- `node --run ci:guard`
 
 The `web-e2e` job of `verify.yml` runs the same mobile tests for every change. They cover the layout of steps 3 and 5 to 8 below, but not a real scene, keyboard or device.
 

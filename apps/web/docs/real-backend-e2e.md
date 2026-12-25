@@ -11,7 +11,7 @@ The production Worker forwards `/api/codex/*` through a private Cloudflare Servi
 
 Before release, verify:
 
-1. `pnpm run ci:guard` passes.
+1. `node --run ci:guard` passes.
 2. A new account initializes `anify-save-v2` through `POST /api/v1/player/save`.
 3. Home and Explore share a fixed single-character thread.
 4. Adventure opening is submitted once and reconnects to the active run after reload.

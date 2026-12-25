@@ -4,36 +4,22 @@ This project has a local Playwright browser flow for the main Anify web paths. I
 
 ## Commands
 
-Run the browser E2E suite from `apps/web`:
+Install the browsers once, then run everything from `apps/web`:
 
 ```bash
-pnpm run test:e2e
+./node_modules/.bin/playwright install chromium webkit
+node --run test:e2e
 ```
 
-Useful variants:
+Everything after `--` goes to Playwright, for example:
 
 ```bash
-pnpm run test:e2e:headed
-pnpm run test:e2e:debug
-pnpm run test:e2e -- --list
+node --run test:e2e -- --project=chromium
+node --run test:e2e -- e2e/main-flows.spec.ts --headed
+node --run test:e2e -- --list
 ```
 
-Run the full local verification chain:
-
-```bash
-pnpm run verify:local
-```
-
-The full chain runs:
-
-```text
-pnpm run test
-pnpm run typecheck:app
-pnpm run typecheck:test
-pnpm run build
-pnpm run lint:boundary
-pnpm run test:e2e
-```
+Before pushing, also run `node --run ci:guard`: unit tests, type checks, build and boundary check.
 
 ## Engine and codex-shell integration
 
@@ -75,28 +61,22 @@ In development E2E mode, the app uses a deterministic auth user and Playwright r
 Playwright output is written to:
 
 ```text
-../output/playwright
-../output/playwright-report
+test-results
+playwright-report
 ```
 
 ## Mobile Launch Lane
 
-Run from `apps/web`:
+`e2e/mobile-layout.spec.ts` runs on two phones, the projects `iphone` (WebKit) and `pixel` (Chromium), as `web-e2e` does for every change:
 
 ```bash
-pnpm run test:e2e:mobile
+node --run test:e2e -- --project=iphone --project=pixel
 ```
 
-This lane runs `e2e/mobile-layout.spec.ts` on the Playwright projects `iphone` (WebKit) and `pixel` (Chromium), as `web-e2e` does for every change. Install both browsers once with `./node_modules/.bin/playwright install chromium webkit`. It verifies:
+It verifies:
 
 - No horizontal overflow on launch-critical routes.
 - Dock, input, music button and scene status stay inside the viewport. On `/explore` the dock, music button and status never cover each other.
 - Bottom inputs remain visible after focus.
 - Character, inventory, task and map panels open from the top dock, fit and close.
 - A phone without WebGPU gets a notice with a way home.
-
-For a release candidate, run:
-
-```bash
-pnpm run verify:mobile
-```

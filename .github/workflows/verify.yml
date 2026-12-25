@@ -44,15 +44,15 @@ jobs:
       fail-fast: false
       matrix:
         tests:
-          - test:e2e -- --grep-invert @waiting --shard=1/5
-          - test:e2e -- --grep-invert @waiting --shard=2/5
-          - test:e2e -- --grep-invert @waiting --shard=3/5
-          - test:e2e -- --grep-invert @waiting --shard=4/5
-          - test:e2e -- --grep-invert @waiting --shard=5/5
+          - --project=chromium --grep-invert @waiting --shard=1/5
+          - --project=chromium --grep-invert @waiting --shard=2/5
+          - --project=chromium --grep-invert @waiting --shard=3/5
+          - --project=chromium --grep-invert @waiting --shard=4/5
+          - --project=chromium --grep-invert @waiting --shard=5/5
           # Six tests that sit through real waiting times would make one shard twice as long as the others.
-          - test:e2e -- --grep @waiting
+          - --project=chromium --grep @waiting
           # The layout on an iPhone and an Android phone.
-          - test:e2e:mobile
+          - --project=iphone --project=pixel
     defaults:
       run:
         working-directory: apps/web
@@ -65,8 +65,8 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '@anify/web' --filter anify-engine
-      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium ${{ matrix.tests == 'test:e2e:mobile' && 'webkit' || '' }}
-      - run: node --run ${{ matrix.tests }}
+      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium ${{ contains(matrix.tests, 'iphone') && 'webkit' || '' }}
+      - run: node --run test:e2e -- ${{ matrix.tests }}
 
   services:
     runs-on: ubuntu-24.04
