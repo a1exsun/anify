@@ -7,8 +7,6 @@ export type Language = 'en' | 'zh';
 interface DisplaySettings {
   theme: Theme;
   language: Language;
-  showFPS: boolean;
-  homeSceneParallaxEnabled: boolean;
 }
 
 interface AudioSettings {
@@ -48,8 +46,6 @@ const defaultSettings: SettingsState = {
   display: {
     theme: 'light',
     language: 'en',
-    showFPS: false,
-    homeSceneParallaxEnabled: true,
   },
   audio: {
     masterVolume: 80,

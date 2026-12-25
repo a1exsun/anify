@@ -121,27 +121,6 @@ function addHealingPotion(save: CoreSaveData, quantity: number): void {
   });
 }
 
-function createHomeScenesResponse(): Record<string, unknown> {
-  return {
-    worldId: e2eWorld.world.id,
-    generatedAt: new Date().toISOString(),
-    scenes: Object.values(e2eWorld.scenes).map((scene) => ({
-      id: scene.id,
-      name: scene.name,
-      description: scene.description,
-      thumbnail: '/r2/gs/town_in_the_folds_of_time.png',
-      splatUrl: scene.splatUrl,
-      sceneId: scene.id,
-      spawnPosition: scene.spawnPosition,
-      spawnRotation: scene.spawnRotation,
-      spawnPitch: scene.spawnPitch,
-      cameraHeight: scene.cameraHeight,
-      type: 'indoor',
-      isUnlocked: true,
-    })),
-  };
-}
-
 function createBattleShowData(currentSave: CoreSaveData): Record<string, unknown> {
   const consumableQuantity = findInventoryEntry(currentSave, 'healing-potion')?.quantity ?? 0;
   return {
@@ -322,9 +301,6 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
   });
   await page.route((url) => routePath(url) === '/api/v1/worlds/e2e-world/metadata', (route) => {
     return json(route, cloneFixture(world));
-  });
-  await page.route((url) => routePath(url) === '/api/v1/home/scenes', (route) => {
-    return json(route, createHomeScenesResponse());
   });
   await page.route('**/api/v1/player/save', (route) => {
     if (route.request().method() === 'DELETE') {

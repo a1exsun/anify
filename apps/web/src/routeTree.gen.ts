@@ -9,7 +9,6 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SceneEditorRouteImport } from './routes/scene-editor'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as IntroRouteImport } from './routes/intro'
@@ -35,11 +34,6 @@ import { Route as GameTrpgExploreRouteImport } from './routes/_game/_trpg/explor
 import { Route as GameTrpgBattleRouteImport } from './routes/_game/_trpg/battle'
 import { Route as GameTrpgAdventureRouteImport } from './routes/_game/_trpg/adventure'
 
-const SceneEditorRoute = SceneEditorRouteImport.update({
-  id: '/scene-editor',
-  path: '/scene-editor',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const MeRoute = MeRouteImport.update({
   id: '/me',
   path: '/me',
@@ -165,7 +159,6 @@ export interface FileRoutesByFullPath {
   '/intro': typeof IntroRoute
   '/landing': typeof LandingRoute
   '/me': typeof MeRoute
-  '/scene-editor': typeof SceneEditorRoute
   '/login': typeof AuthLoginRoute
   '/register': typeof AuthRegisterRoute
   '/cg': typeof GameCgRoute
@@ -189,7 +182,6 @@ export interface FileRoutesByTo {
   '/intro': typeof IntroRoute
   '/landing': typeof LandingRoute
   '/me': typeof MeRoute
-  '/scene-editor': typeof SceneEditorRoute
   '/login': typeof AuthLoginRoute
   '/register': typeof AuthRegisterRoute
   '/cg': typeof GameCgRoute
@@ -217,7 +209,6 @@ export interface FileRoutesById {
   '/intro': typeof IntroRoute
   '/landing': typeof LandingRoute
   '/me': typeof MeRoute
-  '/scene-editor': typeof SceneEditorRoute
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/register': typeof AuthRegisterRoute
   '/_game/cg': typeof GameCgRoute
@@ -243,7 +234,6 @@ export interface FileRouteTypes {
     | '/intro'
     | '/landing'
     | '/me'
-    | '/scene-editor'
     | '/login'
     | '/register'
     | '/cg'
@@ -267,7 +257,6 @@ export interface FileRouteTypes {
     | '/intro'
     | '/landing'
     | '/me'
-    | '/scene-editor'
     | '/login'
     | '/register'
     | '/cg'
@@ -294,7 +283,6 @@ export interface FileRouteTypes {
     | '/intro'
     | '/landing'
     | '/me'
-    | '/scene-editor'
     | '/_auth/login'
     | '/_auth/register'
     | '/_game/cg'
@@ -322,18 +310,10 @@ export interface RootRouteChildren {
   IntroRoute: typeof IntroRoute
   LandingRoute: typeof LandingRoute
   MeRoute: typeof MeRoute
-  SceneEditorRoute: typeof SceneEditorRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/scene-editor': {
-      id: '/scene-editor'
-      path: '/scene-editor'
-      fullPath: '/scene-editor'
-      preLoaderRoute: typeof SceneEditorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/me': {
       id: '/me'
       path: '/me'
@@ -577,7 +557,6 @@ const rootRouteChildren: RootRouteChildren = {
   IntroRoute: IntroRoute,
   LandingRoute: LandingRoute,
   MeRoute: MeRoute,
-  SceneEditorRoute: SceneEditorRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

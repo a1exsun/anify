@@ -55,7 +55,6 @@ function createWorld(): WorldMetadata {
       },
     ],
     quests: [],
-    scenes: {},
     enemies: [
       {
         id: 'forest-wisp',

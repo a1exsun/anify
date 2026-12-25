@@ -29,7 +29,7 @@ const test = base.extend<{ backend: Backend; language: 'zh' | 'en'; token: strin
     });
     await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'] }) });
     await page.addInitScript((value) => {
-      if (!navigator.gpu) Object.defineProperty(navigator, 'gpu', { value: {} });
+      if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} });
       localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: value } }, version: 0 }));
     }, language);
     await use(page);

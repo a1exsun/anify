@@ -1,4 +1,3 @@
-import fs from "fs";
 import path from "path";
 import { Readable } from "node:stream";
 
@@ -10,57 +9,6 @@ import { VitePWA } from "vite-plugin-pwa";
 import { isolatedDocumentsPlugin, ueOrigins } from "./scripts/explore-ue-vite.ts";
 import { gameFrameSourcePlugin } from "./scripts/game-host-vite.ts";
 import { GALLERY_VIDEO_PATH, serveGalleryVideo } from "./server/gallery-media.ts";
-
-// Plugin to inject DecompressionStream polyfill into @sparkjsdev/spark worker code
-// This is needed for iOS 15 Safari compatibility
-function sparkPolyfillPlugin(): Plugin {
-  // Read the polyfill code (UMD version works in worker context)
-  let polyfillCode = "";
-
-  return {
-    configResolved() {
-      // Load polyfill code once
-      const polyfillPath = path.resolve(__dirname, "node_modules/compression-streams-polyfill/umd/index.js");
-
-      polyfillCode = fs.readFileSync(polyfillPath, "utf-8");
-      // Escape for string literal insertion (single quotes and backslashes)
-      polyfillCode = polyfillCode.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n");
-    },
-    enforce: "pre",
-    name: "spark-polyfill",
-    transform(code, id) {
-      // Only transform @sparkjsdev/spark module files
-      if (id.includes("@sparkjsdev/spark")) {
-        // Find the worker content string and inject polyfill at the beginning
-        // The worker code starts with: const jsContent = '(function() {...
-        if (code.includes("const jsContent = '")) {
-          // Match pattern: const jsContent = '(function() {
-          // The polyfill needs to be injected after the IIFE opening brace
-          const modifiedCode = code.replace(
-            /(const jsContent = '\(function\(\)\s*\{\\n\s*"use strict";)/g,
-            `$1${polyfillCode};`,
-          );
-
-          if (modifiedCode !== code) {
-            return { code: modifiedCode, map: null };
-          }
-
-          // Try alternate pattern for different formatting
-          const altCode = code.replace(
-            `const jsContent = '(function() {\\n  "use strict";`,
-            `const jsContent = '(function() {\\n  ${polyfillCode};\\n  "use strict";`,
-          );
-
-          if (altCode !== code) {
-            return { code: altCode, map: null };
-          }
-        }
-      }
-
-      return null;
-    },
-  };
-}
 
 function codexShellDevProxyPlugin(target: string): Plugin {
   return {
@@ -302,12 +250,7 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
     || "https://anify-web-preview.xsun.workers.dev";
 
   return {
-    optimizeDeps: {
-      // Exclude spark so our transform plugin can modify it
-      exclude: ["@sparkjsdev/spark"],
-    },
     plugins: [
-      sparkPolyfillPlugin(),
       // Only the frame policy lists UE. The game host keeps trusting VITE_GAME_ORIGINS alone.
       gameFrameSourcePlugin([env.VITE_GAME_ORIGINS, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(",")),
       isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, env.VITE_GAME_ORIGINS),

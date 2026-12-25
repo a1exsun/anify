@@ -6,7 +6,6 @@ import type {
   Area,
   WorldMetaCharacter,
   WorldMetaQuest,
-  SceneConfig,
 } from '@/types/world-metadata';
 import { WebDataProvider } from '@/lib/adapters/WebDataProvider';
 
@@ -32,7 +31,6 @@ interface WorldContextActions {
   getArea: (areaId: string) => Area | undefined;
   getCharacter: (characterId: string) => WorldMetaCharacter | undefined;
   getQuest: (questId: string) => WorldMetaQuest | undefined;
-  getScene: (sceneId: string) => SceneConfig | undefined;
 }
 
 type WorldContextType = WorldContextState & WorldContextActions;
@@ -97,11 +95,6 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
     [snapshot.currentWorld]
   );
 
-  const getScene = React.useCallback(
-    (sceneId: string) => snapshot.currentWorld?.scenes[sceneId],
-    [snapshot.currentWorld]
-  );
-
   const value = React.useMemo<WorldContextType>(
     () => ({
       // State
@@ -115,7 +108,6 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
       getArea,
       getCharacter,
       getQuest,
-      getScene,
     }),
     [
       snapshot.currentWorld,
@@ -126,7 +118,6 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
       getArea,
       getCharacter,
       getQuest,
-      getScene,
     ]
   );
 

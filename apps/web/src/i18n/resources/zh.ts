@@ -199,11 +199,6 @@ export const zh = {
       languageResetTitle: '切换语言',
       languageResetHint: '更换语言会强制重置世界，并删除当前世界进度。',
       languageResetConfirm: '切换到 {{language}} 会立即重置世界并删除当前世界进度。是否继续？',
-      groupGraphics: '画面',
-      showFps: '显示 FPS',
-      showFpsDesc: '仅在高斯探索和战斗场景右下角显示帧率',
-      homeSceneParallax: '首页场景视差效果',
-      homeSceneParallaxDesc: '让首页高斯场景随鼠标或设备姿态轻微晃动；关闭后保持静止，以降低设备性能消耗。',
     },
     audio: {
       groupVolume: '音量设置',
@@ -544,12 +539,6 @@ export const zh = {
     mp: 'MP',
     sp: 'SP',
   },
-  scene: {
-    error: {
-      title: '场景加载失败',
-      retry: '重新加载场景',
-    },
-  },
   home: {
     unselectedCharacter: '未选择角色',
     characterImageAlt: '角色展示',
@@ -557,7 +546,6 @@ export const zh = {
     menu: {
       contacts: '通讯录',
       outfit: '换装',
-      scene: '换场景',
       dialogue: '对话',
       voiceCall: '语音通话',
       close: '关闭',
@@ -603,16 +591,6 @@ export const zh = {
         rare: '稀有',
         epic: '史诗',
         legendary: '传说',
-      },
-    },
-    scene: {
-      title: '换场景',
-      loading: '加载场景中...',
-      empty: '暂无可用场景',
-      type: {
-        indoor: '室内',
-        outdoor: '户外',
-        fantasy: '幻境',
       },
     },
   },
@@ -674,8 +652,6 @@ export const zh = {
     totalDuration: '总耗时',
     firstResponseDelay: '首次响应延迟',
     streamingDuration: '流式传输时间',
-    webglContextLost:
-      '[WebGL] Context lost — GPU/浏览器回收了上下文，不是 OSS 没返回。\n建议：① 刷新页面 ② Network 选 All/Fetch（.spz 不是 Img）③ 关掉其它 3D/游戏标签 ④ 更新显卡驱动',
   },
   battle: {
     loadingScene: '加载战斗场景中...',
@@ -935,14 +911,6 @@ export const zh = {
     notReady: '引擎未就绪',
     noWorldLoaded: '未加载世界',
   },
-  explore: {
-    sceneTargetUnavailable: '场景目标 {{target}} 未对应到世界区域。',
-    interactionTestListTitle: '交互点（本地测试）',
-    loadingScene: '加载场景中...',
-    loadFailedTitle: '场景加载失败',
-    selectWorldFirst: '请先选择一个世界',
-    sceneEditorTitle: '场景编辑器',
-  },
   exploreUe: {
     phase: { loading: '正在准备资源', engine: '正在启动引擎', level: '正在加载公寓', ready: '正在准备画面', click: '请点击画面开始', lifted: '正在确认画面与交互' },
     forward: '使用前向渲染重试', underMinute: '预计剩余不足 1 分钟', minutes: '预计剩余约 {{minutes}} 分钟', unknownTime: '剩余时间暂无法估算',
@@ -983,77 +951,6 @@ export const zh = {
     confirmBody: '退出后，本局游戏进度将丢失。',
     confirmExit: '确认退出',
     resume: '继续游戏',
-  },
-  sceneEditor: {
-    title: '场景编辑器',
-    showDebugWalls: '显示调试墙面',
-    common: {
-      undo: '撤销',
-      done: '完成',
-      cancel: '取消',
-      update: '更新',
-      delete: '删除',
-    },
-    boundary: {
-      configure: '配置边界',
-      markedPointsHint: '已标记 {{count}} 个点 | 按 B 键标记当前位置',
-      apply: '应用边界',
-    },
-    cameraHeight: {
-      configure: '配置镜头高度',
-      currentHeightHint: '当前高度: {{height}} | Z 降低 | X 升高',
-    },
-    initialCamera: {
-      configure: '配置初始镜头',
-      position: '初始位置: X {{x}} | Y {{y}} | Z {{z}}',
-      rotation: '初始朝向: Yaw {{yaw}}° | Pitch {{pitch}}°',
-      captureHint: '在场景里移动并转动镜头后，点击“记录当前镜头”',
-      capture: '记录当前镜头',
-    },
-    groundY: {
-      configure: '配置地面高度',
-      currentHeightHint: '地面Y: {{height}} | C 降低 | V 升高',
-    },
-    interaction: {
-      configure: '配置交互点',
-      editingHint: '正在编辑交互点 | 按 M 将当前点移动到准星位置 | 点击下方点位名称或 3D 中按 E 切换',
-      markedPointsHint: '已标记 {{count}} 个交互点 | 按 N 键标记 | 点击下方点位编辑',
-      cancelEditing: '取消编辑',
-      form: {
-        namePlaceholder: '名称',
-        radiusPlaceholder: '半径',
-        positionLabel: '当前位置:',
-        positionHint: '按 M 将当前点移动到准星位置，然后点击“更新”保存',
-        positionX: 'X',
-        positionY: 'Y',
-        positionZ: 'Z',
-        moveToCursorTitle: '移到光标位置',
-        moveToCursor: '定位',
-        displayLabel: '显示:',
-        iconType: {
-          door: '门',
-          map: '地图',
-          treasure: '宝箱',
-          adventure: '冒险',
-        },
-        actionLabel: '交互:',
-        actionType: {
-          panel: '打开面板',
-          sceneSwitch: '切换场景',
-        },
-        actionTargetPlaceholder: {
-          sceneSwitchAdventure: '冒险场景（可下拉选）',
-        },
-        panelType: {
-          shop: '商店',
-        },
-      },
-    },
-    save: {
-      saving: '保存中...',
-      saveToFile: '保存到 Studio',
-      savedAndRefreshed: '已于 {{time}} 保存到 Studio',
-    },
   },
   mail: {
     title: '邮箱',
@@ -1315,20 +1212,6 @@ export const zh = {
       completed: '已完成 ({{count}})',
       inProgress: '进行中',
     },
-  },
-  mobileControls: {
-    interact: '交互',
-    jump: '跳跃',
-    run: '奔跑',
-  },
-  desktopControls: {
-    title: '操作说明',
-    move: '移动',
-    look: '转动视角',
-    jump: '跳跃',
-    run: '跑步',
-    interact: '交互',
-    mouseDrag: '鼠标拖拽',
   },
   tokenUsage: {
     loadingUsage: '正在加载用量...',

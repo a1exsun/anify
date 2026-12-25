@@ -4,14 +4,10 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(`src/routes/${path}.tsx`, 'utf8');
 
-test('only Studio mounts a Gaussian scene and the player keeps chat, outfits and battle targets', () => {
-  for (const route of ['__root', 'index', '_game/_trpg/explore', '_game/_trpg/battle', '_game/_trpg/explore-test']) {
-    assert.doesNotMatch(read(route), /<GaussSplatting|SplatMesh|splatUrl|loadScenes|SceneModal|useSceneStore|useExploreScene/);
-  }
+test('the player keeps chat, outfits and battle targets', () => {
   assert.match(read('index'), /<OutfitModal/);
   assert.match(read('index'), /<CharacterChatTranscript/);
-  assert.match(read('_game/_trpg/battle'), /<InteractionPointDisplay/);
-  assert.match(read('scene-editor'), /<GaussSplattingScene/);
+  assert.match(read('_game/_trpg/battle'), /<BattlePortraits/);
 });
 
 test('all exploration links resolve to a single apartment without a world or scene lookup', () => {

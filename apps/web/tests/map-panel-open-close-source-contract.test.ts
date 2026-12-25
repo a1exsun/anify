@@ -9,7 +9,6 @@ function read(relativePath: string): string {
 const mapPanelSource = read('../src/components/panels/MapPanel.tsx');
 const mapStoreSource = read('../src/stores/mapStore.ts');
 const panelStoreSource = read('../src/stores/panelStore.ts');
-const inputStateSource = read('../src/components/GaussSplattingScene/inputState.ts');
 
 test('panelStore carries map panel config and MapPanel only opens for an active map panel', () => {
   assert.match(
@@ -48,17 +47,6 @@ test('MapPanel close behavior delegates to closeMap plus closePanel and cleanup 
   assert.match(
     mapPanelSource,
     /return createPortal\([\s\S]*onClick=\{handleClose\}[\s\S]*document\.body,\s*\);/s,
-  );
-});
-
-test('MapPanel disables scene input only while the map panel is open', () => {
-  assert.match(
-    inputStateSource,
-    /export function setInputDisabled\(disabled: boolean\) \{\s*inputState\.disabled = disabled;\s*\}/,
-  );
-  assert.match(
-    mapPanelSource,
-    /useEffect\(\(\) => \{\s*if \(!isMapOpen\) return;\s*setInputDisabled\(true\);\s*return \(\) => setInputDisabled\(false\);\s*\}, \[isMapOpen\]\);/s,
   );
 });
 

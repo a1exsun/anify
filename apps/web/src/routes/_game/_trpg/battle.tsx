@@ -6,13 +6,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { BattleDock, type BattleDockSection } from '@/components/BattleDock';
 import { Canvas } from '@react-three/fiber';
-import { Physics } from '@react-three/rapier';
-import { CameraController } from '@/components/GaussSplattingScene/CameraController';
-import { InteractionPointDisplay } from '@/components/GaussSplattingScene/InteractionPointDisplay';
-import { PlayerController } from '@/components/GaussSplattingScene/PlayerController';
-import { WallColliders } from '@/components/GaussSplattingScene/WallColliders';
-import type { InteractionPoint } from '@/components/GaussSplattingScene/types';
-import { setMovementLocked, setPitchInputLocked } from '@/components/GaussSplattingScene/inputState';
+import { BattleCamera } from '@/components/battle/BattleCamera';
+import { BattlePortraits } from '@/components/battle/BattlePortraits';
+import type { BattlePortrait } from '@/components/battle/types';
 import { AdventureCompanionBadge } from '@/components/adventure/AdventureCompanionBadge';
 import { ChatInput } from '@/components/ChatInput';
 import { TwoByTwoActionGrid } from '@/components/TwoByTwoActionGrid';
@@ -103,7 +99,6 @@ function buildPortraitStatus(combatant: Combatant, index: number, statusLabels: 
     avatarUrl: combatant.isEnemy
       ? enemyPortraitUrl
       : undefined,
-    icon: combatant.avatar,
     name: combatant.name,
     hp: {
       current: combatant.hp,
@@ -293,7 +288,7 @@ function BattlePage() {
   const turnOrderScrollRef = useRef<HTMLDivElement | null>(null);
   const battleLogScrollRef = useRef<HTMLDivElement | null>(null);
   const focusRequestIdRef = useRef<string | null>(null);
-  const pendingEnemyFocusPointRef = useRef<InteractionPoint | null>(null);
+  const pendingEnemyFocusRef = useRef<BattlePortrait | null>(null);
   const [focusedPortraitId, setFocusedPortraitId] = useState<string | null>(null);
   const [focusedAllyPortraitId, setFocusedAllyPortraitId] = useState<string | null>(null);
   const activeAllyCharacter = displayAllies.find((character) => character.id === focusedAllyPortraitId);
@@ -333,7 +328,7 @@ function BattlePage() {
     damageFeedbackDelayTimeoutRef.current = window.setTimeout(() => {
       setDamageVignetteMode(mode);
       setDamageVignetteActive(true);
-      document.dispatchEvent(new CustomEvent('exploreScene:cameraShake', {
+      document.dispatchEvent(new CustomEvent('battle:cameraShake', {
         detail: {
           durationMs: 420,
           frequency: 11,
@@ -547,41 +542,33 @@ function BattlePage() {
     setFocusedPortraitId(enemy.id);
   }, [enemy, focusedPortraitId]);
 
-  const allInteractionPoints = useMemo<InteractionPoint[]>(() => {
-    const points: InteractionPoint[] = [];
+  const portraits = useMemo<BattlePortrait[]>(() => {
+    const entries: BattlePortrait[] = [];
 
     if (enemy) {
-      points.push({
-        disableKeyboardInteract: true,
+      entries.push({
         id: enemy.id,
+        side: 'enemy',
         position: [0, 0, -9.8],
-        triggerDistance: 50,
-        displayType: 'portrait',
         imageScale: 1.3,
         imageUrl: enemyPortraitUrl,
         hitEffect: combatantHitEffects[enemy.id],
-        label: enemy.name,
         status: buildPortraitStatus(enemy, 0, battleStatusLabels, enemyPortraitUrl),
         statusDisplayMode: focusedPortraitId === enemy.id ? 'full' : 'compact',
-        statusDistanceGroup: 'enemy',
       });
     }
 
     displayAllies.forEach((member, index) => {
-      points.push({
-        disableKeyboardInteract: true,
+      entries.push({
         id: member.id,
+        side: 'ally',
         position: buildLinePosition(index, displayAllies.length, -2.8, allyPortraitSpacing),
-        triggerDistance: 50,
-        displayType: 'portrait',
         imageScale: 1.3,
         imageUrl: member.id === focusedAllyPortraitId ? member.frontPortrait : member.backPortrait,
-        label: member.name,
-        statusDistanceGroup: 'ally',
       });
     });
 
-    return points;
+    return entries;
   }, [allyPortraitSpacing, battleStatusLabels, combatantHitEffects, displayAllies, enemy, enemyPortraitUrl, focusedAllyPortraitId, focusedPortraitId]);
 
   const portraitTargetsById = useMemo(() => new Map<string, BattlePortraitTarget>([
@@ -644,11 +631,6 @@ function BattlePage() {
       text: session.enemyDialogueLine,
     });
   }, [enemy, session?.enemyDialogueLine, session?.enemyDialogueVersion, setDialogueMessage]);
-
-  const setAllyPortraitCameraLock = useCallback((locked: boolean) => {
-    setMovementLocked(locked);
-    setPitchInputLocked(locked);
-  }, []);
 
   const markEnemyResponsePending = useCallback(() => {
     pendingEnemyResponseRef.current = true;
@@ -772,32 +754,29 @@ function BattlePage() {
     });
   }, [allyConversation.sendMessage, allyConversation.streaming, battleInput, focusedAllyPortraitId, setDialogueMessage]);
 
-  const startEnemyPortraitFocus = useCallback((point: InteractionPoint) => {
-    const requestId = `battle-focus-${point.id}-${Date.now()}`;
+  const startEnemyPortraitFocus = useCallback((portrait: BattlePortrait) => {
+    const requestId = `battle-focus-${portrait.id}-${Date.now()}`;
     focusRequestIdRef.current = requestId;
-    pendingEnemyFocusPointRef.current = null;
-    document.dispatchEvent(new CustomEvent('exploreScene:cameraFocus', {
+    pendingEnemyFocusRef.current = null;
+    document.dispatchEvent(new CustomEvent('battle:cameraFocus', {
       detail: {
-        position: buildEnemyPortraitFocusCameraPosition(point.position),
+        position: buildEnemyPortraitFocusCameraPosition(portrait.position),
         durationMs: BATTLE_CAMERA_ENEMY_FOCUS_MS,
-        easing: 'easeInOutCubic',
         requestId,
       },
     }));
   }, []);
 
-  const focusPortrait = useCallback((point: InteractionPoint, target: BattlePortraitTarget) => {
-    if (point.displayType !== 'portrait') return;
+  const focusPortrait = useCallback((portrait: BattlePortrait, target: BattlePortraitTarget) => {
     setCloseButtonReadyMessageId(null);
-    setFocusedPortraitId(point.id);
+    setFocusedPortraitId(portrait.id);
     if (target.isEnemy) {
-      setAllyPortraitCameraLock(false);
       setFocusedAllyPortraitId(null);
       if (focusedAllyPortraitId) {
-        pendingEnemyFocusPointRef.current = point;
+        pendingEnemyFocusRef.current = portrait;
         const requestId = `battle-reset-enemy-focus-${Date.now()}`;
         focusRequestIdRef.current = requestId;
-        document.dispatchEvent(new CustomEvent('exploreScene:cameraReset', {
+        document.dispatchEvent(new CustomEvent('battle:cameraReset', {
           detail: {
             durationMs: BATTLE_CAMERA_RESET_MS,
             requestId,
@@ -805,29 +784,28 @@ function BattlePage() {
         }));
         return;
       }
-      startEnemyPortraitFocus(point);
+      startEnemyPortraitFocus(portrait);
       return;
     }
-    pendingEnemyFocusPointRef.current = null;
-    const requestId = `battle-focus-${point.id}-${Date.now()}`;
+    pendingEnemyFocusRef.current = null;
+    const requestId = `battle-focus-${portrait.id}-${Date.now()}`;
     focusRequestIdRef.current = requestId;
-    setFocusedAllyPortraitId(point.id);
-    setAllyPortraitCameraLock(true);
-    document.dispatchEvent(new CustomEvent('exploreScene:cameraRotateYaw', {
+    setFocusedAllyPortraitId(portrait.id);
+    document.dispatchEvent(new CustomEvent('battle:cameraRotateYaw', {
       detail: {
-        targetYaw: buildAllyPortraitFocusYaw(point.position),
+        targetYaw: buildAllyPortraitFocusYaw(portrait.position),
         durationMs: BATTLE_CAMERA_ALLY_LOOK_MS,
         requestId,
       },
     }));
-  }, [focusedAllyPortraitId, setAllyPortraitCameraLock, startEnemyPortraitFocus]);
+  }, [focusedAllyPortraitId, startEnemyPortraitFocus]);
 
   const resetPortraitFocus = useCallback(() => {
-    pendingEnemyFocusPointRef.current = null;
+    pendingEnemyFocusRef.current = null;
     const requestId = `battle-reset-${Date.now()}`;
     focusRequestIdRef.current = requestId;
     setCloseButtonReadyMessageId(null);
-    document.dispatchEvent(new CustomEvent('exploreScene:cameraReset', {
+    document.dispatchEvent(new CustomEvent('battle:cameraReset', {
       detail: {
         durationMs: BATTLE_CAMERA_RESET_MS,
         requestId,
@@ -838,8 +816,8 @@ function BattlePage() {
   useEffect(() => {
     const onFocusComplete = (event: CustomEvent<{ mode: 'focus' | 'reset'; requestId?: string }>) => {
       if (!focusRequestIdRef.current || event.detail.requestId !== focusRequestIdRef.current) return;
-      if (event.detail.mode === 'reset' && pendingEnemyFocusPointRef.current) {
-        startEnemyPortraitFocus(pendingEnemyFocusPointRef.current);
+      if (event.detail.mode === 'reset' && pendingEnemyFocusRef.current) {
+        startEnemyPortraitFocus(pendingEnemyFocusRef.current);
         return;
       }
       if (event.detail.mode === 'focus') {
@@ -849,17 +827,12 @@ function BattlePage() {
         }
         return;
       }
-      setAllyPortraitCameraLock(false);
       setFocusedAllyPortraitId(null);
       setFocusedPortraitId(null);
     };
-    document.addEventListener('exploreScene:cameraFocusComplete', onFocusComplete as EventListener);
-    return () => document.removeEventListener('exploreScene:cameraFocusComplete', onFocusComplete as EventListener);
-  }, [setAllyPortraitCameraLock, startEnemyPortraitFocus]);
-
-  useEffect(() => {
-    return () => setAllyPortraitCameraLock(false);
-  }, [setAllyPortraitCameraLock]);
+    document.addEventListener('battle:cameraFocusComplete', onFocusComplete as EventListener);
+    return () => document.removeEventListener('battle:cameraFocusComplete', onFocusComplete as EventListener);
+  }, [startEnemyPortraitFocus]);
 
   useEffect(() => {
     return () => {
@@ -888,13 +861,13 @@ function BattlePage() {
     session?.partyDamageFlashVersion,
   ]);
 
-  const onPointInteract = (pointId: string, point: InteractionPoint) => {
-    const target = portraitTargetsById.get(pointId);
+  const onPortraitSelect = (portrait: BattlePortrait) => {
+    const target = portraitTargetsById.get(portrait.id);
     if (!target) return;
-    focusPortrait(point, target);
-    if (target.isEnemy && canTargetCombatant(pointId)) {
+    focusPortrait(portrait, target);
+    if (target.isEnemy && canTargetCombatant(portrait.id)) {
       markEnemyResponsePending();
-      selectTarget(pointId);
+      selectTarget(portrait.id);
     }
   };
 
@@ -1032,12 +1005,12 @@ function BattlePage() {
     <div data-testid="battle-page" style={{ height: '100%', overflow: 'hidden', position: 'relative', touchAction: 'none', width: '100%' }} className="text-white">
       <div className="absolute inset-0 bg-[url('/background.jpg')] bg-cover bg-center">
         <Canvas camera={{ fov: BATTLE_CAMERA_FOV, position: BATTLE_CAMERA_START_POSITION }} gl={{ alpha: true }}>
-          <Physics gravity={[0, -9.81, 0]}>
-            <WallColliders config={{ defaultHeight: 3, floorY: -2, walls: [] }} groundY={-0.63} />
-            <PlayerController cameraHeight={BATTLE_CAMERA_HEIGHT} disableMovement startPosition={BATTLE_CAMERA_START_POSITION} />
-          </Physics>
-          <CameraController initialPitch={BATTLE_CAMERA_INITIAL_PITCH} locked resetToken="battle" />
-          <InteractionPointDisplay points={allInteractionPoints} groundY={-0.63} onInteract={onPointInteract} />
+          <BattleCamera
+            height={BATTLE_CAMERA_HEIGHT}
+            initialPitch={BATTLE_CAMERA_INITIAL_PITCH}
+            startPosition={BATTLE_CAMERA_START_POSITION}
+          />
+          <BattlePortraits groundY={-0.63} onSelect={onPortraitSelect} portraits={portraits} />
         </Canvas>
       </div>
       <span className="sr-only" data-testid="battle-enemy">{enemy.name}</span>

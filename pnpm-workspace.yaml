@@ -11,16 +11,12 @@ ignoreScripts: true
 savePrefix: ''
 
 # These packages import others without declaring them, and would get whichever version pnpm hoists for the whole workspace.
-# Each needs the version its own app uses. Two copies of three leave every splat scene black.
+# Each needs the version its own app uses.
 packageExtensions:
-  '@sparkjsdev/spark@0.1.10':
-    peerDependencies:
-      three: '*'
   '@react-three/drei': &react-types
     peerDependencies:
       '@types/react': '*'
   '@react-three/fiber': *react-types
-  '@react-three/rapier': *react-types
   '@sentry/react': *react-types
   '@tanstack/react-router': *react-types
   '@use-gesture/react': *react-types

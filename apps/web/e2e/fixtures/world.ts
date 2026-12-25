@@ -1,17 +1,5 @@
 import type { WorldMetadata } from '@/types/world-metadata';
 
-const emptyScene = {
-  splatUrl: '/r2/gs/town_in_the_folds_of_time_500k.spz',
-  spawnPosition: { x: 0, y: -0.88, z: 1.2 },
-  spawnRotation: 0,
-  spawnPitch: 0,
-  cameraHeight: 0.88,
-  groundY: 0,
-  floorY: -0.88,
-  walls: [],
-  interactionPoints: [],
-};
-
 export const e2eWorld = {
   defaultAreaId: 'town',
   characterAffection: { lynn: { level: 6, progress: 0 }, lyra: { level: 6, progress: 0 } },
@@ -36,7 +24,6 @@ export const e2eWorld = {
       icon: '🏘️',
       dangerLevel: 0,
       levelRange: '1',
-      scene: 'town',
       connectedAreas: ['forest'],
       unlocked: true,
       realmId: 'training-realm',
@@ -51,7 +38,6 @@ export const e2eWorld = {
       icon: '🌲',
       dangerLevel: 1,
       levelRange: '1-2',
-      scene: 'forest',
       connectedAreas: ['town'],
       unlocked: true,
       realmId: 'training-realm',
@@ -67,7 +53,6 @@ export const e2eWorld = {
       icon: '🗺️',
       dangerLevel: 0,
       levelRange: '1',
-      scene: 'town',
       connectedAreas: ['training-grove'],
       unlocked: true,
       realmId: 'training-realm',
@@ -82,7 +67,6 @@ export const e2eWorld = {
       icon: '⚔️',
       dangerLevel: 1,
       levelRange: '1-2',
-      scene: 'forest',
       connectedAreas: ['slit-of-light-forest'],
       unlocked: true,
       realmId: 'training-realm',
@@ -173,30 +157,6 @@ export const e2eWorld = {
     },
   ],
   quests: [],
-  scenes: {
-    town: {
-      id: 'town',
-      name: 'Training Town',
-      description: 'A compact town scene for panel E2E tests.',
-      ...emptyScene,
-      interactionPoints: [
-        {
-          id: 'town-shop',
-          name: 'Supply Shop',
-          position: { x: 1, y: 0, z: 1 },
-          radius: 2,
-          svgIcon: 'map',
-          action: { type: 'panel', panel: 'shop' },
-        },
-      ],
-    },
-    forest: {
-      id: 'forest',
-      name: 'Practice Forest',
-      description: 'A deterministic adventure area.',
-      ...emptyScene,
-    },
-  },
   enemies: [
     {
       id: 'training-wolf',

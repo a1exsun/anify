@@ -199,11 +199,6 @@ export const en = {
       languageResetTitle: 'Switch Language',
       languageResetHint: 'Changing language will force a world reset and delete your current world progress.',
       languageResetConfirm: 'Switching to {{language}} will immediately reset the world and delete your current world progress. Continue?',
-      groupGraphics: 'Graphics',
-      showFps: 'Show FPS',
-      showFpsDesc: 'Show frame rate in the bottom-right corner of Gaussian exploration and battle scenes only',
-      homeSceneParallax: 'Home Scene Parallax',
-      homeSceneParallaxDesc: 'Let the home Gaussian scene respond to pointer or device movement. Turn it off to keep the scene still and reduce device load.',
     },
     audio: {
       groupVolume: 'Volume Settings',
@@ -544,12 +539,6 @@ export const en = {
     mp: 'MP',
     sp: 'SP',
   },
-  scene: {
-    error: {
-      title: 'Scene failed to load',
-      retry: 'Reload scene',
-    },
-  },
   home: {
     unselectedCharacter: 'No character selected',
     characterImageAlt: 'Character Stand-in',
@@ -557,7 +546,6 @@ export const en = {
     menu: {
       contacts: 'Contacts',
       outfit: 'Outfits',
-      scene: 'Scenes',
       dialogue: 'Dialogue',
       voiceCall: 'Voice Call',
       close: 'Close',
@@ -603,16 +591,6 @@ export const en = {
         rare: 'Rare',
         epic: 'Epic',
         legendary: 'Legendary',
-      },
-    },
-    scene: {
-      title: 'Scenes',
-      loading: 'Loading scenes...',
-      empty: 'No scenes available',
-      type: {
-        indoor: 'Indoor',
-        outdoor: 'Outdoor',
-        fantasy: 'Fantasy',
       },
     },
   },
@@ -674,8 +652,6 @@ export const en = {
     totalDuration: 'Total duration',
     firstResponseDelay: 'First response delay',
     streamingDuration: 'Streaming duration',
-    webglContextLost:
-      '[WebGL] Context lost — the GPU/browser reclaimed the context, not a failed OSS response.\nSuggestions: 1. Refresh the page 2. In Network, inspect All/Fetch (.spz is not Img) 3. Close other 3D/game tabs 4. Update your GPU driver',
   },
   battle: {
     loadingScene: 'Loading battle scene...',
@@ -935,14 +911,6 @@ export const en = {
     notReady: 'Engine not ready',
     noWorldLoaded: 'No world loaded',
   },
-  explore: {
-    sceneTargetUnavailable: 'Scene target {{target}} does not match a world area.',
-    interactionTestListTitle: 'Interaction points (local testing)',
-    loadingScene: 'Loading scene...',
-    loadFailedTitle: 'Failed to load scene',
-    selectWorldFirst: 'Please select a world first',
-    sceneEditorTitle: 'Scene Editor',
-  },
   exploreUe: {
     phase: { loading: 'Preparing resources', engine: 'Starting engine', level: 'Loading apartment', ready: 'Preparing display', click: 'Click to start', lifted: 'Checking frame and controls' },
     forward: 'Retry with forward rendering', underMinute: 'Less than a minute remaining (estimated)', minutes: 'About {{minutes}} min remaining', unknownTime: 'Estimate unavailable',
@@ -983,77 +951,6 @@ export const en = {
     confirmBody: 'Your progress in this game will be lost.',
     confirmExit: 'Confirm exit',
     resume: 'Continue playing',
-  },
-  sceneEditor: {
-    title: 'Scene Editor',
-    showDebugWalls: 'Show debug walls',
-    common: {
-      undo: 'Undo',
-      done: 'Done',
-      cancel: 'Cancel',
-      update: 'Update',
-      delete: 'Delete',
-    },
-    boundary: {
-      configure: 'Configure boundary',
-      markedPointsHint: 'Marked {{count}} points | Press B to mark current position',
-      apply: 'Apply boundary',
-    },
-    cameraHeight: {
-      configure: 'Configure camera height',
-      currentHeightHint: 'Current height: {{height}} | Z decrease | X increase',
-    },
-    initialCamera: {
-      configure: 'Configure initial camera',
-      position: 'Initial position: X {{x}} | Y {{y}} | Z {{z}}',
-      rotation: 'Initial rotation: Yaw {{yaw}}° | Pitch {{pitch}}°',
-      captureHint: 'Move and rotate the camera in scene, then click "Capture Current Camera"',
-      capture: 'Capture Current Camera',
-    },
-    groundY: {
-      configure: 'Configure ground height',
-      currentHeightHint: 'Ground Y: {{height}} | C decrease | V increase',
-    },
-    interaction: {
-      configure: 'Configure interaction points',
-      editingHint: 'Editing interaction point | Press M to move the current point to the cursor | Click a point below or press E in 3D to switch',
-      markedPointsHint: 'Marked {{count}} interaction points | Press N to mark | Click below to edit',
-      cancelEditing: 'Cancel editing',
-      form: {
-        namePlaceholder: 'Name',
-        radiusPlaceholder: 'Radius',
-        positionLabel: 'Current position:',
-        positionHint: 'Press M to move this point to the cursor, then click "Update" to save it',
-        positionX: 'X',
-        positionY: 'Y',
-        positionZ: 'Z',
-        moveToCursorTitle: 'Move to cursor position',
-        moveToCursor: 'Locate',
-        displayLabel: 'Display:',
-        iconType: {
-          door: 'Door',
-          map: 'Map',
-          treasure: 'Treasure',
-          adventure: 'Adventure',
-        },
-        actionLabel: 'Action:',
-        actionType: {
-          panel: 'Open panel',
-          sceneSwitch: 'Switch scene',
-        },
-        actionTargetPlaceholder: {
-          sceneSwitchAdventure: 'Adventure scene (selectable)',
-        },
-        panelType: {
-          shop: 'Shop',
-        },
-      },
-    },
-    save: {
-      saving: 'Saving...',
-      saveToFile: 'Save to Studio',
-      savedAndRefreshed: 'Saved to Studio at {{time}}',
-    },
   },
   mail: {
     title: 'Mailbox',
@@ -1315,20 +1212,6 @@ export const en = {
       completed: 'Completed ({{count}})',
       inProgress: 'In progress',
     },
-  },
-  mobileControls: {
-    interact: 'Interact',
-    jump: 'Jump',
-    run: 'Run',
-  },
-  desktopControls: {
-    title: 'Controls',
-    move: 'Move',
-    look: 'Look around',
-    jump: 'Jump',
-    run: 'Run',
-    interact: 'Interact',
-    mouseDrag: 'Mouse drag',
   },
   tokenUsage: {
     loadingUsage: 'Loading usage...',

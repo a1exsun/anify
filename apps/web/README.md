@@ -3,7 +3,7 @@
 > The images in `public/` are not covered by the code license. All rights reserved, see [ASSETS.md](ASSETS.md).
 
 > Default test entrypoint: run `node --run test` inside `apps/web`. It executes the root Web/GUI Node test suite in `tests/*.test.ts`.
-> Release/deploy guardrails live in `node --run ci:guard`: Web tests + app typecheck + build + boundary lint + a check that the build has one copy of three.
+> Release/deploy guardrails live in `node --run ci:guard`: Web tests + app typecheck + build + boundary lint.
 
 > 📝 Anify is an **AI companion app** and an **AI-driven adventure game** prototype built during UNIHACK.
 
@@ -39,7 +39,6 @@ Compared to traditional games, we adopted a highly AI-driven product design appr
 | --- | --- |
 | **🎭 GM AI storytelling** | Delivering a D&D-style TRPG adventure experience |
 | **🧩 Metadata worldbuilding** | Frameworks define world and story skeleton, while quests, plotlines, and dialogue are generated in real time |
-| **📸 AI-generated scenes** | Gaussian Splatting worlds created rapidly; 8 town scenes + multiple adventure scenes built in 48 hours |
 | **⚙️ Structured AI+game loop** | Game logic tracks equipment, items, HP, affinity; AI plays inside this system for context-aware interactions |
 
 ![Anify Screenshot 1](https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/img/img.png)
@@ -54,21 +53,17 @@ Compared to traditional games, we adopted a highly AI-driven product design appr
 
 We pushed over **1,800 commits in 48 hours** to build this prototype at breakneck speed (though many ideas and features remain unimplemented). The following approaches were instrumental:
 
-- **[World Lab's Marble](https://marble.worldlabs.ai/)** — We used it to directly generate Gaussian Splatting scenes.
-- **Code-driven game engine** — Instead of Unity or Unreal, we built a lightweight engine on top of three.js and React Three Fiber. Compared to traditional GUI-based engines, a pure code-driven engine is far better suited for rapid iteration by coding agents.
+- **Battle and exploration scenes** — Battles render in the browser with three.js and React Three Fiber. Exploration runs in an Unreal Engine scene that the web app embeds.
 - **Codex-based development workflow** — We use Codex to keep implementation, testing, and review in one verifiable engineering loop.
 - **Codex SDK as the server-side AI core** — codex-shell runs role and GM plugins, while the browser consumes a stable authenticated SSE protocol.
 
 ## Challenges We Ran Into
 
-- We initially attempted to build game scenes with **Unity**, but the resulting assets were too large for web delivery, so we pivoted to Gaussian Splatting scenes.
 - For **user state management**, we converged on one authoritative Engine save shared by Codex plugins and the Web visual client.
 - The project underwent **multiple architecture pivots**, which introduced coordination and development challenges along the way.
 
 ## Accomplishments We're Proud Of
 
-- A **lightweight web 3D game engine** that seamlessly combines Gaussian Splatting scene rendering with R3F physics, supporting collision bodies, interaction points, particle effects, movement, jumping, and FOV control
-- An intuitive **Gaussian scene editor** with visual configuration for characters, scene transitions, ground-level Y-axis, and scale
 - A compelling **gamified loop** combining GM-driven adventures, turn-based combat, and town exploration
 - A **production-grade AI core** built on the Codex SDK, codex-shell, and Engine MCP, featuring remote memory, tool calling, structured output, and streaming
 - **Structured AI context engineering** driven by characters, maps, plotlines, quests, and numerical data — enabling both NPCs and the GM to communicate with players in a deeply immersive way

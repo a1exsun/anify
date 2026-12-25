@@ -372,7 +372,7 @@ export const LiquidGlass = forwardRef<HTMLDivElement, LiquidGlassProps>(
           borderRadius: resolvedBorderRadius,
           // IMPORTANT: backdrop-filter must be on the container itself, not on a child element.
           // When backdrop-filter is on an absolutely-positioned child span, Chrome fails to
-          // blur WebGL canvas content (e.g., Gaussian Splatting background). Safari works either way.
+          // blur WebGL canvas content (e.g., the battle scene). Safari works either way.
           // Keeping it on the container (like Dock component) ensures cross-browser compatibility.
           backgroundColor: resolvedBackgroundColor,
           ...(blurAmount > 0 && {

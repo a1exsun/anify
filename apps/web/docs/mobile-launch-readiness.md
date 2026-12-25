@@ -20,7 +20,7 @@ Run on iPhone Safari and Android Chrome:
 9. Encounter starts battle, battle action grid is visible, Attack returns to adventure after win.
 10. Backgrounding and returning to the browser does not leave controls stuck in pressed state.
 11. Rotating the device does not create horizontal scroll or hidden primary actions.
-12. Slow network scene loading shows preview or recoverable error UI.
+12. Slow network scene loading shows progress or recoverable error UI.
 
 ## Release Gate
 

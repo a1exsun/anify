@@ -8,7 +8,6 @@ import { useMapStore } from '@/stores/mapStore';
 import { usePanelStore } from '@/stores/panelStore';
 import { resolveAssetUrl } from '@/lib/resolveAssetUrl';
 import { useAppI18n } from '@/i18n/useAppI18n';
-import { setInputDisabled } from '../GaussSplattingScene/inputState';
 
 import { LiquidGlass } from '../ui/liquid-glass';
 import { RegionMapView } from '../map/RegionMapView';
@@ -60,13 +59,6 @@ export function MapPanel() {
   const handleSelectRealm = useCallback((realmId: string) => {
     selectRealm(realmId);
   }, [selectRealm]);
-
-  // Disable player input when map is open
-  useEffect(() => {
-    if (!isMapOpen) return;
-    setInputDisabled(true);
-    return () => setInputDisabled(false);
-  }, [isMapOpen]);
 
   if (!isMapOpen) {
     return null;

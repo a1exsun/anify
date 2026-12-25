@@ -92,7 +92,7 @@ function LightweightPublicLayout() {
 
 const SCENE_BACKGROUND_PATHS = ["/", "/me", "/memories", "/cg", "/settings"] as const;
 const WORLD_DATA_PATHS = ["/", "/intro", "/me", "/memories", "/cg", "/battle", "/adventure"] as const;
-const LIGHTWEIGHT_PUBLIC_PATHS = ["/authorize", "/scene-editor"] as const;
+const LIGHTWEIGHT_PUBLIC_PATHS = ["/authorize"] as const;
 const PUBLIC_PATHS = ["/authorize", "/login", "/register"] as const;
 const ONBOARDING_OPTIONAL_PATHS = ["/admin"] as const;
 const THEME_MEDIA_QUERY = "(prefers-color-scheme: dark)";

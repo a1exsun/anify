@@ -49,14 +49,8 @@
 #### 默认世界自动加载【真实】
 登录后访问需要世界数据的页面时自动加载默认世界 `anthromyth`。
 
-#### 场景背景资源预加载【真实】
-已登录且命中 `showBackground` 路径时，根容器会为 `/`、`/me`、`/memories`、`/cg`、`/settings` 这类背景页以及公开认证页触发 `loadScenes()`；仅在 `sceneStore` 当前未加载、且对应 `world:language` request key 未命中过失败缓存时执行。`/explore`、`/battle`、`/adventure` 不由这条 preload effect 直接准备 3D 场景数据。
-
 #### 全局加载遮罩【真实】
-在非公开页认证状态未明确时显示全屏 loading 遮罩；对 `/`、`/me`、`/memories`、`/cg`、`/settings` 这些场景背景页，会继续等待背景 `sceneLoadPhase !== 'loading'` 后再渲染主要内容。公开页、`/explore`、`/battle`、`/adventure` 不通过该遮罩等待世界或 3D 场景数据。
-
-#### 3D 场景挂载【真实】
-当 `exploreSceneStore.sceneData` 存在时，根容器会惰性挂载 `LazyGaussSplattingScene`，并通过 `onPreviewLoaded` / `onFullLoaded` 把 `exploreLoadPhase` 推进到 `preview` / `ready`；`/explore` 与 `/battle` 作为 explore-like 路由复用该挂载容器，控制 UI 只在非 `staticCamera` 且场景进入 `preview/ready` 后显示。
+在非公开页认证状态未明确时显示全屏 loading 遮罩；各页面不通过该遮罩等待世界或 3D 场景数据。
 
 #### AppDock 显隐规则【条件】
 `AppDock` 只在 `SCENE_BACKGROUND_PATHS` 对应的主页面 `/`、`/me`、`/memories`、`/cg`、`/settings` 中显示；公开认证页虽然也会显示背景，但不挂载 `AppDock`。首页 `/` 进入文本或语音聊天模式后，根容器会隐藏 `AppDock`，改由 `ChatInput` 接管底部区域。
@@ -92,7 +86,7 @@
 针对 iPhone Safari 特殊地址栏与键盘弹出场景，自动设置 CSS 变量、滚动锁和恢复逻辑。
 
 #### 共享地图面板打开与关闭【真实】
-`MapPanel` 通过全局 `panelStore` 的 `map` activePanel 决定挂载；打开时默认回到 Realm root，`noviceBranch` 时直接进入 Novice Branch，关闭时联动 `closeMap()` + `closePanel()`，并且仅在地图打开期间锁定场景输入。
+`MapPanel` 通过全局 `panelStore` 的 `map` activePanel 决定挂载；打开时默认回到 Realm root，`noviceBranch` 时直接进入 Novice Branch，关闭时联动 `closeMap()` + `closePanel()`。
 
 #### 地图面板视野模式与传送模式【真实】
 地图分 `visionMode` 与 `travelMode`；仅传送模式下点击地点会执行跳转或传送，视野模式只展示地图信息不执行传送。
@@ -249,7 +243,7 @@
 首页主立绘优先使用当前选中角色已装备服装立绘，其次使用角色默认立绘。
 
 #### 功能菜单按聊天模式变化【真实】
-普通模式显示联系人/换装/场景/文本对话/语音通话；语音模式和文本模式会把最后一个按钮切成关闭。
+普通模式显示联系人/换装/文本对话/语音通话；语音模式和文本模式会把最后一个按钮切成关闭。
 
 #### 文本聊天记录面板【真实】
 文本模式下显示可展开/收起的聊天记录面板，滚动到底并支持历史加载提示。
@@ -259,9 +253,6 @@
 
 #### 服装弹层【真实】
 打开服装弹层后可查看当前角色可用服装、锁定服装、默认服装，并切换已装备服装。
-
-#### 场景弹层【真实】
-打开场景弹层后可查看全部可用场景、锁定场景、当前场景，并切换激活场景。
 
 #### 文本消息发送【真实】
 首页底部输入框支持按回车或发送按钮提交文本消息；成功后清空输入框。
@@ -364,62 +355,11 @@
 #### 当前区域解析【真实】
 优先读取 `save.currentAreaId`，否则回退到世界默认区域。
 
-#### 缺失场景自动恢复【真实】
-如果当前区域没有配置场景且不是默认区域，会尝试把玩家区域重置到默认区域。
-
 #### 访问区域打点【真实】
 进入区域后如果该区域尚未访问，会发送 `state.visit-area {areaId}`。
 
 #### 当前地点同步到地图【真实】
 进入区域时把当前 `areaId` 同步到 `mapStore`，离开时清空。
-
-#### 场景渐进加载【真实】
-页面会把 full splat、preview splat、墙体、交互点、相机参数统一写入 `exploreSceneStore`，由根容器渲染。
-
-#### 交互点点击总入口【真实】
-页面统一监听 `exploreScene:pointInteract` 事件，根据交互点动作类型分发处理。
-
-#### 传送点行为【真实】
-点击 `teleport` 类型交互点时打开地图，并以 `travelEnabled + noviceBranch` 模式进入传送地图。
-
-#### 对话点行为【真实】
-点击 `dialogue` 类型交互点时，根据是否有对话树、是否为 portrait 点，打开立绘 Galgame 对话框或普通 InteractionDialog。
-
-#### 对话过的角色打标【真实】
-点击角色对话点后会发送 `state.set-flag talked:{characterId} true`。
-
-#### 场景切换点行为【真实】
-点击 `scene-switch` 类型交互点时，会解析目标区域；目标为冒险区则跳 `/adventure`，否则发送 `state.set-area` 并返回探索场景。
-
-#### 功能面板点行为【真实】
-点击 `panel` 类型交互点时，根据配置打开 `shop` 面板。
-
-#### 加载失败兜底页【真实】
-等待存档世界切换、缺失场景恢复或场景加载失败时，展示全屏兜底状态；非自动恢复场景下支持返回上一页。
-
-#### 场景编辑器入口【条件】
-场景 ready 后右上角出现 `W` 按钮，可打开场景编辑器。
-
-#### 场景编辑器边界编辑【条件】
-支持进入 `boundary` 模式，逐点标记边界、撤销最后一点、闭合边界、应用边界或取消。
-
-#### 场景编辑器初始相机编辑【条件】
-支持进入 `initialCamera` 模式，捕获当前相机位置、Yaw、Pitch 并应用。
-
-#### 场景编辑器相机高度编辑【条件】
-支持进入 `cameraHeight` 模式，调整并应用相机高度。
-
-#### 场景编辑器地面高度编辑【条件】
-支持进入 `groundY` 模式，调整并应用地面高度。
-
-#### 场景编辑器交互点编辑【条件】
-支持进入 `interactionPoints` 模式，新建/选中/编辑/删除交互点，编辑名称、半径、展示类型、图标、图片、动作类型、目标区域、目标面板等。
-
-#### 场景编辑器键盘快捷操作【条件】
-不同编辑模式下启用不同键盘快捷键，例如边界闭合、相机/地面调节、交互点编辑等。
-
-#### 场景编辑器保存到文件【条件】
-支持把当前草稿墙体、初始相机、地面高度、交互点等保存到本地场景配置文件并触发刷新。
 
 #### Explore 顶部 GameDock【真实】
 顶部 Dock 支持打开角色面板、背包面板、任务面板、地图面板，以及通过中键返回首页。
@@ -520,7 +460,7 @@ GM 标签在冒险加载中、战斗切换中不可输入；单 NPC 私聊在流
 `normal` 模式使用真实引擎战斗会话；`debug` 模式使用 mock battle session。
 
 #### 战斗场景挂载【真实】
-页面把固定战斗 splat 与 portrait interaction points 写入 `exploreSceneStore`，由根容器渲染静态战场。
+页面在固定背景图上用 `BattleCamera` 与 `BattlePortraits` 渲染可点击的敌方与盟友立绘。
 
 #### 进入战斗加载态【真实】
 世界加载中、会话未准备好、但已知应有 battleState 时，会显示战斗 loading UI。

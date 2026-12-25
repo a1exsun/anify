@@ -679,15 +679,6 @@ function SettingsPage() {
                 variant="buttons"
               />
             </SettingsGroup>
-
-            <SettingsGroup title={t('settings.display.groupGraphics')} icon="📺">
-              <SettingsToggle
-                label={t('settings.display.showFps')}
-                description={t('settings.display.showFpsDesc')}
-                value={display.showFPS}
-                onChange={(value) => updateDisplay({ showFPS: value })}
-              />
-            </SettingsGroup>
           </div>
         );
 

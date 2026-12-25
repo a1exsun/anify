@@ -170,29 +170,17 @@ const PortraitImpactMaterial = shaderMaterial(
 
 extend({ GlowPointMaterial, GlowRingMaterial, PortraitImpactMaterial });
 
-import type {
-  InteractionPoint,
-  InteractionPointDisplayType,
-  InteractionPointStatusDisplayMode,
-  InteractionPointSvgIcon,
-  WallConfig,
-} from "./types";
-import { InteractionPointGroundGuide } from "./InteractionPointGroundGuide";
-import { isInteractionPointOccluded } from "./interactionVisibility";
+import type { BattlePortrait } from "./types";
 
-interface SinglePointProps {
-  allyReferencePoints: InteractionPoint[];
+/** 立绘偏离视线超过该角度（度）时变暗 */
+const MAX_FACING_ANGLE = 45;
+
+interface SinglePortraitProps {
+  allyPortraits: BattlePortrait[];
   /** 地面Y坐标，用于光圈位置 */
-  groundY?: number;
-  /** 交互触发的最大角度（度） */
-  maxAngle: number;
-  /** 交互回调 — stable reference: (pointId, point) => void */
-  onInteract?: (pointId: string, point: InteractionPoint) => void;
-  point: InteractionPoint;
-  /** 交互触发的最大距离 */
-  triggerDistance: number;
-  /** 可选的墙配置，用于遮挡判定 */
-  wallConfig?: WallConfig;
+  groundY: number;
+  onSelect: (portrait: BattlePortrait) => void;
+  portrait: BattlePortrait;
 }
 
 const SHOW_PORTRAIT_HIT_AREA_DEBUG = false;
@@ -206,47 +194,35 @@ function hasImageUrl(imageUrl?: string): imageUrl is string {
   return typeof imageUrl === "string" && imageUrl.trim().length > 0;
 }
 
-/**
- * 带图片的交互点组件（Billboard 始终面向相机）
- */
-function ImageInteractionPoint({
-  allyReferencePoints,
-  groundY,
-  maxAngle,
-  onInteract,
-  point,
-  triggerDistance,
-  wallConfig,
-}: SinglePointProps) {
+/** 立绘（仅绕 Y 轴旋转，始终面向相机） */
+function ImagePortrait({ allyPortraits, groundY, onSelect, portrait }: SinglePortraitProps) {
   const { t } = useAppI18n();
   const groupRef = useRef<THREE.Group>(null);
   const ringMaterialRef = useRef<THREE.ShaderMaterial>(null);
   const { camera } = useThree();
-  const [canInteract, setCanInteract] = useState(false);
-  const [isOccluded, setIsOccluded] = useState(false);
-  const wasInteractableRef = useRef(false);
-  const wasOccludedRef = useRef(false);
+  const [isFacing, setIsFacing] = useState(false);
+  const wasFacingRef = useRef(false);
 
   // 加载图片纹理
-  const texture = useTexture(point.imageUrl!);
+  const texture = useTexture(portrait.imageUrl!);
 
   // 计算图片尺寸（保持纵横比，基础高度1米，可选缩放）
   const dimensions = useMemo(() => {
-    const scale = point.imageScale ?? 1;
+    const scale = portrait.imageScale;
     const baseHeight = 1 * scale;
     const img = texture.image as { width?: number; height?: number } | undefined;
     const aspectRatio = img?.width && img?.height ? img.width / img.height : 1;
     // 光圈的平面尺寸（需要足够大以容纳发光效果）
     const ringSize = 0.5 * scale;
     return { height: baseHeight, ringSize, width: baseHeight * aspectRatio };
-  }, [texture, point.imageScale]);
+  }, [texture, portrait.imageScale]);
   const portraitHitArea = useMemo(() => ({
     height: dimensions.height * 0.45,
     width: dimensions.width * 0.42,
     yOffset: dimensions.height * 0.02,
   }), [dimensions.height, dimensions.width]);
-  const status = point.status;
-  const statusDisplayMode: InteractionPointStatusDisplayMode = point.statusDisplayMode ?? "full";
+  const status = portrait.status;
+  const statusDisplayMode: BattlePortrait["statusDisplayMode"] = portrait.statusDisplayMode ?? "full";
   const hpPercent = status ? getBarPercent(status.hp.current, status.hp.max) : 0;
   const mpPercent = status ? getBarPercent(status.mp.current, status.mp.max) : 0;
   const stateBadgeLabel = status?.stateIcon ?? "•";
@@ -254,7 +230,7 @@ function ImageInteractionPoint({
   const baseStatusPanelYOffset = 0.8;
   const statusDistanceCompensation = 0.04;
   const statusHtmlRef = useRef<THREE.Group>(null);
-  const isAllyPortrait = point.statusDistanceGroup === "ally";
+  const isAllyPortrait = portrait.side === "ally";
   const avatarAccentColor = isAllyPortrait ? "rgba(110, 231, 183, 0.56)" : "rgba(252, 165, 165, 0.56)";
   const avatarBackground = isAllyPortrait ? "rgba(110, 231, 183, 0.18)" : "rgba(252, 165, 165, 0.18)";
   const portraitMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
@@ -268,10 +244,9 @@ function ImageInteractionPoint({
     seed: Math.random() * Math.PI * 2,
     startedAtMs: 0,
   });
-  const lastHitVersionRef = useRef(point.hitEffect?.version ?? 0);
+  const lastHitVersionRef = useRef(portrait.hitEffect?.version ?? 0);
   const activePortraitColor = useMemo(() => new THREE.Color("#ffffff"), []);
   const inactivePortraitColor = useMemo(() => new THREE.Color("#888888"), []);
-  const disabledPortraitColor = useMemo(() => new THREE.Color("#3f3f46"), []);
   const portraitFlashColor = useMemo(
     () => new THREE.Color(isAllyPortrait ? "#dcfce7" : "#ffe4e6"),
     [isAllyPortrait],
@@ -295,8 +270,6 @@ function ImageInteractionPoint({
   const toPoint = useRef(new THREE.Vector3());
   const allyToCamera = useRef(new THREE.Vector3());
   const cameraDir = useRef(new THREE.Vector3());
-  const triggerDistanceSq = triggerDistance * triggerDistance;
-  const isDisabled = point.disabled === true;
 
   useFrame((state) => {
     if (!groupRef.current) return;
@@ -306,58 +279,34 @@ function ImageInteractionPoint({
       ringMaterialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
     }
 
-    const nowOccluded = isInteractionPointOccluded(camera.position, point.position, wallConfig);
-
-    if (nowOccluded !== wasOccludedRef.current) {
-      wasOccludedRef.current = nowOccluded;
-      setIsOccluded(nowOccluded);
-    }
-
-    if (nowOccluded) {
-      if (wasInteractableRef.current) {
-        wasInteractableRef.current = false;
-        setCanInteract(false);
-      }
-      return;
-    }
-
     // 计算从相机到光点的向量
     toPoint.current.set(
-      point.position[0] - camera.position.x,
-      point.position[1] - camera.position.y,
-      point.position[2] - camera.position.z,
+      portrait.position[0] - camera.position.x,
+      portrait.position[1] - camera.position.y,
+      portrait.position[2] - camera.position.z,
     );
 
-    // Early exit: skip angle calc if too far (lengthSq avoids sqrt)
-    const distanceSq = toPoint.current.lengthSq();
-    let nowInteractable = false;
+    const dist = toPoint.current.length();
+    camera.getWorldDirection(cameraDir.current);
+    const angle = cameraDir.current.angleTo(toPoint.current.normalize());
+    const nowFacing = THREE.MathUtils.radToDeg(angle) < MAX_FACING_ANGLE;
 
-    if (!isDisabled && distanceSq < triggerDistanceSq) {
-      // 获取相机朝向
-      camera.getWorldDirection(cameraDir.current);
-      // 计算角度（弧度转度）
-      const angle = cameraDir.current.angleTo(toPoint.current.normalize());
-      const angleInDegrees = THREE.MathUtils.radToDeg(angle);
-      nowInteractable = angleInDegrees < maxAngle;
-    }
-
-    if (nowInteractable !== wasInteractableRef.current) {
-      wasInteractableRef.current = nowInteractable;
-      setCanInteract(nowInteractable);
+    if (nowFacing !== wasFacingRef.current) {
+      wasFacingRef.current = nowFacing;
+      setIsFacing(nowFacing);
     }
 
     if (statusHtmlRef.current) {
       let extraOffset = 0;
 
-      if (!isAllyPortrait && allyReferencePoints.length > 0) {
-        const dist = Math.sqrt(distanceSq);
+      if (!isAllyPortrait && allyPortraits.length > 0) {
         let nearestAllyDistance = Number.POSITIVE_INFINITY;
 
-        for (const allyPoint of allyReferencePoints) {
+        for (const ally of allyPortraits) {
           allyToCamera.current.set(
-            allyPoint.position[0] - camera.position.x,
-            allyPoint.position[1] - camera.position.y,
-            allyPoint.position[2] - camera.position.z,
+            ally.position[0] - camera.position.x,
+            ally.position[1] - camera.position.y,
+            ally.position[2] - camera.position.z,
           );
           nearestAllyDistance = Math.min(nearestAllyDistance, allyToCamera.current.length());
         }
@@ -369,23 +318,11 @@ function ImageInteractionPoint({
     }
   });
 
-  // E 键交互
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isDisabled && !point.disableKeyboardInteract && e.code === "KeyE" && canInteract) {
-        onInteract?.(point.id, point);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canInteract, isDisabled, onInteract, point]);
-
   // 立绘 mesh 的 ref，用于柱面 Billboard（仅绕 Y 轴旋转）
   const meshRef = useRef<THREE.Mesh>(null);
 
   useEffect(() => {
-    const nextVersion = point.hitEffect?.version ?? 0;
+    const nextVersion = portrait.hitEffect?.version ?? 0;
     if (nextVersion <= lastHitVersionRef.current) {
       return;
     }
@@ -393,17 +330,17 @@ function ImageInteractionPoint({
     impactStateRef.current = {
       active: true,
       durationMs: 420,
-      intensity: THREE.MathUtils.clamp(point.hitEffect?.intensity ?? 1, 0.6, 2.2),
+      intensity: THREE.MathUtils.clamp(portrait.hitEffect?.intensity ?? 1, 0.6, 2.2),
       seed: Math.random() * Math.PI * 2,
       startedAtMs: performance.now(),
     };
-  }, [point.hitEffect?.intensity, point.hitEffect?.version]);
+  }, [portrait.hitEffect?.intensity, portrait.hitEffect?.version]);
 
   useFrame((state) => {
-    if (!meshRef.current || isOccluded) return;
+    if (!meshRef.current) return;
     // 只取 XZ 平面方向，让立绘始终竖直朝向相机
-    const dx = camera.position.x - point.position[0];
-    const dz = camera.position.z - point.position[2];
+    const dx = camera.position.x - portrait.position[0];
+    const dz = camera.position.z - portrait.position[2];
     meshRef.current.rotation.y = Math.atan2(dx, dz);
 
     const baseFloatY = isAllyPortrait
@@ -475,11 +412,7 @@ function ImageInteractionPoint({
     meshRef.current.rotation.z = 0;
 
     if (portraitMaterialRef.current) {
-      const baseColor = isDisabled
-        ? disabledPortraitColor
-        : canInteract
-          ? activePortraitColor
-          : inactivePortraitColor;
+      const baseColor = isFacing ? activePortraitColor : inactivePortraitColor;
       portraitMaterialRef.current.color.copy(baseColor);
       portraitMaterialRef.current.opacity = 1;
       if (impact.active) {
@@ -501,12 +434,11 @@ function ImageInteractionPoint({
 
   const handlePortraitClick = useCallback((event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
-    if (isDisabled) return;
-    onInteract?.(point.id, point);
-  }, [isDisabled, onInteract, point]);
+    onSelect(portrait);
+  }, [onSelect, portrait]);
 
   return (
-    <group ref={groupRef} position={point.position} visible={!isOccluded}>
+    <group ref={groupRef} position={portrait.position}>
       {/* 柱面 Billboard：仅绕 Y 轴旋转朝向相机，立绘保持竖直 */}
       <mesh
         ref={meshRef}
@@ -523,7 +455,7 @@ function ImageInteractionPoint({
           depthTest={false}
           toneMapped={false}
           opacity={1}
-          color={isDisabled ? "#3f3f46" : canInteract ? "#ffffff" : "#888888"}
+          color={isFacing ? "#ffffff" : "#888888"}
         />
         <mesh
           position={[0, 0, 0.012]}
@@ -543,7 +475,7 @@ function ImageInteractionPoint({
         </mesh>
         {impactParticleSeeds.map((seed, index) => (
           <mesh
-            key={`${point.id}-impact-${index}`}
+            key={`${portrait.id}-impact-${index}`}
             position={[0, seed.height * 0.4, 0.02]}
             renderOrder={1001 + index}
             raycast={() => null}
@@ -585,11 +517,11 @@ function ImageInteractionPoint({
           toneMapped={false}
         />
       </mesh>
-      {/* 可交互时在脚下显示荧光光圈 */}
-      {canInteract && (
+      {/* 面向时在脚下显示荧光光圈 */}
+      {isFacing && (
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, groundY !== undefined ? groundY - point.position[1] + 0.01 : -dimensions.height / 2 + 0.01, 0]}
+          position={[0, groundY - portrait.position[1] + 0.01, 0]}
           renderOrder={998}
           raycast={() => null}
         >
@@ -618,7 +550,6 @@ function ImageInteractionPoint({
               padding: "2px 4px",
               color: "#f5f8ff",
               lineHeight: 1.15,
-              opacity: isDisabled ? 0.58 : 1,
             }}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px", gap: "4px" }}>
@@ -720,81 +651,41 @@ function ImageInteractionPoint({
   );
 }
 
-/**
- * 简单光点交互点组件（无图片）- 荧光发光效果
- */
-function SimpleInteractionPoint({
-  maxAngle,
-  onInteract,
-  point,
-  triggerDistance,
-  wallConfig,
-}: SinglePointProps) {
+/** 没有立绘图片时的荧光光点 */
+function GlowPortrait({ portrait }: Pick<SinglePortraitProps, "portrait">) {
   const materialRef = useRef<THREE.ShaderMaterial>(null);
-  const groupRef = useRef<THREE.Group>(null);
   const { camera } = useThree();
-  const [canInteract, setCanInteract] = useState(false);
-  const [isOccluded, setIsOccluded] = useState(false);
-  const wasInteractableRef = useRef(false);
-  const wasOccludedRef = useRef(false);
+  const wasFacingRef = useRef(false);
 
   // 复用的向量对象
   const toPoint = useRef(new THREE.Vector3());
   const cameraDir = useRef(new THREE.Vector3());
-  const triggerDistanceSq = triggerDistance * triggerDistance;
 
   // 颜色配置
   const activeColor = useMemo(() => new THREE.Color("#ffffff"), []);
   const inactiveColor = useMemo(() => new THREE.Color("#aaaaaa"), []);
 
   useFrame((state) => {
-    if (!groupRef.current || !materialRef.current) return;
+    if (!materialRef.current) return;
 
     // 更新时间 uniform (drives pulse animation)
     materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
 
-    const nowOccluded = isInteractionPointOccluded(camera.position, point.position, wallConfig);
-
-    if (nowOccluded !== wasOccludedRef.current) {
-      wasOccludedRef.current = nowOccluded;
-      setIsOccluded(nowOccluded);
-    }
-
-    if (nowOccluded) {
-      if (wasInteractableRef.current) {
-        wasInteractableRef.current = false;
-        materialRef.current.uniforms.uColor.value = inactiveColor;
-        materialRef.current.uniforms.uGlowIntensity.value = 0.8;
-        materialRef.current.uniforms.uOpacity.value = 0.7;
-        setCanInteract(false);
-      }
-      return;
-    }
-
     // 计算从相机到光点的向量
     toPoint.current.set(
-      point.position[0] - camera.position.x,
-      point.position[1] - camera.position.y,
-      point.position[2] - camera.position.z,
+      portrait.position[0] - camera.position.x,
+      portrait.position[1] - camera.position.y,
+      portrait.position[2] - camera.position.z,
     );
 
-    // Early exit: skip angle calc if too far (lengthSq avoids sqrt)
-    const distanceSq = toPoint.current.lengthSq();
-    let nowInteractable = false;
+    camera.getWorldDirection(cameraDir.current);
+    const angle = cameraDir.current.angleTo(toPoint.current.normalize());
+    const nowFacing = THREE.MathUtils.radToDeg(angle) < MAX_FACING_ANGLE;
 
-    if (distanceSq < triggerDistanceSq) {
-      // 获取相机朝向
-      camera.getWorldDirection(cameraDir.current);
-      // 计算角度（弧度转度）
-      const angle = cameraDir.current.angleTo(toPoint.current.normalize());
-      const angleInDegrees = THREE.MathUtils.radToDeg(angle);
-      nowInteractable = angleInDegrees < maxAngle;
-    }
-
-    // 仅在交互状态切换时更新材质 uniforms
-    if (nowInteractable !== wasInteractableRef.current) {
-      wasInteractableRef.current = nowInteractable;
-      if (nowInteractable) {
+    // 仅在朝向状态切换时更新材质 uniforms
+    if (nowFacing !== wasFacingRef.current) {
+      wasFacingRef.current = nowFacing;
+      if (nowFacing) {
         materialRef.current.uniforms.uColor.value = activeColor;
         materialRef.current.uniforms.uGlowIntensity.value = 1.5;
         materialRef.current.uniforms.uOpacity.value = 1.0;
@@ -803,24 +694,11 @@ function SimpleInteractionPoint({
         materialRef.current.uniforms.uGlowIntensity.value = 0.8;
         materialRef.current.uniforms.uOpacity.value = 0.7;
       }
-      setCanInteract(nowInteractable);
     }
   });
 
-  // E 键交互
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!point.disableKeyboardInteract && e.code === "KeyE" && canInteract) {
-        onInteract?.(point.id, point);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canInteract, onInteract, point]);
-
   return (
-    <group ref={groupRef} position={point.position} visible={!isOccluded}>
+    <group position={portrait.position}>
       {/* Billboard 让发光点始终面向相机 */}
       <Billboard follow lockX={false} lockY={false} lockZ={false}>
         <mesh
@@ -842,263 +720,36 @@ function SimpleInteractionPoint({
   );
 }
 
-const ICON_SVG_MAP: Record<InteractionPointSvgIcon, string> = {
-  door: '/assets/icons/interaction-points/door.svg',
-  map: '/assets/icons/interaction-points/map.svg',
-  treasure: '/assets/icons/interaction-points/treasure.svg',
-  adventure: '/assets/icons/interaction-points/adventure.svg',
-};
-
-const ICON_GLOW_COLOR_MAP: Record<InteractionPointSvgIcon, string> = {
-  door: '#4fc3f7',       // 浅蓝
-  map: '#81c784',        // 柔绿
-  treasure: '#ffd54f',   // 金黄
-  adventure: '#ff8a65',  // 橙色
-};
-
-interface IconPointProps extends SinglePointProps {
-  svgIcon: InteractionPointSvgIcon;
-}
-
-/**
- * SVG 图标交互点组件（Billboard + 浮动动画）
- */
-function IconInteractionPoint({
-  svgIcon,
-  maxAngle,
-  onInteract,
-  point,
-  triggerDistance,
-  wallConfig,
-}: IconPointProps) {
-  const svgPath = ICON_SVG_MAP[svgIcon];
-  const texture = useTexture(svgPath);
-
-  const groupRef = useRef<THREE.Group>(null);
-  const meshRef = useRef<THREE.Mesh>(null);
-  const glowMeshRef = useRef<THREE.Mesh>(null);
-  const glowMaterialRef = useRef<THREE.ShaderMaterial>(null);
-  const { camera } = useThree();
-  const [canInteract, setCanInteract] = useState(false);
-  const [isOccluded, setIsOccluded] = useState(false);
-  const wasInteractableRef = useRef(false);
-  const wasOccludedRef = useRef(false);
-
-  const glowColor = useMemo(() => new THREE.Color(ICON_GLOW_COLOR_MAP[svgIcon]), [svgIcon]);
-
-  const toPoint = useRef(new THREE.Vector3());
-  const cameraDir = useRef(new THREE.Vector3());
-  const triggerDistanceSq = triggerDistance * triggerDistance;
-
-  useFrame((state) => {
-    if (!groupRef.current) return;
-
-    const t = state.clock.elapsedTime;
-
-    const nowOccluded = isInteractionPointOccluded(camera.position, point.position, wallConfig);
-
-    if (nowOccluded !== wasOccludedRef.current) {
-      wasOccludedRef.current = nowOccluded;
-      setIsOccluded(nowOccluded);
-    }
-
-    if (nowOccluded) {
-      if (wasInteractableRef.current) {
-        wasInteractableRef.current = false;
-        if (glowMaterialRef.current) {
-          glowMaterialRef.current.uniforms.uGlowIntensity.value = 0.9;
-          glowMaterialRef.current.uniforms.uOpacity.value = 0.6;
-        }
-        setCanInteract(false);
-      }
-      return;
-    }
-
-    // 浮动动画：Y 轴 ±0.05m（图标和泛光同步）
-    const floatY = Math.sin(t * 2) * 0.05;
-    if (meshRef.current) {
-      meshRef.current.position.y = floatY;
-    }
-    if (glowMeshRef.current) {
-      glowMeshRef.current.position.y = floatY;
-    }
-
-    // 更新泛光材质时间 (drives pulse animation)
-    if (glowMaterialRef.current) {
-      glowMaterialRef.current.uniforms.uTime.value = t;
-    }
-
-    // 距离+角度判断 (lengthSq avoids sqrt, early exit if too far)
-    toPoint.current.set(
-      point.position[0] - camera.position.x,
-      point.position[1] - camera.position.y,
-      point.position[2] - camera.position.z,
-    );
-
-    const distanceSq = toPoint.current.lengthSq();
-    let nowInteractable = false;
-
-    if (distanceSq < triggerDistanceSq) {
-      camera.getWorldDirection(cameraDir.current);
-      const angle = cameraDir.current.angleTo(toPoint.current.normalize());
-      const angleInDegrees = THREE.MathUtils.radToDeg(angle);
-      nowInteractable = angleInDegrees < maxAngle;
-    }
-
-    // 仅在交互状态切换时更新泛光 uniforms
-    if (nowInteractable !== wasInteractableRef.current) {
-      wasInteractableRef.current = nowInteractable;
-      if (glowMaterialRef.current) {
-        glowMaterialRef.current.uniforms.uGlowIntensity.value = nowInteractable ? 1.8 : 0.9;
-        glowMaterialRef.current.uniforms.uOpacity.value = nowInteractable ? 1.0 : 0.6;
-      }
-      setCanInteract(nowInteractable);
-    }
-  });
-
-  // E 键交互
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!point.disableKeyboardInteract && e.code === "KeyE" && canInteract) {
-        onInteract?.(point.id, point);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canInteract, onInteract, point]);
-
-  const emojiSize = 0.15;
-  const glowSize = emojiSize * 3;
-
-  return (
-    <group ref={groupRef} position={point.position} visible={!isOccluded}>
-      <Billboard follow lockX={false} lockY={false} lockZ={false}>
-        {/* 泛光层（在图标后面） */}
-        <mesh
-          ref={glowMeshRef}
-          renderOrder={998}
-          raycast={() => null}
-        >
-          <planeGeometry args={[glowSize, glowSize]} />
-          {/* @ts-expect-error - GlowPointMaterial is extended */}
-          <glowPointMaterial
-            ref={glowMaterialRef}
-            transparent
-            depthTest={false}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            uColor={glowColor}
-            uGlowIntensity={0.9}
-            uOpacity={0.6}
-          />
-        </mesh>
-        {/* 图标层 */}
-        <mesh
-          ref={meshRef}
-          renderOrder={999}
-          raycast={() => null}
-        >
-          <planeGeometry args={[emojiSize, emojiSize]} />
-          <meshBasicMaterial
-            map={texture}
-            transparent
-            depthTest={false}
-            toneMapped={false}
-            color={canInteract ? "#ffffff" : "#aaaaaa"}
-          />
-        </mesh>
-      </Billboard>
-    </group>
-  );
-}
-
-/**
- * 单个交互点组件（根据 displayType 选择渲染方式）
- * 未声明 displayType 时一律走发光球体（default），portrait/navigation/treasure 需显式声明
- * React.memo prevents re-renders when parent re-renders with same props
- */
-const SingleInteractionPoint = React.memo(function SingleInteractionPoint(props: SinglePointProps) {
-  const displayType: InteractionPointDisplayType = props.point.displayType ?? 'default';
-
-  switch (displayType) {
-    case 'portrait':
-      return hasImageUrl(props.point.imageUrl)
-        ? <ImageInteractionPoint {...props} />
-        : <SimpleInteractionPoint {...props} />;
-    case 'icon':
-      return <IconInteractionPoint {...props} svgIcon={props.point.svgIcon ?? 'door'} />;
-    default:
-      return <SimpleInteractionPoint {...props} />;
-  }
+// React.memo prevents re-renders when the parent re-renders with the same props
+const SinglePortrait = React.memo(function SinglePortrait(props: SinglePortraitProps) {
+  return hasImageUrl(props.portrait.imageUrl)
+    ? <ImagePortrait {...props} />
+    : <GlowPortrait portrait={props.portrait} />;
 });
 
-interface InteractionPointDisplayProps {
-  /** 为编辑模式临时关闭墙体遮挡 */
-  disableWallOcclusion?: boolean;
-  /** 地面Y坐标，用于光圈位置 */
-  groundY?: number;
-  /** 交互触发的最大角度（度），默认45度 */
-  maxAngle?: number;
-  /** 交互回调，传递点ID和完整的交互点数据 */
-  onInteract?: (pointId: string, point: InteractionPoint) => void;
-  /** 要显示的交互点列表 */
-  points: InteractionPoint[];
-  /** 编辑模式下显示地面辅助标记 */
-  showEditorGuides?: boolean;
-  /** 全局交互触发的最大距离，默认1米，可被每个点的triggerDistance覆盖 */
-  triggerDistance?: number;
-  /** 可选的墙配置，用于遮挡判定 */
-  wallConfig?: WallConfig;
+interface BattlePortraitsProps {
+  groundY: number;
+  onSelect: (portrait: BattlePortrait) => void;
+  portraits: BattlePortrait[];
 }
 
-/**
- * 交互点显示组件
- * 显示已保存的交互点，并在玩家靠近且面向时高亮
- */
-export function InteractionPointDisplay({
-  disableWallOcclusion = false,
-  groundY,
-  maxAngle = 45,
-  onInteract,
-  points,
-  showEditorGuides = false,
-  triggerDistance: defaultTriggerDistance = 1,
-  wallConfig,
-}: InteractionPointDisplayProps) {
-  const effectiveWallConfig = disableWallOcclusion ? undefined : wallConfig;
-  const allyReferencePoints = useMemo(
-    () => points.filter((point) => point.displayType === 'portrait' && point.statusDistanceGroup === 'ally'),
-    [points],
-  );
-
-  // Stable callback ref — no inline closure per point, enables React.memo
-  const handleInteract = useCallback(
-    (pointId: string, point: InteractionPoint) => {
-      onInteract?.(pointId, point);
-    },
-    [onInteract],
+/** 战斗中的敌方与盟友立绘 */
+export function BattlePortraits({ groundY, onSelect, portraits }: BattlePortraitsProps) {
+  const allyPortraits = useMemo(
+    () => portraits.filter((portrait) => portrait.side === "ally"),
+    [portraits],
   );
 
   return (
     <group>
-      {points.map((point) => (
-        <React.Fragment key={point.id}>
-          {showEditorGuides && (
-            <InteractionPointGroundGuide
-              groundY={groundY}
-              pointPosition={point.position}
-            />
-          )}
-          <SingleInteractionPoint
-            allyReferencePoints={allyReferencePoints}
-            groundY={groundY}
-            maxAngle={maxAngle}
-            onInteract={handleInteract}
-            point={point}
-            triggerDistance={point.triggerDistance ?? defaultTriggerDistance}
-            wallConfig={effectiveWallConfig}
-          />
-        </React.Fragment>
+      {portraits.map((portrait) => (
+        <SinglePortrait
+          key={portrait.id}
+          allyPortraits={allyPortraits}
+          groundY={groundY}
+          onSelect={onSelect}
+          portrait={portrait}
+        />
       ))}
     </group>
   );

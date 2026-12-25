@@ -42,7 +42,6 @@ export interface Area {
   dangerLevel: number;
   levelRange?: string;
   backgroundUrl?: string | null;
-  scene?: string | null;
   /** Explicit purchasable item IDs for this town; omitted or empty means no stock. */
   shopItemIds?: string[];
   connectedAreas: string[];
@@ -207,50 +206,6 @@ export interface WorldMetaQuest {
 }
 
 // ============================================================================
-// SCENES (3D Configuration)
-// ============================================================================
-
-interface Vector3 {
-  x: number;
-  y: number;
-  z: number;
-}
-
-export interface SceneInteractionPoint {
-  id: string;
-  name: string;
-  position: Vector3;
-  radius: number;
-  svgIcon: 'door' | 'map' | 'treasure' | 'adventure';
-  action:
-    | { type: 'panel'; panel: 'shop' }
-    | { type: 'scene-switch'; target?: string };
-}
-
-export interface WallSegment {
-  start: Vector3;
-  end: Vector3;
-  height: number;
-}
-
-export interface SceneConfig {
-  id: string;
-  name: string;
-  description?: string;
-  splatUrl: string;
-  spawnPosition: Vector3;
-  spawnRotation?: number;
-  spawnPitch?: number;
-  floorY: number;
-  cameraHeight?: number;
-  groundY?: number;
-  walls: WallSegment[];
-  interactionPoints: SceneInteractionPoint[];
-  ambientLight?: number;
-  skybox?: string;
-}
-
-// ============================================================================
 // ABILITIES (Grimoire)
 // ============================================================================
 
@@ -389,7 +344,6 @@ export interface WorldMetadata {
   equipment: Equipment[];
   items: Item[];
   quests: WorldMetaQuest[];
-  scenes: Record<string, SceneConfig>;
   enemies?: Enemy[];
   grimoire?: Ability[];
   campaigns?: CampaignMeta[];

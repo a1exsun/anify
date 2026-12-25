@@ -1,10 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 
 import { useAppI18n } from "@/i18n/useAppI18n";
 
-import { setInputDisabled } from "./GaussSplattingScene/inputState";
 import { LiquidGlass } from "./ui/liquid-glass";
 
 interface GameOverlayPanelProps {
@@ -45,7 +44,6 @@ function CloseButton({ onClick }: { onClick: () => void }) {
 
 /**
  * Generic game overlay panel component
- * - Disables player movement and camera rotation when open
  * - Magic style frosted glass design
  * - Transparent backdrop, click to close
  * - Renders title bar and close button when title is provided
@@ -62,12 +60,6 @@ export function GameOverlayPanel({
   widthClass = "w-[80vw] max-w-[600px]",
 }: GameOverlayPanelProps) {
   const [isVisible, setIsVisible] = useState(true);
-
-  // Disable player movement and camera rotation when panel is open
-  useEffect(() => {
-    setInputDisabled(true);
-    return () => setInputDisabled(false);
-  }, []);
 
   const handleClose = () => {
     setIsVisible(false);
