@@ -585,13 +585,15 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
             className="text-base"
             data-testid="battle-enemy-status"
             style={{
-              width: statusDisplayMode === "full" ? "160px" : "112px",
+              width: statusDisplayMode === "full" ? "200px" : "112px",
+              // The panel is centred on its point: this lifts it by half a row when the state has one of its own.
+              marginBottom: statusDisplayMode === "full" ? "26px" : undefined,
               padding: "2px 4px",
               color: "#f5f8ff",
               lineHeight: 1.15,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px", gap: "4px" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", marginBottom: "4px", gap: "4px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "4px", minWidth: 0 }}>
                 <div
                   style={{
@@ -632,15 +634,7 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
                     )}
                   </div>
                 </div>
-                <span
-                  className="text-base"
-                  style={{
-                    fontWeight: 700,
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
+                <span className="text-base" style={{ fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" }}>
                   {status.name}
                 </span>
               </div>

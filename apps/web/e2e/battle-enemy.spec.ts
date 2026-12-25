@@ -98,6 +98,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
         await expect(line).toBeVisible();
         await expect(focused(page)).toHaveCount(1);
         expect((await page.getByTestId('battle-dialogue-name').boundingBox())!.height, 'less than two rows').toBeLessThan(48);
+        const shown = page.getByTestId('battle-enemy-status').getByText(name, { exact: true });
+        expect(await shown.evaluate((element) => element.scrollWidth - element.clientWidth), 'cut from the name above the bars').toBeLessThanOrEqual(0);
         // The camera is still moving towards the enemy.
         await expect(() => expectNoLocatorOverlap(page.getByTestId('battle-dialogue'), page.getByTestId('battle-enemy-status'), 'line and bars')).toPass();
       });
