@@ -4,8 +4,6 @@ import { AdventureBackend } from './fixtures/adventureEntryMock';
 import { EngineFixture } from './fixtures/engineFixture';
 
 // Both messages over a running adventure of reality, with a real Engine list. Every press and scroll is a pointer at a coordinate.
-const directory = process.env.ANIFY_ENGINE_FIXTURE_DIR;
-test.skip(!directory, 'Set ANIFY_ENGINE_FIXTURE_DIR to an Engine checkout with dependencies.');
 test.use({
   serviceWorkers: 'block',
   launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] },
@@ -26,7 +24,7 @@ let engine: EngineFixture;
 let backend: AdventureBackend;
 
 test.beforeEach(async ({ context }) => {
-  engine = await EngineFixture.start(directory!);
+  engine = await EngineFixture.start();
   backend = new AdventureBackend(engine);
   await backend.install(context, A);
 });

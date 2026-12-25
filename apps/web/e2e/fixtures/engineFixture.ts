@@ -27,8 +27,8 @@ export class EngineFixture {
     if (new URL(this.url).hostname !== '127.0.0.1') throw new Error('The Engine fixture must stay on loopback.');
   }
 
-  static async start(directory: string): Promise<EngineFixture> {
-    const child = fork(new URL('./engine-process.mjs', import.meta.url), { cwd: directory, execArgv: ['--experimental-strip-types'] });
+  static async start(): Promise<EngineFixture> {
+    const child = fork(new URL('./engine-process.mjs', import.meta.url), { cwd: new URL('../../../engine/', import.meta.url), execArgv: ['--experimental-strip-types'] });
     const exited = once(child, 'exit').then(() => { throw new Error('The Engine fixture exited before it was ready.'); });
     const [ready] = await Promise.race([once(child, 'message'), exited]);
     exited.catch(() => undefined);

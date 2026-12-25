@@ -1,4 +1,4 @@
-// Hosts a checked-out Engine's own isolated fixture. Tokens travel only over the parent's IPC channel.
+// Hosts the isolated fixture of apps/engine. Tokens travel only over the parent's IPC channel.
 import { pathToFileURL } from 'node:url';
 
 const helper = (name) => import(pathToFileURL(`${process.cwd()}/tests/helpers/${name}.ts`).href);
