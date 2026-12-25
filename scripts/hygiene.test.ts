@@ -31,6 +31,14 @@ test('only the address check is waived for the lock file', () => {
   assert.deepEqual(inspect('pnpm-lock.yaml', Buffer.from(lock)), ['pnpm-lock.yaml: access key'])
 })
 
+test('an allowed text is allowed only in its own file, and nothing else is there', () => {
+  const home = ['', 'home', 'codex'].join('/')
+  const path = 'apps/codex-shell/Dockerfile'
+  assert.deepEqual(inspect(path, Buffer.from(`ENV HOME=${home}`)), [])
+  assert.deepEqual(inspect(path, Buffer.from(`${home} ${['', 'home', 'someone'].join('/')}`)), [`${path}: local path`])
+  assert.deepEqual(inspect('apps/web/file', Buffer.from(home)), ['apps/web/file: local path'])
+})
+
 test('private file names are refused', () => {
   for (const name of ['.env', 'apps/web/.env.preview', '.dev.vars', '.npmrc', 'server.pem']) assert.deepEqual(inspect(name, Buffer.from('')), [`${name}: private file name`])
 })

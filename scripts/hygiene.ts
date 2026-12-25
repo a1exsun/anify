@@ -16,8 +16,26 @@ const placeholder = /@((.+\.)?example\.(com|net|org)|.+\.(example|test|invalid|l
 /** Compressed bytes look like short addresses by chance, so a binary file must show a longer one. */
 const emailInBinary = /[\w.+-]{4,}@[\w-]{4,}(?:\.[\w-]+)*\.(?:com|net|org|edu|io|ai|dev|app|work|cn|au)\b/gi
 
+/** Harmless text that looks like a leak, allowed only in the files that need it. */
+const containerHome = /\/home\/codex\b/g
+const googleSigner = /securetoken@system\.gserviceaccount\.com/g
+const allowed: Record<string, RegExp> = {
+  'apps/codex-shell/Dockerfile': containerHome,
+  'apps/codex-shell/scripts/bootstrap-codex-plugin.mjs': containerHome,
+  'apps/codex-shell/src/server/config.ts': containerHome,
+  'apps/codex-shell/src/worker/env.ts': containerHome,
+  'apps/codex-shell/src/worker/firebaseJwt.ts': googleSigner,
+  'apps/codex-shell/tests/env.test.ts': /\/home\/codex\b|password@host\.docker\.internal/g,
+  'apps/codex-shell/tests/server/codexSecurity.test.ts': containerHome,
+  'apps/codex-shell/tests/server/shellPackaging.test.ts': containerHome,
+  'apps/engine/tests/helpers/game-points-fixture.ts': googleSigner,
+  'apps/engine/tests/helpers/local-engine.ts': googleSigner,
+  'apps/engine/tests/mcp/engine-mcp.spec.ts': /sk-super[-]secret-provider-key|securetoken@system\.gserviceaccount\.com/g,
+  'apps/engine/worker/auth.ts': googleSigner,
+}
+
 export function inspect(path: string, bytes: Buffer): string[] {
-  const text = bytes.toString('latin1')
+  const text = bytes.toString('latin1').replace(allowed[path] ?? /$^/, '')
   // The lock file quotes deprecation notices of npm packages, which name their authors.
   const addresses = path === 'pnpm-lock.yaml' ? [] : text.match(text.includes('\0') ? emailInBinary : email) ?? []
   return [

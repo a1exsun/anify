@@ -28,11 +28,13 @@ VITE_FIREBASE_STORAGE_BUCKET=demo
 node --run dev    # http://localhost:5173
 ```
 
-登录后的内容需要 Engine（默认 `http://localhost:18787`）和 codex-shell（默认 `http://127.0.0.1:28787`），两者还没有迁入本仓。
+登录后的内容需要 [Engine](apps/engine/README.md)（默认 `http://localhost:18787`）和 [codex-shell](apps/codex-shell/README.md)（默认 `http://127.0.0.1:28787`），两者连接 Preview 的数据，需要 Cloudflare 账号权限。
 
 ## 目录
 
 - `apps/web`：产品，`games/riichi` 是其中的立直麻将小游戏
+- `apps/engine`：游戏规则、存档和内容接口，跑在 Cloudflare Workers
+- `apps/codex-shell`：运行 Codex 对话的 Worker 和容器
 - `packages/core`、`samples/starter`：冒险规则和一段示例冒险
 - `tools/e2e-overlay`：UE 场景的调试面板，只用于开发
 
@@ -41,11 +43,13 @@ node --run dev    # http://localhost:5173
 ```sh
 git config core.hooksPath .githooks
 node --run hygiene && node --run check && node --run test
-cd apps/web && node --run ci:guard
+(cd apps/web && node --run ci:guard)
+(cd apps/engine && node --run check && node --run test)
+(cd apps/codex-shell && node --run check && node --run test)
 ```
 
-提交信息用英文 Conventional Commits。推送到 `preview` 分支会由 [deploy-web.yml](.github/workflows/deploy-web.yml) 发布预览。
+提交信息用英文 Conventional Commits。推送到 `preview` 分支会由 [deploy-web.yml](.github/workflows/deploy-web.yml) 和 [deploy-engine.yml](.github/workflows/deploy-engine.yml) 发布预览，codex-shell 目前要手动运行 [deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)。
 
 ## 许可
 
-原创代码采用 [MITNC-1.0](LICENSE)。它是源码可用许可，不是 OSI 认可的开源许可，被排除的主体以正文为准。图片素材保留所有权利，不在授权范围内，见[素材版权](apps/web/ASSETS.md)。第三方代码保留各自的许可，见[清单](docs/provenance.md)。
+原创代码采用 [MITNC-1.0](LICENSE)。它是源码可用许可，不是 OSI 认可的开源许可，被排除的主体以正文为准。图片素材保留所有权利，不在授权范围内，见[素材版权](docs/provenance.md)。第三方代码保留各自的许可，见[清单](docs/provenance.md)。
