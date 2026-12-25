@@ -461,9 +461,6 @@ function AdventurePage() {
     : isTeamChatTab
       ? groupConversation.streaming
       : isPrivateChatStreaming;
-  useEffect(() => {
-    if (gmConversation.progress?.tool === 'anify_generate_adventure_image' && gmConversation.progress.state === 'completed') void media.refresh();
-  }, [gmConversation.progress, media.refresh]);
   const selectedMedia = media.tasks.find((task) => task.task_id === selectedMediaTaskId && task.status === 'completed');
   const isChatCollapsed = !!selectedMedia;
   const latestInputIndex = messages.map((message) => message.type).lastIndexOf('choice');

@@ -34,6 +34,7 @@ interface UseCodexConversationOptions {
   historyThreadId?: string | null;
   enabled?: boolean;
   loadHistory?: boolean;
+  onToolCompleted?: (tool: string) => void;
   onRunCompleted?: (record: CodexRunRecord, finalText: string) => void | Promise<void>;
 }
 
@@ -93,6 +94,8 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
   const finalTextRef = useRef("");
   const onRunCompletedRef = useRef(options.onRunCompleted);
   onRunCompletedRef.current = options.onRunCompleted;
+  const onToolCompletedRef = useRef(options.onToolCompleted);
+  onToolCompletedRef.current = options.onToolCompleted;
 
   const plugins = useMemo(() => options.plugins.filter(Boolean), [pluginKey]);
   const configuredThreadId = options.historyThreadId ?? options.thread?.id ?? null;
@@ -195,7 +198,11 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
         setCommentary((messages) => [...messages, event.text!]);
       }
       if (event.type === "run.started") setProgress({ phase: "preparing", state: "in_progress" });
-      if (event.type === "run.progress" && event.progress) setProgress(event.progress);
+      if (event.type === "run.progress" && event.progress) {
+        setProgress(event.progress);
+        // Progress keeps only the last state, so a render can miss a tool that ended just before the next one began.
+        if (event.progress.state === "completed" && event.progress.tool) onToolCompletedRef.current?.(event.progress.tool);
+      }
       if (event.type === "message.delta") {
         setProgress({ phase: "responding", state: "in_progress" });
         if (event.messageId !== streamingMessageId) {

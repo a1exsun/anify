@@ -5,10 +5,13 @@ import { useWorld } from '@/contexts/WorldContext';
 import { useCodexConversation } from '@/hooks/useCodexConversation';
 import { mutateSave, useSave } from '@/hooks/useSave';
 import type { CodexRunRecord } from '@/lib/codex-shell/types';
+import { refreshAdventureMedia } from '@/lib/adventure-media-state';
 import { getRemoteSaveRecord, type RemoteSaveRecordV2 } from '@/lib/remote-save-v2';
 import { formatItemUseInput } from '@/lib/item-use-input';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
+
+const MEDIA_TOOLS = ['anify_generate_adventure_image', 'anify_generate_adventure_video'];
 
 interface GmCompletion {
   run: CodexRunRecord;
@@ -71,6 +74,7 @@ function GmSession({ children }: { children: ReactNode }) {
   const conversation = useCodexConversation({
     plugins, thread, historyThreadId: threadId,
     enabled: ready, onRunCompleted,
+    onToolCompleted: (tool) => { if (MEDIA_TOOLS.includes(tool)) void refreshAdventureMedia(); },
   });
   const useItem = useCallback(async (itemId: string, name: string, onAccepted?: () => void) => {
     if (!ready || save.battleState || (save.adventure && save.adventure.phase !== 'active')) {

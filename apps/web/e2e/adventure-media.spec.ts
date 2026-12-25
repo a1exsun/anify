@@ -206,6 +206,31 @@ test('a task that lands after its conversation is polled until it ends, then onl
   expect(runs).toBe(3);
 });
 
+test('an image the GM made shows at once, even when the next tool starts in the same chunk of the stream', async ({ page }) => {
+  const save = createBaseSave();
+  await installGameApiMock(page, { initialSave: save });
+  let made = false;
+  await page.route('https://assets.test/**', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/api/v1/adventure-media?**', (route) => route.fulfill({ json: { tasks: made ? [{
+    task_id: 'ce5002e5-cda2-4aed-ad63-dc1c62f228b1', kind: 'image', status: 'completed', url: 'https://assets.test/one.png', error: null,
+    summary: 'The crystal gate.', prompt: 'A scene.', adventure_session_id: save.adventure!.sessionId, created_at: 1000, updated_at: 2000,
+  }] : [] } }));
+  await page.route('**/api/codex/v1/runs/e2e-run', (route) => route.fulfill({ json: { runId: 'e2e-run', status: 'running' } }));
+  await page.route('**/api/codex/v1/runs/e2e-run/events', (route) => {
+    // The turn goes on after the first chunk, so only the event itself can bring the image.
+    if (made) return;
+    made = true;
+    const progress = (id: number, tool: string, state: string) =>
+      `id: ${id}\nevent: run.progress\ndata: ${JSON.stringify({ runId: 'e2e-run', progress: { phase: 'tool', state, tool } })}\n\n`;
+    return route.fulfill({ contentType: 'text/event-stream', body:
+      progress(1, 'anify_generate_adventure_image', 'completed') + progress(2, 'anify_apply_gm_resolution', 'in_progress') });
+  });
+  await page.goto('/adventure');
+  await page.getByTestId('adventure-choice-0').click();
+  await expect(page.getByTestId('codex-run-status')).toContainText('Saving');
+  await expect(page.getByRole('button', { name: 'Set image as chat background' })).toBeVisible();
+});
+
 test('media request errors are visible and leave the controls usable', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBaseSave() });
   await page.route('**/api/codex/v1/runs', (route) => route.fulfill({ status: 503, json: { error: 'Media runtime unavailable' } }));
