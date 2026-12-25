@@ -23,7 +23,7 @@ const targets: Target[] = [
   { file: 'favicon-16x16.png', size: 16 },
   { file: 'favicon-32x32.png', size: 32 },
   { file: 'icon-192x192.png', size: 192 },
-  { file: 'icon-512x512.png', size: 512 },
+  { file: 'icon-512x512.webp', size: 512 },
 ];
 
 async function makeTransparentText() {
@@ -146,7 +146,10 @@ for (const target of targets) {
       fit: 'cover',
       position: 'center',
     })
-    .png()
+    .removeAlpha()
+    // `force: false` leaves the choice of format to the file name.
+    .png({ compressionLevel: 9, adaptiveFiltering: true, force: false })
+    .webp({ quality: 95, effort: 6, smartSubsample: true, force: false })
     .toFile(path.join(iconsDir, target.file));
 }
 
