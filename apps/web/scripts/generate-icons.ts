@@ -4,8 +4,8 @@ import sharp from 'sharp';
 
 const iconsDir = path.resolve(import.meta.dirname, '../public/icons');
 const rawDir = path.join(import.meta.dirname, 'icons');
-const portraitPath = path.join(rawDir, 'portrait.png');
-const textPath = path.join(rawDir, 'text.png');
+const portraitPath = path.join(rawDir, 'portrait.webp');
+const textPath = path.join(rawDir, 'text.webp');
 
 /** Every size is scaled down from one drawing of this size. */
 const BASE_SIZE = 1024;
@@ -97,6 +97,8 @@ async function composeIcon(iconSize: number) {
     .resize(iconSize, iconSize, {
       fit: 'cover',
       position: 'center',
+      // Without this, WebP is already scaled while it is decoded, which changes the drawing.
+      fastShrinkOnLoad: false,
     })
     .png()
     .toBuffer();
