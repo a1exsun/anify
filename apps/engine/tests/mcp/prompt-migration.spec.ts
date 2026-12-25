@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { en } from '../../../web/src/i18n/resources/en.ts';
+import { zh } from '../../../web/src/i18n/resources/zh.ts';
 import { promptDocuments } from '../helpers/prompt-fixture.ts';
 function text(path: string): string { const doc = promptDocuments.find(d => d.filePath === path); assert.ok(doc, path); return doc.content; }
 const gmSkill = text('skills/anify-gm-adventure/SKILL.md');
@@ -281,8 +283,11 @@ test('Campaign 0 skill keeps the Engine protocol, its fixed showcase steps, part
   const approach = campaignZero.slice(campaignZero.indexOf('### Step 7'), campaignZero.indexOf('### Step 8'));
   assert.match(approach, /`"flags": \["campaign-zero-oracle-doubt-traced"\]`/);
   assert.match(approach, /turn after the player disables immersive mode/);
-  for (const control of ['开启沉浸模式', '关闭沉浸模式', '生成视频回忆', '生成画册回忆', 'Enable immersive mode', 'disable immersive mode', 'Generate video memory', 'Generate album memory']) {
-    assert.ok(campaignZero.includes(control), control);
+  // The hints send the player to these buttons of Web, so both must have the same names.
+  for (const { enableImmersiveMode, disableImmersiveMode, video, image } of [zh, en].map((texts) => texts.adventure.page.quickActions)) {
+    for (const control of [enableImmersiveMode, disableImmersiveMode, video, image]) {
+      assert.ok(campaignZero.toLowerCase().includes(control.toLowerCase()), control);
+    }
   }
   assert.match(campaignZero, /runs the GM skill's immersive illustration phase even though the request carries no immersive envelope/);
   assert.match(campaignZero, /Only door steps submit pictures/);

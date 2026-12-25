@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { en } from "../../../web/src/i18n/resources/en.js";
+import { zh } from "../../../web/src/i18n/resources/zh.js";
 import { debugReply, type DebugReply } from "../../src/server/debugScript.js";
 
 /** A tool result as Codex hands it to the model. */
@@ -41,10 +43,10 @@ function play(input: string, results: string[], plugins = ["anify-gm"]) {
 }
 const COMMIT = "anify_apply_gm_resolution";
 const turn = (input: string, game: Parameters<typeof begin>[0] = {}) => play(input, [output(begin(game)), output(rolled()), output(committed)]);
-const step = (number: number, extra: object = {}) => {
+const step = (number: number, extra: object = {}, language = "zh") => {
   const check = output(rolled({ campaignZeroStep: { step: number, story: "", commit: "" }, ...extra }));
   const picture = number >= 4 && number <= 6 ? [output(media("image"))] : [];
-  return play("任意输入", [output(begin({ adventure: { campaignZero: true, turnCount: number } })), check, ...picture, output(committed)]);
+  return play("任意输入", [output(begin({ adventure: { campaignZero: true, turnCount: number }, language })), check, ...picture, output(committed)]);
 };
 
 describe("home chat", () => {
@@ -63,6 +65,13 @@ describe("home chat", () => {
 });
 
 describe("prologue", () => {
+  it.each([["zh", zh], ["en", en]])("sends the player to buttons by the names Web gives them in %s", (language, texts) => {
+    const { enableImmersiveMode, disableImmersiveMode, video, image } = texts.adventure.page.quickActions;
+    for (const [number, button] of [[3, enableImmersiveMode], [6, disableImmersiveMode], [7, video], [8, image]] as const) {
+      expect(step(number, {}, language).last.text.toLowerCase()).toContain(button.toLowerCase());
+    }
+  });
+
   it("presents the committed opening without a check", () => {
     const { names, last } = play("@anify-GM", [output(begin({ adventure: { campaignZero: true, gmThreadId: null } })), output({ resumed: true })]);
     expect(names).toEqual(["anify_begin_operation", "anify_start_adventure"]);
