@@ -51,7 +51,9 @@ type ResponseEvent = { type: string } & Record<string, unknown>;
 const INCOMPLETE_REASONS: Record<string, string> = { length: "max_output_tokens", content_filter: "content_filter" };
 
 type OiyAdapterOptions = {
-  gateway: OiyGateway;
+  gateway: Pick<OiyGateway, "endpoint" | "model">;
+  /** Answers the model requests instead of the network. */
+  upstream?: typeof fetch;
   runTimeoutMs: number;
   idleTimeoutMs?: number;
   bodyLimit?: number;
@@ -63,6 +65,7 @@ type OiyAdapterOptions = {
 export async function startOiyAdapter(options: OiyAdapterOptions) {
   const {
     gateway,
+    upstream: callModel = fetch,
     runTimeoutMs,
     idleTimeoutMs = 120_000,
     bodyLimit = 8 * 1024 * 1024,
@@ -92,7 +95,7 @@ export async function startOiyAdapter(options: OiyAdapterOptions) {
     const send = (event: ResponseEvent) => reply.raw.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
     try {
       const { chat, tools } = chatRequest(request.body, gateway.model);
-      const upstream = await fetch(gateway.endpoint, {
+      const upstream = await callModel(gateway.endpoint, {
         method: "POST",
         headers: { "content-type": "application/json", accept: "text/event-stream" },
         body: JSON.stringify(chat),

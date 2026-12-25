@@ -3,6 +3,7 @@ import type { CodexOptions, ThreadEvent, ThreadOptions, TurnOptions } from "@ope
 import { CodexAppServer, type CodexAppServerOptions, type CodexClientPort } from "./codexAppServer.js";
 import type { AnifyAuthContext, InternalRunRequest } from "../shared/types.js";
 import type { ServerConfig } from "./config.js";
+import { startDebugModel } from "./debugModel.js";
 import { SessionSnapshotService } from "./sessionSnapshots.js";
 
 export type { CodexClientPort } from "./codexAppServer.js";
@@ -92,9 +93,11 @@ export class CodexRunner {
       timedOut = true;
       abort();
     }, request.runTimeoutMs);
+    let debugModel: Awaited<ReturnType<typeof startDebugModel>> | undefined;
 
     try {
-      const route = await this.routeFor(request);
+      if (request.debug) debugModel = await startDebugModel(request, this.config.modelGateway?.model);
+      const route = await this.routeFor(request, debugModel);
       const prompts = await this.loadPrompts(request.anifyAuth.firebaseIdToken, controller.signal);
       const client = this.clientFor(request, prompts, route);
       const threadOptions = { ...this.threadOptions(route), workingDirectory: prompts.root };
@@ -120,22 +123,29 @@ export class CodexRunner {
     } finally {
       clearTimeout(timeout);
       signal?.removeEventListener("abort", abort);
+      await debugModel?.close();
     }
   }
 
-  private async routeFor(request: InternalRunRequest): Promise<ServerConfig> {
+  private async routeFor(
+    request: InternalRunRequest,
+    debugModel?: { provider: NonNullable<ServerConfig["oiyAdapter"]>; model: string },
+  ): Promise<ServerConfig> {
     const config = this.config;
-    if (!config.previewRouting) return config;
+    if (!config.previewRouting) {
+      return debugModel ? { ...config, ...debugModel.provider, model: debugModel.model, previewRouting: true, modelProviderRequiresOpenAiAuth: false } : config;
+    }
     const { thread, codexThreadId, uid } = request;
     const pointer = thread.sessionSnapshot;
     if (thread.uid !== uid || request.anifyAuth.uid !== uid || thread.codexThreadId !== codexThreadId ||
         (codexThreadId === null ? pointer != null : !codexThreadId || pointer?.codexThreadId !== codexThreadId)) {
       throw new Error("Invalid Preview session binding.");
     }
-    if (!config.modelGateway || !config.oiyAdapter) throw new Error("Missing Preview model adapter.");
-    const { model } = config.modelGateway;
+    const adapter = debugModel?.provider ?? config.oiyAdapter;
+    const model = debugModel?.model ?? config.modelGateway?.model;
+    if (!adapter || !model) throw new Error("Missing Preview model adapter.");
     if (pointer) await new SessionSnapshotService(config.codexHome, config.snapshotMaxBytes).verifyOiySnapshot(pointer, model);
-    return { ...config, ...config.oiyAdapter, model };
+    return { ...config, ...adapter, model };
   }
 
   private threadOptions(config: ServerConfig): ThreadOptions {
@@ -183,7 +193,7 @@ export class CodexRunner {
     const options: CodexAppServerOptions = {
       env: codexEnvFromConfig(config, process.env, request.anifyAuth, request.runId,
         request.thread.kind === "gm" ? request.thread.id : undefined),
-      config: codexConfigForRun(config, request.thread.kind === "gm"),
+      config: codexConfigForRun(config, request.thread.kind === "gm", request.debug),
       baseInstructions: renderPrompt(prompts.bundle, "host.base") + "\n" + renderPrompt(prompts.bundle, "host.revision", { revision: String(prompts.bundle.revision) }),
       skillInputs: selectedPromptSkills(prompts,
         explicitSkillName(request.input) ? [explicitSkillName(request.input)!] : [
@@ -240,6 +250,7 @@ export function codexConfigForRun(
     "engineMcpUrl" | "modelReasoningEffort" | "modelProvider" | "modelProviderBaseUrl" | "modelProviderName" | "modelProviderRequiresOpenAiAuth" | "previewRouting"
   >,
   hasGmThread = false,
+  debug = false,
 ): NonNullable<CodexOptions["config"]> {
   const codexConfig: NonNullable<CodexOptions["config"]> = {
     features: {
@@ -250,10 +261,13 @@ export function codexConfigForRun(
   if (config.modelReasoningEffort) {
     codexConfig.model_supports_reasoning_summaries = true;
   }
+  // The fixed replies read ids from tool results, and Codex would cut the middle out of a longer one.
+  if (debug) codexConfig.tool_output_token_limit = 20_000;
   codexConfig.mcp_servers = {
     anify: {
       bearer_token_env_var: ANIFY_ENGINE_BEARER_TOKEN_ENV,
       default_tools_approval_mode: "approve",
+      ...(debug ? { http_headers: { "x-anify-debug": "1" } } : {}),
       env_http_headers: {
         "x-anify-operation-id": ANIFY_OPERATION_ID_ENV,
         ...(hasGmThread ? { "x-anify-gm-thread-id": ANIFY_GM_THREAD_ID_ENV } : {}),

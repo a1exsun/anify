@@ -62,7 +62,7 @@ Raw Codex SDK events stay inside the Shell. Reasoning, tool calls, MCP arguments
 Local startup needs a running Docker engine, because `wrangler dev` builds the container image from
 `Dockerfile`. The checks and tests do not need Docker.
 
-Set `OIY_PREVIEW_API_KEY`, `ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL` and `ANIFY_CODEX_SHELL_MODEL` in the
+For debug runs no model setting is needed; see [Debug mode](#debug-mode). For real replies, set `OIY_PREVIEW_API_KEY`, `ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL` and `ANIFY_CODEX_SHELL_MODEL` in the
 gitignored `.env`, and never commit that file. Then:
 
 ```bash
@@ -104,6 +104,38 @@ because it changes the requests between Worker and container, run
 `node_modules/.bin/wrangler versions deploy --env preview --durable-objects-code-update-mode immediate` after the workflow
 and pick the new version; this cuts off the turns in progress.
 
+## Debug mode
+
+A run with `debug: true` uses fixed replies instead of the model. Web, Shell, Codex, the Engine tools and the save work as
+usual, so a test covers the whole path without spending tokens. The replies come from `src/server/debugScript.ts`
+through the same loopback adapter as real ones, and send nothing to the gateway. Engine gets the header
+`x-anify-debug: 1` with every tool call and answers media requests with prepared files.
+
+- Every reply starts with `调试回复：` or `Debug reply:`, in the language of the save, or of the message in home chat.
+- Home chat remembers a fact from a message that starts with `记住` or `remember`.
+- The prologue always plays the step Engine asks for, whatever the player says.
+- Pictures and videos come from the buttons of the page and from the immersive mode.
+
+In an ordinary adventure the three choices lead in turn to the features below. A message that is exactly one of these
+phrases starts the feature directly:
+
+| 中文 | English | Result |
+| --- | --- | --- |
+| 给我道具 | Give me an item | One item |
+| 给我金币 | Give me gold | Gold |
+| 给我任务 | Give me a quest | A quest to accept, completed when the adventure ends |
+| 战斗 | Battle | A battle |
+| 结束冒险 | End the adventure | The regular end |
+| 模拟失败 | Simulate a failure | The run fails like a failed model call, and the save stays as it is |
+| 模拟慢回复 | Simulate a slow reply | The reply starts after about 20 seconds |
+
+The last two also work in the prologue and in home chat. Without the gateway address the Shell still starts, and any other run is
+refused with `503 SHELL_CONFIGURATION_ERROR`. A conversation started that way cannot continue once a real
+model is configured, because Codex resumes a conversation only with the model name that wrote it.
+
+`tests/server/debugMode.test.ts` plays the prologue and an ordinary adventure with the real Codex against the local Engine
+fixture. It is skipped while the packages of `apps/engine` are not installed.
+
 ## Cloud resource prerequisites
 
 Create these once before the first deployment. The names must match `wrangler.jsonc`:
@@ -125,7 +157,7 @@ follows redirects, or falls back to another provider, and Codex's own retries ar
 The gateway origin `ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL` and the model name `ANIFY_CODEX_SHELL_MODEL`
 have no default. `wrangler.jsonc` holds placeholders, which the workflow replaces from the secrets
 `MODEL_GATEWAY_URL` and `MODEL_NAME`; set both in `.env` for local development. The egress allowlist is
-derived from the origin. A missing or malformed value stops the Worker and the Container.
+derived from the origin. A malformed value stops the Worker and the Container; without one, only debug runs are accepted.
 
 The Oiy key is a separate Worker secret:
 
@@ -255,6 +287,7 @@ Content-Type: application/json
   "input": "继续冒险",
   "plugins": ["anify-gm", "anify-lynn", "anify-lyra"],
   "nsfwEnabled": false,
+  "debug": false,
   "thread": { "mode": "new" }
 }
 ```
@@ -264,6 +297,8 @@ When enabled, Shell adds an explicit R18 (adults-only) narrative instruction to 
 GM or character conversation. Resumed turns rely on that conversation context without
 reinserting the instruction. Web requires a world reset, including deletion of all Shell
 threads, before changing this preference. The instruction is not added to visible user messages.
+
+`debug` is an optional boolean (default `false`) that replaces the model with fixed replies; see [Debug mode](#debug-mode).
 
 Accepted response:
 
