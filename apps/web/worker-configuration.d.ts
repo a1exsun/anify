@@ -5,11 +5,6 @@ interface __BaseEnv_Env {
 	OAUTH_KV: KVNamespace;
 	ASSETS: Fetcher;
 	FIREBASE_API_KEY: string;
-	VITE_DEV_PROXY_TARGET: string;
-	VITE_CODEX_SHELL_PROXY_TARGET: string;
-	TUI_FIREBASE_API_KEY: string;
-	TUI_FIREBASE_EMAIL: string;
-	TUI_FIREBASE_PASSWORD: string;
 	CODEX_SHELL: Fetcher /* anify-codex-shell-preview */;
 	ANIFY_ENGINE: Fetcher /* anify-engine-mcp-preview */;
 }
@@ -21,11 +16,6 @@ declare namespace Cloudflare {
 		OAUTH_KV: KVNamespace;
 		ASSETS: Fetcher;
 		FIREBASE_API_KEY: string;
-		VITE_DEV_PROXY_TARGET: string;
-		VITE_CODEX_SHELL_PROXY_TARGET: string;
-		TUI_FIREBASE_API_KEY: string;
-		TUI_FIREBASE_EMAIL: string;
-		TUI_FIREBASE_PASSWORD: string;
 		CODEX_SHELL: Fetcher /* anify-codex-shell-preview */;
 		ANIFY_ENGINE: Fetcher /* anify-engine-mcp-preview */;
 	}
