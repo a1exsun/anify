@@ -3,7 +3,7 @@ name: Verify
 on:
   pull_request:
   push:
-    branches: [dev, preview, main]
+    branches: [dev, preview]
 
 permissions:
   contents: read
