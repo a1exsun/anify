@@ -1,7 +1,7 @@
 name: Deploy Codex Shell
 
 on:
-  # No push trigger until the API token may edit Containers and Queues, which this Worker needs.
+  # No push trigger until the API token may edit Containers, which this Worker needs besides Workers Scripts.
   workflow_dispatch:
 
 concurrency:
