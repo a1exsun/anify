@@ -78,7 +78,7 @@ export function GameOverlayPanel({
   const resolvedHeightClass = fitContentHeight ? "h-auto max-h-[80vh]" : heightClass;
   const glassClassName = fitContentHeight
     ? "overflow-hidden rounded-2xl shadow-[0_20px_55px_rgba(0,0,0,0.28)]"
-    : "h-full overflow-hidden rounded-2xl shadow-[0_20px_55px_rgba(0,0,0,0.28)]";
+    : "h-full overflow-hidden rounded-2xl shadow-[0_20px_55px_rgba(0,0,0,0.28)] [&_.glass]:h-full [&_.glass>div]:h-full";
   const frameClassName = fitContentHeight
     ? "relative flex max-h-[80vh] flex-col overflow-hidden rounded-2xl"
     : "relative flex h-full flex-col overflow-hidden rounded-2xl";

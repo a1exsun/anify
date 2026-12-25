@@ -12,7 +12,7 @@ export function MemoryDetail({ memory, onClose }: { memory: MediaBookmark; onClo
 
   return (
     <GameOverlayPanel title={title} onClose={onClose} widthClass="w-[90vw] max-w-[600px]">
-      <div className="max-h-[70vh] space-y-4 overflow-y-auto" data-testid="memory-detail">
+      <div className="max-h-full space-y-4 overflow-y-auto" data-testid="memory-detail">
         <div className="flex aspect-video items-center justify-center overflow-hidden rounded-xl border border-amber-400/40 bg-black/20">
           <MemoryMedia className="h-full w-full object-contain" memory={memory} />
         </div>

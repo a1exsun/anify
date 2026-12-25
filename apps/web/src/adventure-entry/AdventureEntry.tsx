@@ -91,7 +91,7 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
 
   return (
     <GameOverlayPanel closeOnBackdropClick={false} onClose={onClose} title={t('adventureEntry.title')} widthClass="w-[95vw] max-w-[640px]">
-      {/* The panel does not bound its content, so the selector scrolls itself below the title bar. */}
+      {/* The selector scrolls itself below the title bar. */}
       <div
         aria-busy={loading}
         className="-m-1 max-h-[calc(min(75vh,var(--mobile-viewport-height)-var(--mobile-overlay-top)-var(--mobile-overlay-bottom))-6rem)] space-y-6 overflow-y-auto overscroll-contain p-1 text-white"

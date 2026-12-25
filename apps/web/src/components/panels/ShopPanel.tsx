@@ -56,7 +56,7 @@ export function ShopPanel() {
         </p>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+      <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
         {items.map((item) => {
           const isBuying = buyingItemId === item.id;
           const canAfford = gold >= item.price;

@@ -24,7 +24,7 @@ export function OutfitModal({ characterId, onClose }: OutfitModalProps) {
       {isLoading ? <p className="py-12 text-center text-white/60">{t('overlay.outfit.loading')}</p> : options.length === 0 ? (
         <p className="py-12 text-center text-white/60">{t('overlay.outfit.empty')}</p>
       ) : (
-        <div className="max-h-[calc(75vh-4rem)] overflow-y-auto overscroll-contain">
+        <div className="max-h-full overflow-y-auto overscroll-contain">
           <div className="grid grid-cols-2 gap-4 pb-2 md:grid-cols-3 lg:grid-cols-4">
             {options.map((option) => (
               <button

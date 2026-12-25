@@ -124,7 +124,7 @@ export function ContactsModal({ onClose }: ContactsModalProps) {
       widthClass="w-[95vw] max-w-[800px]"
     >
       {/* Contacts grid */}
-      <div ref={scrollContainerRef} className="max-h-[calc(75vh-4rem)] overflow-y-auto overscroll-contain">
+      <div ref={scrollContainerRef} className="max-h-full overflow-y-auto overscroll-contain">
         <div className="grid grid-cols-2 gap-4 pb-2 md:grid-cols-3 lg:grid-cols-4">
           {characters.map((character) => (
             <CharacterCard

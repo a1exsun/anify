@@ -111,6 +111,13 @@ test.describe('mobile layout launch checks', () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test('the character panel scrolls inside its frame', async ({ page }) => {
+    await page.goto('/adventure?world=e2e-world&area=forest');
+    await page.getByRole('button', { name: 'Character' }).tap();
+    await page.getByRole('button', { name: 'Stats' }).tap();
+    await expectLocatorInViewport(page.getByTestId('character-panel'), 'character panel');
+  });
+
   test('adventure and battle bottom bars remain visible after input focus', async ({ page }) => {
     await page.goto('/adventure?world=e2e-world&area=forest');
 
