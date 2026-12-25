@@ -454,3 +454,17 @@ test('an unknown content section says so', async ({ page, backend: _ }) => {
   await open(page, '/content?dimension=nope')
   await expect(page.getByText('This section does not exist.')).toBeVisible()
 })
+
+test('the theme settings open with their description and without a warning', async ({
+  page,
+  backend: _,
+}) => {
+  const messages: string[] = []
+  await open(page, '/content?dimension=metadata:world')
+  page.on('console', (message) => messages.push(message.text()))
+  await page.getByRole('button', { name: 'Open theme settings' }).click()
+  await expect(
+    page.getByRole('dialog', { name: 'Theme Settings' })
+  ).toHaveAccessibleDescription(/^Adjust the appearance/)
+  expect(messages).toEqual([])
+})
