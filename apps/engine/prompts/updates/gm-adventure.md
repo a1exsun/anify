@@ -170,7 +170,7 @@ Every marker occupies its own line and uses exactly `[TYPE: <valid-json>]`, with
 
 Before sending, inspect every marker line. It must begin with exactly `[TYPE:`; its payload must parse as JSON; and it must not end with `]]` unless the final payload itself is a JSON array, as in the single-bracket `CHOICES` example above.
 
-After every non-secret D20 turn is successfully committed, emit exactly one `SYSTEM_MESSAGE` marker. Copy the exact Engine `ability` into `title`, and format `description` as `<total> vs DC <dc> — <outcome>.` using the exact Engine values. Map outcomes exactly:
+After every non-secret D20 turn is successfully committed, emit exactly one `SYSTEM_MESSAGE` marker. Copy the exact Engine `ability` into `title`, and write `description` in the save's language using the exact Engine values: `<total> vs DC <dc> — <outcome>.` in English, `<total> 对 DC <dc> — <outcome>。` in Chinese, where the outcomes are 大成功, 成功, 失败 and 大失败. Map outcomes exactly:
 
 - `critical_success` outcome → `critical_success` tier.
 - `success` outcome → `success_with_cost` tier.
@@ -180,6 +180,12 @@ Ordinary success therefore has this exact form:
 
 ```text
 [SYSTEM_MESSAGE: {"tier":"success_with_cost","title":"Wisdom (Perception)","description":"15 vs DC 14 — success."}]
+```
+
+In a Chinese save:
+
+```text
+[SYSTEM_MESSAGE: {"tier":"success_with_cost","title":"感知（察觉）","description":"15 对 DC 14 — 成功。"}]
 ```
 
 Do not render a Markdown line such as `**Check: Wisdom (Perception) 15 vs DC 14 — success.**`, do not invent `check`, `body`, or other payload fields, and do not expose raw roll or DC values for a secret check.

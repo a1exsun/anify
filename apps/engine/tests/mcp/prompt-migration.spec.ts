@@ -147,6 +147,7 @@ test('GM output contract uses the exact Web line marker grammar', () => {
   assert.match(gmSkill, /`success` outcome → `success_with_cost` tier/);
   assert.match(gmSkill, /"title":"Wisdom \(Perception\)"/);
   assert.match(gmSkill, /"description":"15 vs DC 14 — success\."/);
+  assert.match(gmSkill, /"description":"15 对 DC 14 — 成功。"/);
   assert.match(gmSkill, /Do not render a Markdown line such as `\*\*Check:/);
 });
 
