@@ -9,7 +9,7 @@ const config: KnipConfig = {
     'tests/fixtures/minimal-game/**',
   ],
   // `cloudflare:workers` is built into the Workers runtime.
-  ignoreDependencies: ['cloudflare', '@sentry/react', 'clsx', 'tailwind-merge'],
+  ignoreDependencies: ['cloudflare'],
   // These come with macOS, which the scripts need. CI runs on Linux, where the last one is missing.
   ignoreBinaries: ['ps', 'lsof'],
   ignoreUnresolved: ['/usr/bin/sandbox-exec'],

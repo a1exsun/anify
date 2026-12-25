@@ -17,8 +17,6 @@ dist-ssr
 # Firebase
 .firebaserc
 firebase.json
-/dataconnect/
-pnpm-workspace.yaml
 
 # Editor directories and files
 .vscode/*
@@ -31,7 +29,5 @@ pnpm-workspace.yaml
 *.sln
 *.sw?
 
-src/lib
-src/dataconnect-generated
 # Local Cloudflare development state
 .wrangler/

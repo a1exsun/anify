@@ -8,13 +8,7 @@ import tseslint from 'typescript-eslint'
 
 export default defineConfig(
   {
-    ignores: [
-      'dist',
-      '.wrangler',
-      'src/components/ui',
-      'src/dataconnect-generated',
-      'src/lib/dataconnect',
-    ],
+    ignores: ['dist', '.wrangler', 'src/components/ui'],
   },
   {
     extends: [
