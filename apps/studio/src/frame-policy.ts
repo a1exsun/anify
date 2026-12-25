@@ -30,7 +30,7 @@ export function framePolicy(config: FrameConfig): string {
   }
   return [
     'frame-src',
-    // Firebase popup sign-in and the phone sign-in check.
+    // Firebase popup sign-in and the reCAPTCHA check it may show.
     `https://${config.VITE_FIREBASE_AUTH_DOMAIN}`,
     'https://www.google.com/recaptcha/',
     'https://recaptcha.google.com/recaptcha/',

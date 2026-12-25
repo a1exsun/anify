@@ -1,29 +1,19 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { auth, appleProvider, googleProvider } from '@/firebase'
 import {
-  type ConfirmationResult,
-  RecaptchaVerifier,
   signInWithEmailAndPassword,
-  signInWithPhoneNumber,
   signInWithPopup,
   signOut,
 } from 'firebase/auth'
-import { Loader2, LogIn, Phone } from 'lucide-react'
+import { Loader2, LogIn } from 'lucide-react'
 import { toast } from 'sonner'
 import { IconApple, IconGoogle } from '@/assets/brand-icons'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import {
   Form,
   FormControl,
@@ -56,17 +46,6 @@ export function UserAuthForm({
 }: UserAuthFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const navigate = useNavigate()
-
-  // Phone auth state
-  const [showPhoneModal, setShowPhoneModal] = useState(false)
-  const [phoneNumber, setPhoneNumber] = useState('')
-  const [verificationCode, setVerificationCode] = useState('')
-  const [confirmationResult, setConfirmationResult] =
-    useState<ConfirmationResult | null>(null)
-  const [isCodeSent, setIsCodeSent] = useState(false)
-  const [phoneError, setPhoneError] = useState<string | null>(null)
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null)
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null)
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -159,110 +138,6 @@ export function UserAuthForm({
     }
   }
 
-  // Open phone sign-in modal
-  function handlePhoneSignInClick() {
-    setPhoneError(null)
-    setPhoneNumber('')
-    setVerificationCode('')
-    setIsCodeSent(false)
-    setConfirmationResult(null)
-    setShowPhoneModal(true)
-  }
-
-  // Send verification code
-  async function handleSendCode() {
-    setPhoneError(null)
-
-    const trimmedPhone = phoneNumber.trim()
-
-    if (!trimmedPhone) {
-      setPhoneError('Please enter your phone number.')
-      return
-    }
-
-    const formattedPhone = trimmedPhone.startsWith('+')
-      ? trimmedPhone
-      : `+${trimmedPhone}`
-
-    try {
-      setIsLoading(true)
-
-      if (!recaptchaVerifierRef.current && recaptchaContainerRef.current) {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(
-          auth,
-          recaptchaContainerRef.current,
-          {
-            size: 'invisible',
-          }
-        )
-      }
-
-      const result = await signInWithPhoneNumber(
-        auth,
-        formattedPhone,
-        recaptchaVerifierRef.current!
-      )
-
-      setConfirmationResult(result)
-      setIsCodeSent(true)
-      toast.success(`Verification code sent to ${formattedPhone}`)
-    } catch (err: unknown) {
-      const error = err as { code?: string }
-      let message = 'Failed to send verification code.'
-
-      if (error?.code === 'auth/invalid-phone-number') {
-        message =
-          'Invalid phone number format. Please use +[country code][number].'
-      } else if (error?.code === 'auth/too-many-requests') {
-        message = 'Too many requests. Please try again later.'
-      }
-
-      setPhoneError(message)
-      recaptchaVerifierRef.current = null
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  // Verify code and sign in
-  async function handleVerifyCode() {
-    setPhoneError(null)
-
-    if (!verificationCode.trim()) {
-      setPhoneError('Please enter the verification code.')
-      return
-    }
-
-    if (!confirmationResult) {
-      setPhoneError('Please send verification code first.')
-      return
-    }
-
-    try {
-      setIsLoading(true)
-
-      await confirmationResult.confirm(verificationCode.trim())
-
-      toast.success('Phone sign-in successful!')
-      setShowPhoneModal(false)
-      const targetPath = redirectTo || '/'
-      navigate({ to: targetPath, replace: true })
-    } catch (err: unknown) {
-      const error = err as { code?: string }
-      let message = 'Invalid verification code.'
-
-      if (error?.code === 'auth/invalid-verification-code') {
-        message = 'Invalid verification code. Please try again.'
-      } else if (error?.code === 'auth/code-expired') {
-        message = 'Verification code expired. Please request a new one.'
-      }
-
-      setPhoneError(message)
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
   return (
     <>
       <Form {...form}>
@@ -319,7 +194,7 @@ export function UserAuthForm({
             </div>
           </div>
 
-          <div className='grid grid-cols-3 gap-2'>
+          <div className='grid grid-cols-2 gap-2'>
             <Button
               variant='outline'
               type='button'
@@ -336,85 +211,9 @@ export function UserAuthForm({
             >
               <IconApple className='h-4 w-4' /> Apple
             </Button>
-            <Button
-              variant='outline'
-              type='button'
-              disabled={isLoading}
-              onClick={handlePhoneSignInClick}
-            >
-              <Phone className='h-4 w-4' /> Phone
-            </Button>
           </div>
         </form>
       </Form>
-
-      {/* Phone sign-in dialog */}
-      <Dialog open={showPhoneModal} onOpenChange={setShowPhoneModal}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {isCodeSent ? 'Enter Verification Code' : 'Phone Sign In'}
-            </DialogTitle>
-            <DialogDescription>
-              {isCodeSent
-                ? 'Enter the 6-digit code sent to your phone.'
-                : 'Enter your phone number with country code.'}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className='grid gap-4 py-4'>
-            {!isCodeSent ? (
-              <>
-                <Input
-                  type='tel'
-                  placeholder='+1 234 567 8900'
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                />
-                <p className='text-sm text-muted-foreground'>
-                  Include country code (e.g., +1 for US, +86 for China)
-                </p>
-              </>
-            ) : (
-              <Input
-                type='text'
-                placeholder='Enter 6-digit code'
-                maxLength={6}
-                value={verificationCode}
-                onChange={(e) => setVerificationCode(e.target.value)}
-              />
-            )}
-
-            {phoneError && (
-              <p className='text-sm text-destructive'>{phoneError}</p>
-            )}
-
-            <div className='flex justify-end gap-2'>
-              <Button
-                variant='outline'
-                onClick={() => setShowPhoneModal(false)}
-                disabled={isLoading}
-              >
-                Cancel
-              </Button>
-              {!isCodeSent ? (
-                <Button onClick={handleSendCode} disabled={isLoading}>
-                  {isLoading ? <Loader2 className='mr-2 animate-spin' /> : null}
-                  Send Code
-                </Button>
-              ) : (
-                <Button onClick={handleVerifyCode} disabled={isLoading}>
-                  {isLoading ? <Loader2 className='mr-2 animate-spin' /> : null}
-                  Verify
-                </Button>
-              )}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* reCAPTCHA container (invisible) */}
-      <div id='recaptcha-container' ref={recaptchaContainerRef} />
     </>
   )
 }
