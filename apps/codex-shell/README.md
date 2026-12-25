@@ -258,7 +258,7 @@ The Shell normalizes plugin order with `anify-gm` first and character ids alphab
 - `{ "thread": { "id": "gm:<id>" } }` resumes an existing GM logical thread with the same plugin context.
 - Only one run may be active on a logical thread.
 - Concurrent `mode:new` openings with the same user and GM plugin context return the first active run instead of allocating duplicate adventure threads.
-- The resolved GM logical thread id is injected into the GM run instruction and must be passed to Engine as `gm_thread_id` when calling `anify_start_adventure`.
+- Shell sends the resolved GM logical thread id to Engine in the `x-anify-gm-thread-id` header. The run instruction also names it, so the model may repeat it as `gm_thread_id` of `anify_start_adventure`; Engine accepts the call without it and refuses another id.
 
 ## Plugin packages on npm
 
