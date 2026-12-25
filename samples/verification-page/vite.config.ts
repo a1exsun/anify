@@ -13,7 +13,7 @@ function currentVersion(): Version {
   // A source archive inside someone else's repository must not report that repository's commit.
   if (!existsSync(new URL('.git', root))) return { version, commit: 'unknown', dirty: true }
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
-  const inputs = ['apps/web', 'packages', 'samples', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
+  const inputs = ['packages', 'samples', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
   let commit = 'unknown'
   try {
     commit = git('rev-parse', '--verify', '--quiet', 'HEAD')

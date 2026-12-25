@@ -81,7 +81,7 @@ function main() {
     return [...inspectSource(path, bytes, entries), ...inspectText(path, bytes.toString())]
   })
   if (tracked.length === 0) problems.push('no tracked files to inspect')
-  const built = ['apps/web/dist', 'apps/home/dist'].flatMap((folder) => readdirSync(root + folder, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
+  const built = ['samples/verification-page/dist', 'apps/home/dist'].flatMap((folder) => readdirSync(root + folder, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
   for (const entry of built) {
     const path = `${entry.parentPath}/${entry.name}`.slice(root.length)
     const bytes = readFileSync(root + path)

@@ -25,7 +25,7 @@ export function cloneHead(folder: string): string {
   execFileSync('git', ['clone', '--quiet', '--no-local', root, source], { env: cleanEnvironment(home) })
   symlinkSync(join(root, 'node_modules'), join(source, 'node_modules'))
   // The app must bundle the rules, the sample and the test tool of this copy, not those of the repository.
-  const scope = join(source, 'apps/web/node_modules/@anify-open')
+  const scope = join(source, 'samples/verification-page/node_modules/@anify-open')
   mkdirSync(scope, { recursive: true })
   symlinkSync(join(source, 'packages/core'), join(scope, 'core'))
   symlinkSync(join(source, 'samples/starter'), join(scope, 'starter'))
@@ -38,7 +38,7 @@ export function cloneHead(folder: string): string {
 }
 
 export function buildSource(folder: string) {
-  execFileSync('node_modules/.bin/vite', ['build', 'apps/web', '--logLevel', 'error'],
+  execFileSync('node_modules/.bin/vite', ['build', 'samples/verification-page', '--logLevel', 'error'],
     { cwd: join(folder, 'source'), env: cleanEnvironment(join(folder, 'home')), stdio: 'inherit' })
 }
 

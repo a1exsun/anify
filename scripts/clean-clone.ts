@@ -23,7 +23,7 @@ async function verifyClone([port, overlayPort, drillPort]: [number, number, numb
     await run(process.execPath, '--run', 'release:check')
     const changes = await run('git', 'status', '--porcelain')
     if (changes) throw new Error(`Verification changed the clone:\n${changes}`)
-    const version = await run('cat', 'apps/web/dist/version.json')
+    const version = await run('cat', 'samples/verification-page/dist/version.json')
     return `${output}\nClean clone passed: ${version}`
   } finally {
     rmSync(folder, { recursive: true, force: true })

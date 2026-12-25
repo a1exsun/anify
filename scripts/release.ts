@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { parseVersion, type Version } from '../apps/web/src/version.ts'
+import { parseVersion, type Version } from '../samples/verification-page/src/version.ts'
 import { isPrivateName } from './hygiene.ts'
 import { buildSource, cloneHead, isolated, root } from './source.ts'
 
@@ -20,7 +20,7 @@ export const target: Record<string, unknown> = {
   workers_dev: false,
   preview_urls: false,
   send_metrics: false,
-  assets: { directory: '../../apps/web/dist', not_found_handling: '404-page' },
+  assets: { directory: '../../samples/verification-page/dist', not_found_handling: '404-page' },
 }
 
 export function inspectTarget(config: Record<string, unknown>): string[] {
@@ -78,15 +78,15 @@ export const digestOf = (files: Files) => createHash('sha256').update(JSON.strin
 export function inspectRelease(folder: string): { problems: string[]; files: Files; dist: string } {
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
   const json = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'))
-  const dist = join(cloneHead(folder), 'apps/web/dist')
+  const dist = join(cloneHead(folder), 'samples/verification-page/dist')
   buildSource(folder)
   const files = listFiles(dist)
   return {
     problems: [
       ...inspectTarget(json('deploy/preview/wrangler.json')),
       ...inspectTree(git('status', '--porcelain', '--ignored')),
-      ...inspectBuild(parseVersion(json('apps/web/dist/version.json')), git('rev-parse', 'HEAD').trim()),
-      ...inspectFiles(listFiles(join(root, 'apps/web/dist')), files),
+      ...inspectBuild(parseVersion(json('samples/verification-page/dist/version.json')), git('rev-parse', 'HEAD').trim()),
+      ...inspectFiles(listFiles(join(root, 'samples/verification-page/dist')), files),
       ...(isolated(folder) ? [] : ['build: the test tool isolation check failed, see above']),
     ],
     files,

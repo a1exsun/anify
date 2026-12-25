@@ -6,13 +6,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { build, defaultClientConditions } from 'vite'
-import models from '../apps/web/src/e2e-models.ts'
+import models from '../samples/verification-page/src/e2e-models.ts'
 import { cloneHead, root } from './source.ts'
 
 const name = 'probe-7'
 const label = '探针 七'
-const LIST = 'apps/web/src/e2e-models.ts'
-const PAGE = 'apps/web/src/main.ts'
+const LIST = 'samples/verification-page/src/e2e-models.ts'
+const PAGE = 'samples/verification-page/src/main.ts'
 const listed = `const models: Record<string, string> = ${JSON.stringify({ [name]: label })}\nexport default models\n`
 
 const folder = mkdtempSync(join(tmpdir(), 'anify-build-'))
@@ -31,7 +31,7 @@ function rootBuild(list: string | null, code = '') {
   const { status, stdout, stderr } = spawnSync(process.execPath, ['--run', 'build'], { cwd: source, encoding: 'utf8' })
   return { passed: status === 0, output: stdout + stderr }
 }
-const built = () => readdirSync(join(source, 'apps/web/dist'), { recursive: true, withFileTypes: true })
+const built = () => readdirSync(join(source, 'samples/verification-page/dist'), { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile()).map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8')).join('\n')
 const shown = (text: string) => `\ndocument.body.dataset.probe = ${JSON.stringify(text)}\n`
 const mounted = `
@@ -72,7 +72,7 @@ test('the explicit test build takes the same list, which the root build keeps ou
   const { passed, output } = rootBuild(listed, mounted)
   assert.ok(passed, output)
   assert.doesNotMatch(built(), new RegExp(`${name}|${label}|anify\\.e2e\\.`))
-  await build({ root: join(source, 'apps/web'), logLevel: 'error', resolve: { conditions: ['anify-e2e', ...defaultClientConditions] } })
+  await build({ root: join(source, 'samples/verification-page'), logLevel: 'error', resolve: { conditions: ['anify-e2e', ...defaultClientConditions] } })
   for (const word of [name, label, 'anify.e2e.']) assert.ok(built().includes(word), word)
 })
 
@@ -85,7 +85,7 @@ function releaseCheck(list: string | null, code = '') {
   assert.equal(run('git', 'add', '-A').status, 0)
   const committed = run('git', '-c', 'user.name=test', '-c', 'user.email=test@localhost', '-c', 'commit.gpgsign=false', 'commit', '--quiet', '--allow-empty', '-m', 'test')
   assert.equal(committed.status, 0, committed.stderr)
-  assert.equal(run('node_modules/.bin/vite', 'build', 'apps/web').status, 0)
+  assert.equal(run('node_modules/.bin/vite', 'build', 'samples/verification-page').status, 0)
   const { status, stdout, stderr } = run(process.execPath, '--run', 'release:check')
   return { passed: status === 0, output: stdout + stderr }
 }

@@ -37,8 +37,8 @@
 | `apps/home/src/types/interaction.ts` | 迁自原版同路径文件，只取 `PanelType` 和 `PanelConfig` |
 | `apps/home/src/game-host/contract.ts` | 迁自原版网页中团队自有的游戏入口协议，按 MITNC-1.0 授权，不含游戏包和素材 |
 | `apps/home/src/game-host/handshake.ts` | 迁自原版网页中团队自有的游戏通信模块，MITNC-1.0。增加端口存在性检查 |
-| `apps/web/` | 为本仓新写，不含图片、字体、音频或模型。`public/sw.js` 和 404 页的脚本 `src/not-found.ts` 只用来让旧预览的后台脚本退役，没有搬用旧代码，只用到它的一个缓存名和它的登录、注册地址 |
-| `apps/web/public/_headers` | 为本仓新写的响应头规则 |
+| `samples/verification-page/` | 为本仓新写，不含图片、字体、音频或模型。`public/sw.js` 和 404 页的脚本 `src/not-found.ts` 只用来让旧预览的后台脚本退役，没有搬用旧代码，只用到它的一个缓存名和它的登录、注册地址 |
+| `samples/verification-page/public/_headers` | 为本仓新写的响应头规则 |
 | `commitlint.config.js` | 通用 commitlint 样板，继承 `@commitlint/config-conventional`，另设本仓的几条规则 |
 | `deploy/` | 为本仓新写，只有一个不含账户信息的目标配置 |
 | `docs/` | 为本仓新写 |
@@ -56,7 +56,7 @@
 
 ## 第三方依赖
 
-`apps/web` 的产物不含第三方运行时代码。`apps/home` 的产物包含下面标为“运行时”的包和它们的依赖；它目前只在本机和 CI 里构建，不对外提供下载。对外提供前，要随产物附上这些包的许可声明。
+`samples/verification-page` 的产物不含第三方运行时代码。`apps/home` 的产物包含下面标为“运行时”的包和它们的依赖；它目前只在本机和 CI 里构建，不对外提供下载。对外提供前，要随产物附上这些包的许可声明。
 
 | 包 | 用途 | 包内声明的许可 |
 | --- | --- | --- |

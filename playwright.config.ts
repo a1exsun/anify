@@ -18,7 +18,7 @@ export default defineConfig({
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
   },
-  webServer: [[port, 'apps/web'], [port + 10, 'apps/home']].map(([at, app]) => ({
+  webServer: [[port, 'samples/verification-page'], [port + 10, 'apps/home']].map(([at, app]) => ({
     command: `node_modules/.bin/vite preview ${app} --port ${at}`,
     url: `http://127.0.0.1:${at}`,
     reuseExistingServer: false,

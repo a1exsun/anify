@@ -64,18 +64,18 @@ importers:
         specifier: 4.1.18
         version: 4.1.18
 
-  apps/web:
+  packages/core: {}
+
+  samples/starter: {}
+
+  samples/verification-page:
     dependencies:
       '@anify-open/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@anify-open/starter':
         specifier: workspace:*
-        version: link:../../samples/starter
-
-  packages/core: {}
-
-  samples/starter: {}
+        version: link:../starter
 
   tools/e2e-overlay: {}
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { inspectBuild, inspectFile, inspectSource, inspectText, sourceEntries } from './hygiene.ts'
 
-const entries = sourceEntries('| `README.md` | new |\n| `apps/web/` | new |\n| `apps/web/logo.svg` | drawn |\n')
+const entries = sourceEntries('| `README.md` | new |\n| `samples/verification-page/` | new |\n| `samples/verification-page/logo.svg` | drawn |\n')
 
 const text = Buffer.from('export {}\n')
 const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
@@ -12,19 +12,19 @@ const unlisted = 'needs its own line in docs/provenance.md'
 const unreal = 'packaged or engine content of Unreal Engine'
 
 test('a folder entry covers source text and nothing else', () => {
-  for (const path of ['README.md', 'apps/web/src/main.ts', 'apps/web/logo.svg']) assert.deepEqual(problems(path), [], path)
+  for (const path of ['README.md', 'samples/verification-page/src/main.ts', 'samples/verification-page/logo.svg']) assert.deepEqual(problems(path), [], path)
   for (const name of ['hero.png', 'HERO.PNG', 'sky.hdr', 'art.psd', 'a.data', 'a.js.gz', 'Game.uproject', 'DefaultEngine.ini', 'a.unknown', 'noSuffix', 'main.TS']) {
-    assert.deepEqual(problems(`apps/web/${name}`), [unlisted], name)
-    assert.deepEqual(problems(`apps/web/${name}`, text, [`apps/web/${name}`]), [], name)
+    assert.deepEqual(problems(`samples/verification-page/${name}`), [unlisted], name)
+    assert.deepEqual(problems(`samples/verification-page/${name}`, text, [`samples/verification-page/${name}`]), [], name)
   }
   for (const path of ['tools/new.ts', 'Apps/Web/main.ts']) assert.deepEqual(problems(path), [unlisted], path)
   const image = Buffer.from(`a { background: url(data:image/svg+xml;charset=utf-8;${'base64'},iVBORw0KGgo=) }`)
-  assert.deepEqual(problems('apps/web/a.css', image), [unlisted])
+  assert.deepEqual(problems('samples/verification-page/a.css', image), [unlisted])
 })
 
 test('a binary with the name of source text is refused even when listed', () => {
   for (const bytes of [png, pak.subarray(0, 100), Buffer.from('ÿ', 'latin1')]) {
-    assert.ok(problems('apps/web/a.ts', bytes).includes('named as source text but binary'))
+    assert.ok(problems('samples/verification-page/a.ts', bytes).includes('named as source text but binary'))
     assert.deepEqual(problems('a.json', bytes, ['a.json']), ['named as source text but binary'])
   }
 })
@@ -62,7 +62,7 @@ test('the build may not name external addresses or ship source maps', () => {
   // Known texts of libraries pass in the app that has libraries, and any other address is still found beside them.
   const known = '"http://www.w3.org/2000/svg" "https://react.dev/errors/"'
   assert.equal(inspectBuild('apps/home/dist/app.js', known).length, 0)
-  assert.equal(inspectBuild('apps/web/dist/app.js', known).length, 1)
+  assert.equal(inspectBuild('samples/verification-page/dist/app.js', known).length, 1)
   for (const other of ['https://outside.invalid', 'https://react.dev/errors/1', 'http://localhost:3000', 'wss://react.dev']) assert.equal(inspectBuild('apps/home/dist/app.js', `${known} "${other}"`).length, 1, other)
 })
 

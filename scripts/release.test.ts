@@ -58,8 +58,8 @@ test('a build with a file added, removed, changed or private is refused', () => 
 })
 
 test('anything in the working tree beyond the commit and known output is refused, also when git ignores it', () => {
-  assert.deepEqual(inspectTree('!! node_modules/\n!! apps/web/dist/\n!! apps/web/node_modules/\n!! test-results/\n!! .DS_Store\n'), [])
-  for (const line of ['!! .env', '!! .env.local', '!! deploy/preview/.dev.vars', '!! deploy/preview/.wrangler/', '!! apps/web/public/.env', '?? notes.txt', ' M package.json', '!! node_modules']) {
+  assert.deepEqual(inspectTree('!! node_modules/\n!! samples/verification-page/dist/\n!! samples/verification-page/node_modules/\n!! test-results/\n!! .DS_Store\n'), [])
+  for (const line of ['!! .env', '!! .env.local', '!! deploy/preview/.dev.vars', '!! deploy/preview/.wrangler/', '!! samples/verification-page/public/.env', '?? notes.txt', ' M package.json', '!! node_modules']) {
     assert.equal(inspectTree(`${line}\n`).length, 1, line)
   }
 })

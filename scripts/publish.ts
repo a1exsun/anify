@@ -81,7 +81,7 @@ export async function publish(action: string, subject: string, access: Access, i
   const folder = mkdtempSync(join(tmpdir(), 'anify-publish-'))
   try {
     const stage = join(folder, 'stage')
-    const dist = join(stage, 'apps/web/dist')
+    const dist = join(stage, 'samples/verification-page/dist')
     mkdirSync(join(stage, 'deploy/preview'), { recursive: true })
     writeFileSync(join(stage, 'deploy/preview/wrangler.json'), JSON.stringify(target))
     if (action === 'upload') {

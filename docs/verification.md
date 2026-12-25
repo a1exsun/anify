@@ -5,9 +5,9 @@
 | 命令 | 做什么 | 性质 |
 | --- | --- | --- |
 | `corepack pnpm install --frozen-lockfile` | 按锁文件安装，不运行任何生命周期脚本 | 真实 |
-| `node --run dev`、`node --run dev:home` | `apps/web`、`apps/home` 的本机开发服务，只监听 127.0.0.1 | 本机 |
+| `node --run dev`、`node --run dev:home` | `samples/verification-page`、`apps/home` 的本机开发服务，只监听 127.0.0.1 | 本机 |
 | `node --run test` | 规则、存档、样例、版本解析、公开卫生、工作区隔离、CI 工作流权限、看板规则、悬浮工具协议与构建隔离、预览目标与冒烟规则、上线命令的请求范围和失败提示 | 本机，上线接口为模拟 |
-| `node --run build` | 生成 `apps/web/dist` 和 `apps/home/dist`，再扫描仓库文件和两份产物，并确认 `apps/web` 的产物不含悬浮工具和测试模型 | 真实产物 |
+| `node --run build` | 生成 `samples/verification-page/dist` 和 `apps/home/dist`，再扫描仓库文件和两份产物，并确认 `samples/verification-page` 的产物不含悬浮工具和测试模型 | 真实产物 |
 | `node --run e2e` | 重新构建，用真实浏览器打开产物 | 真实产物，故障响应为模拟 |
 | `node --run progress` | 校验看板数据，断网打开看板检查手机和桌面布局 | 本机 |
 | `node --run overlay` | 用真实浏览器操作悬浮工具演示，断网检查手机和桌面 | 模拟数据，非 UE |
@@ -22,7 +22,7 @@
 
 - 只有读取代码的权限，检出后不保留凭证。不用密钥、不部署、不用缓存，也不用自托管机器。
 - `scripts/workflow.test.ts` 固定了触发条件、权限、机器、Action 提交号和步骤。升级或改动时，两个文件要一起改。
-- 仅推送通过全部检查后上传 `apps/web/dist/`，按提交号命名，保留七天。PR 不上传。下载后可核对 `version.json` 的提交号。
+- 仅推送通过全部检查后上传 `samples/verification-page/dist/`，按提交号命名，保留七天。PR 不上传。下载后可核对 `version.json` 的提交号。
 - [GitHub Actions 运行记录](https://github.com/a1exsun/anify/actions/workflows/verify.yml)列出各提交的检查结果。工作流默认权限为只读，首次贡献者的 PR 运行需要批准。
 
 ## 必须通过

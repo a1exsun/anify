@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["apps/*/src", "packages/*/src", "samples/*/*.ts", "apps/*/vite.config.ts", "e2e", "scripts", "playwright.config.ts"]
+  "include": ["apps/*/src", "packages/*/src", "samples/*/src", "samples/*/*.ts", "apps/*/vite.config.ts", "e2e", "scripts", "playwright.config.ts"]
 }

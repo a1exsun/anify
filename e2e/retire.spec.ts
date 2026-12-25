@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 test.use({ serviceWorkers: 'allow' })
 
-const dist = 'apps/web/dist'
+const dist = 'samples/verification-page/dist'
 const types: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' }
 const oldPage = `<title>old</title><script>
   if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })

@@ -29,6 +29,6 @@ jobs:
         if: github.event_name == 'push'
         with:
           name: starter-${{ github.sha }}
-          path: apps/web/dist/
+          path: samples/verification-page/dist/
           if-no-files-found: error
           retention-days: 7

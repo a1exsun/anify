@@ -27,7 +27,7 @@ const blocks = {
         if: github.event_name == 'push'
         with:
           name: starter-\${{ github.sha }}
-          path: apps/web/dist/
+          path: samples/verification-page/dist/
           if-no-files-found: error
           retention-days: 7
 `,
@@ -80,7 +80,7 @@ test('any change of its events, power, machine, actions or checks is refused', (
     'bare pnpm': ['corepack pnpm', 'pnpm'],
     'no verify': ['      - run: node --run verify\n', ''],
     'no release check': ['      - run: node --run release:check\n', ''],
-    'artifact outside build': ['path: apps/web/dist/', 'path: ./'],
+    'artifact outside build': ['path: samples/verification-page/dist/', 'path: ./'],
     'artifact from PR': ["if: github.event_name == 'push'", 'if: always()'],
     'ignored failure': ['      - run: node --run verify\n', '      - run: node --run verify\n        continue-on-error: true\n'],
     'verify before install': ['    steps:\n', '    steps:\n      - run: node --run verify\n'],

@@ -31,8 +31,8 @@ function release(name: string, edits: Record<string, object> = {}): Release {
   if (Object.keys(edits).length > 0) git('commit', '--quiet', '--all', '--message', `chore: Make release ${name} for the rollback rehearsal on this machine only and never publish it anywhere`)
   buildSource(folder)
   const target = join(folder, name)
-  for (const path of ['apps/web/dist', 'deploy/preview']) cpSync(join(source, path), join(target, path), { recursive: true })
-  const asset = readFileSync(join(target, 'apps/web/dist/index.html'), 'utf8').match(/\/assets\/[^"]+\.js/)![0]
+  for (const path of ['samples/verification-page/dist', 'deploy/preview']) cpSync(join(source, path), join(target, path), { recursive: true })
+  const asset = readFileSync(join(target, 'samples/verification-page/dist/index.html'), 'utf8').match(/\/assets\/[^"]+\.js/)![0]
   return { name, commit: git('rev-parse', 'HEAD'), folder: target, asset }
 }
 
