@@ -199,6 +199,17 @@ test('a Campaign 0 save that wandered past its steps resumes at the first missin
   assert.equal(campaignZeroStep({ ...adventure, campaignZero: false }), null);
 });
 
+test('no Campaign 0 step tells the GM the real name of the girl in the star sea', async () => {
+  const adventure = (await createEngine()).getSave()!.adventure!;
+  const steps = [
+    ...[1, 2, 3].map((turnCount) => campaignZeroStep({ ...adventure, turnCount })!),
+    ...[0, 1, 2, 3, 4, 5].map((showcase) => campaignZeroStep({ ...adventure, turnCount: 4, showcase })!),
+    campaignZeroStep({ ...adventure, turnCount: 10, showcase: 5, choices: [] })!,
+  ];
+  assert.deepEqual(steps.map(({ step }) => step), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.doesNotMatch(JSON.stringify(steps), /Lynn/iu);
+});
+
 test('regular adventures have no showcase steps and never lock memories', async () => {
   const engine = await createEngine();
   const save = engine.getSave()!;
