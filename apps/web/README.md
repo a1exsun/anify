@@ -1,5 +1,7 @@
 # Anify
 
+> The images in `public/` are not covered by the code license. All rights reserved, see [ASSETS.md](ASSETS.md).
+
 > Default test entrypoint: run `node --run test` inside `apps/web`. It executes the root Web/GUI Node test suite in `tests/*.test.ts`.
 > Release/deploy guardrails live in `node --run ci:guard`: Web tests + app typecheck + build + boundary lint.
 

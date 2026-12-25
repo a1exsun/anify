@@ -26,9 +26,9 @@ type LoginProvider = "google" | "apple";
 type SocialProvider = LoginProvider | "x";
 
 const SOCIAL_PROVIDER_LOGO_SRC: Record<SocialProvider, string> = {
-  apple: "/assets/icons/brands/icons8-apple-logo.svg",
-  google: "/assets/icons/brands/icons8-google.svg",
-  x: "/assets/icons/brands/icons8-x-logo.svg",
+  apple: "/assets/icons/brands/apple-logo.svg",
+  google: "/assets/icons/brands/google.svg",
+  x: "/assets/icons/brands/x-logo.svg",
 };
 
 function AuthProviderLogo({ provider }: { provider: SocialProvider }) {

@@ -28,7 +28,7 @@ VITE_FIREBASE_STORAGE_BUCKET=demo
 node --run dev    # http://localhost:5173
 ```
 
-登录后的内容需要 Engine（默认 `http://localhost:18787`）和 codex-shell（默认 `http://127.0.0.1:28787`），两者还没有迁入本仓。图片素材正在确认授权，暂时缺图。
+登录后的内容需要 Engine（默认 `http://localhost:18787`）和 codex-shell（默认 `http://127.0.0.1:28787`），两者还没有迁入本仓。
 
 ## 目录
 
@@ -48,4 +48,4 @@ cd apps/web && node --run ci:guard
 
 ## 许可
 
-原创代码采用 [MITNC-1.0](LICENSE)。它是源码可用许可，不是 OSI 认可的开源许可，被排除的主体以正文为准。第三方代码保留各自的许可，见[清单](docs/provenance.md)。
+原创代码采用 [MITNC-1.0](LICENSE)。它是源码可用许可，不是 OSI 认可的开源许可，被排除的主体以正文为准。图片素材保留所有权利，不在授权范围内，见[素材版权](apps/web/ASSETS.md)。第三方代码保留各自的许可，见[清单](docs/provenance.md)。
