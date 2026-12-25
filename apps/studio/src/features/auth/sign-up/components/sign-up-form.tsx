@@ -8,6 +8,7 @@ import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
   signInWithPopup,
+  signOut,
 } from 'firebase/auth'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -64,20 +65,22 @@ export function SignUpForm({
     try {
       const cred = await createUserWithEmailAndPassword(
         auth,
-        data.email,
-        data.password
+        data.email.trim(),
+        data.password.trim()
       )
-      const { user } = cred
-
-      await sendEmailVerification(user)
+      try {
+        await sendEmailVerification(cred.user)
+      } finally {
+        await signOut(auth)
+      }
 
       toast.success(
-        `Verification email has been sent to ${data.email}. Please check your inbox.`
+        `Verification email has been sent to ${data.email}. Please verify your email before signing in.`
       )
       navigate({ to: '/sign-in' })
     } catch (err: unknown) {
       const error = err as { code?: string }
-      let message = 'Failed to create account.'
+      let message = 'Failed to create account or send verification email.'
 
       if (error?.code === 'auth/email-already-in-use') {
         message = 'This email is already in use.'

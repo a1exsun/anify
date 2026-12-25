@@ -48,7 +48,8 @@ function RootComponent() {
       (path) =>
         location.pathname === path || location.pathname.startsWith(`${path}/`)
     )
-    const hasAuthenticatedUser = Boolean(auth.currentUser)
+    // Signing up or in briefly holds an unverified account, which the API refuses.
+    const hasAuthenticatedUser = Boolean(auth.currentUser?.emailVerified)
 
     if (hasAuthenticatedUser && isPublic) {
       navigate({ to: '/', replace: true })
