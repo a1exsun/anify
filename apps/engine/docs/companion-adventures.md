@@ -103,9 +103,3 @@ node --experimental-strip-types tests/helpers/engine-client.ts <session.json> <A
 ```
 
 It opens an adventure if none is running and prints `{ active, sourceSessionId, taskId, kind, url }`. In `world-two`, a Campaign 0 world, it plays the showcase up to the unlocking step and returns the fixed file. The command accepts only a `127.0.0.1` session.
-
-## Release order
-
-1. Deploy Preview Engine. The contract version changed, so local development needs the matching Preview.
-2. Merge the **Companion adventures** section and the setup step 5 sentence from `prompts/updates/gm-adventure.md` into the live `gm-adventure` draft and publish it. Until then the GM receives `party` but has no instruction to voice the companion.
-3. Deploy Web with `active` and `pendingGmThreadId`.

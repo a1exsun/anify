@@ -111,7 +111,7 @@ A page that has already loaded keeps running in the player's browser until it is
 
 ## Configuration
 
-Nothing is configured in the deployed environments. Until it is, the author API answers 503 and the Engine binding throws.
+Only Preview has the bindings for games. Without this configuration the author API answers 503, the Engine binding throws and the game origin answers 404.
 
 | Worker | Needs |
 | --- | --- |
@@ -123,37 +123,16 @@ Nothing is configured in the deployed environments. Until it is, the author API 
 - Keep observability and request logs off for the game origin: its URLs are tickets.
 - The bucket must be private, with no public domain.
 
-### Preview rollout
+### Preview
 
-The Preview CI token cannot query D1. Apply migration 0006 with the authorized
-operator account before pushing the preview branch, which deploys both Workers.
-Before migrating, record the current Worker versions and D1 recovery point, check that
-only 0006 is pending on anify-studio-content-preview, and provision the private
-anify-game-packages-preview bucket with public access disabled. Confirm the
-account's workers.dev subdomain matches `VITE_GAME_ORIGIN`. Keep request logging, log drains
-and live tails off for anify-games-preview.
+`.github/workflows/deploy-studio.yml` builds the page and deploys both Workers when `preview` is pushed. Studio goes first, because the game Worker binds its `GameTicketEntrypoint`. It relies on this:
 
-1. Run the build:preview package script. The Preview values come from the deployment workflow.
-   The scene editor must be served by https://preview.anify.ai because the
-   fallback editor on workers.dev fails the separate-site check with this game host.
-2. Run db:migrate:preview and verify that no migrations remain pending.
-   Push preview or run the Deploy Studio workflow there, or deploy manually with worker:deploy:preview then games:deploy:preview.
-   Studio must expose GameTicketEntrypoint before the game Worker binds it.
-   No publisher grants are created by the migration.
-3. On first activation Home sets the same random GAME_URL_SECRET of at least
-   32 characters on anify-games-preview first and anify-studio-preview second.
-   Without it the game host returns 404 and author operations return 503.
-4. Bind Engine GAME_STUDIO to anify-studio-preview / GamePlayerEntrypoint.
-   Check the Web frame policy, the Studio editor and both frame audiences
-   before granting any publisher access. Only https://preview.anify.ai may
-   frame player games and only https://studio.preview.anify.ai may frame author games.
+- Its token cannot query D1, so an operator applies migrations with `db:migrate:preview` before the push.
+- `GAME_URL_SECRET` is a Worker secret set by hand. It must be the same on `anify-games-preview` and `anify-studio-preview`.
+- The private bucket `anify-game-packages-preview` exists.
+- `VITE_GAME_ORIGIN` must match the workers.dev subdomain of the account.
 
-For rollback, disable the game host first to stop existing tickets. Remove
-the Engine game binding and the game Worker's dependency on Studio before
-restoring a Studio version without the new entrypoints. Restore the previous
-Studio assets with that version. Keep the additive 0006 tables, private objects
-and grant history. Worker rollback does not undo published world KV or D1
-changes. Review any intervening publications separately.
+Only `https://preview.anify.ai` may frame player games and only `https://studio.preview.anify.ai` may frame author games. To stop every running ticket at once, disable the game origin Worker.
 
 ### Studio page
 

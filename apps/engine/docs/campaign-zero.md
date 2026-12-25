@@ -35,15 +35,3 @@ Campaign 0 guides the player through immersive illustrations, the video memory a
 - **Memories:** the `video` and `image` steps unlock the video and album memory. The player generates them through the regular memory skills, so the GM writes their summaries. Engine completes the tasks with `intro/gen-1.mp4` and `intro/gen-1.png` after three seconds and rejects them while locked. The player projection exposes the unlocks as `mediaUnlocked`, so Web disables the locked controls; other adventures never lock memories.
 
 Fixed tasks never reach the render service, and their links point to the `/r2/` gateway, which answers byte ranges so browsers can stream the video.
-
-## Release order
-
-1. Deploy Studio with the Campaign 0 world fields, then author and publish the origin town, the Campaign 0 area and `world.campaignZero`.
-2. Publish the prompts through the Studio prompt registry:
-   - add `campaign-zero` (category `gm`) from `prompts/updates/campaign-zero.md`;
-   - add `engine.protocol.028` (category `engine`) from `prompts/updates/engine.protocol.028.md`;
-   - merge the **Campaign 0** section and the setup step 6 sentence from `prompts/updates/gm-adventure.md` into the live `gm-adventure` draft.
-
-   Do not bootstrap or overwrite the live registry from the seed bundle.
-3. Deploy Engine. The contract version changed, so local development requires the matching Preview Engine.
-4. Deploy Web.
