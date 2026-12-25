@@ -4,16 +4,18 @@ import { formatNumber } from '@/i18n/format';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import {
   CHECKOUT_SUCCESS_QUERY,
-  createCheckoutUrl,
   findSubscribedPlan,
   getCurrentAccountSession,
-  loadBillingPlans,
   observeAccountSession,
-  observeActiveSubscription,
   type AccountSession,
-  type ActiveSubscription,
   type BillingPlan,
 } from '@/lib/account';
+import {
+  createCheckoutUrl,
+  loadBillingPlans,
+  observeActiveSubscription,
+  type ActiveSubscription,
+} from '@/lib/account/billing';
 
 /** Plan picker backed by `billing/config`; prices and copy come only from that document. */
 export function BillingPlans() {

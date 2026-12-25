@@ -18,10 +18,10 @@ import {
   loadUsageOverview,
   logoutAccount,
   observeAccountSession,
-  saveAccountProfile,
   type TokenEventResponse,
   type TokenSummaryResponse,
 } from '@/lib/account';
+import { saveAccountProfile } from '@/lib/account/profile';
 import { loadPlayerStateSnapshot } from '@/lib/player-state';
 import { useAuth } from '../../contexts/AuthContext';
 import { useGameData } from '../../contexts/GameDataContext';

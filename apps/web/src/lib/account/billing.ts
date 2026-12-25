@@ -5,12 +5,13 @@ import {
   collection,
   doc,
   getDoc,
+  getFirestore,
   onSnapshot,
   query,
   where,
 } from 'firebase/firestore';
 
-import { firestore } from '@/firebase';
+import { auth } from '@/firebase';
 
 import {
   buildCheckoutSession,
@@ -18,6 +19,8 @@ import {
   type BillingConfig,
   type BillingPlan,
 } from './billing-plans';
+
+const firestore = getFirestore(auth.app);
 
 export interface ActiveSubscription {
   cancelAtPeriodEnd: boolean;

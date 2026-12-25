@@ -1,3 +1,4 @@
+// Every page loads this file. `billing` and `profile` bring Firestore and Storage along, so only the pages that use them import those two.
 export {
   applyPasswordResetCode,
   registerWithPassword,
@@ -5,18 +6,11 @@ export {
   verifyPasswordResetToken,
 } from './auth';
 export {
-  createCheckoutUrl,
-  loadBillingPlans,
-  observeActiveSubscription,
-  type ActiveSubscription,
-} from './billing';
-export {
   CHECKOUT_SUCCESS_QUERY,
   findSubscribedPlan,
   type BillingPlan,
 } from './billing-plans';
 export { getAccountErrorCode } from './errors';
-export { saveAccountProfile } from './profile';
 export { redeemMonthlyCardCode } from './redemption';
 export {
   getCurrentAccountSession,

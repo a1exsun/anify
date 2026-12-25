@@ -1,5 +1,4 @@
 import { initializeApp } from 'firebase/app'
-import { getFirestore } from 'firebase/firestore'
 import {
   browserLocalPersistence,
   browserSessionPersistence,
@@ -9,7 +8,6 @@ import {
   initializeAuth,
   OAuthProvider,
 } from 'firebase/auth'
-import { getStorage } from 'firebase/storage'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -26,8 +24,6 @@ const app = initializeApp(firebaseConfig);
 const auth = window.crossOriginIsolated
   ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] })
   : getAuth(app);
-const storage = getStorage(app);
-const firestore = getFirestore(app);
 
 // Google Provider
 const googleProvider = new GoogleAuthProvider();
@@ -40,4 +36,4 @@ const appleProvider = new OAuthProvider("apple.com");
 appleProvider.addScope("email");
 appleProvider.addScope("name");
 
-export { appleProvider, auth, firestore, googleProvider, storage };
+export { appleProvider, auth, googleProvider };

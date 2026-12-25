@@ -1,5 +1,5 @@
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { auth, storage } from '@/firebase';
+import { getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
+import { auth } from '@/firebase';
 
 const AVATAR_MAX_SIZE = 512;
 
@@ -50,7 +50,7 @@ export async function uploadPlayerAvatar(blob: Blob): Promise<string> {
   if (!user) throw new Error('Not authenticated');
 
   const ext = AVATAR_EXT[AVATAR_FORMAT];
-  const avatarRef = ref(storage, `avatars/${user.uid}/avatar.${ext}`);
+  const avatarRef = ref(getStorage(auth.app), `avatars/${user.uid}/avatar.${ext}`);
   await uploadBytes(avatarRef, blob, { contentType: AVATAR_FORMAT });
   return getDownloadURL(avatarRef);
 }
