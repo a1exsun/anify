@@ -356,6 +356,9 @@ test('saving keeps the open entry, and the next save builds on it', async ({
     await name.fill(text)
     await save.click()
     await expect.poll(() => backend.revision).toBe(revision)
+    await expect(page.getByText('Draft saved', { exact: true })).not.toHaveCount(
+      0
+    )
     await expect(save).toBeDisabled()
     await expect(name).toHaveValue(text)
     await expect(name).toBeEnabled()

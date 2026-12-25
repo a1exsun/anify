@@ -66,6 +66,7 @@ import {
   useSaveWorldSourceMutation,
   useWorldSourceQuery,
 } from './hooks'
+import { issueText, sectionTitle } from './issue-text'
 import { parseItemCollection, type ItemCollection } from './item-editor-model'
 import { ItemsVisualEditor } from './items-visual-editor'
 import {
@@ -129,7 +130,7 @@ type Dimension = {
 function dimensionsFor(): Dimension[] {
   const dimensions: Dimension[] = METADATA_ORDER.map((key) => ({
     id: `metadata:${key}`,
-    label: key,
+    label: sectionTitle(key),
     read: (snapshot, locale) => snapshot.locales[locale].metadata[key] ?? null,
     write: (snapshot, locale, value) => {
       snapshot.locales[locale].metadata[key] = value
@@ -138,7 +139,7 @@ function dimensionsFor(): Dimension[] {
 
   dimensions.push({
     id: 'campaigns',
-    label: 'campaigns',
+    label: sectionTitle('campaigns'),
     read: (snapshot, locale) => snapshot.locales[locale].campaigns,
     write: (snapshot, locale, value) => {
       snapshot.locales[locale].campaigns = value as JsonValue[]
@@ -446,7 +447,8 @@ function DimensionWorkspace({
     // JSON parse errors are reported by the JSON editor and save handler.
   }
   const editorBlockingMessage =
-    questBlockingMessage ?? draftBilingualMessage ?? null
+    questBlockingMessage ??
+    (draftBilingualMessage && issueText(draftBilingualMessage))
   let publishBlockingMessage =
     validateAllBilingualDimensions(response.source)[0]?.message ?? null
   if (!publishBlockingMessage) {
@@ -457,6 +459,8 @@ function DimensionWorkspace({
         error instanceof Error ? error.message : 'Publication validation failed'
     }
   }
+  if (publishBlockingMessage)
+    publishBlockingMessage = issueText(publishBlockingMessage)
   const saveMutation = useSaveWorldSourceMutation(response.source.worldId)
   const publishMutation = usePublishWorldMutation(response.source.worldId)
   const { requestConfirmation, confirmationDialog } = useConfirmDialog()
@@ -717,7 +721,9 @@ function DimensionWorkspace({
           role='alert'
           className='rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm whitespace-pre-wrap text-destructive'
         >
-          {(saveMutation.error || publishMutation.error)?.message}
+          {issueText(
+            (saveMutation.error || publishMutation.error)?.message ?? ''
+          )}
         </div>
       )}
 
