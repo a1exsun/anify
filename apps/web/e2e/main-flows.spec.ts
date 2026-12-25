@@ -309,6 +309,9 @@ test('the map opens from the dock, shows the places of the realm and closes agai
 
 test('a save that arrives late keeps the open settings tab and the typed name', async ({ page }) => {
   await installGameApiMock(page);
+  // Only a device that has read the save before knows its language and shows a page without waiting for it.
+  await page.goto('/settings');
+  await expect(page.getByRole('button', { name: 'E2E Player', exact: true })).toBeVisible();
   let releaseSave!: () => void;
   const saveReady = new Promise<void>((resolve) => { releaseSave = resolve; });
   await page.route('**/api/v1/player/save', async (route) => {

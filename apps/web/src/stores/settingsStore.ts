@@ -34,6 +34,8 @@ interface SettingsState {
   game: GameSettings;
   /** Runs ask for fixed replies instead of a model. */
   debugMode: boolean;
+  /** The stored language came from the save of the signed-in player, so a page may show before the save is read again. */
+  languageFromSave: boolean;
 }
 
 interface SettingsActions {
@@ -67,6 +69,7 @@ const defaultSettings: SettingsState = {
     nsfwEnabled: false,
   },
   debugMode: false,
+  languageFromSave: false,
 };
 
 export const useSettingsStore = create<SettingsStore>()(

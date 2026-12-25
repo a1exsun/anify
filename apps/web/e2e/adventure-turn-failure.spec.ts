@@ -9,7 +9,7 @@ const story = '喷泉后的小门开了。';
 /** Shell keeps the message of the player for every run, and a reply only for a completed one. */
 async function openAdventure(page: Page) {
   await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ version: 0, state: { display: { language: 'zh' } } })));
-  const save = createBaseSave();
+  const save = createBaseSave({ language: 'zh' });
   const threadId = save.adventure!.gmThreadId!;
   await installGameApiMock(page, { initialSave: save });
   const shell = { fails: true, runs: 0, answer: Promise.resolve() };

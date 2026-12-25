@@ -311,6 +311,7 @@ export class AdventureBackend {
       }
       player.save = createBaseSave({
         userId: player.save.userId, worldId: body.worldId as string, currentAreaId: 'town', companion, adventure: null,
+        language: body.language as 'en' | 'zh',
       });
       return [200, { active: { worldId: body.worldId, companionId: companion.id } }];
     }

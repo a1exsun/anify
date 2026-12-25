@@ -54,6 +54,7 @@ const parts = (page: Page, language: Language) => ({
 /** The save is committed but its answer is lost, no list can be read, another device removes the item, and the player tries again. */
 async function showBoth(page: Page, language: Language, size: { width: number; height: number }) {
   const { sourceSessionId, taskId } = await engine.completeMedia(A, 'image');
+  engine.saveLanguage = language;
   await page.addInitScript((value) => localStorage.setItem('anify-settings', JSON.stringify({ version: 0, state: {
     display: { theme: 'light', language: value, showFPS: false, homeSceneParallaxEnabled: true },
   } })), language);

@@ -159,6 +159,9 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   const isHomePage = location.pathname === "/";
   const showBackground = isSceneBackgroundRoute || isPublic;
   const needsWorldData = matchPath(location.pathname, WORLD_DATA_PATHS);
+  // The save decides the language, so after a login no page is shown before it has been read or has failed once.
+  const [saveAnswered, setSaveAnswered] = React.useState(false);
+  const languageKnown = useSettingsStore((state) => state.languageFromSave) || saveAnswered;
   const defaultWorldLoadAttemptedRef = React.useRef(false);
   const handledBootstrapRetryRef = React.useRef(bootstrapRetryToken);
   React.useLayoutEffect(() => {
@@ -196,13 +199,14 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   React.useEffect(() => {
     return observeAccountSession((session) => {
       setIsAuthenticated(session ? true : false);
-      if (!session) useSettingsStore.getState().setDebugMode(false);
+      if (!session) useSettingsStore.setState({ debugMode: false, languageFromSave: false });
     });
   }, []);
 
   React.useEffect(() => {
     if (isAuthenticated !== true) {
       defaultWorldLoadAttemptedRef.current = false;
+      setSaveAnswered(false);
       markBootstrapIdle();
       return;
     }
@@ -210,6 +214,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
       applyBootstrapRuntimeState({ status: "loading" });
       return;
     }
+    setSaveAnswered(true);
     if (playerStateError) {
       const error = playerStateError instanceof Error ? playerStateError : new Error(String(playerStateError));
       applyBootstrapRuntimeState({
@@ -305,10 +310,9 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
 
   // Unified loading — everything in __root.tsx
   const authKnown = isAuthenticated !== null;
-  const authReady = isPublic || authKnown;
-  const canRenderRouteContent = isPublic || isAuthenticated === true;
+  const appReady = isPublic || (authKnown && (!isAuthenticated || languageKnown));
+  const canRenderRouteContent = isPublic || (isAuthenticated === true && languageKnown);
   const isExploreLike = location.pathname === "/explore" || location.pathname === "/battle";
-  const appReady = authReady;
 
   return (
     <div
@@ -328,7 +332,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
       {showBackground && (
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "linear-gradient(#09091b55, #09091baa), url('/background.webp')" }} />
       )}
-      {/* Content only renders after auth resolves */}
+      {/* Content only renders after auth and the save resolve */}
       {canRenderRouteContent && (
         <>
           {isExploreLike ? (

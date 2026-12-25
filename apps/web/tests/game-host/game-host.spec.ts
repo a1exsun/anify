@@ -27,7 +27,7 @@ const test = base.extend<{ backend: Backend; language: 'zh' | 'en'; token: strin
       external.push(route.request().url());
       return route.abort();
     });
-    await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'] }) });
+    await installGameApiMock(page, { initialSave: createBaseSave({ language, currentAreaId: 'town', visitedAreas: ['town', 'forest'] }) });
     const { gatewayOrigin } = testInfo.config.metadata as Record<string, string>;
     await page.route('**/api/game-points{,/launch}', (route) => route.continue({ url: route.request().url().replace(/^http:..[^/]+/, gatewayOrigin) }));
     await page.addInitScript((value) => {

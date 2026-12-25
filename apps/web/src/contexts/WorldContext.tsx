@@ -5,6 +5,7 @@ import type {
   WorldMetadata,
   WorldMetaCharacter,
 } from '@/types/world-metadata';
+import i18n from '@/i18n';
 import { WebDataProvider } from '@/lib/adapters/WebDataProvider';
 
 // ============================================================================
@@ -44,6 +45,7 @@ const WorldContext = React.createContext<WorldContextType | null>(null);
 export function WorldProvider({ children }: { children: React.ReactNode }) {
   const providerRef = React.useRef(new WebDataProvider());
   const latestRequestRef = React.useRef(0);
+  const latestWorldIdRef = React.useRef<string | null>(null);
   const [snapshot, setSnapshot] = React.useState<WorldContextState>({
     currentWorld: null,
     currentWorldId: null,
@@ -55,6 +57,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
     const targetWorldId = worldId.trim();
     if (!targetWorldId) throw new Error('World ID is required');
     const request = ++latestRequestRef.current;
+    latestWorldIdRef.current = targetWorldId;
     setSnapshot((current) => ({ ...current, isLoading: true, error: null }));
     try {
       const currentWorld = await providerRef.current.loadWorld(targetWorldId, { skipCache: forceRefresh });
@@ -74,6 +77,19 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
       throw error;
     }
   }, []);
+
+  React.useEffect(() => {
+    // The names of a world come in one language. This also replaces an answer that is still on its way.
+    const reload = () => {
+      if (!latestWorldIdRef.current) return;
+      setSnapshot((current) => ({ ...current, currentWorld: null }));
+      void loadWorld(latestWorldIdRef.current).catch((error) => {
+        console.error('[WorldProvider] Failed to load the world in another language:', error);
+      });
+    };
+    i18n.on('languageChanged', reload);
+    return () => i18n.off('languageChanged', reload);
+  }, [loadWorld]);
 
   // 便捷访问器
   const getCharacter = React.useCallback(

@@ -14,7 +14,7 @@ async function openCampaignZero(page: Page, language: Language) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(value => localStorage.setItem('anify-settings', JSON.stringify({ version: 0, state: { display: { language: value } } })), language);
   await installGameApiMock(page, {
-    initialSave: createBaseSave({ adventure: createAdventureSession({ campaignZero: true, gmThreadId: null, choices }) }),
+    initialSave: createBaseSave({ language, adventure: createAdventureSession({ campaignZero: true, gmThreadId: null, choices }) }),
   });
   // Every run fails with this code until it is cleared.
   const shell = { error: 'RUN_PROVIDER_UNAVAILABLE' as string | null, runs: 0 };

@@ -15,6 +15,8 @@ export interface FinishedMedia {
 /** A real Engine Worker on loopback with temporary storage; its own fixture refuses every outbound request. */
 export class EngineFixture {
   readonly original: Record<'A' | 'B', RemoteSaveRecordV2>;
+  /** Every save is seeded in English; this answers it in another language. */
+  saveLanguage: 'en' | 'zh' = 'en';
   private readonly child: ChildProcess;
   readonly url: string;
   private readonly tokens: Record<'A' | 'B', string>;
@@ -83,7 +85,9 @@ export class EngineFixture {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
-    return { status: response.status, json: await response.json() };
+    const json = await response.json() as { record?: RemoteSaveRecordV2 };
+    if (json.record?.game) json.record.game.language = this.saveLanguage;
+    return { status: response.status, json };
   }
 
   async save(uid: string): Promise<RemoteSaveRecordV2> {

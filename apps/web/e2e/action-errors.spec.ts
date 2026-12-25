@@ -46,7 +46,7 @@ test('an expected rejection tells the player why', async ({ page }) => {
 
 test('a rejected unequip tells the player why in Chinese, by the name of the item', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: 'zh' } }, version: 0 })));
-  await refuse(page, { code: 'notEquipped', itemId: 'iron-sword' }, createBaseSave({ equippedItems: ['iron-sword'] }));
+  await refuse(page, { code: 'notEquipped', itemId: 'iron-sword' }, createBaseSave({ equippedItems: ['iron-sword'], language: 'zh' }));
   await page.goto(EQUIPMENT);
   await page.getByTestId('equipment-card-iron-sword').click();
   await page.getByTestId('equipment-unequip-iron-sword').click();

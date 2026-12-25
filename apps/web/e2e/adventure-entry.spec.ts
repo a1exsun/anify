@@ -701,6 +701,7 @@ test('an area refused because another device returned to reality explains itself
   await page.addInitScript(() => {
     localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: 'zh' } }, version: 0 }));
   });
+  backend.player('player-a').save.language = 'zh';
   await page.setViewportSize({ width: 320, height: 568 });
   const reality = JSON.stringify(backend.player('player-a').save);
   await page.goto('/explore');
@@ -828,6 +829,7 @@ test('shows empty and failed lists in Chinese and recovers on retry', async ({ p
   await page.addInitScript(() => {
     localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: 'zh' } }, version: 0 }));
   });
+  backend.player('player-a').save.language = 'zh';
   backend.worlds = [];
   await page.goto('/explore');
   await openEntry(page);

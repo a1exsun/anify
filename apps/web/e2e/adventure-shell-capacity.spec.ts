@@ -208,6 +208,7 @@ test('an unexpected 429 explains itself and keeps the choice and typed text with
 });
 
 test('a refused image submission and scroll explain the 429 in Chinese', async ({ page }) => {
+  shell.save.language = 'zh';
   await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: 'zh' } }, version: 0 })));
   await page.goto('/adventure');
   const explained = page.getByRole('alert').filter({ hasText: 'GM 还在忙' });

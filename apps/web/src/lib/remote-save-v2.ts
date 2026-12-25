@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 
 import type { PaintingState } from "../adventure-entry/painting.ts";
 import type { CoreSaveData } from "@/types/engine";
+import i18n from "../i18n/index.ts";
+import { useSettingsStore } from "../stores/settingsStore.ts";
 import { clearAdventureClientState } from "./clearAdventureClientState.ts";
 
 interface RemotePlayerProfileV2 {
@@ -84,6 +86,15 @@ export function setRemoteSaveRecord(record: RemoteSaveRecordV2 | null, state?: P
     scopeController.abort();
     scopeController = new AbortController();
     clearAdventureClientState();
+  }
+  // The story is written in the language of the save, so the interface follows it before any page shows that save.
+  const language = record?.game.language;
+  if (language) {
+    if (language !== i18n.resolvedLanguage) void i18n.changeLanguage(language);
+    const { display, languageFromSave } = useSettingsStore.getState();
+    if (!languageFromSave || language !== display.language) {
+      useSettingsStore.setState({ display: { ...display, language }, languageFromSave: true });
+    }
   }
   listeners.forEach((listener) => listener());
 }

@@ -9,7 +9,7 @@ for (const language of ['en', 'zh'] as const) {
   test(`the gallery describes its pictures in ${language}`, async ({ page }) => {
     const wrong = language === 'zh' ? /AI-generated|^Video$|^Close$/ : /\p{Script=Han}/u;
     await page.addInitScript((value) => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: value } }, version: 0 })), language);
-    await installGameApiMock(page);
+    await installGameApiMock(page, { initialSave: createBaseSave({ language }) });
     await page.goto('/gallery');
     const pictures = page.locator('section img');
     await expect(pictures).toHaveCount(12);
@@ -107,7 +107,7 @@ for (const [name, emailVerified, status, answer, message] of [
 for (const [language, title, hide, show] of [['en', 'Something went wrong', 'Hide Error', 'Show Error'], ['zh', '出错了', '隐藏错误', '显示错误']] as const) {
   test(`a page that crashes says so in ${language}`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: value } }, version: 0 })), language);
-    await installGameApiMock(page);
+    await installGameApiMock(page, { initialSave: createBaseSave({ language }) });
     await page.route('**/src/components/gallery/Gallery.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export function Gallery() { throw new Error("Synthetic crash"); }' }));
     await page.goto('/gallery');
     await expect(page.getByText(title, { exact: true })).toBeVisible();
@@ -116,5 +116,37 @@ for (const [language, title, hide, show] of [['en', 'Something went wrong', 'Hid
     await page.getByRole('button', { name: hide, exact: true }).click();
     await expect(page.getByText('Synthetic crash', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: show, exact: true })).toBeVisible();
+  });
+}
+
+for (const [stored, language, word, wrong] of [['en', 'zh', '通讯录', 'Contacts'], ['zh', 'en', 'Contacts', '通讯录']] as const) {
+  test(`a phone that stored ${stored} shows a save in ${language} without a word of ${stored} before it`, async ({ page }) => {
+    await page.addInitScript(({ value, text }) => {
+      if (!localStorage.getItem('anify-settings')) localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: value } }, version: 0 }));
+      new MutationObserver(() => { if (document.body?.innerText.includes(text)) document.documentElement.dataset.flashed = 'true'; })
+        .observe(document, { childList: true, characterData: true, subtree: true });
+    }, { value: stored, text: wrong });
+    await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language }) });
+    // The names of the world come in the language that is asked for.
+    const area = (value: string | null) => `Town in ${value}`;
+    await page.route('**/api/v1/worlds/*/metadata*', (route) => route.fulfill({ json: {
+      ...e2eWorld, realms: [{ ...e2eWorld.realms[0], name: area(new URL(route.request().url()).searchParams.get('language')) }],
+    } }));
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    await page.route('**/api/v1/player/save', async (route) => { await answered; await route.fallback(); });
+    const early = page.waitForResponse(/metadata/);
+    await page.goto('/');
+    // The world has already come in the stored language.
+    await early;
+    expect((await page.locator('body').innerText()).trim()).toBe('');
+    answer();
+    await expect(page.getByText(word, { exact: true })).toBeVisible();
+    await expect(page.locator('html')).not.toHaveAttribute('data-flashed');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anify-settings')!).state.display.language)).toBe(language);
+
+    await page.evaluate(() => { history.pushState(null, '', '/explore'); });
+    await page.getByRole('button', { name: /^(Map|地图)$/ }).click();
+    await expect(page.getByTestId('map-panel')).toContainText(area(language));
   });
 }
