@@ -295,6 +295,7 @@ describe("Worker runtime adapter", () => {
         heartbeatIntervalMs: 15_000,
         snapshotMaxBytes: 1024 * 1024,
       }),
+      assertModelProvider: () => undefined,
       auth: {
         verify: async (authorization) => {
           if (!authorization?.startsWith("Bearer ")) {

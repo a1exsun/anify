@@ -1,5 +1,5 @@
 import type { ModelReasoningEffort, SandboxMode, WebSearchMode } from "@openai/codex-sdk";
-import { isOiyGateway, oiyGateway, type OiyGateway } from "../shared/oiyGateway.js";
+import { hasOiyGateway, isOiyGateway, oiyGateway, type OiyGateway } from "../shared/oiyGateway.js";
 import { configuredRunTimeoutMs } from "../shared/runTimeout.js";
 
 const MODEL_REASONING_EFFORTS = ["minimal", "low", "medium", "high", "xhigh"] as const;
@@ -74,8 +74,11 @@ export function serverConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Serve
   if (env.ANIFY_PREVIEW_ROUTING === "1") {
     if (!gateway) throw new Error("Preview requires the Oiy gateway.");
     config.previewRouting = true;
-    config.modelGateway = oiyGateway(env);
-    config.model = config.modelGateway.model;
+    delete config.model;
+    if (hasOiyGateway(env)) {
+      config.modelGateway = oiyGateway(env);
+      config.model = config.modelGateway.model;
+    }
     delete config.modelProvider;
     delete config.modelProviderName;
     delete config.modelProviderBaseUrl;

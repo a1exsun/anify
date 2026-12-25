@@ -147,7 +147,7 @@ function fakeR2Object(
   } as R2Object;
 }
 
-export function createCoreHarness(overrides: Partial<ShellCoreConfig> = {}) {
+export function createCoreHarness({ assertModelProvider = () => undefined, ...overrides }: Partial<ShellCoreConfig> & { assertModelProvider?: () => void } = {}) {
   const registry = new MemoryRuntimeRegistry();
   const container = new FakeContainer();
   const snapshots = new FakeSnapshotBucket();
@@ -168,6 +168,7 @@ export function createCoreHarness(overrides: Partial<ShellCoreConfig> = {}) {
   core = new CodexShellCore({
     registry,
     getConfig: () => config,
+    assertModelProvider,
     auth: {
       verify: async (authorization) => {
         if (!authorization?.startsWith("Bearer ")) {

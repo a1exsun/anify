@@ -6,6 +6,7 @@ import { configuredRunTimeoutMs } from "../src/shared/runTimeout.js";
 import {
   allowedContainerHosts,
   assertModelProviderCredentials,
+  assertStartable,
   collectContainerEnv,
   workerConfigFromEnv,
   type WorkerEnv,
@@ -163,9 +164,6 @@ describe("Preview Oiy gateway", () => {
   });
 
   it.each([
-    { ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: undefined },
-    { ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "" },
-    { ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "MODEL_GATEWAY_URL_VALUE" },
     { ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "http://gateway.example" },
     { ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example:8443" },
     { ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://user:password@gateway.example" },
@@ -181,6 +179,19 @@ describe("Preview Oiy gateway", () => {
     expect(() => modelEgress(env)).toThrow(reason);
     await expect(oiyEgress(new Request("https://gateway.example/api/v1/chat/completions", { method: "POST" }), env)).rejects.toThrow(reason);
     expect(() => serverConfigFromEnv({ ...requiredServerEnv(), ...(env as object), ANIFY_PREVIEW_ROUTING: "1" })).toThrow(reason);
+  });
+
+  it.each([undefined, "", "MODEL_GATEWAY_URL_VALUE"])("starts for debug runs only when the gateway address is %j", (url) => {
+    const env = { ...preview, ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: url, ANIFY_CODEX_SHELL_MODEL: "MODEL_NAME_VALUE", OIY_PREVIEW_API_KEY: undefined } as unknown as WorkerEnv;
+    expect(() => assertStartable(env)).not.toThrow();
+    expect(allowedContainerHosts(env)).toEqual(["engine.example"]);
+    expect(modelEgress(env)).toEqual({});
+    const config = serverConfigFromEnv({ ...requiredServerEnv(), ...collectContainerEnv(env, "token") });
+    expect(config.previewRouting).toBe(true);
+    expect(config.modelGateway).toBeUndefined();
+    expect(config.model).toBeUndefined();
+    expect(() => assertModelProviderCredentials(env)).toThrow(/OIY_PREVIEW_API_KEY is required/u);
+    expect(() => assertModelProviderCredentials({ ...env, OIY_PREVIEW_API_KEY: "oiy-key" } as WorkerEnv)).toThrow(/must be an HTTPS origin/u);
   });
 
   it("rejects malformed bodies and never returns provider error details or non-stream replies", async () => {

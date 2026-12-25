@@ -1,12 +1,13 @@
 import { env as workerEnv } from "cloudflare:workers";
 import { Container, ContainerProxy, getContainer, type StopParams } from "@cloudflare/containers";
 import { Hono } from "hono";
-import { CodexShellCore } from "./core/shellCore.js";
+import { CodexShellCore, configurationErrorResponse } from "./core/shellCore.js";
 import { anifyLoginRequiredPayload } from "./shared/anifyAuth.js";
 import type { QueuedRunMessage } from "./shared/types.js";
 import {
   allowedContainerHosts,
   assertModelProviderCredentials,
+  assertStartable,
   collectContainerEnv,
   workerConfigFromEnv,
   type WorkerEnv,
@@ -35,6 +36,7 @@ export class CodexShell extends Container<WorkerEnv> {
     this.core = new CodexShellCore({
       registry,
       getConfig: () => workerConfigFromEnv(env),
+      assertModelProvider: () => assertModelProviderCredentials(env),
       auth: { verify: verifyFirebaseAuthorizationHeader },
       container: { fetch: (input, init) => this.containerFetch(input, init) },
       queue: env.CODEX_RUN_QUEUE,
@@ -98,11 +100,9 @@ app.all("*", async (c) => {
     return c.json(anifyLoginRequiredPayload("Anify Firebase login required."), 401);
   }
   try {
-    assertModelProviderCredentials(c.env);
+    assertStartable(c.env);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Codex Shell model provider is not configured.";
-    console.error(JSON.stringify({ code: "SHELL_CONFIGURATION_ERROR", message }));
-    return c.json({ code: "SHELL_CONFIGURATION_ERROR", error: message }, 503);
+    return configurationErrorResponse(error);
   }
   return getContainer(c.env.CODEX_SHELL, shard).fetch(c.req.raw);
 });

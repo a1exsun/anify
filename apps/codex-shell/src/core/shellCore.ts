@@ -51,6 +51,8 @@ type ShellCoreSnapshotBucket = Pick<R2Bucket, "head" | "get" | "put" | "delete">
 export type ShellCoreOptions = {
   registry: RuntimeRegistry;
   getConfig: () => ShellCoreConfig;
+  /** Throws when no model is configured. Debug runs do not need one. */
+  assertModelProvider: () => void;
   auth: ShellCoreAuth;
   container: ShellCoreContainer;
   queue: ShellCoreQueue;
@@ -403,6 +405,14 @@ export class CodexShellCore {
     const auth = anifyAuthContextFromUser(user);
     if (!auth) {
       return json(anifyLoginRequiredPayload("Anify Firebase login required."), 401);
+    }
+
+    if (!debug) {
+      try {
+        this.options.assertModelProvider();
+      } catch (error) {
+        return configurationErrorResponse(error);
+      }
     }
 
     const existing = this.registry.getRunByIdempotencyKey(user.uid, idempotencyKey);
@@ -1061,6 +1071,12 @@ function measureNdjsonLineBytes(chunk: Uint8Array, pendingLineBytes: number): nu
     throw new RunExecutionError("RUN_OUTPUT_LIMIT");
   }
   return pendingLineBytes;
+}
+
+export function configurationErrorResponse(error: unknown): Response {
+  const message = error instanceof Error ? error.message : "Codex Shell model provider is not configured.";
+  console.error(JSON.stringify({ code: "SHELL_CONFIGURATION_ERROR", message }));
+  return json({ code: "SHELL_CONFIGURATION_ERROR", error: message }, 503);
 }
 
 function sanitizeRunRequest(value: unknown): ThreadRunRequest {

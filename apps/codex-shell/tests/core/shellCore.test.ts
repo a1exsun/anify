@@ -42,6 +42,15 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.countActiveRuns()).toBe(0);
   });
 
+  it("refuses a run that needs a model when none is configured, and accepts a debug run", async () => {
+    const harness = createCoreHarness({ assertModelProvider: () => { throw new Error("OIY_PREVIEW_API_KEY is required."); } });
+    const refused = await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello"), "user-1", "real"));
+    expect(refused.status).toBe(503);
+    expect(await refused.json()).toEqual({ code: "SHELL_CONFIGURATION_ERROR", error: "OIY_PREVIEW_API_KEY is required." });
+    expect(harness.registry.countActiveRuns()).toBe(0);
+    expect((await harness.core.fetch(jsonRequest("/v1/runs", { ...runBody("hello"), debug: true }, "user-1", "debug"))).status).toBe(202);
+  });
+
   it("persists and publishes text deltas before a turn completes, then replays them in order", async () => {
     const harness = createCoreHarness();
     let stream!: ReadableStreamDefaultController<Uint8Array>;

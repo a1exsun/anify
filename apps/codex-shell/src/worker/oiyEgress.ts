@@ -1,9 +1,9 @@
-import { oiyGateway } from "../shared/oiyGateway.js";
+import { hasOiyGateway, oiyGateway } from "../shared/oiyGateway.js";
 import { isPreview, previewKey, type WorkerEnv } from "./env.js";
 
 /** The only outbound handler, registered for the one configured gateway host. */
 export function modelEgress(env: WorkerEnv): Record<string, typeof oiyEgress> {
-  return isPreview(env) ? { [oiyGateway(env).host]: oiyEgress } : {};
+  return isPreview(env) && hasOiyGateway(env) ? { [oiyGateway(env).host]: oiyEgress } : {};
 }
 
 export async function oiyEgress(request: Request, env: WorkerEnv): Promise<Response> {

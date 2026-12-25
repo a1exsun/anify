@@ -1,4 +1,4 @@
-import { isOiyGateway, oiyGateway } from "../shared/oiyGateway.js";
+import { hasOiyGateway, isOiyGateway, oiyGateway } from "../shared/oiyGateway.js";
 import { configuredRunTimeoutMs } from "../shared/runTimeout.js";
 
 export type WorkerEnv = Env;
@@ -53,7 +53,7 @@ export function workerConfigFromEnv(env: WorkerEnv): WorkerConfig {
 }
 
 export function collectContainerEnv(env: WorkerEnv, internalToken: string): Record<string, string> {
-  assertModelProviderCredentials(env);
+  assertStartable(env);
   const collected: Record<string, string> = {};
   const preview = isPreview(env);
   const source = env as unknown as Record<string, unknown>;
@@ -85,6 +85,11 @@ export function previewKey(env: WorkerEnv): string {
   return requiredString(env.OIY_PREVIEW_API_KEY, "OIY_PREVIEW_API_KEY");
 }
 
+/** Preview also starts without a model, for debug runs. Its other runs are refused when they are created. */
+export function assertStartable(env: WorkerEnv): void {
+  if (!isPreview(env) || hasOiyGateway(env)) assertModelProviderCredentials(env);
+}
+
 export function assertModelProviderCredentials(env: WorkerEnv): void {
   if (isPreview(env)) {
     previewKey(env);
@@ -104,7 +109,7 @@ export function assertModelProviderCredentials(env: WorkerEnv): void {
 
 export function allowedContainerHosts(env: WorkerEnv): string[] {
   return [
-    ...(isPreview(env) ? [oiyGateway(env).host] : [requiredModelProviderHost(env.ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL)]),
+    ...(isPreview(env) ? (hasOiyGateway(env) ? [oiyGateway(env).host] : []) : [requiredModelProviderHost(env.ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL)]),
     requiredEngineHost(env.ANIFY_ENGINE_MCP_URL),
   ];
 }
