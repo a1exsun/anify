@@ -7,14 +7,14 @@ import { useAppI18n } from "@/i18n/useAppI18n";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 const AUDIO_TRACKS = [
-  "https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/anthromyth/audio/explore-01.mp3",
-  "https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/anthromyth/audio/explore-02.mp3",
-  "https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/anthromyth/audio/explore-03.mp3",
-  "https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/anthromyth/audio/explore-04.mp3",
+  "/r2/web/v1/music/explore-01.mp3",
+  "/r2/web/v1/music/explore-02.mp3",
+  "/r2/web/v1/music/explore-03.mp3",
+  "/r2/web/v1/music/explore-04.mp3",
 ] as const;
 
 function getRandomTrack(excludeTrack?: string | null) {
-  const candidates = AUDIO_TRACKS.filter((track) => track !== excludeTrack);
+  const candidates = AUDIO_TRACKS.filter((track) => !excludeTrack?.endsWith(track));
   const pool = candidates.length > 0 ? candidates : AUDIO_TRACKS;
 
   return pool[Math.floor(Math.random() * pool.length)];
@@ -104,7 +104,7 @@ export function BackgroundMusicPlayer() {
 
   React.useEffect(() => {
     const audio = new Audio();
-    audio.preload = "auto";
+    audio.preload = "none";
     audio.loop = false;
     audio.volume = getMusicVolume(masterVolume, musicVolume);
     audioRef.current = audio;
