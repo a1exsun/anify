@@ -1,14 +1,16 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 
-/** Center each new player turn once; leave subsequent reading to the player. */
+/** Center each new player turn once and show its answer from the start when it ends; leave other reading to the player. */
 export function useAdventureScroll({
   visible,
   ready,
+  running,
   sessionId,
   latestInputId,
 }: {
   visible: boolean;
   ready: boolean;
+  running: boolean;
   sessionId: string | undefined;
   latestInputId: string | undefined;
 }) {
@@ -17,6 +19,24 @@ export function useAdventureScroll({
   const responseRef = useRef<HTMLDivElement>(null);
   const previousRef = useRef<{ sessionId: string | undefined; inputId: string | undefined } | null>(null);
   const reserveSpaceRef = useRef(false);
+  const runningRef = useRef(running);
+  runningRef.current = running;
+  // Where this hook scrolled last. Anywhere else, the player has scrolled.
+  const placedRef = useRef(0);
+
+  const showAnswer = useCallback(() => {
+    const viewport = viewportRef.current;
+    const response = responseRef.current;
+    if (!viewport || !response || !previousRef.current) return;
+    const bottom = viewport.scrollHeight - viewport.clientHeight;
+    if (Math.abs(viewport.scrollTop - Math.min(placedRef.current, bottom)) > 2) return;
+    const { top } = viewport.getBoundingClientRect();
+    const start = response.getBoundingClientRect().top - top - parseFloat(getComputedStyle(viewport).paddingTop);
+    const end = (response.lastElementChild ?? response).getBoundingClientRect().bottom - top;
+    // An answer that is on screen as a whole stays where it is.
+    viewport.scrollTop += Math.min(start, Math.max(0, end - viewport.clientHeight));
+    placedRef.current = viewport.scrollTop;
+  }, []);
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
@@ -56,15 +76,21 @@ export function useAdventureScroll({
       viewport.scrollTop += input.getBoundingClientRect().top - viewport.getBoundingClientRect().top
         + input.offsetHeight / 2 - viewport.clientHeight / 2;
     }
+    if (restoreBottom || newInput) placedRef.current = viewport.scrollTop;
 
-    const observer = new ResizeObserver(updateSpace);
+    // The choices take their space from the viewport after the turn.
+    const observer = new ResizeObserver(() => runningRef.current ? updateSpace() : showAnswer());
     observer.observe(viewport);
     if (input) observer.observe(input);
     return () => {
       observer.disconnect();
       if (input) input.style.marginTop = '';
     };
-  }, [visible, ready, sessionId, latestInputId]);
+  }, [visible, ready, sessionId, latestInputId, showAnswer]);
+
+  useLayoutEffect(() => {
+    if (!running) showAnswer();
+  }, [running, showAnswer]);
 
   return { viewportRef, inputRef, responseRef };
 }

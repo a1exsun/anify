@@ -212,6 +212,8 @@ for (const language of ['en', 'zh'] as const) for (const size of WINDOWS) {
     expect(Math.abs(upper.x * 2 + upper.width - size.width)).toBeLessThan(2);
     expect(lower.y).toBeGreaterThanOrEqual(upper.y + upper.height);
     expect(lower.y + lower.height).toBeLessThanOrEqual(size.height);
+    // The story opens at its start; from its end the wheel moves only the messages.
+    await page.getByTestId('adventure-history').evaluate((element) => { element.scrollTop = element.scrollHeight; });
     const place = await hits(on.save);
     await scroll(page, size, 1200);
     const { of55: _, ...still } = await hits(on.save);

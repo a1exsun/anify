@@ -467,6 +467,7 @@ function AdventurePage() {
   const { viewportRef, inputRef, responseRef } = useAdventureScroll({
     visible: isGMTab && !isChatCollapsed,
     ready: gmConversation.ready && !gmConversation.historyLoading && !media.historyLoading,
+    running: gmConversation.streaming,
     sessionId: save?.adventure?.sessionId,
     latestInputId: messages[latestInputIndex]?.inputId,
   });
