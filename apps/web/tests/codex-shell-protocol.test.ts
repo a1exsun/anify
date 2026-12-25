@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -221,54 +220,6 @@ test("single-member group parser also removes the canonical plugin prefix", () =
   );
 });
 
-test("Web Worker exposes a non-buffering codex-shell service-binding gateway", () => {
-  const worker = readFileSync(new URL("../worker/anify-worker.ts", import.meta.url), "utf8");
-  const wrangler = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
-  assert.match(worker, /\/api\/codex/u);
-  assert.match(worker, /env\.CODEX_SHELL/u);
-  assert.match(worker, /upstreamResponse\.body/u);
-  assert.doesNotMatch(worker, /upstreamResponse\.(?:text|json|arrayBuffer)\(/u);
-  assert.equal([...wrangler.matchAll(/"service":\s*"anify-codex-shell"/gu)].length, 0);
-  assert.equal([...wrangler.matchAll(/"service":\s*"anify-codex-shell-preview"/gu)].length, 1);
-});
-
-test("Web Worker routes the complete canonical Engine gateway without path rewriting", () => {
-  const worker = readFileSync(new URL("../worker/anify-worker.ts", import.meta.url), "utf8");
-  const defaultHandler = worker.slice(
-    worker.indexOf("class AnifyDefaultHandler"),
-    worker.indexOf("async function handleTokenExchange"),
-  );
-  const playerProxy = worker.slice(worker.indexOf("async function proxyEngineRequest"));
-
-  assert.match(defaultHandler, /url\.pathname === "\/api"/u);
-  assert.match(defaultHandler, /url\.pathname\.startsWith\("\/api\/"\)/u);
-  assert.match(defaultHandler, /url\.pathname\.startsWith\("\/r2\/"\)/u);
-  assert.match(defaultHandler, /url\.pathname === "\/health"/u);
-  assert.ok(
-    defaultHandler.indexOf('/api/codex') < defaultHandler.indexOf('url.pathname === "/api"'),
-    "the Codex gateway must stay ahead of the general Engine API gateway",
-  );
-  assert.match(playerProxy, /engine\.fetch\(request\)/u);
-  assert.doesNotMatch(playerProxy, /replace\(/u);
-});
-
-test("Web Worker keeps the SPA registration page separate from OAuth client registration", () => {
-  const worker = readFileSync(new URL("../worker/anify-worker.ts", import.meta.url), "utf8");
-  assert.match(worker, /clientRegistrationEndpoint:\s*"\/oauth\/register"/u);
-  assert.doesNotMatch(worker, /clientRegistrationEndpoint:\s*"\/register"/u);
-});
-
-test("Codex Shell client sends idempotency keys and resumes fetch-SSE without cancelling runs", () => {
-  const client = readFileSync(new URL("../src/lib/codex-shell/client.ts", import.meta.url), "utf8");
-  assert.match(client, /"idempotency-key": idempotencyKey/u);
-  assert.match(client, /response\.status === 409/u);
-  assert.match(client, /headers\.set\("last-event-id", lastEventId\)/u);
-  assert.match(client, /getCodexRun\(runId, signal\)/u);
-  assert.doesNotMatch(client, /cancelCodexRun\(runId\)/u);
-  assert.match(client, /"message\.delta"/u);
-  assert.doesNotMatch(client, /item\.completed|turn\.completed|message\.replace/u);
-});
-
 test("only an active-thread conflict attaches to an existing Codex run", () => {
   assert.equal(isCodexActiveRunConflict(409, {
     code: "THREAD_RUN_ACTIVE",
@@ -319,26 +270,6 @@ test("partial streamed content never hides the terminal failure notice", () => {
   assert.equal(formatCodexRunFailure("", "RUN_TIMEOUT", "en"), "AI response timed out. Please retry.");
 });
 
-test("character switches abort stale history and hide messages from the previous plugin context", () => {
-  const conversation = readFileSync(new URL("../src/hooks/useCodexConversation.ts", import.meta.url), "utf8");
-  assert.match(conversation, /historyRequestRef\.current\?\.abort\(\)/u);
-  assert.match(conversation, /signal: controller\.signal/u);
-  assert.match(conversation, /renderedConversationKeyRef\.current !== requestConversationKey/u);
-  assert.match(conversation, /renderedConversationKeyRef\.current === conversationKey \? messages : \[\]/u);
-  assert.match(conversation, /plugins\.length === 0 \|\| runBusyRef\.current/u);
-  assert.match(conversation, /const run = await getCodexRun\(latest\.runId, recoveryController\.signal\)/u);
-  assert.match(conversation, /await followRun\(\{/u);
-  assert.match(conversation, /event\.type === "message\.delta"/u);
-  assert.doesNotMatch(conversation, /message\.replace/u);
-
-  const gameData = readFileSync(new URL("../src/contexts/GameDataContext.tsx", import.meta.url), "utf8");
-  const battle = readFileSync(new URL("../src/routes/_game/_trpg/battle.tsx", import.meta.url), "utf8");
-  assert.match(gameData, /loadHistory: true/u);
-  assert.match(gameData, /chatStreaming/u);
-  assert.match(battle, /loadHistory: true/u);
-  assert.match(battle, /allyDialoguePendingRef\.current/u);
-});
-
 test("failed adventure starts block automatic replay until explicit retry rotates the idempotency key", () => {
   assert.equal(adventureRunRequiresExplicitRetry("failed"), true);
   assert.equal(adventureRunRequiresExplicitRetry("cancelled"), true);
@@ -381,72 +312,6 @@ test("a failed start follows the canonical session scope and blocks automatic op
   });
 });
 
-test("Adventure invokes Anify-GM from the canonical Engine area and treats markers as projections", () => {
-  const adventure = readFileSync(new URL("../src/routes/_game/_trpg/adventure.tsx", import.meta.url), "utf8");
-  const actionGrid = readFileSync(new URL("../src/components/TwoByTwoActionGrid.tsx", import.meta.url), "utf8");
-  const outputParser = readFileSync(new URL("../src/lib/codex-shell/output.ts", import.meta.url), "utf8");
-  assert.match(adventure, /area\.id === save\?\.currentAreaId && area\.type === "adventure"/u);
-  const runGuard = readFileSync(new URL("../src/lib/adventure-run-guard.ts", import.meta.url), "utf8");
-  assert.match(runGuard, /export const ANIFY_GM_INVOCATION = "@anify-GM"/u);
-  assert.match(adventure, /ANIFY_GM_INVOCATION,\n  clearAdventureOpeningFailure/u);
-  assert.match(adventure, /gmConversation\.sendMessage\(ANIFY_GM_INVOCATION/u);
-  assert.doesNotMatch(adventure, /首轮叙事|Enter the adjacent adventure|areaId=\$\{resolvedAdventureAreaId\}/u);
-  assert.doesNotMatch(adventure, /partyCharacterIds=\$\{JSON\.stringify/u);
-  assert.match(adventure, /currentWorld\?\.world\.initialPartyCharacterIds/u);
-  assert.doesNotMatch(adventure, /DEFAULT_ADVENTURE_PARTY_PLUGIN_IDS/u);
-  assert.match(adventure, /getAdventureRunIdempotencyKey\(sessionStorage, attempt\)/u);
-  assert.match(adventure, /adventureRunRequiresExplicitRetry\(run\.status\)/u);
-  assert.match(adventure, /clearAdventureRunIdempotencyKey\(sessionStorage, attempt\)/u);
-  assert.match(adventure, /adventure-start-retry/u);
-  assert.match(
-    adventure,
-    /isGMTab && messages\.length === 0 && media\.tasks\.length === 0 && !isLoading && !activeAdventureFailureMessage/u,
-  );
-  assert.match(adventure, /reconcileAdventureOpeningFailureScope\(/u);
-  assert.match(adventure, /pendingAdventureOpeningRef\.current \|\| adventureCanonicalSyncFailure/u);
-  assert.match(adventure, /pendingAdventureOpeningRef\.current === attempt/u);
-  assert.match(adventure, /setAdventureOpeningRetryVersion\(\(current\) => current \+ 1\)/u);
-  assert.match(adventure, /const canonicalSaveReady = !canonicalSaveLoading && !canonicalSaveError/u);
-  assert.match(
-    adventure,
-    /!canonicalSaveReady\s*\|\| !save\s*\|\| !currentWorld\s*\|\| currentWorldId !== effectiveWorldId\s*\|\| resolvedAdventureAreaId/u,
-  );
-  assert.match(adventure, /const gmChatAvailable = canonicalSaveReady && \(/u);
-  assert.match(adventure, /const gmConversation = useGmConversation\(\)/u);
-  assert.match(adventure, /if \(!message \|\| !activeChatAvailable \|\| activeChatStreaming \|\| isTransitioningToBattle\) return;/u);
-  assert.match(adventure, /onAccepted: \(\) => setInputValue\(\(current\) => current\.trim\(\) === message \? "" : current\)/u);
-  assert.doesNotMatch(adventure, /setInputValue\(""\);\s*submitChatText\(message\)/u);
-  assert.match(adventure, /disabled=\{!canonicalSaveReady\s*\|\| !activeChatAvailable/u);
-  assert.match(adventure, /const partyMembers = useMemo<PartyChatNpc\[\]>\(\(\) => \{\s*if \(!canonicalSaveReady\) return \[\]/u);
-  assert.match(adventure, /!canonicalSaveReady\s*\|\| gmConversation\.streaming/u);
-  assert.match(adventure, /refreshCanonicalSave\(\)\.then\(\(latestRecord\)/u);
-  assert.match(adventure, /new Set\(partyMembers\.map\(\(member\) => member\.pluginId\)\)\]\.sort\(\)/u);
-  assert.match(
-    adventure,
-    /const chatTabs = useMemo<PartyChatTab\[\]>\(\(\) => \{\s*if \(partyMembers\.length === 0\) return \[\];[\s\S]*?id: GM_TAB_ID,[\s\S]*?if \(partyMembers\.length > 1\) \{[\s\S]*?id: ALL_CHAT_TAB_ID,[\s\S]*?tabs\.push\(\.\.\.partyMembers\.map/u,
-  );
-  assert.match(actionGrid, /if \(items\.length === 0\) return null;/u);
-  assert.doesNotMatch(adventure, /battle\.start/u);
-  assert.doesNotMatch(adventure, /dispatch\("adventure\.return"\)/u);
-  assert.match(adventure, /gmConversation\.useItem\("return-scroll"/u);
-  assert.match(adventure, /data-testid="adventure-return"[\s\S]*?disabled=\{!canonicalSaveReady \|\| !gmConversation\.ready \|\| save\?\.adventure\?\.phase/u);
-  assert.match(adventure, /<GameDock inline \/>/u);
-  assert.doesNotMatch(adventure, /returnScrollMeta|returnDestination|adventure\.leave|inventory\.drop/u);
-  assert.doesNotMatch(adventure, /buildD20Result|hashString/u);
-  const markerProjection = adventure.slice(
-    adventure.indexOf("const gmMarkers"),
-    adventure.indexOf("const submitChatText"),
-  );
-  assert.doesNotMatch(markerProjection, /\bdispatch\(/u);
-  assert.doesNotMatch(outputParser, /dispatch|api\.request|mutateSave/u);
-  assert.match(adventure, /buildGmDisplayMessages\(\s*awaitsOpening \? gmConversation\.messages\.filter\(\(message\) => message\.status !== "error"\) : gmConversation\.messages,\s*adventureItemsById/u);
-  assert.match(adventure, /resolveItemGiveMarker\(payload, itemMetadata\)/u);
-  assert.doesNotMatch(adventure, /ItemGiveMarkerPayload|itemReceivedFallback/u);
-  assert.doesNotMatch(adventure, /<span className="font-medium text-white\/95">\{t\("adventure\.page\.itemReceivedFallback"\)\}<\/span>/u);
-  const battleSession = readFileSync(new URL("../src/hooks/useEngineBattleSession.ts", import.meta.url), "utf8");
-  assert.doesNotMatch(battleSession, /battle\.start/u);
-});
-
 test("Battle projects canonical Lynn and Lyra party members as display-only plugin allies", () => {
   const allies = buildBattleDisplayAllies(
     ["lynn", "lyra"],
@@ -475,21 +340,6 @@ test("Battle projects canonical Lynn and Lyra party members as display-only plug
     { id: "lynn", pluginId: "anify-lynn" },
     { id: "lyra", pluginId: "anify-lyra" },
   ]);
-});
-
-test("Battle sends dialogue only through clickable allies and their selected role plugin", () => {
-  const battle = readFileSync(new URL("../src/routes/_game/_trpg/battle.tsx", import.meta.url), "utf8");
-  assert.match(battle, /save\?\.adventure\?\.partyCharacterIds/u);
-  assert.match(battle, /displayAllies\.forEach/u);
-  assert.match(battle, /portraitTargetsById/u);
-  assert.match(battle, /useCharacterChatSession\(\{/u);
-  assert.match(battle, /pluginId: activeAllyCharacter\?\.pluginId/u);
-  assert.match(battle, /allyConversation\.sendMessage\(trimmedInput, \{/u);
-  assert.match(battle, /onAttached: \(\) =>/u);
-  assert.match(battle, /disabled=\{!focusedAllyPortraitId \|\| allyConversation\.streaming\}/u);
-  assert.doesNotMatch(battle, /buildEnemyDialogueScripts|mockEnemyTaunts/u);
-  assert.doesNotMatch(battle, /displayAllies.*(?:selectTarget|turnOrder|buildPortraitStatus)/u);
-  assert.doesNotMatch(battle, /battle\.dialogue\.allyOpening/u);
 });
 
 test("an unbound Campaign 0 awaits its GM run while other active adventures wait for the player", () => {

@@ -12,7 +12,7 @@ registerHooks({
 const { default: worker } = await import(new URL('../worker/anify-worker.ts', import.meta.url).href);
 
 const BYTES = Uint8Array.from({ length: 256 }, (_, index) => index);
-const unused = { fetch: () => { throw new Error('Only the Engine binding may answer.'); } };
+const unused = { fetch: () => { throw new Error('Another binding has to answer.'); } };
 
 async function ask(path: string, init: RequestInit, answer: (request: Request) => Response) {
   const seen: Request[] = [];
@@ -55,4 +55,35 @@ test('the Web Worker keeps refusals from Engine instead of answering with the ap
     const refused = await ask(path, {}, () => new Response('refused', { status }));
     assert.deepEqual([refused.status, await refused.text()], [status, 'refused'], path);
   }
+});
+
+test('the Web Worker hands an event stream over while it is still open, for Engine and for Codex Shell', async () => {
+  for (const [binding, path, received] of [
+    ['ANIFY_ENGINE', '/api/v1/events?after=1', '/api/v1/events?after=1'],
+    ['CODEX_SHELL', '/api/codex/v1/runs?after=1', '/v1/runs?after=1'],
+  ] as const) {
+    let body!: ReadableStreamDefaultController<Uint8Array>;
+    const seen: Request[] = [];
+    const upstream = { fetch: async (request: Request) => {
+      seen.push(request);
+      return new Response(new ReadableStream({ start(controller) { body = controller; } }), { status: 201, headers: { 'content-type': 'text/event-stream' } });
+    } };
+    const response = await worker.fetch(new Request(`https://web.test${path}`, {
+      method: 'POST', body: 'input', headers: { authorization: 'Bearer token', 'idempotency-key': 'key', 'last-event-id': '7' },
+    }), { ANIFY_ENGINE: unused, CODEX_SHELL: unused, ASSETS: unused, OAUTH_KV: {}, [binding]: upstream }, {}) as Response;
+
+    const { pathname, search } = new URL(seen[0].url);
+    assert.deepEqual([pathname + search, seen[0].method, await seen[0].text()], [received, 'POST', 'input']);
+    assert.deepEqual(['authorization', 'idempotency-key', 'last-event-id'].map((name) => seen[0].headers.get(name)), ['Bearer token', 'key', '7']);
+    assert.deepEqual([response.status, response.headers.get('cache-control')], [201, 'no-cache, no-transform']);
+    const reader = response.body!.getReader();
+    body.enqueue(BYTES);
+    assert.deepEqual((await reader.read()).value, BYTES, 'the first part arrives before the stream ends');
+  }
+});
+
+test('the registration page of the app is not the registration endpoint of OAuth clients', async () => {
+  const env = { ANIFY_ENGINE: unused, CODEX_SHELL: unused, ASSETS: { fetch: async () => new Response('app') }, OAUTH_KV: {} };
+  assert.equal(await (await worker.fetch(new Request('https://web.test/register'), env, {}) as Response).text(), 'app');
+  assert.notEqual(await (await worker.fetch(new Request('https://web.test/oauth/register'), env, {}) as Response).text(), 'app');
 });
