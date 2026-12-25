@@ -5,7 +5,7 @@ import { useWorld } from '@/contexts/WorldContext';
 import { useSave } from '@/hooks/useSave';
 
 const HOME_WORLD_ID = 'anthromyth';
-const PLAYER_PATHS = ['/me', '/memories', '/cg'];
+const PLAYER_PATHS = ['/me', '/memories', '/cg', '/explore'];
 
 /** Keeps each page in the reality it belongs to while the save may be in another world. */
 export function useAdventureRouting(): void {

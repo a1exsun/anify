@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { expect, test as base, type Page } from '@playwright/test';
 
 import { AdventureBackend } from '../../e2e/fixtures/adventureEntryMock.ts';
+import { e2eWorld } from '../../e2e/fixtures/world.ts';
 
 const GAME = `game:${'a'.repeat(32)}`;
 const WORLDS = 'explore-point-adventure:worlds';
@@ -105,6 +106,26 @@ async function enterSky(page: Page) {
   await enter(page);
   await expect(page).toHaveURL(/\/adventure/);
 }
+
+test('the map has the places of the world of the save when the apartment is the first page', async ({ page, backend }) => {
+  void backend;
+  await page.route('**/api/v1/worlds/*/metadata*', async (route) => {
+    const id = /worlds\/([^/]+)\/metadata/.exec(route.request().url())![1];
+    const world = structuredClone(e2eWorld);
+    world.world.id = id;
+    world.realms[0].name = `Realm of ${id}`;
+    await route.fulfill({ json: world });
+  });
+  const map = page.getByTestId('map-panel');
+  await explore(page);
+  await page.getByRole('button', { name: /^(Map|地图)$/ }).click();
+  await expect(map).toContainText('Realm of anthromyth');
+  await page.reload();
+  await enterSky(page);
+  await explore(page);
+  await page.getByRole('button', { name: /^(Map|地图)$/ }).click();
+  await expect(map).toContainText('Realm of sky');
+});
 
 test('unloads on entry and lets the painting resume the active save', async ({ page, backend, scene }) => {
   void backend;
