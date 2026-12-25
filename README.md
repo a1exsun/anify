@@ -2,11 +2,19 @@
 
 [![Verify](https://github.com/a1exsun/anify/actions/workflows/verify.yml/badge.svg?branch=dev)](https://github.com/a1exsun/anify/actions/workflows/verify.yml)
 
-## 试玩框架样例
+## 原产品迁移
+
+第一阶段把原有 Web、Studio、Engine 和 UE 整体迁到 pnpm 工作区的 `apps/`。先保留各产品的交互和服务协议，复用原 GitHub Actions 与 Cloudflare 目标。每个产品只保留一个发布来源。公开仓仅接收已核权、脱敏的文件，逐提交检查作者、提交者、消息、路径和内容，不导入私有历史。
+
+验收以原 Preview 为基准，覆盖 Firebase 登录与退出、Worker 绑定、容器启动、LLM 流式回复、探索和冒险存档。用相同账号条件和设备尺寸对照原版，记录差异并演练回滚。当前 Web 整迁构建已在 Preview 运行，公开仓尚未接管发布。
+
+原版验收通过后再规划框架与模组。范围限于探索世界的场景、增量小游戏和 Adventure 内的世界。用户模组与官方框架分开，每次拆分复用第一阶段的验收流程。
+
+## 本地工程样例
 
 打开 [Actions](https://github.com/a1exsun/anify/actions/workflows/verify.yml)，选择成功的 dev 推送，下载页面底部的 `starter-<提交号>`。解压后进入包含 `index.html` 的目录，运行 `python3 -m http.server 8080 --bind 127.0.0.1`，打开 [本地冒险](http://127.0.0.1:8080/adventure/)。接下灯芯任务，翻找木箱，装备防滑靴，再走上防波堤进行 D20 检定。刷新可继续。
 
-这个下载包用于验证框架和独立样例。原产品界面仍在迁移，线上 Preview 继续运行原版。
+这个下载包用于验证框架和独立样例。下载包不包含线上产品。
 
 ## 添加独立冒险
 
@@ -20,15 +28,15 @@ Anify 新框架的起点。目前有这些部分：
 
 - `packages/core`：纯规则，包含 D20 检定、任务、物品、装备、奖励和存档校验。它不依赖浏览器、网络或任何样例。
 - `samples/starter`：一段原创短冒险，只有一个 JSON 文件。改完后执行 `node --run build`，写错的地方会逐条列出。
-- `apps/home`：正在迁入的原版界面。目前有底部和顶部 Dock、面板外框，用 `node --run dev:home` 打开。页面和面板内容还没有迁入，玻璃和 Dock 底座是占位容器，原因见[来源清单](docs/provenance.md#许可状态)。
+- `apps/home`：早期界面验证。目前有底部和顶部 Dock、面板外框，用 `node --run dev:home` 打开。页面和面板内容还没有迁入，玻璃和 Dock 底座是占位容器，原因见[来源清单](docs/provenance.md#许可状态)。
 - `samples/verification-page`：竖屏工程验证页，不是产品界面；以及 `/adventure/` 下的本地冒险样例。
-- `deploy/preview`：首个预览的目标配置。验证页曾经上线，但没有通过维护者验收，旧预览已恢复，见[说明](docs/preview-release.md)。
+- `deploy/preview`：首个预览的目标配置。仅用于验证页演练，不用于发布产品，见[说明](docs/preview-release.md)。
 - `tools/progress`：小时交付看板，执行 `node tools/progress/hourly.mjs ../anify-progress.html` 后打开生成的 HTML，用法见[说明](tools/progress/README.md)。
 - `tools/e2e-overlay`：UE 悬浮调试面板，只用于开发和测试构建。本仓只带模拟演示；面板已在仓外的独立测试场景里连上真实 UE，范围见[说明](tools/e2e-overlay/README.md)。
 
 网页和样例按固定规则在本地运行，不含 AI，也不含 UE。小镇、AI 陪伴和 UE 场景都还没有接入。
 
-原版界面正在分批搬入 `apps/home`，还没有通过迁移门槛，见[验证清单](docs/verification.md#原版界面迁移门槛)。
+原产品目录为 `apps/web`，公开前仍需核查代码和素材来源，见[验证清单](docs/verification.md#原版界面迁移门槛)。
 
 ## 开始
 
