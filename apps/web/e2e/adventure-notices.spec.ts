@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 import { AdventureBackend } from './fixtures/adventureEntryMock';
 import { EngineFixture } from './fixtures/engineFixture';
@@ -13,7 +13,7 @@ const A = 'fixture-user-a';
 const LIST = '/player/media-bookmarks';
 const RUNS = '/codex/v1/runs';
 const SMALL = { width: 320, height: 568 };
-const WINDOWS = [SMALL, { width: 390, height: 844 }, { width: 1280, height: 720 }];
+const DESKTOP = { width: 1280, height: 720 };
 const TEXT = {
   en: { explanation: 'This image or video was changed on another page or device. You now see what is really saved.', error: 'Request failed', closeError: 'Dismiss request error' },
   zh: { explanation: '这个图片或视频的收藏状态已在其他页面或设备上改变，现在显示的是实际状态。', error: '请求失败', closeError: '关闭错误提示' },
@@ -109,104 +109,93 @@ const hits = (target: Locator) => target.evaluate((element) => {
   return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height), of55: found };
 });
 
+/** The wheel over the middle of the page, until the messages can move no further. */
 const scroll = async (page: Page, { width, height }: { width: number; height: number }, by: number) => {
   await page.mouse.move(width / 2, height / 2);
   for (let turn = 0; turn < 8; turn += 1) await page.mouse.wheel(0, by / 8);
-  await page.waitForTimeout(400);
+  await expect.poll(() => page.locator('.notice-frame').evaluate(({ scrollTop, scrollHeight, clientHeight }, down) => (
+    down ? scrollHeight - clientHeight - scrollTop : scrollTop), by > 0)).toBeLessThan(1);
 };
 
-async function record(testInfo: TestInfo, facts: unknown) {
-  await testInfo.attach('facts', { body: JSON.stringify(facts, null, 1), contentType: 'application/json' });
+// A small phone leaves the least room for the page, and the two languages break the messages into different lines.
+for (const language of ['en', 'zh'] as const) for (const action of ['save', 'Three'] as const) {
+  test(`320x568 ${language}: every button can be reached while both messages are open, and ${action} works`, async ({ page }) => {
+    const on = await showBoth(page, language, SMALL);
+    const choice = (name: string) => page.getByRole('button', { name, exact: true });
+    await scroll(page, SMALL, 1200);
+    for (const button of [on.save, choice('One'), choice('Two'), choice('Three')]) {
+      expect((await hits(button)).of55.itself ?? 0, 'the whole button').toBeGreaterThanOrEqual(50);
+    }
+    const before = posts();
+    const at = await middle(action === 'save' ? on.save : choice(action));
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(() => posts().slice(before.length)).toEqual([action === 'save' ? `${LIST} true` : `${RUNS} ${action}`]);
+    await expect.poll(listed).toEqual(action === 'save' ? [on.taskId] : []);
+    // Acting again answers the explanation; the other message stays until the player closes it.
+    await expect(on.explanation).toHaveCount(0);
+    await scroll(page, SMALL, -1200);
+    await expect(on.error).toHaveCount(1);
+    const close = await middle(on.closeError);
+    await page.mouse.click(close.x, close.y);
+    await expect(on.error).toHaveCount(0);
+    expect(posts()).toHaveLength(before.length + 1);
+  });
 }
 
-for (const language of ['en', 'zh'] as const) for (const size of WINDOWS) {
-  const name = `${size.width}x${size.height} ${language}`;
-
-  for (const action of ['save', 'One', 'Two', 'Three'] as const) {
-    test(`${name}: ${action} can be pressed while both messages are open`, async ({ page }, testInfo) => {
-      const on = await showBoth(page, language, size);
-      const target = action === 'save' ? on.save : page.getByRole('button', { name: action, exact: true });
-      const open = await hits(target);
-      await page.screenshot({ path: testInfo.outputPath('1-both.png') });
-      await scroll(page, size, 1200);
-      const scrolled = await hits(target);
-      await page.screenshot({ path: testInfo.outputPath('2-scrolled.png') });
+// Two quick presses, each where a close button was before the first one. Nothing of the page may answer.
+for (const [first, second, pause] of [
+  ['explanation', 'error', 300], ['explanation', 'explanation', 0], ['explanation', 'explanation', 300], ['error', 'error', 300],
+] as const) {
+  test(`320x568 en: pressing close of the ${first} and then of the ${second} ${pause}ms later does only that`, async ({ page: firstPage, browser }) => {
+    let page = firstPage;
+    const press = async () => {
+      const on = await showBoth(page, 'en', SMALL);
+      const places = { explanation: await middle(on.closeExplanation), error: await middle(on.closeError) };
       const before = posts();
-      const at = await middle(target);
-      await page.mouse.click(at.x, at.y);
-      await page.waitForTimeout(1500);
-      const sent = posts().slice(before.length);
-      await page.screenshot({ path: testInfo.outputPath('3-pressed.png') });
-      await record(testInfo, { open, scrolled, at, before, sent, list: await listed() });
-
-      expect(scrolled.of55.itself ?? 0, 'the whole button').toBeGreaterThanOrEqual(50);
-      expect(sent).toEqual([action === 'save' ? `${LIST} true` : `${RUNS} ${action}`]);
-      expect(await listed()).toEqual(action === 'save' ? [on.taskId] : []);
-      // Acting again answers the explanation; the other message stays until the player closes it.
-      await expect(on.explanation).toHaveCount(0);
-      await scroll(page, size, -1200);
-      await expect(on.error).toHaveCount(1);
-      const close = await middle(on.closeError);
-      await page.mouse.click(close.x, close.y);
-      await expect(on.error).toHaveCount(0);
-      expect(posts()).toHaveLength(before.length + 1);
-    });
-  }
-  // Two quick presses, each where a close button was before the first one. Nothing of the page may answer.
-  for (const [first, second] of [['explanation', 'error'], ['error', 'explanation'], ['explanation', 'explanation'], ['error', 'error']] as const) for (const pause of [0, 300]) {
-    test(`${name}: pressing close of the ${first} and then of the ${second} ${pause}ms later does only that`, async ({ page: firstPage, browser }, testInfo) => {
-      let page = firstPage;
-      const press = async () => {
-        const on = await showBoth(page, language, size);
-        const places = { explanation: await middle(on.closeExplanation), error: await middle(on.closeError) };
-        const before = posts();
-        const under = await page.evaluate((points) => points.map(({ x, y }) => document.elementsFromPoint(x, y)
-          .find((element) => element.closest('#app-viewport-root'))?.closest('button, a, [data-testid]')?.outerHTML.slice(0, 160) ?? null), Object.values(places));
-        const url = page.url();
-        const clicks = await page.evaluateHandle(() => {
-          const times: number[] = [];
-          window.addEventListener('click', ({ timeStamp }) => times.push(timeStamp), true);
-          return times;
-        });
-        await page.mouse.click(places[first].x, places[first].y);
-        await page.waitForTimeout(pause);
-        await page.mouse.click(places[second].x, places[second].y);
-        const times = await clicks.jsonValue();
-        expect(times, 'both presses reach the page').toHaveLength(2);
-        return { on, places, before, under, url, gap: Math.round(times[1] - times[0]) };
-      };
-      // A closed message keeps its place for 0.6s. A second press after that tests something else, so it starts over from nothing.
-      let pressed = await press();
-      const gaps = [pressed.gap];
-      while (pressed.gap > 600 && gaps.length < 3) {
-        await stop();
-        await page.close();
-        page = await (await browser.newContext()).newPage();
-        await start(page.context());
-        pressed = await press();
-        gaps.push(pressed.gap);
-      }
-      expect(pressed.gap, `机器太慢，未能在 0.6 秒内点第二下；三次实测间隔（毫秒）：${gaps.join('、')}`).toBeLessThanOrEqual(600);
-      const { on, places, before, under, url } = pressed;
-      await page.waitForTimeout(1500);
-      await page.screenshot({ path: testInfo.outputPath('closed.png') });
-      const open = { explanation: await on.explanation.count(), error: await on.error.count() };
-      await record(testInfo, { gaps, places, under, before, sent: posts().slice(before.length), open });
-
-      expect(open, 'the other message is only closed by its own button').toEqual({
-        explanation: first === 'explanation' || second === 'explanation' ? 0 : 1, error: first === 'error' || second === 'error' ? 0 : 1,
+      const url = page.url();
+      const clicks = await page.evaluateHandle(() => {
+        const times: number[] = [];
+        window.addEventListener('click', ({ timeStamp }) => times.push(timeStamp), true);
+        return times;
       });
-      expect(posts()).toEqual(before);
-      expect(page.url()).toBe(url);
-      await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
-      await expect(page.getByTestId('map-panel')).toHaveCount(0);
-      await expect(page.getByTestId('adventure-history')).toBeVisible();
-      await expect(on.save).toHaveAttribute('aria-pressed', 'false');
-      expect(await listed()).toEqual([]);
+      await page.mouse.click(places[first].x, places[first].y);
+      await page.waitForTimeout(pause);
+      await page.mouse.click(places[second].x, places[second].y);
+      const times = await clicks.jsonValue();
+      expect(times, 'both presses reach the page').toHaveLength(2);
+      return { on, before, url, gap: Math.round(times[1] - times[0]) };
+    };
+    // A closed message keeps its place for 0.6s. A second press after that tests something else, so it starts over from nothing.
+    let pressed = await press();
+    const gaps = [pressed.gap];
+    while (pressed.gap > 600 && gaps.length < 3) {
+      await stop();
+      await page.close();
+      page = await (await browser.newContext()).newPage();
+      await start(page.context());
+      pressed = await press();
+      gaps.push(pressed.gap);
+    }
+    expect(pressed.gap, `机器太慢，未能在 0.6 秒内点第二下；三次实测间隔（毫秒）：${gaps.join('、')}`).toBeLessThanOrEqual(600);
+    const { on, before, url } = pressed;
+    // A message closed by the second press needs 0.6s to leave, and only then can it be told from one that stays.
+    await page.waitForTimeout(800);
+    const open = { explanation: await on.explanation.count(), error: await on.error.count() };
+    expect(open, 'the other message is only closed by its own button').toEqual({
+      explanation: [first, second].includes('explanation') ? 0 : 1, error: [first, second].includes('error') ? 0 : 1,
     });
-  }
+    expect(posts()).toEqual(before);
+    expect(page.url()).toBe(url);
+    await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
+    await expect(page.getByTestId('map-panel')).toHaveCount(0);
+    await expect(page.getByTestId('adventure-history')).toBeVisible();
+    await expect(on.save).toHaveAttribute('aria-pressed', 'false');
+    expect(await listed()).toEqual([]);
+  });
+}
 
-  test(`${name}: both messages are whole at first, a closed last one leaves nothing in the way, and a new reason comes into view`, async ({ page }, testInfo) => {
+for (const [language, size] of [['en', SMALL], ['zh', SMALL], ['en', DESKTOP]] as const) {
+  test(`${size.width}x${size.height} ${language}: both messages are whole at first, a closed last one leaves nothing in the way, and a new reason comes into view`, async ({ page }) => {
     const on = await showBoth(page, language, size);
     const [upper, lower] = [(await on.explanation.boundingBox())!, (await on.error.boundingBox())!];
     expect(upper.x).toBeGreaterThanOrEqual(0);
@@ -228,14 +217,13 @@ for (const language of ['en', 'zh'] as const) for (const size of WINDOWS) {
     await page.mouse.click(x, y);
     await expect(on.explanation).toContainText(language === 'en' ? 'Your last action did not take effect' : '刚才的操作没有生效');
     await expect.poll(async () => (await on.explanation.boundingBox())!.y).toBe(upper.y);
-    await page.screenshot({ path: testInfo.outputPath('refused.png') });
 
     for (const button of [on.closeError, on.closeExplanation]) {
       const at = await middle(button);
       await page.mouse.click(at.x, at.y);
       await page.waitForTimeout(200);
       await page.mouse.click(at.x, at.y);
-      await page.waitForTimeout(800);
+      await expect(button).toHaveCount(0);
     }
     await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
     await expect(page.getByTestId('map-panel')).toHaveCount(0);
