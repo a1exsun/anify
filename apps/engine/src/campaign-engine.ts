@@ -99,19 +99,6 @@ function selectActiveCampaign(
   return null;
 }
 
-export function getCampaignTaskByFlag(
-  campaigns: CampaignMeta[],
-  flagKey: string,
-): ActiveCampaignTaskContext | null {
-  for (const campaign of campaigns) {
-    const task = campaign.tasks.find((candidate) => candidate.completionFlagKey === flagKey);
-    if (task) {
-      return { campaign, task };
-    }
-  }
-  return null;
-}
-
 export function tickCampaigns(
   allCampaigns: CampaignMeta[],
   progress: SaveStoryProgress,
@@ -187,6 +174,7 @@ export function tickCampaigns(
   return { completed, activated, completedTasks };
 }
 
+/** @internal Exported only for focused campaign tests. */
 export function getActiveCampaignTask(
   campaigns: CampaignMeta[],
   progress: SaveStoryProgress,
@@ -201,16 +189,6 @@ export function getActiveCampaignTask(
 
   const task = campaign.tasks.find((candidate) => candidate.id === currentTaskId);
   return task ? { campaign, task } : null;
-}
-
-export function getAreaStoryTaskContext(
-  campaigns: CampaignMeta[],
-  progress: SaveStoryProgress,
-  areaId: string,
-): ActiveCampaignTaskContext | null {
-  const active = getActiveCampaignTask(campaigns, progress);
-  if (!active) return null;
-  return active.task.locationAreaId === areaId ? active : null;
 }
 
 export function getActiveCampaignName(

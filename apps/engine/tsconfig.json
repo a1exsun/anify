@@ -8,7 +8,6 @@
     "src/**/*.ts"
   ],
   "exclude": [
-    "src/adapters/server/**/*",
-    "src/entrypoints/server.ts"
+    "src/adapters/server/**/*"
   ]
 }

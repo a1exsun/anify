@@ -4,7 +4,7 @@ import type { SaveStoryProgress, SaveDynamicQuestState } from '../campaign-types
 
 export type SaveItemKind = 'equipment' | 'consumable' | 'material' | 'quest' | 'other';
 export type SaveEquipmentSlot = 'weapon' | 'helm' | 'armor' | 'gloves' | 'boots' | 'accessory';
-export type SaveItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+type SaveItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 
 export interface SaveItemStat {
   name: string;
@@ -36,7 +36,7 @@ export interface SavePlayerStats {
   gem: number;
 }
 
-export interface SaveQuestState {
+interface SaveQuestState {
   /** Sparse enemy counts for each quest, accumulated only while active. */
   enemyDefeats?: Record<string, Record<string, number>>;
   completedQuests: string[];     // quest IDs

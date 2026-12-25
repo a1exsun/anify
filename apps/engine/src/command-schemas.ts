@@ -1,11 +1,11 @@
 import type { Screen } from './screens/base.ts';
 
-export type EngineCommandArgType = 'string' | 'integer' | 'boolean' | 'enum';
-export type EngineCommandPermission = 'player' | 'debug' | 'system';
-export type EngineCommandStateImpact = 'none' | 'maybe' | 'always';
-export type EngineCommandTransport = 'dispatch' | 'meta';
+type EngineCommandArgType = 'string' | 'integer' | 'boolean' | 'enum';
+type EngineCommandPermission = 'player' | 'debug' | 'system';
+type EngineCommandStateImpact = 'none' | 'maybe' | 'always';
+type EngineCommandTransport = 'dispatch' | 'meta';
 
-export interface EngineCommandArgSchema {
+interface EngineCommandArgSchema {
   name: string;
   type: EngineCommandArgType;
   required: boolean;

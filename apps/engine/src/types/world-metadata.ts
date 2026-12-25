@@ -12,11 +12,11 @@
 // ENUMS
 // ============================================================================
 
-export type WorldMetaType = 'campaign' | 'sandbox';
-export type AreaType = 'town' | 'adventure';
-export type CharacterRole = 'guide' | 'companion' | 'merchant' | 'quest-giver' | 'enemy' | 'npc';
-export type ItemType = 'weapon' | 'armor' | 'accessory' | 'helm' | 'boots' | 'gloves' | 'consumable' | 'material' | 'quest' | 'other';
-export type ItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+type WorldMetaType = 'campaign' | 'sandbox';
+type AreaType = 'town' | 'adventure';
+type CharacterRole = 'guide' | 'companion' | 'merchant' | 'quest-giver' | 'enemy' | 'npc';
+type ItemType = 'weapon' | 'armor' | 'accessory' | 'helm' | 'boots' | 'gloves' | 'consumable' | 'material' | 'quest' | 'other';
+type ItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 
 // ============================================================================
 // WORLD
@@ -26,7 +26,7 @@ export type ItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
  * Campaign 0: the fixed first adventure every new save starts in.
  * The origin town only leads into Campaign 0; Return Scrolls and deaths land there.
  */
-export interface CampaignZero {
+interface CampaignZero {
   originAreaId: string;
   areaId: string;
   /** Pre-authored first scene that Engine commits when Campaign 0 starts. */
@@ -36,7 +36,7 @@ export interface CampaignZero {
   };
 }
 
-export interface WorldMeta {
+interface WorldMeta {
   id: string;
   name: string;
   description: string;
@@ -55,7 +55,7 @@ export interface WorldMeta {
 // AREA
 // ============================================================================
 
-export interface Area {
+interface Area {
   id: string;
   name: string;
   type: AreaType;
@@ -73,10 +73,6 @@ export interface Area {
   realmId?: string;         // realm ID reference (for three-tier map)
   regionId?: string;        // region ID reference (for three-tier map)
   encounterEnemyIds?: string[];
-}
-
-export interface AreasFile {
-  areas: Area[];
 }
 
 // ============================================================================
@@ -97,10 +93,6 @@ export interface Realm {
   mapY: number;
 }
 
-export interface RealmsFile {
-  realms: Realm[];
-}
-
 export interface Region {
   id: string;
   name: string;
@@ -114,15 +106,11 @@ export interface Region {
   mapY: number;
 }
 
-export interface RegionsFile {
-  regions: Region[];
-}
-
 // ============================================================================
 // CHARACTER
 // ============================================================================
 
-export interface CharacterAttributes {
+interface CharacterAttributes {
   perception: number;
   agility: number;
   strength: number;
@@ -131,7 +119,7 @@ export interface CharacterAttributes {
   [key: string]: number;    // 允许扩展属性
 }
 
-export interface WorldMetaCharacter {
+interface WorldMetaCharacter {
   id: string;
   codexPluginId?: string;
   name: string;
@@ -149,17 +137,13 @@ export interface WorldMetaCharacter {
   quests?: string[];        // quest ID references
 }
 
-export interface CharactersFile {
-  characters: WorldMetaCharacter[];
-}
-
 // ============================================================================
 // OUTFITS
 // ============================================================================
 
-export type OutfitRarity = 'common' | 'rare' | 'epic' | 'legendary';
+type OutfitRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
-export interface WorldMetaOutfit {
+interface WorldMetaOutfit {
   id: string;
   characterId?: string;
   name: string;
@@ -170,20 +154,16 @@ export interface WorldMetaOutfit {
   rarity: OutfitRarity;
 }
 
-export interface OutfitsFile {
-  outfits: WorldMetaOutfit[];
-}
-
 // ============================================================================
 // EQUIPMENT & ITEMS
 // ============================================================================
 
-export interface ItemStat {
+interface ItemStat {
   name: string;
   value: number;
 }
 
-export interface Equipment {
+interface Equipment {
   id: string;
   name: string;
   type: ItemType;
@@ -194,17 +174,12 @@ export interface Equipment {
   description: string;
 }
 
-export interface StarterKit {
+interface StarterKit {
   enabled: boolean;
   grants: Array<{
     itemId: string;
     quantity: number;
   }>;
-}
-
-export interface EquipmentFile {
-  starterKit: StarterKit;
-  equipment: Equipment[];
 }
 
 export interface Item {
@@ -218,10 +193,6 @@ export interface Item {
   maxStack: number;
   price?: number;
   useAction?: ActionRule;
-}
-
-export interface ItemsFile {
-  items: Item[];
 }
 
 // ============================================================================
@@ -242,7 +213,7 @@ export interface WorldMetaQuestReward {
   amount: number;
 }
 
-export type CompletionConditionType = 'item_acquired' | 'stat_condition' | 'adventure_completed' | 'enemy_defeated' | 'flag_set';
+type CompletionConditionType = 'item_acquired' | 'stat_condition' | 'adventure_completed' | 'enemy_defeated' | 'flag_set';
 
 export interface CompletionCondition {
   type: CompletionConditionType;
@@ -267,21 +238,17 @@ export interface WorldMetaQuest {
   nextQuest?: string;       // quest chain hint
 }
 
-export interface QuestsFile {
-  quests: WorldMetaQuest[];
-}
-
 // ============================================================================
 // SCENES (3D Configuration)
 // ============================================================================
 
-export interface Vector3 {
+interface Vector3 {
   x: number;
   y: number;
   z: number;
 }
 
-export interface SceneInteractionPoint {
+interface SceneInteractionPoint {
   id: string;
   name: string;
   position: Vector3;
@@ -292,7 +259,7 @@ export interface SceneInteractionPoint {
     | { type: 'scene-switch'; target?: string };
 }
 
-export interface WallSegment {
+interface WallSegment {
   start: Vector3;
   end: Vector3;
   height: number;
@@ -319,9 +286,9 @@ export interface SceneConfig {
 // ABILITIES (Grimoire — unified skill definitions for players and enemies)
 // ============================================================================
 
-export type AbilityType = 'active' | 'passive' | 'ultimate';
-export type AbilityElement = 'fire' | 'water' | 'wind' | 'earth' | 'light' | 'dark' | 'neutral';
-export type DamageType = 'physical' | 'magical';
+type AbilityType = 'active' | 'passive' | 'ultimate';
+type AbilityElement = 'fire' | 'water' | 'wind' | 'earth' | 'light' | 'dark' | 'neutral';
+type DamageType = 'physical' | 'magical';
 export type ActionTargetType = 'self' | 'enemy_single' | 'enemy_all' | 'none';
 
 export type ActionCondition =
@@ -395,10 +362,6 @@ export interface Enemy {
   drops: { itemId: string; chance: number }[];
   experience: number;
   gold: number;
-}
-
-export interface EnemiesFile {
-  enemies: Enemy[];
 }
 
 // ============================================================================

@@ -8,7 +8,7 @@
  * to keep the most visually significant points.
  *
  * Usage:
- *   import { decimateSpz } from "anify-engine/tools/spz-decimator";
+ *   import { decimateSpz } from "../src/tools/spz-decimator.ts";
  *   const output = await decimateSpz(inputBytes, { targetPoints: 100_000 });
  */
 

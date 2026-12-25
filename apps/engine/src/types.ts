@@ -4,7 +4,6 @@ import type {
   SaveData,
   SavePlayerStats,
   SaveInventoryEntry,
-  SaveQuestState,
   SaveLanguage,
 } from './types/save.ts';
 import type { SaveStoryProgress, SaveDynamicQuestState } from './campaign-types.ts';
@@ -19,8 +18,7 @@ import { grantItem } from './app/actions/grants.ts';
 import { numericStandards } from './balance/numeric-standards.ts';
 
 // Re-export for convenience
-export type { SaveData, SavePlayerStats, SaveInventoryEntry, SaveQuestState, SaveLanguage };
-export type { SaveStoryProgress, SaveDynamicQuestState };
+export type { SavePlayerStats, SaveInventoryEntry, SaveLanguage };
 
 export interface QuestOfferPayload {
   id: string;
@@ -86,7 +84,7 @@ export interface BattleState {
 /**
  * Active adventure session state.
  */
-export type AdventurePhase = 'opening' | 'active';
+type AdventurePhase = 'opening' | 'active';
 
 export interface AdventureSession {
   sessionId: string;
@@ -114,7 +112,7 @@ export type EngineStateNode =
   | 'battle.resolving'
   | 'error_recovery';
 
-export interface ResumeCheckpoint {
+interface ResumeCheckpoint {
   revision: number;
   stateNode: EngineStateNode;
   areaId: string | null;
@@ -122,14 +120,14 @@ export interface ResumeCheckpoint {
   lastCommandId?: string | null;
 }
 
-export interface GmRelationChange {
+interface GmRelationChange {
   characterId: string;
   favorability?: number;
   summary?: string;
   event?: string;
 }
 
-export interface GmRewardGrant {
+interface GmRewardGrant {
   itemId: string;
   quantity: number;
   name?: string;
@@ -218,7 +216,7 @@ export interface CoreSaveData extends SaveData {
 
 type StartupContractWorld = Pick<WorldMetadata, 'starterKit' | 'equipment' | 'items'>;
 
-export function applyStarterKitToFreshSave(save: CoreSaveData, world: StartupContractWorld): void {
+function applyStarterKitToFreshSave(save: CoreSaveData, world: StartupContractWorld): void {
   if (!world.starterKit?.enabled) return;
   for (const grant of world.starterKit.grants) {
     grantItem(world, save, grant.itemId, grant.quantity);

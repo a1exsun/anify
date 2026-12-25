@@ -2,7 +2,7 @@
 
 import type { WorldMetaQuestReward, CompletionCondition } from './types/world-metadata.ts';
 
-export interface CampaignCharacterMeta {
+interface CampaignCharacterMeta {
   id?: string;
   name: string;
   summary: string;
@@ -29,10 +29,6 @@ export interface CampaignMeta {
   prerequisiteCampaignIds?: string[];
   order?: number;
   tasks: CampaignTaskMeta[];
-}
-
-export interface CampaignsFile {
-  campaigns: CampaignMeta[];
 }
 
 export interface SaveStoryCampaignProgress {

@@ -4,8 +4,6 @@ import test from 'node:test';
 import {
   getActiveCampaignName,
   getActiveCampaignTask,
-  getAreaStoryTaskContext,
-  getCampaignTaskByFlag,
   tickCampaigns,
 } from '../../src/campaign-engine.ts';
 import { createDefaultStoryProgress, type CampaignMeta } from '../../src/campaign-types.ts';
@@ -109,11 +107,7 @@ test('campaign lookup helpers expose only the active task context', () => {
   const flags: Record<string, boolean> = {};
   tickCampaigns(campaigns, progress, flags);
 
-  assert.equal(getCampaignTaskByFlag(campaigns, 'story:open-gate')?.task.id, 'open-gate');
-  assert.equal(getCampaignTaskByFlag(campaigns, 'missing'), null);
   assert.equal(getActiveCampaignTask(campaigns, progress)?.task.id, 'find-gate');
-  assert.equal(getAreaStoryTaskContext(campaigns, progress, 'old-road')?.campaign.id, 'prologue');
-  assert.equal(getAreaStoryTaskContext(campaigns, progress, 'sealed-gate'), null);
   assert.equal(getActiveCampaignName(campaigns, progress), 'The Prologue');
 
   progress.activeCampaignId = 'missing';

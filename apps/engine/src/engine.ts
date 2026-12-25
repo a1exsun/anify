@@ -40,7 +40,7 @@ const GLOBAL_SHORTCUTS = {
   m: 'map.show',
 } as const;
 
-export interface EngineScreenCapability {
+interface EngineScreenCapability {
   name: string;
   description: string;
   actions: string[];

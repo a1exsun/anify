@@ -9,7 +9,7 @@ import type {
 import { byLanguage } from '../../i18n.ts';
 import { numericStandards } from '../../balance/numeric-standards.ts';
 
-export type PlayerActionErrorCode =
+type PlayerActionErrorCode =
   | 'E_INVALID_STATE'
   | 'E_NOT_IN_BATTLE'
   | 'E_ARG_REQUIRED'
@@ -19,7 +19,7 @@ export type PlayerActionErrorCode =
   | 'E_RESOURCE_NOT_ENOUGH'
   | 'E_CONDITION_NOT_MET';
 
-export interface AppliedActionEffect {
+interface AppliedActionEffect {
   type: ActionEffect['type'];
   targetId?: string;
   resource?: 'hp' | 'mp' | 'sp';
@@ -30,7 +30,7 @@ export interface AppliedActionEffect {
   value?: boolean;
 }
 
-export interface PlayerActionResolvedTargeting {
+interface PlayerActionResolvedTargeting {
   target: ActionTargetType;
   targetIds: string[];
 }

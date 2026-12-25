@@ -9,8 +9,6 @@
   "include": [
     "worker-configuration.d.ts",
     "worker/runtime-env.d.ts",
-    "src/entrypoints/core.ts",
-    "src/entrypoints/server.ts",
     "src/adapters/server/**/*.ts",
     "worker/auth.ts",
     "worker/index.ts",

@@ -11,7 +11,7 @@ export interface CharacterRelation {
   significantEvents: string[];
 }
 
-export interface AreaProgress {
+interface AreaProgress {
   timesEntered: number;
   completed: boolean;
   lastNarrative: string;
@@ -52,8 +52,6 @@ export interface NarrativeState {
 // MUTATIONS
 // ============================================================================
 
-const MAX_GM_MEMORY = 20;
-
 const MAX_TRANSCRIPT = 200;
 
 export function appendNarrativeTranscript(
@@ -83,17 +81,6 @@ export function appendNarrativeTranscript(
   };
 
   return nextEntry;
-}
-
-/**
- * Append a GM memory summary, capping at MAX_GM_MEMORY entries.
- */
-export function appendGmMemory(state: NarrativeState, summary: string): void {
-  state.gmMemory.push(summary);
-  if (state.gmMemory.length > MAX_GM_MEMORY) {
-    state.gmMemory = state.gmMemory.slice(-MAX_GM_MEMORY);
-  }
-  state.lastUpdated = new Date().toISOString();
 }
 
 /**
