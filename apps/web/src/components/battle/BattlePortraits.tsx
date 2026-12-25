@@ -1,7 +1,8 @@
-import { Billboard, Html, useTexture } from "@react-three/drei";
+import { Html, useTexture } from "@react-three/drei";
 import { extend, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppI18n } from "@/i18n/useAppI18n";
+import { SentryErrorBoundary } from "@/lib/observability/sentry";
 import * as THREE from "three";
 import { shaderMaterial } from "@react-three/drei";
 
@@ -174,6 +175,8 @@ import type { BattlePortrait } from "./types";
 
 /** 立绘偏离视线超过该角度（度）时变暗 */
 const MAX_FACING_ANGLE = 45;
+/** 代替立绘的荧光光点的边长 */
+const GLOW_SIZE = 0.6;
 
 interface SinglePortraitProps {
   allyPortraits: BattlePortrait[];
@@ -194,8 +197,8 @@ function hasImageUrl(imageUrl?: string): imageUrl is string {
   return typeof imageUrl === "string" && imageUrl.trim().length > 0;
 }
 
-/** 立绘（仅绕 Y 轴旋转，始终面向相机） */
-function ImagePortrait({ allyPortraits, groundY, onSelect, portrait }: SinglePortraitProps) {
+/** 立绘（仅绕 Y 轴旋转，始终面向相机）；没有图片时用荧光光点代替 */
+function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: SinglePortraitProps & { texture?: THREE.Texture }) {
   const { t } = useAppI18n();
   const groupRef = useRef<THREE.Group>(null);
   const ringMaterialRef = useRef<THREE.ShaderMaterial>(null);
@@ -203,14 +206,11 @@ function ImagePortrait({ allyPortraits, groundY, onSelect, portrait }: SinglePor
   const [isFacing, setIsFacing] = useState(false);
   const wasFacingRef = useRef(false);
 
-  // 加载图片纹理
-  const texture = useTexture(portrait.imageUrl!);
-
   // 计算图片尺寸（保持纵横比，基础高度1米，可选缩放）
   const dimensions = useMemo(() => {
     const scale = portrait.imageScale;
     const baseHeight = 1 * scale;
-    const img = texture.image as { width?: number; height?: number } | undefined;
+    const img = texture?.image as { width?: number; height?: number } | undefined;
     const aspectRatio = img?.width && img?.height ? img.width / img.height : 1;
     // 光圈的平面尺寸（需要足够大以容纳发光效果）
     const ringSize = 0.5 * scale;
@@ -226,10 +226,11 @@ function ImagePortrait({ allyPortraits, groundY, onSelect, portrait }: SinglePor
   const hpPercent = status ? getBarPercent(status.hp.current, status.hp.max) : 0;
   const mpPercent = status ? getBarPercent(status.mp.current, status.mp.max) : 0;
   const stateBadgeLabel = status?.stateIcon ?? "•";
-  const statusAvatarUrl = hasImageUrl(status?.avatarUrl) ? status.avatarUrl : undefined;
+  const statusAvatarUrl = texture && hasImageUrl(status?.avatarUrl) ? status.avatarUrl : undefined;
   const baseStatusPanelYOffset = 0.8;
   const statusDistanceCompensation = 0.04;
   const statusHtmlRef = useRef<THREE.Group>(null);
+  const glowMaterialRef = useRef<THREE.ShaderMaterial>(null);
   const isAllyPortrait = portrait.side === "ally";
   const avatarAccentColor = isAllyPortrait ? "rgba(110, 231, 183, 0.56)" : "rgba(252, 165, 165, 0.56)";
   const avatarBackground = isAllyPortrait ? "rgba(110, 231, 183, 0.18)" : "rgba(252, 165, 165, 0.18)";
@@ -277,6 +278,9 @@ function ImagePortrait({ allyPortraits, groundY, onSelect, portrait }: SinglePor
     // 更新光圈材质的时间
     if (ringMaterialRef.current) {
       ringMaterialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+    }
+    if (glowMaterialRef.current) {
+      glowMaterialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
     }
 
     // 计算从相机到光点的向量
@@ -445,18 +449,37 @@ function ImagePortrait({ allyPortraits, groundY, onSelect, portrait }: SinglePor
         renderOrder={999}
         raycast={() => null}
       >
-        <planeGeometry args={[dimensions.width, dimensions.height]} />
-        <meshBasicMaterial
-          ref={portraitMaterialRef}
-          map={texture}
-          transparent
-          alphaTest={0.5}
-          side={THREE.DoubleSide}
-          depthTest={false}
-          toneMapped={false}
-          opacity={1}
-          color={isFacing ? "#ffffff" : "#888888"}
-        />
+        {texture ? (
+          <>
+            <planeGeometry args={[dimensions.width, dimensions.height]} />
+            <meshBasicMaterial
+              ref={portraitMaterialRef}
+              map={texture}
+              transparent
+              alphaTest={0.5}
+              side={THREE.DoubleSide}
+              depthTest={false}
+              toneMapped={false}
+              opacity={1}
+              color={isFacing ? "#ffffff" : "#888888"}
+            />
+          </>
+        ) : (
+          <>
+            <planeGeometry args={[GLOW_SIZE, GLOW_SIZE]} />
+            {/* @ts-expect-error - GlowPointMaterial is extended */}
+            <glowPointMaterial
+              ref={glowMaterialRef}
+              uColor={isFacing ? activePortraitColor : inactivePortraitColor}
+              uGlowIntensity={isFacing ? 1.5 : 0.8}
+              transparent
+              depthTest={false}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+              blending={THREE.AdditiveBlending}
+            />
+          </>
+        )}
         <mesh
           position={[0, 0, 0.012]}
           renderOrder={1000}
@@ -652,80 +675,19 @@ function ImagePortrait({ allyPortraits, groundY, onSelect, portrait }: SinglePor
   );
 }
 
-/** 没有立绘图片时的荧光光点 */
-function GlowPortrait({ portrait }: Pick<SinglePortraitProps, "portrait">) {
-  const materialRef = useRef<THREE.ShaderMaterial>(null);
-  const { camera } = useThree();
-  const wasFacingRef = useRef(false);
-
-  // 复用的向量对象
-  const toPoint = useRef(new THREE.Vector3());
-  const cameraDir = useRef(new THREE.Vector3());
-
-  // 颜色配置
-  const activeColor = useMemo(() => new THREE.Color("#ffffff"), []);
-  const inactiveColor = useMemo(() => new THREE.Color("#aaaaaa"), []);
-
-  useFrame((state) => {
-    if (!materialRef.current) return;
-
-    // 更新时间 uniform (drives pulse animation)
-    materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
-
-    // 计算从相机到光点的向量
-    toPoint.current.set(
-      portrait.position[0] - camera.position.x,
-      portrait.position[1] - camera.position.y,
-      portrait.position[2] - camera.position.z,
-    );
-
-    camera.getWorldDirection(cameraDir.current);
-    const angle = cameraDir.current.angleTo(toPoint.current.normalize());
-    const nowFacing = THREE.MathUtils.radToDeg(angle) < MAX_FACING_ANGLE;
-
-    // 仅在朝向状态切换时更新材质 uniforms
-    if (nowFacing !== wasFacingRef.current) {
-      wasFacingRef.current = nowFacing;
-      if (nowFacing) {
-        materialRef.current.uniforms.uColor.value = activeColor;
-        materialRef.current.uniforms.uGlowIntensity.value = 1.5;
-        materialRef.current.uniforms.uOpacity.value = 1.0;
-      } else {
-        materialRef.current.uniforms.uColor.value = inactiveColor;
-        materialRef.current.uniforms.uGlowIntensity.value = 0.8;
-        materialRef.current.uniforms.uOpacity.value = 0.7;
-      }
-    }
-  });
-
-  return (
-    <group position={portrait.position}>
-      {/* Billboard 让发光点始终面向相机 */}
-      <Billboard follow lockX={false} lockY={false} lockZ={false}>
-        <mesh
-          renderOrder={999}
-          raycast={() => null}
-        >
-          <planeGeometry args={[0.3, 0.3]} />
-          {/* @ts-expect-error - GlowPointMaterial is extended */}
-          <glowPointMaterial
-            ref={materialRef}
-            transparent
-            depthTest={false}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-          />
-        </mesh>
-      </Billboard>
-    </group>
-  );
+function ImagePortrait(props: SinglePortraitProps) {
+  return <Portrait {...props} texture={useTexture(props.portrait.imageUrl!)} />;
 }
 
 // React.memo prevents re-renders when the parent re-renders with the same props
 const SinglePortrait = React.memo(function SinglePortrait(props: SinglePortraitProps) {
-  return hasImageUrl(props.portrait.imageUrl)
-    ? <ImagePortrait {...props} />
-    : <GlowPortrait portrait={props.portrait} />;
+  const { imageUrl } = props.portrait;
+  if (!hasImageUrl(imageUrl)) return <Portrait {...props} />;
+  return (
+    <SentryErrorBoundary key={imageUrl} fallback={<Portrait {...props} />}>
+      <ImagePortrait {...props} />
+    </SentryErrorBoundary>
+  );
 });
 
 interface BattlePortraitsProps {
