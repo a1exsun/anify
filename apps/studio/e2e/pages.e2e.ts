@@ -381,8 +381,9 @@ test('a failed read is repeated at most once and can be tried again', async ({
     [403, 1],
   ]) {
     backend.worldsStatus = status
+    await page.goto('/worlds', { waitUntil: 'commit' })
+    // Every page reads the worlds, so the previous one may still have asked until now.
     backend.worldsReads = 0
-    await page.goto('/worlds')
     await expect(page.getByRole('alert')).toContainText('Not now')
     expect(backend.worldsReads).toBe(reads)
   }
