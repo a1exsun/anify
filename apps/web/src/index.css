@@ -405,8 +405,8 @@ body.bg-transparent {
 }
 
 /* iOS fills the area behind the status bar, and in Safari behind the toolbar, with a flat color, last seen on the loading
-   screen, a panel or the body, while a fixed layer lies at that edge of the page. Starting just below the top edge keeps
-   the page background there. Only iOS knows this property. */
+   screen, a panel or the body, while a fixed layer lies at that edge of the page. Stopping 6px short of the edge keeps the
+   page background there, and 3px is not enough. Only iOS knows this property. */
 @supports (-webkit-touch-callout: none) {
   .app-content {
     top: 6px;
@@ -418,6 +418,13 @@ body.bg-transparent {
     top: 6px;
   }
 
+  /* The installed app has no toolbar, so its panels keep the full height. A game is black itself, also at the toolbar. */
+  @media (display-mode: browser) {
+    body > .fixed.inset-0:not(.bg-black) {
+      bottom: 6px;
+    }
+  }
+
   /* It slides in across the edge, which only counts for a layer as wide as the page. */
   .top-nav {
     left: 50%;
@@ -425,8 +432,7 @@ body.bg-transparent {
     translate: -50%;
   }
 
-  /* It lies too close to the bottom edge. The content layer is fixed and does not scroll, so this looks the same.
-     A panel over the whole page still turns the toolbar dark in Safari, wherever its layer ends. */
+  /* It lies too close to the bottom edge. The content layer is fixed and does not scroll, so this looks the same. */
   .bottom-nav {
     position: absolute;
   }
