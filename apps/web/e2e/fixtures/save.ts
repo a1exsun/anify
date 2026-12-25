@@ -188,10 +188,6 @@ export function createBaseSave(overrides: Partial<CoreSaveData> = {}): CoreSaveD
     },
     pendingQuestOffers: [],
     statusEffects: [],
-    memories: {
-      unlocked: [],
-      new: [],
-    },
     ...overrides,
   };
 }

@@ -1,7 +1,5 @@
 // src/types/save.ts
 
-import type { SaveStoryProgress, SaveDynamicQuestState } from '../campaign-types.ts';
-
 export type SaveItemKind = 'equipment' | 'consumable' | 'material' | 'quest' | 'other';
 export type SaveEquipmentSlot = 'weapon' | 'helm' | 'armor' | 'gloves' | 'boots' | 'accessory';
 type SaveItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
@@ -57,12 +55,4 @@ export interface SaveData {
   pendingInventory?: SaveInventoryEntry[];
   visitedAreas: string[];
   flags: Record<string, boolean>;  // generic story flags
-  learnedSkills?: string[];
-  dynamicQuests?: SaveDynamicQuestState;
-  storyProgress?: SaveStoryProgress;
-  memories?: {
-    unlocked: string[];
-    new: string[];
-  };
-  statusEffects?: string[];
 }

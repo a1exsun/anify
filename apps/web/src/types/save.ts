@@ -129,9 +129,5 @@ export interface SaveData {
   learnedSkills?: string[];
   dynamicQuests?: SaveDynamicQuestState;
   storyProgress?: SaveStoryProgress;
-  memories?: {
-    unlocked: string[];
-    new: string[];
-  };
   statusEffects?: string[];
 }
