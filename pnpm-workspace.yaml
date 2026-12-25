@@ -12,8 +12,40 @@ engineStrict: true
 ignoreScripts: true
 savePrefix: ''
 
-# It uses the React types without declaring them. Web and Studio pin different versions, and Web needs its own here.
+# These packages import others without declaring them, and would get whichever version pnpm hoists for the whole workspace.
+# Each needs the version its own app uses. Two copies of three leave every splat scene black.
 packageExtensions:
-  '@react-three/fiber':
+  '@sparkjsdev/spark@0.1.10':
+    peerDependencies:
+      three: '*'
+  '@react-three/drei': &react-types
     peerDependencies:
       '@types/react': '*'
+  '@react-three/fiber': *react-types
+  '@react-three/rapier': *react-types
+  '@sentry/react': *react-types
+  '@tanstack/react-router': *react-types
+  '@use-gesture/react': *react-types
+  framer-motion: *react-types
+  lucide-react: *react-types
+  react-i18next: *react-types
+  swr: *react-types
+  miniflare@4.20260714.0:
+    peerDependencies:
+      '@cloudflare/workers-types': '*'
+    peerDependenciesMeta:
+      '@cloudflare/workers-types':
+        optional: true
+  playwright-core@1.64.1:
+    dependencies:
+      zod: 3.25.76
+  rolldown-vite@7.2.2:
+    dependencies:
+      supports-color: 10.2.2
+  vite-plugin-pwa@1.3.0:
+    dependencies:
+      rollup: 4.62.2
+  wrangler@4.112.0:
+    dependencies:
+      undici: 7.28.0
+      yargs: 17.7.2

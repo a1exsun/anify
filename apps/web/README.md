@@ -3,7 +3,7 @@
 > The images in `public/` are not covered by the code license. All rights reserved, see [ASSETS.md](ASSETS.md).
 
 > Default test entrypoint: run `node --run test` inside `apps/web`. It executes the root Web/GUI Node test suite in `tests/*.test.ts`.
-> Release/deploy guardrails live in `node --run ci:guard`: Web tests + app typecheck + build + boundary lint.
+> Release/deploy guardrails live in `node --run ci:guard`: Web tests + app typecheck + build + boundary lint + a check that the build has one copy of three.
 
 > 📝 Anify is an **AI companion app** and an **AI-driven adventure game** prototype built during UNIHACK.
 

@@ -4,7 +4,7 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-packageExtensionsChecksum: sha256-BuLKvcKXCPORa74CZJWOwMllzkNym7ssR10j1C57lMQ=
+packageExtensionsChecksum: sha256-Mz+MYFKiK5AIai3pXInUD6iMBBOcg4Rvu1/02VbtwBQ=
 
 importers:
 
@@ -182,7 +182,7 @@ importers:
         version: 1.2.8(@types/react-dom@19.2.3(@types/react@19.2.7))(@types/react@19.2.7)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@sentry/react':
         specifier: 10.51.0
-        version: 10.51.0(react@19.2.3)
+        version: 10.51.0(@types/react@19.2.7)(react@19.2.3)
       '@tailwindcss/vite':
         specifier: 4.1.18
         version: 4.1.18(vite@7.3.0(@types/node@25.0.2)(jiti@2.6.1)(lightningcss@1.30.2)(tsx@4.20.3))
@@ -191,7 +191,7 @@ importers:
         version: 5.90.12(react@19.2.3)
       '@tanstack/react-router':
         specifier: 1.141.2
-        version: 1.141.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+        version: 1.141.2(@types/react@19.2.7)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       axios:
         specifier: 1.13.2
         version: 1.13.2
@@ -221,7 +221,7 @@ importers:
         version: 6.2.3
       lucide-react:
         specifier: 0.561.0
-        version: 0.561.0(react@19.2.3)
+        version: 0.561.0(@types/react@19.2.7)(react@19.2.3)
       react:
         specifier: 19.2.3
         version: 19.2.3
@@ -336,16 +336,16 @@ importers:
         version: 9.5.0(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(three@0.182.0)
       '@react-three/rapier':
         specifier: 2.2.0
-        version: 2.2.0(@react-three/fiber@9.5.0(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(three@0.182.0))(react@19.2.3)(three@0.182.0)
+        version: 2.2.0(@react-three/fiber@9.5.0(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(three@0.182.0))(@types/react@19.2.8)(react@19.2.3)(three@0.182.0)
       '@sentry/react':
         specifier: 10.51.0
-        version: 10.51.0(react@19.2.3)
+        version: 10.51.0(@types/react@19.2.8)(react@19.2.3)
       '@sparkjsdev/spark':
         specifier: 0.1.10
-        version: 0.1.10
+        version: 0.1.10(three@0.182.0)
       '@tanstack/react-router':
         specifier: 1.151.3
-        version: 1.151.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+        version: 1.151.3(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -366,10 +366,10 @@ importers:
         version: 25.8.13(typescript@5.9.3)
       lucide-react:
         specifier: 0.555.0
-        version: 0.555.0(react@19.2.3)
+        version: 0.555.0(@types/react@19.2.8)(react@19.2.3)
       motion:
         specifier: 12.26.2
-        version: 12.26.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+        version: 12.26.2(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       react:
         specifier: 19.2.3
         version: 19.2.3
@@ -378,10 +378,10 @@ importers:
         version: 19.2.3(react@19.2.3)
       react-i18next:
         specifier: 16.5.4
-        version: 16.5.4(i18next@25.8.13(typescript@5.9.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(typescript@5.9.3)
+        version: 16.5.4(@types/react@19.2.8)(i18next@25.8.13(typescript@5.9.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(typescript@5.9.3)
       swr:
         specifier: 2.4.0
-        version: 2.4.0(react@19.2.3)
+        version: 2.4.0(@types/react@19.2.8)(react@19.2.3)
       tailwind-merge:
         specifier: 3.4.0
         version: 3.4.0
@@ -4198,6 +4198,7 @@ packages:
     resolution: {integrity: sha512-ff+J5iloR0k4tC++QtD/j9u3w5fzfgFAWDtAGQah9pF2B1YgOq/5JxqY0/aVoQG5r3xSZz0cv5tk2YuBob4xEQ==}
     peerDependencies:
       '@react-three/fiber': ^9.0.0
+      '@types/react': '*'
       react: ^19
       react-dom: ^19
       three: '>=0.159'
@@ -4235,6 +4236,7 @@ packages:
     resolution: {integrity: sha512-mVsqbKXlGZoN+XrqdhzFZUQmy8pibEOVzl4k7LC+LHe84bQnYBSagy1Hvbda6bL1PJDdTFyiDiBk5buKFinNIQ==}
     peerDependencies:
       '@react-three/fiber': ^9.0.4
+      '@types/react': '*'
       react: ^19
       three: '>=0.159.0'
 
@@ -4866,6 +4868,7 @@ packages:
     resolution: {integrity: sha512-RRHHqjNvjji6ebIqdlAr453AkST8Vm4cxdu1vWm772IgbzTO7Jx46Cj6Bt2/GjMyH0YLE5euDaAOQhFMmpvAOw==}
     engines: {node: '>=18'}
     peerDependencies:
+      '@types/react': '*'
       react: ^16.14.0 || 17.x || 18.x || 19.x
 
   '@simple-libs/child-process-utils@2.0.0':
@@ -4906,6 +4909,8 @@ packages:
 
   '@sparkjsdev/spark@0.1.10':
     resolution: {integrity: sha512-CiijdZQuj7KPDUqIZPiEqyUkJCYo1JqR05vq/V+ElxMwqR7L70ZuZDyIKcasjZHSiPB8pGRMH8HZGqUKO9aRPQ==}
+    peerDependencies:
+      three: '*'
 
   '@sparkjsdev/spark@2.1.0':
     resolution: {integrity: sha512-BRw+MuMzx0B3K8fDLQygt2OHEhYUV+41RX7btq9pZ3rCVrq42o57jW34VAIvC7JO/84DJh/1AutACV9ym6BfVg==}
@@ -5198,6 +5203,7 @@ packages:
     resolution: {integrity: sha512-inPEgxYuGPNJvd7wo9BYVKW/BP9GwZO0EaZLBE7+l0RtPcIqAQQLqYhYwb2xikuQg6ueZectj7LObAGivkBpSw==}
     engines: {node: '>=12'}
     peerDependencies:
+      '@types/react': '*'
       react: '>=18.0.0 || >=19.0.0'
       react-dom: '>=18.0.0 || >=19.0.0'
 
@@ -5205,6 +5211,7 @@ packages:
     resolution: {integrity: sha512-Xb8444OgVpmwCl9hpUA+N/X0dsik/WWYWdldIYNAcmBAl1ZYYXm8kKnfjgHS2aMZzPnqN1BjKocKgc5jg3lK9Q==}
     engines: {node: '>=12'}
     peerDependencies:
+      '@types/react': '*'
       react: '>=18.0.0 || >=19.0.0'
       react-dom: '>=18.0.0 || >=19.0.0'
 
@@ -5755,6 +5762,7 @@ packages:
   '@use-gesture/react@10.3.1':
     resolution: {integrity: sha512-Yy19y6O2GJq8f7CHf7L0nxL8bf4PZCPaVOCgJrusOeFHY1LvHgYXnmnXg6N5iwAnbgbZCDjo60SiM6IPJi9C5g==}
     peerDependencies:
+      '@types/react': '*'
       react: '>= 16.8.0'
 
   '@vitejs/plugin-react-swc@4.2.2':
@@ -6630,6 +6638,7 @@ packages:
     resolution: {integrity: sha512-lflOQEdjquUi9sCg5Y1LrsZDlsjrHw7m0T9Yedvnk7Bnhqfkc89/Uha10J3CFhkL+TCZVCRw9eUGyM/lyYhXQA==}
     peerDependencies:
       '@emotion/is-prop-valid': '*'
+      '@types/react': '*'
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
     peerDependenciesMeta:
@@ -7316,11 +7325,13 @@ packages:
   lucide-react@0.555.0:
     resolution: {integrity: sha512-D8FvHUGbxWBRQM90NZeIyhAvkFfsh3u9ekrMvJ30Z6gnpBHS6HC6ldLg7tL45hwiIz/u66eKDtdA23gwwGsAHA==}
     peerDependencies:
+      '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
   lucide-react@0.561.0:
     resolution: {integrity: sha512-Y59gMY38tl4/i0qewcqohPdEbieBy7SovpBL9IFebhc2mDd8x4PZSOsiFRkpPcOq6bj1r/mjH/Rk73gSlIJP2A==}
     peerDependencies:
+      '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
   maath@0.10.8:
@@ -7374,6 +7385,11 @@ packages:
     resolution: {integrity: sha512-MYlTCLdWCPqvrYY2uLwOjXwmglXuiHE3TGGkbOW4BwjUPa1r07E0iuHwrNDIs/sxK21r+o90Jx58AV2KeNdJZw==}
     engines: {node: '>=22.0.0'}
     hasBin: true
+    peerDependencies:
+      '@cloudflare/workers-types': '*'
+    peerDependenciesMeta:
+      '@cloudflare/workers-types':
+        optional: true
 
   miniflare@5.20261208.1:
     resolution: {integrity: sha512-sw2IubEPKq5wjnFbSUUsb3kFv2VBaAKf52rzM9FZbAR1Le0euWVSAIfb1BIcpsE42kShKYl6zmsrpI5uDkELOQ==}
@@ -7910,6 +7926,7 @@ packages:
   react-i18next@16.5.4:
     resolution: {integrity: sha512-6yj+dcfMncEC21QPhOTsW8mOSO+pzFmT6uvU7XXdvM/Cp38zJkmTeMeKmTrmCMD5ToT79FmiE/mRWiYWcJYW4g==}
     peerDependencies:
+      '@types/react': '*'
       i18next: '>= 25.6.2'
       react: '>= 16.8.0'
       react-dom: '*'
@@ -8401,6 +8418,7 @@ packages:
   swr@2.4.0:
     resolution: {integrity: sha512-sUlC20T8EOt1pHmDiqueUWMmRRX03W7w5YxovWX7VR2KHEPCTMly85x05vpkP5i6Bu4h44ePSMD9Tc+G2MItFw==}
     peerDependencies:
+      '@types/react': '*'
       react: ^16.11.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
   tailwind-merge@3.4.0:
@@ -12728,7 +12746,8 @@ snapshots:
       '@mediapipe/tasks-vision': 0.10.17
       '@monogrid/gainmap-js': 3.4.0(three@0.182.0)
       '@react-three/fiber': 9.5.0(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(three@0.182.0)
-      '@use-gesture/react': 10.3.1(react@19.2.3)
+      '@types/react': 19.2.8
+      '@use-gesture/react': 10.3.1(@types/react@19.2.8)(react@19.2.3)
       camera-controls: 3.1.2(three@0.182.0)
       cross-env: 7.0.3
       detect-gpu: 5.0.70
@@ -12775,10 +12794,11 @@ snapshots:
     transitivePeerDependencies:
       - immer
 
-  '@react-three/rapier@2.2.0(@react-three/fiber@9.5.0(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(three@0.182.0))(react@19.2.3)(three@0.182.0)':
+  '@react-three/rapier@2.2.0(@react-three/fiber@9.5.0(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(three@0.182.0))(@types/react@19.2.8)(react@19.2.3)(three@0.182.0)':
     dependencies:
       '@dimforge/rapier3d-compat': 0.19.2
       '@react-three/fiber': 9.5.0(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(three@0.182.0)
+      '@types/react': 19.2.8
       react: 19.2.3
       suspend-react: 0.1.3(react@19.2.3)
       three: 0.182.0
@@ -13145,10 +13165,18 @@ snapshots:
 
   '@sentry/core@10.51.0': {}
 
-  '@sentry/react@10.51.0(react@19.2.3)':
+  '@sentry/react@10.51.0(@types/react@19.2.7)(react@19.2.3)':
     dependencies:
       '@sentry/browser': 10.51.0
       '@sentry/core': 10.51.0
+      '@types/react': 19.2.7
+      react: 19.2.3
+
+  '@sentry/react@10.51.0(@types/react@19.2.8)(react@19.2.3)':
+    dependencies:
+      '@sentry/browser': 10.51.0
+      '@sentry/core': 10.51.0
+      '@types/react': 19.2.8
       react: 19.2.3
 
   '@simple-libs/child-process-utils@2.0.0':
@@ -13192,9 +13220,10 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  '@sparkjsdev/spark@0.1.10':
+  '@sparkjsdev/spark@0.1.10(three@0.182.0)':
     dependencies:
       fflate: 0.8.2
+      three: 0.182.0
 
   '@sparkjsdev/spark@2.1.0(three@0.185.1)':
     dependencies:
@@ -13406,22 +13435,24 @@ snapshots:
       '@tanstack/query-core': 5.90.12
       react: 19.2.3
 
-  '@tanstack/react-router@1.141.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)':
+  '@tanstack/react-router@1.141.2(@types/react@19.2.7)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)':
     dependencies:
       '@tanstack/history': 1.141.0
       '@tanstack/react-store': 0.8.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@tanstack/router-core': 1.141.2
+      '@types/react': 19.2.7
       isbot: 5.1.28
       react: 19.2.3
       react-dom: 19.2.3(react@19.2.3)
       tiny-invariant: 1.3.3
       tiny-warning: 1.0.3
 
-  '@tanstack/react-router@1.151.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3)':
+  '@tanstack/react-router@1.151.3(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)':
     dependencies:
       '@tanstack/history': 1.151.1
       '@tanstack/react-store': 0.8.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@tanstack/router-core': 1.151.3
+      '@types/react': 19.2.8
       isbot: 5.1.32
       react: 19.2.3
       react-dom: 19.2.3(react@19.2.3)
@@ -13506,7 +13537,7 @@ snapshots:
       unplugin: 2.3.5
       zod: 3.25.76
     optionalDependencies:
-      '@tanstack/react-router': 1.141.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      '@tanstack/react-router': 1.141.2(@types/react@19.2.7)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       vite: 7.3.0(@types/node@25.0.2)(jiti@2.6.1)(lightningcss@1.30.2)(tsx@4.20.3)
     transitivePeerDependencies:
       - supports-color
@@ -13528,7 +13559,7 @@ snapshots:
       unplugin: 2.3.11
       zod: 3.25.76
     optionalDependencies:
-      '@tanstack/react-router': 1.151.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      '@tanstack/react-router': 1.151.3(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       vite: rolldown-vite@7.2.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.48.0)(tsx@4.21.0)
     transitivePeerDependencies:
       - supports-color
@@ -13955,8 +13986,9 @@ snapshots:
 
   '@use-gesture/core@10.3.1': {}
 
-  '@use-gesture/react@10.3.1(react@19.2.3)':
+  '@use-gesture/react@10.3.1(@types/react@19.2.8)(react@19.2.3)':
     dependencies:
+      '@types/react': 19.2.8
       '@use-gesture/core': 10.3.1
       react: 19.2.3
 
@@ -15129,8 +15161,9 @@ snapshots:
 
   fraction.js@5.3.4: {}
 
-  framer-motion@12.26.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3):
+  framer-motion@12.26.2(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3):
     dependencies:
+      '@types/react': 19.2.8
       motion-dom: 12.26.2
       motion-utils: 12.24.10
       tslib: 2.8.1
@@ -15733,12 +15766,14 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-react@0.555.0(react@19.2.3):
+  lucide-react@0.555.0(@types/react@19.2.8)(react@19.2.3):
     dependencies:
+      '@types/react': 19.2.8
       react: 19.2.3
 
-  lucide-react@0.561.0(react@19.2.3):
+  lucide-react@0.561.0(@types/react@19.2.7)(react@19.2.3):
     dependencies:
+      '@types/react': 19.2.7
       react: 19.2.3
 
   maath@0.10.8(@types/three@0.182.0)(three@0.182.0):
@@ -15799,6 +15834,32 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
+  miniflare@4.20260714.0(@cloudflare/workers-types@5.20260716.1):
+    dependencies:
+      '@cloudflare/workers-types': 5.20260716.1
+      '@cspotcode/source-map-support': 0.8.1
+      sharp: 0.34.5
+      undici: 7.28.0
+      workerd: 1.20260714.1
+      ws: 8.21.0
+      youch: 4.1.0-beta.10
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  miniflare@4.20260714.0(@cloudflare/workers-types@5.20260721.1):
+    dependencies:
+      '@cloudflare/workers-types': 5.20260721.1
+      '@cspotcode/source-map-support': 0.8.1
+      sharp: 0.34.5
+      undici: 7.28.0
+      workerd: 1.20260714.1
+      ws: 8.21.0
+      youch: 4.1.0-beta.10
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
   miniflare@5.20261208.1(@types/node@24.19.5):
     dependencies:
       '@cloudflare/workers-types': 5.20261208.1
@@ -15841,13 +15902,15 @@ snapshots:
 
   motion-utils@12.24.10: {}
 
-  motion@12.26.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3):
+  motion@12.26.2(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3):
     dependencies:
-      framer-motion: 12.26.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+      framer-motion: 12.26.2(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       tslib: 2.8.1
     optionalDependencies:
       react: 19.2.3
       react-dom: 19.2.3(react@19.2.3)
+    transitivePeerDependencies:
+      - '@types/react'
 
   mrmime@2.0.1: {}
 
@@ -16052,7 +16115,9 @@ snapshots:
       sonic-boom: 4.2.1
       thread-stream: 4.2.0
 
-  playwright-core@1.64.1: {}
+  playwright-core@1.64.1:
+    dependencies:
+      zod: 3.25.76
 
   playwright@1.64.1:
     dependencies:
@@ -16371,9 +16436,10 @@ snapshots:
     dependencies:
       react: 19.2.3
 
-  react-i18next@16.5.4(i18next@25.8.13(typescript@5.9.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(typescript@5.9.3):
+  react-i18next@16.5.4(@types/react@19.2.8)(i18next@25.8.13(typescript@5.9.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(typescript@5.9.3):
     dependencies:
       '@babel/runtime': 7.28.6
+      '@types/react': 19.2.8
       html-parse-stringify: 3.0.1
       i18next: 25.8.13(typescript@5.9.3)
       react: 19.2.3
@@ -16509,6 +16575,7 @@ snapshots:
       picomatch: 4.0.3
       postcss: 8.5.6
       rolldown: 1.0.0-beta.47
+      supports-color: 10.2.2
       tinyglobby: 0.2.15
     optionalDependencies:
       '@types/node': 24.19.5
@@ -16972,8 +17039,9 @@ snapshots:
     dependencies:
       react: 19.2.3
 
-  swr@2.4.0(react@19.2.3):
+  swr@2.4.0(@types/react@19.2.8)(react@19.2.3):
     dependencies:
+      '@types/react': 19.2.8
       dequal: 2.0.3
       react: 19.2.3
       use-sync-external-store: 1.6.0(react@19.2.3)
@@ -17313,6 +17381,7 @@ snapshots:
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
       pretty-bytes: 6.1.1
+      rollup: 4.62.2
       tinyglobby: 0.2.15
       vite: rolldown-vite@7.2.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.48.0)(tsx@4.21.0)
       workbox-build: 7.4.1(supports-color@10.2.2)
@@ -17649,8 +17718,10 @@ snapshots:
       esbuild: 0.28.1
       miniflare: 4.20260714.0
       path-to-regexp: 6.3.0
+      undici: 7.28.0
       unenv: 2.0.0-rc.24
       workerd: 1.20260714.1
+      yargs: 17.7.2
     optionalDependencies:
       fsevents: 2.3.3
     transitivePeerDependencies:
@@ -17663,10 +17734,12 @@ snapshots:
       '@cloudflare/unenv-preset': 2.16.1(unenv@2.0.0-rc.24)(workerd@1.20260714.1)
       blake3-wasm: 2.1.5
       esbuild: 0.28.1
-      miniflare: 4.20260714.0
+      miniflare: 4.20260714.0(@cloudflare/workers-types@5.20260716.1)
       path-to-regexp: 6.3.0
+      undici: 7.28.0
       unenv: 2.0.0-rc.24
       workerd: 1.20260714.1
+      yargs: 17.7.2
     optionalDependencies:
       '@cloudflare/workers-types': 5.20260716.1
       fsevents: 2.3.3
@@ -17680,10 +17753,12 @@ snapshots:
       '@cloudflare/unenv-preset': 2.16.1(unenv@2.0.0-rc.24)(workerd@1.20260714.1)
       blake3-wasm: 2.1.5
       esbuild: 0.28.1
-      miniflare: 4.20260714.0
+      miniflare: 4.20260714.0(@cloudflare/workers-types@5.20260721.1)
       path-to-regexp: 6.3.0
+      undici: 7.28.0
       unenv: 2.0.0-rc.24
       workerd: 1.20260714.1
+      yargs: 17.7.2
     optionalDependencies:
       '@cloudflare/workers-types': 5.20260721.1
       fsevents: 2.3.3
