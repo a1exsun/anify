@@ -1,0 +1,77 @@
+/**
+ * Contract between the explore page and one embedded UE page. UE receives display points only: no identity, token or save.
+ *
+ * 1. The UE page posts `ready` to `window.parent` exactly once, transferring one MessagePort. `targetOrigin` is the Web
+ *    origin from the page's own allowlist, never `*`.
+ * 2. Every later message uses that port. Messages hold exactly the listed keys; anything else is ignored.
+ * 3. Removing the iframe ends the session. There is no shutdown message.
+ */
+export const SCENE_BRIDGE_VERSION = 1;
+/** UE ignores a longer list as a whole. */
+export const MAX_SCENE_POINTS = 64;
+
+export interface ScenePoint {
+  pointId: string;
+  kind: 'adventure' | 'game';
+  title: string;
+}
+
+/** Host to UE. `start` is always first and `points` replaces the whole list. Only `resume` may end a `pause`. */
+export type HostToScene =
+  /** `anchorId` is a place this scene reported earlier. UE checks it against its own table and falls back to its spawn. */
+  | { type: 'anify.scene.start'; v: 1; points: ScenePoint[]; anchorId: string | null }
+  | { type: 'anify.scene.points'; v: 1; points: ScenePoint[] }
+  /** Release held keys, touches and the pointer lock, stop game input and mute sound. */
+  | { type: 'anify.scene.pause'; v: 1 }
+  | { type: 'anify.scene.resume'; v: 1 };
+
+export type SceneFailure = 'unsupported' | 'load' | 'gpu-lost' | 'crashed';
+
+export interface SceneProgress {
+  type: 'anify.scene.progress';
+  v: 1;
+  cover: 'loading' | 'engine' | 'level' | 'ready' | 'click' | 'lifted';
+  tier: 'unknown' | 'desktop' | 'deferred' | 'mobile' | 'forward';
+  frame: boolean;
+  bound: boolean;
+}
+
+/** UE to host. */
+export type SceneToHost =
+  | SceneProgress
+  /** The first real frame is on screen and input works. */
+  | { type: 'anify.scene.playable'; v: 1 }
+  /** The player used a point from the current list. */
+  | { type: 'anify.scene.activate'; v: 1; pointId: string }
+  /** The last named safe standing place the player reached. */
+  | { type: 'anify.scene.anchor'; v: 1; anchorId: string }
+  /** Terminal. UE must report this instead of reloading itself. */
+  | { type: 'anify.scene.failed'; v: 1; code: SceneFailure };
+
+const FAILURES: readonly string[] = ['unsupported', 'load', 'gpu-lost', 'crashed'] satisfies SceneFailure[];
+const ANCHOR_ID = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
+
+function hasShape(value: unknown, type: string, key?: string): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return record.type === type && record.v === SCENE_BRIDGE_VERSION
+    && Object.keys(record).length === (key ? 3 : 2) && (!key || typeof record[key] === 'string');
+}
+
+export function isSceneReady(value: unknown): boolean {
+  return hasShape(value, 'anify.scene.ready');
+}
+
+export function parseSceneMessage(value: unknown): SceneToHost | null {
+  if (value && typeof value === 'object') {
+    const p = value as Partial<SceneProgress>;
+    if (p.type === 'anify.scene.progress' && p.v === 1 && Object.keys(p).length === 6
+      && typeof p.bound === 'boolean' && typeof p.frame === 'boolean'
+      && ['loading', 'engine', 'level', 'ready', 'click', 'lifted'].includes(p.cover ?? '')
+      && ['unknown', 'desktop', 'deferred', 'mobile', 'forward'].includes(p.tier ?? '')) return p as SceneProgress;
+  }
+  if (hasShape(value, 'anify.scene.playable') || hasShape(value, 'anify.scene.activate', 'pointId')) return value as SceneToHost;
+  if (hasShape(value, 'anify.scene.anchor', 'anchorId') && ANCHOR_ID.test(value.anchorId as string)) return value as SceneToHost;
+  if (hasShape(value, 'anify.scene.failed', 'code') && FAILURES.includes(value.code as string)) return value as SceneToHost;
+  return null;
+}

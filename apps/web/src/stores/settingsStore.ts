@@ -1,0 +1,100 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+export type Theme = 'dark' | 'light' | 'auto';
+export type Language = 'en' | 'zh';
+
+interface DisplaySettings {
+  theme: Theme;
+  language: Language;
+  showFPS: boolean;
+  homeSceneParallaxEnabled: boolean;
+}
+
+interface AudioSettings {
+  masterVolume: number;
+  musicEnabled: boolean;
+  musicVolume: number;
+}
+
+interface NotificationSettings {
+  pushEnabled: boolean;
+  emailEnabled: boolean;
+  questReminders: boolean;
+}
+
+interface GameSettings {
+  nsfwEnabled: boolean;
+}
+
+interface SettingsState {
+  display: DisplaySettings;
+  audio: AudioSettings;
+  notifications: NotificationSettings;
+  game: GameSettings;
+}
+
+interface SettingsActions {
+  updateDisplay: (settings: Partial<DisplaySettings>) => void;
+  updateAudio: (settings: Partial<AudioSettings>) => void;
+  updateNotifications: (settings: Partial<NotificationSettings>) => void;
+  updateGame: (settings: Partial<GameSettings>) => void;
+  resetSettings: () => void;
+}
+
+type SettingsStore = SettingsState & SettingsActions;
+
+const defaultSettings: SettingsState = {
+  display: {
+    theme: 'light',
+    language: 'en',
+    showFPS: false,
+    homeSceneParallaxEnabled: true,
+  },
+  audio: {
+    masterVolume: 80,
+    musicEnabled: true,
+    musicVolume: 70,
+  },
+  notifications: {
+    pushEnabled: true,
+    emailEnabled: true,
+    questReminders: true,
+  },
+  game: {
+    nsfwEnabled: false,
+  },
+};
+
+export const useSettingsStore = create<SettingsStore>()(
+  persist(
+    (set) => ({
+      ...defaultSettings,
+
+      updateDisplay: (settings) =>
+        set((state) => ({
+          display: { ...state.display, ...settings },
+        })),
+
+      updateAudio: (settings) =>
+        set((state) => ({
+          audio: { ...state.audio, ...settings },
+        })),
+
+      updateNotifications: (settings) =>
+        set((state) => ({
+          notifications: { ...state.notifications, ...settings },
+        })),
+
+      updateGame: (settings) =>
+        set((state) => ({
+          game: { ...state.game, ...settings },
+        })),
+
+      resetSettings: () => set(defaultSettings),
+    }),
+    {
+      name: 'anify-settings',
+    }
+  )
+);

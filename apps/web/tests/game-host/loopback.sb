@@ -1,0 +1,11 @@
+; Confines a whole test process tree, including the browser and WebRTC, to the loopback interface.
+(version 1)
+(allow default)
+(deny network*)
+; A local-address rule must never cover outbound traffic: it matches unbound sockets and would allow everything.
+(allow network-bind network-inbound (local ip "localhost:*"))
+(allow network-outbound (remote ip "localhost:*"))
+(allow network* (local unix-socket))
+(allow network* (remote unix-socket))
+; The system resolver would otherwise carry lookups out on the process's behalf.
+(deny network* (remote unix-socket (path-literal "/private/var/run/mDNSResponder")))

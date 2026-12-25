@@ -1,0 +1,201 @@
+@reference "../../index.css";
+
+/* Page layout - shared with token-usage */
+.page {
+  --color-text-main: #eef2ff;
+  --color-text-muted: rgba(238, 242, 255, 0.72);
+  --billing-page-bg: linear-gradient(180deg, #05070b 0%, #070909 58%, #0d1110 100%);
+  --billing-surface: rgba(13, 18, 17, 0.92);
+  --billing-surface-muted: rgba(255, 255, 255, 0.05);
+  --billing-border: rgba(255, 255, 255, 0.14);
+  --billing-shadow: 0 20px 60px rgba(0, 0, 0, 0.34);
+  --billing-text-muted: var(--color-text-muted);
+  --billing-accent: #8bd8b0;
+  --billing-button-bg: #edfdf4;
+  --billing-button-text: #07100d;
+
+  box-sizing: border-box;
+  flex: none;
+  height: max-content;
+  min-height: 100dvh;
+  width: 100%;
+  padding: clamp(24px, 5vw, 56px) !important;
+  background: var(--billing-page-bg);
+  color: var(--color-text-main);
+}
+
+:global(.dark) .page {
+  --color-text-main: #eef2ff;
+  --color-text-muted: rgba(238, 242, 255, 0.72);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18px;
+  max-width: 980px;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  margin-bottom: 24px !important;
+}
+
+.title {
+  @apply text-2xl;
+  font-weight: 700;
+  margin: 0 !important;
+}
+
+.subtitle {
+  @apply text-base;
+  color: var(--billing-text-muted);
+  margin-top: 4px !important;
+}
+
+.backLink {
+  @apply text-base;
+  color: var(--billing-text-muted) !important;
+  text-decoration: none;
+}
+
+.backLink:hover {
+  color: var(--color-text-main) !important;
+  text-decoration: underline;
+}
+
+.redeemCard,
+.currentCard {
+  margin-top: 18px !important;
+  padding: 20px !important;
+  border-radius: 8px;
+  border: 1px solid var(--billing-border);
+  background: var(--billing-surface);
+  box-shadow: var(--billing-shadow);
+  color: var(--color-text-main);
+  max-width: 980px;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+.sectionTitle {
+  @apply text-lg;
+  font-weight: 700;
+  margin: 0 !important;
+}
+
+.sectionDesc {
+  @apply text-base;
+  color: var(--billing-text-muted);
+  margin: 8px 0 0 !important;
+}
+
+.notice {
+  @apply text-base;
+  margin-top: 16px !important;
+  color: var(--billing-text-muted);
+}
+
+.notice a {
+  color: var(--color-text-main) !important;
+  text-decoration: underline;
+}
+
+.redeemForm {
+  margin-top: 18px !important;
+}
+
+.redeemLabel {
+  @apply text-base;
+  display: block;
+  margin-bottom: 8px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--billing-text-muted);
+}
+
+.redeemControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.redeemInput {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 10px 12px !important;
+  border-radius: 8px;
+  border: 1px solid var(--billing-border);
+  background: var(--billing-surface-muted);
+  color: var(--color-text-main);
+  outline: none;
+}
+
+.redeemInput:focus {
+  border-color: var(--billing-accent);
+}
+
+.redeemButton {
+  padding: 10px 18px !important;
+  border-radius: 8px;
+  border: 1px solid var(--billing-button-bg) !important;
+  background: var(--billing-button-bg) !important;
+  color: var(--billing-button-text) !important;
+  cursor: pointer;
+  transition: filter 0.2s ease;
+}
+
+.redeemButton:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+.redeemButton:disabled,
+.redeemInput:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.error,
+.success {
+  @apply text-base;
+  margin: 12px 0 0 !important;
+}
+
+.error {
+  color: #b42318;
+}
+
+:global(.dark) .error {
+  color: #ffb4b4;
+}
+
+.success {
+  color: #b7f7c2;
+}
+
+.currentGrid {
+  margin-top: 12px !important;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.currentMetric {
+  @apply text-base;
+  margin: 0 !important;
+  color: var(--billing-text-muted);
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 20px 16px 32px !important;
+  }
+
+  .header {
+    flex-direction: column;
+  }
+
+  .redeemControls,
+  .redeemButton {
+    width: 100%;
+  }
+}

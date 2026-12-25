@@ -1,5 +1,6 @@
 packages:
   - apps/*
+  - apps/web/games/*
   - packages/*
   - samples/*
   - tools/e2e-overlay

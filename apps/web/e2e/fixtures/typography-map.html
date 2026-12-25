@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Map typography fixture</title>
+  </head>
+  <body>
+    <div id="map" style="position: relative; height: 700px; width: 100%"></div>
+    <script type="module">
+      import '/src/index.css';
+      import React from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { NoviceBranchFixedMap } from '/src/components/map/NoviceBranchFixedMap.tsx';
+
+      const locations = [
+        { id: 'town', name: 'Training Town', type: 'town', mapX: 24, mapY: 48, unlocked: true, connectedAreas: ['forest'] },
+        { id: 'forest', name: 'Practice Forest', type: 'adventure', mapX: 70, mapY: 42, unlocked: true, connectedAreas: ['town'] },
+      ];
+      createRoot(document.getElementById('map')).render(
+        React.createElement(NoviceBranchFixedMap, { locations, currentLocationId: 'town' }),
+      );
+    </script>
+  </body>
+</html>

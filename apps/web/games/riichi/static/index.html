@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>立直麻将</title>
+  <link rel="stylesheet" href="game.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <h1>立直麻将</h1>
+    <p id="round-info"></p>
+    <nav aria-label="游戏菜单">
+      <button type="button" id="skip-calls" aria-pressed="false" hidden>不鸣牌</button>
+      <button type="button" id="open-rules" hidden>规则</button>
+      <button type="button" id="sound" aria-pressed="true" hidden>声音</button>
+      <button type="button" id="exit" hidden>返回探索</button>
+    </nav>
+  </header>
+  <main>
+    <section id="waiting" class="screen card">
+      <p role="status">正在等待探索页开始游戏…</p>
+    </section>
+
+    <section id="start" class="screen card" hidden aria-labelledby="start-title">
+      <div id="start-tiles" class="start-tiles" aria-hidden="true"></div>
+      <h2 id="start-title">一局东风，四家同席</h2>
+      <p>你与三位电脑对手打一场东风战。每人 25000 点起，东四局结束时点数最高者获胜。</p>
+      <button type="button" id="begin" class="primary">开始对局</button>
+      <p class="note">进度和牌谱只保存在当前页面，刷新或退出后会丢失。</p>
+    </section>
+
+    <section id="table" class="screen table" hidden aria-label="牌桌">
+      <div id="felt" class="felt"></div>
+      <div class="console">
+        <div class="news">
+          <p role="status" id="status"></p>
+          <ol role="log" id="log" aria-label="行牌记录" tabindex="0"></ol>
+        </div>
+        <div id="actions" class="actions" role="group" aria-label="可选行动"></div>
+        <div class="hand-row">
+          <div id="hand" class="hand" role="group" aria-label="手牌"></div>
+          <button type="button" id="discard" class="primary" disabled>出牌</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="result" class="screen card wide" hidden aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1"></h2>
+      <div id="result-body"></div>
+      <div class="buttons">
+        <button type="button" id="continue" class="primary">继续</button>
+        <button type="button" id="review">回放本局</button>
+      </div>
+    </section>
+
+    <section id="final" class="screen card" hidden aria-labelledby="final-title">
+      <h2 id="final-title" tabindex="-1">终局</h2>
+      <div id="final-body"></div>
+      <div class="buttons">
+        <button type="button" id="again" class="primary">再来一场</button>
+        <button type="button" id="review-match">查看牌谱</button>
+      </div>
+    </section>
+
+    <section id="replay" class="screen table" hidden aria-label="牌谱回放">
+      <div id="replay-felt" class="felt open"></div>
+      <div class="console">
+        <p role="status" id="replay-status"></p>
+        <input type="range" id="replay-position" min="1" step="1" aria-label="回放进度">
+        <div class="buttons">
+          <label>牌局 <select id="replay-round"></select></label>
+          <button type="button" id="replay-close">关闭回放</button>
+        </div>
+        <div class="buttons transport" role="group" aria-label="回放控制">
+          <button type="button" id="replay-first">开头</button>
+          <button type="button" id="replay-prev">上一步</button>
+          <button type="button" id="replay-play" class="primary">播放</button>
+          <button type="button" id="replay-next">下一步</button>
+          <button type="button" id="replay-last">结尾</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="rules" class="screen card wide" hidden aria-labelledby="rules-title">
+      <h2 id="rules-title" tabindex="-1">对局规则</h2>
+      <div id="rules-body" class="rules"></div>
+      <div class="buttons"><button type="button" id="close-rules" class="primary">关闭规则</button></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -26,6 +26,11 @@ test('placeholders, versions and routes are not leaks', () => {
   assert.deepEqual(inspect('image.png', Buffer.from(`\0 ${['q', 'Zx.cn'].join('@')} \0`)), [], 'chance bytes of a compressed image')
 })
 
+test('only the address check is waived for the lock file', () => {
+  const lock = `${['author', 'mail.com'].join('@')} ${'AI' + 'za' + 'x'.repeat(35)}`
+  assert.deepEqual(inspect('pnpm-lock.yaml', Buffer.from(lock)), ['pnpm-lock.yaml: access key'])
+})
+
 test('private file names are refused', () => {
   for (const name of ['.env', 'apps/web/.env.preview', '.dev.vars', '.npmrc', 'server.pem']) assert.deepEqual(inspect(name, Buffer.from('')), [`${name}: private file name`])
 })

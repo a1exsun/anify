@@ -9,6 +9,7 @@
     "node": "24.14.1"
   },
   "scripts": {
+    "dev": "cd apps/web && node --run dev --",
     "check": "tsc",
     "test": "node --test 'scripts/*.test.ts' 'packages/*/src/*.test.ts' 'samples/*/*.test.ts' && node --conditions=anify-e2e --test 'tools/e2e-overlay/test/*.test.mjs'",
     "hygiene": "node scripts/hygiene.ts",

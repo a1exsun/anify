@@ -1,0 +1,2 @@
+export const PRIMARY_BUTTON = 'min-h-12 w-full rounded-xl border border-amber-200/50 bg-amber-400/30 px-4 py-3 text-base font-semibold text-white transition hover:bg-amber-400/45 focus-visible:outline-2 focus-visible:outline-amber-200 disabled:cursor-not-allowed disabled:opacity-40';
+export const SECONDARY_BUTTON = 'min-h-12 w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-base font-medium text-white transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-amber-200 disabled:cursor-not-allowed disabled:opacity-40';

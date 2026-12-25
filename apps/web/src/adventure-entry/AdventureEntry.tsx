@@ -1,0 +1,204 @@
+import { useRouter } from '@tanstack/react-router';
+import { Loader2 } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+
+import { useSave } from '@/hooks/useSave';
+import { getPaintingState } from '@/lib/remote-save-v2';
+import { allowOpening, paintingActions } from './painting';
+import { GameOverlayPanel } from '@/components/GameOverlayPanel';
+import { useAppI18n } from '@/i18n/useAppI18n';
+import { resolveAssetUrl } from '@/lib/resolveAssetUrl';
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from './styles';
+import { clearAdventureEntryError, useAdventureEntry } from './useAdventureEntry';
+
+const FIELD = 'mt-1 w-full rounded-xl border border-white/20 bg-black/25 px-3 py-2.5 text-base text-white placeholder:text-white/40 focus:border-amber-200 focus:outline-none';
+
+function Choice({ checked, children, group, id, onSelect }: {
+  checked: boolean;
+  children: ReactNode;
+  group: string;
+  id: string;
+  onSelect: () => void;
+}) {
+  return (
+    <label className="relative block cursor-pointer" data-testid={`adventure-entry-${group}-${id}`}>
+      <input checked={checked} className="peer sr-only" name={`adventure-entry-${group}`} onChange={onSelect} type="radio" value={id} />
+      <span className="flex min-h-14 items-center gap-3 rounded-xl border border-white/15 bg-black/20 p-3 transition hover:bg-white/10 peer-checked:border-amber-300 peer-checked:bg-amber-400/20 peer-focus-visible:outline-2 peer-focus-visible:outline-amber-200">
+        {children}
+      </span>
+    </label>
+  );
+}
+
+function ChoiceText({ name, description }: { name: string; description: string }) {
+  return (
+    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+      <span className="block text-base font-semibold text-white">{name}</span>
+      <span className="line-clamp-3 text-base leading-6 text-white/70">{description}</span>
+    </span>
+  );
+}
+
+/** Formal world and companion selector mounted by the `adventure:worlds` point. */
+export function AdventureEntry({ onClose }: { onClose: () => void }) {
+  const { t } = useAppI18n();
+  const router = useRouter();
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  const { worlds, companions, active, loading, busy, error, createCompanion, enter, leave, retry, startPrologue } = useAdventureEntry();
+  const { save, record } = useSave();
+  const actions = save && paintingActions(save, getPaintingState());
+  const destination = actions?.destination;
+  const begin = () => {
+    if (!record) return;
+    void startPrologue().then((sessionId) => {
+      if (!mountedRef.current || router.state.location.pathname !== '/explore') return;
+      allowOpening(record.uid, sessionId);
+      onClose();
+      void router.navigate({ to: '/intro' });
+    }, () => undefined);
+  };
+  const [worldId, setWorldId] = useState<string | null>(null);
+  const [companionId, setCompanionId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const world = worlds.find(({ id }) => id === worldId);
+  const companion = companions.find(({ id }) => id === companionId);
+  useEffect(clearAdventureEntryError, []);
+  const showForm = formOpen || companions.length === 0;
+
+  // The hook publishes every failure through `error`, so handlers only continue on success.
+  const start = (target: { worldId: string; companionId: string }) => {
+    void enter(target).then(() => {
+      if (router.state.location.pathname !== '/adventure') void router.navigate({ to: '/adventure' });
+      // Switching saves remounts the page, so the host that passed `onClose` may already be gone.
+      if (mountedRef.current) onClose();
+    }, () => undefined);
+  };
+  const submitCompanion = (event: FormEvent) => {
+    event.preventDefault();
+    void createCompanion({ name, description }).then((created) => {
+      setCompanionId(created.id);
+      setFormOpen(false);
+      setName('');
+      setDescription('');
+    }, () => undefined);
+  };
+
+  return (
+    <GameOverlayPanel closeOnBackdropClick={false} onClose={onClose} title={t('adventureEntry.title')} widthClass="w-[95vw] max-w-[640px]">
+      {/* The panel does not bound its content, so the selector scrolls itself below the title bar. */}
+      <div
+        aria-busy={loading}
+        className="-m-1 max-h-[calc(min(75vh,var(--mobile-viewport-height)-var(--mobile-overlay-top)-var(--mobile-overlay-bottom))-6rem)] space-y-6 overflow-y-auto overscroll-contain p-1 text-white"
+        data-testid="adventure-entry"
+      >
+        {error && (
+          <div className="space-y-3 rounded-xl border border-red-300/40 bg-red-950/60 p-4" role="alert">
+            <p className="text-base leading-6 text-red-100 [overflow-wrap:anywhere]">{error}</p>
+            <button className={SECONDARY_BUTTON} data-testid="adventure-entry-retry" disabled={loading} onClick={retry} type="button">
+              {t('common.retry')}
+            </button>
+          </div>
+        )}
+        {loading && (
+          <p className="flex items-center gap-2 text-base text-white/75" role="status">
+            <Loader2 aria-hidden className="animate-spin" size={18} />
+            {t('common.loading')}
+          </p>
+        )}
+
+        {destination && (
+          <button className={PRIMARY_BUTTON} data-testid="adventure-entry-continue" disabled={busy} onClick={() => {
+            onClose();
+            void router.navigate({ to: destination });
+          }} type="button">
+            {t(destination === '/battle' ? 'adventureEntry.continueBattle' : 'adventureEntry.continue')}
+          </button>
+        )}
+        {actions?.canStart && !active && (
+          <button className={PRIMARY_BUTTON} data-testid="adventure-entry-prologue" disabled={busy} onClick={begin} type="button">
+            {t('adventureEntry.prologue')}
+          </button>
+        )}
+        {active && actions?.canLeave && (
+          <section className="space-y-4" data-testid="adventure-entry-active">
+            <p className="text-base leading-7 [overflow-wrap:anywhere]">
+              {t('adventureEntry.active', {
+                world: worlds.find(({ id }) => id === active.worldId)?.name ?? active.worldId,
+                companion: companions.find(({ id }) => id === active.companionId)?.name ?? active.companionId,
+              })}
+            </p>
+            <button className={SECONDARY_BUTTON} data-testid="adventure-entry-leave" disabled={loading} onClick={() => void leave().catch(() => undefined)} type="button">
+              {t('adventureEntry.leave')}
+            </button>
+            <p className="text-base leading-6 text-white/70">{t('adventureEntry.leaveHint')}</p>
+          </section>
+        )}
+        {!active && actions?.canSwitch && (
+          <>
+            <fieldset className="space-y-3">
+              <legend className="mb-3 text-lg font-semibold">{t('adventureEntry.worlds')}</legend>
+              {worlds.map((item) => (
+                <Choice key={item.id} checked={item.id === worldId} group="world" id={item.id} onSelect={() => setWorldId(item.id)}>
+                  {item.coverImage && (
+                    <img alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" loading="lazy" src={resolveAssetUrl(item.coverImage)} />
+                  )}
+                  <ChoiceText description={item.description} name={item.name} />
+                </Choice>
+              ))}
+              {worlds.length === 0 && !loading && !error && (
+                <p className="text-base leading-6 text-white/70" data-testid="adventure-entry-worlds-empty">{t('adventureEntry.worldsEmpty')}</p>
+              )}
+            </fieldset>
+
+            <fieldset className="space-y-3">
+              <legend className="mb-3 text-lg font-semibold">{t('adventureEntry.companions')}</legend>
+              {companions.map((item) => (
+                <Choice key={item.id} checked={item.id === companionId} group="companion" id={item.id} onSelect={() => setCompanionId(item.id)}>
+                  <ChoiceText description={item.description} name={item.name} />
+                </Choice>
+              ))}
+              {companions.length === 0 && !loading && !error && (
+                <p className="text-base leading-6 text-white/70" data-testid="adventure-entry-companions-empty">{t('adventureEntry.companionsEmpty')}</p>
+              )}
+              {showForm ? (
+                <form className="space-y-3 rounded-xl border border-white/15 p-3" data-testid="adventure-entry-create" onSubmit={submitCompanion}>
+                  <label className="block text-base">
+                    {t('adventureEntry.name')}
+                    <input className={FIELD} maxLength={40} onChange={(event) => setName(event.target.value)} required value={name} />
+                  </label>
+                  <label className="block text-base">
+                    {t('adventureEntry.description')}
+                    <textarea className={FIELD} maxLength={500} onChange={(event) => setDescription(event.target.value)} placeholder={t('adventureEntry.descriptionPlaceholder')} required rows={3} value={description} />
+                  </label>
+                  <button className={SECONDARY_BUTTON} data-testid="adventure-entry-create-submit" disabled={loading || !name.trim() || !description.trim()} type="submit">
+                    {t('adventureEntry.create')}
+                  </button>
+                </form>
+              ) : (
+                <button className={SECONDARY_BUTTON} data-testid="adventure-entry-create-open" onClick={() => setFormOpen(true)} type="button">
+                  {t('adventureEntry.newCompanion')}
+                </button>
+              )}
+            </fieldset>
+
+            <button
+              className={PRIMARY_BUTTON}
+              data-testid="adventure-entry-enter"
+              disabled={loading || !world || !companion}
+              onClick={() => world && companion && start({ worldId: world.id, companionId: companion.id })}
+              type="button"
+            >
+              {t('adventureEntry.enter')}
+            </button>
+          </>
+        )}
+      </div>
+    </GameOverlayPanel>
+  );
+}

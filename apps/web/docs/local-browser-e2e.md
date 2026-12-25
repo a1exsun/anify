@@ -1,0 +1,102 @@
+# Local Browser E2E Flow
+
+This project has a local Playwright browser flow for the main Anify web paths. It runs against a deterministic E2E mode and mocked game API responses, so it can be used after local changes without depending on Firebase auth, a live game server, or CI.
+
+## Commands
+
+Run the browser E2E suite from `anify-web`:
+
+```bash
+pnpm run test:e2e
+```
+
+Useful variants:
+
+```bash
+pnpm run test:e2e:headed
+pnpm run test:e2e:debug
+pnpm run test:e2e -- --list
+```
+
+Run the full local verification chain:
+
+```bash
+pnpm run verify:local
+```
+
+The full chain runs:
+
+```text
+pnpm run test
+pnpm run typecheck:app
+pnpm run typecheck:test
+pnpm run build
+pnpm run lint:boundary
+pnpm run test:e2e
+```
+
+## Engine and codex-shell integration
+
+The checked-in browser suite stays deterministic. Before release, run Engine and codex-shell locally and follow `docs/real-backend-e2e.md` to verify the authenticated save and SSE contracts without restoring a second browser-side runtime.
+
+## Covered Flows
+
+The Playwright suite in `e2e/main-flows.spec.ts` covers:
+
+- Adventure page loading with deterministic narrative state.
+- Equipment page equip action and equipped slot update.
+- Inventory equipment and consumable tabs, including using a healing potion.
+- Adventure encounter battle start, attack action, and return to adventure after resolution.
+- Explore map interaction, travel-map panel, map node click, and adventure route transition.
+- Explore shop interaction, cart purchase, and gold total update.
+
+## Companion adventures
+
+`e2e/adventure-entry.spec.ts` covers the world and companion selector against an in-process backend. `e2e/adventure-entry-engine.spec.ts` runs the same Web against a real Engine commit and is skipped unless an Engine checkout with dependencies is given:
+
+```bash
+ANIFY_ENGINE_FIXTURE_DIR=/path/to/engine ./node_modules/.bin/playwright test --project=chromium e2e/adventure-entry-engine.spec.ts
+```
+
+Both block every request that is not loopback, replace Firebase authentication with a fake account, and fail on any unmocked API call. Codex Shell is always simulated. With an Engine checkout, media tasks, files, signed links and bookmarks come from that Engine; its own fixture only stands in for the renderer, so the checkout needs `tests/helpers/engine-client.ts`.
+
+## E2E Mode
+
+The Playwright web server starts Vite with:
+
+```text
+VITE_E2E=1
+TSR_ENABLE_ROUTE_GENERATION=false
+```
+
+In development E2E mode, the app uses a deterministic auth user and Playwright route mocks for game/world/save APIs. The E2E mode is gated by `import.meta.env.DEV`, so production builds do not enable the fake auth path.
+
+## Artifacts
+
+Playwright output is written to:
+
+```text
+../output/playwright
+../output/playwright-report
+```
+
+## Mobile Launch Lane
+
+Run from `anify-web`:
+
+```bash
+pnpm run test:e2e:mobile
+```
+
+This lane runs `e2e/mobile-layout.spec.ts` on Playwright `iPhone 15` and `Pixel 7` projects. It verifies:
+
+- No horizontal overflow on launch-critical routes.
+- Dock, input, music, and mobile 3D controls stay inside the viewport.
+- Bottom inputs remain visible after focus.
+- Map and shop overlays fit within mobile viewport bounds.
+
+For a release candidate, run:
+
+```bash
+pnpm run verify:mobile
+```

@@ -1,0 +1,190 @@
+import OAuthProvider, {
+  OAuthError,
+  type OAuthHelpers,
+  type TokenExchangeCallbackOptions,
+  type TokenExchangeCallbackResult,
+} from "@cloudflare/workers-oauth-provider";
+import { env, WorkerEntrypoint } from "cloudflare:workers";
+
+import {
+  MCP_ACCESS_TOKEN_TTL_SECONDS,
+  MCP_REFRESH_TOKEN_TTL_SECONDS,
+  MCP_SCOPE,
+  FirebaseRefreshError,
+  completeAnifyAuthorization,
+  parseAnifyOAuthProps,
+  proxyEngineMcp,
+  refreshFirebaseSession,
+  unauthenticatedMcpResponse,
+  type AnifyOAuthProps,
+} from "../server/anify-oauth.ts";
+import { servePrologueImage } from "../server/prologue-media.ts";
+import { GALLERY_VIDEO_PATH, serveGalleryVideo } from "../server/gallery-media.ts";
+
+type OAuthEnv = Env & {
+  OAUTH_PROVIDER: OAuthHelpers;
+};
+
+class AnifyMcpHandler extends WorkerEntrypoint<OAuthEnv, AnifyOAuthProps> {
+  async fetch(request: Request): Promise<Response> {
+    if (request.method !== "POST") {
+      return Response.json({ error: "Method not allowed." }, { status: 405 });
+    }
+    return proxyEngineMcp(request, this.env.ANIFY_ENGINE, this.ctx.props.firebaseIdToken);
+  }
+}
+
+class AnifyDefaultHandler extends WorkerEntrypoint<OAuthEnv> {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === "/api/codex" || url.pathname.startsWith("/api/codex/")) {
+      return proxyCodexShellRequest(request, this.env.CODEX_SHELL);
+    }
+    if (
+      url.pathname === "/api"
+      || url.pathname.startsWith("/api/")
+      || url.pathname === "/r2"
+      || url.pathname.startsWith("/r2/")
+      || url.pathname === "/health"
+    ) {
+      return proxyEngineRequest(request, this.env.ANIFY_ENGINE);
+    }
+    if (url.pathname === "/oauth/authorize/complete") {
+      return completeAnifyAuthorization(request, this.env.OAUTH_PROVIDER, this.env.FIREBASE_API_KEY);
+    }
+    if (url.pathname === "/mcp") {
+      return unauthenticatedMcpResponse(request);
+    }
+    if (url.pathname.startsWith("/assets/prologue/")) return servePrologueImage(request);
+    if (url.pathname === GALLERY_VIDEO_PATH) {
+      return serveGalleryVideo(request);
+    }
+    return this.env.ASSETS.fetch(request);
+  }
+}
+
+async function handleTokenExchange(
+  options: TokenExchangeCallbackOptions,
+): Promise<TokenExchangeCallbackResult | undefined> {
+  if (options.grantType !== "refresh_token") {
+    return undefined;
+  }
+
+  const props = parseAnifyOAuthProps(options.props);
+  if (!props) {
+    throw new OAuthError("invalid_grant", {
+      description: "The Anify OAuth grant is invalid.",
+      statusCode: 400,
+    });
+  }
+
+  try {
+    const firebaseSession = await refreshFirebaseSession(props.firebaseRefreshToken, env.FIREBASE_API_KEY);
+    return {
+      newProps: {
+        ...props,
+        firebaseIdToken: firebaseSession.idToken,
+        firebaseRefreshToken: firebaseSession.refreshToken,
+      } satisfies AnifyOAuthProps,
+      accessTokenTTL: Math.min(firebaseSession.expiresIn, MCP_ACCESS_TOKEN_TTL_SECONDS),
+    };
+  } catch (error) {
+    if (!(error instanceof FirebaseRefreshError)) {
+      throw error;
+    }
+    throw new OAuthError(error.code, {
+      description: error.message,
+      statusCode: error.statusCode,
+      headers: error.retryAfter ? { "Retry-After": error.retryAfter } : undefined,
+    });
+  }
+}
+
+export default new OAuthProvider<OAuthEnv>({
+  apiHandlers: {
+    "/mcp": AnifyMcpHandler,
+  },
+  defaultHandler: AnifyDefaultHandler,
+  authorizeEndpoint: "/authorize",
+  tokenEndpoint: "/token",
+  clientRegistrationEndpoint: "/oauth/register",
+  scopesSupported: [MCP_SCOPE],
+  allowPlainPKCE: false,
+  accessTokenTTL: MCP_ACCESS_TOKEN_TTL_SECONDS,
+  refreshTokenTTL: MCP_REFRESH_TOKEN_TTL_SECONDS,
+  tokenExchangeCallback: handleTokenExchange,
+  resourceMetadata: {
+    resource_name: "Anify MCP Server",
+    scopes_supported: [MCP_SCOPE],
+  },
+});
+
+const CODEX_CORS_HEADERS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+  "access-control-allow-headers":
+    "authorization, content-type, idempotency-key, mcp-protocol-version, x-anify-operation-id",
+  "access-control-max-age": "600",
+};
+
+function withCorsHeaders(headers: Headers): Headers {
+  for (const [key, value] of Object.entries(CODEX_CORS_HEADERS)) {
+    if (!headers.has(key)) headers.set(key, value);
+  }
+  return headers;
+}
+
+async function proxyCodexShellRequest(
+  request: Request,
+  shell: Env["CODEX_SHELL"],
+): Promise<Response> {
+  // Short-circuit CORS preflight so the browser permits the real request
+  // (which carries Authorization + Content-Type + Idempotency-Key
+  // headers — without a 200/204 preflight the browser aborts and surfaces the
+  // request as a CORS / 404 Network error).
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CODEX_CORS_HEADERS });
+  }
+
+  const upstreamUrl = new URL(request.url);
+  upstreamUrl.pathname = upstreamUrl.pathname.replace(/^\/api\/codex/u, "") || "/";
+  const upstreamResponse = await shell.fetch(new Request(upstreamUrl, request));
+
+  if (!upstreamResponse.headers.get("content-type")?.includes("text/event-stream")) {
+    // Inject CORS headers on every upstream response (including 4xx/5xx) so the
+    // browser does not discard the body as a CORS / 404 Network error.
+    const headers = withCorsHeaders(new Headers(upstreamResponse.headers));
+    return new Response(upstreamResponse.body, {
+      status: upstreamResponse.status,
+      statusText: upstreamResponse.statusText,
+      headers,
+    });
+  }
+
+  const headers = new Headers(upstreamResponse.headers);
+  headers.set("cache-control", "no-cache, no-transform");
+  return new Response(upstreamResponse.body, {
+    status: upstreamResponse.status,
+    statusText: upstreamResponse.statusText,
+    headers: withCorsHeaders(headers),
+  });
+}
+
+async function proxyEngineRequest(
+  request: Request,
+  engine: Env["ANIFY_ENGINE"],
+): Promise<Response> {
+  const upstreamResponse = await engine.fetch(request);
+
+  if (!upstreamResponse.headers.get("content-type")?.includes("text/event-stream")) {
+    return upstreamResponse;
+  }
+
+  const headers = new Headers(upstreamResponse.headers);
+  headers.set("cache-control", "no-cache, no-transform");
+  return new Response(upstreamResponse.body, {
+    status: upstreamResponse.status,
+    statusText: upstreamResponse.statusText,
+    headers,
+  });
+}

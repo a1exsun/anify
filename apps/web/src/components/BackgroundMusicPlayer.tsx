@@ -1,0 +1,282 @@
+import { useLocation } from "@tanstack/react-router";
+import { Volume2, VolumeX } from "lucide-react";
+import * as React from "react";
+
+import { LiquidGlass } from "@/components/ui/liquid-glass";
+import { useAppI18n } from "@/i18n/useAppI18n";
+import { useSettingsStore } from "@/stores/settingsStore";
+
+const AUDIO_TRACKS = [
+  "https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/anthromyth/audio/explore-01.mp3",
+  "https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/anthromyth/audio/explore-02.mp3",
+  "https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/anthromyth/audio/explore-03.mp3",
+  "https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/anthromyth/audio/explore-04.mp3",
+] as const;
+
+function getRandomTrack(excludeTrack?: string | null) {
+  const candidates = AUDIO_TRACKS.filter((track) => track !== excludeTrack);
+  const pool = candidates.length > 0 ? candidates : AUDIO_TRACKS;
+
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function getMusicVolume(masterVolume: number, musicVolume: number) {
+  return Math.max(0, Math.min(1, (masterVolume / 100) * (musicVolume / 100)));
+}
+
+function isAutoplayBlockedError(error: unknown) {
+  return error instanceof DOMException && error.name === "NotAllowedError";
+}
+
+function isPlaybackInterruptedError(error: unknown) {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
+export function BackgroundMusicPlayer() {
+  const { t } = useAppI18n();
+  const location = useLocation();
+  const masterVolume = useSettingsStore((state) => state.audio.masterVolume);
+  const musicEnabled = useSettingsStore((state) => state.audio.musicEnabled);
+  const musicVolume = useSettingsStore((state) => state.audio.musicVolume);
+  const updateAudio = useSettingsStore((state) => state.updateAudio);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const musicEnabledRef = React.useRef(musicEnabled);
+  const hasInitializedPlaybackRef = React.useRef(false);
+  const [autoplayBlocked, setAutoplayBlocked] = React.useState(false);
+  const [showAutoplayPrompt, setShowAutoplayPrompt] = React.useState(false);
+
+  React.useEffect(() => {
+    musicEnabledRef.current = musicEnabled;
+  }, [musicEnabled]);
+
+  const selectTrack = React.useCallback((excludeTrack?: string | null) => {
+    const nextTrack = getRandomTrack(excludeTrack);
+    const audio = audioRef.current;
+
+    if (audio) {
+      audio.src = nextTrack;
+    }
+
+    return nextTrack;
+  }, []);
+
+  const startPlayback = React.useCallback(
+    async ({
+      forceNextTrack = false,
+      showPromptOnBlock = false,
+    }: {
+      forceNextTrack?: boolean;
+      showPromptOnBlock?: boolean;
+    } = {}) => {
+      const audio = audioRef.current;
+      if (!audio || !musicEnabledRef.current) {
+        return false;
+      }
+
+      const currentTrack = audio.currentSrc || audio.src || null;
+      if (forceNextTrack || !currentTrack) {
+        selectTrack(forceNextTrack ? currentTrack : null);
+      }
+
+      try {
+        await audio.play();
+        setAutoplayBlocked(false);
+        setShowAutoplayPrompt(false);
+        return true;
+      } catch (error) {
+        if (isAutoplayBlockedError(error)) {
+          setAutoplayBlocked(true);
+          if (showPromptOnBlock) {
+            setShowAutoplayPrompt(true);
+          }
+          return false;
+        }
+        if (isPlaybackInterruptedError(error)) {
+          return false;
+        }
+
+        console.warn("[BackgroundMusicPlayer] Failed to start playback:", error);
+        return false;
+      }
+    },
+    [selectTrack]
+  );
+
+  React.useEffect(() => {
+    const audio = new Audio();
+    audio.preload = "auto";
+    audio.loop = false;
+    audio.volume = getMusicVolume(masterVolume, musicVolume);
+    audioRef.current = audio;
+
+    const handlePlaying = () => {
+      setAutoplayBlocked(false);
+      setShowAutoplayPrompt(false);
+    };
+    const handleEnded = () => {
+      void startPlayback({ forceNextTrack: true });
+    };
+    const handleError = () => undefined;
+
+    audio.addEventListener("playing", handlePlaying);
+    audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("error", handleError);
+
+    if (musicEnabled) {
+      void startPlayback();
+    }
+
+    return () => {
+      audio.pause();
+      audio.src = "";
+      audio.removeEventListener("playing", handlePlaying);
+      audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("error", handleError);
+      audioRef.current = null;
+    };
+  }, [startPlayback]);
+
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    audio.volume = getMusicVolume(masterVolume, musicVolume);
+  }, [masterVolume, musicVolume]);
+
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    if (!hasInitializedPlaybackRef.current) {
+      hasInitializedPlaybackRef.current = true;
+      return;
+    }
+
+    if (!musicEnabled) {
+      audio.pause();
+      audio.currentTime = 0;
+      setAutoplayBlocked(false);
+      setShowAutoplayPrompt(false);
+      return;
+    }
+
+    void startPlayback();
+  }, [musicEnabled, startPlayback]);
+
+  const handleToggle = async () => {
+    if (musicEnabled && !autoplayBlocked) {
+      musicEnabledRef.current = false;
+      setAutoplayBlocked(false);
+      setShowAutoplayPrompt(false);
+      updateAudio({ musicEnabled: false });
+      return;
+    }
+
+    musicEnabledRef.current = true;
+    updateAudio({ musicEnabled: true });
+    await startPlayback({ showPromptOnBlock: true });
+  };
+
+  const buttonLabel = musicEnabled && !autoplayBlocked
+    ? t("audioPlayer.backgroundMusic.mute")
+    : t("audioPlayer.backgroundMusic.play");
+  const promptTitle = t("audioPlayer.backgroundMusic.promptTitle");
+  const promptDescription = t("audioPlayer.backgroundMusic.promptDescription");
+  const playLabel = t("audioPlayer.backgroundMusic.playAction");
+  const muteLabel = t("audioPlayer.backgroundMusic.keepMuted");
+  const Icon = musicEnabled && !autoplayBlocked ? Volume2 : VolumeX;
+  const buttonStyle = location.pathname === "/explore"
+    ? { bottom: "calc(var(--mobile-control-bottom) + 120px + 0.75rem)" }
+    : undefined;
+
+  const handlePromptPlay = async () => {
+    musicEnabledRef.current = true;
+    updateAudio({ musicEnabled: true });
+    await startPlayback({ showPromptOnBlock: true });
+  };
+
+  const handlePromptMute = () => {
+    musicEnabledRef.current = false;
+    setAutoplayBlocked(false);
+    setShowAutoplayPrompt(false);
+    updateAudio({ musicEnabled: false });
+  };
+
+  return (
+    <>
+      {showAutoplayPrompt ? (
+        <div className="pointer-events-auto absolute inset-0 z-[10011] flex items-center justify-center p-4">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(8,12,20,0.18)_0%,rgba(3,5,10,0.42)_100%)]"
+          />
+          <div className="relative z-10 w-full max-w-md">
+            <LiquidGlass
+              aberrationIntensity={0}
+              backgroundColor="rgba(255, 255, 255, 0.14)"
+              blurAmount={14}
+              className="overflow-hidden rounded-[28px] text-white shadow-[0_24px_70px_rgba(0,0,0,0.32)]"
+              cornerRadius={28}
+              displacementScale={70}
+              fullWidth
+              fullWidthContentLayout="stretch"
+              mode="prominent"
+              padding="24px"
+            >
+              <div className="space-y-5">
+                <div className="space-y-2 text-center">
+                  <p className="text-base font-semibold tracking-[0.08em] text-white/92">{promptTitle}</p>
+                  <p className="text-base leading-6 text-white/70">{promptDescription}</p>
+                </div>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handlePromptPlay();
+                    }}
+                    className="flex-1 rounded-full bg-white px-4 py-3 text-base font-semibold text-black transition hover:bg-white/90"
+                  >
+                    {playLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePromptMute}
+                    className="flex-1 rounded-full border border-white/16 bg-white/10 px-4 py-3 text-base font-semibold text-white transition hover:bg-white/16"
+                  >
+                    {muteLabel}
+                  </button>
+                </div>
+              </div>
+            </LiquidGlass>
+          </div>
+        </div>
+      ) : null}
+      {location.pathname !== "/adventure" && <button
+        type="button"
+        data-testid="background-music-button"
+        aria-label={buttonLabel}
+        title={buttonLabel}
+        onClick={() => {
+          void handleToggle();
+        }}
+        style={buttonStyle}
+        className={`pointer-events-auto fixed bottom-[calc(var(--mobile-safe-bottom)+0.75rem)] left-3 z-[10010] border-0 bg-transparent p-0 text-white transition hover:scale-[1.04] active:scale-95 ${location.pathname === "/explore" ? "[@media(max-height:360px)]:left-52" : ""}`}
+      >
+        <LiquidGlass
+          backgroundColor="rgba(8, 10, 14, 0.34)"
+          blurAmount={14}
+          cornerRadius={999}
+          padding="4px"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full text-white/88">
+            <Icon className="h-[18px] w-[18px]" strokeWidth={2.1} />
+          </span>
+        </LiquidGlass>
+      </button>}
+    </>
+  );
+}

@@ -1,0 +1,91 @@
+import { expect, test } from '@playwright/test';
+import { installGameApiMock } from './fixtures/gameApiMock';
+import { createBaseSave } from './fixtures/save';
+import type { CreateCodexRunRequest } from '../src/lib/codex-shell/types';
+
+for (const control of ['inventory', 'return'] as const) {
+  test(`${control} submits one identical Return Scroll input to the adventure thread`, async ({ page }) => {
+    // The adventure end resets the GM conversation while the finished run is still being fetched.
+    await installGameApiMock(page, { codexEventsDelayMs: 500, codexRunDelayMs: 1_000 });
+    const runFetchAborted = page.waitForEvent('requestfailed', request => new URL(request.url()).pathname === '/api/codex/v1/runs/e2e-run');
+    const runs: CreateCodexRunRequest[] = [];
+    const commands: string[] = [];
+    page.on('request', request => {
+      if (request.method() !== 'POST') return;
+      const path = new URL(request.url()).pathname;
+      if (path === '/api/codex/v1/runs') runs.push(request.postDataJSON());
+      if (path === '/api/v1/player/action') commands.push(request.postDataJSON().command);
+    });
+    await page.goto('/adventure?world=e2e-world&area=forest');
+    await expect(page.getByTestId('adventure-choice-0')).toBeVisible();
+    if (control === 'inventory') {
+      await page.getByTestId('game-top-nav-root').locator('svg.lucide-backpack').click();
+      await page.getByTestId('inventory-panel-subtab-consumable').click();
+      await page.getByTestId('inventory-use-return-scroll').click();
+    } else {
+      await page.getByTestId('adventure-quick-actions-toggle').click();
+      // Two synchronous clicks exercise the shared run lock before React rerenders.
+      await page.getByTestId('adventure-return').evaluate(button => {
+        (button as HTMLButtonElement).click();
+        (button as HTMLButtonElement).click();
+      });
+    }
+    await expect(page.getByTestId('adventure-return')).toBeDisabled();
+    await expect(page).toHaveURL(/\/explore/u);
+    await runFetchAborted;
+    await expect(page.getByText('Request failed', { exact: true })).toHaveCount(0);
+    expect(runs).toHaveLength(1);
+    expect(runs[0].input).toBe('Use item: {"itemId":"return-scroll","name":"Return Scroll"}');
+    expect(runs[0].thread).toEqual({ id: 'gm:e2e-adventure' });
+    expect(commands).toEqual([]);
+  });
+}
+
+test('a rejected return stays in the adventure with choices and no check card', async ({ page }) => {
+  const save = createBaseSave();
+  save.inventory = save.inventory.filter(entry => entry.itemId !== 'return-scroll');
+  await installGameApiMock(page, { initialSave: save });
+  await page.goto('/adventure?world=e2e-world&area=forest');
+  await page.getByTestId('adventure-quick-actions-toggle').click();
+  await page.getByTestId('adventure-return').click();
+  await expect(page.getByTestId('adventure-quick-actions')).toBeHidden();
+  await expect(page.getByText('No Return Scroll is available.', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
+  await expect(page.getByRole('textbox')).toBeEnabled();
+  await expect(page).toHaveURL(/\/adventure/u);
+  await expect(page.getByText(/vs DC/u)).toHaveCount(0);
+});
+
+test('inventory from the personal page joins the existing adventure conversation', async ({ page }) => {
+  await installGameApiMock(page, { codexEventsDelayMs: 500 });
+  const inputs: string[] = [];
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/codex/v1/runs') {
+      inputs.push(request.postDataJSON().input);
+    }
+  });
+  await page.goto('/me?cat=inventory&tab=consumable');
+  await page.getByTestId('inventory-use-healing-potion').click();
+  await expect(page).toHaveURL(/\/adventure/u);
+  await expect(page.getByText('Used healing-potion.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Use item: Healing Potion', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
+  await expect(page.getByText(/vs DC/u)).toHaveCount(0);
+  expect(inputs).toHaveLength(1);
+});
+
+test('attaching an existing run does not use the item or present its reply as the item result', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ adventure: null, currentAreaId: 'town' }) });
+  let attempts = 0;
+  await page.route('**/api/codex/v1/runs', route => {
+    attempts++;
+    return route.fulfill({ status: 409, json: { code: 'THREAD_RUN_ACTIVE', runId: 'e2e-run', thread: { id: 'gm:e2e-adventure' } } });
+  });
+  await page.goto('/me?cat=inventory&tab=consumable');
+  await page.getByTestId('inventory-use-healing-potion').click();
+  await expect(page.getByText(/this input was not sent/u)).toBeVisible();
+  await expect(page.getByTestId('inventory-use-healing-potion')).toBeEnabled();
+  await expect(page.getByTestId('inventory-quantity-healing-potion')).toContainText('2');
+  await expect(page.getByTestId('inventory-tab').getByRole('status')).toHaveCount(0);
+  expect(attempts).toBe(1);
+});

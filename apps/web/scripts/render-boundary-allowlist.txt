@@ -1,0 +1,18 @@
+# format: path | reason
+src/firebase.ts | Firebase SDK initialization lives at platform edge.
+src/i18n/index.ts | I18n bootstrap reads browser-local persisted language settings.
+src/lib/api.ts | Shared API transport wrapper for authenticated HTTP calls.
+src/lib/codex-shell/client.ts | Codex Shell transport owns authenticated fetch-SSE requests.
+src/hooks/usePlayerAvatar.ts | Player avatar hook subscribes to Firebase auth state directly.
+src/contexts/ChatModeContext.tsx | Chat mode context persists the selected local chat mode in browser storage.
+src/routes/authorize.tsx | OAuth authorization route observes Firebase authentication state.
+src/lib/account/auth.ts | Account registration and recovery use the hosted Firebase Auth SDK directly.
+src/lib/account/profile.ts | Account display name and photo use the hosted Firebase Auth SDK directly.
+src/lib/account/session.ts | Account session helpers depend on Firebase auth state and popup flows.
+src/lib/account/transport.ts | Account transport calls account endpoints with authenticated fetch requests.
+src/lib/auth/current-user.ts | Auth user adapter bridges Firebase auth and dev-only E2E auth state.
+src/lib/e2e-mode.ts | Dev-only E2E mode helper reads browser-local test flag for Playwright instrumentation.
+src/lib/player-avatar.ts | Player avatar helpers use Firebase Storage and browser image APIs.
+src/lib/resetWorldClientState.ts | World reset utility clears persisted localStorage keys for world-specific state.
+src/lib/resetWorldFlow.ts | Reset world onboarding flow stores onboarding and intro-completion state in browser storage.
+src/lib/account/billing.ts | Billing adapter reads the plan catalog and talks to the Stripe extension through Firestore.

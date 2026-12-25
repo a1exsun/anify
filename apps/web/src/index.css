@@ -1,0 +1,488 @@
+@import "tailwindcss";
+@import "./styles/globals.css";
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+/* The application type scale starts at Tailwind's default 1rem. */
+@theme {
+  --text-xs: initial;
+  --text-xs--line-height: initial;
+  --text-sm: initial;
+  --text-sm--line-height: initial;
+}
+
+@layer base {
+  body {
+    @apply text-base;
+  }
+
+  small,
+  sub,
+  sup {
+    font-size: inherit;
+  }
+
+  :root {
+    --background: 214 33% 98%;
+    --foreground: 222 30% 12%;
+    --primary: 222 26% 15%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 214 26% 94%;
+    --secondary-foreground: 222 26% 15%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 215 24% 89%;
+    --input: 215 24% 89%;
+    --ring: 220 24% 24%;
+    --radius: 0.5rem;
+
+    --app-bg: #f4f6fb;
+    --app-bg-card: #ffffff;
+    --app-text-main: #10131a;
+    --app-text-muted: #5c6573;
+    --app-accent: #6a63ff;
+    --app-border: rgba(15, 23, 42, 0.12);
+
+    --glass-bg: rgba(255, 255, 255, 0.06);
+    --glass-bg-strong: rgba(255, 255, 255, 0.2);
+    --glass-bg-selected: rgba(255, 255, 255, 0.14);
+    --glass-border-soft: rgba(255, 255, 255, 0.12);
+    --glass-border-strong: rgba(255, 255, 255, 0.6);
+    --glass-border-shadow:
+      0 0 0 0.5px rgba(255, 255, 255, 0.5) inset,
+      0 1px 3px rgba(255, 255, 255, 0.25) inset,
+      0 1px 4px rgba(0, 0, 0, 0.35);
+    --glass-shadow: 0 18px 60px rgba(0, 0, 0, 0.26);
+    --glass-shadow-selected: 0 0 20px rgba(165, 180, 252, 0.18), inset 0 0 0 1px rgba(224, 231, 255, 0.3);
+    --glass-foreground: #ffffff;
+    --glass-foreground-shadow: 0px 2px 12px rgba(0, 0, 0, 0.4);
+    --glass-hover-overlay: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 50%);
+    --glass-active-overlay: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0) 80%);
+    --glass-ambient-overlay: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 100%);
+    --dialog-backdrop-center:
+      radial-gradient(circle at 50% 45%, rgba(12, 18, 28, 0.16) 0%, rgba(5, 8, 14, 0.34) 56%, rgba(2, 4, 8, 0.6) 100%);
+    --dialog-backdrop-bottom:
+      linear-gradient(180deg, rgba(3, 5, 10, 0) 0%, rgba(3, 5, 10, 0.18) 52%, rgba(2, 4, 8, 0.58) 100%);
+
+    /* Shared tokens still consumed across the app */
+    --color-bg-dark: var(--app-bg);
+    --color-bg-card: var(--app-bg-card);
+    --color-primary: var(--app-text-main);
+    --color-primary-hover: rgba(16, 19, 26, 0.72);
+    --color-text-main: var(--app-text-main);
+    --color-text-muted: var(--app-text-muted);
+    --color-accent: var(--app-accent);
+    --color-border: var(--app-border);
+    --color-chat-player-bubble: rgba(34, 197, 94, 0.18);
+    --color-chat-player-voice-indicator: #166534;
+
+    --color-hp: #ef4444;
+    --color-mp: #2563eb;
+    --color-sp: #16a34a;
+
+    --font-heading: "Cinzel", serif;
+    --font-body: "Lato", sans-serif;
+
+    font-family: var(--font-body);
+    line-height: 1.6;
+    font-weight: 400;
+
+    color-scheme: light;
+    color: var(--color-text-main);
+
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .dark {
+    --background: 224 34% 5%;
+    --foreground: 213 31% 91%;
+    --primary: 210 40% 98%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 217 24% 14%;
+    --secondary-foreground: 210 40% 98%;
+    --destructive: 0 62% 31%;
+    --destructive-foreground: 210 40% 98%;
+
+    --app-bg: #05070b;
+    --app-bg-card: #0c1017;
+    --app-text-main: #eef2ff;
+    --app-text-muted: #98a3b3;
+    --app-accent: #97a8ff;
+    --app-border: rgba(255, 255, 255, 0.12);
+
+    --glass-bg: rgba(8, 10, 14, 0.42);
+    --glass-bg-strong: rgba(7, 9, 13, 0.58);
+    --glass-bg-selected: rgba(24, 27, 44, 0.62);
+    --glass-border-soft: rgba(255, 255, 255, 0.12);
+    --glass-border-strong: rgba(255, 255, 255, 0.4);
+    --glass-border-shadow:
+      0 0 0 0.5px rgba(255, 255, 255, 0.2) inset,
+      0 1px 3px rgba(255, 255, 255, 0.12) inset,
+      0 1px 4px rgba(0, 0, 0, 0.42);
+    --glass-shadow: 0 20px 60px rgba(0, 0, 0, 0.42);
+    --glass-shadow-selected: 0 0 20px rgba(129, 140, 248, 0.2), inset 0 0 0 1px rgba(199, 210, 254, 0.22);
+    --glass-foreground: #f8fbff;
+    --glass-foreground-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+    --glass-hover-overlay: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 55%);
+    --glass-active-overlay: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 80%);
+    --glass-ambient-overlay: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.05) 40%, rgba(255, 255, 255, 0) 100%);
+    --dialog-backdrop-center:
+      radial-gradient(circle at 50% 45%, rgba(12, 18, 28, 0.16) 0%, rgba(5, 8, 14, 0.34) 56%, rgba(2, 4, 8, 0.6) 100%);
+    --dialog-backdrop-bottom:
+      linear-gradient(180deg, rgba(3, 5, 10, 0) 0%, rgba(3, 5, 10, 0.18) 52%, rgba(2, 4, 8, 0.58) 100%);
+
+    --color-bg-dark: var(--app-bg);
+    --color-bg-card: var(--app-bg-card);
+    --color-primary: var(--app-text-main);
+    --color-primary-hover: rgba(248, 251, 255, 0.72);
+    --color-text-main: var(--app-text-main);
+    --color-text-muted: var(--app-text-muted);
+    --color-accent: var(--app-accent);
+    --color-border: var(--app-border);
+    --color-chat-player-bubble: rgba(34, 197, 94, 0.28);
+    --color-chat-player-voice-indicator: #bbf7d0;
+
+    color-scheme: dark;
+  }
+}
+
+html,
+body {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+  margin: 0;
+  min-width: 320px;
+  height: 100vh;
+  height: 100dvh;
+  width: 100vw;
+  background: #05070b;
+  color: var(--color-text-main);
+}
+
+/* iOS Safari 兼容 */
+html.is-iphone-safari,
+html.is-iphone-safari body {
+  height: calc(var(--ios-lvh, 100lvh) + var(--ios-blur-offset, 120px)) !important;
+  overflow: auto !important;
+}
+
+html.is-iphone-safari.scroll-locked,
+html.is-iphone-safari.scroll-locked body {
+  overflow: hidden !important;
+  touch-action: none !important;
+}
+
+.app-viewport {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* iOS Safari 26+ 需要更高的视口以适配透明地址栏 */
+html.is-iphone-safari .app-viewport {
+  height: calc(var(--ios-lvh, 100lvh) + var(--ios-blur-offset, 120px));
+}
+
+/* The messages scroll away over the page, which stays in place. Always a grid, so the page is not rebuilt when one appears. */
+.notice-frame {
+  display: grid;
+  grid-template-columns: 100%;
+}
+
+/* No z-index: the messages must stay above the panels that are mounted on the body. */
+html .notice-frame--scroll {
+  position: relative;
+  top: var(--ios-scroll-target, 0px);
+  height: 100dvh;
+  overflow: hidden auto;
+}
+
+html .notice-frame--scroll > * {
+  grid-area: 1 / 1;
+}
+
+html .notice-frame--scroll > .app-viewport {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  transform: translate(0); /* Its fixed children then pass the wheel and swipes on to the frame. */
+}
+
+/* Outside adventure the page does not scroll the notices. Keep both close controls reachable on short screens. */
+.notice-frame:not(.notice-frame--scroll) > .notice-column {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+html .notice-frame--scroll > .notice-column {
+  position: relative;
+  padding-bottom: calc(100dvh - 12px); /* The lower edge of the last message stays visible above the page. */
+}
+
+/* 应用内容层 - 包裹除背景外的所有内容 */
+.app-content {
+  border: 1px transparent; /* 重要！绝对不能删除，它确保了iphone-safari适配正常 */
+  padding-top: 6px;
+  padding-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  position: fixed;
+  z-index: 1;
+  height: 100dvh;
+  width: 100vw;
+  left: 0;
+  overflow: auto;
+}
+
+/* /explore 专用内容层：复用历史全屏思路，但不污染首页共享容器 */
+.explore-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  left: 0;
+  overflow: hidden;
+  position: absolute;
+  width: 100vw;
+  z-index: 1;
+}
+
+body.bg-transparent {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+/* =====================================================
+   共享全局样式 - 被多个组件使用，不能迁移到 CSS Modules
+   ===================================================== */
+
+/* Home Container - 用于首页和聊天页面 */
+.home-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh; /* 回退 for iOS 14 */
+  height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Character Stage */
+.character-stage {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  position: relative;
+  overflow: hidden;
+  padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+}
+
+/* Character Wrapper */
+.character-wrapper {
+  height: 90%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  z-index: 1;
+  animation: breathing 4s ease-in-out infinite;
+}
+
+@keyframes breathing {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-15px);
+  }
+}
+
+/* Card breathing animation - subtler for grid cards */
+@keyframes card-breathing {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.01);
+  }
+}
+
+/* 地图「当前位置」呼吸光晕 - 细线 + 轻量光晕，保持明显 */
+@keyframes map-current-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35), 0 0 6px rgba(251, 191, 36, 0.08);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.6), 0 0 10px rgba(251, 191, 36, 0.14);
+  }
+}
+
+.map-current-location {
+  animation: map-current-breathe 2.8s ease-in-out infinite;
+}
+
+.character-wrapper img {
+  height: 100%;
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+  transition:
+    transform 0.3s ease,
+    filter 0.3s ease;
+}
+
+.character-wrapper img:hover {
+  transform: scale(1.02);
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.4)) drop-shadow(0 0 25px rgba(255, 255, 255, 0.2)) brightness(1.03);
+}
+
+/* Dock 与屏幕边缘的距离，按 Tailwind 断点（sm/md/lg）逐档递增 */
+:root {
+  --dock-edge-gap: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --dock-edge-gap: 1.5rem;
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --dock-edge-gap: 1.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --dock-edge-gap: 2rem;
+  }
+}
+
+/* Bottom Nav - 用于 AppDock */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  padding-bottom: calc(var(--dock-edge-gap) + env(safe-area-inset-bottom));
+  margin-left: 16px;
+  margin-right: 16px;
+  z-index: 200;
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .bottom-nav {
+    margin-left: 32px;
+    margin-right: 32px;
+  }
+}
+
+@media (min-width: 768px) {
+  .bottom-nav {
+    margin-left: 64px;
+    margin-right: 64px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .bottom-nav {
+    margin-left: 160px;
+    margin-right: 160px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .bottom-nav {
+    margin-left: 240px;
+    margin-right: 240px;
+  }
+}
+
+/* Top Nav - 用于 GameDock */
+.top-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  padding-top: var(--dock-edge-gap);
+  z-index: 200;
+  pointer-events: none;
+}
+
+.top-nav > * {
+  pointer-events: auto;
+}
+
+.bottom-nav > * {
+  pointer-events: auto;
+}
+
+:root {
+  --mobile-safe-top: env(safe-area-inset-top, 0px);
+  --mobile-safe-right: env(safe-area-inset-right, 0px);
+  --mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mobile-safe-left: env(safe-area-inset-left, 0px);
+  --keyboard-inset-bottom: 0px;
+  --mobile-viewport-height: 100dvh;
+  --mobile-dock-bottom: calc(var(--dock-edge-gap) + var(--mobile-safe-bottom) + var(--keyboard-inset-bottom));
+  --mobile-dock-top: calc(var(--dock-edge-gap) + var(--mobile-safe-top));
+  --mobile-control-bottom: calc(1.25rem + var(--mobile-safe-bottom));
+  --mobile-control-side: calc(1rem + var(--mobile-safe-left));
+  --mobile-action-side: calc(1rem + var(--mobile-safe-right));
+  --mobile-overlay-top: calc(0.75rem + var(--mobile-safe-top));
+  --mobile-overlay-bottom: calc(0.75rem + var(--mobile-safe-bottom) + var(--keyboard-inset-bottom));
+}
+
+.mobile-bottom-bar {
+  bottom: var(--mobile-dock-bottom);
+}
+
+.mobile-top-bar {
+  top: var(--mobile-dock-top);
+}
+
+.mobile-control-layer {
+  bottom: var(--mobile-control-bottom);
+}
+
+.mobile-overlay-frame {
+  max-height: calc(var(--mobile-viewport-height) - var(--mobile-overlay-top) - var(--mobile-overlay-bottom));
+}
+
+.mobile-keyboard-padding {
+  padding-bottom: calc(1rem + var(--mobile-safe-bottom) + var(--keyboard-inset-bottom));
+}
+
+@media (max-width: 767px) {
+  .bottom-nav {
+    margin-left: calc(0.75rem + var(--mobile-safe-left));
+    margin-right: calc(0.75rem + var(--mobile-safe-right));
+    padding-bottom: var(--mobile-dock-bottom);
+  }
+
+  .top-nav {
+    padding-top: var(--mobile-dock-top);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-stage .character-wrapper {
+    animation: none;
+  }
+}

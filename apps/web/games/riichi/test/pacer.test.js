@@ -1,0 +1,34 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { Pacer } = require("../src/pacer");
+
+test("pausing freezes the single pending step and resuming never catches up", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const ran = [];
+  const pacer = new Pacer();
+  const loop = () => { ran.push(1); pacer.after(100, loop); };
+  pacer.after(100, loop);
+  t.mock.timers.tick(100);
+  t.mock.timers.tick(100);
+  t.mock.timers.tick(50);
+  assert.equal(ran.length, 2);
+  pacer.setPaused(true);
+  pacer.setPaused(true);
+  t.mock.timers.tick(100000);
+  assert.equal(ran.length, 2);
+  pacer.setPaused(false);
+  pacer.setPaused(false);
+  t.mock.timers.tick(99);
+  assert.equal(ran.length, 2, "full delay again");
+  t.mock.timers.tick(1);
+  assert.equal(ran.length, 3);
+  pacer.setPaused(true);
+  pacer.after(0, loop);
+  t.mock.timers.tick(1000);
+  assert.equal(ran.length, 3, "work scheduled while paused also waits");
+  pacer.clear();
+  pacer.setPaused(false);
+  t.mock.timers.tick(1000);
+  assert.equal(ran.length, 3);
+});

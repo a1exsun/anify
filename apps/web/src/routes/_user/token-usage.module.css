@@ -1,0 +1,269 @@
+@reference "../../index.css";
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  max-width: 980px;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  margin-bottom: 24px !important;
+}
+
+.cardsSingle {
+  grid-template-columns: 1fr;
+}
+
+.card {
+  padding: 16px 18px !important;
+  border-radius: 8px;
+  border: 1px solid var(--billing-border);
+  background: var(--billing-surface);
+  box-shadow: var(--billing-shadow);
+  color: var(--color-text-main);
+}
+
+.cardMain {
+  min-height: 152px;
+}
+
+.cardLabel {
+  @apply text-base;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--billing-text-muted);
+}
+
+.cardValue {
+  margin-top: 8px !important;
+  @apply text-2xl;
+  font-weight: 700;
+}
+
+.unit {
+  @apply text-base;
+  color: var(--billing-text-muted);
+  margin-left: 4px !important;
+}
+
+.cardFoot {
+  margin-top: 8px !important;
+  @apply text-base;
+  color: var(--billing-text-muted);
+}
+
+.progress {
+  margin-top: 10px !important;
+  height: 6px;
+  border-radius: 8px;
+  background: var(--billing-track);
+  overflow: hidden;
+}
+
+.progressBar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--billing-accent);
+}
+
+.tableWrapper {
+  max-width: 980px;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  margin-top: 8px !important;
+}
+
+.sectionTitle {
+  @apply text-base;
+  margin-bottom: 8px !important;
+  color: var(--color-text-main);
+}
+
+.tableScroll {
+  max-height: 320px;
+  overflow: auto;
+  border-radius: 8px;
+  border: 1px solid var(--billing-border);
+  background: var(--billing-surface);
+  box-shadow: var(--billing-shadow);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 520px;
+  background: transparent;
+  color: var(--color-text-main);
+}
+
+.table th,
+.table td {
+  padding: 8px 12px !important;
+  @apply text-base;
+}
+
+.table th {
+  text-align: left;
+  background: var(--billing-surface-muted);
+  position: sticky;
+  top: 0;
+  color: var(--billing-text-muted);
+}
+
+.table tbody tr:nth-child(even) {
+  background: var(--billing-surface-muted);
+}
+
+.empty {
+  color: var(--billing-text-muted);
+  @apply text-base;
+}
+
+.actions {
+  max-width: 980px;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  margin-top: 24px !important;
+  margin-bottom: 16px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.actionsText {
+  @apply text-base;
+  color: var(--billing-text-muted);
+}
+
+.actionsButtons {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px !important;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  @apply text-base;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btnPrimary {
+  composes: btn;
+  background: var(--billing-button-bg);
+  border-color: var(--billing-button-bg);
+  color: var(--billing-button-text) !important;
+}
+
+.btnPrimary:hover {
+  filter: brightness(1.05);
+}
+
+.btnSecondary {
+  composes: btn;
+  background: transparent;
+  border-color: var(--billing-border-strong);
+  color: var(--color-text-main) !important;
+}
+
+.btnSecondary:hover {
+  border-color: var(--billing-accent);
+  color: var(--color-text-main) !important;
+}
+
+/* Page layout */
+.page {
+  --color-text-main: #eef2ff;
+  --color-text-muted: rgba(238, 242, 255, 0.72);
+  --billing-page-bg: linear-gradient(180deg, #05070b 0%, #070909 58%, #0d1110 100%);
+  --billing-surface: rgba(13, 18, 17, 0.92);
+  --billing-surface-muted: rgba(255, 255, 255, 0.05);
+  --billing-border: rgba(255, 255, 255, 0.14);
+  --billing-border-strong: rgba(255, 255, 255, 0.26);
+  --billing-shadow: 0 20px 60px rgba(0, 0, 0, 0.34);
+  --billing-text-muted: var(--color-text-muted);
+  --billing-track: rgba(255, 255, 255, 0.1);
+  --billing-accent: #8bd8b0;
+  --billing-button-bg: #edfdf4;
+  --billing-button-text: #07100d;
+
+  box-sizing: border-box;
+  flex: none;
+  height: max-content;
+  min-height: 100dvh;
+  width: 100%;
+  padding: clamp(24px, 5vw, 56px) !important;
+  background: var(--billing-page-bg);
+  color: var(--color-text-main);
+}
+
+:global(.dark) .page {
+  --color-text-main: #eef2ff;
+  --color-text-muted: rgba(238, 242, 255, 0.72);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18px;
+  max-width: 980px;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  margin-bottom: 24px !important;
+}
+
+.title {
+  @apply text-2xl;
+  font-weight: 700;
+  margin: 0 !important;
+}
+
+.subtitle {
+  @apply text-base;
+  color: var(--billing-text-muted);
+  margin-top: 4px !important;
+}
+
+.backLink {
+  @apply text-base;
+  color: var(--billing-text-muted) !important;
+  text-decoration: none;
+}
+
+.backLink:hover {
+  color: var(--color-text-main) !important;
+  text-decoration: underline;
+}
+
+.error {
+  color: #b42318;
+}
+
+:global(.dark) .error {
+  color: #ffb4b4;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 20px 16px 32px !important;
+  }
+
+  .header {
+    flex-direction: column;
+  }
+
+  .actionsButtons,
+  .btnPrimary,
+  .btnSecondary {
+    width: 100%;
+  }
+}

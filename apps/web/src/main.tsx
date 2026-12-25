@@ -1,0 +1,48 @@
+import "./index.css";
+import "./i18n";
+
+import { createRouter, RouterProvider } from "@tanstack/react-router";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+
+// Import the route tree
+import { routeTree } from "./routeTree.gen";
+import { initSentry, SentryErrorBoundary } from "./lib/observability/sentry";
+import { registerServiceWorker } from "./lib/registerServiceWorker";
+import { subscribeAuthState } from "./lib/auth/current-user";
+import { warmCodexShellForUser } from "./lib/codex-shell/warmup";
+import { warmCodexShell } from "./lib/codex-shell/client";
+
+initSentry();
+registerServiceWorker();
+
+const stopShellWarmup = subscribeAuthState((user) => {
+  void warmCodexShellForUser(user, warmCodexShell);
+});
+import.meta.hot?.dispose(stopShellWarmup);
+
+// Create the router
+const router = createRouter({ routeTree });
+
+// Register the router for type safety
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- root element always exists in index.html
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <SentryErrorBoundary
+      fallback={({ error }) => (
+        <div role="alert" style={{ padding: 16 }}>
+          <h2>Something went wrong</h2>
+          <pre>{error instanceof Error ? error.message : String(error)}</pre>
+        </div>
+      )}
+    >
+      <RouterProvider router={router} />
+    </SentryErrorBoundary>
+  </StrictMode>,
+);

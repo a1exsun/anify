@@ -1,0 +1,111 @@
+import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { paintingActions } from '@/adventure-entry/painting';
+import { getPaintingState, getRemoteSaveRecord } from '@/lib/remote-save-v2';
+import { AdventureEntry } from '@/adventure-entry';
+import { GameDock } from '@/components/GameDock';
+import { useAuth } from '@/contexts/AuthContext';
+import { apartmentIssue } from '@/explore-ue/config';
+import type { SceneProgress } from '@/explore-ue/bridge';
+import { loadHistory } from '@/explore-ue/timing';
+import type { SceneError } from '@/explore-ue/connect';
+import { apartmentUrl } from '@/explore-ue/scenes';
+import { startApartmentSession } from '@/explore-ue/session';
+import { SceneStatus, type SceneStage } from '@/explore-ue/SceneStatus';
+import { UeScene } from '@/explore-ue/UeScene';
+import { createGameHostAdapter, GameHost, PointDirectory } from '@/game-host';
+import { useSave } from '@/hooks/useSave';
+import { useAppI18n } from '@/i18n/useAppI18n';
+import { getCurrentAuthUser } from '@/lib/auth/current-user';
+import { usePanelStore } from '@/stores/panelStore';
+
+export const Route = createFileRoute('/_game/_trpg/explore')({ component: ExplorePage });
+
+function ExplorePage() {
+  const { user } = useAuth();
+  const { save, isLoading, mutate } = useSave();
+  const active = useLocation({ select: ({ pathname }) => pathname === '/explore' });
+  const [attempt, retry] = useState(0);
+  const [forward, setForward] = useState(false);
+  if (!active || !user) return null;
+  const issue = apartmentIssue(apartmentUrl, window.location.origin, window.crossOriginIsolated, Boolean(navigator.gpu));
+  if (issue || !apartmentUrl) return <Failure code={issue ?? 'unconfigured'} />;
+  if (!save) return isLoading ? <SceneStatus stage="save" /> : <Failure stage="save" code="save" retry={() => void mutate().catch(() => {})} />;
+  return <Apartment key={`${user.uid}:${attempt}`} uid={user.uid} url={apartmentUrl} forward={forward} retryForward={() => { setForward(true); retry(attempt + 1); }} games={paintingActions(save, getPaintingState()).canSwitch} retry={() => retry(attempt + 1)} />;
+}
+
+function Apartment({ uid, url, retry, games, forward, retryForward }: { forward: boolean; retryForward: () => void; games: boolean; uid: string; url: string; retry: () => void }) {
+  const [stage, setStage] = useState<SceneStage>('session');
+  const [progress, setProgress] = useState<(SceneProgress & { at: number })>();
+  const report = useCallback((p: SceneProgress) => setProgress({ ...p, at: performance.now() }), []);
+  const sceneUrl = useMemo(() => {
+    const target = new URL(url);
+    if (forward) target.searchParams.set('tier', 'forward');
+    return target.href;
+  }, [url, forward]);
+  const historyKey = 'apartment:' + import.meta.env.VITE_RELEASE_SHA + ':' + forward;
+  const [samples] = useState(() => loadHistory(historyKey));
+  const [start, setStart] = useState<number>();
+  const started = useRef<number | null>(null);
+  const connected = useCallback(() => {
+    started.current = performance.now();
+    setStart(started.current);
+    setStage('firstFrame');
+  }, []);
+  const playable = useCallback(() => {
+    if (started.current !== null) loadHistory(historyKey, (performance.now() - started.current) / 1000);
+    started.current = null;
+    setStage('playable');
+  }, [historyKey]);
+  const [error, fail] = useState<SceneError | `session-${string}` | null>(null);
+  const panelOpen = usePanelStore((state) => state.isOpen);
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  const suspendInput = useCallback(() => {
+    setOverlayOpen(true);
+    return () => setOverlayOpen(false);
+  }, []);
+  // Keep the port alive when a pending turn settles. Recheck the save at launch, including after consent.
+  const adapter = useMemo(() => createGameHostAdapter({
+    uid, suspendInput, AdventureEntry,
+    canPlay: () => {
+      const record = getRemoteSaveRecord();
+      return record?.uid === uid && paintingActions(record.game, getPaintingState()).canSwitch;
+    },
+  }), [uid, suspendInput]);
+  useEffect(() => {
+    if (error) return;
+    return startApartmentSession(window.location.origin, url, uid, getCurrentAuthUser, () => setStage(current => current === 'session' ? 'connecting' : current), reason => fail(`session-${reason}`));
+  }, [uid, url, error]);
+  if (error) return <Failure progress={progress} compatible={!forward && ['first-frame-timeout', 'gpu-lost', 'load'].includes(error) ? retryForward : undefined} stage={stage} code={error} retry={error === 'unsupported' ? undefined : retry} />;
+  return (
+    <div className="relative size-full overflow-hidden bg-black">
+      {stage !== 'session' && <>
+        <GameHost adapter={adapter} />
+        <UeScene adapter={adapter} onProgress={report} onConnected={connected} onPlayable={playable} games={games} onFail={fail} paused={overlayOpen || panelOpen} url={sceneUrl} />
+        <PointDirectory adapter={adapter} games={games} />
+      </>}
+      {!overlayOpen && !panelOpen && <SceneStatus progress={progress} samples={samples} start={start} stage={stage} retry={retry} />}
+      <GameDock />
+    </div>
+  );
+}
+
+function Failure({ code, retry, stage, progress, compatible }: { progress?: SceneProgress & { at: number }; compatible?: () => void; code: string; stage?: SceneStage; retry?: () => void }) {
+  const { t } = useAppI18n();
+  const navigate = useNavigate();
+  return (
+    <div className="absolute inset-0 flex items-center justify-center overflow-auto bg-black p-4 text-white" data-code={code} data-testid="explore-ue-failed" role="alert">
+      <div className="max-w-sm text-center">
+        <h2 className="text-lg font-semibold">{t('exploreUe.failedTitle')}</h2>
+        <p className="mt-2 text-base text-white/80">{t([`exploreUe.${code.startsWith('session-') ? 'session' : code}`, 'exploreUe.failedBody'])}</p>
+        <SceneStatus progress={progress} stage={stage ?? 'check'} code={code} />
+        {compatible && <button className="mt-4 min-h-11 w-full rounded-lg bg-white px-4 text-black" onClick={compatible} type="button">{t('exploreUe.forward')}</button>}
+        <div className="mt-5 flex gap-3">
+          {retry && <button className="min-h-11 flex-1 rounded-lg bg-white/25 px-3" onClick={retry} type="button">{t('exploreUe.retry')}</button>}
+          <button className="min-h-11 flex-1 rounded-lg bg-white/15 px-3" onClick={() => void navigate({ to: '/' })} type="button">{t('exploreUe.home')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

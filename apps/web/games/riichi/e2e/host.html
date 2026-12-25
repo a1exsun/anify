@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulated host</title>
+<style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style>
+<script>
+  // Simulated host for tests only. It drives the port by hand so tests can send any message order.
+  window.log = [];
+  window.readyCount = 0;
+  window.addEventListener("message", (e) => {
+    if (e.source !== document.querySelector("iframe").contentWindow) return;
+    window.readyCount++;
+    window.readyMessage = e.data;
+    window.readyOrigin = e.origin;
+    window.port = e.ports[0];
+    window.port.onmessage = (m) => window.log.push(m.data);
+  });
+  window.addEventListener("DOMContentLoaded", () => {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.title = "game";
+    const query = new URLSearchParams(location.search);
+    frame.src = query.get("game") + (query.has("seed") ? "?seed=" + query.get("seed") : "");
+    document.body.append(frame);
+  });
+</script>
+<body></body>

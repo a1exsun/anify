@@ -18,7 +18,8 @@ const emailInBinary = /[\w.+-]{4,}@[\w-]{4,}(?:\.[\w-]+)*\.(?:com|net|org|edu|io
 
 export function inspect(path: string, bytes: Buffer): string[] {
   const text = bytes.toString('latin1')
-  const addresses = text.match(text.includes('\0') ? emailInBinary : email) ?? []
+  // The lock file quotes deprecation notices of npm packages, which name their authors.
+  const addresses = path === 'pnpm-lock.yaml' ? [] : text.match(text.includes('\0') ? emailInBinary : email) ?? []
   return [
     ...(privateName.test(path) ? ['private file name'] : []),
     ...content.filter(([, pattern]) => pattern.test(text)).map(([label]) => label),
