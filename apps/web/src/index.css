@@ -38,19 +38,10 @@
     --glass-shadow-selected: 0 0 20px rgba(165, 180, 252, 0.18), inset 0 0 0 1px rgba(224, 231, 255, 0.3);
 
     /* Shared tokens still consumed across the app */
-    --color-bg-dark: var(--app-bg);
-    --color-bg-card: var(--app-bg-card);
     --color-primary: var(--app-text-main);
-    --color-primary-hover: rgba(16, 19, 26, 0.72);
     --color-text-main: var(--app-text-main);
     --color-text-muted: var(--app-text-muted);
-    --color-accent: var(--app-accent);
-    --color-border: var(--app-border);
     --color-chat-player-bubble: rgba(34, 197, 94, 0.18);
-
-    --color-hp: #ef4444;
-    --color-mp: #2563eb;
-    --color-sp: #16a34a;
 
     --font-heading: "Cinzel", serif;
     --font-body: "Lato", sans-serif;
@@ -83,14 +74,9 @@
     --glass-shadow: 0 20px 60px rgba(0, 0, 0, 0.42);
     --glass-shadow-selected: 0 0 20px rgba(129, 140, 248, 0.2), inset 0 0 0 1px rgba(199, 210, 254, 0.22);
 
-    --color-bg-dark: var(--app-bg);
-    --color-bg-card: var(--app-bg-card);
     --color-primary: var(--app-text-main);
-    --color-primary-hover: rgba(248, 251, 255, 0.72);
     --color-text-main: var(--app-text-main);
     --color-text-muted: var(--app-text-muted);
-    --color-accent: var(--app-accent);
-    --color-border: var(--app-border);
     --color-chat-player-bubble: rgba(34, 197, 94, 0.28);
 
     color-scheme: dark;
