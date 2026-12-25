@@ -219,7 +219,6 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
       const error = playerStateError instanceof Error ? playerStateError : new Error(String(playerStateError));
       applyBootstrapRuntimeState({
         status: "degraded",
-        error,
         errorCategory: classifyBootstrapError(error),
       });
       return;

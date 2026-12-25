@@ -16,7 +16,7 @@ const SMALL = { width: 320, height: 568 };
 const WINDOWS = [SMALL, { width: 390, height: 844 }, { width: 1280, height: 720 }];
 const TEXT = {
   en: { explanation: 'This image or video was changed on another page or device. You now see what is really saved.', error: 'Request failed', closeError: 'Dismiss request error' },
-  zh: { explanation: '这个图片或视频的收藏状态已在其他页面或设备上改变，现在显示的是实际状态。', error: '接口异常', closeError: '关闭异常提示' },
+  zh: { explanation: '这个图片或视频的收藏状态已在其他页面或设备上改变，现在显示的是实际状态。', error: '请求失败', closeError: '关闭错误提示' },
 } as const;
 type Language = keyof typeof TEXT;
 

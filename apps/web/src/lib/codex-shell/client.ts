@@ -1,4 +1,5 @@
 import { getAuthToken } from "@/lib/auth/current-user";
+import { fetchFromServer } from "@/lib/fetchFromServer";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 import { decodeSseStream } from "./sse";
@@ -49,7 +50,7 @@ async function authorizedFetch(
   const token = await getAuthToken({ minimumValidityMs: minimumTokenValidityMs });
   const headers = new Headers(options.headers);
   headers.set("authorization", `Bearer ${token}`);
-  return fetch(`${CODEX_API_BASE}${path}`, { ...options, headers });
+  return fetchFromServer(`${CODEX_API_BASE}${path}`, { ...options, headers });
 }
 
 export async function warmCodexShell(token: string, signal: AbortSignal): Promise<void> {

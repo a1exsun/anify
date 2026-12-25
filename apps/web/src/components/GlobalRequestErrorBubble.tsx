@@ -55,13 +55,7 @@ export function GlobalRequestErrorBubble({ notice }: { notice: GlobalRequestErro
             {summary}
           </p>
 
-          {notice.endpoint && (
-            <p className="mt-1 truncate text-base text-red-100/72">
-              {notice.endpoint}
-            </p>
-          )}
-
-          {notice.detail && (
+          {notice.detail && notice.detail !== summary && (
             <p className="mt-2 line-clamp-2 text-base leading-5 text-red-50/76">
               {notice.detail}
             </p>

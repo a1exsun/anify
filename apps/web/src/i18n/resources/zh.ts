@@ -30,25 +30,25 @@ export const zh = {
     },
     accountBootstrap: {
       title: '账号服务暂时不可用',
-      body: '当前登录态仍然有效，但账号初始化数据加载失败。部分依赖账号数据的页面在服务恢复前可能受限。',
-      retry: '重试账号同步',
+      body: '无法加载你的账号，部分页面可能无法使用。',
+      retry: '重试',
       categories: {
         offline: '当前似乎处于离线状态。',
         serviceUnavailable: '账号服务未能正常响应。',
         timeout: '账号服务请求超时。',
-        unauthorized: '当前登录态无法通过账号服务校验。',
-        unknown: '账号初始化时发生未知错误。',
+        unauthorized: '无法确认你的登录状态。',
+        unknown: '发生了未知错误。',
       },
     },
     globalApiError: {
-      title: '接口异常',
+      title: '请求失败',
       retry: '重试',
-      dismiss: '关闭异常提示',
-      network: '当前无法连接到服务端。',
+      dismiss: '关闭错误提示',
+      network: '无法连接到服务器。',
       networkShort: '网络异常',
-      server: '服务端暂时不可用',
-      client: '请求未成功完成，页面已继续渲染。',
-      unknown: '请求失败，页面已继续渲染。',
+      server: '服务器暂时不可用。',
+      client: '请求没有成功。',
+      unknown: '请求失败。',
     },
   },
   auth: {
@@ -509,7 +509,7 @@ export const zh = {
     victoryTitle: '胜利！',
     defeatTitle: '战败',
     emptyTitle: '当前没有可战斗目标',
-    emptyDescription: 'Engine 存档中没有进行中的战斗。',
+    emptyDescription: '现在没有进行中的战斗。',
     returnToAdventure: '返回冒险',
     questCompleted: '任务完成：{{name}}',
     levelUp: '等级 {{from}} → {{to}}',
@@ -538,7 +538,7 @@ export const zh = {
   },
   chatSystem: {
     conversationSwitched: '对话已切换',
-    activeRunAttached: '上一条回复仍在进行，本次输入未发送；现已恢复订阅进行中的回复。',
+    activeRunAttached: '上一条回复仍在进行，这次输入没有发送，已重新接上正在进行的回复。',
     runFailure: {
       RUN_PROVIDER_UNAVAILABLE: 'AI 服务暂时不可用，请重试。',
       RUN_TIMEOUT: 'AI 响应超时，请重试。',
@@ -690,7 +690,7 @@ export const zh = {
     },
   },
   engine: {
-    notReady: '引擎未就绪',
+    notReady: '游戏还没有准备好',
     refusal: {
       alreadyEquipped: '“{{item}}”已经装备了。',
       notEquipped: '“{{item}}”没有装备着，可能已在其他页面或设备上卸下。',
@@ -762,9 +762,9 @@ export const zh = {
       empty: '当前城镇没有可售物品。',
     },
     map: {
+      title: '{{name}} 灵觉视界',
       realmRoot: '六重界域',
       noviceBranchTitle: '灵中启程',
-      visionMode: '灵觉视界',
       areaGraph: '区域关系图',
       adventureLegend: '冒险区域',
       aria: {
@@ -895,7 +895,7 @@ export const zh = {
   },
   subscriptionPlans: {
     title: '订阅方案',
-    subtitle: '输入月卡兑换码，激活一个固定额度的月卡月份。',
+    subtitle: '输入月卡兑换码，获得一个月的 tokens。',
     backToUsage: '返回 token 用量',
     current: {
       title: '当前月卡',
@@ -910,12 +910,12 @@ export const zh = {
     },
     redeem: {
       title: '兑换月卡',
-      description: '输入一次性月卡兑换码。兑换成功后会获得一个固定额度的月份；如果已有月卡，会自动排到当前月卡之后。',
+      description: '输入一次性月卡兑换码。兑换后获得一个月的 tokens；如果已有月卡，新的会在当前月卡结束后开始。',
       label: '兑换码',
       placeholder: '输入兑换码',
       submit: '兑换',
       submitting: '兑换中...',
-      success: '月卡兑换成功，用量摘要已刷新。',
+      success: '月卡兑换成功。',
       loginPromptStart: '请先',
       loginPromptEnd: '再兑换月卡。',
       errors: {
@@ -928,7 +928,7 @@ export const zh = {
     },
     billing: {
       title: '订阅',
-      subtitle: '选择月度套餐。Stripe 确认付款后，额度由服务端发放。',
+      subtitle: '选择月度套餐。付款确认后，tokens 就会到账。',
       loginRequired: '请先登录再选择套餐。',
       loading: '正在加载套餐...',
       loadFailed: '套餐加载失败：{{error}}',
@@ -936,9 +936,9 @@ export const zh = {
       tokensPerPeriod: '每个计费周期 {{tokens}} tokens',
       free: '所有账号默认包含',
       subscribe: '订阅',
-      redirecting: '正在跳转到 Stripe...',
+      redirecting: '正在前往付款页面...',
       checkoutFailed: '无法发起支付：{{error}}',
-      checkoutSuccess: '已提交付款，Stripe 确认后这里会显示你的套餐。',
+      checkoutSuccess: '已提交付款，确认后这里会显示你的套餐。',
       current: '当前套餐：{{plan}}',
       currentUnknown: '订阅生效中',
       currentBadge: '当前套餐',

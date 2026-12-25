@@ -2,6 +2,7 @@ import { getCurrentAuthUser } from '@/lib/auth/current-user';
 import { getApiBaseUrl } from '@/lib/server-url';
 import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
 import { ApiRequestError, describeApiError, parseApiErrorPayload } from '@/lib/api-error';
+import { fetchFromServer } from '@/lib/fetchFromServer';
 
 interface ApiOptions extends RequestInit {
     headers?: Record<string, string>;
@@ -35,7 +36,7 @@ const request = async (endpoint: string, options: ApiOptions = {}) => {
 
         let response: Response;
         try {
-            response = await fetch(`${cleanBase}${cleanEndpoint}`, {
+            response = await fetchFromServer(`${cleanBase}${cleanEndpoint}`, {
                 ...requestOptions,
                 headers,
             });

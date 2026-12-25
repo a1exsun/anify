@@ -413,7 +413,7 @@ test('a save that cannot be read is explained on the home page, never taken for 
   fails = false;
   // Without the button the save is read again only after five seconds.
   const read = page.waitForResponse('**/api/v1/player/save', { timeout: 3000 });
-  await page.getByRole('button', { name: 'Retry account sync' }).click();
+  await page.getByRole('button', { name: 'Try again' }).click();
   await read;
   await expect(notice).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/u);

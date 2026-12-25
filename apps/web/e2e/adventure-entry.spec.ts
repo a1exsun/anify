@@ -718,7 +718,7 @@ test('an area refused because another device returned to reality explains itself
   await expect(notice).toContainText('刚才的操作没有生效');
   await expect(notice).toContainText('它在其他页面或设备上被切换了');
   // One clear reason, not a second generic request failure.
-  await expect(page.getByText('接口异常')).toHaveCount(0);
+  await expect(page.getByText('请求失败')).toHaveCount(0);
   const after = backend.requests.slice(before);
   expect(after.filter(({ method }) => method === 'POST').map(({ path, body }) => [path, body])).toEqual([
     ['/player/action', { command: 'explore.enter forest', active: { worldId: 'sky', companionId: 'companion-1' } }],

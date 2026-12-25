@@ -1,6 +1,7 @@
 import type {
   BootstrapErrorCategory,
 } from '@/types/engine';
+import { ServerUnreachableError } from '@/lib/api-error';
 import { AccountError } from '@/lib/account/errors';
 
 export function classifyBootstrapError(error: unknown): BootstrapErrorCategory {
@@ -21,6 +22,10 @@ export function classifyBootstrapError(error: unknown): BootstrapErrorCategory {
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return 'offline';
+  }
+
+  if (error instanceof ServerUnreachableError) {
+    return 'service-unavailable';
   }
 
   const message = String(error instanceof Error ? error.message : error).toLowerCase();

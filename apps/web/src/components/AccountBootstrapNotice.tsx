@@ -21,7 +21,6 @@ function getCategoryMessage(
 
 export function AccountBootstrapNotice() {
   const { t } = useAppI18n();
-  const error = useAccountBootstrapStore((state) => state.error);
   const errorCategory = useAccountBootstrapStore((state) => state.errorCategory);
   const requestRetry = useAccountBootstrapStore((state) => state.requestRetry);
   const status = useAccountBootstrapStore((state) => state.status);
@@ -47,11 +46,6 @@ export function AccountBootstrapNotice() {
             <p className="mt-2 text-base leading-6 text-amber-100/88">
               {getCategoryMessage(errorCategory, t)}
             </p>
-            {error && (
-              <p className="mt-2 text-base leading-5 text-white/50">
-                {error.message}
-              </p>
-            )}
           </div>
 
           <button

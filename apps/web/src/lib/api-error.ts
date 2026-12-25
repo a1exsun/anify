@@ -12,6 +12,8 @@ export class ApiRequestError extends Error {
   }
 }
 
+export class ServerUnreachableError extends Error {}
+
 export function parseApiErrorPayload(rawBody: string): unknown {
   const trimmed = rawBody.trim();
   if (!trimmed) return null;

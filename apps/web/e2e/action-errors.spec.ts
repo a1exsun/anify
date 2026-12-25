@@ -96,7 +96,9 @@ test('action transport failure remains visible', async ({ page }) => {
   await page.route('**/api/v1/player/action', route => route.abort('failed'));
   await page.goto(EQUIPMENT);
   await page.getByTestId('equipment-equip-iron-sword').click();
-  await expect(page.getByText('Failed to fetch', { exact: true })).toBeVisible();
+  const error = page.getByTestId('global-request-error');
+  await expect(error).toContainText('The app could not reach the server.');
+  await expect(error).not.toContainText(/Failed to fetch|\/player\/action/u);
 });
 
 test('rejected action cannot replace the save with another owner', async ({ page }) => {

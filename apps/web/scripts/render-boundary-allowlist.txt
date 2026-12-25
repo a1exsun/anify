@@ -1,7 +1,7 @@
 # format: path | reason
 src/firebase.ts | Firebase SDK initialization lives at platform edge.
 src/i18n/index.ts | I18n bootstrap reads browser-local persisted language settings.
-src/lib/api.ts | Shared API transport wrapper for authenticated HTTP calls.
+src/lib/fetchFromServer.ts | Shared fetch of the API transports that explains an unreachable server.
 src/lib/codex-shell/client.ts | Codex Shell transport owns authenticated fetch-SSE requests.
 src/hooks/usePlayerAvatar.ts | Player avatar hook subscribes to Firebase auth state directly.
 src/contexts/ChatModeContext.tsx | Chat mode context persists the selected local chat mode in browser storage.

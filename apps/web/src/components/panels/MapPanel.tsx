@@ -32,10 +32,9 @@ export function MapPanel() {
   const selectedRealm = realms.find((realm) => realm.id === selectedRealmId) ?? null;
   const panelTitle = useMemo(() => {
     if (zoomLevel === 'town') {
-      return `${t('panel.map.noviceBranchTitle')} ${t('panel.map.visionMode')}`;
+      return t('panel.map.title', { name: t('panel.map.noviceBranchTitle') });
     }
-    const base = selectedRealm?.name ?? t('panel.map.realmRoot');
-    return `${base} ${t('panel.map.visionMode')}`;
+    return t('panel.map.title', { name: selectedRealm?.name ?? t('panel.map.realmRoot') });
   }, [zoomLevel, selectedRealm?.name, t]);
 
   // Gamebar map is always read-only and opens at the realm root.
