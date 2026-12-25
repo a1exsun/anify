@@ -11,6 +11,15 @@ function answer(message: string, save: CoreSaveData) {
   return { success: true, stateChanged: true, message, data: { battleEvents: [], save: record.game, record } };
 }
 
+/** Engine settles the battle with this save. Later reads of the save give it too. */
+async function settleBattle(page: Page, command: string, message: string, settled: CoreSaveData) {
+  await page.route('**/api/v1/player/action', async (route) => {
+    if (!route.request().postDataJSON().command.startsWith(command)) return route.fallback();
+    await page.route('**/api/v1/player/save', (read) => read.fulfill({ json: { initialized: true, record: createRemoteRecord(settled), pending: false, prologue: 'resume' } }));
+    return route.fulfill({ json: answer(message, settled) });
+  });
+}
+
 function commandsOf(page: Page): string[] {
   const commands: string[] = [];
   page.on('request', (request) => {
@@ -36,11 +45,7 @@ test('a won battle shows what Engine gave until the player leaves, and the story
   const won: CoreSaveData = { ...structuredClone(initialSave), battleState: null };
   won.player.level = 2;
   won.dynamicQuests = { ...won.dynamicQuests!, activeQuestIds: [], completedQuestIds: ['wolf'] };
-  await page.route('**/api/v1/player/action', async (route) => {
-    if (!route.request().postDataJSON().command.startsWith('battle.attack')) return route.fallback();
-    await page.route('**/api/v1/player/save', (read) => read.fulfill({ json: { initialized: true, record: createRemoteRecord(won), pending: false, prologue: 'resume' } }));
-    return route.fulfill({ json: answer('You hit the wolf.\n\nVictory!\n+50 EXP, +20 Gold', won) });
-  });
+  await settleBattle(page, 'battle.attack', 'You hit the wolf.\n\nVictory!\n+50 EXP, +20 Gold', won);
   const inputs: string[] = [];
   page.on('request', (request) => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/codex/v1/runs') inputs.push(request.postDataJSON().input);
@@ -71,9 +76,7 @@ test('a won battle shows what Engine gave until the player leaves, and the story
 
 test('fleeing leaves the battle without a victory', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBattleSave() });
-  await page.route('**/api/v1/player/action', (route) => (route.request().postDataJSON().command === 'battle.flee'
-    ? route.fulfill({ json: answer('You fled from battle!', createBaseSave()) })
-    : route.fallback()));
+  await settleBattle(page, 'battle.flee', 'You fled from battle!', createBaseSave());
   await page.goto('/battle');
   await page.getByTestId('battle-action-flee').click({ timeout: 30_000 });
   await expect(page.getByText('You fled from battle!')).toBeVisible();
