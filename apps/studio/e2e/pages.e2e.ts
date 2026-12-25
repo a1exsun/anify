@@ -528,3 +528,19 @@ test('a refused save gives its reasons once and keeps the edits', async ({
   await expect(reason).toHaveCount(1)
   await expect(nameField(page)).toHaveValue('Mine')
 })
+
+test('the text of an empty list fits on a phone', async ({
+  page,
+  backend: _,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/worlds')
+  for (const [section, text] of [
+    ['metadata:equipment', 'No equipment yet.'],
+    ['metadata:quests', 'No quests yet.'],
+    ['campaigns', 'No campaigns yet.'],
+  ]) {
+    await page.goto(`/content?dimension=${section}`)
+    await expect(page.getByText(text)).toBeInViewport({ ratio: 1 })
+  }
+})

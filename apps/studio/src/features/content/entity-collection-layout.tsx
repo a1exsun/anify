@@ -234,16 +234,11 @@ export function EntityCollectionList({
           </TableHeader>
           <TableBody>
             {pageRows.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={3 + shownColumns.length}
-                  className='h-32 text-center text-muted-foreground'
-                >
-                  {rows.length === 0
-                    ? (emptyMessage ?? `No ${title.toLowerCase()} yet.`)
-                    : `No ${title.toLowerCase()} match this filter.`}
-                </TableCell>
-              </TableRow>
+              <EmptyRow colSpan={3 + shownColumns.length}>
+                {rows.length === 0
+                  ? (emptyMessage ?? `No ${title.toLowerCase()} yet.`)
+                  : `No ${title.toLowerCase()} match this filter.`}
+              </EmptyRow>
             ) : (
               pageRows.map((row) => {
                 const isSelected = selectedRows.includes(row.id)
@@ -408,5 +403,27 @@ export function DeleteSelectedButton({
       </Button>
       {confirmationDialog}
     </>
+  )
+}
+
+export function EmptyRow({
+  colSpan,
+  children,
+}: {
+  colSpan: number
+  children: ReactNode
+}) {
+  return (
+    <TableRow>
+      <TableCell
+        colSpan={colSpan}
+        className='h-32 text-center text-muted-foreground'
+      >
+        {/* The table is wider than a phone; sticky keeps the text in view. */}
+        <span className='sticky inset-x-2 inline-block max-w-[80vw] whitespace-normal'>
+          {children}
+        </span>
+      </TableCell>
+    </TableRow>
   )
 }

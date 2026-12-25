@@ -38,7 +38,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { EditorTablePagination } from './editor-table-pagination'
-import { DeleteSelectedButton } from './entity-collection-layout'
+import { DeleteSelectedButton, EmptyRow } from './entity-collection-layout'
 import {
   addCompletionConditionPair,
   addObjectivePair,
@@ -484,16 +484,11 @@ export function QuestVisualEditor({
           </TableHeader>
           <TableBody>
             {filteredIds.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={visibleColumnCount}
-                  className='h-32 text-center text-muted-foreground'
-                >
-                  {ids.length === 0
-                    ? 'No quests yet. Add the first bilingual quest.'
-                    : 'No quests match these filters.'}
-                </TableCell>
-              </TableRow>
+              <EmptyRow colSpan={visibleColumnCount}>
+                {ids.length === 0
+                  ? 'No quests yet. Add the first bilingual quest.'
+                  : 'No quests match these filters.'}
+              </EmptyRow>
             ) : (
               pageIds.map((id) => {
                 const questIndex = ids.indexOf(id)

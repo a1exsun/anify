@@ -57,7 +57,7 @@ import {
   type CampaignTaskSharedPatch,
 } from './campaign-editor-model'
 import { EditorTablePagination } from './editor-table-pagination'
-import { DeleteSelectedButton } from './entity-collection-layout'
+import { DeleteSelectedButton, EmptyRow } from './entity-collection-layout'
 
 type Props = {
   collection: CampaignCollection
@@ -327,16 +327,11 @@ export function CampaignVisualEditor({
           </TableHeader>
           <TableBody>
             {pageCampaigns.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={visibleColumnCount}
-                  className='h-32 text-center text-muted-foreground'
-                >
-                  {collection.zh.length === 0
-                    ? 'No campaigns yet.'
-                    : 'No campaigns match this filter.'}
-                </TableCell>
-              </TableRow>
+              <EmptyRow colSpan={visibleColumnCount}>
+                {collection.zh.length === 0
+                  ? 'No campaigns yet.'
+                  : 'No campaigns match this filter.'}
+              </EmptyRow>
             ) : (
               pageCampaigns.map(({ zh: campaign, en: english }) => (
                 <TableRow
