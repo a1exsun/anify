@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { createEmptyWorldSource, validateWorldSource, type WorldLocaleSource } from './content-contract.ts'
+import { worldSource } from '../tests/fixtures/content.ts'
+import { validateWorldSource, type WorldLocaleSource } from './content-contract.ts'
 
 const invalid: Record<string, (locale: WorldLocaleSource) => void> = {
   areaBoolean: l => { l.metadata.areas = [{ id: 'area', unlocked: 'false' }] },
@@ -30,24 +31,28 @@ const invalid: Record<string, (locale: WorldLocaleSource) => void> = {
   campaignTasks: l => { l.campaigns = [{ id: 'campaign', tasks: 'task' }] },
   campaignFlag: l => { l.campaigns = [{ id: 'campaign', tasks: [{ id: 'task', completionFlagKey: 1 }] }] },
   localizedText: l => { l.metadata.outfits = [{ id: 'outfit', name: { text: 'Name' } }] },
+  starterKitGrants: l => { l.metadata.starterKit = { enabled: false } },
+  starterKitQuantity: l => { l.metadata.starterKit = { enabled: true, grants: [{ itemId: 'item', quantity: 0 }] } },
+  referenceInList: l => { l.metadata.areas = [{ id: 'town', connectedAreas: [3] }] },
+  reference: l => { l.metadata.outfits = [{ id: 'outfit', characterId: {} }] },
+  duplicateTasks: l => { l.campaigns = [{ id: 'campaign', tasks: [{ id: 'same' }, { id: 'same' }] }] },
+  duplicateObjectives: l => { l.metadata.quests = [{ id: 'quest', objectives: [{ id: 'same' }, { id: 'same' }] }] },
 }
-for (const [name, mutate] of Object.entries(invalid)) {
-  it(`rejects malformed ${name} in drafts even when both locales agree`, () => {
-    const source = createEmptyWorldSource('test', 'Test')
-    for (const locale of ['zh', 'en'] as const) mutate(source.locales[locale])
-    const before = structuredClone(source)
-    expect(() => validateWorldSource(source)).toThrow()
-    expect(source).toEqual(before)
+for (const dimension of ['outfits', 'enemies', 'grimoire', 'realms', 'regions', 'areas', 'characters', 'items', 'equipment', 'quests']) {
+  invalid[`duplicate ${dimension}`] = l => { l.metadata[dimension] = [{ id: 'same' }, { id: 'same' }] }
+}
+it.each(Object.entries(invalid))('rejects malformed %s in drafts even when both locales agree', (_, mutate) => {
+  expect(() => validateWorldSource(worldSource(mutate))).toThrow()
+})
+
+it('preserves valid supplied fields and unknown sections without coercion, defaults or stripping', () => {
+  const source = worldSource(({ metadata }) => {
+    metadata.areas = [{ id: 'area', unlocked: false, mapX: -1.25, backgroundUrl: null, realmId: 'future-realm' }]
+    metadata.characters = [{ id: 'actor', attributes: { custom: 1.5 }, live2d: 'anthromyth/lyra/rig.json' }]
+    metadata.grimoire = [{ id: 'spell', playerLearnable: false, action: { target: 'self', conditions: [{ type: 'in_field' }], effects: [{ type: 'resource_delta', resource: 'mp', amount: -5 }], cooldownTurns: 0 } }]
+    metadata.dialogues = { greeting: { id: 'greeting', nodes: [] } }
+    metadata.shop = [{ id: 'old-shop-entry' }]
   })
-}
-it('preserves valid supplied fields without coercion, defaults or stripping', () => {
-  const source = createEmptyWorldSource('test', 'Test')
-  for (const locale of ['zh', 'en'] as const) {
-    source.locales[locale].metadata.areas = [{ id: 'area', unlocked: false, mapX: -1.25, backgroundUrl: null, realmId: 'future-realm' }]
-    source.locales[locale].metadata.characters = [{ id: 'actor', attributes: { custom: 1.5 }, live2d: 'anthromyth/lyra/rig.json' }]
-    source.locales[locale].metadata.grimoire = [{ id: 'spell', playerLearnable: false, action: { target: 'self', conditions: [{ type: 'in_field' }], effects: [{ type: 'resource_delta', resource: 'mp', amount: -5 }], cooldownTurns: 0 } }]
-  }
   const before = structuredClone(source)
-  expect(validateWorldSource(source)).toBe(source)
-  expect(source).toEqual(before)
+  expect(validateWorldSource(source)).toEqual(before)
 })

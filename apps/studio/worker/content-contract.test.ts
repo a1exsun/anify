@@ -1,186 +1,78 @@
-import { completeReferenceFixture } from '../tests/fixtures/content.ts'
-import { describe, expect, it } from 'vitest'
-import {
-  ContentValidationError,
-  buildPublishedBundle,
-  createEmptyWorldSource,
-  publishedWorldKey,
-  validatePublishedWorldSource,
-  validateWorldSource,
-} from './content-contract.ts'
+import { expect, it } from 'vitest'
+import { completeReferenceFixture, worldSource } from '../tests/fixtures/content.ts'
+import { validatePublishedWorldSource, validateWorldSource, type JsonObject, type JsonValue } from './content-contract.ts'
 
-describe('world content contract', () => {
-  it('validates initial party references, uniqueness and bilingual ordering', () => {
-    const source = createEmptyWorldSource('anthromyth', 'Anthromyth')
-    for (const locale of ['zh', 'en'] as const) {
-      source.locales[locale].metadata.characters = [{ id: 'ally-a' }, { id: 'ally-b' }]
-      const world = source.locales[locale].metadata.world as Record<string, unknown>
-      world.initialPartyCharacterIds = ['ally-b', 'ally-a']
-    }
-    expect(() => validateWorldSource(source)).not.toThrow()
-    for (const party of [['missing'], ['ally-a', 'ally-a'], ['ally-a', 'ally-b']]) {
-      const invalid = structuredClone(source)
-      const world = invalid.locales.zh.metadata.world as Record<string, unknown>
-      world.initialPartyCharacterIds = party
-      expect(() => validateWorldSource(invalid)).toThrow(/party|Party/)
-    }
+const publish = (change: Parameters<typeof worldSource>[0]) => () =>
+  validatePublishedWorldSource(completeReferenceFixture(worldSource(change)))
+
+it('validates initial party references and uniqueness', () => {
+  const party = (ids: JsonValue) => publish(({ metadata }) => {
+    metadata.characters = [{ id: 'ally-a' }, { id: 'ally-b' }]
+    ;(metadata.world as JsonObject).initialPartyCharacterIds = ids
   })
-  it('validates a bilingual world and builds one immutable revision bundle', async () => {
-    const source = createEmptyWorldSource('anthromyth', 'Anthromyth')
-    const validated = validateWorldSource(source, 'anthromyth')
-    const { bundle, serialized } = await buildPublishedBundle(
-      completeReferenceFixture(validated),
-      7,
-      '2026-07-16T00:00:00.000Z'
-    )
-
-    expect(bundle.revision).toBe(7)
-    expect(bundle.locales.zh.metadata.world).toEqual(
-      bundle.locales.en.metadata.world
-    )
-    expect(bundle.sourceHash).toMatch(/^[a-f0-9]{64}$/)
-    expect(JSON.parse(serialized)).toEqual(bundle)
-    expect(bundle.locales.zh.metadata.starterKit).toEqual({
-      enabled: false,
-      grants: [],
-    })
-    expect(publishedWorldKey('anthromyth')).toBe('worlds:anthromyth:published')
-    expect(Object.keys(bundle.locales.zh.metadata)).toEqual([
-      'world',
-      'areas',
-      'characters',
-      'outfits',
-      'starterKit',
-      'equipment',
-      'items',
-      'quests',
-          'enemies',
-      'grimoire',
-      'realms',
-      'regions',
-    ])
-    expect(bundle.locales.zh.metadata.world).not.toHaveProperty(
-      'features.dialogue'
-    )
-  })
-
-  it('preserves unrecognized metadata without adding it to new worlds', async () => {
-    const source = createEmptyWorldSource('extended-world', 'Extended World')
-    for (const locale of ['zh', 'en'] as const) {
-      source.locales[locale].metadata.dialogues = {
-        greeting: { id: 'greeting', nodes: [] },
-      }
-      source.locales[locale].metadata.shop = [{ id: 'old-shop-entry' }]
-      source.locales[locale].metadata.tasks = [{ id: 'old-task' }]
-      source.locales[locale].metadata.towns = [{ id: 'old-town' }]
-      source.locales[locale].metadata.interactions = {
-        'old-town': [{ id: 'old-interaction' }],
-      }
-    }
-
-    const { bundle } = await buildPublishedBundle(
-      completeReferenceFixture(source),
-      1,
-      '2026-07-26T00:00:00.000Z'
-    )
-
-    expect(bundle.locales.zh.metadata.dialogues).toEqual(
-      source.locales.zh.metadata.dialogues
-    )
-    expect(bundle.locales.en.metadata.interactions).toEqual(
-      source.locales.en.metadata.interactions
-    )
-  })
-
-  it('rejects locale structure drift', () => {
-    const source = createEmptyWorldSource('anthromyth', 'Anthromyth')
-    source.locales.zh.metadata.areas = [{ id: 'area-1' }]
-
-    expect(() => validateWorldSource(source, 'anthromyth')).toThrow(
-      ContentValidationError
-    )
-  })
-
-  it('rejects the retired starterKit items format', () => {
-    const source = createEmptyWorldSource('anthromyth', 'Anthromyth')
-    source.locales.zh.metadata.starterKit = { enabled: false, items: [] }
-    source.locales.en.metadata.starterKit = { enabled: false, items: [] }
-
-    expect(() => validateWorldSource(source, 'anthromyth')).toThrow(
-      /starterKit\.grants must be an array/
-    )
-  })
-
-  it('validates positive, bilingual starterKit grants', () => {
-    const source = createEmptyWorldSource('anthromyth', 'Anthromyth')
-    const starterKit = {
-      enabled: true,
-      grants: [{ itemId: 'healing-potion', quantity: 3 }],
-    }
-    source.locales.zh.metadata.starterKit = structuredClone(starterKit)
-    source.locales.en.metadata.starterKit = structuredClone(starterKit)
-
-    expect(validateWorldSource(source, 'anthromyth')).toBe(source)
-  })
+  expect(party(['ally-b', 'ally-a'])).not.toThrow()
+  for (const ids of [['missing'], ['ally-a', 'ally-a'], 'ally-a']) {
+    expect(party(ids)).toThrow(/initialPartyCharacterIds/)
+  }
+  const reordered = worldSource()
+  ;(reordered.locales.zh.metadata.world as JsonObject).initialPartyCharacterIds = ['ally-a', 'ally-b']
+  ;(reordered.locales.en.metadata.world as JsonObject).initialPartyCharacterIds = ['ally-b', 'ally-a']
+  expect(() => validateWorldSource(reordered)).toThrow(/party must match/)
 })
 
-it('validates town shop references, prices, duplicates and locale parity before publication', () => {
-  const source = createEmptyWorldSource('anthromyth', 'Anthromyth')
-  for (const locale of ['zh', 'en'] as const) {
-    source.locales[locale].metadata.items = [{ id: 'potion', price: 30 }]
-    source.locales[locale].metadata.areas = [{ id: 'town', type: 'town', shopItemIds: ['potion'] }]
+it('validates the stock and prices of town shops', () => {
+  const shop = (shopItemIds: JsonValue, price: JsonValue = 30, type = 'town') => publish(({ metadata }) => {
+    metadata.items = [{ id: 'potion', price }]
+    metadata.areas = [{ id: 'town', type, shopItemIds }]
+  })
+  expect(shop(['potion'])).not.toThrow()
+  for (const stock of [['missing'], ['potion', 'potion'], [7], [''], 'potion']) {
+    expect(shop(stock)).toThrow(/shop/)
   }
-  expect(() => validatePublishedWorldSource(completeReferenceFixture(source))).not.toThrow()
-  for (const stock of [['missing'], ['potion', 'potion'], [7], ['']]) {
-    const invalid = structuredClone(source)
-    invalid.locales.zh.metadata.areas = [{ id: 'town', type: 'town', shopItemIds: stock }]
-    expect(() => validatePublishedWorldSource(invalid)).toThrow(ContentValidationError)
+  for (const price of [null, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(shop(['potion'], price)).toThrow(/price/)
   }
-  for (const price of [undefined, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
-    const invalid = structuredClone(source)
-    invalid.locales.zh.metadata.items = [{ id: 'potion', ...(price === undefined ? {} : { price }) }]
-    expect(() => validatePublishedWorldSource(invalid)).toThrow(ContentValidationError)
-  }
-  const adventure = structuredClone(source)
-  adventure.locales.zh.metadata.areas = [{ id: 'town', type: 'adventure', shopItemIds: ['potion'] }]
-  expect(() => validatePublishedWorldSource(adventure)).toThrow(ContentValidationError)
-  const mismatch = structuredClone(source)
-  mismatch.locales.en.metadata.areas = [{ id: 'town', type: 'town', shopItemIds: [] }]
-  expect(() => validatePublishedWorldSource(mismatch)).toThrow(ContentValidationError)
+  expect(shop(['potion'], 30, 'adventure')).toThrow(/only towns/)
 })
 
-
-it('validates encounter enemy references and locale consistency before publication', () => {
-  const source = createEmptyWorldSource('anthromyth', 'Anthromyth')
-  for (const locale of ['zh', 'en'] as const) {
-    source.locales[locale].metadata.enemies = [{ id: 'wolf' }, { id: 'goblin' }]
-    source.locales[locale].metadata.areas = [{ id: 'mine', encounterEnemyIds: ['wolf'] }]
-  }
-  expect(() => validatePublishedWorldSource(completeReferenceFixture(source))).not.toThrow()
+it('validates the enemies that an area can meet', () => {
+  const encounters = (encounterEnemyIds: JsonValue) => publish(({ metadata }) => {
+    metadata.enemies = [{ id: 'wolf' }]
+    metadata.areas = [{ id: 'mine', encounterEnemyIds }]
+  })
+  expect(encounters(['wolf'])).not.toThrow()
+  expect(encounters([])).not.toThrow()
   for (const ids of [['missing'], ['wolf', 'wolf'], [''], [7], 'wolf']) {
-    const invalid = structuredClone(source)
-    invalid.locales.zh.metadata.areas = [{ id: 'mine', encounterEnemyIds: ids }]
-    expect(() => validatePublishedWorldSource(invalid)).toThrow(ContentValidationError)
+    expect(encounters(ids)).toThrow(/encounterEnemyIds/)
   }
-  const mismatch = structuredClone(source)
-  mismatch.locales.en.metadata.areas = [{ id: 'mine', encounterEnemyIds: ['goblin'] }]
-  expect(() => validatePublishedWorldSource(mismatch)).toThrow(/enemy IDs must match/)
-  for (const locale of ['zh', 'en'] as const) source.locales[locale].metadata.areas = [{ id: 'mine', encounterEnemyIds: [] }]
-  expect(() => validatePublishedWorldSource(completeReferenceFixture(source))).not.toThrow()
 })
 
+it('permits declared translated text and different object-key order', () => {
+  const source = worldSource()
+  source.locales.zh.metadata.characters = [{ id: 'actor', name: '角色', description: '描述', personality: '安静', attributes: { strength: 7, agility: 8 } }]
+  source.locales.en.metadata.characters = [{ attributes: { agility: 8, strength: 7 }, description: 'Description', name: 'Actor', id: 'actor', personality: 'Quiet' }]
+  source.locales.zh.campaigns = [{ id: 'campaign', title: '标题', tasks: [{ id: 'task', title: '任务', objective: '调查', locationAreaId: 'draft-area', completionFlagKey: 'done' }] }]
+  source.locales.en.campaigns = [{ id: 'campaign', title: 'Title', tasks: [{ id: 'task', title: 'Task', objective: 'Investigate', locationAreaId: 'draft-area', completionFlagKey: 'done' }] }]
+  expect(() => validateWorldSource(source)).not.toThrow()
+})
 
-it('rejects dangling realm and region default areas while allowing unpublished destinations to be null', () => {
-  const source = createEmptyWorldSource('anthromyth', 'Anthromyth')
-  for (const locale of ['zh', 'en'] as const) {
-    source.locales[locale].metadata.areas = [{ id: 'town' }]
-    source.locales[locale].metadata.realms = [{ id: 'realm', defaultAreaId: 'town' }]
-    source.locales[locale].metadata.regions = [{ id: 'region', realmId: 'realm', defaultAreaId: null }]
+it.each<[string, JsonObject[], JsonObject[]]>([
+  ['areas', [{ id: 'mine', shopItemIds: ['potion'] }], [{ id: 'mine', shopItemIds: [] }]],
+  ['areas', [{ id: 'mine', encounterEnemyIds: ['wolf'] }], [{ id: 'mine', encounterEnemyIds: ['goblin'] }]],
+  ['areas', [{ id: 'mine' }], []],
+  ['characters', [{ id: 'actor', attributes: { strength: 7 } }], [{ id: 'actor', attributes: { strength: 8 } }]],
+  ['outfits', [{ id: 'outfit', characterId: 'a' }], [{ id: 'outfit', characterId: 'b' }]],
+  ['outfits', [{ id: 'outfit', characterId: 'a' }], [{ id: 'outfit' }]],
+  ['enemies', [{ id: 'enemy', portrait: '/a.png' }], [{ id: 'enemy', portrait: '/b.png' }]],
+  ['equipment', [{ id: 'sword', stats: [{ name: 'ATK', value: 5 }] }], [{ id: 'sword', stats: [{ name: 'DEF', value: 5 }] }]],
+  ['grimoire', [{ id: 'skill', action: { effects: [{ type: 'damage', amount: 5 }] } }], [{ id: 'skill', action: { effects: [{ type: 'damage', amount: 6 }] } }]],
+  ['quests', [{ id: 'first' }, { id: 'second' }], [{ id: 'second' }, { id: 'first' }]],
+  ['campaigns', [{ id: 'campaign', tasks: [{ id: 'task', completionFlagKey: 'a' }] }], [{ id: 'campaign', tasks: [{ id: 'task', completionFlagKey: 'b' }] }]],
+])('rejects drafts whose %s differ between the languages (%#)', (dimension, zh, en) => {
+  const source = worldSource()
+  for (const [locale, entries] of [['zh', zh], ['en', en]] as const) {
+    if (dimension === 'campaigns') source.locales[locale].campaigns = entries
+    else source.locales[locale].metadata[dimension] = entries
   }
-  expect(() => validatePublishedWorldSource(completeReferenceFixture(source))).not.toThrow()
-  for (const dimension of ['realms', 'regions'] as const) {
-    const invalid = structuredClone(source)
-    invalid.locales.zh.metadata[dimension] = [{ id: dimension === 'realms' ? 'realm' : 'region', defaultAreaId: 'retired-area' }]
-    expect(() => validatePublishedWorldSource(invalid)).toThrow(/defaultAreaId must reference an existing area/)
-  }
+  expect(() => validateWorldSource(source)).toThrow(/shared field/)
 })

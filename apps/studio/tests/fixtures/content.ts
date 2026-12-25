@@ -1,4 +1,11 @@
-import type { JsonObject, WorldSourceSnapshot } from '../../worker/content-contract.ts'
+import { createEmptyWorldSource, type JsonObject, type WorldLocaleSource, type WorldSourceSnapshot } from '../../worker/content-contract.ts'
+
+/** A new world with the same change in both languages. */
+export function worldSource(change: (data: WorldLocaleSource) => void = () => {}): WorldSourceSnapshot {
+  const source = createEmptyWorldSource('test', 'Test')
+  for (const locale of ['zh', 'en'] as const) change(source.locales[locale])
+  return source
+}
 
 // Complete reference-test fixtures so failures exercise references, not missing fields.
 export function completeReferenceFixture(source: WorldSourceSnapshot): WorldSourceSnapshot {
