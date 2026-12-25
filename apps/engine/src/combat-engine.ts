@@ -2,56 +2,11 @@
 
 import type { Enemy, Ability, WorldMetadata, ActionEffect } from './types/world-metadata.ts';
 import type { BattleState, BattleCombatant, CoreSaveData, BattleTurnResult } from './types.ts';
-import type { SaveInventoryEntry, SaveItemStat, SaveLanguage } from './types/save.ts';
+import type { SaveLanguage } from './types/save.ts';
 import { byLanguage } from './i18n.ts';
 import { grantExperience, grantItem } from './app/actions/grants.ts';
-import { normalizeEquipmentStatName, numericStandards } from './balance/numeric-standards.ts';
-
-// ============================================================================
-// EQUIPMENT STAT CALCULATION
-// ============================================================================
-
-export interface EquippedStats {
-  atk: number;
-  def: number;
-  spd: number;
-  critRate: number;   // 0~1
-  evaRate: number;    // 0~1
-  bonusHp: number;
-  bonusMp: number;
-  res: number;        // 0~1
-}
-
-function applyItemStat(result: EquippedStats, stat: SaveItemStat): void {
-  switch (normalizeEquipmentStatName(stat.name) ?? stat.name) {
-    case 'ATK': result.atk += stat.value; break;
-    case 'DEF': result.def += stat.value; break;
-    case 'SPD': result.spd += stat.value; break;
-    case 'CRIT': result.critRate += stat.value / 100; break;
-    case 'EVA': result.evaRate += stat.value / 100; break;
-    case 'HP': result.bonusHp += stat.value; break;
-    case 'MP': result.bonusMp += stat.value; break;
-    case 'RES': result.res += stat.value / 100; break;
-  }
-}
-
-/**
- * Calculate total stat bonuses from equipped items.
- */
-export function calcEquippedStats(equippedItemIds: string[], inventory: SaveInventoryEntry[]): EquippedStats {
-  const result: EquippedStats = { atk: 0, def: 0, spd: 0, critRate: 0, evaRate: 0, bonusHp: 0, bonusMp: 0, res: 0 };
-
-  for (const itemId of equippedItemIds) {
-    const eq = inventory.find((entry) => entry.itemId === itemId && entry.kind === 'equipment');
-    if (!eq?.stats?.length) continue;
-
-    for (const stat of eq.stats) {
-      applyItemStat(result, stat);
-    }
-  }
-
-  return result;
-}
+import { calculatePlayerCharacterStats } from './character-stats.ts';
+import { numericStandards } from './balance/numeric-standards.ts';
 
 // ============================================================================
 // LEVEL SUPPRESSION
@@ -84,26 +39,20 @@ export function initBattle(
   areaId: string,
 ): BattleState {
   const p = save.player;
-  const eqStats = calcEquippedStats(save.equippedItems ?? [], save.inventory);
-
-  const playerAttack = numericStandards.formulas.playerAttackBase + p.level * numericStandards.formulas.playerAttackPerLevel + eqStats.atk;
-  const playerDefense = numericStandards.formulas.playerDefenseBase + p.level * numericStandards.formulas.playerDefensePerLevel + eqStats.def;
-  const playerSpeed = numericStandards.formulas.playerSpeedBase + p.level * numericStandards.formulas.playerSpeedPerLevel + eqStats.spd;
-  const playerMaxHp = p.maxHp + eqStats.bonusHp;
-  const playerHp = Math.min(p.hp, playerMaxHp);
+  const stats = calculatePlayerCharacterStats(save);
 
   const playerCombatant: BattleCombatant = {
     id: 'player',
     name: byLanguage(save.language, { en: 'Player', zh: '玩家' }),
-    hp: playerHp,
-    maxHp: playerMaxHp,
-    attack: playerAttack,
-    defense: playerDefense,
-    speed: playerSpeed,
+    hp: Math.min(p.hp, stats.effectiveMaxHp),
+    maxHp: stats.effectiveMaxHp,
+    attack: stats.attack,
+    defense: stats.defense,
+    speed: stats.speed,
     isPlayer: true,
-    critRate: eqStats.critRate,
-    evaRate: eqStats.evaRate,
-    res: eqStats.res,
+    critRate: stats.criticalChance,
+    evaRate: stats.evasionChance,
+    res: stats.resistance,
     abilities: [...(save.learnedSkills ?? [])],
     level: p.level,
   };
