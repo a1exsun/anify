@@ -538,6 +538,13 @@ export const zh = {
   chatSystem: {
     conversationSwitched: '对话已切换',
     activeRunAttached: '上一条回复仍在进行，本次输入未发送；现已恢复订阅进行中的回复。',
+    runFailure: {
+      RUN_PROVIDER_UNAVAILABLE: 'AI 服务暂时不可用，请重试。',
+      RUN_TIMEOUT: 'AI 响应超时，请重试。',
+      RUN_EXECUTION_FAILED: 'AI 响应失败，请重试。',
+      RUN_CANCELLED: 'AI 响应已取消。',
+      RUN_INTERRUPTED: 'AI 响应已中断，请重试以恢复会话。',
+    },
   },
   interaction: {
     accept: '领取',
@@ -628,6 +635,10 @@ export const zh = {
       cancel: '取消生成',
       cancelled: '已取消生成。',
       illustrationFailed: '剧情配图生成失败，可以继续对话。',
+      failed: '生成失败，请重试。',
+      submissionFailed: '媒体任务提交失败，请重试。',
+      submissionRunning: '上一个媒体任务还在提交中，完成后再试。',
+      listFailed: '媒体任务加载失败，正在重试。',
       stage: {
         preparingImage: '图片任务提交中',
         preparingVideo: '视频任务提交中',
@@ -647,6 +658,7 @@ export const zh = {
       quickActions: {
         title: '快捷功能',
         returnToTown: '返回城镇',
+        returnScroll: '回程卷轴',
         image: '生成画册回忆',
         video: '生成视频回忆',
         mute: '关闭背景音乐',

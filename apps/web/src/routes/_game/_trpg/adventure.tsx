@@ -900,9 +900,9 @@ function AdventurePage() {
   const handleReturnToTown = useCallback(() => {
     const scroll = save?.inventory.find(item => item.itemId === "return-scroll");
     dismissRefusal();
-    void gmConversation.useItem("return-scroll", scroll?.name ?? (language === "zh" ? "回程卷轴" : "Return Scroll"))
+    void gmConversation.useItem("return-scroll", scroll?.name ?? t("adventure.page.quickActions.returnScroll"))
       .catch(reportSendError);
-  }, [gmConversation.useItem, language, reportSendError, save?.inventory]);
+  }, [gmConversation.useItem, reportSendError, save?.inventory, t]);
 
   const activeAdventureOpeningFailure = adventureOpeningFailure?.scope === adventureOpeningScope
     ? adventureOpeningFailure
@@ -932,7 +932,7 @@ function AdventurePage() {
   if (media.listError) {
     statusNotices.push({
       id: "adventure-media-list-error",
-      text: language === "zh" ? "媒体任务加载失败，正在重试。" : "Unable to load media tasks. Retrying.",
+      text: t("adventure.media.listFailed"),
       role: "alert",
     });
   }

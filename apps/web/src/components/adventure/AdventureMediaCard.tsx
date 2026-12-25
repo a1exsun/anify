@@ -20,7 +20,7 @@ export function AdventureMediaCard({ task, onSelect, onToggleSaved, saved, savin
   bubbleClassName: string;
   panelClassName: string;
 }) {
-  const { t, language } = useAppI18n();
+  const { t } = useAppI18n();
   const Icon = saving ? Loader2 : saved ? Check : BookmarkPlus;
   const failedText = task.error === CANCELLED_MEDIA_ERROR ? t('adventure.media.cancelled') : task.error;
   return (
@@ -40,7 +40,7 @@ export function AdventureMediaCard({ task, onSelect, onToggleSaved, saved, savin
         )}
         {task.status === 'failed' && (
           <p className="px-4 py-3 text-base text-amber-200" role="alert" data-testid="adventure-media-failed">
-            {failedText || (language === 'zh' ? '生成失败，请重试。' : 'Generation failed. Try again.')}
+            {failedText || t('adventure.media.failed')}
           </p>
         )}
         {isPendingMediaTask(task) && (

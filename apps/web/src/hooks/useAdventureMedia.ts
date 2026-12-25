@@ -14,7 +14,7 @@ const MEDIA_PLUGINS = ['anify-gm'];
 
 function useMediaSubmission(sessionId: string | null, kind: MediaKind, refresh: () => void) {
   const { user } = useAuth();
-  const { language } = useAppI18n();
+  const { t } = useAppI18n();
   const scope = `${user?.uid ?? ''}:${sessionId ?? ''}`;
   const [attempt, setAttempt] = useState<{ scope: string; startedAt: number | null; error: string | null } | null>(null);
   const thread = useMemo(() => ({ id: `gm:media:${sessionId}:${kind}` }), [sessionId, kind]);
@@ -44,12 +44,12 @@ function useMediaSubmission(sessionId: string | null, kind: MediaKind, refresh: 
       const record = await conversation.sendMessage(ADVENTURE_MEDIA_SKILLS[kind], {
         onAccepted: refresh,
         onAttached: () => {
-          error = language === 'zh' ? '上一个媒体任务还在提交中，完成后再试。' : 'The previous submission is still running. Try again when it finishes.';
+          error = t('adventure.media.submissionRunning');
         },
       });
       // A cancel is the player's own action, not a submission failure.
       if (record && record.status !== 'completed' && record.status !== 'cancelled') {
-        throw new Error(record.error || (language === 'zh' ? '媒体任务提交失败，请重试。' : 'Media submission failed. Please try again.'));
+        throw new Error(record.error || t('adventure.media.submissionFailed'));
       }
     } catch (cause) {
       if (!(cause instanceof DOMException && cause.name === 'AbortError')) {

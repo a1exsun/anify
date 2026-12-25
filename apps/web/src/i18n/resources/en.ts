@@ -538,6 +538,13 @@ export const en = {
   chatSystem: {
     conversationSwitched: 'Conversation switched',
     activeRunAttached: 'The previous reply is still running, so this input was not sent. Reattached to the active reply.',
+    runFailure: {
+      RUN_PROVIDER_UNAVAILABLE: 'AI service is temporarily unavailable. Please retry.',
+      RUN_TIMEOUT: 'AI response timed out. Please retry.',
+      RUN_EXECUTION_FAILED: 'AI response failed. Please retry.',
+      RUN_CANCELLED: 'AI response was cancelled.',
+      RUN_INTERRUPTED: 'AI response was interrupted. Retry to resume the conversation.',
+    },
   },
   interaction: {
     accept: 'Accept',
@@ -628,6 +635,10 @@ export const en = {
       cancel: 'Cancel generation',
       cancelled: 'Generation cancelled.',
       illustrationFailed: 'Scene illustration failed. You can continue the conversation.',
+      failed: 'Generation failed. Try again.',
+      submissionFailed: 'Media submission failed. Please try again.',
+      submissionRunning: 'The previous submission is still running. Try again when it finishes.',
+      listFailed: 'Unable to load media tasks. Retrying.',
       stage: {
         preparingImage: 'Submitting image task',
         preparingVideo: 'Submitting video task',
@@ -647,6 +658,7 @@ export const en = {
       quickActions: {
         title: 'Quick actions',
         returnToTown: 'Return to town',
+        returnScroll: 'Return Scroll',
         image: 'Generate album memory',
         video: 'Generate video memory',
         mute: 'Turn off BGM',
