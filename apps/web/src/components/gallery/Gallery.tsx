@@ -15,7 +15,6 @@ type GalleryItem = {
   alt: string;
   aspectRatio: string;
   title: string;
-  author: string;
   isVideo?: boolean;
   videoUrl?: string;
 };
@@ -27,7 +26,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 粉色头发的女孩",
     aspectRatio: "aspect-[3/4]",
     title: "Neon Dreams",
-    author: "ArtStation Pro",
   },
   {
     id: 2,
@@ -35,7 +33,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 眼睛特写",
     aspectRatio: "aspect-[4/3]",
     title: "Cherry Blossom Eye",
-    author: "Visual Frisson",
   },
   {
     id: 3,
@@ -43,7 +40,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 宇航员",
     aspectRatio: "aspect-square",
     title: "Retro Astronaut",
-    author: "SpaceArtist",
   },
   {
     id: 4,
@@ -51,7 +47,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 云彩",
     aspectRatio: "aspect-[16/9]",
     title: "Cloud Animals",
-    author: "DreamScape",
   },
   {
     id: 5,
@@ -59,7 +54,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 紫色山景",
     aspectRatio: "aspect-[2/3]",
     title: "Synthwave Sunset",
-    author: "NeonWave",
   },
   {
     id: 6,
@@ -67,7 +61,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 手持烟的画面",
     aspectRatio: "aspect-[4/5]",
     title: "Smoke & Shadows",
-    author: "MoodyArt",
   },
   {
     id: 7,
@@ -75,7 +68,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 花园中的动漫角色",
     aspectRatio: "aspect-[3/4]",
     title: "Garden Spirit",
-    author: "KawaiiCreator",
   },
   {
     id: 8,
@@ -83,7 +75,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 台阶上的女孩",
     aspectRatio: "aspect-[5/4]",
     title: "Mediterranean Walk",
-    author: "StyleArt",
   },
   {
     id: 9,
@@ -91,7 +82,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 骑自行车的素描",
     aspectRatio: "aspect-[16/10]",
     title: "Motion Sketch",
-    author: "InkMaster",
   },
   {
     id: 10,
@@ -99,7 +89,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 发光的花朵",
     aspectRatio: "aspect-square",
     title: "Bioluminescent Bloom",
-    author: "FantasyFlora",
   },
   {
     id: 11,
@@ -107,7 +96,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 粉发摇滚歌手",
     aspectRatio: "aspect-[2/3]",
     title: "Rock Concert",
-    author: "AnimeRock",
   },
   {
     id: 12,
@@ -115,7 +103,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI生成的艺术作品 - 建筑和爆炸",
     aspectRatio: "aspect-[3/2]",
     title: "Action Scene",
-    author: "CinematicVFX",
   },
   // Dragon video
   {
@@ -124,7 +111,6 @@ const galleryItems: GalleryItem[] = [
     alt: "AI视频 - 龙飞行",
     aspectRatio: "aspect-[16/9]",
     title: "Dragon Flight",
-    author: "AnifyUser",
     isVideo: true,
     videoUrl: DRAGON_VIDEO,
   },
@@ -199,7 +185,6 @@ export function Gallery() {
                     {/* Hover info bar */}
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
                       <p className="text-white text-base font-medium truncate">{item.title}</p>
-                      <p className="text-white/60 text-base truncate">{item.author}</p>
                     </div>
                   </>
                 ) : (
@@ -256,7 +241,7 @@ export function Gallery() {
                 />
               )}
               <p className="mt-3 text-center text-white/70 text-base">
-                {selectedItem.title} • {selectedItem.author}
+                {selectedItem.title}
               </p>
             </motion.div>
           </motion.div>
