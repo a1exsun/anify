@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { nativeProgressItem } from "../src/server/progressItems.js";
 import { progressForSdkEvent } from "../src/shared/runProgress.js";
-import { authedGet, createCoreHarness, defaultRunEvents, jsonRequest } from "./helpers/coreHarness.js";
+import { authedGet, createCoreHarness, defaultRunEvents, runBody } from "./helpers/coreHarness.js";
 
 it("projects native activity lifecycles without reasoning, commands, arguments, or results", () => {
   const item = {
@@ -35,8 +35,7 @@ it("persists progress for replay while keeping private data and progress out of 
     { type: "item.completed", item: { ...item, status: "completed", result: { content: [], structured_content: "private-save" } } },
     ...defaultRunEvents(),
   ];
-  await harness.core.fetch(jsonRequest("/v1/runs", { input: "Continue", plugins: ["anify-gm"] }));
-  await harness.drain();
+  await harness.send(runBody("Continue"));
   const events = harness.registry.getEventsAfter("run-1", 0);
   const progress = events.filter(event => event.event.type === "run.progress");
   expect(progress.map(event => event.event.data)).toEqual([

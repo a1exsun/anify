@@ -23,6 +23,30 @@ class FakeContainer {
     this.handlers.delete(path);
   }
 
+  /** Leaves the next runs open until the test closes or breaks their stream, or the run is cancelled. */
+  openRunStream() {
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    let start!: () => void;
+    const stream = {
+      started: new Promise<void>((resolve) => { start = resolve; }),
+      aborted: false,
+      emit: (...events: ThreadEvent[]) => controller.enqueue(new TextEncoder().encode(events.map((event) => `${JSON.stringify(event)}\n`).join(""))),
+      close: () => controller.close(),
+      error: (error: Error) => controller.error(error),
+    };
+    this.setHandler("/internal/run-stream", (_input, init) => new Response(new ReadableStream<Uint8Array>({
+      start(value) {
+        controller = value;
+        init?.signal?.addEventListener("abort", () => {
+          stream.aborted = true;
+          value.error(new Error("cancelled"));
+        });
+        start();
+      },
+    })));
+    return stream;
+  }
+
   async fetch(input: string, init?: RequestInit): Promise<Response> {
     this.calls.push({ input, init });
     const path = new URL(input).pathname;
@@ -206,6 +230,7 @@ export function createCoreHarness({ assertModelProvider = () => undefined, ...ov
     randomUUID: () => `run-${nextId++}`,
   });
 
+  const drain = async () => { await Promise.allSettled(pending); };
   return {
     core,
     registry,
@@ -217,14 +242,22 @@ export function createCoreHarness({ assertModelProvider = () => undefined, ...ov
     failNextEnqueues(count = 1) {
       queueFailures += count;
     },
-    async drain() {
-      await Promise.allSettled(pending);
+    drain,
+    /** Sends a message and waits for the end of its run. */
+    async send(body: unknown, uid?: string, idempotencyKey?: string) {
+      const response = await core.fetch(jsonRequest("/v1/runs", body, uid, idempotencyKey));
+      await drain();
+      return response;
     },
   };
 }
 
 function availablePlugins(): string[] {
   return ["anify-gm", "anify-lynn", "anify-thera", "anify-lyra"];
+}
+
+export function runBody(input: string, plugins: string[] = ["anify-gm"]) {
+  return { input, plugins };
 }
 
 export function jsonRequest(path: string, body: unknown, uid = "user-1", idempotencyKey = testIdempotencyKey(body)): Request {
@@ -262,10 +295,6 @@ export function defaultRunEvents(): ThreadEvent[] {
       usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 2, reasoning_output_tokens: 0 },
     } satisfies ThreadEvent,
   ];
-}
-
-export async function readStreamText(response: Response): Promise<string> {
-  return response.text();
 }
 
 function testIdempotencyKey(body: unknown): string {

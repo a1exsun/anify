@@ -1,14 +1,13 @@
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { readNdjson } from "../../src/core/shellCore.js";
-import type { StoredRunRecord } from "../../src/shared/types.js";
 import {
   authedDelete,
   authedGet,
   createCoreHarness,
   defaultRunEvents,
   jsonRequest,
-  readStreamText,
+  runBody,
 } from "../helpers/coreHarness.js";
 import { baseRun, userMessage } from "../helpers/registry.js";
 
@@ -54,27 +53,22 @@ describe("CodexShellCore resource API", () => {
 
   it("persists and publishes text deltas before a turn completes, then replays them in order", async () => {
     const harness = createCoreHarness();
-    let stream!: ReadableStreamDefaultController<Uint8Array>;
-    const encoder = new TextEncoder();
-    const emit = (event: ThreadEvent) => stream.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-    harness.container.setHandler("/internal/run-stream", () => new Response(new ReadableStream({
-      start(controller) { stream = controller; },
-    }), { headers: { "content-type": "application/x-ndjson" } }));
+    const stream = harness.container.openRunStream();
     const response = await harness.core.fetch(jsonRequest("/v1/runs", runBody("Start streaming")));
     const { runId } = await response.json() as { runId: string };
-    await vi.waitFor(() => expect(stream).toBeDefined());
-    emit(defaultRunEvents()[0]);
-    emit({ type: "item.completed", item: { type: "agent_message", id: "check-message", text: "Intermediate check", ...{ phase: "commentary" } } });
+    await stream.started;
+    stream.emit(defaultRunEvents()[0]);
+    stream.emit({ type: "item.completed", item: { type: "agent_message", id: "check-message", text: "Intermediate check", ...{ phase: "commentary" } } });
     await vi.waitFor(() => expect(harness.registry.getEventsAfter(runId, 0).some((event) => event.event.type === "message.commentary")).toBe(true));
     expect(harness.registry.getRun(runId)?.status).toBe("running");
     expect(harness.registry.getRun(runId)?.finalResponse).toBeNull();
-    emit({ type: "item.updated", item: { type: "agent_message", id: "message-1", text: "首" } });
+    stream.emit({ type: "item.updated", item: { type: "agent_message", id: "message-1", text: "首" } });
     await vi.waitFor(() => expect(harness.registry.getEventsAfter(runId, 0).some((event) => event.event.type === "message.delta")).toBe(true));
     expect(harness.registry.getRun(runId)?.status).toBe("running");
     expect(harness.snapshots.keys()).toEqual([]);
-    emit({ type: "item.updated", item: { type: "agent_message", id: "message-1", text: "首字" } });
-    emit({ type: "item.completed", item: { type: "agent_message", id: "message-1", text: "首字" } });
-    emit(defaultRunEvents().at(-1)!);
+    stream.emit({ type: "item.updated", item: { type: "agent_message", id: "message-1", text: "首字" } });
+    stream.emit({ type: "item.completed", item: { type: "agent_message", id: "message-1", text: "首字" } });
+    stream.emit(defaultRunEvents().at(-1)!);
     stream.close();
     await harness.drain();
     const events = harness.registry.getEventsAfter(runId, 0);
@@ -83,7 +77,7 @@ describe("CodexShellCore resource API", () => {
       { version: 1, runId, messageId: "message-1", delta: "字" },
     ]);
     const replay = await harness.core.fetch(authedGet(`/v1/runs/${runId}/events`));
-    const text = await readStreamText(replay);
+    const text = await replay.text();
     expect(text).toContain('"delta":"首"');
     expect(text).toContain('"delta":"字"');
     expect(text.indexOf("message.commentary")).toBeLessThan(text.indexOf("message.delta"));
@@ -92,26 +86,21 @@ describe("CodexShellCore resource API", () => {
   });
 
   it.each([
-    ["ends", (stream: ReadableStreamDefaultController<Uint8Array>) => stream.close(), undefined],
-    ["breaks", (stream: ReadableStreamDefaultController<Uint8Array>) => stream.error(new Error("Network connection lost.")), "Network connection lost."],
-  ])("calls a run interrupted when the stream of the container %s before the turn does", async (_name, cut, reason) => {
-    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    ["ends", undefined],
+    ["breaks", "Network connection lost."],
+  ])("calls a run interrupted when the stream of the container %s before the turn does", async (_name, reason) => {
+    const loggedErrors = captureErrors();
     const harness = createCoreHarness();
-    let stream!: ReadableStreamDefaultController<Uint8Array>;
-    harness.container.setHandler("/internal/run-stream", () => new Response(new ReadableStream<Uint8Array>({
-      start(controller) { stream = controller; },
-    })));
+    const stream = harness.container.openRunStream();
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await vi.waitFor(() => expect(stream).toBeDefined());
-    stream.enqueue(new TextEncoder().encode(`${JSON.stringify(defaultRunEvents()[0])}\n`));
+    await stream.started;
+    stream.emit(defaultRunEvents()[0]!);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    cut(stream);
+    if (reason) stream.error(new Error(reason));
+    else stream.close();
     await harness.drain();
-    const lines = errorLog.mock.calls.map(([line]) => JSON.parse(line as string));
-    errorLog.mockRestore();
-
     expect(harness.registry.getRun("run-1")).toMatchObject({ status: "failed", error: "RUN_INTERRUPTED" });
-    expect(lines).toEqual([{ code: "CODEX_RUN_FAILED", runId: "run-1", failureCode: "RUN_INTERRUPTED", ...(reason ? { reason } : {}) }]);
+    expect(loggedErrors()).toEqual([{ code: "CODEX_RUN_FAILED", runId: "run-1", failureCode: "RUN_INTERRUPTED", ...(reason ? { reason } : {}) }]);
   });
 
   it.each([
@@ -119,30 +108,24 @@ describe("CodexShellCore resource API", () => {
     ["/internal/sessions/restore", "SESSION_SNAPSHOT_INVALID"],
   ])("logs the status when the container refuses %s, without its answer", async (path, failureCode) => {
     const harness = createCoreHarness();
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("baseline", ["anify-lynn"])));
-    await harness.drain();
+    await harness.send(runBody("baseline", ["anify-lynn"]));
     harness.container.setHandler(path, () => Response.json({ error: "private" }, { status: 503 }));
-    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello", ["anify-lynn"])));
-    await harness.drain();
-    const lines = errorLog.mock.calls.map(([line]) => JSON.parse(line as string));
-    errorLog.mockRestore();
-
+    const loggedErrors = captureErrors();
+    await harness.send(runBody("hello", ["anify-lynn"]));
     expect(harness.registry.getRun("run-2")).toMatchObject({ status: "failed", error: failureCode });
-    expect(lines).toEqual([{ code: "CODEX_RUN_FAILED", runId: "run-2", failureCode, status: 503 }]);
+    expect(loggedErrors()).toEqual([{ code: "CODEX_RUN_FAILED", runId: "run-2", failureCode, status: 503 }]);
   });
 
   it("ends active executions when the container stops while retaining the last successful snapshot", async () => {
     const harness = createCoreHarness();
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("baseline", ["anify-lynn"])));
-    await harness.drain();
+    await harness.send(runBody("baseline", ["anify-lynn"]));
     const baseline = structuredClone(harness.registry.getRun("run-1")!.thread);
     const savedObjects = harness.snapshots.keys();
-    hangRunStream(harness);
+    harness.container.openRunStream();
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("interrupt", ["anify-lynn"])));
-    await waitForRunStatus(harness, "run-2", "running");
+    await vi.waitFor(() => expect(harness.registry.getRun("run-2")?.status).toBe("running"));
     const response = await harness.core.fetch(authedGet("/v1/runs/run-2/events"));
-    const streamText = readStreamText(response);
+    const streamText = response.text();
     await harness.core.interruptActiveRuns();
     await harness.core.interruptActiveRuns();
     await harness.drain();
@@ -150,12 +133,8 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.getRun("run-1")?.thread).toEqual(baseline);
     expect(harness.snapshots.keys()).toEqual(savedObjects);
     expect((await streamText).match(/event: run.failed/g)).toHaveLength(1);
-    harness.container.setHandler("/internal/run-stream", () => new Response(
-      defaultRunEvents().map(event => JSON.stringify(event)).join("\n") + "\n",
-    ));
-    const retry = await harness.core.fetch(jsonRequest("/v1/runs", runBody("retry", ["anify-lynn"])));
-    expect(retry.status).toBe(202);
-    await harness.drain();
+    harness.container.resetHandler("/internal/run-stream");
+    await harness.send(runBody("retry", ["anify-lynn"]));
     expect(harness.registry.getRun("run-3")?.status).toBe("completed");
     expect(harness.registry.getRun("run-3")?.codexThreadId).toBe(baseline.codexThreadId);
     expect(harness.container.countCalls("/internal/sessions/restore")).toBe(2);
@@ -168,8 +147,7 @@ describe("CodexShellCore resource API", () => {
       await harness.core.interruptActiveRuns();
       return put(...args);
     };
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await harness.drain();
+    await harness.send(runBody("hello"));
     expect(harness.registry.getRun("run-1")).toMatchObject({ status: "completed", error: null });
   });
 
@@ -228,7 +206,7 @@ describe("CodexShellCore resource API", () => {
 
   it("[WORKER-AUTH-001] keeps the runs of one player out of reach of another", async () => {
     const harness = createCoreHarness();
-    hangRunStream(harness);
+    harness.container.openRunStream();
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
     for (const request of [
       authedGet("/v1/runs/run-1", "user-2"),
@@ -249,10 +227,8 @@ describe("CodexShellCore resource API", () => {
     }));
     expect(unauthenticated.status).toBe(401);
 
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("user one"), "user-1", "user-one"));
-    await harness.drain();
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("user two"), "user-2", "user-two"));
-    await harness.drain();
+    await harness.send(runBody("user one"), "user-1", "user-one");
+    await harness.send(runBody("user two"), "user-2", "user-two");
     expect(harness.snapshots.keys()).toHaveLength(2);
 
     const response = await harness.core.fetch(authedDelete("/v1/user-data", "user-1"));
@@ -289,14 +265,14 @@ describe("CodexShellCore resource API", () => {
       })),
     );
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await waitForRunStatus(harness, "run-1", "running");
+    await vi.waitFor(() => expect(harness.registry.getRun("run-1")?.status).toBe("running"));
 
     let purgeSettled = false;
     const purge = harness.core.fetch(authedDelete("/v1/user-data"));
     void purge.then(() => {
       purgeSettled = true;
     });
-    await waitForCondition(() => runAbortObserved, "run abort");
+    await vi.waitFor(() => expect(runAbortObserved).toBe(true));
 
     expect(harness.registry.getRun("run-1")?.status).toBe("cancelled");
     expect(purgeSettled).toBe(false);
@@ -336,8 +312,7 @@ describe("CodexShellCore resource API", () => {
       ok: true,
       availablePlugins: ["anify-gm", "anify-lynn", "anify-thera", "anify-lyra"],
     });
-    const response = await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await harness.drain();
+    const response = await harness.send(runBody("hello"));
 
     expect(response.status).toBe(202);
     const createdBody = await response.json() as Record<string, unknown>;
@@ -387,8 +362,7 @@ describe("CodexShellCore resource API", () => {
     const harness = createCoreHarness();
     const first = await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello"), "user-1", "stable-key"));
     const replay = await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello"), "user-1", "stable-key"));
-    const conflict = await harness.core.fetch(jsonRequest("/v1/runs", runBody("different"), "user-1", "stable-key"));
-    await harness.drain();
+    const conflict = await harness.send(runBody("different"), "user-1", "stable-key");
 
     expect(first.status).toBe(202);
     expect(replay.status).toBe(202);
@@ -403,7 +377,7 @@ describe("CodexShellCore resource API", () => {
 
   it("[CORE-RUN-003] returns the active fixed-thread run so another client can subscribe", async () => {
     const harness = createCoreHarness();
-    hangRunStream(harness);
+    harness.container.openRunStream();
 
     const first = await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello", ["anify-lynn"]), "user-1", "one"));
     const second = await harness.core.fetch(jsonRequest("/v1/runs", runBody("again", ["anify-lynn"]), "user-1", "two"));
@@ -429,7 +403,7 @@ describe("CodexShellCore resource API", () => {
 
   it("reuses an active new-GM opening before allocating another thread, scoped by plugin context", async () => {
     const harness = createCoreHarness({ maxConcurrency: 3 });
-    hangRunStream(harness);
+    harness.container.openRunStream();
 
     const lynn = { ...runBody("start", ["anify-gm", "anify-lynn"]), thread: { mode: "new" } };
     const remount = { ...runBody("start again", ["anify-lynn", "anify-gm"]), thread: { mode: "new" } };
@@ -452,10 +426,7 @@ describe("CodexShellCore resource API", () => {
 
   it("[CORE-MODE-001] [CORE-RUN-005] keeps character contexts fixed and supports new/resumed GM threads", async () => {
     const character = createCoreHarness();
-    const characterRun = await character.core.fetch(
-      jsonRequest("/v1/runs", runBody("hello", ["anify-lyra", "anify-lynn"])),
-    );
-    await character.drain();
+    const characterRun = await character.send(runBody("hello", ["anify-lyra", "anify-lynn"]));
     expect(characterRun.status).toBe(202);
     expect(character.container.runPayloads()[0]).toMatchObject({
       thread: { id: "character:anify-lynn+anify-lyra", kind: "character" },
@@ -469,26 +440,17 @@ describe("CodexShellCore resource API", () => {
     expect(invalid.status).toBe(400);
 
     const gm = createCoreHarness();
-    const created = await gm.core.fetch(
-      jsonRequest("/v1/runs", { ...runBody("start"), thread: { mode: "new" } }),
-    );
-    await gm.drain();
+    const created = await gm.send({ ...runBody("start"), thread: { mode: "new" } });
     const createdBody = await created.json() as { thread: { id: string } };
     expect(createdBody.thread.id).toBe("gm:run-1");
-    const resumed = await gm.core.fetch(
-      jsonRequest("/v1/runs", { ...runBody("continue"), thread: { id: createdBody.thread.id } }),
-    );
-    await gm.drain();
+    const resumed = await gm.send({ ...runBody("continue"), thread: { id: createdBody.thread.id } });
     expect(resumed.status).toBe(202);
     expect(gm.container.runPayloads()[1]).toMatchObject({
       codexThreadId: "019d0000-0000-7000-8000-000000000001",
     });
 
     const restored = createCoreHarness();
-    const restoredRun = await restored.core.fetch(
-      jsonRequest("/v1/runs", { ...runBody("restore"), thread: { id: "gm:engine-save-thread" } }),
-    );
-    await restored.drain();
+    const restoredRun = await restored.send({ ...runBody("restore"), thread: { id: "gm:engine-save-thread" } });
     expect(restoredRun.status).toBe(202);
     await expect(restoredRun.json()).resolves.toMatchObject({
       thread: { id: "gm:engine-save-thread" },
@@ -501,7 +463,7 @@ describe("CodexShellCore resource API", () => {
 
   it("[CORE-RUN-006] cancels, fails, and times out with public terminal events", async () => {
     const cancelled = createCoreHarness();
-    hangRunStream(cancelled);
+    cancelled.container.openRunStream();
     await cancelled.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
     const cancelResponse = await cancelled.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}));
     await cancelled.drain();
@@ -510,15 +472,13 @@ describe("CodexShellCore resource API", () => {
 
     const failed = createCoreHarness();
     failed.container.runResponseStatus = 503;
-    await failed.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await failed.drain();
+    await failed.send(runBody("hello"));
     expect(failed.registry.getRun("run-1")).toMatchObject({ status: "failed" });
     expect(failed.registry.getEventsAfter("run-1", 0).at(-1)?.event.type).toBe("run.failed");
 
     const timedOut = createCoreHarness({ queueExecutionTimeoutMs: 5 });
-    hangRunStream(timedOut);
-    await timedOut.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await timedOut.drain();
+    timedOut.container.openRunStream();
+    await timedOut.send(runBody("hello"));
     expect(timedOut.registry.getRun("run-1")).toMatchObject({
       status: "failed",
       error: "RUN_TIMEOUT",
@@ -529,8 +489,7 @@ describe("CodexShellCore resource API", () => {
       type: "turn.failed",
       error: { message: "RUN_TIMEOUT" },
     } as ThreadEvent];
-    await runnerTimedOut.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await runnerTimedOut.drain();
+    await runnerTimedOut.send(runBody("hello"));
     expect(runnerTimedOut.registry.getRun("run-1")).toMatchObject({
       status: "failed",
       error: "RUN_TIMEOUT",
@@ -541,8 +500,7 @@ describe("CodexShellCore resource API", () => {
       type: "turn.failed",
       error: { message: "RUN_PROVIDER_UNAVAILABLE" },
     } as ThreadEvent];
-    await providerUnavailable.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await providerUnavailable.drain();
+    await providerUnavailable.send(runBody("hello"));
     expect(providerUnavailable.registry.getRun("run-1")).toMatchObject({
       status: "failed",
       error: "RUN_PROVIDER_UNAVAILABLE",
@@ -555,18 +513,14 @@ describe("CodexShellCore resource API", () => {
     ["502 upstream unavailable: model returned an incomplete tool call: missing=id"],
     ["502 upstream unavailable: model stream was malformed: length=5"],
   ])("logs why a run failed without telling the player or the save: %s", async (reason) => {
-    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const loggedErrors = captureErrors();
     const harness = createCoreHarness();
     harness.container.runEvents = [
       { type: "turn.failed", error: { message: "RUN_PROVIDER_UNAVAILABLE", reason } },
       { type: "turn.failed", error: { message: "RUN_PROVIDER_UNAVAILABLE", reason: "Codex stopped" } },
     ] as ThreadEvent[];
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await harness.drain();
-    const lines = errorLog.mock.calls.map(([line]) => JSON.parse(line as string));
-    errorLog.mockRestore();
-
-    expect(lines).toEqual([{ code: "CODEX_RUN_FAILED", runId: "run-1", failureCode: "RUN_PROVIDER_UNAVAILABLE", reason }]);
+    await harness.send(runBody("hello"));
+    expect(loggedErrors()).toEqual([{ code: "CODEX_RUN_FAILED", runId: "run-1", failureCode: "RUN_PROVIDER_UNAVAILABLE", reason }]);
     const run = harness.registry.getRun("run-1");
     expect(run).toMatchObject({ status: "failed", error: "RUN_PROVIDER_UNAVAILABLE" });
     expect(harness.registry.getEventsAfter("run-1", 0).at(-1)?.event).toEqual({
@@ -641,8 +595,7 @@ describe("CodexShellCore resource API", () => {
 
   it("no-ops duplicate Queue deliveries and interrupts a stale running record", async () => {
     const harness = createCoreHarness();
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await harness.drain();
+    await harness.send(runBody("hello"));
     await harness.core.executeQueuedRun("run-1");
     expect(harness.container.countCalls("/internal/run-stream")).toBe(1);
 
@@ -680,9 +633,9 @@ describe("CodexShellCore resource API", () => {
     });
 
     const live = createCoreHarness();
-    hangRunStream(live);
+    live.container.openRunStream();
     await live.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await waitForRunStatus(live, "run-1", "running");
+    await vi.waitFor(() => expect(live.registry.getRun("run-1")?.status).toBe("running"));
     await live.core.failExhaustedRun("run-1");
     expect(live.registry.getRun("run-1")?.status).toBe("running");
     await live.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}));
@@ -721,35 +674,16 @@ describe("CodexShellCore resource API", () => {
     }
     vi.stubGlobal("FixedLengthStream", TestFixedLengthStream);
     const harness = createCoreHarness();
-    harness.container.setHandler("/internal/sessions/export", () => {
-      const bytes = new TextEncoder().encode("fake-gzip");
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(bytes);
-          controller.close();
-        },
+    harness.container.setHandler("/internal/sessions/export", async (input, init) => {
+      harness.container.resetHandler("/internal/sessions/export");
+      const response = await harness.container.fetch(input, init);
+      Object.defineProperty(response.body, "pipeTo", {
+        value: () => { throw new Error("Inter-TransformStream ReadableStream.pipeTo() is not implemented."); },
       });
-      Object.defineProperty(body, "pipeTo", {
-        value: () => {
-          throw new Error("Inter-TransformStream ReadableStream.pipeTo() is not implemented.");
-        },
-      });
-      return new Response(body, {
-        headers: {
-          "content-type": "application/gzip",
-          "content-length": String(bytes.byteLength),
-          "x-anify-rollout-path": "sessions/test.jsonl",
-          "x-anify-codex-thread-id": "019d0000-0000-7000-8000-000000000001",
-          "x-anify-sha256": "a".repeat(64),
-          "x-anify-byte-length": "1024",
-          "x-anify-gzip-sha256": "c97a3fcd642cd8d5762b958c9b44589a2105910624a4b9a36c071ef9a115b819",
-          "x-anify-snapshot-format": "1",
-        },
-      });
+      return response;
     });
     try {
-      await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-      await harness.drain();
+      await harness.send(runBody("hello"));
       expect(harness.registry.getRun("run-1")).toMatchObject({ status: "completed" });
       expect(harness.snapshots.keys()).toHaveLength(1);
     } finally {
@@ -759,12 +693,10 @@ describe("CodexShellCore resource API", () => {
 
   it("fails closed when the committed R2 snapshot object is missing", async () => {
     const harness = createCoreHarness();
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("first", ["anify-lynn"])));
-    await harness.drain();
+    await harness.send(runBody("first", ["anify-lynn"]));
     await harness.snapshots.delete(harness.snapshots.keys());
 
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("second", ["anify-lynn"])));
-    await harness.drain();
+    await harness.send(runBody("second", ["anify-lynn"]));
 
     expect(harness.registry.getRun("run-2")).toMatchObject({
       status: "failed",
@@ -775,14 +707,12 @@ describe("CodexShellCore resource API", () => {
 
   it("rejects tampered R2 snapshot metadata before resuming Codex", async () => {
     const harness = createCoreHarness();
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("first", ["anify-lynn"])));
-    await harness.drain();
+    await harness.send(runBody("first", ["anify-lynn"]));
     const [key] = harness.snapshots.keys();
     if (!key) throw new Error("Expected the first turn to create a snapshot.");
     harness.snapshots.tamperMetadata(key, { sha256: "b".repeat(64) });
 
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("second", ["anify-lynn"])));
-    await harness.drain();
+    await harness.send(runBody("second", ["anify-lynn"]));
 
     expect(harness.registry.getRun("run-2")).toMatchObject({
       status: "failed",
@@ -794,11 +724,10 @@ describe("CodexShellCore resource API", () => {
   it("completes a turn whose session cannot be stored and resumes the last stored session", async () => {
     const harness = createCoreHarness();
     const send = async (input: string) => {
-      await harness.core.fetch(jsonRequest("/v1/runs", runBody(input, ["anify-lynn"])));
-      await harness.drain();
+      await harness.send(runBody(input, ["anify-lynn"]));
     };
     const refuse = () => harness.container.setHandler("/internal/sessions/export", () => Response.json({ error: "private" }, { status: 422 }));
-    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const loggedErrors = captureErrors();
 
     refuse();
     await send("first");
@@ -818,9 +747,7 @@ describe("CodexShellCore resource API", () => {
       thread: { codexThreadId: stored.codexThreadId, sessionSnapshot: stored.sessionSnapshot },
     });
     expect(harness.snapshots.keys()).toEqual([stored.sessionSnapshot!.objectKey]);
-    const lines = errorLog.mock.calls.map(([line]) => JSON.parse(line as string));
-    errorLog.mockRestore();
-    expect(lines).toEqual(["run-1", "run-3"].map((runId) => ({ code: "SESSION_SNAPSHOT_NOT_STORED", runId, failureCode: "SESSION_SNAPSHOT_INVALID" })));
+    expect(loggedErrors()).toEqual(["run-1", "run-3"].map((runId) => ({ code: "SESSION_SNAPSHOT_NOT_STORED", runId, failureCode: "SESSION_SNAPSHOT_INVALID" })));
   });
 
   it("lets cancellation win after R2 PUT and before the atomic DB commit", async () => {
@@ -855,8 +782,7 @@ describe("CodexShellCore resource API", () => {
     vi.spyOn(harness.registry, "completeRun").mockImplementationOnce(() => {
       throw new Error("simulated DB crash");
     });
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await harness.drain();
+    await harness.send(runBody("hello"));
 
     expect(harness.registry.getRun("run-1")).toMatchObject({
       status: "failed",
@@ -908,10 +834,8 @@ describe("CodexShellCore resource API", () => {
 
   it("paginates chronological conversation messages by logical thread", async () => {
     const harness = createCoreHarness();
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("first", ["anify-lynn"])));
-    await harness.drain();
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("second", ["anify-lynn"])));
-    await harness.drain();
+    await harness.send(runBody("first", ["anify-lynn"]));
+    await harness.send(runBody("second", ["anify-lynn"]));
 
     const latest = await harness.core.fetch(
       authedGet("/v1/messages?threadId=character%3Aanify-lynn&limit=2"),
@@ -953,13 +877,12 @@ describe("CodexShellCore resource API", () => {
 describe("CodexShellCore public SSE", () => {
   it("[CORE-SSE-001] replays after Last-Event-ID without exposing SDK reasoning, tools, or raw events", async () => {
     const harness = createCoreHarness();
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await harness.drain();
+    await harness.send(runBody("hello"));
 
     const response = await harness.core.fetch(
       authedGet("/v1/runs/run-1/events", "user-1", { "last-event-id": "1" }),
     );
-    const text = await readStreamText(response);
+    const text = await response.text();
 
     expect(response.status).toBe(200);
     expect(text).not.toContain("id: 1\n");
@@ -974,29 +897,19 @@ describe("CodexShellCore public SSE", () => {
 
   it("[CORE-SSE-002] exposes only the final assistant message after the Codex turn completes", async () => {
     const harness = createCoreHarness();
-    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
-    harness.container.setHandler(
-      "/internal/run-stream",
-      () => new Response(new ReadableStream<Uint8Array>({ start(value) { controller = value; } })),
-    );
+    const stream = harness.container.openRunStream();
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
     const response = await harness.core.fetch(authedGet("/v1/runs/run-1/events"));
 
-    const events: ThreadEvent[] = [
+    stream.emit(
       { type: "thread.started", thread_id: "thread-live" },
       agentEvent("item.completed", "Reading the workflow next.", "message-progress"),
       agentEvent("item.updated", "Visible"),
       agentEvent("item.completed", "Visible answer."),
-      {
-        type: "turn.completed",
-        usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1, reasoning_output_tokens: 0 },
-      },
-    ];
-    for (const event of events) {
-      controller?.enqueue(new TextEncoder().encode(`${JSON.stringify(event)}\n`));
-    }
-    controller?.close();
-    const text = await readStreamText(response);
+      completedTurn(),
+    );
+    stream.close();
+    const text = await response.text();
     await harness.drain();
 
     expect(text).toContain("event: message.completed");
@@ -1014,9 +927,9 @@ describe("CodexShellCore public SSE", () => {
 
   it("limits one active run to eight SSE subscribers", async () => {
     const harness = createCoreHarness();
-    hangRunStream(harness);
+    harness.container.openRunStream();
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await waitForRunStatus(harness, "run-1", "running");
+    await vi.waitFor(() => expect(harness.registry.getRun("run-1")?.status).toBe("running"));
     const controllers = Array.from({ length: 9 }, () => new AbortController());
     const responses: Response[] = [];
     for (let index = 0; index < 8; index += 1) {
@@ -1040,26 +953,18 @@ describe("CodexShellCore public SSE", () => {
 
   it("drops a slow subscriber above 256 KiB pending output while GET still recovers terminal state", async () => {
     const harness = createCoreHarness();
-    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
-    harness.container.setHandler(
-      "/internal/run-stream",
-      () => new Response(new ReadableStream<Uint8Array>({ start(value) { controller = value; } })),
-    );
+    const stream = harness.container.openRunStream();
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
     const slow = await harness.core.fetch(authedGet("/v1/runs/run-1/events"));
     const chunk = "x".repeat(2048);
     let text = "";
-    controller?.enqueue(new TextEncoder().encode(`${JSON.stringify({
-      type: "thread.started",
-      thread_id: "thread-slow",
-    })}\n`));
+    stream.emit({ type: "thread.started", thread_id: "thread-slow" });
     for (let index = 0; index < 128; index += 1) {
       text += chunk;
-      controller?.enqueue(new TextEncoder().encode(`${JSON.stringify(agentEvent("item.updated", text))}\n`));
+      stream.emit(agentEvent("item.updated", text));
     }
-    controller?.enqueue(new TextEncoder().encode(`${JSON.stringify(agentEvent("item.completed", text))}\n`));
-    controller?.enqueue(new TextEncoder().encode(`${JSON.stringify(completedTurn())}\n`));
-    controller?.close();
+    stream.emit(agentEvent("item.completed", text), completedTurn());
+    stream.close();
     await harness.drain();
 
     await slow.text().catch(() => "slow subscriber closed");
@@ -1082,8 +987,7 @@ describe("CodexShellCore public SSE", () => {
       completedTurn(),
     ];
 
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await harness.drain();
+    await harness.send(runBody("hello"));
 
     expect(harness.registry.getRun("run-1")).toMatchObject({ status: "completed", finalResponse: text });
     const events = harness.registry.getEventsAfter("run-1", 0);
@@ -1102,8 +1006,7 @@ describe("CodexShellCore public SSE", () => {
       completedTurn(),
     ];
 
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await harness.drain();
+    await harness.send(runBody("hello"));
 
     expect(harness.registry.getRun("run-1")).toMatchObject({
       status: "failed",
@@ -1144,18 +1047,7 @@ describe("CodexShellCore public SSE", () => {
 
   it("sends heartbeats and does not cancel a run when a browser subscriber disconnects", async () => {
     const harness = createCoreHarness({ heartbeatIntervalMs: 5 });
-    let runAborted = false;
-    harness.container.setHandler(
-      "/internal/run-stream",
-      (_input, init) => new Response(new ReadableStream<Uint8Array>({
-        start(controller) {
-          init?.signal?.addEventListener("abort", () => {
-            runAborted = true;
-            controller.error(new Error("cancelled"));
-          });
-        },
-      })),
-    );
+    const stream = harness.container.openRunStream();
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
     const browser = new AbortController();
     const response = await harness.core.fetch(new Request("http://shell.test/v1/runs/run-1/events", {
@@ -1174,28 +1066,23 @@ describe("CodexShellCore public SSE", () => {
 
     browser.abort();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(runAborted).toBe(false);
+    expect(stream.aborted).toBe(false);
     expect(harness.registry.getRun("run-1")?.status).toBe("running");
 
     await harness.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}));
     await harness.drain();
-    expect(runAborted).toBe(true);
+    expect(stream.aborted).toBe(true);
   });
 });
 
-function runBody(input: string, plugins: string[] = ["anify-gm"]) {
-  return { input, plugins };
-}
-
-function hangRunStream(harness: ReturnType<typeof createCoreHarness>): void {
-  harness.container.setHandler(
-    "/internal/run-stream",
-    (_input, init) => new Response(new ReadableStream<Uint8Array>({
-      start(controller) {
-        init?.signal?.addEventListener("abort", () => controller.error(new Error("cancelled")));
-      },
-    })),
-  );
+/** Silences console.error and returns the lines written since then. */
+function captureErrors() {
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  return () => {
+    const lines = log.mock.calls.map(([line]) => JSON.parse(line as string));
+    log.mockRestore();
+    return lines;
+  };
 }
 
 function agentEvent(
@@ -1214,24 +1101,4 @@ function completedTurn(): ThreadEvent {
     type: "turn.completed",
     usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1, reasoning_output_tokens: 0 },
   };
-}
-
-async function waitForRunStatus(
-  harness: ReturnType<typeof createCoreHarness>,
-  runId: string,
-  status: StoredRunRecord["status"],
-): Promise<void> {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    if (harness.registry.getRun(runId)?.status === status) return;
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
-  throw new Error(`Run ${runId} did not reach ${status}.`);
-}
-
-async function waitForCondition(condition: () => boolean, description: string): Promise<void> {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    if (condition()) return;
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
-  throw new Error(`Timed out waiting for ${description}.`);
 }
