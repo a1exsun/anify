@@ -43,6 +43,11 @@ export function clearAdventureEntryError(): void {
   useMutationStatus.setState({ error: null });
 }
 
+/** True from the choice of a world until its save has arrived or the entry has failed. */
+export function useEntering(): boolean {
+  return useMutationStatus(({ busy, signature }) => busy && !!signature?.includes(':enter:'));
+}
+
 export interface AdventureEntryState {
   worlds: WorldSummary[];
   companions: AdventureCompanion[];

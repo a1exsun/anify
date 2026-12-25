@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { paintingActions } from '@/adventure-entry/painting';
 import { getPaintingState, getRemoteSaveRecord } from '@/lib/remote-save-v2';
 import { AdventureEntry } from '@/adventure-entry';
+import { useEntering } from '@/adventure-entry/useAdventureEntry';
 import { GameDock } from '@/components/GameDock';
 import { useAuth } from '@/contexts/AuthContext';
 import { apartmentIssue } from '@/explore-ue/config';
@@ -28,10 +29,14 @@ function ExplorePage() {
   const active = useLocation({ select: ({ pathname }) => pathname === '/explore' });
   const [attempt, retry] = useState(0);
   const [forward, setForward] = useState(false);
+  const entering = useEntering();
+  const [mountedByEntry] = useState(entering);
   if (!active || !user) return null;
   const issue = apartmentIssue(apartmentUrl, window.location.origin, window.crossOriginIsolated, Boolean(navigator.gpu));
   if (issue || !apartmentUrl) return <Failure code={issue ?? 'unconfigured'} />;
   if (!save) return isLoading ? <SceneStatus stage="save" /> : <Failure stage="save" code="save" retry={() => void mutate().catch(() => {})} />;
+  // The new save remounts this page just before it moves on to /adventure. Only a failed entry needs the scene again.
+  if (mountedByEntry && entering) return <SceneStatus stage="save" />;
   return <Apartment key={`${user.uid}:${attempt}`} uid={user.uid} url={apartmentUrl} forward={forward} retryForward={() => { setForward(true); retry(attempt + 1); }} games={paintingActions(save, getPaintingState()).canSwitch} retry={() => retry(attempt + 1)} />;
 }
 

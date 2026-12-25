@@ -92,13 +92,17 @@ test('pauses the scene behind a game panel', async ({ page, backend }) => {
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
 });
 
-async function enterSky(page: Page) {
+async function enter(page: Page) {
   await page.getByTestId(WORLDS).click();
   await page.getByRole('textbox').nth(0).fill('Mira');
   await page.getByRole('textbox').nth(1).fill('Calm.');
   await page.getByTestId('adventure-entry-create-submit').click();
   await page.getByTestId('adventure-entry-world-sky').click();
   await page.getByTestId('adventure-entry-enter').click();
+}
+
+async function enterSky(page: Page) {
+  await enter(page);
   await expect(page).toHaveURL(/\/adventure/);
 }
 
@@ -121,14 +125,28 @@ test('unloads on entry and lets the painting resume the active save', async ({ p
   expect(await scene.control()).toEqual({ alive: 1, opened: opened + 2 });
 });
 
-// The new save remounts the page before it moves on to /adventure, so the whole scene starts loading once more for nothing.
-test.fixme('entering a world does not load the scene a second time', async ({ page, backend, scene }) => {
+test('entering a world does not load the scene a second time', async ({ page, backend, scene }) => {
   void backend;
   await explore(page);
   const { opened } = await scene.control();
   await enterSky(page);
   await expect.poll(async () => (await scene.control()).alive).toBe(0);
   expect((await scene.control()).opened).toBe(opened);
+});
+
+test('an entry that fails after its save arrived brings the scene back', async ({ page, backend, scene }) => {
+  void backend;
+  await explore(page);
+  const { opened } = await scene.control();
+  // The list still names no active adventure, so the save that arrives with it does not fit.
+  await page.route('**/api/v1/player/adventure/enter', async (route) => {
+    await page.route('**/api/v1/player/companions', (list) => list.fulfill({ json: { active: null, companions: [] } }));
+    await route.fallback();
+  });
+  await enter(page);
+  await expect.poll(async () => (await scene.control()).opened).toBe(opened + 1);
+  await expect(ue(page)).toHaveAttribute('data-state', 'playable');
+  await expect(page).toHaveURL(/\/explore$/);
 });
 
 test('a legacy save with no matching scene still opens the apartment', async ({ page, backend }) => {
