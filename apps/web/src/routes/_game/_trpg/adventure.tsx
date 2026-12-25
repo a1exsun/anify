@@ -75,7 +75,7 @@ interface AdventureSearch {
   world?: string;
 }
 
-const FALLBACK_ENEMY_PORTRAIT = "/assets/characters/Cas-Oravita.png";
+const FALLBACK_ENEMY_PORTRAIT = "/assets/characters/Cas-Oravita.webp";
 const GM_TAB_ID = "gm";
 const ALL_CHAT_TAB_ID = "all";
 type PartyChatTabId = string;

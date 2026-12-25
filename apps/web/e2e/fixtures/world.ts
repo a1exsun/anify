@@ -161,7 +161,7 @@ export const e2eWorld = {
     {
       id: 'training-wolf',
       name: 'Training Wolf',
-      portrait: '/assets/characters/Cas-Oravita.png',
+      portrait: '/assets/characters/Cas-Oravita.webp',
       description: 'A predictable opponent for E2E battle flows.',
       level: 1,
       health: 24,

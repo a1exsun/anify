@@ -39,7 +39,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     // One ally stands right in front of the enemy, two stand beside it.
     for (const party of [[], ['lynn'], ['lynn', 'lyra']]) {
       test(`an enemy behind ${party.length} allies can be hit anywhere in an area of 44 by 44 pixels`, async ({ page }) => {
-        await openBattle(page, '/assets/characters/Cas-Oravita.png', party);
+        await openBattle(page, '/assets/characters/Cas-Oravita.webp', party);
         const status = page.getByTestId('battle-enemy-status');
         for (const [dx, dy] of [[-21, 1], [21, 1], [-21, 43], [21, 43]]) {
           await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
@@ -55,7 +55,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
 
 test('the allies beside the enemy keep their own area', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await openBattle(page, '/assets/characters/Cas-Oravita.png');
+  await openBattle(page, '/assets/characters/Cas-Oravita.webp');
   await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
   await page.mouse.click(90, 250);
   await expect(page.getByTestId('battle-chat-input').getByRole('textbox')).toBeEnabled();
@@ -88,7 +88,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     test.use({ viewport });
 
     for (const [name, portrait, companion] of [
-      ['Corrupted Forest Wolf', '/assets/characters/Cas-Oravita.png', true],
+      ['Corrupted Forest Wolf', '/assets/characters/Cas-Oravita.webp', true],
       ['被星海吞噬的远古腐化森林巨狼首领', '', false],
     ] as const) {
       test(`the line of ${name} keeps its name in one row and its bars in view`, async ({ page }) => {
@@ -104,7 +104,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     }
 
     test('the button that resets the camera stays in one place while the enemy speaks and skills are open', async ({ page }) => {
-      const line = await openLongBattle(page, { name: 'Corrupted Forest Wolf', portrait: '/assets/characters/Cas-Oravita.png', companion: true });
+      const line = await openLongBattle(page, { name: 'Corrupted Forest Wolf', portrait: '/assets/characters/Cas-Oravita.webp', companion: true });
       const reset = page.getByRole('button', { name: 'Reset camera position' });
       await clickEnemy(page);
       const place = (await reset.boundingBox())!;
@@ -121,7 +121,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     });
 
     test('a long answer of an ally leaves the button that resets the camera within reach', async ({ page }) => {
-      await openBattle(page, '/assets/characters/Cas-Oravita.png');
+      await openBattle(page, '/assets/characters/Cas-Oravita.webp');
       await page.route('**/api/codex/v1/messages**', (route) => route.fulfill({ json: { nextCursor: null, messages: [
         { id: 'long', runId: 'long', threadId: 'character:anify-lynn', role: 'assistant', content: 'Mind its left paw. '.repeat(40), createdAt: new Date(0).toISOString() },
       ] } }));
@@ -136,7 +136,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
 }
 
 test('the line of an enemy appears once and does not start again when the battle or the choice of the player changes', async ({ page }) => {
-  const line = await openLongBattle(page, { name: 'Corrupted Forest Wolf', portrait: '/assets/characters/Cas-Oravita.png', companion: false });
+  const line = await openLongBattle(page, { name: 'Corrupted Forest Wolf', portrait: '/assets/characters/Cas-Oravita.webp', companion: false });
   await page.getByTestId('battle-action-attack').click();
   await clickEnemy(page);
   await expect(line).toBeVisible();
@@ -152,7 +152,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
   for (const failed of [false, true]) {
     test(`the words of the player stay until the ally ${failed ? 'fails to answer, with the reason' : 'answers'} at ${viewport.width}x${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      await openBattle(page, '/assets/characters/Cas-Oravita.png');
+      await openBattle(page, '/assets/characters/Cas-Oravita.webp');
       let answer = () => {};
       const answered = new Promise<void>((resolve) => { answer = resolve; });
       const event = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ version: 1, runId: 'e2e-run', ...data })}\n\n`;
