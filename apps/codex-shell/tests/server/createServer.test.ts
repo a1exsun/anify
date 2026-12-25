@@ -51,7 +51,7 @@ describe("createServer internal API", () => {
 
   it("requires the per-shard control token uniformly", async () => {
     const app = createServer({ config: testConfig(), pluginRuntime: fakePluginRuntime(), logger: false });
-    const missing = await app.inject({ method: "GET", url: "/internal/health" });
+    const missing = await app.inject({ method: "GET", url: "/internal/ready" });
     const wrong = await app.inject({
       method: "GET",
       url: "/internal/ready",
@@ -74,9 +74,6 @@ describe("createServer internal API", () => {
     ]);
     const app = createServer({ config: testConfig(), runner, pluginRuntime: fakePluginRuntime(), logger: false });
 
-    const health = await app.inject({ method: "GET", url: "/internal/health", headers: authHeaders() });
-    expect(health.statusCode).toBe(200);
-    expect(health.json()).toEqual({ ok: true });
     const ready = await app.inject({ method: "GET", url: "/internal/ready", headers: authHeaders() });
     expect(ready.json()).toEqual({ ok: true, availablePlugins: ["anify-gm", "anify-lynn"] });
     expect(ready.body).not.toContain("codexHome");
@@ -505,7 +502,6 @@ function testConfig(): ServerConfig {
   return {
     host: "127.0.0.1",
     port: 28787,
-    firebaseProjectId: "demo-project",
     codexHome: "/tmp/codex",
     runTimeoutMs: 1_000,
     engineMcpUrl: "https://engine.test/mcp",

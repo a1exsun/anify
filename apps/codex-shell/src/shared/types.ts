@@ -239,7 +239,6 @@ export type CompletedTurnState = {
 
 export type FirebaseUser = {
   uid: string;
-  email?: string;
   firebaseIdToken?: string;
   firebaseIdTokenExpiresAt: number;
 };
@@ -261,7 +260,6 @@ export function toPublicShellThread(thread: ShellThread): PublicShellThread {
 export type AnifyAuthContext = {
   firebaseIdToken: string;
   uid: string;
-  email?: string;
 };
 
 export function toPublicRunRecord(record: StoredRunRecord): PublicRunRecord {

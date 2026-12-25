@@ -36,7 +36,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("container process during
       detached: true,
       stdio: ["ignore", "inherit", "inherit"],
       env: {
-        PATH: process.env.PATH, HOME: home, HOST: "127.0.0.1", PORT: String(port), ANIFY_CODEX_HOME: home, FIREBASE_PROJECT_ID: "demo",
+        PATH: process.env.PATH, HOME: home, HOST: "127.0.0.1", PORT: String(port), ANIFY_CODEX_HOME: home,
         ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_ENGINE_MCP_URL: new URL("/mcp", engine.url).href,
         ANIFY_PREVIEW_ROUTING: "1", ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy",
       },
@@ -50,7 +50,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("container process during
       method: body ? "POST" : "GET", headers: { "x-anify-shell-internal-token": "internal", "content-type": "application/json" },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-    await expect.poll(() => request("health").then(({ status }) => status, () => 0), { timeout: 10_000 }).toBe(200);
+    await expect.poll(() => request("ready").then(({ status }) => status, () => 0), { timeout: 10_000 }).toBe(200);
 
     const uid = engine.uids.A;
     const turn = (runId: string, input: string) => ({

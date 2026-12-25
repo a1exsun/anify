@@ -7,7 +7,6 @@ const MODEL_REASONING_EFFORTS = ["minimal", "low", "medium", "high", "xhigh"] as
 export type ServerConfig = {
   host: string;
   port: number;
-  firebaseProjectId: string;
   codexHome: string;
   runTimeoutMs: number;
   engineMcpUrl: string;
@@ -33,7 +32,6 @@ export function serverConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Serve
   const config: ServerConfig = {
     host: env.HOST?.trim() || "0.0.0.0",
     port: positiveInteger(env.PORT, 28787, "PORT"),
-    firebaseProjectId: requiredString(env.FIREBASE_PROJECT_ID, "FIREBASE_PROJECT_ID"),
     codexHome,
     runTimeoutMs: configuredRunTimeoutMs(env.ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS),
     engineMcpUrl: requiredString(env.ANIFY_ENGINE_MCP_URL, "ANIFY_ENGINE_MCP_URL"),

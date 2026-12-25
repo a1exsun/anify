@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { CodexAppServer, resolveSkillInputs, type CodexAppServerOptions } from "../../src/server/codexAppServer.js";
+import { CodexAppServer, type CodexAppServerOptions } from "../../src/server/codexAppServer.js";
 import type { ThreadEvent, ThreadOptions } from "@openai/codex-sdk";
 
 it("streams native Codex text before completion, resumes the thread, and cancels active generation", async () => {
@@ -48,7 +48,7 @@ it("streams native Codex text before completion, resumes the thread, and cancels
   const clientOptions: CodexAppServerOptions = {
     env: { PATH: process.env.PATH ?? "", HOME: home, CODEX_HOME: home },
     baseInstructions: "Anify native game system instruction test.",
-    skillSelectors: ["native-workflow"],
+    skillInputs: [{ name: "native-workflow", path: skillPath }],
     config: { model_supports_reasoning_summaries: true, developer_instructions: "Anify native developer instruction test: emit only player-visible text.", model_provider: "test", model_providers: { test: {
       name: "test", base_url: `http://127.0.0.1:${address.port}`, wire_api: "responses", requires_openai_auth: false,
     } }, features: { shell_tool: false, unified_exec: false }, web_search: "disabled" },
@@ -111,14 +111,3 @@ it("streams native Codex text before completion, resumes the thread, and cancels
     await rm(home, { recursive: true, force: true, maxRetries: 5 });
   }
 }, 50_000);
-
-
-it("resolves skill aliases only inside selected enabled plugins and rejects ambiguity", () => {
-  const image = { name: "anify-gm:anify-adventure-image", path: "/installed/gm/image/SKILL.md", enabled: true };
-  const other = { name: "anify-other:anify-adventure-image", path: "/installed/other/image/SKILL.md", enabled: true };
-  expect(resolveSkillInputs(["anify-adventure-image"], [image, other], ["anify-gm"])).toEqual([{ name: image.name, path: image.path }]);
-  expect(resolveSkillInputs([image.name], [image], ["anify-gm"])).toEqual([{ name: image.name, path: image.path }]);
-  expect(() => resolveSkillInputs([other.name], [other], ["anify-gm"])).toThrow("unavailable");
-  expect(() => resolveSkillInputs(["anify-adventure-image"], [image, other], ["anify-gm", "anify-other"])).toThrow("ambiguous");
-  expect(() => resolveSkillInputs([image.name], [{ ...image, enabled: false }], ["anify-gm"])).toThrow("unavailable");
-});

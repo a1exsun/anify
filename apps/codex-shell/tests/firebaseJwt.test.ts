@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { verifyFirebaseJwtWithKey } from "../src/worker/firebaseJwt.js";
 
 describe("verifyFirebaseJwtWithKey", () => {
-  it("returns uid and email from a valid Firebase-shaped JWT", async () => {
+  it("returns the uid from a valid Firebase-shaped JWT", async () => {
     const { privateKey, publicKey } = await generateKeyPair("RS256");
     const expiresAt = Math.floor(Date.now() / 1000) + 300;
-    const token = await new SignJWT({ email: "user@example.com" })
+    const token = await new SignJWT({})
       .setProtectedHeader({ alg: "RS256" })
       .setIssuer("https://securetoken.google.com/demo-project")
       .setAudience("demo-project")
@@ -17,7 +17,6 @@ describe("verifyFirebaseJwtWithKey", () => {
 
     await expect(verifyFirebaseJwtWithKey(token, publicKey, "demo-project")).resolves.toEqual({
       uid: "user-123",
-      email: "user@example.com",
       firebaseIdToken: token,
       firebaseIdTokenExpiresAt: expiresAt,
     });

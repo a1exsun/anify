@@ -387,7 +387,6 @@ function testConfig(): ServerConfig {
   return {
     host: "127.0.0.1",
     port: 28787,
-    firebaseProjectId: "demo-project",
     codexHome: "/tmp/codex",
     runTimeoutMs: 1000,
     engineMcpUrl: "https://engine.test/mcp",

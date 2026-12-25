@@ -21,7 +21,6 @@ type NativeMessage = {
   error?: { message: string };
   params?: {
     threadId?: string;
-    turnId?: string;
     item?: AgentItem;
     itemId?: string;
     delta?: string;
@@ -43,22 +42,8 @@ type NativeSkill = { name: string; path: string; enabled: boolean };
 type CodexSkillInput = Pick<NativeSkill, "name" | "path">;
 export type CodexAppServerOptions = Pick<CodexOptions, "env" | "config"> & {
   baseInstructions?: string;
-  skillSelectors?: string[];
-  skillInputs?: CodexSkillInput[];
-  selectedPlugins?: string[];
+  skillInputs: CodexSkillInput[];
 };
-
-/** @internal Exported for focused skill selection boundary tests. */
-export function resolveSkillInputs(selectors: string[], catalog: NativeSkill[], selectedPlugins?: string[]): CodexSkillInput[] {
-  return selectors.map((selector) => {
-    const matches = catalog.filter((skill) => skill.enabled
-      && (skill.name === selector || (!selector.includes(":") && skill.name.endsWith(`:${selector}`)))
-      && (!selectedPlugins || selectedPlugins.some((plugin) => skill.name.startsWith(`${plugin}:`))));
-    if (matches.length !== 1) throw new Error(`Skill '${selector}' is unavailable or ambiguous in the selected plugins.`);
-    const skill = matches[0]!;
-    return { name: skill.name, path: skill.path };
-  });
-}
 
 // Use the installed Codex runtime's native app-server stream. The exec JSONL
 // interface used by the TypeScript SDK omits agentMessage deltas.
@@ -86,7 +71,7 @@ export class CodexAppServer implements CodexClientPort {
     turnOptions: TurnOptions,
   ): AsyncGenerator<ThreadEvent> {
     const signal = turnOptions.signal;
-    const explicitSkills = this.options.skillInputs ? await Promise.all(this.options.skillInputs.map(async skill => ({ ...skill, path: await realpath(skill.path) }))) : undefined;
+    const skillInputs = await Promise.all(this.options.skillInputs.map(async skill => ({ ...skill, path: await realpath(skill.path) })));
     signal?.throwIfAborted();
     // Ignores SIGTERM, because a stopping container may signal every process and Codex would drop the turn.
     // Its own process group keeps other signals for the group of the server away.
@@ -156,18 +141,14 @@ export class CodexAppServer implements CodexClientPort {
           threadId = message.result?.thread?.id ?? null;
           if (!threadId) throw new Error("Codex app-server did not return a thread id.");
           yield { type: "thread.started", thread_id: threadId };
-          if (explicitSkills || this.options.skillSelectors?.length) {
-            send({ id: 4, method: "skills/list", params: { ...(options.workingDirectory ? { cwds: [options.workingDirectory] } : {}), forceReload: true } });
-          } else {
-            startTurn([]);
-          }
+          send({ id: 4, method: "skills/list", params: { ...(options.workingDirectory ? { cwds: [options.workingDirectory] } : {}), forceReload: true } });
         } else if (message.id === 4) {
           const catalog = message.result?.data?.flatMap(entry => entry.skills) ?? [];
-          startTurn(explicitSkills ? explicitSkills.map(skill => {
+          startTurn(skillInputs.map(skill => {
             const found = catalog.find(item => item.enabled && item.path === skill.path);
             if (!found) throw new Error(`Published skill was not discovered: ${skill.name}`);
             return { name: found.name, path: found.path };
-          }) : resolveSkillInputs(this.options.skillSelectors ?? [], catalog, this.options.selectedPlugins));
+          }));
         } else if (message.id === 3 && terminal) {
           if (terminal.status === "completed") yield { type: "turn.completed", usage };
           else yield { type: "turn.failed", error: { message: terminal.error?.message ?? `Codex turn ${terminal.status}.` } };

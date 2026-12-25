@@ -37,7 +37,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     home = await mkdtemp(join(tmpdir(), "anify-debug-mode-"));
     vi.stubEnv("HOME", home);
     const config = serverConfigFromEnv({
-      FIREBASE_PROJECT_ID: "demo", ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
+      ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
       ANIFY_ENGINE_MCP_URL: new URL("/mcp", engine.url).href, ANIFY_PREVIEW_ROUTING: "1", ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy",
       ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "MODEL_GATEWAY_URL_VALUE", ANIFY_CODEX_SHELL_MODEL: "MODEL_NAME_VALUE",
     });

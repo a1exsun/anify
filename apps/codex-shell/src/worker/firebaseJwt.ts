@@ -49,15 +49,10 @@ function firebaseUserFromPayload(payload: JWTPayload): FirebaseUser {
   if (!Number.isSafeInteger(payload.exp) || (payload.exp ?? 0) <= 0) {
     throw new AuthError("Firebase token is missing exp.", 401);
   }
-  const email = typeof payload.email === "string" ? payload.email : undefined;
-  const user: FirebaseUser = {
+  return {
     uid,
     firebaseIdTokenExpiresAt: payload.exp as number,
   };
-  if (email) {
-    user.email = email;
-  }
-  return user;
 }
 
 class AuthError extends Error {

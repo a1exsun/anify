@@ -317,14 +317,14 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
   if (!address || typeof address === "string") throw new Error("Missing MCP port.");
 
   const config = serverConfigFromEnv({
-    FIREBASE_PROJECT_ID: "demo", ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
+    ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
     ANIFY_ENGINE_MCP_URL: `http://127.0.0.1:${address.port}/mcp`, ANIFY_CODEX_SHELL_REASONING: "high",
     ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example", ANIFY_PREVIEW_ROUTING: "1", ...SETTINGS,
   });
   Object.assign(config, adapter.provider);
   const env = codexEnvFromConfig(config, { PATH: process.env.PATH, HOME: home, CODEX_API_KEY: "old-provider-key" }, { uid: "u", firebaseIdToken: "synthetic" }, "run-1");
   expect(env.CODEX_API_KEY).toBe(adapter.provider.modelProviderApiKey);
-  const client = new CodexAppServer({ env, config: codexConfigForRun(config) });
+  const client = new CodexAppServer({ env, config: codexConfigForRun(config), skillInputs: [] });
   const options: ThreadOptions = { model: config.model!, modelReasoningEffort: "high", approvalPolicy: "never", sandboxMode: "danger-full-access", webSearchMode: "disabled", workingDirectory: home };
   const run = async (threadId: string | null, input: string, signal = AbortSignal.timeout(20_000), onEvent?: (event: ThreadEvent) => void) => {
     const seen: ThreadEvent[] = [];
@@ -444,7 +444,7 @@ it("starts and resumes every Preview character and GM on Oiy and rejects foreign
   const home = await mkdtemp(join(tmpdir(), "anify-oiy-only-"));
   vi.stubEnv("HOME", home);
   const config = serverConfigFromEnv({
-    FIREBASE_PROJECT_ID: "demo", ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
+    ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
     ANIFY_ENGINE_MCP_URL: "http://127.0.0.1:1/mcp", ANIFY_PREVIEW_ROUTING: "1", ...SETTINGS,
   });
   const runner = new CodexRunner({

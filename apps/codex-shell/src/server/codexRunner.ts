@@ -200,7 +200,6 @@ export class CodexRunner {
           ...request.pluginContext.skills,
           ...(request.pluginContext.plugins.includes("anify-gm") ? request.pluginContext.plugins.filter(id => id !== "anify-gm").map(id => `${id}:${id}-persona`) : []),
         ], request.pluginContext.plugins),
-      selectedPlugins: request.pluginContext.plugins,
     };
     return new CodexAppServer(options);
   }

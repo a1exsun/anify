@@ -25,7 +25,7 @@ import {
 import { TurnDrain } from "./turnDrain.js";
 
 type PluginRuntimePort = {
-  inspectPluginState(config: ServerConfig): PluginRuntimeState;
+  inspectPluginState(): PluginRuntimeState;
   resolvePluginContext(plugins: unknown): PluginContext;
 };
 
@@ -78,10 +78,9 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
     return true;
   };
 
-  app.get("/internal/health", async () => ({ ok: true }));
   app.get("/internal/ready", async () => ({
     ok: true,
-    ...pluginRuntime.inspectPluginState(options.config),
+    ...pluginRuntime.inspectPluginState(),
   }));
 
   app.post<{ Body: { plugins?: unknown } }>("/internal/plugin-context", async (request, reply) => {

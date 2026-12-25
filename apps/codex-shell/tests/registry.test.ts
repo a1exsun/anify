@@ -107,23 +107,21 @@ describe.each(registryFactories)("%s", (_name, createRegistry) => {
 
   it("creates idempotent messages with stable cursor pagination", () => {
     const registry = createRegistry();
-    const first = directMessage("message-1", "first", "2026-01-01T00:00:01.000Z");
-    const second = directMessage("message-2", "second", "2026-01-01T00:00:02.000Z");
+    const first = { ...runAt("run-1", "gm:default", "2026-01-01T00:00:01.000Z"), input: "first" };
+    const second = { ...runAt("run-2", "gm:default", "2026-01-01T00:00:02.000Z"), input: "second" };
+    const repeated = runAt("run-3", "gm:default", "2026-01-01T00:00:03.000Z");
 
-    expect(registry.createMessage(first).sequence).toBe(1);
-    expect(registry.createMessage(second).sequence).toBe(2);
-    expect(registry.createMessage({ ...first, content: "must-not-replace" })).toMatchObject({
-      sequence: 1,
-      content: "first",
-    });
+    registry.createQueuedRun(first, userMessage(first));
+    registry.createQueuedRun(second, userMessage(second));
+    registry.createQueuedRun(repeated, { ...userMessage(first), content: "must-not-replace" });
 
     const latest = registry.listMessages("u1", "gm:default", 1);
     expect(latest).toMatchObject({
-      messages: [{ id: "message-2", content: "second" }],
+      messages: [{ id: "user:run-2", content: "second" }],
       nextCursor: "2",
     });
     expect(registry.listMessages("u1", "gm:default", 1, Number(latest.nextCursor)).messages)
-      .toMatchObject([{ id: "message-1", content: "first" }]);
+      .toMatchObject([{ id: "user:run-1", content: "first" }]);
   });
 
   it("claims at most once in one isolate and fails closed for a stale running run", () => {
@@ -459,18 +457,6 @@ function runAt(runId: string, threadId: string, timestamp: string): StoredRunRec
       updatedAt: timestamp,
     },
   });
-}
-
-function directMessage(id: string, content: string, createdAt: string) {
-  return {
-    id,
-    uid: "u1",
-    runId: "run-1",
-    threadId: "gm:default",
-    role: "assistant" as const,
-    content,
-    createdAt,
-  };
 }
 
 function userMessage(run: StoredRunRecord) {

@@ -299,7 +299,7 @@ export class MemoryRuntimeRegistry implements RuntimeRegistry {
     return (this.events.get(runId) ?? []).filter((event) => event.seq > seq);
   }
 
-  createMessage(message: Omit<StoredMessage, "sequence">): StoredMessage {
+  private createMessage(message: Omit<StoredMessage, "sequence">): StoredMessage {
     const existing = this.messages.find((candidate) => candidate.id === message.id);
     if (existing) {
       return existing;

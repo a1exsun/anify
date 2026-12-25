@@ -58,9 +58,6 @@ function comparePluginIds(left: string, right: string): number {
 
 function skillsForPlugin(pluginId: string): string[] {
   const slug = pluginId.slice("anify-".length);
-  if (slug === "gm") {
-    return ["anify-gm:anify-gm-adventure"];
-  }
   return [`${pluginId}:anify-character-chat`, `${pluginId}:anify-${slug}-persona`];
 }
 

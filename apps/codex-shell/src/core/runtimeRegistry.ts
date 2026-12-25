@@ -69,6 +69,5 @@ export interface RuntimeRegistry {
   getRun(runId: string): StoredRunRecord | null;
   appendEvent(runId: string, event: PublicRunEvent): StoredRunEvent;
   getEventsAfter(runId: string, seq: number): StoredRunEvent[];
-  createMessage(message: Omit<StoredMessage, "sequence">): StoredMessage;
   listMessages(uid: string, threadId: string, limit: number, beforeSequence?: number): MessagePage;
 }

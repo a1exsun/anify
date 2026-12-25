@@ -331,7 +331,6 @@ describe("serverConfigFromEnv", () => {
 
   it("rejects missing required values and malformed positive integers", () => {
     for (const [overrides, message] of [
-      [{ FIREBASE_PROJECT_ID: "" }, "FIREBASE_PROJECT_ID is required"],
       [{ ANIFY_ENGINE_MCP_URL: "" }, "ANIFY_ENGINE_MCP_URL is required"],
       [{ ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "" }, "ANIFY_CODEX_SHELL_INTERNAL_TOKEN is required"],
       [{ PORT: "0" }, "PORT must be a positive integer"],
@@ -348,7 +347,6 @@ describe("serverConfigFromEnv", () => {
 
 function requiredServerEnv() {
   return {
-    FIREBASE_PROJECT_ID: "demo-project",
     ANIFY_ENGINE_MCP_URL: "https://engine.test/mcp",
     ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal-test-token-0123456789abcdef",
   };

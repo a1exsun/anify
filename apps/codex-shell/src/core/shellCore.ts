@@ -116,10 +116,6 @@ export class CodexShellCore {
     try {
       this.registry.ensureSchema();
       const url = new URL(request.url);
-      if (request.method === "GET" && url.pathname === "/health") {
-        return json({ ok: true });
-      }
-
       const config = this.options.getConfig();
       if (request.method === "GET" && url.pathname === "/ready") {
         await this.options.auth.verify(request.headers.get("authorization"), config.firebaseProjectId);
@@ -1248,11 +1244,7 @@ function anifyAuthContextFromUser(user: FirebaseUser): AnifyAuthContext | undefi
   if (!user.firebaseIdToken) {
     return undefined;
   }
-  const context: AnifyAuthContext = { firebaseIdToken: user.firebaseIdToken, uid: user.uid };
-  if (user.email) {
-    context.email = user.email;
-  }
-  return context;
+  return { firebaseIdToken: user.firebaseIdToken, uid: user.uid };
 }
 
 function authContextForRun(run: StoredRunRecord): AnifyAuthContext {

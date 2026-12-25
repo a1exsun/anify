@@ -482,10 +482,6 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
     ).toArray().map(rowToEvent).filter((event): event is StoredRunEvent => event !== null);
   }
 
-  createMessage(message: Omit<StoredMessage, "sequence">): StoredMessage {
-    return this.storage.transactionSync(() => this.createMessageNoTransaction(message));
-  }
-
   listMessages(uid: string, threadId: string, limit: number, beforeSequence?: number): MessagePage {
     const rows = beforeSequence === undefined
       ? this.sql.exec(
