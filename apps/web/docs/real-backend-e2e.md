@@ -13,7 +13,7 @@ Before release, verify:
 
 1. `node --run ci:guard` passes.
 2. A new account initializes `anify-save-v2` through `POST /api/v1/player/save`.
-3. Home and Explore share a fixed single-character thread.
+3. The chat on Home uses the fixed thread of its character.
 4. Adventure opening is submitted once and reconnects to the active run after reload.
 5. Battle actions return canonical snapshots; ally chat uses one role plugin and enemy dialogue stays local.
 6. `Last-Event-ID` resumes a run without starting or cancelling another run.
