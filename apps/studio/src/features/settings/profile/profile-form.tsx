@@ -1,12 +1,11 @@
 import * as React from 'react'
 import { z } from 'zod'
-import { useFieldArray, useForm } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { auth } from '@/firebase'
 import { updateProfile } from 'firebase/auth'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
-import { cn } from '@/lib/utils'
 import { AvatarUpload } from '@/components/ui/avatar-upload'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,7 +18,6 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 
 const profileFormSchema = z.object({
   avatar: z.string().optional(),
@@ -27,14 +25,6 @@ const profileFormSchema = z.object({
     .string({ message: 'Please enter your username.' })
     .min(2, 'Username must be at least 2 characters.')
     .max(30, 'Username must not be longer than 30 characters.'),
-  bio: z.string().max(160).optional(),
-  urls: z
-    .array(
-      z.object({
-        value: z.url('Please enter a valid URL.'),
-      })
-    )
-    .optional(),
 })
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>
@@ -49,8 +39,6 @@ export function ProfileForm() {
     defaultValues: {
       avatar: user?.avatar || '',
       username: user?.name || '',
-      bio: '',
-      urls: [],
     },
     mode: 'onChange',
   })
@@ -61,16 +49,9 @@ export function ProfileForm() {
       form.reset({
         avatar: user.avatar || '',
         username: user.name || '',
-        bio: form.getValues('bio') || '',
-        urls: form.getValues('urls') || [],
       })
     }
   }, [user, form])
-
-  const { fields, append } = useFieldArray({
-    name: 'urls',
-    control: form.control,
-  })
 
   const onSubmit = async (data: ProfileFormValues) => {
     const firebaseUser = auth.currentUser
@@ -139,58 +120,6 @@ export function ProfileForm() {
             </FormItem>
           )}
         />
-        <FormField
-          control={form.control}
-          name='bio'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Bio</FormLabel>
-              <FormControl>
-                <Textarea
-                  placeholder='Tell us a little bit about yourself'
-                  className='resize-none'
-                  {...field}
-                />
-              </FormControl>
-              <FormDescription>
-                A short bio about yourself. Maximum 160 characters.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <div>
-          {fields.map((field, index) => (
-            <FormField
-              control={form.control}
-              key={field.id}
-              name={`urls.${index}.value`}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className={cn(index !== 0 && 'sr-only')}>
-                    URLs
-                  </FormLabel>
-                  <FormDescription className={cn(index !== 0 && 'sr-only')}>
-                    Add links to your website, blog, or social media profiles.
-                  </FormDescription>
-                  <FormControl className={cn(index !== 0 && 'mt-1.5')}>
-                    <Input {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          ))}
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            className='mt-2'
-            onClick={() => append({ value: '' })}
-          >
-            Add URL
-          </Button>
-        </div>
         <Button type='submit' disabled={isSubmitting}>
           {isSubmitting ? 'Updating...' : 'Update profile'}
         </Button>
