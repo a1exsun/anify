@@ -7,9 +7,7 @@ import { resolveWorldDefaultAreaId } from '../app/world/resolveWorldDefaultArea.
 
 class MapScreenFSM extends ScreenFSM {
   readonly name = 'map';
-  readonly description = 'Read-only universe / realm / region / location map';
   readonly actions = ['worlds', 'realms', 'regions', 'show', 'info'];
-  readonly webRoute = "MapPanel — openPanel('map')";
 
   protected readonly actionMap: Record<string, string> = {
     worlds: 'handleWorlds',

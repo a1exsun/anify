@@ -22,9 +22,7 @@ import { recordEnemyDefeats } from '../quest-engine.ts';
 
 class BattleScreenFSM extends ScreenFSM {
   readonly name = 'battle';
-  readonly description = 'Combat system: fight enemies';
   readonly actions = ['show', 'attack', 'skill', 'item', 'flee'];
-  readonly webRoute = '/battle';
 
   protected readonly actionMap: Record<string, string> = {
     show: 'handleShow',

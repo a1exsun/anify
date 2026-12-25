@@ -5,9 +5,7 @@ import { enterAdventureArea } from '../app/adventure/adventure-session.ts';
 
 class ExploreScreenFSM extends ScreenFSM {
   readonly name = 'explore';
-  readonly description = 'Inspect the current town and use its shop';
   readonly actions = ['show', 'enter', 'shop', 'buy', 'sell'];
-  readonly webRoute = '/explore';
 
   protected readonly actionMap: Record<string, string> = {
     show: 'handleShow',

@@ -9,7 +9,6 @@ import type { QuestOfferPayload } from '../types.ts';
 
 class QuestScreenFSM extends ScreenFSM {
   readonly name = 'quest';
-  readonly description = 'Quest journal: view active quests, complete them';
   readonly actions = [
     'active',
     'info',
@@ -17,7 +16,6 @@ class QuestScreenFSM extends ScreenFSM {
     'offer-reject',
     'offer-shelve',
   ];
-  readonly webRoute = "TasksPanel — openPanel('tasks') / /quest";
 
   protected readonly actionMap: Record<string, string> = {
     active: 'handleActive',

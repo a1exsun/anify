@@ -4,10 +4,7 @@ import type { ActionResult, GameContext } from '../interfaces.ts';
 
 export interface Screen {
   name: string;
-  description: string;
   actions: string[];
-  helpActions?: string[];
-  webRoute?: string;
   execute(ctx: GameContext, action: string, args: string[]): ActionResult;
 }
 
@@ -19,10 +16,7 @@ type ActionHandler = (ctx: GameContext, args: string[]) => ActionResult;
 
 export abstract class ScreenFSM implements Screen {
   abstract readonly name: string;
-  abstract readonly description: string;
   abstract readonly actions: string[];
-  readonly helpActions?: string[];
-  readonly webRoute?: string;
 
   protected abstract readonly actionMap: Record<string, string>;
 

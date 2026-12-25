@@ -85,23 +85,6 @@ export const numericStandards = {
       cooldownTurns: { min: 0, max: 99, step: 1 } satisfies NumericRange,
     },
   },
-  studioMirror: {
-    weaponAttack: { min: 1, max: 999, step: 1 } satisfies NumericRange,
-    itemData: {
-      hpHeal: { min: 1, max: 9999, step: 1 } satisfies NumericRange,
-      mpHeal: { min: 1, max: 9999, step: 1 } satisfies NumericRange,
-      damage: { min: 1, max: 9999, step: 1 } satisfies NumericRange,
-      price: { min: 1, max: 999999, step: 1 } satisfies NumericRange,
-      statValue: { min: 0, max: 999, step: 1 } satisfies NumericRange,
-    },
-    ability: {
-      cooldown: { min: 0, max: 99, step: 1 } satisfies NumericRange,
-      manaCost: { min: 0, max: 999, step: 1 } satisfies NumericRange,
-    },
-    quest: {
-      level: { min: 1, max: 100, step: 1 } satisfies NumericRange,
-    },
-  },
 } as const;
 
 type NormalizedEquipmentStatName = (typeof canonicalStats)[number];

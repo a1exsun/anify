@@ -10,10 +10,7 @@ import {
 
 class InventoryScreenFSM extends ScreenFSM {
   readonly name = 'inventory';
-  readonly description = 'View and manage inventory items';
   readonly actions = ['show', 'use', 'drop', 'claim'];
-  readonly helpActions = ['show'];
-  readonly webRoute = "InventoryPanel — openPanel('inventory') / /me?cat=inventory";
 
   protected readonly actionMap: Record<string, string> = {
     show: 'handleShow',

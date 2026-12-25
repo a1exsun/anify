@@ -235,17 +235,6 @@ test('map commands expose the complete realm, region, and area hierarchy', async
   assert.match(engine.dispatch('map.info nowhere').message, /area, region, or realm/);
 });
 
-test('help text honors the loaded save language', async () => {
-  const english = new GameEngine(new QuestWorldProvider(), new MemoryStateStorage());
-  await english.loadWorld('alpha', 'en');
-  assert.match(english.getHelp(), /Global shortcuts \(available in any mode\):/);
-  assert.doesNotMatch(english.getHelp(), /任何模式下可用/);
-
-  const chinese = new GameEngine(new QuestWorldProvider(), new MemoryStateStorage());
-  await chinese.loadWorld('alpha', 'zh');
-  assert.match(chinese.getHelp(), /Global shortcuts \(任何模式下可用\):/);
-});
-
 test('death returns to origin town, clears gear and items, and halves gold', async () => {
   const engine = new GameEngine(new QuestWorldProvider(), new MemoryStateStorage());
   await engine.loadWorld('alpha', 'en');

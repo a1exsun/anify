@@ -19,7 +19,7 @@ function fixture() {
   } as unknown as WorldMetadata;
   const save = createDefaultSave('test', 'town', 'en');
   save.player.gold = 100000;
-  return { world, save, worldId: 'test', campaigns: [] };
+  return { world, save, worldId: 'test' };
 }
 
 test('stackable grants fill 100-unit slots; equipment and nonstackable items use one slot each', () => {

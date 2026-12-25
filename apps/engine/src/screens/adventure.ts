@@ -4,9 +4,7 @@ import { returnFromAdventure } from '../app/adventure/adventure-session.ts';
 
 class AdventureScreenFSM extends ScreenFSM {
   readonly name = 'adventure';
-  readonly description = 'Inspect or return from the canonical adventure session';
   readonly actions = ['show', 'return'];
-  readonly webRoute = '/adventure';
 
   protected readonly actionMap: Record<string, string> = {
     show: 'handleShow',

@@ -7,9 +7,7 @@ import { calculatePlayerCharacterStats } from '../character-stats.ts';
 
 class CharacterScreenFSM extends ScreenFSM {
   readonly name = 'character';
-  readonly description = 'Character stats, equipment management';
   readonly actions = ['show', 'equip', 'unequip'];
-  readonly webRoute = "CharacterPanel — openPanel('character') / /me?cat=character";
 
   protected readonly actionMap: Record<string, string> = {
     show: 'handleShow',

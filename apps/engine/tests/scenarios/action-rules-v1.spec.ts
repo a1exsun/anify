@@ -235,7 +235,6 @@ test('grantItem and shop buy use grant validation with consistent error code + r
     world,
     save,
     worldId: 'rules-world',
-    campaigns: [],
   };
 
   const buy = buyItem(ctx, 'missing-item', '1');

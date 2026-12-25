@@ -61,5 +61,4 @@ export interface GameContext {
   world: WorldMetadata;
   save: CoreSaveData;
   worldId: string;
-  campaigns: CampaignMeta[];
 }

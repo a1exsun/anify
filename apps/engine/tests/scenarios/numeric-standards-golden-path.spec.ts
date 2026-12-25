@@ -189,7 +189,6 @@ test('numeric standards golden path covers equip, healing, battle rewards, buy/s
     world,
     save,
     worldId: 'numeric-golden',
-    campaigns: [],
   };
 
   // Purchase after returning to the town whose catalog lists the potion.
