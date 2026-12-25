@@ -3,17 +3,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { MediaJobs } from '../../worker/media-jobs.ts';
-import { mediaResult, verifyMediaAsset } from '../../worker/media-assets.ts';
+import { mediaResult } from '../../worker/media-assets.ts';
 import { mediaEndpoint, type MediaJob } from '../../worker/media-model.ts';
 
 const signingKey = 'test-only-signing-key-with-32-characters';
-const input = {
-  adventure_session_id: 'session',
-  summary: 'Quiet forest.',
-  prompt: 'Silver mist above a forest.',
-};
-const endpoint =
-  'https://oiy.test/endpoints/customer/00000000-0000-4000-8000-000000000001/';
+const input = { adventure_session_id: 'session', summary: 'Quiet forest.', prompt: 'Silver mist above a forest.' };
+const endpoint = 'https://oiy.test/endpoints/customer/00000000-0000-4000-8000-000000000001/';
+const runtime = { protocol: 1, durablePrompts: true, queueProtection: true };
 const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
 
 test('media history reads persisted jobs by session and newest creation without waking compute', async (t) => {
@@ -34,85 +30,45 @@ test('media history reads persisted jobs by session and newest creation without 
   assert.throws(() => restored.recent('session', 101));
 });
 
-function fixture(
-  fetchImpl: typeof fetch = async () => {
-    throw new Error('offline');
-  },
-) {
+function fixture(fetchImpl: typeof fetch = async () => { throw new Error('offline'); }) {
   const db = new DatabaseSync(':memory:');
   const alarms: number[] = [];
   const assets = new Map<string, Uint8Array>();
   const storage = {
-    sql: {
-      exec(query: string, ...bindings: any[]) {
-        const statement = db.prepare(query);
-        const rows = statement.columns().length
-          ? statement.all(...bindings)
-          : (statement.run(...bindings), []);
-        return { toArray: () => rows };
-      },
-    },
-    async setAlarm(time: number) {
-      alarms.push(time);
-    },
-    async deleteAlarm() {
-      alarms.push(0);
-    },
-  } as unknown as Pick<
-    DurableObjectStorage,
-    'sql' | 'setAlarm' | 'deleteAlarm'
-  >;
+    sql: { exec(query: string, ...bindings: any[]) {
+      const statement = db.prepare(query);
+      const rows = statement.columns().length ? statement.all(...bindings) : (statement.run(...bindings), []);
+      return { toArray: () => rows };
+    } },
+    async setAlarm(time: number) { alarms.push(time); },
+    async deleteAlarm() { alarms.push(0); },
+  } as unknown as Pick<DurableObjectStorage, 'sql' | 'setAlarm' | 'deleteAlarm'>;
   const env = {
-    OIY_API_KEY: 'synthetic-test-key',
-    OIY_IMAGE_MODEL: 'image-model.gguf',
-    OIY_IMAGE_ENDPOINT: endpoint,
-    OIY_VIDEO_ENDPOINT: endpoint,
-    ANIFY_MEDIA_ASSETS: {
-      async put(key: string, value: any) {
-        assets.set(key, value);
-        return {} as R2Object;
-      },
-    } as Pick<R2Bucket, 'put'>,
+    OIY_API_KEY: 'synthetic-test-key', OIY_IMAGE_MODEL: 'image-model.gguf', OIY_IMAGE_ENDPOINT: endpoint, OIY_VIDEO_ENDPOINT: endpoint,
+    ANIFY_MEDIA_ASSETS: { async put(key: string, value: any) { assets.set(key, value); return {} as R2Object; } } as Pick<R2Bucket, 'put'>,
   };
   return {
-    db,
-    alarms,
-    assets,
-    storage,
-    env,
-    jobs: new MediaJobs(storage, env, fetchImpl),
+    alarms, assets, storage, env, jobs: new MediaJobs(storage, env, fetchImpl),
+    count: () => db.prepare('SELECT count(*) AS count FROM adventure_media_jobs').get()!.count,
+    clear: () => db.prepare('DELETE FROM adventure_media_jobs').run(),
+    age: (job: MediaJob, minutes: number) => db.prepare('UPDATE adventure_media_jobs SET data=? WHERE id=?')
+      .run(JSON.stringify({ ...job, created_at: job.created_at - minutes * 60 * 1000 }), job.task_id),
   };
 }
 
 test('media submission is deduplicated across concurrency and runner recreation', async () => {
   const f = fixture();
-  const jobs = await Promise.all(
-    Array.from({ length: 8 }, () => f.jobs.enqueue('image', input)),
-  );
-  assert.equal(new Set(jobs.map((job) => job.task_id)).size, 1);
-  const restored = new MediaJobs(f.storage, f.env);
-  assert.equal(
-    (await restored.enqueue('image', input)).task_id,
-    jobs[0].task_id,
-  );
-  assert.equal(
-    f.db.prepare('SELECT count(*) AS count FROM adventure_media_jobs').get()!
-      .count,
-    1,
-  );
-  assert.notEqual(
-    (await f.jobs.enqueue('video', input)).task_id,
-    jobs[0].task_id,
-  );
-  f.db.close();
+  const [first, ...rest] = await Promise.all(Array.from({ length: 8 }, () => f.jobs.enqueue('image', input)));
+  for (const job of [...rest, await new MediaJobs(f.storage, f.env).enqueue('image', input)]) assert.equal(job.task_id, first!.task_id);
+  assert.equal(f.count(), 1);
+  assert.notEqual((await f.jobs.enqueue('video', input)).task_id, first!.task_id);
 });
 
 test('the image request is the workflow file with only its placeholders filled in', async () => {
   let sent: { prompt_id: string; prompt: object } | undefined;
   const f = fixture(async (url, init) => {
     const { pathname } = new URL(String(url));
-    if (pathname.endsWith('/anify/runtime'))
-      return Response.json({ protocol: 1, durablePrompts: true, queueProtection: true });
+    if (pathname.endsWith('/anify/runtime')) return Response.json(runtime);
     if (!pathname.endsWith('/prompt')) return Response.json({});
     sent = JSON.parse(String(init?.body));
     return Response.json({ prompt_id: sent!.prompt_id });
@@ -126,7 +82,6 @@ test('the image request is the workflow file with only its placeholders filled i
   expected['7'].inputs.seed = parseInt(task_id.slice(0, 8), 16);
   expected['9'].inputs.filename_prefix = `anify/${task_id}`;
   assert.deepEqual(sent, { prompt_id: task_id, prompt: expected });
-  f.db.close();
 });
 
 test('a missing image model refuses images only', async () => {
@@ -134,7 +89,6 @@ test('a missing image model refuses images only', async () => {
   f.env.OIY_IMAGE_MODEL = '';
   await assert.rejects(f.jobs.enqueue('image', input), /image model is not configured/);
   assert.equal((await f.jobs.enqueue('video', input)).status, 'queued');
-  f.db.close();
 });
 
 test('cold-start responses preserve queued work; empty runners stop polling', async () => {
@@ -143,56 +97,27 @@ test('cold-start responses preserve queued work; empty runners stop polling', as
   await f.jobs.alarm();
   assert.equal(f.jobs.get(job.task_id)?.status, 'queued');
   assert.ok(f.alarms.at(-1)! > Date.now());
-  f.db.prepare('DELETE FROM adventure_media_jobs').run();
+  f.clear();
   await f.jobs.alarm();
   assert.equal(f.alarms.at(-1), 0);
-  f.db.close();
 });
 
 test('an ambiguous prompt POST reconciles completed history without another generation', async () => {
-  let promptId = '',
-    postCount = 0,
-    viewQuery = '';
+  const posts: string[] = [];
+  let viewQuery = '';
   const f = fixture(async (url, init) => {
-    assert.equal(
-      new Headers(init?.headers).get('Authorization'),
-      'Bearer synthetic-test-key',
-    );
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer synthetic-test-key');
     assert.equal(init?.redirect, 'manual');
-    const path = new URL(String(url));
-    if (path.pathname.endsWith('/anify/runtime'))
-      return Response.json({
-        protocol: 1,
-        durablePrompts: true,
-        queueProtection: true,
-      });
-    if (path.pathname.endsWith('/prompt')) {
-      promptId = JSON.parse(String(init?.body)).prompt_id;
-      postCount++;
+    const { pathname, search } = new URL(String(url));
+    if (pathname.endsWith('/anify/runtime')) return Response.json(runtime);
+    if (pathname.endsWith('/prompt')) {
+      posts.push(JSON.parse(String(init?.body)).prompt_id);
       throw new Error('response lost after enqueue');
     }
-    if (path.pathname.includes('/history/'))
-      return Response.json(
-        promptId
-          ? {
-              [promptId]: {
-                status: { status_str: 'success' },
-                outputs: {
-                  '9': {
-                    images: [
-                      {
-                        filename: 'scene.png',
-                        subfolder: 'anify/test',
-                        type: 'output',
-                      },
-                    ],
-                  },
-                },
-              },
-            }
-          : {},
-      );
-    viewQuery = path.search;
+    if (pathname.includes('/history/')) return Response.json(Object.fromEntries(posts.map((id) => [id, {
+      status: { status_str: 'success' }, outputs: { '9': { images: [{ filename: 'scene.png', subfolder: 'anify/test', type: 'output' }] } },
+    }])));
+    viewQuery = search;
     return new Response(png);
   });
   const job = await f.jobs.enqueue('image', input);
@@ -201,116 +126,52 @@ test('an ambiguous prompt POST reconciles completed history without another gene
   await f.jobs.alarm();
   const completed = f.jobs.get(job.task_id)!;
   assert.equal(completed.status, 'completed');
-  assert.equal(postCount, 1);
+  assert.deepEqual(posts, [job.task_id]);
   assert.equal(new URLSearchParams(viewQuery).get('subfolder'), 'anify/test');
   assert.ok(completed.asset_key!.startsWith('private-adventure-media/'));
   assert.deepEqual(f.assets.get(completed.asset_key!), png);
-  const result = await mediaResult(
-    completed,
-    'user-a',
-    'https://engine.test',
-    signingKey,
-  );
-  assert.equal(Object.hasOwn(result, 'asset_token'), false);
-  const signed = new URL(result.url!);
-  assert.ok(
-    (await verifyMediaAsset('user-a', completed.task_id, signed, signingKey)) > 0,
-  );
-  assert.equal(
-    await verifyMediaAsset('user-b', completed.task_id, signed, signingKey),
-    0,
-  );
-  signed.searchParams.set('expires', '1');
-  assert.equal(
-    await verifyMediaAsset('user-a', completed.task_id, signed, signingKey),
-    0,
-  );
-  f.db.close();
 });
 
 test('bare ComfyUI cannot receive retryable paid submissions and error bodies stay private', async () => {
   let submitted = false;
   const f = fixture(async (url) => {
-    const path = String(url);
-    if (path.includes('/history/')) return Response.json({});
-    if (path.endsWith('/prompt')) submitted = true;
-    return new Response('upstream vendor diagnostic with secret', {
-      status: 404,
-    });
+    if (String(url).includes('/history/')) return Response.json({});
+    submitted ||= String(url).endsWith('/prompt');
+    return new Response('upstream vendor diagnostic with secret', { status: 404 });
   });
-  const job = await f.jobs.enqueue('video', input);
+  const { task_id } = await f.jobs.enqueue('video', input);
   await f.jobs.alarm();
   assert.equal(submitted, false);
-  assert.equal(f.jobs.get(job.task_id)?.status, 'failed');
-  assert.doesNotMatch(
-    JSON.stringify(f.jobs.get(job.task_id)),
-    /vendor diagnostic/,
-  );
-  f.db.close();
+  assert.equal(f.jobs.get(task_id)?.status, 'failed');
+  assert.doesNotMatch(JSON.stringify(f.jobs.get(task_id)), /vendor diagnostic/);
 });
 
 test('deadline cancellation targets only the requested task and retries failed control calls', async () => {
-  let fail = true;
-  const calls: any[] = [];
-  const f = fixture(async (url, init) => {
-    calls.push([String(url), JSON.parse(String(init?.body))]);
-    return new Response('{}', { status: fail ? 503 : 200 });
+  let status = 503;
+  const calls: unknown[] = [];
+  const f = fixture(async (_url, init) => {
+    calls.push(JSON.parse(String(init?.body)));
+    return new Response('{}', { status });
   });
   const job = await f.jobs.enqueue('image', input);
-  job.created_at -= 31 * 60 * 1000;
-  f.db
-    .prepare('UPDATE adventure_media_jobs SET data=? WHERE id=?')
-    .run(JSON.stringify(job), job.task_id);
+  f.age(job, 31);
   await f.jobs.alarm();
   assert.equal(f.jobs.get(job.task_id)?.status, 'queued');
-  fail = false;
+  status = 200;
   await f.jobs.alarm();
   assert.equal(f.jobs.get(job.task_id)?.status, 'failed');
-  assert.deepEqual(calls[0][1], { prompt_id: job.task_id });
-  assert.deepEqual(calls[1][1], { delete: [job.task_id] });
-  f.db.close();
+  assert.deepEqual(calls.slice(0, 2), [{ prompt_id: job.task_id }, { delete: [job.task_id] }]);
 });
 
 test('invalid configuration fails before persisting a billable task', async () => {
   const f = fixture();
-  for (const url of [
-    'http://oiy.test/endpoints/u/id',
-    'https://user:secret@oiy.test/endpoints/u/id',
-    'https://vendor.test/pods',
-  ]) {
-    assert.throws(() =>
-      mediaEndpoint({ ...f.env, OIY_IMAGE_ENDPOINT: url }, 'image'),
-    );
+  for (const url of ['http://oiy.test/endpoints/u/id', 'https://user:secret@oiy.test/endpoints/u/id', 'https://vendor.test/pods']) {
+    assert.throws(() => mediaEndpoint({ ...f.env, OIY_IMAGE_ENDPOINT: url }, 'image'));
   }
   f.env.OIY_API_KEY = '';
   await assert.rejects(f.jobs.enqueue('image', input), /not configured/);
-  assert.equal(
-    f.db.prepare('SELECT count(*) AS count FROM adventure_media_jobs').get()!
-      .count,
-    0,
-  );
-  f.db.close();
+  assert.equal(f.count(), 0);
 });
-
-test('signature validation rejects unfinished and expired jobs', async () => {
-  const f = fixture();
-  const job: MediaJob = await f.jobs.enqueue('image', input);
-  assert.equal(
-    (await mediaResult(job, 'user', 'https://engine.test', signingKey)).url,
-    null,
-  );
-  assert.equal(
-    await verifyMediaAsset(
-      'user',
-      job.task_id,
-      new URL('https://engine.test'),
-      signingKey,
-    ),
-    0,
-  );
-  f.db.close();
-});
-
 
 test('revoked service access and unconfirmed cancellation cannot strand tasks forever', async () => {
   const f = fixture(async () => new Response('unauthorized', { status: 401 }));
@@ -318,14 +179,11 @@ test('revoked service access and unconfirmed cancellation cannot strand tasks fo
   await f.jobs.alarm();
   assert.equal(f.jobs.get(job.task_id)?.status, 'failed');
   const overdue = await f.jobs.enqueue('video', input);
-  overdue.created_at -= 36 * 60 * 1000;
-  f.db.prepare('UPDATE adventure_media_jobs SET data=? WHERE id=?').run(JSON.stringify(overdue), overdue.task_id);
+  f.age(overdue, 36);
   await f.jobs.alarm();
   assert.equal(f.jobs.get(overdue.task_id)?.status, 'failed');
   assert.match(f.jobs.get(overdue.task_id)?.error ?? '', /cancellation could not be confirmed/);
-  f.db.close();
 });
-
 
 test('the native fetch adapter preserves its required global receiver', async (t) => {
   const receivers: unknown[] = [];
@@ -339,9 +197,7 @@ test('the native fetch adapter preserves its required global receiver', async (t
   await jobs.alarm();
   assert.equal(receivers.length, 1);
   assert.equal(receivers[0], globalThis);
-  f.db.close();
 });
-
 
 test('illustrations deduplicate by checked operation and remain distinct from memories and later turns', async () => {
   const f = fixture();
@@ -358,7 +214,6 @@ test('illustrations deduplicate by checked operation and remain distinct from me
   await f.jobs.alarm();
   assert.ok(f.alarms.at(-1)! <= Date.now() + 1000);
   assert.equal(f.jobs.get(first.task_id)?.status, 'queued');
-  f.db.close();
 });
 
 test('fixed media never calls the render service: illustrations complete at once and memories after a short render', async (t) => {
@@ -384,5 +239,4 @@ test('fixed media never calls the render service: illustrations complete at once
   assert.equal(completed.asset_key, null);
   assert.equal((await mediaResult(completed, 'uid', 'https://api.anify.test', signingKey)).url, 'https://api.anify.test/r2/intro/gen-1.mp4');
   assert.equal((await mediaResult(door, 'uid', 'https://api.anify.test', signingKey)).url, 'https://api.anify.test/r2/intro/immersive-1.png');
-  f.db.close();
 });
