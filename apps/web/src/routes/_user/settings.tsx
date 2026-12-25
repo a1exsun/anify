@@ -859,17 +859,14 @@ function SettingsPage() {
 
             <GlassCard>
               <h3 className="text-lg font-semibold text-white mb-4">{t('settings.about.legalTitle')}</h3>
-              <div className="space-y-2">
-                <button className="w-full text-left px-4 py-3 rounded-xl hover:bg-white/5 text-white/70 transition-colors">
-                  {t('settings.about.termsOfService')}
-                </button>
-                <button className="w-full text-left px-4 py-3 rounded-xl hover:bg-white/5 text-white/70 transition-colors">
-                  {t('settings.about.privacyPolicy')}
-                </button>
-                <button className="w-full text-left px-4 py-3 rounded-xl hover:bg-white/5 text-white/70 transition-colors">
-                  {t('settings.about.openSourceLicenses')}
-                </button>
-              </div>
+              <a
+                className="block w-full px-4 py-3 rounded-xl hover:bg-white/5 !text-white/70 transition-colors"
+                href="https://github.com/a1exsun/anify/blob/dev/LICENSE"
+                rel="noreferrer"
+                target="_blank"
+              >
+                {t('settings.about.openSourceLicenses')}
+              </a>
             </GlassCard>
           </div>
         );

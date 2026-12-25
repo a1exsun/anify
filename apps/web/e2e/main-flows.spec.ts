@@ -97,6 +97,12 @@ for (const { name, initialSave } of [
     await expect(page.getByRole('button', { name: 'Developer' })).toBeVisible();
     await expect(page).toHaveURL(/\/settings$/u);
 
+    await page.getByRole('button', { name: 'About' }).click();
+    const license = page.getByRole('link', { name: 'Open Source Licenses' });
+    await expect(license).toHaveAttribute('href', 'https://github.com/a1exsun/anify/blob/dev/LICENSE');
+    await expect(license).toHaveCSS('color', /[ ,]0\.7\)$/u);
+    await expect(page.getByText(/Terms of Service|Privacy Policy/u)).toHaveCount(0);
+
     await page.reload();
     await page.getByRole('button', { name: 'Developer' }).click();
     await expect(page.getByRole('button', { name: 'Reset World', exact: true })).toBeVisible();

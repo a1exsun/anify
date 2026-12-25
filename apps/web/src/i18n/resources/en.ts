@@ -331,8 +331,6 @@ export const en = {
       resetAllAction: 'Reset All Settings',
       resetAllConfirm: 'Are you sure you want to reset all settings to defaults?',
       legalTitle: 'Legal',
-      termsOfService: 'Terms of Service',
-      privacyPolicy: 'Privacy Policy',
       openSourceLicenses: 'Open Source Licenses',
     },
   },

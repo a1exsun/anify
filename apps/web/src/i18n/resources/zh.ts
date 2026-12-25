@@ -331,8 +331,6 @@ export const zh = {
       resetAllAction: '重置所有设置',
       resetAllConfirm: '确定要将所有设置重置为默认值吗？',
       legalTitle: '法律信息',
-      termsOfService: '服务条款',
-      privacyPolicy: '隐私政策',
       openSourceLicenses: '开源许可证',
     },
   },
