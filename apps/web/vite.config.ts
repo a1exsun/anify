@@ -207,6 +207,7 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
     || "https://anify-web-preview.xsun.workers.dev";
 
   return {
+    cacheDir: process.env.ANIFY_VITE_CACHE_DIR,
     plugins: [
       // Only the frame policy lists UE. The game host keeps trusting VITE_GAME_ORIGINS alone.
       gameFrameSourcePlugin([env.VITE_GAME_ORIGINS, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(",")),

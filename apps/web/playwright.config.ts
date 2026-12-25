@@ -72,6 +72,8 @@ const onDevServer = {
       command: `./node_modules/.bin/vite --host 127.0.0.1 --port ${port} --strictPort`,
       env: {
         ...appEnv,
+        // Vite refuses a second server on one dependency cache, because each may replace the files of the other.
+        ANIFY_VITE_CACHE_DIR: `node_modules/.cache/e2e-vite/${port}`,
         VITE_CODEX_SHELL_PROXY_TARGET: nowhere,
         VITE_DEV_PROXY_TARGET: nowhere,
         VITE_E2E: '1',
@@ -110,7 +112,8 @@ export default defineConfig({
     ['list'],
     ['html', { open: 'never', outputFolder: 'playwright-report' }],
   ],
-  outputDir: 'test-results',
+  // Playwright empties this folder at the start, so parallel runs need their own.
+  outputDir: `test-results/${port}`,
   metadata: { sceneOrigin, sceneGameOrigin, gameOrigin, engineOrigin, gatewayOrigin },
   use: {
     baseURL,
