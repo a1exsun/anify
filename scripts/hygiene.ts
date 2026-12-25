@@ -26,8 +26,6 @@ const allowed: Record<string, RegExp> = {
   'apps/codex-shell/src/worker/env.ts': containerHome,
   'apps/codex-shell/src/worker/firebaseJwt.ts': googleSigner,
   'apps/codex-shell/tests/env.test.ts': /\/home\/codex\b|password@host\.docker\.internal/g,
-  'apps/codex-shell/tests/server/codexSecurity.test.ts': containerHome,
-  'apps/codex-shell/tests/server/shellPackaging.test.ts': containerHome,
   'apps/engine/tests/helpers/game-points-fixture.ts': googleSigner,
   'apps/engine/tests/helpers/local-engine.ts': googleSigner,
   'apps/engine/tests/mcp/engine-mcp.spec.ts': /sk-super[-]secret-provider-key|securetoken@system\.gserviceaccount\.com/g,
