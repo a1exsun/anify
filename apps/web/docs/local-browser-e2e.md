@@ -67,10 +67,10 @@ playwright-report
 
 ## Mobile Launch Lane
 
-`e2e/mobile-layout.spec.ts` runs on two phones, the projects `iphone` (WebKit) and `pixel` (Chromium), as `web-e2e` does for every change:
+`e2e/mobile-layout.spec.ts` runs on three phones, the projects `iphone` (WebKit), `compact` (320 px wide) and `pixel` (both Chromium), as `web-e2e` does for every change:
 
 ```bash
-node --run test:e2e -- --project=iphone --project=pixel
+node --run test:e2e -- --project=iphone --project=compact --project=pixel
 ```
 
 It verifies:

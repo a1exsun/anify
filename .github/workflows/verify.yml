@@ -51,8 +51,8 @@ jobs:
           - --project=chromium --grep-invert @waiting --shard=5/5
           # Six tests that sit through real waiting times would make one shard twice as long as the others.
           - --project=chromium --grep @waiting
-          # The layout on an iPhone and an Android phone.
-          - --project=iphone --project=pixel
+          # The layout on an iPhone, a small phone and an Android phone.
+          - --project=iphone --project=compact --project=pixel
     defaults:
       run:
         working-directory: apps/web
