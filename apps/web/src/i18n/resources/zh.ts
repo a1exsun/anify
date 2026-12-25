@@ -289,17 +289,34 @@ export const zh = {
       openSourceLicenses: '开源许可证',
     },
   },
+  gallery: {
+    video: '视频',
+    alt: {
+      1: 'AI 生成的艺术作品 - 粉色头发的女孩',
+      2: 'AI 生成的艺术作品 - 眼睛特写',
+      3: 'AI 生成的艺术作品 - 宇航员',
+      4: 'AI 生成的艺术作品 - 云彩',
+      5: 'AI 生成的艺术作品 - 紫色山景',
+      6: 'AI 生成的艺术作品 - 手持烟的画面',
+      7: 'AI 生成的艺术作品 - 花园中的动漫角色',
+      8: 'AI 生成的艺术作品 - 台阶上的女孩',
+      9: 'AI 生成的艺术作品 - 骑自行车的素描',
+      10: 'AI 生成的艺术作品 - 发光的花朵',
+      11: 'AI 生成的艺术作品 - 粉发摇滚歌手',
+      12: 'AI 生成的艺术作品 - 建筑和爆炸',
+    },
+  },
   landing: {
     languageSelection: {
       title: '选择你的语言',
       description: '选择你冒险旅程的语言',
       options: {
         en: {
-          label: 'English',
+          label: '英语',
           native: 'English',
         },
         zh: {
-          label: 'Chinese',
+          label: '中文',
           native: '中文',
         },
       },
@@ -617,8 +634,8 @@ export const zh = {
         returnToTown: '返回城镇',
         image: '生成画册回忆',
         video: '生成视频回忆',
-        mute: '关闭BGM',
-        play: '打开BGM',
+        mute: '关闭背景音乐',
+        play: '打开背景音乐',
         enableImmersiveMode: '开启沉浸模式',
         disableImmersiveMode: '关闭沉浸模式',
       },

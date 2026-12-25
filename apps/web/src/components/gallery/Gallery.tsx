@@ -4,6 +4,8 @@ import { useState, useRef, useEffect } from "react";
 import { X, Play } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
+import { useAppI18n } from "@/i18n/useAppI18n";
+
 // Only isolated builds need the Web proxy. The main site has no /gallery/* Worker route.
 const DRAGON_VIDEO = import.meta.env.VITE_UE_SCENE_URL?.trim()
   ? "/gallery/dragon-flight.mp4"
@@ -12,7 +14,6 @@ const DRAGON_VIDEO = import.meta.env.VITE_UE_SCENE_URL?.trim()
 type GalleryItem = {
   id: number;
   src: string;
-  alt: string;
   aspectRatio: string;
   title: string;
   isVideo?: boolean;
@@ -23,84 +24,72 @@ const galleryItems: GalleryItem[] = [
   {
     id: 1,
     src: "/gallery/1.jpg",
-    alt: "AI生成的艺术作品 - 粉色头发的女孩",
     aspectRatio: "aspect-[3/4]",
     title: "Neon Dreams",
   },
   {
     id: 2,
     src: "/gallery/2.jpg",
-    alt: "AI生成的艺术作品 - 眼睛特写",
     aspectRatio: "aspect-[4/3]",
     title: "Cherry Blossom Eye",
   },
   {
     id: 3,
     src: "/gallery/3.jpg",
-    alt: "AI生成的艺术作品 - 宇航员",
     aspectRatio: "aspect-square",
     title: "Retro Astronaut",
   },
   {
     id: 4,
     src: "/gallery/4.jpg",
-    alt: "AI生成的艺术作品 - 云彩",
     aspectRatio: "aspect-[16/9]",
     title: "Cloud Animals",
   },
   {
     id: 5,
     src: "/gallery/5.jpg",
-    alt: "AI生成的艺术作品 - 紫色山景",
     aspectRatio: "aspect-[2/3]",
     title: "Synthwave Sunset",
   },
   {
     id: 6,
     src: "/gallery/6.jpg",
-    alt: "AI生成的艺术作品 - 手持烟的画面",
     aspectRatio: "aspect-[4/5]",
     title: "Smoke & Shadows",
   },
   {
     id: 7,
     src: "/gallery/7.jpg",
-    alt: "AI生成的艺术作品 - 花园中的动漫角色",
     aspectRatio: "aspect-[3/4]",
     title: "Garden Spirit",
   },
   {
     id: 8,
     src: "/gallery/8.jpg",
-    alt: "AI生成的艺术作品 - 台阶上的女孩",
     aspectRatio: "aspect-[5/4]",
     title: "Mediterranean Walk",
   },
   {
     id: 9,
     src: "/gallery/9.jpg",
-    alt: "AI生成的艺术作品 - 骑自行车的素描",
     aspectRatio: "aspect-[16/10]",
     title: "Motion Sketch",
   },
   {
     id: 10,
     src: "/gallery/10.jpg",
-    alt: "AI生成的艺术作品 - 发光的花朵",
     aspectRatio: "aspect-square",
     title: "Bioluminescent Bloom",
   },
   {
     id: 11,
     src: "/gallery/11.jpg",
-    alt: "AI生成的艺术作品 - 粉发摇滚歌手",
     aspectRatio: "aspect-[2/3]",
     title: "Rock Concert",
   },
   {
     id: 12,
     src: "/gallery/12.jpg",
-    alt: "AI生成的艺术作品 - 建筑和爆炸",
     aspectRatio: "aspect-[3/2]",
     title: "Action Scene",
   },
@@ -108,7 +97,6 @@ const galleryItems: GalleryItem[] = [
   {
     id: 100,
     src: DRAGON_VIDEO,
-    alt: "AI视频 - 龙飞行",
     aspectRatio: "aspect-[16/9]",
     title: "Dragon Flight",
     isVideo: true,
@@ -154,6 +142,7 @@ function VideoPreview({ videoUrl }: { videoUrl: string }) {
 }
 
 export function Gallery() {
+  const { t } = useAppI18n();
   const [selectedItem, setSelectedItem] = useState<GalleryItem | null>(null);
 
   return (
@@ -180,7 +169,7 @@ export function Gallery() {
                     {/* Video badge */}
                     <div className="absolute bottom-2 right-2 px-2 py-1 rounded bg-black/70 text-white text-base flex items-center gap-1 z-10">
                       <Play size={12} className="fill-white" />
-                      <span>VIDEO</span>
+                      <span>{t("gallery.video")}</span>
                     </div>
                     {/* Hover info bar */}
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
@@ -190,7 +179,7 @@ export function Gallery() {
                 ) : (
                   <img
                     src={item.src}
-                    alt={item.alt}
+                    alt={t(`gallery.alt.${item.id}`)}
                     className="h-full w-full object-cover"
                   />
                 )}
@@ -213,7 +202,7 @@ export function Gallery() {
             <button
               className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
               onClick={() => setSelectedItem(null)}
-              aria-label="关闭"
+              aria-label={t("common.close")}
             >
               <X className="h-5 w-5" />
             </button>
@@ -236,7 +225,7 @@ export function Gallery() {
               ) : (
                 <img
                   src={selectedItem.src}
-                  alt={selectedItem.alt}
+                  alt={t(`gallery.alt.${selectedItem.id}`)}
                   className="max-h-[90vh] w-auto max-w-full object-contain"
                 />
               )}

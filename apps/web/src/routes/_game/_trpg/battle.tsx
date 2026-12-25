@@ -987,7 +987,7 @@ function BattlePage() {
       </div>
       <span className="sr-only" data-testid="battle-enemy">{enemy.name}</span>
       {focusedPortraitId === enemy.id && (
-        <span className="sr-only" data-testid="battle-focused-enemy">{enemy.id}</span>
+        <span className="sr-only" data-testid="battle-focused-enemy">{enemy.name}</span>
       )}
       <AnimatePresence>
         <BattleDock

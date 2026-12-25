@@ -289,6 +289,23 @@ export const en = {
       openSourceLicenses: 'Open Source Licenses',
     },
   },
+  gallery: {
+    video: 'Video',
+    alt: {
+      1: 'AI-generated artwork: a girl with pink hair',
+      2: 'AI-generated artwork: a close-up of an eye',
+      3: 'AI-generated artwork: an astronaut',
+      4: 'AI-generated artwork: clouds',
+      5: 'AI-generated artwork: purple mountains',
+      6: 'AI-generated artwork: a hand holding a cigarette',
+      7: 'AI-generated artwork: an anime character in a garden',
+      8: 'AI-generated artwork: a girl on the steps',
+      9: 'AI-generated artwork: a sketch of a cyclist',
+      10: 'AI-generated artwork: glowing flowers',
+      11: 'AI-generated artwork: a rock singer with pink hair',
+      12: 'AI-generated artwork: buildings and an explosion',
+    },
+  },
   landing: {
     languageSelection: {
       title: 'Choose Your Language',
