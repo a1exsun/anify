@@ -432,6 +432,7 @@ test('admin PUT replaces the complete owned save and clears pending state', asyn
   assert.equal(snapshot.save?.game.player.gold, 321);
   assert.equal(Object.hasOwn(snapshot.save?.game ?? {}, 'characterStats'), false);
   assert.equal(Object.hasOwn(snapshot.save?.game ?? {}, 'questStatuses'), false);
+  assert.equal(Object.hasOwn(snapshot.save?.game ?? {}, 'mediaUnlocked'), false);
 });
 
 test('admin PUT rejects records owned by another user', async () => {

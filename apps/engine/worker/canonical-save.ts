@@ -62,6 +62,7 @@ export function parseCanonicalSaveReplacement(
   delete game.inventorySlotLimit;
   delete game.characterStats;
   delete game.questStatuses;
+  delete game.mediaUnlocked;
   return {
     ok: true,
     record: { ...value, game } as unknown as CanonicalSaveRecord,
