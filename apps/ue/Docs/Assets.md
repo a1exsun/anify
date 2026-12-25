@@ -1,24 +1,26 @@
 # 素材来源
 
-核对日期 2026-12-25。仓库里没有引擎自带的模板素材，也没有下载来的模型、图片、字体文件或录音。运行时会引用引擎自带的 `/Engine/BasicShapes`。
+仓库里没有引擎自带的模板素材，也没有下载来的模型、图片、字体文件或录音。运行时会引用引擎自带的 `/Engine/BasicShapes`。
 
-| 素材 | 来源 | 核对方式 |
-| --- | --- | --- |
-| 占位角色的网格、骨骼、动作、材质 | `Tools/Character/` | 从脚本重新生成并导入 |
-| 家具模型 `Tools/Solace/Models/*/*.blend` | `Tools/Solace/studio/` 各同名目录 | 逐个打开，没有外部链接、字体或声音，内嵌图片都是下面这些贴图 |
-| 34 张家具贴图和人字木地板 | `Tools/Solace/studio/` 的绘图脚本 | 全部重跑比对。31 张逐像素相同，其余 4 张只有细微差别，最大差 8/255。其中三张先要用 `flute.py`、`drum.py`、`ferry.py` 渲染出中间图，这次用的是当时留下的中间图 |
-| 叠巾、被子、挂衣的布料定格 `*.npy` | `Tools/Solace/studio/{linen,tide,lagoon,atelier}` 的 Blender 布料解算 | 核对脚本，没有重算 |
-| 窗外远近景 `Harbour`、`Depot` | 同名街区模型的离线渲染 | 核对脚本，没有重渲染 |
-| 港城几何 | `Tools/Solace/harbour/` | 核对脚本，没有重建 |
-| 40 张港城贴图 | `Tools/Solace/harbour/*_art.py` 等绘图脚本 | 全部重跑比对。39 张逐像素相同，`Folio` 最大差 14/255 |
-| `Crown`、`Pilot`、`Nimbus`、`Shoreline` | `fenestra.py`、`pilot.py`、`weather.py`、`shoreline.py` | 核对脚本，没有重跑 |
-| `Dapple`、`LanternLight`、`Rain`、`StreetEcho` | 从港城几何烘焙，`dapple.py`、`afterrain.py` | 核对脚本，没有重跑 |
-| `Negatives.jpg` | 在这座港城里拍的 12 张画面，由 `photo_art.py` 拼成 | 逐格看过 |
-| 公寓的白底、大理石、墙砖贴图 | `Tools/Solace/surfaces.py` | 重跑结果与原图相同 |
-| 挂画、木皮、石英、地毯 | `prints.py`、`finishes.py` | 核对脚本，没有重跑 |
-| 受光、遮蔽、反射贴图 | `daylight.py`、`occlusion.py`、`reflections.py`，由公寓几何烘焙 | 核对脚本，没有重跑 |
-| 钟声和琴声 `SC_Lantern`、`SC_Harp` | `harbour/chord.py` 合成波形 | 核对脚本，没有重跑 |
-| 钢琴上的曲谱 Under the Jetty | 由 `studio/nocturne/ferry.py` 写出，`Jetty.mei` 和 `Jetty.mid` 是同一首 | 核对脚本，没有重排 |
+| 素材 | 来源 |
+| --- | --- |
+| 占位角色的网格、骨骼、动作、材质 | `Tools/Character/` |
+| 家具模型 `Tools/Solace/Models/*/*.blend` | `Tools/Solace/studio/` 各同名目录 |
+| 34 张家具贴图和人字木地板 | `Tools/Solace/studio/` 的绘图脚本 |
+| 叠巾、被子、挂衣的布料定格 `*.npy` | `Tools/Solace/studio/{linen,tide,lagoon,atelier}` 的 Blender 布料解算 |
+| 窗外远近景 `Harbour`、`Depot` | 同名街区模型的离线渲染 |
+| 港城几何 | `Tools/Solace/harbour/` |
+| 40 张港城贴图 | `Tools/Solace/harbour/*_art.py` 等绘图脚本 |
+| `Crown`、`Pilot`、`Nimbus`、`Shoreline` | `fenestra.py`、`pilot.py`、`weather.py`、`shoreline.py` |
+| `Dapple`、`LanternLight`、`Rain`、`StreetEcho` | 从港城几何烘焙，`dapple.py`、`afterrain.py` |
+| `Negatives.jpg` | 在这座港城里拍的 12 张画面，由 `photo_art.py` 拼成 |
+| 公寓的白底、大理石、墙砖贴图 | `Tools/Solace/surfaces.py` |
+| 挂画、木皮、石英、地毯 | `prints.py`、`finishes.py` |
+| 受光、遮蔽、反射贴图 | `daylight.py`、`occlusion.py`、`reflections.py`，由公寓几何烘焙 |
+| 钟声和琴声 `SC_Lantern`、`SC_Harp` | `harbour/chord.py` 合成波形 |
+| 钢琴上的曲谱 Under the Jetty | 由 `studio/nocturne/ferry.py` 写出，`Jetty.mei` 和 `Jetty.mid` 是同一首 |
+
+家具贴图、人字木地板、40 张港城贴图和公寓的白底、大理石、墙砖贴图可以由脚本重新画出，与仓库里的文件逐像素相同或只有细微差别（每通道最多 14/255）。其中三张家具贴图要先用 `flute.py`、`drum.py`、`ferry.py` 渲染出中间图，这三个中间图没有重新渲染比对过。占位角色可以从脚本完整重建。其余各项的来源依据是脚本内容，没有重新生成比对。
 
 ## 只有数据的文件
 

@@ -2,7 +2,7 @@
 
 网页宿主把 Solace 放进 iframe，向它提供可打开的点位。玩家在公寓里走到真实陈设前触发，宿主打开对应内容，场景暂停等待。独立打开时没有入口，也没有桥。
 
-消息契约是版本 1，字段和校验见 [scene-bridge.js](../Build/Wasm/Template/scene-bridge.js)，最小的宿主实现见 [scene_e2e.py](../Tools/Solace/scene_e2e.py)。
+消息契约是版本 1，字段和校验见 [scene-bridge.js](../Build/Wasm/Template/scene-bridge.js)，网站的宿主实现见 [bridge.ts](../../web/src/explore-ue/bridge.ts)，最小的宿主实现见 [scene_e2e.py](../Tools/Solace/scene_e2e.py)。
 
 ## 两层分工
 
@@ -12,7 +12,7 @@
 | [wasm-gate.js](../Build/Wasm/Template/wasm-gate.js) | 只有在 iframe 内才加载桥。内嵌竖屏不显示横屏提示，iPhone 内嵌不要求主屏安装。内嵌时隐藏场景页自己的加载步骤、标题、进度条和声音提示，由宿主显示；直接打开场景页时照常显示 |
 | [SceneBridge](../Source/AnifyUE/Apartment/SceneBridge.cpp) | 与页面共用的信箱，安全落点表 |
 | [SceneEntrance](../Source/AnifyUE/Apartment/SceneEntrance.cpp) | 空间入口：距离、朝向、所在一侧、标牌 |
-| [AnifyApartmentPlayerController](../Source/AnifyUE/Apartment/AnifyApartmentPlayerController.cpp) | 沿用原交互提示与 F、手柄 B、触屏按钮，暂停和恢复 |
+| [AnifyApartmentPlayerController](../Source/AnifyUE/Apartment/AnifyApartmentPlayerController.cpp) | 复用公寓的交互提示与 F、手柄 B、触屏按钮，暂停和恢复 |
 
 ## 入口与落点
 
@@ -21,7 +21,7 @@
 | `adventure:worlds` | 走廊墙上的月夜大画。从出生点向右转约 90 度 | 提示「进入画中」，直接打开 |
 | `game:<ID>` | 客厅南墙电车模型下的陈列柜。从出生点向左转约 80 度，前行约一米 | 一款时提示「开始游戏」直接打开，多款时先出「游戏柜」菜单 |
 
-两处都是关卡里原有的陈设，没有改动关卡资产。没有对应点位时，入口没有标牌、提示，也不能触发。
+没有对应点位时，入口没有标牌、提示，也不能触发。
 
 落点 ID：`solace:home`、`solace:painting`、`solace:cabinet`、`solace:gallery`、`solace:entry`、`solace:lobby`、`solace:park`。玩家在地面走到 1.2 米内即上报。宿主带回的 ID 不在表内或该处被占用时，留在原出生点。
 
