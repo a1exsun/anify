@@ -262,7 +262,8 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
             version: nextVersion,
             kind,
             phase,
-            message: [result.message, ...quests].join('\n'),
+            // The page has its own heading for a victory.
+            message: [result.message.replace(/\n(?:Victory!|战斗胜利！)(?=\n)/u, ''), ...quests].join('\n'),
             areaId,
           });
           return nextVersion;
@@ -451,8 +452,8 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     partyDamageFlashAmount,
     partyDamageFlashTargetId,
     partyDamageFlashVersion,
-    selection,
     record?.profile.name,
+    selection,
     skills,
     sourceSave,
     world,

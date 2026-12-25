@@ -56,6 +56,8 @@ test('a won battle shows what Engine gave until the player leaves, and the story
   await clickEnemy(page);
   const victory = page.getByTestId('battle-victory');
   for (const line of ['+50 EXP, +20 Gold', 'Quest complete: Wolf hunt', 'Level 1 → 2']) await expect(victory).toContainText(line);
+  await expect(victory.getByText('Victory!')).toHaveCount(1);
+  await expect(victory.getByText('Victory!', { exact: true })).toBeVisible();
   // A missing file answers with the page itself, so only decoding shows that the picture is there.
   await page.getByTestId('battle-page').evaluate(async (element) => {
     const picture = new Image();
