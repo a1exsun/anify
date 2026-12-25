@@ -88,10 +88,6 @@ function buildLinePosition(index: number, total: number, z: number, spacing: num
   return [(index - centerOffset) * spacing, 0, z];
 }
 
-function createBattleDialogueMessageId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
 function buildPortraitStatus(combatant: Combatant, index: number, statusLabels: string[], enemyPortraitUrl?: string) {
   const stateIcons = ['●', '■', '◆', '✦', '▲'];
   return {
@@ -611,7 +607,8 @@ function BattlePage() {
   useEffect(() => {
     if (!enemy || !session?.enemyDialogueLine) return;
     setDialogueMessage(enemy.id, {
-      id: createBattleDialogueMessageId(`${enemy.id}-enemy-turn`),
+      // The same line keeps its id, because the session changes more often and a new id shows the line anew.
+      id: `${enemy.id}-enemy-turn-${session.enemyDialogueVersion}`,
       speaker: 'combatant',
       text: session.enemyDialogueLine,
     });

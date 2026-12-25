@@ -135,6 +135,19 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
   });
 }
 
+test('the line of an enemy appears once and does not start again when the battle or the choice of the player changes', async ({ page }) => {
+  const line = await openLongBattle(page, { name: 'Corrupted Forest Wolf', portrait: '/assets/characters/Cas-Oravita.png', companion: false });
+  await page.getByTestId('battle-action-attack').click();
+  await clickEnemy(page);
+  await expect(line).toBeVisible();
+  const shown = await line.elementHandle();
+  await page.getByTestId('battle-action-skill').click();
+  await expect(page.getByRole('button', { name: /Basic Strike/ })).toBeVisible();
+  // Longer than a change of bubbles takes.
+  await page.waitForTimeout(600);
+  expect(await shown!.evaluate((element) => element.isConnected)).toBe(true);
+});
+
 for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
   for (const failed of [false, true]) {
     test(`the words of the player stay until the ally ${failed ? 'fails to answer, with the reason' : 'answers'} at ${viewport.width}x${viewport.height}`, async ({ page }) => {
