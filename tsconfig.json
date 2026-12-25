@@ -14,7 +14,11 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@anify-open/e2e-overlay": ["./tools/e2e-overlay/src/disabled.ts"],
+      "@anify-open/e2e-overlay/game": ["./tools/e2e-overlay/src/disabled.ts"]
+    }
   },
-  "include": ["scripts"]
+  "include": ["scripts", "tools"]
 }

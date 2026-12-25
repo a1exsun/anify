@@ -1,27 +1,28 @@
 // Every message and parameter carries exactly the fields in CONTRACT.md, as its own fields.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
 import {test} from 'node:test';
-import {message, parseCommand, parseEvent, parseHello, parseReady} from '../src/protocol.js';
+import {message, parseCommand, parseEvent, parseHello, parseReady} from '../src/protocol.ts';
 
 // hasKeys is private, so load the same source with one more export.
-const source = readFileSync(new URL('../src/protocol.js', import.meta.url), 'utf8');
-const {hasKeys} = await import('data:text/javascript,' + encodeURIComponent(source + '\nexport {hasKeys};'));
+const source = stripTypeScriptTypes(readFileSync(new URL('../src/protocol.ts', import.meta.url), 'utf8'));
+const {hasKeys} = await import('data:text/javascript,' + encodeURIComponent(source + '\nexport {hasKeys};')) as {hasKeys(value: unknown, keys: string[]): boolean};
 
 const session = 'a'.repeat(32);
 const range = {id: 'light.exposure', value: 0, initial: 0, min: -1, max: 1};
 const choice = {id: 'run.maxFps', value: 60, initial: 60, options: [30, 60]};
 const toggle = {id: 'model.contactShadow', value: true, initial: true};
-const readyWith = param => message('ready', {session, source: 'ue', build: 'test', params: [param]});
-const {params} = parseReady(readyWith(range));
-const hidden = (object, key, value) => Object.defineProperty({...object}, key, {value, enumerable: false});
-const without = (object, key) => Object.fromEntries(Object.entries(object).filter(([name]) => name !== key));
+const readyWith = (param: unknown) => message('ready', {session, source: 'ue', build: 'test', params: [param]});
+const {params} = parseReady(readyWith(range))!;
+const hidden = (object: object, key: string, value: unknown) => Object.defineProperty({...object}, key, {value, enumerable: false});
+const without = (object: object, key: string) => Object.fromEntries(Object.entries(object).filter(([name]) => name !== key));
 
 /** Everything the exact-field rule must refuse, made from one valid record. */
-function impostors(valid) {
-  const [key] = Object.keys(valid).slice(-1), bare = () => {};
-  delete bare.name;
-  delete bare.length; // so that only its type gives the function away
+function impostors(valid: Record<string, unknown>): Record<string, unknown> {
+  const key = Object.keys(valid).at(-1)!, bare = () => {};
+  Reflect.deleteProperty(bare, 'name');
+  Reflect.deleteProperty(bare, 'length'); // so that only its type gives the function away
   return {
     ...Object.fromEntries(Object.keys(valid).map(name => ['missing ' + name, without(valid, name)])),
     'extra field': {...valid, extra: 1},
@@ -55,7 +56,7 @@ test('hasKeys itself takes records only', () => {
   for (const [name, value] of Object.entries(impostors({a: 1, b: 2}))) assert.equal(hasKeys(value, ['a', 'b']), false, name);
 });
 
-const kinds = {
+const kinds: Record<string, [valid: Record<string, unknown>, parse: (data: unknown) => unknown]> = {
   hello: [message('hello', {session}), parseHello],
   ready: [readyWith(range), data => parseReady(data)],
   set: [message('set', {seq: 1, id: 'light.exposure', value: 1}), data => parseCommand(data, params)],

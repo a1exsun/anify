@@ -1,7 +1,8 @@
 // Everything here is made up: no UE, no measured frame rate. It exists to exercise the real protocol end to end.
-import {connectGame} from '../src/game-port.js';
-import {CATALOG} from '../src/protocol.js';
-import {createScaledLight} from './light.js';
+import {connectGame} from '../src/game-port.ts';
+import {CATALOG} from '../src/protocol.ts';
+import type {Entry, ParamId, Values} from '../src/protocol.ts';
+import {createScaledLight} from './light.ts';
 
 // model.character is left out on purpose, to show a capability the build does not offer.
 const initial = {
@@ -9,43 +10,44 @@ const initial = {
   'shader.keyCameraBlend': .12, 'shader.shadowTintScale': 1, 'shader.hairSpecScale': 1,
   'model.contactShadow': true, 'run.quality': 1, 'run.maxFps': 60, 'run.screenPercent': 75,
 };
-const values = {...initial};
+type Settings = typeof initial;
+const values: Settings = {...initial};
 // Moving through the room changes the base light, as a game does. The overlay's multipliers sit on top of it.
 const lights = {
   'light.keyScale': createScaledLight(position => .8 + .3 * position),
   'light.ambientScale': createScaledLight(position => .9 - .2 * position),
 };
-const readBack = () => ({...values, ...Object.fromEntries(Object.entries(lights).map(([id, light]) => [id, light.read()]))});
+const readBack = () => ({...values, ...Object.fromEntries(Object.entries(lights).map(([id, light]) => [id, light.read()]))}) as Settings;
 const PRESET_PERCENT = [60, 75, 100];
 const LATENCY_MS = 60;
 
 let stalled = false;
-const applied = change => new Promise((resolve, reject) => {
+const applied = (change: () => void) => new Promise<Values>((resolve, reject) => {
   setTimeout(() => {
     if (stalled) return reject(new Error('模拟失联'));
     change();
-    for (const [id, light] of Object.entries(lights)) light.setScale(values[id]);
+    for (const id of ['light.keyScale', 'light.ambientScale'] as const) lights[id].setScale(values[id]);
     showInput();
     resolve(readBack());
   }, LATENCY_MS);
 });
 
 const game = connectGame({
-  origins: [Object.assign(new URL(location.origin), {port: Number(location.port) - 1}).origin],
+  origins: [Object.assign(new URL(location.origin), {port: String(Number(location.port) - 1)}).origin],
   build: 'development',
   source: 'simulated',
   adapter: {
     describe: async () => Object.entries(readBack()).map(([id, value]) => {
-      const {kind, min, max, options} = CATALOG[id];
-      return {id, value, initial: initial[id],
-        ...(kind === 'range' && {min, max: id === 'run.screenPercent' ? 100 : max}),
-        ...(kind === 'choice' && {options: options.map(([value]) => value)})};
+      const entry: Entry = CATALOG[id as ParamId];
+      return {id, value, initial: initial[id as keyof Settings],
+        ...(entry.kind === 'range' && {min: entry.min, max: id === 'run.screenPercent' ? 100 : entry.max}),
+        ...(entry.kind === 'choice' && {options: entry.options.map(([value]) => value)})};
     }),
     apply: (id, value) => applied(() => {
-      values[id] = value;
-      if (id === 'run.quality') values['run.screenPercent'] = PRESET_PERCENT[value];
+      Object.assign(values, {[id]: value});
+      if (id === 'run.quality') values['run.screenPercent'] = PRESET_PERCENT[Number(value)]!;
     }),
-    reset: id => applied(() => Object.assign(values, id === null ? initial : {[id]: initial[id]})),
+    reset: id => applied(() => Object.assign(values, id === null ? initial : {[id]: initial[id as keyof Settings]})),
   },
 });
 
@@ -62,15 +64,15 @@ setInterval(() => {
   game.metrics(frame, frameMs);
 }, 250);
 
-const stall = document.getElementById('stall');
+const stall = document.querySelector<HTMLButtonElement>('#stall')!;
 stall.onclick = () => {
   stalled = !stalled;
   stall.textContent = stalled ? '恢复连接' : '模拟失联';
 };
 
-const canvas = document.getElementById('canvas'), input = document.getElementById('input');
+const canvas = document.querySelector('canvas')!, input = document.querySelector('#input')!;
 const seen = {gestures: 0, keys: 0};
-let turn = 0, last;
+let turn = 0, last: number | undefined;
 const showInput = () => {
   Object.assign(document.body.dataset, seen, {turn, keyLight: lights['light.keyScale'].output()});
   input.textContent = `游戏收到：手势 ${seen.gestures} · 按键 ${seen.keys}`;
@@ -88,12 +90,12 @@ canvas.addEventListener('pointermove', event => {
   for (const light of Object.values(lights)) light.move(turn);
   showInput();
 });
-for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { last = undefined; });
+for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, () => { last = undefined; });
 window.addEventListener('keydown', () => { seen.keys++; showInput(); });
 showInput();
 
 function draw() {
-  const g = canvas.getContext('2d');
+  const g = canvas.getContext('2d')!;
   const scale = devicePixelRatio, w = canvas.clientWidth, h = canvas.clientHeight;
   if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
     canvas.width = Math.round(w * scale);
@@ -102,7 +104,7 @@ function draw() {
   g.setTransform(scale, 0, 0, scale, 0, 0);
   const key = lights['light.keyScale'].output(), ambient = lights['light.ambientScale'].output();
   g.filter = `brightness(${2 ** (values['light.exposure'] / 2)})`;
-  const lit = (r, m, b, light) => `rgb(${[r, m, b].map(c => Math.min(255, c * light))})`;
+  const lit = (r: number, m: number, b: number, light: number) => `rgb(${[r, m, b].map(c => Math.min(255, c * light))})`;
   const floor = h * .72, cx = w / 2 - turn * 40;
   g.fillStyle = lit(66, 84, 96, .4 + .6 * ambient);
   g.fillRect(0, 0, w, h);

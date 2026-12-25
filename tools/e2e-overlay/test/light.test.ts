@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {createScaledLight} from '../demo/light.js';
+import {createScaledLight} from '../demo/light.ts';
 
-const base = position => .8 + .3 * position;
-const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
+const base = (position: number) => .8 + .3 * position;
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
 
 /** What any engine must satisfy for a multiplier while movement keeps changing the base light. */
-function checkScale(light) {
-  const walk = expected => {
+function checkScale(light: ReturnType<typeof createScaledLight>) {
+  const walk = (expected: number) => {
     for (const position of [0, .4, .4, 1, -1, .4, 0]) {
       light.move(position);
       near(light.output(), base(position) * expected);
@@ -26,12 +26,14 @@ test('a multiplier neither accumulates nor gets lost while movement changes the 
   checkScale(createScaledLight(base));
 });
 
+interface Engine {move(output: number, next: number, scale: number, position: number): number; echo?: boolean}
+
 test('the check catches an engine that accumulates, one that writes once, and one that echoes the request', () => {
-  const engine = ({move, echo}) => {
+  const engine = ({move, echo}: Engine) => {
     let position = 0, scale = 1, output = base(0);
     return {
-      move(next) { output = move(output, next, scale, position); position = next; },
-      setScale(next) { scale = next; output = base(position) * scale; },
+      move(next: number) { output = move(output, next, scale, position); position = next; },
+      setScale(next: number) { scale = next; output = base(position) * scale; },
       output: () => output,
       read: () => echo ? scale : output / base(position),
     };

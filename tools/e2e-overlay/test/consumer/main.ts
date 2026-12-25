@@ -1,10 +1,11 @@
-// A page that wires in both ends, as a real host would. consumer.mjs builds it with and without the condition.
+// A page that wires in both ends, as a real host would. consumer.ts builds it with and without the condition.
 import {mountOverlay} from '@anify-open/e2e-overlay';
+import type {Value} from '@anify-open/e2e-overlay';
 import {connectGame} from '@anify-open/e2e-overlay/game';
 import models from '#e2e-models';
 
 const {origin} = location, id = 'model.character';
-let value = 'default', frame = 0;
+let value: Value = 'default', frame = 0;
 const overlay = mountOverlay({gameWindow: window, gameOrigin: origin, focusTarget: document.body, models});
 const game = connectGame({origins: [origin], build: 'test', source: 'simulated', models, adapter: {
   describe: async () => [{id, value, initial: 'default', options: ['default', ...Object.keys(models)]}],

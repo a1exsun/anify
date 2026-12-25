@@ -1,42 +1,46 @@
 import assert from 'node:assert/strict';
 import {afterEach, test} from 'node:test';
-import {connectGame} from '../src/game-port.js';
-import {fpsOf, openLink} from '../src/link.js';
-import {catalogWith, message} from '../src/protocol.js';
+import {connectGame} from '../src/game-port.ts';
+import {fpsOf, openLink} from '../src/link.ts';
+import {catalogWith, message} from '../src/protocol.ts';
+import type {Adapter, Build, Models, Value} from '../src/protocol.ts';
 
 const HOST = 'http://host.test', GAME = 'http://game.test';
 const settle = (ms = 30) => new Promise(resolve => setTimeout(resolve, ms));
-const cleanups = [];
+const cleanups: (() => void)[] = [];
 afterEach(() => { for (const run of cleanups.splice(0)) run(); });
 
 // Two windows that deliver messages the way browsers do, including the target origin check.
 function windows() {
-  const make = origin => Object.assign(new EventTarget(), {origin});
-  const host = make(HOST), game = make(GAME);
-  game.parent = host;
-  const post = (to, from) => (data, target, ports = []) => {
+  // Only the members the overlay uses.
+  const make = (origin: string, parent?: Window) => Object.assign(new EventTarget(), {origin, parent}) as unknown as Window;
+  const host = make(HOST), game = make(GAME, host);
+  const post = (to: Window, from: Window) => (data: unknown, target: unknown, ports: Transferable[] = []) => {
     if (target === to.origin) deliver(to, {data, source: from, origin: from.origin, ports});
   };
   host.postMessage = post(host, game);
   game.postMessage = post(game, host);
   return {host, game};
 }
-const deliver = (to, fields) => to.dispatchEvent(Object.assign(new Event('message'), fields));
+const deliver = (to: Window, fields: object) => to.dispatchEvent(Object.assign(new Event('message'), fields));
 
-function start({origins = [HOST], build = 'test', apply, link: options = {}} = {}) {
+interface Start {origins?: string[]; build?: Build; apply?: Adapter['apply']; link?: Partial<Parameters<typeof openLink>[0]>}
+const silent = {postMessage() {}} as unknown as Window;
+
+function start({origins = [HOST], build = 'test', apply, link: options = {}}: Start = {}) {
   const {host, game} = windows();
-  const initial = {'light.exposure': 0, 'light.bloom': 1};
-  const values = {...initial}, calls = [];
+  const initial: Record<string, number> = {'light.exposure': 0, 'light.bloom': 1};
+  const values = {...initial}, calls: unknown[] = [];
   const port = connectGame({self: game, origins, build, source: 'ue', adapter: {
-    describe: async () => Object.keys(values).map(id => ({id, value: values[id], initial: initial[id], min: 0, max: 2})),
-    apply: apply ?? (async (id, value) => { calls.push([id, value]); values[id] = value; return {...values}; }),
-    reset: async id => { calls.push(['reset', id]); Object.assign(values, id ? {[id]: initial[id]} : initial); return {...values}; },
+    describe: async () => Object.keys(values).map(id => ({id, value: values[id]!, initial: initial[id]!, min: 0, max: 2})),
+    apply: apply ?? (async (id, value) => { calls.push([id, value]); values[id] = Number(value); return {...values}; }),
+    reset: async id => { calls.push(['reset', id]); Object.assign(values, id ? {[id]: initial[id]!} : initial); return {...values}; },
   }});
   let frame = 0;
   const beat = setInterval(() => port.metrics(++frame, [20]), 50);
   const link = openLink({self: host, gameWindow: game, gameOrigin: GAME, onChange() {}, ...options});
   cleanups.push(() => { clearInterval(beat); port.close(); link.close(); });
-  return {host, game, port, link, calls, values, beat, param: id => link.state.params.get(id)};
+  return {host, game, port, link, calls, values, beat, param: (id: string) => link.state.params.get(id)!};
 }
 
 test('goes live on UE frames only, and derives FPS from UE frame times', async () => {
@@ -55,7 +59,7 @@ test('goes live on UE frames only, and derives FPS from UE frame times', async (
 test('strangers get no answer, on either side', async () => {
   const wrongHost = start({origins: ['http://other.test']});
   const wrongGame = start({link: {gameOrigin: 'http://evil.test'}});
-  const {host, game, link} = start({link: {gameWindow: {postMessage() {}}}});
+  const {host, game, link} = start({link: {gameWindow: silent}});
   const {port1} = new MessageChannel();
   const forged = message('ready', {session: '0'.repeat(32), source: 'ue', build: 'test', params: []});
   deliver(host, {data: forged, source: game, origin: GAME, ports: [port1]});
@@ -65,12 +69,12 @@ test('strangers get no answer, on either side', async () => {
 });
 
 test('a wrong session is ignored; an off-contract answer to the right one is refused', async () => {
-  let hello;
+  let hello: {session: string} | undefined;
   const {host} = windows();
-  const gameWindow = {postMessage: data => { hello = data; }};
+  const gameWindow = {postMessage: (data: {session: string}) => { hello = data; }} as unknown as Window;
   const link = openLink({self: host, gameWindow, gameOrigin: GAME, onChange() {}});
-  const answer = over => deliver(host, {source: gameWindow, origin: GAME, ports: [],
-    data: message('ready', {session: hello.session, source: 'ue', build: 'test', params: [], ...over})});
+  const answer = (over: object) => deliver(host, {source: gameWindow, origin: GAME, ports: [],
+    data: message('ready', {session: hello!.session, source: 'ue', build: 'test', params: [], ...over})});
   answer({session: '0'.repeat(32), build: 'shipping'});
   assert.equal(link.state.phase, 'connecting');
   answer({build: 'shipping'});
@@ -79,7 +83,7 @@ test('a wrong session is ignored; an off-contract answer to the right one is ref
 });
 
 test('shipping builds and loose origins cannot open the game side', () => {
-  assert.throws(() => start({build: 'shipping'}), /development or test/);
+  assert.throws(() => start({build: 'shipping' as Build}), /development or test/);
   for (const origin of ['*', 'null', 'http://host.test/']) assert.throws(() => start({origins: [origin]}), /exact/);
 });
 
@@ -103,7 +107,7 @@ test('a drag is coalesced, confirmed by read-back, and can be reset', async () =
 
 test('a different read-back and a UE failure are both shown', async () => {
   let fail = false;
-  const {link, param} = start({apply: async id => { if (fail) throw new Error('expected in this test'); return {'light.exposure': .5, 'light.bloom': 1}; }});
+  const {link, param} = start({apply: async () => { if (fail) throw new Error('expected in this test'); return {'light.exposure': .5, 'light.bloom': 1}; }});
   await settle(120);
   link.set('light.exposure', 1);
   await settle(150);
@@ -141,7 +145,7 @@ test('stopped or repeated frames mean lost; new frames open a new session with f
 });
 
 test('a change UE finishes after the session was replaced still reaches the new one', async () => {
-  let finish;
+  let finish: (values: Record<string, number>) => void;
   const {link, port, beat, param} = start({apply: () => new Promise(resolve => { finish = resolve; })});
   await settle(120);
   link.set('light.exposure', 1);
@@ -149,7 +153,7 @@ test('a change UE finishes after the session was replaced still reaches the new 
   clearInterval(beat);
   await settle(2500);
   assert.equal(param('light.exposure').value, 0);
-  finish({'light.exposure': 1});
+  finish!({'light.exposure': 1});
   port.metrics(1000, [16]);
   await settle();
   assert.equal(link.state.phase, 'live');
@@ -157,10 +161,10 @@ test('a change UE finishes after the session was replaced still reaches the new 
 });
 
 test('a replaced session can no longer command UE, and a repeated hello opens nothing', async () => {
-  const {host, game, calls} = start({link: {gameWindow: {postMessage() {}}}});
-  const ports = [];
+  const {host, game, calls} = start({link: {gameWindow: silent}});
+  const ports: MessagePort[] = [];
   host.addEventListener('message', event => ports.push(...event.ports));
-  const hello = letter => deliver(game, {data: message('hello', {session: letter.repeat(32)}), source: host, origin: HOST});
+  const hello = (letter: string) => deliver(game, {data: message('hello', {session: letter.repeat(32)}), source: host, origin: HOST});
   hello('a');
   await settle();
   hello('a');
@@ -169,17 +173,17 @@ test('a replaced session can no longer command UE, and a repeated hello opens no
   hello('b');
   await settle();
   assert.equal(ports.length, 2);
-  ports[0].postMessage(message('set', {seq: 1, id: 'light.exposure', value: 1}));
+  ports[0]!.postMessage(message('set', {seq: 1, id: 'light.exposure', value: 1}));
   await settle();
   assert.deepEqual(calls, []);
-  ports[1].postMessage(message('set', {seq: 1, id: 'light.exposure', value: 1}));
+  ports[1]!.postMessage(message('set', {seq: 1, id: 'light.exposure', value: 1}));
   await settle();
   assert.deepEqual(calls, [['light.exposure', 1]]);
-  ports[1].close();
+  ports[1]!.close();
 });
 
 test('hello from another origin, another window or with a malformed session is not answered', async () => {
-  const {host, game} = start({link: {gameWindow: {postMessage() {}}}});
+  const {host, game} = start({link: {gameWindow: silent}});
   let answers = 0;
   host.addEventListener('message', () => answers++);
   const good = {data: message('hello', {session: 'c'.repeat(32)}), source: host, origin: HOST};
@@ -193,13 +197,13 @@ test('hello from another origin, another window or with a malformed session is n
 });
 
 test('a second model works only when both ends list it, and goes there and back', async t => {
-  const connect = async (gameModels, hostModels) => {
-    const {host, game} = windows(), calls = [];
-    let value = 'default';
+  const connect = async (gameModels?: Models, hostModels?: Models) => {
+    const {host, game} = windows(), calls: Value[] = [];
+    let value: Value = 'default';
     const read = async () => ({'model.character': value});
     const port = connectGame({self: game, origins: [HOST], build: 'test', source: 'ue', models: gameModels, adapter: {
       describe: async () => [{id: 'model.character', value, initial: 'default', options: ['default', 'model-b']}],
-      apply: async (id, next) => { calls.push(value = next); return read(); },
+      apply: async (_, next) => { calls.push(value = next); return read(); },
       reset: async () => { value = 'default'; return read(); },
     }});
     let frame = 0;
@@ -218,20 +222,21 @@ test('a second model works only when both ends list it, and goes there and back'
   link.set('model.character', 'model-c');
   link.set('model.character', 'model-b');
   await settle(60);
-  assert.deepEqual([calls, param.value, param.status], [['model-b'], 'model-b', 'ok']);
+  assert.deepEqual([calls, param!.value, param!.status], [['model-b'], 'model-b', 'ok']);
   link.reset('model.character');
   await settle(150);
-  assert.deepEqual([param.value, param.status], ['default', 'ok']);
+  assert.deepEqual([param!.value, param!.status], ['default', 'ok']);
 });
 
 test('the game side limits the rate by itself and refuses unknown commands', async () => {
   const {host, game} = start();
   await settle(60);
-  let port;
+  let port: MessagePort | undefined;
   host.addEventListener('message', event => { [port] = event.ports; });
   deliver(game, {data: message('hello', {session: 'b'.repeat(32)}), source: host, origin: HOST});
   await settle();
-  const errors = [];
+  const errors: string[] = [];
+  assert.ok(port);
   port.onmessage = ({data}) => { if (data.type === 'anify.e2e.state') errors.push(data.error); };
   port.postMessage({type: 'anify.e2e.exec', v: 1, seq: 1, command: 'quit'});
   for (let seq = 2; seq <= 30; seq++) port.postMessage(message('reset', {seq, id: null}));

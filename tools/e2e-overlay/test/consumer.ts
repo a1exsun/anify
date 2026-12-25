@@ -4,12 +4,13 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build, defaultClientConditions} from 'vite';
+import type {InlineConfig} from 'vite';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
-export const E2E = {resolve: {conditions: ['anify-e2e', ...defaultClientConditions]}};
+export const E2E: InlineConfig = {resolve: {conditions: ['anify-e2e', ...defaultClientConditions]}};
 
 /** edit(folder) may change the copied source first. Returns the output folder and a clean-up. */
-export async function buildConsumer(config, edit = () => {}) {
+export async function buildConsumer(config: InlineConfig, edit: (folder: string) => void = () => {}) {
   const folder = mkdtempSync(join(tmpdir(), 'e2e-overlay-consumer-')), outDir = join(folder, 'dist');
   cpSync(join(root, 'test/consumer'), folder, {recursive: true});
   mkdirSync(join(folder, 'node_modules/@anify-open'), {recursive: true});

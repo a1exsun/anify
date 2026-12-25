@@ -7,7 +7,7 @@
 ## 演示
 
 ```bash
-node demo/serve.mjs   # http://127.0.0.1:4178/ ，同时占用 4179
+node demo/serve.ts   # http://127.0.0.1:4178/ ，同时占用 4179
 ```
 
 演示分成面板页和模拟游戏页，两者跨源，走真实协议。需要这个本地服务，因为浏览器不允许从 `file://` 加载模块。画面、帧时间和参数效果都是模拟的，面板始终带「模拟数据」条纹。左下角按钮可以模拟失联。
@@ -38,7 +38,7 @@ export default {resolve: {conditions: ['anify-e2e', ...defaultClientConditions]}
 普通包打好后运行检查，发现任何痕迹即退出 1：
 
 ```bash
-node scripts/check-package.mjs <普通包目录> <测试模型名单文件>
+node scripts/check-package.ts <普通包目录> <测试模型名单文件>
 ```
 
 测试专用的模型名和文字也只能经这个条件引入，写法见 [CONTRACT.md](CONTRACT.md) 的「增加测试模型」。
@@ -48,11 +48,11 @@ node scripts/check-package.mjs <普通包目录> <测试模型名单文件>
 在仓库根目录安装依赖后，于本目录执行：
 
 ```bash
-node --conditions=anify-e2e --test test/*.test.mjs
-node test/browser.mjs [仓外截图目录]
+node --conditions=anify-e2e --test test/*.test.ts
+node test/browser.ts [仓外截图目录]
 ```
 
-`build.test.mjs` 用 Vite 真实构建一个接入了面板的页面：普通构建必须干净，也不含测试模型的名称和文字；带 `anify-e2e` 条件的构建、残留文件和写在页面里的名单必须被产物检查拒绝。根目录的 `node --run test` 会运行单元测试，`node --run overlay` 运行浏览器测试。
+`build.test.ts` 用 Vite 真实构建一个接入了面板的页面：普通构建必须干净，也不含测试模型的名称和文字；带 `anify-e2e` 条件的构建、残留文件和写在页面里的名单必须被产物检查拒绝。根目录的 `node --run test` 会运行单元测试，`node --run overlay` 运行浏览器测试。
 
 浏览器测试使用本机 Chrome 和 Playwright 的 WebKit，覆盖手机竖屏、横屏和桌面，任何非本机请求都会失败。截图不入库，需要时传入仓外目录生成。
 

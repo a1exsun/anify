@@ -1,13 +1,13 @@
 # 集成契约，版本 1
 
-本仓不含 UE 侧实现。仓外的独立测试场景已按本文接通四项参数，范围见 [README](README.md#真实-ue-验证范围)。本文说明要接什么，字段以 [src/protocol.js](src/protocol.js) 为准，两端都用它解析每条消息。
+本仓不含 UE 侧实现。仓外的独立测试场景已按本文接通四项参数，范围见 [README](README.md#真实-ue-验证范围)。本文说明要接什么，字段以 [src/protocol.ts](src/protocol.ts) 为准，两端都用它解析每条消息。
 
 ## 结构
 
 | 位置 | 文件 | 职责 |
 | --- | --- | --- |
-| 宿主页 | [overlay.js](src/overlay.js)、[link.js](src/link.js) | 面板、握手、失联判断、排队和确认 |
-| UE 画布所在页 | [game-port.js](src/game-port.js) | 核对来源、再次校验、限速、调用适配器 |
+| 宿主页 | [overlay.ts](src/overlay.ts)、[link.ts](src/link.ts) | 面板、握手、失联判断、排队和确认 |
+| UE 画布所在页 | [game-port.ts](src/game-port.ts) | 核对来源、再次校验、限速、调用适配器 |
 | UE 画布所在页 | 适配器，由接入方编写 | 与 C++ 交换数据 |
 | UE | C++ 参数表，由接入方编写 | 按固定 ID 应用、回读、复位 |
 
@@ -56,15 +56,15 @@ const game = connectGame({origins: ['https://host.test.example'], build: 'develo
 框架内置的模型只有 `default`。测试构建要切换更多模型时，两端各自把名单放进单独的文件，只由 `anify-e2e` 条件引入：
 
 ```js
-// e2e-models.js，只进测试构建。名称: 面板上的文字
+// e2e-models.ts，只进测试构建。名称: 面板上的文字
 export default {'model-b': '测试模型乙'};
 
-// no-models.js，普通构建得到这一份
+// no-models.ts，普通构建得到这一份
 export default {};
 ```
 
 ```json
-"imports": {"#e2e-models": {"anify-e2e": "./e2e-models.js", "default": "./no-models.js"}}
+"imports": {"#e2e-models": {"anify-e2e": "./e2e-models.ts", "default": "./no-models.ts"}}
 ```
 
 ```js
@@ -76,10 +76,10 @@ connectGame({..., models});             // UE 页，适配器再把名称换成 
 `imports` 写在使用方自己的 `package.json`，完整示例见 [test/consumer](test/consumer)。**不要把名单直接写进页面代码**：普通构建虽然没有面板，名称和文字仍会留在产物里。发布前把名单文件交给产物检查，任何一个名称或文字残留都会报错：
 
 ```bash
-node scripts/check-package.mjs <普通包目录> <名单文件>
+node scripts/check-package.ts <普通包目录> <名单文件>
 ```
 
-名单必须交：缺失或损坏时检查报错；`{}` 表示还没有测试模型，此时只查面板本身，输出会写明查了几个模型。接线示例见 `test/consumer`：名单只写在 `e2e-models.js`，网页代码用 `import models from '#e2e-models'` 取得，产物检查用同一个文件。名称按完整单词查找，文字按原文查找，所以两者都要专用，不能与普通游戏的模型名或文案相同。
+名单必须交：缺失或损坏时检查报错；`{}` 表示还没有测试模型，此时只查面板本身，输出会写明查了几个模型。接线示例见 `test/consumer`：名单只写在 `e2e-models.ts`，网页代码用 `import models from '#e2e-models'` 取得，产物检查用同一个文件。名称按完整单词查找，文字按原文查找，所以两者都要专用，不能与普通游戏的模型名或文案相同。
 
 - 名单是写死在上述文件里的常量，不得来自网址、存储、消息或用户输入。启动时复制一次，之后不能增减。
 - 名称只能用小写字母、数字和连字符，最长 32 个字符。它不是资源路径，C++ 只接受表内序号，并须再次检查。
@@ -146,7 +146,7 @@ type Param = {id, value, initial} & ({min, max} | {options} | {});  // 范围、
 - 颜色按分量相乘，保留透明度。基础值为 0 时无法反算，改为比较输出是否为 0，并回读已保存的倍率。
 - 非倍率参数若也会被游戏重算，例如主光随镜头和接触阴影，覆盖值要在重算之后生效。
 
-[demo/light.js](demo/light.js) 是参考实现。[test/light.test.mjs](test/light.test.mjs) 验证上述规则，并确认累积、只写一次、回显请求三种错误实现都会失败。真实 UE 需要用自己的自动化测试重做同一组检查。
+[demo/light.ts](demo/light.ts) 是参考实现。[test/light.test.ts](test/light.test.ts) 验证上述规则，并确认累积、只写一次、回显请求三种错误实现都会失败。真实 UE 需要用自己的自动化测试重做同一组检查。
 
 ## 构建隔离
 
@@ -154,7 +154,7 @@ type Param = {id, value, initial} & ({min, max} | {options} | {});  // 范围、
 
 1. 网页构建只在开发、测试配置里加入 `anify-e2e` 条件。
 2. UE 页的适配器文件不放进普通包。C++ 整段置于 `#if !UE_BUILD_SHIPPING && ANIFY_E2E`，该宏由测试 Target 显式定义，默认为 0。`connectGame` 的 `build` 由 Target 决定，不从网页读取。
-3. C++ 与页面的挂接点统一命名为 `anifyE2E`，普通包发布前必须通过 `scripts/check-package.mjs`；用了测试模型时一并交上名单文件。
+3. C++ 与页面的挂接点统一命名为 `anifyE2E`，普通包发布前必须通过 `scripts/check-package.ts`；用了测试模型时一并交上名单文件。
 
 ## Wasm 接线建议
 

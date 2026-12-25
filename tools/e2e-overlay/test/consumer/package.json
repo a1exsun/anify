@@ -3,8 +3,8 @@
   "type": "module",
   "imports": {
     "#e2e-models": {
-      "anify-e2e": "./e2e-models.js",
-      "default": "./no-models.js"
+      "anify-e2e": "./e2e-models.ts",
+      "default": "./no-models.ts"
     }
   }
 }
