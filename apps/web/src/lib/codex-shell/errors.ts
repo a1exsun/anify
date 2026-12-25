@@ -9,7 +9,9 @@ const PUBLIC_RUN_FAILURE_MESSAGES: Record<string, Record<AppLanguage, string>> =
 };
 
 export function publicCodexRunFailureMessage(error: string, language: AppLanguage): string {
-  return PUBLIC_RUN_FAILURE_MESSAGES[error]?.[language] ?? error;
+  // Shell has more codes than texts; a code is never shown.
+  const known = PUBLIC_RUN_FAILURE_MESSAGES[error] ?? (/^[A-Z]+(_[A-Z]+)+$/u.test(error) ? PUBLIC_RUN_FAILURE_MESSAGES.RUN_EXECUTION_FAILED : undefined);
+  return known?.[language] ?? error;
 }
 
 export function formatCodexRunFailure(partialText: string, error: string, language: AppLanguage): string {

@@ -49,6 +49,7 @@ import {
   type CodexOutputMarker,
 } from "@/lib/codex-shell/output";
 import { isAdventureMediaInvocation } from "@/lib/codex-shell/adventure-media";
+import { publicCodexRunFailureMessage } from "@/lib/codex-shell/errors";
 import { CodexShellError } from "@/lib/codex-shell/client";
 import { immersiveTurnAction, immersiveTurnInput } from "@/lib/adventure-illustration";
 import { useAdventureMedia } from "@/hooks/useAdventureMedia";
@@ -95,7 +96,6 @@ interface PartyChatTab {
 
 interface AdventureCanonicalSyncFailure {
   attempt: AdventureOpeningAttempt | null;
-  message: string;
 }
 
 const PLUGIN_REPLY_ALIASES: Record<string, string[]> = {
@@ -349,12 +349,12 @@ function AdventurePage() {
     } else if (!attempt && !previousRecord?.game.adventure && adventureOpeningScope?.startsWith("start:")) {
       attempt = { kind: "start", scope: adventureOpeningScope };
     }
+    const openingFailureMessage = run.error?.trim() || (run.status === "completed"
+      ? t("adventure.page.openingNotCommitted")
+      : run.status === "cancelled" ? "RUN_CANCELLED" : "RUN_EXECUTION_FAILED");
     if (error) {
       if (attempt) {
-        const failure = {
-          scope: attempt.scope,
-          message: run.error?.trim() || (error instanceof Error ? error.message : String(error)),
-        };
+        const failure = { scope: attempt.scope, message: openingFailureMessage };
         if (adventureRunRequiresExplicitRetry(run.status)) {
           clearAdventureRunIdempotencyKey(sessionStorage, attempt);
         }
@@ -362,10 +362,7 @@ function AdventurePage() {
         persistAdventureOpeningFailure(sessionStorage, failure);
         setAdventureOpeningFailure(failure);
       }
-      setAdventureCanonicalSyncFailure({
-        attempt,
-        message: error instanceof Error ? error.message : String(error),
-      });
+      setAdventureCanonicalSyncFailure({ attempt });
       pendingAdventureOpeningRef.current = null;
       return;
     }
@@ -393,11 +390,7 @@ function AdventurePage() {
     }
 
     if (adventureAwaitsGmRun(refreshedAdventure)) {
-      const failure = {
-        scope: failureScope,
-        message: run.error?.trim() || (run.status === "completed"
-          ? t("adventure.page.openingNotCommitted") : `Codex run ${run.status}.`),
-      };
+      const failure = { scope: failureScope, message: openingFailureMessage };
       attemptedAdventureOpeningScopeRef.current = failureScope;
       persistAdventureOpeningFailure(sessionStorage, failure);
       setAdventureOpeningFailure(failure);
@@ -446,9 +439,14 @@ function AdventurePage() {
     [...(currentWorld?.items ?? []), ...(currentWorld?.equipment ?? [])],
     [...(save?.inventory ?? []), ...(save?.pendingInventory ?? [])],
   ), [currentWorld?.equipment, currentWorld?.items, save?.inventory, save?.pendingInventory]);
+  const awaitsOpening = adventureAwaitsGmRun(save?.adventure);
   const messages = useMemo(
-    () => buildGmDisplayMessages(gmConversation.messages, adventureItemsById),
-    [adventureItemsById, gmConversation.messages],
+    // The retry box already tells why an opening failed.
+    () => buildGmDisplayMessages(
+      awaitsOpening ? gmConversation.messages.filter((message) => message.status !== "error") : gmConversation.messages,
+      adventureItemsById,
+    ),
+    [adventureItemsById, awaitsOpening, gmConversation.messages],
   );
   const latestGmInput = [...gmConversation.messages].reverse().find((message) => message.role === 'user')?.content ?? '';
   const canGenerateMedia = gmChatAvailable && save?.adventure?.phase === 'active';
@@ -497,8 +495,8 @@ function AdventurePage() {
       setDismissedChoicesMarkerId(null);
     }
   }, [dismissedChoicesMarkerId, currentChoicesKey]);
-  // Hide only the choices belonging to the submitted turn.
-  const visibleAdventureChoices = dismissedChoicesMarkerId === currentChoicesKey
+  // Hide the choices belonging to the submitted turn, and those of an opening the player has not seen yet.
+  const visibleAdventureChoices = awaitsOpening || dismissedChoicesMarkerId === currentChoicesKey
     ? []
     : activeAdventureChoices;
   const battleMarker = gmMarkers.find((entry) => entry.type === "BATTLE");
@@ -574,7 +572,8 @@ function AdventurePage() {
       clearAdventureRunIdempotencyKey(sessionStorage, attempt);
       const failure = {
         scope: adventureOpeningScope,
-        message: error instanceof Error ? error.message : String(error),
+        // Only the refusal of a busy Shell is written for players.
+        message: error instanceof CodexShellError && error.status === 429 ? error.message : "RUN_EXECUTION_FAILED",
       };
       persistAdventureOpeningFailure(sessionStorage, failure);
       setAdventureOpeningFailure(failure);
@@ -656,10 +655,6 @@ function AdventurePage() {
       pendingAdventureOpeningRef.current = null;
       setAdventureOpeningFailure(null);
     } catch (error) {
-      setAdventureCanonicalSyncFailure({
-        ...failure,
-        message: error instanceof Error ? error.message : String(error),
-      });
       reportGlobalRequestError(error, { endpoint: "/api/v1/player/save" });
     }
   }, [adventureCanonicalSyncFailure, refreshCanonicalSave]);
@@ -911,17 +906,16 @@ function AdventurePage() {
       .catch(reportSendError);
   }, [gmConversation.useItem, language, reportSendError, save?.inventory]);
 
-  const showAdventureInitOverlay = isGMTab
-    && (save?.adventure?.phase === "opening" || isLoading)
-    && messages.length === 0
-    && !streamingText;
   const activeAdventureOpeningFailure = adventureOpeningFailure?.scope === adventureOpeningScope
     ? adventureOpeningFailure
     : null;
-  const activeAdventureFailureMessage = adventureCanonicalSyncFailure?.message
-    ?? activeAdventureOpeningFailure?.message
-    ?? (canonicalSaveError instanceof Error ? canonicalSaveError.message : canonicalSaveError ? String(canonicalSaveError) : null)
-    ?? null;
+  const activeAdventureFailureMessage = adventureCanonicalSyncFailure || canonicalSaveError
+    ? t("exploreUe.save")
+    : activeAdventureOpeningFailure && publicCodexRunFailureMessage(activeAdventureOpeningFailure.message, language);
+  const showAdventureInitOverlay = isGMTab
+    && (isLoading || (save?.adventure?.phase === "opening" && !activeAdventureFailureMessage))
+    && messages.length === 0
+    && !streamingText;
   const statusNotices: AdventureStatusNotice[] = [];
   if (showAdventureInitOverlay) {
     statusNotices.push({ id: "adventure-initializing", text: t("adventure.page.initializing") });

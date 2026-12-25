@@ -303,6 +303,7 @@ test("stable Shell failures render concise retry guidance instead of internal co
     "AI response timed out. Please retry.",
   );
   assert.equal(publicCodexRunFailureMessage("custom failure", "en"), "custom failure");
+  assert.equal(publicCodexRunFailureMessage("RUN_QUEUE_EXHAUSTED", "zh"), "AI 响应失败，请重试。");
   assert.equal(publicCodexRunFailureMessage("RUN_TIMEOUT", "zh"), "AI 响应超时，请重试。");
   assert.equal(publicCodexRunFailureMessage("RUN_INTERRUPTED", "zh"), "AI 响应已中断，请重试以恢复会话。");
 });
@@ -435,7 +436,7 @@ test("Adventure invokes Anify-GM from the canonical Engine area and treats marke
   );
   assert.doesNotMatch(markerProjection, /\bdispatch\(/u);
   assert.doesNotMatch(outputParser, /dispatch|api\.request|mutateSave/u);
-  assert.match(adventure, /buildGmDisplayMessages\(gmConversation\.messages, adventureItemsById\)/u);
+  assert.match(adventure, /buildGmDisplayMessages\(\s*awaitsOpening \? gmConversation\.messages\.filter\(\(message\) => message\.status !== "error"\) : gmConversation\.messages,\s*adventureItemsById/u);
   assert.match(adventure, /resolveItemGiveMarker\(payload, itemMetadata\)/u);
   assert.doesNotMatch(adventure, /ItemGiveMarkerPayload|itemReceivedFallback/u);
   assert.doesNotMatch(adventure, /<span className="font-medium text-white\/95">\{t\("adventure\.page\.itemReceivedFallback"\)\}<\/span>/u);
