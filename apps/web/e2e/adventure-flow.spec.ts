@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { CoreSaveData } from '@/types/engine';
 import { clickEnemy } from './fixtures/battle';
 import { createRemoteRecord, installGameApiMock, openPainting } from './fixtures/gameApiMock';
-import { createBaseSave, createBattleSave } from './fixtures/save';
+import { createAdventureSession, createBaseSave, createBattleSave } from './fixtures/save';
 
 /** The answer of Engine to a battle command. */
 function answer(message: string, save: CoreSaveData) {
@@ -85,4 +85,36 @@ test('the middle of the battle dock goes home and keeps the battle', async ({ pa
   await openPainting(page);
   await page.getByTestId('adventure-entry-continue').click();
   await expect(page.getByTestId('battle-enemy')).toHaveText('Training Wolf');
+});
+
+async function endStory(page: Page) {
+  // The story ends in a party that reality does not have, so losing it would also change the conversation.
+  await installGameApiMock(page, { initialSave: createBaseSave({ adventure: createAdventureSession({ partyCharacterIds: ['lynn'] }) }) });
+  await page.goto('/adventure');
+  await page.getByTestId('adventure-quick-actions-toggle').click();
+  await page.getByTestId('adventure-return').click();
+  await expect(page.getByTestId('adventure-leave-story')).toHaveText('Back to the apartment');
+  await expect(page.getByText('Returned to town.', { exact: true })).toBeVisible();
+}
+
+test('an ended story stays to be read until the player goes back to the apartment', async ({ page }) => {
+  await endStory(page);
+  await page.waitForTimeout(1_500);
+  await expect(page.getByText('Returned to town.', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('adventure-chat-input').getByRole('textbox')).toBeDisabled();
+  await page.getByTestId('adventure-leave-story').click();
+  await expect(page).toHaveURL(/\/explore$/u);
+});
+
+test('the home button of an ended story leads home', async ({ page }) => {
+  await endStory(page);
+  await page.getByTestId('game-top-nav-root').locator('svg.lucide-gamepad-2').click();
+  await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
+  await expect(page).toHaveURL(/:\d+\/$/u);
+});
+
+test('an ended story is not shown again after a reload', async ({ page }) => {
+  await endStory(page);
+  await page.reload();
+  await expect(page).toHaveURL(/\/explore$/u);
 });

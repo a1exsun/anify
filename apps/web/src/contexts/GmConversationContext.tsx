@@ -1,3 +1,4 @@
+import { useRouterState } from '@tanstack/react-router';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useAdventureRouting } from '@/adventure-entry/useAdventureRouting';
 import { useAuth } from '@/contexts/AuthContext';
@@ -5,6 +6,7 @@ import { useWorld } from '@/contexts/WorldContext';
 import { useCodexConversation } from '@/hooks/useCodexConversation';
 import { mutateSave, useSave } from '@/hooks/useSave';
 import type { CodexRunRecord } from '@/lib/codex-shell/types';
+import type { AdventureSession } from '@/types/engine';
 import { refreshAdventureMedia } from '@/lib/adventure-media-state';
 import { getRemoteSaveRecord, type RemoteSaveRecordV2 } from '@/lib/remote-save-v2';
 import { formatItemUseInput } from '@/lib/item-use-input';
@@ -23,6 +25,9 @@ interface GmCompletion {
 type GmContext = ReturnType<typeof useCodexConversation> & {
   ready: boolean;
   completion: GmCompletion | null;
+  /** The adventure that ended while its page was open. Its story stays there until the player leaves. */
+  ended: AdventureSession | null;
+  closeEnded: () => void;
   itemInputVersion: number;
   useItem: (itemId: string, name: string, onAccepted?: () => void) => ReturnType<ReturnType<typeof useCodexConversation>['sendMessage']>;
 };
@@ -46,20 +51,28 @@ function GmSession({ children }: { children: ReactNode }) {
   const { language, t } = useAppI18n();
   const [completion, setCompletion] = useState<GmCompletion | null>(null);
   const [itemInputVersion, setItemInputVersion] = useState(0);
-  const threadId = save?.adventure?.gmThreadId ?? save?.pendingGmThreadId;
+  // The page of the old route stays mounted until the new one is resolved.
+  const onAdventurePage = useRouterState({ select: (state) => state.resolvedLocation?.pathname === '/adventure' });
+  const [shown, setShown] = useState<AdventureSession | null>(null);
+  const open = onAdventurePage ? save?.adventure ?? shown : null;
+  if (open !== shown) setShown(open);
+  const closeEnded = useCallback(() => setShown(null), []);
+  const adventure = save?.adventure ?? open;
+  const ended = save?.adventure ? null : open;
+  const threadId = adventure?.gmThreadId ?? save?.pendingGmThreadId;
   // A companion adventure only accepts the thread Engine reserved, so it never opens a new or shared one.
   const ready = !!save && !isLoading && !error && currentWorld?.world.id === save.worldId
     && (!save.companion || !!threadId);
   const plugins = useMemo(() => {
     // A private companion has no plugin; the GM voices it, so no public NPC may join instead.
     const party = save?.companion ? []
-      : save?.adventure?.partyCharacterIds ?? currentWorld?.world.initialPartyCharacterIds ?? [];
+      : adventure?.partyCharacterIds ?? currentWorld?.world.initialPartyCharacterIds ?? [];
     const ids = party.flatMap(id => {
       const plugin = currentWorld?.characters.find(character => character.id === id)?.codexPluginId;
       return plugin ? [plugin] : [];
     });
     return ['anify-gm', ...new Set(ids.sort())];
-  }, [currentWorld, save?.adventure?.partyCharacterIds, save?.companion]);
+  }, [currentWorld, adventure?.partyCharacterIds, save?.companion]);
   const thread = useMemo(() => threadId ? { id: threadId } : { mode: 'new' as const }, [threadId]);
   const onRunCompleted = useCallback(async (run: CodexRunRecord) => {
     const previousRecord = getRemoteSaveRecord();
@@ -91,7 +104,7 @@ function GmSession({ children }: { children: ReactNode }) {
     });
     return accepted ? run : null;
   }, [conversation.sendMessage, language, ready, save, t]);
-  return <Context.Provider value={{ ...conversation, ready, completion, itemInputVersion, useItem }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ ...conversation, ready, completion, ended, closeEnded, itemInputVersion, useItem }}>{children}</Context.Provider>;
 }
 
 export function useGmConversation() {

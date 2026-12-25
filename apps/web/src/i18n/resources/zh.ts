@@ -670,6 +670,7 @@ export const zh = {
       },
       gmTab: '冒险',
       goOn: '继续前进',
+      backToApartment: '回到公寓',
       itemReceivedLabel: '获得道具',
       battleEncounter: {
         title: '战斗遭遇',

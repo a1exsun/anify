@@ -310,10 +310,14 @@ test('prologue step 9 is a battle that the player wins', async () => {
   await winBattle();
 });
 
-test('prologue step 10 ends the story and returns to the apartment', async () => {
+test('prologue step 10 ends the story, which stays until the player returns to the apartment', async () => {
   test.setTimeout(SCENE_TIMEOUT + 60_000);
   await apartment(async () => {
     await act();
+    const leave = button('回到公寓');
+    await expect(leave).toBeVisible();
+    await expect(response().getByText('调试回复：', { exact: false })).toBeVisible();
+    await leave.click();
     await page.waitForURL(path('/explore'));
   });
 });
@@ -346,7 +350,7 @@ test('a prologue that ends while the player is away leads to the next area', asy
   const ended = page.waitForResponse(async (answer) => (
     /\/runs\/[^/]+$/.test(new URL(answer.url()).pathname) && (await answer.json()).status === 'completed'
   ), { timeout: 60_000 });
-  // The slow reply leaves time to go. A player who stays is taken back to the apartment, as after the first prologue.
+  // The slow reply leaves time to go. A player who stays reads the ending first, as after the first prologue.
   await act('模拟慢回复');
   await page.goto('/');
   await ended;

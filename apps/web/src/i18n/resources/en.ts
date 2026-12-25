@@ -670,6 +670,7 @@ export const en = {
       },
       gmTab: 'Adventure',
       goOn: 'Go on',
+      backToApartment: 'Back to the apartment',
       itemReceivedLabel: 'Item Received',
       battleEncounter: {
         title: 'Battle Encounter',

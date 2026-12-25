@@ -57,7 +57,6 @@ export interface BattleState {
 
 type AdventurePhase = 'opening' | 'active';
 
-/** @internal Exported only for test fixtures. */
 export interface AdventureSession {
   sessionId: string;
   areaId: string;

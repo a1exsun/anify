@@ -61,6 +61,7 @@ for (const language of ['zh', 'en'] as const) {
     await page.getByTestId('game-top-nav-root').locator('svg.lucide-backpack').click();
     await page.getByTestId('inventory-panel-subtab-consumable').click();
     await page.getByTestId('inventory-use-return-scroll').click();
+    await page.getByTestId('adventure-leave-story').click();
     await expect(page).toHaveURL(/\/explore/);
     await openPainting(page);
     await expect(page.getByTestId('adventure-entry-continue')).toHaveCount(0);

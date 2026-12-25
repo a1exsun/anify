@@ -181,6 +181,7 @@ test('an adventure the GM ends returns to the one reality and keeps home usable'
   await startAdventure(page, 'sky');
   await page.getByTestId('adventure-chat-input').getByRole('textbox').fill('End the adventure');
   await page.getByTestId('adventure-chat-input').getByRole('textbox').press('Enter');
+  await page.getByTestId('adventure-leave-story').click();
   await expect(page).toHaveURL(/\/explore$/u);
   expect(JSON.stringify(backend.player('player-a').save)).toBe(reality);
   expect(backend.posts(LEAVE)).toHaveLength(1);

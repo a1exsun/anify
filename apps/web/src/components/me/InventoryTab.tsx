@@ -58,7 +58,7 @@ export function InventoryTab({ subTab }: InventoryTabProps) {
       });
       if (run) setItemResult(parseCodexOutput(run.finalResponse ?? run.error ?? '').text);
     } catch (error) {
-      // An item that ends the adventure resets the GM conversation, which aborts the finished run's fetch.
+      // Leaving the page of an ended adventure resets the GM conversation, which aborts a run's fetch.
       if (error instanceof DOMException && error.name === 'AbortError') return;
       reportGlobalRequestError(error, { endpoint: '/api/codex/v1/runs' });
     } finally {
@@ -128,7 +128,7 @@ export function InventoryTab({ subTab }: InventoryTabProps) {
               {entry.kind === 'consumable' && (
                 <GlassButton
                   data-testid={`inventory-use-${entry.itemId}`}
-                  disabled={!gm.ready || gm.streaming || Boolean(usingItemId) || Boolean(save?.battleState) || (!!save?.adventure && save.adventure.phase !== 'active') || (entry.itemId === 'return-scroll' && !save?.adventure)}
+                  disabled={!gm.ready || gm.streaming || !!gm.ended || Boolean(usingItemId) || Boolean(save?.battleState) || (!!save?.adventure && save.adventure.phase !== 'active') || (entry.itemId === 'return-scroll' && !save?.adventure)}
                   size="sm" variant="primary" onClick={() => handleUse(entry.itemId)}
                 >
                   {t('me.inventory.use')}

@@ -5,9 +5,8 @@ import type { CreateCodexRunRequest } from '../src/lib/codex-shell/types';
 
 for (const control of ['inventory', 'return'] as const) {
   test(`${control} submits one identical Return Scroll input to the adventure thread`, async ({ page }) => {
-    // The adventure end resets the GM conversation while the finished run is still being fetched.
+    // The adventure ends in Engine before the finished run has been fetched.
     await installGameApiMock(page, { codexEventsDelayMs: 500, codexRunDelayMs: 1_000 });
-    const runFetchAborted = page.waitForEvent('requestfailed', request => new URL(request.url()).pathname === '/api/codex/v1/runs/e2e-run');
     const runs: CreateCodexRunRequest[] = [];
     const commands: string[] = [];
     page.on('request', request => {
@@ -31,8 +30,9 @@ for (const control of ['inventory', 'return'] as const) {
       });
     }
     await expect(page.getByTestId('adventure-return')).toBeDisabled();
+    await expect(page.getByText('Returned to town.', { exact: true })).toBeVisible();
+    await page.getByTestId('adventure-leave-story').click();
     await expect(page).toHaveURL(/\/explore/u);
-    await runFetchAborted;
     await expect(page.getByText('Request failed', { exact: true })).toHaveCount(0);
     expect(runs).toHaveLength(1);
     expect(runs[0].input).toBe('Use item: {"itemId":"return-scroll","name":"Return Scroll"}');

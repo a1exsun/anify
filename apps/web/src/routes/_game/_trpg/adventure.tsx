@@ -273,6 +273,8 @@ function AdventurePage() {
   const [activeChatTab, setActiveChatTab] = useState<PartyChatTabId>(GM_TAB_ID);
   const [inputValue, setInputValue] = useState("");
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const { ended } = gmConversation;
+  const storyAdventure = save?.adventure ?? ended;
   // Only the save decides the world; the URL is a projection of it.
   const effectiveWorldId = save?.worldId;
   const canonicalSaveReady = !canonicalSaveLoading && !canonicalSaveError;
@@ -288,7 +290,7 @@ function AdventurePage() {
     if (!canonicalSaveReady) return [];
     if (save?.companion) return [];
     const characters = currentWorld?.characters ?? [];
-    return (save?.adventure ? save.adventure.partyCharacterIds : currentWorld?.world.initialPartyCharacterIds ?? [])
+    return (storyAdventure ? storyAdventure.partyCharacterIds : currentWorld?.world.initialPartyCharacterIds ?? [])
       .map((characterId) => characters.find((character) => character.id === characterId))
       .filter((character) => !!character?.codexPluginId)
       .map((character) => ({
@@ -298,23 +300,23 @@ function AdventurePage() {
         replyAliases: buildReplyAliases(character!.name, character!.codexPluginId!),
         avatar: character!.portrait,
       }));
-  }, [canonicalSaveReady, currentWorld?.characters, currentWorld?.world.initialPartyCharacterIds, save?.adventure?.partyCharacterIds, save?.companion]);
+  }, [canonicalSaveReady, currentWorld?.characters, currentWorld?.world.initialPartyCharacterIds, storyAdventure?.partyCharacterIds, save?.companion]);
 
   const partyPluginIds = useMemo(
     () => [...new Set(partyMembers.map((member) => member.pluginId))].sort(),
     [partyMembers],
   );
   const groupThreadId = partyPluginIds.length > 0 ? `character:${partyPluginIds.join("+")}` : null;
-  const gmChatAvailable = canonicalSaveReady && (
+  const gmChatAvailable = canonicalSaveReady && !ended && (
     !!save?.adventure
     || (!save?.adventure && !!effectiveWorldId && !!resolvedAdventureAreaId)
   );
 
   const adventureOpeningScope = useMemo(() => {
     if (save?.adventure) return `opening:${save.adventure.sessionId}`;
-    if (!effectiveWorldId || !resolvedAdventureAreaId) return null;
+    if (ended || !effectiveWorldId || !resolvedAdventureAreaId) return null;
     return `start:${effectiveWorldId}:${resolvedAdventureAreaId}`;
-  }, [effectiveWorldId, resolvedAdventureAreaId, save?.adventure]);
+  }, [ended, effectiveWorldId, resolvedAdventureAreaId, save?.adventure]);
 
   const [adventureOpeningFailure, setAdventureOpeningFailure] = useState<AdventureOpeningFailure | null>(null);
   const [adventureCanonicalSyncFailure, setAdventureCanonicalSyncFailure] = useState<AdventureCanonicalSyncFailure | null>(null);
@@ -439,7 +441,7 @@ function AdventurePage() {
     [...(currentWorld?.items ?? []), ...(currentWorld?.equipment ?? [])],
     [...(save?.inventory ?? []), ...(save?.pendingInventory ?? [])],
   ), [currentWorld?.equipment, currentWorld?.items, save?.inventory, save?.pendingInventory]);
-  const awaitsOpening = adventureAwaitsGmRun(save?.adventure);
+  const awaitsOpening = !ended && adventureAwaitsGmRun(save?.adventure);
   const messages = useMemo(
     // The retry box already tells why an opening failed.
     () => buildGmDisplayMessages(
@@ -450,7 +452,7 @@ function AdventurePage() {
   );
   const latestGmInput = [...gmConversation.messages].reverse().find((message) => message.role === 'user')?.content ?? '';
   const canGenerateMedia = gmChatAvailable && save?.adventure?.phase === 'active';
-  const media = useAdventureMedia(save?.adventure?.sessionId ?? null, {
+  const media = useAdventureMedia(storyAdventure?.sessionId ?? null, {
     image: canGenerateMedia && !!save?.mediaUnlocked.image,
     video: canGenerateMedia && !!save?.mediaUnlocked.video,
   }, gmConversation.streaming && immersiveTurnAction(latestGmInput) !== null, gmConversation.streaming);
@@ -468,7 +470,7 @@ function AdventurePage() {
     visible: isGMTab && !isChatCollapsed,
     ready: gmConversation.ready && !gmConversation.historyLoading && !media.historyLoading,
     running: gmConversation.streaming,
-    sessionId: save?.adventure?.sessionId,
+    sessionId: storyAdventure?.sessionId,
     latestInputId: messages[latestInputIndex]?.inputId,
   });
   const lastNarrativeMsg = useMemo(
@@ -503,7 +505,6 @@ function AdventurePage() {
   const visibleAdventureChoices = awaitsOpening || dismissedChoicesMarkerId === currentChoicesKey
     ? []
     : offeredChoices;
-  const adventureEndMarker = gmMarkers.find((entry) => entry.type === "ADVENTURE_END");
   const pendingBattleEnemyId = canonicalBattle
     && battleMarker
     && canonicalBattle.enemies.some((enemy) => enemy.id === battleMarker.payload.enemyId)
@@ -706,27 +707,6 @@ function AdventurePage() {
     else if (companionAdventureSeenRef.current) setCompanionAdventureEnded(true);
   }, [save?.adventure, save?.companion]);
 
-  useEffect(() => {
-    if (!adventureEndMarker) return;
-    let cancelled = false;
-    void refreshCanonicalSave().then((latestRecord) => {
-      if (
-        !cancelled
-        && latestRecord
-        && !latestRecord.game.adventure
-        && !latestRecord.game.battleState
-        && !latestRecord.game.companion
-      ) {
-        navigate({ to: "/explore" });
-      }
-    }).catch((error) => {
-      reportGlobalRequestError(error, { endpoint: "/api/v1/player/save" });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [adventureEndMarker, navigate, refreshCanonicalSave]);
-
   const chatTabs = useMemo<PartyChatTab[]>(() => {
     if (partyMembers.length === 0) return [];
 
@@ -799,9 +779,10 @@ function AdventurePage() {
       || currentWorldId !== effectiveWorldId
       || resolvedAdventureAreaId
       || save.companion
+      || ended
     ) return;
     navigate({ to: "/explore", replace: true });
-  }, [canonicalSaveReady, currentWorld, currentWorldId, effectiveWorldId, navigate, resolvedAdventureAreaId, save]);
+  }, [canonicalSaveReady, currentWorld, currentWorldId, effectiveWorldId, ended, navigate, resolvedAdventureAreaId, save]);
 
   const enemyPortraitLookup = useMemo(() => {
     const lookup = new Map<string, string>();
@@ -839,7 +820,7 @@ function AdventurePage() {
   }, [t]);
 
   const reportSendError = useCallback((error: unknown) => {
-    // Ending the adventure resets the GM conversation, which aborts the finished run's fetch.
+    // Leaving the page of an ended adventure resets the GM conversation, which aborts a run's fetch.
     if (error instanceof DOMException && error.name === "AbortError") return;
     const uid = getRemoteSaveRecord()?.uid;
     if (uid && error instanceof CodexShellError && error.status === 429) showRefusal(uid, "shellBusy");
@@ -892,6 +873,12 @@ function AdventurePage() {
     const choice = offeredChoices[choiceIndex];
     if (choice) submitChatText(choice);
   }, [offeredChoices, submitChatText]);
+
+  const handleLeaveStory = useCallback(() => {
+    // Without the ended story a companion's page returns to reality by itself.
+    if (save?.companion) gmConversation.closeEnded();
+    else navigate({ to: "/explore" });
+  }, [gmConversation.closeEnded, navigate, save?.companion]);
 
   const handleSend = useCallback(() => {
     const message = inputValue.trim();
@@ -1400,17 +1387,17 @@ function AdventurePage() {
                 )}
               </div>
 
-              {isGMTab && !immersiveModeEnabled && (
+              {isGMTab && (ended || !immersiveModeEnabled) && (
                 <div className="shrink-0 px-3 pb-2 pt-1" inert={showQuickActions} aria-hidden={showQuickActions} style={showQuickActions ? { visibility: "hidden" } : undefined}>
                   <ChoiceButtons
-                    choices={visibleAdventureChoices}
+                    choices={!ended ? visibleAdventureChoices : isLoading ? [] : [t("adventure.page.backToApartment")]}
                     getChoiceTestId={(choice, index) => (
-                      choice === t("adventure.page.battleEncounter.startBattle") || choice === "start_battle"
+                      ended ? "adventure-leave-story" : choice === t("adventure.page.battleEncounter.startBattle") || choice === "start_battle"
                         ? "adventure-start-battle"
                         : `adventure-choice-${index}`
                     )}
-                    isLoading={!canonicalSaveReady || gmTurnBlocked || isTransitioningToBattle || !gmConversation.ready}
-                    onChoice={handleChoice}
+                    isLoading={!ended && (!canonicalSaveReady || gmTurnBlocked || isTransitioningToBattle || !gmConversation.ready)}
+                    onChoice={ended ? handleLeaveStory : handleChoice}
                   />
                 </div>
               )}
@@ -1598,7 +1585,7 @@ function AdventurePage() {
           </>
         )}
       </div>
-      {canonicalSaveReady && save?.companion && !resolvedAdventureAreaId && (
+      {canonicalSaveReady && save?.companion && !ended && !resolvedAdventureAreaId && (
         <AdventureDestination ended={companionAdventureEnded} save={save} />
       )}
       {showAdventureEntry && <AdventureEntry onClose={() => setShowAdventureEntry(false)} />}
