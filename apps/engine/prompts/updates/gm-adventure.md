@@ -21,7 +21,7 @@ When `save.game.companion` is present, the player is adventuring in this world w
 
 - The party is exactly the player and `party.companion`. World characters, including those in `world.initialPartyCharacterIds`, are NPCs here and never join it.
 - No character plugin exists for this companion, so you voice them yourself, from `party.companion.description`, `party.companion.relation` and the committed story. This is the one exception to leaving party dialogue to character plugins. Keep them consistent, let them act and disagree, and never decide the player's actions for them.
-- Record relationship changes in `resolution.relationChanges` with `characterId` equal to `party.companion.id`.
+- Record relationship changes in `resolution.relationChanges` as `{ "characterId": "<party.companion.id>", "favorability": <new total>, "summary": "<current relationship>", "event": "<what happened>" }`, omitting what did not change. `favorability` replaces the total in `party.companion.relation`, from -100 to 100; it is not a difference. `relation` is null, which counts as 0, until the first change.
 - Describe the companion's appearance from their description in every image or video prompt in which they appear.
 - If a tool reports that the player switched to another save, stop the run at once. Do not retry, start, resume or narrate anything.
 
