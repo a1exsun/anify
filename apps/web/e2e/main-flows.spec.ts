@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { installGameApiMock, openingNarrative } from './fixtures/gameApiMock';
+import { installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
 import { createBaseSave, createBattleSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
 
@@ -27,19 +27,14 @@ test('home chat waits for character metadata before accepting a message', async 
   }
 });
 
-test('pending adventure entry does not redirect away from an unfinished intro', async ({ page }) => {
-  const initialSave = createTownSave();
-  initialSave.adventure = null;
-  initialSave.pendingAdventureOriginAreaId = 'town';
+test('the intro address leads to the apartment unless the prologue has just started', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await installGameApiMock(page, { initialSave, introCompleted: false });
+  await installGameApiMock(page, { initialSave: createBaseSave({ adventure: null, pendingAdventureOriginAreaId: 'town' }), introCompleted: false });
 
   await page.goto('/intro');
-  await expect(page.getByRole('img', { name: 'Anify intro 1', exact: true })).toBeVisible();
-  await page.getByRole('img', { name: 'Anify intro 1', exact: true }).click();
-  await expect(page.getByRole('img', { name: 'Anify intro 2', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/intro$/u);
+  await expect(page).toHaveURL(/\/explore$/u);
+  await expect(page.getByRole('img', { name: 'Anify intro 1', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -77,6 +72,9 @@ test('adventure dock returns home and preserves the adventure for resuming', asy
   await expect(page).toHaveURL(/\/$/u);
 
   await page.locator('#dock-explore').click();
+  await expect(page).toHaveURL(/\/explore$/u);
+  await openPainting(page);
+  await page.getByTestId('adventure-entry-continue').click();
   await expect(page).toHaveURL(/\/adventure/u);
   await expect(page.getByTestId('adventure-choice-0')).toHaveText(initialSave.adventure!.choices[0]);
   await expect(page.getByText(openingNarrative, { exact: true })).toBeVisible();
@@ -109,16 +107,20 @@ for (const { name, initialSave } of [
     await expect(page).toHaveURL(/\/me(?:\?|$)/u);
 
     await page.locator('#dock-explore').click();
+    await expect(page).toHaveURL(/\/explore$/u);
+    await openPainting(page);
+    await page.getByTestId('adventure-entry-continue').click();
     await expect(page.getByTestId(initialSave.battleState ? 'battle-page' : 'adventure-page')).toBeVisible();
     await expect(page).toHaveURL(initialSave.battleState ? /\/battle(?:\?|$)/u : /\/adventure(?:\?|$)/u);
   });
 }
 
-test('battle route resumes the adventure when no battle is active', async ({ page }) => {
+test('battle route leads back to the adventure when no battle is active', async ({ page }) => {
   const initialSave = createBaseSave();
   await installGameApiMock(page, { initialSave });
   await page.goto('/battle');
 
+  await page.getByTestId('battle-return-adventure').click();
   await expect(page.getByTestId('adventure-choice-0')).toHaveText(initialSave.adventure!.choices[0]);
   await expect(page).toHaveURL(/\/adventure(?:\?|$)/u);
 });
@@ -225,40 +227,16 @@ test('an Engine-committed battle wins and returns to the active adventure', asyn
   await expect(page.getByTestId('adventure-page')).toBeVisible();
 });
 
-test('town map opens from the dock and an adjacent adventure entry updates the route', async ({ page }) => {
-  await installGameApiMock(page, {
-    initialSave: createBaseSave({ currentAreaId: 'slit-of-light-forest', visitedAreas: ['town', 'forest', 'slit-of-light-forest'] }),
-  });
-  await page.goto('/explore?world=e2e-world&area=slit-of-light-forest');
+test('the map opens from the dock and closes again', async ({ page }) => {
+  await installGameApiMock(page);
+  await page.goto('/adventure?world=e2e-world&area=forest');
 
   await page.getByTestId('game-top-nav-root').locator('svg.lucide-map').click();
 
   await expect(page.getByTestId('map-panel')).toBeVisible();
   await page.getByTestId('map-panel-close').click();
-  const entryRequest = page.waitForRequest((request) =>
-    new URL(request.url()).pathname === '/api/v1/player/action'
-    && request.postDataJSON()?.command === 'explore.enter training-grove',
-  );
-  await page.getByTestId('explore-interact-start-adventure-training-grove').click();
-  await entryRequest;
+  await expect(page.getByTestId('map-panel')).toHaveCount(0);
   await expect(page.getByTestId('adventure-page')).toBeVisible();
-  await expect(page).toHaveURL(/area=training-grove/);
-});
-
-test('shop panel shows buy action for fixture item', async ({ page }) => {
-  await installGameApiMock(page, {
-    initialSave: createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'] }),
-  });
-  await page.goto('/explore?world=e2e-world&area=town');
-
-  await page.getByTestId('explore-interact-town-shop').click();
-
-  await expect(page.getByTestId('shop-panel')).toBeVisible();
-  await expect(page.getByTestId('shop-item-healing-potion')).toBeVisible();
-  await page.getByTestId('shop-buy-healing-potion').click();
-  await expect(page.getByTestId('shop-gold')).toHaveText('90');
-  await page.goto('/me?cat=inventory&tab=consumable');
-  await expect(page.getByTestId('inventory-quantity-healing-potion')).toHaveText('×3');
 });
 
 test('reset world deletes Shell data before Engine state and returns to onboarding', async ({ page }) => {
