@@ -493,13 +493,17 @@ function AdventurePage() {
       setDismissedChoicesMarkerId(null);
     }
   }, [dismissedChoicesMarkerId, currentChoicesKey]);
+  const battleMarker = gmMarkers.find((entry) => entry.type === "BATTLE");
+  const canonicalBattle = save?.battleState ?? null;
+  // A turn that starts a battle has no choices of its own, so after the battle the player needs a way on.
+  const battleIsOver = !!battleMarker && !canonicalBattle && !gmConversation.streaming
+    && save?.adventure?.phase === "active" && activeAdventureChoices.length === 0;
+  const offeredChoices = battleIsOver ? [t("adventure.page.goOn")] : activeAdventureChoices;
   // Hide the choices belonging to the submitted turn, and those of an opening the player has not seen yet.
   const visibleAdventureChoices = awaitsOpening || dismissedChoicesMarkerId === currentChoicesKey
     ? []
-    : activeAdventureChoices;
-  const battleMarker = gmMarkers.find((entry) => entry.type === "BATTLE");
+    : offeredChoices;
   const adventureEndMarker = gmMarkers.find((entry) => entry.type === "ADVENTURE_END");
-  const canonicalBattle = save?.battleState ?? null;
   const pendingBattleEnemyId = canonicalBattle
     && battleMarker
     && canonicalBattle.enemies.some((enemy) => enemy.id === battleMarker.payload.enemyId)
@@ -885,9 +889,9 @@ function AdventurePage() {
   ]);
 
   const handleChoice = useCallback((choiceIndex: number) => {
-    const choice = activeAdventureChoices[choiceIndex];
+    const choice = offeredChoices[choiceIndex];
     if (choice) submitChatText(choice);
-  }, [activeAdventureChoices, submitChatText]);
+  }, [offeredChoices, submitChatText]);
 
   const handleSend = useCallback(() => {
     const message = inputValue.trim();

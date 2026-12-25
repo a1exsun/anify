@@ -290,25 +290,30 @@ async function winBattle() {
   await clickEnemy(page);
   await expect(hint).toHaveCount(0);
   // The enemy stays selected, so every further round is one press.
-  const back = page.getByTestId('adventure-page');
+  const victory = page.getByTestId('battle-victory');
   while (true) {
     await expect(attack).toHaveCount(0);
-    await expect(attack.or(back)).toBeVisible();
-    if (await back.isVisible()) return;
+    await expect(attack.or(victory)).toBeVisible();
+    if (await victory.isVisible()) break;
     await attack.click();
   }
+  await expect(victory).toContainText(/获得 \d+ 经验、\d+ 金币/);
+  await victory.getByTestId('battle-return-adventure').click();
+  await page.waitForURL(path('/adventure'));
+  // The story waits for the player, who gets one way on.
+  await expect(choices()).toHaveText(['继续前进']);
+  await expect(choices()).toBeEnabled();
 }
 
 test('prologue step 9 is a battle that the player wins', async () => {
   await act();
   await winBattle();
-  await expect(words()).toBeEnabled();
 });
 
 test('prologue step 10 ends the story and returns to the apartment', async () => {
   test.setTimeout(SCENE_TIMEOUT + 60_000);
   await apartment(async () => {
-    await act('稳住心神，继续前进');
+    await act();
     await page.waitForURL(path('/explore'));
   });
 });
@@ -335,7 +340,6 @@ test('the prologue of the companion can be played as far as its battle', async (
   for (let step = 1; step <= 8; step++) await turn();
   await act();
   await winBattle();
-  await expect(words()).toBeEnabled();
 });
 
 test('a prologue that ends while the player is away leads to the next area', async () => {

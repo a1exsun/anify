@@ -624,7 +624,8 @@ function BattlePage() {
 
   useEffect(() => {
     const endState = engineBattle.endState;
-    if (!endState) return;
+    // A victory stays on screen until the player has read it.
+    if (!endState || endState.phase === 'victory') return;
     if (handledEngineEndVersionRef.current === endState.version) return;
     handledEngineEndVersionRef.current = endState.version;
 
@@ -922,10 +923,44 @@ function BattlePage() {
     );
   }
 
+  // The save of a battle that is over has no fighters left, so this also stands alone.
+  const outcomePanel = (session?.phase === 'victory' || session?.phase === 'defeat') && (
+    <div
+      className="pointer-events-auto fixed inset-0 z-[220] flex items-center justify-center px-4"
+      data-testid={session.phase === 'victory' ? 'battle-victory' : undefined}
+    >
+      <LiquidGlass cornerRadius={28} padding="24px" className="w-full max-w-md">
+        <div className="space-y-4 text-center">
+          <div className="text-4xl">{session.phase === 'victory' ? '🏆' : '☠️'}</div>
+          <div className="space-y-2">
+            <h2 className="text-2xl font-semibold text-white">
+              {session.phase === 'victory' ? t('battle.victoryTitle') : t('battle.defeatTitle')}
+            </h2>
+            <p className="max-h-[45dvh] overflow-y-auto whitespace-pre-line text-base leading-6 text-white/70">{session.outcome ?? t('battle.returnToAdventure')}</p>
+          </div>
+          {session.phase === 'defeat' ? (
+            <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-base font-medium text-white/80">
+              {t('battle.defeatReturnTown')}
+            </div>
+          ) : (
+            <button
+              className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-base font-medium text-white transition hover:bg-white/15"
+              data-testid="battle-return-adventure"
+              onClick={handleLeaveBattle}
+              type="button"
+            >
+              {t('battle.returnToAdventure')}
+            </button>
+          )}
+        </div>
+      </LiquidGlass>
+    </div>
+  );
+
   if (!session || session.phase === 'empty' || !enemy || !currentTurn) {
     return (
-      <div data-testid="battle-page" style={{ height: '100%', overflow: 'hidden', position: 'relative', touchAction: 'none', width: '100%' }} className="text-white">
-        <div className="flex h-full items-center justify-center px-4">
+      <div data-testid="battle-page" style={{ height: '100%', overflow: 'hidden', position: 'relative', touchAction: 'none', width: '100%' }} className={`text-white ${outcomePanel ? "bg-[url('/background.jpg')] bg-cover bg-center" : ''}`}>
+        {outcomePanel || <div className="flex h-full items-center justify-center px-4">
           <LiquidGlass cornerRadius={28} padding="24px" className="w-full max-w-md text-center">
             <div className="space-y-4">
               <div className="text-4xl">{engineBattle.requestPending ? '⌛' : '⚔️'}</div>
@@ -945,7 +980,7 @@ function BattlePage() {
               </button>
             </div>
           </LiquidGlass>
-        </div>
+        </div>}
       </div>
     );
   }
@@ -1026,38 +1061,7 @@ function BattlePage() {
         )}
       </AnimatePresence>
 
-      {session.phase !== 'active' && enemy && currentTurn && (
-        <div
-          className="pointer-events-auto fixed inset-0 z-[220] flex items-center justify-center px-4"
-          data-testid={session.phase === 'victory' ? 'battle-victory' : undefined}
-        >
-          <LiquidGlass cornerRadius={28} padding="24px" className="w-full max-w-md">
-            <div className="space-y-4 text-center">
-              <div className="text-4xl">{session.phase === 'victory' ? '🏆' : '☠️'}</div>
-              <div className="space-y-2">
-                <h2 className="text-2xl font-semibold text-white">
-                  {session.phase === 'victory' ? t('battle.victoryTitle') : t('battle.defeatTitle')}
-                </h2>
-                <p className="text-base leading-6 text-white/70">{session.outcome ?? t('battle.returnToAdventure')}</p>
-              </div>
-              {session.phase === 'defeat' ? (
-                <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-base font-medium text-white/80">
-                  {t('battle.defeatReturnTown')}
-                </div>
-              ) : (
-                <button
-                  className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-base font-medium text-white transition hover:bg-white/15"
-                  data-testid="battle-return-adventure"
-                  onClick={handleLeaveBattle}
-                  type="button"
-                >
-                  {t('battle.returnToAdventure')}
-                </button>
-              )}
-            </div>
-          </LiquidGlass>
-        </div>
-      )}
+      {outcomePanel}
 
       <div className="pointer-events-auto fixed bottom-0 left-0 right-0 z-10 px-4 sm:px-4">
         {/* The enemy's name and bars end at 36% of the height, so a long message scrolls instead of growing over them. */}

@@ -512,6 +512,8 @@ export const zh = {
     emptyTitle: '当前没有可战斗目标',
     emptyDescription: 'Engine 存档中没有进行中的战斗。',
     returnToAdventure: '返回冒险',
+    questCompleted: '任务完成：{{name}}',
+    levelUp: '等级 {{from}} → {{to}}',
     noSkills: '当前没有可用技能。',
     noItems: '当前没有可用道具。',
     action: {
@@ -667,6 +669,7 @@ export const zh = {
         disableImmersiveMode: '关闭沉浸模式',
       },
       gmTab: '冒险',
+      goOn: '继续前进',
       itemReceivedLabel: '获得道具',
       battleEncounter: {
         title: '战斗遭遇',

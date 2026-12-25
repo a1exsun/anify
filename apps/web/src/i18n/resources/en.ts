@@ -512,6 +512,8 @@ export const en = {
     emptyTitle: 'No battle target available',
     emptyDescription: 'No active battle exists in the Engine save.',
     returnToAdventure: 'Return to adventure',
+    questCompleted: 'Quest complete: {{name}}',
+    levelUp: 'Level {{from}} → {{to}}',
     noSkills: 'No skills are available.',
     noItems: 'No items are available.',
     action: {
@@ -667,6 +669,7 @@ export const en = {
         disableImmersiveMode: 'Disable immersive mode',
       },
       gmTab: 'Adventure',
+      goOn: 'Go on',
       itemReceivedLabel: 'Item Received',
       battleEncounter: {
         title: 'Battle Encounter',

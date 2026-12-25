@@ -1,7 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { installGameApiMock, openPainting } from './fixtures/gameApiMock';
-import { createBattleSave } from './fixtures/save';
+import type { CoreSaveData } from '@/types/engine';
+import { clickEnemy } from './fixtures/battle';
+import { createRemoteRecord, installGameApiMock, openPainting } from './fixtures/gameApiMock';
+import { createBaseSave, createBattleSave } from './fixtures/save';
+
+/** The answer of Engine to a battle command. */
+function answer(message: string, save: CoreSaveData) {
+  const record = createRemoteRecord(save);
+  return { success: true, stateChanged: true, message, data: { battleEvents: [], save: record.game, record } };
+}
 
 function commandsOf(page: Page): string[] {
   const commands: string[] = [];
@@ -10,6 +18,62 @@ function commandsOf(page: Page): string[] {
   });
   return commands;
 }
+
+test('a won battle shows what Engine gave until the player leaves, and the story then offers a way on', async ({ page }) => {
+  // Like Engine, a turn that starts a battle leaves no choices.
+  const initialSave = createBattleSave();
+  initialSave.adventure!.choices = [];
+  initialSave.player.level = 1;
+  initialSave.dynamicQuests!.quests = [{
+    id: 'wolf', name: 'Wolf hunt', description: '', category: 'side', objectives: [], rewards: [], completionConditions: [], createdAt: '',
+  }];
+  initialSave.dynamicQuests!.activeQuestIds = ['wolf'];
+  await installGameApiMock(page, { initialSave });
+  await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { messages: [{
+    id: 'fight', runId: 'fight', threadId: 'gm:e2e-adventure', role: 'assistant', createdAt: new Date(0).toISOString(),
+    content: 'The Training Wolf lunges into the clearing.\n[BATTLE: {"enemyId":"training-wolf"}]',
+  }], nextCursor: null } }));
+  const won: CoreSaveData = { ...structuredClone(initialSave), battleState: null };
+  won.player.level = 2;
+  won.dynamicQuests = { ...won.dynamicQuests!, activeQuestIds: [], completedQuestIds: ['wolf'] };
+  await page.route('**/api/v1/player/action', async (route) => {
+    if (!route.request().postDataJSON().command.startsWith('battle.attack')) return route.fallback();
+    await page.route('**/api/v1/player/save', (read) => read.fulfill({ json: { initialized: true, record: createRemoteRecord(won), pending: false, prologue: 'resume' } }));
+    return route.fulfill({ json: answer('You hit the wolf.\n\nVictory!\n+50 EXP, +20 Gold', won) });
+  });
+  const inputs: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/codex/v1/runs') inputs.push(request.postDataJSON().input);
+  });
+
+  await page.goto('/battle');
+  await page.getByTestId('battle-action-attack').click({ timeout: 30_000 });
+  await clickEnemy(page);
+  const victory = page.getByTestId('battle-victory');
+  for (const line of ['+50 EXP, +20 Gold', 'Quest complete: Wolf hunt', 'Level 1 → 2']) await expect(victory).toContainText(line);
+  // The page used to leave by itself after 700 ms.
+  await page.waitForTimeout(1_500);
+  await expect(victory).toBeVisible();
+  await victory.getByTestId('battle-return-adventure').click();
+
+  const next = page.getByTestId('adventure-choice-0');
+  await expect(next).toHaveText('Go on');
+  expect(inputs).toEqual([]);
+  await next.click();
+  await expect.poll(() => inputs).toEqual(['Go on']);
+});
+
+test('fleeing leaves the battle without a victory', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBattleSave() });
+  await page.route('**/api/v1/player/action', (route) => (route.request().postDataJSON().command === 'battle.flee'
+    ? route.fulfill({ json: answer('You fled from battle!', createBaseSave()) })
+    : route.fallback()));
+  await page.goto('/battle');
+  await page.getByTestId('battle-action-flee').click({ timeout: 30_000 });
+  await expect(page.getByText('You fled from battle!')).toBeVisible();
+  await expect(page.getByTestId('battle-victory')).toHaveCount(0);
+  await expect(page.getByTestId('adventure-page')).toBeVisible();
+});
 
 test('the middle of the battle dock goes home and keeps the battle', async ({ page }) => {
   const commands = commandsOf(page);

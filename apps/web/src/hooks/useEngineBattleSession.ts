@@ -31,7 +31,7 @@ type EngineBattleEndKind = 'continue' | 'return_to_world';
 export interface EngineBattleEndState {
   version: number;
   kind: EngineBattleEndKind;
-  phase: 'victory' | 'defeat';
+  phase: 'victory' | 'defeat' | 'fled';
   message: string;
   areaId?: string | null;
 }
@@ -53,6 +53,23 @@ function isEnemyTargetSelectionPending(
   if (selection.action === 'skill') return selectedSkill?.target === 'enemy_single';
   if (selection.action === 'item') return selectedItem?.target === 'enemy_single';
   return false;
+}
+
+/** Quests that a battle completes, and the level their rewards bring, are only in the save. */
+function describeQuests(before: CoreSaveData, after: CoreSaveData, world: WorldMetadata): string[] {
+  const newIn = (now: string[] = [], then: string[] = []) => now.filter((id) => !then.includes(id));
+  const names = [
+    ...newIn(after.quests.completedQuests, before.quests.completedQuests)
+      .map((id) => world.quests.find((quest) => quest.id === id)?.name),
+    ...newIn(after.dynamicQuests.completedQuestIds, before.dynamicQuests.completedQuestIds)
+      .map((id) => after.dynamicQuests.quests.find((quest) => quest.id === id)?.name),
+  ].filter((name) => name !== undefined);
+  if (names.length === 0) return [];
+  const [from, to] = [before.player.level, after.player.level];
+  return [
+    ...names.map((name) => i18n.t('battle.questCompleted', { name })),
+    ...(to > from ? [i18n.t('battle.levelUp', { from, to })] : []),
+  ];
 }
 
 function appendTarget(command: string, targetId?: string): string {
@@ -196,7 +213,8 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     setRequestPending(true);
 
     try {
-      const activeBattle = saveRef.current?.battleState;
+      const previousSave = saveRef.current;
+      const activeBattle = previousSave?.battleState;
       const result = await dispatchExplained(command);
       if (!result.success) return result;
       const settledSave = result.data?.save as CoreSaveData;
@@ -232,7 +250,8 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
 
       if (settledSave && !settledSave.battleState) {
         const kind: EngineBattleEndKind = settledSave.adventure ? 'continue' : 'return_to_world';
-        const phase: 'victory' | 'defeat' = settledSave.adventure ? 'victory' : 'defeat';
+        const phase = !settledSave.adventure ? 'defeat' : command === 'battle.flee' ? 'fled' : 'victory';
+        const quests = phase === 'victory' && previousSave && world ? describeQuests(previousSave, settledSave, world) : [];
         const areaId = settledSave.adventure?.areaId ?? null;
 
         setEndVersion((value) => {
@@ -241,7 +260,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
             version: nextVersion,
             kind,
             phase,
-            message: result.message,
+            message: [result.message, ...quests].join('\n'),
             areaId,
           });
           return nextVersion;
@@ -253,7 +272,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
       setRequestPending(false);
       setSelection(createEmptySelection());
     }
-  }, [dispatchExplained]);
+  }, [dispatchExplained, world]);
 
   const selectedSkill = useMemo<BattleSkill | null>(() => {
     if (!selection.skillId) return null;
@@ -362,7 +381,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     if (!battle) {
       if (endState) {
         return {
-          phase: endState.phase === 'victory' ? 'victory' : 'defeat',
+          phase: endState.phase === 'fled' ? 'empty' : endState.phase,
           outcome: endState.message,
           party: [],
           enemies: [],

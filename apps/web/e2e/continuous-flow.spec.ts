@@ -56,6 +56,7 @@ for (const language of ['zh', 'en'] as const) {
     // The browser draws the 3D scene without a graphics card, and its first frame can hold the page for seconds.
     await page.getByTestId('battle-action-attack').click({ timeout: 30000 });
     await clickEnemy(page);
+    await page.getByTestId('battle-return-adventure').click();
     await expect(page.getByTestId('adventure-page')).toBeVisible();
     await page.getByTestId('game-top-nav-root').locator('svg.lucide-backpack').click();
     await page.getByTestId('inventory-panel-subtab-consumable').click();
