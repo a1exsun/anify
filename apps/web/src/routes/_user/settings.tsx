@@ -27,7 +27,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useGameData } from '../../contexts/GameDataContext';
 import { useSettingsStore, type Language } from '../../stores/settingsStore';
 import { formatDate, formatDateTime, formatNumber } from '@/i18n/format';
-import { normalizeAppLanguage } from '@/i18n/types';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { createIdempotencyKey } from '@/lib/idempotency';
@@ -202,8 +201,7 @@ function SettingsPage() {
   const handleResetWorld = async ({
     nextLanguage,
     nextNsfwEnabled = game.nsfwEnabled,
-    resetAll = false,
-  }: { nextLanguage: Language; nextNsfwEnabled?: boolean; resetAll?: boolean }) => {
+  }: { nextLanguage: Language; nextNsfwEnabled?: boolean }) => {
     if (!accountUser) {
       setModalState({ type: 'error', message: t('settings.account.notAuthenticated') });
       return;
@@ -217,7 +215,6 @@ function SettingsPage() {
       });
       setRemoteSaveRecord(null);
       await mutateSave(null, false);
-      if (resetAll) resetSettings();
       updateDisplay({ language: nextLanguage });
       updateGame({ nsfwEnabled: nextNsfwEnabled });
       resetWorldClientState({ clearMessages });
@@ -398,10 +395,6 @@ function SettingsPage() {
     }
 
     if (modalState.type === 'reset-all') {
-      if (game.nsfwEnabled) {
-        void handleResetWorld({ nextLanguage: normalizeAppLanguage(navigator.language), nextNsfwEnabled: false, resetAll: true });
-        return;
-      }
       resetSettings();
       setModalState(null);
     }
@@ -438,10 +431,7 @@ function SettingsPage() {
         : modalState?.type === 'world-reset'
           ? t('settings.developer.resetWorldConfirm')
           : modalState?.type === 'reset-all'
-            ? [
-              t('settings.about.resetAllConfirm'),
-              game.nsfwEnabled ? t('settings.developer.r18DisableConfirm') : '',
-            ].filter(Boolean).join(' ')
+            ? t('settings.about.resetAllConfirm')
             : modalState?.type === 'error'
               ? modalState.message
               : '';

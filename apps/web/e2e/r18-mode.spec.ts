@@ -85,23 +85,28 @@ for (const failurePath of ['/api/codex/v1/user-data', '/api/v1/player/save']) {
   });
 }
 
-test('resetting all settings also requires a world reset when R18 mode is enabled', async ({ page }) => {
-  await installModeMock(page);
-  await seedEnabledMode(page);
+test('resetting all settings keeps the language, R18 mode and the world', async ({ page }) => {
+  await installModeMock(page, { initialSave: createBaseSave({ language: 'zh' }) });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('anify-settings')) {
+      localStorage.setItem('anify-settings', JSON.stringify({ state: { game: { nsfwEnabled: true }, display: { theme: 'dark', language: 'zh' } }, version: 0 }));
+    }
+  });
   const deletes: string[] = [];
   page.on('request', (request) => {
     if (request.method() === 'DELETE') deletes.push(new URL(request.url()).pathname);
   });
   await page.goto('/settings');
-  await page.getByRole('button', { name: /About$/u }).click();
-  await page.getByRole('button', { name: 'Reset All Settings', exact: true }).click();
-  await expect(page.getByText(/Disabling R18 mode will immediately reset the world/u)).toBeVisible();
-  const reloaded = page.waitForEvent('domcontentloaded');
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await reloaded;
-  await expect(page).toHaveURL(/\/landing/u);
-  expect(await readMode(page)).toBe(false);
-  expect(deletes).toEqual(['/api/codex/v1/user-data', '/api/v1/player/save']);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: /关于$/u }).click();
+  await page.getByRole('button', { name: '重置所有设置', exact: true }).click();
+  await expect(page.getByText('语言、R18模式和游戏进度保持不变。')).toBeVisible();
+  await page.getByRole('button', { name: '确认', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('button', { name: '重置所有设置', exact: true })).toBeVisible();
+  expect(await readMode(page)).toBe(true);
+  await expect(page).toHaveURL(/\/settings$/u);
+  expect(deletes).toEqual([]);
 });
 
 for (const enabled of [false, true]) {

@@ -290,7 +290,7 @@ export const zh = {
       resetAllTitle: '重置所有设置',
       resetAllDesc: '将所有设置恢复为默认值，此操作不可撤销。',
       resetAllAction: '重置所有设置',
-      resetAllConfirm: '确定要将所有设置重置为默认值吗？',
+      resetAllConfirm: '确定要将所有设置重置为默认值吗？语言、R18模式和游戏进度保持不变。',
       legalTitle: '法律信息',
       openSourceLicenses: '开源许可证',
     },

@@ -290,7 +290,7 @@ export const en = {
       resetAllTitle: 'Reset All Settings',
       resetAllDesc: 'Reset all settings to their default values. This cannot be undone.',
       resetAllAction: 'Reset All Settings',
-      resetAllConfirm: 'Are you sure you want to reset all settings to defaults?',
+      resetAllConfirm: 'Reset all settings to their defaults? Your language, R18 mode and progress stay as they are.',
       legalTitle: 'Legal',
       openSourceLicenses: 'Open Source Licenses',
     },

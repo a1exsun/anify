@@ -99,7 +99,13 @@ export const useSettingsStore = create<SettingsStore>()(
 
       setDebugMode: (debugMode) => set({ debugMode }),
 
-      resetSettings: () => set(defaultSettings),
+      // The language and R18 belong to the save, and only a world reset changes them.
+      resetSettings: () => set(({ display, game, languageFromSave }) => ({
+        ...defaultSettings,
+        display: { ...defaultSettings.display, language: display.language },
+        game,
+        languageFromSave,
+      })),
     }),
     {
       name: 'anify-settings',
