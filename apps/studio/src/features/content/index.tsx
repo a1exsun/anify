@@ -203,7 +203,14 @@ export function WorldContent() {
         </div>
       </Header>
       <Main className='flex flex-1 flex-col gap-5 pt-2'>
-        {!activeWorldId ? (
+        {!dimension ? (
+          <div>
+            <h1 className='text-2xl font-bold'>World Content</h1>
+            <p className='text-muted-foreground'>
+              This section does not exist. Choose one from the menu.
+            </p>
+          </div>
+        ) : !activeWorldId ? (
           <div>
             <h1 className='text-2xl font-bold'>World Content</h1>
             <p className='text-muted-foreground'>
@@ -211,9 +218,7 @@ export function WorldContent() {
             </p>
           </div>
         ) : (
-          dimension && (
-            <DimensionContent key={dimension.id} dimension={dimension} />
-          )
+          <DimensionContent key={dimension.id} dimension={dimension} />
         )}
       </Main>
     </>

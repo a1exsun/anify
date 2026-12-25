@@ -449,3 +449,8 @@ test('deleting the selected entries is confirmed first', async ({
     page.once('dialog', (dialog) => void dialog.accept())
   }
 })
+
+test('an unknown content section says so', async ({ page, backend: _ }) => {
+  await open(page, '/content?dimension=nope')
+  await expect(page.getByText('This section does not exist.')).toBeVisible()
+})
