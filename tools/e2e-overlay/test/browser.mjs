@@ -106,9 +106,11 @@ async function phone(browser, name, width, height, insets) {
 
   // A multiplier is confirmed, then survives movement that changes the base light, then resets.
   const slider = at('[id="light.keyScale"]');
-  await slider.focus();
-  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight');
-  await reads('light.keyScale', '1.50×');
+  // Target the range after the preceding touch, then confirm each step on the game side.
+  for (let i = 1; i <= 10; i++) {
+    await slider.press('ArrowRight');
+    await reads('light.keyScale', (1 + i / 20).toFixed(2) + '×');
+  }
   const base = turn => .8 + .3 * turn;
   const lit = async scale => {
     const {turn, keyLight} = await seen();
