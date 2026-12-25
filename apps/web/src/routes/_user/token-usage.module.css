@@ -258,6 +258,11 @@
     flex-direction: column;
   }
 
+  .table {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .actionsButtons,
   .btnPrimary,
   .btnSecondary {

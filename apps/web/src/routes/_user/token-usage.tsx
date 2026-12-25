@@ -249,7 +249,7 @@ function UsageTable({ logs }: { logs: UsageLog[] }) {
             {logs.map((log) => (
               <tr key={log.id}>
                 <td>{formatDateTime(log.createdAt)}</td>
-                <td>{log.feature}</td>
+                <td>{log.feature ?? t("tokenUsage.table.otherFeature")}</td>
                 <td>{formatNumber(log.totalTokens)}</td>
               </tr>
             ))}

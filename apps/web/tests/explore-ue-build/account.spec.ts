@@ -178,6 +178,25 @@ test('a monthly card code is redeemed once for the signed-in player, and a used 
   await expect(page.getByText('This redemption code has already been used.')).toBeVisible();
 });
 
+test('the usage table fits a phone, and use without a named feature does not show the model', async ({ context }) => {
+  const page = await openPage(context, '/login');
+  await signIn(page, 'player-a@example.test');
+  const event = { costUsd: 0.1, createdAt: '2026-12-25T07:47:07.000Z', direction: 'debit', inputTokens: 1, model: 'internal-model-name', outputTokens: 1, totalTokens: 123456, userId: 'player-a' };
+  await page.route('**/api/account/usage/events**', (route) => route.fulfill({ json: { items: [{ ...event, id: '1' }, { ...event, id: '2', meta: { feature: 'adventure_turn_with_a_long_name' } }], total: 2 } }));
+  await page.route('**/api/account/usage/summary**', (route) => route.fulfill({ json: {
+    entitlement: { activePeriod: null, monthlyQuotaTokens: 0, monthlyRemainingTokens: 0, monthlyUsedTokens: 0, nextEntitlementStart: null, periods: [], topupRemainingTokens: 0, userId: 'player-a' },
+    lifetimeUsedTokens: 2, lifetimeUsedUsd: 0.2, remainingUsd: null, userId: 'player-a',
+  } }));
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/token-usage');
+    await expect(page.getByRole('cell', { name: 'Other', exact: true })).toBeVisible();
+    await expect(page.getByText('internal-model-name')).toHaveCount(0);
+    const table = page.getByRole('table');
+    expect(await table.evaluate((element) => element.scrollWidth - element.parentElement!.clientWidth), `${width}px wide`).toBeLessThanOrEqual(0);
+  }
+});
+
 test('a turn starts with a token that outlives it', async ({ context }) => {
   // The longest turn takes 14 minutes, and Engine refuses the writes of an expired token.
   await context.route('https://identitytoolkit.googleapis.com/**/accounts:signInWithPassword?**', (route) => route.fulfill({

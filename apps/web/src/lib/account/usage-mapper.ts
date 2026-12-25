@@ -13,7 +13,7 @@ export interface PlanInfo {
 export interface UsageLog {
   costUsd: number;
   createdAt: string;
-  feature: string;
+  feature?: string;
   id: string;
   model: string;
   totalTokens: number;
@@ -108,7 +108,7 @@ export function mapEventsToLogs(events: TokenEventResponse[]): UsageLog[] {
   return events.map((event) => ({
     costUsd: event.costUsd,
     createdAt: event.createdAt,
-    feature: event.meta?.feature ?? event.model,
+    feature: event.meta?.feature,
     id: event.id,
     model: event.model,
     totalTokens: event.totalTokens,

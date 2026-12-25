@@ -603,10 +603,10 @@ function SettingsPage() {
                             >
                               <div>
                                 <div className="font-medium text-white">
-                                  {event.meta?.feature ?? event.model}
+                                  {event.meta?.feature ?? t('tokenUsage.table.otherFeature')}
                                 </div>
                                 <div className="text-base text-white/45">
-                                  {event.model} · {formatDateTime(event.createdAt)}
+                                  {formatDateTime(event.createdAt)}
                                 </div>
                               </div>
                               <div className="text-right">

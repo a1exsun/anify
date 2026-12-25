@@ -843,6 +843,7 @@ export const zh = {
       empty: '暂无使用记录。',
       time: '时间',
       feature: '功能',
+      otherFeature: '其他',
       tokens: 'Token 数',
     },
   },

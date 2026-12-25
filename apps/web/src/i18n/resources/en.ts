@@ -843,6 +843,7 @@ export const en = {
       empty: 'No usage records yet.',
       time: 'Time',
       feature: 'Feature',
+      otherFeature: 'Other',
       tokens: 'Tokens',
     },
   },
