@@ -57,9 +57,17 @@ export function inspectText(path: string, text: string): string[] {
   return content.filter(([, pattern]) => pattern.test(text)).map(([label]) => `${path}: ${label}`)
 }
 
+/** Addresses that the libraries of apps/home carry as text: names of XML formats, links in messages and a licence line, and the router's stand-in for a page without an origin. Nothing is requested from them. */
+const libraryAddresses = new Set([
+  'http://www.w3.org/2000/svg', 'http://www.w3.org/1998/Math/MathML', 'http://www.w3.org/1999/xlink', 'http://www.w3.org/XML/1998/namespace',
+  'https://react.dev/errors/', 'https://tailwindcss.com', 'http://localhost',
+  'https://tanstack.com/router/v1/docs/framework/react/guide/not-found-errors#migrating-from-notfoundroute',
+])
+
 export function inspectBuild(path: string, text: string): string[] {
   const problems = inspectText(path, text)
-  if (/\b(https?|wss?):\/\//i.test(text)) problems.push(`${path}: external address`)
+  const addresses = text.match(/\b(https?|wss?):\/\/[^\s"'`)]*/gi) ?? []
+  if (addresses.some((address) => !(path.startsWith('apps/home/dist/') && libraryAddresses.has(address)))) problems.push(`${path}: external address`)
   if (path.endsWith('.map') || /sourceMappingURL=/.test(text)) problems.push(`${path}: source map`)
   return problems
 }
@@ -73,7 +81,7 @@ function main() {
     return [...inspectSource(path, bytes, entries), ...inspectText(path, bytes.toString())]
   })
   if (tracked.length === 0) problems.push('no tracked files to inspect')
-  const built = readdirSync(`${root}apps/web/dist`, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+  const built = ['apps/web/dist', 'apps/home/dist'].flatMap((folder) => readdirSync(root + folder, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
   for (const entry of built) {
     const path = `${entry.parentPath}/${entry.name}`.slice(root.length)
     const bytes = readFileSync(root + path)

@@ -20,6 +20,7 @@ Anify 新框架的起点。目前有这些部分：
 
 - `packages/core`：纯规则，包含 D20 检定、任务、物品、装备、奖励和存档校验。它不依赖浏览器、网络或任何样例。
 - `samples/starter`：一段原创短冒险，只有一个 JSON 文件。改完后执行 `node --run build`，写错的地方会逐条列出。
+- `apps/home`：正在迁入的原版界面。目前有底部和顶部 Dock、面板外框，用 `node --run dev:home` 打开。页面和面板内容还没有迁入，玻璃和 Dock 底座是占位容器，原因见[来源清单](docs/provenance.md#许可状态)。
 - `apps/web`：竖屏工程验证页，不是产品界面；以及 `/adventure/` 下的本地冒险样例。
 - `deploy/preview`：首个预览的目标配置。验证页曾经上线，但没有通过维护者验收，旧预览已恢复，见[说明](docs/preview-release.md)。
 - `tools/progress`：离线工程进度看板，直接打开 `index.html` 即可，用法见[说明](tools/progress/README.md)。
@@ -27,7 +28,7 @@ Anify 新框架的起点。目前有这些部分：
 
 网页和样例按固定规则在本地运行，不含 AI，也不含 UE。小镇、AI 陪伴和 UE 场景都还没有接入。
 
-下一步是把原版界面搬进来，目前还没有合入，门槛见[验证清单](docs/verification.md#原版界面迁移门槛)。
+原版界面正在分批搬入 `apps/home`，还没有通过迁移门槛，见[验证清单](docs/verification.md#原版界面迁移门槛)。
 
 ## 开始
 

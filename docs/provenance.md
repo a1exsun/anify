@@ -17,6 +17,20 @@
 | `.node-version` | 为本仓新写 |
 | `LICENSE` | 正文取自 [the-shop/mitnc](https://github.com/the-shop/mitnc) 提交 `c60939f`（LICENSE blob `52c7eee`），只改了版权行，由测试核对。上游原文的 SHA-256 为 `2090f6c6012b88de074e5c60de0a0fcd54bccae4b6250be747ebe0e90c9dfb71` |
 | `README.md` | 为本仓新写 |
+| `apps/home/index.html` | 为本仓新写 |
+| `apps/home/package.json` | 为本仓新写 |
+| `apps/home/vite.config.ts` | 为本仓新写 |
+| `apps/home/src/main.tsx` | 为本仓新写。只把迁入的组件接到路由上，页面和面板内容写明尚未迁入 |
+| `apps/home/src/slots.tsx` | 为本仓新写。三个没有迁入的原组件的插槽和朴素占位容器，没有搬用它们的代码 |
+| `apps/home/src/i18n/useAppI18n.ts` | 为本仓新写，函数名和已有文案键沿用原版，文案只有这里用到的几条 |
+| `apps/home/src/index.css` | 迁自原版 `src/index.css`，只取 Dock 边距、`.bottom-nav`、`.top-nav`、手机安全区变量和 `.mobile-overlay-frame`，规则未改。背景色为新写 |
+| `apps/home/src/components/AppDock.tsx` | 迁自原版同路径文件。Dock 底座改用插槽，按钮和链接加了无障碍名称，中间图标外加了按钮以支持键盘 |
+| `apps/home/src/components/GameDock.tsx` | 迁自原版同路径文件。改动同上，另去掉测试专用的跳过动画开关 |
+| `apps/home/src/components/GameOverlayPanel.tsx` | 迁自原版同路径文件。玻璃改用插槽，加了对话框语义和内容过高时的滚动修正，去掉对 3D 场景输入的锁定，因为场景没有迁入 |
+| `apps/home/src/components/panels/GamePanel.tsx` | 迁自原版同路径文件。面板内容改由外部传入。地图暂用同一外框，原版地图有自己的外框，还没有迁入 |
+| `apps/home/src/components/panels/panelSize.ts` | 迁自原版同路径文件，未改 |
+| `apps/home/src/stores/panelStore.ts` | 迁自原版同路径文件，只改了导入路径 |
+| `apps/home/src/types/interaction.ts` | 迁自原版同路径文件，只取 `PanelType` 和 `PanelConfig` |
 | `apps/home/src/game-host/contract.ts` | 迁自原版网页中团队自有的游戏入口协议，按 MITNC-1.0 授权，不含游戏包和素材 |
 | `apps/home/src/game-host/handshake.ts` | 迁自原版网页中团队自有的游戏通信模块，MITNC-1.0。增加端口存在性检查 |
 | `apps/web/` | 为本仓新写，不含图片、字体、音频或模型。`public/sw.js` 和 404 页的脚本 `src/not-found.ts` 只用来让旧预览的后台脚本退役，没有搬用旧代码，只用到它的一个缓存名和它的登录、注册地址 |
@@ -38,13 +52,19 @@
 
 ## 第三方依赖
 
-全部只用于开发和构建，页面产物不含第三方运行时代码。
+`apps/web` 的产物不含第三方运行时代码。`apps/home` 的产物包含下面标为“运行时”的包和它们的依赖；它目前只在本机和 CI 里构建，不对外提供下载。对外提供前，要随产物附上这些包的许可声明。
 
 | 包 | 用途 | 包内声明的许可 |
 | --- | --- | --- |
 | `@commitlint/cli`、`@commitlint/config-conventional` | 检查提交信息 | MIT |
 | `@playwright/test` | 真实浏览器测试 | Apache-2.0 |
-| `@types/node` | 类型声明 | MIT |
+| `@tanstack/react-router` | `apps/home` 运行时：路由 | MIT |
+| `lucide-react` | `apps/home` 运行时：图标 | ISC |
+| `motion` | `apps/home` 运行时：进出场动画 | MIT |
+| `react`、`react-dom` | `apps/home` 运行时：界面 | MIT |
+| `zustand` | `apps/home` 运行时：面板状态 | MIT |
+| `tailwindcss`、`@tailwindcss/postcss` | 生成 `apps/home` 的样式 | MIT |
+| `@types/node`、`@types/react`、`@types/react-dom` | 类型声明 | MIT |
 | `typescript` | 类型检查 | Apache-2.0 |
 | `vite` | 开发服务和构建 | MIT |
 | `wrangler` | 在本机运行 Workers 运行时做回滚演练；`scripts/publish.ts` 用它上传、切换和回滚预览的版本 | MIT OR Apache-2.0 |
@@ -65,4 +85,5 @@
 
 - 它只涉及团队自有的界面代码，不包括旧仓的提交历史、其他旧仓、图片和音乐等素材，也不包括任何第三方代码。
 - 液态玻璃的上游来源、GSAP、Live2D 以及其他第三方代码和素材，仍要逐项独立核查来源和许可。旧代码里混有第三方内容的文件，核查完之前不能搬入。
+- Dock 底座 `ui/dock.tsx` 没有迁入：它的结构、常量和接口与 Magic UI 的 Dock 组件高度相似，还用到 GSAP。玻璃组件 `ui/liquid-glass*` 改写自 shuding/liquid-glass，也没有迁入。`apps/home/src/slots.tsx` 给它们留了插槽。
 - 已迁入的旧界面代码逐项列在上表。新增文件需先核对来源和许可。

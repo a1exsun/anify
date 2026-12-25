@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 const port = Number(process.env.ANIFY_E2E_PORT ?? 4318)
 const baseURL = `http://127.0.0.1:${port}`
+export const homeURL = `http://127.0.0.1:${port + 10}`
 const chrome = { channel: 'chrome' }
 
 export default defineConfig({
@@ -17,11 +18,11 @@ export default defineConfig({
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
   },
-  webServer: {
-    command: `node_modules/.bin/vite preview apps/web --port ${port}`,
-    url: baseURL,
+  webServer: [[port, 'apps/web'], [port + 10, 'apps/home']].map(([at, app]) => ({
+    command: `node_modules/.bin/vite preview ${app} --port ${at}`,
+    url: `http://127.0.0.1:${at}`,
     reuseExistingServer: false,
-  },
+  })),
   projects: [
     { name: 'iphone', use: { ...devices['iPhone 15'], viewport: { width: 390, height: 844 } } },
     { name: 'compact', use: { ...devices['iPhone SE'], viewport: { width: 320, height: 568 } } },

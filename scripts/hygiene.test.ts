@@ -59,6 +59,11 @@ test('the build may not name external addresses or ship source maps', () => {
   assert.equal(inspectBuild('app.js', 'fetch("/version.json")').length, 0)
   assert.equal(inspectBuild('app.js', 'fetch("https://outside.invalid")').length, 1)
   assert.equal(inspectBuild('app.js', '//# sourceMappingURL=app.js.map').length, 1)
+  // Known texts of libraries pass in the app that has libraries, and any other address is still found beside them.
+  const known = '"http://www.w3.org/2000/svg" "https://react.dev/errors/"'
+  assert.equal(inspectBuild('apps/home/dist/app.js', known).length, 0)
+  assert.equal(inspectBuild('apps/web/dist/app.js', known).length, 1)
+  for (const other of ['https://outside.invalid', 'https://react.dev/errors/1', 'http://localhost:3000', 'wss://react.dev']) assert.equal(inspectBuild('apps/home/dist/app.js', `${known} "${other}"`).length, 1, other)
 })
 
 test('the folder apps/home is not a home folder', () => {

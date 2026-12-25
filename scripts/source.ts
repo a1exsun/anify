@@ -1,6 +1,6 @@
 // Builds a commit away from the working tree, so that nothing ignored, untracked or set in the shell can get in.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
@@ -30,6 +30,10 @@ export function cloneHead(folder: string): string {
   symlinkSync(join(source, 'packages/core'), join(scope, 'core'))
   symlinkSync(join(source, 'samples/starter'), join(scope, 'starter'))
   symlinkSync(join(source, 'tools/e2e-overlay'), join(scope, 'e2e-overlay'))
+  // Git ignores a folder of this name but not a link, which a commit in the copy would pick up.
+  const packages = join(source, 'apps/home/node_modules')
+  mkdirSync(packages)
+  for (const entry of readdirSync(join(root, 'apps/home/node_modules'))) symlinkSync(join(root, 'apps/home/node_modules', entry), join(packages, entry))
   return source
 }
 
