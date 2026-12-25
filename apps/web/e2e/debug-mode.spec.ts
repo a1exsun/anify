@@ -58,3 +58,25 @@ for (const width of [320, 390]) {
     }
   });
 }
+
+test('no fixed layer of an installed app spans its top edge in debug mode, where iOS takes the status bar color', async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 812 });
+  await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { debugMode: true }, version: 0 })));
+  await installGameApiMock(page, { initialSave: createBaseSave({ adventure: createAdventureSession({ choices: ['Advance', 'Observe', 'Wait'] }) }) });
+  for (const path of ['/', '/me', '/settings', '/adventure']) {
+    await page.goto(path);
+    await expect(badge(page)).toBeVisible();
+    // Chromium cannot emulate an installed app, so its styles are turned on here.
+    expect(await page.evaluate(() => {
+      const rules = [...document.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } })
+        .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.media.mediaText.includes('display-mode: standalone'));
+      for (const rule of rules) rule.media.mediaText = 'all';
+      return rules.length;
+    })).toBeGreaterThan(0);
+    // Layers of the page start 6px down. An empty layer has nothing to take a color from.
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('*')].filter((element) => {
+      const { top, bottom, width } = element.getBoundingClientRect();
+      return getComputedStyle(element).position === 'fixed' && width >= innerWidth && top < 6 && bottom > 0;
+    }).map((element) => element.className)), path).toEqual([]);
+  }
+});
