@@ -595,7 +595,7 @@ function SettingsPage() {
                         </div>
                         <Link
                           to="/token-usage"
-                          className="rounded-xl border border-white/15 px-3 py-2 text-base text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+                          className="rounded-xl border border-white/15 px-3 py-2 text-base !text-white/80 transition-colors hover:bg-white/10 hover:!text-white"
                         >
                           {t('settings.account.usageViewDetails')}
                         </Link>
