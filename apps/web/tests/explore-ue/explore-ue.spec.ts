@@ -65,7 +65,7 @@ test('isolates the page and gives the scene display points only', async ({ page,
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-pointer-lock');
   await expect(frame).toHaveAttribute('allow', 'cross-origin-isolated; autoplay; gamepad');
   await expect(page.locator('canvas')).toHaveCount(0);
-  expect((await scene.control()).alive).toBe(1);
+  await expect.poll(async () => (await scene.control()).alive).toBe(1);
   await page.screenshot({ path: testInfo.outputPath('explore.png') });
 });
 
@@ -122,7 +122,7 @@ test('unloads on entry and lets the painting resume the active save', async ({ p
   await page.getByTestId('adventure-destination-leave').click();
   await expect(page).toHaveURL(/\/explore$/);
   await expect(ue(page)).toHaveAttribute('data-state', 'playable');
-  expect(await scene.control()).toEqual({ alive: 1, opened: opened + 2 });
+  await expect.poll(() => scene.control()).toEqual({ alive: 1, opened: opened + 2 });
 });
 
 test('entering a world does not load the scene a second time', async ({ page, backend, scene }) => {
@@ -188,6 +188,8 @@ test('leaves nothing behind after twelve entries, including exits while loading'
     await navigate(page, '/explore');
     await expect(ue(page)).toHaveAttribute('data-state', round % 3 === 0 ? 'loading' : 'playable');
     await expect(page.locator('iframe')).toHaveCount(1);
+    // The frame is there before it asks for its page, and leaving that early would load nothing.
+    await expect.poll(async () => (await scene.control()).opened).toBe(opened + round + 1);
   }
   await navigate(page, '/settings');
   await expect.poll(async () => (await scene.control()).alive).toBe(0);
