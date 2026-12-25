@@ -368,7 +368,8 @@ test('a lost save keeps its key while another save saves successfully, until its
   await switchTo('sky');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(toggle).toBeEnabled();
-  unreadable = false;
+  // The page repeats a failed read by itself, and one that succeeds before the click would settle the lost save.
+  backend.faults.set(`POST ${BOOKMARKS}`, async (_route, commit) => { unreadable = false; await commit(); });
   await toggle.dblclick();
   await expect.poll(() => backend.posts(BOOKMARKS).length).toBe(3);
   const [lost, elsewhere, retry] = backend.posts(BOOKMARKS);
