@@ -482,9 +482,10 @@ body.bg-transparent {
   }
 }
 
-/* An installed iOS app fills the status bar with a flat color, last seen on the loading screen or a panel, while a fixed
-   layer touches the top edge of the page. Starting just below the edge keeps the page background there. */
-@media (display-mode: standalone) {
+/* iOS fills the area behind the status bar, and in Safari behind the toolbar, with a flat color, last seen on the loading
+   screen, a panel or the body, while a fixed layer lies at that edge of the page. Starting just below the top edge keeps
+   the page background there. Only iOS knows this property. */
+@supports (-webkit-touch-callout: none) {
   .app-content {
     top: 6px;
     height: calc(100dvh - 6px);
@@ -500,6 +501,12 @@ body.bg-transparent {
     left: 50%;
     right: auto;
     translate: -50%;
+  }
+
+  /* It lies too close to the bottom edge. The content layer is fixed and does not scroll, so this looks the same.
+     A panel over the whole page still turns the toolbar dark in Safari, wherever its layer ends. */
+  .bottom-nav {
+    position: absolute;
   }
 }
 

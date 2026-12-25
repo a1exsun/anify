@@ -68,20 +68,29 @@ test('the debug badge stays clear of a long name of a character on the home page
   await expectNoLocatorOverlap(badge(page), page.locator('.home-container').getByText('Lyra Oravia', { exact: true }), 'badge and name');
 });
 
-test('no fixed layer of an installed app spans its top edge in debug mode, where iOS takes the status bar color', async ({ page }) => {
+test('no fixed layer spans the top edge or holds the dock on iOS in debug mode, where it takes the status bar and toolbar color', async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 812 });
   await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { debugMode: true }, version: 0 })));
   await installGameApiMock(page, { initialSave: createBaseSave({ adventure: createAdventureSession({ choices: ['Advance', 'Observe', 'Wait'] }) }) });
   for (const path of ['/', '/me', '/settings', '/adventure']) {
     await page.goto(path);
     await expect(badge(page)).toBeVisible();
-    // Chromium cannot emulate an installed app, so its styles are turned on here.
+    // Chromium does not know the property that marks iOS, so those styles are turned on here.
+    const dock = page.locator('.bottom-nav');
     expect(await page.evaluate(() => {
       const rules = [...document.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } })
-        .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.media.mediaText.includes('display-mode: standalone'));
-      for (const rule of rules) rule.media.mediaText = 'all';
+        .filter((rule): rule is CSSSupportsRule => rule instanceof CSSSupportsRule && rule.conditionText.includes('-webkit-touch-callout'));
+      const style = document.createElement('style');
+      style.textContent = rules.flatMap((rule) => [...rule.cssRules]).map((rule) => rule.cssText).join('\n');
+      document.head.append(style);
       return rules.length;
     })).toBeGreaterThan(0);
+    if (path !== '/adventure') {
+      await expect(dock).toHaveCSS('position', 'absolute');
+      // It still keeps its distance to the bottom of the screen, once it has slid in.
+      await expect.poll(() => dock.evaluate((element) =>
+        Math.round(innerHeight - element.getBoundingClientRect().bottom - parseFloat(getComputedStyle(element).bottom))), path).toBe(0);
+    }
     // Layers of the page start 6px down. An empty layer has nothing to take a color from.
     await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('*')].filter((element) => {
       const { top, bottom, width } = element.getBoundingClientRect();
