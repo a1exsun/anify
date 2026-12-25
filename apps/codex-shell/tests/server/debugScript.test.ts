@@ -84,11 +84,25 @@ describe("prologue", () => {
     const { args, last, steps, names } = step(number);
     expect(args("roll_check")).toMatchObject({ adventure_session_id: "session-1", revision: 7 });
     expect(args(COMMIT)).toMatchObject({ operation_id: "run-1", resolution: { type: "adventure", ...resolution } });
-    expect(last.text).toMatch(/^\[SYSTEM_MESSAGE: \{"tier":"success_with_cost","title":"感知（察觉）","description":"15 vs DC 12 — success\."\}\]\n\n调试回复：/u);
+    expect(last.text).toMatch(/^\[SYSTEM_MESSAGE: \{"tier":"success_with_cost","title":"感知（察觉）","description":"15 对 DC 12 — 成功。"\}\]\n\n调试回复：/u);
     expect(last.text).toContain(shown);
     const door = number >= 4 && number <= 6;
     expect(names.includes("anify_generate_adventure_image")).toBe(door);
     if (door) expect(steps[2]).toMatchObject({ text: expect.stringMatching(/^\[SYSTEM_MESSAGE: .*\]$/u), call: { arguments: { operation_id: "run-1" } } });
+  });
+
+  it.each([
+    ["critical_success", "大成功", "critical success"],
+    ["success", "成功", "success"],
+    ["failure", "失败", "failure"],
+    ["critical_failure", "大失败", "critical failure"],
+  ])("writes the check in the language of the save: %s", (outcome, zh, en) => {
+    const card = (language: string) => {
+      const { last } = play("go", [output(begin({ language })), output(rolled({ outcome })), output(committed)]);
+      return JSON.parse(/^\[SYSTEM_MESSAGE: (.+)\]$/mu.exec(last.text!)![1]!).description;
+    };
+    expect(card("zh")).toBe(`15 对 DC 12 — ${zh}。`);
+    expect(card("en")).toBe(`15 vs DC 12 — ${en}.`);
   });
 
   it("earns gold when Engine already knows the quest of step 1", () => {

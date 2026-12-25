@@ -63,6 +63,7 @@ const SLOW_MS = 20_000;
 const LABEL = { zh: "调试回复：", en: "Debug reply: " };
 const CHARACTERS: Record<string, string> = { "anify-lynn": "Lynn", "anify-lyra": "Lyra", "anify-thera": "Thera" };
 const TIERS: Record<string, string> = { critical_success: "critical_success", success: "success_with_cost" };
+const OUTCOMES: Record<string, string> = { critical_success: "大成功", success: "成功", failure: "失败", critical_failure: "大失败" };
 
 /** The next step of a debug turn, from the results of the tools it has called so far. */
 export function debugReply({ runId, input: sent, plugins }: DebugTurn, results: string[]): DebugReply {
@@ -167,7 +168,8 @@ function* playerTurn(runId: string, game: Save["game"], adventure: Adventure, ph
   const card = marker("SYSTEM_MESSAGE", {
     tier: TIERS[check.outcome] ?? "failure",
     title: check.ability,
-    description: `${check.total} vs DC ${check.dc} — ${check.outcome.replace("_", " ")}.`,
+    description: zh ? `${check.total} 对 DC ${check.dc} — ${OUTCOMES[check.outcome]}。`
+      : `${check.total} vs DC ${check.dc} — ${check.outcome.replace("_", " ")}.`,
   });
   // A recovered check may be a fight, which Engine then insists on. Campaign 0 fixes its fights from step 4 on.
   const mustFight = check.actionKind === "combat" && (step ?? 0) <= 3;
