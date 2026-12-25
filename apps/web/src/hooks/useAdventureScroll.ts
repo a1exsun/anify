@@ -10,12 +10,12 @@ export function useAdventureScroll({
   visible: boolean;
   ready: boolean;
   sessionId: string | undefined;
-  latestInputId: number | undefined;
+  latestInputId: string | undefined;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLDivElement>(null);
   const responseRef = useRef<HTMLDivElement>(null);
-  const previousRef = useRef<{ sessionId: string | undefined; inputId: number | undefined } | null>(null);
+  const previousRef = useRef<{ sessionId: string | undefined; inputId: string | undefined } | null>(null);
   const reserveSpaceRef = useRef(false);
 
   useLayoutEffect(() => {

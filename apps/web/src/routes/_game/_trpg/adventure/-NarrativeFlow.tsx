@@ -7,6 +7,8 @@ export interface NarrativeMessage {
   id: number;
   text: string;
   type: "narrative" | "system" | "error" | "user" | "item_gain" | "choice";
+  /** The conversation message of a choice; a retry gets a new one although it takes the same place. */
+  inputId?: string;
   systemResult?: {
     tier: "critical_success" | "success_with_cost" | "failure" | "damage";
     title: string;

@@ -20,6 +20,7 @@ import {
   resolveItemGiveMarker,
   splitCharacterReplyBlocksBySpeaker,
 } from "../src/lib/codex-shell/output.ts";
+import { hideRetriedRuns } from "../src/lib/codex-shell/retried.ts";
 import { decodeSseStream, parseSseFrame } from "../src/lib/codex-shell/sse.ts";
 import {
   isCodexActiveRunConflict,
@@ -497,4 +498,18 @@ test("an unbound Campaign 0 awaits its GM run while other active adventures wait
   assert.equal(adventureAwaitsGmRun({ phase: "active", campaignZero: true, gmThreadId: null }), true, "Engine-started Campaign 0 still needs its Web thread");
   assert.equal(adventureAwaitsGmRun({ phase: "active", campaignZero: true, gmThreadId: "gm:bound" }), false);
   assert.equal(adventureAwaitsGmRun({ phase: "active", campaignZero: false, gmThreadId: null }), false, "the first player action binds other unbound adventures");
+});
+
+test("a failed run is hidden only once the same text was sent again without an answer in between", () => {
+  const message = (runId: string, role: "user" | "assistant", content: string, status: "final" | "error" = "final") =>
+    ({ id: `${role}:${runId}`, runId, role, content, status, timestamp: 0 });
+  const shown = (messages: ReturnType<typeof message>[]) => hideRetriedRuns(messages).map(({ id }) => id);
+
+  // Live, and from the history, which has no reply for a failed run.
+  assert.deepEqual(shown([message("1", "user", "Look"), message("1", "assistant", "Failed", "error"), message("2", "user", "Look")]), ["user:2"]);
+  assert.deepEqual(shown([message("1", "user", "Look"), message("2", "user", "Look"), message("3", "user", "Look")]), ["user:3"]);
+  assert.deepEqual(shown([message("1", "user", '[ANIFY_IMMERSIVE_TURN: {"action":"Look"}]'), message("2", "user", "Look")]), ["user:2"]);
+  assert.deepEqual(shown([message("1", "user", "Look"), message("2", "user", "Wait")]), ["user:1", "user:2"]);
+  assert.deepEqual(shown([message("1", "user", "Look"), message("1", "assistant", "A door."), message("2", "user", "Look")]),
+    ["user:1", "assistant:1", "user:2"]);
 });

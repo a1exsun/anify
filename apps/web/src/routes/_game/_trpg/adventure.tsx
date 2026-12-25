@@ -172,7 +172,7 @@ function buildGmDisplayMessages(
   for (const message of conversation) {
     if (message.role === "user") {
       if (message.content === ANIFY_GM_INVOCATION || isAdventureMediaInvocation(message.content)) continue;
-      display.push({ id: ++id, text: displayItemUseInput(immersiveTurnAction(message.content) ?? message.content), type: "choice" });
+      display.push({ id: ++id, text: displayItemUseInput(immersiveTurnAction(message.content) ?? message.content), type: "choice", inputId: message.id });
       continue;
     }
     if (message.role !== "assistant" || message.status === "streaming") continue;
@@ -468,7 +468,7 @@ function AdventurePage() {
     visible: isGMTab && !isChatCollapsed,
     ready: gmConversation.ready && !gmConversation.historyLoading && !media.historyLoading,
     sessionId: save?.adventure?.sessionId,
-    latestInputId: messages[latestInputIndex]?.id,
+    latestInputId: messages[latestInputIndex]?.inputId,
   });
   const lastNarrativeMsg = useMemo(
     () => [...messages].reverse().find((message) => message.type === 'narrative'),

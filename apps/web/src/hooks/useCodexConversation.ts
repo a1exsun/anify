@@ -10,6 +10,7 @@ import {
 } from "@/lib/codex-shell/client";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { formatCodexRunFailure } from "@/lib/codex-shell/errors";
+import { hideRetriedRuns } from "@/lib/codex-shell/retried";
 import type {
   CodexHistoryMessage,
   CodexRunRecord,
@@ -102,7 +103,8 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
   const conversationKey = `${pluginKey}\0${configuredThreadId ?? options.thread?.mode ?? "default"}\0${enabled ? "on" : "off"}`;
   const recovers = enabled && loadHistory && !!configuredThreadId;
   const renderedConversationKeyRef = useRef(conversationKey);
-  const visibleMessages = renderedConversationKeyRef.current === conversationKey ? messages : [];
+  const currentMessages = renderedConversationKeyRef.current === conversationKey ? messages : [];
+  const visibleMessages = useMemo(() => hideRetriedRuns(currentMessages), [currentMessages]);
 
   const clearMessages = useCallback(() => setMessages([]), []);
 
@@ -292,11 +294,21 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
         const latest = history.messages.at(-1);
         if (latest?.role !== "user" || !latest.runId) return;
         const run = await getCodexRun(latest.runId, recoveryController.signal);
-        if (run.status === "completed" || run.status === "failed" || run.status === "cancelled") {
+        if (run.status === "completed") {
           await refreshHistory();
           return;
         }
         if (runBusyRef.current) return;
+        if (run.status === "failed" || run.status === "cancelled") {
+          // Shell stores no reply for such a run, so its record tells how the turn ended.
+          appendMessage({
+            role: "assistant",
+            content: formatCodexRunFailure("", run.error ?? "RUN_EXECUTION_FAILED", useSettingsStore.getState().display.language),
+            runId: run.runId,
+            status: "error",
+          });
+          return;
+        }
 
         runBusyRef.current = true;
         subscriptionRef.current = recoveryController;
@@ -319,7 +331,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     return () => {
       recoveryController.abort();
     };
-  }, [configuredThreadId, conversationKey, followRun, pluginKey, recovers, refreshHistory, rememberThreadId]);
+  }, [appendMessage, configuredThreadId, conversationKey, followRun, pluginKey, recovers, refreshHistory, rememberThreadId]);
 
   useEffect(() => () => {
     subscriptionRef.current?.abort();
