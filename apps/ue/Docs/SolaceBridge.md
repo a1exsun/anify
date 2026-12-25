@@ -80,7 +80,7 @@ python3 -B Tools/Solace/scene_server.py <导出目录>/Wasm --host-origin http:/
 ## 复测
 
 ```bash
-node --test Tools/Solace/scene_bridge.test.mjs Tools/Solace/frame_clock.test.mjs
+node --run test
 "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/AnifyUE.uproject" /Game/Solace/Lvl_Solace -game -nullrhi \
   -unattended -nop4 -nosplash -ExecCmds="Automation RunTests Anify.Apartment.SceneBridge; Quit"
 # 服务需另外允许各场景所用的宿主端口，例如 19179 到 19181。guard 使用未列入的端口。

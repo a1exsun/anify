@@ -1,29 +1,30 @@
-// node --test Tools/Solace/frame_clock.test.mjs
+// node --test Tools/Solace/frame_clock.test.ts
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import {URL} from 'node:url';
 import {runInNewContext} from 'node:vm';
 
 const source = readFileSync(new URL('../../Build/Wasm/Template/wasm-gate.js', import.meta.url), 'utf8');
 
 function page() {
-  let tick, id = 0;
-  const window = {};
+  let tick: ((time: number) => void) | null = null, id = 0;
+  const window: {parent?: unknown; startSolaceClock?: (clock: Int32Array) => () => void} = {};
   window.parent = window;
   runInNewContext(source, {
     window, navigator: {userAgent: 'test'}, matchMedia: () => ({matches: false}),
-    requestAnimationFrame(fn) { tick = fn; return ++id; },
-    cancelAnimationFrame(key) { assert.equal(key, id); tick = null; },
+    requestAnimationFrame(fn: (time: number) => void) { tick = fn; return ++id; },
+    cancelAnimationFrame(key: number) { assert.equal(key, id); tick = null; },
   });
   const clock = new Int32Array(new SharedArrayBuffer(8));
-  const stop = window.startSolaceClock(clock);
+  const stop = window.startSolaceClock!(clock);
   return {
-    frame(time, rate) {
+    frame(time: number, rate: number) {
       clock[1] = rate;
-      const before = clock[0];
-      tick(time);
+      const before = clock[0]!;
+      tick!(time);
       if (clock[0] === before) return 0;
-      assert.equal(clock[0] >>> 0, Math.round(time * 1000) >>> 0);
+      assert.equal(clock[0]! >>> 0, Math.round(time * 1000) >>> 0);
       return 1;
     },
     close() { stop(); assert.equal(tick, null); },

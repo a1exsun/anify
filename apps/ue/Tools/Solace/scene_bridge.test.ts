@@ -1,53 +1,80 @@
-// node --test Tools/Solace/scene_bridge.test.mjs
+// node --test Tools/Solace/scene_bridge.test.ts
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {afterEach, beforeEach, test} from 'node:test';
+import {URL} from 'node:url';
+
+type Point = {pointId: string; kind: string; title: string};
+type Message = {type: string; v: number; [field: string]: unknown};
+type Canvas = {
+  focuses: number; focus(): void; cancelled: number; cancelSolaceTouches(): void;
+  solaceScene?: {bind(memory: SharedArrayBuffer, state: number, text: number, size: number): void; activate(id: string): void};
+};
+type Bridge = {
+  connect(canvas: Canvas): Promise<boolean>;
+  encodeScene(points: Point[], anchorId: string): Uint8Array;
+  parseHostMessage(data: unknown): {points: Point[]; anchorId: string} | null;
+};
+type Page = {
+  ready: [Message, string, [MessagePort]][]; body: {dataset: Record<string, string>}; focused: boolean; canvas: Canvas; mutate?(): void;
+  window: EventTarget & {
+    Module: {ueAudioContext?: unknown; ueWebExitingLock?: boolean};
+    restartPage(reason: string, detail: object): unknown; ueOnWebGPUDeviceLost(): void;
+  };
+};
+// The browser globals the bridge reads, replaced by the stubs below.
+declare global {
+  var window: Page['window'];
+  var location: {ancestorOrigins?: string[]};
+  var document: {pointerLockElement: unknown};
+  var gpuFallbackKey: string;
+}
 
 const source = new URL('../../Build/Wasm/Template/scene-bridge.js', import.meta.url);
 const {connect, encodeScene, parseHostMessage} =
-  await import('data:text/javascript;base64,' + readFileSync(source).toString('base64'));
+  await import('data:text/javascript;base64,' + readFileSync(source).toString('base64')) as Bridge;
 
 const HOST = 'http://localhost:5178';
 const GAME = 'game:0123456789abcdef0123456789abcdef';
 const adventure = {pointId: 'adventure:worlds', kind: 'adventure', title: '绘画冒险'};
 const game = {pointId: GAME, kind: 'game', title: '星海'};
-const start = (points = [adventure, game], anchorId = null) => ({type: 'anify.scene.start', v: 1, points, anchorId});
+const start = (points: object[] = [adventure, game], anchorId: unknown = null) => ({type: 'anify.scene.start', v: 1, points, anchorId});
 const settle = () => new Promise(resolve => setTimeout(resolve, 20));
 
-let page;
+let page: Page;
 afterEach(() => page.window.dispatchEvent(new Event('pagehide')));
 beforeEach(() => {
-  const ready = [];
+  const ready: Page['ready'] = [];
   const body = {dataset: {}};
-  const window = new EventTarget();
+  const window = new EventTarget() as Page['window'];
   Object.assign(window, {
-    parent: {postMessage: (...args) => ready.push(args)}, focus() {}, Module: {}, restartPage() { throw Error('reload'); },
+    parent: {postMessage: (...args: Page['ready'][number]) => ready.push(args)}, focus() {}, Module: {}, restartPage() { throw Error('reload'); },
   });
   page = {ready, window, body, focused: false, canvas: {focuses: 0, focus() { this.focuses++; }, cancelled: 0, cancelSolaceTouches() { this.cancelled++; }}};
   Object.assign(globalThis, {
     window, location: {ancestorOrigins: [HOST]},
     document: {body, hasFocus: () => page.focused, readyState: 'complete', referrer: '', hidden: false, pointerLockElement: null,
-      exitPointerLock() { this.pointerLockElement = null; }},
+      exitPointerLock(this: {pointerLockElement: unknown}) { this.pointerLockElement = null; }},
     fetch: async () => ({json: async () => ({origins: [HOST]})}),
-    MutationObserver: class { constructor(run) { page.mutate = run; } observe() {} },
+    MutationObserver: class { constructor(run: () => void) { page.mutate = run; } observe() {} },
   });
 });
 
 async function open() {
   assert.equal(await connect(page.canvas), true);
-  const [[message, origin, [port]]] = page.ready;
+  const [message, origin, [port]] = page.ready[0]!;
   assert.deepEqual([message, origin], [{type: 'anify.scene.ready', v: 1}, HOST]);
-  const inbox = [], progress = [];
-  port.onmessage = ({data}) => (data.type === 'anify.scene.progress' ? progress : inbox).push(data);
+  const inbox: Message[] = [], progress: Message[] = [];
+  port.onmessage = ({data}: MessageEvent) => (data.type === 'anify.scene.progress' ? progress : inbox).push(data);
   const memory = new SharedArrayBuffer(40000), state = new Int32Array(memory, 0, 2);
   const read = () => {
     const text = new TextDecoder().decode(new Uint8Array(memory, 8, state[1]).slice());
     state[1] = 0;
     return text;
   };
-  return {port, inbox, progress, memory, state, read, scene: page.canvas.solaceScene,
-    bind() { page.canvas.solaceScene.bind(memory, 0, 8, 32768); },
-    async say(data) { port.postMessage(data); await settle(); }};
+  return {port, inbox, progress, memory, state, read, scene: page.canvas.solaceScene!,
+    bind() { page.canvas.solaceScene!.bind(memory, 0, 8, 32768); },
+    async say(data: Message) { port.postMessage(data); await settle(); }};
 }
 
 test('only the exact parent origin from the build is trusted', async () => {
@@ -59,14 +86,14 @@ test('only the exact parent origin from the build is trusted', async () => {
   globalThis.fetch = async () => { throw Error('missing'); };
   assert.equal(await connect(page.canvas), false);
   assert.equal(page.ready.length, 0);
-  const shipped = JSON.parse(readFileSync(new URL('./scene-hosts.json', source)));
+  const shipped = JSON.parse(readFileSync(new URL('./scene-hosts.json', source), 'utf8'));
   assert.deepEqual(shipped, {origins: []});
 });
 
 test('host messages are refused as a whole when any field is off contract', () => {
-  assert.deepEqual(parseHostMessage(start()).points.map(p => p.pointId), ['adventure:worlds', GAME]);
-  assert.equal(parseHostMessage(start([], 'Not An Anchor')).anchorId, '');
-  assert.equal(parseHostMessage(start([], 'solace:park')).anchorId, 'solace:park');
+  assert.deepEqual(parseHostMessage(start())!.points.map(p => p.pointId), ['adventure:worlds', GAME]);
+  assert.equal(parseHostMessage(start([], 'Not An Anchor'))!.anchorId, '');
+  assert.equal(parseHostMessage(start([], 'solace:park'))!.anchorId, 'solace:park');
   for (const bad of [
     null, 'anify.scene.pause', {type: 'anify.scene.pause'}, {type: 'anify.scene.pause', v: 2},
     {type: 'anify.scene.pause', v: 1, token: 'x'}, {type: 'anify.scene.constructor', v: 1},
@@ -77,10 +104,10 @@ test('host messages are refused as a whole when any field is off contract', () =
 });
 
 test('titles cannot forge records and the largest list fits the mailbox', () => {
-  const [point] = parseHostMessage(start([{...game, title: 'a\nadventure:worlds\tb\u0000c'}])).points;
-  assert.equal(point.title, 'a adventure:worlds b c');
+  const [point] = parseHostMessage(start([{...game, title: 'a\nadventure:worlds\tb\u0000c'}]))!.points;
+  assert.equal(point!.title, 'a adventure:worlds b c');
   const points = Array.from({length: 64}, (_, i) => ({...game, pointId: 'game:' + String(i).padStart(32, '0'), title: '😀'.repeat(200)}));
-  assert.ok(encodeScene(parseHostMessage(start(points)).points, 'a'.repeat(64)).length <= 32768);
+  assert.ok(encodeScene(parseHostMessage(start(points))!.points, 'a'.repeat(64)).length <= 32768);
 });
 
 test('start comes first and once, lists queue until UE reads them', async () => {
@@ -131,7 +158,7 @@ test('the scene takes the keyboard only from the host or the player', async () =
   page.focused = false;
   Object.defineProperty(navigator, 'userActivation', {configurable: true, value: {isActive: true}});
   page.canvas.focus(); // the engine does this on a click in the scene
-  delete navigator.userActivation;
+  Reflect.deleteProperty(navigator, 'userActivation');
   assert.equal(page.canvas.focuses, 2);
   p.port.close();
 });
@@ -163,7 +190,7 @@ test('a paused scene stays silent whatever the page or engine resumes', async ()
 test('playable needs UE, a first frame and a lifted cover; failures end the session without a reload', async () => {
   const p = await open();
   page.body.dataset.cover = 'lifted';
-  page.mutate();
+  page.mutate!();
   window.dispatchEvent(new Event('ue-first-canvas-frame'));
   await settle();
   assert.deepEqual(p.inbox, []);
@@ -171,8 +198,8 @@ test('playable needs UE, a first frame and a lifted cover; failures end the sess
   await settle();
   assert.deepEqual(p.progress.at(-1), {type: 'anify.scene.progress', v: 1, cover: 'lifted', tier: 'unknown', frame: true, bound: true});
   assert.deepEqual(p.inbox, [{type: 'anify.scene.playable', v: 1}]);
-  const stored = {};
-  Object.defineProperty(globalThis, 'sessionStorage', {configurable: true, value: {setItem(key, value) { stored[key] = value; }}});
+  const stored: Record<string, string> = {};
+  Object.defineProperty(globalThis, 'sessionStorage', {configurable: true, value: {setItem(key: string, value: string) { stored[key] = value; }}});
   globalThis.gpuFallbackKey = 'ue.AnifyUE.gpuFallback';
   assert.equal(window.restartPage('pipeline-deferred', {from: 'deferred'}), false);
   assert.deepEqual(stored, {'ue.AnifyUE.gpuFallback': '{"from":"deferred"}'});

@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "check": "tsc",
-    "test": "node --test 'host/*.test.ts' 'Tools/Solace/*.test.mjs'",
+    "test": "node --test 'host/*.test.ts' 'Tools/Solace/*.test.ts'",
     "release": "node host/release.ts pack && node host/release.ts manifest && node host/release.ts upload"
   },
   "devDependencies": {
