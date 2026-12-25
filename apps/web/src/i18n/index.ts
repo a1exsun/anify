@@ -16,9 +16,7 @@ function getPersistedLanguage(): string {
   } catch {
     // ignore parse errors
   }
-  // The login of the Codex plugin opens this page in browsers that may never have seen Anify.
-  if (window.location.pathname === '/authorize') return normalizeAppLanguage(navigator.language);
-  return defaultLanguage;
+  return normalizeAppLanguage(navigator.language);
 }
 
 if (!i18n.isInitialized) {

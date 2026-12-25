@@ -61,3 +61,27 @@ test('the cross of a panel and of the map can be tapped 44 pixels wide and high'
   await page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Map' }).tap();
   await expect.poll(() => tappable(page.getByTestId('map-panel-close').locator('svg'))).toBe(true);
 });
+
+for (const [locale, stored, title] of [
+  ['zh-CN', null, '登录'],
+  ['zh-CN', 'en', 'Sign in'],
+  ['en-US', 'zh', '登录'],
+  ['fr-FR', null, 'Sign in'],
+] as const) {
+  test.describe(`a ${locale} phone with ${stored ?? 'no'} stored language`, () => {
+    test.use({ locale });
+
+    test('opens the login in its language and keeps it after a reload', async ({ page }) => {
+      if (stored) await page.addInitScript((language) => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language } }, version: 0 })), stored);
+      await page.route((url) => url.pathname === '/src/firebase.ts', (route) => route.fulfill({ contentType: 'text/javascript', body: `
+        export const auth = { currentUser: null, authStateReady: async () => {}, onAuthStateChanged: (next) => { queueMicrotask(() => next(null)); return () => {}; }, onIdTokenChanged: () => () => {} };
+        export const appleProvider = {}, firestore = {}, googleProvider = {}, storage = {};
+      ` }));
+      await page.goto('/login');
+      const submit = page.locator('form button[type=submit]');
+      await expect(submit).toHaveText(new RegExp(title, 'iu'));
+      await page.reload();
+      await expect(submit).toHaveText(new RegExp(title, 'iu'));
+    });
+  });
+}

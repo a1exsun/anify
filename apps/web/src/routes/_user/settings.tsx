@@ -27,6 +27,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useGameData } from '../../contexts/GameDataContext';
 import { useSettingsStore, type Language } from '../../stores/settingsStore';
 import { formatDate, formatDateTime, formatNumber } from '@/i18n/format';
+import { normalizeAppLanguage } from '@/i18n/types';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { createIdempotencyKey } from '@/lib/idempotency';
@@ -398,7 +399,7 @@ function SettingsPage() {
 
     if (modalState.type === 'reset-all') {
       if (game.nsfwEnabled) {
-        void handleResetWorld({ nextLanguage: 'en', nextNsfwEnabled: false, resetAll: true });
+        void handleResetWorld({ nextLanguage: normalizeAppLanguage(navigator.language), nextNsfwEnabled: false, resetAll: true });
         return;
       }
       resetSettings();

@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { normalizeAppLanguage } from '../i18n/types.ts';
+
 export type Theme = 'dark' | 'light' | 'auto';
 export type Language = 'en' | 'zh';
 
@@ -48,7 +50,8 @@ type SettingsStore = SettingsState & SettingsActions;
 const defaultSettings: SettingsState = {
   display: {
     theme: 'light',
-    language: 'en',
+    // Until the player chooses one.
+    language: normalizeAppLanguage(navigator.language),
   },
   audio: {
     masterVolume: 80,
