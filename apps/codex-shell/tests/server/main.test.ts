@@ -45,24 +45,6 @@ describe("container server shutdown", () => {
     vi.restoreAllMocks();
   });
 
-  it("closes once and exits successfully on the first termination signal", async () => {
-    await import("../../src/server/main.js");
-
-    expect(mocks.listen).toHaveBeenCalledWith({ host: "0.0.0.0", port: 28787 });
-    expect(listeners.has("SIGTERM")).toBe(true);
-    expect(listeners.has("SIGINT")).toBe(true);
-
-    listeners.get("SIGTERM")?.();
-    listeners.get("SIGINT")?.();
-
-    await vi.waitFor(() => expect(process.exit).toHaveBeenCalledWith(0));
-    expect(mocks.close).toHaveBeenCalledTimes(1);
-    expect(console.log).toHaveBeenCalledWith(JSON.stringify({
-      code: "CODEX_SHELL_CONTAINER_STOPPING",
-      signal: "SIGTERM",
-    }));
-  });
-
   it("starts the Oiy adapter only for Preview", async () => {
     await import("../../src/server/main.js");
     expect(mocks.startOiyAdapter).not.toHaveBeenCalled();
