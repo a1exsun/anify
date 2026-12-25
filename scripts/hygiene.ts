@@ -14,7 +14,7 @@ const content: [string, RegExp][] = [
   ['access key', /\b(AIza[\w-]{30,}|sk-[\w-]{20,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|npm_\w{30,}|AKIA[A-Z0-9]{16}|xox[abprs]-[\w-]{10,})/],
   ['signed token', /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\./],
   ['email address', /[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}\b/i],
-  ['local path', /(\/Users\/|\/home\/|[A-Z]:\\Users\\)\w/],
+  ['local path', /(\/Users\/|(?<!\bapps)\/home\/|[A-Z]:\\Users\\)\w/],
   ['private address', /\b(192\.168|10\.\d{1,3}|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/],
 ]
 

@@ -60,3 +60,9 @@ test('the build may not name external addresses or ship source maps', () => {
   assert.equal(inspectBuild('app.js', 'fetch("https://outside.invalid")').length, 1)
   assert.equal(inspectBuild('app.js', '//# sourceMappingURL=app.js.map').length, 1)
 })
+
+test('the folder apps/home is not a home folder', () => {
+  const home = ['', 'home', 'someone'].join('/')
+  assert.deepEqual(inspectText('a.md', `apps${home}`), [])
+  for (const text of [home, `file://${home}`, `/mnt${home}`]) assert.deepEqual(inspectText('a.md', text), ['a.md: local path'], text)
+})
