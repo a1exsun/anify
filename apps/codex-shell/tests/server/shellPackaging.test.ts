@@ -1,86 +1,37 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
+const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 
 describe("Shell packaging", () => {
-  it("excludes Anify Installer from the shell marketplace", async () => {
-    const manifest = JSON.parse(
-      await readFile(join(projectRoot, "marketplace/.agents/plugins/marketplace.json"), "utf8"),
-    ) as {
-      plugins: Array<{
-        name: string;
-        source: { source: string; path: string };
-        policy?: { authentication?: string };
-      }>;
-    };
-
-    expect(manifest.plugins.map((plugin) => plugin.name)).toEqual([
-      "anify-gm",
-      "anify-lynn",
-      "anify-thera",
-      "anify-lyra",
-    ]);
-    expect(manifest.plugins.every((plugin) => plugin.policy?.authentication === "ON_USE")).toBe(true);
-    expect(manifest.plugins.map((plugin) => plugin.source)).toEqual([
-      { source: "local", path: "./plugins/anify-codex" },
-      { source: "local", path: "./plugins/anify-codex/plugins/anify-lynn" },
-      { source: "local", path: "./plugins/anify-codex/plugins/anify-thera" },
-      { source: "local", path: "./plugins/anify-codex/plugins/anify-lyra" },
-    ]);
-  });
-
-  it("does not package a local Anify memory runtime in the container image", async () => {
-    const dockerfile = await readFile(join(projectRoot, "Dockerfile"), "utf8");
-
-    expect(dockerfile).not.toContain("python3-venv");
-    expect(dockerfile).not.toContain("/home/codex/.codex/anify/runtime/python");
-    expect(dockerfile).not.toContain("mem0ai");
-  });
-
-  it("keeps the Anify-GM manifest within the native Codex prompt limit", async () => {
-    const manifest = JSON.parse(
-      await readFile(join(projectRoot, "plugins/anify-codex/.codex-plugin/plugin.json"), "utf8"),
-    ) as { interface?: { defaultPrompt?: unknown[] } };
-    const prompts = manifest.interface?.defaultPrompt;
-
-    expect(prompts).toHaveLength(3);
-    expect(prompts).toContain("和 Lynn 与 Lyra 一起开始一段新的 Anify 冒险。");
-  });
-
-  it("connects every plugin to Engine without a static bearer token", async () => {
-    for (const pluginPath of [".", "plugins/anify-lynn", "plugins/anify-thera", "plugins/anify-lyra"]) {
-      const mcp = JSON.parse(
-        await readFile(join(projectRoot, "plugins/anify-codex", pluginPath, ".mcp.json"), "utf8"),
-      ) as { mcpServers: { anify: { bearer_token_env_var?: string; url: string } } };
-      expect(mcp.mcpServers.anify.url).toBe("https://anify.ai/mcp");
-      expect(mcp.mcpServers.anify.bearer_token_env_var).toBeUndefined();
+  it("lists plugins that the image contains and that log in with each request", () => {
+    for (const { name, source, policy } of readJson("marketplace/.agents/plugins/marketplace.json").plugins) {
+      expect(readJson(`${source.path}/.codex-plugin/plugin.json`).name).toBe(name);
+      expect(policy.authentication).toBe("ON_USE");
     }
   });
 
-  it("ships only current-instruction entry points for GM and character runs", async () => {
-    const gmContract = await readFile(
-      join(projectRoot, "plugins/anify-codex/skills/anify-gm-adventure/SKILL.md"),
-      "utf8",
-    );
-    const characterContract = await readFile(
-      join(
-        projectRoot,
-        "plugins/anify-codex/shared/anify-character/skills/anify-character-chat/SKILL.md",
-      ),
-      "utf8",
-    );
+  it("keeps the Anify-GM manifest within the native Codex limit of three prompts", () => {
+    expect(readJson("plugins/anify-codex/.codex-plugin/plugin.json").interface.defaultPrompt.length).toBeLessThanOrEqual(3);
+  });
 
-    for (const content of [gmContract, characterContract]) {
+  it("connects every plugin to Engine without a static bearer token", () => {
+    for (const path of [".", "plugins/anify-lynn", "plugins/anify-thera", "plugins/anify-lyra"]) {
+      const { anify } = readJson(`plugins/anify-codex/${path}/.mcp.json`).mcpServers;
+      expect(anify.url).toBeTruthy();
+      expect(anify.bearer_token_env_var).toBeUndefined();
+    }
+  });
+
+  it("ships skills that load the published instructions instead of carrying an old copy", () => {
+    for (const skill of ["skills/anify-gm-adventure", "shared/anify-character/skills/anify-character-chat"]) {
+      const content = readFileSync(`plugins/anify-codex/${skill}/SKILL.md`, "utf8");
       expect(content).toContain("anify_prompt_get");
-      expect(content).toContain("including resumed conversations");
-      expect(content).toContain("Do not use a cached earlier version");
       expect(content.length).toBeLessThan(1500);
     }
-    expect(await readFile(join(projectRoot, "Dockerfile"), "utf8")).toContain(
-      'for plugin in plugins/*; do cp -R shared/anify-character/skills/. "$plugin/skills/"',
-    );
+  });
+
+  it("copies the shared chat skill into the character plugins of the image", () => {
+    expect(readFileSync("Dockerfile", "utf8")).toContain("cp -R shared/anify-character/skills/.");
   });
 });

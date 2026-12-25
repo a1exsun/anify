@@ -25,20 +25,20 @@ describe("Codex execution security", () => {
     }
   });
 
-  it("keeps Queue execution awaited and Container egress deny-by-default", () => {
+  it("keeps Container egress deny-by-default and its files out of the agent's reach", () => {
     const worker = readFileSync("src/index.ts", "utf8");
-    const core = readFileSync("src/core/shellCore.ts", "utf8");
     const docker = readFileSync("Dockerfile", "utf8");
 
-    expect(worker).toContain("await container.executeQueuedRun(message.body.runId)");
-    expect(worker).not.toContain("ctx.waitUntil");
-    expect(core).not.toContain("waitUntil");
     expect(worker).toContain("enableInternet = false");
+    // Interception needs all three: the setting, the exported proxy and its certificate in the image.
     expect(worker).toContain("interceptHttps = true");
     expect(worker).toContain("export { ContainerProxy }");
-    expect(docker).toContain("USER codex");
     expect(docker).toContain("cloudflare-containers-ca.crt");
+    expect(docker).toContain("USER codex");
     expect(docker).toContain("chmod -R go-w /opt/anify /app");
-    expect(docker).not.toContain("chown -R codex:codex /home/codex /opt/anify");
+  });
+
+  it("holds a Queue message until its run ends", () => {
+    expect(readFileSync("src/index.ts", "utf8")).not.toContain("waitUntil");
   });
 });

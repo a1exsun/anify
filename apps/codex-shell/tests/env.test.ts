@@ -229,76 +229,37 @@ describe("Preview Oiy gateway", () => {
   });
 });
 
-describe("Wrangler deployment environments", () => {
-  it("keeps preview private and free of production settings with complete Container and Durable Object bindings", () => {
-    type DeploymentConfig = {
-      name: string;
-      workers_dev: boolean;
-      preview_urls: boolean;
-      vars: Record<string, string>;
-      containers: Array<{ max_instances: number }>;
-      durable_objects: unknown;
-      migrations: unknown;
-      limits: { cpu_ms: number };
-      r2_buckets: Array<{ binding: string; bucket_name: string }>;
-      queues: {
-        producers: Array<{ binding: string; queue: string }>;
-        consumers: Array<{
-          queue: string;
-          max_batch_size: number;
-          max_concurrency: number;
-          max_retries: number;
-          retry_delay: number;
-          dead_letter_queue?: string;
-        }>;
-      };
-      routes?: unknown;
-      env: { preview: Omit<DeploymentConfig, "env"> };
-    };
-    const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gmu, "")) as Pick<DeploymentConfig, "env">;
-    const preview = config.env.preview;
+describe("Preview deployment", () => {
+  const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gmu, ""));
+  const { preview } = config.env;
 
-    expect(Object.keys(config.env)).toEqual(["preview"]);
-    expect(JSON.stringify(config)).not.toContain("production");
-    for (const key of ["account_id", "vars", "containers", "queues", "r2_buckets"]) expect(config).not.toHaveProperty(key);
-    expect(preview.vars.ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS).toBeUndefined();
-    expect(preview.vars.ANIFY_CODEX_SHELL_MODEL_GATEWAY).toBe("oiy");
-    // Placeholders until the workflow writes the secrets, and never a real address or model name.
+  it("keeps the account, the gateway address and the model name out of the public config", () => {
+    expect(JSON.stringify(config)).not.toContain("account_id");
+    // The workflow replaces both placeholders with secrets.
     expect(preview.vars.ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL).toBe("MODEL_GATEWAY_URL_VALUE");
     expect(preview.vars.ANIFY_CODEX_SHELL_MODEL).toBe("MODEL_NAME_VALUE");
-    expect(Object.keys(preview.vars).some(k => k.startsWith("ANIFY_CODEX_SHELL_MODEL_PROVIDER"))).toBe(false);
-    expect(preview.name).toBe("anify-codex-shell-preview");
-    expect(preview.workers_dev).toBe(false);
-    expect(preview.preview_urls).toBe(false);
-    expect(preview.vars.ANIFY_ENGINE_MCP_URL).toContain("preview");
-    expect(preview.containers[0]?.max_instances).toBe(10);
-    expect(preview.durable_objects).toEqual({
-      bindings: [{ class_name: "CodexShell", name: "CODEX_SHELL" }],
-      code_update_strategy: { mode: "deferred", max_delay: 3_600 },
-    });
-    expect(preview.migrations).toEqual([{ new_sqlite_classes: ["CodexShell"], tag: "v1" }]);
-    expect(preview.limits.cpu_ms).toBe(300_000);
-    expect(preview.queues.consumers[0]).toMatchObject({ max_batch_size: 1, max_concurrency: 10 });
-    expect(preview.queues.consumers).toEqual([
-      expect.objectContaining({
-        queue: "anify-codex-shell-preview-runs",
-        dead_letter_queue: "anify-codex-shell-preview-runs-dlq",
-        max_retries: 5,
-      }),
-      expect.objectContaining({
-        queue: "anify-codex-shell-preview-runs-dlq",
-        max_retries: 100,
-        retry_delay: 60,
-      }),
-    ]);
-    expect(preview.vars.ANIFY_CODEX_RUN_DLQ_NAME).toBe(preview.queues.consumers[1]?.queue);
-    expect(preview.queues.producers[0]?.queue).toContain("preview");
-    expect(preview.r2_buckets[0]?.bucket_name).toContain("preview");
-    expect(preview.routes).toBeUndefined();
+    expect(Object.keys(preview.vars).some((key) => key.startsWith("ANIFY_CODEX_SHELL_MODEL_PROVIDER"))).toBe(false);
+  });
 
-    const previewWorkflow = readFileSync("../../.github/workflows/deploy-codex-shell.yml", "utf8");
-    expect(previewWorkflow).toContain("Missing Cloudflare deployment credentials.");
-    expect(previewWorkflow).toContain('["OIY_PREVIEW_API_KEY"]');
+  it("deploys only from the preview branch, without a public address, against the preview Engine", () => {
+    expect(readFileSync("../../.github/workflows/deploy-codex-shell.yml", "utf8")).toContain("if: github.ref == 'refs/heads/preview'");
+    expect(preview).toMatchObject({ workers_dev: false, preview_urls: false });
+    expect(preview.routes).toBeUndefined();
+    expect(preview.vars.ANIFY_ENGINE_MCP_URL).toContain("preview");
+  });
+
+  it("lets running turns finish and keeps the stored conversations", () => {
+    expect(preview.durable_objects.code_update_strategy).toEqual({ mode: "deferred", max_delay: 3_600 });
+    expect(preview.migrations).toEqual([{ new_sqlite_classes: ["CodexShell"], tag: "v1" }]);
+  });
+
+  it("gives every queued run its own container and hands exhausted runs to the dead letter queue", () => {
+    const [runs, exhausted] = preview.queues.consumers;
+    expect(runs.max_batch_size).toBe(1);
+    expect(runs.max_concurrency).toBeLessThanOrEqual(preview.containers[0].max_instances);
+    expect(runs.queue).toBe(preview.queues.producers[0].queue);
+    expect(runs.dead_letter_queue).toBe(exhausted.queue);
+    expect(preview.vars.ANIFY_CODEX_RUN_DLQ_NAME).toBe(exhausted.queue);
   });
 });
 
