@@ -1,11 +1,11 @@
 import { defineConfig } from '@playwright/test';
 
-// The deployed Preview with a real account, real models and the real scene. Nothing here is synthetic.
+// The deployed Preview with a real account, Engine and scene. Debug mode answers with fixed replies, so no model runs.
 export default defineConfig({
   testDir: './tests/acceptance',
-  // The scene alone may take three minutes before the app gives up on it.
-  timeout: 300_000,
-  expect: { timeout: 30_000 },
+  // Tests that open the scene have their own limit.
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
   workers: 1,
   retries: 0,
   reporter: 'list',
@@ -20,8 +20,8 @@ export default defineConfig({
       '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader',
     ] : [])] },
     baseURL: 'https://preview.anify.ai',
-    actionTimeout: 30_000,
-    navigationTimeout: 60_000,
+    actionTimeout: 20_000,
+    navigationTimeout: 30_000,
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
     isMobile: true,
