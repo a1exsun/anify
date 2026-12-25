@@ -1002,7 +1002,7 @@ function BattlePage() {
   return (
     <div data-testid="battle-page" style={{ height: '100%', overflow: 'hidden', position: 'relative', touchAction: 'none', width: '100%' }} className="text-white">
       {/* Isolated, because the names and bars in the scene bring a z-index above every list and message. */}
-      <div className="absolute inset-0 isolate bg-[url('/background.jpg')] bg-cover bg-center">
+      <div className="absolute inset-0 isolate bg-[url('/background.webp')] bg-cover bg-center">
         <Canvas camera={{ fov: BATTLE_CAMERA_FOV, position: BATTLE_CAMERA_START_POSITION }} gl={{ alpha: true }}>
           <BattleCamera
             height={BATTLE_CAMERA_HEIGHT}

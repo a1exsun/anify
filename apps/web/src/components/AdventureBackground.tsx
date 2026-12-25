@@ -5,7 +5,7 @@ import { useLocation } from "@tanstack/react-router";
 import { useWorld } from "@/contexts/WorldContext";
 import { displayMediaUrl } from "@/lib/adventure-media-display";
 
-const DEFAULT_BACKGROUND = "/background.jpg";
+const DEFAULT_BACKGROUND = "/background.webp";
 
 interface AdventureBackgroundProps {
   /** When set, overrides the world/area background with this URL (image URL or video URL). */

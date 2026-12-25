@@ -326,7 +326,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
         </div>
       )}
       {showBackground && (
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "linear-gradient(#09091b55, #09091baa), url('/background.jpg')" }} />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "linear-gradient(#09091b55, #09091baa), url('/background.webp')" }} />
       )}
       {/* Content only renders after auth resolves */}
       {canRenderRouteContent && (
