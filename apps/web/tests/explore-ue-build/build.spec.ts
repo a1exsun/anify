@@ -38,10 +38,12 @@ async function installIdentity(page: Page, gameOrigin: string): Promise<Identity
   return identity;
 }
 
+/** Where a scene is configured, signing in ends with a page load of its own, and home only appears after it. */
 async function signIn(page: Page) {
   await page.locator('input[name="email"]').fill('player@example.test');
   await page.locator('input[name="password"]').fill('synthetic');
   await page.locator('input[name="password"]').press('Enter');
+  await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
   await expect(page).toHaveURL(/:\d+\/$/);
 }
 
@@ -134,8 +136,6 @@ test.describe('393x852', () => {
     await useBuild(page, 'new');
     await page.goto('/login');
     await signIn(page);
-    // Signing in ends with a page load of its own, which would interrupt the next one.
-    await page.waitForFunction(() => crossOriginIsolated);
     await page.goto('/explore');
     await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
     await page.getByTestId(`explore-point-${GAME}`).click();
