@@ -71,7 +71,7 @@ function CharacterCard({
 
         {/* Name */}
         <span
-          className="block truncate font-semibold text-white"
+          className="block break-words font-semibold text-white"
           style={{
             fontFamily: "Georgia, serif",
             textShadow: "0 1px 4px rgba(0,0,0,0.8)",

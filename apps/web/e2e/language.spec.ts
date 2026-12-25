@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { installGameApiMock, openPainting } from './fixtures/gameApiMock';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
+import { e2eWorld } from './fixtures/world';
 import { expectNoLocatorOverlap } from './mobile-layout-assertions';
 
 for (const language of ['en', 'zh'] as const) {
@@ -46,4 +47,14 @@ test('English of the prologue fits a screen 320 pixels wide', async ({ page }) =
   await page.getByRole('textbox').fill('inspect_tracks');
   await page.getByRole('textbox').press('Enter');
   expect((await page.getByText('D20 Check', { exact: true }).boundingBox())!.height, 'one row').toBeLessThan(40);
+});
+
+test('a card of the contacts shows the whole name of a character on a screen 320 pixels wide', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await installGameApiMock(page, { world: { ...e2eWorld, characters: e2eWorld.characters.map((character) => ({ ...character, name: 'Lyra Oravia' })) } });
+  await page.goto('/');
+  await page.getByText('Contacts', { exact: true }).locator('..').click();
+  const name = page.getByTestId('game-overlay-panel').getByText('Lyra Oravia', { exact: true }).first();
+  await expect(name).toBeVisible();
+  expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 });
