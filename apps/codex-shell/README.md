@@ -480,19 +480,6 @@ The public protocol emits one authoritative `message.completed` after a successf
 commit. This final text replaces the incremental preview; failed turns never commit preview text to
 conversation history.
 
-## Cloud E2E
-
-Because Shell is private, cloud smoke tests must target the Web gateway:
-
-```bash
-E2E_BASE_URL=https://anify-web-preview.xsun.workers.dev/api/codex node --run e2e:cloud
-```
-
-The cloud E2E owns the authenticated user's Preview save: it clears that save before running the
-scenarios so finite starter resources cannot make later runs depend on earlier runs. The script
-rejects every non-Preview gateway URL. The gateway must stream the Service Binding response body
-without buffering it.
-
 ## Image license
 
 The images under `plugins/` are not covered by the code license. All rights are reserved by the copyright

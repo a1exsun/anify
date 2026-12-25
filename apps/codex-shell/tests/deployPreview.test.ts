@@ -17,29 +17,4 @@ describe("preview deployment", () => {
     expect(workflow).not.toContain("npm ci");
     expect(workflow).not.toContain("- main");
   });
-
-  it("uses only the canonical E2E Firebase credential namespace", () => {
-    const cloudE2e = readFileSync("scripts/e2e-cloud.ts", "utf8");
-
-    for (const name of [
-      "E2E_FIREBASE_TOKEN",
-      "E2E_FIREBASE_API_KEY",
-      "E2E_FIREBASE_EMAIL",
-      "E2E_FIREBASE_PASSWORD",
-    ]) {
-      expect(cloudE2e).toContain(`process.env.${name}`);
-    }
-    expect(cloudE2e).not.toContain("TUI_FIREBASE_");
-  });
-
-  it("resets the authenticated Preview save before running Codex scenarios", () => {
-    const cloudE2e = readFileSync("scripts/e2e-cloud.ts", "utf8");
-    const resetIndex = cloudE2e.indexOf("await resetPreviewSave(bearerToken)");
-    const firstScenarioIndex = cloudE2e.indexOf("await runStep(bearerToken, canonicalTownPrecondition");
-
-    expect(resetIndex).toBeGreaterThan(-1);
-    expect(firstScenarioIndex).toBeGreaterThan(resetIndex);
-    expect(cloudE2e).toContain('method: "DELETE"');
-    expect(cloudE2e).toContain('"idempotency-key": `${executionId}-reset-preview-save`');
-  });
 });

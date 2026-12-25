@@ -17,7 +17,6 @@
     "codex-shell:worker-runtime-tests": "vitest run -c vitest.worker.config.ts",
     "codex-shell:scenario-matrix-generation": "tsx scripts/generate-scenario-matrix.ts",
     "test:clean": "node scripts/clean-test-results.ts",
-    "e2e:cloud": "node --experimental-strip-types scripts/e2e-cloud.ts",
     "deploy:preview": "wrangler deploy --env preview"
   },
   "dependencies": {
