@@ -2,7 +2,7 @@
 
 import { ScreenFSM } from './base.ts';
 import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
-import type { SaveEquipmentSlot } from '../types/save.ts';
+import { mapWorldType } from '../app/actions/grants.ts';
 import { calculatePlayerCharacterStats } from '../character-stats.ts';
 
 class CharacterScreenFSM extends ScreenFSM {
@@ -52,7 +52,7 @@ function showCharacter(ctx: GameContext): ActionResult {
       const eq = save.inventory.find((entry) => entry.itemId === eqId);
       const worldEquipment = world.equipment.find((entry) => entry.id === eqId);
       if (eq) {
-        lines.push(`  [${eq.slot ?? inferEquipmentSlot(worldEquipment?.type) ?? 'unknown'}] ${eq.name || worldEquipment?.name || eqId}`);
+        lines.push(`  [${eq.slot ?? mapWorldType(worldEquipment?.type).slot ?? 'unknown'}] ${eq.name || worldEquipment?.name || eqId}`);
         if (eq.description || worldEquipment?.description) {
           lines.push(`    ${eq.description || worldEquipment?.description}`);
         }
@@ -69,25 +69,6 @@ function showCharacter(ctx: GameContext): ActionResult {
 
 function formatPercent(value: number): string {
   return `${Math.round(value * 100)}%`;
-}
-
-function inferEquipmentSlot(type: string | undefined): SaveEquipmentSlot | undefined {
-  switch (type) {
-    case 'weapon':
-      return 'weapon';
-    case 'helm':
-      return 'helm';
-    case 'armor':
-      return 'armor';
-    case 'gloves':
-      return 'gloves';
-    case 'boots':
-      return 'boots';
-    case 'accessory':
-      return 'accessory';
-    default:
-      return undefined;
-  }
 }
 
 function equip(ctx: GameContext, equipId: string | undefined): PlayerCommandResult {
@@ -110,7 +91,7 @@ function equip(ctx: GameContext, equipId: string | undefined): PlayerCommandResu
   }
 
   const equipmentName = inventoryEntry.name || worldEquipment?.name || equipId;
-  const equipmentSlot = inventoryEntry.slot ?? inferEquipmentSlot(worldEquipment?.type);
+  const equipmentSlot = inventoryEntry.slot ?? mapWorldType(worldEquipment?.type).slot;
   const isEquipment = inventoryEntry.kind === 'equipment' || !!worldEquipment;
   if (!isEquipment || !equipmentSlot) {
     return { success: false, refusal: { code: 'notEquippable', itemId: equipId }, message: `${equipmentName} is not equippable.`, stateChanged: false };
@@ -128,7 +109,7 @@ function equip(ctx: GameContext, equipId: string | undefined): PlayerCommandResu
   const existing = equipped.findIndex((id) => {
     const entry = save.inventory.find((candidate) => candidate.itemId === id);
     const equippedWorldItem = world.equipment.find((candidate) => candidate.id === id);
-    return (entry?.slot ?? inferEquipmentSlot(equippedWorldItem?.type)) === equipmentSlot;
+    return (entry?.slot ?? mapWorldType(equippedWorldItem?.type).slot) === equipmentSlot;
   });
 
   if (existing !== -1) {

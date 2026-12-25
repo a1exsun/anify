@@ -36,7 +36,7 @@ function normalizeQuantity(quantity: number): number | null {
   return quantity;
 }
 
-function mapWorldType(type: string): { kind: SaveItemKind; slot?: SaveEquipmentSlot } {
+export function mapWorldType(type: string | undefined): { kind: SaveItemKind; slot?: SaveEquipmentSlot } {
   switch (type) {
     case 'weapon':
       return { kind: 'equipment', slot: 'weapon' };
