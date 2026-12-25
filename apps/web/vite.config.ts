@@ -277,8 +277,8 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
           clientsClaim: true,
           // The cached page carries the isolation headers, and sign-in needs the login page without them.
           navigateFallbackDenylist: [/^\/(login|register)([/?]|$)/],
-          globIgnores: ["**/assets/characters/**"],
-          globPatterns: ["**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff2}"],
+          // Only the app shell. Pictures load when a page shows them, and the icons come from the lists above.
+          globPatterns: ["**/*.{js,css,html,svg,woff2}"],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         },
       }),
