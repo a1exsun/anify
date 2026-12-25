@@ -11,6 +11,5 @@
     "tests/**/*.ts",
     "*.config.{js,ts}"
   ],
-  "ignoreBinaries": ["wsl", "wslpath"],
   "ignoreDependencies": ["cloudflare"]
 }

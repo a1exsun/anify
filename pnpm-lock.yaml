@@ -398,9 +398,6 @@ importers:
       '@tailwindcss/postcss':
         specifier: 4.1.18
         version: 4.1.18
-      '@tanstack/router-cli':
-        specifier: 1.151.5
-        version: 1.151.5(supports-color@10.2.2)
       '@tanstack/router-plugin':
         specifier: 1.151.5
         version: 1.151.5(@tanstack/react-router@1.151.3(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(rolldown-vite@7.2.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.48.0)(tsx@4.21.0))(supports-color@10.2.2)
@@ -419,9 +416,6 @@ importers:
       '@vitejs/plugin-react-swc':
         specifier: 4.2.2
         version: 4.2.2(rolldown-vite@7.2.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.48.0)(tsx@4.21.0))
-      autoprefixer:
-        specifier: 10.4.23
-        version: 10.4.23(postcss@8.5.6)
       postcss:
         specifier: 8.5.6
         version: 8.5.6
@@ -5216,11 +5210,6 @@ packages:
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-
-  '@tanstack/router-cli@1.151.5':
-    resolution: {integrity: sha512-Q3iChZ1vc1/5x08M3cla4bIhZimc/zeZID7K6Vp6P9ZLbuec5aLh6pkRROzDR2quoepM6DlvtgN/5Suo3TKsMg==}
-    engines: {node: '>=12'}
-    hasBin: true
 
   '@tanstack/router-core@1.141.2':
     resolution: {integrity: sha512-6fJSQ+Xcqy6xvB+CTEJljynf5wxQXC/YbtvxAc7wkzBLQwXvwoYrkmUTzqWHFtDZVGKr0cxA+Tg1FikSAZOiQQ==}
@@ -13461,14 +13450,6 @@ snapshots:
       react: 19.2.3
       react-dom: 19.2.3(react@19.2.3)
       use-sync-external-store: 1.6.0(react@19.2.3)
-
-  '@tanstack/router-cli@1.151.5(supports-color@10.2.2)':
-    dependencies:
-      '@tanstack/router-generator': 1.151.5(supports-color@10.2.2)
-      chokidar: 3.6.0
-      yargs: 17.7.2
-    transitivePeerDependencies:
-      - supports-color
 
   '@tanstack/router-core@1.141.2':
     dependencies:

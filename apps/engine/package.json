@@ -13,7 +13,6 @@
     "check:dead-code": "knip --no-progress && knip --no-progress --production",
     "predev": "node --experimental-strip-types scripts/check-preview-contract.ts",
     "dev": "wrangler dev --env local --ip 0.0.0.0 --port 18787 --inspector-port 9231",
-    "build": "node --run check",
     "cf-typegen": "wrangler types --include-runtime=false --strict-vars=false",
     "deploy:preview": "wrangler deploy --env preview",
     "decimate-spz": "node --experimental-strip-types scripts/decimate-spz.ts",
