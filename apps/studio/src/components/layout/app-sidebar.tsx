@@ -18,7 +18,7 @@ import { WorldSwitcher } from './world-switcher'
 const defaultUser = {
   name: 'User',
   email: '',
-  avatar: '/avatars/default.png',
+  avatar: '',
 }
 
 export function AppSidebar() {

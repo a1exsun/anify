@@ -64,7 +64,7 @@ export function ProfileForm() {
     try {
       await updateProfile(firebaseUser, {
         displayName: data.username,
-        photoURL: data.avatar || null,
+        photoURL: data.avatar || undefined,
       })
 
       // Update the auth store with new user info

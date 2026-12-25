@@ -20,7 +20,6 @@ export function ProfileDropdown() {
 
   const displayName = user?.name || 'User'
   const email = user?.email || ''
-  const avatar = user?.avatar || '/avatars/default.png'
   const initials = getInitials(displayName)
 
   return (
@@ -29,7 +28,7 @@ export function ProfileDropdown() {
         <DropdownMenuTrigger asChild>
           <Button variant='ghost' className='relative h-8 w-8 rounded-full'>
             <Avatar className='h-8 w-8'>
-              <AvatarImage src={avatar} alt={`@${displayName}`} />
+              <AvatarImage src={user?.avatar} alt={`@${displayName}`} />
               <AvatarFallback>{initials}</AvatarFallback>
             </Avatar>
           </Button>

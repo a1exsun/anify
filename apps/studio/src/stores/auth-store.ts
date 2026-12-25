@@ -41,7 +41,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
           firebaseUser.email?.split('@')[0] ||
           'User',
         email: firebaseUser.email || '',
-        avatar: firebaseUser.photoURL || '/avatars/default.png',
+        avatar: firebaseUser.photoURL || '',
       },
     })
   },
