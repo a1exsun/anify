@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { after, before, describe } from 'node:test';
-import { mediaResult } from '../../worker/media-assets.ts';
+import { mediaResult, verifyMediaAsset } from '../../worker/media-assets.ts';
 import type { MediaJob } from '../../worker/media-model.ts';
 import { completeMedia } from '../helpers/engine-client.ts';
 import { startLocalEngine } from '../helpers/local-engine.ts';
@@ -169,6 +169,10 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
       ['valid for an unknown task', await sign(engine.uids.A, crypto.randomUUID())],
       ['bare path', changed((url) => { url.search = ''; })],
     ];
+    // The signature itself names the account, not only the lookup of the task.
+    const verify = (uid: string) => verifyMediaAsset(uid, video.taskId, new URL(video.url), engine.mediaSigningKey);
+    assert.ok(await verify(engine.uids.A) > 0);
+    assert.equal(await verify(engine.uids.B), 0);
     for (const [label, url] of links) {
       for (const [headers, method] of [[{}, 'GET'], [{}, 'HEAD'], [{ range: 'bytes=0-1' }, 'GET'], [{ range: `bytes=${SIZE}-` }, 'GET']] as const) {
         const answer = await read(url, { authorization: `Bearer ${engine.tokens.A}`, ...headers }, method);
