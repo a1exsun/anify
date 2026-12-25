@@ -76,16 +76,6 @@ test('a won battle shows what Engine gave until the player leaves, and the story
   await expect.poll(() => inputs).toEqual(['Go on']);
 });
 
-test('fleeing leaves the battle without a victory', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createBattleSave() });
-  await settleBattle(page, 'battle.flee', 'You fled from battle!', createBaseSave());
-  await page.goto('/battle');
-  await page.getByTestId('battle-action-flee').click({ timeout: 30_000 });
-  await expect(page.getByText('You fled from battle!')).toBeVisible();
-  await expect(page.getByTestId('battle-victory')).toHaveCount(0);
-  await expect(page.getByTestId('adventure-page')).toBeVisible();
-});
-
 for (const { name, command, settled } of [
   { name: 'fleeing', command: 'battle.flee', settled: createBaseSave() },
   { name: 'a defeat', command: 'battle.attack', settled: createBaseSave({ adventure: null }) },
@@ -112,7 +102,9 @@ for (const { name, command, settled } of [
     await action.click();
     if (command === 'battle.attack') await clickEnemy(page);
     await read;
+    await expect(page.getByTestId('battle-victory')).toHaveCount(0);
     await expect(page.getByTestId('battle-page')).toHaveCount(0);
+    if (command === 'battle.flee') await expect(page.getByTestId('adventure-page')).toBeVisible();
   });
 }
 
