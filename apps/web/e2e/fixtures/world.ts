@@ -26,7 +26,7 @@ export const e2eWorld = {
       levelRange: '1',
       connectedAreas: ['forest'],
       unlocked: true,
-      realmId: 'training-realm',
+      realmId: 'anthromyth',
       regionId: 'training-region',
     },
     {
@@ -40,7 +40,7 @@ export const e2eWorld = {
       levelRange: '1-2',
       connectedAreas: ['town'],
       unlocked: true,
-      realmId: 'training-realm',
+      realmId: 'anthromyth',
       regionId: 'training-region',
     },
     {
@@ -55,7 +55,7 @@ export const e2eWorld = {
       levelRange: '1',
       connectedAreas: ['training-grove'],
       unlocked: true,
-      realmId: 'training-realm',
+      realmId: 'anthromyth',
       regionId: 'training-region',
     },
     {
@@ -69,7 +69,7 @@ export const e2eWorld = {
       levelRange: '1-2',
       connectedAreas: ['slit-of-light-forest'],
       unlocked: true,
-      realmId: 'training-realm',
+      realmId: 'anthromyth',
       regionId: 'training-region',
     },
   ],
@@ -180,7 +180,7 @@ export const e2eWorld = {
   ],
   realms: [
     {
-      id: 'training-realm',
+      id: 'anthromyth',
       name: 'Training Realm',
       description: 'A single realm for deterministic E2E travel.',
       icon: '✨',
@@ -197,7 +197,7 @@ export const e2eWorld = {
     {
       id: 'training-region',
       name: 'Training Region',
-      realmId: 'training-realm',
+      realmId: 'anthromyth',
       description: 'The only region in the E2E world.',
       fogState: 'clear',
       unlocked: true,

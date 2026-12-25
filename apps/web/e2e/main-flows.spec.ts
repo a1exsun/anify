@@ -259,13 +259,21 @@ test('an Engine-committed battle wins and returns to the active adventure', asyn
   await expect(page.getByTestId('adventure-page')).toBeVisible();
 });
 
-test('the map opens from the dock and closes again', async ({ page }) => {
-  await installGameApiMock(page);
-  await page.goto('/adventure?world=e2e-world&area=forest');
+test('the map opens from the dock, shows the places of the realm and closes again', async ({ page }) => {
+  // The map only opens the realm of the home world.
+  await installGameApiMock(page, {
+    initialSave: createBaseSave({ worldId: 'anthromyth' }),
+    world: { ...e2eWorld, world: { ...e2eWorld.world, id: 'anthromyth' } },
+  });
+  await page.goto('/adventure?world=anthromyth&area=forest');
 
   await page.getByTestId('game-top-nav-root').locator('svg.lucide-map').click();
 
-  await expect(page.getByTestId('map-panel')).toBeVisible();
+  const map = page.getByTestId('map-panel');
+  await map.getByRole('button', { name: 'Training Realm' }).click();
+  const places = map.getByRole('group', { name: 'Area graph' }).locator('[data-area-id]');
+  await expect(places).toHaveText(['Training Town', '1', 'Training Gate', '2']);
+  await expect(map.getByRole('listitem')).toHaveText(['1Practice Forest', '2Training Grove']);
   await page.getByTestId('map-panel-close').click();
   await expect(page.getByTestId('map-panel')).toHaveCount(0);
   await expect(page.getByTestId('adventure-page')).toBeVisible();

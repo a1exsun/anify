@@ -4,7 +4,6 @@ import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent }
 import { useAppI18n } from '@/i18n/useAppI18n';
 
 import type { Location, RealmInfo, RegionInfo } from '@/hooks/useLocations';
-import { isE2EMode } from '@/lib/e2e-mode';
 import { NoviceBranchFixedMap } from '@/components/map/NoviceBranchFixedMap';
 
 interface RegionMapViewProps {
@@ -48,11 +47,8 @@ export function RegionMapView({
 
   const noviceLocations = useMemo(() => {
     const anthromythRegionIds = new Set(regions.map((region) => region.id));
-    const sourceLocations = isE2EMode()
-      ? locations
-      : locations.filter((location) => location.worldId === 'anthromyth');
-
-    return sourceLocations.filter((location) => {
+    return locations.filter((location) => {
+      if (location.worldId !== 'anthromyth') return false;
       if (location.type === 'town') return true;
       return !!location.regionId && anthromythRegionIds.has(location.regionId);
     });
