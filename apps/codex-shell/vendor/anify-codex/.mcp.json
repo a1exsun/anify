@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "anify": {
+      "type": "http",
+      "url": "https://anify.ai/mcp",
+      "env_http_headers": {
+        "x-anify-operation-id": "ANIFY_OPERATION_ID"
+      },
+      "note": "Anify Engine MCP server. Uses Firebase-backed OAuth discovery and exposes auth, remote saves, remote character memory, adventure bootstrap, world context, D20, and rule-resolution tools."
+    }
+  }
+}

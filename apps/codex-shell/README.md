@@ -1,0 +1,424 @@
+# anify-codex-shell
+
+`anify-codex-shell` is Anify's business-free, server-side Codex runtime. It uses the installed Codex App Server for native text deltas, plugins, tool execution, and resumable threads, and delegates all game state and rules to Engine MCP.
+
+Gameplay and persona workflows come from the same `anify-codex` plugins used directly in Codex.
+Shell supplies only plugin selection, tenant/thread/operation context, delivery, and persistence.
+Its App Server adapter exposes the native deltas omitted by the TypeScript SDK's exec stream;
+it does not implement another model or tool-execution loop.
+
+## Architecture
+
+```text
+Browser POST + SSE
+  -> anify-web same-origin gateway
+  -> Cloudflare Service Binding
+  -> anify-codex-shell Worker / one Durable Object shard per verified Firebase uid
+  -> Cloudflare Queue (one run per message)
+  -> typed RPC back to the owning Durable Object / Container
+  -> @openai/codex app-server (native item/agentMessage/delta)
+  -> Anify plugins
+  -> Engine MCP
+
+Successful turn
+  -> stream and gzip the canonical Codex rollout
+  -> immutable R2 session snapshot
+  -> atomic Durable Object commit of snapshot pointer, messages, events, and run completion
+```
+
+The preview Shell Worker `anify-codex-shell-preview` has `workers_dev:false`, `preview_urls:false`, and no public route. It is callable by the Web gateway through a Service Binding.
+
+The outer Worker verifies the Firebase bearer before hashing its verified `uid` into a shard name. The Durable Object verifies the same bearer again before accessing run state. Unsigned JWT claims never select a user shard.
+
+Each user shard stores only Shell delivery state in Durable Object SQLite:
+
+- logical thread and Codex SDK resume id;
+- run status and idempotency metadata;
+- versioned public display events;
+- user and final assistant messages for Web history.
+
+GM runs pass their logical thread id to Engine through `x-anify-gm-thread-id`, using the
+per-run `ANIFY_GM_THREAD_ID` environment variable. Engine binds that id when starting an
+adventure or resuming an unbound adventure, and rejects replacement of an existing binding.
+The model is not responsible for persisting the identity that Web uses to reload chat history.
+
+`POST /v1/runs` persists a queued run before publishing its minimal `{ version, shard, runId }`
+message. The Queue consumer awaits the owning shard's typed RPC for the whole run; it does not
+detach work with `waitUntil`. Duplicate deliveries are safe no-ops, while a `running` record with
+no live controller is terminated as `RUN_INTERRUPTED` instead of being executed twice. Exhausted primary
+deliveries move to the environment's DLQ; its consumer calls the owning shard's typed terminalizer
+and records `RUN_QUEUE_EXHAUSTED` unless that exact run still has a live controller.
+
+Codex rollout files are runtime state, not business state. A successful turn is complete only
+after its canonical rollout has been validated, streamed to the environment's R2 bucket, and its
+pointer has been committed atomically with the final public messages/events. A resumed Codex
+thread is restored from that exact snapshot before `resumeThread`; a missing or invalid snapshot
+fails closed. Engine remains the authority for game saves and character memory.
+
+Raw Codex SDK events stay inside the Shell. Reasoning, tool calls, MCP arguments/results, filesystem activity, and Codex SDK thread ids are never exposed to the browser.
+
+## Local development
+
+```bash
+corepack pnpm install --ignore-scripts
+pnpm test
+pnpm run dev
+```
+
+`wrangler dev` remains available locally even though deployed Workers do not have public routes.
+It uses the preview settings in `wrangler.jsonc`. Set `OIY_PREVIEW_API_KEY` in the gitignored `.env`
+and never commit that file. Local Codex OAuth state is intentionally unavailable inside the isolated
+container.
+
+Local development and Preview both use the configured model with high reasoning and a 270-second turn limit. Overrides
+`ANIFY_CODEX_SHELL_REASONING` and `ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS` configure reasoning
+and the turn limit. Explicit reasoning enables native reasoning metadata for custom model
+IDs; reasoning events remain internal. The Queue
+execution envelope adds 30 seconds. Containers sleep after four idle minutes; in-flight
+container requests keep them awake, and the idle timer restarts after the last request completes. Timeout
+overrides are capped at 840 seconds to stay below the Queue consumer's 15-minute limit.
+
+The Engine URL is fixed in `wrangler.jsonc`. To use a local Engine, set `ANIFY_ENGINE_MCP_URL` in `.env`.
+
+Useful verification commands:
+
+```bash
+pnpm run check
+pnpm test
+pnpm run build
+pnpm exec wrangler deploy --env preview --dry-run
+```
+
+Running the Deploy Codex Shell workflow on the `preview` branch runs the full check and test suites,
+then deploys only `anify-codex-shell-preview`. Pushes do not trigger it yet.
+
+## Cloud resource prerequisites
+
+Create these once before the first deployment. The names must match `wrangler.jsonc`:
+
+```bash
+pnpm exec wrangler queues create anify-codex-shell-preview-runs
+pnpm exec wrangler queues create anify-codex-shell-preview-runs-dlq
+pnpm exec wrangler r2 bucket create anify-codex-shell-preview-session-snapshots
+```
+
+### Preview Oiy gateway
+
+Preview sets `ANIFY_CODEX_SHELL_MODEL_GATEWAY` to `oiy`. Oiy offers Chat Completions but not the
+Responses API that Codex requires, so the Container starts an adapter on a random loopback port with
+a token created for that process. It serves only `POST /responses` and calls only
+the configured model at the configured gateway. It never retries,
+follows redirects, or falls back to another provider, and Codex's own retries are off for it.
+
+The gateway origin `ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL` and the model name `ANIFY_CODEX_SHELL_MODEL`
+have no default. `wrangler.jsonc` holds placeholders, which the workflow replaces from the secrets
+`MODEL_GATEWAY_URL` and `MODEL_NAME`; set both in `.env` for local development. The egress allowlist is
+derived from the origin. A missing or malformed value stops the Worker and the Container.
+
+The Oiy key is a separate Worker secret:
+
+```bash
+pnpm exec wrangler secret put OIY_PREVIEW_API_KEY --env preview
+```
+
+Only the Preview Worker holds the Oiy key. The Container can reach the Engine and the configured Oiy
+endpoint. The Worker accepts only streaming POSTs for the configured Oiy model, replaces caller
+headers and rejects redirects. All new and resumed Preview threads use Oiy. Before a resume the
+server verifies the snapshot path, length, digest, thread, provider and model. Missing or foreign
+history fails closed, as does removing the gateway setting. There is no secondary provider.
+
+The workflow and the Docker build install with `--ignore-scripts`. The image is built from the
+repository root, because the only lock file is there.
+
+Release in dependency order: deploy Engine first, then Shell after its Queue, DLQ, R2, and secrets
+exist, and deploy Web last after both Service Binding targets are live. Finish with Engine `/health`, Web `/api/codex/ready`, and an authenticated
+Firebase SSE smoke test. Do not deploy Web first: a Service Binding cannot target a Worker that
+does not yet exist.
+
+Preview is limited to 10 basic Containers (0.25 vCPU, 1 GiB memory). Each user shard permits one active run,
+each Queue batch contains one message, and the Container sleeps after four idle minutes.
+Web sends one authenticated `/api/codex/ready` warmup request on page load once login resolves,
+without blocking navigation or starting an AI run. The Codex turn limit is 270 seconds and the Shell
+execution envelope is 300 seconds, below Cloudflare Queues' 15-minute consumer wall-time limit.
+These limits are capacity ceilings rather than reservations: active Containers and
+Queue operations are the main cost drivers, while backlog provides admission pressure.
+Confirm the Cloudflare account's Containers and Queues quotas admit those ceilings before
+deploying; lower both matching limits together if the account has a smaller approved quota.
+
+Primary delivery retries five times before entering the DLQ. The DLQ terminalizer retries up to the
+platform maximum of 100 times at 60-second intervals. Alert on any DLQ backlog: an owning Durable
+Object outage lasting through that window requires an operator to inspect and terminalize the run;
+Cloudflare deletes a message when its final configured retry is exhausted.
+
+Do not attach an age-based R2 lifecycle expiration rule to `session-snapshots/`: a valid thread may
+remain idle longer than any fixed retention window. Successful pointer replacement deletes the
+previous object best-effort. A separate orphan collector may periodically enumerate committed
+snapshot pointers for known user shards, then delete only unreferenced R2 objects older than a
+conservative grace period. If the pointer inventory is incomplete, deletion must stop.
+
+## Authentication
+
+All `/v1/*` routes and `/ready` require:
+
+```http
+Authorization: Bearer <Firebase ID token>
+```
+
+Missing or invalid authentication returns `401` with the Anify login action and never starts Codex. The verified request token is passed to Engine MCP as `ANIFY_ENGINE_BEARER_TOKEN`; local Codex OAuth state is stripped from the container environment.
+
+The bearer is retained only in the owning Durable Object while a queued/running turn needs it and
+is cleared on every terminal state. It never enters Queue or R2. Each Engine MCP call also receives
+`x-anify-operation-id` from the Shell `runId`, allowing Engine to deduplicate mutating workflow
+stages across retries. The verified JWT expiry is stored beside the queued bearer and claim requires
+it to cover the 300-second execution envelope plus 30 seconds; otherwise the run fails as
+`RUN_AUTH_EXPIRED` before Codex starts.
+
+Codex runs as the unprivileged container user with `approvalPolicy:never`, network access and Web search disabled.
+Selected workflows are resolved through native `skills/list` and attached as `skill` items
+in `turn/start`, alongside the text invocation. This uses the installed catalog's canonical
+paths and rejects missing, disabled, ambiguous or unselected-plugin skills. It follows the
+[native app-server skill contract](https://learn.chatgpt.com/docs/app-server#start-a-turn-invoke-a-skill)
+without copying gameplay rules into the host. A native-runtime test verifies that the skill
+body reaches the model request on both new and resumed threads.
+Shell and unified-exec remain enabled for the skills' referenced files inside the container.
+Multi-agent, apps, the remote plugin catalog, tool suggestions, image generation,
+code mode, and dependency installation are disabled; installed local plugins and Engine MCP remain
+enabled. Container egress is default-deny and HTTPS inspection permits only the configured
+model-provider and Engine hosts. The Container process runs as the unprivileged `codex` user; every
+internal HTTP route requires a per-shard control token that is generated once and persisted in
+Durable Object SQLite.
+
+## Plugin and thread rules
+
+Requests use canonical installed plugin ids, not marketplace package names or display aliases:
+
+```text
+anify-gm
+anify-lynn
+anify-lyra
+anify-thera
+```
+
+The Shell normalizes plugin order with `anify-gm` first and character ids alphabetically.
+
+- Character-only contexts use the fixed thread `character:<plugin-key>` and cannot request `mode:new` or a different id.
+- A GM context defaults to `gm:<plugin-key>:default`.
+- `{ "thread": { "mode": "new" } }` creates `gm:<uuid>`.
+- `{ "thread": { "id": "gm:<id>" } }` resumes an existing GM logical thread with the same plugin context.
+- Only one run may be active on a logical thread.
+- Concurrent `mode:new` openings with the same user and GM plugin context return the first active run instead of allocating duplicate adventure threads.
+- The resolved GM logical thread id is injected into the GM run instruction and must be passed to Engine as `gm_thread_id` when calling `anify_start_adventure`.
+
+## HTTP API
+
+### Create a run
+
+```http
+POST /v1/runs
+Authorization: Bearer <Firebase ID token>
+Idempotency-Key: <1-128 letters, numbers, dot, underscore, colon, or dash>
+Content-Type: application/json
+```
+
+```json
+{
+  "input": "继续冒险",
+  "plugins": ["anify-gm", "anify-lynn", "anify-lyra"],
+  "nsfwEnabled": false,
+  "thread": { "mode": "new" }
+}
+```
+
+`nsfwEnabled` is an optional boolean (default `false`), persisted with the queued run.
+When enabled, Shell adds an explicit R18 (adults-only) narrative instruction to the first turn of a new
+GM or character conversation. Resumed turns rely on that conversation context without
+reinserting the instruction. Web requires a world reset, including deletion of all Shell
+threads, before changing this preference. The instruction is not added to visible user messages.
+
+Accepted response:
+
+```http
+202 Accepted
+```
+
+```json
+{
+  "runId": "<uuid>",
+  "status": "queued",
+  "pluginContext": {
+    "key": "anify-gm+anify-lynn+anify-lyra",
+    "plugins": ["anify-gm", "anify-lynn", "anify-lyra"]
+  },
+  "thread": {
+    "id": "gm:<uuid>",
+    "kind": "gm"
+  }
+}
+```
+
+Repeating the same request with the same `Idempotency-Key` returns the original run with `202`. Reusing the key for different input returns:
+
+```json
+{
+  "error": "Idempotency-Key was already used for a different request.",
+  "code": "IDEMPOTENCY_KEY_REUSED",
+  "runId": "<existing-run-id>"
+}
+```
+
+If Queue publication fails, Shell returns `503 RUN_ENQUEUE_FAILED` with the persisted `runId`.
+Retry the identical request with the same `Idempotency-Key`; that is the only path that republishes
+the queued run. Duplicate messages remain safe because the owning shard claims once; delivery
+exhaustion is terminalized by the environment's DLQ consumer.
+
+If a different request targets a thread with an active run, the Shell returns `409`; the caller subscribes to the returned run instead of cancelling it:
+
+```json
+{
+  "error": "A run is already active for this thread.",
+  "code": "THREAD_RUN_ACTIVE",
+  "runId": "<active-run-id>",
+  "status": "running",
+  "pluginContext": {
+    "key": "anify-lynn",
+    "plugins": ["anify-lynn"]
+  },
+  "thread": {
+    "id": "character:anify-lynn",
+    "kind": "character"
+  }
+}
+```
+
+`POST /v1/runs` accepts at most 64 KiB of JSON and rejects larger streamed bodies with `413`,
+independent of `Content-Length`. One active run permits at most eight SSE subscribers; a subscriber
+is disconnected if pending output exceeds 256 KiB. Web then reads `GET /v1/runs/:runId` and, when
+needed, reconnects with `Last-Event-ID`. Assistant-message and NDJSON-line limits bound runtime
+memory. Text deltas are persisted and published as they arrive; a message outside the output bounds
+fails as `RUN_OUTPUT_LIMIT`.
+
+### Run status and cancellation
+
+```text
+GET  /v1/runs/:runId
+POST /v1/runs/:runId/cancel
+```
+
+Public run records contain the logical thread, normalized plugin context, status, timestamps, final response, and public error. They never contain Firebase uid, plugin skills, token usage, or the Codex SDK thread id.
+
+Browser disconnection does not cancel a run. Only the explicit cancel route aborts the Codex SDK turn.
+
+### Thread list
+
+```text
+GET /v1/threads
+GET /v1/threads?kind=gm
+GET /v1/threads?kind=character
+```
+
+Thread list items expose the logical identity plus the same-user active run projection:
+
+```json
+{
+  "id": "character:anify-lynn",
+  "kind": "character",
+  "activeRunId": "<run-id-or-null>",
+  "activeRunStatus": "queued"
+}
+```
+
+`activeRunStatus` is `queued`, `running`, or `null`. This lets Web reconnect to the stream after a
+role/page switch. Thread objects nested in create-run and run-status responses remain the narrow
+`{ "id", "kind" }` projection.
+
+### Message history
+
+```text
+GET /v1/messages?threadId=<logical-thread-id>&limit=50&cursor=<cursor>
+```
+
+`limit` defaults to `50` and is capped at `100`. Each page is chronological; `nextCursor` requests the next older page.
+
+```json
+{
+  "messages": [
+    {
+      "id": "user:<run-id>",
+      "runId": "<run-id>",
+      "threadId": "character:anify-lynn",
+      "role": "user",
+      "content": "你好",
+      "createdAt": "2026-07-10T00:00:00.000Z"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+## Public SSE protocol
+
+```http
+GET /v1/runs/:runId/events
+Authorization: Bearer <Firebase ID token>
+Accept: text/event-stream
+Last-Event-ID: <optional sequence>
+```
+
+Every event is persisted before delivery. Its monotonic `id` supports replay after `Last-Event-ID`; duplicate ids can be discarded by the browser. Active streams receive `: heartbeat` every 15 seconds.
+
+The version 1 event names are the complete public allow-list:
+
+```text
+run.started
+run.progress
+message.commentary
+message.delta
+message.completed
+run.completed
+run.failed
+run.cancelled
+```
+
+Examples:
+
+```text
+id: 2
+event: message.completed
+data: {"version":1,"runId":"run-1","messageId":"item-1","text":"她抬起头。"}
+
+id: 3
+event: run.completed
+data: {"version":1,"runId":"run-1","status":"completed","completedAt":"2026-07-10T00:00:01.000Z"}
+```
+
+`run.progress` carries `{ version: 1, runId, progress: { phase, state, tool? } }` from native
+turn/item lifecycle events. Phases are `thinking`, `tool`, `working`, `searching`, `responding`,
+and `finishing`; states are `in_progress`, `completed`, and `failed`. Only Anify tool identifiers
+may be included. Arguments, results, commands, paths, reasoning, and assistant text are never included in progress events.
+Progress uses the same persisted SSE replay as text, without becoming conversation history.
+
+Completed native assistant messages with `phase: "commentary"` are sent as `message.commentary`
+with `{ version: 1, runId, messageId, text }` while the turn is still running. They retain the same
+persisted SSE replay guarantees, but never replace the final response or enter the final transcript.
+Consumers can render the intermediate content their UI understands independently of final narration.
+Shell transports this generic phase without interpreting game markers. Reasoning text remains private.
+
+Native final-answer text deltas
+are projected as `message.delta` with `{ version: 1, runId, messageId, delta }` immediately, so Web can
+display the first character before generation finishes. Concatenate deltas for the same message id.
+The public protocol emits one authoritative `message.completed` after a successful turn and snapshot
+commit. This final text replaces the incremental preview; failed turns never commit preview text to
+conversation history.
+
+## Cloud E2E
+
+Because Shell is private, cloud smoke tests must target the Web gateway:
+
+```bash
+E2E_BASE_URL=https://anify-web-preview.xsun.workers.dev/api/codex pnpm run e2e:cloud
+```
+
+The cloud E2E owns the authenticated user's Preview save: it clears that save before running the
+scenarios so finite starter resources cannot make later runs depend on earlier runs. The script
+rejects every non-Preview gateway URL. The gateway must stream the Service Binding response body
+without buffering it.

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/server/main.ts!",
+    "scripts/bootstrap-codex-plugin.mjs!",
+    "tests/worker-runtime/worker-fixture.ts"
+  ],
+  "project": [
+    "src/**/*.ts!",
+    "scripts/**/*.{mjs,ts}",
+    "tests/**/*.ts",
+    "*.config.{js,ts}"
+  ],
+  "ignoreBinaries": ["wsl", "wslpath"],
+  "ignoreDependencies": ["cloudflare"]
+}

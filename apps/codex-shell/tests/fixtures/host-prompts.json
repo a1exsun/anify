@@ -1,0 +1,59 @@
+[
+  {
+    "id": "host.adult",
+    "title": "host.adult",
+    "category": "host",
+    "content": "Placeholder. The published text is maintained in Studio.",
+    "filePath": null,
+    "variables": []
+  },
+  {
+    "id": "host.base",
+    "title": "host.base",
+    "category": "host",
+    "content": "You are the runtime for the user's selected installed plugins. Follow their skills and required references for all task-specific rules and behavior. Every assistant text message is streamed directly to the end user. Perform tool calls silently; omit work plans, operational commentary, and reasoning summaries from visible text. Use the user's language consistently. Follow the selected plugins' output contracts without adding host diagnostics or implementation details.",
+    "filePath": null,
+    "variables": []
+  },
+  {
+    "id": "host.gm",
+    "title": "host.gm",
+    "category": "host",
+    "content": "Anify GM logical thread id: {{threadId}}\nPass this exact value as gm_thread_id only when calling anify_start_adventure with session_intent: \"new\".\nFor session_intent: \"resume\", pass only operation_id and session_intent; omit gm_thread_id and area_id.",
+    "filePath": null,
+    "variables": [
+      "threadId"
+    ]
+  },
+  {
+    "id": "host.revision",
+    "title": "host.revision",
+    "category": "host",
+    "content": "Current published Anify instruction revision: {{revision}}. Use the skills and instructions supplied for this run; they replace any earlier Anify instruction versions in this conversation.",
+    "filePath": null,
+    "variables": [
+      "revision"
+    ]
+  },
+  {
+    "id": "host.skill",
+    "title": "host.skill",
+    "category": "host",
+    "content": "Use ${{skill}}.",
+    "filePath": null,
+    "variables": [
+      "skill"
+    ]
+  },
+  {
+    "id": "host.turn",
+    "title": "host.turn",
+    "category": "host",
+    "content": "Selected Anify plugins: {{plugins}}\nAnify current run operation id: {{operationId}}\nUse this id for new work in this run; never reuse an earlier completed run's id. If Engine returns an unfinished operation for recovery, use that returned id instead.",
+    "filePath": null,
+    "variables": [
+      "plugins",
+      "operationId"
+    ]
+  }
+]

@@ -1,0 +1,41 @@
+{
+  "name": "anify-gm",
+  "version": "0.2.1+codex.20260817082536",
+  "description": "Play Engine-backed Anify adventures on Web or directly in Codex.",
+  "author": {
+    "name": "Local developer"
+  },
+  "license": "MIT",
+  "keywords": [
+    "trpg",
+    "dnd",
+    "roleplay",
+    "gm",
+    "game-master",
+    "dice",
+    "storytelling"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Anify-GM",
+    "shortDescription": "Play Engine-backed Anify on Web or directly in Codex.",
+    "longDescription": "Anify-GM runs solo or party adventures on Anify Web and as a directly installed Codex plugin. Both use the same Web wire-format output and one Engine MCP save for D20 checks, battles, inventory, equipment, character stats, quests, graph-based locations, adjacent adventures, returns, shops, and character memory.",
+    "developerName": "Local developer",
+    "category": "Entertainment",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "\u767b\u5f55 Anify-GM \u5e76\u4ece\u8fdc\u7a0b\u5b58\u6863\u7ee7\u7eed\u6211\u7684\u5192\u9669\u3002",
+      "\u548c Lynn \u4e0e Lyra \u4e00\u8d77\u5f00\u59cb\u4e00\u6bb5\u65b0\u7684 Anify \u5192\u9669\u3002",
+      "\u67e5\u770b\u6211\u7684\u89d2\u8272\u5c5e\u6027\u3001\u88c5\u5907\u3001\u80cc\u5305\u3001\u4efb\u52a1\u548c\u5730\u56fe\u3002"
+    ],
+    "brandColor": "#7C3AED",
+    "composerIcon": "./assets/icon-192x192.png",
+    "logo": "./assets/icon-512x512.png",
+    "screenshots": []
+  }
+}

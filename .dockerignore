@@ -1,0 +1,13 @@
+# The only image built from here is apps/codex-shell/Dockerfile. Wrangler pipes the Dockerfile to
+# `docker build -f -`, so Docker reads this file and would skip a Dockerfile.dockerignore next to it.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/codex-shell/package.json
+!apps/codex-shell/tsconfig.json
+!apps/codex-shell/worker-configuration.d.ts
+!apps/codex-shell/src
+!apps/codex-shell/scripts
+!apps/codex-shell/marketplace/.agents
+!apps/codex-shell/vendor/anify-codex

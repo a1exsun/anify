@@ -1,0 +1,89 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "anify-codex-shell-preview",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  "env": {
+    "preview": {
+      "name": "anify-codex-shell-preview",
+      "workers_dev": false,
+      "preview_urls": false,
+      "limits": {
+        "cpu_ms": 300000
+      },
+      "vars": {
+        "FIREBASE_PROJECT_ID": "anify-oiy-ai",
+        "CODEX_SHELL_MAX_CONCURRENCY": "1",
+        "ANIFY_CODEX_RUN_DLQ_NAME": "anify-codex-shell-preview-runs-dlq",
+        "ANIFY_CODEX_SNAPSHOT_MAX_BYTES": "16777216",
+        "ANIFY_ENGINE_MCP_URL": "https://anify-engine-mcp-preview.xsun.workers.dev/mcp",
+        "ANIFY_CODEX_SHELL_MODEL_GATEWAY": "oiy",
+        "ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL": "MODEL_GATEWAY_URL_VALUE",
+        "ANIFY_CODEX_SHELL_MODEL": "MODEL_NAME_VALUE",
+        "ANIFY_CODEX_SHELL_REASONING": "high"
+      },
+      "containers": [
+        {
+          "class_name": "CodexShell",
+          "image": "./Dockerfile",
+          "image_build_context": "../..",
+          "instance_type": "basic",
+          "max_instances": 10
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "class_name": "CodexShell",
+            "name": "CODEX_SHELL"
+          }
+        ]
+      },
+      "migrations": [
+        {
+          "new_sqlite_classes": [
+            "CodexShell"
+          ],
+          "tag": "v1"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "CODEX_SESSION_SNAPSHOTS",
+          "bucket_name": "anify-codex-shell-preview-session-snapshots"
+        }
+      ],
+      "queues": {
+        "producers": [
+          {
+            "binding": "CODEX_RUN_QUEUE",
+            "queue": "anify-codex-shell-preview-runs"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": "anify-codex-shell-preview-runs",
+            "max_batch_size": 1,
+            "max_batch_timeout": 0,
+            "max_retries": 5,
+            "retry_delay": 10,
+            "max_concurrency": 10,
+            "dead_letter_queue": "anify-codex-shell-preview-runs-dlq"
+          },
+          {
+            "queue": "anify-codex-shell-preview-runs-dlq",
+            "max_batch_size": 1,
+            "max_batch_timeout": 0,
+            "max_retries": 100,
+            "retry_delay": 60,
+            "max_concurrency": 2
+          }
+        ]
+      }
+    }
+  }
+}

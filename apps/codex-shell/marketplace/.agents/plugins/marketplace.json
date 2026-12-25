@@ -1,0 +1,56 @@
+{
+  "name": "anify-local",
+  "interface": {
+    "displayName": "Oiy AI"
+  },
+  "plugins": [
+    {
+      "name": "anify-gm",
+      "source": {
+        "source": "local",
+        "path": "./plugins/anify-codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Entertainment"
+    },
+    {
+      "name": "anify-lynn",
+      "source": {
+        "source": "local",
+        "path": "./plugins/anify-codex/plugins/anify-lynn"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Entertainment"
+    },
+    {
+      "name": "anify-thera",
+      "source": {
+        "source": "local",
+        "path": "./plugins/anify-codex/plugins/anify-thera"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Entertainment"
+    },
+    {
+      "name": "anify-lyra",
+      "source": {
+        "source": "local",
+        "path": "./plugins/anify-codex/plugins/anify-lyra"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Entertainment"
+    }
+  ]
+}
