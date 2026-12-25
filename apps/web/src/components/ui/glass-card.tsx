@@ -54,7 +54,7 @@ const GlassContainer = React.forwardRef<HTMLDivElement, GlassContainerProps>(
             <div
                 ref={ref}
                 className={cn(
-                    'flex min-h-0 flex-1 w-full flex-col overflow-y-auto p-4 md:p-6 lg:p-8 pb-20',
+                    'flex min-h-0 flex-1 w-full flex-col overflow-y-auto dock-page-room p-4 md:p-6 lg:p-8',
                     className
                 )}
                 {...props}

@@ -96,6 +96,9 @@ test.describe('mobile layout launch checks', () => {
     await expectNoLocatorOverlap(parts.status, parts.dock, 'scene status and top dock');
     await expectNoLocatorOverlap(parts.status, parts.music, 'scene status and music button');
     await expectNoLocatorOverlap(parts.dock, parts.music, 'top dock and music button');
+    await page.evaluate(() => document.documentElement.style.setProperty('--mobile-safe-bottom', '34px'));
+    await expectNoLocatorOverlap(parts.status, parts.music, 'scene status and music button above a home indicator');
+    await page.evaluate(() => document.documentElement.style.removeProperty('--mobile-safe-bottom'));
     await expectNoHorizontalOverflow(page);
 
     const panel = page.getByTestId('game-overlay-panel');
@@ -130,6 +133,37 @@ test.describe('mobile layout launch checks', () => {
     await expectNoHorizontalOverflow(page);
     await home.tap();
     await expect(page).toHaveURL(/\/$/u);
+  });
+
+  test('the music button never covers the dock, the battle input or the end of a page', async ({ page }) => {
+    const musicButton = page.getByTestId('background-music-button');
+    const dock = page.getByTestId('bottom-nav-root');
+    const pageContent = page.locator('.dock-page-room');
+
+    for (const path of ['/', '/memories', '/me', '/settings']) {
+      await page.goto(path);
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 640 });
+        for (const safeBottom of ['0px', '34px']) {
+          await page.evaluate((inset) => document.documentElement.style.setProperty('--mobile-safe-bottom', inset), safeBottom);
+          const label = `${path} at ${width}px with ${safeBottom} below`;
+          await dock.locator('a[href="/"]').click({ trial: true, timeout: 10_000 });
+          await expectNoLocatorOverlap(dock.locator(':scope > div'), musicButton, `${label}: dock`);
+          await expectLocatorInViewport(musicButton, `${label}: music button`);
+          if (path === '/me' || path === '/settings') {
+            await pageContent.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+            await expectNoLocatorOverlap(pageContent.locator('a, button').last(), musicButton, `${label}: last control`);
+          }
+        }
+      }
+    }
+
+    await installGameApiMock(page, { initialSave: createBattleSave() });
+    await page.goto('/battle');
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expectNoLocatorOverlap(page.getByTestId('battle-chat-input').getByRole('textbox'), musicButton, `battle input at ${width}px`);
+    }
   });
 
   test('adventure and battle bottom bars remain visible after input focus', async ({ page }) => {

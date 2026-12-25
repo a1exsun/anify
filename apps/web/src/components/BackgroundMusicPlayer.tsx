@@ -260,7 +260,7 @@ export function BackgroundMusicPlayer() {
         onClick={() => {
           void handleToggle();
         }}
-        className="pointer-events-auto fixed bottom-[calc(var(--mobile-safe-bottom)+0.75rem)] left-3 z-[10010] border-0 bg-transparent p-0 text-white transition hover:scale-[1.04] active:scale-95"
+        className="background-music-button pointer-events-auto fixed left-3 z-[10010] border-0 bg-transparent p-0 text-white transition hover:scale-[1.04] active:scale-95"
       >
         <LiquidGlass
           backgroundColor="rgba(8, 10, 14, 0.34)"

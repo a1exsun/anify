@@ -173,7 +173,7 @@ export function Gallery() {
   return (
     <>
       {/* Masonry Grid */}
-      <section className="flex justify-center px-4 py-8 md:px-8">
+      <section className="flex justify-center px-4 pt-8 pb-[calc(4rem+var(--mobile-safe-bottom))] md:px-8">
         <div className="w-full max-w-4xl columns-1 gap-4 sm:columns-2">
           {galleryItems.map((item) => (
             <div

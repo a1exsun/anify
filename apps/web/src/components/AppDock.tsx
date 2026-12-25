@@ -64,7 +64,7 @@ export function AppDock() {
 
   return (
     <motion.nav
-      className="bottom-nav"
+      className="bottom-nav app-dock"
       data-testid="bottom-nav-root"
       style={{ zIndex: 9999 }}
       initial={{ y: 100, opacity: 0 }}

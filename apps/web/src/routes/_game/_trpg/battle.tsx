@@ -1272,7 +1272,7 @@ function BattlePage() {
             />
           </div>
 
-          <div data-testid="battle-chat-input">
+          <div className="pl-12 lg:pl-0" data-testid="battle-chat-input">
             <ChatInput
               bare
               value={battleInput}

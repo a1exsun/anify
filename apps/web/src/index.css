@@ -443,6 +443,8 @@ body.bg-transparent {
   --mobile-dock-bottom: calc(var(--dock-edge-gap) + var(--mobile-safe-bottom) + var(--keyboard-inset-bottom));
   --mobile-dock-top: calc(var(--dock-edge-gap) + var(--mobile-safe-top));
   --mobile-control-bottom: calc(1.25rem + var(--mobile-safe-bottom));
+  --music-button-bottom: calc(0.75rem + var(--mobile-safe-bottom));
+  --dock-page-room: calc(var(--mobile-dock-bottom) + 58px + 1rem);
   --mobile-control-side: calc(1rem + var(--mobile-safe-left));
   --mobile-action-side: calc(1rem + var(--mobile-safe-right));
   --mobile-overlay-top: calc(0.75rem + var(--mobile-safe-top));
@@ -455,6 +457,26 @@ body.bg-transparent {
 
 .mobile-top-bar {
   top: var(--mobile-dock-top);
+}
+
+.background-music-button {
+  bottom: var(--music-button-bottom);
+}
+
+/* The last row of a page with the Dock can scroll clear of everything fixed at the bottom. */
+.dock-page-room {
+  padding-bottom: var(--dock-page-room);
+}
+
+/* The Dock (58px high) reaches the left edge of a phone, so the 40px music button sits above it there. */
+@media (max-width: 639px) {
+  :root {
+    --dock-page-room: calc(var(--mobile-dock-bottom) + 58px + 0.5rem + 40px + 0.5rem);
+  }
+
+  .app-dock ~ .background-music-button {
+    bottom: calc(var(--mobile-dock-bottom) + 58px + 0.5rem);
+  }
 }
 
 .mobile-control-layer {

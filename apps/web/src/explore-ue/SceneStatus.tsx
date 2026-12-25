@@ -47,7 +47,7 @@ export function SceneStatus({ stage, code, retry, progress, samples = [], start 
   ].join('\n');
   const slow = seconds >= 30;
   return (
-    <div className={code ? 'mt-4' : 'fixed inset-x-3 bottom-[max(4rem,env(safe-area-inset-bottom))] z-10 mx-auto max-h-[60%] w-fit max-w-[90%] overflow-auto rounded-2xl border border-white/20 bg-black/85 p-4 text-center text-white'} data-testid="scene-status" data-stage={stage}>
+    <div className={code ? 'mt-4' : 'fixed inset-x-3 bottom-[calc(4rem+var(--mobile-safe-bottom))] z-10 mx-auto max-h-[60%] w-fit max-w-[90%] overflow-auto rounded-2xl border border-white/20 bg-black/85 p-4 text-center text-white'} data-testid="scene-status" data-stage={stage}>
       {!code && <p className="text-base" role="status">{t(stage === 'firstFrame' && progress ? 'exploreUe.phase.' + progress.cover : 'exploreUe.stage.' + stage)}
         {stage === 'firstFrame' && <span className="ml-2">{minutes && progress && age < 5
           ? t(minutes === 1 ? 'exploreUe.underMinute' : 'exploreUe.minutes', { minutes })

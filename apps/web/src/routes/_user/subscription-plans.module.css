@@ -20,6 +20,7 @@
   min-height: 100dvh;
   width: 100%;
   padding: clamp(24px, 5vw, 56px) !important;
+  padding-bottom: calc(4rem + var(--mobile-safe-bottom)) !important;
   background: var(--billing-page-bg);
   color: var(--color-text-main);
 }
@@ -187,7 +188,7 @@
 
 @media (max-width: 640px) {
   .page {
-    padding: 20px 16px 32px !important;
+    padding: 20px 16px calc(4rem + var(--mobile-safe-bottom)) !important;
   }
 
   .header {
