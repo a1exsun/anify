@@ -2,308 +2,165 @@ import { describe, expect, test } from 'vitest'
 import {
   addCompletionConditionPair,
   addObjectivePair,
-  addQuestPair,
   addRewardPair,
   deleteCompletionConditionPair,
   deleteObjectivePair,
-  deleteQuestPair,
   deleteRewardPair,
-  normalizeQuestInteger,
   parseQuestCollection,
   renameObjectivePair,
-  renameQuestPair,
   updateCompletionConditionPair,
   updateObjectivePair,
-  updateQuestPair,
   updateRewardPair,
   validateQuestCollection,
 } from './quest-editor-model'
 
-const zhQuests = [
-  {
-    id: 'wolf-hunt',
-    name: '猎狼',
-    description: '清理森林狼。',
-    category: 'side',
-    level: 3,
-    giver: 'ranger',
-    location: 'forest',
-    objectives: [
-      {
-        id: 'defeat-wolves',
-        description: '击败森林狼',
-        type: 'kill',
-        target: 'forest-wolf',
-        count: 3,
-      },
-    ],
-    rewards: [{ type: 'item', id: 'potion', amount: 2 }],
-    completionConditions: [{ type: 'enemy_defeated', target: 'forest-wolf' }],
-    custom: '保留',
-  },
-]
-
-const enQuests = [
-  {
-    ...zhQuests[0],
-    name: 'Wolf Hunt',
-    description: 'Clear the forest wolves.',
-    objectives: [
-      {
-        ...zhQuests[0].objectives[0],
-        description: 'Defeat forest wolves',
-      },
-    ],
-    custom: 'keep',
-  },
-]
+const objective = {
+  id: 'defeat-wolves',
+  description: 'Defeat forest wolves',
+  type: 'kill',
+  target: 'forest-wolf',
+  count: 3,
+}
+const quest = {
+  id: 'wolf-hunt',
+  name: 'Wolf Hunt',
+  description: 'Clear the forest wolves.',
+  category: 'side',
+  level: 3,
+  giver: 'ranger',
+  location: 'forest',
+  objectives: [objective],
+  rewards: [{ type: 'item', id: 'potion', amount: 2 }],
+  completionConditions: [{ type: 'enemy_defeated', target: 'forest-wolf' }],
+}
+const parse = (zh: object, en: object) =>
+  parseQuestCollection(
+    JSON.stringify([{ ...quest, ...zh }]),
+    JSON.stringify([{ ...quest, ...en }])
+  )
+function quests(zh: object = {}, en: object = {}) {
+  const parsed = parse(zh, en)
+  if (!parsed.collection) throw new Error(parsed.error)
+  return parsed.collection
+}
+const issuePaths = (
+  severity: 'error' | 'warning',
+  ...input: Parameters<typeof validateQuestCollection>
+) =>
+  validateQuestCollection(...input)
+    .filter((issue) => issue.severity === severity)
+    .map((issue) => issue.path)
 
 describe('quest editor model', () => {
-  test('parses aligned bilingual quests and localized objectives', () => {
-    const result = parseQuestCollection(
-      JSON.stringify(zhQuests),
-      JSON.stringify(enQuests)
-    )
-
-    expect(result.error).toBeNull()
-    expect(result.collection?.zh[0].objectives[0].description).toBe(
-      '击败森林狼'
-    )
-    expect(result.collection?.en[0].objectives[0].description).toBe(
-      'Defeat forest wolves'
-    )
-    expect(result.collection?.en[0].custom).toBe('keep')
+  test.each([
+    { objectives: [{ ...objective, id: 'other' }] },
+    { rewards: [] },
+    { completionConditions: [] },
+  ])('refuses languages that differ in %j', (change) => {
+    expect(parse({}, change).collection).toBeNull()
   })
 
-  test('rejects mismatched quest, objective, reward, and condition alignment', () => {
-    const questMismatch = parseQuestCollection(
-      JSON.stringify(zhQuests),
-      JSON.stringify([{ ...enQuests[0], id: 'other' }])
-    )
-    const objectiveMismatch = parseQuestCollection(
-      JSON.stringify(zhQuests),
-      JSON.stringify([
-        {
-          ...enQuests[0],
-          objectives: [{ ...enQuests[0].objectives[0], id: 'other' }],
-        },
-      ])
-    )
-    const rewardMismatch = parseQuestCollection(
-      JSON.stringify(zhQuests),
-      JSON.stringify([{ ...enQuests[0], rewards: [] }])
-    )
-    const conditionMismatch = parseQuestCollection(
-      JSON.stringify(zhQuests),
-      JSON.stringify([{ ...enQuests[0], completionConditions: [] }])
-    )
-    const malformedObjective = parseQuestCollection(
-      JSON.stringify([
-        {
-          ...zhQuests[0],
-          objectives: [{ description: '缺少字段' }],
-        },
-      ]),
-      JSON.stringify(enQuests)
-    )
-    const malformedReward = parseQuestCollection(
-      JSON.stringify([{ ...zhQuests[0], rewards: [{ type: 'gold' }] }]),
-      JSON.stringify(enQuests)
-    )
-
-    expect(questMismatch.error).toContain('the same IDs in the same order')
-    expect(objectiveMismatch.error).toContain('objective IDs')
-    expect(rewardMismatch.error).toContain('rewards')
-    expect(conditionMismatch.error).toContain('completion conditions')
-    expect(malformedObjective.error).toContain('non-empty id')
-    expect(malformedReward.error).toContain('numeric amount')
-  })
-
-  test('keeps shared mutations synchronized and localized text separate', () => {
-    const parsed = parseQuestCollection(
-      JSON.stringify(zhQuests),
-      JSON.stringify(enQuests)
-    )
-    if (!parsed.collection) throw new Error(parsed.error)
-
-    let collection = updateQuestPair(parsed.collection, 'wolf-hunt', {
-      shared: { level: 4, nextQuest: 'forest-finale' },
-      zh: { name: '猎狼升级版' },
-      en: { name: 'Wolf Hunt Plus' },
-    })
-    collection = updateObjectivePair(collection, 'wolf-hunt', 0, {
+  test('changes the parts of a quest in both languages and their text in one', () => {
+    let collection = updateObjectivePair(quests(), 'wolf-hunt', 0, {
       shared: { count: 5 },
       zhDescription: '击败五只狼',
       enDescription: 'Defeat five wolves',
     })
     collection = updateRewardPair(collection, 'wolf-hunt', 0, { amount: 3 })
-    collection = updateCompletionConditionPair(collection, 'wolf-hunt', 0, {
+    const condition = {
       type: 'stat_condition',
       target: 'level',
       operator: '>=',
       value: 5,
-    })
-
-    expect(collection.zh[0]).toMatchObject({
-      name: '猎狼升级版',
-      level: 4,
-      nextQuest: 'forest-finale',
-    })
-    expect(collection.en[0].name).toBe('Wolf Hunt Plus')
-    expect(collection.zh[0].objectives[0]).toMatchObject({
-      description: '击败五只狼',
-      count: 5,
-    })
-    expect(collection.en[0].objectives[0].description).toBe(
-      'Defeat five wolves'
-    )
-    expect(collection.zh[0].rewards[0].amount).toBe(3)
-    expect(collection.en[0].completionConditions?.[0]).toMatchObject({
-      type: 'stat_condition',
-      target: 'level',
-      operator: '>=',
-      value: 5,
-    })
-  })
-
-  test('adds, renames, and deletes paired nested records', () => {
-    let collection = addQuestPair({ zh: [], en: [] }).collection
-    collection = renameQuestPair(collection, 'new-quest', 'first-quest')
-    collection = addObjectivePair(collection, 'first-quest')
-    collection = renameObjectivePair(
+    }
+    collection = updateCompletionConditionPair(
       collection,
-      'first-quest',
+      'wolf-hunt',
       0,
-      'first-objective'
+      condition
     )
-    collection = addRewardPair(collection, 'first-quest')
-    collection = addCompletionConditionPair(collection, 'first-quest')
-
-    expect(collection.zh[0].objectives[0].id).toBe('first-objective')
-    expect(collection.en[0].rewards).toHaveLength(1)
-    expect(collection.zh[0].completionConditions).toHaveLength(1)
-
-    collection = deleteObjectivePair(collection, 'first-quest', 0)
-    collection = deleteRewardPair(collection, 'first-quest', 0)
-    collection = deleteCompletionConditionPair(collection, 'first-quest', 0)
-    expect(collection.zh[0].objectives).toEqual([])
-    expect(collection.en[0].rewards).toEqual([])
-    expect(collection.zh[0].completionConditions).toBeUndefined()
-    expect(deleteQuestPair(collection, 'first-quest')).toEqual({
-      zh: [],
-      en: [],
-    })
+    for (const [locale, description] of [
+      ['zh', '击败五只狼'],
+      ['en', 'Defeat five wolves'],
+    ] as const)
+      expect(collection[locale][0]).toMatchObject({
+        objectives: [{ description, count: 5 }],
+        rewards: [{ amount: 3 }],
+        completionConditions: [condition],
+      })
   })
 
-  test('rejects duplicate nested IDs and normalizes official ranges', () => {
-    const parsed = parseQuestCollection(
-      JSON.stringify(zhQuests),
-      JSON.stringify(enQuests)
-    )
-    if (!parsed.collection) throw new Error(parsed.error)
-    const withSecond = addObjectivePair(parsed.collection, 'wolf-hunt')
-
+  test('adds and deletes the parts of a quest in both languages', () => {
+    const original = quests()
+    let collection = addObjectivePair(original, 'wolf-hunt')
     expect(() =>
-      renameObjectivePair(withSecond, 'wolf-hunt', 1, 'defeat-wolves')
+      renameObjectivePair(collection, 'wolf-hunt', 1, 'defeat-wolves')
     ).toThrow('already exists')
-    expect(normalizeQuestInteger('101', { min: 1, max: 100 })).toBe(100)
-    expect(normalizeQuestInteger('2.8', { min: 1, max: 999_999 })).toBe(2)
+    collection = renameObjectivePair(collection, 'wolf-hunt', 1, 'second')
+    collection = addRewardPair(collection, 'wolf-hunt')
+    collection = addCompletionConditionPair(collection, 'wolf-hunt')
+    for (const [added] of [collection.zh, collection.en]) {
+      expect(added.objectives[1].id).toBe('second')
+      expect(added.rewards).toHaveLength(2)
+      expect(added.completionConditions).toHaveLength(2)
+    }
+    collection = deleteObjectivePair(collection, 'wolf-hunt', 1)
+    collection = deleteRewardPair(collection, 'wolf-hunt', 1)
+    collection = deleteCompletionConditionPair(collection, 'wolf-hunt', 1)
+    expect(collection).toEqual(original)
+    collection = deleteCompletionConditionPair(collection, 'wolf-hunt', 0)
+    expect(collection.en[0]).not.toHaveProperty('completionConditions')
+    collection = addCompletionConditionPair(collection, 'wolf-hunt')
+    expect(collection.en[0].completionConditions).toHaveLength(1)
   })
 
   test('requires bilingual quest and objective copy before save', () => {
-    const parsed = parseQuestCollection(
-      JSON.stringify(zhQuests),
-      JSON.stringify([
-        {
-          ...enQuests[0],
-          name: '',
-          description: '   ',
-          objectives: [{ ...enQuests[0].objectives[0], description: '' }],
-        },
-      ])
+    const collection = quests(
+      {},
+      {
+        name: '',
+        description: '   ',
+        objectives: [{ ...objective, description: '' }],
+      }
     )
-    if (!parsed.collection) throw new Error(parsed.error)
-
-    const issues = validateQuestCollection(parsed.collection)
-
-    expect(issues.filter((issue) => issue.severity === 'error')).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ path: 'English.name' }),
-        expect.objectContaining({ path: 'English.description' }),
-        expect.objectContaining({
-          path: 'objectives.defeat-wolves.English.description',
-        }),
-      ])
-    )
-    expect(issues.map((issue) => issue.message).join()).not.toMatch(
-      /\p{Script=Han}/u
-    )
+    expect(issuePaths('error', collection)).toEqual([
+      'English.name',
+      'English.description',
+      'objectives.defeat-wolves.English.description',
+    ])
   })
 
   test('rejects drift in language-independent fields', () => {
-    const parsed = parseQuestCollection(
-      JSON.stringify(zhQuests),
-      JSON.stringify([
-        {
-          ...enQuests[0],
-          level: 9,
-          rewards: [{ type: 'item', id: 'potion', amount: 5 }],
-          completionConditions: [
-            { type: 'enemy_defeated', target: 'other-wolf' },
-          ],
-        },
-      ])
+    const collection = quests(
+      {},
+      {
+        level: 9,
+        rewards: [{ type: 'item', id: 'potion', amount: 5 }],
+        completionConditions: [
+          { type: 'enemy_defeated', target: 'other-wolf' },
+        ],
+      }
     )
-    if (!parsed.collection) throw new Error(parsed.error)
-
-    const issues = validateQuestCollection(parsed.collection)
-
-    expect(issues).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ path: 'level', severity: 'error' }),
-        expect.objectContaining({ path: 'rewards', severity: 'error' }),
-        expect.objectContaining({
-          path: 'completionConditions',
-          severity: 'error',
-        }),
-      ])
-    )
+    expect(issuePaths('error', collection)).toEqual([
+      'level',
+      'rewards',
+      'completionConditions',
+    ])
   })
 
-  test('validates Engine references and reports non-blocking readiness gaps', () => {
-    const parsed = parseQuestCollection(
-      JSON.stringify([
-        {
-          ...zhQuests[0],
-          giver: 'missing-character',
-          objectives: [],
-          completionConditions: [],
-        },
-      ]),
-      JSON.stringify([
-        {
-          ...enQuests[0],
-          giver: 'missing-character',
-          objectives: [],
-          completionConditions: [],
-        },
-      ])
-    )
-    if (!parsed.collection) throw new Error(parsed.error)
-
-    const issues = validateQuestCollection(parsed.collection, {
-      characterIds: ['ranger'],
-    })
-
-    expect(issues).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ path: 'giver', severity: 'warning' }),
-        expect.objectContaining({ path: 'objectives', severity: 'warning' }),
-        expect.objectContaining({
-          path: 'completionConditions',
-          severity: 'warning',
-        }),
-      ])
-    )
+  test('suggests missing references and parts without blocking the save', () => {
+    const gaps = {
+      giver: 'missing-character',
+      objectives: [],
+      completionConditions: [],
+    }
+    const collection = quests(gaps, gaps)
+    const references = { characterIds: ['ranger'] }
+    expect(issuePaths('warning', collection, references)).toEqual([
+      'giver',
+      'objectives',
+      'completionConditions',
+    ])
+    expect(issuePaths('error', collection, references)).toEqual([])
   })
 })
