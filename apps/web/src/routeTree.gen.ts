@@ -29,7 +29,6 @@ import { Route as GameGalleryRouteImport } from './routes/_game/gallery'
 import { Route as GameCgRouteImport } from './routes/_game/cg'
 import { Route as AuthRegisterRouteImport } from './routes/_auth/register'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
-import { Route as GameTrpgExploreTestRouteImport } from './routes/_game/_trpg/explore-test'
 import { Route as GameTrpgExploreRouteImport } from './routes/_game/_trpg/explore'
 import { Route as GameTrpgBattleRouteImport } from './routes/_game/_trpg/battle'
 import { Route as GameTrpgAdventureRouteImport } from './routes/_game/_trpg/adventure'
@@ -131,11 +130,6 @@ const AuthLoginRoute = AuthLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => AuthRoute,
 } as any)
-const GameTrpgExploreTestRoute = GameTrpgExploreTestRouteImport.update({
-  id: '/_trpg/explore-test',
-  path: '/explore-test',
-  getParentRoute: () => GameRoute,
-} as any)
 const GameTrpgExploreRoute = GameTrpgExploreRouteImport.update({
   id: '/_trpg/explore',
   path: '/explore',
@@ -173,7 +167,6 @@ export interface FileRoutesByFullPath {
   '/adventure': typeof GameTrpgAdventureRoute
   '/battle': typeof GameTrpgBattleRoute
   '/explore': typeof GameTrpgExploreRoute
-  '/explore-test': typeof GameTrpgExploreTestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -196,7 +189,6 @@ export interface FileRoutesByTo {
   '/adventure': typeof GameTrpgAdventureRoute
   '/battle': typeof GameTrpgBattleRoute
   '/explore': typeof GameTrpgExploreRoute
-  '/explore-test': typeof GameTrpgExploreTestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -223,7 +215,6 @@ export interface FileRoutesById {
   '/_game/_trpg/adventure': typeof GameTrpgAdventureRoute
   '/_game/_trpg/battle': typeof GameTrpgBattleRoute
   '/_game/_trpg/explore': typeof GameTrpgExploreRoute
-  '/_game/_trpg/explore-test': typeof GameTrpgExploreTestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -248,7 +239,6 @@ export interface FileRouteTypes {
     | '/adventure'
     | '/battle'
     | '/explore'
-    | '/explore-test'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -271,7 +261,6 @@ export interface FileRouteTypes {
     | '/adventure'
     | '/battle'
     | '/explore'
-    | '/explore-test'
   id:
     | '__root__'
     | '/'
@@ -297,7 +286,6 @@ export interface FileRouteTypes {
     | '/_game/_trpg/adventure'
     | '/_game/_trpg/battle'
     | '/_game/_trpg/explore'
-    | '/_game/_trpg/explore-test'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -454,13 +442,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthLoginRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/_game/_trpg/explore-test': {
-      id: '/_game/_trpg/explore-test'
-      path: '/explore-test'
-      fullPath: '/explore-test'
-      preLoaderRoute: typeof GameTrpgExploreTestRouteImport
-      parentRoute: typeof GameRoute
-    }
     '/_game/_trpg/explore': {
       id: '/_game/_trpg/explore'
       path: '/explore'
@@ -504,7 +485,6 @@ interface GameRouteChildren {
   GameTrpgAdventureRoute: typeof GameTrpgAdventureRoute
   GameTrpgBattleRoute: typeof GameTrpgBattleRoute
   GameTrpgExploreRoute: typeof GameTrpgExploreRoute
-  GameTrpgExploreTestRoute: typeof GameTrpgExploreTestRoute
 }
 
 const GameRouteChildren: GameRouteChildren = {
@@ -514,7 +494,6 @@ const GameRouteChildren: GameRouteChildren = {
   GameTrpgAdventureRoute: GameTrpgAdventureRoute,
   GameTrpgBattleRoute: GameTrpgBattleRoute,
   GameTrpgExploreRoute: GameTrpgExploreRoute,
-  GameTrpgExploreTestRoute: GameTrpgExploreTestRoute,
 }
 
 const GameRouteWithChildren = GameRoute._addFileChildren(GameRouteChildren)

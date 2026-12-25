@@ -78,8 +78,8 @@ test("root loading overlay only blocks non-public auth resolution", () => {
   );
   assert.match(
     appReadyBlock,
-    /const isExploreLike = location\.pathname === "\/explore" \|\| location\.pathname === "\/explore-test" \|\| location\.pathname === "\/battle";/,
-    "the loading contract should continue to treat /explore, /explore-test, and /battle as special explore-like routes",
+    /const isExploreLike = location\.pathname === "\/explore" \|\| location\.pathname === "\/battle";/,
+    "the loading contract should continue to treat /explore and /battle as special explore-like routes",
   );
   assert.match(appReadyBlock, /const appReady = authReady;/);
   assert.doesNotMatch(

@@ -301,7 +301,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   const authKnown = isAuthenticated !== null;
   const authReady = isPublic || authKnown;
   const canRenderRouteContent = isPublic || isAuthenticated === true;
-  const isExploreLike = location.pathname === "/explore" || location.pathname === "/explore-test" || location.pathname === "/battle";
+  const isExploreLike = location.pathname === "/explore" || location.pathname === "/battle";
   const appReady = authReady;
 
   return (
