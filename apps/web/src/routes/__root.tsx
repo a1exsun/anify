@@ -1,4 +1,4 @@
-import { createRootRoute, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
+import { createRootRoute, Outlet, useLocation, useMatch, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
 import * as React from "react";
 
@@ -36,6 +36,8 @@ function RootComponent() {
   const location = useLocation();
   // Login pages are separate documents without isolation, so moving to or from them has to load a new one.
   const [startedOnLogin] = React.useState(() => isLoginPath(location.pathname));
+  // The rendered route, not the address: during a navigation the old page is still mounted at the new address.
+  const isAuthPage = useMatch({ from: "/_auth", shouldThrow: false }) !== undefined;
   const changesDocument = isolationConfigured && isLoginPath(location.pathname) !== startedOnLogin;
 
   React.useLayoutEffect(() => {
@@ -54,6 +56,8 @@ function RootComponent() {
     );
   }
 
+  const layout = <RootLayout isAuthPage={isAuthPage} />;
+
   return (
     <>
       <InteractionFeedback routeKey={location.pathname} />
@@ -64,9 +68,8 @@ function RootComponent() {
               <GameDataProvider>
                 {/* Outside the GM session, which remounts with every save. */}
                 <AppNotices scrollAway={location.pathname === "/adventure"}>
-                  <GmConversationProvider>
-                    <RootLayout />
-                  </GmConversationProvider>
+                  {/* Login briefly signs an unverified account in and out, and its notice has to survive that. */}
+                  {isAuthPage ? layout : <GmConversationProvider>{layout}</GmConversationProvider>}
                 </AppNotices>
               </GameDataProvider>
             </ChatModeProvider>
@@ -120,7 +123,7 @@ function applyTheme(theme: Theme) {
   root.style.colorScheme = resolvedTheme;
 }
 
-function RootLayout() {
+function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   const initialSession = React.useMemo(() => getCurrentAccountSession(), []);
@@ -349,8 +352,12 @@ function RootLayout() {
               {!isAdminRoute && <BackgroundMusicPlayer />}
             </div>
           )}
-          <GamePanel />
-          <MapPanel />
+          {!isAuthPage && (
+            <>
+              <GamePanel />
+              <MapPanel />
+            </>
+          )}
         </>
       )}
     </div>
