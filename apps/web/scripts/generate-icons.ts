@@ -24,7 +24,6 @@ const targets: Target[] = [
   { file: 'favicon-32x32.png', size: 32 },
   { file: 'icon-192x192.png', size: 192 },
   { file: 'icon-512x512.png', size: 512 },
-  { file: 'icon-maskable-512x512.png', size: 512 },
 ];
 
 async function makeTransparentText() {
