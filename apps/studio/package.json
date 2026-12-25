@@ -12,6 +12,7 @@
     "content:verify-publication:preview": "node --experimental-strip-types scripts/verify-preview-publication.ts",
     "studio:cloud-smoke:worker-api": "node --experimental-strip-types scripts/e2e-cloud.ts",
     "e2e:cloud": "node --run studio:cloud-smoke:worker-api",
+    "cf-typegen": "wrangler types --env preview --include-runtime=false",
     "check:worker": "tsc -p tsconfig.worker.json --noEmit",
     "check:scripts": "tsc -p tsconfig.scripts.json --noEmit",
     "test": "vitest run",

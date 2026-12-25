@@ -13,6 +13,7 @@
   ],
   "scripts": {
     "dev": "vite",
+    "cf-typegen": "wrangler types --include-runtime=false",
     "icons": "node scripts/generate-icons.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "build": "tsc -b && vite build",
@@ -48,6 +49,7 @@
     "zustand": "catalog:"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "catalog:",
     "@playwright/test": "1.64.1",
     "@tailwindcss/postcss": "4.1.18",
     "@tanstack/router-plugin": "catalog:",

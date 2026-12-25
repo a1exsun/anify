@@ -10,7 +10,7 @@
     "build:plugins": "node scripts/build-plugin-packages.ts",
     "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.scripts.json --noEmit && node --run check:dead-code",
     "check:dead-code": "knip --no-progress && knip --no-progress --production",
-    "cf-typegen": "wrangler types --env preview --env-file .env",
+    "cf-typegen": "wrangler types --env preview --env-file .env --include-runtime=false",
     "dev": "wrangler dev --env preview --port 28787 --inspector-port 9230",
     "test": "node --run test:clean && node --run codex-shell:node-runtime-tests -- --coverage --reporter=default --reporter=json --outputFile.json=test-results/vitest-node.json && node --run codex-shell:worker-runtime-tests -- --coverage --reporter=default --reporter=json --outputFile.json=test-results/vitest-worker.json && node --run codex-shell:scenario-matrix-generation",
     "codex-shell:node-runtime-tests": "vitest run -c vitest.config.ts",
@@ -29,6 +29,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "0.18.6",
+    "@cloudflare/workers-types": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "4.1.10",
     "@vitest/coverage-v8": "4.1.10",
