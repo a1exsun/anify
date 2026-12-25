@@ -1,5 +1,5 @@
 import { env as workerEnv } from "cloudflare:workers";
-import { Container, ContainerProxy, getContainer } from "@cloudflare/containers";
+import { Container, ContainerProxy, getContainer, type StopParams } from "@cloudflare/containers";
 import { Hono } from "hono";
 import { CodexShellCore } from "./core/shellCore.js";
 import { anifyLoginRequiredPayload } from "./shared/anifyAuth.js";
@@ -60,8 +60,8 @@ export class CodexShell extends Container<WorkerEnv> {
     console.log(JSON.stringify({ code: "CODEX_SHELL_CONTAINER_STARTED" }));
   }
 
-  override async onStop() {
-    console.log(JSON.stringify({ code: "CODEX_SHELL_CONTAINER_STOPPED" }));
+  override async onStop({ exitCode, reason }: StopParams) {
+    console.log(JSON.stringify({ code: "CODEX_SHELL_CONTAINER_STOPPED", exitCode, reason }));
     await this.core.interruptActiveRuns();
   }
 

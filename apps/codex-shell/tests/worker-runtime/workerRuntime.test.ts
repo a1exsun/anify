@@ -14,11 +14,14 @@ describe("Worker runtime adapter", () => {
     verifyAuthorization.mockReset();
   });
 
-  it("awaits interruption of active runs when the container stop hook fires", async () => {
+  it("logs why the container stopped and awaits interruption of its active runs", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     let release!: () => void;
     const interruptActiveRuns = vi.fn(() => new Promise<void>(resolve => { release = resolve; }));
     let settled = false;
-    const stopping = CodexShell.prototype.onStop.call({ core: { interruptActiveRuns } } as never);
+    const stopping = CodexShell.prototype.onStop.call({ core: { interruptActiveRuns } } as never, { exitCode: 137, reason: "runtime_signal" });
+    expect(log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ code: "CODEX_SHELL_CONTAINER_STOPPED", exitCode: 137, reason: "runtime_signal" }));
+    log.mockRestore();
     void stopping.then(() => { settled = true; });
     expect(interruptActiveRuns).toHaveBeenCalledOnce();
     await Promise.resolve();
