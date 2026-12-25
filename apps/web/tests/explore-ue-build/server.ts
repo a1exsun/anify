@@ -6,7 +6,7 @@ import { extname, join, normalize } from 'node:path';
 const builds = { old: process.env.ANIFY_E2E_OLD_BUILD!, new: process.env.ANIFY_E2E_NEW_BUILD! };
 const TYPES: Record<string, string> = {
   '.css': 'text/css', '.html': 'text/html', '.jpg': 'image/jpeg', '.js': 'text/javascript', '.json': 'application/json',
-  '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.webp': 'image/webp',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.webp': 'image/webp',
 };
 let build: keyof typeof builds = 'new';
 

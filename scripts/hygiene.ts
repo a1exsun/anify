@@ -30,6 +30,8 @@ const allowed: Record<string, RegExp> = {
   'apps/engine/tests/helpers/local-engine.ts': googleSigner,
   'apps/engine/tests/mcp/engine-mcp.spec.ts': /sk-super[-]secret-provider-key|securetoken@system\.gserviceaccount\.com/g,
   'apps/engine/worker/auth.ts': googleSigner,
+  // Part of a copyright line that has to stay as it is.
+  'apps/studio/THIRD_PARTY_NOTICES.md': /thekashey@gmail\.com/g,
   'apps/studio/worker/auth.ts': googleSigner,
 }
 

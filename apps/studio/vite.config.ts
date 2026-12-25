@@ -3,6 +3,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react-swc'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
+import { noticesPlugin } from '../../scripts/notices-vite.ts'
 import { framePolicy } from './src/frame-policy'
 
 /**
@@ -59,6 +60,12 @@ export default defineConfig(({ command, mode }) => ({
     }),
     react(),
     tailwindcss(),
+    noticesPlugin([
+      'LICENSE.shadcn-admin',
+      'THIRD_PARTY_NOTICES.md',
+      'node_modules/tailwindcss/LICENSE',
+      'node_modules/tw-animate-css/LICENSE',
+    ]),
   ],
   resolve: {
     alias: {

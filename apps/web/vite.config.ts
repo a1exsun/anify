@@ -8,6 +8,7 @@ import { VitePWA } from "vite-plugin-pwa";
 
 import { isolatedDocumentsPlugin, ueOrigins } from "./scripts/explore-ue-vite.ts";
 import { gameFrameSourcePlugin } from "./scripts/game-host-vite.ts";
+import { noticesPlugin } from "../../scripts/notices-vite.ts";
 
 const WORKER_DEV_PROXY_PATHS = new Set([
   "/.well-known/oauth-authorization-server",
@@ -212,6 +213,7 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
       gameFrameSourcePlugin([env.VITE_GAME_ORIGINS, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(",")),
       isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, env.VITE_GAME_ORIGINS),
       workerDevProxyPlugin(webWorkerProxyTarget),
+      noticesPlugin(["THIRD_PARTY_NOTICES.md", "src/components/ui/THIRD_PARTY_LICENSES.md", "node_modules/tailwindcss/LICENSE"]),
       tanstackRouter({
         enableRouteGeneration,
         autoCodeSplitting: true,
@@ -261,7 +263,7 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
           skipWaiting: true,
           clientsClaim: true,
           // The cached page carries the isolation headers, and sign-in needs the login page without them.
-          navigateFallbackDenylist: [/^\/(login|register)([/?]|$)/],
+          navigateFallbackDenylist: [/^\/(login|register)([/?]|$)/, /^\/licenses\.txt$/],
           // Only the app shell. Pictures load when a page shows them, and the icons come from the lists above.
           globPatterns: ["**/*.{js,css,html,svg,woff2}"],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { devices, expect, test, type Page } from '@playwright/test';
 
 import { installGameApiMock } from '../../e2e/fixtures/gameApiMock.ts';
@@ -98,6 +100,24 @@ test('an installed service worker moves to the isolated page and leaves the logi
     expect(await isolated(page)).toBe(false);
   }
   expect(await registrations()).toEqual(['/']);
+});
+
+test('an installed app opens the licenses of everything in the build', async ({ page }) => {
+  await useBuild(page, 'new');
+  await page.goto('/login');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  const response = await page.goto('/licenses.txt');
+  expect(response!.headers()['content-type']).toContain('text/plain');
+  const text = await response!.text();
+  const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: Record<string, string> };
+  const fonts = Object.keys(dependencies).filter((name) => name.startsWith('@fontsource/'));
+  for (const notice of [
+    'gsap.com/standard-license', '## react - ', '## @firebase/app - ', 'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION',
+    'Copyright 2018 Google LLC', 'Copyright (c) Tailwind Labs', 'Copyright (c) 2025 Shu Ding', 'uses Unreal® Engine',
+    ...fonts, ...(fonts.length > 0 ? ['SIL OPEN FONT LICENSE'] : []),
+  ]) expect(text).toContain(notice);
 });
 
 // The development server covers the other sizes; only a build bundles the styles.

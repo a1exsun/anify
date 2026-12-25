@@ -1,6 +1,6 @@
 # Third-party notices
 
-`LICENSE.shadcn-admin` is the notice of the template, [shadcn-admin](https://github.com/satnaing/shadcn-admin) by Sat Naing. It also covers `public/images/favicon*`, unchanged from v2.2.1. The code below was copied from other projects.
+`LICENSE.shadcn-admin` is the notice of the template, [shadcn-admin](https://github.com/satnaing/shadcn-admin) by Sat Naing. It also covers `public/images/favicon*`, unchanged from v2.2.1. The code below was copied from other projects. The build publishes both files in `/licenses.txt`.
 
 ## shadcn/ui
 
@@ -31,6 +31,12 @@ SOFTWARE.
 ## Brand icons
 
 The Apple logo in `src/assets/brand-icons/icon-apple.tsx` uses the shape of [Simple Icons](https://github.com/simple-icons/simple-icons), released under CC0-1.0. `icon-google.tsx` shows the Google logo in one colour. The logos are trademarks of Apple and Google. They only mark the matching sign-in buttons.
+
+## react-remove-scroll-bar
+
+This npm package ships no license text. It is under the MIT License, whose text is above.
+
+Copyright (c) 2025 Anton Korzunov <thekashey@gmail.com>
 
 ## Lucide
 

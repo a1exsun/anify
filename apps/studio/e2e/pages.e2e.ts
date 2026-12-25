@@ -545,3 +545,18 @@ test('the text of an empty list fits on a phone', async ({
     await expect(page.getByText(text)).toBeInViewport({ ratio: 1 })
   }
 })
+
+test('the build publishes the licenses of everything in it', async ({
+  request,
+}) => {
+  const text = await (await request.get('/licenses.txt')).text()
+  for (const notice of [
+    '## react - ',
+    '## @firebase/app - ',
+    'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION',
+    'Copyright (c) 2023 shadcn',
+    'Copyright (c) Tailwind Labs',
+  ]) {
+    expect(text).toContain(notice)
+  }
+})
