@@ -93,11 +93,12 @@ function getIntroImageSize(viewportSize: Size, imageSize?: Size): Size | undefin
 
 function OpeningGuard() {
   const navigate = useNavigate();
-  const { save, record, isLoading } = useSave();
+  const { save, record } = useSave();
   const allowed = canShowOpening(record?.uid, save);
   useEffect(() => {
-    if (!isLoading && !allowed) void navigate({ to: "/explore", replace: true });
-  }, [allowed, isLoading, navigate]);
+    // Without a save the root route decides. A second redirect from here would cancel its own, over and over.
+    if (save && !allowed) void navigate({ to: "/explore", replace: true });
+  }, [allowed, navigate, save]);
   return allowed ? <IntroPage /> : null;
 }
 

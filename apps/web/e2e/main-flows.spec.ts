@@ -413,7 +413,7 @@ test('reset world deletes Shell data before Engine state, and the new character 
   expect(creations).toEqual([expect.objectContaining({ name: 'Second life' })]);
 });
 
-for (const path of ['/', '/explore']) {
+for (const path of ['/', '/intro', '/explore', '/adventure', '/battle', '/me', '/gallery']) {
   test(`a player without a character is led from ${path} to its creation`, async ({ page }) => {
     await installGameApiMock(page, { initialized: false, introCompleted: false });
     await page.goto(path);
