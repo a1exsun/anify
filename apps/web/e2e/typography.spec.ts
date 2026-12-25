@@ -34,6 +34,7 @@ for (const width of [320, 1280]) {
       ['/settings', 'h3'],
       ['/subscription-plans', 'h1'],
       ['/token-usage', 'p'],
+      ['/top-up-tokens', 'h2'],
       ['/admin/save', 'textarea'],
       ['/admin/threads', 'h1'],
       ['/login', 'input[type="email"]'],
@@ -50,6 +51,24 @@ for (const width of [320, 1280]) {
         await expect(page.locator(ready).first()).toBeVisible();
         await expectBaseFontMinimum(page);
         await expectNoHorizontalOverflow(page);
+      });
+    }
+
+    for (const theme of ['light', 'dark'] as const) {
+      test(`the token packs are readable cards in the ${theme} theme`, async ({ page }) => {
+        await page.addInitScript((value) => localStorage.setItem('anify-settings', JSON.stringify({ version: 0, state: { display: { theme: value, language: 'en' } } })), theme);
+        await installGameApiMock(page);
+        await page.goto('/top-up-tokens');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        const cards = page.locator('section > div');
+        await expect(cards).toHaveCount(5);
+        for (const card of await cards.all()) {
+          await expect(card).toHaveCSS('border-top-width', '1px');
+          await expect(card.getByRole('heading')).toHaveCSS('color', 'rgba(238, 242, 255, 0.72)');
+          await expect(card.locator('p').first()).toHaveCSS('color', 'rgb(238, 242, 255)');
+          await expect(card.getByRole('button')).toHaveCSS('background-color', 'rgb(237, 253, 244)');
+          await expect(card.getByRole('button')).toHaveCSS('color', 'rgb(7, 16, 13)');
+        }
       });
     }
 

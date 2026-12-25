@@ -17,7 +17,7 @@
 .card {
   padding: 16px 18px !important;
   border-radius: 8px;
-  border: 1px solid var(--billing-border);
+  border: 1px solid var(--billing-border) !important;
   background: var(--billing-surface);
   box-shadow: var(--billing-shadow);
   color: var(--color-text-main);
@@ -83,7 +83,7 @@
   max-height: 320px;
   overflow: auto;
   border-radius: 8px;
-  border: 1px solid var(--billing-border);
+  border: 1px solid var(--billing-border) !important;
   background: var(--billing-surface);
   box-shadow: var(--billing-shadow);
 }
@@ -149,7 +149,7 @@
   justify-content: center;
   padding: 8px 18px !important;
   border-radius: 8px;
-  border: 1px solid transparent;
+  border: 1px solid transparent !important;
   @apply text-base;
   text-decoration: none;
   cursor: pointer;
@@ -158,8 +158,8 @@
 
 .btnPrimary {
   composes: btn;
-  background: var(--billing-button-bg);
-  border-color: var(--billing-button-bg);
+  background: var(--billing-button-bg) !important;
+  border-color: var(--billing-button-bg) !important;
   color: var(--billing-button-text) !important;
 }
 
@@ -170,12 +170,12 @@
 .btnSecondary {
   composes: btn;
   background: transparent;
-  border-color: var(--billing-border-strong);
+  border-color: var(--billing-border-strong) !important;
   color: var(--color-text-main) !important;
 }
 
 .btnSecondary:hover {
-  border-color: var(--billing-accent);
+  border-color: var(--billing-accent) !important;
   color: var(--color-text-main) !important;
 }
 
