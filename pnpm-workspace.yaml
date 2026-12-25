@@ -54,5 +54,16 @@ packageExtensions:
       rollup: 4.62.2
   wrangler@4.112.0:
     dependencies:
-      undici: 7.28.0
+      undici: 7.30.5
       yargs: 17.7.2
+
+# Patched versions of packages whose parent pins, or only allows, a vulnerable one.
+overrides:
+  # Every Firebase 12 release only allows 1.9, which has no fix. Remove when Firebase itself asks for 1.13.6 or later.
+  '@firebase/firestore>@grpc/grpc-js': 1.13.7
+  # Only the Shell tests run this Miniflare, which pins the three. Remove when @cloudflare/vitest-pool-workers brings a newer one.
+  miniflare@4.20260714.0>sharp: 0.35.6
+  miniflare@4.20260714.0>undici: 7.30.5
+  miniflare@4.20260714.0>ws: 8.23.4
+  # Workbox only allows glob 11, which has no fix. Remove when workbox-build asks for 13.0.7 or later.
+  workbox-build>glob: 14.0.9
