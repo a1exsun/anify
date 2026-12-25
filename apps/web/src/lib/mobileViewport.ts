@@ -146,11 +146,19 @@ export function installMobileViewportMetrics(): Cleanup {
   syncViewportMetrics();
 
   let iphoneSafariCleanup: Cleanup = noopCleanup;
-  const iosInstallTimer = setTimeout(() => {
-    iphoneSafariCleanup = installIPhoneSafariLock();
-  }, 100);
+  let iosInstallTimer: ReturnType<typeof setTimeout>;
+  // The lock keeps the height and the scroll position of one orientation, so a turn of the phone needs a new one.
+  const lockIPhoneSafari = () => {
+    clearTimeout(iosInstallTimer);
+    iosInstallTimer = setTimeout(() => {
+      iphoneSafariCleanup();
+      iphoneSafariCleanup = installIPhoneSafariLock();
+    }, 100);
+  };
+  lockIPhoneSafari();
   const visualViewport = window.visualViewport;
 
+  window.addEventListener("orientationchange", lockIPhoneSafari);
   window.addEventListener("resize", syncViewportMetrics);
 
   if (visualViewport) {
@@ -162,6 +170,7 @@ export function installMobileViewportMetrics(): Cleanup {
     clearTimeout(iosInstallTimer);
     iphoneSafariCleanup();
 
+    window.removeEventListener("orientationchange", lockIPhoneSafari);
     window.removeEventListener("resize", syncViewportMetrics);
 
     if (visualViewport) {

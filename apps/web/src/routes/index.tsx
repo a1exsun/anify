@@ -235,8 +235,8 @@ function Dashboard() {
         </div>
       </div>
 
-      {/* Right side menu buttons */}
-      <div className="fixed right-4 top-4 z-50 flex flex-col gap-3">
+      {/* Right side menu buttons. A row on a phone on its side, where the notch takes the touches in the middle of the edge. */}
+      <div className="fixed right-4 top-4 z-50 flex flex-col gap-3 [@media_(orientation:landscape)_and_(max-height:500px)]:flex-row">
         <span aria-hidden="true" className="pointer-events-none absolute inset-0" data-testid="home-action-menu" />
         {scopedMenuItems.map(({ key, icon: Icon, label, action, id }) => (
           <LiquidGlass

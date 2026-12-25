@@ -1,0 +1,78 @@
+import { devices, expect, test, type Locator } from '@playwright/test';
+
+import { installGameApiMock } from './fixtures/gameApiMock';
+import { createBaseSave, createBattleSave } from './fixtures/save';
+import { expectLocatorInViewport, expectNoLocatorOverlap } from './mobile-layout-assertions';
+
+const landscape = { width: 874, height: 402 };
+const portrait = { width: 402, height: 874 };
+
+test.use({ ...devices['iPhone 15'], defaultBrowserType: 'chromium', viewport: landscape });
+
+/** Measured on the simulator of an iPhone 16 Pro: iOS keeps every touch on the notch, which is on the left or on the right. */
+async function expectClearOfNotch(control: Locator, label: string) {
+  await expectLocatorInViewport(control, label);
+  const { x, y, width, height } = (await control.boundingBox())!;
+  expect(y + height <= 138 || y >= 264 || (x >= 51 && x + width <= landscape.width - 51), `${label} at ${x},${y}`).toBe(true);
+}
+
+test('the notch of a phone on its side covers no button of the home page and its chat', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+  await page.goto('/');
+  const menu = page.locator('[data-ui-surface]:has(> * .sr-only), [data-ui-surface]:has(> .sr-only)');
+  const chat = page.getByTestId('chat-input-root');
+  for (const count of [3, 4]) {
+    await expect(menu).toHaveCount(count);
+    for (const button of await menu.all()) await expectClearOfNotch(button, (await button.textContent())!);
+    // The last one opens the chat, and then closes it.
+    await menu.last().tap();
+    await expect(chat).toHaveCount(count === 3 ? 1 : 0);
+  }
+});
+
+test('the notch of a phone on its side does not cover the music button of the apartment', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'crossOriginIsolated', { value: true });
+    Object.defineProperty(navigator, 'gpu', { value: {} });
+  });
+  await page.route(`${test.info().config.metadata.sceneOrigin}/**`, (route) => route.abort());
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+  await page.goto('/explore');
+  const music = page.getByTestId('background-music-button');
+  await expectClearOfNotch(music, 'music button');
+  await expectNoLocatorOverlap(music, page.getByTestId('game-top-nav-root').locator(':scope > div'), 'music button and top dock');
+});
+
+for (const size of [landscape, { width: 844, height: 390 }, { width: 812, height: 375 }]) {
+  test(`the request for a target hides neither the enemy nor a button at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await installGameApiMock(page, { initialSave: createBattleSave() });
+    await page.goto('/battle');
+    await page.evaluate(() => document.documentElement.style.setProperty('--mobile-safe-bottom', '20px'));
+    const status = page.getByTestId('battle-enemy-status');
+    await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
+    await page.getByTestId('battle-action-attack').tap();
+    const hint = page.getByTestId('battle-target-hint').locator('span');
+    await expectNoLocatorOverlap(hint, status, 'hint and enemy');
+    await expectNoLocatorOverlap(hint, page.getByTestId('battle-top-nav-root').locator(':scope > div'), 'hint and top dock');
+    await expectNoLocatorOverlap(hint, page.getByTestId('battle-action-grid'), 'hint and actions');
+  });
+}
+
+test('the page fills the screen again after the phone was turned', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+  await page.goto('/');
+  await expect(page.locator('html.scroll-locked')).toHaveCount(1);
+  for (const size of [portrait, landscape]) {
+    await page.setViewportSize(size);
+    // iOS moves the page by the height of the status bar, up to a black bar at the top.
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      window.dispatchEvent(new Event('orientationchange'));
+    });
+    await expect.poll(() => page.evaluate(() => window.scrollY), `scroll position at ${size.width}px`).toBe(62);
+    const { top, bottom } = await page.locator('.app-viewport').evaluate((element) => element.getBoundingClientRect().toJSON());
+    expect(top).toBeLessThanOrEqual(0);
+    expect(bottom).toBeGreaterThanOrEqual(size.height);
+  }
+});

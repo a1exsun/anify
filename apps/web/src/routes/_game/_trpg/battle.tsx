@@ -1000,8 +1000,8 @@ function BattlePage() {
 
       {targetHint && (
         <div
-          // Just below the dock (58px high), and above the lists that open from it.
-          className="pointer-events-none fixed inset-x-0 top-[calc(var(--mobile-dock-top)+58px+0.25rem)] z-[231] flex justify-center px-4"
+          // Just below the dock (58px high), and above the lists that open from it. A phone on its side has the name of the enemy there.
+          className="pointer-events-none fixed inset-x-0 top-[calc(var(--mobile-dock-top)+58px+0.25rem)] [@media_(orientation:landscape)_and_(max-height:500px)]:top-[43%] z-[231] flex justify-center px-4"
           data-testid="battle-target-hint"
         >
           <span className="rounded-full bg-black/55 px-3 text-base font-medium leading-5 text-cyan-200">{targetHint}</span>
