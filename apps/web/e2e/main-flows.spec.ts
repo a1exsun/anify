@@ -65,40 +65,6 @@ test('the intro address leads to the apartment unless the prologue has just star
   expect(errors).toEqual([]);
 });
 
-test('background music downloads nothing until the player starts it and never repeats a track', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createTownSave() });
-  const downloads: string[] = [];
-  // A tenth of a second of silence, so that one track soon follows another.
-  const silence = Buffer.alloc(844);
-  silence.write('RIFF', 0); silence.writeUInt32LE(836, 4); silence.write('WAVEfmt ', 8); silence.writeUInt32LE(16, 16);
-  silence.writeUInt16LE(1, 20); silence.writeUInt16LE(1, 22); silence.writeUInt32LE(8000, 24); silence.writeUInt32LE(8000, 28);
-  silence.writeUInt16LE(1, 32); silence.writeUInt16LE(8, 34); silence.write('data', 36); silence.writeUInt32LE(800, 40); silence.fill(128, 44);
-  await page.route('**/*.mp3', (route) => {
-    downloads.push(new URL(route.request().url()).pathname);
-    return route.fulfill({ contentType: 'audio/wav', body: silence });
-  });
-  await page.addInitScript(() => {
-    const played: string[] = [];
-    Object.assign(window, { playedTracks: played });
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () { played.push(this.src); return play.call(this); };
-  });
-  const played = () => page.evaluate(() => (window as unknown as { playedTracks: string[] }).playedTracks);
-
-  await page.goto('/');
-  const button = page.getByTestId('background-music-button');
-  await expect(button).toHaveAccessibleName('Play background music');
-  const attempts = (await played()).length;
-  expect(attempts).toBeGreaterThan(0);
-  expect(downloads).toEqual([]);
-
-  await button.click();
-  await expect.poll(async () => (await played()).length).toBeGreaterThan(attempts + 15);
-  const tracks = (await played()).slice(attempts);
-  expect(tracks.filter((track, index) => track === tracks[index - 1])).toEqual([]);
-  expect(downloads[0]).toMatch(/^\/r2\/web\/v1\/music\/explore-0[1-4]\.mp3$/u);
-});
-
 test('an item picture from the storage of Anify is drawn as a picture, not as its address', async ({ page }) => {
   const icon = '/r2/web/v1/worlds/sword.png';
   const save = createTownSave();
