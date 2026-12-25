@@ -102,5 +102,35 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
         await expect(() => expectNoLocatorOverlap(page.getByTestId('battle-dialogue'), page.getByTestId('battle-enemy-status'), 'line and bars')).toPass();
       });
     }
+
+    test('the button that resets the camera stays in one place while the enemy speaks and skills are open', async ({ page }) => {
+      const line = await openLongBattle(page, { name: 'Corrupted Forest Wolf', portrait: '/assets/characters/Cas-Oravita.png', companion: true });
+      const reset = page.getByRole('button', { name: 'Reset camera position' });
+      await clickEnemy(page);
+      const place = (await reset.boundingBox())!;
+      expect(Math.min(place.width, place.height)).toBeGreaterThanOrEqual(44);
+      await page.getByTestId('battle-action-attack').click();
+      await expect(line).toBeVisible();
+      await reset.click({ trial: true });
+      await page.getByTestId('battle-action-skill').click();
+      await expect(page.getByRole('button', { name: /Basic Strike/ })).toBeVisible();
+      // The pointer that rested on it has made it larger for a moment.
+      await expect.poll(() => reset.boundingBox()).toEqual(place);
+      await reset.click();
+      await expect(focused(page)).toHaveCount(0);
+    });
+
+    test('a long answer of an ally leaves the button that resets the camera within reach', async ({ page }) => {
+      await openBattle(page, '/assets/characters/Cas-Oravita.png');
+      await page.route('**/api/codex/v1/messages**', (route) => route.fulfill({ json: { nextCursor: null, messages: [
+        { id: 'long', runId: 'long', threadId: 'character:anify-lynn', role: 'assistant', content: 'Mind its left paw. '.repeat(40), createdAt: new Date(0).toISOString() },
+      ] } }));
+      await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
+      await page.mouse.click(viewport.width / 2 - viewport.height * 0.123, viewport.height * 0.44);
+      await expect(page.getByTestId('battle-dialogue').getByText('Mind its left paw.')).toBeVisible();
+      const reset = page.getByRole('button', { name: 'Reset camera position' });
+      await reset.click();
+      await expect(reset).toHaveCount(0);
+    });
   });
 }

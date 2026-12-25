@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTexture } from '@react-three/drei';
 import { AnimatePresence, motion } from 'motion/react';
 import { Loader2 } from 'lucide-react';
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { BattleDock, type BattleDockSection } from '@/components/BattleDock';
 import { Canvas } from '@react-three/fiber';
@@ -304,7 +304,6 @@ function BattlePage() {
   const previousDialogueRosterKeyRef = useRef<string | null>(null);
   const prevSessionSnapshotRef = useRef<string | null>(null);
   const hasSelectedPortrait = focusedPortraitId !== null;
-  const [closeButtonReadyMessageId, setCloseButtonReadyMessageId] = useState<string | null>(null);
   const [damageVignetteActive, setDamageVignetteActive] = useState(false);
   const [damageVignetteMode, setDamageVignetteMode] = useState<DamageVignetteMode>('both');
   const [combatantHitEffects, setCombatantHitEffects] = useState<Record<string, CombatantHitEffectState>>({});
@@ -412,17 +411,6 @@ function BattlePage() {
     }
     return Object.values(battleDialogueEntries)[0] ?? null;
   }, [battleDialogueEntries, enemy, focusedAllyPortraitId]);
-
-  const activeDialogueMessageId = activeDialogue?.currentMessage?.id ?? null;
-  const activeDialogueMessageIdRef = useRef<string | null>(activeDialogueMessageId);
-
-  useEffect(() => {
-    activeDialogueMessageIdRef.current = activeDialogueMessageId;
-  }, [activeDialogueMessageId]);
-
-  useLayoutEffect(() => {
-    setCloseButtonReadyMessageId(null);
-  }, [activeDialogueMessageId, focusedPortraitId, hasSelectedPortrait]);
 
   useEffect(() => {
     if (activeDockSection === 'timeline' && turnOrderScrollRef.current) {
@@ -761,7 +749,6 @@ function BattlePage() {
   }, []);
 
   const focusPortrait = useCallback((portrait: BattlePortrait, target: BattlePortraitTarget) => {
-    setCloseButtonReadyMessageId(null);
     setFocusedPortraitId(portrait.id);
     if (target.isEnemy) {
       setFocusedAllyPortraitId(null);
@@ -797,7 +784,6 @@ function BattlePage() {
     pendingEnemyFocusRef.current = null;
     const requestId = `battle-reset-${Date.now()}`;
     focusRequestIdRef.current = requestId;
-    setCloseButtonReadyMessageId(null);
     document.dispatchEvent(new CustomEvent('battle:cameraReset', {
       detail: {
         durationMs: BATTLE_CAMERA_RESET_MS,
@@ -813,13 +799,7 @@ function BattlePage() {
         startEnemyPortraitFocus(pendingEnemyFocusRef.current);
         return;
       }
-      if (event.detail.mode === 'focus') {
-        const messageId = activeDialogueMessageIdRef.current;
-        if (messageId) {
-          setCloseButtonReadyMessageId(messageId);
-        }
-        return;
-      }
+      if (event.detail.mode === 'focus') return;
       setFocusedAllyPortraitId(null);
       setFocusedPortraitId(null);
     };
@@ -1177,19 +1157,7 @@ function BattlePage() {
             </LiquidGlass>
           )}
 
-          <div className="flex min-h-0 flex-col" data-testid="battle-dialogue">
-            {hasSelectedPortrait && (activeDialogueMessageId === null || closeButtonReadyMessageId === activeDialogueMessageId) && (
-              <div className="pointer-events-auto mb-2 flex shrink-0 justify-center">
-                <button
-                  aria-label={t('battle.resetCameraAria')}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/40 bg-black/55 text-xl font-semibold text-white shadow-[0_6px_16px_rgba(0,0,0,0.45)] transition hover:scale-105 hover:border-white/60 hover:bg-black/70"
-                  onClick={resetPortraitFocus}
-                  type="button"
-                >
-                  ×
-                </button>
-              </div>
-            )}
+          <div className={`relative flex flex-col ${hasSelectedPortrait ? 'min-h-26' : 'min-h-0'}`} data-testid="battle-dialogue">
             <AnimatePresence mode="wait">
               {activeDialogue?.currentMessage && (
                 <motion.div
@@ -1198,16 +1166,11 @@ function BattlePage() {
                   className="pointer-events-none flex min-h-0 gap-2"
                   exit={{ opacity: 0, y: -8 }}
                   initial={{ opacity: 0, y: 8 }}
-                  onAnimationComplete={() => {
-                    if (hasSelectedPortrait && activeDialogueMessageId) {
-                      setCloseButtonReadyMessageId(activeDialogueMessageId);
-                    }
-                  }}
                   transition={{ duration: 0.24, ease: 'easeOut' }}
                 >
                   {activeDialogue.currentMessage.speaker === 'player' ? (
                     <>
-                      <div className="pointer-events-auto min-w-0 flex-1 overflow-y-auto">
+                      <div className="pointer-events-auto ml-16 min-w-0 flex-1 overflow-y-auto">
                         <BattleDialogueBubble message={activeDialogue.currentMessage} />
                       </div>
                       <div className="w-16 shrink-0 self-end">
@@ -1249,6 +1212,17 @@ function BattlePage() {
                 </motion.div>
               )}
             </AnimatePresence>
+            {hasSelectedPortrait && (
+              // Below the portrait of the speaker, where no message can move it.
+              <button
+                aria-label={t('battle.resetCameraAria')}
+                className="absolute bottom-0 left-1.5 flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-black/55 text-xl font-semibold text-white shadow-[0_6px_16px_rgba(0,0,0,0.45)] transition hover:scale-105 hover:border-white/60 hover:bg-black/70"
+                onClick={resetPortraitFocus}
+                type="button"
+              >
+                ×
+              </button>
+            )}
           </div>
 
           {save?.companion && <AdventureCompanionBadge companion={save.companion} />}
