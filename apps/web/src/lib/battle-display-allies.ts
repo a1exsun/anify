@@ -10,12 +10,12 @@ export interface BattleDisplayAlly {
 
 const PLUGIN_PORTRAITS: Record<string, { front: string; back: string }> = {
   "anify-lynn": {
-    front: "/assets/characters/Lynn-Tale.png",
-    back: "/assets/characters/Lynn-Tale_back.png",
+    front: "/assets/characters/Lynn-Tale.webp",
+    back: "/assets/characters/Lynn-Tale_back.webp",
   },
   "anify-lyra": {
-    front: "/assets/characters/Lyra-Oravia.png",
-    back: "/assets/characters/Lyra-Oravia_back.png",
+    front: "/assets/characters/Lyra-Oravia.webp",
+    back: "/assets/characters/Lyra-Oravia_back.webp",
   },
 };
 
