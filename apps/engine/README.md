@@ -122,6 +122,9 @@ before Engine submits work. Submission retries reuse a stable UUID, completed
 history survives instance restarts, and a 30-minute deadline requests cancellation
 of only that task. Workflow errors and supplier responses are not echoed to users.
 
+A request with the header `x-anify-debug: 1`, which Codex Shell sends for debug runs, returns the
+prepared Campaign 0 files in any adventure and never contacts the endpoints. Campaign 0 keeps its own order.
+
 Generated files go to the private `oiy-ai-anify-media-preview` R2 bucket through
 `ANIFY_MEDIA_ASSETS`, never the public world-assets bucket. Results contain
 15-minute signed asset URLs. Read task status to refresh a link; the public `/r2/`

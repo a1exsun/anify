@@ -21,6 +21,13 @@ function campaignZeroAsset(kind: 'image' | 'video', illustrated: boolean, advent
   return CAMPAIGN_ZERO_MEMORIES[kind];
 }
 
+/** A debug run shows the same prepared media in an ordinary adventure, so no render is paid for. */
+function debugAsset(kind: 'image' | 'video', illustrated: boolean, adventure: AdventureSession): string {
+  return illustrated
+    ? CAMPAIGN_ZERO_ILLUSTRATIONS[adventure.turnCount % CAMPAIGN_ZERO_ILLUSTRATIONS.length]
+    : CAMPAIGN_ZERO_MEMORIES[kind];
+}
+
 const inputProperties = {
   adventure_session_id: { type: 'string', minLength: 1, maxLength: 200 },
   summary: { type: 'string', minLength: 1, maxLength: 4000, description: promptRef('engine.media.001') },
@@ -70,6 +77,7 @@ export async function generateAdventureMedia(
   origin: string,
   trustedOperationId: string | null = null,
   bindings: string[] = [],
+  debug = false,
 ): Promise<Record<string, unknown>> {
   if (Object.keys(args).some((key) => !Object.hasOwn(inputProperties, key) && !(kind === 'image' && key === 'operation_id'))) {
     throw new Error('Unsupported adventure media input field.');
@@ -101,7 +109,8 @@ export async function generateAdventureMedia(
   }
   if (!env.ANIFY_MEDIA_SIGNING_KEY || env.ANIFY_MEDIA_SIGNING_KEY.length < 32 || !env.ADVENTURE_MEDIA) throw new Error('Adventure media service is not configured.');
   const adventure = save.game.adventure;
-  const fixedAsset = adventure.campaignZero ? campaignZeroAsset(kind, illustration !== undefined, adventure) : undefined;
+  const pickAsset = adventure.campaignZero ? campaignZeroAsset : debug ? debugAsset : undefined;
+  const fixedAsset = pickAsset?.(kind, illustration !== undefined, adventure);
   const job = await env.ADVENTURE_MEDIA.getByName(uid).enqueue(kind, {
     ...values,
     prompt: withPartyIdentity(values.prompt, save),

@@ -12,10 +12,11 @@ export function engineClient(url: URL, tokens: Record<Account, string>) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   /** One MCP tool call as the Shell or a native client makes it; returns structured content or throws the tool error. */
-  const tool = async (account: Account, name: string, args: Record<string, unknown> = {}, run: { operation?: string; thread?: string } = {}) => {
+  const tool = async (account: Account, name: string, args: Record<string, unknown> = {}, run: { operation?: string; thread?: string; debug?: boolean } = {}) => {
     const response = await request(account, 'POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, {
       ...(run.operation ? { 'x-anify-operation-id': run.operation } : {}),
       ...(run.thread ? { 'x-anify-gm-thread-id': run.thread } : {}),
+      ...(run.debug ? { 'x-anify-debug': '1' } : {}),
     });
     const payload = await response.json() as any;
     if (payload.error || payload.result?.isError) throw new Error(payload.error?.message ?? payload.result.content[0].text);

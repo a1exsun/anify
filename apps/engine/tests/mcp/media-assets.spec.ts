@@ -174,4 +174,26 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
     await engine.loseAssets('ANIFY_MEDIA_ASSETS', [key]);
     refused(await read(video.url), 'missing file');
   });
+
+  test('a debug request shows prepared media in an ordinary adventure without a render', async () => {
+    const run = { thread: 'gm:reality-B', debug: true };
+    const { adventure, resumeCheckpoint } = (await engine.save('B')).game;
+    const media = { adventure_session_id: adventure.sessionId, summary: 'A debug scene.', prompt: 'A debug prompt.' };
+    const renders = engine.renders.length;
+    const { operation_id } = await engine.tool('B', 'roll_check', { adventure_session_id: adventure.sessionId, revision: resumeCheckpoint.revision,
+      action: 'Look around', ability: 'WIS', dc: 10, stakes: 'None.' }, run);
+    const illustration = await engine.tool('B', 'anify_generate_adventure_image', { ...media, operation_id }, run);
+    assert.equal(illustration.status, 'completed');
+    assert.match(new URL(illustration.url).pathname, /^\/r2\/intro\/immersive-[123]\.png$/u);
+    for (const kind of ['image', 'video']) {
+      const { task_id } = await engine.tool('B', `anify_generate_adventure_${kind}`, media, run);
+      let task: Record<string, any>;
+      do {
+        await new Promise((done) => setTimeout(done, 200));
+        task = await engine.tool('B', 'anify_adventure_media_status', { task_id });
+      } while (task.status === 'running');
+      assert.equal(new URL(task.url).pathname, `/r2/intro/gen-1.${kind === 'image' ? 'png' : 'mp4'}`);
+    }
+    assert.equal(engine.renders.length, renders);
+  });
 });

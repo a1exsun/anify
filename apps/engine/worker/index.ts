@@ -370,6 +370,7 @@ async function handleMcp(request: Request, env: Env): Promise<Response> {
       request.headers.get('x-anify-operation-id')?.trim() || null,
       new URL(request.url).origin,
       request.headers.get('x-anify-gm-thread-id'),
+      request.headers.get('x-anify-debug') === '1',
       prompts,
     );
     return result ? json(result, 200, corsHeaders(env, request.headers.get('origin'))) : empty(202, corsHeaders(env, request.headers.get('origin')));
@@ -429,6 +430,7 @@ async function handleJsonRpc(
   trustedOperationId: string | null,
   origin: string,
   gmThreadHeader: string | null,
+  debug: boolean,
   prompts?: PromptBundle,
 ): Promise<Record<string, unknown> | null> {
   const requestId = message.id ?? null;
@@ -478,7 +480,7 @@ async function handleJsonRpc(
     } else if (name === 'anify_get_context') {
       result = await getContext(args, env);
     } else if (name === 'anify_generate_adventure_image' || name === 'anify_generate_adventure_video') {
-      result = await generateAdventureMedia(name.endsWith('_image') ? 'image' : 'video', args, user.uid, env, origin, logicalTrustedOperationId, bindings);
+      result = await generateAdventureMedia(name.endsWith('_image') ? 'image' : 'video', args, user.uid, env, origin, logicalTrustedOperationId, bindings, debug);
     } else if (name === 'anify_adventure_media_status') {
       result = await adventureMediaStatus(args, user.uid, env, origin);
     } else if (name === 'roll_check') {
