@@ -1,0 +1,63 @@
+name: Deploy UE
+
+# The web package is built and uploaded to R2 on a developer's machine, because the engine does not fit on a GitHub runner.
+# To roll back, restore an earlier apps/ue/host/release.json and publish again.
+on:
+  push:
+    branches: [preview]
+    paths:
+      - apps/ue/host/**
+  workflow_dispatch:
+
+concurrency:
+  group: anify-ue-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    if: github.ref == 'refs/heads/preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: preview
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/ue
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-ue
+
+      - name: Type check
+        run: node --run check
+
+      - name: Run tests
+        run: node --run test
+
+      - name: Compare the package in R2 with release.json
+        env: &cloudflare
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node host/release.ts verify
+
+      # Unlike `wrangler deploy`, this leaves the custom domain alone. The Worker keeps its secret SESSION_KEY.
+      - name: Deploy preview worker
+        env: *cloudflare
+        run: |
+          set -euo pipefail
+          release_tag="${GITHUB_SHA}-${GITHUB_RUN_ATTEMPT}"
+          node_modules/.bin/wrangler versions upload --config host/wrangler.jsonc --env preview --tag "$release_tag"
+          node_modules/.bin/wrangler versions deploy --config host/wrangler.jsonc --env preview --version-tag "$release_tag" --yes
+
+      - name: Check that the scene asks for a session
+        run: test "$(curl -sS -o /dev/null -w '%{http_code}' https://ue-preview.anify.ai/)" = 401
