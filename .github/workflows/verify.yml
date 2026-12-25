@@ -35,6 +35,13 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: placeholder
           VITE_FIREBASE_PROJECT_ID: placeholder
           VITE_FIREBASE_STORAGE_BUCKET: placeholder
+      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+        working-directory: apps/web
+      # Uses the build of the step above as the one without a scene.
+      - run: node --run test:e2e:build
+        working-directory: apps/web
+        env:
+          ANIFY_E2E_PLAIN_BUILD: dist
 
   # The browser tests of apps/web, against its development server and the Engine of this repository.
   web-e2e:
@@ -51,6 +58,8 @@ jobs:
           - --project=chromium --grep-invert @waiting --shard=5/5
           # Six tests that sit through real waiting times would make one shard twice as long as the others.
           - --project=chromium --grep @waiting
+          # The page around the UE scene and the mini-game frame.
+          - --project=scene
           # The layout on an iPhone, a small phone and an Android phone.
           - --project=iphone --project=compact --project=pixel
     defaults:

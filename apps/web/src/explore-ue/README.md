@@ -35,11 +35,11 @@ A browser without isolation or WebGPU, or a UE page that reports `unsupported`, 
 
 ```sh
 node --experimental-strip-types --test tests/explore-ue.test.ts
-node_modules/.bin/playwright test --config playwright.explore-ue.config.ts
-node_modules/.bin/playwright test --config playwright.explore-ue-build.config.ts
+node --run test:e2e -- --project=scene explore-ue
+node --run test:e2e:build
 ```
 
-Both browser suites use synthetic pages and identities on loopback. `tests/explore-ue/measure.ts` runs a real UE package and records first frame, exits and process memory. Set `ANIFY_CHROMIUM_PATH` to use a browser other than the one Playwright expects.
+Both browser suites use synthetic pages and identities on loopback. `tests/explore-ue/measure.ts` runs a real UE package and records first frame, exits and process memory.
 
 ## Painting and progress
 

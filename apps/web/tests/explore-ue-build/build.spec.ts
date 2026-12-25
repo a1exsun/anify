@@ -51,7 +51,7 @@ for (const [device, options] of Object.entries({ desktop: {}, iPhone: { userAgen
   test.describe(device, () => {
     test.use(options);
     test('signs in on a separate page and verifies the session again in the isolated one', async ({ page }, testInfo) => {
-      const identity = await installIdentity(page, testInfo.config.metadata.gameOrigin as string);
+      const identity = await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
       await useBuild(page, 'new');
       await page.goto('/explore');
       await expect(page).toHaveURL(/\/login$/);
@@ -74,7 +74,7 @@ for (const [device, options] of Object.entries({ desktop: {}, iPhone: { userAgen
 }
 
 test('an installed service worker moves to the isolated page and leaves the login page alone', async ({ page }, testInfo) => {
-  await installIdentity(page, testInfo.config.metadata.gameOrigin as string);
+  await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
   await useBuild(page, 'old');
   await page.goto('/login');
   await signIn(page);
@@ -100,26 +100,26 @@ test('an installed service worker moves to the isolated page and leaves the logi
   expect(await registrations()).toEqual(['/']);
 });
 
-for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 }, { width: 393, height: 852 }]) {
-  test(`the built styles give a game its whole area at ${viewport.width}x${viewport.height}`, async ({ page }, testInfo) => {
-    await page.setViewportSize(viewport);
-    await installIdentity(page, testInfo.config.metadata.gameOrigin as string);
-    await useBuild(page, 'new');
-    await page.goto('/login');
-    await signIn(page);
-    await page.goto('/explore');
-    await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
-    await page.getByTestId(`explore-point-${GAME}`).click();
-    await page.getByRole('alertdialog').getByRole('button').first().click();
-    const game = page.frameLocator('[data-testid="game-host"] iframe');
-    await expect(page.getByTestId('game-host').getByRole('status')).toHaveCount(0);
-    for (const name of ['1', '出牌', '14', '出牌']) {
-      const box = (await game.getByRole('button', { name, exact: true }).boundingBox())!;
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    }
-    await expect(game.locator('#played')).toHaveText('1 14');
-    const frame = (await page.locator('[data-testid="game-host"] iframe').boundingBox())!;
-    expect([frame.x, frame.width, Math.round(frame.y + frame.height)]).toEqual([0, viewport.width, viewport.height]);
-    await page.screenshot({ path: testInfo.outputPath('game.png') });
-  });
-}
+// The development server covers the other sizes; only a build bundles the styles.
+test('the built styles give a game its whole area', async ({ page }, testInfo) => {
+  const viewport = { width: 393, height: 852 };
+  await page.setViewportSize(viewport);
+  await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
+  await useBuild(page, 'new');
+  await page.goto('/login');
+  await signIn(page);
+  await page.goto('/explore');
+  await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
+  await page.getByTestId(`explore-point-${GAME}`).click();
+  await page.getByRole('alertdialog').getByRole('button').first().click();
+  const game = page.frameLocator('[data-testid="game-host"] iframe');
+  await expect(page.getByTestId('game-host').getByRole('status')).toHaveCount(0);
+  for (const name of ['1', '出牌', '14', '出牌']) {
+    const box = (await game.getByRole('button', { name, exact: true }).boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
+  await expect(game.locator('#played')).toHaveText('1 14');
+  const frame = (await page.locator('[data-testid="game-host"] iframe').boundingBox())!;
+  expect([frame.x, frame.width, Math.round(frame.y + frame.height)]).toEqual([0, viewport.width, viewport.height]);
+  await page.screenshot({ path: testInfo.outputPath('game.png') });
+});

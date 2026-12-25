@@ -57,10 +57,10 @@ The game sends `anify.game.ready` with one `MessagePort` to its parent once. All
 
 ```sh
 node --experimental-strip-types --test tests/game-host.test.ts
-node_modules/.bin/playwright test --config playwright.game-host.config.ts --project=chromium
+node --run test:e2e -- --project=scene game-host
 ```
 
-The browser suite runs the Web app on `localhost` and a synthetic Engine plus game origin on loopback. Set `ANIFY_CHROMIUM_PATH` or `ANIFY_WEBKIT_PATH` to use a browser other than the one Playwright expects.
+The browser suite runs the Web app and a synthetic Engine on `127.0.0.1` and the game on `localhost`, so the game is another site for the browser.
 
 On macOS, prefix the browser command with `sandbox-exec -f tests/game-host/loopback.sb` to confine the browser and servers to loopback. A content policy and the frame sandbox do not stop WebRTC, so this is required before running an uploaded package, and only packages from trusted publishers may be run.
 

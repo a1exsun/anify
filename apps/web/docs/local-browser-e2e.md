@@ -19,6 +19,14 @@ node --run test:e2e -- e2e/main-flows.spec.ts --headed
 node --run test:e2e -- --list
 ```
 
+`playwright.config.ts` starts every server a test needs. `ANIFY_E2E_PORT` moves the app to another port; the synthetic pages and services follow 1000, 2000, 3000 and 4000 above it, so parallel runs can use neighbouring ports.
+
+The project `scene` covers the page around the UE scene (`tests/explore-ue`) and the mini-game frame (`tests/game-host`) against synthetic pages. `tests/explore-ue-build` needs production builds, for the installed app, cross-origin isolation and account changes, and has its own command, which makes them:
+
+```bash
+node --run test:e2e:build
+```
+
 Before pushing, also run `node --run ci:guard`: unit tests, type checks, build and boundary check.
 
 ## Engine and codex-shell integration

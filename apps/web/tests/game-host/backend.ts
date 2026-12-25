@@ -1,4 +1,4 @@
-// Synthetic player Engine (localhost) and isolated game origin (127.0.0.1) on one loopback port. No real data or identity.
+// Synthetic player Engine (127.0.0.1) and isolated game origin (localhost) on one loopback port. No real data or identity.
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage } from 'node:http';
 
@@ -6,8 +6,8 @@ import { createGameGateway } from './gateway.ts';
 
 const port = Number(process.env.ANIFY_GAME_BACKEND_PORT);
 const webOrigin = process.env.ANIFY_GAME_WEB_ORIGIN;
-const engineHost = `localhost:${port}`;
-const gameOrigin = `http://127.0.0.1:${port}`;
+const engineHost = `127.0.0.1:${port}`;
+const gameOrigin = `http://localhost:${port}`;
 const DIGEST = 'c'.repeat(64);
 
 const defaults = { behavior: 'normal', launchDelayMs: 0, launchStatus: 200, lifetimeSeconds: 3600, ticket: 'player', token: 'synthetic-b', upload: 'a'.repeat(32) as string | null };

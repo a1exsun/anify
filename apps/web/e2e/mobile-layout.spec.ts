@@ -39,18 +39,16 @@ async function expectMobileOverlaySafePadding(locator: Locator): Promise<void> {
   expect(padding.bottom).toBeGreaterThanOrEqual(padding.expectedBottom);
 }
 
-/** This server has no scene address, so name one that connects and then never draws: the page stays in its loading state. */
+/** The scene connects and then never draws: the page stays in its loading state. */
 async function openExplore(page: Page, webGpu: boolean): Promise<void> {
   await page.addInitScript((gpu) => {
     Object.defineProperty(window, 'crossOriginIsolated', { value: true });
     Object.defineProperty(navigator, 'gpu', { value: gpu });
   }, webGpu ? {} : undefined);
-  await page.route('**/src/explore-ue/scenes.ts*', (route) => route.fulfill({
-    contentType: 'text/javascript',
-    body: "export const apartmentUrl = 'http://localhost:5999/'; export const isolationConfigured = false;",
-  }));
-  await page.route('http://localhost:5999/', (route) => route.fulfill({
+  await page.route(`${test.info().config.metadata.sceneOrigin}/**`, (route) => route.fulfill({
     contentType: 'text/html',
+    // The page is isolated and refuses a frame that is not.
+    headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'cross-origin' },
     body: "<script>const { port1, port2 } = new MessageChannel(); port1.start(); parent.postMessage({ type: 'anify.scene.ready', v: 1 }, '*', [port2]);</script>",
   }));
   await page.goto('/explore');
@@ -162,6 +160,7 @@ test.describe('mobile layout launch checks', () => {
     await openExplore(page, false);
     const notice = page.getByTestId('explore-ue-failed');
     await expect(notice).toHaveAttribute('data-code', 'unsupported');
+    await expect(page.locator('iframe')).toHaveCount(0);
     const home = notice.getByRole('button', { name: 'Return home' });
     await expectLocatorInViewport(home, 'way home');
     await expectNoLocatorOverlap(notice.locator('> div'), page.getByTestId('background-music-button'), 'notice and music button');

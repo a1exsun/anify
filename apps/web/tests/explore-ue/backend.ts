@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 
 const webOrigin = process.env.ANIFY_UE_WEB_ORIGIN!;
 const scenePort = Number(process.env.ANIFY_UE_SCENE_PORT);
-const gamePort = scenePort + 1;
+const gamePort = Number(process.env.ANIFY_UE_SCENE_GAME_PORT);
 const TICKET = /^\/player\/[^/]+\/[0-9a-f]{64}\/(index\.html|bundle\.js)$/;
 
 const defaults = { behavior: 'normal' };

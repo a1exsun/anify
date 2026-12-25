@@ -21,6 +21,7 @@
     "lint:boundary": "node ./scripts/check-render-boundary.ts",
     "ci:guard": "node --run test && node --run typecheck:app && node --run typecheck:test && node --run typecheck:e2e && node --run build && node --run lint:boundary",
     "test:e2e": "playwright test",
+    "test:e2e:build": "ANIFY_E2E_BUILD=1 playwright test",
     "e2e:cloud": "node ./scripts/e2e-cloud-smoke.ts",
     "preview": "vite preview",
     "typecheck:e2e": "tsc -p e2e/tsconfig.json --noEmit"

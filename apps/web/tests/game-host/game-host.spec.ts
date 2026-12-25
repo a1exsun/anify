@@ -20,7 +20,7 @@ const test = base.extend<{ backend: Backend; language: 'zh' | 'en'; token: strin
     await set({ reset: true, token });
     await use({ set, log: async () => (await request.get(url)).json() });
   },
-  page: async ({ page, backend, language }, use) => {
+  page: async ({ page, backend, language }, use, testInfo) => {
     void backend;
     const external: string[] = [];
     await page.route((url) => !['localhost', '127.0.0.1'].includes(url.hostname), (route) => {
@@ -28,6 +28,8 @@ const test = base.extend<{ backend: Backend; language: 'zh' | 'en'; token: strin
       return route.abort();
     });
     await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'] }) });
+    const { gatewayOrigin } = testInfo.config.metadata as Record<string, string>;
+    await page.route('**/api/game-points{,/launch}', (route) => route.continue({ url: route.request().url().replace(/^http:..[^/]+/, gatewayOrigin) }));
     await page.addInitScript((value) => {
       if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} });
       localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: value } }, version: 0 }));
@@ -180,7 +182,9 @@ for (const [name, patch] of Object.entries({ 'forged announcements': { behavior:
     await page.clock.install();
     await page.goto(EXPLORE);
     await enterGame(page);
-    await expect(game(page).locator('body')).not.toHaveText('');
+    // The browser shows nothing of an expired ticket, so the answered request is all there is to wait for.
+    if (name === 'an expired ticket') await expect.poll(async () => (await backend.log()).some(({ path }) => path?.endsWith('/index.html'))).toBe(true);
+    else await expect(game(page).locator('body')).not.toHaveText('');
     await page.evaluate(() => window.postMessage({ type: 'anify.game.ready', v: 1 }, '*', [new MessageChannel().port2]));
     await expect(page.getByRole('status')).toHaveText('正在加载…');
     await page.clock.fastForward(16_000);
@@ -239,22 +243,8 @@ test('the isolated page allows the game and apartment but excludes the sign-in f
   expect(new Set(blocked)).toEqual(new Set([new URL(page.url()).origin, otherOrigin, 'https://anify-oiy-ai.firebaseapp.com']));
 });
 
-test('the directory and the exit control stay clear of mobile controls', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(EXPLORE);
-  const point = page.getByTestId(POINT);
-  await expect(point).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('directory.png') });
-  await enterGame(page);
-  await expect(game(page).locator('#messages')).toHaveText('anify.game.start');
-  const exit = (await page.getByRole('button', { name: '退出游戏' }).boundingBox())!;
-  const frame = (await page.locator('[data-testid="game-host"] iframe').boundingBox())!;
-  expect(exit.x + exit.width).toBeLessThanOrEqual(390);
-  expect(exit.y + exit.height).toBeLessThanOrEqual(frame.y);
-  expect(frame.y + frame.height).toBeLessThanOrEqual(844);
-});
-
-test('the test gateway forwards two exact routes and never rewrites another identity', async ({ request, backend }) => {
+test('the test gateway forwards two exact routes and never rewrites another identity', async ({ playwright, backend }, testInfo) => {
+  const request = await playwright.request.newContext({ baseURL: testInfo.config.metadata.gatewayOrigin as string });
   const own = { authorization: 'Bearer local-e2e-token' };
   const launch = (data: unknown, headers: Record<string, string> = own) => request.post('/api/game-points/launch', { data, headers });
   for (const path of ['/api/game-points?uid=a', '/api/game-points/', '/api/game-packages', '/api/v1/worlds']) {

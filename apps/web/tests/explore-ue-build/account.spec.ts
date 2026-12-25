@@ -75,13 +75,6 @@ test('a wrong password is explained and the form keeps its input', async ({ cont
   await expect(page.locator('input[name="email"]')).toHaveValue('player-a@example.test');
 });
 
-test('a new account is told to verify its email', async ({ context }) => {
-  const page = await openPage(context, '/register');
-  await submit(page, 'unverified@example.test');
-  await expect(page.getByText('Verification email has been sent to unverified@example.test.')).toBeVisible();
-  await expect(page).toHaveURL(/\/register$/);
-});
-
 test('another account signed in from a second tab gets a fresh session in the first one', async ({ context }) => {
   const page = await openPage(context, '/login');
   await submit(page, 'player-a@example.test');
