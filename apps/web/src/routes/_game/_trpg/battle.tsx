@@ -932,7 +932,7 @@ function BattlePage() {
       className="pointer-events-auto fixed inset-0 z-[220] flex items-center justify-center px-4"
       data-testid={session.phase === 'victory' ? 'battle-victory' : undefined}
     >
-      <LiquidGlass cornerRadius={28} padding="24px" className="w-full max-w-md">
+      <LiquidGlass cornerRadius={28} padding="24px" className="w-full max-w-md" fullWidth fullWidthContentLayout="stretch">
         <div className="space-y-4 text-center">
           <div className="text-4xl">{session.phase === 'victory' ? '🏆' : '☠️'}</div>
           <div className="space-y-2">

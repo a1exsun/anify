@@ -258,6 +258,18 @@ test.describe('mobile layout launch checks', () => {
     });
   }
 
+  test('a victory with a short outcome has its content in the middle of the panel', async ({ page }) => {
+    await installGameApiMock(page, { initialSave: createBattleSave() });
+    await page.goto('/battle');
+    await page.getByTestId('battle-action-attack').click({ timeout: 30_000 });
+    await clickEnemy(page);
+    const victory = page.getByTestId('battle-victory');
+    await expect(victory).toBeVisible();
+    const button = (await victory.getByTestId('battle-return-adventure').boundingBox())!;
+    const { width } = page.viewportSize()!;
+    expect(Math.abs(button.x + button.width / 2 - width / 2)).toBeLessThan(2);
+  });
+
   test('an attack without a target asks for one in full view, and choosing the enemy attacks', async ({ page }) => {
     await installGameApiMock(page, { initialSave: createBattleSave() });
     const attacks: string[] = [];
