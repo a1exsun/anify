@@ -420,3 +420,32 @@ test('an unknown address below settings shows the way back', async ({
   await page.getByRole('button', { name: 'Back to Home' }).click()
   await expect(page).toHaveURL(/\/worlds$/)
 })
+
+test('deleting the selected entries is confirmed first', async ({
+  page,
+  backend: _,
+}) => {
+  const question = page.getByRole('alertdialog')
+  await open(page, '/worlds')
+  for (const [section, add, back, row] of [
+    ['metadata:items', 'Add Item', 'Back to items', 'new-item'],
+    ['metadata:quests', 'Add Quest', 'Back to quests', 'quest new-quest'],
+    ['campaigns', 'Add Campaign', 'Back to campaigns', 'campaign new-campaign'],
+  ]) {
+    await page.goto(`/content?dimension=${section}`)
+    await page.getByRole('button', { name: add }).click()
+    await page.getByRole('button', { name: back }).click()
+    const select = page.getByRole('checkbox', { name: `Select ${row}` })
+    await select.click()
+    const remove = page.getByRole('button', { name: 'Delete 1' })
+    await remove.click()
+    await expect(question).toContainText('Delete 1 entry?')
+    await question.getByRole('button', { name: 'Cancel' }).click()
+    await expect(select).toBeVisible()
+    await remove.click()
+    await question.getByRole('button', { name: 'Delete' }).click()
+    await expect(select).toHaveCount(0)
+    // Nothing was saved, so the browser asks before the next section opens.
+    page.once('dialog', (dialog) => void dialog.accept())
+  }
+})

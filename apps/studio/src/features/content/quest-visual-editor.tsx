@@ -38,6 +38,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { EditorTablePagination } from './editor-table-pagination'
+import { DeleteSelectedButton } from './entity-collection-layout'
 import {
   addCompletionConditionPair,
   addObjectivePair,
@@ -264,14 +265,13 @@ export function QuestVisualEditor({
   }
 
   const removeSelected = () => {
-    if (selectedRows.length > 0) {
-      const next = selectedRows.reduce(
+    onChange(
+      selectedRows.reduce(
         (current, id) => deleteQuestPair(current, id),
         collection
       )
-      onChange(next)
-      setSelectedRows([])
-    }
+    )
+    setSelectedRows([])
   }
 
   const toggleSort = (key: 'name' | 'category' | 'level') => {
@@ -387,17 +387,10 @@ export function QuestVisualEditor({
           </select>
         </div>
         <div className='flex items-center gap-2'>
-          {selectedRows.length > 0 && (
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              className='text-destructive hover:text-destructive'
-              onClick={removeSelected}
-            >
-              <Trash2 className='size-4' /> Delete {selectedRows.length}
-            </Button>
-          )}
+          <DeleteSelectedButton
+            count={selectedRows.length}
+            onDelete={removeSelected}
+          />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type='button' variant='outline' size='sm'>

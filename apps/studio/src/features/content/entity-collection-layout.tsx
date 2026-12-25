@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -116,10 +117,8 @@ export function EntityCollectionList({
   }
 
   const removeSelected = () => {
-    if (selectedRows.length > 0) {
-      onDeleteMany(selectedRows)
-      setSelectedRows([])
-    }
+    onDeleteMany(selectedRows)
+    setSelectedRows([])
   }
 
   return (
@@ -154,17 +153,10 @@ export function EntityCollectionList({
           </div>
         </div>
         <div className='flex items-center gap-2'>
-          {selectedRows.length > 0 && (
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              className='text-destructive hover:text-destructive'
-              onClick={removeSelected}
-            >
-              <Trash2 className='size-4' /> Delete {selectedRows.length}
-            </Button>
-          )}
+          <DeleteSelectedButton
+            count={selectedRows.length}
+            onDelete={removeSelected}
+          />
           {columns.some((column) => column.hideable) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -382,5 +374,39 @@ export function EntityEditorHeader({
         {actions}
       </div>
     </div>
+  )
+}
+
+export function DeleteSelectedButton({
+  count,
+  onDelete,
+}: {
+  count: number
+  onDelete: () => void
+}) {
+  const { requestConfirmation, confirmationDialog } = useConfirmDialog()
+  if (count === 0) return null
+  const entries = count === 1 ? '1 entry' : `${count} entries`
+  return (
+    <>
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        className='text-destructive hover:text-destructive'
+        onClick={() =>
+          requestConfirmation({
+            title: `Delete ${entries}?`,
+            desc: 'They are removed from both languages when you save the draft.',
+            confirmText: 'Delete',
+            destructive: true,
+            onConfirm: onDelete,
+          })
+        }
+      >
+        <Trash2 className='size-4' /> Delete {count}
+      </Button>
+      {confirmationDialog}
+    </>
   )
 }

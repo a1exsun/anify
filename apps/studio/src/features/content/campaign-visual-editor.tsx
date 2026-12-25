@@ -57,6 +57,7 @@ import {
   type CampaignTaskSharedPatch,
 } from './campaign-editor-model'
 import { EditorTablePagination } from './editor-table-pagination'
+import { DeleteSelectedButton } from './entity-collection-layout'
 
 type Props = {
   collection: CampaignCollection
@@ -150,15 +151,13 @@ export function CampaignVisualEditor({
   }
 
   const removeSelected = () => {
-    if (selectedRows.length > 0) {
-      onChange(
-        selectedRows.reduce(
-          (current, id) => deleteCampaignPair(current, id),
-          collection
-        )
+    onChange(
+      selectedRows.reduce(
+        (current, id) => deleteCampaignPair(current, id),
+        collection
       )
-      setSelectedRows([])
-    }
+    )
+    setSelectedRows([])
   }
 
   if (zh && en) {
@@ -239,17 +238,10 @@ export function CampaignVisualEditor({
           </div>
         </div>
         <div className='flex items-center gap-2'>
-          {selectedRows.length > 0 && (
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              className='text-destructive hover:text-destructive'
-              onClick={removeSelected}
-            >
-              <Trash2 className='size-4' /> Delete {selectedRows.length}
-            </Button>
-          )}
+          <DeleteSelectedButton
+            count={selectedRows.length}
+            onDelete={removeSelected}
+          />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type='button' variant='outline' size='sm'>
