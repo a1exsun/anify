@@ -1,5 +1,5 @@
-import type { Page, Route } from '@playwright/test';
-import type { ActionResult, CoreSaveData } from '@/types/engine';
+import { expect, type Page, type Route } from '@playwright/test';
+import type { ActionResult, AdventureSession, CoreSaveData } from '@/types/engine';
 
 import { e2eUser } from './auth.ts';
 import { e2eWorld } from './world.ts';
@@ -16,6 +16,21 @@ function json(route: Route, body: JsonValue | CoreSaveData | ActionResult): Prom
     contentType: 'application/json',
     body: JSON.stringify(body),
   });
+}
+
+/** Serve the app with the host that stands in for the 3D apartment and mounts its painting. */
+export async function fulfillWithHost(route: Route): Promise<void> {
+  const response = await route.fetch();
+  const body = (await response.text()).replace(/\/src\/main\.tsx[^"]*/u, '/e2e/fixtures/adventure-entry-host.tsx');
+  return route.fulfill({ response, body });
+}
+
+/** Open the painting of the apartment, where every way into an adventure starts. */
+export async function openPainting(page: Page): Promise<void> {
+  await page.route('**/explore', fulfillWithHost);
+  await page.goto('/explore');
+  await page.getByTestId('host-open').click();
+  await expect(page.getByTestId('adventure-entry')).toHaveAttribute('aria-busy', 'false');
 }
 
 function routePath(url: URL): string {
@@ -190,7 +205,7 @@ export function handleDispatch(command: string, currentSave: CoreSaveData): Acti
           stateNode: 'adventure.await_choice',
         };
       }
-      return ok('Training Wolf defeated.', currentSave);
+      return ok('Training Wolf defeated.', currentSave, { battleEvents: [] });
     }
 
     case 'explore.enter':
@@ -259,6 +274,8 @@ interface InstallGameApiMockOptions {
   initialSave?: CoreSaveData;
   introCompleted?: boolean;
   initialized?: boolean;
+  /** The Campaign 0 session Engine commits when the player starts the prologue; without it none is offered. */
+  prologue?: AdventureSession;
   commitOpeningBeforeFailure?: boolean;
   commitNewAdventure?: boolean;
   codexEventsDelayMs?: number;
@@ -272,6 +289,11 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
   let currentSave = cloneFixture(options.initialSave ?? createBaseSave());
   let worldReset = options.initialized === false;
   let sessionCount = 0;
+  let prologueStarted = false;
+  const envelope = () => (worldReset
+    ? { initialized: false, record: null }
+    : { initialized: true, record: createRemoteRecord(currentSave), pending: false,
+        prologue: currentSave.adventure ? 'resume' : options.prologue && !prologueStarted ? 'available' : 'completed' });
   const defaultCodexOutput = options.codexOutput
     ?? 'The training path continues.\n[CHOICES: ["Advance","Observe","Wait"]]';
   let codexOutput = defaultCodexOutput;
@@ -288,7 +310,7 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
   }, options.introCompleted ?? true);
 
   await page.route((url) => routePath(url) === '/api/v1/worlds', (route) => {
-    return json(route, { data: [cloneFixture(world.world)] });
+    return json(route, [cloneFixture(world.world)]);
   });
   await page.route((url) => routePath(url) === '/api/v1/worlds/anthromyth', (route) => {
     return json(route, { data: cloneFixture(world.world) });
@@ -313,10 +335,16 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
       currentSave.language = body.language;
     }
     if (route.request().method() === 'PUT') return route.fulfill({ status: 404, body: 'Not found' });
-    return json(route, worldReset
-      ? { initialized: false, record: null }
-      : { initialized: true, record: createRemoteRecord(currentSave) });
+    return json(route, envelope());
   });
+  await page.route('**/api/v1/player/prologue', (route) => {
+    prologueStarted = true;
+    currentSave.adventure = cloneFixture(options.prologue!);
+    currentSave.currentAreaId = currentSave.adventure.areaId;
+    currentSave.resumeCheckpoint = { ...currentSave.resumeCheckpoint, stateNode: 'adventure.await_choice', areaId: currentSave.adventure.areaId };
+    return json(route, envelope());
+  });
+  await page.route('**/api/v1/player/companions', (route) => json(route, { companions: [], active: null }));
   await page.route('**/api/v1/player/world', (route) => {
     return json(route, ok('Loaded E2E world.', currentSave, {
       world: cloneFixture(world),

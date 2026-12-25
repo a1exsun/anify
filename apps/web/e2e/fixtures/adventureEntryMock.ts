@@ -2,7 +2,7 @@ import { expect, type BrowserContext, type Route } from '@playwright/test';
 
 import type { AdventureCompanion, CoreSaveData } from '@/types/engine';
 import type { EngineFixture } from './engineFixture.ts';
-import { createRemoteRecord } from './gameApiMock.ts';
+import { createRemoteRecord, fulfillWithHost } from './gameApiMock.ts';
 import { cloneFixture, createAdventureSession, createBaseSave } from './save.ts';
 import { e2eWorld } from './world.ts';
 
@@ -146,9 +146,7 @@ export class AdventureBackend {
       return route.fulfill({ contentType: 'text/javascript', body: AUTH_STUB });
     }
     if (request.isNavigationRequest()) {
-      const response = await route.fetch();
-      const body = (await response.text()).replace(/\/src\/main\.tsx[^"]*/u, '/e2e/fixtures/adventure-entry-host.tsx');
-      return route.fulfill({ response, body });
+      return fulfillWithHost(route);
     }
     if (/^\/(?:r2|health)(?:\/|$)/u.test(url.pathname)) return route.fulfill({ status: 404 });
     if (!url.pathname.startsWith('/api/')) return route.continue();
@@ -371,10 +369,12 @@ export class AdventureBackend {
       if (threadId !== (adventure.gmThreadId ?? pendingGmThreadId)) return [400, { error: `unbound thread ${threadId}` }];
       let text = `${companion?.name} answers in ${worldId}, ${adventure.sessionId}${opening ? '' : `, turn ${adventure.turnCount + 1}`}.`;
       if (body.input === 'End the adventure') {
-        player.save = { ...player.save, adventure: null, currentAreaId: 'town' };
+        player.save = { ...player.save, adventure: null, currentAreaId: 'town',
+          resumeCheckpoint: { ...player.save.resumeCheckpoint, stateNode: 'town' } };
         text += '\n[ADVENTURE_END: {"outcome":"success","flagsSet":[]}]';
       } else {
         player.save = { ...player.save, pendingAdventureOriginAreaId: null, pendingGmThreadId: undefined,
+          resumeCheckpoint: { ...player.save.resumeCheckpoint, stateNode: 'adventure.await_choice' },
           adventure: { ...adventure, gmThreadId: threadId, turnCount: adventure.turnCount + 1 } };
       }
       return this.recordRun(runId, text, threadId, body.input);

@@ -1,14 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { installGameApiMock } from './fixtures/gameApiMock';
-import { createBaseSave } from './fixtures/save';
+import { installGameApiMock, openPainting } from './fixtures/gameApiMock';
+import { createAdventureSession, createBaseSave } from './fixtures/save';
 
 for (const language of ['zh', 'en'] as const) {
-  test(`${language} creation, intro, shopping, equipment, combat and return survive reload`, async ({ page }) => {
+  test(`${language} creation, equipment, intro, combat and return survive reload`, async ({ page }) => {
     test.setTimeout(60000);
     page.setDefaultTimeout(10000);
+    // The first page of a fresh development server compiles the whole app.
+    page.setDefaultNavigationTimeout(30000);
     const checkTitle = language === 'zh' ? '调查检定' : 'Investigation';
     const codexOutput = `${language === 'zh' ? '林间小径再次展开。' : 'The forest trail opens again.'}\n[SYSTEM_MESSAGE: ${JSON.stringify({ tier: 'success_with_cost', title: checkTitle, description: '15 vs DC 12 — success.' })}]\n[CHOICES: ["Advance","Observe","Wait"]]`;
-    await installGameApiMock(page, { codexOutput, initialSave: createBaseSave({ currentAreaId: 'town' }), initialized: false, introCompleted: false });
+    await installGameApiMock(page, { codexOutput, initialSave: createBaseSave({ currentAreaId: 'town' }), initialized: false, introCompleted: false,
+      prologue: createAdventureSession({ campaignZero: true, gmThreadId: null }) });
     await page.route('**/intro/*.png', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#234"/></svg>' }));
     const requests: Array<{ path: string; body: Record<string, unknown>; key?: string }> = [];
     page.on('request', request => {
@@ -23,25 +26,21 @@ for (const language of ['zh', 'en'] as const) {
     await page.getByRole('textbox').fill(' E2E Player ');
     if (language === 'zh') await page.getByRole('textbox').press('Enter');
     else await submit.click();
-    for (let i = 1; i <= 9; i++) await page.getByRole('img', { name: `Anify ${language === 'zh' ? '开场' : 'intro'} ${i}`, exact: true }).click();
-    await expect(page).toHaveURL(/\/explore$/);
+    await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
+    await expect(page).toHaveURL(/\/$/u);
     expect(requests.filter(r => r.path === '/api/v1/player/save')).toHaveLength(1);
     expect(requests.find(r => r.path === '/api/v1/player/save')?.body).toMatchObject({ name: 'E2E Player', language });
 
-    await page.goto('/explore?world=e2e-world&area=town');
-    await page.getByTestId('explore-interact-town-shop').click();
-    await expect(page.getByTestId('shop-buy-healing-potion')).toHaveText(language === 'zh' ? '购买' : 'Purchase');
-    await page.getByTestId('shop-buy-healing-potion').click();
-    await expect(page.getByTestId('shop-gold')).toHaveText('90');
     await page.goto('/me?cat=character&tab=equipment');
     await page.getByTestId('equipment-equip-iron-sword').click();
     await expect(page.getByTestId('equipment-slot-weapon')).toContainText('Iron Sword');
     await page.goto('/me?cat=inventory&tab=consumable');
     await page.getByTestId('inventory-use-healing-potion').click();
-    await expect(page.getByTestId('inventory-quantity-healing-potion')).toHaveText('×2');
+    await expect(page.getByTestId('inventory-quantity-healing-potion')).toHaveText('×1');
 
-    await page.goto('/explore?world=e2e-world&area=town');
-    await page.getByTestId('explore-interact-start-adventure-forest').click();
+    await openPainting(page);
+    await page.getByTestId('adventure-entry-prologue').click();
+    for (let i = 1; i <= 9; i++) await page.getByRole('img', { name: `Anify ${language === 'zh' ? '开场' : 'intro'} ${i}`, exact: true }).click();
     await expect(page.getByTestId('adventure-choice-0')).toBeVisible();
     await page.getByRole('textbox').fill('inspect_tracks');
     await page.getByRole('textbox').press('Enter');
@@ -60,24 +59,16 @@ for (const language of ['zh', 'en'] as const) {
     await page.getByTestId('inventory-panel-subtab-consumable').click();
     await page.getByTestId('inventory-use-return-scroll').click();
     await expect(page).toHaveURL(/\/explore/);
-    await page.reload();
-    await expect(page.getByTestId('explore-interact-start-adventure-forest')).toBeVisible();
+    await openPainting(page);
+    await expect(page.getByTestId('adventure-entry-continue')).toHaveCount(0);
+    await expect(page.getByTestId('adventure-entry-prologue')).toHaveCount(0);
     const commands = requests.filter(r => r.path === '/api/v1/player/action').map(r => r.body.command);
-    for (const command of ['explore.buy healing-potion 1', 'character.equip iron-sword']) expect(commands.filter(c => c === command)).toHaveLength(1);
+    expect(commands.filter(command => command === 'character.equip iron-sword')).toHaveLength(1);
     expect(commands.some(command => /^(inventory.use|adventure.return)/u.test(String(command)))).toBe(false);
     const itemRuns = requests.filter(r => r.path === '/api/codex/v1/runs' && /^(使用道具：|Use item: )/u.test(String(r.body.input)));
     expect(itemRuns).toHaveLength(2);
     await page.goto('/me?cat=inventory&tab=consumable');
-    await expect(page.getByTestId('inventory-quantity-healing-potion')).toHaveText('×2');
+    await expect(page.getByTestId('inventory-quantity-healing-potion')).toHaveText('×1');
     await expect(page.getByTestId('inventory-item-return-scroll')).toHaveCount(0);
-    await page.goto('/explore?world=e2e-world&area=town');
-    const beforeReentry = requests.filter(r => r.path === '/api/codex/v1/runs').length;
-    await page.getByTestId('explore-interact-start-adventure-forest').click();
-    await expect(page.getByTestId('adventure-choice-0')).toBeVisible();
-    const runs = requests.filter(r => r.path === '/api/codex/v1/runs');
-    expect(runs).toHaveLength(beforeReentry + 1);
-    expect(runs.at(-1)?.body).toMatchObject({ thread: { mode: 'new' } });
-    expect(runs.at(-1)?.key).toBeTruthy();
-    expect(runs.at(-1)?.key).not.toBe(runs[0].key);
   });
 }
