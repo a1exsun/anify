@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { build, type Rollup } from 'vite';
+import { build, type Rolldown } from 'vite';
 
 const source = (path: string) => fileURLToPath(new URL(`../src/${path}`, import.meta.url));
 const ENTRY = `
@@ -34,8 +34,8 @@ async function components(mediaOrigin: string): Promise<(media: object) => strin
     resolve: { alias: [{ find: /^@\/(?!contexts\/WorldContext$|i18n\/useAppI18n$)/u, replacement: source('') }] },
     plugins: [{ name: 'stubs', enforce: 'pre', resolveId: (id) => (`\0${id}` in STUBS ? `\0${id}` : undefined), load: (id) => STUBS[id] }],
     ssr: { noExternal: true },
-    build: { ssr: true, write: false, minify: false, rollupOptions: { input: 'entry' } },
-  }) as Rollup.RollupOutput;
+    build: { ssr: true, write: false, minify: false, rolldownOptions: { input: 'entry' } },
+  }) as Rolldown.RolldownOutput;
   return (await import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString('base64')}`)).show;
 }
 

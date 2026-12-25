@@ -1,4 +1,4 @@
-import { isolatedOrigin } from '../shared/isolated-origin'
+import { isolatedOrigin } from '../shared/isolated-origin.ts'
 
 // Every page Studio may embed. The list comes only from this file and the build
 // configuration, never from an uploaded package or a launch response.

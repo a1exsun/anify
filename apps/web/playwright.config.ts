@@ -37,7 +37,7 @@ const onBuild = {
     sceneServer,
     {
       // A build without a scene comes first in the life of an installed app. Verify has already made one.
-      command: `${process.env.ANIFY_E2E_PLAIN_BUILD ? '' : `VITE_UE_SCENE_URL= ./node_modules/.bin/vite build --outDir ${buildDir}/old & `}./node_modules/.bin/vite build --outDir ${buildDir}/new && wait && exec node tests/explore-ue-build/server.ts`,
+      command: `${process.env.ANIFY_E2E_PLAIN_BUILD ? '' : `VITE_UE_SCENE_URL= ./node_modules/.bin/vite build --outDir ${buildDir}/old && `}./node_modules/.bin/vite build --outDir ${buildDir}/new && exec node tests/explore-ue-build/server.ts`,
       env: {
         ...appEnv,
         ANIFY_E2E_NEW_BUILD: `${buildDir}/new`,

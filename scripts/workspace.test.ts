@@ -24,8 +24,7 @@ test('dependencies are exact and resolve inside this repository, not a parent fo
     ...Object.entries(manifest.devDependencies).map((entry) => ['', ...entry] as const),
     ...Object.entries({ ...web.dependencies, ...web.devDependencies }).map((entry) => ['apps/web/', ...entry] as const),
   ]) {
-    // The product builds with rolldown-vite under the name vite.
-    const version = pinned(name, range).replace('npm:rolldown-vite@', '')
+    const version = pinned(name, range)
     assert.match(version, /^\d+\.\d+\.\d+$/, name)
     const path = realpathSync(`${root}/${folder}node_modules/${name}/package.json`)
     assert.ok(path.startsWith(`${root}/node_modules/.pnpm/`), name)

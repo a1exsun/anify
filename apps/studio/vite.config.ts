@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react-swc'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { noticesPlugin } from '../../scripts/notices-vite.ts'
-import { framePolicy } from './src/frame-policy'
+import { framePolicy } from './src/frame-policy.ts'
 
 /**
  * Limits what Studio may embed before any frame exists. The meta tag travels with
@@ -40,7 +40,7 @@ const requiredVariables = [
 ]
 
 function buildEnv(mode: string, command: string) {
-  const env = loadEnv(mode, __dirname)
+  const env = loadEnv(mode, import.meta.dirname)
   const missing = requiredVariables.filter((name) => !env[name]?.trim())
   if (command === 'build' && missing.length > 0) {
     throw new Error(`Missing build variables: ${missing.join(', ')}`)
@@ -69,8 +69,12 @@ export default defineConfig(({ command, mode }) => ({
   ],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
+  },
+  build: {
+    // Vite 8 starts at Safari 16.4 and writes media queries that iOS 16.0 to 16.3 ignores.
+    target: ['chrome107', 'edge107', 'firefox104', 'safari16'],
   },
   server: {
     port: 5174,

@@ -265,14 +265,16 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
       }),
     ],
     build: {
+      // Vite 8 starts at Safari 16.4 and writes media queries that an iPhone on iOS 16.0 to 16.3 ignores.
+      target: ["chrome107", "edge107", "firefox104", "safari16"],
       // An inlined font travels with the stylesheet, which delays the first page, even when no text needs it.
       assetsInlineLimit: (file) => (/\.woff2?$/u.test(file) ? false : undefined),
       // Keeps the @license comments, which GSAP forbids to remove.
-      rollupOptions: { output: { legalComments: "inline" } },
+      rolldownOptions: { output: { comments: { legal: true } } },
     },
     resolve: {
       alias: {
-        "@": path.resolve(__dirname, "./src"),
+        "@": path.resolve(import.meta.dirname, "./src"),
       },
     },
     server: {
