@@ -8,6 +8,7 @@ import { dismissRefusal, showRefusal } from "@/adventure-entry/refusal-notice";
 import { AdventureBackground } from "@/components/AdventureBackground";
 import { ChatInput } from "@/components/ChatInput";
 import { CharacterChatTranscript } from "@/components/CharacterChatTranscript";
+import { EarlierMessages } from "@/components/EarlierMessages";
 import type { ChatBubbleMessage } from "@/components/chat/ChatBubble";
 import { GameDock } from "@/components/GameDock";
 import { TwoByTwoActionGrid } from "@/components/TwoByTwoActionGrid";
@@ -118,7 +119,7 @@ function buildReplyAliases(name: string, pluginId: string): string[] {
 
 
 function buildItemGainMessage(
-  id: number,
+  id: string,
   payload: unknown,
   itemMetadata: ReadonlyMap<string, CanonicalItemMetadata>,
 ): NarrativeMessage | null {
@@ -167,12 +168,14 @@ function buildGmDisplayMessages(
   itemMetadata: ReadonlyMap<string, CanonicalItemMetadata>,
 ): NarrativeMessage[] {
   const display: NarrativeMessage[] = [];
-  let id = 0;
 
   for (const message of conversation) {
+    // Earlier messages join above, so the place in the list says nothing about a message.
+    let part = 0;
+    const nextId = () => `${message.id}:${part++}`;
     if (message.role === "user") {
       if (message.content === ANIFY_GM_INVOCATION || isAdventureMediaInvocation(message.content)) continue;
-      display.push({ id: ++id, text: displayItemUseInput(immersiveTurnAction(message.content) ?? message.content), type: "choice", inputId: message.id });
+      display.push({ id: nextId(), text: displayItemUseInput(immersiveTurnAction(message.content) ?? message.content), type: "choice", inputId: message.id });
       continue;
     }
     if (message.role !== "assistant" || message.status === "streaming") continue;
@@ -181,7 +184,7 @@ function buildGmDisplayMessages(
     for (const marker of parsed.markers) {
       if (marker.type === "SYSTEM_MESSAGE") {
         display.push({
-          id: ++id,
+          id: nextId(),
           text: marker.payload.description,
           type: "system",
           systemResult: marker.payload,
@@ -189,16 +192,13 @@ function buildGmDisplayMessages(
       }
     }
     if (parsed.text) {
-      display.push({ id: ++id, text: parsed.text, type: "narrative" });
+      display.push({ id: nextId(), text: parsed.text, type: "narrative" });
     }
 
     for (const marker of parsed.markers) {
       if (marker.type === "ITEM_GIVE") {
-        const itemGainMessage = buildItemGainMessage(id + 1, marker.payload, itemMetadata);
-        if (itemGainMessage) {
-          id += 1;
-          display.push(itemGainMessage);
-        }
+        const itemGainMessage = buildItemGainMessage(nextId(), marker.payload, itemMetadata);
+        if (itemGainMessage) display.push(itemGainMessage);
       }
     }
   }
@@ -430,6 +430,7 @@ function AdventurePage() {
       : !!activePrivateMember;
   const {
     messages: privateChatMessages,
+    earlier: privateChatEarlier,
     sendMessage: sendPrivateChatMessage,
     streaming: isPrivateChatStreaming,
     historyLoading: isPrivateChatHistoryLoading,
@@ -466,9 +467,10 @@ function AdventurePage() {
   const selectedMedia = media.tasks.find((task) => task.task_id === selectedMediaTaskId && task.status === 'completed');
   const isChatCollapsed = !!selectedMedia;
   const latestInputIndex = messages.map((message) => message.type).lastIndexOf('choice');
-  const { viewportRef, inputRef, responseRef, storyRef } = useAdventureScroll({
+  const storyReady = gmConversation.ready && !gmConversation.historyLoading && !media.historyLoading;
+  const { viewportRef, inputRef, responseRef, storyRef, onShift } = useAdventureScroll({
     visible: isGMTab && !isChatCollapsed,
-    ready: gmConversation.ready && !gmConversation.historyLoading && !media.historyLoading,
+    ready: storyReady,
     running: gmConversation.streaming,
     sessionId: storyAdventure?.sessionId,
     latestInputId: messages[latestInputIndex]?.inputId,
@@ -1246,10 +1248,11 @@ function AdventurePage() {
                 ) : !isGMTab ? (
                   <>
                     {isTeamChatTab ? (
-                      <CharacterChatTranscript messages={activePartyChatMessages} />
+                      <CharacterChatTranscript messages={activePartyChatMessages} earlier={groupConversation.earlier} />
                     ) : (
                       <CharacterChatTranscript
                         messages={privateChatMessages}
+                        earlier={privateChatEarlier}
                         loadingNotice={isPrivateChatHistoryLoading && privateChatMessages.length === 0 ? (
                           <div className="flex justify-center p-4">
                             <div className="flex items-center gap-2 text-base text-white/40 italic">
@@ -1263,6 +1266,7 @@ function AdventurePage() {
                   </>
                 ) : (
                   <>
+                    <EarlierMessages earlier={gmConversation.earlier} ready={storyReady} onShift={onShift} />
                     {messages.slice(0, latestInputIndex + 1).map((message, index) => (
                       <div key={message.id} ref={index === latestInputIndex ? inputRef : undefined} data-testid="adventure-message">
                         {renderChatBubble(message)}

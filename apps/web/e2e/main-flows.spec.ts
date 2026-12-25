@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { clickEnemy } from './fixtures/battle';
 import { installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
+import { servePagedMessages, watchPlace } from './fixtures/pagedMessages';
 import { createBaseSave, createBattleSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
 
@@ -49,6 +50,66 @@ test('home chat accepts a message only after the whole conversation has loaded',
   await expect(page.getByRole('textbox')).toBeEnabled();
   // Text typed while the input is open for a moment stays unsent, because Enter then reaches a disabled input.
   expect(await page.evaluate(() => (window as unknown as { inputStates: boolean[] }).inputStates), 'disabled once, then enabled').toEqual([true, false]);
+});
+
+test('home chat reads back to its first message, stays there when a reply arrives, and starts anew with another character', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createTownSave(), codexEventsDelayMs: 1500 });
+  const thread = (name: string) => Array.from({ length: 120 }, (_, index) => ({ id: `${name}-${index + 1}`, role: index % 2 ? 'assistant' : 'user', content: `${name} ${index + 1}.` }));
+  const threads = { 'character:anify-lyra': thread('Lyra'), 'character:anify-lynn': thread('Lynn') };
+  let hold = false;
+  let release = () => {};
+  const reads = await servePagedMessages(page, threads, async (cursor) => {
+    if (cursor && hold) await new Promise<void>((resolve) => { release = resolve; });
+  });
+  await page.goto('/?mode=chat');
+  const lines = page.locator('p').filter({ hasText: /^(Lyra|Lynn) \d+\.$/u });
+  const expectFrom = (name: string, from: number) => expect(lines).toHaveText(Array.from({ length: 121 - from }, (_, index) => `${name} ${from + index}.`));
+  const viewport = page.getByTestId('earlier-messages').locator('xpath=ancestor::*[contains(@class, "overflow-y-auto")][1]');
+  const toTop = () => viewport.evaluate((element) => { element.scrollTop = 0; });
+  await expectFrom('Lyra', 71);
+  await expect(page.getByText('Lyra 120.', { exact: true })).toBeInViewport();
+  expect(reads).toEqual(['character:anify-lyra@end']);
+
+  hold = true;
+  await toTop();
+  await expect(page.getByTestId('earlier-messages')).toContainText(/正在加载更早的内容|Loading earlier/u);
+  const moved = await watchPlace(page, 'Lyra 71.');
+  release();
+  await expectFrom('Lyra', 21);
+  await page.waitForTimeout(100);
+  expect(await moved()).toBeLessThan(2);
+
+  // A page still on its way when the character changes belongs to nobody.
+  await toTop();
+  await expect.poll(() => reads.at(-1)).toBe('character:anify-lyra@20');
+  await page.getByText('Contacts', { exact: true }).locator('..').click();
+  await page.getByText('Lynn', { exact: true }).first().click();
+  await expectFrom('Lynn', 71);
+  release();
+  hold = false;
+  await page.waitForTimeout(300);
+  await expectFrom('Lynn', 71);
+  await expect(page.getByText('Lynn 120.', { exact: true })).toBeInViewport();
+
+  for (const from of [21, 1]) {
+    await toTop();
+    await expectFrom('Lynn', from);
+  }
+  await toTop();
+  await page.waitForTimeout(300);
+  expect(reads.slice(3)).toEqual(['character:anify-lynn@end', 'character:anify-lynn@70', 'character:anify-lynn@20']);
+
+  // The player sees what they say, goes back up, and the reply leaves them there.
+  await page.getByRole('textbox').fill('Good night.');
+  await page.getByRole('textbox').press('Enter');
+  await expect(page.getByText('Good night.', { exact: true })).toBeInViewport();
+  await toTop();
+  await expect(page.getByText('Lynn 1.', { exact: true })).toBeInViewport();
+  const stayed = await watchPlace(page, 'Lynn 1.');
+  await expect(page.getByRole('textbox')).toBeEnabled();
+  await page.waitForTimeout(300);
+  expect(await stayed()).toBeLessThan(2);
+  await expectFrom('Lynn', 1);
 });
 
 test('the intro address leads to the apartment unless the prologue has just started', async ({ page }) => {

@@ -446,6 +446,8 @@ export const zh = {
     unselectedCharacter: '未选择角色',
     characterImageAlt: '角色展示',
     syncingConversation: '正在同步对话记录...',
+    loadingEarlier: '正在加载更早的内容...',
+    earlierFailed: '没能加载更早的内容：{{reason}}',
     menu: {
       contacts: '通讯录',
       outfit: '换装',

@@ -2,6 +2,7 @@ import * as React from "react";
 import { useLocation } from "@tanstack/react-router";
 import { useAppI18n } from "@/i18n/useAppI18n";
 
+import type { EarlierHistory } from "@/hooks/useCodexConversation";
 import { useCharacterChatSession, type CharacterChatMessage } from "@/hooks/useCharacterChatSession";
 import { useCharacterStore } from "@/stores/characterStore";
 import { useChatMode } from "./ChatModeContext";
@@ -35,6 +36,7 @@ export interface Message extends CharacterChatMessage {}
 interface GameDataContextType {
   /** Current chat session messages */
   messages: Message[];
+  earlier: EarlierHistory;
   chatStreaming: boolean;
   chatReady: boolean;
   chatHistoryLoading: boolean;
@@ -120,6 +122,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
 
   const {
     messages,
+    earlier,
     appendLocalMessage,
     sendMessage: sendSessionMessage,
     clearMessages: clearSessionMessages,
@@ -186,6 +189,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
   const value = React.useMemo(
     () => ({
       messages,
+      earlier,
       chatStreaming,
       chatReady,
       chatHistoryLoading,
@@ -193,7 +197,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
       sendMessage,
       clearMessages,
     }),
-    [messages, chatStreaming, chatReady, chatHistoryLoading, character, sendMessage, clearMessages]
+    [messages, earlier, chatStreaming, chatReady, chatHistoryLoading, character, sendMessage, clearMessages]
   );
 
   return (

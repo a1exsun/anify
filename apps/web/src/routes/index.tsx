@@ -59,7 +59,7 @@ function Dashboard() {
   const isMobileLaunchDevice = isMobileDevice();
   const [showContacts, setShowContacts] = useState(false);
   const [showOutfits, setShowOutfits] = useState(false);
-  const { messages, chatHistoryLoading: isHistoryLoading } = useGameData();
+  const { messages, earlier, chatHistoryLoading: isHistoryLoading } = useGameData();
   const { activeCharacterId } = useCharacterStore();
   const { getCharacter } = useAllCharacters();
   const { defaultCharacter } = useCharacters();
@@ -260,6 +260,7 @@ function Dashboard() {
         <ChatPanelLayout onClose={() => setChatMode("off")}>
           <CharacterChatTranscript
             messages={messages}
+            earlier={earlier}
             loadingNotice={isHistoryLoading && messages.length === 0 ? (
               <div className="flex justify-center p-4">
                 <div className="flex items-center gap-2 text-base text-white/40 italic">

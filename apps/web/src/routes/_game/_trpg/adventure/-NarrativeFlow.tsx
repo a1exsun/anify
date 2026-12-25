@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useAppI18n } from "@/i18n/useAppI18n";
 
 export interface NarrativeMessage {
-  id: number;
+  id: string;
   text: string;
   type: "narrative" | "system" | "error" | "user" | "item_gain" | "choice";
   /** The conversation message of a choice; a retry gets a new one although it takes the same place. */

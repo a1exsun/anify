@@ -100,5 +100,8 @@ export function useAdventureScroll({
     if (!running) showAnswer();
   }, [running, showAnswer]);
 
-  return { viewportRef, inputRef, responseRef, storyRef };
+  /** Earlier messages came in above, and everything moved down with the scroll position. */
+  const onShift = useCallback((distance: number) => { placedRef.current += distance; }, []);
+
+  return { viewportRef, inputRef, responseRef, storyRef, onShift };
 }

@@ -87,6 +87,7 @@ export function useCharacterChatSession(options: UseCharacterChatSessionOptions)
 
   return {
     messages,
+    earlier: conversation.earlier,
     appendLocalMessage,
     sendMessage,
     clearMessages: conversation.clearMessages,

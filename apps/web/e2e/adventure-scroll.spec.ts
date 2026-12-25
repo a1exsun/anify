@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createRemoteRecord, installGameApiMock } from './fixtures/gameApiMock';
+import { servePagedMessages, watchPlace } from './fixtures/pagedMessages';
 import { createBaseSave } from './fixtures/save';
 
 const narrative = Array.from({ length: 25 }, (_, index) => `Forest path ${index + 1}. The lantern lights the way through the ancient trees.`).join('\n\n');
@@ -228,4 +229,72 @@ test('reload and return from immersive mode restore the latest turn after asynch
   await expect(page.getByTestId('adventure-history')).toHaveCount(0);
   await page.getByRole('button', { name: 'Return to chat' }).click();
   await expectAnswerFromStart(page);
+});
+
+test('the player reads back to the first step, page by page, while the text on screen stays in place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installGameApiMock(page, { initialSave: createBaseSave() });
+  // Pictures that cannot be listed are asked for again every few seconds.
+  await page.route('**/api/v1/adventure-media?**', route => route.abort());
+  const steps = Array.from({ length: 60 }, (_, index) => index + 1);
+  const threads = { 'gm:e2e-adventure': steps.flatMap(step => [
+    { id: `choice-${step}`, role: 'user', content: `Choice ${step}` },
+    { id: `story-${step}`, role: 'assistant', content: `Story ${step}.` },
+  ]) };
+  let answer: 'refuse' | 'serve' = 'refuse';
+  let release = () => {};
+  const reads = await servePagedMessages(page, threads, async (cursor, route) => {
+    if (!cursor) return;
+    if (answer === 'refuse') return route.fulfill({ status: 503, json: { error: 'internal words' } }).then(() => true);
+    await new Promise<void>(resolve => { release = resolve; });
+  });
+  await page.goto('/adventure');
+  const viewport = page.getByTestId('adventure-history');
+  const messages = page.getByTestId('adventure-message');
+  const notice = page.getByTestId('earlier-messages');
+  const toTop = () => viewport.evaluate(element => { element.scrollTop = 0; });
+  const expectFrom = (step: number) => expect(messages).toHaveText(steps.slice(step - 1).flatMap(value => [`Choice ${value}`, `Story ${value}.`]));
+  await expectAnswerFromStart(page);
+  await expectFrom(36);
+  expect(reads, 'nothing older is read before the player asks for it').toEqual(['gm:e2e-adventure@end']);
+
+  await toTop();
+  await expect(notice).toContainText(/服务器暂时不可用|server is temporarily unavailable|Server/u);
+  await expect(notice).not.toContainText('internal words');
+  await viewport.hover();
+  await page.mouse.wheel(0, 300);
+  await page.mouse.wheel(0, -600);
+  await page.waitForTimeout(300);
+  expect(reads, 'a refused read is not repeated by itself').toEqual(['gm:e2e-adventure@end', 'gm:e2e-adventure@70']);
+
+  answer = 'serve';
+  await notice.getByRole('button').click();
+  for (const [shown, from] of [[36, 11], [11, 1]] as const) {
+    if (from === 1) await toTop();
+    await expect(notice).toContainText(/正在加载更早的内容|Loading earlier/u);
+    const moved = await watchPlace(page, `Choice ${shown}`);
+    await page.waitForTimeout(100);
+    release();
+    await expectFrom(from);
+    await page.waitForTimeout(100);
+    expect(await moved()).toBeLessThan(2);
+  }
+  await toTop();
+  await page.waitForTimeout(300);
+  expect(reads, 'the first step ends it').toEqual(['gm:e2e-adventure@end', 'gm:e2e-adventure@70', 'gm:e2e-adventure@70', 'gm:e2e-adventure@20']);
+  await expect(notice).toBeEmpty();
+
+  // The pages stay while the player goes on and comes back.
+  await page.getByRole('textbox').fill('Go on');
+  await page.getByRole('textbox').press('Enter');
+  await expect(page.getByRole('textbox')).toBeEnabled();
+  await expect(messages.nth(120)).toHaveText('Go on');
+  const all = await messages.allTextContents();
+  expect(all.slice(0, 120)).toEqual(steps.flatMap(step => [`Choice ${step}`, `Story ${step}.`]));
+  await page.getByTestId('game-top-nav-root').locator('svg.lucide-gamepad-2').click();
+  await expect(page).toHaveURL(url => url.pathname === '/');
+  await page.goBack();
+  await expect(messages).toHaveText(all);
+  await expectAnswerFromStart(page);
+  expect(reads.filter(read => read.startsWith('gm:'))).toHaveLength(4);
 });

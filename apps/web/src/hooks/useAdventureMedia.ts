@@ -153,7 +153,8 @@ export function useAdventureMedia(
     illustrationTask: latestIllustration(allTasks),
     cancel,
     cancellingId,
-    historyLoading: isLoading,
+    // A list that failed is asked for again and again, which must not take the player back to the end of the story each time.
+    historyLoading: isLoading && !error,
     listError: error,
     image: controls('image', image),
     video: controls('video', video),

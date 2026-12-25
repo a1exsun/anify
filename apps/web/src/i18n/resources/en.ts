@@ -446,6 +446,8 @@ export const en = {
     unselectedCharacter: 'No character selected',
     characterImageAlt: 'Character portrait',
     syncingConversation: 'Syncing conversation...',
+    loadingEarlier: 'Loading earlier messages...',
+    earlierFailed: 'Could not load earlier messages: {{reason}}',
     menu: {
       contacts: 'Contacts',
       outfit: 'Outfits',

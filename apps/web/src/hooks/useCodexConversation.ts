@@ -29,6 +29,19 @@ export interface CodexConversationMessage {
   status: "streaming" | "final" | "error";
 }
 
+/** The part of a conversation above the loaded messages. */
+export interface EarlierHistory {
+  /** Where the next older page ends; null at the first message. */
+  cursor: string | null;
+  loading: boolean;
+  /** Why the last read failed. Only `load` reads again. */
+  error: string | null;
+  load: () => Promise<void>;
+}
+
+const NO_EARLIER = { cursor: null, loading: false, error: null };
+const PAGE_SIZE = 50;
+
 interface UseCodexConversationOptions {
   plugins: string[];
   thread?: CodexThreadRef;
@@ -81,6 +94,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
   const pluginKey = options.plugins.join("+");
   const [messages, setMessages] = useState<CodexConversationMessage[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [earlier, setEarlier] = useState<Omit<EarlierHistory, "load">>(NO_EARLIER);
   const [recoveredKey, setRecoveredKey] = useState<string | null>(null);
   const [creatingRun, setCreatingRun] = useState(false);
   const [commentary, setCommentary] = useState<string[]>([]);
@@ -90,6 +104,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
   const subscriptionRef = useRef<AbortController | null>(null);
   const runBusyRef = useRef(false);
   const historyRequestRef = useRef<AbortController | null>(null);
+  const earlierRequestRef = useRef<AbortController | null>(null);
   const recoveryRequestRef = useRef<AbortController | null>(null);
   const finalTextRef = useRef("");
   const onRunCompletedRef = useRef(options.onRunCompleted);
@@ -105,7 +120,15 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
   const currentMessages = renderedConversationKeyRef.current === conversationKey ? messages : [];
   const visibleMessages = useMemo(() => hideRetriedRuns(currentMessages), [currentMessages]);
 
-  const clearMessages = useCallback(() => setMessages([]), []);
+  /** The loaded messages are replaced as a whole, so an older page still on its way no longer fits above them. */
+  const replaceMessages = useCallback((next: CodexConversationMessage[], cursor: string | null = null) => {
+    earlierRequestRef.current?.abort();
+    earlierRequestRef.current = null;
+    setMessages(next);
+    setEarlier({ ...NO_EARLIER, cursor });
+  }, []);
+
+  const clearMessages = useCallback(() => replaceMessages([]), [replaceMessages]);
 
   const appendMessage = useCallback((message: Omit<CodexConversationMessage, "id" | "timestamp">) => {
     setMessages((current) => [
@@ -127,12 +150,12 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     const requestConversationKey = conversationKey;
     setHistoryLoading(true);
     try {
-      const history = await getCodexMessages(targetThreadId, { limit: 50, signal: controller.signal });
+      const history = await getCodexMessages(targetThreadId, { limit: PAGE_SIZE, signal: controller.signal });
       if (
         historyRequestRef.current !== controller
         || renderedConversationKeyRef.current !== requestConversationKey
       ) return;
-      setMessages(history.messages.map(historyMessageToConversation));
+      replaceMessages(history.messages.map(historyMessageToConversation), history.nextCursor);
       return history;
     } catch (error) {
       if (!controller.signal.aborted) throw error;
@@ -143,7 +166,30 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
         setHistoryLoading(false);
       }
     }
-  }, [configuredThreadId, conversationKey, enabled]);
+  }, [configuredThreadId, conversationKey, enabled, replaceMessages]);
+
+  const { cursor } = earlier;
+  const loadEarlier = useCallback(async () => {
+    if (!enabled || !configuredThreadId || !cursor || earlierRequestRef.current) return;
+    const controller = new AbortController();
+    earlierRequestRef.current = controller;
+    setEarlier({ cursor, loading: true, error: null });
+    try {
+      const page = await getCodexMessages(configuredThreadId, { cursor, limit: PAGE_SIZE, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setMessages((current) => [...page.messages.map(historyMessageToConversation), ...current]);
+      setEarlier({ ...NO_EARLIER, cursor: page.nextCursor ?? null });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      // What Shell writes about a refused read is not for players.
+      const reason = error instanceof CodexShellError
+        ? i18n.t(error.status >= 500 ? "common.globalApiError.server" : "common.globalApiError.client")
+        : error instanceof Error ? error.message : String(error);
+      setEarlier({ cursor, loading: false, error: reason });
+    } finally {
+      if (earlierRequestRef.current === controller) earlierRequestRef.current = null;
+    }
+  }, [configuredThreadId, cursor, enabled]);
 
   const followRun = useCallback(async ({
     attached,
@@ -274,7 +320,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     setHistoryLoading(false);
     setRecoveredKey(null);
     threadIdRef.current = configuredThreadId;
-    setMessages([]);
+    replaceMessages([]);
     if (recovers) {
       void (async () => {
         const history = await refreshHistory();
@@ -325,11 +371,12 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     return () => {
       recoveryController.abort();
     };
-  }, [appendMessage, configuredThreadId, conversationKey, followRun, pluginKey, recovers, refreshHistory]);
+  }, [appendMessage, configuredThreadId, conversationKey, followRun, pluginKey, recovers, refreshHistory, replaceMessages]);
 
   useEffect(() => () => {
     subscriptionRef.current?.abort();
     historyRequestRef.current?.abort();
+    earlierRequestRef.current?.abort();
     recoveryRequestRef.current?.abort();
   }, []);
 
@@ -407,8 +454,12 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     });
   }, [conversationKey, enabled, followRun, nsfwEnabled, options.thread, plugins]);
 
+  const shownEarlier = renderedConversationKeyRef.current === conversationKey ? earlier : NO_EARLIER;
+  const earlierHistory = useMemo<EarlierHistory>(() => ({ ...shownEarlier, load: loadEarlier }), [shownEarlier, loadEarlier]);
+
   return {
     messages: visibleMessages,
+    earlier: earlierHistory,
     abortActiveRun,
     commentaryMessages: activeRunId && renderedConversationKeyRef.current === conversationKey ? commentary : [],
     appendMessage,
