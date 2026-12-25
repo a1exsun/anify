@@ -119,8 +119,3 @@ conversation cards. No legacy player media REST route or mock generation is used
 
 Local contract and browser tests do not prove GPU generation, cloud availability,
 five-minute idle sleep or billing; those remain separate end-to-end acceptance gates.
-
-## Image license
-
-The images under `public/` are not covered by the code license. All rights are reserved by the copyright
-holders named in the repository `LICENSE`, see [`public/ASSETS-LICENSE.md`](public/ASSETS-LICENSE.md).
