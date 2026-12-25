@@ -17,6 +17,10 @@
 | `.node-version` | 为本仓新写 |
 | `LICENSE` | 正文取自 [the-shop/mitnc](https://github.com/the-shop/mitnc) 提交 `c60939f`（LICENSE blob `52c7eee`），只改了版权行，由测试核对。上游原文的 SHA-256 为 `2090f6c6012b88de074e5c60de0a0fcd54bccae4b6250be747ebe0e90c9dfb71` |
 | `README.md` | 为本仓新写 |
+| `apps/home/src/adventure-entry.test.ts` | 为本仓新写，部分场景参照旧 anify-web 的 `tests/adventure-entry.test.ts` |
+| `apps/home/src/adventure-entry/api-error.ts` | 搬自旧 anify-web 中团队自有的 `src/lib/api-error.ts`，内容未改，不含第三方代码 |
+| `apps/home/src/adventure-entry/mutation-gate.ts` | 搬自旧 anify-web 中团队自有的 `src/adventure-entry/mutation-gate.ts`，只改了 `api-error.ts` 的导入路径，不含第三方代码 |
+| `apps/home/src/adventure-entry/refusals.ts` | 搬自旧 anify-web 中团队自有的 `src/adventure-entry/refusals.ts`，只改了 `api-error.ts` 的导入路径，不含第三方代码 |
 | `apps/home/index.html` | 为本仓新写 |
 | `apps/home/package.json` | 为本仓新写 |
 | `apps/home/vite.config.ts` | 为本仓新写 |
