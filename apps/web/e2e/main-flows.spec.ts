@@ -125,6 +125,19 @@ test('adventure renders deterministic narrative and encounter controls', async (
   await expect(page.getByTestId('adventure-message').first()).toBeVisible();
 });
 
+test('every line of a story starts at the same edge', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installGameApiMock(page);
+  await page.goto('/adventure?world=e2e-world&area=forest');
+  const edges = await page.getByText('Lyra points out fresh tracks near the practice clearing.').evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return [...range.getClientRects()].filter(({ width }) => width > 8).map(({ left }) => Math.round(left));
+  });
+  expect(edges.length).toBeGreaterThan(1);
+  expect(new Set(edges).size).toBe(1);
+});
+
 test('adventure dock returns home and preserves the adventure for resuming', async ({ page }) => {
   const initialSave = createBaseSave();
   await installGameApiMock(page, { initialSave });

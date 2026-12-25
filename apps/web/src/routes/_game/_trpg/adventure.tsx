@@ -1172,7 +1172,7 @@ function AdventurePage() {
       return (
         <div className="flex justify-center">
           <div className={`flex w-[min(85%,36rem)] justify-center ${animated ? "animate-pulse" : ""}`}>
-            <p className="w-full whitespace-pre-wrap text-center leading-7 text-white/92" style={{ textAlignLast: 'left' }}>
+            <p className="w-full whitespace-pre-wrap text-left leading-7 text-white/92">
               <InlineMarkdownText text={text} />
             </p>
           </div>
