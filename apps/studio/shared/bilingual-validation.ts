@@ -14,9 +14,10 @@ function text(record: JsonObject, key: string): string {
   return typeof record[key] === 'string' ? record[key].trim() : ''
 }
 
-function recordLabel(record: JsonObject, fallback: string): string {
+// An ID is quoted, because an ID of digits would otherwise look like a position.
+function recordKey(record: JsonObject, index: number): string {
   const id = typeof record.id === 'string' ? record.id.trim() : ''
-  return id || fallback
+  return id ? JSON.stringify(id) : String(index)
 }
 
 function validateRecord(
@@ -56,7 +57,7 @@ function validateRecord(
         zhEntry,
         enEntry,
         nestedSpec,
-        `${path}.${key}[${recordLabel(zhEntry, String(index))}]`,
+        `${path}.${key}[${recordKey(zhEntry, index)}]`,
         issues
       )
     }
@@ -146,7 +147,7 @@ export function validateBilingualDimension(
       zhRecord,
       enRecord,
       spec,
-      `${dimensionId}[${recordLabel(zhRecord, String(index))}]`,
+      `${dimensionId}[${recordKey(zhRecord, index)}]`,
       issues
     )
   }

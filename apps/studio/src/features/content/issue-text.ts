@@ -44,11 +44,11 @@ function readableLine(line: string): string {
   const [, locale, section, path, problem] = ISSUE.exec(line) ?? []
   if (!SECTIONS.has(section)) return line
   const parts = [sectionTitle(section)]
-  // Entries follow a list of records by ID, or by position in brackets.
+  // Entries follow a list of records: a plain or quoted ID, or a position in brackets.
   let entryNext = section !== 'world' && section !== 'starterKit'
   for (const [, key, entry] of path.matchAll(/\.([^.[]+)|\[([^\]]+)\]/g)) {
     if (entry) {
-      parts.push(/^\d+$/.test(entry) ? `#${Number(entry) + 1}` : `"${entry}"`)
+      parts.push(entry.startsWith('"') ? entry : `#${Number(entry) + 1}`)
       entryNext = false
     } else if (entryNext && key !== 'length') {
       parts.push(`"${key}"`)

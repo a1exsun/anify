@@ -38,7 +38,7 @@ describe('bilingual validation', () => {
   it('blocks a required localized field missing in one language', () => {
     const issues = validateBilingualDimension(source(), 'metadata:items')
     expect(issues).toHaveLength(1)
-    expect(issues[0].path).toBe('metadata:items[potion].description')
+    expect(issues[0].path).toBe('metadata:items["potion"].description')
   })
 
   it('validates all current dimensions without treating shared fields as localized', () => {

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { validateBilingualDimension } from '../../../shared/bilingual-validation'
 import {
   createEmptyWorldSource,
   validatePublishedWorldSource,
@@ -26,8 +27,8 @@ test('names the section and what to do instead of the internal path', () => {
 
 test.each([
   [
-    'metadata:quests[wolf-hunt].objectives[kill].description requires both Chinese and English.',
-    'Quests › "wolf-hunt" › Objectives › "kill" › Description: fill in both Chinese and English',
+    'metadata:quests["wolf-hunt"].objectives[0].description requires both Chinese and English.',
+    'Quests › "wolf-hunt" › Objectives › #1 › Description: fill in both Chinese and English',
   ],
   [
     'locales.zh.campaigns.fireTale.tasks.firstTask.locationAreaId requires a reference ID',
@@ -48,4 +49,13 @@ test.each([
   ['World content validation failed', 'World content validation failed'],
 ])('%s', (message, text) => {
   expect(issueText(message)).toBe(text)
+})
+
+test('an ID of digits is not taken for a position', () => {
+  const source = createEmptyWorldSource('test', 'Test')
+  for (const { metadata } of Object.values(source.locales))
+    metadata.items = [{ id: '12', name: '', description: 'Text' }]
+  expect(
+    issueText(validateBilingualDimension(source, 'metadata:items')[0].message)
+  ).toBe('Items › "12" › Name: fill in both Chinese and English')
 })
