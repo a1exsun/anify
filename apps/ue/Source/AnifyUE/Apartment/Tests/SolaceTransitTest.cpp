@@ -72,8 +72,6 @@ namespace
 					Base && Base->GetOwner() == Transit.Get())
 				{
 					const double Offset = P.Z - Base->GetComponentLocation().Z;
-					if (FParse::Param(FCommandLine::Get(), TEXT("SuiteMotion")))
-						UE_LOG(LogTemp, Display, TEXT("Express deck %.4f z=%.3f offset=%.4f"), Now, P.Z, Offset);
 					if (FMath::Abs(Offset - 98.) > 1.)
 					{
 						Test.AddError(FString::Printf(TEXT("Unstable floor: %.4f cm"), Offset));

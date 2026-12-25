@@ -28,11 +28,6 @@ class AAnifySuiteVisitor : public AAnifyApartmentCharacter
 public:
 	AAnifySuiteVisitor();
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
-#if !UE_BUILD_SHIPPING
-private:
-	int32 GlassFrame = 0;
-	void InspectGlass(FMinimalViewInfo& View);
-#endif
 };
 
 UCLASS()
@@ -77,11 +72,6 @@ private:
 	void RunTimetable();
 	void UpdateContact();
 #if !UE_BUILD_SHIPPING
-	void Survey();
-	void Tour(float DeltaSeconds);
-	bool bTour = false;
-	int32 Frame = 0;
-	double Seconds = 0;
 	bool bViewLogged = false;
 #endif
 };

@@ -50,18 +50,6 @@ AAnifySuiteVisitor::AAnifySuiteVisitor()
 void AAnifySuiteVisitor::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
 	Super::CalcCamera(DeltaTime, OutResult);
-#if !UE_BUILD_SHIPPING
-	static const bool bGlass = FParse::Param(FCommandLine::Get(), TEXT("SuiteGlass"));
-	if (bGlass) InspectGlass(OutResult);
-	static const bool bTraceMotion = FParse::Param(FCommandLine::Get(), TEXT("SuiteMotion"));
-	if (bTraceMotion)
-	{
-		const FVector& Eye = OutResult.Location;
-		UE_LOG(LogTemp, Display, TEXT("Solace motion %llu %.6f %.6f %.4f %.4f %.4f %.5f %.5f %.4f"),
-			GFrameCounter, FPlatformTime::Seconds(), DeltaTime, Eye.X, Eye.Y, Eye.Z,
-			OutResult.Rotation.Yaw, OutResult.Rotation.Pitch, GetVelocity().Size2D());
-	}
-#endif
 	const auto* PC = Cast<APlayerController>(Controller);
 	if (!PC) return;
 	int32 Width, Height;
@@ -201,12 +189,6 @@ void AAnifySuiteMode::StartPlay()
 		}
 	}
 	check(Contact[0] && Contact[1] && Contact[2]);
-#if !UE_BUILD_SHIPPING
-	bTour = FParse::Param(FCommandLine::Get(), TEXT("SuiteTour"));
-	if (FParse::Param(FCommandLine::Get(), TEXT("SuiteSurvey"))) Survey();
-	if (FParse::Param(FCommandLine::Get(), TEXT("SuiteStill")))
-		Resident->GetMesh()->GlobalAnimRateScale = 0;
-#endif
 	SelectFloor();
 	UpdateContact();
 }
@@ -334,6 +316,5 @@ void AAnifySuiteMode::Tick(float DeltaSeconds)
 			bViewLogged = true;
 		}
 	}
-	if (bTour) Tour(DeltaSeconds);
 #endif
 }
