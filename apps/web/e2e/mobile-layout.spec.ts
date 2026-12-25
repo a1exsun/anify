@@ -39,7 +39,7 @@ async function expectMobileOverlaySafePadding(locator: Locator): Promise<void> {
   expect(padding.bottom).toBeGreaterThanOrEqual(padding.expectedBottom);
 }
 
-/** This server has no scene address, so name one that never answers: the page then waits in its loading state. */
+/** This server has no scene address, so name one that connects and then never draws: the page stays in its loading state. */
 async function openExplore(page: Page, webGpu: boolean): Promise<void> {
   await page.addInitScript((gpu) => {
     Object.defineProperty(window, 'crossOriginIsolated', { value: true });
@@ -47,11 +47,23 @@ async function openExplore(page: Page, webGpu: boolean): Promise<void> {
   }, webGpu ? {} : undefined);
   await page.route('**/src/explore-ue/scenes.ts*', (route) => route.fulfill({
     contentType: 'text/javascript',
-    body: "export const apartmentUrl = 'http://localhost:9/'; export const isolationConfigured = false;",
+    body: "export const apartmentUrl = 'http://localhost:5999/'; export const isolationConfigured = false;",
   }));
-  await page.route('http://localhost:9/', (route) => route.fulfill({ contentType: 'text/html', body: '' }));
+  await page.route('http://localhost:5999/', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: "<script>const { port1, port2 } = new MessageChannel(); port1.start(); parent.postMessage({ type: 'anify.scene.ready', v: 1 }, '*', [port2]);</script>",
+  }));
   await page.goto('/explore');
 }
+
+/**
+ * The movement stick is drawn inside the scene, which does not run here. Measured on screenshots of the real scene on
+ * preview.anify.ai (release 522008e, 2026-12-25) at 320x568 and 390x844, in CSS pixels from the left and bottom edge.
+ */
+const movementSticks = [
+  { width: 320, height: 568, left: 15, bottom: 13, size: 53 },
+  { width: 390, height: 844, left: 23, bottom: 19, size: 78 },
+];
 
 test.describe('mobile layout launch checks', () => {
   test.beforeEach(async ({ page }) => {
@@ -83,7 +95,9 @@ test.describe('mobile layout launch checks', () => {
     await expect(bottomDock).toBeVisible();
   });
 
-  test('explore keeps the scene status, top dock and music button apart, and every panel fits and closes', async ({ page }) => {
+  test('explore keeps the scene status, top dock, music button and movement stick apart, and every panel fits and closes', async ({ page }) => {
+    // Real time runs on, but the test can skip ahead of it.
+    await page.clock.install();
     await openExplore(page, true);
     const topDock = page.getByTestId('game-top-nav-root');
     const parts = {
@@ -93,12 +107,33 @@ test.describe('mobile layout launch checks', () => {
     };
     for (const [name, part] of Object.entries(parts)) await expectLocatorInViewport(part, `explore ${name}`);
     await parts.music.click({ trial: true });
-    await expectNoLocatorOverlap(parts.status, parts.dock, 'scene status and top dock');
-    await expectNoLocatorOverlap(parts.status, parts.music, 'scene status and music button');
-    await expectNoLocatorOverlap(parts.dock, parts.music, 'top dock and music button');
-    await page.evaluate(() => document.documentElement.style.setProperty('--mobile-safe-bottom', '34px'));
-    await expectNoLocatorOverlap(parts.status, parts.music, 'scene status and music button above a home indicator');
+    const viewport = page.viewportSize()!;
+    // The box starts small and after 30 seconds has the text and buttons of the scene diagnostics.
+    for (const box of ['loading', 'diagnostics']) {
+      if (box === 'diagnostics') {
+        await expect(parts.status).toHaveAttribute('data-stage', 'firstFrame');
+        await page.clock.fastForward(31_000);
+        await expect(parts.status.getByRole('button', { name: 'Copy diagnostics' })).toBeAttached();
+      }
+      for (const size of [...movementSticks, { width: 844, height: 390 }, { width: 640, height: 360 }]) {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        for (const safeBottom of ['0px', '34px']) {
+          await page.evaluate((inset) => document.documentElement.style.setProperty('--mobile-safe-bottom', inset), safeBottom);
+          const label = `${box} at ${size.width}x${size.height} with ${safeBottom} below`;
+          await expectLocatorInViewport(parts.status, `${label}: scene status`);
+          await expectNoLocatorOverlap(parts.status, parts.dock, `${label}: scene status and top dock`);
+          await expectNoLocatorOverlap(parts.status, parts.music, `${label}: scene status and music button`);
+          await expectNoLocatorOverlap(parts.dock, parts.music, `${label}: top dock and music button`);
+          if ('left' in size) {
+            const music = (await parts.music.boundingBox())!;
+            expect(music.x >= size.left + size.size || music.y + music.height <= size.height - size.bottom - size.size,
+              `${label}: music button and movement stick`).toBe(true);
+          }
+        }
+      }
+    }
     await page.evaluate(() => document.documentElement.style.removeProperty('--mobile-safe-bottom'));
+    await page.setViewportSize(viewport);
     await expectNoHorizontalOverflow(page);
 
     const panel = page.getByTestId('game-overlay-panel');

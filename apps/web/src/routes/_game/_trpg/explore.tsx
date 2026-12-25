@@ -95,7 +95,7 @@ function Failure({ code, retry, stage, progress, compatible }: { progress?: Scen
   const { t } = useAppI18n();
   const navigate = useNavigate();
   return (
-    <div className="absolute inset-0 flex items-center justify-center overflow-auto bg-black p-4 text-white" data-code={code} data-testid="explore-ue-failed" role="alert">
+    <div className="absolute inset-0 flex items-center justify-center overflow-auto bg-black p-4 pl-16 text-white sm:pl-4" data-code={code} data-testid="explore-ue-failed" role="alert">
       <div className="max-w-sm text-center">
         <h2 className="text-lg font-semibold">{t('exploreUe.failedTitle')}</h2>
         <p className="mt-2 text-base text-white/80">{t([`exploreUe.${code.startsWith('session-') ? 'session' : code}`, 'exploreUe.failedBody'])}</p>

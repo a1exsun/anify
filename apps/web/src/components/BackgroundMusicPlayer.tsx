@@ -189,6 +189,7 @@ export function BackgroundMusicPlayer() {
   const playLabel = t("audioPlayer.backgroundMusic.playAction");
   const muteLabel = t("audioPlayer.backgroundMusic.keepMuted");
   const Icon = musicEnabled && !autoplayBlocked ? Volume2 : VolumeX;
+  const exploring = location.pathname === "/explore";
 
   const handlePromptPlay = async () => {
     musicEnabledRef.current = true;
@@ -260,7 +261,9 @@ export function BackgroundMusicPlayer() {
         onClick={() => {
           void handleToggle();
         }}
-        className="background-music-button pointer-events-auto fixed left-3 z-[10010] border-0 bg-transparent p-0 text-white transition hover:scale-[1.04] active:scale-95"
+        // Above the movement stick of the scene, or beside it where the screen is too low.
+        style={exploring ? { bottom: "calc(var(--mobile-control-bottom) + 120px + 0.75rem)" } : undefined}
+        className={`background-music-button pointer-events-auto fixed left-3 z-[10010] border-0 bg-transparent p-0 text-white transition hover:scale-[1.04] active:scale-95 ${exploring ? "[@media(max-height:360px)]:left-52" : ""}`}
       >
         <LiquidGlass
           backgroundColor="rgba(8, 10, 14, 0.34)"
