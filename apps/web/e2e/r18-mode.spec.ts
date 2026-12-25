@@ -58,6 +58,8 @@ for (const enabled of [false, true]) {
       await expect(page).toHaveURL(/\/landing/u);
       expect(await readMode(page)).toBe(!enabled);
       await page.reload();
+      // Closing a page that still loads takes the browser five seconds.
+      await expect(page.getByPlaceholder('Enter your name...')).toBeVisible();
       expect(await readMode(page)).toBe(!enabled);
     } finally {
       releaseReset();
