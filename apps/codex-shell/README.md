@@ -50,9 +50,11 @@ container stream ends before `turn.completed` or `turn.failed`. Exhausted primar
 deliveries move to the environment's DLQ; its consumer calls the owning shard's typed terminalizer
 and records `RUN_QUEUE_EXHAUSTED` unless that exact run still has a live controller.
 
-Codex rollout files are runtime state, not business state. A successful turn is complete only
-after its canonical rollout has been validated, streamed to the environment's R2 bucket, and its
-pointer has been committed atomically with the final public messages/events. A resumed Codex
+Codex rollout files are runtime state, not business state. After a successful turn the canonical
+rollout is validated, streamed to the environment's R2 bucket, and its pointer is committed atomically
+with the final public messages/events. If it cannot be stored, the turn still completes, as Engine has
+already saved it: the thread keeps its previous snapshot, in which the model does not know this turn,
+and the Worker logs `SESSION_SNAPSHOT_NOT_STORED`. A resumed Codex
 thread is restored from that exact snapshot before `resumeThread`; a missing or invalid snapshot
 fails closed. Engine remains the authority for game saves and character memory.
 
@@ -482,8 +484,8 @@ Shell transports this generic phase without interpreting game markers. Reasoning
 Native final-answer text deltas
 are projected as `message.delta` with `{ version: 1, runId, messageId, delta }` immediately, so Web can
 display the first character before generation finishes. Concatenate deltas for the same message id.
-The public protocol emits one authoritative `message.completed` after a successful turn and snapshot
-commit. This final text replaces the incremental preview; failed turns never commit preview text to
+The public protocol emits one authoritative `message.completed` after a successful turn, together
+with the snapshot commit. This final text replaces the incremental preview; failed turns never commit preview text to
 conversation history.
 
 ## Image license

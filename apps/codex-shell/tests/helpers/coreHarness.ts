@@ -19,6 +19,10 @@ class FakeContainer {
     this.handlers.set(path, handler);
   }
 
+  resetHandler(path: string): void {
+    this.handlers.delete(path);
+  }
+
   async fetch(input: string, init?: RequestInit): Promise<Response> {
     this.calls.push({ input, init });
     const path = new URL(input).pathname;

@@ -362,12 +362,18 @@ export class CodexShellCore {
       throw new RunExecutionError("RUN_OUTPUT_LIMIT");
     }
 
-    const uploaded = await this.exportAndUploadSnapshot(run, codexThreadId, signal);
+    // Engine has saved the turn and the player has read it, so a session that cannot be stored does not fail the run.
+    // The thread keeps its last stored session, in which the model does not know this turn.
+    const uploaded = await this.exportAndUploadSnapshot(run, codexThreadId, signal).catch((error: unknown) => {
+      if (signal.aborted) throw error;
+      console.error(JSON.stringify({ code: "SESSION_SNAPSHOT_NOT_STORED", runId: run.runId, failureCode: runErrorCode(error) }));
+      return null;
+    });
     const completedAt = new Date().toISOString();
     const committed = await this.serializeMutation(() => this.registry.completeRun({
       runId: run.runId,
-      codexThreadId,
-      snapshot: uploaded.pointer,
+      codexThreadId: uploaded ? codexThreadId : run.codexThreadId,
+      snapshot: uploaded ? uploaded.pointer : run.thread.sessionSnapshot,
       finalResponse: turn.finalResponse || null,
       usage: turn.usage,
       assistantMessages: turn.finalMessageId
@@ -376,7 +382,7 @@ export class CodexShellCore {
       completedAt,
     }));
     if (committed.kind === "cancelled") {
-      if (uploaded.objectWasCreated) {
+      if (uploaded?.objectWasCreated) {
         await this.deleteSnapshot(uploaded.pointer.objectKey);
       }
       return;
@@ -385,6 +391,7 @@ export class CodexShellCore {
       this.broadcast(event);
     }
     if (
+      uploaded &&
       committed.previousSnapshot &&
       committed.previousSnapshot.objectKey !== uploaded.pointer.objectKey
     ) {

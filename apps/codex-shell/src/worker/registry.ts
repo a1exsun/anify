@@ -419,7 +419,7 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
           WHERE run_id = ? AND status = 'running'
         `,
         input.codexThreadId,
-        JSON.stringify(input.snapshot),
+        input.snapshot ? JSON.stringify(input.snapshot) : null,
         input.finalResponse,
         input.usage ? JSON.stringify(input.usage) : null,
         input.completedAt,

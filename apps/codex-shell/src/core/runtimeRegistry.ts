@@ -30,8 +30,8 @@ export type CompletionMutationResult =
 
 export type CompleteRunInput = {
   runId: string;
-  codexThreadId: string;
-  snapshot: SessionSnapshotPointer;
+  codexThreadId: string | null;
+  snapshot: SessionSnapshotPointer | null;
   finalResponse: string | null;
   usage: Usage | null;
   assistantMessages: Array<{ id: string; text: string }>;

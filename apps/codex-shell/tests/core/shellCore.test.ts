@@ -773,6 +773,38 @@ describe("CodexShellCore resource API", () => {
     expect(harness.container.countCalls("/internal/run-stream")).toBe(1);
   });
 
+  it("completes a turn whose session cannot be stored and resumes the last stored session", async () => {
+    const harness = createCoreHarness();
+    const send = async (input: string) => {
+      await harness.core.fetch(jsonRequest("/v1/runs", runBody(input, ["anify-lynn"])));
+      await harness.drain();
+    };
+    const refuse = () => harness.container.setHandler("/internal/sessions/export", () => Response.json({ error: "private" }, { status: 422 }));
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    refuse();
+    await send("first");
+    const first = harness.registry.getRun("run-1")!;
+    expect(first).toMatchObject({ status: "completed", error: null, codexThreadId: null, thread: { codexThreadId: null, sessionSnapshot: null } });
+    expect(harness.registry.listMessages(first.uid, first.thread.id, 10).messages.map(({ role }) => role)).toEqual(["user", "assistant"]);
+
+    harness.container.resetHandler("/internal/sessions/export");
+    await send("second");
+    const stored = harness.registry.getRun("run-2")!.thread;
+    expect(stored.sessionSnapshot).not.toBeNull();
+
+    refuse();
+    await send("third");
+    expect(harness.registry.getRun("run-3")).toMatchObject({
+      status: "completed",
+      thread: { codexThreadId: stored.codexThreadId, sessionSnapshot: stored.sessionSnapshot },
+    });
+    expect(harness.snapshots.keys()).toEqual([stored.sessionSnapshot!.objectKey]);
+    const lines = errorLog.mock.calls.map(([line]) => JSON.parse(line as string));
+    errorLog.mockRestore();
+    expect(lines).toEqual(["run-1", "run-3"].map((runId) => ({ code: "SESSION_SNAPSHOT_NOT_STORED", runId, failureCode: "SESSION_SNAPSHOT_INVALID" })));
+  });
+
   it("lets cancellation win after R2 PUT and before the atomic DB commit", async () => {
     const harness = createCoreHarness();
     const originalPut = harness.snapshots.put.bind(harness.snapshots);

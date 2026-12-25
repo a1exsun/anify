@@ -220,6 +220,20 @@ describe.each(registryFactories)("%s", (_name, createRegistry) => {
     ]);
   });
 
+  it("completes a run without a stored session", () => {
+    const registry = createRegistry();
+    const run = baseRun();
+    registry.createQueuedRun(run, userMessage(run));
+    registry.claimQueuedRun(run.runId, false, "2026-01-01T00:00:01.000Z", TOKEN_EXPIRES_AT);
+    registry.completeRun({
+      runId: run.runId, codexThreadId: null, snapshot: null, finalResponse: "done", usage: null,
+      assistantMessages: [{ id: "message-1", text: "done" }], completedAt: "2026-01-01T00:00:02.000Z",
+    });
+
+    expect(registry.getRun(run.runId)).toMatchObject({ status: "completed", codexThreadId: null, thread: { sessionSnapshot: null } });
+    expect(registry.listUserSnapshotObjectKeys(run.uid)).toEqual([]);
+  });
+
   it("cancellation wins the snapshot commit race and clears the bearer", () => {
     const registry = createRegistry();
     const run = baseRun();
