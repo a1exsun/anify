@@ -182,7 +182,9 @@ test("anify oauth authorize helpers keep redirects on loopback and login return 
   });
   assert.equal(returnPath.startsWith("/authorize?"), true);
   assert.equal(isSafeOAuthReturnPath(returnPath), true);
-  assert.equal(isSafeOAuthReturnPath("/login"), false);
+  for (const unsafe of ["/login", "https://evil.example/authorize", "//evil.example/authorize", "/\\evil.example/authorize"]) {
+    assert.equal(isSafeOAuthReturnPath(unsafe), false, unsafe);
+  }
 });
 
 async function fakeFirebaseFetch(input: string | URL | Request): Promise<Response> {

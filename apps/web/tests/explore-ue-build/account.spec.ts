@@ -1,14 +1,16 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page, type Request } from '@playwright/test';
 
 import { createRemoteRecord, installGameApiMock } from '../../e2e/fixtures/gameApiMock.ts';
 import { createBaseSave } from '../../e2e/fixtures/save.ts';
 
 const segment = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
-const idToken = (uid: string) => {
+const idToken = (uid: string, lifetime = 3600) => {
   const now = Math.floor(Date.now() / 1000);
-  return `${segment({ alg: 'none' })}.${segment({ sub: uid, user_id: uid, iat: now, exp: now + 3600 })}.synthetic`;
+  return `${segment({ alg: 'none' })}.${segment({ sub: uid, user_id: uid, iat: now, exp: now + lifetime })}.synthetic`;
 };
-const uidOf = (token: string) => (JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) as { sub: string }).sub;
+const claimsOf = (token: string) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) as { sub: string; exp: number };
+const uidOf = (token: string) => claimsOf(token).sub;
+const bearer = (request: Request) => request.headers().authorization.slice('Bearer '.length);
 
 /** Synthetic accounts named by the local part of their email. The Firebase SDK and its session are the real ones. */
 async function installAccounts(context: BrowserContext) {
@@ -37,12 +39,14 @@ async function installAccounts(context: BrowserContext) {
 async function openPage(context: BrowserContext, path: string): Promise<Page> {
   const page = await context.newPage();
   await installGameApiMock(page);
-  const uid = (headers: Record<string, string>) => uidOf(headers.authorization.slice('Bearer '.length));
-  await page.route('**/api/v1/player/save', (route) => route.fulfill({ json: {
-    initialized: true, record: { ...createRemoteRecord(createBaseSave()), uid: uid(route.request().headers()) },
-  } }));
+  await page.route('**/api/v1/player/save', (route) => {
+    const uid = uidOf(bearer(route.request()));
+    const save = createBaseSave();
+    save.adventure!.choices[0] = `Choice of ${uid}`;
+    return route.fulfill({ json: { initialized: true, record: { ...createRemoteRecord(save), uid } } });
+  });
   await page.route(/\/api\/codex\/v1\/messages/, (route) => route.fulfill({ json: {
-    messages: [{ id: 'm', runId: 'r', threadId: 'gm:e2e-adventure', role: 'assistant', content: `Story of ${uid(route.request().headers())}.`, createdAt: new Date(0).toISOString() }],
+    messages: [{ id: 'm', runId: 'r', threadId: 'gm:e2e-adventure', role: 'assistant', content: `Story of ${uidOf(bearer(route.request()))}.`, createdAt: new Date(0).toISOString() }],
     nextCursor: null,
   } }));
   await page.goto(path);
@@ -66,12 +70,114 @@ test.beforeEach(async ({ context, request }) => {
   await installAccounts(context);
 });
 
-test('an unverified email is explained and the form keeps its input', async ({ context }) => {
+test('an unverified email is explained, the form keeps its input and nobody is signed in', async ({ context }) => {
   const page = await openPage(context, '/login');
   await submit(page, 'unverified@example.test');
   await expect(page.getByText('Please verify your email before signing in.')).toBeVisible();
   await expect(page.locator('input[name="email"]')).toHaveValue('unverified@example.test');
   await expect(page).toHaveURL(/\/login$/);
+  await page.goto('/settings');
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('registration sends the verification email and signs nobody in', async ({ context }) => {
+  const page = await openPage(context, '/register');
+  const mail = page.waitForRequest(/:sendOobCode/);
+  await submit(page, 'unverified@example.test');
+  expect((await mail).postDataJSON()).toMatchObject({ requestType: 'VERIFY_EMAIL', idToken: expect.any(String) });
+  await expect(page.getByText('sent to unverified@example.test')).toBeVisible();
+  await page.goto('/settings');
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('a forgotten password is reset through the link in the email', async ({ context }) => {
+  const page = await openPage(context, '/login');
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  const mail = page.waitForRequest(/:sendOobCode/);
+  await page.locator('input[name="email"]').fill(' player-a@example.test ');
+  await page.getByRole('button', { name: 'Send reset email' }).click();
+  expect((await mail).postDataJSON()).toMatchObject({
+    requestType: 'PASSWORD_RESET', email: 'player-a@example.test', continueUrl: `${new URL(page.url()).origin}/login`,
+  });
+  await expect(page.getByText('Password reset email sent to player-a@example.test.')).toBeVisible();
+
+  const changes: unknown[] = [];
+  await page.route(/:resetPassword/, (route) => {
+    const body = route.request().postDataJSON() as { oobCode: string; newPassword?: string };
+    if (body.newPassword) changes.push(body);
+    return body.oobCode === 'good'
+      ? route.fulfill({ json: { email: 'player-a@example.test', requestType: 'PASSWORD_RESET' } })
+      : route.fulfill({ status: 400, json: { error: { code: 400, message: 'EXPIRED_OOB_CODE' } } });
+  });
+  await page.goto('/login?oobCode=old');
+  await expect(page.getByText('Reset link is invalid or has expired.')).toBeVisible();
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+
+  await page.goto('/login?oobCode=good');
+  const reset = async (password: string, repeated: string) => {
+    await page.locator('input[name="newPassword"]').fill(password);
+    await page.locator('input[name="confirmPassword"]').fill(repeated);
+    await page.getByRole('button', { name: 'Reset password' }).click();
+  };
+  await reset('short', 'short');
+  await expect(page.getByText('Password must be at least 6 characters.')).toBeVisible();
+  await reset('new-password', 'other-password');
+  await expect(page.getByText('Passwords do not match.')).toBeVisible();
+  expect(changes).toEqual([]);
+  await reset('new-password', 'new-password');
+  await expect(page).toHaveURL(/\/login$/);
+  expect(changes).toEqual([expect.objectContaining({ oobCode: 'good', newPassword: 'new-password' })]);
+});
+
+for (const [callback, destination] of [['/authorize?state=synthetic', /\/authorize\?state=synthetic$/], ['https://evil.example/authorize', /127\.0\.0\.1:\d+\/$/]] as const) {
+  test(`signing in for ${callback} leads to ${callback.startsWith('/') ? 'it' : 'the home page instead'}`, async ({ context }) => {
+    const page = await openPage(context, `/login?oauthCallback=${encodeURIComponent(callback)}`);
+    await submit(page, 'player-a@example.test');
+    await expect(page).toHaveURL(destination);
+  });
+}
+
+test('a monthly card code is redeemed once for the signed-in player, and a used one is explained', async ({ context }) => {
+  const page = await openPage(context, '/login');
+  await signIn(page, 'player-a@example.test');
+  const redeemed: unknown[] = [];
+  let answer!: () => void;
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('**/api/account/billing/redeem-code', async (route) => {
+    redeemed.push([uidOf(bearer(route.request())), route.request().postDataJSON()]);
+    if (redeemed.length > 1) return route.fulfill({ status: 409, json: { code: 'code-used' } });
+    await answered;
+    return route.fulfill({ json: {} });
+  });
+  await page.goto('/subscription-plans');
+  const code = page.locator('#monthly-card-code');
+  await code.fill(' CARD ');
+  await page.locator('form').evaluate((form: HTMLFormElement) => form.requestSubmit());
+  await expect(code).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Redeeming...' })).toBeDisabled();
+  answer();
+  await expect(page.getByText('Monthly card redeemed.')).toBeVisible();
+  expect(redeemed).toEqual([['player-a', { code: 'CARD' }]]);
+
+  await code.fill('CARD');
+  await code.press('Enter');
+  await expect(page.getByText('This redemption code has already been used.')).toBeVisible();
+});
+
+test('a turn starts with a token that outlives it', async ({ context }) => {
+  // The longest turn takes 14 minutes, and Engine refuses the writes of an expired token.
+  await context.route('https://identitytoolkit.googleapis.com/**/accounts:signInWithPassword?**', (route) => route.fulfill({
+    json: { localId: 'player-a', email: 'player-a@example.test', idToken: idToken('player-a', 600), refreshToken: 'synthetic-refresh', expiresIn: '600' },
+  }));
+  await context.route('https://securetoken.googleapis.com/**', (route) => route.fulfill({
+    json: { access_token: idToken('player-a'), refresh_token: 'synthetic-refresh', expires_in: '3600' },
+  }));
+  const page = await openPage(context, '/login');
+  await signIn(page, 'player-a@example.test');
+  await page.goto('/adventure');
+  const run = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/codex/v1/runs'));
+  await page.getByTestId('adventure-choice-0').click();
+  expect(claimsOf(bearer(await run)).exp - Date.now() / 1000).toBeGreaterThan(15 * 60);
 });
 
 test('a missing page is explained to a signed-out visitor instead of asking for a login', async ({ context }) => {
@@ -93,6 +199,7 @@ test('another account signed in from a second tab gets a fresh session in the fi
   await signIn(page, 'player-a@example.test');
   await page.goto('/adventure');
   await expect(page.getByTestId('adventure-history')).toContainText('Story of player-a.');
+  await expect(page.getByTestId('adventure-choice-0')).toHaveText('Choice of player-a');
   const draft = page.getByTestId('adventure-chat-input').getByRole('textbox');
   await draft.fill('A draft of player-a');
 
@@ -101,6 +208,7 @@ test('another account signed in from a second tab gets a fresh session in the fi
   await expect(second).toHaveURL(/:\d+\/$/);
 
   await expect(page.getByTestId('adventure-history')).toContainText('Story of player-b.');
+  await expect(page.getByTestId('adventure-choice-0')).toHaveText('Choice of player-b');
   await expect(page.getByText('Story of player-a.')).toHaveCount(0);
   await expect(draft).toHaveValue('');
   await expect(page).toHaveURL(/\/adventure/);
