@@ -863,3 +863,22 @@ for (const [width, height] of [[390, 844], [320, 568]] as const) {
     await testInfo.attach('adventure', { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
+
+test('a panel keeps its height and the focused field in view when the phone keyboard opens', async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 812 });
+  await page.goto('/explore');
+  await openEntry(page);
+  const field = page.getByRole('textbox').nth(1);
+  await field.focus();
+  const panel = page.getByTestId('game-overlay-panel');
+  await expect.poll(async () => (await panel.boundingBox())!.height).toBe(609);
+  const before = await field.boundingBox();
+  // A real keyboard shrinks only the visual viewport.
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport!, 'height', { value: 416 });
+    visualViewport!.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--mobile-viewport-height'))).toBe('416px');
+  expect((await panel.boundingBox())!.height).toBe(609);
+  expect(await field.boundingBox()).toEqual(before);
+});

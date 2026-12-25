@@ -52,7 +52,7 @@ export function GameOverlayPanel({
   children,
   closeOnBackdropClick = true,
   fitContentHeight = false,
-  heightClass = "h-[min(75vh,calc(var(--mobile-viewport-height)-var(--mobile-overlay-top)-var(--mobile-overlay-bottom)))]",
+  heightClass = "h-[min(75vh,calc(100dvh-var(--mobile-overlay-top)-var(--mobile-overlay-bottom)))]",
   noPadding = false,
   onClose,
   position = "center",

@@ -96,7 +96,7 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
       {/* The selector scrolls itself below the title bar. */}
       <div
         aria-busy={loading}
-        className="-m-1 max-h-[calc(min(75vh,var(--mobile-viewport-height)-var(--mobile-overlay-top)-var(--mobile-overlay-bottom))-6rem)] space-y-6 overflow-y-auto overscroll-contain p-1 text-white"
+        className="-m-1 max-h-[calc(min(75vh,100dvh-var(--mobile-overlay-top)-var(--mobile-overlay-bottom))-6rem)] space-y-6 overflow-y-auto overscroll-contain p-1 text-white"
         data-testid="adventure-entry"
       >
         {error && (

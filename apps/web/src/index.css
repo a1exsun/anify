@@ -433,7 +433,7 @@ body.bg-transparent {
   --mobile-control-side: calc(1rem + var(--mobile-safe-left));
   --mobile-action-side: calc(1rem + var(--mobile-safe-right));
   --mobile-overlay-top: calc(0.75rem + var(--mobile-safe-top));
-  --mobile-overlay-bottom: calc(0.75rem + var(--mobile-safe-bottom) + var(--keyboard-inset-bottom));
+  --mobile-overlay-bottom: calc(0.75rem + var(--mobile-safe-bottom));
 }
 
 .mobile-bottom-bar {
@@ -460,8 +460,10 @@ body.bg-transparent {
   }
 }
 
+/* A panel keeps its height when the keyboard opens: the phone has already scrolled the page to the focused field, and
+   a panel that shrinks after that moves the field out of sight. */
 .mobile-overlay-frame {
-  max-height: calc(var(--mobile-viewport-height) - var(--mobile-overlay-top) - var(--mobile-overlay-bottom));
+  max-height: calc(100dvh - var(--mobile-overlay-top) - var(--mobile-overlay-bottom));
 }
 
 .mobile-keyboard-padding {
