@@ -12,15 +12,15 @@ import { useSettingsStore } from "@/stores/settingsStore";
 const MIN_VIEWPORT_COVERAGE_RATIO = 0.75;
 
 const INTRO_IMAGE_FILENAMES = [
-  "1.png",
-  "2.png",
-  "3.png",
-  "4.png",
-  "5.png",
-  "6.png",
-  "7.png",
-  "8.png",
-  "9.png",
+  "1.webp",
+  "2.webp",
+  "3.webp",
+  "4.webp",
+  "5.webp",
+  "6.webp",
+  "7.webp",
+  "8.webp",
+  "9.webp",
 ] as const;
 
 const INTRO_IMAGE_URLS = INTRO_IMAGE_FILENAMES.map(

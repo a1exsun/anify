@@ -12,7 +12,7 @@ for (const language of ['zh', 'en'] as const) {
     const codexOutput = `${language === 'zh' ? '林间小径再次展开。' : 'The forest trail opens again.'}\n[SYSTEM_MESSAGE: ${JSON.stringify({ tier: 'success_with_cost', title: checkTitle, description: '15 vs DC 12 — success.' })}]\n[CHOICES: ["Advance","Observe","Wait"]]`;
     await installGameApiMock(page, { codexOutput, initialSave: createBaseSave({ currentAreaId: 'town' }), initialized: false, introCompleted: false,
       prologue: createAdventureSession({ campaignZero: true, gmThreadId: null }) });
-    await page.route('**/intro/*.png', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#234"/></svg>' }));
+    await page.route('**/prologue/*.webp', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#234"/></svg>' }));
     const requests: Array<{ path: string; body: Record<string, unknown>; key?: string }> = [];
     page.on('request', request => {
       if (request.method() === 'POST' && new URL(request.url()).pathname.startsWith('/api/')) requests.push({ path: new URL(request.url()).pathname, body: request.postDataJSON(), key: request.headers()['idempotency-key'] });

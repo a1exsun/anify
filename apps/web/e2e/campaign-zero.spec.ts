@@ -13,7 +13,7 @@ test('a new player starts Campaign 0 from the painting and lands on its committe
     initialSave: createBaseSave({ currentAreaId: 'town' }), initialized: false, introCompleted: false, codexEventsDelayMs: 300,
     prologue: createAdventureSession({ campaignZero: true, gmThreadId: null, choices: campaignZeroChoices }),
   });
-  await page.route('**/intro/*.png', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#234"/></svg>' }));
+  await page.route('**/prologue/*.webp', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#234"/></svg>' }));
   const runs: Array<{ input?: string; key?: string }> = [];
   page.on('request', request => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/codex/v1/runs') {
