@@ -4,8 +4,8 @@ import { installGameApiMock } from './fixtures/gameApiMock';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
 import { expectNoLocatorOverlap } from './mobile-layout-assertions';
 
-const badge = (page: Page) => page.getByTestId('debug-badge');
-const toggle = (page: Page) => page.getByRole('button', { name: 'Toggle Debug mode' });
+const badge = (page: Page) => page.getByTestId('debug-mode-badge');
+const toggle = (page: Page) => page.getByTestId('debug-mode-switch');
 
 async function openDeveloperSettings(page: Page) {
   await page.goto('/settings');

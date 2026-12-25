@@ -126,11 +126,11 @@ test('signing out turns debug mode off', async ({ context }) => {
   await expect(page).toHaveURL(/:\d+\/$/);
   await page.goto('/settings');
   await page.getByRole('button', { name: /Developer/ }).click();
-  await page.getByRole('button', { name: 'Toggle Debug mode' }).click();
+  await page.getByTestId('debug-mode-switch').click();
   await page.reload();
-  await expect(page.getByTestId('debug-badge')).toBeVisible();
+  await expect(page.getByTestId('debug-mode-badge')).toBeVisible();
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator('input[name="email"]')).toBeVisible();
-  await expect(page.getByTestId('debug-badge')).toHaveCount(0);
+  await expect(page.getByTestId('debug-mode-badge')).toHaveCount(0);
 });

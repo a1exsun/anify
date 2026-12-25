@@ -5,6 +5,7 @@ interface SettingsToggleProps {
   description?: string;
   value: boolean;
   onChange: (value: boolean) => void;
+  testId?: string;
 }
 
 export function SettingsToggle({
@@ -12,6 +13,7 @@ export function SettingsToggle({
   description,
   value,
   onChange,
+  testId,
 }: SettingsToggleProps) {
   const { t } = useAppI18n();
   return (
@@ -29,6 +31,7 @@ export function SettingsToggle({
         }`}
         aria-label={t('common.toggleAria', { label })}
         aria-pressed={value}
+        data-testid={testId}
       >
         <div
           className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all duration-300 ${

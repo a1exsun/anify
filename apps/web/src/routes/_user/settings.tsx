@@ -742,6 +742,7 @@ function SettingsPage() {
                 description={t('settings.developer.debugModeDesc')}
                 value={debugMode}
                 onChange={setDebugMode}
+                testId="debug-mode-switch"
               />
             </SettingsGroup>
             <SettingsGroup title={t('settings.developer.storyModeTitle')}>
