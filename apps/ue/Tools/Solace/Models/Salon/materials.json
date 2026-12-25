@@ -1,0 +1,29 @@
+{
+  "MI_S9BayPrint": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.87,
+    "tex": "BayPrint"
+  },
+  "MI_S9Shoal": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.96,
+    "tex": "Shoal"
+  },
+  "MI_S9Kiln": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.53,
+    "tex": "Shoal"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "MI_S9Orchard": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.73,
+    "tex": "S9Orchard"
+  },
+  "MI_S9OrchardCeramic": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.37,
+    "tex": "S9Orchard"
+  },
+  "MI_S9OrchardLeaf": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.68,
+    "two_sided": true,
+    "tex": "S9Orchard"
+  },
+  "MI_S9OrchardLamp": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.8,
+    "tex": "S9Orchard",
+    "glow": [
+      1,
+      0.92,
+      0.78,
+      0.63
+    ]
+  }
+}

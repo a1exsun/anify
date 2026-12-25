@@ -1,0 +1,424 @@
+"""Run in Blender. Pass individual section names after -- to update part of the scene."""
+
+import sys
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+sys.path[:0] = [str(here), str(here.parent)]
+import tower
+import lobby
+import bay
+import street
+import residence
+import sail
+import grove
+import parkside
+import florist
+import crossing
+import reception
+import upholstery
+import porter
+import shopfront
+import viennoiserie
+import galette
+import espresso
+import terrace
+import viaduct
+import campanile
+import sunset
+import terminus
+import lookout
+import booking
+import quarter
+import gull
+import bicycles
+import fair
+import kiosk
+import produce
+import shoal
+import porcelain
+import koi
+import tea_garden
+import jasmine
+import tea_service
+import bamboo
+import mews
+import sunroom
+import grains
+import grocer
+import vinyl
+import whale
+import tailor
+import crystal
+import houseplants
+import citrus
+import stacks
+import folios
+import orbits
+import cove
+import pier
+import pharos
+import promenade
+import rescue
+import helio
+import halo
+import fiesta
+import confetti
+import breakers
+import cranes
+import roller
+import rhythm
+import sundeck
+import cocos
+import mango
+import tideline
+import rinse
+import glasswalk
+import embankment
+import swift
+import launch
+import egret
+import molen
+import keuken
+import rookery
+import lyre
+import arco
+import minute
+import fleur
+import journey
+import marine
+import cetacea
+import soundings
+import wistaria
+import hill
+import pippin
+import lanterns
+import niwaki
+import chimes
+import suzu
+import yama
+import wagashi
+import kiln
+import marina
+import keel
+import regatta
+import picnic
+import strait
+import motor
+import harp
+import dispatch
+
+sections = {
+    "Directory": residence.compass,
+    "PostOffice": dispatch.post,
+    "BirchLobby": dispatch.birch,
+    "TideHarp": harp.shelter,
+    "KestrelMark": harp.signals,
+    "Strings": harp.strings,
+    "PortLoop": motor.loop,
+    "Tern": strait.path,
+    "Suspension": strait.pylons,
+    "ViaductWest": strait.span,
+    "WestJetty": strait.steps,
+    "Haddock": picnic.vans,
+    "PicnicSet": picnic.picnic,
+    "Tessera": picnic.friezes,
+    "Boathouse": regatta.shell,
+    "RaceDay": regatta.racing,
+    "Trophy": regatta.trophies,
+    "Committee": regatta.terrace,
+    "FlyingBridge": regatta.terrace_seats,
+    "SloopAzure": keel.fleet,
+    "Warp": keel.lines,
+    "CapeClub": marina.welcome,
+    "Marina": marina.pontoon,
+    "MarinaRail": marina.lifelines,
+    "ServiceYama": kiln.service,
+    "PottersWheel": kiln.wheel,
+    "Wagashi": wagashi.display,
+    "UmeHouse": wagashi.sales,
+    "Ume": yama.confectioner,
+    "Egret": yama.pottery,
+    "YamaRoof": yama.tops,
+    "Arbour": suzu.arbour,
+    "WindStrips": suzu.streamers,
+    "WindGarden": suzu.courtyard,
+    "BlossomHill": suzu.blossom,
+    "Belfry": chimes.core,
+    "BellFrame": chimes.casting,
+    "Cedar": chimes.striker,
+    "PagodaStair": chimes.lower,
+    "PagodaTurn": chimes.upper,
+    "LanternRoof": chimes.finial,
+    "Niwaki": niwaki.row,
+    "Kaede": niwaki.maple,
+    "Karensui": niwaki.beds,
+    "LanternGate": lanterns.gate,
+    "Garlands": lanterns.strings,
+    "Pippin": pippin.rolling,
+    "Incline": pippin.stations,
+    "Rack": pippin.railway,
+    "PeakLeaf": pippin.platformdoors,
+    "PippinLeaf": pippin.rollingdoors,
+    "Hillside": hill.lowertown,
+    "Citadel": hill.citadel,
+    "LanternStair": hill.stairway,
+    "Elm": wistaria.elm,
+    "TreeRing": wistaria.ring,
+    "Salvia": wistaria.salvia,
+    "Cloister": wistaria.trellis,
+    "Delphis": wistaria.porpoise,
+    "Racemes": wistaria.vines,
+    "Soundings": soundings.exhibits,
+    "Reef": soundings.reef,
+    "Coral": soundings.coral,
+    "Gliders": soundings.shoal,
+    "Cetacea": cetacea.whale,
+    "WhaleHall": marine.atrium,
+    "Carina": marine.roof,
+    "Baleen": marine.balcony,
+    "ShoalCourt": marine.paving,
+    "BlueCorner": journey.escarpment,
+    "Journey": journey.frieze,
+    "Fleur": fleur.store,
+    "Minute": minute.minute,
+    "Cello": arco.violin,
+    "Arco": arco.studio,
+    "BloomHouse": lambda: lyre.row(0),
+    "FiddleHouse": lambda: lyre.row(1),
+    "ClockHouse": lambda: lyre.row(2),
+    "Rookery": rookery.flats,
+    "Alder": rookery.alder,
+    "RibbonBeds": keuken.ribbons,
+    "Triumph": keuken.bulbs,
+    "IslandGate": keuken.customs,
+    "WindSails": molen.sails,
+    "RunnerStone": molen.stone,
+    "Grist": molen.grist,
+    "SmockMill": molen.mill,
+    "Isle": egret.isle,
+    "LandingStage": launch.bridge,
+    "FerrySign": launch.flags,
+    "Swift": swift.ferry,
+    "SwiftLeaf": lambda: swift.gate(False),
+    "LandLeaf": lambda: swift.gate(True),
+    "Parade": embankment.seawalk,
+    "Riprap": embankment.edge,
+    "SeafrontLamp": embankment.lanterns,
+    "Glasswalk": glasswalk.passage,
+    "WashStand": rinse.stand,
+    "Tideline": tideline.club,
+    "Rental": tideline.clubroom,
+    "Longboards": tideline.longhouse,
+    "MangoBay": mango.kiosk,
+    "Creamery": mango.freezer,
+    "Cocos": cocos.palms,
+    "CocosSeat": cocos.surround,
+    "Veranda": sundeck.terrace,
+    "Spyglass": sundeck.telescope,
+    "Change": rhythm.change,
+    "Drums": rhythm.rhythm,
+    "DrumScreen": rhythm.mask,
+    "SurfLookout": rhythm.roof_sign,
+    "Roller": roller.lane,
+    "TideBall": roller.runner,
+    "TideMarker": roller.cursor,
+    "TideReadout": roller.display,
+    "Claw": cranes.cabinet,
+    "Puffins": cranes.plush,
+    "SealPups": cranes.seals,
+    "Breakers": breakers.envelope,
+    "Speckle": breakers.hall,
+    "SurfSteps": breakers.stair,
+    "SkyClub": breakers.deck,
+    "PassOffice": confetti.booth,
+    "CandyCart": confetti.cart,
+    "Pinwheel": confetti.corn,
+    "Esplanade": fiesta.paving,
+    "HaloBeds": fiesta.flowers,
+    "Streamers": fiesta.anchor,
+    "CoastRail": fiesta.fence,
+    "HaloRim": halo.rim,
+    "HaloPier": halo.station,
+    "HaloGate": halo.ticket_gate,
+    "HaloSupport": halo.legs,
+    "HaloLeaf": halo.leaf,
+    "HaloBerry": halo.berry,
+    "HaloLagoon": halo.lagoon,
+    "HaloGold": halo.gold,
+    "Papaya": helio.orange,
+    "LagoonBlue": helio.blue,
+    "Pineapple": helio.yellow,
+    "Lounger": helio.chair,
+    "Picnic": helio.outing,
+    "Lifesavers": rescue.deck,
+    "Safety": rescue.safety,
+    "SeaGate": promenade.arch,
+    "Scope": promenade.viewer,
+    "LifeRing": promenade.life,
+    "SouthLight": pharos.tower,
+    "Helix": pharos.spiral,
+    "LanternWalk": pharos.gallery,
+    "Fresnel": pharos.lens,
+    "Jetty": pier.decks,
+    "JettyRail": pier.rail,
+    "Piles": pier.piles,
+    "PierLantern": pier.lighting,
+    "PierPath": pier.approach,
+    "Strand": cove.terrace,
+    "Ocean": cove.ocean,
+    "Floats": cove.floats,
+    "Breakwater": cove.seawall,
+    "Cypress": orbits.cypress,
+    "Parterre": orbits.parterre,
+    "Equinox": orbits.court,
+    "Orrery": orbits.parallax,
+    "FolioStack": folios.shelves,
+    "StudyHall": folios.reading,
+    "Returns": folios.counter,
+    "Periodicals": folios.lounge,
+    "Forum": stacks.street,
+    "LibraryPorch": stacks.frontage,
+    "BookHall": stacks.shell,
+    "Citrus": citrus.tree,
+    "Orchard": citrus.tubs,
+    "CitrusWall": citrus.court,
+    "FanPalm": houseplants.palms,
+    "Floriculture": houseplants.exhibition,
+    "PalmDome": crystal.dome,
+    "Gable": crystal.wing,
+    "SkyWalk": crystal.balcony,
+    "RoseWalk": crystal.paving,
+    "Flora": crystal.rosette,
+    "SouthWind": tailor.workroom,
+    "Treadle": tailor.machine,
+    "WashHouse": whale.bank,
+    "Folding": whale.linen,
+    "RecordShop": vinyl.racks,
+    "Listening": vinyl.listening,
+    "ColdCase": grocer.fridge,
+    "DryGoods": grocer.aisle,
+    "Till": grocer.till,
+    "Wok": grains.wok,
+    "Chow": grains.tables,
+    "Service": grains.service,
+    "Exposure": sunroom.exhibition,
+    "SunLab": sunroom.counter,
+    "FieldCamera": sunroom.bellows,
+    "Laneways": mews.lane,
+    "LoftSunroom": mews.gables,
+    "ShopSunroom": mews.frontages,
+    "Bamboo": bamboo.grove,
+    "QuietCourt": bamboo.compound,
+    "Wisteria": bamboo.shade_walk,
+    "GardenLamp": bamboo.lantern,
+    "Maple": bamboo.maple,
+    "TeaTable": tea_service.seating,
+    "TeaScreen": tea_service.shutters,
+    "TeaBar": tea_service.tearoom,
+    "TeaCakes": tea_service.interval,
+    "CeladonRoof": jasmine.roof,
+    "LotusHouse": jasmine.pavilion,
+    "LotusSigns": jasmine.hanging,
+    "MoonBridge": tea_garden.bridge,
+    "LotusBasin": tea_garden.rockery,
+    "Stillwater": tea_garden.surface,
+    "Lotus": tea_garden.gardens,
+    "Koi": koi.school,
+    "Sundae": porcelain.gelato,
+    "CeladonStall": porcelain.porcelain,
+    "Shoal": shoal.catch,
+    "Pomelo": produce.crops,
+    "Camellia": produce.camellia,
+    "Canvas0": kiosk.stands,
+    "FishWalk": fair.floor,
+    "FishHall": fair.skeleton,
+    "FishGate": fair.gate,
+    "Bunting": fair.fiesta,
+    "ParcelBike": bicycles.wheels,
+    "CycleHoop": bicycles.racks,
+    "PostBag": bicycles.arcade,
+    "Ficus": bicycles.fig,
+    "Picture": gull.projection,
+    "Marquee": gull.gull,
+    "LobbyGull": gull.vestibule,
+    "Auditorium": gull.salon,
+    "Stalls": gull.seats,
+    "Boulevard": quarter.court,
+    "Birch": quarter.tenancies,
+    "EastBlock": quarter.towers,
+    "Booking": booking.booth,
+    "Waiting": booking.seats,
+    "LeftLuggage": booking.cases,
+    "Arrivals": booking.timetable,
+    "Pendulum": booking.globes,
+    "Belvedere": lookout.stairs,
+    "Lookout": lookout.gallery,
+    "Transept": terminus.roof,
+    "Pavilion": terminus.columns,
+    "Concourse": terminus.entrances,
+    "Mosaic": terminus.floor,
+    "SunsetCoach": sunset.train,
+    "Cutting": sunset.shed,
+    "Campanile": campanile.clock,
+    "ShortHand": campanile.hands,
+    "Arcade": viaduct.viaduct,
+    "Abutment": viaduct.supports,
+    "Caissons": viaduct.foundations,
+    "Forecourt": viaduct.square,
+    "Headroom": viaduct.streets,
+    "Catenary": viaduct.contact_line,
+    "Bistro": terrace.seat,
+    "Solarium": terrace.umbrella,
+    "BookCafe": terrace.salon,
+    "Barista": espresso.bar,
+    "Scullery": espresso.still,
+    "Cashier": galette.cashier,
+    "BreadBin": galette.boulangerie,
+    "Bakehouse": galette.bakehouse,
+    "Baskets": viennoiserie.goods,
+    "Vitrine": viennoiserie.display,
+    "Matin": shopfront.matin,
+    "Moor": shopfront.moor,
+    "MatinRoof": shopfront.skyline,
+    "Rose": reception.rose,
+    "Porter": porter.trolley,
+    "Palm": porter.planter,
+    "Divan": upholstery.seats,
+    "Salon": upholstery.table,
+    "Concierge": reception.counter,
+    "Letters": reception.mail,
+    "Cascade": reception.chandelier,
+    "Crossing": crossing.light,
+    "Regatta": crossing.banners,
+    "ParkPlan": crossing.wayfinding,
+    "Daisy": florist.terraces,
+    "Boxwood": florist.shrubbery,
+    "Petals": florist.petals,
+    "Settee": parkside.bench,
+    "ArcLight": parkside.beacon,
+    "TreeWell": parkside.grates,
+    "Cherry": grove.cherry,
+    "Plane": grove.plane,
+    "Basin": sail.spray,
+    "Spinnaker": sail.fountain,
+    "Causeway": sail.avenues,
+    "Promenade": residence.tower,
+    "Portico": residence.entry,
+    "Cape": street.caperoad,
+    "Pavement": street.walks,
+    "Green": street.land,
+    "Ridge": bay.neighbours,
+    "Nimbus": bay.nimbus,
+    "Landing": tower.landing,
+    "LiftLeaf": tower.leaf,
+    "Cabin": tower.cabin,
+    "Flight": tower.flights,
+    "Stairwell": tower.stairwell,
+    "Foyer": tower.foyer,
+    "StreetLeaf": lobby.street_leaf,
+    "Atrium": lobby.shell,
+}
+
+for key in (sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sections):
+    sections[key]()

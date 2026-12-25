@@ -1,0 +1,29 @@
+{
+  "MI_S9Chamber": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.85,
+    "tex": "S9Chamber"
+  },
+  "MI_S9RecitalRug": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.94,
+    "tex": "S9Chamber"
+  },
+  "MI_S9ChamberFrame": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.46,
+    "tex": "S9Chamber"
+  }
+}

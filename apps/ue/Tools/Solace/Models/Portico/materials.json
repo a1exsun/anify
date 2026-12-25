@@ -1,0 +1,30 @@
+{
+  "MI_S9Meridian": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.67,
+    "tex": "S9Meridian"
+  },
+  "MI_S9MeridianEnamel": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.32,
+    "tex": "S9Meridian"
+  },
+  "MI_S9MeridianFlora": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.59,
+    "two_sided": true,
+    "tex": "S9Meridian"
+  }
+}

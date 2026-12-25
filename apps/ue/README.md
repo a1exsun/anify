@@ -1,0 +1,112 @@
+# Anify UE
+
+用 Unreal Engine 5.9 驱动的场景框架：第一人称漫步、人物动作、场景交互、桌面与网页（Wasm + WebGPU）构建。默认关卡 `/Game/Solace/Lvl_Solace` 是一套公寓和窗外的港城，里面站着一个占位角色。
+
+角色和场景都以 Sample 的形式接入：
+
+- [换角色](Docs/Characters.md)：准备一份角色定义资产，不改框架代码。
+- [重建公寓](Docs/SolaceScene.md)：几何、贴图和关卡都由仓库里的脚本生成。
+- [素材来源](Docs/Assets.md)：每类素材出自哪里。
+- [嵌入网页](Docs/SolaceBridge.md)：宿主页面怎样打开场景里的内容。
+
+## 从零开始（macOS）
+
+需要的软件：
+
+| 软件 | 说明 |
+| --- | --- |
+| Unreal Engine 5.9 | 从 Epic Games Launcher 安装，约占 50 GB |
+| Xcode | 首次打开后接受许可，再运行 `xcodebuild -downloadComponent MetalToolchain`。缺少 Metal 工具链时编辑器一启动就会退出 |
+| Git LFS | `.uasset`、`.umap`、`.blend` 和模型贴图由它托管 |
+
+大文件默认不下载，普通克隆只得到指针文件。做 UE 开发时在仓库根目录运行一次，约 480 MB：
+
+```bash
+brew install git-lfs
+git lfs install --local --skip-smudge --skip-repo
+git config lfs.fetchexclude none
+git lfs pull
+```
+
+以后每次更新代码后再运行 `git lfs pull`。提交 UE 资产前先运行仓库 README 里的 `git config core.hooksPath .githooks`，推送时会由钩子上传大文件。
+
+下面的命令都在 `apps/ue` 里运行。
+
+```bash
+export UE_ROOT="/path/to/UE_5.9"
+
+# 编译编辑器目标。机器要同时干别的活时用 -MaxParallelActions 限制并行数
+"$UE_ROOT/Engine/Build/BatchFiles/Mac/Build.sh" AnifyUEEditor Mac Development \
+  -Project="$PWD/AnifyUE.uproject" -MaxParallelActions=8
+
+# 打开默认关卡
+open "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor.app" --args "$PWD/AnifyUE.uproject"
+```
+
+在编辑器里点 Play 即可进入。也可以直接运行：
+
+```bash
+"$UE_ROOT/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/AnifyUE.uproject" \
+  /Game/Solace/Lvl_Solace -game -windowed -ResX=1600 -ResY=900
+```
+
+首次打开要编译着色器，会慢一些。
+
+## 测试
+
+网页桥、托管程序和发布命令的测试不需要引擎，由 Verify 工作流运行：
+
+```bash
+node --run check && node --run test
+```
+
+UE 的编译和 42 个自动化测试只在本机运行，GitHub 的公共机器装不下引擎。改了 `Source`、`Config` 或 `Content` 就要跑：
+
+```bash
+"$UE_ROOT/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/AnifyUE.uproject" /Game/Solace/Lvl_Solace -game -nullrhi \
+  -unattended -nosplash -ExecCmds="Automation RunTests Anify.Character+Anify.Apartment; Quit"
+```
+
+以日志里的 `Result=` 为准，进程退出码不可靠。`Anify.Apartment.Touch` 需要真实窗口，去掉 `-nullrhi` 再跑。`Anify.Meridian` 会按正常步速走完整座城，比较久。
+
+## 网页版
+
+另外需要 Emscripten 6.0.10（版本必须与引擎的 `Engine/Platforms/Wasm/Config/Wasm_SDK.json` 一致）和 Python 3.8 以上。
+
+```bash
+emsdk install 6.0.10 && emsdk activate 6.0.10
+export WASM_EMSDK_ROOT="/path/to/emsdk"
+"$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh" Turnkey -command=VerifySdk -platform=Wasm
+
+node host/release.ts pack      # 打 Shipping 包到 Saved/WebExport，再检查产物
+```
+
+本机试玩运行 `sh Saved/WebExport/play-anifyue.sh`，局域网设备试玩运行 `./Tools/serve_web_lan.sh`。
+
+## 发布到 Preview
+
+探索页的场景由 [host](host/scene.ts) 提供。它是一个 Cloudflare Worker：核对登录，发一个 15 分钟的会话，再从 R2 桶读网页包。[release.json](host/release.json) 记录正在使用的版本号，以及包里每个文件的大小和 SHA-256。
+
+```bash
+export CLOUDFLARE_ACCOUNT_ID=<账号编号>    # 登录的账号不止一个时
+node --run release                        # 打包、更新 release.json、上传到 R2 里以版本号命名的新目录
+```
+
+版本号由文件内容算出，已有目录不会被改写成别的内容。提交新的 `release.json`，它进入 `preview` 分支后，[deploy-ue.yml](../../.github/workflows/deploy-ue.yml) 从 R2 读回每个文件核对，一致才部署。要回退，把 `release.json` 恢复成之前的提交，再发布一次。
+
+## 操作说明与场景交互
+
+角色控制器按最近使用的设备切换键鼠、手柄或触屏界面。移动浏览器的主指针为触屏时会直接显示触屏控件。
+
+| 功能 | 键盘鼠标 | 手柄 | 触屏 |
+| --- | --- | --- | --- |
+| 移动 | `W A S D` / 方向键 | 左摇杆 | 左下虚拟摇杆 |
+| 旋转视角 | 鼠标移动 | 右摇杆 | 拖动场景空白处 |
+| 冲刺 | `Left Shift` / 鼠标右键 | `RB` / 按下左摇杆 (`L3`) | 按住「冲刺」 |
+| 切换走 / 跑 | `Left Ctrl` / `Caps Lock` | 十字键 `左` | 点按「走／跑」 |
+| 蹲伏 | `C` | 按下右摇杆 (`R3`) | 点按「蹲伏」 |
+| 跳跃 | `Space` | `A`（下键） | 「跳跃」 |
+| 自由指针（按住） | `Left Alt` | — | — |
+| 打开设置与控制菜单 | `Esc` / `Tab` | `Menu / Start`（右功能键） | 「设置」 |
+
+触屏可同时移动、转视角并按住动作按钮。Slate 按触点分发手势，键鼠和手柄由 Enhanced Input 映射，三种设备经同一个公寓控制器操作角色与镜头。镜头拖动复用现有的灵敏度和反转设置。

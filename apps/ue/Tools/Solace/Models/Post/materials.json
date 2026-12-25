@@ -1,0 +1,20 @@
+{
+  "MI_S9Mail": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.56,
+    "tex": "S9Mail"
+  },
+  "MI_S9MailRunner": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.85,
+    "tex": "S9Mail"
+  }
+}

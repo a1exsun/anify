@@ -1,0 +1,29 @@
+{
+  "MI_S9SupperRug": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.95,
+    "tex": "S9Bistro"
+  },
+  "MI_S9Bistro": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.63,
+    "tex": "S9Bistro"
+  },
+  "MI_S9BistroGlaze": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.38,
+    "tex": "S9Bistro"
+  }
+}

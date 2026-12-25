@@ -1,0 +1,30 @@
+{
+  "MI_S9Jukebox": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.51,
+    "tex": "S9Jukebox"
+  },
+  "MI_S9Jacket": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.86,
+    "tex": "S9Jukebox"
+  },
+  "MI_S9Deck": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.3,
+    "metal": 0.51,
+    "tex": "S9Jukebox"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "MI_S9Enamel": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.375,
+    "metal": 0.16,
+    "tex": "S9Enamel"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "MI_S9Bias": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.79,
+    "two_sided": true,
+    "tex": "S9Bias"
+  }
+}

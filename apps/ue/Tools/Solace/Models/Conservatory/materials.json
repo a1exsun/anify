@@ -1,0 +1,21 @@
+{
+  "MI_S9Conservatory": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.59,
+    "two_sided": true,
+    "tex": "Conservatory"
+  },
+  "MI_S9SaltGlaze": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.42,
+    "tex": "Conservatory"
+  }
+}

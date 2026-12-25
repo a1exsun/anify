@@ -1,0 +1,21 @@
+{
+  "MI_S9BathCotton": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.86,
+    "two_sided": true,
+    "tex": "S9Suds"
+  },
+  "MI_S9Suds": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.4,
+    "tex": "S9Suds"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "MI_S9Estuary": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.43,
+    "tex": "S9Estuary"
+  },
+  "MI_S9EstuaryMatte": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.8,
+    "two_sided": true,
+    "tex": "S9Estuary"
+  }
+}

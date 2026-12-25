@@ -1,0 +1,3 @@
+[lfs]
+	# Only UE development needs these files. apps/ue/README.md tells how to download them.
+	fetchexclude = *

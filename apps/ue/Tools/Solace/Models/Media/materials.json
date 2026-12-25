@@ -1,0 +1,20 @@
+{
+  "MI_S9Ferry": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.68,
+    "tex": "S9Ferry"
+  },
+  "MI_S9FerryGlass": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.3,
+    "tex": "S9Ferry"
+  }
+}

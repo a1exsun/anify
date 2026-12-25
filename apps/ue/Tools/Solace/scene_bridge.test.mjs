@@ -1,0 +1,193 @@
+// node --test Tools/Solace/scene_bridge.test.mjs
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {afterEach, beforeEach, test} from 'node:test';
+
+const source = new URL('../../Build/Wasm/Template/scene-bridge.js', import.meta.url);
+const {connect, encodeScene, parseHostMessage} =
+  await import('data:text/javascript;base64,' + readFileSync(source).toString('base64'));
+
+const HOST = 'http://localhost:5178';
+const GAME = 'game:0123456789abcdef0123456789abcdef';
+const adventure = {pointId: 'adventure:worlds', kind: 'adventure', title: '绘画冒险'};
+const game = {pointId: GAME, kind: 'game', title: '星海'};
+const start = (points = [adventure, game], anchorId = null) => ({type: 'anify.scene.start', v: 1, points, anchorId});
+const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+
+let page;
+afterEach(() => page.window.dispatchEvent(new Event('pagehide')));
+beforeEach(() => {
+  const ready = [];
+  const body = {dataset: {}};
+  const window = new EventTarget();
+  Object.assign(window, {
+    parent: {postMessage: (...args) => ready.push(args)}, focus() {}, Module: {}, restartPage() { throw Error('reload'); },
+  });
+  page = {ready, window, body, focused: false, canvas: {focuses: 0, focus() { this.focuses++; }, cancelled: 0, cancelSolaceTouches() { this.cancelled++; }}};
+  Object.assign(globalThis, {
+    window, location: {ancestorOrigins: [HOST]},
+    document: {body, hasFocus: () => page.focused, readyState: 'complete', referrer: '', hidden: false, pointerLockElement: null,
+      exitPointerLock() { this.pointerLockElement = null; }},
+    fetch: async () => ({json: async () => ({origins: [HOST]})}),
+    MutationObserver: class { constructor(run) { page.mutate = run; } observe() {} },
+  });
+});
+
+async function open() {
+  assert.equal(await connect(page.canvas), true);
+  const [[message, origin, [port]]] = page.ready;
+  assert.deepEqual([message, origin], [{type: 'anify.scene.ready', v: 1}, HOST]);
+  const inbox = [], progress = [];
+  port.onmessage = ({data}) => (data.type === 'anify.scene.progress' ? progress : inbox).push(data);
+  const memory = new SharedArrayBuffer(40000), state = new Int32Array(memory, 0, 2);
+  const read = () => {
+    const text = new TextDecoder().decode(new Uint8Array(memory, 8, state[1]).slice());
+    state[1] = 0;
+    return text;
+  };
+  return {port, inbox, progress, memory, state, read, scene: page.canvas.solaceScene,
+    bind() { page.canvas.solaceScene.bind(memory, 0, 8, 32768); },
+    async say(data) { port.postMessage(data); await settle(); }};
+}
+
+test('only the exact parent origin from the build is trusted', async () => {
+  for (const origin of ['http://localhost:5179', 'http://127.0.0.1:5178', 'https://localhost:5178', 'null', undefined]) {
+    location.ancestorOrigins = origin ? [origin] : undefined;
+    assert.equal(await connect(page.canvas), false);
+  }
+  location.ancestorOrigins = [HOST];
+  globalThis.fetch = async () => { throw Error('missing'); };
+  assert.equal(await connect(page.canvas), false);
+  assert.equal(page.ready.length, 0);
+  const shipped = JSON.parse(readFileSync(new URL('./scene-hosts.json', source)));
+  assert.deepEqual(shipped, {origins: []});
+});
+
+test('host messages are refused as a whole when any field is off contract', () => {
+  assert.deepEqual(parseHostMessage(start()).points.map(p => p.pointId), ['adventure:worlds', GAME]);
+  assert.equal(parseHostMessage(start([], 'Not An Anchor')).anchorId, '');
+  assert.equal(parseHostMessage(start([], 'solace:park')).anchorId, 'solace:park');
+  for (const bad of [
+    null, 'anify.scene.pause', {type: 'anify.scene.pause'}, {type: 'anify.scene.pause', v: 2},
+    {type: 'anify.scene.pause', v: 1, token: 'x'}, {type: 'anify.scene.constructor', v: 1},
+    {...start(), save: {}}, start([game, game]), start([{...game, token: 'x'}]), start([{...game, kind: 'adventure'}]),
+    start([{...game, pointId: 'game:XYZ'}]), start([{...game, title: ' \n '}]), start([], 5),
+    start(Array.from({length: 65}, (_, i) => ({...game, pointId: 'game:' + String(i).padStart(32, '0')}))),
+  ]) assert.equal(parseHostMessage(bad), null);
+});
+
+test('titles cannot forge records and the largest list fits the mailbox', () => {
+  const [point] = parseHostMessage(start([{...game, title: 'a\nadventure:worlds\tb\u0000c'}])).points;
+  assert.equal(point.title, 'a adventure:worlds b c');
+  const points = Array.from({length: 64}, (_, i) => ({...game, pointId: 'game:' + String(i).padStart(32, '0'), title: '😀'.repeat(200)}));
+  assert.ok(encodeScene(parseHostMessage(start(points)).points, 'a'.repeat(64)).length <= 32768);
+});
+
+test('start comes first and once, lists queue until UE reads them', async () => {
+  const p = await open();
+  await p.say({type: 'anify.scene.points', v: 1, points: [game]});
+  await p.say(start([adventure], 'solace:park'));
+  await p.say(start([game]));
+  p.bind();
+  assert.equal(p.read(), 'solace:park\nadventure:worlds\t绘画冒险\n');
+  await p.say({type: 'anify.scene.points', v: 1, points: [game]});
+  await p.say({type: 'anify.scene.points', v: 1, points: []});
+  assert.equal(p.read(), `\n${GAME}\t星海\n`);
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.equal(p.read(), '\n');
+  p.port.close();
+});
+
+test('activate carries a listed id only, once, and never while paused', async () => {
+  const p = await open();
+  p.bind();
+  await p.say(start([adventure]));
+  p.scene.activate(GAME);
+  p.scene.activate('adventure:worlds');
+  p.scene.activate('adventure:worlds');
+  await p.say({type: 'anify.scene.pause', v: 1});
+  assert.equal(p.state[0], 1);
+  assert.equal(page.canvas.cancelled, 1);
+  p.scene.activate('adventure:worlds');
+  await p.say({type: 'anify.scene.resume', v: 1});
+  assert.equal(p.state[0], 0);
+  assert.deepEqual(p.inbox, [{type: 'anify.scene.activate', v: 1, pointId: 'adventure:worlds'}]);
+  p.scene.activate('adventure:worlds');
+  await settle();
+  assert.equal(p.inbox.length, 2);
+  p.port.close();
+});
+
+test('the scene takes the keyboard only from the host or the player', async () => {
+  const p = await open();
+  await p.say(start());
+  page.canvas.focus(); // the engine page does this when it can play
+  await p.say({type: 'anify.scene.pause', v: 1});
+  await p.say({type: 'anify.scene.resume', v: 1});
+  assert.equal(page.canvas.focuses, 0);
+  page.focused = true;
+  window.dispatchEvent(new Event('focus'));
+  assert.equal(page.canvas.focuses, 1);
+  page.focused = false;
+  Object.defineProperty(navigator, 'userActivation', {configurable: true, value: {isActive: true}});
+  page.canvas.focus(); // the engine does this on a click in the scene
+  delete navigator.userActivation;
+  assert.equal(page.canvas.focuses, 2);
+  p.port.close();
+});
+
+test('a paused scene stays silent whatever the page or engine resumes', async () => {
+  const p = await open();
+  p.bind();
+  await p.say(start());
+  class Context {
+    state = 'running';
+    async resume() { this.state = 'running'; }
+    async suspend() { this.state = 'suspended'; }
+  }
+  const context = window.Module.ueAudioContext = new Context();
+  document.pointerLockElement = page.canvas;
+  await p.say({type: 'anify.scene.pause', v: 1});
+  await context.resume();
+  assert.equal(context.state, 'suspended');
+  assert.equal(document.pointerLockElement, null);
+  assert.equal(window.Module.ueWebExitingLock, true);
+  const late = window.Module.ueAudioContext = new Context();
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert.equal(late.state, 'suspended');
+  await p.say({type: 'anify.scene.resume', v: 1});
+  assert.equal(late.state, 'running');
+  p.port.close();
+});
+
+test('playable needs UE, a first frame and a lifted cover; failures end the session without a reload', async () => {
+  const p = await open();
+  page.body.dataset.cover = 'lifted';
+  page.mutate();
+  window.dispatchEvent(new Event('ue-first-canvas-frame'));
+  await settle();
+  assert.deepEqual(p.inbox, []);
+  p.bind();
+  await settle();
+  assert.deepEqual(p.progress.at(-1), {type: 'anify.scene.progress', v: 1, cover: 'lifted', tier: 'unknown', frame: true, bound: true});
+  assert.deepEqual(p.inbox, [{type: 'anify.scene.playable', v: 1}]);
+  const stored = {};
+  Object.defineProperty(globalThis, 'sessionStorage', {configurable: true, value: {setItem(key, value) { stored[key] = value; }}});
+  globalThis.gpuFallbackKey = 'ue.AnifyUE.gpuFallback';
+  assert.equal(window.restartPage('pipeline-deferred', {from: 'deferred'}), false);
+  assert.deepEqual(stored, {'ue.AnifyUE.gpuFallback': '{"from":"deferred"}'});
+  window.ueOnWebGPUDeviceLost();
+  await settle();
+  assert.deepEqual(p.inbox.slice(1), [{type: 'anify.scene.failed', v: 1, code: 'load'}]);
+  p.port.close();
+});
+
+test('a stalled canvas reports the cover and actual renderer without arbitrary event data', async () => {
+  const p = await open();
+  page.body.dataset.cover = 'level';
+  window.dispatchEvent(new CustomEvent('ue-webgpu-tier', {detail: {tier: 'forward', extra: 'private'}}));
+  p.bind();
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  assert.deepEqual(p.progress, [{type: 'anify.scene.progress', v: 1, cover: 'level', tier: 'forward', bound: true, frame: false}]);
+  p.port.close();
+});

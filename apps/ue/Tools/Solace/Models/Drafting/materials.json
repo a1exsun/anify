@@ -1,0 +1,21 @@
+{
+  "MI_S9Station": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.69,
+    "tex": "S9Station"
+  },
+  "MI_S9StationShell": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.42,
+    "metal": 0.28,
+    "tex": "S9Station"
+  }
+}

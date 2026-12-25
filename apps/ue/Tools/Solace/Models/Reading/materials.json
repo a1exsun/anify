@@ -1,0 +1,36 @@
+{
+  "MI_S9Soundings": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.85,
+    "tex": "S9Soundings"
+  },
+  "MI_S9StudyRug": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.93,
+    "tex": "S9Soundings"
+  },
+  "MI_S9SoundingsLight": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.72,
+    "two_sided": true,
+    "tex": "S9Soundings",
+    "glow": [
+      1,
+      0.89,
+      0.65,
+      0.52
+    ]
+  }
+}

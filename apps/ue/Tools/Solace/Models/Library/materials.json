@@ -1,0 +1,21 @@
+{
+  "MI_S9Volumes": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.68,
+    "tex": "S9Volumes"
+  },
+  "MI_S9Canvas": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.87,
+    "two_sided": true,
+    "tex": "S9Volumes"
+  }
+}

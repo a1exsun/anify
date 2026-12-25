@@ -1,0 +1,21 @@
+{
+  "MI_S9Kite": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.78,
+    "tex": "S9Kite"
+  },
+  "MI_S9KiteDrape": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.8,
+    "two_sided": true,
+    "tex": "S9Kite"
+  }
+}

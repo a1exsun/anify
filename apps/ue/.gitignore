@@ -1,0 +1,28 @@
+# Unreal Engine build products, caches, and local editor state
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+FileOpenOrder/
+Content/Developers/
+
+# Generated IDE files
+.idea/
+.vs/
+.vscode/
+*.sln
+*.suo
+*.VC.db
+*.VC.opendb
+*.xcworkspace/
+*.xcodeproj/
+
+# Operating system files
+Thumbs.db
+
+# Python bytecode from the tool scripts
+__pycache__/
+
+# Furniture painters write their atlases next to the scripts
+Tools/Solace/studio/**/*.png
+Tools/Solace/studio/**/*.blend

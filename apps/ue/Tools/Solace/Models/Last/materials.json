@@ -1,0 +1,20 @@
+{
+  "MI_S9Cordovan": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.52,
+    "tex": "S9Cordovan"
+  },
+  "MI_S9Grain": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.375,
+    "tex": "S9Cordovan"
+  }
+}

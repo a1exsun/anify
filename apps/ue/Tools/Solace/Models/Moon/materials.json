@@ -1,0 +1,36 @@
+{
+  "MI_S9Mooring": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.44,
+    "tex": "S9Mooring"
+  },
+  "MI_S9MooringLinen": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.82,
+    "tex": "S9Mooring"
+  },
+  "MI_S9MooringShade": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.68,
+    "two_sided": true,
+    "tex": "S9Mooring",
+    "glow": [
+      1,
+      0.72,
+      0.43,
+      0.67
+    ]
+  }
+}

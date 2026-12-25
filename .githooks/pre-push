@@ -1,0 +1,4 @@
+#!/bin/sh
+# Uploads the LFS files that the pushed commits add.
+command -v git-lfs >/dev/null || exit 0
+exec git lfs pre-push "$@"

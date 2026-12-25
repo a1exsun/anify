@@ -1,0 +1,21 @@
+{
+  "MI_S9Koi": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.56,
+    "tex": "S9Koi"
+  },
+  "MI_S9KoiCloth": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.85,
+    "two_sided": true,
+    "tex": "S9Koi"
+  }
+}

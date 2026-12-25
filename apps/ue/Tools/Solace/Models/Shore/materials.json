@@ -1,0 +1,29 @@
+{
+  "MI_S9ShoreRug": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.9,
+    "tex": "S9Tidal"
+  },
+  "MI_S9Shore": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.78,
+    "tex": "S9Tidal"
+  },
+  "MI_S9Tidal": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.47,
+    "tex": "S9Tidal"
+  }
+}

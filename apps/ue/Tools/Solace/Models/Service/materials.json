@@ -1,0 +1,30 @@
+{
+  "MI_S9Breakfast": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.385,
+    "tex": "Service"
+  },
+  "MI_S9DarkGlass": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.65,
+    "tex": "Service"
+  },
+  "MI_S9Twill": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.84,
+    "two_sided": true,
+    "tex": "Service"
+  }
+}

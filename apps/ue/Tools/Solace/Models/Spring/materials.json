@@ -1,0 +1,20 @@
+{
+  "MI_S9Celadon": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.46,
+    "tex": "S9Celadon"
+  },
+  "MI_S9CeladonGlaze": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.294,
+    "tex": "S9Celadon"
+  }
+}

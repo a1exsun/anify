@@ -1,0 +1,27 @@
+{
+  "MI_S9SeaLinen": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.9,
+    "two_sided": true,
+    "tex": "Origami"
+  },
+  "MI_S9RicePaper": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.92,
+    "tex": "Origami",
+    "glow": [
+      1.0,
+      0.78,
+      0.49,
+      0.42
+    ]
+  }
+}

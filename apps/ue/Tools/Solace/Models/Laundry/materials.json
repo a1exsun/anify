@@ -1,0 +1,20 @@
+{
+  "MI_S9Spin": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.54,
+    "tex": "S9Spin"
+  },
+  "MI_S9SpinGloss": {
+    "tint": [
+      1,
+      1,
+      1
+    ],
+    "rough": 0.26,
+    "tex": "S9Spin"
+  }
+}
