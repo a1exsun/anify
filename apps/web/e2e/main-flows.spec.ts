@@ -55,9 +55,12 @@ test('the intro address leads to the apartment unless the prologue has just star
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installGameApiMock(page, { initialSave: createBaseSave({ adventure: null, pendingAdventureOriginAreaId: 'town' }), introCompleted: false });
+  // A scene that does not answer leaves an error document in its frame.
+  await page.route(/^http:\/\/localhost:\d+\/index\.html$/u, (route) => route.abort());
 
   await page.goto('/intro');
   await expect(page).toHaveURL(/\/explore$/u);
+  await expect(page.locator('iframe')).toBeAttached();
   await expect(page.getByRole('img', { name: 'Anify intro 1', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

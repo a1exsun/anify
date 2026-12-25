@@ -300,6 +300,8 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
   let latestOutput: string | undefined;
 
   await page.addInitScript((introCompleted) => {
+    // This also runs in frames, and an error document in one has no storage.
+    if (window !== window.top) return;
     if (window.localStorage.getItem('anify.e2e-intro-seeded')) return;
     window.localStorage.setItem('anify.e2e-intro-seeded', '1');
     if (introCompleted) {
