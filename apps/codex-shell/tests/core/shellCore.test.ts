@@ -356,6 +356,7 @@ describe("CodexShellCore resource API", () => {
       status: "completed",
       codexThreadId: "019d0000-0000-7000-8000-000000000001",
       finalResponse: "done",
+      engineBearerToken: null,
     });
     expect(harness.registry.getEventsAfter("run-1", 0).map((event) => event.event.type)).toEqual([
       "run.started",
@@ -843,6 +844,7 @@ describe("CodexShellCore resource API", () => {
     await harness.drain();
     expect(harness.registry.getRun("run-1")).toMatchObject({
       status: "cancelled",
+      engineBearerToken: null,
       thread: { sessionSnapshot: null },
     });
     expect(harness.snapshots.keys()).toEqual([]);
