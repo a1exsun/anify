@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "minimal-game",
+  "version": "1.0.0",
+  "title": "最小示例",
+  "entry": "index.html"
+}

@@ -11,3 +11,9 @@ registries:
 engineStrict: true
 ignoreScripts: true
 savePrefix: ''
+
+# It uses the React types without declaring them. Web and Studio pin different versions, and Web needs its own here.
+packageExtensions:
+  '@react-three/fiber':
+    peerDependencies:
+      '@types/react': '*'

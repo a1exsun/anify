@@ -32,6 +32,7 @@ const allowed: Record<string, RegExp> = {
   'apps/engine/tests/helpers/local-engine.ts': googleSigner,
   'apps/engine/tests/mcp/engine-mcp.spec.ts': /sk-super[-]secret-provider-key|securetoken@system\.gserviceaccount\.com/g,
   'apps/engine/worker/auth.ts': googleSigner,
+  'apps/studio/worker/auth.ts': googleSigner,
 }
 
 export function inspect(path: string, bytes: Buffer): string[] {

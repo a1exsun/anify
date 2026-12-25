@@ -1,0 +1,139 @@
+import { useState, type FormEvent } from 'react'
+import { Trash2, UserPlus } from 'lucide-react'
+import { useWorld } from '@/context/world-context'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Header } from '@/components/layout/header'
+import { Main } from '@/components/layout/main'
+import { ProfileDropdown } from '@/components/profile-dropdown'
+import { ThemeSwitch } from '@/components/theme-switch'
+import { useStudioSession } from '@/features/admin/session'
+import {
+  useAddCollaboratorMutation,
+  useCollaboratorsQuery,
+  useRemoveCollaboratorMutation,
+  usePromoteCollaboratorMutation,
+} from './hooks/use-collaborators'
+
+export function Collaborators() {
+  const { activeWorld, activeWorldId } = useWorld()
+  const [email, setEmail] = useState('')
+  const collaborators = useCollaboratorsQuery(activeWorldId || '')
+  const add = useAddCollaboratorMutation()
+  const remove = useRemoveCollaboratorMutation()
+  const session = useStudioSession()
+  const promote = usePromoteCollaboratorMutation()
+  const canPromote = session.data?.role === 'admin'
+  const canManage = activeWorld?.role === 'owner'
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!activeWorldId || !email.trim()) return
+    await add.mutateAsync({ worldId: activeWorldId, email: email.trim() })
+    setEmail('')
+  }
+
+  return (
+    <>
+      <Header fixed>
+        <div className='ms-auto flex items-center gap-3'>
+          <ThemeSwitch />
+          <ProfileDropdown />
+        </div>
+      </Header>
+      <Main className='flex flex-1 flex-col gap-6'>
+        <div>
+          <h1 className='text-2xl font-bold'>Collaborators</h1>
+          <p className='text-muted-foreground'>
+            {activeWorld
+              ? `Editors for ${activeWorld.name}`
+              : 'Select a world first.'}
+          </p>
+        </div>
+
+        {activeWorldId && canManage && (
+          <form className='flex max-w-xl gap-2' onSubmit={submit}>
+            <Input
+              type='email'
+              required
+              value={email}
+              placeholder='editor@example.com'
+              onChange={(event) => setEmail(event.target.value)}
+            />
+            <Button disabled={add.isPending}>
+              <UserPlus className='me-2 size-4' /> Add editor
+            </Button>
+          </form>
+        )}
+        {activeWorldId && !canManage && (
+          <p className='text-sm text-muted-foreground'>
+            Only the world owner can add or remove editors.
+          </p>
+        )}
+
+        {activeWorldId && canPromote && (
+          <p className='text-sm text-muted-foreground'>
+            Making an editor an admin grants Studio-wide administrator access.
+          </p>
+        )}
+
+        {collaborators.isLoading && (
+          <p className='text-muted-foreground'>Loading editors…</p>
+        )}
+        {collaborators.error && (
+          <p className='text-destructive'>{collaborators.error.message}</p>
+        )}
+        <div className='grid gap-3'>
+          {collaborators.data?.map((member) => (
+            <Card key={member.userId}>
+              <CardContent className='flex items-center gap-4 py-4'>
+                <div className='min-w-0 flex-1'>
+                  <p className='truncate font-medium'>{member.email}</p>
+                  <p className='text-xs text-muted-foreground'>
+                    Added {new Date(member.addedAt).toLocaleString()}
+                  </p>
+                </div>
+                <Badge variant='secondary'>{member.role}</Badge>
+                {member.accountRole === 'admin' && <Badge>admin</Badge>}
+                {canPromote &&
+                  activeWorldId &&
+                  member.accountRole !== 'admin' &&
+                  member.userId !== session.data?.uid && (
+                    <Button
+                      variant='outline'
+                      disabled={promote.isPending}
+                      onClick={() =>
+                        promote.mutate({
+                          worldId: activeWorldId,
+                          userId: member.userId,
+                        })
+                      }
+                    >
+                      Make admin
+                    </Button>
+                  )}
+                {canManage && activeWorldId && (
+                  <Button
+                    variant='ghost'
+                    size='icon'
+                    disabled={remove.isPending}
+                    onClick={() =>
+                      remove.mutate({
+                        worldId: activeWorldId,
+                        userId: member.userId,
+                      })
+                    }
+                  >
+                    <Trash2 className='size-4 text-destructive' />
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </Main>
+    </>
+  )
+}

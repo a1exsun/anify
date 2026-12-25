@@ -35,6 +35,7 @@ node --run dev    # http://localhost:5173
 - `apps/web`：产品，`games/riichi` 是其中的立直麻将小游戏
 - `apps/engine`：游戏规则、存档和内容接口，跑在 Cloudflare Workers
 - `apps/codex-shell`：运行 Codex 对话的 Worker 和容器
+- `apps/studio`：编辑和发布世界内容的创作后台，见它的 [README](apps/studio/README.md)
 - `packages/core`、`samples/starter`：冒险规则和一段示例冒险
 - `tools/e2e-overlay`：UE 场景的调试面板，只用于开发
 
@@ -46,9 +47,10 @@ node --run hygiene && node --run check && node --run test
 (cd apps/web && node --run ci:guard)
 (cd apps/engine && node --run check && node --run test)
 (cd apps/codex-shell && node --run check && node --run test)
+(cd apps/studio && node --run verify)    # 需要上面的 6 个 Firebase 变量，另加 VITE_SCENE_EDITOR_URL
 ```
 
-提交信息用英文 Conventional Commits。推送到 `preview` 分支会由 [deploy-web.yml](.github/workflows/deploy-web.yml) 和 [deploy-engine.yml](.github/workflows/deploy-engine.yml) 发布预览，codex-shell 目前要手动运行 [deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)。
+提交信息用英文 Conventional Commits。推送到 `preview` 分支会由 [deploy-web.yml](.github/workflows/deploy-web.yml) 和 [deploy-engine.yml](.github/workflows/deploy-engine.yml) 发布预览，codex-shell 和 Studio 目前要手动运行 [deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml) 和 [deploy-studio.yml](.github/workflows/deploy-studio.yml)。
 
 ## 许可
 

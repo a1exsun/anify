@@ -1,0 +1,56 @@
+import { WorkerEntrypoint } from 'cloudflare:workers'
+import {
+  findPublished,
+  isTicketCurrent,
+  listPublished,
+  readPointId,
+  type GamePoint,
+} from './store.ts'
+import {
+  createEntryUrl,
+  gameConfig,
+  isLaunchId,
+  type GameConfig,
+  type TicketState,
+} from './tickets.ts'
+
+type StudioEnv = Env & GameConfig
+
+// Both classes are reachable only through an explicit service binding and have no
+// fetch handler, so no public request can arrive here.
+
+/** For Engine (binding GAME_STUDIO). Engine authorizes the player beforehand. */
+export class GamePlayerEntrypoint extends WorkerEntrypoint<StudioEnv> {
+  private config() {
+    const config = gameConfig(this.env)
+    if (!config) throw new Error('Game packages are not configured')
+    return config
+  }
+
+  async listPublished(): Promise<Array<GamePoint & { sha256: string }>> {
+    this.config()
+    return listPublished(this.env.CONTENT_DB)
+  }
+
+  async launchPublished(input: {
+    pointId: string
+    sha256: string
+    launchId: string
+  }): Promise<{ entryUrl: string } | null> {
+    const config = this.config()
+    const uploadId = readPointId(input?.pointId)
+    if (!uploadId || typeof input.sha256 !== 'string' || !isLaunchId(input.launchId)) return null
+    const version = await findPublished(this.env.CONTENT_DB, uploadId, input.sha256)
+    if (!version) return null
+    return {
+      entryUrl: await createEntryUrl(config, { audience: 'player', ...version }, input.launchId),
+    }
+  }
+}
+
+/** For the isolated game origin (binding GAME_TICKETS): one yes/no question. */
+export class GameTicketEntrypoint extends WorkerEntrypoint<StudioEnv> {
+  isCurrent(ticket: TicketState): Promise<boolean> {
+    return isTicketCurrent(this.env.CONTENT_DB, ticket)
+  }
+}

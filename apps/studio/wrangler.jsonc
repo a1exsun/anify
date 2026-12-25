@@ -1,0 +1,69 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "anify-studio-api",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-07-16",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/health"],
+  },
+  "env": {
+    "preview": {
+      "name": "anify-studio-preview",
+      "workers_dev": true,
+      "routes": [
+        {
+          "pattern": "studio.preview.anify.ai",
+          "custom_domain": true,
+        },
+      ],
+      "vars": {
+        "GAME_ORIGIN": "${VITE_GAME_ORIGIN}",
+        "ENVIRONMENT": "preview",
+        "FIREBASE_PROJECT_ID": "${VITE_FIREBASE_PROJECT_ID}",
+        "CORS_ORIGIN": "http://127.0.0.1:5174,http://localhost:5174,https://studio.preview.anify.ai",
+        "ANIFY_E2E_AUTH_UID": "${STUDIO_E2E_AUTH_UID}",
+        "ANIFY_E2E_AUTH_EMAIL": "${STUDIO_E2E_AUTH_EMAIL}",
+      },
+      "d1_databases": [
+        {
+          "binding": "CONTENT_DB",
+          "database_name": "anify-studio-content-preview",
+          "database_id": "${STUDIO_D1_DATABASE_ID}",
+          "migrations_dir": "migrations",
+          "remote": true,
+        },
+      ],
+      "r2_buckets": [{ "binding": "GAME_PACKAGES", "bucket_name": "anify-game-packages-preview" }],
+      "services": [{ "binding": "ANIFY_ENGINE", "service": "anify-engine-mcp-preview" }],
+      "kv_namespaces": [
+        {
+          "binding": "WORLD_DATA",
+          "id": "${STUDIO_KV_NAMESPACE_ID}",
+          "remote": true,
+        },
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "WORLD_PUBLISHER",
+            "class_name": "WorldPublisher",
+          },
+        ],
+      },
+    },
+  },
+  "migrations": [
+    {
+      "tag": "v1-world-publisher",
+      "new_sqlite_classes": ["WorldPublisher"],
+    },
+  ],
+}

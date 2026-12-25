@@ -31,9 +31,9 @@ test('dependencies are exact and resolve inside this repository, not a parent fo
   }
 })
 
-test('the services pin exact versions too', () => {
+test('the services and Studio pin exact versions too', () => {
   // The job that runs this test does not install them.
-  for (const path of ['apps/engine/package.json', 'apps/codex-shell/package.json']) {
+  for (const path of ['apps/engine/package.json', 'apps/codex-shell/package.json', 'apps/studio/package.json']) {
     const { dependencies, devDependencies } = JSON.parse(read(path)) as Record<'dependencies' | 'devDependencies', Record<string, string>>
     for (const [name, version] of Object.entries({ ...dependencies, ...devDependencies })) assert.match(version, /^\d+\.\d+\.\d+$/, `${path} ${name}`)
   }
