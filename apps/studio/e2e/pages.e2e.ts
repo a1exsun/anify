@@ -398,3 +398,15 @@ test('signing in returns to the page that asked for it', async ({
   await expect(page.getByRole('heading', { name: 'Quests' })).toBeVisible()
   await expect(page).toHaveURL(/\/content\?dimension=metadata(:|%3A)quests$/)
 })
+
+test('empty lists of worlds and editors say what to do', async ({
+  page,
+  backend,
+}) => {
+  backend.members = []
+  await open(page, '/collaborators')
+  await expect(page.getByText('No editors yet. Add someone')).toBeVisible()
+  backend.worlds = []
+  await page.goto('/worlds')
+  await expect(page.getByText('No worlds yet. Create one')).toBeVisible()
+})

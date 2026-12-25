@@ -86,6 +86,13 @@ export function Collaborators() {
           <p className='text-muted-foreground'>Loading editors…</p>
         )}
         <QueryError query={collaborators} />
+        {collaborators.data?.length === 0 && (
+          <p className='text-muted-foreground'>
+            No editors yet.
+            {canManage &&
+              ' Add someone by the email address they use to sign in to Studio.'}
+          </p>
+        )}
         <div className='grid gap-3'>
           {collaborators.data?.map((member) => (
             <Card key={member.userId}>

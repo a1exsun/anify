@@ -46,6 +46,12 @@ export function Worlds() {
 
         {isLoading && <p className='text-muted-foreground'>Loading worlds…</p>}
         <QueryError query={worldsQuery} />
+        {worldsQuery.data?.length === 0 && (
+          <p className='text-muted-foreground'>
+            No worlds yet. Create one, or ask the owner of a world to add you as
+            an editor.
+          </p>
+        )}
         <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>
           {worlds.map((world) => (
             <Card
