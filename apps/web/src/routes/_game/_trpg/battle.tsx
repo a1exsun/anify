@@ -959,7 +959,7 @@ function BattlePage() {
 
   if (!session || session.phase === 'empty' || !enemy || !currentTurn) {
     return (
-      <div data-testid="battle-page" style={{ height: '100%', overflow: 'hidden', position: 'relative', touchAction: 'none', width: '100%' }} className={`text-white ${outcomePanel ? "bg-[url('/background.jpg')] bg-cover bg-center" : ''}`}>
+      <div data-testid="battle-page" style={{ height: '100%', overflow: 'hidden', position: 'relative', touchAction: 'none', width: '100%' }} className={`text-white ${outcomePanel ? "bg-[url('/background.webp')] bg-cover bg-center" : ''}`}>
         {outcomePanel || <div className="flex h-full items-center justify-center px-4">
           <LiquidGlass cornerRadius={28} padding="24px" className="w-full max-w-md text-center">
             <div className="space-y-4">
