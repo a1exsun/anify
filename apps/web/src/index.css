@@ -374,14 +374,26 @@ body.bg-transparent {
   padding-bottom: var(--dock-page-room);
 }
 
-/* The Dock (58px high) reaches the left edge of a phone, so the 40px music button sits above it there. */
+/* On a phone the 40px music button sits beside the Dock (280px wide, 58px high), because above it the button covers the
+   text of the page. The Dock moves to the right only as far as the button needs. */
 @media (max-width: 639px) {
-  :root {
-    --dock-page-room: calc(var(--mobile-dock-bottom) + 58px + 0.5rem + 40px + 0.5rem);
+  .bottom-nav.app-dock {
+    margin-left: max(3.75rem, 50vw - 140px);
+    margin-right: 0;
+  }
+
+  .app-dock > div {
+    margin-left: 0;
   }
 
   .app-dock ~ .background-music-button {
-    bottom: calc(var(--mobile-dock-bottom) + 58px + 0.5rem);
+    bottom: calc(var(--mobile-dock-bottom) + 9px);
+  }
+}
+
+@media (max-width: 359px) {
+  .app-dock > div {
+    gap: 0.5rem;
   }
 }
 

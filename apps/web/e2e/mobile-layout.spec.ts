@@ -185,6 +185,12 @@ test.describe('mobile layout launch checks', () => {
           await dock.locator('a[href="/"]').click({ trial: true, timeout: 10_000 });
           await expectNoLocatorOverlap(dock.locator(':scope > div'), musicButton, `${label}: dock`);
           await expectLocatorInViewport(musicButton, `${label}: music button`);
+          if (width < 640) {
+            // Beside the Dock it covers only the row that the Dock takes from the page already.
+            const [button, row] = [(await musicButton.boundingBox())!, (await dock.locator(':scope > div').boundingBox())!];
+            expect(button.y, `${label}: music button below the top of the dock`).toBeGreaterThanOrEqual(row.y);
+            expect(button.y + button.height, `${label}: music button above the bottom of the dock`).toBeLessThanOrEqual(row.y + row.height);
+          }
           if (path === '/me' || path === '/settings') {
             await pageContent.evaluate((element) => element.scrollTo(0, element.scrollHeight));
             await expectNoLocatorOverlap(pageContent.locator('a, button').last(), musicButton, `${label}: last control`);
@@ -198,6 +204,32 @@ test.describe('mobile layout launch checks', () => {
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 640 });
       await expectNoLocatorOverlap(page.getByTestId('battle-chat-input').getByRole('textbox'), musicButton, `battle input at ${width}px`);
+    }
+  });
+
+  test('the music button covers no text of a page without the dock, wherever it is scrolled to', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const path of ['/subscription-plans', '/top-up-tokens']) {
+      await page.goto(path);
+      await expect(page.locator('h1')).toBeVisible();
+      await expectLocatorInViewport(page.getByTestId('background-music-button'), `${path}: music button`);
+      expect(await page.getByTestId('background-music-button').evaluate((button) => {
+        const scroller = button.closest('.app-content')!;
+        const covered = new Set<string>();
+        for (let top = 0; top <= scroller.scrollHeight; top += 20) {
+          scroller.scrollTop = top;
+          const place = button.getBoundingClientRect();
+          const texts = document.createTreeWalker(scroller, NodeFilter.SHOW_TEXT);
+          while (texts.nextNode()) {
+            const range = document.createRange();
+            range.selectNodeContents(texts.currentNode);
+            for (const { left, right, top: from, bottom } of range.getClientRects()) {
+              if (left < place.right && right > place.left && from < place.bottom && bottom > place.top) covered.add(texts.currentNode.textContent!);
+            }
+          }
+        }
+        return [...covered];
+      }), path).toEqual([]);
     }
   });
 

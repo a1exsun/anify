@@ -191,6 +191,12 @@
     padding: 20px 16px calc(4rem + var(--mobile-safe-bottom)) !important;
   }
 
+  /* Beside the title, and it scrolls away with it, as any fixed place on a phone covers text. */
+  .page:has(.header) ~ :global(.background-music-button) {
+    position: absolute !important;
+    inset: 0.5rem 0.75rem auto auto !important;
+  }
+
   .header {
     flex-direction: column;
   }
