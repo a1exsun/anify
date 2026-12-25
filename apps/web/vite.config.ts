@@ -10,35 +10,6 @@ import { isolatedDocumentsPlugin, ueOrigins } from "./scripts/explore-ue-vite.ts
 import { gameFrameSourcePlugin } from "./scripts/game-host-vite.ts";
 import { GALLERY_VIDEO_PATH, serveGalleryVideo } from "./server/gallery-media.ts";
 
-function codexShellDevProxyPlugin(target: string): Plugin {
-  return {
-    name: "codex-shell-dev-proxy",
-    configureServer(server) {
-      server.middlewares.use(async (request, response, next) => {
-        const url = request.url ?? "/";
-        if (!url.startsWith("/api/codex")) {
-          next();
-          return;
-        }
-
-        try {
-          const upstreamPath = url.replace(/^\/api\/codex/u, "") || "/";
-          const upstreamUrl = new URL(upstreamPath, target.endsWith("/") ? target : `${target}/`);
-          const body = await readNodeRequestBody(request);
-          const upstreamResponse = await fetch(upstreamUrl, {
-            method: request.method,
-            headers: proxyHeaders(request.headers),
-            body,
-          });
-          await writeStreamingWebResponse(response, upstreamResponse);
-        } catch (error) {
-          next(error);
-        }
-      });
-    },
-  };
-}
-
 const WORKER_DEV_PROXY_PATHS = new Set([
   "/.well-known/oauth-authorization-server",
   "/.well-known/oauth-protected-resource/mcp",
@@ -255,7 +226,6 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
       gameFrameSourcePlugin([env.VITE_GAME_ORIGINS, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(",")),
       isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, env.VITE_GAME_ORIGINS),
       galleryVideoDevPlugin(),
-      codexShellDevProxyPlugin(codexShellProxyTarget),
       workerDevProxyPlugin(webWorkerProxyTarget),
       tanstackRouter({
         enableRouteGeneration,
@@ -321,6 +291,12 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
     server: {
       allowedHosts: true as const,
       proxy: {
+        // Comes before "/api", as the first match wins.
+        "/api/codex": {
+          target: codexShellProxyTarget,
+          changeOrigin: true,
+          rewrite: (url) => url.replace(/^\/api\/codex/u, "") || "/",
+        },
         "/api": {
           target: engineProxyTarget,
           changeOrigin: true,
