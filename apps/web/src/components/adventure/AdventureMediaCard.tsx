@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { BookmarkPlus, Check, Loader2 } from 'lucide-react';
 import { InlineMarkdownText } from '@/components/ui/InlineMarkdownText';
 import { MediaElapsedTime } from './MediaElapsedTime';
@@ -7,6 +8,24 @@ import { isPendingMediaTask, type AdventureMediaTask } from '@/lib/adventure-med
 import { cn } from '@/lib/utils';
 
 const CANCELLED_MEDIA_ERROR = 'Generation cancelled.';
+
+/** Loads and plays when it comes near the screen, and pauses when it leaves. */
+function CardVideo({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  // A renewed link stops the video, so it is observed anew.
+  useEffect(() => {
+    const video = ref.current!;
+    // Browsers without scrollMargin start when the card itself is in view.
+    const observer = new IntersectionObserver((entries) => {
+      // The browser may refuse to play, for example to save power, and leaving the screen interrupts the start.
+      if (entries.at(-1)!.isIntersecting) void video.play().catch(() => undefined);
+      else video.pause();
+    }, { scrollMargin: '200px' } as IntersectionObserverInit);
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, [src]);
+  return <video ref={ref} src={src} preload="none" className="h-full w-full object-cover" loop muted playsInline />;
+}
 
 export function AdventureMediaCard({ task, onSelect, onToggleSaved, saved, saving, saveDisabled, onCancel, cancelling, bubbleClassName, panelClassName }: {
   task: AdventureMediaTask;
@@ -34,8 +53,8 @@ export function AdventureMediaCard({ task, onSelect, onToggleSaved, saved, savin
             aria-label={t(task.kind === 'image' ? 'adventure.media.setImageBackground' : 'adventure.media.setVideoBackground')}
           >
             {task.kind === 'image'
-              ? <img src={displayMediaUrl(task.url)} alt="" className="h-full w-full object-cover" />
-              : <video src={displayMediaUrl(task.url)} className="h-full w-full object-cover" autoPlay loop muted playsInline />}
+              ? <img loading="lazy" src={displayMediaUrl(task.url)} alt="" className="h-full w-full object-cover" />
+              : <CardVideo src={displayMediaUrl(task.url)} />}
           </button>
         )}
         {task.status === 'failed' && (

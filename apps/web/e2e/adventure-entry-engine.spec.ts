@@ -308,6 +308,31 @@ test('the adventure page of one account shows nothing of another after a switch'
   await expect.poll(shown).toBe(0);
 });
 
+test('a video of the adventure loads and plays only while its card is near the screen', async ({ page }) => {
+  for (const kind of ['image', 'image', 'image', 'image', 'video'] as const) await engine.completeMedia(A, kind);
+  const requests: string[] = [];
+  page.on('request', (request) => { if (request.resourceType() === 'media' && request.url().includes('/asset?')) requests.push(request.url()); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/adventure');
+  const images = page.getByRole('button', { name: 'Set image as chat background' });
+  const card = page.getByRole('button', { name: 'Set video as chat background' });
+  await expect(images).toHaveCount(4);
+  await images.first().scrollIntoViewIfNeeded();
+  await expect.poll(() => images.first().locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  const size = (button: typeof card) => button.evaluate((element: HTMLElement) => [element.offsetWidth, element.offsetHeight]);
+  const before = await size(card);
+  expect(before).toEqual(await size(images.first()));
+  expect(requests).toEqual([]);
+
+  const paused = () => card.locator('video').evaluate((video: HTMLVideoElement) => video.paused || video.currentTime === 0);
+  await card.scrollIntoViewIfNeeded();
+  await expect.poll(paused).toBe(false);
+  expect(requests.length).toBeGreaterThan(0);
+  expect(await size(card)).toEqual(before);
+  await images.first().scrollIntoViewIfNeeded();
+  await expect.poll(() => card.locator('video').evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+});
+
 test('a save whose answer was lost is retried with its key, but saving again after reading the list is a new request', async ({ page }) => {
   await page.clock.install();
   const media = await engine.completeMedia(A, 'image');
