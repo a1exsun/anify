@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ADVENTURE_POINT, parseGameOrigins, parseGamePoints, parseEntryUrl } from '../apps/home/src/game-host/contract.ts'
 
+import { connectGame } from '../apps/home/src/game-host/handshake.ts'
+
 const game = 'https://game.example'
 const host = 'https://town.example'
 const id = 'a'.repeat(32)
@@ -24,4 +26,36 @@ test('launches only the selected game on an isolated, allowed origin', () => {
   for (const other of [url.replace(game, host), url.replace(id, 'c'.repeat(32)), url + '?next=other', url + '#fragment']) {
     assert.throws(() => open(other), /invalid-response/)
   }
+})
+
+test('a sandboxed game starts once, pauses, resumes and requests exit through its own port', { timeout: 3000 }, async (t) => {
+  const hostWindow = new EventTarget()
+  const frame = Object.assign(new EventTarget(), { contentWindow: {} as Window })
+  const { port1, port2 } = new MessageChannel()
+  const messages: string[] = []
+  let resolve!: () => void, reject!: (reason: unknown) => void
+  const exited = new Promise<void>((yes, no) => { resolve = yes; reject = no })
+  port2.onmessage = ({ data }) => {
+    messages.push(data.type)
+    if (data.type === 'anify.game.resume') port2.postMessage({ type: 'anify.game.exit', v: 1 })
+  }
+  let starts = 0
+  const connection = connectGame({
+    frame, hostWindow, onStart: () => { starts++ }, onExitRequest: resolve, onFail: reject,
+  })
+  t.after(() => { connection.dispose(); port2.close() })
+  function ready(origin: string) {
+    hostWindow.dispatchEvent(Object.assign(new Event('message'), {
+      source: frame.contentWindow, origin, ports: [port1], data: { type: 'anify.game.ready', v: 1 },
+    }))
+  }
+  ready(host)
+  assert.equal(starts, 0)
+  ready('null')
+  assert.equal(starts, 1)
+  connection.setPaused(true)
+  connection.setPaused(true)
+  connection.setPaused(false)
+  await exited
+  assert.deepEqual(messages, ['anify.game.start', 'anify.game.pause', 'anify.game.resume'])
 })

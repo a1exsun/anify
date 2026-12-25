@@ -18,6 +18,7 @@
 | `LICENSE` | 正文取自 [the-shop/mitnc](https://github.com/the-shop/mitnc) 提交 `c60939f`（LICENSE blob `52c7eee`），只改了版权行，由测试核对。上游原文的 SHA-256 为 `2090f6c6012b88de074e5c60de0a0fcd54bccae4b6250be747ebe0e90c9dfb71` |
 | `README.md` | 为本仓新写 |
 | `apps/home/src/game-host/contract.ts` | 迁自原版网页中团队自有的游戏入口协议，按 MITNC-1.0 授权，不含游戏包和素材 |
+| `apps/home/src/game-host/handshake.ts` | 迁自原版网页中团队自有的游戏通信模块，MITNC-1.0。增加端口存在性检查 |
 | `apps/web/` | 为本仓新写，不含图片、字体、音频或模型。`public/sw.js` 和 404 页的脚本 `src/not-found.ts` 只用来让旧预览的后台脚本退役，没有搬用旧代码，只用到它的一个缓存名和它的登录、注册地址 |
 | `apps/web/public/_headers` | 为本仓新写的响应头规则 |
 | `commitlint.config.js` | 通用 commitlint 样板，继承 `@commitlint/config-conventional`，另设本仓的几条规则 |
