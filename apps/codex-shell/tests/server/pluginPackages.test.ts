@@ -28,6 +28,9 @@ describe.each([
       expect(manifest.name).toBe(name);
       expect(manifest.version).toMatch(new RegExp(`^\\d+\\.\\d+\\.\\d+-${target}\\.t\\d{14}$`));
       expect(npm).toMatchObject({ name: `@oiy-ai/${name}`, version: manifest.version, publishConfig: { access: "public", tag } });
+      expect([npm.license, manifest.license]).toEqual(Array(2).fill("SEE LICENSE IN LICENSE"));
+      expect(readFileSync(join(folder, "LICENSE"), "utf8")).toBe(readFileSync(join(projectRoot, "../../LICENSE"), "utf8"));
+      expect(readFileSync(join(folder, "assets/ASSETS-LICENSE.md"), "utf8")).toContain("All rights reserved.");
       expect(existsSync(join(projectRoot, "../..", npm.repository.directory, ".codex-plugin/plugin.json"))).toBe(true);
       expect(readJson(join(folder, ".mcp.json")).mcpServers.anify).toEqual({
         ...readJson(join(projectRoot, "plugins", source, ".mcp.json")).mcpServers.anify,

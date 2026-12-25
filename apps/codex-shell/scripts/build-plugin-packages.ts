@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const pluginRoot = fileURLToPath(new URL("../plugins", import.meta.url));
+const license = fileURLToPath(new URL("../../../LICENSE", import.meta.url));
 const sharedSkills = "anify-codex/shared/anify-character/skills";
 const files = [".codex-plugin", ".mcp.json", "assets", "skills"];
 
@@ -32,6 +33,8 @@ export function buildPluginPackages(target: keyof typeof targets, output: string
   for (const { name, source, character } of plugins) {
     const folder = join(output, name);
     for (const file of files) cpSync(join(pluginRoot, source, file), join(folder, file), { recursive: true });
+    cpSync(license, join(folder, "LICENSE"));
+    cpSync(join(pluginRoot, "ASSETS-LICENSE.md"), join(folder, "assets/ASSETS-LICENSE.md"));
     if (character) cpSync(join(pluginRoot, sharedSkills), join(folder, "skills"), { recursive: true });
 
     const manifest = readJson(join(folder, ".codex-plugin/plugin.json"));

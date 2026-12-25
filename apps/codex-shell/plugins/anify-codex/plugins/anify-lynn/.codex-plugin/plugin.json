@@ -3,15 +3,15 @@
   "version": "0.1.1+codex.20260718232538",
   "description": "Chat with Lynn Tale using Engine-backed long-term character memory and context.",
   "author": {
-    "name": "Local developer"
+    "name": "Anify"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "skills": "./skills/",
   "interface": {
     "displayName": "Anify-Lynn",
     "shortDescription": "Chat privately or in a party with Lynn.",
     "longDescription": "Anify-Lynn provides Lynn Tale's persona, shared Anify character chat instructions, and the Anify Engine MCP connection for remote long-term character memory.",
-    "developerName": "Local developer",
+    "developerName": "Anify",
     "category": "Entertainment",
     "capabilities": [
       "Interactive",

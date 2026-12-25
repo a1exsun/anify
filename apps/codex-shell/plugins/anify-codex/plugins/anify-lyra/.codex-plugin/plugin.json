@@ -3,15 +3,15 @@
   "version": "0.1.1+codex.20260718232538",
   "description": "Chat with Lyra Oravia using Engine-backed long-term character memory and context.",
   "author": {
-    "name": "Local developer"
+    "name": "Anify"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "skills": "./skills/",
   "interface": {
     "displayName": "Anify-Lyra",
     "shortDescription": "Chat privately or in a party with Lyra.",
     "longDescription": "Anify-Lyra provides Lyra Oravia's persona, shared Anify character chat instructions, and the Anify Engine MCP connection for remote long-term character memory.",
-    "developerName": "Local developer",
+    "developerName": "Anify",
     "category": "Entertainment",
     "capabilities": [
       "Interactive",

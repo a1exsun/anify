@@ -3,9 +3,9 @@
   "version": "0.1.1+codex.20260718232538",
   "description": "Connect the Codex client to Anify Engine and initialize its remote save.",
   "author": {
-    "name": "Local developer"
+    "name": "Anify"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "keywords": [
     "anify",
     "installer",
@@ -19,7 +19,7 @@
     "displayName": "Anify Installer",
     "shortDescription": "Connect Anify Engine and initialize a remote save.",
     "longDescription": "Anify Installer performs first-run Codex client setup by verifying Engine MCP login, initializing the shared remote Anify save, and explaining how to install the GM and character plugins.",
-    "developerName": "Local developer",
+    "developerName": "Anify",
     "category": "Productivity",
     "capabilities": [
       "Interactive",
