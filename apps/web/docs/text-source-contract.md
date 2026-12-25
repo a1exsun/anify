@@ -18,7 +18,7 @@
 |------|-----------|----------|----------------|
 | A | `src/i18n/resources/en.ts` · `zh.ts` | `useAppI18n()` → `t()` | 前端 i18n + 用户语言设置 |
 | B | Engine 的世界元数据 | 字段直出（可加轻量格式化） | 策划/数据管线 |
-| C | WS/API 流式 | 直出 + Markdown/安全渲染 | 模型/服务端（请求层带 locale） |
+| C | codex-shell 的 SSE 事件流 | 直出 + Markdown/安全渲染 | 模型/服务端（按存档里的语言） |
 
 ---
 
@@ -37,6 +37,7 @@
 - `t('key', { message })` 中的动态插值部分
 - `console.log`、`data-testid`、技术常量、正则、路由 path 等非用户可见字符串
 - 刻意不翻译的全球统一专有名词（须在 key 注释中说明）
+- 只给管理员用的 `src/routes/admin/**`
 
 ### 3.3 A 类：禁止业务层使用 `useTranslation`
 
@@ -69,7 +70,7 @@
 
 - **资源**：Engine 的 `/api/v1/worlds/{worldId}/metadata`，由 Studio 发布
 - **取用**：`WorldContext` / `useWorld*`
-- **协议字段**：`itemGain`、`systemResult` 等由引擎/后端填充的展示字段——视为内容数据，不是 i18n key
+- **放进句子的名字**：道具名等由引擎给出，作为插值传给 A 类句式，例如 `t("adventure.itemGain.summary", { name, quantity })`
 
 ### C — 运行时 AI
 
@@ -84,14 +85,13 @@
 |------|------|------|
 | `t('chatSystem.voiceSendFailed', { message })` | A + 动态插值 | 句式走 i18n，`message` 为服务端原文——**允许** |
 | B/C 同源气泡 | 按来源归类 | 长文可能来自 B 或 C，按数据来源判断，不要求对 C 使用 `t()` |
-| 开发用 Mock | 非 A/B/C | 应标注 dev-only；新增生产文案时不可沿用 Mock 模式 |
 
 ---
 
 ## 6. `useAppI18n` 职责
 
 - **负责**：为 A 类提供 `t`、规范化的 `language`、`setLanguage`（与 `__root` / 设置中的语言切换对齐）。
-- **不负责**：B/C 内容语言策略；不替代请求层 `locale` 等模型相关约定。
+- **不负责**：B/C 内容的语言。
 
 ---
 
