@@ -13,7 +13,6 @@ import {
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { IconApple, IconGoogle } from '@/assets/brand-icons'
-import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -43,10 +42,7 @@ const formSchema = z
     path: ['confirmPassword'],
   })
 
-export function SignUpForm({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLFormElement>) {
+export function SignUpForm() {
   const [isLoading, setIsLoading] = useState(false)
   const navigate = useNavigate()
 
@@ -138,11 +134,7 @@ export function SignUpForm({
 
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className={cn('grid gap-3', className)}
-        {...props}
-      >
+      <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-3'>
         <FormField
           control={form.control}
           name='email'

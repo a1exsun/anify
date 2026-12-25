@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { fonts } from '@/config/fonts'
-import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
+import { getCookie, setCookie } from '@/lib/cookies'
 
 type Font = (typeof fonts)[number]
 
@@ -10,7 +10,6 @@ const FONT_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
 type FontContextType = {
   font: Font
   setFont: (font: Font) => void
-  resetFont: () => void
 }
 
 const FontContext = createContext<FontContextType | null>(null)
@@ -38,14 +37,7 @@ export function FontProvider({ children }: { children: React.ReactNode }) {
     _setFont(font)
   }
 
-  const resetFont = () => {
-    removeCookie(FONT_COOKIE_NAME)
-    _setFont(fonts[0])
-  }
-
-  return (
-    <FontContext value={{ font, setFont, resetFont }}>{children}</FontContext>
-  )
+  return <FontContext value={{ font, setFont }}>{children}</FontContext>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

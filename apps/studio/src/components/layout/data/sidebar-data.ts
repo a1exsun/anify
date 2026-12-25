@@ -18,7 +18,6 @@ import {
 import type { SidebarData } from '../types'
 
 export const sidebarData: SidebarData = {
-  worlds: [],
   navGroups: [
     {
       title: 'General',

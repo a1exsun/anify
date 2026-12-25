@@ -1,14 +1,7 @@
 import { type LinkProps } from '@tanstack/react-router'
 
-type World = {
-  name: string
-  logo: React.ElementType
-  genre: string
-}
-
 type BaseNavItem = {
   title: string
-  badge?: string
   icon?: React.ElementType
 }
 
@@ -30,7 +23,6 @@ type NavGroup = {
 }
 
 type SidebarData = {
-  worlds: World[]
   navGroups: NavGroup[]
 }
 

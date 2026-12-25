@@ -70,8 +70,8 @@ function assertEntityIds(
   value: unknown,
   path: string,
   issues: string[]
-): string[] | null {
-  if (!Array.isArray(value)) { issues.push(`${path} must be an array`); return null }
+): void {
+  if (!Array.isArray(value)) { issues.push(`${path} must be an array`); return }
   const ids: string[] = []
   for (const [index, entry] of value.entries()) {
     if (!isRecord(entry) || !hasString(entry, 'id')) {
@@ -83,7 +83,6 @@ function assertEntityIds(
   if (new Set(ids).size !== ids.length) {
     issues.push(`${path} contains duplicate ids`)
   }
-  return ids.sort()
 }
 
 function assertStarterKit(

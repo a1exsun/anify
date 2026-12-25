@@ -81,24 +81,17 @@ export function ConfigDrawer() {
 
 function SectionTitle({
   title,
-  showReset = false,
+  showReset,
   onReset,
-  className,
 }: {
   title: string
-  showReset?: boolean
-  onReset?: () => void
-  className?: string
+  showReset: boolean
+  onReset: () => void
 }) {
   return (
-    <div
-      className={cn(
-        'mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground',
-        className
-      )}
-    >
+    <div className='mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground'>
       {title}
-      {showReset && onReset && (
+      {showReset && (
         <Button
           size='icon'
           variant='secondary'

@@ -1,5 +1,3 @@
-'use client'
-
 import * as React from 'react'
 import { storage } from '@/firebase'
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage'
@@ -12,26 +10,14 @@ type AvatarUploadProps = {
   value?: string
   onChange?: (url: string | undefined) => void
   storagePath?: string
-  className?: string
-  disabled?: boolean
   fallback?: string
-  size?: 'sm' | 'md' | 'lg'
-}
-
-const sizeClasses = {
-  sm: 'h-16 w-16',
-  md: 'h-24 w-24',
-  lg: 'h-32 w-32',
 }
 
 export function AvatarUpload({
   value,
   onChange,
   storagePath = 'avatars',
-  className,
-  disabled,
   fallback = 'U',
-  size = 'lg',
 }: AvatarUploadProps) {
   const inputRef = React.useRef<HTMLInputElement>(null)
   const [preview, setPreview] = React.useState<string | null>(null)
@@ -84,31 +70,30 @@ export function AvatarUpload({
   }
 
   const handleClick = () => {
-    if (!disabled && !uploading) {
+    if (!uploading) {
       inputRef.current?.click()
     }
   }
 
   return (
-    <div className={cn('relative inline-block', className)}>
+    <div className='relative inline-block'>
       <input
         ref={inputRef}
         type='file'
         accept='image/*'
         onChange={handleFileSelect}
         className='hidden'
-        disabled={disabled || uploading}
+        disabled={uploading}
       />
 
       <div
         onClick={handleClick}
         className={cn(
           'group relative cursor-pointer',
-          disabled && 'cursor-not-allowed opacity-50',
           uploading && 'cursor-wait'
         )}
       >
-        <Avatar className={cn(sizeClasses[size], 'border-2 border-muted')}>
+        <Avatar className='h-32 w-32 border-2 border-muted'>
           <AvatarImage src={displayUrl} alt='Avatar' />
           <AvatarFallback className='text-lg'>
             {getInitials(fallback)}
@@ -116,7 +101,7 @@ export function AvatarUpload({
         </Avatar>
 
         {/* Overlay on hover */}
-        {!uploading && !disabled && (
+        {!uploading && (
           <div className='absolute inset-0 flex items-center justify-center rounded-full bg-black/50 opacity-0 transition-opacity group-hover:opacity-100'>
             <Camera className='size-6 text-white' />
           </div>

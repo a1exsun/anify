@@ -8,7 +8,6 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -43,7 +42,6 @@ type EntityCollectionColumn = {
   key: string
   label: string
   className?: string
-  cellClassName?: string
   hideable?: boolean
 }
 
@@ -51,7 +49,6 @@ export function EntityCollectionList({
   title,
   description,
   addLabel,
-  primaryColumnLabel = 'Name',
   rows,
   columns,
   actions,
@@ -64,11 +61,10 @@ export function EntityCollectionList({
   title: string
   description: string
   addLabel: string
-  primaryColumnLabel?: string
   rows: EntityCollectionRow[]
   columns: EntityCollectionColumn[]
   actions?: ReactNode
-  emptyMessage?: string
+  emptyMessage: string
   onAdd: () => void
   onOpen: (id: string) => void
   onDelete: (id: string) => void
@@ -213,14 +209,14 @@ export function EntityCollectionList({
                 <button
                   type='button'
                   className='flex items-center gap-1.5 font-medium hover:text-foreground'
-                  aria-label={`Sort ${primaryColumnLabel}`}
+                  aria-label='Sort Name'
                   onClick={() =>
                     setSortDirection((current) =>
                       current === 'asc' ? 'desc' : 'asc'
                     )
                   }
                 >
-                  {primaryColumnLabel}
+                  Name
                   <ArrowUpDown className='size-3.5' />
                 </button>
               </TableHead>
@@ -236,7 +232,7 @@ export function EntityCollectionList({
             {pageRows.length === 0 ? (
               <EmptyRow colSpan={3 + shownColumns.length}>
                 {rows.length === 0
-                  ? (emptyMessage ?? `No ${title.toLowerCase()} yet.`)
+                  ? emptyMessage
                   : `No ${title.toLowerCase()} match this filter.`}
               </EmptyRow>
             ) : (
@@ -274,10 +270,7 @@ export function EntityCollectionList({
                       </button>
                     </TableCell>
                     {shownColumns.map((column) => (
-                      <TableCell
-                        key={column.key}
-                        className={cn(column.cellClassName)}
-                      >
+                      <TableCell key={column.key}>
                         {row.cells[column.key]}
                       </TableCell>
                     ))}

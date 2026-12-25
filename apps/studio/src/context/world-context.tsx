@@ -1,13 +1,9 @@
-'use client'
-
 import * as React from 'react'
 import type { World } from '@/features/worlds/data/schema'
 import { useWorldsQuery } from '@/features/worlds/hooks/use-worlds'
 
 type WorldContextType = {
   worlds: World[]
-  ownedWorlds: World[]
-  collaboratingWorlds: World[]
   isLoading: boolean
   activeWorldId: string | null
   activeWorld: World | undefined
@@ -41,15 +37,10 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
     else localStorage.removeItem(ACTIVE_WORLD_KEY)
   }, [])
 
-  const ownedWorlds = worlds.filter((world) => world.role === 'owner')
-  const collaboratingWorlds = worlds.filter((world) => world.role === 'editor')
-
   return (
     <WorldContext.Provider
       value={{
         worlds,
-        ownedWorlds,
-        collaboratingWorlds,
         isLoading,
         activeWorldId,
         activeWorld: worlds.find((world) => world.id === activeWorldId),

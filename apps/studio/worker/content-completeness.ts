@@ -20,7 +20,7 @@ const attributeKeys = ['perception', 'agility', 'strength', 'intelligence', 'cha
 const isObject = (value: unknown): value is JsonObject => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
 export function publicationCompletenessIssues(source: WorldSourceSnapshot): string[] {
-  const issues = validateAllBilingualDimensions(source).map(issue => issue.message)
+  const issues = validateAllBilingualDimensions(source)
   const check = (record: JsonObject, keys: string[], path: string) => {
     for (const key of keys) if (!(key in record)) issues.push(`${path}.${key} is required for publication`)
   }

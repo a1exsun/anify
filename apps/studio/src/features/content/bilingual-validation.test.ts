@@ -37,8 +37,9 @@ function source(): WorldSourceSnapshot {
 describe('bilingual validation', () => {
   it('blocks a required localized field missing in one language', () => {
     const issues = validateBilingualDimension(source(), 'metadata:items')
-    expect(issues).toHaveLength(1)
-    expect(issues[0].path).toBe('metadata:items["potion"].description')
+    expect(issues).toEqual([
+      'metadata:items["potion"].description requires both Chinese and English.',
+    ])
   })
 
   it('validates all current dimensions without treating shared fields as localized', () => {

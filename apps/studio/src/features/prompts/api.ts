@@ -11,7 +11,6 @@ export type PromptDocument = {
 export type PromptState = {
   revision: number
   publishedRevision: number
-  publishedHash: string
   documents: PromptDocument[]
 }
 const base = '/api/admin/prompts'
@@ -26,7 +25,7 @@ export const promptsApi = {
       }
     ),
   publish: (expectedRevision: number) =>
-    studioApi<{ revision: number; hash: string }>(`${base}/publish`, {
+    studioApi<{ revision: number }>(`${base}/publish`, {
       method: 'POST',
       body: JSON.stringify({ expectedRevision }),
     }),

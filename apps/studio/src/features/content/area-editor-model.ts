@@ -99,9 +99,9 @@ export function parseAreaCollection(
   }
 }
 
-export function normalizeAreaInteger(input: string, fallback = 0): number {
+export function normalizeAreaInteger(input: string): number {
   const value = Number(input)
-  return Number.isFinite(value) ? Math.trunc(value) : fallback
+  return Number.isFinite(value) ? Math.trunc(value) : 0
 }
 
 function nextAreaId(areas: AreaRecord[]): string {

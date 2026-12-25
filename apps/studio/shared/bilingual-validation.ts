@@ -1,11 +1,6 @@
 import { DIMENSION_SPECS, type RecordSpec } from './content-localization.ts'
 import type { JsonObject, JsonValue, WorldSourceSnapshot } from '../worker/content-contract.ts'
 
-type BilingualValidationIssue = {
-  path: string
-  message: string
-}
-
 function isObject(value: JsonValue | undefined): value is JsonObject {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
@@ -25,16 +20,13 @@ function validateRecord(
   en: JsonObject,
   spec: RecordSpec,
   path: string,
-  issues: BilingualValidationIssue[]
+  issues: string[]
 ) {
   for (const field of spec.fields ?? []) {
     const zhValue = text(zh, field.key)
     const enValue = text(en, field.key)
     if ((field.required || zhValue || enValue) && (!zhValue || !enValue)) {
-      issues.push({
-        path: `${path}.${field.key}`,
-        message: `${path}.${field.key} requires both Chinese and English.`,
-      })
+      issues.push(`${path}.${field.key} requires both Chinese and English.`)
     }
   }
 
@@ -47,10 +39,7 @@ function validateRecord(
       const enEntry = enEntries[index]
       const nestedPath = `${path}.${key}[${index}]`
       if (!isObject(zhEntry) || !isObject(enEntry)) {
-        issues.push({
-          path: nestedPath,
-          message: `${nestedPath} must exist in both languages.`,
-        })
+        issues.push(`${nestedPath} must exist in both languages.`)
         continue
       }
       validateRecord(
@@ -69,10 +58,7 @@ function validateRecord(
     const nestedPath = `${path}.${key}`
     if (zhEntry === undefined && enEntry === undefined) continue
     if (!isObject(zhEntry) || !isObject(enEntry)) {
-      issues.push({
-        path: nestedPath,
-        message: `${nestedPath} must exist in both languages.`,
-      })
+      issues.push(`${nestedPath} must exist in both languages.`)
       continue
     }
     validateRecord(zhEntry, enEntry, nestedSpec, nestedPath, issues)
@@ -89,10 +75,7 @@ function validateRecord(
       const enValue = typeof enEntry === 'string' ? enEntry.trim() : ''
       if (!zhValue || !enValue) {
         const itemPath = `${path}.${key}[${index}]`
-        issues.push({
-          path: itemPath,
-          message: `${itemPath} requires both Chinese and English.`,
-        })
+        issues.push(`${itemPath} requires both Chinese and English.`)
       }
     }
   }
@@ -118,12 +101,12 @@ function dimensionValues(source: WorldSourceSnapshot, dimensionId: string) {
 export function validateBilingualDimension(
   source: WorldSourceSnapshot,
   dimensionId: string
-): BilingualValidationIssue[] {
+): string[] {
   const spec = DIMENSION_SPECS[dimensionId]
   const values = dimensionValues(source, dimensionId)
   if (!spec || !values) return []
 
-  const issues: BilingualValidationIssue[] = []
+  const issues: string[] = []
   if (isObject(values.zh) && isObject(values.en)) {
     validateRecord(values.zh, values.en, spec, dimensionId, issues)
     return issues
@@ -137,10 +120,7 @@ export function validateBilingualDimension(
     const enRecord = enRecords[index]
     const path = `${dimensionId}[${index}]`
     if (!isObject(zhRecord) || !isObject(enRecord)) {
-      issues.push({
-        path,
-        message: `${path} must exist in both languages.`,
-      })
+      issues.push(`${path} must exist in both languages.`)
       continue
     }
     validateRecord(
@@ -156,7 +136,7 @@ export function validateBilingualDimension(
 
 export function validateAllBilingualDimensions(
   source: WorldSourceSnapshot
-): BilingualValidationIssue[] {
+): string[] {
   return Object.keys(DIMENSION_SPECS).flatMap((dimensionId) =>
     validateBilingualDimension(source, dimensionId)
   )

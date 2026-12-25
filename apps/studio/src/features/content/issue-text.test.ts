@@ -56,6 +56,6 @@ test('an ID of digits is not taken for a position', () => {
   for (const { metadata } of Object.values(source.locales))
     metadata.items = [{ id: '12', name: '', description: 'Text' }]
   expect(
-    issueText(validateBilingualDimension(source, 'metadata:items')[0].message)
+    issueText(validateBilingualDimension(source, 'metadata:items')[0])
   ).toBe('Items › "12" › Name: fill in both Chinese and English')
 })

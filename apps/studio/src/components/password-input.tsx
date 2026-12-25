@@ -1,6 +1,5 @@
 import * as React from 'react'
 import { Eye, EyeOff } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { Button } from './ui/button'
 
 type PasswordInputProps = Omit<
@@ -10,16 +9,11 @@ type PasswordInputProps = Omit<
   ref?: React.Ref<HTMLInputElement>
 }
 
-export function PasswordInput({
-  className,
-  disabled,
-  ref,
-  ...props
-}: PasswordInputProps) {
+export function PasswordInput({ disabled, ref, ...props }: PasswordInputProps) {
   const [showPassword, setShowPassword] = React.useState(false)
 
   return (
-    <div className={cn('relative rounded-md', className)}>
+    <div className='relative rounded-md'>
       <input
         type={showPassword ? 'text' : 'password'}
         className='flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50'

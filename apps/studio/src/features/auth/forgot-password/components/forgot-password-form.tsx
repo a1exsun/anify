@@ -6,7 +6,6 @@ import { auth } from '@/firebase'
 import { sendPasswordResetEmail } from 'firebase/auth'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -24,10 +23,7 @@ const formSchema = z.object({
   }),
 })
 
-export function ForgotPasswordForm({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLFormElement>) {
+export function ForgotPasswordForm() {
   const [isLoading, setIsLoading] = useState(false)
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -70,11 +66,7 @@ export function ForgotPasswordForm({
 
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className={cn('grid gap-2', className)}
-        {...props}
-      >
+      <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-2'>
         <FormField
           control={form.control}
           name='email'

@@ -1,14 +1,11 @@
 import * as React from 'react'
-import { type QueryClient } from '@tanstack/react-query'
 import {
-  createRootRouteWithContext,
+  createRootRoute,
   Outlet,
   useLocation,
   useNavigate,
 } from '@tanstack/react-router'
 import { auth } from '@/firebase'
-// import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
-// import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import { onAuthStateChanged } from 'firebase/auth'
 import { useAuthStore } from '@/stores/auth-store'
 import { safeRedirect } from '@/lib/safe-redirect'
@@ -17,9 +14,7 @@ import { NavigationProgress } from '@/components/navigation-progress'
 import { GeneralError } from '@/features/errors/general-error'
 import { NotFoundError } from '@/features/errors/not-found-error'
 
-export const Route = createRootRouteWithContext<{
-  queryClient: QueryClient
-}>()({
+export const Route = createRootRoute({
   component: RootComponent,
   notFoundComponent: NotFoundError,
   errorComponent: GeneralError,
@@ -77,12 +72,6 @@ function RootComponent() {
       <NavigationProgress />
       <Outlet />
       <Toaster duration={5000} />
-      {/* {import.meta.env.MODE === 'development' && (
-        <>
-          <ReactQueryDevtools buttonPosition='bottom-left' />
-          <TanStackRouterDevtools position='bottom-right' />
-        </>
-      )} */}
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Check, CircleAlert, Languages } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -6,7 +6,6 @@ import { Textarea } from '@/components/ui/textarea'
 
 type BilingualFieldProps = {
   label: string
-  description?: ReactNode
   zhValue: string
   enValue: string
   required?: boolean
@@ -32,7 +31,6 @@ export function BilingualRequirement() {
 
 export function BilingualField({
   label,
-  description,
   zhValue,
   enValue,
   required = false,
@@ -78,16 +76,11 @@ export function BilingualField({
   return (
     <fieldset className='min-w-0 space-y-3'>
       <div className='flex min-w-0 flex-wrap items-start justify-between gap-3'>
-        <div className='min-w-0'>
-          <legend className='flex items-center gap-2 text-sm font-medium'>
-            <Languages className='size-4 text-muted-foreground' />
-            {label}
-            {required && <span className='text-destructive'>*</span>}
-          </legend>
-          {description && (
-            <p className='mt-1 text-xs text-muted-foreground'>{description}</p>
-          )}
-        </div>
+        <legend className='flex items-center gap-2 text-sm font-medium'>
+          <Languages className='size-4 text-muted-foreground' />
+          {label}
+          {required && <span className='text-destructive'>*</span>}
+        </legend>
 
         <div
           role='tablist'

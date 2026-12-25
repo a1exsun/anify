@@ -36,13 +36,13 @@ async function step(name: string, run: () => Promise<void>) {
 type Point = { pointId: string; kind: string; title: string; sha256: string }
 type Account = keyof typeof tokens
 const as = (account: Account) => ({ Authorization: `Bearer ${tokens[account]}` })
-const upload = (account: Account, archive: Uint8Array<ArrayBuffer>, headers = {}) => {
+const upload = (account: Account, archive: Uint8Array<ArrayBuffer>) => {
   const body = new FormData()
   body.set('file', new File([archive], 'game.zip'))
   return fetch(`${api}/api/game-packages`, {
     method: 'POST',
     body,
-    headers: { ...as(account), ...headers },
+    headers: as(account),
   })
 }
 const post = (url: string, body: unknown, headers = {}) =>

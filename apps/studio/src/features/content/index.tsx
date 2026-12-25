@@ -447,7 +447,7 @@ function DimensionWorkspace({
     dimension.write(draftSource, 'zh', JSON.parse(zhText) as JsonValue)
     dimension.write(draftSource, 'en', JSON.parse(enText) as JsonValue)
     draftBilingualMessage =
-      validateBilingualDimension(draftSource, dimension.id)[0]?.message ?? null
+      validateBilingualDimension(draftSource, dimension.id)[0] ?? null
   } catch {
     // JSON parse errors are reported by the JSON editor and save handler.
   }
@@ -455,7 +455,7 @@ function DimensionWorkspace({
     questBlockingMessage ??
     (draftBilingualMessage && issueText(draftBilingualMessage))
   let publishBlockingMessage =
-    validateAllBilingualDimensions(response.source)[0]?.message ?? null
+    validateAllBilingualDimensions(response.source)[0] ?? null
   if (!publishBlockingMessage) {
     try {
       validatePublishedWorldSource(response.source)

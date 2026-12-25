@@ -123,7 +123,6 @@ function Editor({ initial }: { initial: PromptState }) {
       setSaved({
         ...saved,
         publishedRevision: result.revision,
-        publishedHash: result.hash,
       })
       setNotice(
         `Revision ${result.revision} published. Subsequent runs use the latest instructions.`

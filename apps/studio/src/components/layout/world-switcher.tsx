@@ -1,5 +1,3 @@
-'use client'
-
 import * as React from 'react'
 import { ChevronsUpDown, Globe, Plus, Users } from 'lucide-react'
 import { useWorld } from '@/context/world-context'

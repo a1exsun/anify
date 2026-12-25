@@ -9,7 +9,6 @@ import {
   SidebarRail,
 } from '@/components/ui/sidebar'
 import { useStudioSession } from '@/features/admin/session'
-// import { AppTitle } from './app-title'
 import { sidebarData } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
 import { NavUser } from './nav-user'
@@ -30,10 +29,6 @@ export function AppSidebar() {
     <Sidebar collapsible={collapsible} variant={variant}>
       <SidebarHeader>
         <WorldSwitcher />
-
-        {/* Replace <WorldSwitcher /> with <AppTitle /> if you want
-         to use the normal app title instead of World dropdown */}
-        {/* <AppTitle /> */}
       </SidebarHeader>
       <SidebarContent>
         {sidebarData.navGroups.map((props) => (

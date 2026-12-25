@@ -12,7 +12,6 @@ import {
 import { Loader2, LogIn } from 'lucide-react'
 import { toast } from 'sonner'
 import { IconApple, IconGoogle } from '@/assets/brand-icons'
-import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -35,15 +34,11 @@ const formSchema = z.object({
     .min(7, 'Password must be at least 7 characters long'),
 })
 
-interface UserAuthFormProps extends React.HTMLAttributes<HTMLFormElement> {
+interface UserAuthFormProps {
   redirectTo: string
 }
 
-export function UserAuthForm({
-  className,
-  redirectTo,
-  ...props
-}: UserAuthFormProps) {
+export function UserAuthForm({ redirectTo }: UserAuthFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const navigate = useNavigate()
 
@@ -138,11 +133,7 @@ export function UserAuthForm({
   return (
     <>
       <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className={cn('grid gap-3', className)}
-          {...props}
-        >
+        <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-3'>
           <FormField
             control={form.control}
             name='email'

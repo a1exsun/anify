@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
-type SidebarNavProps = React.HTMLAttributes<HTMLElement> & {
+type SidebarNavProps = {
   items: {
     href: string
     title: string
@@ -19,7 +19,7 @@ type SidebarNavProps = React.HTMLAttributes<HTMLElement> & {
   }[]
 }
 
-export function SidebarNav({ className, items, ...props }: SidebarNavProps) {
+export function SidebarNav({ items }: SidebarNavProps) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [val, setVal] = useState(pathname ?? '/settings')
@@ -33,7 +33,7 @@ export function SidebarNav({ className, items, ...props }: SidebarNavProps) {
     <>
       <div className='p-1 md:hidden'>
         <Select value={val} onValueChange={handleSelect}>
-          <SelectTrigger className='h-12 sm:w-48'>
+          <SelectTrigger className='sm:w-48'>
             <SelectValue placeholder='Theme' />
           </SelectTrigger>
           <SelectContent>
@@ -54,13 +54,7 @@ export function SidebarNav({ className, items, ...props }: SidebarNavProps) {
         type='always'
         className='hidden w-full min-w-40 bg-background px-1 py-2 md:block'
       >
-        <nav
-          className={cn(
-            'flex space-x-2 py-1 lg:flex-col lg:space-y-1 lg:space-x-0',
-            className
-          )}
-          {...props}
-        >
+        <nav className='flex space-x-2 py-1 lg:flex-col lg:space-y-1 lg:space-x-0'>
           {items.map((item) => (
             <Link
               key={item.href}

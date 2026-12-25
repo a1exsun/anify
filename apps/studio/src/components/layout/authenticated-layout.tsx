@@ -8,11 +8,7 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppSidebar } from '@/components/layout/app-sidebar'
 import { SkipToMain } from '@/components/skip-to-main'
 
-type AuthenticatedLayoutProps = {
-  children?: React.ReactNode
-}
-
-export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
+export function AuthenticatedLayout() {
   const defaultOpen = getCookie('sidebar_state') !== 'false'
   return (
     <SearchProvider>
@@ -35,7 +31,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
                 'peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100svh-(var(--spacing)*4))]'
               )}
             >
-              {children ?? <Outlet />}
+              <Outlet />
             </SidebarInset>
           </SidebarProvider>
         </LayoutProvider>

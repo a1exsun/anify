@@ -38,7 +38,7 @@ export function EditorTablePagination({
           value={String(pageSize)}
           onValueChange={(value) => onPageSizeChange(Number(value))}
         >
-          <SelectTrigger className='h-8 w-[70px]' aria-label='Rows per page'>
+          <SelectTrigger className='w-[70px]' aria-label='Rows per page'>
             <SelectValue />
           </SelectTrigger>
           <SelectContent side='top'>
