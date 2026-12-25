@@ -12,5 +12,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["scripts", "worker/content-contract.ts"]
+  "include": ["scripts", "e2e", "playwright.config.ts", "worker/content-contract.ts"]
 }

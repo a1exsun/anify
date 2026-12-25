@@ -15,6 +15,7 @@
     "check:worker": "tsc -p tsconfig.worker.json --noEmit",
     "check:scripts": "tsc -p tsconfig.scripts.json --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "build": "tsc -b && node --run check:worker && node --run check:scripts && vite build",
     "lint": "eslint --flag unstable_native_nodejs_ts_config .",
     "preview": "vite preview",
@@ -67,6 +68,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
     "@eslint/js": "9.39.2",
+    "@playwright/test": "1.64.1",
     "@tanstack/eslint-plugin-query": "5.91.2",
     "@tanstack/router-plugin": "catalog:",
     "@trivago/prettier-plugin-sort-imports": "6.0.0",

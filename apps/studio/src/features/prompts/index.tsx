@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useBlocker } from '@tanstack/react-router'
 import { Plus, RefreshCw, Save, Send, Trash2 } from 'lucide-react'
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
+import { useUnsavedChangesDialog } from '@/hooks/use-unsaved-changes-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Main } from '@/components/layout/main'
 import { useStudioSession } from '@/features/admin/session'
 import { promptsApi, type PromptDocument, type PromptState } from './api'
@@ -72,11 +71,10 @@ function Editor({ initial }: { initial: PromptState }) {
   const [historyRevision, setHistoryRevision] = useState('')
   const [showSaved, setShowSaved] = useState(false)
   const dirty = JSON.stringify(documents) !== JSON.stringify(saved.documents)
-  const blocker = useBlocker({
-    shouldBlockFn: () => dirty,
-    withResolver: true,
-    enableBeforeUnload: false,
-  })
+  const unsavedChangesDialog = useUnsavedChangesDialog(
+    dirty,
+    'Leaving this page will discard your unsaved prompt edits.'
+  )
   const active = documents.find((d) => d.id === selected)
   const previous = saved.documents.find((d) => d.id === selected)
   const filtered = documents.filter(
@@ -452,17 +450,7 @@ function Editor({ initial }: { initial: PromptState }) {
         )}
       </div>
       {confirmationDialog}
-      <ConfirmDialog
-        open={blocker.status === 'blocked'}
-        onOpenChange={(open) => {
-          if (!open) blocker.reset?.()
-        }}
-        title='Discard unsaved changes?'
-        desc='Leaving this page will discard your unsaved prompt edits.'
-        confirmText='Discard and leave'
-        destructive
-        handleConfirm={() => blocker.proceed?.()}
-      />
+      {unsavedChangesDialog}
     </>
   )
 }

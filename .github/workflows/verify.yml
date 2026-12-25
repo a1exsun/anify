@@ -114,3 +114,5 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: placeholder
           VITE_FIREBASE_PROJECT_ID: placeholder
           VITE_FIREBASE_STORAGE_BUCKET: placeholder
+      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+      - run: node --run test:e2e

@@ -4,6 +4,7 @@ import { CloudUpload, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import { useWorld } from '@/context/world-context'
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
+import { useUnsavedChangesDialog } from '@/hooks/use-unsaved-changes-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -245,6 +246,10 @@ function DimensionWorkspace({
     formatJson(dimension.read(response.source, 'en'))
   )
   const [dirty, setDirty] = useState(false)
+  const unsavedChangesDialog = useUnsavedChangesDialog(
+    dirty,
+    'Leaving this page will discard your unsaved edits.'
+  )
   const isAreasDimension = dimension.id === 'metadata:areas'
   const isWorldDimension = dimension.id === 'metadata:world'
   const isItemsDimension = dimension.id === 'metadata:items'
@@ -627,6 +632,7 @@ function DimensionWorkspace({
       )}
 
       {confirmationDialog}
+      {unsavedChangesDialog}
       {publishBlockingMessage && (
         <p className='text-xs text-muted-foreground'>
           Not ready to publish: {publishBlockingMessage.split('\n')[0]}
