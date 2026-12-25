@@ -8,7 +8,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -84,7 +83,7 @@ export function WorldSwitcher() {
                 No worlds yet
               </div>
             )}
-            {worlds.map((world, index) => (
+            {worlds.map((world) => (
               <DropdownMenuItem
                 key={world.id}
                 onClick={() => setActiveWorldId(world.id)}
@@ -105,9 +104,6 @@ export function WorldSwitcher() {
                   >
                     Editor
                   </Badge>
-                )}
-                {index < 9 && (
-                  <DropdownMenuShortcut>{index + 1}</DropdownMenuShortcut>
                 )}
               </DropdownMenuItem>
             ))}
