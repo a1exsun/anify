@@ -2573,6 +2573,130 @@ test('the first Shell run binds Campaign 0 to its GM thread through resume', asy
   assert.equal(check.result.structuredContent.status, 'resolved');
 });
 
+const NO_PLAYER_YET = /The opening is saved and the player has not acted yet/u;
+
+async function assertOpeningRunWaits(env: ReturnType<typeof createEnv>, run: string, thread?: string) {
+  const before = await readUserState(env.USER_STATE, 'e2e-user');
+  const roll = { action: 'Follow the light', ability: 'WIS(Perception)', dc: 10, stakes: 'Lose the trail.' };
+  const commit = (operation_id: string, extra: object = { gold: 5 }) => callTool(env, 'anify_apply_gm_resolution', {
+    operation_id, resolution: { type: 'adventure', narrative: 'The light leads on.', choices: ['A', 'B', 'C'], ...extra },
+  }, run, thread);
+  await assert.rejects(callTool(env, 'roll_check', roll, run, thread), NO_PLAYER_YET);
+  await assert.rejects(callTool(env, 'roll_check', { ...roll, revision: 0 }, run, thread), NO_PLAYER_YET);
+  await assert.rejects(callTool(env, 'roll_check', { ...roll, operation_id: 'made-up' }, run, thread), NO_PLAYER_YET);
+  await assert.rejects(commit(run), NO_PLAYER_YET);
+  await assert.rejects(commit('made-up'), NO_PLAYER_YET);
+  const { error } = (await callToolAllowError(env, 'roll_check', { ...roll, adventure_session_id: 'any', revision: 1 }, run)).result.structuredContent;
+  assert.equal(error.code, 'GM_AWAIT_PLAYER');
+  assert.equal(error.next_step.tool, undefined);
+  assert.deepEqual(await readUserState(env.USER_STATE, 'e2e-user'), before);
+
+  // The player's own message arrives in a later run.
+  const played = (await callTool(env, 'roll_check', roll, `${run}-player`, thread)).result.structuredContent;
+  assert.equal(played.status, 'resolved');
+  const turn = await callTool(env, 'anify_apply_gm_resolution', {
+    operation_id: played.operation_id, resolution: { type: 'adventure', narrative: 'The light leads on.', choices: ['A', 'B', 'C'], gold: 5 },
+  }, `${run}-player`, thread);
+  assert.equal(turn.result.structuredContent.save.turn_log.length, before.save!.turn_log.length + 1);
+}
+
+test('the Shell run that commits an opening adds no turn, and repeats of that opening return the first result', async () => {
+  const env = createEnv();
+  const run = 'opening-run';
+  const thread = 'gm:opening';
+  await callTool(env, 'anify_save_initialize', { operation_id: 'setup', name: 'Mira', profession: 'Ranger', gender: 'Female' });
+  // An earlier run started the adventure and stopped before its opening; this one resumes it.
+  await callTool(env, 'anify_start_adventure', { operation_id: 'stopped-run', session_intent: 'new', area_id: 'market-servants-passage' }, 'stopped-run', thread);
+  await callTool(env, 'anify_start_adventure', { operation_id: run, session_intent: 'resume' }, run, thread);
+  const open = (narrative: string) => callTool(env, 'anify_apply_gm_resolution', {
+    operation_id: run, resolution: { type: 'adventure', narrative, choices: ['Follow the light', 'Inspect the tracks', 'Call out'] },
+  }, run, thread);
+  const first = (await open('Mist gathers.')).result.structuredContent;
+  assert.match(first.awaiting_player, NO_PLAYER_YET);
+  const saved = await readUserState(env.USER_STATE, 'e2e-user');
+  assert.deepEqual((await open('Mist gathers.')).result.structuredContent, first);
+  assert.deepEqual((await open('Reworded mist gathers.')).result.structuredContent, first);
+  assert.deepEqual(await readUserState(env.USER_STATE, 'e2e-user'), saved);
+  await assertOpeningRunWaits(env, run, thread);
+});
+
+test('a GM run that starts Campaign 0 only presents the opening Engine committed', async () => {
+  const env = createEnv({ world: campaignZeroWorld() });
+  await callTool(env, 'anify_save_initialize', { operation_id: 'zero-setup', name: 'Mira', profession: 'Archivist', gender: 'Female' });
+  const started = (await callTool(env, 'anify_start_adventure', {
+    operation_id: 'present-run', session_intent: 'new', area_id: 'market-servants-passage',
+  }, 'present-run', 'gm:intro')).result.structuredContent;
+  assert.match(started.awaiting_player, NO_PLAYER_YET);
+  await assertOpeningRunWaits(env, 'present-run', 'gm:intro');
+});
+
+test('a GM run that attaches Campaign 0 is told to present the opening, never to roll for it', async () => {
+  const env = createEnv({ world: campaignZeroWorld() });
+  await callTool(env, 'anify_save_initialize', { operation_id: 'zero-setup', name: 'Mira', profession: 'Archivist', gender: 'Female' });
+  await openPainting(env);
+  const attached = (await callTool(env, 'anify_start_adventure', { operation_id: 'attach-run', session_intent: 'resume' }, 'attach-run', 'gm:intro')).result.structuredContent;
+  assert.match(attached.awaiting_player, /The opening is saved\. If the player has not acted yet, reply now/u);
+  const before = await readUserState(env.USER_STATE, 'e2e-user');
+  for (const operation_id of ['attach-run', 'made-up']) {
+    const { error } = (await callToolAllowError(env, 'anify_apply_gm_resolution', {
+      operation_id, resolution: { type: 'adventure', narrative: 'The opening again.', choices: ['A', 'B', 'C'] },
+    }, 'attach-run')).result.structuredContent;
+    assert.equal(error.code, 'GM_AWAIT_PLAYER');
+    assert.match(error.message, /If the player has not acted yet, reply now/u);
+    assert.equal(error.next_step.tool, undefined);
+    assert.doesNotMatch(JSON.stringify(error), /roll_check/u);
+  }
+  assert.deepEqual(await readUserState(env.USER_STATE, 'e2e-user'), before);
+});
+
+test('the player\'s choice is played when the run that presented Campaign 0 stopped before or after it reached Engine', async () => {
+  for (const stopped of ['before attaching', 'after restarting from town']) {
+    const env = createEnv({ world: campaignZeroWorld() });
+    const thread = 'gm:intro';
+    await callTool(env, 'anify_save_initialize', { operation_id: 'zero-setup', name: 'Mira', profession: 'Archivist', gender: 'Female' });
+    if (stopped === 'before attaching') await openPainting(env);
+    else await callTool(env, 'anify_start_adventure', { operation_id: 'stopped-run', session_intent: 'new', area_id: 'market-servants-passage' }, 'stopped-run', thread);
+    await callTool(env, 'anify_start_adventure', { operation_id: 'choice-run', session_intent: 'resume' }, 'choice-run', thread);
+    const check = (await callTool(env, 'roll_check', { action: CAMPAIGN_ZERO_OPENING.choices[0], ability: 'INT', dc: 10, stakes: 'None.' }, 'choice-run', thread)).result.structuredContent;
+    assert.equal(check.status, 'resolved', stopped);
+    const committed = (await callTool(env, 'anify_apply_gm_resolution', {
+      operation_id: check.operation_id, resolution: { type: 'adventure', narrative: 'The stacks answer.', choices: ['A', 'B', 'C'], gold: 5 },
+    }, 'choice-run', thread)).result.structuredContent;
+    assert.equal(committed.save.turn_log.at(-1).player_action.choice, 1);
+  }
+});
+
+test('a run that attaches Campaign 0 while a check is unfinished still recovers and commits that turn', async () => {
+  const env = createEnv({ world: campaignZeroWorld() });
+  await callTool(env, 'anify_save_initialize', { operation_id: 'zero-setup', name: 'Mira', profession: 'Archivist', gender: 'Female' });
+  await openPainting(env);
+  const operation_id = await playCampaignZeroCheck(env, 'Search the deep stacks');
+  await callTool(env, 'anify_start_adventure', { operation_id: 'attach-run', session_intent: 'resume' }, 'attach-run', 'gm:intro');
+  const recovered = await callTool(env, 'roll_check', { action: 'Go on', ability: 'INT', dc: 10, stakes: 'None.' }, 'attach-run', 'gm:intro');
+  assert.equal(recovered.result.structuredContent.status, 'recovered');
+  const committed = await callTool(env, 'anify_apply_gm_resolution', {
+    operation_id, resolution: { type: 'adventure', narrative: 'The stacks yield a copy.', choices: ['A', 'B', 'C'], gold: 5 },
+  }, 'attach-run', 'gm:intro');
+  assert.equal(committed.result.structuredContent.save.turn_log.length, 2);
+});
+
+test('a native client without a trusted run id plays on after the opening, and an attached ordinary adventure accepts the action of that run', async () => {
+  const env = createEnv();
+  await initializeActiveAdventure(env);
+  const roll = { action: 'Follow the light', ability: 'WIS(Perception)', dc: 10, stakes: 'Lose the trail.' };
+  await assert.rejects(callTool(env, 'roll_check', { ...roll, operation_id: 'setup-turn' }), NO_PLAYER_YET);
+  await callTool(env, 'anify_start_adventure', { operation_id: 'player-run', session_intent: 'resume' }, 'player-run', 'gm:late');
+  assert.equal((await callTool(env, 'roll_check', roll, 'player-run', 'gm:late')).result.structuredContent.status, 'resolved');
+
+  const native = createEnv();
+  await initializeActiveAdventure(native);
+  const check = (await callTool(native, 'roll_check', roll)).result.structuredContent;
+  const committed = await callTool(native, 'anify_apply_gm_resolution', {
+    operation_id: check.operation_id, resolution: { type: 'adventure', narrative: 'The light leads on.', choices: ['A', 'B', 'C'] },
+  });
+  assert.equal(committed.result.structuredContent.save.turn_log.length, 2);
+});
+
 test('every Campaign 0 player turn must commit an Anify feature', async () => {
   const env = createEnv({ world: campaignZeroWorld() });
   await callTool(env, 'anify_save_initialize', { operation_id: 'zero-setup', name: 'Mira', profession: 'Archivist', gender: 'Female' });

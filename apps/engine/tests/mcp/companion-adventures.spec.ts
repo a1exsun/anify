@@ -589,6 +589,15 @@ test('the painting preserves a bound reality adventure through companion play an
   assert.equal(other.record.game.adventure.campaignZero, true);
   assert.equal((await paint()).status, 409);
   assert.deepEqual(await get(), other);
+  // The run that should have presented this opening never reached Engine, so the player's own run attaches the thread.
+  const run = { operation: 'companion-choice', thread: other.record.game.pendingGmThreadId };
+  await engine.tool('C', 'anify_start_adventure', { operation_id: run.operation, session_intent: 'resume' }, run);
+  const { adventure, resumeCheckpoint } = (await engine.save('C')).game;
+  const check = await engine.tool('C', 'roll_check', { adventure_session_id: adventure.sessionId, revision: resumeCheckpoint.revision,
+    action: adventure.choices[0], ability: 'INT', dc: 10, stakes: 'None.' }, run);
+  await engine.tool('C', 'anify_apply_gm_resolution', { operation_id: check.operation_id,
+    resolution: { type: 'adventure', narrative: 'The choice is played.', choices: ['One', 'Two', 'Three'], gold: 5 } }, run);
+  assert.equal((await engine.save('C')).turn_log.length, 2);
   assert.equal((await post('adventure/leave', slot)).status, 200);
   await engine.reload();
   assert.deepEqual(await get(), original);

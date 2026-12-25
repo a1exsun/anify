@@ -23,6 +23,8 @@ export interface UserStateStageContext {
   readonly worldRevision: number | null;
   save: CanonicalSaveRecord | null;
   pending: PendingTurn | null;
+  /** How this operation reached an opening; see `openingOf`. */
+  opening(): Promise<'opened' | 'attached' | null>;
   getCharacterMemories<T>(character: string): Promise<T[]>;
   setCharacterMemories(character: string, records: unknown[]): void;
   getCompanions(): Promise<PlayerCompanion[]>;
@@ -92,6 +94,19 @@ async function assertBoundHere(stub: UserStateStub, bindings: string[]): Promise
 
 function slotChanged(): StateConflict {
   return new StateConflict('slot_changed', 'The player switched to another save. This request belongs to the previous save and was not applied; stop this run and do not retry it.');
+}
+
+/**
+ * How this operation reached an opening. One that `opened` the adventure ran before the player could see it.
+ * One that only `attached` its thread may present the opening or carry the player's first action.
+ */
+export async function openingOf(stub: UserStateStub, operationId: string): Promise<'opened' | 'attached' | null> {
+  for (const stage of ['apply-gm-resolution', 'start-adventure']) {
+    const receiptJson = await stub.getReceiptJson(operationId, stage);
+    const result = receiptJson && JSON.parse((JSON.parse(receiptJson) as { result_json: string }).result_json);
+    if (result?.awaiting_player) return result.resumed ? 'attached' : 'opened';
+  }
+  return null;
 }
 
 function canonicalize(value: unknown): unknown {
@@ -186,6 +201,8 @@ export async function runOperationStage<T>(input: {
   arguments: Record<string, unknown>;
   execute: (state: UserStateStageContext) => Promise<T>;
   shouldCommit?: (result: T) => boolean;
+  /** Answers a used stage that is called again with other arguments; without an answer the call is refused. */
+  onReused?: (first: T) => T | undefined;
   /** `save` acts on one save and never retries into another; `switch` changes the active save; `account` ignores it. */
   scope?: 'save' | 'switch' | 'account';
   /** GM thread and adventure session keys the request came from. */
@@ -213,10 +230,13 @@ export async function runOperationStage<T>(input: {
         result_json: string;
       };
       if (receipt) {
+        const first = JSON.parse(receipt.result_json) as T;
         if (receipt.input_json !== inputJson) {
+          const answer = input.onReused?.(first);
+          if (answer !== undefined) return answer;
           throw new StateConflict('idempotency_key_reused', `Operation stage ${input.stage} was already used with different arguments.`);
         }
-        return JSON.parse(receipt.result_json) as T;
+        return first;
       }
 
       const originalSaveJson = JSON.stringify(snapshot.save);
@@ -232,6 +252,7 @@ export async function runOperationStage<T>(input: {
         worldRevision: snapshot.worldRevision,
         save: snapshot.save,
         pending: snapshot.pending,
+        opening: () => openingOf(stub, input.operationId),
         getCharacterMemories: async <U>(character: string): Promise<U[]> => {
           const updated = memoryUpdates.get(character);
           if (updated) return updated as U[];

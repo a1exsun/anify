@@ -8,6 +8,10 @@ Campaign 0 is the fixed first adventure of every new save. Studio configures it 
 
 When the world defines Campaign 0, a new save starts in the origin town and Engine immediately starts Campaign 0 in the same transaction. Web and MCP initialization share this path. The session is marked `adventure.campaignZero`, and Engine commits the opening itself: the phase is `active`, the opening's three choices are stored, and the opening is the first `turn_log` entry. The GM never generates or commits this opening; its first Shell run resumes the session to bind its thread and presents the committed text.
 
+A GM run that opens an adventure never plays the player's first turn. The run that commits an opening or starts Campaign 0 gets `awaiting_player` in that result, and Engine refuses its later `roll_check` or commit with `GM_AWAIT_PLAYER`. Committing the same opening again, even reworded, returns the first result. The check uses the receipts of the run's operation id, so the next run plays normally. A native client sends no trusted run id; Engine recognizes the opening only while the client keeps using its `operation_id`.
+
+The run that attaches Campaign 0 to its Web thread is different. It normally only presents the opening, but if that run failed before attaching, the run with the player's first action attaches the thread instead. Engine cannot tell the two apart, so it never refuses the roll: `awaiting_player` is only a hint there, and a commit without a check is answered with `GM_AWAIT_PLAYER`, which asks for a reply unless the player has acted.
+
 Return Scrolls and deaths use the unified rules and land in the origin town. Starting an adventure from that town always restarts Campaign 0 with the same committed opening, and the origin cannot start any other area. Completed adventures never settle in the origin, so Campaign 0 completion lands in the area's regular adjacent town.
 
 Campaign 0 has ten steps, one per player turn, and Engine keeps the story on them. `src/app/adventure/campaign-zero-showcase.ts` holds the only step table in Engine: what happens in each step and what its commit must contain.

@@ -20,6 +20,7 @@ import {
 } from './game-runtime.ts';
 import {
   beginOperationId,
+  openingOf,
   OperationIdMismatch,
   readUserCharacterMemories,
   readUserState,
@@ -64,7 +65,7 @@ class GmResolutionRejected extends Error {
     message: string;
     operation_id: string;
     pending_kind?: PendingTurn['kind'] | null;
-    next_step: { tool: string; arguments: Record<string, unknown>; instruction: string };
+    next_step: { tool?: string; arguments?: Record<string, unknown>; instruction: string };
   };
 
   constructor(details: GmResolutionRejected['details']) {
@@ -72,6 +73,23 @@ class GmResolutionRejected extends Error {
     this.name = 'GmResolutionRejected';
     this.details = details;
   }
+}
+
+const AWAITING_PLAYER = 'The opening is saved and the player has not acted yet. Reply now with the saved narration and choices, then stop.';
+const ATTACHED_OPENING = 'The opening is saved. If the player has not acted yet, reply now with the saved narration and choices, then stop. Only a message with the player\'s own action is played as a turn.';
+const OPENING_FIELDS = ['type', 'narrative', 'choices'];
+
+function awaitingPlayer(operationId: string, opening: 'opened' | 'attached' = 'opened'): GmResolutionRejected {
+  return new GmResolutionRejected({
+    code: 'GM_AWAIT_PLAYER',
+    message: `${opening === 'opened' ? AWAITING_PLAYER : ATTACHED_OPENING} Nothing was rolled or committed.`,
+    operation_id: operationId,
+    next_step: {
+      instruction: opening === 'opened'
+        ? 'Do not call roll_check or anify_apply_gm_resolution again in this run; reply now. After the player\'s next message, call roll_check without an operation_id.'
+        : 'Do not commit the opening again. A bare Anify-GM invocation is not a player action: reply now. If the message does contain the player\'s action, that action still needs its own check before a commit.',
+    },
+  });
 }
 
 function adventureSetupRequired(save: CanonicalSaveRecord, operationId: string, message?: string): GmResolutionRejected {
@@ -870,6 +888,9 @@ async function startAdventure(
         if (forbiddenResumeFields.some((field) => args[field] !== undefined)) {
           throw new Error('Resume must not override the active adventure fields.');
         }
+        // The run that attaches Campaign 0 usually only presents its opening, but it carries the player's action if that run failed.
+        const presentsOpening = save.game.adventure.campaignZero && shellGmThreadId !== null
+          && !save.game.adventure.gmThreadId && !state.pending;
         if (shellGmThreadId) {
           if (save.game.adventure.gmThreadId && save.game.adventure.gmThreadId !== shellGmThreadId) {
             throw new Error('Shell GM thread does not match the active adventure.');
@@ -880,7 +901,12 @@ async function startAdventure(
             save.updated_at = new Date().toISOString();
           }
         }
-        return { resumed: true, save, adventure: save.game.adventure };
+        return {
+          resumed: true,
+          ...(presentsOpening ? { awaiting_player: ATTACHED_OPENING } : {}),
+          save,
+          adventure: save.game.adventure,
+        };
       }
       if (intent !== 'new') throw new Error('session_intent must be new or resume.');
 
@@ -911,6 +937,7 @@ async function startAdventure(
       return {
         started: true,
         operation_id: operationId,
+        ...(save.game.adventure?.phase === 'active' ? { awaiting_player: AWAITING_PLAYER } : {}),
         adventure: save.game.adventure,
         save,
         context,
@@ -1079,6 +1106,12 @@ async function applyGmResolution(
     stage: 'apply-gm-resolution',
     arguments: args,
     bindings,
+    onReused: (first: ToolResult) => {
+      if (!first.awaiting_player) return undefined;
+      // A reworded opening is still the same opening; anything more is a turn the player never took.
+      if (Object.keys(objectParam(args.resolution)).every((key) => OPENING_FIELDS.includes(key))) return first;
+      throw awaitingPlayer(operationId);
+    },
     execute: async (state) => {
       const supportedFields = new Set(['operation_id', 'resolution', 'gm_memory', 'party_memory']);
       const unsupportedFields = Object.keys(args).filter((field) => !supportedFields.has(field));
@@ -1118,7 +1151,7 @@ async function applyGmResolution(
       const battle = objectParam(resolutionInput.battle);
       const adventureEnd = objectParam(resolutionInput.adventureEnd);
       const pending = state.pending;
-      if (openingPending && (choices.length !== 3 || Object.keys(resolutionInput).some((key) => !['type', 'narrative', 'choices'].includes(key)))) {
+      if (openingPending && (choices.length !== 3 || Object.keys(resolutionInput).some((key) => !OPENING_FIELDS.includes(key)))) {
         throw new GmResolutionRejected({
           code: 'GM_OPENING_REQUIRED',
           message: 'This is the opening, not a completed player action. Establish the scene and exactly three choices; do not end the adventure, start combat, or grant effects during the opening.',
@@ -1154,6 +1187,8 @@ async function applyGmResolution(
         turnEntryInput = openingTurnEntry(save, narrative, choices);
       } else {
         if (!pending) {
+          const opening = await state.opening();
+          if (opening) throw awaitingPlayer(operationId, opening);
           throw new GmResolutionRejected({
             code: 'GM_CHECK_REQUIRED',
             message: 'The opening is already committed and the adventure is active. This player action has no Engine check or resolution, so its narration cannot be committed.',
@@ -1263,6 +1298,7 @@ async function applyGmResolution(
       return {
         committed: true,
         operation_id: operationId,
+        ...(openingPending ? { awaiting_player: AWAITING_PLAYER } : {}),
         next_turn: save.game.adventure ? {
           adventure_session_id: save.game.adventure.sessionId,
           revision: save.game.resumeCheckpoint.revision,
@@ -1372,6 +1408,9 @@ async function rollCheck(
       : requireOperationId(args, trustedOperationId);
   } catch (error) {
     if (!(error instanceof OperationIdMismatch)) throw error;
+    if (await withUserStateStub(env.USER_STATE, user.uid, (stub) => openingOf(stub, error.expectedOperationId)) === 'opened') {
+      throw awaitingPlayer(error.expectedOperationId);
+    }
     throw new GmResolutionRejected({
       code: 'GM_OPERATION_MISMATCH',
       message: 'This new action used a previous Shell run\'s operation_id. No check was rolled.',
@@ -1431,6 +1470,7 @@ async function rollCheck(
           save,
         };
       }
+      if (await state.opening() === 'opened') throw awaitingPlayer(operationId);
       if (!save?.game.adventure || save.game.adventure.sessionId !== sessionId
         || save.game.resumeCheckpoint.revision !== revision) {
         return {
@@ -1631,6 +1671,9 @@ async function requireCurrentOrPendingOperationId(
   if (trustedOperationId !== null && suppliedOperationId !== trustedOperationId && suppliedOperationId !== resumableOperationId) {
     const currentOperationId = beginOperationId(trustedOperationId);
     const adventure = snapshot.save?.game.adventure;
+    const opening = snapshot.pending ? null
+      : await withUserStateStub(env.USER_STATE, user.uid, (stub) => openingOf(stub, currentOperationId));
+    if (opening) throw awaitingPlayer(currentOperationId, opening);
     throw new GmResolutionRejected({
       code: 'GM_OPERATION_MISMATCH',
       message: 'operation_id does not match the trusted Shell operation. A previous turn\'s id cannot be reused for this action.',
