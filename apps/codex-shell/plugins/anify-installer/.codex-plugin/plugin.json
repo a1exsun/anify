@@ -32,8 +32,8 @@
       "Prepare Anify-GM and character plugins."
     ],
     "brandColor": "#14B8A6",
-    "composerIcon": "./assets/icon-192x192.png",
-    "logo": "./assets/icon-512x512.png",
+    "composerIcon": "./assets/icon-192x192.webp",
+    "logo": "./assets/icon-512x512.webp",
     "screenshots": []
   }
 }
