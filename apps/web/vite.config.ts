@@ -270,6 +270,8 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
         },
       }),
     ],
+    // Keeps the @license comments, which GSAP forbids to remove.
+    build: { rollupOptions: { output: { legalComments: "inline" } } },
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import { devices, expect, test, type Page } from '@playwright/test';
 
@@ -118,6 +118,13 @@ test('an installed app opens the licenses of everything in the build', async ({ 
     'Copyright 2018 Google LLC', 'Copyright (c) Tailwind Labs', 'Copyright (c) 2025 Shu Ding', 'uses Unreal® Engine',
     ...fonts, ...(fonts.length > 0 ? ['SIL OPEN FONT LICENSE'] : []),
   ]) expect(text).toContain(notice);
+});
+
+test('the scripts keep the copyright comment of GSAP', () => {
+  const assets = 'node_modules/.cache/e2e-build/new/assets';
+  const scripts = readdirSync(assets).filter((name) => name.endsWith('.js')).map((name) => readFileSync(`${assets}/${name}`, 'utf8')).join('\n');
+  // Not toMatch, which would print two megabytes of code when it fails.
+  expect(/@license Copyright [\d-]+, GreenSock\. All rights reserved\./.test(scripts)).toBe(true);
 });
 
 // The development server covers the other sizes; only a build bundles the styles.
