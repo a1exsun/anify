@@ -51,13 +51,7 @@ export function evaluateCondition(
     }
     case 'flag_set': {
       // Check if a story flag is set
-      if (flags) {
-        return flags[condition.target] === true;
-      }
-      if (narrative) {
-        return condition.target in narrative.narrativeFlags;
-      }
-      return false;
+      return flags?.[condition.target] === true;
     }
     default:
       return false;
