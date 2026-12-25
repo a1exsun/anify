@@ -116,6 +116,8 @@ test('another character can be chosen on the home page, answers in chat and reme
   await expect(input).toBeEnabled();
   await expect(page.getByText(/^AI .*(请重试|已取消)/)).toHaveCount(0);
   const answer = await replies.last().innerText();
+  // Anything else came from a real model, so nothing more is sent.
+  expect(answer).toContain('调试回复：');
 
   // The open chat is still open after the reload.
   await page.reload();
