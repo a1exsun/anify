@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { createBaseSave, createBattleSave } from './fixtures/save';
@@ -10,65 +10,80 @@ const lines = (text: Locator) => text.evaluate((element) => {
   return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
 });
 
-for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
-  test.describe(`${viewport.width}x${viewport.height}`, () => {
-    test.use({ viewport });
+test.use({ viewport: { width: 320, height: 568 } });
 
-    test('every tab of the inventory and of the character is in view', async ({ page }) => {
-      await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
-      for (const [category, tabs] of [['inventory', ['equipment', 'consumable', 'material', 'other']], ['character', ['stats', 'equipment', 'grimoire']]] as const) {
-        await page.goto(`/me?cat=${category}&tab=${tabs.at(-1)}`);
-        for (const tab of tabs) await expectLocatorInViewport(page.getByTestId(`me-subtab-${category}-${tab}`), tab);
-      }
-    });
-
-    test('every tab of the inventory panel is in view', async ({ page }) => {
-      await installGameApiMock(page);
-      await page.goto('/adventure');
-      await page.getByRole('button', { name: 'Inventory' }).click();
-      const panel = page.getByTestId('game-overlay-panel');
-      for (const tab of ['equipment', 'consumable', 'material', 'other']) {
-        await expect(panel.getByTestId(`inventory-panel-subtab-${tab}`)).toBeInViewport({ ratio: 1 });
-      }
-    });
-
-    test('a battle names the player and the enemy in full', async ({ page }) => {
-      const initialSave = createBattleSave();
-      initialSave.battleState!.enemies[0]!.name = 'Corrupted Forest Wolf';
-      await installGameApiMock(page, { initialSave });
-      await page.goto('/battle');
-      const status = page.getByTestId('battle-enemy-status');
-      await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
-      expect(await lines(status.getByText('Corrupted Forest Wolf', { exact: true }))).toBe(1);
-
-      await page.getByTestId('battle-top-nav-root').locator('.cursor-pointer.rounded-full').first().click();
-      const order = page.getByTestId('battle-dock-list');
-      await expect(order.getByText('E2E Player').first()).toBeVisible();
-      const enemy = order.getByText('Corrupted Forest Wolf').first();
-      expect(await enemy.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
-    });
-
-    test('the label of a received item stays in one line', async ({ page }) => {
-      await installGameApiMock(page);
-      await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { nextCursor: null, messages: [{
-        id: 'gift', runId: 'gift', threadId: 'gm:e2e-adventure', role: 'assistant', createdAt: new Date(0).toISOString(),
-        content: 'You find a sword.\n[ITEM_GIVE: {"itemId":"iron-sword","quantity":1}]',
-      }] } }));
-      await page.goto('/adventure');
-      const label = page.getByText('Item Received');
-      await expect(label).toBeVisible();
-      expect(await lines(label)).toBe(1);
-      expect(await label.evaluate((element) => element.getBoundingClientRect().right <= element.parentElement!.getBoundingClientRect().right)).toBe(true);
-    });
-
-    test('the title of the map stays in one line', async ({ page }) => {
-      await installGameApiMock(page);
-      await page.goto('/adventure');
-      await page.getByRole('button', { name: 'Map' }).click();
-      expect(await lines(page.getByTestId('map-panel').getByText('Map: Six Realms'))).toBe(1);
-    });
-  });
+async function onBothPhones(page: Page, check: () => Promise<void>) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(viewport);
+    await check();
+  }
 }
+
+test('every tab of the inventory and of the character is in view', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+  for (const [category, tabs] of [['inventory', ['equipment', 'consumable', 'material', 'other']], ['character', ['stats', 'equipment', 'grimoire']]] as const) {
+    await page.goto(`/me?cat=${category}&tab=${tabs.at(-1)}`);
+    await onBothPhones(page, async () => {
+      for (const tab of tabs) await expectLocatorInViewport(page.getByTestId(`me-subtab-${category}-${tab}`), tab);
+    });
+  }
+});
+
+test('every tab of the inventory panel is in view', async ({ page }) => {
+  await installGameApiMock(page);
+  await page.goto('/adventure');
+  await page.getByRole('button', { name: 'Inventory' }).click();
+  const panel = page.getByTestId('game-overlay-panel');
+  await onBothPhones(page, async () => {
+    for (const tab of ['equipment', 'consumable', 'material', 'other']) {
+      await expect(panel.getByTestId(`inventory-panel-subtab-${tab}`)).toBeInViewport({ ratio: 1 });
+    }
+  });
+});
+
+test('a battle names the player and the enemy in full', async ({ page }) => {
+  const initialSave = createBattleSave();
+  initialSave.battleState!.enemies[0]!.name = 'Corrupted Forest Wolf';
+  await installGameApiMock(page, { initialSave });
+  await page.goto('/battle');
+  const status = page.getByTestId('battle-enemy-status');
+  await onBothPhones(page, async () => {
+    await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
+    expect(await lines(status.getByText('Corrupted Forest Wolf', { exact: true }))).toBe(1);
+  });
+
+  await page.getByTestId('battle-top-nav-root').locator('.cursor-pointer.rounded-full').first().click();
+  const order = page.getByTestId('battle-dock-list');
+  await expect(order.getByText('E2E Player').first()).toBeVisible();
+  const enemy = order.getByText('Corrupted Forest Wolf').first();
+  await onBothPhones(page, async () => {
+    expect(await enemy.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  });
+});
+
+test('the label of a received item stays in one line', async ({ page }) => {
+  await installGameApiMock(page);
+  await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { nextCursor: null, messages: [{
+    id: 'gift', runId: 'gift', threadId: 'gm:e2e-adventure', role: 'assistant', createdAt: new Date(0).toISOString(),
+    content: 'You find a sword.\n[ITEM_GIVE: {"itemId":"iron-sword","quantity":1}]',
+  }] } }));
+  await page.goto('/adventure');
+  const label = page.getByText('Item Received');
+  await expect(label).toBeVisible();
+  await onBothPhones(page, async () => {
+    expect(await lines(label)).toBe(1);
+    expect(await label.evaluate((element) => element.getBoundingClientRect().right <= element.parentElement!.getBoundingClientRect().right)).toBe(true);
+  });
+});
+
+test('the title of the map stays in one line', async ({ page }) => {
+  await installGameApiMock(page);
+  await page.goto('/adventure');
+  await page.getByRole('button', { name: 'Map' }).click();
+  await onBothPhones(page, async () => {
+    expect(await lines(page.getByTestId('map-panel').getByText('Map: Six Realms'))).toBe(1);
+  });
+});
 
 for (const [width, height] of [[320, 568], [390, 720], [844, 390]] as const) {
   for (const textSize of ['100%', '130%']) {
