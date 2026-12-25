@@ -11,11 +11,3 @@ worker/.generated/
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
-
-# Local ComfyUI test video artifacts
-anify_*.webm
-comfyui_output_*.webm
-
-# Python runtime verification
-__pycache__/
-*.pyc

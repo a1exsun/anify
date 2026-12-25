@@ -111,7 +111,7 @@ not enabled by this preview integration.
 
 Web emits the same skill invocation in the existing GM thread, shows pending/error
 states, refreshes task status automatically and renews signed links on restored
-conversation cards. No legacy player media REST route or mock generation is used.
+conversation cards.
 
 Local contract and browser tests do not prove GPU generation, cloud availability,
 five-minute idle sleep or billing; those remain separate end-to-end acceptance gates.
