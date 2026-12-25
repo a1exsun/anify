@@ -102,11 +102,11 @@ describe("workerConfigFromEnv", () => {
     } as WorkerEnv)).toThrow(/local dev endpoint/u);
   });
 
-  it("allows the local DeepSeek endpoint without OpenAI credentials", () => {
+  it("allows a local endpoint without OpenAI credentials", () => {
     const env = {
-      ANIFY_CODEX_SHELL_MODEL: "deepseek-ai/DeepSeek-V4-Flash",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER: "DeepSeek",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_NAME: "DeepSeek",
+      ANIFY_CODEX_SHELL_MODEL: "test-model",
+      ANIFY_CODEX_SHELL_MODEL_PROVIDER: "Local",
+      ANIFY_CODEX_SHELL_MODEL_PROVIDER_NAME: "Local",
       ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "http://host.docker.internal:8000/v1",
       ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "0",
       ANIFY_ENGINE_MCP_URL: "https://engine.example/mcp",
@@ -284,10 +284,10 @@ describe("serverConfigFromEnv", () => {
   it("reads Codex model without a custom provider", () => {
     const config = serverConfigFromEnv({
       ...requiredServerEnv(),
-      ANIFY_CODEX_SHELL_MODEL: "gpt-5.5",
+      ANIFY_CODEX_SHELL_MODEL: "test-model",
     });
 
-    expect(config.model).toBe("gpt-5.5");
+    expect(config.model).toBe("test-model");
     expect(config.modelProvider).toBeUndefined();
     expect(config.modelProviderName).toBeUndefined();
     expect(config.modelProviderBaseUrl).toBeUndefined();
@@ -296,11 +296,11 @@ describe("serverConfigFromEnv", () => {
   it("reads custom provider configuration", () => {
     const config = serverConfigFromEnv({
       ...requiredServerEnv(),
-      ANIFY_CODEX_SHELL_MODEL: "gpt-5.5",
+      ANIFY_CODEX_SHELL_MODEL: "test-model",
       ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example",
     });
 
-    expect(config.model).toBe("gpt-5.5");
+    expect(config.model).toBe("test-model");
     expect(config.modelProvider).toBe("OpenAI");
     expect(config.modelProviderName).toBe("OpenAI");
     expect(config.modelProviderBaseUrl).toBe("https://provider.example");

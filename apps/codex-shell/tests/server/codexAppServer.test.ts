@@ -54,7 +54,7 @@ it("streams native Codex text before completion, resumes the thread, and cancels
     } }, features: { shell_tool: false, unified_exec: false }, web_search: "disabled" },
   };
   const client = new CodexAppServer(clientOptions);
-  const options: ThreadOptions = { model: "deepseek-ai/DeepSeek-V4-Flash", modelReasoningEffort: "high" as const, approvalPolicy: "never" as const, sandboxMode: "read-only" as const };
+  const options: ThreadOptions = { model: "test-model", modelReasoningEffort: "high" as const, approvalPolicy: "never" as const, sandboxMode: "read-only" as const };
   let threadId = "";
   try {
     for (let turn = 0; turn < 2; turn += 1) {
