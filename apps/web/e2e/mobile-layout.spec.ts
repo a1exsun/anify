@@ -63,6 +63,10 @@ test.describe('mobile layout launch checks', () => {
     await expectLocatorInViewport(chatInput, 'focused home chat input');
     await expectLocatorInViewport(actionMenu, 'focused home action menu');
     await expectNoHorizontalOverflow(page);
+
+    await page.locator('[data-ui-surface]', { hasText: 'Close' }).tap();
+    await expect(chatInput).toHaveCount(0);
+    await expect(bottomDock).toBeVisible();
   });
 
   test('explore keeps mobile controls, top dock, and music button inside the mobile viewport', async ({ page }) => {

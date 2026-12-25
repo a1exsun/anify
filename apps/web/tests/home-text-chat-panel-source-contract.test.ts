@@ -74,12 +74,12 @@ test("ChatPanelLayout keeps its collapsed-by-default expand close wiring and sha
   );
   assert.match(
     chatPanelLayoutSource,
-    /const panelHeight = isExpanded\s*\?\s*`max\(\$\{minimumPanelHeight\}, min\(calc\(100dvh - 190px\), \$\{availablePanelHeight\}\)\)`\s*:\s*`min\(320px, max\(\$\{minimumPanelHeight\}, \$\{availablePanelHeight\}\)\)`;/s,
+    /const panelHeight = isExpanded\s*\?\s*`max\(\$\{minimumPanelHeight\}, min\(calc\(100dvh - 190px\), \$\{availablePanelHeight\}\)\)`\s*:\s*`max\(\$\{minimumPanelHeight\}, min\(\$\{collapsedPanelHeight\}, \$\{availablePanelHeight\}\)\)`;/s,
     "ChatPanelLayout should keep collapsed and expanded semantics while clamping heights to visible viewport with a usable floor",
   );
   assert.match(
     chatPanelLayoutSource,
-    /className=\{`fixed inset-x-0 bottom-\[calc\(86px\+var\(--keyboard-inset-bottom\)\)\] z-\[60\] flex flex-col pointer-events-auto transition-all duration-300 h-\[var\(--chat-panel-height\)\]/,
+    /className=\{`fixed inset-x-0 bottom-\[calc\(86px\+var\(--keyboard-inset-bottom\)\)\] z-\[60\] flex flex-col pointer-events-none transition-all duration-300 h-\[var\(--chat-panel-height\)\]/,
     "ChatPanelLayout should keep the keyboard-aware bottom offset and apply the computed keyboard-aware height",
   );
   assert.match(
