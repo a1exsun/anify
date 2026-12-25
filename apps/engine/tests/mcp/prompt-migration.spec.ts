@@ -289,7 +289,7 @@ test('Campaign 0 skill keeps the Engine protocol, its fixed showcase steps, part
   assert.match(campaignZero, /Those memory requests follow only their memory skills, never this skill/);
   assert.match(campaignZero, /Lyra joins in step 1/);
   assert.match(campaignZero, /both join before the battle/);
-  assert.match(campaignZero, /Lynn joins in step 8/);
+  assert.match(campaignZero, /The girl who calls herself Anify joins in step 8/);
   assert.match(campaignZero, /NO_REPLY/);
   assert.match(campaignZero, /session_intent: "resume"/);
   assert.match(campaignZero, /latest `save\.turn_log` entry's `narration` verbatim/);
