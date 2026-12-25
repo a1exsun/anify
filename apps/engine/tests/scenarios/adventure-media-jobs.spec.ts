@@ -213,18 +213,17 @@ test('an ambiguous prompt POST reconciles completed history without another gene
   );
   assert.equal(Object.hasOwn(result, 'asset_token'), false);
   const signed = new URL(result.url!);
-  assert.equal(
-    await verifyMediaAsset('user-a', completed.task_id, signed, signingKey),
-    true,
+  assert.ok(
+    (await verifyMediaAsset('user-a', completed.task_id, signed, signingKey)) > 0,
   );
   assert.equal(
     await verifyMediaAsset('user-b', completed.task_id, signed, signingKey),
-    false,
+    0,
   );
   signed.searchParams.set('expires', '1');
   assert.equal(
     await verifyMediaAsset('user-a', completed.task_id, signed, signingKey),
-    false,
+    0,
   );
   f.db.close();
 });
@@ -307,7 +306,7 @@ test('signature validation rejects unfinished and expired jobs', async () => {
       new URL('https://engine.test'),
       signingKey,
     ),
-    false,
+    0,
   );
   f.db.close();
 });

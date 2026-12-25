@@ -140,7 +140,8 @@ prepared Campaign 0 files in any adventure and never contacts the endpoints. Cam
 
 Generated files go to the private `oiy-ai-anify-media-preview` R2 bucket through
 `ANIFY_MEDIA_ASSETS`, never the public world-assets bucket. Results contain
-15-minute signed asset URLs. Read task status to refresh a link; the public `/r2/`
+signed asset URLs that stay the same within a 15-minute window and are valid for 15 to 30 minutes, for
+which the browser may keep the file. Read task status to refresh a link; the public `/r2/`
 route cannot serve private media. Set the media secrets of [Worker secrets](#worker-secrets)
 in **preview** before accepting paid generation. Missing configuration fails closed. Production media bindings are intentionally
 not enabled by this preview integration.

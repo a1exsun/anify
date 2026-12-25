@@ -2154,7 +2154,7 @@ test('generated media is private and signed assets cannot be replayed for anothe
   const result = await status.json() as { url: string };
   const asset = await handleRequest(new Request(result.url), env);
   assert.equal(asset.status, 200); assert.equal(reads, 1);
-  assert.equal(asset.headers.get('cache-control'), 'private, no-store');
+  assert.match(asset.headers.get('cache-control')!, /^private, max-age=\d+, immutable$/);
   const forged = new URL(result.url); forged.searchParams.set('uid', 'another-user');
   assert.equal((await handleRequest(new Request(forged), env)).status, 404);
   assert.equal((await handleRequest(new Request(`https://engine.test/r2/${job!.asset_key}`), env)).status, 404);
@@ -2229,8 +2229,8 @@ test('local media history and MCP results sign preview HTTPS links while preserv
   for (const result of [tasks[0], generated, status]) {
     const asset = new URL(result.url as string);
     assert.equal(asset.origin, env.ANIFY_MEDIA_ORIGIN);
-    assert.equal(await verifyMediaAsset('e2e-user', job.task_id, asset, env.ANIFY_MEDIA_SIGNING_KEY!), true);
-    assert.equal(await verifyMediaAsset('another-user', job.task_id, asset, env.ANIFY_MEDIA_SIGNING_KEY!), false);
+    assert.ok(await verifyMediaAsset('e2e-user', job.task_id, asset, env.ANIFY_MEDIA_SIGNING_KEY!) > 0);
+    assert.equal(await verifyMediaAsset('another-user', job.task_id, asset, env.ANIFY_MEDIA_SIGNING_KEY!), 0);
   }
   delete env.ANIFY_MEDIA_SIGNING_KEY;
   assert.equal((await handleRequest(new Request(url, { headers }), env)).status, 503);

@@ -36,10 +36,19 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
   type Answer = Awaited<ReturnType<typeof read>>;
   const sign = async (uid: string, id: string) =>
     (await mediaResult({ task_id: id, status: 'completed', asset_key: 'x' } as MediaJob, uid, engine.url.origin, engine.mediaSigningKey)).url!;
-  const embeddable = ({ headers }: Answer, type: string) => {
+  /** Sign as if the time were `at`. */
+  const signAt = async (at: number, uid: string, id: string) => {
+    const now = Date.now;
+    Date.now = () => at;
+    return sign(uid, id).finally(() => { Date.now = now; });
+  };
+  const embeddable = ({ headers }: Answer, type: string, url: string | URL) => {
     assert.equal(headers.get('cross-origin-resource-policy'), 'cross-origin');
     assert.equal(headers.get('content-type'), type);
-    assert.equal(headers.get('cache-control'), 'private, no-store');
+    const [, maxAge] = /^private, max-age=(\d+), immutable$/.exec(headers.get('cache-control')!)!;
+    const left = Number(new URL(url).searchParams.get('expires')) - Date.now() / 1000;
+    assert.ok(Number(maxAge) > left - 5 && Number(maxAge) < left + 2, `kept for ${maxAge} s of ${left} s`);
+    assert.equal(headers.has('etag'), type === 'video/mp4');
     assert.equal(headers.get('x-content-type-options'), 'nosniff');
     assert.equal(headers.get('referrer-policy'), 'no-referrer');
     assert.equal(headers.get('access-control-allow-origin'), WEB, 'an unlisted origin still gets no CORS access');
@@ -68,7 +77,7 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
       const [got, head] = [await read(media.url), await read(media.url, {}, 'HEAD')];
       for (const answer of [got, head]) {
         assert.equal(answer.status, 200);
-        embeddable(answer, type);
+        embeddable(answer, type, media.url);
         assert.equal(answer.headers.get('content-length'), String(file.length));
         assert.equal(answer.headers.get('accept-ranges'), media === video ? 'bytes' : null);
         assert.equal(answer.headers.get('content-range'), null);
@@ -85,12 +94,39 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
     ] as const) {
       const part = await read(video.url, { range });
       assert.equal(part.status, 206, range);
-      embeddable(part, 'video/mp4');
+      embeddable(part, 'video/mp4', video.url);
       assert.equal(part.headers.get('content-range'), `bytes ${start}-${end}/${SIZE}`, range);
       assert.equal(part.headers.get('content-length'), String(end - start + 1), range);
       assert.equal(part.headers.get('accept-ranges'), 'bytes');
       assert.deepEqual(part.bytes, MP4.subarray(start, end + 1), range);
     }
+  });
+
+  test('a player that names the file it already has parts of gets the next part', async () => {
+    const etag = (await read(video.url, { range: 'bytes=0-9' })).headers.get('etag')!;
+    assert.match(etag, /^"[^"]+"$/);
+    const part = await read(video.url, { range: 'bytes=10-19', 'if-range': etag });
+    assert.deepEqual([part.status, part.headers.get('etag'), part.bytes], [206, etag, MP4.subarray(10, 20)]);
+  });
+
+  test('a link stays the same within its 15-minute window, and lasts 15 to 30 minutes', async () => {
+    const window = 15 * 60;
+    const start = Math.floor(Date.now() / 1000 / window) * window;
+    const at = (second: number) => signAt(second * 1000, engine.uids.A, image.taskId);
+    const [first, last, next] = [await at(start), await at(start + window - 1), await at(start + window)];
+    const expires = (url: string) => Number(new URL(url).searchParams.get('expires'));
+    assert.equal(first, last);
+    assert.deepEqual([expires(first), expires(next)], [start + 2 * window, start + 3 * window]);
+
+    const list = async () => {
+      const { tasks } = await (await engine.request('A', 'GET', `/api/v1/adventure-media?adventure_session_id=${image.sourceSessionId}`)).json() as { tasks: Array<{ url: string }> };
+      return tasks.map(({ url }) => url);
+    };
+    const current = () => Math.floor(Date.now() / 1000 / window);
+    let reads: string[][], before: number;
+    do { before = current(); reads = [await list(), await list()]; } while (before !== current());
+    assert.equal(reads[0]!.length, 2);
+    assert.deepEqual(reads[0], reads[1]);
   });
 
   test('an unsatisfiable range is a closed 416, and a range that cannot apply is ignored', async () => {
@@ -112,7 +148,7 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
       const whole = await read(url, headers, method);
       const label = `${method} ${JSON.stringify(headers)}`;
       assert.equal(whole.status, 200, label);
-      embeddable(whole, file === MP4 ? 'video/mp4' : 'image/png');
+      embeddable(whole, file === MP4 ? 'video/mp4' : 'image/png', url);
       assert.equal(whole.headers.get('content-range'), null, label);
       assert.equal(whole.headers.get('content-length'), String(file.length), label);
       assert.deepEqual(whole.bytes, method === 'HEAD' ? Buffer.alloc(0) : file, label);
@@ -121,9 +157,7 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
 
   test('a link that is expired, altered or signed for someone else opens nothing', async () => {
     const changed = (change: (url: URL) => void) => { const url = new URL(video.url); change(url); return url; };
-    const now = Date.now;
-    Date.now = () => now() - 16 * 60 * 1000;
-    const expired = await sign(engine.uids.A, video.taskId).finally(() => { Date.now = now; });
+    const expired = await signAt(Date.now() - 31 * 60 * 1000, engine.uids.A, video.taskId);
     const links: Array<[string, string | URL]> = [
       ['expired', expired],
       ['forged signature', changed((url) => url.searchParams.set('signature', '0'.repeat(64)))],
@@ -166,7 +200,7 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
     await engine.storeMedia(key, MP4, { contentType: 'video/mp4', cacheControl: 'public, max-age=31536000', contentDisposition: 'attachment' });
     const relabelled = await read(video.url);
     assert.equal(relabelled.status, 200);
-    embeddable(relabelled, 'video/mp4');
+    embeddable(relabelled, 'video/mp4', video.url);
     for (const contentType of ['text/html', 'image/png', 'video/webm', undefined]) {
       await engine.storeMedia(key, MP4, contentType ? { contentType } : {});
       for (const range of ['', 'bytes=0-1', `bytes=${SIZE}-`]) refused(await read(video.url, range ? { range } : {}), `stored as ${contentType} ${range}`);

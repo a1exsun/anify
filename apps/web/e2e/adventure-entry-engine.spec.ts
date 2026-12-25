@@ -296,6 +296,18 @@ test('keeps real finished media per save and account through reloads, sessions a
   await expect(page.getByTestId('memory-empty')).toBeVisible();
 });
 
+test('the adventure page of one account shows nothing of another after a switch', async ({ page }) => {
+  await engine.completeMedia(A, 'image');
+  await engine.completeMedia(A, 'video');
+  await page.goto('/adventure');
+  await page.getByRole('button', { name: 'Set image as chat background' }).click();
+  const shown = () => page.evaluate((uid) => [...document.querySelectorAll('img, video, [style*="background-image"]')]
+    .filter((element) => element.outerHTML.includes(`uid=${uid}`)).length, A);
+  await expect.poll(shown).toBeGreaterThan(0);
+  await page.evaluate((uid) => (window as unknown as { __switchUser: (uid: string) => void }).__switchUser(uid), B);
+  await expect.poll(shown).toBe(0);
+});
+
 test('a save whose answer was lost is retried with its key, but saving again after reading the list is a new request', async ({ page }) => {
   await page.clock.install();
   const media = await engine.completeMedia(A, 'image');
@@ -499,12 +511,16 @@ test('renews links before they expire and lets the player remove media whose fil
   // So does a refresh long before expiry.
   await refreshAfter(5);
   expect(await image.getAttribute('src') === first).toBe(true);
-  // Ten minutes in, the next refresh could be too late, so the link is replaced by one Engine signed again.
-  // Only the page's clock was moved; Engine signs by whole seconds of real time, so let one pass first.
-  await new Promise((resolve) => setTimeout(resolve, 1100));
-  await refreshAfter(5);
+  // Half an hour in, the link has run out and the one of a later window replaces it.
+  // Only the page's clock was moved and Engine signs by real time, so the later link is made up here.
+  await page.route('**/player/media-bookmarks', async (route) => {
+    const { json } = await engine.request(A, 'GET', BOOKMARKS, null);
+    const later = JSON.stringify(json).replaceAll(`expires=${expires(first)}`, `expires=${expires(first) + 1800}`);
+    await route.fulfill({ contentType: 'application/json', body: later });
+  });
+  await refreshAfter(25);
   await expect.poll(async () => expires(await image.getAttribute('src')) > expires(first)).toBe(true);
-  await expect.poll(() => loaded(page, media.taskId)).toBe(true);
+  await page.unroute('**/player/media-bookmarks');
 
   await engine.loseFile(media);
   for (const path of ['/cg', '/memories']) {

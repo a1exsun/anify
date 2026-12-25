@@ -152,22 +152,26 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
     assert.deepEqual([await engine.save('B'), await pending('B')], before.slice(0, 2));
   });
 
-  test('links are signed again on every read and lost files stay listed until removed', async () => {
+  test('links stay the same between reads, expire, and lost files stay listed until removed', async () => {
     const slot = { worldId: 'world-two', companionId: await companion('A') };
     const rendered = await media('A');
     assert.deepEqual(await set('A', rendered, true), SAVED);
     const read = async () => (await list('A')).items[0];
     const now = Date.now;
-    Date.now = () => now() - 16 * 60 * 1000;
+    Date.now = () => now() - 31 * 60 * 1000;
     const expired = await mediaResult({ task_id: rendered.taskId, status: 'completed', asset_key: 'x' } as MediaJob, engine.uids.A, engine.url.origin, engine.mediaSigningKey)
       .finally(() => { Date.now = now; });
     assert.equal((await fetch(expired.url!)).status, 404);
-    const first = (await read()).url;
-    assert.equal((await fetch(first)).status, 200);
-    await new Promise((resolve) => setTimeout(resolve, 1100));
-    const second = (await read()).url;
-    assert.ok(Number(new URL(second).searchParams.get('expires')) > Number(new URL(first).searchParams.get('expires')));
-    assert.equal((await fetch(second)).status, 200);
+    const window = () => Math.floor(now() / (15 * 60 * 1000));
+    let links: string[], before: number;
+    do {
+      before = window();
+      links = [(await read()).url];
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+      links.push((await read()).url);
+    } while (before !== window());
+    assert.equal(links[0], links[1]);
+    assert.equal((await fetch(links[0]!)).status, 200);
 
     await engine.loseAssets('ANIFY_MEDIA_ASSETS', [`private-adventure-media/${rendered.taskId}.png`]);
     const lost = await read();

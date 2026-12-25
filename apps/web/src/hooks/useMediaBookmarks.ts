@@ -49,7 +49,7 @@ export function useMediaBookmarks() {
     scope ? cacheKey(scope) : null,
     () => read(scope!),
     {
-      // Links expire after 15 minutes, and focus covers a page that slept past a refresh.
+      // Links expire after 15 to 30 minutes, and focus covers a page that slept past a refresh.
       refreshInterval: (items) => (items?.length ? REFRESH_MS : 0),
       revalidateOnFocus: true,
       onError: (cause) => { if (errorCode(cause) === 'outOfSync') void reloadActiveSlot().catch(() => undefined); },

@@ -212,15 +212,16 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     if (!env.ADVENTURE_MEDIA) return withCors(json({ error: 'Media service unavailable.' }, 503), request, env);
     if (mediaPath[2]) {
       const uid = url.searchParams.get('uid');
-      if (!uid || uid.length > 128 || !await verifyMediaAsset(uid, mediaPath[1], url, env.ANIFY_MEDIA_SIGNING_KEY ?? '')) return new Response('Not found', { status: 404 });
+      const secondsLeft = uid && uid.length <= 128 ? await verifyMediaAsset(uid, mediaPath[1], url, env.ANIFY_MEDIA_SIGNING_KEY ?? '') : 0;
+      if (!uid || !secondsLeft) return new Response('Not found', { status: 404 });
       const job = await env.ADVENTURE_MEDIA.getByName(uid).get(mediaPath[1]);
       const [type, extension] = job?.kind === 'video' ? ['video/mp4', 'mp4'] : ['image/png', 'png'];
       if (!job || job.status !== 'completed' || job.asset_key !== `private-adventure-media/${job.task_id}.${extension}`) return new Response('Not found', { status: 404 });
       const file = await env.ANIFY_MEDIA_ASSETS?.head(job.asset_key);
       if (!file || file.httpMetadata?.contentType !== type) return new Response('Not found', { status: 404 });
       const headers = new Headers({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
-      // No validator is ever sent, so an If-Range condition cannot match and asks for the whole file.
-      const range = job.kind === 'video' && request.method === 'GET' && !request.headers.has('if-range')
+      // An If-Range condition that names another file asks for the whole one.
+      const range = job.kind === 'video' && request.method === 'GET' && [null, file.httpEtag].includes(request.headers.get('if-range'))
         ? byteRange(request.headers.get('range'), file.size) : undefined;
       if (range === null) {
         headers.set('Content-Range', `bytes */${file.size}`);
@@ -228,9 +229,14 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
       }
       const object = request.method === 'HEAD' ? null : await env.ANIFY_MEDIA_ASSETS!.get(job.asset_key, { range });
       if (request.method === 'GET' && !object) return new Response('Not found', { status: 404 });
+      headers.set('Cache-Control', `private, max-age=${secondsLeft}, immutable`);
       headers.set('Content-Type', type);
       headers.set('Content-Length', String(range?.length ?? file.size));
-      if (job.kind === 'video') headers.set('Accept-Ranges', 'bytes');
+      if (job.kind === 'video') {
+        headers.set('Accept-Ranges', 'bytes');
+        // Chrome keeps parts of a file only when they carry a strong validator.
+        headers.set('ETag', file.httpEtag);
+      }
       if (range) headers.set('Content-Range', contentRange(range, file.size));
       // The signature is the authorization, so a page isolated by COEP may embed the verified file.
       headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
