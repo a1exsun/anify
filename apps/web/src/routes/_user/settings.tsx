@@ -84,6 +84,7 @@ function SettingsPage() {
   const [accountError, setAccountError] = useState<string | null>(null);
   const [accountSuccess, setAccountSuccess] = useState<string | null>(null);
   const [isEditingName, setIsEditingName] = useState(false);
+  const [canSetVolume, setCanSetVolume] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const [modalState, setModalState] = useState<SettingsModalState | null>(null);
   const usageUserId = accountUser?.uid ?? null;
@@ -175,6 +176,13 @@ function SettingsPage() {
     if (pendingCropUrl) { URL.revokeObjectURL(pendingCropUrl); }
     setPendingCropUrl(null);
   };
+
+  // An iPhone takes the volume, puts it back a moment later and sends no event, so reading it at once proves nothing.
+  useEffect(() => {
+    const probe = new Audio();
+    probe.onvolumechange = () => setCanSetVolume(probe.volume === 0.5);
+    probe.volume = 0.5;
+  }, []);
 
   useEffect(() => {
     if (isEditingName) {
@@ -690,18 +698,22 @@ function SettingsPage() {
                 value={audio.musicEnabled}
                 onChange={(value) => updateAudio({ musicEnabled: value })}
               />
-              <SettingsSlider
-                label={t('settings.audio.masterVolume')}
-                icon="🔊"
-                value={audio.masterVolume}
-                onChange={(value) => updateAudio({ masterVolume: value })}
-              />
-              <SettingsSlider
-                label={t('settings.audio.music')}
-                icon="🎵"
-                value={audio.musicVolume}
-                onChange={(value) => updateAudio({ musicVolume: value })}
-              />
+              {canSetVolume && (
+                <>
+                  <SettingsSlider
+                    label={t('settings.audio.masterVolume')}
+                    icon="🔊"
+                    value={audio.masterVolume}
+                    onChange={(value) => updateAudio({ masterVolume: value })}
+                  />
+                  <SettingsSlider
+                    label={t('settings.audio.music')}
+                    icon="🎵"
+                    value={audio.musicVolume}
+                    onChange={(value) => updateAudio({ musicVolume: value })}
+                  />
+                </>
+              )}
             </SettingsGroup>
 
           </div>

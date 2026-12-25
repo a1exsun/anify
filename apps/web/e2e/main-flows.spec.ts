@@ -409,3 +409,21 @@ test('admin threads page shows selectable read-only codex-shell history', async 
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await expect(page.getByText('只读', { exact: true })).toBeVisible();
 });
+
+for (const fixed of [false, true]) {
+  test(`the volume sliders are ${fixed ? 'hidden where the device keeps its own volume' : 'shown where a page can set the volume'}`, async ({ page }) => {
+    // An iPhone returns the new volume at once, takes it back in the next task and sends no event.
+    if (fixed) await page.addInitScript(() => {
+      let volume = 1;
+      Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
+        get: () => volume,
+        set: (value) => { volume = value; setTimeout(() => { volume = 1; }); },
+      });
+    });
+    await installGameApiMock(page, { initialSave: createBaseSave() });
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Audio' }).click();
+    await expect(page.getByText('Background music', { exact: true })).toBeVisible();
+    await expect(page.getByRole('slider')).toHaveCount(fixed ? 0 : 2);
+  });
+}
