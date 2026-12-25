@@ -154,7 +154,6 @@ class QuestWorldProvider implements DataProvider {
           rewards: [],
         },
       ],
-      scenes: {},
     } as any;
   }
 }

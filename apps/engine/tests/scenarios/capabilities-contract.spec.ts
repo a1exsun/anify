@@ -59,7 +59,6 @@ class MinimalProvider implements DataProvider {
       equipment: [],
       items: [],
       quests: [],
-      scenes: {},
     } as any;
   }
 }

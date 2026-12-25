@@ -54,7 +54,6 @@ function campaignZeroWorld(): WorldMetadata {
       price: 1,
     }],
     quests: [],
-    scenes: {},
   };
 }
 

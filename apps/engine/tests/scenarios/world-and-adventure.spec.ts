@@ -72,7 +72,6 @@ class TestDataProvider implements DataProvider {
         price: 1,
       }],
       quests: [],
-      scenes: {},
     } as any;
   }
 }

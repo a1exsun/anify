@@ -29,7 +29,6 @@ import {
   type PendingTurn,
 } from './operation-store.ts';
 import gamePointRoutes from './routes/game-points.ts';
-import homeRoutes from './routes/home.ts';
 import playerRoutes from './routes/v1/player.ts';
 import adminRoutes from './routes/v1/admin.ts';
 import worldsRoutes from './routes/v1/worlds.ts';
@@ -277,10 +276,6 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     }
   }
 
-  if (url.pathname.startsWith('/api/v1/home/')) {
-    return withCors(await handleHomeRoute(request, env), request, env);
-  }
-
   if (url.pathname === '/api/v1/worlds' || url.pathname.startsWith('/api/v1/worlds/')) {
     return withCors(await handleWorldsRoute(request, env), request, env);
   }
@@ -329,12 +324,6 @@ function contentRange(range: R2Range, size: number): string {
   const start = suffix === undefined ? offset ?? 0 : size - suffix;
   const end = suffix === undefined && length !== undefined ? start + length - 1 : size - 1;
   return `bytes ${start}-${end}/${size}`;
-}
-
-async function handleHomeRoute(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
-  url.pathname = url.pathname.slice('/api/v1/home'.length) || '/';
-  return await homeRoutes.fetch(new Request(url, request), env);
 }
 
 async function handleWorldsRoute(request: Request, env: Env): Promise<Response> {
@@ -2173,7 +2162,6 @@ function isCorsPath(pathname: string): boolean {
   return pathname === MCP_PATH
     || pathname === '/api/v1/adventure-media'
     || pathname.startsWith('/api/v1/adventure-media/')
-    || pathname.startsWith('/api/v1/home/')
     || pathname === '/api/v1/worlds'
     || pathname.startsWith('/api/v1/prompts/')
     || pathname.startsWith('/api/v1/worlds/')

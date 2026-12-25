@@ -103,7 +103,6 @@ class RulesWorldProvider implements DataProvider {
         },
       ],
       quests: [],
-      scenes: {},
       grimoire: [
         {
           id: 'arcane-bolt',

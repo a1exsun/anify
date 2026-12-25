@@ -1,28 +1,16 @@
 import type { DataProvider } from '../../interfaces.ts';
-import type { SceneConfig, WorldMetadata, WorldSummary } from '../../types/world-metadata.ts';
+import type { WorldMetadata, WorldSummary } from '../../types/world-metadata.ts';
 import type { CampaignMeta } from '../../campaign-types.ts';
 import type { SaveLanguage } from '../../types/save.ts';
 import { resolveWorldDefaultAreaId } from '../../app/world/resolveWorldDefaultArea.ts';
 import { getKvText } from '../../../worker/kv-read.ts';
 
-interface CatalogScene {
-  id: string;
-  name: string;
-  description: string;
-  thumbnail: string;
-  sceneId: string;
-  type: 'indoor' | 'outdoor' | 'fantasy';
-  isUnlocked: boolean;
-}
-
 interface PublishedWorld {
   schemaVersion: 1;
   worldId: string;
   revision: number;
-  locales: Record<SaveLanguage, { metadata: WorldMetadata; campaigns: CampaignMeta[]; sceneCatalog: CatalogScene[] }>;
+  locales: Record<SaveLanguage, { metadata: WorldMetadata; campaigns: CampaignMeta[] }>;
 }
-
-type PublishedScene = CatalogScene & Pick<SceneConfig, 'splatUrl' | 'spawnPosition' | 'spawnRotation' | 'spawnPitch' | 'cameraHeight'>;
 
 const PUBLISHED_KEY = /^worlds:([^:]+):published$/u;
 
@@ -125,20 +113,6 @@ export class KvDataProvider implements DataProvider {
   async loadWorldMeta(worldId: string, language: SaveLanguage = 'en'): Promise<WorldSummary> {
     const { id, name, description, type, coverImage, available } = (await this.loadWorld(worldId, language)).world;
     return { id, name, description, type, coverImage, available };
-  }
-
-  async loadSceneCatalog(worldId: string, language: SaveLanguage = 'en'): Promise<PublishedScene[]> {
-    const bundle = await this.loadPublished(worldId);
-    if (!bundle) throw new PublishedWorldNotFound(worldId);
-    const scenes = bundle.locales[language].sceneCatalog;
-    if (!Array.isArray(scenes)) throw new Error(`Invalid published scene catalog: ${worldId}/${language}`);
-    return scenes.map((entry) => {
-      const scene = bundle.locales[language].metadata.scenes[entry.sceneId];
-      if (!scene?.splatUrl) throw new Error(`Scene catalog reference is missing: ${entry.id}/${entry.sceneId}`);
-      return { ...entry, splatUrl: scene.splatUrl, spawnPosition: scene.spawnPosition,
-        spawnRotation: scene.spawnRotation ?? 0, spawnPitch: scene.spawnPitch ?? 0,
-        cameraHeight: scene.cameraHeight ?? scene.floorY + 0.88 };
-    });
   }
 
   async loadCampaigns(worldId: string, language: SaveLanguage = 'en'): Promise<CampaignMeta[]> {

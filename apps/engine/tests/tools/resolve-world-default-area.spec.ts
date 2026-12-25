@@ -42,7 +42,6 @@ test('resolveWorldDefaultAreaId skips invalid accessible realm defaults and keep
     equipment: [],
     items: [],
     quests: [],
-    scenes: {},
     enemies: [],
     realms: [
       { id: 'other-a', name: 'Other A', accessible: true, defaultAreaId: 'missing-area' },

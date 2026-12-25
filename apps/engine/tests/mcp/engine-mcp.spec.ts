@@ -220,28 +220,17 @@ test('MCP tools list exposes the minimal coarse-grained Engine API and condition
   );
 });
 
-test('GET /api/v1/home/scenes serves the published catalog without scanning R2', async () => {
-  const scenes = [{ id: 'authored-scene', name: 'Published scene', description: 'From Studio', thumbnail: '/r2/gs/shared.png', sceneId: 'shared', type: 'outdoor', isUnlocked: false }];
-  const response = await handleRequest(new Request('https://engine.test/api/v1/home/scenes?worldId=anthromyth&language=en'), createEnv({ sceneCatalog: scenes, sceneDefinitions: { shared: { id: 'shared', name: 'Shared', splatUrl: '/r2/gs/shared_500k.spz', spawnPosition: { x: 1, y: 2, z: 3 }, spawnRotation: 30, spawnPitch: 10, cameraHeight: 0.4, floorY: 0, walls: [], interactionPoints: [] } } }));
-  assert.equal(response.status, 200);
-  const body = await response.json() as any;
-  assert.deepEqual(body.scenes, [{ ...scenes[0], splatUrl: '/r2/gs/shared_500k.spz', spawnPosition: { x: 1, y: 2, z: 3 }, spawnRotation: 30, spawnPitch: 10, cameraHeight: 0.4 }]);
-  assert.equal(body.worldId, 'anthromyth');
-  const missing = await handleRequest(new Request('https://engine.test/api/v1/home/scenes?worldId=unpublished'), createEnv());
-  assert.equal(missing.status, 404);
-});
-
 test('GET /r2 serves the exact canonical R2 object key', async () => {
   const response = await handleRequest(
-    new Request('https://engine.test/r2/gs/aurora-crystal-healer_500k.spz'),
+    new Request('https://engine.test/r2/intro/immersive-1.png'),
     createEnv({
-      gsAssets: new MemoryR2(['gs/aurora-crystal-healer_500k.spz']) as unknown as R2Bucket,
+      gsAssets: new MemoryR2(['intro/immersive-1.png']) as unknown as R2Bucket,
     }),
   );
 
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('content-type'), 'application/octet-stream');
-  assert.equal(await response.text(), 'gs/aurora-crystal-healer_500k.spz');
+  assert.equal(await response.text(), 'intro/immersive-1.png');
 });
 
 test('R2 gateway answers byte ranges so browsers can stream media', async () => {
@@ -1699,8 +1688,6 @@ async function callMcpAllowError(
 
 function createEnv(overrides: {
   world?: WorldMetadata;
-  sceneCatalog?: unknown[];
-  sceneDefinitions?: WorldMetadata['scenes'];
   campaigns?: unknown[];
   gsAssets?: R2Bucket;
   worldData?: KVNamespace;
@@ -1709,7 +1696,7 @@ function createEnv(overrides: {
     ...promptValues,
     'worlds:anthromyth:published': JSON.stringify({
       schemaVersion: 1, worldId: 'anthromyth', revision: 1,
-      locales: Object.fromEntries(['en', 'zh'].map((language) => [language, { metadata: { ...(overrides.world ?? testWorld()), scenes: overrides.sceneDefinitions ?? {} }, sceneCatalog: overrides.sceneCatalog ?? [], campaigns: overrides.campaigns ?? [
+      locales: Object.fromEntries(['en', 'zh'].map((language) => [language, { metadata: overrides.world ?? testWorld(), campaigns: overrides.campaigns ?? [
       {
         id: 'campaign-prologue',
         title: 'Prologue',
@@ -1864,7 +1851,6 @@ function testWorld(): WorldMetadata {
         rewards: [{ type: 'exp', amount: 10 }],
       },
     ],
-    scenes: {},
     enemies: [
       {
         id: 'corrupted-forest-wolf',

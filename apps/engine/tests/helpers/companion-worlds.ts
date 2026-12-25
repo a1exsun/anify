@@ -24,7 +24,6 @@ export function companionWorld(id: string, options: { campaignZero?: boolean } =
     equipment: [],
     items: [{ id: 'potion', name: 'Potion', description: 'Restores health.', type: 'consumable', rarity: 'common', icon: 'potion', stackable: true, maxStack: 99, price: 1 }],
     quests: [],
-    scenes: {},
     enemies: [],
     grimoire: [],
     outfits: [],
@@ -34,6 +33,6 @@ export function companionWorld(id: string, options: { campaignZero?: boolean } =
 }
 
 export function publishedWorld(world: WorldMetadata, revision = 1): [string, string] {
-  const locale = { metadata: world, campaigns: [], sceneCatalog: [], documents: {} };
+  const locale = { metadata: world, campaigns: [], documents: {} };
   return [`worlds:${world.world.id}:published`, JSON.stringify({ schemaVersion: 1, worldId: world.world.id, revision, locales: { en: locale, zh: locale } })];
 }

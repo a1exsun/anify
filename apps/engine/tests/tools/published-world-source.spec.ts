@@ -57,34 +57,6 @@ function createSourceWorld(): WorldMetadata {
       },
     ],
     quests: [],
-    scenes: {
-      'town-market-bakery': {
-        id: 'town-market-bakery',
-        name: 'Earthwell City',
-        splatUrl: '',
-        spawnPosition: { x: 0, y: 0, z: 0 },
-        floorY: 0,
-        walls: [],
-        interactionPoints: [
-          {
-            id: 'retired-dialogue',
-            name: 'Retired portrait dialogue',
-            position: { x: 0, y: 0, z: 0 },
-            radius: 1,
-            imageUrl: '/portrait.png',
-            displayType: 'portrait',
-            action: { type: 'dialogue', target: 'iris' },
-          },
-          {
-            id: 'shop',
-            name: 'Shop',
-            position: { x: 1, y: 0, z: 0 },
-            radius: 1,
-            action: { type: 'panel', panel: 'shop' },
-          },
-        ],
-      },
-    },
     interactions: {},
     realms: [],
     regions: [],
@@ -105,7 +77,7 @@ function createBundle() {
   zh.world.name = 'Studio 中文世界';
   zh.areas[0]!.name = 'Studio 中文城镇';
   return { schemaVersion: 1, worldId: 'anthromyth', revision: 10, locales: {
-    en: { metadata: en, campaigns: [], sceneCatalog: [] }, zh: { metadata: zh, campaigns: [], sceneCatalog: [] },
+    en: { metadata: en, campaigns: [] }, zh: { metadata: zh, campaigns: [] },
   } };
 }
 
@@ -131,7 +103,7 @@ function providerFor(value: unknown, reads: string[] = []) {
   return new KvDataProvider(worldKv({ 'worlds:anthromyth:published': value }, reads));
 }
 
-test('published Studio content survives exactly: fourteen towns, stock, starter kit, prices and scenes', async () => {
+test('published Studio content survives exactly: fourteen towns, stock, starter kit and prices', async () => {
   const bundle = createBundle();
   const reads: string[] = [];
   const provider = providerFor(bundle, reads);
@@ -200,33 +172,4 @@ test('world discovery pages through KV and lists only enterable published snapsh
   for (const id of ['', 'a:b', 'offline', 'offline-zh', 'unplayable', 'broken-json', 'missing']) assert.equal(await provider.findEnterableWorld(id), null, id);
   assert.deepEqual(await new KvDataProvider(worldKv({})).listWorlds(), []);
   await assert.rejects(new KvDataProvider({ get: async () => { throw new Error('KV unavailable'); } } as unknown as KVNamespace).findEnterableWorld('second'), /KV unavailable/);
-});
-
-
-test('home scene catalog retains authored names, asset bindings, order and lock state for each language', async () => {
-  const bundle = createBundle();
-  const scene = { id: 'custom-scene', name: 'Authored name', description: 'Authored description', thumbnail: '/r2/gs/shared.png', sceneId: 'town-market-bakery', type: 'outdoor', isUnlocked: false };
-  for (const locale of Object.values(bundle.locales)) locale.metadata.scenes['town-market-bakery'].splatUrl = '/r2/gs/shared_500k.spz';
-  const enriched = { ...bundle, locales: { en: { ...bundle.locales.en, sceneCatalog: [scene] }, zh: { ...bundle.locales.zh, sceneCatalog: [{ ...scene, name: '元数据名称' }] } } };
-  const provider = providerFor(enriched);
-  assert.deepEqual(await provider.loadSceneCatalog('anthromyth', 'en'), [{ ...scene, splatUrl: '/r2/gs/shared_500k.spz', spawnPosition: {x:0,y:0,z:0}, spawnRotation: 0, spawnPitch: 0, cameraHeight: 0.88 }]);
-  assert.equal((await provider.loadSceneCatalog('anthromyth', 'zh'))[0]?.name, '元数据名称');
-  await assert.rejects(providerFor(null).loadSceneCatalog('anthromyth'), /Published world not found/);
-  await assert.rejects(providerFor({ ...bundle, locales: { ...bundle.locales, en: { ...bundle.locales.en, sceneCatalog: null } } }).loadSceneCatalog('anthromyth'), /Invalid published scene catalog/);
-});
-
-
-test('homepage scenes resolve assets and captured camera from the shared scene definition', async () => {
-  const bundle = createBundle();
-  const scene = bundle.locales.en.metadata.scenes['town-market-bakery'];
-  Object.assign(scene, { splatUrl: '/r2/gs/room_500k.spz', spawnPosition: { x: 2, y: 3, z: 4 }, spawnRotation: 45, spawnPitch: -12, cameraHeight: 0.4 });
-  (bundle.locales.en.sceneCatalog as unknown[]).push({ id: 'home-room', sceneId: scene.id, name: 'Room', description: '', thumbnail: '/room.png', type: 'indoor', isUnlocked: true });
-  const [resolved] = await providerFor(bundle).loadSceneCatalog('anthromyth');
-  assert.equal(resolved.splatUrl, scene.splatUrl);
-  assert.deepEqual(resolved.spawnPosition, scene.spawnPosition);
-  assert.equal(resolved.spawnRotation, 45);
-  assert.equal(resolved.spawnPitch, -12);
-  assert.equal(resolved.cameraHeight, 0.4);
-  delete bundle.locales.en.metadata.scenes[scene.id];
-  await assert.rejects(providerFor(bundle).loadSceneCatalog('anthromyth'), /reference is missing/);
 });

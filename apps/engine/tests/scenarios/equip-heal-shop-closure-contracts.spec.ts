@@ -115,7 +115,6 @@ class ClosureContractWorldProvider implements DataProvider {
         },
       ],
       quests: [],
-      scenes: {},
     } as any;
   }
 }

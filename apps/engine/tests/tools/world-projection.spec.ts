@@ -20,7 +20,7 @@ function createWorld(): WorldMetadata {
       baseFavorability,
       attributes: { perception: 10, agility: 10, strength: 10, intelligence: 10, charisma: 10 },
     })),
-    equipment: [], items: [], quests: [], scenes: {},
+    equipment: [], items: [], quests: [],
   };
 }
 

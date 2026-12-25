@@ -2,7 +2,7 @@
 
 Engine is the shared business server for the Codex plugins and Web GUI. Both MCP and Browser API
 calls use the same game runtime and transactional user-state store. World metadata lives in KV,
-scene assets in R2, and player state in SQLite Durable Objects.
+fixed Campaign 0 media in R2, and player state in SQLite Durable Objects.
 
 ## Local development with preview data
 

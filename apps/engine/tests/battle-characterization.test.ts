@@ -115,7 +115,6 @@ class BattleTestWorldProvider implements DataProvider {
         },
       ],
       quests: [],
-      scenes: {},
       grimoire: [
         {
           id: 'fireball',

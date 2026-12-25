@@ -68,7 +68,6 @@ class BattleWorldProvider implements DataProvider {
       equipment: [],
       items: [],
       quests: [],
-      scenes: {},
       enemies: [
         {
           id: 'wolf',

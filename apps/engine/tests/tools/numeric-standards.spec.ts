@@ -114,7 +114,6 @@ function makeValidWorld(): WorldMetadata {
         ],
       },
     ],
-    scenes: {},
     grimoire: [
       {
         id: 'arcane-bolt',

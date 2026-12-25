@@ -105,7 +105,6 @@ class NumericGoldenPathProvider implements DataProvider {
         },
       ],
       quests: [],
-      scenes: {},
       enemies: [
         {
           id: 'slime',

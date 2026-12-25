@@ -36,7 +36,7 @@ export function explorationSave(uid: string): CanonicalSaveRecord {
   });
 }
 
-/** The apartment needs a published town, without any Gaussian scene metadata. */
+/** The apartment needs only a published town. */
 export function explorationWorld(): string {
   const metadata = {
     world: { id: 'anthromyth' },
