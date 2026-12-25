@@ -1,7 +1,7 @@
 import type { SaveLanguage } from './types/save.ts';
 // src/interfaces.ts — Core abstractions for the game engine
 
-import type { WorldMetadata, WorldSummary } from './types/world-metadata.ts';
+import type { WorldMetadata } from './types/world-metadata.ts';
 import type { CoreSaveData, BattleEvent } from './types.ts';
 import type { CampaignMeta } from './campaign-types.ts';
 import type { Refusal } from './refusal.ts';
@@ -12,9 +12,6 @@ import type { Refusal } from './refusal.ts';
  */
 export interface DataProvider {
   loadWorld(worldId: string, language?: SaveLanguage): Promise<WorldMetadata>;
-  listWorlds(): Promise<string[]>;
-  /** Lightweight fetch: only reads world.json for summary data. */
-  loadWorldMeta(worldId: string, language?: SaveLanguage): Promise<WorldSummary>;
   /** Optional heavy payload fetch for story campaign/task metadata. */
   loadCampaigns?(worldId: string, language?: SaveLanguage): Promise<CampaignMeta[]>;
 }

@@ -18,20 +18,6 @@ class MemoryStateStorage implements StateStorage {
 }
 
 class BattleTestWorldProvider implements DataProvider {
-  async listWorlds(): Promise<string[]> {
-    return ['battle-test-world'];
-  }
-
-  async loadWorldMeta() {
-    return {
-      id: 'battle-test-world',
-      name: 'Battle Test World',
-      description: 'characterization tests for battle system',
-      type: 'sandbox' as const,
-      available: true,
-    };
-  }
-
   async loadWorld() {
     return {
       world: {

@@ -23,20 +23,6 @@ class QuestWorldProvider implements DataProvider {
   constructor(withRewards = false) {
     this.withRewards = withRewards;
   }
-  async listWorlds(): Promise<string[]> {
-    return ['alpha'];
-  }
-
-  async loadWorldMeta() {
-    return {
-      id: 'alpha',
-      name: 'Alpha World',
-      description: 'test world',
-      type: 'sandbox' as const,
-      available: true,
-    };
-  }
-
   async loadWorld() {
     return {
       world: {

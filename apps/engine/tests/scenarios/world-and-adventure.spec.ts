@@ -15,14 +15,6 @@ class MemoryStateStorage implements StateStorage {
 }
 
 class TestDataProvider implements DataProvider {
-  async listWorlds(): Promise<string[]> {
-    return ['spec-world'];
-  }
-
-  async loadWorldMeta() {
-    return { id: 'spec-world', name: 'Spec World', description: 'test', type: 'sandbox' as const, available: true };
-  }
-
   async loadWorld() {
     return {
       world: {

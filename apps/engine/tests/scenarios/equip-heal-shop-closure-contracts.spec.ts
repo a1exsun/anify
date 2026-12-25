@@ -19,20 +19,6 @@ class MemoryStateStorage implements StateStorage {
 }
 
 class ClosureContractWorldProvider implements DataProvider {
-  async listWorlds(): Promise<string[]> {
-    return ['closure-contracts'];
-  }
-
-  async loadWorldMeta() {
-    return {
-      id: 'closure-contracts',
-      name: 'Closure Contracts',
-      description: 'Focused fixture for approved equip/heal/shop contracts.',
-      type: 'sandbox' as const,
-      available: true,
-    };
-  }
-
   async loadWorld() {
     return {
       world: {

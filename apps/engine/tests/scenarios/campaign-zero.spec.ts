@@ -59,10 +59,6 @@ function campaignZeroWorld(): WorldMetadata {
 
 async function createEngine(world = campaignZeroWorld()) {
   const provider: DataProvider = {
-    async listWorlds() { return ['zero-world']; },
-    async loadWorldMeta() {
-      return { id: 'zero-world', name: 'Zero World', description: 'Campaign 0 contract.', type: 'campaign', available: true };
-    },
     async loadWorld() { return structuredClone(world); },
   };
   const engine = new GameEngine(provider, new MemoryStateStorage());

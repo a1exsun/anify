@@ -12,16 +12,6 @@ class MemoryStateStorage implements StateStorage {
 }
 
 class GraphWorldProvider implements DataProvider {
-  async listWorlds() { return ['graph-world']; }
-  async loadWorldMeta() {
-    return {
-      id: 'graph-world',
-      name: 'Graph World',
-      description: 'Adventure graph contract.',
-      type: 'sandbox' as const,
-      available: true,
-    };
-  }
   async loadWorld() {
     return {
       world: {

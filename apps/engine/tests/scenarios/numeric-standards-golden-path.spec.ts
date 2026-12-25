@@ -24,20 +24,6 @@ class MemoryStateStorage implements StateStorage {
 }
 
 class NumericGoldenPathProvider implements DataProvider {
-  async listWorlds(): Promise<string[]> {
-    return ['numeric-golden'];
-  }
-
-  async loadWorldMeta() {
-    return {
-      id: 'numeric-golden',
-      name: 'Numeric Golden',
-      description: 'Story-independent numeric standards fixture.',
-      type: 'sandbox' as const,
-      available: true,
-    };
-  }
-
   async loadWorld() {
     return {
       world: {

@@ -20,20 +20,6 @@ class MemoryStateStorage implements StateStorage {
 }
 
 class RulesWorldProvider implements DataProvider {
-  async listWorlds(): Promise<string[]> {
-    return ['rules-world'];
-  }
-
-  async loadWorldMeta() {
-    return {
-      id: 'rules-world',
-      name: 'Rules World',
-      description: 'Structured action rules test world',
-      type: 'sandbox' as const,
-      available: true,
-    };
-  }
-
   async loadWorld() {
     return {
       world: {
