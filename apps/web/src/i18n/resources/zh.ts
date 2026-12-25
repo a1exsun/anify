@@ -12,6 +12,7 @@ export const zh = {
     levelPrefix: 'Lv.',
     retry: '重试',
     waiting: '等待中...',
+    nameLimit: '名字最长 20 个字。',
     crash: {
       title: '出错了',
       show: '显示错误',

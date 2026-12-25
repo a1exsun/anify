@@ -502,6 +502,9 @@ function SettingsPage() {
                         </svg>
                       </button>
                     )}
+                    <p className="text-base text-amber-200 empty:hidden" role="status">
+                      {isEditingName && accountName.length >= 20 && t('common.nameLimit')}
+                    </p>
                     <div className="text-base text-white/60">
                       {accountUser?.email ?? t('settings.account.noEmail')}
                     </div>

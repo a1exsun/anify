@@ -85,8 +85,11 @@ export function CharacterCreation({ onComplete }: CharacterCreationProps) {
             autoFocus
           />
         </LiquidGlass>
+        <p className="mt-2 min-h-6 text-center text-base text-amber-200" role="status">
+          {name.length >= 20 && t("common.nameLimit")}
+        </p>
 
-        <div className="flex flex-col gap-3 mt-6">
+        <div className="flex flex-col gap-3 mt-2">
           <button
             type="submit"
             disabled={!name.trim() || isSubmitting}

@@ -12,6 +12,7 @@ export const en = {
     levelPrefix: 'Lv.',
     retry: 'Retry',
     waiting: 'Waiting...',
+    nameLimit: 'A name can have up to 20 characters.',
     crash: {
       title: 'Something went wrong',
       show: 'Show Error',
