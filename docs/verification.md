@@ -22,8 +22,8 @@
 
 - 只有读取代码的权限，检出后不保留凭证。不用密钥、不部署、不用缓存，也不用自托管机器。
 - `scripts/workflow.test.ts` 固定了触发条件、权限、机器、Action 提交号和步骤。升级或改动时，两个文件要一起改。
-- **还没有在 GitHub 上运行过。** 本机只按同样的检出方式和命令跑过，Linux 上的浏览器表现、Chrome 版本和字体都没有验证。
-- 仓库公开后，维护者要在设置里确认工作流的默认权限是只读，并且外部贡献者的运行需要批准。
+- 仅推送通过全部检查后上传 `apps/web/dist/`，按提交号命名，保留七天。PR 不上传。下载后可核对 `version.json` 的提交号。
+- [GitHub Actions 运行记录](https://github.com/a1exsun/anify/actions/workflows/verify.yml)列出各提交的检查结果。工作流默认权限为只读，首次贡献者的 PR 运行需要批准。
 
 ## 必须通过
 

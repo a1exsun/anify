@@ -12,7 +12,7 @@
 | 路径 | 来源 |
 | --- | --- |
 | `.githooks/commit-msg` | 通用 commitlint 样板，只有一行调用 |
-| `.github/workflows/verify.yml` | 为本仓新写。运行时引用 GitHub 官方的 `actions/checkout` v7.0.1 和 `actions/setup-node` v7.2.0，按完整提交号固定，代码没有复制进本仓 |
+| `.github/workflows/verify.yml` | 为本仓新写。运行时引用 GitHub 官方的 `actions/checkout` v7.0.1 、`actions/setup-node` v7.2.0 和 `actions/upload-artifact` v7.0.2，按完整提交号固定，代码没有复制进本仓 |
 | `.gitignore` | 为本仓新写 |
 | `.node-version` | 为本仓新写 |
 | `LICENSE` | 正文取自 [the-shop/mitnc](https://github.com/the-shop/mitnc) 提交 `c60939f`（LICENSE blob `52c7eee`），只改了版权行，由测试核对。上游原文的 SHA-256 为 `2090f6c6012b88de074e5c60de0a0fcd54bccae4b6250be747ebe0e90c9dfb71` |

@@ -1,5 +1,15 @@
 # Anify Open
 
+[![Verify](https://github.com/a1exsun/anify/actions/workflows/verify.yml/badge.svg?branch=dev)](https://github.com/a1exsun/anify/actions/workflows/verify.yml)
+
+## 试玩框架样例
+
+打开 [Actions](https://github.com/a1exsun/anify/actions/workflows/verify.yml)，选择成功的 dev 推送，下载页面底部的 `starter-<提交号>`。解压后进入包含 `index.html` 的目录，运行 `python3 -m http.server 8080 --bind 127.0.0.1`，打开 [本地冒险](http://127.0.0.1:8080/adventure/)。接下灯芯任务，翻找木箱，装备防滑靴，再走上防波堤进行 D20 检定。刷新可继续。
+
+这个下载包用于验证框架和独立样例。原产品界面仍在迁移，线上 Preview 继续运行原版。
+
+## 仓库结构
+
 Anify 新框架的起点。目前有这些部分：
 
 - `packages/core`：纯规则，包含 D20 检定、任务、物品、装备、奖励和存档校验。它不依赖浏览器、网络或任何样例。
@@ -20,7 +30,7 @@ Anify 新框架的起点。目前有这些部分：
 请用 `git clone` 取得代码。构建、测试和发布检查要读取 Git 信息，下载的 ZIP 用不了。
 
 ```sh
-corepack pnpm install --frozen-lockfile
+corepack pnpm install --frozen-lockfile --ignore-scripts
 git config core.hooksPath .githooks
 node --run dev
 ```

@@ -23,6 +23,14 @@ const blocks = {
   browsers: '      - run: node_modules/.bin/playwright install --with-deps webkit\n',
   verify: '      - run: node --run verify\n',
   release: '      - run: node --run release:check\n',
+  artifact: `      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push'
+        with:
+          name: starter-\${{ github.sha }}
+          path: apps/web/dist/
+          if-no-files-found: error
+          retention-days: 7
+`,
 }
 
 /** Every block once and in this order, and nothing else but the name, comments and empty lines. */
@@ -72,6 +80,8 @@ test('any change of its events, power, machine, actions or checks is refused', (
     'bare pnpm': ['corepack pnpm', 'pnpm'],
     'no verify': ['      - run: node --run verify\n', ''],
     'no release check': ['      - run: node --run release:check\n', ''],
+    'artifact outside build': ['path: apps/web/dist/', 'path: ./'],
+    'artifact from PR': ["if: github.event_name == 'push'", 'if: always()'],
     'ignored failure': ['      - run: node --run verify\n', '      - run: node --run verify\n        continue-on-error: true\n'],
     'verify before install': ['    steps:\n', '    steps:\n      - run: node --run verify\n'],
   }
