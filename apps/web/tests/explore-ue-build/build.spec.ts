@@ -55,9 +55,9 @@ for (const [device, options] of Object.entries({ desktop: {}, iPhone: { userAgen
       await useBuild(page, 'new');
       await page.goto('/explore');
       await expect(page).toHaveURL(/\/login$/);
-      await expect.poll(() => isolated(page)).toBe(false);
+      await page.waitForFunction(() => !crossOriginIsolated);
       await signIn(page);
-      await expect.poll(() => isolated(page)).toBe(true);
+      await page.waitForFunction(() => crossOriginIsolated);
       // The first lookup belongs to the sign-in, the second to the restored session of the new document.
       await expect.poll(() => identity.lookups).toBeGreaterThanOrEqual(2);
       const documentUrl = page.url();
@@ -86,7 +86,7 @@ test('an installed service worker moves to the isolated page and leaves the logi
   await useBuild(page, 'new');
   // The old worker answers this navigation from its cache; the app then updates it and reloads.
   await page.reload();
-  await expect.poll(() => isolated(page).catch(() => false), { timeout: 30_000 }).toBe(true);
+  await page.waitForFunction(() => crossOriginIsolated);
   const registrations = () => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(({ scope }) => new URL(scope).pathname));
   expect(await registrations()).toEqual(['/']);
   const response = await page.goto('/');
@@ -101,25 +101,27 @@ test('an installed service worker moves to the isolated page and leaves the logi
 });
 
 // The development server covers the other sizes; only a build bundles the styles.
-test('the built styles give a game its whole area', async ({ page }, testInfo) => {
+test.describe('393x852', () => {
   const viewport = { width: 393, height: 852 };
-  await page.setViewportSize(viewport);
-  await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
-  await useBuild(page, 'new');
-  await page.goto('/login');
-  await signIn(page);
-  await page.goto('/explore');
-  await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
-  await page.getByTestId(`explore-point-${GAME}`).click();
-  await page.getByRole('alertdialog').getByRole('button').first().click();
-  const game = page.frameLocator('[data-testid="game-host"] iframe');
-  await expect(page.getByTestId('game-host').getByRole('status')).toHaveCount(0);
-  for (const name of ['1', '出牌', '14', '出牌']) {
-    const box = (await game.getByRole('button', { name, exact: true }).boundingBox())!;
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  }
-  await expect(game.locator('#played')).toHaveText('1 14');
-  const frame = (await page.locator('[data-testid="game-host"] iframe').boundingBox())!;
-  expect([frame.x, frame.width, Math.round(frame.y + frame.height)]).toEqual([0, viewport.width, viewport.height]);
-  await page.screenshot({ path: testInfo.outputPath('game.png') });
+  test.use({ viewport });
+  test('the built styles give a game its whole area', async ({ page }, testInfo) => {
+    await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
+    await useBuild(page, 'new');
+    await page.goto('/login');
+    await signIn(page);
+    await page.goto('/explore');
+    await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
+    await page.getByTestId(`explore-point-${GAME}`).click();
+    await page.getByRole('alertdialog').getByRole('button').first().click();
+    const game = page.frameLocator('[data-testid="game-host"] iframe');
+    await expect(page.getByTestId('game-host').getByRole('status')).toHaveCount(0);
+    for (const name of ['1', '出牌', '14', '出牌']) {
+      const box = (await game.getByRole('button', { name, exact: true }).boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    }
+    await expect(game.locator('#played')).toHaveText('1 14');
+    const frame = (await page.locator('[data-testid="game-host"] iframe').boundingBox())!;
+    expect([frame.x, frame.width, Math.round(frame.y + frame.height)]).toEqual([0, viewport.width, viewport.height]);
+    await page.screenshot({ path: testInfo.outputPath('game.png') });
+  });
 });
