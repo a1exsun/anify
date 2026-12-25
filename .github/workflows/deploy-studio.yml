@@ -1,7 +1,11 @@
 name: Deploy Studio
 
 on:
-  # No push trigger until the first release from this repository has been made by hand.
+  push:
+    branches: [preview]
+    paths:
+      - apps/studio/**
+      - pnpm-lock.yaml
   workflow_dispatch:
 
 concurrency:

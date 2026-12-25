@@ -126,7 +126,7 @@ Nothing is configured in the deployed environments. Until it is, the author API 
 ### Preview rollout
 
 The Preview CI token cannot query D1. Apply migration 0006 with the authorized
-operator account before running the deployment workflow, which deploys both Workers.
+operator account before pushing the preview branch, which deploys both Workers.
 Before migrating, record the current Worker versions and D1 recovery point, check that
 only 0006 is pending on anify-studio-content-preview, and provision the private
 anify-game-packages-preview bucket with public access disabled. Confirm the
@@ -137,7 +137,7 @@ and live tails off for anify-games-preview.
    The scene editor must be served by https://preview.anify.ai because the
    fallback editor on workers.dev fails the separate-site check with this game host.
 2. Run db:migrate:preview and verify that no migrations remain pending.
-   Run the Deploy Studio workflow on the preview branch, or deploy manually with worker:deploy:preview then games:deploy:preview.
+   Push preview or run the Deploy Studio workflow there, or deploy manually with worker:deploy:preview then games:deploy:preview.
    Studio must expose GameTicketEntrypoint before the game Worker binds it.
    No publisher grants are created by the migration.
 3. On first activation Home sets the same random GAME_URL_SECRET of at least
