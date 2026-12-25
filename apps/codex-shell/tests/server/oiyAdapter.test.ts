@@ -341,9 +341,11 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
     upstream = () => replies.shift()!;
     const first = await run(null, "开始");
     const threadId = (first[0] as { thread_id: string }).thread_id;
-    expect(mcpCalls).toEqual([
-      { name: "look", arguments: { reason: "环顾" } }, { name: "roll", arguments: { reason: "潜行" } }, { name: "roll", arguments: { reason: "聆听" } },
-    ]);
+    const [look, ...rolls] = mcpCalls;
+    expect(look).toEqual({ name: "look", arguments: { reason: "环顾" } });
+    // Codex sends the calls of one reply in parallel, so they arrive in any order.
+    expect(rolls).toHaveLength(2);
+    expect(rolls).toEqual(expect.arrayContaining([{ name: "roll", arguments: { reason: "潜行" } }, { name: "roll", arguments: { reason: "聆听" } }]));
     expect(upstreamCalls).toHaveLength(3);
     expect(upstreamCalls[2]?.body.messages.filter((message) => message.role === "tool").map((message) => [message.tool_call_id, message.content?.includes("-结果")]))
       .toEqual([["c1", true], ["c2", true], ["c3", true]]);
