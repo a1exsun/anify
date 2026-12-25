@@ -5,7 +5,7 @@
 - `pnpm run verify:mobile`
 - `pnpm run ci:guard`
 
-The two Explore tests of `verify:mobile` still look for the joystick, action buttons and shop of the old 3D scene, so they fail until they are rewritten for the embedded scene.
+The `web-e2e` job of `verify.yml` runs the same mobile tests for every change. They cover the layout of steps 3 and 5 to 8 below, but not a real scene, keyboard or device.
 
 ## Manual Device Checks
 

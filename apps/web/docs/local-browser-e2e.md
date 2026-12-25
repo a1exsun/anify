@@ -87,12 +87,13 @@ Run from `apps/web`:
 pnpm run test:e2e:mobile
 ```
 
-This lane runs `e2e/mobile-layout.spec.ts` on Playwright `iPhone 15` and `Pixel 7` projects. It verifies:
+This lane runs `e2e/mobile-layout.spec.ts` on the Playwright projects `iphone` (WebKit) and `pixel` (Chromium), as `web-e2e` does for every change. Install both browsers once with `./node_modules/.bin/playwright install chromium webkit`. It verifies:
 
 - No horizontal overflow on launch-critical routes.
-- Dock, input, music, and mobile 3D controls stay inside the viewport.
+- Dock, input, music button and scene status stay inside the viewport. On `/explore` the dock, music button and status never cover each other.
 - Bottom inputs remain visible after focus.
-- Map and shop overlays fit within mobile viewport bounds.
+- Character, inventory, task and map panels open from the top dock, fit and close.
+- A phone without WebGPU gets a notice with a way home.
 
 For a release candidate, run:
 
