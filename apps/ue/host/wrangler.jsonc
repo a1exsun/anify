@@ -1,0 +1,18 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "anify-ue-preview",
+  "main": "scene.ts",
+  "compatibility_date": "2026-07-16",
+  "observability": { "enabled": false },
+  // SESSION_KEY is a secret of the deployed Worker. A deployment keeps it.
+  "env": {
+    "preview": {
+      "name": "anify-ue-preview",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "ue-preview.anify.ai", "custom_domain": true }],
+      "services": [{ "binding": "ENGINE", "service": "anify-engine-mcp-preview" }],
+      "r2_buckets": [{ "binding": "SCENE", "bucket_name": "anify-ue-preview" }]
+    }
+  }
+}

@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import release from './release.json' with { type: 'json' }
+import worker from './scene.ts'
+import type { Env } from './session.ts'
+
+const { version } = release
+const files = new Map([[`${version}/index.html`, 'html'], [`${version}/index.html.br`, 'br'], [`${version}/app.wasm`, '012345']])
+const SCENE = {
+  head(key: string) { return files.has(key) ? { size: files.get(key)!.length } : null },
+  get(key: string, { range }: { range?: { offset: number; length: number } } = {}) {
+    const value = files.get(key)
+    if (!value) return null
+    return {size:value.length, body:range ? value.slice(range.offset, range.offset + range.length) : value}
+  },
+}
+const env = { SCENE, SESSION_KEY: crypto.randomUUID(), ENGINE: { fetch: async () => Response.json({}) } } as unknown as Env
+const login = (origin = 'https://preview.anify.ai', auth = 'Bearer aaa.bbb.ccc', bindings = env) =>
+  worker.fetch(new Request('https://scene.test/session', {method:'POST', headers:{Origin:origin, Authorization:auth}}), bindings)
+const response = await login()
+const Cookie = response.headers.get('Set-Cookie')!.split(';')[0]!
+test('only verified sessions from Preview can read scene objects', async () => {
+  assert.equal(response.status, 204)
+  assert.match(response.headers.get('Set-Cookie')!, /Secure; HttpOnly; SameSite=Strict/)
+  assert.equal((await login('https://wrong.test')).status,403)
+  assert.equal((await login(undefined,'Bearer e2e-token')).status,401)
+  assert.equal((await login(undefined,undefined,{...env,ENGINE: { fetch: async () => new Response(null, { status: 401 }) } } as unknown as Env)).status,401)
+  for (const cookie of ['',Cookie.replace(/=./,'=0'),Cookie.replace(/\.[a-f0-9]/,'.x')]) {
+    assert.equal((await worker.fetch(new Request('https://scene.test/',{headers:{Cookie:cookie}}),env)).status,401)
+  }
+  assert.equal((await get('sw.js')).status,404)
+})
+const get = (path: string, headers = {}, method = 'GET') => worker.fetch(new Request('https://scene.test/' + path, {headers:{Cookie,...headers}, method}), env)
+
+test('the bridge and embedding policy agree on the Preview parent', async () => {
+  const response = await get('scene-hosts.json')
+  const { origins } = await response.json() as { origins: string[] }
+  assert.deepEqual(origins, ['https://preview.anify.ai'])
+  assert.equal(response.headers.get('Content-Security-Policy'), 'frame-ancestors ' + origins[0])
+  assert.equal(response.headers.get('Cross-Origin-Embedder-Policy'), 'require-corp')
+  assert.equal((await get('missing')).status, 404)
+  assert.equal((await get('', {}, 'POST')).status, 405)
+})
+test('serve Brotli as encoded bytes and ranges against the plain object', async () => {
+  assert.equal(await (await get('', {'Accept-Encoding':'br'})).text(), 'br')
+  assert.equal(await (await get('', {'Accept-Encoding':'br;q=0'})).text(), 'html')
+  assert.equal((await get('app.wasm', {}, 'HEAD')).headers.get('content-type'), 'application/wasm')
+  for (const [range, body] of [['1-2', '12'], ['-2', '45'], ['3-', '345'], ['0-9', '012345']] as const) {
+    const response = await get('app.wasm', {Range:'bytes=' + range})
+    assert.equal(response.status, 206)
+    assert.equal(await response.text(), body)
+  }
+  assert.equal((await get('app.wasm', {Range:'bytes=6-'})).status, 416)
+})

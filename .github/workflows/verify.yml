@@ -20,8 +20,8 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      # The services and studio jobs install and check these three.
-      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '!anify-engine' --filter '!anify-codex-shell' --filter '!anify-studio'
+      # The services and studio jobs install and check these four.
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '!anify-engine' --filter '!anify-codex-shell' --filter '!anify-studio' --filter '!anify-ue'
       - run: node --run hygiene
       - run: node --run check
       - run: node --run test
@@ -83,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [engine, codex-shell]
+        app: [engine, codex-shell, ue]
     defaults:
       run:
         working-directory: apps/${{ matrix.app }}

@@ -1,6 +1,6 @@
 # 第三方代码与许可
 
-[MITNC-1.0](../LICENSE) 只适用于 Anify 贡献者有权授权的原创代码。`apps/web/public/`、`apps/web/scripts/icons/` 和 `apps/codex-shell/plugins/` 的图片保留所有权利，见 [Web](../apps/web/ASSETS.md) 和 [Codex Shell](../apps/codex-shell/plugins/ASSETS-LICENSE.md) 的素材版权。下列第三方内容不在其内，各自的许可和声明原样保留。npm 依赖不在仓库里，许可见各包自带的声明，版本见 `pnpm-lock.yaml`。
+[MITNC-1.0](../LICENSE) 只适用于 Anify 贡献者有权授权的原创代码。`apps/web/public/`、`apps/web/scripts/icons/` 和 `apps/codex-shell/plugins/` 的图片，以及 `apps/ue` 的资产和家具脚本，保留所有权利，见 [Web](../apps/web/ASSETS.md)、[Codex Shell](../apps/codex-shell/plugins/ASSETS-LICENSE.md) 和 [UE](../apps/ue/Docs/Assets.md) 的素材版权。下列第三方内容不在其内，各自的许可和声明原样保留。npm 依赖不在仓库里，许可见各包自带的声明，版本见 `pnpm-lock.yaml`。
 
 | 路径 | 来源 | 许可 |
 | --- | --- | --- |
