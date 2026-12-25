@@ -1,6 +1,6 @@
 # Local Browser E2E Flow
 
-This project has a local Playwright browser flow for the main Anify web paths. It runs against a deterministic E2E mode and mocked game API responses, so it can be used after local changes without depending on Firebase auth, a live game server, or CI.
+This project has a local Playwright browser flow for the main Anify web paths. It runs against a deterministic E2E mode and mocked game API responses, so it can be used after local changes without depending on Firebase auth or a live game server. Every pull request runs the same suite in shards, see the `web-e2e` job of `verify.yml`.
 
 ## Commands
 
@@ -47,18 +47,17 @@ The Playwright suite in `e2e/main-flows.spec.ts` covers:
 - Equipment page equip action and equipped slot update.
 - Inventory equipment and consumable tabs, including using a healing potion.
 - Adventure encounter battle start, attack action, and return to adventure after resolution.
-- Explore map interaction, travel-map panel, map node click, and adventure route transition.
-- Explore shop interaction, cart purchase, and gold total update.
+- The map panel of the dock, and every way from home through the painting back into an adventure or battle.
 
 ## Companion adventures
 
-`e2e/adventure-entry.spec.ts` covers the world and companion selector against an in-process backend. `e2e/adventure-entry-engine.spec.ts` runs the same Web against a real Engine commit and is skipped unless an Engine checkout with dependencies is given:
+`e2e/adventure-entry.spec.ts` covers the world and companion selector against an in-process backend. `e2e/adventure-entry-engine.spec.ts` and `e2e/adventure-notices.spec.ts` run the same Web against the real Engine of `apps/engine`, so its dependencies have to be installed.
 
-```bash
-ANIFY_ENGINE_FIXTURE_DIR=/path/to/engine ./node_modules/.bin/playwright test --project=chromium e2e/adventure-entry-engine.spec.ts
-```
+Both block every request that is not loopback, replace Firebase authentication with a fake account, and fail on any unmocked API call. Codex Shell is always simulated. In the two Engine files, media tasks, files, signed links and bookmarks come from that Engine; its own fixture only stands in for the renderer.
 
-Both block every request that is not loopback, replace Firebase authentication with a fake account, and fail on any unmocked API call. Codex Shell is always simulated. With an Engine checkout, media tasks, files, signed links and bookmarks come from that Engine; its own fixture only stands in for the renderer, so the checkout needs `tests/helpers/engine-client.ts`.
+## Known defects
+
+A test marked `test.fixme` describes the wanted behavior of a known product defect and does not run. Remove the mark together with the fix.
 
 ## E2E Mode
 

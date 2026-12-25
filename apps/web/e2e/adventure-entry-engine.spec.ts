@@ -3,9 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { AdventureBackend } from './fixtures/adventureEntryMock';
 import { EngineFixture } from './fixtures/engineFixture';
 
-// Runs the real Web against a real Engine commit. Codex Shell is simulated, and Engine's own fixture stands in for the media renderer.
-const directory = process.env.ANIFY_ENGINE_FIXTURE_DIR;
-test.skip(!directory, 'Set ANIFY_ENGINE_FIXTURE_DIR to an Engine checkout with dependencies.');
+// Runs the real Web against the Engine of this repository. Codex Shell is simulated, and Engine's own fixture stands in for the media renderer.
 test.use({
   serviceWorkers: 'block',
   launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] },
@@ -17,13 +15,15 @@ let engine: EngineFixture;
 let backend: AdventureBackend;
 
 test.beforeEach(async ({ context }) => {
-  engine = await EngineFixture.start(directory!);
+  engine = await EngineFixture.start();
   backend = new AdventureBackend(engine);
   await backend.install(context, A);
 });
 
-test.afterEach(async () => {
+test.afterEach(async ({ context }) => {
   backend?.assertIsolated();
+  // The page keeps reading its save and media, and those requests still need the Engine.
+  await context.unrouteAll({ behavior: 'wait' });
   await engine?.stop();
 });
 
@@ -98,6 +98,8 @@ test('starts Campaign 0 on its reserved thread and refuses writes for a slot ano
   await createCompanion(page, 'Mira');
   await enterWorld(page, 'world-two');
   await expect(page.getByText('Mira opens world-two.')).toBeVisible();
+  // The turn has to settle first, because its own read of the save would already notice the other device.
+  await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
   const { companion, adventure } = (await engine.save(A)).game;
   expect(backend.posts('/codex/v1/runs').map(({ body }) => body!.thread)).toEqual([{ id: adventure!.gmThreadId }]);
 
