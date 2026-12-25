@@ -856,7 +856,7 @@ function BattlePage() {
       <div className="flex max-h-[160px] flex-col gap-1 overflow-x-hidden overflow-y-auto pl-0.5" ref={turnOrderScrollRef}>
         {displayedTurnOrder.map((combatant, index) => (
           <div
-            className={`flex flex-shrink-0 items-center gap-1.5 transition-all ${index === displayedTurnOrder.length - 1 ? 'scale-[1.03]' : 'opacity-70'}`}
+            className={`flex flex-shrink-0 items-center gap-1.5 transition-all ${index === displayedTurnOrder.length - 1 ? 'scale-[1.03]' : ''}`}
             key={`${combatant.id}-${index}`}
             title={combatant.name}
           >
@@ -891,7 +891,7 @@ function BattlePage() {
 
   const battleLogContent = (
     <div
-      className="w-[min(85vw,420px)] text-left"
+      className="text-left"
       style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9), 0 0 12px rgba(0,0,0,0.6)' }}
     >
       <div className="max-h-[160px] space-y-1 overflow-y-auto pr-1" ref={battleLogScrollRef}>
@@ -971,7 +971,8 @@ function BattlePage() {
 
   return (
     <div data-testid="battle-page" style={{ height: '100%', overflow: 'hidden', position: 'relative', touchAction: 'none', width: '100%' }} className="text-white">
-      <div className="absolute inset-0 bg-[url('/background.jpg')] bg-cover bg-center">
+      {/* Isolated, because the names and bars in the scene bring a z-index above every list and message. */}
+      <div className="absolute inset-0 isolate bg-[url('/background.jpg')] bg-cover bg-center">
         <Canvas camera={{ fov: BATTLE_CAMERA_FOV, position: BATTLE_CAMERA_START_POSITION }} gl={{ alpha: true }}>
           <BattleCamera
             height={BATTLE_CAMERA_HEIGHT}

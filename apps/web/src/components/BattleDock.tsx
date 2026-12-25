@@ -99,7 +99,7 @@ export function BattleDock({
       </svg>
 
       <Dock direction="middle" iconMagnification={50}>
-        <DockIcon data-ui-feedback="glass" className="relative overflow-visible" onClick={() => toggleSection('timeline')}>
+        <DockIcon data-ui-feedback="glass" onClick={() => toggleSection('timeline')}>
           <div className="flex size-full cursor-pointer items-center justify-center">
             <ListOrdered style={{ stroke: iconStroke('timeline') }} />
           </div>
@@ -107,7 +107,8 @@ export function BattleDock({
             {activeSection === 'timeline' && timelineContent ? (
               <motion.div
                 animate={{ opacity: 1, y: 0 }}
-                className="pointer-events-auto absolute left-0 top-full z-10 mt-3"
+                className="pointer-events-auto absolute left-0 top-full z-10 mt-3 rounded-2xl border border-white/20 bg-stone-950/90 px-4 py-3 shadow-xl"
+                data-testid="battle-dock-list"
                 exit={{ opacity: 0, y: -8 }}
                 initial={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18, ease: 'easeOut' }}
@@ -118,7 +119,7 @@ export function BattleDock({
           </AnimatePresence>
         </DockIcon>
 
-        <DockIcon data-ui-feedback="glass" className="relative overflow-visible" onClick={() => toggleSection('battle-log')}>
+        <DockIcon data-ui-feedback="glass" onClick={() => toggleSection('battle-log')}>
           <div className="flex size-full cursor-pointer items-center justify-center">
             <ScrollText style={{ stroke: iconStroke('battle-log') }} />
           </div>
@@ -126,7 +127,8 @@ export function BattleDock({
             {activeSection === 'battle-log' && battleLogContent ? (
               <motion.div
                 animate={{ opacity: 1, y: 0 }}
-                className="pointer-events-auto absolute left-0 top-full z-10 mt-3"
+                className="pointer-events-auto absolute left-0 top-full z-10 mt-3 w-full rounded-2xl border border-white/20 bg-stone-950/90 px-4 py-3 shadow-xl"
+                data-testid="battle-dock-list"
                 exit={{ opacity: 0, y: -8 }}
                 initial={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18, ease: 'easeOut' }}
