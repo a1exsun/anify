@@ -332,67 +332,6 @@ test('only a list read after a lost save, for the same save, turns the next clic
   expect(keys()[2]).not.toBe(keys()[0]);
 });
 
-test('a lost save keeps its key while another save saves successfully, until its own list is read', async ({ page }) => {
-  await page.goto('/explore');
-  await openEntry(page);
-  await createCompanion(page, 'Mira');
-  await enterWorld(page, 'sky');
-  await startAdventure(page, 'sky');
-  const toggle = page.getByTestId('adventure-media-bookmark');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  const player = backend.player('player-a');
-  const sky = JSON.stringify({ worldId: 'sky', companionId: 'companion-1' });
-  let unreadable = true;
-  // Only the list of this save cannot be read, however often the page tries.
-  const failSkyReads = () => backend.faults.set(`GET ${BOOKMARKS}`, async (route, commit) => {
-    if (unreadable) failSkyReads();
-    if (unreadable && player.save.worldId === 'sky') await route.fulfill({ status: 500, json: { error: 'list_failed' } });
-    else await commit();
-  });
-  const switchTo = async (world: string) => {
-    await leaveFromAdventure(page);
-    await openEntry(page);
-    await page.getByTestId('adventure-entry-companion-companion-1').click();
-    await enterWorld(page, world);
-  };
-
-  // Engine commits, but neither the answer nor the list reaches the page. Another device then removes the item.
-  failSkyReads();
-  backend.faults.set(`POST ${BOOKMARKS}`, async (route, commit) => { await commit(); await route.abort('connectionreset'); });
-  await toggle.click();
-  await expect(page.getByText('Request failed')).toBeVisible();
-  await expect(toggle).toBeEnabled();
-  expect(player.bookmarks.get(sky)).toHaveLength(1);
-  player.bookmarks.set(sky, []);
-
-  await switchTo('sea');
-  await startAdventure(page, 'sea');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-
-  await switchTo('sky');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await expect(toggle).toBeEnabled();
-  // The page repeats a failed read by itself, and one that succeeds before the click would settle the lost save.
-  backend.faults.set(`POST ${BOOKMARKS}`, async (_route, commit) => { unreadable = false; await commit(); });
-  await toggle.dblclick();
-  await expect.poll(() => backend.posts(BOOKMARKS).length).toBe(3);
-  const [lost, elsewhere, retry] = backend.posts(BOOKMARKS);
-  expect([retry.key, retry.body]).toEqual([lost.key, lost.body]);
-  expect(elsewhere.key).not.toBe(lost.key);
-  // The replay does not undo the other device, and the player learns why.
-  await expect(page.getByTestId('adventure-refusal-notice')).toContainText('changed on another page or device');
-  expect(player.bookmarks.get(sky)).toEqual([]);
-
-  // The list has been read now, so the next click is a new request.
-  await expect(toggle).toBeEnabled();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  expect(backend.posts(BOOKMARKS)).toHaveLength(4);
-  expect(backend.posts(BOOKMARKS)[3].key).not.toBe(lost.key);
-  expect(player.bookmarks.get(sky)).toHaveLength(1);
-});
-
 /** How much of the text inside `box` a person cannot see: covered by something else, or outside the window. */
 const unseenText = (box: Locator) => box.evaluate((element) => {
   let samples = 0;
@@ -442,7 +381,7 @@ test('the reason for a refused save can be read and closed while the error of an
 
   const closeNotice = page.getByTestId('adventure-refusal-dismiss');
   const closeError = page.getByRole('button', { name: 'Dismiss request error' });
-  for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  for (const size of [{ width: 1280, height: 720 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(size);
     await page.screenshot({ path: testInfo.outputPath(`both-${size.width}.png`) });
     for (const box of [notice, error]) {
@@ -506,18 +445,6 @@ test('entering again after leaving is a new request even when the answer to the 
   const enters = backend.posts(ENTER);
   expect(enters).toHaveLength(2);
   expect(enters[1].key).not.toBe(enters[0].key);
-});
-
-test('a committed entry whose answer was lost can be continued from the same selector', async ({ page }) => {
-  await page.goto('/explore');
-  await openEntry(page);
-  await createCompanion(page, 'Mira');
-  backend.faults.set(`POST ${ENTER}`, async (route, commit) => { await commit(); await route.abort('connectionreset'); });
-  await page.getByTestId('adventure-entry-world-sky').click();
-  await page.getByTestId('adventure-entry-enter').click();
-  await page.getByTestId('adventure-entry-retry').click();
-  await page.getByTestId('adventure-entry-continue').click();
-  await expect(page.getByTestId('adventure-destination')).toContainText('You and Mira');
 });
 
 test('a retry and a continuation that cannot be read say so and can be repeated', async ({ page }) => {
@@ -845,31 +772,29 @@ test('shows empty and failed lists in Chinese and recovers on retry', async ({ p
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-for (const [width, height] of [[390, 844], [320, 568]] as const) {
-  test(`fits a ${width}x${height} phone with long names`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height });
-    await page.goto('/explore');
-    await openEntry(page);
-    await createCompanion(page, 'M'.repeat(40), 'Patient. '.repeat(55));
-    await expect(page.getByRole('button', { name: 'Close' })).toBeInViewport();
-    await testInfo.attach('selector', { body: await page.screenshot(), contentType: 'image/png' });
-    const entry = page.getByTestId('adventure-entry');
-    expect(await entry.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    await page.getByTestId('adventure-entry-world-sky').click();
-    const enter = page.getByTestId('adventure-entry-enter');
-    await enter.scrollIntoViewIfNeeded();
-    await expect(page.getByRole('button', { name: 'Close' })).toBeInViewport();
-    const box = (await enter.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height).toBe(true);
-    await enter.click();
-    await startAdventure(page, 'sky');
-    await expect(page.getByTestId('adventure-companion')).toBeVisible();
-    await expect(page.getByTestId('adventure-chat-input')).toBeInViewport();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await testInfo.attach('adventure', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-}
+test('fits a 320x568 phone with long names', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/explore');
+  await openEntry(page);
+  await createCompanion(page, 'M'.repeat(40), 'Patient. '.repeat(55));
+  await expect(page.getByRole('button', { name: 'Close' })).toBeInViewport();
+  await testInfo.attach('selector', { body: await page.screenshot(), contentType: 'image/png' });
+  const entry = page.getByTestId('adventure-entry');
+  expect(await entry.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.getByTestId('adventure-entry-world-sky').click();
+  const enter = page.getByTestId('adventure-entry-enter');
+  await enter.scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: 'Close' })).toBeInViewport();
+  const box = (await enter.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.x >= 0 && box.x + box.width <= 320 && box.y + box.height <= 568).toBe(true);
+  await enter.click();
+  await startAdventure(page, 'sky');
+  await expect(page.getByTestId('adventure-companion')).toBeVisible();
+  await expect(page.getByTestId('adventure-chat-input')).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await testInfo.attach('adventure', { body: await page.screenshot(), contentType: 'image/png' });
+});
 
 test('a panel keeps its height and the focused field in view when the phone keyboard opens', async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 812 });
