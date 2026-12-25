@@ -1,6 +1,5 @@
 #!/usr/bin/env tsx
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 type Scenario = {
   id: string;
@@ -35,7 +34,6 @@ const rows: MatrixRow[] = scenarios.map((scenario) => {
 mkdirSync("test-results", { recursive: true });
 writeFileSync("test-results/scenario-matrix.json", `${JSON.stringify(rows, null, 2)}\n`);
 writeFileSync("test-results/scenario-matrix.md", renderMarkdown(rows));
-writeSyntheticAllureResults(rows);
 
 const failedRequired = rows.filter((row) => row.required && row.status !== "passed");
 if (failedRequired.length > 0) {
@@ -133,49 +131,4 @@ function renderMarkdown(rows: MatrixRow[]): string {
 
 function escapePipes(value: string): string {
   return value.replaceAll("|", "\\|");
-}
-
-function writeSyntheticAllureResults(rows: MatrixRow[]): void {
-  if (!existsSync("allure-results")) {
-    return;
-  }
-
-  mkdirSync("allure-results", { recursive: true });
-  for (const row of rows) {
-    const uuid = randomUUID();
-    const status = row.status === "passed" ? "passed" : row.status === "failed" ? "failed" : "skipped";
-    writeFileSync(
-      `allure-results/${uuid}-result.json`,
-      `${JSON.stringify(
-        {
-          uuid,
-          historyId: `scenario:${row.id}`,
-          testCaseId: `scenario:${row.id}`,
-          name: `[${row.id}] ${row.title}`,
-          fullName: `scenario-matrix.${row.id}`,
-          status,
-          stage: "finished",
-          statusDetails:
-            row.status === "missing"
-              ? { message: row.required ? "Required scenario has no passing test." : "Optional scenario not run." }
-              : undefined,
-          labels: [
-            { name: "epic", value: "codex-shell" },
-            { name: "feature", value: `${row.layer}/${row.feature}` },
-            { name: "story", value: row.id },
-            { name: "tag", value: row.layer },
-            { name: "tag", value: row.feature },
-            { name: "tag", value: row.required ? "required" : "optional" },
-          ],
-          parameters: [
-            { name: "scenarioId", value: row.id },
-            { name: "required", value: String(row.required) },
-            { name: "coveredTests", value: String(row.tests.length) },
-          ],
-        },
-        null,
-        2,
-      )}\n`,
-    );
-  }
 }

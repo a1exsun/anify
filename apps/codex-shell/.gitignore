@@ -6,8 +6,6 @@ dist/
 coverage/
 coverage-*/
 test-results/
-allure-results/
-allure-report/
 codex-home/
 .codex-home/
 runtime/
