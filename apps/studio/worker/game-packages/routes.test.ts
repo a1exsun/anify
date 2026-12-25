@@ -1,26 +1,11 @@
-/// <reference types="node" />
-import { readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
 import { afterEach, expect, it, vi } from 'vitest'
+import { contentDb } from '../../tests/fixtures/content-db.ts'
 import { buildZip, minimalGame } from '../../tests/fixtures/game-zip.ts'
 import app, { GamePlayerEntrypoint, GameTicketEntrypoint } from '../index.ts'
 import gameOrigin, { type GameOriginEnv } from './origin.ts'
 
-vi.mock('cloudflare:workers', () => ({
-  DurableObject: class {},
-  WorkerEntrypoint: class {
-    env: unknown
-    constructor(_ctx: unknown, env: unknown) {
-      this.env = env
-    }
-  },
-}))
-
-const databases: DatabaseSync[] = []
-afterEach(() => {
-  vi.useRealTimers()
-  for (const db of databases.splice(0)) db.close()
-})
+vi.mock('cloudflare:workers', () => import('../../tests/fixtures/cloudflare-workers.ts'))
+afterEach(() => vi.useRealTimers())
 
 const STUDIO = 'https://studio.test'
 const GAMES = 'https://play.games-test.example'
@@ -29,18 +14,7 @@ const LAUNCH_ID = '3f0c8f7e-3d54-4c9e-8a53-0d1f6f3f6a11'
 
 /** alice holds a publisher grant, bob only creates, player owns no world and cannot upload. */
 function fixture(overrides: Record<string, unknown> = {}) {
-  const db = new DatabaseSync(':memory:')
-  databases.push(db)
-  for (const name of [
-    '0001_content_source.sql',
-    '0005_admin_access.sql',
-    '0006_game_packages.sql',
-  ]) {
-    db.exec(readFileSync(new URL(`../../migrations/${name}`, import.meta.url), 'utf8'))
-  }
-  for (const uid of ['alice', 'bob', 'player']) {
-    db.prepare('INSERT INTO users(uid,email) VALUES (?,?)').run(uid, `${uid}@test.invalid`)
-  }
+  const { db, prepare } = contentDb('alice', 'bob', 'player')
   db.exec(`INSERT INTO worlds(id,owner_uid,display_name) VALUES
     ('world-a','alice','A'), ('other','bob','B')`)
   const grant = (uid: string) =>
@@ -52,20 +26,6 @@ function fixture(overrides: Record<string, unknown> = {}) {
       )
       .run(uid)
   grant('alice')
-  const prepare = vi.fn((sql: string) => {
-    const statement = db.prepare(sql.replace(/\?(\d+)/g, ':p$1'))
-    let args: Record<string, string | number | null> = {}
-    const query = {
-      bind: (...values: Array<string | number | null>) => {
-        args = Object.fromEntries(values.map((value, i) => [`p${i + 1}`, value]))
-        return query
-      },
-      first: async () => statement.get(args) ?? null,
-      all: async () => ({ results: statement.all(args) }),
-      run: async () => ({ success: true, meta: statement.run(args) }),
-    }
-    return query
-  })
   const objects = new Map<string, Uint8Array>()
   const bucket = {
     put: vi.fn(async (key: string, value: Uint8Array) => {
