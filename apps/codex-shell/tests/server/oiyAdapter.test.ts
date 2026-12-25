@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { glob, writeFile, mkdtemp, readFile, rm } from "node:fs/promises";
@@ -401,6 +402,24 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
     await lateReply;
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(mcpCalls).toHaveLength(3);
+
+    // A command ignores SIGTERM like Codex itself, so only an orderly end of Codex stops it.
+    const seconds = `600.${process.pid}`;
+    const pids = (...args: string[]) => spawnSync("pgrep", args, { encoding: "utf8" }).stdout.split("\n").filter(Boolean).map(Number);
+    const commands = () => pids("-f", `sleep ${seconds}`);
+    upstream = () => sse(tool(0, JSON.stringify({ cmd: `sleep ${seconds}`, yield_time_ms: 30_000 }), "c7", "exec_command"), chunk({}, "tool_calls"), DONE);
+    const stopped = new AbortController();
+    const cancelled = expect(run(threadId, "取消", stopped.signal)).rejects.toMatchObject({ name: "AbortError" });
+    await vi.waitFor(() => expect(commands()).not.toEqual([]), { timeout: 10_000 });
+    stopped.abort();
+    await cancelled;
+    expect(commands()).toEqual([]);
+    expect(pids("-P", String(process.pid), "-f", "app-server")).toEqual([]);
+    const exported = await new SessionSnapshotService(home, config.snapshotMaxBytes).exportSession(threadId);
+    exported.stream.destroy();
+    await exported.cleanup();
+    upstream = () => sse(chunk({ content: "还在。" }, "stop"), DONE);
+    expect((await run(threadId, "取消之后")).at(-1)?.type).toBe("turn.completed");
 
     upstreamCalls.length = 0;
     upstream = () => sse(chunk({ content: "很长。" }, "stop", { usage: { prompt_tokens: 400_000, completion_tokens: 1, total_tokens: 400_001 } }), DONE);

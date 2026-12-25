@@ -1,9 +1,16 @@
+import { readdirSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import type { CodexOptions, ThreadEvent, ThreadOptions, TurnOptions, Usage } from "@openai/codex-sdk";
 import { nativeProgressItem } from "./progressItems.js";
+
+// The binary itself, because its Node launcher passes SIGTERM on and gives its child the default handling back.
+const codexRequire = createRequire(createRequire(import.meta.url).resolve("@openai/codex/bin/codex.js"));
+const vendor = join(dirname(codexRequire.resolve(`@openai/codex-${process.platform}-${process.arch}/package.json`)), "vendor");
+const CODEX_BINARY = join(vendor, readdirSync(vendor)[0]!, "bin", "codex");
 
 type AgentItem = { id: string; type: string; text?: string; phase?: string | null; server?: string; tool?: string; status?: string };
 type NativeTurn = { id: string; status: string; error?: { message: string } | null };
@@ -81,10 +88,10 @@ export class CodexAppServer implements CodexClientPort {
     const signal = turnOptions.signal;
     const explicitSkills = this.options.skillInputs ? await Promise.all(this.options.skillInputs.map(async skill => ({ ...skill, path: await realpath(skill.path) }))) : undefined;
     signal?.throwIfAborted();
-    // In its own process group, because a signal for the whole group of a stopping container would end the turn.
-    const child = spawn(process.execPath, [
-      createRequire(import.meta.url).resolve("@openai/codex/bin/codex.js"),
-      "app-server", "--listen", "stdio://",
+    // Ignores SIGTERM, because a stopping container may signal every process and Codex would drop the turn.
+    // Its own process group keeps other signals for the group of the server away.
+    const child = spawn("/bin/sh", [
+      "-c", 'trap "" TERM; exec "$0" "$@"', CODEX_BINARY, "app-server", "--listen", "stdio://",
     ], { env: this.options.env as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"], detached: true });
     const lines = createInterface({ input: child.stdout });
     let stderr = "";
@@ -92,6 +99,8 @@ export class CodexAppServer implements CodexClientPort {
     const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
     child.on("error", (error) => { processError = error; lines.close(); });
     child.stderr.on("data", (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-8192); });
+    // A write after the end of Codex or after a cancellation fails; the end of its output tells what happened.
+    child.stdin.on("error", () => {});
     const send = (message: object) => child.stdin.write(`${JSON.stringify(message)}\n`);
     const startTurn = (skills: CodexSkillInput[]) => send({ id: 2, method: "turn/start", params: {
       threadId,
@@ -102,7 +111,8 @@ export class CodexAppServer implements CodexClientPort {
       effort: options.modelReasoningEffort,
       outputSchema: turnOptions.outputSchema,
     } });
-    const abort = () => child.kill("SIGTERM");
+    // Codex then stops the turn and its running commands, which would outlive a kill as they ignore SIGTERM too.
+    const abort = () => child.stdin.end();
     signal?.addEventListener("abort", abort, { once: true });
     const messages = new Map<string, { text: string; visible: boolean }>();
     let usage: Usage = { input_tokens: 0, cached_input_tokens: 0, output_tokens: 0, reasoning_output_tokens: 0 };

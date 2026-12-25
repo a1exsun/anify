@@ -11,5 +11,6 @@
     "tests/**/*.ts",
     "*.config.{js,ts}"
   ],
+  "ignoreBinaries": ["pgrep"],
   "ignoreDependencies": ["cloudflare"]
 }

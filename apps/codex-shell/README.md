@@ -108,6 +108,7 @@ and pick the new version; this cuts off the turns in progress.
 A new image follows its own path: Cloudflare sends SIGTERM to each old container and stops it by force after
 [15 minutes](https://developers.cloudflare.com/containers/configuration/rollouts/), which outlasts any turn. The container
 finishes the turn in progress, up to the export of its snapshot, refuses new ones with 503 and then exits.
+Codex and the commands it runs ignore SIGTERM, so the turn also survives a signal to every process of the container.
 `rollout_active_grace_period` is not needed: it counts from the start of a container and does not know about turns.
 
 ## Debug mode

@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -8,6 +8,9 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const HELPER = new URL("../../../engine/tests/helpers/local-engine.ts", import.meta.url).pathname;
+
+const withDescendants = (pid: number): number[] =>
+  [pid, ...spawnSync("pgrep", ["-P", String(pid)], { encoding: "utf8" }).stdout.split("\n").filter(Boolean).flatMap((child) => withDescendants(Number(child)))];
 
 // The real server process with the real Codex, stopped by the signal that a rollout of a new image sends.
 describe.skipIf(!existsSync("../engine/node_modules"))("container process during a rollout", () => {
@@ -85,7 +88,13 @@ describe.skipIf(!existsSync("../engine/node_modules"))("container process during
 
   it.concurrent.each([
     ["is signalled twice", (pid: number) => { process.kill(pid, "SIGTERM"); setTimeout(() => process.kill(pid, "SIGTERM"), 100); }],
-    ["is signalled together with every process it started", (pid: number) => process.kill(-pid, "SIGTERM")],
+    ["is signalled together with its process group", (pid: number) => process.kill(-pid, "SIGTERM")],
+    ["and every process below it are signalled one by one", (pid: number) => {
+      const pids = withDescendants(pid);
+      expect(pids.length).toBeGreaterThan(1);
+      // Passes over the short-lived helpers of Codex that have already ended.
+      spawnSync("kill", ["-TERM", ...pids.map(String)]);
+    }],
   ])("finishes the turn in progress when it %s", async (_name, stop) => {
     const { pid, request, turn, expectWholeTurn } = await start();
     const { body } = await request("run-stream", turn("quick", "你好"));
