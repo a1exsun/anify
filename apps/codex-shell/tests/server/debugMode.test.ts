@@ -1,7 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
 import { buffer } from "node:stream/consumers";
 import { Readable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -9,6 +7,7 @@ import { serverConfigFromEnv } from "../../src/server/config.js";
 import { CodexRunner } from "../../src/server/codexRunner.js";
 import { SessionSnapshotService } from "../../src/server/sessionSnapshots.js";
 import { createPluginContext } from "../../src/shared/pluginContext.js";
+import { createCodexHome } from "../helpers/codexHome.js";
 
 const ENGINE = new URL("../../../engine/tests/helpers", import.meta.url).pathname;
 const PLUGINS = ["anify-gm", "anify-lynn", "anify-lyra", "anify-thera"];
@@ -34,7 +33,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     }];
     const [key, value] = publishedWorld(world);
     engine = await startLocalEngine({ worlds: [{ key, value }] });
-    home = await mkdtemp(join(tmpdir(), "anify-debug-mode-"));
+    home = await createCodexHome("anify-debug-mode-");
     vi.stubEnv("HOME", home);
     const config = serverConfigFromEnv({
       ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,

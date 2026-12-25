@@ -1,13 +1,13 @@
 import { createServer } from "node:http";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { CodexAppServer, type CodexAppServerOptions } from "../../src/server/codexAppServer.js";
 import type { ThreadEvent, ThreadOptions } from "@openai/codex-sdk";
+import { createCodexHome } from "../helpers/codexHome.js";
 
 it("streams native Codex text before completion, resumes the thread, and cancels active generation", async () => {
-  const home = await mkdtemp(join(tmpdir(), "anify-native-stream-"));
+  const home = await createCodexHome("anify-native-stream-");
   const skillPath = join(home, "skills", "native-workflow", "SKILL.md");
   await mkdir(join(home, "skills", "native-workflow"), { recursive: true });
   await writeFile(skillPath, "---\nname: native-workflow\ndescription: Test native skill attachment.\n---\nNATIVE_SKILL_BODY_PROOF: Follow the complete packaged workflow.\n");

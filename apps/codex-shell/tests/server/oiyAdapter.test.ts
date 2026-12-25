@@ -1,9 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import { glob, writeFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { glob, writeFile, readFile, rm } from "node:fs/promises";
 import { connect } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ThreadEvent, ThreadOptions } from "@openai/codex-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +13,7 @@ import { serverConfigFromEnv } from "../../src/server/config.js";
 import { startOiyAdapter } from "../../src/server/oiyAdapter.js";
 import { oiyGateway } from "../../src/shared/oiyGateway.js";
 import hostPrompts from "../fixtures/host-prompts.json" with { type: "json" };
+import { createCodexHome } from "../helpers/codexHome.js";
 
 type Upstream = (body: ChatBody, init: RequestInit) => Response | Promise<Response>;
 type ChatBody = { model: string; messages: { role: string; content: string | null; tool_calls?: unknown[]; tool_call_id?: string }[]; tools?: { function: { name: string } }[] };
@@ -294,7 +294,7 @@ describe("Oiy adapter translation", () => {
 });
 
 it("runs native Codex through multi-round MCP calls exactly once, resumes, fails without retry and cancels", async () => {
-  const home = await mkdtemp(join(tmpdir(), "anify-oiy-"));
+  const home = await createCodexHome("anify-oiy-");
   const mcpCalls: { name: string; arguments: unknown }[] = [];
   const mcp = createServer(async (request, response) => {
     let raw = "";
@@ -441,7 +441,7 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
 }, 50_000);
 
 it("starts and resumes every Preview character and GM on Oiy and rejects foreign snapshots", async () => {
-  const home = await mkdtemp(join(tmpdir(), "anify-oiy-only-"));
+  const home = await createCodexHome("anify-oiy-only-");
   vi.stubEnv("HOME", home);
   const config = serverConfigFromEnv({
     ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,

@@ -1,10 +1,9 @@
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createCodexHome } from "../helpers/codexHome.js";
 
 const HELPER = new URL("../../../engine/tests/helpers/local-engine.ts", import.meta.url).pathname;
 
@@ -35,7 +34,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("container process during
   });
 
   const start = async () => {
-    const home = await mkdtemp(join(tmpdir(), "anify-shutdown-"));
+    const home = await createCodexHome("anify-shutdown-");
     const child = spawn(process.execPath, ["--import", ANY_PORT, "--import", "tsx", "src/server/main.ts"], {
       // The leader of its own process group, as in the container.
       detached: true,
