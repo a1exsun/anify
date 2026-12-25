@@ -96,7 +96,7 @@ export class CodexAppServer implements CodexClientPort {
     const lines = createInterface({ input: child.stdout });
     let stderr = "";
     let processError: Error | null = null;
-    const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
+    const closed = new Promise<string>((resolve) => child.once("close", (code, signal) => resolve(`code ${code}, signal ${signal}`)));
     child.on("error", (error) => { processError = error; lines.close(); });
     child.stderr.on("data", (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-8192); });
     // A write after the end of Codex or after a cancellation fails; the end of its output tells what happened.
@@ -113,6 +113,13 @@ export class CodexAppServer implements CodexClientPort {
     } });
     // Codex then stops the turn and its running commands, which would outlive a kill as they ignore SIGTERM too.
     const abort = () => child.stdin.end();
+    const stop = async () => {
+      child.stdin.end();
+      const kill = setTimeout(() => child.kill("SIGKILL"), 5000);
+      const exit = await closed;
+      clearTimeout(kill);
+      return exit;
+    };
     signal?.addEventListener("abort", abort, { once: true });
     const messages = new Map<string, { text: string; visible: boolean }>();
     let usage: Usage = { input_tokens: 0, cached_input_tokens: 0, output_tokens: 0, reasoning_output_tokens: 0 };
@@ -206,13 +213,11 @@ export class CodexAppServer implements CodexClientPort {
         }
       }
       signal?.throwIfAborted();
-      throw processError ?? new Error(`Codex app-server exited before turn completion. ${stderr}`.trim());
+      const exit = await stop();
+      throw processError ?? new Error(`Codex app-server exited before turn completion (${exit}). ${stderr}`.trim());
     } finally {
       signal?.removeEventListener("abort", abort);
-      child.stdin.end();
-      const kill = setTimeout(() => child.kill("SIGKILL"), 5000);
-      await closed;
-      clearTimeout(kill);
+      await stop();
       lines.close();
     }
   }

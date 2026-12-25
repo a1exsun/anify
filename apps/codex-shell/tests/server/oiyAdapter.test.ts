@@ -421,6 +421,11 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
     upstream = () => sse(chunk({ content: "还在。" }, "stop"), DONE);
     expect((await run(threadId, "取消之后")).at(-1)?.type).toBe("turn.completed");
 
+    upstream = (_body, init) => hangingSse(init.signal, chunk({ content: "停" }));
+    await expect(run(threadId, "被停掉", undefined, (event) => {
+      if (event.type === "item.updated") for (const pid of pids("-P", String(process.pid), "-f", "app-server")) process.kill(pid, "SIGKILL");
+    })).rejects.toThrow("Codex app-server exited before turn completion (code null, signal SIGKILL).");
+
     upstreamCalls.length = 0;
     upstream = () => sse(chunk({ content: "很长。" }, "stop", { usage: { prompt_tokens: 400_000, completion_tokens: 1, total_tokens: 400_001 } }), DONE);
     await run(threadId, "写长一点");
