@@ -144,6 +144,25 @@ test('starts Campaign 0 on its reserved thread and refuses writes for a slot ano
   expect((await engine.save(A)).game).toMatchObject({ worldId: 'world-one', companion: { id: companionId } });
 });
 
+test('an icon of the world reaches the backpack as a picture, also when the GM copies it to an item of its own', async ({ page }) => {
+  const { adventure, resumeCheckpoint, worldId } = (await engine.save(A)).game;
+  const world = (await engine.request(A, 'GET', `/api/v1/worlds/${worldId}/metadata`, null)).json as { items: { id: string; icon: string }[] };
+  const { icon } = world.items.find(({ id }) => id === 'potion')!;
+  expect(icon).toMatch(/^\/r2\//u);
+  const operation_id = 'icon-turn';
+  await engine.tool(A, 'roll_check', { operation_id, adventure_session_id: adventure!.sessionId, revision: resumeCheckpoint.revision,
+    action: 'Search', ability: 'INT', dc: 10, stakes: 'None.' }, adventure!.gmThreadId!);
+  await engine.tool(A, 'anify_apply_gm_resolution', { operation_id, resolution: { type: 'adventure', narrative: 'Found.', choices: ['One', 'Two', 'Three'],
+    items: [{ itemId: 'potion', quantity: 1 }, { itemId: 'old-flask', quantity: 1, name: 'Old Flask', icon }] } }, adventure!.gmThreadId!);
+
+  for (const [tab, name] of [['consumable', 'Potion'], ['other', 'Old Flask']]) {
+    await page.goto(`/me?cat=inventory&tab=${tab}`);
+    await expect(page.getByText(name, { exact: true })).toBeVisible();
+    await expect(page.locator(`img[src="${icon}"]`)).toHaveCount(1);
+    await expect(page.getByText(icon)).toHaveCount(0);
+  }
+});
+
 test('a closed or moved world keeps the save, explains the conflict and lets the player return', async ({ page }) => {
   await page.goto('/settings');
   await openEntry(page);
