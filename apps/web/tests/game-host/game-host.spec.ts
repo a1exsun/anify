@@ -176,6 +176,23 @@ test('a game withdrawn while paused closes on resume and leaves the directory', 
   await expect(page.getByTestId(POINT)).toHaveCount(0);
 });
 
+test('an exit while offline keeps the game in the directory, which is read again when the network returns', async ({ page, context, backend }) => {
+  await openGame(page);
+  await context.setOffline(true);
+  const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/api/game-points'));
+  await page.getByRole('button', { name: '退出游戏' }).click();
+  await page.getByRole('button', { name: '确认退出' }).click();
+  await expectSceneRestored(page);
+  await failed;
+  await expect(page.getByTestId('explore-point-adventure:worlds')).toBeVisible();
+  await expect(page.getByTestId(POINT)).toBeVisible();
+
+  await backend.set({ upload: null });
+  await context.setOffline(false);
+  await expect(page.getByTestId(POINT)).toHaveCount(0);
+  await expect(page.getByTestId('explore-point-adventure:worlds')).toBeVisible();
+});
+
 for (const [name, patch] of Object.entries({ 'forged announcements': { behavior: 'forged' }, 'an expired ticket': { lifetimeSeconds: -1 } })) {
   test(`${name}: the game never starts and the timeout cleans up`, async ({ page, backend }) => {
     await backend.set(patch);

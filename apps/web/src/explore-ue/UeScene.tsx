@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { dispatchPoint, getVisiblePoints, isCurrentAdapter, type GameHostAdapter } from '@/game-host';
+import { dispatchPoint, isCurrentAdapter, useVisiblePoints, type GameHostAdapter } from '@/game-host';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
 import type { SceneProgress } from './bridge.ts';
@@ -28,6 +28,7 @@ export function UeScene({ adapter, url, games, paused, onFail, onProgress, onCon
   const [playable, setPlayable] = useState(false);
   const [dispatching, setDispatching] = useState(false);
   const suspended = paused || dispatching;
+  const points = useVisiblePoints(adapter, games, suspended);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const connectionRef = useRef<SceneConnection | null>(null);
   const onFailRef = useRef(onFail);
@@ -66,17 +67,9 @@ export function UeScene({ adapter, url, games, paused, onFail, onProgress, onCon
 
   useLayoutEffect(() => connectionRef.current?.setPaused(suspended), [suspended]);
 
-  // Closing an overlay refreshes the list, so a revoked point disappears.
   useEffect(() => {
-    if (suspended) return;
-    let stale = false;
-    void getVisiblePoints(t('gameHost.adventure')).then((points) => {
-      if (!stale && isCurrentAdapter(adapter)) connectionRef.current?.setPoints(points);
-    });
-    return () => {
-      stale = true;
-    };
-  }, [adapter, games, suspended, t]);
+    if (!suspended && points && isCurrentAdapter(adapter)) connectionRef.current?.setPoints(points);
+  }, [adapter, points, suspended]);
 
   useEffect(() => {
     // Leave the focus alone when a closed overlay has already returned it to a control.

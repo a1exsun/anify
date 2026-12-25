@@ -9,10 +9,10 @@ import {
   acceptNotice,
   closeActivity,
   dispatchPoint,
-  getVisiblePoints,
   hostStore,
   installGameHostAdapter,
   isCurrentAdapter,
+  listVisibleGames,
   markStarted,
   reverifyGame,
   type GameHostAdapter,
@@ -49,8 +49,8 @@ async function advance() {
   await settle();
 }
 
-function install(t: TestContext, overrides: Partial<GameHostAdapter> = {}) {
-  const uninstall = installGameHostAdapter({
+function createAdapter(overrides: Partial<GameHostAdapter> = {}): GameHostAdapter {
+  return {
     uid: 'player-b',
     isAuthorized: () => true,
     listGames: async () => ({ points: [RIICHI] }),
@@ -58,7 +58,11 @@ function install(t: TestContext, overrides: Partial<GameHostAdapter> = {}) {
     gameOrigins: [ORIGIN],
     suspendInput: () => () => undefined,
     ...overrides,
-  });
+  };
+}
+
+function install(t: TestContext, adapter = createAdapter()) {
+  const uninstall = installGameHostAdapter(adapter);
   t.after(uninstall);
   return uninstall;
 }
@@ -116,24 +120,33 @@ test('the game directory rejects malformed, foreign and duplicate points', () =>
 });
 
 test('nothing is visible or launchable without an authorized adapter', async (t) => {
-  assert.deepEqual(await getVisiblePoints(), []);
   await assert.rejects(dispatchPoint(RIICHI.pointId), hasCode('unauthorized'));
   let requests = 0;
-  install(t, { isAuthorized: () => false, listGames: async () => { requests += 1; return { points: [RIICHI] }; } });
-  assert.deepEqual(await getVisiblePoints(), []);
+  const denied = createAdapter({ isAuthorized: () => false, listGames: async () => { requests += 1; return { points: [RIICHI] }; } });
+  assert.deepEqual(await listVisibleGames(denied), []);
+  install(t, denied);
+  assert.deepEqual(await listVisibleGames(denied), []);
   await assert.rejects(dispatchPoint(RIICHI.pointId), hasCode('unauthorized'));
   assert.equal(requests, 0);
 });
 
-test('the adventure appears only when injected and survives an unavailable game directory', async (t) => {
+test('only an answer or lost access empties the list of games, and another failure is reported', async (t) => {
   t.mock.method(console, 'warn', () => undefined);
+  let listGames: GameHostAdapter['listGames'] = async () => ({ points: [RIICHI] });
+  const host = createAdapter({ listGames: () => listGames() });
+  install(t, host);
+  assert.deepEqual(await listVisibleGames(host), [RIICHI]);
+  listGames = async () => { throw new ApiRequestError('offline', undefined as unknown as number, {}); };
+  await assert.rejects(listVisibleGames(host), /offline/);
+  listGames = async () => { throw new ApiRequestError('gone', 403, {}); };
+  assert.deepEqual(await listVisibleGames(host), []);
+});
+
+test('the adventure opens only when injected and survives an unavailable game directory', async (t) => {
   install(t);
-  assert.deepEqual(await getVisiblePoints(), [RIICHI]);
   await assert.rejects(dispatchPoint('adventure:worlds'), hasCode('unknown-point'));
 
-  install(t, { AdventureEntry: () => null, listGames: async () => { throw new Error('offline'); } });
-  assert.deepEqual(await getVisiblePoints('Art adventure'), [{ pointId: 'adventure:worlds', kind: 'adventure', title: 'Art adventure' }]);
-  assert.deepEqual(await getVisiblePoints(), [{ pointId: 'adventure:worlds', kind: 'adventure', title: '绘画冒险' }]);
+  install(t, createAdapter({ AdventureEntry: () => null, listGames: async () => { throw new Error('offline'); } }));
   await dispatchPoint('adventure:worlds');
   assert.equal(hostStore.getState().activity?.point?.kind, 'adventure');
   closeActivity();
@@ -142,7 +155,7 @@ test('the adventure appears only when injected and survives an unavailable game 
 
 test('dispatch checks access again, rejects unknown IDs and re-entry, and resolves once the game starts', async (t) => {
   let points: unknown[] = [RIICHI];
-  install(t, { listGames: async () => ({ points }) });
+  install(t, createAdapter({ listGames: async () => ({ points }) }));
   await assert.rejects(dispatchPoint('town-shop'), hasCode('unknown-point'));
 
   const opening = dispatchPoint(RIICHI.pointId);
@@ -170,7 +183,7 @@ test('the notice precedes the launch once per player and upload, and cancelling 
   };
   const versions = ['1', '2'].map((digit) => ({ ...RIICHI, pointId: `game:${digit.repeat(32)}` }));
   const listGames = async () => ({ points: versions });
-  install(t, { uid: 'notice-a', launchGame, listGames });
+  install(t, createAdapter({ uid: 'notice-a', launchGame, listGames }));
   const state = () => hostStore.getState().activity;
 
   const cancelled = dispatchPoint(versions[0].pointId);
@@ -192,7 +205,7 @@ test('the notice precedes the launch once per player and upload, and cancelling 
     return asked;
   };
   assert.deepEqual([await run(versions[0].pointId), await run(versions[0].pointId), await run(versions[1].pointId)], [true, false, true]);
-  install(t, { uid: 'notice-b', launchGame, listGames });
+  install(t, createAdapter({ uid: 'notice-b', launchGame, listGames }));
   assert.equal(await run(versions[0].pointId), true);
   assert.equal(launches.length, 4);
 });
@@ -200,7 +213,7 @@ test('the notice precedes the launch once per player and upload, and cancelling 
 test('access lost while the notice is open launches nothing', async (t) => {
   let launches = 0;
   let authorized = true;
-  install(t, { uid: 'notice-c', isAuthorized: () => authorized, launchGame: async () => { launches += 1; return { entryUrl: ENTRY_URL }; } });
+  install(t, createAdapter({ uid: 'notice-c', isAuthorized: () => authorized, launchGame: async () => { launches += 1; return { entryUrl: ENTRY_URL }; } }));
   const opening = dispatchPoint(RIICHI.pointId);
   await settle();
   authorized = false;
@@ -212,7 +225,7 @@ test('access lost while the notice is open launches nothing', async (t) => {
 test('an identity or scene that expires during launch discards the authorization', async (t) => {
   let authorized = true;
   const launch = deferred<unknown>();
-  install(t, { isAuthorized: () => authorized, launchGame: () => launch.promise });
+  install(t, createAdapter({ isAuthorized: () => authorized, launchGame: () => launch.promise }));
   const opening = dispatchPoint(RIICHI.pointId);
   await advance();
   authorized = false;
@@ -224,7 +237,7 @@ test('an identity or scene that expires during launch discards the authorization
 test('late authorizations and exits from a cancelled session never reach the next one', async (t) => {
   const launches = [deferred<unknown>(), deferred<unknown>()];
   const signals: AbortSignal[] = [];
-  install(t, { launchGame: (_pointId, signal) => launches[signals.push(signal) - 1].promise });
+  install(t, createAdapter({ launchGame: (_pointId, signal) => launches[signals.push(signal) - 1].promise }));
 
   const first = dispatchPoint(RIICHI.pointId);
   await advance();
@@ -253,10 +266,11 @@ test('replacing or removing the adapter closes the running session', async (t) =
   const uninstall = install(t);
   const opening = dispatchPoint(RIICHI.pointId);
   await advance();
-  install(t);
+  const successor = createAdapter();
+  install(t, successor);
   await assert.rejects(opening, hasCode('cancelled'));
   uninstall();
-  assert.deepEqual(await getVisiblePoints(), [RIICHI], 'a replaced adapter cannot uninstall its successor');
+  assert.deepEqual(await listVisibleGames(successor), [RIICHI], 'a replaced adapter cannot uninstall its successor');
 });
 
 test('ending an exploration at any stage closes it, and its late results never touch the next one', async (t) => {
@@ -265,7 +279,7 @@ test('ending an exploration at any stage closes it, and its late results never t
     const launch = deferred<unknown>();
     const check = deferred<unknown>();
     let listed = 0;
-    const end = install(t, {
+    const end = install(t, createAdapter({
       uid: `stage ${stage}`,
       listGames: () => {
         listed += 1;
@@ -273,7 +287,7 @@ test('ending an exploration at any stage closes it, and its late results never t
         return stage === 'directory' ? directory.promise : Promise.resolve({ points: [RIICHI] });
       },
       launchGame: () => (stage === 'launch' ? launch.promise : Promise.resolve({ entryUrl: ENTRY_URL })),
-    });
+    }));
     const opening = dispatchPoint(RIICHI.pointId);
     const outcome = opening.then(() => 'started', (error: GameHostError) => error.code);
     await settle();
@@ -288,7 +302,7 @@ test('ending an exploration at any stage closes it, and its late results never t
     assert.equal(await outcome, ['running', 'resume check'].includes(stage) ? 'started' : 'cancelled', stage);
 
     // The same player returns to the same scene: still a new exploration that asks and opens for itself.
-    const endNext = install(t, { uid: `stage ${stage} next` });
+    const endNext = install(t, createAdapter({ uid: `stage ${stage} next` }));
     assert.equal(hostStore.getState().activity, null, 'the old window is not revived');
     const next = dispatchPoint(RIICHI.pointId);
     await advance();
@@ -336,7 +350,7 @@ test('closing the adventure entry only folds its own instance and keeps the expl
 test('a withdrawn upload stays closed and its republished successor needs its own ticket', async (t) => {
   const successor = { ...RIICHI, pointId: `game:${'d'.repeat(32)}` };
   let entryUrl = ENTRY_URL;
-  install(t, { listGames: async () => ({ points: [successor] }), launchGame: async () => ({ entryUrl }) });
+  install(t, createAdapter({ listGames: async () => ({ points: [successor] }), launchGame: async () => ({ entryUrl }) }));
   await assert.rejects(dispatchPoint(RIICHI.pointId), hasCode('unknown-point'));
   const mismatched = assert.rejects(dispatchPoint(successor.pointId), hasCode('invalid-response'));
   await advance();
@@ -351,7 +365,7 @@ test('a withdrawn upload stays closed and its republished successor needs its ow
 test('resuming closes a withdrawn or forbidden game but tolerates an unreachable directory', async (t) => {
   let listGames: GameHostAdapter['listGames'] = async () => ({ points: [RIICHI] });
   let authorized = true;
-  install(t, { isAuthorized: () => authorized, listGames: () => listGames() });
+  install(t, createAdapter({ isAuthorized: () => authorized, listGames: () => listGames() }));
   const start = async () => {
     listGames = async () => ({ points: [RIICHI] });
     const opening = dispatchPoint(RIICHI.pointId);

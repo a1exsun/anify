@@ -1,33 +1,20 @@
 import { Gamepad2, Palette } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import type { VisiblePoint } from './contract.ts';
-import { dispatchPoint, getVisiblePoints, hostStore, type GameHostAdapter } from './runtime.ts';
+import { dispatchPoint, hostStore, type GameHostAdapter } from './runtime.ts';
+import { useVisiblePoints } from './useVisiblePoints.ts';
 
 const KIND_ICONS = { adventure: Palette, game: Gamepad2 };
 
 /** DOM entry to the shared directory. Pass the adapter given to GameHost, which must be mounted before this. */
 export function PointDirectory({ adapter, games = true }: { adapter: GameHostAdapter | null; games?: boolean }) {
   const { t } = useAppI18n();
-  const [points, setPoints] = useState<VisiblePoint[]>([]);
   const active = useStore(hostStore, (state) => state.activity !== null);
+  const points = useVisiblePoints(adapter, games, active);
 
-  // Closing or failing refreshes the list, so a revoked point disappears.
-  useEffect(() => {
-    if (active) return;
-    let stale = false;
-    void getVisiblePoints(t('gameHost.adventure')).then((next) => {
-      if (!stale) setPoints(next);
-    });
-    return () => {
-      stale = true;
-    };
-  }, [active, adapter, games, t]);
-
-  if (points.length === 0) return null;
+  if (!points?.length) return null;
 
   return (
     <nav

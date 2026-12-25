@@ -3,21 +3,22 @@
 Shared entry for explore games and the adventure. UE and DOM callers pass only a `pointId`; characters keep their original entry.
 
 ```tsx
-import { createGameHostAdapter, dispatchPoint, GameHost, getVisiblePoints, PointDirectory } from '@/game-host';
+import { createGameHostAdapter, dispatchPoint, GameHost, PointDirectory, useVisiblePoints } from '@/game-host';
 
 const adapter = useMemo(() => (uid && sceneKey ? createGameHostAdapter({ uid, suspendInput, AdventureEntry }) : null), [uid, sceneKey, suspendInput, AdventureEntry]);
 
 <GameHost adapter={adapter} />        {/* required, mounted once */}
 <PointDirectory adapter={adapter} />  {/* DOM entry only; UE calls the functions below */}
 
-await getVisiblePoints();
+const points = useVisiblePoints(adapter, games, covered); // undefined until the first answer
 await dispatchPoint(pointId); // resolves on start, rejects with GameHostError
 ```
 
 - `suspendInput` stops the page's own scene input and returns the function that restores it. The host does not depend on a particular scene renderer.
 - One adapter stands for one exploration. Create a new one for every entry, identity or scene change. Replacing it, passing `null` or unmounting `GameHost` closes the session at once, without the exit dialog.
 - `adventure:worlds` is visible only when `AdventureEntry` is passed to `createGameHostAdapter`.
-- Call `getVisiblePoints` after `GameHost` has mounted. Without an installed adapter it returns an empty list and `dispatchPoint` rejects.
+- Use `useVisiblePoints` in a component mounted after `GameHost`. Without an installed adapter it lists no games and `dispatchPoint` rejects.
+- A list that was read once stays when a later read fails, for example offline, and SWR reads it again when the network returns. Only an answer, or lost access, removes a game.
 - The adapter is a plain object (`GameHostAdapter`), so tests and other shells can inject their own.
 
 - The first entry to each `pointId` asks the player to accept a third-party notice before any launch request or frame exists. The answer is kept in memory per player. Callers and tests must expect this `alertdialog`.

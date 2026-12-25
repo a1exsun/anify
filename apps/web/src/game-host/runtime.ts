@@ -59,15 +59,15 @@ export function isCurrentAdapter(candidate: GameHostAdapter): boolean {
   return adapter === candidate && candidate.isAuthorized();
 }
 
-export async function getVisiblePoints(adventureTitle = ADVENTURE_POINT.title): Promise<VisiblePoint[]> {
-  const host = adapter;
-  if (!host || !isCurrentAdapter(host)) return [];
-  const games = await host.listGames().then(parseGamePoints).catch((error: unknown) => {
-    console.warn('[game-host] Games are hidden because the directory is unavailable:', error);
-    return [];
-  });
+/** Empty once access is gone. Any other failure is thrown, because it says nothing about the games. */
+export async function listVisibleGames(host: GameHostAdapter): Promise<VisiblePoint[]> {
   if (!isCurrentAdapter(host)) return [];
-  return host.AdventureEntry ? [...games, { ...ADVENTURE_POINT, title: adventureTitle }] : games;
+  const games = await host.listGames().then(parseGamePoints).catch((error: unknown) => {
+    if (isAccessLost(error)) return [];
+    console.warn('[game-host] The game directory is unavailable:', error);
+    throw error;
+  });
+  return isCurrentAdapter(host) ? games : [];
 }
 
 /** Resolves once the adventure is open or the game has started; rejects when access is denied, fails or is cancelled. */
