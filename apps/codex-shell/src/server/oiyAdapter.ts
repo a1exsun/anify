@@ -28,7 +28,7 @@ type ResponsesRequest = {
 type ChatToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 type ChatMessage = { role: string; content: string | null; tool_calls?: ChatToolCall[]; tool_call_id?: string };
 type ChatChunk = {
-  error?: { code?: unknown };
+  error?: { code?: unknown; type?: unknown; reason?: unknown };
   choices?: {
     delta?: {
       content?: string | null;
@@ -245,7 +245,10 @@ async function* responseEvents(
       break;
     }
     const chunk = parseChunk(data);
-    if (chunk.error) throw new UpstreamError(`model reported an error: code=${logLabel(chunk.error.code)}`);
+    if (chunk.error) {
+      const { code, type, reason } = chunk.error;
+      throw new UpstreamError(`model reported an error: code=${logLabel(code)}, type=${logLabel(type)}, reason=${logLabel(reason)}`);
+    }
     usage = chunk.usage ?? usage;
     const choice = chunk.choices?.[0];
     finish = choice?.finish_reason ?? finish;

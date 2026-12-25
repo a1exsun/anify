@@ -242,9 +242,10 @@ describe("Oiy adapter translation", () => {
     ["[DONE] without a finish reason", [pendingCall, DONE], "model stream ended early: finish_reason=none, done=true"],
     ["an empty finish reason", [pendingCall, chunk({}, ""), DONE], "model stream ended early: finish_reason=\"\", done=true"],
     ["a malformed chunk", [pendingCall, "data: {oops\n\n"], "model stream was malformed: length=5"],
-    ["an in-band error", [pendingCall, "data: {\"error\":{\"message\":\"secret\"}}\n\n"], "model reported an error: code=none"],
-    ["an in-band error with a code", [pendingCall, `data: ${JSON.stringify({ error: { code: `rate limit/${"x".repeat(80)}` } })}\n\n`],
-      `model reported an error: code="ratelimit${"x".repeat(55)}"`],
+    ["an in-band error", [pendingCall, "data: {\"error\":{\"message\":\"secret\"}}\n\n"], "model reported an error: code=none, type=none, reason=none"],
+    ["an in-band error with labels", [pendingCall, `data: ${JSON.stringify({
+      error: { code: `rate limit/${"x".repeat(80)}`, type: "server error\n", reason: "stream_interrupted", message: "secret" },
+    })}\n\n`], `model reported an error: code="ratelimit${"x".repeat(55)}", type="servererror", reason="stream_interrupted"`],
     ["a call without a name", [tool(0, "{}", "call-a"), chunk({}, "tool_calls"), DONE], "model returned an incomplete tool call: missing=name"],
     ["a call without an id", [tool(0, "{}", undefined, "mcp__anify__look"), chunk({}, "tool_calls"), DONE], "model returned an incomplete tool call: missing=id"],
   ])("fails on %s without releasing any tool call", async (_name, parts, detail) => {
