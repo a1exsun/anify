@@ -36,7 +36,6 @@ node --run dev    # http://localhost:5173
 - `apps/engine`：游戏规则、存档和内容接口，跑在 Cloudflare Workers
 - `apps/codex-shell`：运行 Codex 对话的 Worker 和容器
 - `apps/studio`：编辑和发布世界内容的创作后台，见它的 [README](apps/studio/README.md)
-- `packages/core`、`samples/starter`：冒险规则和一段示例冒险
 - `tools/e2e-overlay`：UE 场景的调试面板，只用于开发
 
 ## 提交
