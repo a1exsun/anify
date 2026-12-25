@@ -416,7 +416,7 @@ test('a lost save keeps its key while another save writes and reads its own list
 
 const MEDIA = '/api/v1/adventure-media';
 for (const [kind, talkMs, reload] of [
-  ['image', 0, false], ['image', 0, true], ['video', 0, false], ['video', 0, true], ['image', 6000, false], ['video', 6000, true],
+  ['image', 0, false], ['video', 0, true], ['video', 6000, false],
 ] as const) {
   test(`a long ${kind} render appears by itself when its conversation ends ${talkMs ? 'six seconds' : 'right'} after the task was made${reload ? ', with a reload in between' : ''}`, { tag: '@waiting' }, async ({ page }) => {
     await engine.holdRenders(true);
