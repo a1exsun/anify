@@ -35,7 +35,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("container process during
 
   const start = async () => {
     const home = await createCodexHome("anify-shutdown-");
-    const child = spawn(process.execPath, ["--import", ANY_PORT, "--import", "tsx", "src/server/main.ts"], {
+    const child = spawn(process.execPath, ["--import", ANY_PORT, "--import", import.meta.resolve("tsx"), "src/server/main.ts"], {
       // The leader of its own process group, as in the container.
       detached: true,
       stdio: ["ignore", "inherit", "inherit", "ipc"],

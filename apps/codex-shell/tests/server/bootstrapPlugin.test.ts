@@ -11,7 +11,7 @@ const homes: string[] = [];
 afterEach(async () => { await Promise.all(homes.splice(0).map((home) => rm(home, { recursive: true, force: true }))); });
 
 describe("bootstrap-codex-plugin", () => {
-  it("[SERVER-PLUGIN-001] installs plugins through fake codex without materializing OAuth auth", async () => {
+  it("installs plugins through fake codex without materializing OAuth auth", async () => {
     const { home, calls } = await bootstrap();
     await expect(readFile(join(home, "codex-home/auth.json"), "utf8")).rejects.toThrow();
     expect(await calls()).toEqual([

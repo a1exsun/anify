@@ -117,7 +117,7 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.getRun(queued.runId)?.status).toBe("queued");
   });
 
-  it("[CORE-RUN-002] requires Firebase auth, Idempotency-Key, canonical plugins, and a narrow run body", async () => {
+  it("requires Firebase auth, Idempotency-Key, canonical plugins, and a narrow run body", async () => {
     const harness = createCoreHarness();
     const post = (headers: Record<string, string>) => harness.core.fetch(new Request("http://shell.test/v1/runs", {
       method: "POST",
@@ -145,7 +145,7 @@ describe("CodexShellCore resource API", () => {
     expect(harness.container.calls).toEqual([]);
   });
 
-  it("[WORKER-AUTH-001] keeps the runs of one player out of reach of another", async () => {
+  it("keeps the runs of one player out of reach of another", async () => {
     const harness = createCoreHarness();
     harness.container.openRunStream();
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
@@ -246,7 +246,7 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.getRun("run-1")).toBeNull();
   });
 
-  it("[CORE-RUN-001] creates a run, persists display-only events, and completes its logical thread", async () => {
+  it("creates a run, persists display-only events, and completes its logical thread", async () => {
     const harness = createCoreHarness();
     const ready = await harness.core.fetch(authedGet("/ready"));
     await expect(ready.json()).resolves.toEqual({
@@ -305,7 +305,7 @@ describe("CodexShellCore resource API", () => {
     expect(harness.container.countCalls("/internal/run-stream")).toBe(1);
   });
 
-  it("[CORE-RUN-003] returns the active fixed-thread run so another client can subscribe", async () => {
+  it("returns the active fixed-thread run so another client can subscribe", async () => {
     const harness = createCoreHarness();
     harness.container.openRunStream();
 
@@ -354,7 +354,7 @@ describe("CodexShellCore resource API", () => {
     await harness.drain();
   });
 
-  it("[CORE-MODE-001] [CORE-RUN-005] keeps character contexts fixed and supports new/resumed GM threads", async () => {
+  it("keeps character contexts fixed and supports new/resumed GM threads", async () => {
     const character = createCoreHarness();
     const characterRun = await character.send(runBody("hello", ["anify-lyra", "anify-lynn"]));
     expect(characterRun.status).toBe(202);
@@ -391,7 +391,7 @@ describe("CodexShellCore resource API", () => {
     });
   });
 
-  it("[CORE-RUN-006] cancels, fails, and times out with public terminal events", async () => {
+  it("cancels, fails, and times out with public terminal events", async () => {
     const cancelled = createCoreHarness();
     cancelled.container.openRunStream();
     await cancelled.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
@@ -446,7 +446,7 @@ describe("CodexShellCore resource API", () => {
     expect(JSON.stringify([run, harness.registry.getEventsAfter("run-1", 0)]) + seen).not.toContain("upstream unavailable");
   });
 
-  it("[CORE-RUN-004] enforces per-user shard concurrency capacity", async () => {
+  it("enforces per-user shard concurrency capacity", async () => {
     const harness = createCoreHarness({ maxConcurrency: 1 });
     const active = baseRun({ status: "running", engineBearerToken: "firebase-token" });
     harness.registry.createQueuedRun(active, {

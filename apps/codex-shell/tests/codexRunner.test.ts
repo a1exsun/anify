@@ -74,7 +74,7 @@ describe("CodexRunner", () => {
     });
   });
 
-  it("[SERVER-AUTH-001] maps API key auth and strips local OAuth envs", async () => {
+  it("maps API key auth and strips local OAuth envs", async () => {
     const env = codexEnvFromConfig(
       { codexHome: "/tmp/codex" },
       {
@@ -132,7 +132,7 @@ describe("CodexRunner", () => {
     });
   });
 
-  it("[SERVER-MODE-001] loads shared plugin skills without adding Shell-owned game rules", async () => {
+  it("loads shared plugin skills without adding Shell-owned game rules", async () => {
     const { prompts, threadOptions, send } = fakeCodex();
     await send(baseRequest(null));
 

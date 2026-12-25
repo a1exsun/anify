@@ -38,7 +38,7 @@ describe("CodexShellCore public SSE", () => {
     expect(harness.registry.getRun(runId)?.finalResponse).toBe("首字");
   });
 
-  it("[CORE-SSE-001] replays after Last-Event-ID without exposing SDK reasoning, tools, or raw events", async () => {
+  it("replays after Last-Event-ID without exposing SDK reasoning, tools, or raw events", async () => {
     const harness = createCoreHarness();
     await harness.send(runBody("hello"));
 
@@ -55,7 +55,7 @@ describe("CodexShellCore public SSE", () => {
     expect(text).not.toMatch(/item\.updated|reasoning|usage/u);
   });
 
-  it("[CORE-SSE-002] exposes only the final assistant message after the Codex turn completes", async () => {
+  it("exposes only the final assistant message after the Codex turn completes", async () => {
     const harness = createCoreHarness();
     const stream = harness.container.openRunStream();
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));

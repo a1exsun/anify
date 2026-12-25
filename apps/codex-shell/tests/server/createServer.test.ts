@@ -42,7 +42,7 @@ describe("createServer internal API", () => {
     }
   });
 
-  it("[SERVER-INT-001] serves minimal readiness and streams internal run events", async () => {
+  it("serves minimal readiness and streams internal run events", async () => {
     const { app, post, run } = start({ runner: fakeRunner(async function* () { yield THREAD_STARTED; yield TURN_COMPLETED; }) });
 
     const ready = await app.inject({ method: "GET", url: "/internal/ready", headers: AUTH });

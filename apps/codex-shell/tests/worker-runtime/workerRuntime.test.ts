@@ -29,7 +29,7 @@ describe("Worker runtime adapter", () => {
     expect(settled).toBe(true);
   });
 
-  it("[WORKER-ROUTE-001] serves health without starting a user container", async () => {
+  it("serves health without starting a user container", async () => {
     const calls: string[] = [];
     const env = {
       ANIFY_CODEX_RUN_DLQ_NAME: "runs-dlq",
