@@ -4,7 +4,10 @@ import { studioApi } from '@/api/studio-api'
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
+import { ProfileDropdown } from '@/components/profile-dropdown'
+import { ThemeSwitch } from '@/components/theme-switch'
 import { useStudioSession } from './session'
 
 type SaveEnvelope = {
@@ -16,18 +19,26 @@ type SaveEnvelope = {
 export function PlayerSaves() {
   const session = useStudioSession()
   return (
-    <Main className='flex flex-col gap-5'>
-      <h1 className='text-2xl font-bold'>Test player saves</h1>
-      {session.isPending ? (
-        <p>Checking access…</p>
-      ) : session.error ? (
-        <p role='alert'>{session.error.message}</p>
-      ) : session.data?.role !== 'admin' ? (
-        <p role='alert'>Studio admin access is required.</p>
-      ) : (
-        <SaveEditor key={session.data.uid} actorUid={session.data.uid} />
-      )}
-    </Main>
+    <>
+      <Header fixed>
+        <div className='ms-auto flex items-center gap-3'>
+          <ThemeSwitch />
+          <ProfileDropdown />
+        </div>
+      </Header>
+      <Main className='flex flex-col gap-5'>
+        <h1 className='text-2xl font-bold'>Test player saves</h1>
+        {session.isPending ? (
+          <p>Checking access…</p>
+        ) : session.error ? (
+          <p role='alert'>{session.error.message}</p>
+        ) : session.data?.role !== 'admin' ? (
+          <p role='alert'>Studio admin access is required.</p>
+        ) : (
+          <SaveEditor key={session.data.uid} actorUid={session.data.uid} />
+        )}
+      </Main>
+    </>
   )
 }
 

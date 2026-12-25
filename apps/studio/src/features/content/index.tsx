@@ -190,15 +190,6 @@ export function WorldContent() {
     (candidate) => candidate.id === requestedDimensionId
   )
 
-  if (!activeWorldId) {
-    return (
-      <Main>
-        <h1 className='text-2xl font-bold'>World Content</h1>
-        <p className='text-muted-foreground'>Create or select a world first.</p>
-      </Main>
-    )
-  }
-
   return (
     <>
       <Header fixed>
@@ -210,8 +201,17 @@ export function WorldContent() {
         </div>
       </Header>
       <Main className='flex flex-1 flex-col gap-5 pt-2'>
-        {dimension && (
-          <DimensionContent key={dimension.id} dimension={dimension} />
+        {!activeWorldId ? (
+          <div>
+            <h1 className='text-2xl font-bold'>World Content</h1>
+            <p className='text-muted-foreground'>
+              Create or select a world first.
+            </p>
+          </div>
+        ) : (
+          dimension && (
+            <DimensionContent key={dimension.id} dimension={dimension} />
+          )
         )}
       </Main>
     </>

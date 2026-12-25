@@ -248,3 +248,27 @@ test('deleting a world, removing an editor and making an admin are confirmed fir
   await answer('Remove')
   await expect.poll(() => backend.writes).toContain(`DELETE ${member}`)
 })
+
+test('every page keeps the menu button and account menu on a phone', async ({
+  page,
+  backend,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  backend.role = 'admin'
+  backend.worlds = []
+  await open(page, '/prompts')
+  for (const [path, title] of [
+    ['/prompts', 'Prompts'],
+    ['/player-saves', 'Test player saves'],
+    ['/content?dimension=metadata:world', 'World Content'],
+  ]) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: title })).toBeVisible()
+    const header = page.getByRole('banner')
+    await expect(
+      header.getByRole('button', { name: 'Toggle theme' })
+    ).toBeVisible()
+    await header.getByRole('button', { name: 'Toggle Sidebar' }).click()
+    await expect(page.getByRole('link', { name: 'Worlds' })).toBeVisible()
+  }
+})
