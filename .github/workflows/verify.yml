@@ -20,8 +20,8 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      # The services job installs and checks these two.
-      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '!anify-engine' --filter '!anify-codex-shell'
+      # The services and studio jobs install and check these three.
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '!anify-engine' --filter '!anify-codex-shell' --filter '!anify-studio'
       - run: node --run hygiene
       - run: node --run check
       - run: node --run test
@@ -57,3 +57,29 @@ jobs:
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-${{ matrix.app }}
       - run: node --run check
       - run: node --run test
+
+  studio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/studio
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-studio
+      - run: node --run verify
+        # The build needs these names. Any value will do, as nothing is deployed from here.
+        env:
+          VITE_FIREBASE_API_KEY: placeholder
+          VITE_FIREBASE_APP_ID: placeholder
+          VITE_FIREBASE_AUTH_DOMAIN: placeholder.firebaseapp.com
+          VITE_FIREBASE_MESSAGING_SENDER_ID: placeholder
+          VITE_FIREBASE_PROJECT_ID: placeholder
+          VITE_FIREBASE_STORAGE_BUCKET: placeholder
+          VITE_SCENE_EDITOR_URL: https://editor.example.com

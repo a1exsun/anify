@@ -1,0 +1,92 @@
+name: Deploy Studio
+
+on:
+  # No push trigger until the first release from this repository has been made by hand.
+  workflow_dispatch:
+
+concurrency:
+  group: anify-studio-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    if: github.ref == 'refs/heads/preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: preview
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/studio
+    env:
+      VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+      VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+      VITE_GAME_ORIGIN: ${{ vars.VITE_GAME_ORIGIN }}
+      VITE_STUDIO_API_URL: https://studio.preview.anify.ai
+      VITE_SCENE_EDITOR_URL: https://preview.anify.ai
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-studio
+
+      - name: Lint
+        run: node --run lint
+
+      - name: Check formatting
+        run: node --run format:check
+
+      - name: Build
+        run: node --run build:preview
+
+      - name: Run tests
+        run: node --run test
+
+      # Secrets rather than variables, because Actions masks only secrets in public logs.
+      - name: Write preview resource IDs and the test identity
+        env:
+          STUDIO_D1_DATABASE_ID: ${{ secrets.STUDIO_D1_DATABASE_ID }}
+          STUDIO_KV_NAMESPACE_ID: ${{ secrets.STUDIO_KV_NAMESPACE_ID }}
+          STUDIO_E2E_AUTH_UID: ${{ secrets.STUDIO_E2E_AUTH_UID }}
+          STUDIO_E2E_AUTH_EMAIL: ${{ secrets.STUDIO_E2E_AUTH_EMAIL }}
+        run: |
+          names='VITE_GAME_ORIGIN VITE_FIREBASE_PROJECT_ID STUDIO_D1_DATABASE_ID STUDIO_KV_NAMESPACE_ID STUDIO_E2E_AUTH_UID STUDIO_E2E_AUTH_EMAIL'
+          for name in $names; do
+            [ -n "${!name}" ] || { echo "$name is not set" >&2; exit 1; }
+          done
+          for file in wrangler.jsonc wrangler.games.preview.jsonc; do
+            envsubst "$(printf '${%s} ' $names)" < "$file" > filled.jsonc
+            mv filled.jsonc "$file"
+          done
+
+      # Unlike `wrangler deploy`, this leaves the custom domain alone. A new Durable Object migration still needs `wrangler deploy`.
+      # Studio goes first, because the game Worker binds one of its entrypoints.
+      - name: Deploy preview workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          release_tag="${GITHUB_SHA}-${GITHUB_RUN_ATTEMPT}"
+          for target in '--env preview' '--config wrangler.games.preview.jsonc'; do
+            node_modules/.bin/wrangler versions upload $target --tag "$release_tag"
+            node_modules/.bin/wrangler versions deploy $target --version-tag "$release_tag" --yes
+          done
+
+      - name: Run cloud smoke E2E
+        env:
+          E2E_BASE_URL: https://studio.preview.anify.ai
+        run: node --run e2e:cloud
