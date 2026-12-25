@@ -14,10 +14,5 @@
       "anify-e2e": "./src/game-port.ts",
       "default": "./src/disabled.ts"
     }
-  },
-  "scripts": {
-    "demo": "node demo/serve.ts",
-    "test": "node --conditions=anify-e2e --test test/*.test.ts",
-    "test:browser": "node test/browser.ts"
   }
 }
