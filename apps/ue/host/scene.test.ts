@@ -53,3 +53,51 @@ test('serve Brotli as encoded bytes and ranges against the plain object', async 
   }
   assert.equal((await get('app.wasm', {Range:'bytes=6-'})).status, 416)
 })
+test('a kept file is confirmed by the tag of its release and encoding, and only after the login check', async () => {
+  const br = {'Accept-Encoding':'gzip, br'}
+  const cases = [['', br, `"${version}-br"`, 'br'], ['', {}, `"${version}"`, 'html'], ['app.wasm', br, `"${version}"`, '012345']] as const
+  for (const [path, accept, etag, body] of cases) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await get(path, accept, method)
+      assert.equal(response.headers.get('ETag'), etag)
+      assert.equal(response.headers.get('Cache-Control'), 'private, no-cache')
+      assert.equal(response.headers.get('Vary'), 'Accept-Encoding')
+      assert.equal(await response.text(), method === 'GET' ? body : '')
+      for (const tag of [etag, 'W/' + etag, '"other", ' + etag]) {
+        const same = await get(path, {...accept, 'If-None-Match':tag}, method)
+        assert.equal(same.status, 304)
+        assert.equal(same.body, null)
+        assert.equal(same.headers.get('ETag'), etag)
+        assert.equal(same.headers.get('Cache-Control'), 'private, no-cache')
+      }
+    }
+    const denied = await worker.fetch(new Request('https://scene.test/' + path, {headers:{...accept, 'If-None-Match':etag}}), env)
+    assert.equal(denied.status, 401)
+    assert.equal(denied.headers.get('Cache-Control'), 'private, no-store')
+    for (const old of ['"000000000000"', '"000000000000-br"']) {
+      const changed = await get(path, {...accept, 'If-None-Match':old})
+      assert.equal(changed.status, 200)
+      assert.equal(await changed.text(), body)
+    }
+  }
+  // The tag of one encoding never confirms the other.
+  assert.equal(await (await get('', {...br, 'If-None-Match':`"${version}"`})).text(), 'br')
+  assert.equal(await (await get('', {'If-None-Match':`"${version}-br"`})).text(), 'html')
+})
+test('a range carries the tag of the plain file and continues only a copy of this release', async () => {
+  const Range = 'bytes=1-2'
+  const part = await get('app.wasm', {Range, 'Accept-Encoding':'br'})
+  assert.equal(part.headers.get('ETag'), `"${version}"`)
+  assert.equal((await get('app.wasm', {Range, 'If-Range':`"${version}"`})).status, 206)
+  const whole = await get('app.wasm', {Range, 'If-Range':'"000000000000"'})
+  assert.equal(whole.status, 200)
+  assert.equal(await whole.text(), '012345')
+  assert.equal((await get('app.wasm', {Range, 'If-None-Match':`"${version}"`})).status, 304)
+})
+test('the session, the list of hosts and errors are never kept', async () => {
+  assert.equal(response.headers.get('Cache-Control'), 'no-store')
+  for (const reply of [await get('scene-hosts.json'), await get('missing'), await get('missing', {'If-None-Match':`"${version}"`}), await get('app.wasm', {Range:'bytes=6-'})]) {
+    assert.equal(reply.headers.get('Cache-Control'), 'private, no-store')
+    assert.equal(reply.headers.get('ETag'), null)
+  }
+})

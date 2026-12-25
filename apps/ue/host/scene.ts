@@ -32,10 +32,20 @@ export default {
     }
     const key = `${release.version}/${path}`
     headers.set('Vary', 'Accept-Encoding')
+    // The browser may keep a file but asks here before each use, so the login check always runs and a release replaces every file.
+    const cacheable = (etag: string) => {
+      headers.set('Cache-Control', 'private, no-cache')
+      headers.set('ETag', etag)
+    }
+    const kept = (etag: string) => !!request.headers.get('If-None-Match')?.split(',').some((tag) => tag.trim().replace(/^W\//, '') === etag)
     const canCompress = !request.headers.has('Range') && /(?:^|,)\s*br\s*(?:,|$)/i.test(request.headers.get('Accept-Encoding') || '')
     if (canCompress) {
-      const compressed = head ? await env.SCENE.head(`${key}.br`) : await env.SCENE.get(`${key}.br`)
+      const etag = `"${release.version}-br"`
+      const unchanged = kept(etag)
+      const compressed = head || unchanged ? await env.SCENE.head(`${key}.br`) : await env.SCENE.get(`${key}.br`)
       if (compressed) {
+        cacheable(etag)
+        if (unchanged) return new Response(null, { status: 304, headers })
         headers.set('Content-Encoding', 'br')
         headers.set('Content-Length', String(compressed.size))
         return new Response(head ? null : (compressed as R2ObjectBody).body, { headers, encodeBody: 'manual' })
@@ -43,8 +53,14 @@ export default {
     }
     const meta = await env.SCENE.head(key)
     if (!meta) return new Response(null, { status: 404, headers })
+    const etag = `"${release.version}"`
+    if (kept(etag)) {
+      cacheable(etag)
+      return new Response(null, { status: 304, headers })
+    }
     headers.set('Accept-Ranges', 'bytes')
-    const range = !head && request.headers.get('Range')
+    // A browser that continues a partial copy of another release has to get the whole file.
+    const range = !head && (request.headers.get('If-Range') ?? etag) === etag && request.headers.get('Range')
     const parts = range && /^bytes=(\d*)-(\d*)$/.exec(range)
     let start = 0
     let end = meta.size - 1
@@ -57,6 +73,7 @@ export default {
       }
       headers.set('Content-Range', `bytes ${start}-${end}/${meta.size}`)
     }
+    cacheable(etag)
     const length = end - start + 1
     headers.set('Content-Length', String(length))
     if (head) return new Response(null, { headers })
