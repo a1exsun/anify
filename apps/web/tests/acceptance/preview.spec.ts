@@ -48,6 +48,8 @@ async function signOut() {
   await page.goto('/settings');
   await button('登出').click();
   await page.waitForURL(path('/login'));
+  // The address changes before the page is loaded anew.
+  await expect(button('中文')).toBeVisible();
 }
 
 /** Signing out turns debug mode off, so this follows every sign-in. */
