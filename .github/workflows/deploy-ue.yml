@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 30
     environment: preview
     permissions:
+      actions: read
       contents: read
     defaults:
       run:
@@ -31,6 +32,8 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: ./.github/actions/require-verify
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -38,12 +41,6 @@ jobs:
 
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-ue
-
-      - name: Type check
-        run: node --run check
-
-      - name: Run tests
-        run: node --run test
 
       # Unlike `wrangler deploy`, this leaves the custom domain alone. The Worker keeps its secret SESSION_KEY.
       - name: Deploy preview worker

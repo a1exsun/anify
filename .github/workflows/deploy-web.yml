@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -45,6 +46,8 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: ./.github/actions/require-verify
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -54,10 +57,10 @@ jobs:
         run: node scripts/check-preview-origins.ts
 
       - name: Install dependencies
-        run: corepack pnpm install --frozen-lockfile --ignore-scripts
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '@anify/web'
 
-      - name: Run quality gate
-        run: node --run ci:guard
+      - name: Build
+        run: ./node_modules/.bin/vite build
 
       - name: Deploy worker
         env:

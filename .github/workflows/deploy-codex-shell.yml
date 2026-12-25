@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 30
     environment: preview
     permissions:
+      actions: read
       contents: read
     defaults:
       run:
@@ -32,20 +33,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: ./.github/actions/require-verify
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           package-manager-cache: false
 
-      # The debug mode and shutdown tests also start Engine.
       - name: Install dependencies
-        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-codex-shell --filter anify-engine
-
-      - name: Check
-        run: node --run check
-
-      - name: Test
-        run: node --run test
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-codex-shell
 
       # Secrets rather than variables, because Actions masks only secrets in public logs.
       - name: Write model gateway settings
