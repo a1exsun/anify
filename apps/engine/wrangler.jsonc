@@ -41,7 +41,7 @@
       "name": "anify-engine-local",
       "vars": {
         "FIREBASE_PROJECT_ID": "anify-oiy-ai",
-        "CORS_ORIGIN": "http://localhost:5174,http://127.0.0.1:5174",
+        "CORS_ORIGIN": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174",
         "ANIFY_MEDIA_ORIGIN": "https://api.preview.anify.ai",
         "ENVIRONMENT": "development"
       },

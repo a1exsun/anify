@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Keep E2E isolated from the interactive local application on port 5174.
+// Keep E2E isolated from the interactive local application on port 5173.
 const port = Number(process.env.ANIFY_E2E_PORT ?? 5175);
 const baseURL = `http://127.0.0.1:${port}`;
 // Synthetic pages of the scene and of games, 1000 ports apart so that runs on neighbouring ports do not meet. Another hostname makes them another site for the browser.
