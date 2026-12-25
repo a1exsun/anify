@@ -108,7 +108,7 @@ export function EquipmentTab() {
   const { equipment, loading } = useEquipment();
   const { save } = useSave();
   const equippedItemIds = save?.equippedItems ?? [];
-  const { dispatch, ready: dispatchReady } = useDispatch();
+  const { dispatchExplained, ready: dispatchReady } = useDispatch();
   const [selectedItem, setSelectedItem] = useState<EquipmentInfo | null>(null);
 
   const equippedItems = useMemo(() => {
@@ -136,12 +136,12 @@ export function EquipmentTab() {
   );
 
   const handleEquip = async (equipmentId: string) => {
-    await dispatch(`character.equip ${equipmentId}`);
+    await dispatchExplained(`character.equip ${equipmentId}`);
     setSelectedItem(null);
   };
 
   const handleUnequip = async (equipmentId: string) => {
-    await dispatch(`character.unequip ${equipmentId}`);
+    await dispatchExplained(`character.unequip ${equipmentId}`);
     setSelectedItem(null);
   };
 

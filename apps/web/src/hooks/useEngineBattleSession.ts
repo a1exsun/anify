@@ -67,7 +67,7 @@ function isAliveEnemyTarget(save: CoreSaveData | null, targetId: string | undefi
 export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
   const { enabled, world, initKey } = options;
   const { save: liveSave } = useSave();
-  const { dispatch } = useDispatch();
+  const { dispatch, dispatchExplained } = useDispatch();
 
   const sourceSave: CoreSaveData | null = liveSave;
 
@@ -203,7 +203,8 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
 
     try {
       const activeBattle = saveRef.current?.battleState;
-      const result = await dispatch(command);
+      const result = await dispatchExplained(command);
+      if (!result.success) return result;
       const settledSave = result.data?.save as CoreSaveData;
       const events = result.data?.battleEvents;
       if (!Array.isArray(events)) throw new Error('Engine battle response is missing battleEvents.');
@@ -260,7 +261,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
       setRequestPending(false);
       setSelection(createEmptySelection());
     }
-  }, [dispatch]);
+  }, [dispatchExplained]);
 
   const selectedSkill = useMemo<BattleSkill | null>(() => {
     if (!selection.skillId) return null;

@@ -1,11 +1,10 @@
 import { X } from 'lucide-react';
 
 import { useAppI18n } from '@/i18n/useAppI18n';
-import type { AdventureEntryErrorCode } from './mutation-gate';
-import { dismissRefusal } from './refusal-notice';
+import { dismissRefusal, type RefusalReason } from './refusal-notice';
 
 /** Why the player's last write was refused; placed by `AppNotices`. */
-export function AdventureRefusalNotice({ code }: { code: AdventureEntryErrorCode }) {
+export function AdventureRefusalNotice({ reason }: { reason: RefusalReason }) {
   const { t } = useAppI18n();
   return (
     <div
@@ -15,7 +14,7 @@ export function AdventureRefusalNotice({ code }: { code: AdventureEntryErrorCode
     >
       <div className="min-w-0 flex-1 text-base leading-6 [overflow-wrap:anywhere]">
         <p className="font-semibold">{t('adventureEntry.refused')}</p>
-        <p className="text-white/85">{t(`adventureEntry.error.${code}`)}</p>
+        <p className="text-white/85">{'message' in reason ? reason.message : t(`adventureEntry.error.${reason.code}`)}</p>
       </div>
       <button
         aria-label={t('common.close')}

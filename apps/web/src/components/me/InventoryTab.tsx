@@ -33,7 +33,7 @@ export function InventoryTab({ subTab }: InventoryTabProps) {
   const { t } = useAppI18n();
   const { save } = useSave();
   const inventory = save?.inventory ?? [];
-  const { dispatch, ready } = useDispatch();
+  const { dispatchExplained, ready } = useDispatch();
   const gm = useGmConversation();
   const navigate = useNavigate();
   const [itemResult, setItemResult] = useState<string | null>(null);
@@ -67,14 +67,14 @@ export function InventoryTab({ subTab }: InventoryTabProps) {
   };
 
   const handleDrop = async (itemId: string) => {
-    await dispatch(`inventory.drop ${itemId} 1`);
+    await dispatchExplained(`inventory.drop ${itemId} 1`);
   };
 
   const handleClaim = async () => {
     if (!ready || usingItemId) return;
     setUsingItemId('claim');
     try {
-      await dispatch('inventory.claim');
+      await dispatchExplained('inventory.claim');
     } finally {
       setUsingItemId(null);
     }

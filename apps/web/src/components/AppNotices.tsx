@@ -46,7 +46,7 @@ export function AppNotices({ children, scrollAway }: { children: ReactNode; scro
       {children}
       <div className="notice-column pointer-events-none fixed inset-x-0 top-3 z-[10001] flex flex-col items-center gap-2 px-3 md:top-4 md:px-6">
         <AnimatePresence onExitComplete={() => { if (!refusal && !error) setOpen(false); }}>
-          {refusal && <Notice key="refusal"><AdventureRefusalNotice code={refusal.code} /></Notice>}
+          {refusal && <Notice key="refusal"><AdventureRefusalNotice reason={refusal} /></Notice>}
           {error && <Notice key="error"><GlobalRequestErrorBubble notice={error} /></Notice>}
         </AnimatePresence>
       </div>
