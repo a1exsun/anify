@@ -8,7 +8,7 @@ import type { Refusal } from './refusal.ts';
 
 /**
  * Data loading abstraction.
- * All environments fetch world data from the API (backed by KV).
+ * The Worker reads published worlds from KV.
  */
 export interface DataProvider {
   loadWorld(worldId: string, language?: SaveLanguage): Promise<WorldMetadata>;
@@ -18,7 +18,7 @@ export interface DataProvider {
 
 /**
  * State persistence abstraction.
- * Implementations can persist to local files, browser state, or remote stores.
+ * The Worker keeps the save in memory for one request and writes it to the Durable Object itself.
  */
 export interface StateStorage {
   load(): CoreSaveData | null;

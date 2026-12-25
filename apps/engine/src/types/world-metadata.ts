@@ -3,9 +3,6 @@
 /**
  * World Metadata Types
  * 定义世界元数据 JSON 的 TypeScript 类型
- *
- * Note: Types prefixed with "WorldMeta" to avoid conflicts with existing
- * types in location.ts, quest.ts, and interaction.ts
  */
 
 // ============================================================================

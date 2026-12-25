@@ -33,9 +33,6 @@ export interface QuestOfferPayload {
   completionConditions: CompletionCondition[];
 }
 
-/**
- * Battle participant snapshot (for both player and enemies).
- */
 /** Presentation facts emitted by Engine actions; text is never a machine protocol. */
 export type BattleEvent = {
   actorId: string;
@@ -53,6 +50,9 @@ export interface BattleTurnResult {
   events: BattleEvent[];
 }
 
+/**
+ * Battle participant snapshot (for both player and enemies).
+ */
 export interface BattleCombatant {
   id: string;
   name: string;
@@ -70,7 +70,7 @@ export interface BattleCombatant {
 }
 
 /**
- * Persistent battle state (survives across CLI invocations).
+ * Persistent battle state (survives across requests).
  */
 export interface BattleState {
   playerCombatant: BattleCombatant;
