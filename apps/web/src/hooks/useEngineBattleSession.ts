@@ -222,8 +222,10 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
       if (!Array.isArray(events)) throw new Error('Engine battle response is missing battleEvents.');
       if (activeBattle) {
         const feedback = deriveBattleFeedback(events, activeBattle.enemies.map(enemy => enemy.id), activeBattle.playerCombatant.id);
-        if (feedback.enemyDialogueLine) {
-          setEnemyDialogueLine(feedback.enemyDialogueLine);
+        // The enemy's line alone would not say that the player tried to flee.
+        const line = command === 'battle.flee' ? result.message : feedback.enemyDialogueLine;
+        if (line) {
+          setEnemyDialogueLine(line);
           setEnemyDialogueVersion(value => value + 1);
         }
         if (feedback.partyDamageAmount) {

@@ -535,6 +535,7 @@ test('flee failure continues battle with enemy turn', async () => {
   assert.equal(result.success, true);
   assert.match(result.message, /Failed to flee/);
   assert.ok(engine.getSave()!.battleState, 'battle should continue after failed flee');
+  assert.ok(engine.getSave()!.battleState!.log.includes('Failed to flee!'));
 });
 
 test('victory is declared when all enemies defeated', async () => {

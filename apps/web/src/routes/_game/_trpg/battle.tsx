@@ -145,7 +145,7 @@ function BattleDialogueBubble({ message }: { message: BattleDialogueMessage }) {
           displacementScale={42}
           padding="8px 16px"
         >
-          <div className={`max-w-full break-words text-base leading-6 ${tone.textClass}`}>
+          <div className={`max-w-full whitespace-pre-line break-words text-base leading-6 ${tone.textClass}`}>
             {message.text}
           </div>
         </LiquidGlass>

@@ -114,6 +114,17 @@ for (const { name, command, settled } of [
   });
 }
 
+test('a failed attempt to flee is said', async ({ page }) => {
+  const initialSave = createBattleSave();
+  await installGameApiMock(page, { initialSave });
+  await page.route('**/api/v1/player/action', (route) => (route.request().postDataJSON().command === 'battle.flee'
+    ? route.fulfill({ json: answer('Failed to flee!\nThe wolf bites for 7 damage.', initialSave) })
+    : route.fallback()));
+  await page.goto('/battle');
+  await page.getByTestId('battle-action-flee').click({ timeout: 30_000 });
+  await expect(page.getByText('Failed to flee!')).toBeVisible();
+});
+
 test('the middle of the battle dock goes home and keeps the battle', async ({ page }) => {
   const commands = commandsOf(page);
   await installGameApiMock(page, { initialSave: createBattleSave() });

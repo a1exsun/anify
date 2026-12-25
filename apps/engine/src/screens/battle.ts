@@ -568,6 +568,7 @@ function flee(ctx: GameContext): PlayerCommandResult {
 
   const battle = save.battleState;
   const log = [byLanguage(save.language, { en: 'Failed to flee!', zh: '逃跑失败！' })];
+  battle.log.push(...log);
   const livingEnemies = battle.enemies.filter((enemy) => enemy.hp > 0);
   const enemyResult = enemyTurn(battle, grimoire, save.language);
   recordEnemyDefeats(save, livingEnemies.filter((enemy) => enemy.hp <= 0).map((enemy) => enemy.id));
