@@ -24,9 +24,6 @@
   --admin-error-bg: #fff4f4;
   --admin-error-border: #f4c7c7;
   --admin-error-text: #a32d2d;
-  --admin-success-bg: #effaf3;
-  --admin-success-border: #bde5ca;
-  --admin-success-text: #246b3b;
   --admin-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 30px rgba(16, 24, 40, 0.05);
 
   background:
@@ -67,9 +64,6 @@
   --admin-error-bg: rgba(222, 76, 76, 0.1);
   --admin-error-border: rgba(222, 76, 76, 0.25);
   --admin-error-text: #f1a1a1;
-  --admin-success-bg: rgba(59, 179, 99, 0.09);
-  --admin-success-border: rgba(59, 179, 99, 0.24);
-  --admin-success-text: #91d8a7;
   --admin-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 16px 38px rgba(0, 0, 0, 0.16);
 }
 
@@ -143,7 +137,6 @@
   gap: 10px;
 }
 
-.primaryButton,
 .secondaryButton,
 .primaryLink {
   align-items: center;
@@ -159,7 +152,6 @@
   transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
-.primaryButton,
 .primaryLink {
   background: var(--admin-accent) !important;
   border: 1px solid var(--admin-accent) !important;
@@ -167,7 +159,6 @@
   color: var(--admin-accent-contrast);
 }
 
-.primaryButton:not(:disabled):hover,
 .primaryLink:hover {
   box-shadow: 0 4px 12px rgba(16, 24, 40, 0.14);
   transform: translateY(-1px);
@@ -185,23 +176,11 @@
   border-color: var(--admin-border-strong) !important;
 }
 
-.primaryButton:focus-visible,
 .secondaryButton:focus-visible,
 .primaryLink:focus-visible,
-.textButton:focus-visible,
 .threadItem:focus-visible {
   outline: 3px solid var(--admin-focus-ring);
   outline-offset: 2px;
-}
-
-.primaryButton:disabled {
-  background: var(--admin-surface-hover) !important;
-  border-color: var(--admin-border) !important;
-  box-shadow: none;
-  color: var(--admin-faint);
-  cursor: default;
-  opacity: 1;
-  transform: none;
 }
 
 .secondaryButton:disabled {
@@ -211,8 +190,7 @@
 }
 
 .notice,
-.errorBanner,
-.successBanner {
+.errorBanner {
   align-items: center;
   border-radius: 10px;
   display: flex;
@@ -239,12 +217,6 @@
   color: var(--admin-error-text);
 }
 
-.successBanner {
-  background: var(--admin-success-bg);
-  border: 1px solid var(--admin-success-border) !important;
-  color: var(--admin-success-text);
-}
-
 .editorCard,
 .threadBrowser {
   background: var(--admin-surface);
@@ -260,47 +232,6 @@
   flex: 1;
   flex-direction: column;
   min-height: 560px;
-}
-
-.editorToolbar {
-  align-items: center;
-  background: var(--admin-surface-subtle);
-  border-bottom: 1px solid var(--admin-border) !important;
-  color: var(--admin-muted);
-  display: flex;
-  font-size: var(--text-base);
-  justify-content: space-between;
-  min-height: 48px;
-  padding: 0 16px !important;
-}
-
-.editorToolbar > span {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-}
-
-.editorToolbar > span::before {
-  background: var(--admin-faint);
-  border-radius: 999px;
-  content: "";
-  height: 6px;
-  width: 6px;
-}
-
-.textButton {
-  background: transparent !important;
-  border: 0 !important;
-  border-radius: 7px;
-  color: var(--admin-focus);
-  font: inherit;
-  font-size: var(--text-base);
-  font-weight: 600;
-  padding: 6px 8px !important;
-}
-
-.textButton:hover {
-  background: var(--admin-selection) !important;
 }
 
 .jsonEditor {
@@ -763,7 +694,6 @@
     font-size: 27px;
   }
 
-  .primaryButton,
   .secondaryButton {
     padding-inline: 12px !important;
   }

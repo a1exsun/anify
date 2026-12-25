@@ -10,10 +10,6 @@
   margin-bottom: 24px !important;
 }
 
-.cardsSingle {
-  grid-template-columns: 1fr;
-}
-
 .card {
   padding: 16px 18px !important;
   border-radius: 8px;

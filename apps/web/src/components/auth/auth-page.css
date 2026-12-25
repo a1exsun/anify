@@ -59,37 +59,6 @@
   color: #fff8f1;
 }
 
-.auth-page__loading {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(5, 7, 11, 0.5);
-  transition:
-    opacity 240ms ease,
-    visibility 240ms ease;
-}
-
-.auth-page__loading--hidden {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.auth-page__loading-spinner {
-  width: 2.9rem;
-  height: 2.9rem;
-  border-radius: 999px;
-  border: 2px solid rgba(255, 255, 255, 0.15);
-  border-top-color: rgba(255, 245, 230, 0.95);
-  box-shadow:
-    0 0 40px rgba(255, 191, 138, 0.22),
-    0 0 18px rgba(255, 255, 255, 0.1);
-  animation: auth-page-spin 920ms linear infinite;
-}
-
 .auth-page__content {
   box-sizing: border-box;
   position: relative;
@@ -480,11 +449,6 @@
   object-fit: contain;
 }
 
-.auth-page__action-button--full {
-  justify-content: center;
-  text-align: center;
-}
-
 .auth-page__liquid-button-shell:hover:not(:disabled) .auth-page__submit-button,
 .auth-page__liquid-button-shell:hover:not(:disabled) .auth-page__action-button {
   color: #fffdf8;
@@ -638,15 +602,5 @@
   .auth-page__provider-icon-button,
   .auth-page__input {
     min-height: 2.95rem;
-  }
-}
-
-@keyframes auth-page-spin {
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
   }
 }

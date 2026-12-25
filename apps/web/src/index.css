@@ -316,21 +316,6 @@ body.bg-transparent {
   }
 }
 
-/* 地图「当前位置」呼吸光晕 - 细线 + 轻量光晕，保持明显 */
-@keyframes map-current-breathe {
-  0%,
-  100% {
-    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35), 0 0 6px rgba(251, 191, 36, 0.08);
-  }
-  50% {
-    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.6), 0 0 10px rgba(251, 191, 36, 0.14);
-  }
-}
-
-.map-current-location {
-  animation: map-current-breathe 2.8s ease-in-out infinite;
-}
-
 .character-wrapper img {
   height: 100%;
   width: auto;
@@ -455,10 +440,6 @@ body.bg-transparent {
   bottom: var(--mobile-dock-bottom);
 }
 
-.mobile-top-bar {
-  top: var(--mobile-dock-top);
-}
-
 .background-music-button {
   bottom: var(--music-button-bottom);
 }
@@ -477,10 +458,6 @@ body.bg-transparent {
   .app-dock ~ .background-music-button {
     bottom: calc(var(--mobile-dock-bottom) + 58px + 0.5rem);
   }
-}
-
-.mobile-control-layer {
-  bottom: var(--mobile-control-bottom);
 }
 
 .mobile-overlay-frame {
