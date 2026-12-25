@@ -18,7 +18,7 @@
     "build": "tsc -b && vite build",
     "typecheck:app": "tsc -p tsconfig.app.json --noEmit",
     "typecheck:test": "tsc -p tests/tsconfig.json --noEmit",
-    "lint:boundary": "node ./scripts/check-render-boundary.mjs",
+    "lint:boundary": "node ./scripts/check-render-boundary.ts",
     "ci:guard": "node --run web:unit-and-source-contract && node --run typecheck:app && node --run typecheck:test && node --run typecheck:e2e && node --run build && node --run lint:boundary",
     "web:browser-e2e:local-mocked-runtime": "sh -c 'while [ \"$1\" = \"--\" ]; do shift; done; playwright test --project=chromium \"$@\"' --",
     "web:browser-e2e:local-mocked-runtime:headed": "sh -c 'while [ \"$1\" = \"--\" ]; do shift; done; playwright test --project=chromium --headed \"$@\"' --",

@@ -29,11 +29,11 @@ const FORBIDDEN_REFERENCE_RULES = [
   { id: 'dev-scene-save-fallback', regex: /\/__dev-api\/save-scene/ },
 ];
 
-function normalizeRel(filePath) {
+function normalizeRel(filePath: string): string {
   return path.relative(webRoot, filePath).replaceAll(path.sep, '/');
 }
 
-function shouldScan(filePath) {
+function shouldScan(filePath: string): boolean {
   const rel = normalizeRel(filePath);
   if (!rel.startsWith('src/')) return false;
   if (!/\.(ts|tsx|js|jsx)$/.test(rel)) return false;
@@ -42,12 +42,12 @@ function shouldScan(filePath) {
   return true;
 }
 
-function walkFiles(dir) {
+function walkFiles(dir: string): string[] {
   if (!fs.existsSync(dir)) {
     return [];
   }
 
-  const out = [];
+  const out: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
@@ -61,7 +61,7 @@ function walkFiles(dir) {
   return out;
 }
 
-function shouldScanForbiddenReference(filePath) {
+function shouldScanForbiddenReference(filePath: string): boolean {
   const rel = normalizeRel(filePath);
   if (rel === 'package.json' || rel === 'vite.config.ts') return true;
   if (!/\.(ts|tsx|js|jsx|mjs)$/.test(rel)) return false;
@@ -83,8 +83,8 @@ function collectForbiddenReferenceTargets() {
 }
 
 function readAllowlist() {
-  const entries = new Map();
-  const malformed = [];
+  const entries = new Map<string, string>();
+  const malformed: { line: number; value: string }[] = [];
 
   if (!fs.existsSync(allowlistPath)) {
     return { entries, malformed };
@@ -126,15 +126,15 @@ if (malformed.length > 0) {
   process.exit(1);
 }
 
-const violations = [];
-const forbiddenReferenceViolations = [];
-const usedAllowlist = new Set();
+const violations: { file: string; rules: string[] }[] = [];
+const forbiddenReferenceViolations: { file: string; rules: string[] }[] = [];
+const usedAllowlist = new Set<string>();
 
 for (const file of files) {
   const rel = normalizeRel(file);
   const content = fs.readFileSync(file, 'utf8');
 
-  const fileRules = [];
+  const fileRules: string[] = [];
 
   for (const rule of PLATFORM_RULES) {
     if (rule.regex.test(content)) {
