@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createAdventureSession, createBaseSave, createBattleSave } from '../e2e/fixtures/save.ts';
 import { allowOpening, canShowOpening, clearOpening, freshOpening, paintingActions } from '../src/adventure-entry/painting.ts';
-import { servePrologueImage } from '../server/prologue-media.ts';
 
 const town = createBaseSave({ currentAreaId: 'old-town', adventure: null });
 const opening = createBaseSave({ adventure: createAdventureSession({ campaignZero: true, gmThreadId: null }) });
@@ -43,30 +42,4 @@ test('only a confirmed fresh session and an explicit grant for the same account 
   assert.equal(canShowOpening('a', createBattleSave()), false);
   clearOpening();
   assert.equal(canShowOpening('a', opening), false);
-});
-
-test('the nine published images use a fixed same-origin gateway without credential forwarding', async () => {
-  let calls = 0;
-  for (let n = 0; n <= 10; n++) {
-    const req = new Request(`https://preview.anify.ai/assets/prologue/${n}.png?ignore=1`, { headers: { authorization: 'fixture' } });
-    const response = await servePrologueImage(req, async (url, init) => {
-      calls++;
-      assert.equal(url, `https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/intro/${n}.png`);
-      assert.deepEqual(init, { method: 'GET', redirect: 'manual' });
-      return new Response('fixture', { headers: { 'content-type': 'image/png' } });
-    });
-    assert.equal(response.status, n === 0 || n === 10 ? 404 : 200);
-    if (response.ok) assert.equal(response.headers.get('cross-origin-resource-policy'), 'same-origin');
-  }
-  assert.equal(calls, 9);
-});
-
-test('the prologue gateway rejects CDN redirects without following them', async () => {
-  const request = new Request('https://preview.anify.ai/assets/prologue/1.png');
-  const response = await servePrologueImage(request, async (_, init) => {
-    assert.equal(init?.redirect, 'manual');
-    return Response.redirect('https://example.invalid/other');
-  });
-  assert.equal(response.status, 502);
-  assert.equal(response.headers.has('location'), false);
 });

@@ -24,7 +24,7 @@ const INTRO_IMAGE_FILENAMES = [
 ] as const;
 
 const INTRO_IMAGE_URLS = INTRO_IMAGE_FILENAMES.map(
-  (filename) => import.meta.env.PROD ? `/assets/prologue/${filename}` : `https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/intro/${filename}`,
+  (filename) => `/r2/web/v1/prologue/${filename}`,
 );
 
 const INTRO_IMAGE_COPY_EN = [

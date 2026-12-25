@@ -36,7 +36,7 @@ test("intro route keeps exactly nine ordered filenames and derives same-origin U
     ["1.png", "2.png", "3.png", "4.png", "5.png", "6.png", "7.png", "8.png", "9.png"],
     "intro should keep the stable nine-image filename sequence",
   );
-  assert.match(source, /\/assets\/prologue\//);
+  assert.match(source, /`\/r2\/web\/v1\/prologue\/\$\{filename\}`/);
 });
 
 test("intro route switches between the english and chinese copy arrays based on display language", () => {

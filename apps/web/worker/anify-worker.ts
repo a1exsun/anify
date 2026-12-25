@@ -18,7 +18,6 @@ import {
   unauthenticatedMcpResponse,
   type AnifyOAuthProps,
 } from "../server/anify-oauth.ts";
-import { servePrologueImage } from "../server/prologue-media.ts";
 import { GALLERY_VIDEO_PATH, serveGalleryVideo } from "../server/gallery-media.ts";
 
 type OAuthEnv = Env & {
@@ -55,7 +54,6 @@ class AnifyDefaultHandler extends WorkerEntrypoint<OAuthEnv> {
     if (url.pathname === "/mcp") {
       return unauthenticatedMcpResponse(request);
     }
-    if (url.pathname.startsWith("/assets/prologue/")) return servePrologueImage(request);
     if (url.pathname === GALLERY_VIDEO_PATH) {
       return serveGalleryVideo(request);
     }
