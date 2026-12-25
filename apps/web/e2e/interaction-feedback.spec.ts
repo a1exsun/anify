@@ -40,7 +40,8 @@ test('portal controls animate once while dedicated dock and chat animations stay
   await page.getByText('Team Chat', { exact: true }).locator('..').click();
   await expect(frame(page)).toHaveCSS('opacity', '0');
   await page.getByTestId('game-top-nav-root').locator('svg.lucide-backpack').click();
-  await expect(page.getByTestId('game-overlay-panel')).toBeVisible();
+  // The panel grows while it opens, and with it the tab that is measured below.
+  await expect(page.getByTestId('game-overlay-panel')).toHaveCSS('transform', 'none');
   await expect(frame(page)).toHaveCSS('opacity', '0');
   const tab = page.getByTestId('inventory-panel-subtab-consumable');
   await expectGlow(page, () => tab.locator('span').last().click());
