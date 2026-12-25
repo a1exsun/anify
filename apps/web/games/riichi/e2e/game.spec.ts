@@ -84,7 +84,7 @@ async function finishHand(root: Page | Frame, page: Page) {
 test("standalone: opens on the start page, plays a discard, hides every other hand", async ({ page, servers }, info) => {
   await page.goto(servers.gameUrl);
   await expect(button(page, "开始对局")).toBeVisible();
-  await expect(page.getByText("刷新或退出后会丢失")).toBeVisible();
+  await expect(page.getByText("刷新、返回或退出后会丢失")).toBeVisible();
   await expect(button(page, "返回探索")).toBeHidden();
   await shot(page, info, "start");
   await button(page, "开始对局").click();
