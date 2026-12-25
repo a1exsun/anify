@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  CHECK, commit, createEnv, createSave, openAdventure, PASSAGE, player, refusal, refuseCommit, resume, scene, start,
+  state, tool, UID, WOLF,
+} from '../helpers/engine-env.ts';
+
+test('a Shell run binds the adventure it starts or resumes to its GM thread, and no other thread takes it over', async () => {
+  const env = createEnv();
+  await createSave(env);
+  await assert.rejects(start(env, { gm_thread_id: 'gm:invented' }, 'start', 'gm:actual'), /does not match/);
+  await assert.rejects(start(env, {}, 'start', 'character:wrong'), /Invalid Shell GM thread/);
+  const started = await start(env, {}, 'start', 'gm:actual');
+  assert.equal(started.adventure.gmThreadId, 'gm:actual');
+  assert.deepEqual([started.context.world_id, started.context.language, started.context.active_area.type], ['anthromyth', 'zh', 'adventure']);
+  assert.deepEqual(await start(env, {}, 'start', 'gm:actual'), started);
+  await assert.rejects(start(env, {}, 'start', 'gm:another'), /different arguments/);
+
+  const unbound = createEnv();
+  const { adventure } = (await openAdventure(unbound)).game;
+  assert.equal(adventure!.gmThreadId, null);
+  const bound = { ...adventure, gmThreadId: 'gm:history' };
+  assert.deepEqual((await resume(unbound, 'resume', 'gm:history')).adventure, bound);
+  assert.deepEqual((await state(unbound)).save!.game.adventure, bound);
+  await assert.rejects(resume(unbound, 'wrong-resume', 'gm:replacement'), /does not match/);
+  assert.deepEqual((await resume(unbound)).adventure, bound, 'a native client resumes without a thread');
+  await assert.rejects(tool(unbound, 'roll_check', CHECK, 'wrong-turn', 'gm:other'), /does not match/);
+  assert.equal((await tool(unbound, 'roll_check', CHECK, 'turn', 'gm:history')).status, 'resolved');
+});
+
+test('setup rejections provide the selected canonical area and preserve the save for corrected retry', async () => {
+  const env = createEnv();
+  await createSave(env);
+  await tool(env, 'anify_game_action', { operation_id: 'select-area', command: `explore.enter ${PASSAGE}` });
+  const before = await state(env);
+  const operation_id = 'setup';
+  for (const args of [{ session_intent: 'resume' }, { session_intent: 'new' }, { session_intent: 'new', area_id: 'display name instead of id' }]) {
+    const { code, next_step } = await refusal(env, 'anify_start_adventure', { operation_id, ...args });
+    assert.equal(code, 'GM_ADVENTURE_REQUIRED');
+    assert.deepEqual([next_step.tool, next_step.arguments], ['anify_start_adventure', { operation_id, session_intent: 'new', area_id: PASSAGE }]);
+    assert.deepEqual(await state(env), before);
+  }
+  const { save } = await start(env);
+  assert.deepEqual([save.game.adventure.phase, save.game.adventure.returnTownAreaId, save.game.pendingAdventureOriginAreaId], ['opening', 'town-market-bakery', null]);
+});
+
+test('an opening only opens: it takes an object, brings no effects, and commits once', async () => {
+  const env = createEnv();
+  await createSave(env);
+  await start(env);
+  const before = await state(env);
+  const text = await refusal(env, 'anify_apply_gm_resolution', { operation_id: 'opening', resolution: JSON.stringify(scene()) });
+  assert.match(text.message, /resolution must be a JSON object/);
+  for (const effects of [
+    { choices: [], adventureEnd: { reason: 'completed', destinationAreaId: 'aurora-crystal-healer' } },
+    { choices: [], battle: { enemyId: WOLF } },
+    { gold: 100 },
+  ]) {
+    const { code, next_step } = await refuseCommit(env, 'opening', effects);
+    assert.deepEqual([code, next_step.tool], ['GM_OPENING_REQUIRED', 'anify_apply_gm_resolution']);
+  }
+  assert.deepEqual(await state(env), before);
+  const { save } = await tool(env, 'anify_apply_gm_resolution', { operation_id: 'opening', resolution: scene(), gm_memory: ['The compass reacts to mist.'] });
+  assert.deepEqual([save.game.adventure.phase, save.game.adventure.turnCount, save.gm_memory], ['active', 1, ['The compass reacts to mist.']]);
+  assert.deepEqual(save.turn_log.map((entry: any) => [entry.schema_version, entry.turn, entry._validation.valid]), [['anify-turn-entry-v1', 1, true]]);
+  assert.equal((await tool(env, 'anify_pending_turn_get')).pending, false);
+});
+
+test('roll_check keeps its bounds and rolls twice for advantage', async () => {
+  const env = createEnv();
+  await openAdventure(env);
+  await assert.rejects(tool(env, 'roll_check', { ...CHECK, dc: 41 }), /dc must be between 1 and 40/);
+  const roll = await tool(env, 'roll_check', { ...CHECK, advantage: 'advantage', dc: 15, modifier: 2 });
+  assert.deepEqual([roll.dc, roll.modifier, roll.advantage, roll.rolls.length], [15, 2, 'advantage', 2]);
+  assert.equal(roll.kept_roll, Math.max(...roll.rolls));
+  assert.ok(['critical_success', 'success', 'failure', 'critical_failure'].includes(roll.outcome));
+});
+
+test('a complete turn commits its check, story, items and flags to the save, and refuses what the GM may not decide', async () => {
+  const env = createEnv();
+  const opened = await openAdventure(env);
+  const check = await tool(env, 'roll_check', { ...CHECK, action: 'Inspect', modifier: 3 });
+  assert.equal(check.actionKind, 'investigate');
+  assert.ok(check.ruleAdvice);
+  const { turn } = await tool(env, 'anify_pending_turn_get');
+  assert.deepEqual([turn.kind, turn.action_kind], ['resolution', 'investigate']);
+  for (const shown of [check, turn]) assert.equal('resolution' in shown, false, 'the rule result stays inside Engine');
+  const before = await state(env);
+  for (const [extra, message] of [
+    [{ revision: 999, ruleDelta: { player: { gold: 999_999 } } }, /Engine-owned fields: revision, ruleDelta/],
+    [{ flags: { 'track-source-identified': true } }, /resolution\.flags must be an array of non-empty strings/],
+    [{ items: [{ name: 'Invented Potion', quantity: 1 }] }, /resolution\.items\[0\]\.itemId is required/],
+    [{ items: [{ itemId: 'invented-potion', quantity: 1 }] }, /Catalog item "invented-potion" was not found/],
+  ] as const) assert.match((await refuseCommit(env, check.operation_id, extra)).message, message);
+  assert.deepEqual(await state(env), before);
+
+  const torch = { itemId: 'field-torch', quantity: 1, name: 'Field Torch', description: 'A torch found beside the trail.', icon: '🔥' };
+  await commit(env, check.operation_id, { flags: ['track-source-identified'], items: [torch] });
+  const { save, pending } = await state(env);
+  const entry = save!.turn_log[1] as any;
+  assert.deepEqual([save!.turn_log.length, entry.turn, entry._validation.valid, entry.check.action, pending], [2, 2, true, 'Inspect', null]);
+  assert.deepEqual([entry.player_action.text, entry.player_action.custom, entry.player_action.choice], ['Inspect', false, 2]);
+  assert.equal(save!.game.resumeCheckpoint.revision, opened.game.resumeCheckpoint.revision + 1);
+  assert.deepEqual(save!.game.inventory.find(({ itemId }) => itemId === 'field-torch'), { ...torch, kind: 'other' });
+  const found = ['success', 'critical_success'].includes(check.outcome);
+  assert.equal(save!.game.flags[found ? 'clue-found' : 'investigation-cost'], true, 'Engine applies the rule result itself');
+  assert.equal(save!.game.flags['track-source-identified'], true);
+  assert.equal(save!.game.storyProgress.campaigns.prologue!.completed, true, 'the flag completes the last task of its campaign');
+});
+
+test('a quest offer needs known goals and rewards, is accepted from the browser and pays once completed', async () => {
+  const env = createEnv();
+  await openAdventure(env);
+  const traced = [{ type: 'flag_set', target: 'diversion-traced' }];
+  const quest = { id: 'crystal-diversion', name: 'Crystal Diversion', description: 'Trace it.', completionConditions: traced };
+  const { operation_id } = await tool(env, 'roll_check', CHECK);
+  for (const [change, message] of [
+    [{ rewards: { exp: 25 } }, /resolution\.questOffers\[0\]\.rewards must be an array/],
+    [{ completionConditions: undefined }, /completionConditions must list at least one condition/],
+    [{ id: 'crystal diversion' }, /id must be lowercase-hyphenated/],
+    [{ rewards: [{ type: 'item', id: 'invented-amulet', amount: 1 }] }, /reward item "invented-amulet" is not in the world item catalog/],
+    [{ completionConditions: [{ type: 'enemy_defeated', target: 'invented-beast' }] }, /unknown enemy "invented-beast"/],
+  ] as const) assert.match((await refuseCommit(env, operation_id, { questOffers: [{ ...quest, ...change }] })).message, message);
+  assert.deepEqual((await state(env)).save!.game.pendingQuestOffers, []);
+
+  await commit(env, operation_id, { questOffers: [{ ...quest, category: 'side', objectives: [{ id: 'trace', description: 'Trace the handoff mark.' }],
+    rewards: [{ type: 'exp', amount: 25 }] }] });
+  assert.equal((await player(env, 'POST', 'action', { command: 'quest.offer-accept crystal-diversion' })).body.success, true);
+  const accepted = (await state(env)).save!.game;
+  assert.deepEqual([accepted.pendingQuestOffers, accepted.dynamicQuests.activeQuestIds], [[], ['crystal-diversion']]);
+
+  const next = await tool(env, 'roll_check', CHECK);
+  assert.match((await refuseCommit(env, next.operation_id, { questOffers: [quest] })).message, /"crystal-diversion" is already offered, active, completed/);
+  const { game } = (await commit(env, next.operation_id, { flags: ['diversion-traced'] })).save;
+  assert.deepEqual([game.dynamicQuests.activeQuestIds, game.dynamicQuests.completedQuestIds], [[], ['crystal-diversion']]);
+  assert.equal(game.player.exp, accepted.player.exp + 25);
+});
+
+test('continuous native turns use one check and one commit each, and repeats return the first result', async () => {
+  const env = createEnv();
+  let save = await openAdventure(env);
+  for (const action of ['Inspect a marker', 'Inspect another marker']) {
+    const args = { ...CHECK, action, adventure_session_id: save.game.adventure!.sessionId, revision: save.game.resumeCheckpoint.revision };
+    const check = await tool(env, 'roll_check', args);
+    assert.equal(check.status, 'resolved');
+    const prepared = await state(env);
+    assert.deepEqual([prepared.save, prepared.pending?.check_result.check_id], [save, check.check_id]);
+    const { check_id, rolls } = await tool(env, 'roll_check', { ...args, operation_id: check.operation_id });
+    assert.deepEqual([check_id, rolls], [check.check_id, check.rolls]);
+    const committed = await commit(env, check.operation_id);
+    assert.deepEqual(committed.next_turn, { adventure_session_id: args.adventure_session_id, revision: args.revision + 1 });
+    assert.deepEqual(await commit(env, check.operation_id), committed);
+    ({ save } = committed);
+  }
+  const { pending, save: stored } = await state(env);
+  assert.deepEqual([pending, stored!.turn_log.length], [null, 3]);
+});
+
+test('a check needs the current session and revision and takes no rule fields from the model', async () => {
+  const env = createEnv();
+  const save = await openAdventure(env);
+  const before = await state(env);
+  for (const invalid of [{ revision: undefined }, { adventure_session_id: undefined }, { ruleDelta: { gold: 999 } }]) {
+    await refusal(env, 'roll_check', { ...CHECK, ...invalid });
+  }
+  const current = { ...CHECK, adventure_session_id: save.game.adventure!.sessionId, revision: save.game.resumeCheckpoint.revision };
+  for (const stale of [{ revision: current.revision - 1 }, { adventure_session_id: 'previous-session' }]) {
+    const answer = await tool(env, 'roll_check', { ...current, ...stale }, 'shell-turn');
+    assert.deepEqual([answer.status, answer.operation_id, answer.rolls, answer.save], ['state_changed', 'shell-turn', undefined, save]);
+    assert.deepEqual([answer.next_step.tool, answer.next_step.arguments], ['roll_check', { ...current, operation_id: 'shell-turn' }]);
+  }
+  assert.deepEqual(await state(env), before);
+  assert.equal(await env.USER_STATE.getByName(UID).getReceiptJson('shell-turn', 'roll-check'), null);
+  assert.equal((await tool(env, 'roll_check', current, 'shell-turn')).status, 'resolved');
+});
+
+test('two checks at the same time persist one roll', async () => {
+  const env = createEnv();
+  await openAdventure(env);
+  const [a, b] = await Promise.all([tool(env, 'roll_check', CHECK), tool(env, 'roll_check', CHECK)]);
+  assert.deepEqual([a.status, b.status].sort(), ['recovered', 'resolved']);
+  assert.deepEqual([a.check_id, a.operation_id], [b.check_id, b.operation_id]);
+});
+
+test('an unfinished turn is recovered by the next native or Shell run and commits once', async () => {
+  for (const [original, recovery] of [[undefined, undefined], ['original-shell', 'recovery-shell']]) {
+    const env = createEnv();
+    await openAdventure(env);
+    const first = await tool(env, 'roll_check', CHECK, original);
+    const later = { ...CHECK, action: 'A later player request', adventure_session_id: first.adventure_session_id, revision: first.revision };
+    const recovered = await tool(env, 'roll_check', later, recovery);
+    assert.deepEqual([recovered.status, recovered.operation_id, recovered.check_id, recovered.action], ['recovered', first.operation_id, first.check_id, CHECK.action]);
+    assert.ok(recovered.save);
+    const committed = await commit(env, recovered.operation_id, {}, recovery);
+    assert.deepEqual(await commit(env, recovered.operation_id, {}, recovery), committed);
+    if (recovery) assert.deepEqual(await tool(env, 'roll_check', later, recovery), recovered);
+    assert.equal((await state(env)).save!.turn_log.length, 2);
+  }
+});
+
+test('a later Shell run finishes a pending fight only under its original operation, and only with a battle', async () => {
+  const env = createEnv();
+  await openAdventure(env);
+  const check = await tool(env, 'roll_check', { ...CHECK, action: 'The corrupted forest wolf rushes through the outer door' }, 'original');
+  assert.equal(check.actionKind, 'combat', 'a forest is no rest');
+  const battle = { choices: [], battle: { enemyId: WOLF } };
+  const before = await state(env);
+  const { code, pending_kind, next_step } = await refuseCommit(env, 'recovery', battle, 'recovery');
+  assert.deepEqual([code, pending_kind, next_step.tool, next_step.arguments], ['GM_OPERATION_MISMATCH', 'resolution', 'anify_pending_turn_get', {}]);
+  assert.equal((await tool(env, next_step.tool, next_step.arguments)).turn.operation_id, 'original');
+  for (const run of ['recovery', 'recovery', 'finalizer']) assert.equal((await tool(env, 'anify_begin_operation', {}, run)).operation_id, 'original');
+  assert.match((await refuseCommit(env, 'unrelated-old-run', {}, 'recovery')).message, /does not match the trusted Shell operation/);
+  assert.match((await refuseCommit(env, 'original', {}, 'finalizer')).message, /Combat resolutions must start an Engine battle/);
+  const now = await state(env);
+  assert.deepEqual([now.save, now.pending], [before.save, before.pending]);
+
+  const committed = await commit(env, 'original', battle, 'finalizer');
+  const { game, turn_log } = committed.save;
+  assert.deepEqual([game.resumeCheckpoint.stateNode, game.battleState.enemies[0].id], ['battle.await_action', WOLF]);
+  assert.deepEqual([turn_log.at(-1).options, turn_log.at(-1)._validation.valid], [[], true]);
+  assert.equal((await tool(env, 'anify_begin_operation', {}, 'finalizer')).operation_id, 'original');
+  assert.deepEqual(await commit(env, 'original', battle, 'finalizer'), committed);
+});
+
+test('a commit without its check is refused with the arguments of the missing check and plays on after it', async () => {
+  for (const [operation_id, run, code] of [['native-turn', undefined, 'GM_CHECK_REQUIRED'], ['previous-turn', 'shell-turn', 'GM_OPERATION_MISMATCH']] as const) {
+    const env = createEnv();
+    const { game } = await openAdventure(env);
+    const before = await state(env);
+    const offer = { questOffers: [{ id: 'inspect-tools', name: 'Inspect tools', description: 'Inspect them.', completionConditions: [{ type: 'flag_set', target: 'tools-inspected' }] }] };
+    const error = await refuseCommit(env, operation_id, offer, run);
+    assert.equal(error.code, code);
+    assert.equal(error.next_step.tool, 'roll_check');
+    assert.deepEqual(error.next_step.arguments, { operation_id: run ?? operation_id, adventure_session_id: game.adventure!.sessionId, revision: game.resumeCheckpoint.revision });
+    assert.deepEqual(await refuseCommit(env, operation_id, offer, run), error);
+    assert.deepEqual(await state(env), before);
+    const check = await tool(env, 'roll_check', { ...CHECK, ...error.next_step.arguments }, run);
+    assert.equal((await commit(env, check.operation_id, offer, run)).save.game.pendingQuestOffers.length, 1);
+  }
+});
