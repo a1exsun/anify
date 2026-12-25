@@ -59,15 +59,22 @@ Raw Codex SDK events stay inside the Shell. Reasoning, tool calls, MCP arguments
 
 ## Local development
 
+Local startup needs a running Docker engine, because `wrangler dev` builds the container image from
+`Dockerfile`. The checks and tests do not need Docker.
+
+Set `OIY_PREVIEW_API_KEY`, `ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL` and `ANIFY_CODEX_SHELL_MODEL` in the
+gitignored `.env`, and never commit that file. Then:
+
 ```bash
-corepack pnpm install --ignore-scripts
-pnpm test
-pnpm run dev
+corepack pnpm install --frozen-lockfile --ignore-scripts
+node --run test
+node --run dev
 ```
 
+Once it is ready, `http://127.0.0.1:28787/health` returns `{"ok":true}`.
+
 `wrangler dev` remains available locally even though deployed Workers do not have public routes.
-It uses the preview settings in `wrangler.jsonc`. Set `OIY_PREVIEW_API_KEY` in the gitignored `.env`
-and never commit that file. Local Codex OAuth state is intentionally unavailable inside the isolated
+It uses the preview settings in `wrangler.jsonc`. Local Codex OAuth state is intentionally unavailable inside the isolated
 container.
 
 Local development and Preview both use the configured model with high reasoning and a 270-second turn limit. Overrides
@@ -83,10 +90,10 @@ The Engine URL is fixed in `wrangler.jsonc`. To use a local Engine, set `ANIFY_E
 Useful verification commands:
 
 ```bash
-pnpm run check
-pnpm test
-pnpm run build
-pnpm exec wrangler deploy --env preview --dry-run
+node --run check
+node --run test
+node --run build
+node_modules/.bin/wrangler deploy --env preview --dry-run    # needs Docker
 ```
 
 Pushing changes of the Shell or its image to the `preview` branch runs the full check and test suites,
@@ -97,9 +104,9 @@ then deploys only `anify-codex-shell-preview`.
 Create these once before the first deployment. The names must match `wrangler.jsonc`:
 
 ```bash
-pnpm exec wrangler queues create anify-codex-shell-preview-runs
-pnpm exec wrangler queues create anify-codex-shell-preview-runs-dlq
-pnpm exec wrangler r2 bucket create anify-codex-shell-preview-session-snapshots
+node_modules/.bin/wrangler queues create anify-codex-shell-preview-runs
+node_modules/.bin/wrangler queues create anify-codex-shell-preview-runs-dlq
+node_modules/.bin/wrangler r2 bucket create anify-codex-shell-preview-session-snapshots
 ```
 
 ### Preview Oiy gateway
@@ -118,7 +125,7 @@ derived from the origin. A missing or malformed value stops the Worker and the C
 The Oiy key is a separate Worker secret:
 
 ```bash
-pnpm exec wrangler secret put OIY_PREVIEW_API_KEY --env preview
+node_modules/.bin/wrangler secret put OIY_PREVIEW_API_KEY --env preview
 ```
 
 Only the Preview Worker holds the Oiy key. The Container can reach the Engine and the configured Oiy
@@ -433,7 +440,7 @@ conversation history.
 Because Shell is private, cloud smoke tests must target the Web gateway:
 
 ```bash
-E2E_BASE_URL=https://anify-web-preview.xsun.workers.dev/api/codex pnpm run e2e:cloud
+E2E_BASE_URL=https://anify-web-preview.xsun.workers.dev/api/codex node --run e2e:cloud
 ```
 
 The cloud E2E owns the authenticated user's Preview save: it clears that save before running the
