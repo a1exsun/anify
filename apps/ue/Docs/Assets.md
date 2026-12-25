@@ -18,7 +18,7 @@
 | 挂画、木皮、石英、地毯 | `prints.py`、`finishes.py` |
 | 受光、遮蔽、反射贴图 | `daylight.py`、`occlusion.py`、`reflections.py`，由公寓几何烘焙 |
 | 钟声和琴声 `SC_Lantern`、`SC_Harp` | `harbour/chord.py` 合成波形 |
-| 钢琴上的曲谱 Under the Jetty | 由 `studio/nocturne/ferry.py` 写出，`Jetty.mei` 和 `Jetty.mid` 是同一首 |
+| 钢琴上的曲谱 Under the Jetty | 由 `studio/nocturne/ferry.py` 写在脚本旁边，定稿 `Jetty.mei` 和 `Jetty.mid` 在 `Tools/Solace/Models/Nocturne/`，是同一首 |
 
 家具贴图、人字木地板、40 张港城贴图和公寓的白底、大理石、墙砖贴图可以由脚本重新画出，与仓库里的文件逐像素相同或只有细微差别（每通道最多 14/255）。其中三张家具贴图要先用 `flute.py`、`drum.py`、`ferry.py` 渲染出中间图，这三个中间图没有重新渲染比对过。占位角色可以从脚本完整重建。其余各项的来源依据是脚本内容，没有重新生成比对。
 

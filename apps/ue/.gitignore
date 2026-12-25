@@ -23,6 +23,7 @@ Thumbs.db
 # Python bytecode from the tool scripts
 __pycache__/
 
-# Furniture painters write their atlases next to the scripts
+# Furniture scripts write next to themselves, and Tools/Solace/Models keeps the final files
 Tools/Solace/studio/**/*.png
 Tools/Solace/studio/**/*.blend
+Tools/Solace/studio/nocturne/Jetty.*
