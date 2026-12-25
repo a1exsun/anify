@@ -289,6 +289,20 @@ export const en = {
       openSourceLicenses: 'Open Source Licenses',
     },
   },
+  authorize: {
+    title: 'Authorize Codex',
+    checking: 'Checking Anify login...',
+    invalid: 'This Anify authorization request is invalid.',
+    loginRequired: 'Sign in to Anify to continue.',
+    authorizing: 'Authorizing Codex with Anify...',
+    signIn: 'Sign in to continue',
+    restart: 'Return to Codex and start a fresh Anify authorization request.',
+    error: {
+      emailUnverified: 'Email verification is required before authorizing Codex.',
+      unavailable: 'The sign-in service is busy. Try again later.',
+      failed: 'Failed to authorize Codex with Anify.',
+    },
+  },
   gallery: {
     video: 'Video',
     alt: {

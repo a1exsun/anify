@@ -3,10 +3,25 @@ import { onAuthStateChanged, type User as FirebaseUser } from "firebase/auth";
 import * as React from "react";
 
 import { auth } from "@/firebase";
+import { useAppI18n } from "@/i18n/useAppI18n";
 import {
   buildOAuthReturnPath,
   isAllowedOAuthRedirectUri,
 } from "../../server/anify-oauth";
+
+type AuthorizeFailure = "emailUnverified" | "unavailable" | "failed";
+
+/** What to tell the player for the error codes of the authorization endpoint. */
+const FAILURES: Record<string, AuthorizeFailure> = { access_denied: "emailUnverified", temporarily_unavailable: "unavailable" };
+
+class AuthorizeError extends Error {
+  readonly failure: AuthorizeFailure;
+
+  constructor(failure: AuthorizeFailure, message: string) {
+    super(message);
+    this.failure = failure;
+  }
+}
 
 type AuthorizeStatus = "checking" | "login-required" | "authorizing" | "failed";
 
@@ -36,9 +51,10 @@ export const Route = createFileRoute("/authorize")({
 });
 
 function AuthorizePage() {
+  const { t, language } = useAppI18n();
   const search = Route.useSearch();
   const [status, setStatus] = React.useState<AuthorizeStatus>("checking");
-  const [message, setMessage] = React.useState("Checking Anify login...");
+  const [message, setMessage] = React.useState(() => t("authorize.checking"));
   const didAuthorizeRef = React.useRef(false);
   const returnPath = buildOAuthReturnPath({
     client_id: search.clientId,
@@ -63,14 +79,14 @@ function AuthorizePage() {
 
     if (!canAuthorize) {
       setStatus("failed");
-      setMessage("This Anify authorization request is invalid.");
+      setMessage(t("authorize.invalid"));
       return;
     }
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (!user) {
         setStatus("login-required");
-        setMessage("Sign in to Anify to continue.");
+        setMessage(t("authorize.loginRequired"));
         return;
       }
 
@@ -79,30 +95,31 @@ function AuthorizePage() {
       }
       didAuthorizeRef.current = true;
       setStatus("authorizing");
-      setMessage("Authorizing Codex with Anify...");
+      setMessage(t("authorize.authorizing"));
       void completeAuthorization(user).catch((error: unknown) => {
         didAuthorizeRef.current = false;
         setStatus("failed");
-        setMessage(error instanceof Error ? error.message : "Failed to authorize Codex with Anify.");
+        console.error("[authorize]", error);
+        setMessage(t(`authorize.error.${error instanceof AuthorizeError ? error.failure : "failed"}`));
       });
     });
 
     return () => unsubscribe();
-  }, [canAuthorize]);
+  }, [canAuthorize, t]);
 
   return (
-    <main style={pageStyle}>
+    <main lang={language} style={pageStyle}>
       <section style={panelStyle}>
         <p style={eyebrowStyle}>Anify OAuth</p>
-        <h1 style={titleStyle}>Authorize Codex</h1>
+        <h1 style={titleStyle}>{t("authorize.title")}</h1>
         <p aria-live="polite" style={messageStyle}>{message}</p>
         {status === "login-required" ? (
           <Link search={{ oauthCallback: returnPath }} style={buttonStyle} to="/login">
-            Sign in to continue
+            {t("authorize.signIn")}
           </Link>
         ) : null}
         {status === "failed" ? (
-          <p style={hintStyle}>Return to Codex and start a fresh Anify authorization request.</p>
+          <p style={hintStyle}>{t("authorize.restart")}</p>
         ) : null}
       </section>
     </main>
@@ -111,7 +128,7 @@ function AuthorizePage() {
 
 async function completeAuthorization(user: FirebaseUser): Promise<void> {
   if (!user.emailVerified) {
-    throw new Error("Email verification is required before authorizing Codex.");
+    throw new AuthorizeError("emailUnverified", "Email verification is required before authorizing Codex.");
   }
   const idToken = await user.getIdToken(true);
   const endpoint = new URL("/oauth/authorize/complete", window.location.origin);
@@ -125,11 +142,13 @@ async function completeAuthorization(user: FirebaseUser): Promise<void> {
     body: JSON.stringify({ refreshToken: user.refreshToken }),
   });
   const payload = await response.json().catch(() => null) as {
+    error?: unknown;
     error_description?: unknown;
     redirectTo?: unknown;
   } | null;
   if (!response.ok || typeof payload?.redirectTo !== "string") {
-    throw new Error(
+    throw new AuthorizeError(
+      FAILURES[String(payload?.error)] ?? "failed",
       typeof payload?.error_description === "string"
         ? payload.error_description
         : "Failed to authorize Codex with Anify.",

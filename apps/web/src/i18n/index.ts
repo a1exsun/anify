@@ -2,6 +2,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 import { defaultLanguage, resources } from './resources/index.ts';
+import { normalizeAppLanguage } from './types.ts';
 
 function getPersistedLanguage(): string {
   try {
@@ -15,6 +16,8 @@ function getPersistedLanguage(): string {
   } catch {
     // ignore parse errors
   }
+  // The login of the Codex plugin opens this page in browsers that may never have seen Anify.
+  if (window.location.pathname === '/authorize') return normalizeAppLanguage(navigator.language);
   return defaultLanguage;
 }
 

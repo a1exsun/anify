@@ -58,3 +58,48 @@ test('a card of the contacts shows the whole name of a character on a screen 320
   await expect(name).toBeVisible();
   expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+const AUTHORIZE = `/authorize?${new URLSearchParams({ response_type: 'code', client_id: 'client', redirect_uri: 'http://127.0.0.1:1/callback' })}`;
+
+for (const [locale, stored, title, message, action] of [
+  ['zh-CN', null, '授权 Codex', '请先登录 Anify。', '去登录'],
+  ['zh-CN', 'en', 'Authorize Codex', 'Sign in to Anify to continue.', 'Sign in to continue'],
+  ['en-US', 'zh', '授权 Codex', '请先登录 Anify。', '去登录'],
+  ['fr-FR', null, 'Authorize Codex', 'Sign in to Anify to continue.', 'Sign in to continue'],
+] as const) {
+  test.describe(`a ${locale} browser with ${stored ?? 'no'} stored language`, () => {
+    test.use({ locale });
+
+    test('reads the authorization of the Codex plugin in its language', async ({ page }) => {
+      if (stored) await page.addInitScript((language) => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language } }, version: 0 })), stored);
+      await page.goto(AUTHORIZE);
+      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await expect(page.getByText(message, { exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: action, exact: true })).toBeVisible();
+      await page.goto('/authorize');
+      await expect(page.getByText(title === '授权 Codex' ? '请回到 Codex，重新发起 Anify 授权。' : 'Return to Codex and start a fresh Anify authorization request.', { exact: true })).toBeVisible();
+    });
+  });
+}
+
+for (const [name, emailVerified, status, answer, message] of [
+  ['an unverified email', false, 0, {}, '请先验证邮箱，再授权 Codex。'],
+  ['an email the server finds unverified', true, 403, { error: 'access_denied', error_description: 'Email verification is required.' }, '请先验证邮箱，再授权 Codex。'],
+  ['a busy sign-in service', true, 503, { error: 'temporarily_unavailable', error_description: 'Firebase token refresh is temporarily unavailable.' }, '登录服务繁忙，请稍后再试。'],
+  ['any other refusal', true, 400, { error: 'invalid_grant', error_description: 'Firebase refresh token is invalid.' }, '授权 Codex 使用 Anify 失败。'],
+] as const) {
+  test(`the authorization of the Codex plugin explains ${name} in Chinese`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: 'zh' } }, version: 0 })));
+    await page.route((url) => url.pathname === '/src/firebase.ts', (route) => route.fulfill({ contentType: 'text/javascript', body: `
+      const user = { uid: 'synthetic', emailVerified: ${emailVerified}, refreshToken: 'synthetic', getIdToken: async () => 'synthetic' };
+      export const auth = { currentUser: user, authStateReady: async () => {}, onAuthStateChanged: (next) => { queueMicrotask(() => next(user)); return () => {}; }, onIdTokenChanged: () => () => {} };
+      export const appleProvider = {}, firestore = {}, googleProvider = {}, storage = {};
+    ` }));
+    const sent: string[] = [];
+    await page.route('**/oauth/authorize/complete*', (route) => { sent.push(route.request().method()); return route.fulfill({ status, json: answer }); });
+    await page.goto(AUTHORIZE);
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(page.getByText('请回到 Codex，重新发起 Anify 授权。', { exact: true })).toBeVisible();
+    expect(sent).toEqual(emailVerified ? ['POST'] : []);
+  });
+}

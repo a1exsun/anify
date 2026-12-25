@@ -289,6 +289,20 @@ export const zh = {
       openSourceLicenses: '开源许可证',
     },
   },
+  authorize: {
+    title: '授权 Codex',
+    checking: '正在检查 Anify 登录状态...',
+    invalid: '这个 Anify 授权请求无效。',
+    loginRequired: '请先登录 Anify。',
+    authorizing: '正在授权 Codex 使用 Anify...',
+    signIn: '去登录',
+    restart: '请回到 Codex，重新发起 Anify 授权。',
+    error: {
+      emailUnverified: '请先验证邮箱，再授权 Codex。',
+      unavailable: '登录服务繁忙，请稍后再试。',
+      failed: '授权 Codex 使用 Anify 失败。',
+    },
+  },
   gallery: {
     video: '视频',
     alt: {
