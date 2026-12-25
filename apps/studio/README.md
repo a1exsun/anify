@@ -33,26 +33,27 @@ Local development intentionally uses the remote Preview D1 and KV bindings.
 
 ## Local development
 
-```bash
-pnpm install
-pnpm dev
-```
-
-Studio runs at `http://localhost:5174` in the current workspace setup.
-
-Client configuration, in an untracked `.env.local`. A build stops when a Firebase value is missing:
+Create `apps/studio/.env.local`, which Git ignores, with the configuration of your own Firebase web app. Without the six Firebase values the development page stays blank and a build stops. Any value will do to see only the sign-in page:
 
 ```dotenv
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_APP_ID=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_API_KEY=demo
+VITE_FIREBASE_APP_ID=demo
+VITE_FIREBASE_AUTH_DOMAIN=demo.firebaseapp.com
+VITE_FIREBASE_MESSAGING_SENDER_ID=demo
+VITE_FIREBASE_PROJECT_ID=demo
+VITE_FIREBASE_STORAGE_BUCKET=demo
 VITE_STUDIO_API_URL=https://studio.preview.anify.ai
 # Exact origin of the isolated game site. Private play stays off while it is empty.
 # Locally, with scripts/isolated-games.ts: http://127.0.0.1:8790
 VITE_GAME_ORIGIN=
+```
+
+Install once in the repository root, then start Studio. Every other command in this file also runs in `apps/studio`:
+
+```bash
+corepack pnpm install --frozen-lockfile --ignore-scripts
+cd apps/studio
+node --run dev    # http://localhost:5174
 ```
 
 Local Studio frontend development uses the deployed Preview API. Do not run a local Worker against the shared Preview D1/KV bindings: a locally simulated Durable Object would be a second publication coordinator. Worker fault tests use isolated fakes; live publication checks use the deployed Preview coordinator.
@@ -66,9 +67,9 @@ Creators can upload small static games as ZIP files. They run on an isolated ori
 ## Database and deployment
 
 ```bash
-pnpm db:migrate:preview
-pnpm build
-pnpm worker:deploy:preview
+node --run db:migrate:preview
+node --run build
+node --run worker:deploy:preview
 ```
 
 The `${…}` values in `wrangler.jsonc` and `wrangler.games.preview.jsonc` are filled in by `.github/workflows/deploy-studio.yml` at the repository root. Fill them in the same way before running a Wrangler command by hand, and do not commit the result.
@@ -83,11 +84,11 @@ Publication uses one `WorldPublisher` Durable Object per world. It serializes re
 ## Verification
 
 ```bash
-pnpm test
-pnpm lint
-pnpm build
+node --run test
+node --run lint
+node --run build
 node scripts/isolated-games-smoke.ts http
-E2E_BASE_URL=https://studio.preview.anify.ai pnpm e2e:cloud
+E2E_BASE_URL=https://studio.preview.anify.ai node --run e2e:cloud
 ```
 
 `content:verify-publication:preview` is a controlled live verification command. It requires the temporary `STUDIO_E2E_AUTH_TOKEN` Preview Worker secret and matching local environment value. The script:
@@ -105,16 +106,16 @@ Delete the temporary Worker secret immediately after the verification run.
 temporary local D1 and KV, with synthetic users and no remote bindings.
 
 `tests/fixtures/published-worlds.kv.json` holds two minimal playable bilingual worlds,
-exactly as publication writes them. From an Engine checkout, load them into a throwaway
-local namespace (`<engine-config>` must bind `WORLD_DATA` without `remote: true`):
+exactly as publication writes them. Load them into a throwaway local namespace
+(`<engine-config>`, a copy of `apps/engine/wrangler.jsonc`, must bind `WORLD_DATA` without `remote: true`):
 
 ```bash
-wrangler kv bulk put <studio>/tests/fixtures/published-worlds.kv.json --local \
+node_modules/.bin/wrangler kv bulk put tests/fixtures/published-worlds.kv.json --local \
   --persist-to <temp-dir> --binding WORLD_DATA --config <engine-config>
 ```
 
 After changing the publication format, regenerate it with
-`pnpm vitest run worker/multi-world.integration.test.ts -u`.
+`node_modules/.bin/vitest run worker/multi-world.integration.test.ts -u`.
 
 ## Admin test-save editing
 

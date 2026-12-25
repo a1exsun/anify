@@ -16,7 +16,7 @@ Use only explicitly authorized Preview administrators and test data. The standar
 Preview deployment uses the existing Engine service binding.
 
 Deployment credentials are scoped to Worker deployment. Apply pending schema
-migrations with `pnpm db:migrate:preview` using an operator credential before
+migrations with `node --run db:migrate:preview` using an operator credential before
 rollout; Engine prompt initialization is documented in
 [prompt-registry.md](../../engine/docs/prompt-registry.md). Studio's
 health endpoint checks the required authorization schema, and deployment smoke
