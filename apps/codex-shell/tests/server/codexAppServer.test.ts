@@ -108,7 +108,7 @@ it("streams native Codex text before completion, resumes the thread, and cancels
     release?.();
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    await rm(home, { recursive: true, force: true });
+    await rm(home, { recursive: true, force: true, maxRetries: 5 });
   }
 }, 50_000);
 
