@@ -23,6 +23,8 @@ for (const control of ['inventory', 'return'] as const) {
       await page.getByTestId('inventory-use-return-scroll').click();
     } else {
       await page.getByTestId('adventure-quick-actions-toggle').click();
+      // A click made by a script does not wait for the button by itself.
+      await expect(page.getByTestId('adventure-return')).toBeEnabled();
       // Two synchronous clicks exercise the shared run lock before React rerenders.
       await page.getByTestId('adventure-return').evaluate(button => {
         (button as HTMLButtonElement).click();
