@@ -275,6 +275,7 @@ test('a bookmark follows only the list Engine returns, and an unknown outcome is
 });
 
 test('only a list read after a lost save, for the same save, turns the next click into a new request', async ({ page }) => {
+  await page.clock.install();
   await page.goto('/explore');
   await openEntry(page);
   await createCompanion(page, 'Mira');
@@ -297,7 +298,8 @@ test('only a list read after a lost save, for the same save, turns the next clic
     await held;
     answered();
   });
-  await page.waitForTimeout(5100);
+  // The page reads again on focus only five seconds after the last time, and on a new visit after two.
+  await page.clock.fastForward(5100);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect.poll(reads).toBe(before + 1);
   loseRequest();
@@ -321,7 +323,7 @@ test('only a list read after a lost save, for the same save, turns the next clic
   // Nothing was committed. Reading the list says so, and the next click is the player's new decision.
   await page.evaluate(() => window.history.pushState({}, '', '/memories'));
   await expect(page.getByTestId('memory-count')).toHaveText('Saved: 0');
-  await page.waitForTimeout(2100);
+  await page.clock.fastForward(2100);
   const settled = reads();
   await page.evaluate(() => window.history.pushState({}, '', '/adventure'));
   await expect.poll(reads).toBe(settled + 1);

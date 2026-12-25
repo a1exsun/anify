@@ -175,6 +175,7 @@ test('a GM choice stays closed from the first paint while a running video submis
 });
 
 test('an unexpected 429 explains itself and keeps the choice and typed text without a reload or a resend', async ({ page }) => {
+  await page.clock.install();
   await page.goto('/adventure');
   // Another device holds the only slot, which this page cannot know.
   const elsewhere = shell.start('character:anify-lynn', 'Hello');
@@ -192,7 +193,7 @@ test('an unexpected 429 explains itself and keeps the choice and typed text with
   await expect(page.getByText('concurrency capacity')).toHaveCount(0);
 
   elsewhere.finish();
-  await page.waitForTimeout(3000);
+  await page.clock.runFor(3000);
   expect(shell.posts.map(({ status }) => status)).toEqual([429, 429]);
   await choices(page).nth(1).click();
   await expect(notice(page)).toHaveCount(0);

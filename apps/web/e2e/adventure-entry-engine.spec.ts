@@ -297,6 +297,7 @@ test('keeps real finished media per save and account through reloads, sessions a
 });
 
 test('a save whose answer was lost is retried with its key, but saving again after reading the list is a new request', async ({ page }) => {
+  await page.clock.install();
   const media = await engine.completeMedia(A, 'image');
   const toggle = page.getByTestId('adventure-media-bookmark');
   const notice = page.getByTestId('adventure-refusal-notice');
@@ -322,8 +323,8 @@ test('a save whose answer was lost is retried with its key, but saving again aft
   await expect(page.getByText('Request failed')).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   expect((await bookmark(false, 'other-device-remove')).status).toBe(200);
-  // The page repeats no read within two seconds. A timer of its own ends after the one that counts them, however slow it is.
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 2000)));
+  // The page repeats no read within two seconds.
+  await page.clock.fastForward(2100);
   await readAgain();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();

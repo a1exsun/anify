@@ -81,6 +81,7 @@ for (const { name, command, settled } of [
   { name: 'a defeat', command: 'battle.attack', settled: createBaseSave({ adventure: null }) },
 ]) {
   test(`${name} leaves the battle even when the save changes before the page does`, async ({ page }) => {
+    await page.clock.install();
     await installGameApiMock(page, { initialSave: createBattleSave() });
     const later = createBaseSave({ adventure: createAdventureSession({ areaId: 'town' }) });
     await settleBattle(page, command, 'The battle is over.', settled, later);
@@ -88,7 +89,7 @@ for (const { name, command, settled } of [
     const action = page.getByTestId(`battle-action-${command.slice('battle.'.length)}`);
     await expect(action).toBeVisible({ timeout: 30_000 });
     // The save is read again on a reconnection only when the last read is more than two seconds old.
-    await page.waitForTimeout(2_100);
+    await page.clock.fastForward(2_100);
     // Reconnect from within the page, as it leaves 700 ms after the message.
     await page.evaluate(() => {
       const observer = new MutationObserver(() => {
