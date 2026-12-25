@@ -175,6 +175,8 @@ import type { BattlePortrait } from "./types";
 
 /** 立绘偏离视线超过该角度（度）时变暗 */
 const MAX_FACING_ANGLE = 45;
+/** 敌人可点范围在屏幕上的最小边长（像素） */
+const MIN_HIT_AREA_PX = 44;
 /** 代替立绘的荧光光点的边长 */
 const GLOW_SIZE = 0.6;
 
@@ -202,7 +204,7 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
   const { t } = useAppI18n();
   const groupRef = useRef<THREE.Group>(null);
   const ringMaterialRef = useRef<THREE.ShaderMaterial>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const [isFacing, setIsFacing] = useState(false);
   const wasFacingRef = useRef(false);
 
@@ -230,6 +232,7 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
   const baseStatusPanelYOffset = 0.8;
   const statusDistanceCompensation = 0.04;
   const statusHtmlRef = useRef<THREE.Group>(null);
+  const hitAreaRef = useRef<THREE.Mesh>(null);
   const glowMaterialRef = useRef<THREE.ShaderMaterial>(null);
   const isAllyPortrait = portrait.side === "ally";
   const avatarAccentColor = isAllyPortrait ? "rgba(110, 231, 183, 0.56)" : "rgba(252, 165, 165, 0.56)";
@@ -318,7 +321,18 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
         extraOffset = Math.max(0, dist - nearestAllyDistance) * statusDistanceCompensation;
       }
 
-      statusHtmlRef.current.position.y = baseStatusPanelYOffset + extraOffset;
+      const statusY = baseStatusPanelYOffset + extraOffset;
+      statusHtmlRef.current.position.y = statusY;
+
+      if (hitAreaRef.current) {
+        // 向上延伸到名字处，因为正前方的盟友会挡住敌人的下半身。
+        const fov = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov);
+        const minSize = MIN_HIT_AREA_PX * 2 * dist * Math.tan(fov / 2) / size.height;
+        const bottom = portraitHitArea.yOffset - portraitHitArea.height / 2;
+        const height = Math.max(statusY - bottom, minSize);
+        hitAreaRef.current.position.y = bottom + height / 2;
+        hitAreaRef.current.scale.set(Math.max(1, minSize / portraitHitArea.width), height / portraitHitArea.height, 1);
+      }
     }
   });
 
@@ -525,6 +539,7 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
         ))}
       </mesh>
       <mesh
+        ref={hitAreaRef}
         position={[0, portraitHitArea.yOffset, 0.002]}
         renderOrder={1000}
         onClick={handlePortraitClick}
