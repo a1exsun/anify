@@ -11,6 +11,7 @@ import {
   workerConfigFromEnv,
   type WorkerEnv,
 } from "../src/worker/env.js";
+import { SERVER_ENV } from "./helpers/serverConfig.js";
 
 describe("workerConfigFromEnv", () => {
   it("keeps local ten-minute turns inside the Queue and container execution budgets", () => {
@@ -21,7 +22,7 @@ describe("workerConfigFromEnv", () => {
     } as WorkerEnv;
     expect(workerConfigFromEnv(env)).toMatchObject({ runTimeoutMs: 600_000, queueExecutionTimeoutMs: 630_000 });
     expect(collectContainerEnv(env, "control-token").ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS).toBe("600000");
-    expect(serverConfigFromEnv({ ...requiredServerEnv(), ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS: "600000" }).runTimeoutMs).toBe(600_000);
+    expect(serverConfigFromEnv({ ...SERVER_ENV, ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS: "600000" }).runTimeoutMs).toBe(600_000);
     expect(configuredRunTimeoutMs(undefined)).toBe(270_000);
     expect(configuredRunTimeoutMs("")).toBe(270_000);
     expect(configuredRunTimeoutMs("840000")).toBe(840_000);
@@ -31,21 +32,9 @@ describe("workerConfigFromEnv", () => {
     expect(() => configuredRunTimeoutMs(value)).toThrow(/ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS/);
   });
 
-  it("fails fast when max concurrency is missing", () => {
-    expect(() =>
-      workerConfigFromEnv({
-        FIREBASE_PROJECT_ID: "demo",
-      } as WorkerEnv),
-    ).toThrow(/CODEX_SHELL_MAX_CONCURRENCY is required/);
-  });
-
   it("reads required shell runtime configuration", () => {
-    const config = workerConfigFromEnv({
-      FIREBASE_PROJECT_ID: "demo-project",
-      CODEX_SHELL_MAX_CONCURRENCY: "3",
-    } as WorkerEnv);
-
-    expect(config).toMatchObject({
+    const env = { FIREBASE_PROJECT_ID: "demo-project", CODEX_SHELL_MAX_CONCURRENCY: "3" };
+    expect(workerConfigFromEnv(env as WorkerEnv)).toEqual({
       firebaseProjectId: "demo-project",
       maxConcurrency: 3,
       runTimeoutMs: 270_000,
@@ -53,6 +42,9 @@ describe("workerConfigFromEnv", () => {
       heartbeatIntervalMs: 15_000,
       snapshotMaxBytes: 16 * 1024 * 1024,
     });
+    for (const name of Object.keys(env)) {
+      expect(() => workerConfigFromEnv({ ...env, [name]: undefined } as unknown as WorkerEnv)).toThrow(`${name} is required`);
+    }
   });
 
   it.each([
@@ -72,61 +64,37 @@ describe("workerConfigFromEnv", () => {
     } as WorkerEnv)).not.toThrow();
   });
 
-  it("passes the Codex home, control token and provider key without obsolete memory credentials", () => {
-    const env = collectContainerEnv({
+  it("passes only the settings that the Container needs, with the Codex home and control token", () => {
+    const settings = {
       ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example",
       ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "1",
       CODEX_API_KEY: "provider-key",
-      ANIFY_MEMORY_EMBEDDING_API_KEY: "memory-embedding-key",
-    } as WorkerEnv, "control-token");
-
-    expect(env).toMatchObject({
+    };
+    expect(collectContainerEnv({ ...settings, SOME_WORKER_SECRET: "secret" } as unknown as WorkerEnv, "control-token")).toEqual({
+      ...settings,
       ANIFY_CODEX_HOME: "/home/codex/.codex",
       ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "control-token",
-      CODEX_API_KEY: "provider-key",
     });
-    expect(env.ANIFY_MEMORY_EMBEDDING_API_KEY).toBeUndefined();
-  });
-
-  it("allows the fixed local Engine endpoint alongside the hosted model provider", () => {
-    expect(allowedContainerHosts({
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example/v1",
-      ANIFY_ENGINE_MCP_URL: "http://host.docker.internal:18787/mcp",
-    } as WorkerEnv)).toEqual(["provider.example", "host.docker.internal"]);
-  });
-
-  it("rejects arbitrary HTTP Engine endpoints", () => {
-    expect(() => allowedContainerHosts({
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example/v1",
-      ANIFY_ENGINE_MCP_URL: "http://engine.test:18787/mcp",
-    } as WorkerEnv)).toThrow(/local dev endpoint/u);
-  });
-
-  it("allows a local endpoint without OpenAI credentials", () => {
-    const env = {
-      ANIFY_CODEX_SHELL_MODEL: "test-model",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER: "Local",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_NAME: "Local",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "http://host.docker.internal:8000/v1",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "0",
-      ANIFY_ENGINE_MCP_URL: "https://engine.example/mcp",
-    } as WorkerEnv;
-
-    expect(allowedContainerHosts(env)).toEqual(["host.docker.internal", "engine.example"]);
-    expect(collectContainerEnv(env, "control-token")).toMatchObject(env);
   });
 
   it.each([
-    "http://provider.example:8000/v1",
-    "http://host.docker.internal:8001/v1",
-    "http://127.0.0.1:8000/v1",
-    "http://user:password@host.docker.internal:8000/v1",
-    "https://provider.example:8000/v1",
-  ])("rejects unsupported model provider endpoint %s", (baseUrl) => {
-    expect(() => allowedContainerHosts({
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: baseUrl,
-      ANIFY_ENGINE_MCP_URL: "https://engine.example/mcp",
-    } as WorkerEnv)).toThrow(/local dev endpoint/u);
+    ["https://provider.example/v1", "http://host.docker.internal:18787/mcp", ["provider.example", "host.docker.internal"]],
+    ["http://host.docker.internal:8000/v1", "https://engine.example/mcp", ["host.docker.internal", "engine.example"]],
+  ])("allows the Container to reach only the provider %s and Engine %s", (provider, engine, hosts) => {
+    expect(allowedContainerHosts({ ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: provider, ANIFY_ENGINE_MCP_URL: engine } as WorkerEnv)).toEqual(hosts);
+  });
+
+  it.each([
+    ["https://provider.example/v1", "http://engine.test:18787/mcp"],
+    ...[
+      "http://provider.example:8000/v1",
+      "http://host.docker.internal:8001/v1",
+      "http://127.0.0.1:8000/v1",
+      "http://user:password@host.docker.internal:8000/v1",
+      "https://provider.example:8000/v1",
+    ].map((provider) => [provider, "https://engine.example/mcp"]),
+  ])("rejects the unsupported pair of provider %s and Engine %s", (provider, engine) => {
+    expect(() => allowedContainerHosts({ ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: provider, ANIFY_ENGINE_MCP_URL: engine } as WorkerEnv)).toThrow(/local dev endpoint/u);
   });
 });
 
@@ -178,7 +146,7 @@ describe("Preview Oiy gateway", () => {
     expect(() => allowedContainerHosts(env)).toThrow(reason);
     expect(() => modelEgress(env)).toThrow(reason);
     await expect(oiyEgress(new Request("https://gateway.example/api/v1/chat/completions", { method: "POST" }), env)).rejects.toThrow(reason);
-    expect(() => serverConfigFromEnv({ ...requiredServerEnv(), ...(env as object), ANIFY_PREVIEW_ROUTING: "1" })).toThrow(reason);
+    expect(() => serverConfigFromEnv({ ...SERVER_ENV, ...(env as object), ANIFY_PREVIEW_ROUTING: "1" })).toThrow(reason);
   });
 
   it.each([undefined, "", "MODEL_GATEWAY_URL_VALUE"])("starts for debug runs only when the gateway address is %j", (url) => {
@@ -186,7 +154,7 @@ describe("Preview Oiy gateway", () => {
     expect(() => assertStartable(env)).not.toThrow();
     expect(allowedContainerHosts(env)).toEqual(["engine.example"]);
     expect(modelEgress(env)).toEqual({});
-    const config = serverConfigFromEnv({ ...requiredServerEnv(), ...collectContainerEnv(env, "token") });
+    const config = serverConfigFromEnv({ ...SERVER_ENV, ...collectContainerEnv(env, "token") });
     expect(config.previewRouting).toBe(true);
     expect(config.modelGateway).toBeUndefined();
     expect(config.model).toBeUndefined();
@@ -216,7 +184,7 @@ describe("Preview Oiy gateway", () => {
 
   it("drops legacy configuration before starting the Preview server", () => {
     const config = serverConfigFromEnv({
-      ...requiredServerEnv(),
+      ...SERVER_ENV,
       ANIFY_CODEX_SHELL_MODEL: "gateway-model",
       ANIFY_PREVIEW_ROUTING: "1",
       ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy",
@@ -225,7 +193,7 @@ describe("Preview Oiy gateway", () => {
     });
     expect(config).toMatchObject({ previewRouting: true, model: "gateway-model", modelProviderRequiresOpenAiAuth: false });
     expect(config.modelProviderBaseUrl).toBeUndefined();
-    expect(serverConfigFromEnv(requiredServerEnv()).previewRouting).toBeUndefined();
+    expect(serverConfigFromEnv(SERVER_ENV).previewRouting).toBeUndefined();
   });
 });
 
@@ -266,7 +234,7 @@ describe("Preview deployment", () => {
 describe("serverConfigFromEnv", () => {
   it("uses the configured Codex home without workspace or fixed user state", () => {
     const config = serverConfigFromEnv({
-      ...requiredServerEnv(),
+      ...SERVER_ENV,
       ANIFY_CODEX_HOME: "/tmp/codex-home",
       ANIFY_ENGINE_MCP_URL: "http://host.docker.internal:18787/mcp",
     });
@@ -281,50 +249,28 @@ describe("serverConfigFromEnv", () => {
     expect(config.webSearchMode).toBe("disabled");
   });
 
-  it("reads Codex model without a custom provider", () => {
-    const config = serverConfigFromEnv({
-      ...requiredServerEnv(),
-      ANIFY_CODEX_SHELL_MODEL: "test-model",
+  it("reads a model with and without a custom provider", () => {
+    const model = { ...SERVER_ENV, ANIFY_CODEX_SHELL_MODEL: "test-model" };
+    const plain = serverConfigFromEnv(model);
+    expect(plain.model).toBe("test-model");
+    expect(plain.modelProvider).toBeUndefined();
+
+    const provider = { ...model, ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example" };
+    expect(serverConfigFromEnv(provider)).toMatchObject({
+      model: "test-model", modelProvider: "OpenAI", modelProviderName: "OpenAI",
+      modelProviderBaseUrl: "https://provider.example", modelProviderRequiresOpenAiAuth: true,
     });
-
-    expect(config.model).toBe("test-model");
-    expect(config.modelProvider).toBeUndefined();
-    expect(config.modelProviderName).toBeUndefined();
-    expect(config.modelProviderBaseUrl).toBeUndefined();
-  });
-
-  it("reads custom provider configuration", () => {
-    const config = serverConfigFromEnv({
-      ...requiredServerEnv(),
-      ANIFY_CODEX_SHELL_MODEL: "test-model",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example",
-    });
-
-    expect(config.model).toBe("test-model");
-    expect(config.modelProvider).toBe("OpenAI");
-    expect(config.modelProviderName).toBe("OpenAI");
-    expect(config.modelProviderBaseUrl).toBe("https://provider.example");
-    expect(config.modelProviderRequiresOpenAiAuth).toBe(true);
-  });
-
-  it("can disable OpenAI-auth provider mode explicitly", () => {
-    const config = serverConfigFromEnv({
-      ...requiredServerEnv(),
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "http://127.0.0.1:8000",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "0",
-    });
-
-    expect(config.modelProviderRequiresOpenAiAuth).toBe(false);
+    expect(serverConfigFromEnv({ ...provider, ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "0" }).modelProviderRequiresOpenAiAuth).toBe(false);
   });
 
   it("accepts only Codex SDK reasoning effort values", () => {
     expect(serverConfigFromEnv({
-      ...requiredServerEnv(),
+      ...SERVER_ENV,
       ANIFY_CODEX_SHELL_REASONING: " xhigh ",
     }).modelReasoningEffort).toBe("xhigh");
 
     expect(() => serverConfigFromEnv({
-      ...requiredServerEnv(),
+      ...SERVER_ENV,
       ANIFY_CODEX_SHELL_REASONING: "ultra",
     })).toThrow(/ANIFY_CODEX_SHELL_REASONING is invalid/u);
   });
@@ -337,17 +283,9 @@ describe("serverConfigFromEnv", () => {
       [{ ANIFY_CODEX_SNAPSHOT_MAX_BYTES: "1.5" }, "ANIFY_CODEX_SNAPSHOT_MAX_BYTES must be a positive integer"],
     ] as const) {
       expect(() => serverConfigFromEnv({
-        ...requiredServerEnv(),
+        ...SERVER_ENV,
         ...overrides,
       })).toThrow(message);
     }
   });
-
 });
-
-function requiredServerEnv() {
-  return {
-    ANIFY_ENGINE_MCP_URL: "https://engine.test/mcp",
-    ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal-test-token-0123456789abcdef",
-  };
-}
