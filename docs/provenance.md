@@ -12,4 +12,8 @@
 | `apps/studio` 的模板代码，以及 `public/images/` 的图片 | [satnaing/shadcn-admin](https://github.com/satnaing/shadcn-admin) v2.2.1，团队在其上开发 | MIT，[声明](../apps/studio/LICENSE.shadcn-admin) |
 | `apps/studio/src/components/ui/`、`src/assets/logo.tsx` 的图标 | [shadcn/ui](https://github.com/shadcn-ui/ui)、[Lucide](https://github.com/lucide-icons/lucide) | MIT、ISC 与 MIT，[声明](../apps/studio/THIRD_PARTY_NOTICES.md) |
 
+编译后的 Unreal Engine 随场景网页包提供，受 [Epic 的许可协议](https://www.unrealengine.com/eula/unreal)约束，不在本仓许可范围内。仓库不含引擎代码。
+
+Codex Shell 的容器镜像包含 npm 包 `@openai/codex`，许可为 Apache-2.0。它的 Linux 版还带有 bubblewrap（LGPL-2.0-or-later）、zsh 和 ripgrep，各自适用自己的许可。
+
 `gsap` 和 `@gsap/react` 只作为 npm 依赖使用，适用 [GSAP 标准许可](https://gsap.com/standard-license)：可免费商用，不得用于与 Webflow 竞争的可视化动画制作工具，不得去掉其版权声明。

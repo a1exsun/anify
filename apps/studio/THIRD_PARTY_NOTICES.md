@@ -1,6 +1,6 @@
 # Third-party notices
 
-`LICENSE.shadcn-admin` is the notice of the template, [shadcn-admin](https://github.com/satnaing/shadcn-admin) by Sat Naing. It also covers `public/images/favicon*`, unchanged from v2.2.1. The code below was copied from other projects. `worker-configuration.d.ts` carries its own notice.
+`LICENSE.shadcn-admin` is the notice of the template, [shadcn-admin](https://github.com/satnaing/shadcn-admin) by Sat Naing. It also covers `public/images/favicon*`, unchanged from v2.2.1. The code below was copied from other projects.
 
 ## shadcn/ui
 
@@ -27,6 +27,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Brand icons
+
+The Apple logo in `src/assets/brand-icons/icon-apple.tsx` uses the shape of [Simple Icons](https://github.com/simple-icons/simple-icons), released under CC0-1.0. `icon-google.tsx` shows the Google logo in one colour. The logos are trademarks of Apple and Google. They only mark the matching sign-in buttons.
 
 ## Lucide
 
