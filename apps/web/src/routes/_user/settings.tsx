@@ -36,6 +36,7 @@ import { mutateSave } from '@/hooks/useSave';
 import { deleteCodexUserData } from '@/lib/codex-shell/client';
 import { setRemoteSaveRecord } from '@/lib/remote-save-v2';
 import { AvatarCropModal } from '@/components/ui/AvatarCropModal';
+import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 
 export const Route = createFileRoute('/_user/settings')({
   component: SettingsPage,
@@ -99,7 +100,7 @@ function SettingsPage() {
     resetSettings,
   } = useSettingsStore();
 
-  const avatarDisplayUrl = customAvatarUrl ?? accountUser?.photoURL ?? null;
+  const avatarDisplayUrl = customAvatarUrl ?? accountUser?.photoURL;
 
   const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -443,16 +444,12 @@ function SettingsPage() {
                     onClick={() => fileInputRef.current?.click()}
                     className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-3xl border border-white/20 bg-black/20 transition hover:border-white/40"
                   >
-                    {avatarDisplayUrl ? (
-                      <img
-                        crossOrigin="anonymous"
-                        src={avatarDisplayUrl}
-                        alt={t('settings.account.avatarLabel')}
-                        className="h-full w-full object-cover transition group-hover:brightness-75"
-                      />
-                    ) : (
-                      <div aria-hidden className="h-full w-full animate-pulse bg-white/10" />
-                    )}
+                    <PlayerAvatar
+                      src={avatarDisplayUrl}
+                      alt={t('settings.account.avatarLabel')}
+                      size="lg"
+                      className="!h-full !w-full !rounded-none !border-0 !shadow-none transition group-hover:brightness-75"
+                    />
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100">
                       <svg className="h-6 w-6 text-white drop-shadow-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
