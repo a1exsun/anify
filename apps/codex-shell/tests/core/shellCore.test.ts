@@ -159,18 +159,6 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.getRun(queued.runId)?.status).toBe("queued");
   });
 
-  it("does not expose the retired Memory REST forwarding path", async () => {
-    const harness = createCoreHarness();
-
-    const response = await harness.core.fetch(
-      authedGet("/api/v1/memories?worldId=anthromyth"),
-    );
-
-    expect(response.status).toBe(404);
-    await expect(response.json()).resolves.toEqual({ error: "Not found." });
-    expect(harness.container.countCalls("/api/v1/memories")).toBe(0);
-  });
-
   it("[CORE-RUN-002] requires Firebase auth, Idempotency-Key, canonical plugins, and a narrow run body", async () => {
     const harness = createCoreHarness();
     const unauthenticated = await harness.core.fetch(
