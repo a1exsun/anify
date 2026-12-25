@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Trash2, UserPlus } from 'lucide-react'
 import { useWorld } from '@/context/world-context'
+import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -25,6 +26,7 @@ export function Collaborators() {
   const remove = useRemoveCollaboratorMutation()
   const session = useStudioSession()
   const promote = usePromoteCollaboratorMutation()
+  const { requestConfirmation, confirmationDialog } = useConfirmDialog()
   const canPromote = session.data?.role === 'admin'
   const canManage = activeWorld?.role === 'owner'
 
@@ -105,9 +107,15 @@ export function Collaborators() {
                       variant='outline'
                       disabled={promote.isPending}
                       onClick={() =>
-                        promote.mutate({
-                          worldId: activeWorldId,
-                          userId: member.userId,
+                        requestConfirmation({
+                          title: `Make ${member.email} an admin?`,
+                          desc: 'Admins have access to the whole Studio, not only this world.',
+                          confirmText: 'Make admin',
+                          onConfirm: () =>
+                            promote.mutate({
+                              worldId: activeWorldId,
+                              userId: member.userId,
+                            }),
                         })
                       }
                     >
@@ -120,9 +128,16 @@ export function Collaborators() {
                     size='icon'
                     disabled={remove.isPending}
                     onClick={() =>
-                      remove.mutate({
-                        worldId: activeWorldId,
-                        userId: member.userId,
+                      requestConfirmation({
+                        title: `Remove ${member.email}?`,
+                        desc: `They will no longer be able to edit ${activeWorld.name}.`,
+                        confirmText: 'Remove',
+                        destructive: true,
+                        onConfirm: () =>
+                          remove.mutate({
+                            worldId: activeWorldId,
+                            userId: member.userId,
+                          }),
                       })
                     }
                   >
@@ -134,6 +149,7 @@ export function Collaborators() {
           ))}
         </div>
       </Main>
+      {confirmationDialog}
     </>
   )
 }

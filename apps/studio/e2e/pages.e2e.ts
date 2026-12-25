@@ -207,3 +207,44 @@ test('a newer revision waits for the writer and replaces the page only without u
   await question.getByRole('button', { name: 'Discard and switch' }).click()
   await expect(nameField(page)).toHaveValue('Second r4')
 })
+
+test('deleting a world, removing an editor and making an admin are confirmed first', async ({
+  page,
+  backend,
+}) => {
+  backend.role = 'admin'
+  const question = page.getByRole('alertdialog')
+  const answer = (name: string) =>
+    question.getByRole('button', { name, exact: true }).click()
+
+  await open(page, '/worlds')
+  const remove = page.getByRole('button', { name: 'Delete world Second' })
+  await remove.click()
+  await expect(question).toContainText('Delete Second?')
+  await answer('Cancel')
+  expect(backend.writes).toEqual([])
+  await remove.click()
+  await answer('Delete')
+  await expect.poll(() => backend.writes).toEqual(['DELETE /api/worlds/Second'])
+
+  await page.goto('/collaborators')
+  backend.writes = []
+  const member = '/api/worlds/First/members/editor'
+  const promote = page.getByRole('button', { name: 'Make admin' })
+  await promote.click()
+  await expect(question).toContainText('Make editor@example.test an admin?')
+  await answer('Cancel')
+  const removeEditor = page.getByRole('main').getByRole('button').last()
+  await removeEditor.click()
+  await expect(question).toContainText('Remove editor@example.test?')
+  await answer('Cancel')
+  expect(backend.writes).toEqual([])
+  await promote.click()
+  await answer('Make admin')
+  await expect
+    .poll(() => backend.writes)
+    .toEqual([`POST ${member.replace('/api', '/api/admin')}/promote`])
+  await removeEditor.click()
+  await answer('Remove')
+  await expect.poll(() => backend.writes).toContain(`DELETE ${member}`)
+})

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, Plus, Trash2 } from 'lucide-react'
 import { useWorld } from '@/context/world-context'
+import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,6 +16,7 @@ export function Worlds() {
   const { data: worlds = [], isLoading, error } = useWorldsQuery()
   const { activeWorldId, setActiveWorldId } = useWorld()
   const deleteWorld = useDeleteWorldMutation()
+  const { requestConfirmation, confirmationDialog } = useConfirmDialog()
   const [createOpen, setCreateOpen] = useState(false)
 
   return (
@@ -95,9 +97,15 @@ export function Worlds() {
                         size='icon'
                         disabled={deleteWorld.isPending}
                         aria-label={`Delete world ${world.name}`}
-                        onClick={() => {
-                          deleteWorld.mutate(world.id)
-                        }}
+                        onClick={() =>
+                          requestConfirmation({
+                            title: `Delete ${world.name}?`,
+                            desc: `This permanently deletes the world "${world.name}" and all its drafts.`,
+                            confirmText: 'Delete',
+                            destructive: true,
+                            onConfirm: () => deleteWorld.mutate(world.id),
+                          })
+                        }
                       >
                         <Trash2 className='size-4' />
                       </Button>
@@ -108,6 +116,7 @@ export function Worlds() {
           ))}
         </div>
       </Main>
+      {confirmationDialog}
       <CreateWorldDialog open={createOpen} onOpenChange={setCreateOpen} />
     </>
   )
