@@ -27,6 +27,9 @@
     --app-text-muted: #5c6573;
 
     --glass-bg: rgba(255, 255, 255, 0.06);
+    /* Solid enough for its text to be read on any picture behind the glass. */
+    --danger-bg: rgba(127, 29, 29, 0.85);
+    --danger-text: #fee2e2;
     --glass-bg-selected: rgba(255, 255, 255, 0.14);
     --glass-border-soft: rgba(255, 255, 255, 0.12);
     --glass-border-strong: rgba(255, 255, 255, 0.6);

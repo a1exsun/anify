@@ -102,7 +102,7 @@ export function TwoByTwoActionGrid({
                 selectedId === id
                   ? "var(--glass-bg-selected)"
                   : tone === "danger"
-                    ? "rgba(239, 68, 68, 0.08)"
+                    ? "var(--danger-bg)"
                     : undefined
               }
             >
@@ -115,7 +115,7 @@ export function TwoByTwoActionGrid({
                 <span
                   data-chat-label={compact ? "" : undefined}
                   className={`${compact && selectedId !== id ? "sr-only" : "truncate"} text-base font-medium leading-none ${
-                    tone === "danger" ? "text-red-200/80" : "text-white/80"
+                    tone === "danger" ? "text-(--danger-text)" : "text-white/80"
                   }`}
                 >
                   {label}

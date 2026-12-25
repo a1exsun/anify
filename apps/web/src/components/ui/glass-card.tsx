@@ -106,7 +106,7 @@ const GlassButton = React.forwardRef<HTMLButtonElement, GlassButtonProps>(
                 'bg-white/10 text-white border border-white/20 hover:bg-white/20 hover:border-white/30 dark:bg-black/35 dark:border-white/15 dark:hover:bg-black/50 dark:hover:border-white/25',
             ghost: 'bg-transparent text-white/70 hover:text-white hover:bg-white/10 dark:hover:bg-black/40',
             danger:
-                'bg-red-500/20 text-red-400 border border-red-500/30 hover:bg-red-500/30 hover:border-red-500/50',
+                'bg-(--danger-bg) text-(--danger-text) border border-red-500/30 hover:border-red-500/50',
         }
 
         return (
