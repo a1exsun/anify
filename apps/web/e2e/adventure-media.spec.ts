@@ -357,6 +357,10 @@ for (const narrative of ['门开了。', '']) {
     await page.goto('/adventure');
     await page.getByRole('button', { name: 'Set image as chat background' }).click();
     if (narrative) await expect(page.getByText(narrative, { exact: true })).toBeVisible();
+    // The strip an iPhone keeps for its home gesture.
+    await page.evaluate(() => document.documentElement.style.setProperty('--mobile-safe-bottom', '34px'));
+    const exit = (await page.getByRole('button', { name: 'Return to chat' }).boundingBox())!;
+    expect(exit.y + exit.height).toBeLessThanOrEqual(page.viewportSize()!.height - 34);
     await page.getByRole('button', { name: 'Return to chat' }).click();
     await expect(page.getByTestId('adventure-chat-input')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Set image as chat background' })).toBeVisible();

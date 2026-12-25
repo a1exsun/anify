@@ -11,7 +11,7 @@ export function ImmersiveReader({ narrative, onExit, children }: {
   const paragraphs = narrative.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
   const [index, setIndex] = useState(0);
   return (
-    <div className="fixed z-[5] flex flex-col items-center" style={{ bottom: '1rem', left: 0, right: 0 }}>
+    <div className="fixed z-[5] flex flex-col items-center" style={{ bottom: 'calc(1rem + var(--mobile-safe-bottom))', left: 0, right: 0 }}>
       {paragraphs[index] && (
         <div className="w-full max-w-2xl px-4 pointer-events-none" style={{ maxWidth: '36rem' }}>
           <p className="whitespace-pre-wrap text-left leading-5 text-white [text-shadow:0_2px_4px_rgba(0,0,0,0.9)]" style={{ textAlign: 'justify' }}>
