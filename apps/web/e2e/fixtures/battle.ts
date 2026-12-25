@@ -6,5 +6,5 @@ export async function clickEnemy(page: Page): Promise<void> {
   // The browser draws the scene without a graphics card, and its first frame can take seconds.
   await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
   const { x, y, width, height } = (await status.boundingBox())!;
-  await page.mouse.click(x + width / 2, y + height / 2 + page.viewportSize()!.height * 0.085);
+  await page.mouse.click(x + width / 2, y + height / 2 + page.viewportSize()!.height * 0.093);
 }

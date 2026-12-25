@@ -18,7 +18,6 @@ import { useEngineBattleSession } from '@/hooks/useEngineBattleSession';
 import { useCharacterChatSession } from '@/hooks/useCharacterChatSession';
 import { useSave } from '@/hooks/useSave';
 import { useAppI18n } from '@/i18n/useAppI18n';
-import { isE2EMode } from '@/lib/e2e-mode';
 import { buildBattleDisplayAllies } from '@/lib/battle-display-allies';
 import { usePlayerAvatar } from '@/hooks/usePlayerAvatar';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
@@ -37,7 +36,6 @@ export const Route = createFileRoute('/_game/_trpg/battle')({
   }),
 });
 
-const BATTLE_E2E_VISIBLE_SCENE = isE2EMode();
 type BattleDialogueSpeaker = 'player' | 'combatant' | 'system';
 
 interface BattleDialogueMessage {
@@ -65,9 +63,9 @@ interface CombatantHitEffectState {
 
 type DamageVignetteMode = 'left' | 'right' | 'both';
 
-const BATTLE_CAMERA_START_POSITION: [number, number, number] = BATTLE_E2E_VISIBLE_SCENE ? [0, -1.1, 1.2] : [0, -1.1, 0];
-const BATTLE_CAMERA_HEIGHT = BATTLE_E2E_VISIBLE_SCENE ? 1.1 : 1.5;
-const BATTLE_CAMERA_INITIAL_PITCH = BATTLE_E2E_VISIBLE_SCENE ? 0 : -0.12;
+const BATTLE_CAMERA_START_POSITION: [number, number, number] = [0, -1.1, 0];
+const BATTLE_CAMERA_HEIGHT = 1.5;
+const BATTLE_CAMERA_INITIAL_PITCH = -0.12;
 const BATTLE_CAMERA_FOV = 60;
 const BATTLE_CAMERA_ENEMY_FOCUS_DISTANCE = 5;
 const BATTLE_CAMERA_ENEMY_FOCUS_Y_OFFSET = -0.16;
