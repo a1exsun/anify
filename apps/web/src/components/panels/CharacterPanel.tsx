@@ -29,7 +29,7 @@ export function CharacterPanel() {
     return (
         <div className="flex h-full min-h-0 flex-col gap-4" data-testid="character-panel">
             {/* Sub-tab pills：固定不收缩，避免切到法术时整条变窄 */}
-            <div className="flex shrink-0 w-full gap-1 overflow-x-auto pb-1 scrollbar-hide">
+            <div className="flex shrink-0 w-full flex-wrap gap-1 pb-1">
                 {subTabs.map((tab) => (
                     <button
                         key={tab.id}

@@ -17,7 +17,7 @@ export function InventoryPanel() {
     return (
         <div className="flex min-h-0 w-full flex-col gap-4 max-h-[65vh] h-full">
             {/* Sub-tab pills：固定高度与宽度，避免内容切换时整条被挤压变窄 */}
-            <div className="flex shrink-0 w-full gap-1 overflow-x-auto pb-1 scrollbar-hide">
+            <div className="flex shrink-0 w-full flex-wrap gap-1 pb-1">
                 {subTabs.map((tab) => (
                     <button
                         key={tab.id}

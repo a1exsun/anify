@@ -74,7 +74,7 @@ export function MeTabs({ activeCategory, activeSubTab, onCategoryChange, onSubTa
       </div>
 
       {/* Level 2: Sub-tab pills */}
-      <div className="flex gap-1 overflow-x-auto pb-2 scrollbar-hide">
+      <div className="flex flex-wrap gap-1 pb-2">
         {subTabs.map((tab) => (
           <button
             key={tab.id}
