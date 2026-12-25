@@ -87,18 +87,3 @@ for sign in (-1, 1):
     for i, x in enumerate((-1, 0, 1)):
         y = 5.5 + sign * 0.87
         furniture[f"chair{sign}_{i}"] = (x - 0.26, y - 0.27, x + 0.26, y + 0.27, 0.87)
-
-rooms = dict(
-    Entry=(14, 0),
-    Laundry=(10.9, -0.5),
-    Music=(6, 1),
-    Kitchen=(2, -1),
-    Lounge=(-1, 1),
-    Dining=(2.5, 5),
-    Gallery=(8, 5),
-    Library=(1.54, 10.4),
-    Bedroom=(7, 9),
-    Dressing=(12, 8),
-    Bath=(12, 11),
-    Shower=(14, 12.7),
-)
