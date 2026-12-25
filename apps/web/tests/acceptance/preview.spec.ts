@@ -82,12 +82,26 @@ test('another character can be chosen on the home page and answers in chat', asy
   await menu('关闭').click();
 });
 
+/** The scene shows one code for several causes. This names what its page reported, without names, ids or addresses. */
+function sceneError(line: string) {
+  const pipeline = /^PAGE PIPELINE_FAILED (render|compute) /.exec(line);
+  if (pipeline) return `${pipeline[1]} pipeline ${line.includes('Instance dropped') ? 'lost with the WebGPU connection' : 'rejected'}`;
+  if (line.startsWith('PAGE DEVICE_LOST ')) return 'device lost';
+  const stop = /^UE_RUN ERROR .*"stop":"(browser|gpu|device|site|file)"/.exec(line);
+  return stop ? `stopped for the ${stop[1]}` : null;
+}
+
 test('the scene opens and its four panels work', async () => {
+  const errors = new Set<string>();
+  page.on('console', (message) => {
+    const error = sceneError(message.text());
+    if (error) errors.add(error);
+  });
   await page.locator('#dock-explore').click();
   const playable = page.locator('[data-testid=explore-ue][data-state=playable]');
   const failure = page.getByTestId('explore-ue-failed');
   await expect(playable.or(failure)).toBeVisible({ timeout: 240_000 });
-  expect(await failure.count() ? await failure.getAttribute('data-code') : 'playable').toBe('playable');
+  expect(await failure.count() ? [await failure.getAttribute('data-code'), ...errors].join(', ') : 'playable').toBe('playable');
   for (const name of ['角色', '背包', '任务', '地图']) {
     await button(name).click();
     const opened = name === '地图' ? page.getByTestId('map-panel') : panel();
