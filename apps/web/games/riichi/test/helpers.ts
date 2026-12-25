@@ -4,7 +4,7 @@ import { replayRound, Seat, shuffledWall, Table } from "../src/engine.ts";
 
 /** Returns nothing useful to fall back to the default. */
 export type Script = (options: Options, seat: Scripted) => Reply | false | 0 | "" | null | undefined;
-interface Spec { hands: string[]; draws?: string; dead?: Record<number, string> }
+export interface Spec { hands: string[]; draws?: string; dead?: Record<number, string> }
 
 const tiles = (text: string) => (text.match(/[mpsz]\d+/g) || []).flatMap((g) => [...g.slice(1)].map((n) => g[0]! + n));
 
@@ -12,7 +12,7 @@ const tiles = (text: string) => (text.match(/[mpsz]\d+/g) || []).flatMap((g) => 
  * A full 136-tile wall. hands: four 13-tile hands by seat wind; draws: live draws in order;
  * dead: dead-wall tiles by index (0.. replacement draws, 4 first indicator, 9 first ura indicator).
  */
-function wall({ hands, draws = "", dead = {} }: Spec) {
+export function wall({ hands, draws = "", dead = {} }: Spec) {
   const rest = shuffledWall("filler");
   const take = (p: string) => {
     const i = rest.indexOf(p);

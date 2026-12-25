@@ -1,4 +1,6 @@
 // Chinese names for tiles, yaku and draws produced by the rules library.
+import type { Board } from "@kobalab/majiang-core";
+
 const DIGITS = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
 const SUITS: Record<string, string> = { m: "万", p: "筒", s: "索" };
 const HONORS = ["", "东", "南", "西", "北", "白", "发", "中"];
@@ -32,6 +34,8 @@ export function yakuName(name: string) {
   if (wind) return `${wind[1] === "場" ? "场" : "自"}风 ${wind[2] === "東" ? "东" : wind[2]}`;
   return YAKU[name] || name;
 }
+
+export const seatName = (board: Board, l: number) => board.player[board.player_id[l]!]!;
 
 export const drawName = (name: string) => DRAWS[name] || name;
 

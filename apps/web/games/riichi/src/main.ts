@@ -3,8 +3,9 @@ import { Cpu } from "./ai.ts";
 import { connect } from "./bridge.ts";
 import type { MatchRecord, Reply } from "./engine.ts";
 import { boardAt, entryOf, Human, randomSeed, replayRound, Table } from "./engine.ts";
-import { drawName, limitName, meldKind, meldTiles, roundName, tileName, yakuName } from "./names.ts";
+import { drawName, limitName, meldKind, meldTiles, roundName, seatName, tileName, yakuName } from "./names.ts";
 import { Pacer } from "./pacer.ts";
+import { prompt } from "./prompt.ts";
 import RULES from "./rules.ts";
 import sound from "./sound.ts";
 import { installTiles, tileImage } from "./tiles.ts";
@@ -80,8 +81,6 @@ function advance() {
   else if (table.finished) showFinal();
   else if (table.roundEnded) showResult();
 }
-
-const seatName = (board: Board, l: number) => board.player[board.player_id[l]!]!;
 
 /** One line of table talk for an event, from what `board` shows. */
 function describe(board: Board, [type, data]: ReturnType<typeof entryOf>) {
@@ -168,7 +167,7 @@ function renderConsole() {
   $("hand").classList.toggle("my-turn", choosing);
   button("discard").disabled = !canDiscard(slots[selected]);
   renderActions();
-  renderStatus();
+  $("status").textContent = prompt(human, riichi);
 }
 
 interface ActionStyle { strong?: boolean; tiles?: string[]; pressed?: boolean }
@@ -197,22 +196,6 @@ function renderActions() {
     }
   }
   $("actions").replaceChildren(...list);
-}
-
-function renderStatus() {
-  const options = human.options;
-  const waits = human.hulepai || [];
-  const hint = waits.length ? ` 听 ${waits.map(tileName).join("、")}${human.furiten ? "，振听中不能荣和" : ""}。` : "";
-  let text;
-  if (!options) {
-    const turn = human.model.lunban;
-    text = turn < 0 ? "正在发牌。" : turn === human._menfeng ? "你已行动，等待其他人。" : `等待${seatName(human.model, turn)}。`;
-  } else if (options.turn) {
-    text = riichi ? "立直：请选择亮起的牌，再按「出牌」。" : "轮到你出牌：选一张手牌，再按「出牌」。";
-  } else {
-    text = `${seatName(human.model, options.from)}${human.model.lunban === options.from ? "打出" : ""} ${tileName(options.tile)}，是否回应？`;
-  }
-  $("status").textContent = text + hint;
 }
 
 function respond(reply: Reply) {
