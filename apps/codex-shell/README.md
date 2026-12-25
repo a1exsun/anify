@@ -422,3 +422,8 @@ The cloud E2E owns the authenticated user's Preview save: it clears that save be
 scenarios so finite starter resources cannot make later runs depend on earlier runs. The script
 rejects every non-Preview gateway URL. The gateway must stream the Service Binding response body
 without buffering it.
+
+## Image license
+
+The images under `vendor/` are not covered by the code license. All rights are reserved by the copyright
+holders named in the repository `LICENSE`, see [`vendor/ASSETS-LICENSE.md`](vendor/ASSETS-LICENSE.md).
