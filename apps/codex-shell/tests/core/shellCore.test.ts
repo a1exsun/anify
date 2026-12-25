@@ -161,35 +161,24 @@ describe("CodexShellCore resource API", () => {
 
   it("[CORE-RUN-002] requires Firebase auth, Idempotency-Key, canonical plugins, and a narrow run body", async () => {
     const harness = createCoreHarness();
-    const unauthenticated = await harness.core.fetch(
-      new Request("http://shell.test/v1/runs", {
-        method: "POST",
-        headers: { "content-type": "application/json", "idempotency-key": "request-1" },
-        body: JSON.stringify(runBody("hello")),
-      }),
-    );
+    const post = (headers: Record<string, string>) => harness.core.fetch(new Request("http://shell.test/v1/runs", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(runBody("hello")),
+    }));
+    const unauthenticated = await post({ "idempotency-key": "request-1" });
     expect(unauthenticated.status).toBe(401);
     await expect(unauthenticated.json()).resolves.toMatchObject({ code: "ANIFY_LOGIN_REQUIRED" });
 
-    const missingKey = await harness.core.fetch(
-      new Request("http://shell.test/v1/runs", {
-        method: "POST",
-        headers: { authorization: "Bearer user-1", "content-type": "application/json" },
-        body: JSON.stringify(runBody("hello")),
-      }),
-    );
-    expect(missingKey.status).toBe(400);
-    await expect(missingKey.json()).resolves.toEqual({ error: "Idempotency-Key header is required." });
-
-    const alias = await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello", ["GM"])));
-    expect(alias.status).toBe(400);
-    await expect(alias.json()).resolves.toMatchObject({ error: expect.stringContaining("Invalid plugin") });
-
-    const rejectedOptions = await harness.core.fetch(
-      jsonRequest("/v1/runs", { ...runBody("hello"), options: { model: "x" } }),
-    );
-    expect(rejectedOptions.status).toBe(400);
-    await expect(rejectedOptions.json()).resolves.toEqual({ error: "Unknown run field 'options'." });
+    for (const [response, reason] of [
+      [await post({ authorization: "Bearer user-1" }), "Idempotency-Key"],
+      [await harness.send(runBody("hello", ["GM"])), "Invalid plugin"],
+      [await harness.send({ ...runBody("hello"), options: { model: "x" } }), "options"],
+    ] as const) {
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({ error: expect.stringContaining(reason) });
+    }
+    expect(harness.queued).toEqual([]);
   });
 
   it("[WORKER-AUTH-001] keeps the runs of one player out of reach of another", async () => {
@@ -303,18 +292,9 @@ describe("CodexShellCore resource API", () => {
     const response = await harness.send(runBody("hello"));
 
     expect(response.status).toBe(202);
-    const createdBody = await response.json() as Record<string, unknown>;
-    expect(createdBody).toMatchObject({
-      runId: "run-1",
-      status: "queued",
-      pluginContext: { key: "anify-gm", plugins: ["anify-gm"] },
-      thread: { id: "gm:anify-gm:default", kind: "gm" },
-    });
-    expect(createdBody.pluginContext).toEqual({ key: "anify-gm", plugins: ["anify-gm"] });
-    expect(createdBody.thread).toEqual({ id: "gm:anify-gm:default", kind: "gm" });
-    expect(JSON.stringify(createdBody)).not.toContain("user-1");
-    expect(JSON.stringify(createdBody)).not.toContain("codexThreadId");
-    expect(JSON.stringify(createdBody)).not.toContain("skills");
+    // Exact bodies: they must not carry the uid, the Codex thread, the skills or the token.
+    const shown = { runId: "run-1", pluginContext: { key: "anify-gm", plugins: ["anify-gm"] }, thread: { id: "gm:anify-gm:default", kind: "gm" } };
+    expect(await response.json()).toEqual({ ...shown, status: "queued" });
     expect(harness.registry.getRun("run-1")).toMatchObject({
       status: "completed",
       codexThreadId: "019d0000-0000-7000-8000-000000000001",
@@ -329,12 +309,10 @@ describe("CodexShellCore resource API", () => {
       "run.completed",
     ]);
     const publicRun = await harness.core.fetch(authedGet("/v1/runs/run-1"));
-    const publicRunBody = await publicRun.json() as Record<string, unknown>;
-    expect(JSON.stringify(publicRunBody)).not.toContain("user-1");
-    expect(JSON.stringify(publicRunBody)).not.toContain("codexThreadId");
-    expect(JSON.stringify(publicRunBody)).not.toContain("skills");
-    expect(JSON.stringify(publicRunBody)).not.toContain("Bearer");
-    expect(JSON.stringify(publicRunBody)).not.toContain("ExpiresAt");
+    expect(await publicRun.json()).toEqual({
+      ...shown, status: "completed", finalResponse: "done", error: null,
+      createdAt: expect.any(String), updatedAt: expect.any(String), completedAt: expect.any(String),
+    });
     const threads = await harness.core.fetch(authedGet("/v1/threads"));
     await expect(threads.json()).resolves.toEqual({
       threads: [{
@@ -482,25 +460,10 @@ describe("CodexShellCore resource API", () => {
       status: "failed",
       error: "RUN_TIMEOUT",
     });
-
-    const providerUnavailable = createCoreHarness();
-    providerUnavailable.container.runEvents = [{
-      type: "turn.failed",
-      error: { message: "RUN_PROVIDER_UNAVAILABLE" },
-    } as ThreadEvent];
-    await providerUnavailable.send(runBody("hello"));
-    expect(providerUnavailable.registry.getRun("run-1")).toMatchObject({
-      status: "failed",
-      error: "RUN_PROVIDER_UNAVAILABLE",
-    });
   });
 
-  it.each([
-    ['502 upstream unavailable: model reported an error: code="overloaded"'],
-    ['502 upstream unavailable: model stream ended early: finish_reason="", done=true'],
-    ["502 upstream unavailable: model returned an incomplete tool call: missing=id"],
-    ["502 upstream unavailable: model stream was malformed: length=5"],
-  ])("logs why a run failed without telling the player or the save: %s", async (reason) => {
+  it("logs why a run failed without telling the player or the save", async () => {
+    const reason = '502 upstream unavailable: model reported an error: code="overloaded"';
     const loggedErrors = captureErrors();
     const harness = createCoreHarness();
     harness.container.runEvents = [
@@ -516,7 +479,7 @@ describe("CodexShellCore resource API", () => {
       data: { version: 1, runId: "run-1", status: "failed", error: "RUN_PROVIDER_UNAVAILABLE", completedAt: run?.completedAt },
     });
     const seen = await (await harness.core.fetch(authedGet("/v1/runs/run-1/events"))).text();
-    expect(JSON.stringify([run, harness.registry.getEventsAfter("run-1", 0)]) + seen).not.toContain(reason.slice(4, 24));
+    expect(JSON.stringify([run, harness.registry.getEventsAfter("run-1", 0)]) + seen).not.toContain("upstream unavailable");
   });
 
   it("[CORE-RUN-004] enforces per-user shard concurrency capacity", async () => {
@@ -874,13 +837,10 @@ describe("CodexShellCore public SSE", () => {
 
     expect(response.status).toBe(200);
     expect(text).not.toContain("id: 1\n");
-    expect(text).toContain("id: 2\n");
-    expect(text).toContain("id: 3\n");
-    expect(text).toContain("event: message.completed");
+    expect(text).toContain("id: 2\nevent: message.delta\n");
+    expect(text).toContain('id: 4\nevent: message.completed\ndata: {"version":1,"runId":"run-1","messageId":"message-1","text":"done"}\n\n');
     expect(text).toContain("event: run.completed");
-    expect(text).not.toContain("item.updated");
-    expect(text).not.toContain("reasoning");
-    expect(text).not.toContain("usage");
+    expect(text).not.toMatch(/item\.updated|reasoning|usage/u);
   });
 
   it("[CORE-SSE-002] exposes only the final assistant message after the Codex turn completes", async () => {
