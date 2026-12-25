@@ -70,8 +70,10 @@ export function BattleDock({
   };
 
   return (
-    <motion.div
-      className="pointer-events-none fixed inset-x-0 top-0 z-[230] flex flex-col items-center"
+    <motion.nav
+      className="top-nav"
+      data-testid="battle-top-nav-root"
+      style={{ zIndex: 230 }}
       initial={{ y: -100, opacity: 0 }}
       animate={isExiting ? { y: -100, opacity: 0 } : { y: 0, opacity: 1 }}
       exit={{ y: -100, opacity: 0 }}
@@ -96,63 +98,61 @@ export function BattleDock({
         </defs>
       </svg>
 
-      <nav className="pointer-events-auto top-nav" data-testid="battle-top-nav-root">
-        <Dock direction="middle" iconMagnification={50}>
-          <DockIcon data-ui-feedback="glass" className="relative overflow-visible" onClick={() => toggleSection('timeline')}>
-            <div className="flex size-full cursor-pointer items-center justify-center">
-              <ListOrdered style={{ stroke: iconStroke('timeline') }} />
-            </div>
-            <AnimatePresence initial={false}>
-              {activeSection === 'timeline' && timelineContent ? (
-                <motion.div
-                  animate={{ opacity: 1, y: 0 }}
-                  className="pointer-events-auto absolute left-0 top-full z-10 mt-3"
-                  exit={{ opacity: 0, y: -8 }}
-                  initial={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.18, ease: 'easeOut' }}
-                >
-                  {timelineContent}
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </DockIcon>
+      <Dock direction="middle" iconMagnification={50}>
+        <DockIcon data-ui-feedback="glass" className="relative overflow-visible" onClick={() => toggleSection('timeline')}>
+          <div className="flex size-full cursor-pointer items-center justify-center">
+            <ListOrdered style={{ stroke: iconStroke('timeline') }} />
+          </div>
+          <AnimatePresence initial={false}>
+            {activeSection === 'timeline' && timelineContent ? (
+              <motion.div
+                animate={{ opacity: 1, y: 0 }}
+                className="pointer-events-auto absolute left-0 top-full z-10 mt-3"
+                exit={{ opacity: 0, y: -8 }}
+                initial={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
+              >
+                {timelineContent}
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </DockIcon>
 
-          <DockIcon data-ui-feedback="glass" className="relative overflow-visible" onClick={() => toggleSection('battle-log')}>
-            <div className="flex size-full cursor-pointer items-center justify-center">
-              <ScrollText style={{ stroke: iconStroke('battle-log') }} />
-            </div>
-            <AnimatePresence initial={false}>
-              {activeSection === 'battle-log' && battleLogContent ? (
-                <motion.div
-                  animate={{ opacity: 1, y: 0 }}
-                  className="pointer-events-auto absolute left-0 top-full z-10 mt-3"
-                  exit={{ opacity: 0, y: -8 }}
-                  initial={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.18, ease: 'easeOut' }}
-                >
-                  {battleLogContent}
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </DockIcon>
+        <DockIcon data-ui-feedback="glass" className="relative overflow-visible" onClick={() => toggleSection('battle-log')}>
+          <div className="flex size-full cursor-pointer items-center justify-center">
+            <ScrollText style={{ stroke: iconStroke('battle-log') }} />
+          </div>
+          <AnimatePresence initial={false}>
+            {activeSection === 'battle-log' && battleLogContent ? (
+              <motion.div
+                animate={{ opacity: 1, y: 0 }}
+                className="pointer-events-auto absolute left-0 top-full z-10 mt-3"
+                exit={{ opacity: 0, y: -8 }}
+                initial={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.18, ease: 'easeOut' }}
+              >
+                {battleLogContent}
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </DockIcon>
 
-          <DockIcon data-ui-feedback="glass" className="scale-130" onClick={handleGoHome}>
-            <Gamepad2 style={{ stroke: 'url(#battle-dock-gradient)' }} />
-          </DockIcon>
+        <DockIcon data-ui-feedback="glass" className="scale-130" onClick={handleGoHome}>
+          <Gamepad2 style={{ stroke: 'url(#battle-dock-gradient)' }} />
+        </DockIcon>
 
-          <DockIcon data-ui-feedback="glass" onClick={() => openPanel('tasks')}>
-            <div className="flex size-full cursor-pointer items-center justify-center">
-              <ClipboardList style={{ stroke: iconStroke('tasks') }} />
-            </div>
-          </DockIcon>
+        <DockIcon data-ui-feedback="glass" onClick={() => openPanel('tasks')}>
+          <div className="flex size-full cursor-pointer items-center justify-center">
+            <ClipboardList style={{ stroke: iconStroke('tasks') }} />
+          </div>
+        </DockIcon>
 
-          <DockIcon data-ui-feedback="glass" onClick={() => openPanel('map')}>
-            <div className="flex size-full cursor-pointer items-center justify-center">
-              <Map style={{ stroke: iconStroke('map') }} />
-            </div>
-          </DockIcon>
-        </Dock>
-      </nav>
-    </motion.div>
+        <DockIcon data-ui-feedback="glass" onClick={() => openPanel('map')}>
+          <div className="flex size-full cursor-pointer items-center justify-center">
+            <Map style={{ stroke: iconStroke('map') }} />
+          </div>
+        </DockIcon>
+      </Dock>
+    </motion.nav>
   );
 }

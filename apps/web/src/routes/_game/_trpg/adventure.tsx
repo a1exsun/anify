@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { BookOpen, Expand, Film, Gift, Globe, Image as ImageIcon, LayoutGrid, Loader2, ScrollText, Shrink, Swords, Users, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { AdventureDestination, AdventureEntry } from "@/adventure-entry";
 import { dismissRefusal, showRefusal } from "@/adventure-entry/refusal-notice";
@@ -1223,12 +1224,18 @@ function AdventurePage() {
     );
   };
 
+  const pageRoot = document.getElementById("app-viewport-root");
+
   return (
     <div className="home-container" data-testid="adventure-page">
-      <AdventureBackground
-        overrideUrl={selectedMedia?.url ?? (immersiveModeEnabled ? media.illustration?.url : undefined)}
-        overrideKind={selectedMedia?.kind ?? (immersiveModeEnabled && media.illustration ? "image" : undefined)}
-      />
+      {/* On the whole page rather than its content, so it also fills the status bar of an installed app. */}
+      {pageRoot && createPortal(
+        <AdventureBackground
+          overrideUrl={selectedMedia?.url ?? (immersiveModeEnabled ? media.illustration?.url : undefined)}
+          overrideKind={selectedMedia?.kind ?? (immersiveModeEnabled && media.illustration ? "image" : undefined)}
+        />,
+        pageRoot,
+      )}
       <div className="absolute inset-0 z-[6] mx-auto flex max-w-2xl flex-col gap-2 px-4 pt-[var(--mobile-dock-top)] pb-[var(--mobile-dock-bottom)]">
         {!isChatCollapsed && !immersiveModeEnabled && <GameDock inline />}
         {!isChatCollapsed && (

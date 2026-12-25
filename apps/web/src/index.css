@@ -481,6 +481,27 @@ body.bg-transparent {
   }
 }
 
+/* An installed iOS app fills the status bar with a flat color, last seen on the loading screen or a panel, while a fixed
+   layer touches the top edge of the page. Starting just below the edge keeps the page background there. */
+@media (display-mode: standalone) {
+  .app-content {
+    top: 6px;
+    height: calc(100dvh - 6px);
+    padding-top: 0;
+  }
+
+  body > .fixed.inset-0 {
+    top: 6px;
+  }
+
+  /* It slides in across the edge, which only counts for a layer as wide as the page. */
+  .top-nav {
+    left: 50%;
+    right: auto;
+    translate: -50%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .character-stage .character-wrapper {
     animation: none;

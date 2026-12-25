@@ -43,3 +43,10 @@ test('global css exposes shared mobile safe-area and control variables', () => {
   assert.match(cssSource, /\.mobile-bottom-bar/);
   assert.match(cssSource, /\.mobile-overlay-frame/);
 });
+
+test('an installed app keeps fixed layers off the top edge, where iOS takes the status bar color', () => {
+  const standalone = cssSource.split('@media (display-mode: standalone)')[1];
+  assert.match(standalone, /\.app-content \{\s*top: 6px;/);
+  assert.match(standalone, /body > \.fixed\.inset-0 \{\s*top: 6px;/);
+  assert.match(standalone, /\.top-nav \{\s*left: 50%;\s*right: auto;/);
+});
