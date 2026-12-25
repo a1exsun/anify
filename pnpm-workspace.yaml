@@ -10,7 +10,7 @@ catalog:
   '@tanstack/router-plugin': 1.151.5
   '@types/node': 24.19.5
   '@types/react': 19.2.8
-  hono: 4.12.31
+  hono: 4.13.28
   knip: 6.27.0
   lucide-react: 0.561.0
   wrangler: 4.173.1
