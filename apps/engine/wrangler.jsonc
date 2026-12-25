@@ -29,7 +29,6 @@
   ],
   "durable_objects": {
     "bindings": [
-      { "name": "COMFYUI_TASKS", "class_name": "ComfyUI" },
       { "name": "ADVENTURE_MEDIA", "class_name": "AdventureMedia" },
       { "name": "USER_STATE", "class_name": "UserStateDO" }
     ]
@@ -65,14 +64,7 @@
         },
         { "binding": "ANIFY_MEDIA_ASSETS", "bucket_name": "oiy-ai-anify-media-preview", "remote": true }
       ],
-      "durable_objects": {
-        "bindings": [
-          {
-            "name": "COMFYUI_TASKS",
-            "class_name": "ComfyUI"
-          }
-        ]
-      },
+      "durable_objects": { "bindings": [] },
       "services": [
         { "binding": "ADVENTURE_MEDIA", "service": "anify-engine-mcp-preview", "entrypoint": "AdventureMediaBinding", "remote": true },
         { "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess", "remote": true },
@@ -122,7 +114,6 @@
       ],
       "durable_objects": {
         "bindings": [
-          { "name": "COMFYUI_TASKS", "class_name": "ComfyUI" },
           { "name": "ADVENTURE_MEDIA", "class_name": "AdventureMedia" },
           { "name": "USER_STATE", "class_name": "UserStateDO" }
         ]

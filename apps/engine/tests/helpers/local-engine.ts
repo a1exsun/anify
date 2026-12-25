@@ -91,7 +91,6 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
     durableObjects: {
       USER_STATE: { className: 'UserStateDO', useSQLite: true },
       ADVENTURE_MEDIA: { className: 'AdventureMedia', useSQLite: true },
-      COMFYUI_TASKS: { className: 'ComfyUI' },
     },
     async outboundService(request: Request) {
       const url = new URL(request.url);

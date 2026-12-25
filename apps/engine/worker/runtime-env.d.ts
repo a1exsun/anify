@@ -12,8 +12,6 @@ interface Env {
   OIY_IMAGE_ENDPOINT?: string;
   OIY_VIDEO_ENDPOINT?: string;
   OIY_API_KEY?: string;
-  COMFYUI_BASE_URL?: string;
-  COMFYUI_CLIENT_ID?: string;
 }
 
 declare namespace Cloudflare {
@@ -25,7 +23,5 @@ declare namespace Cloudflare {
     OIY_IMAGE_ENDPOINT?: string;
     OIY_VIDEO_ENDPOINT?: string;
     OIY_API_KEY?: string;
-    COMFYUI_BASE_URL?: string;
-    COMFYUI_CLIENT_ID?: string;
   }
 }
