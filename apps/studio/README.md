@@ -33,7 +33,7 @@ Local development intentionally uses the remote Preview D1 and KV bindings.
 
 ## Local development
 
-Create `apps/studio/.env.local`, which Git ignores, with the configuration of your own Firebase web app. Without the six Firebase values the development page stays blank and a build stops. Any value will do to see only the sign-in page:
+Create `apps/studio/.env.local`, which Git ignores, with the configuration of your own Firebase web app. Without the six Firebase values the development page stays blank and a build stops. Any value will do to see only the sign-in page. Your own Firebase project gets you no further than sign-in, because the Preview API refuses its tokens. For the content behind it, the Studio API must also be your own deployment, set to the same Firebase project:
 
 ```dotenv
 VITE_FIREBASE_API_KEY=demo
@@ -90,6 +90,8 @@ node --run build
 node scripts/isolated-games-smoke.ts http
 E2E_BASE_URL=https://studio.preview.anify.ai node --run e2e:cloud
 ```
+
+`isolated-games-smoke.ts` runs only on macOS, because it uses the macOS sandbox to block outbound traffic.
 
 `content:verify-publication:preview` is a controlled live verification command. It requires the temporary `STUDIO_E2E_AUTH_TOKEN` Preview Worker secret and matching local environment value. The script:
 

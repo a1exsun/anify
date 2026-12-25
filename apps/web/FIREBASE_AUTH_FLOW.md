@@ -39,6 +39,7 @@ const headers = {
 - Worker 从 `Authorization` 头读取 token。
 - 服务端使用 Firebase/Google JWKS 验证 JWT 签名、issuer 和 audience。
 - 校验通过后提取 `payload.sub` 作为 Firebase UID。
+- 换 Firebase 项目时，`apps/engine/wrangler.jsonc` 和 `apps/codex-shell/wrangler.jsonc` 里每一处 `FIREBASE_PROJECT_ID` 也要换成新的项目编号，否则服务端拒绝登录。
 
 ### 会话绑定
 

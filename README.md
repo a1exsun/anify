@@ -6,14 +6,15 @@ AI 陪伴与 AI 冒险游戏。`apps/web` 是线上产品的完整 Web 端和 Cl
 
 ## 运行
 
-需要 `.node-version` 指定的 Node，它自带 Corepack。
+需要 `.node-version` 指定的 Node，它自带 Corepack。版本不对时安装会失败。没有这个版本时，用 nvm 安装。
 
 ```sh
 git clone https://github.com/a1exsun/anify.git && cd anify
+nvm install "$(cat .node-version)"    # 已经是这个版本时跳过
 corepack pnpm install --frozen-lockfile --ignore-scripts
 ```
 
-新建 `apps/web/.env.local`，填入你自己的 Firebase Web 应用配置。只看登录和注册页时，填任意值即可。
+新建 `apps/web/.env.local`，填入你自己的 Firebase Web 应用配置。只看登录和注册页时，填任意值即可。要真的登录，先在你的 Firebase 项目里启用邮箱密码登录；注册后必须验证邮箱才能登录。
 
 ```sh
 VITE_FIREBASE_API_KEY=demo
@@ -28,7 +29,20 @@ VITE_FIREBASE_STORAGE_BUCKET=demo
 node --run dev    # http://localhost:5173
 ```
 
-登录后的内容需要 [Engine](apps/engine/README.md)（默认 `http://localhost:18787`）和 [codex-shell](apps/codex-shell/README.md)（默认 `http://127.0.0.1:28787`），两者连接 Preview 的数据，需要 Cloudflare 账号权限。
+登录后的内容需要 [Engine](apps/engine/README.md)（默认 `http://localhost:18787`）和 [codex-shell](apps/codex-shell/README.md)（默认 `http://127.0.0.1:28787`），两者连接 Preview 的数据，只有维护者的账号能用。它们也不接受你自己的 Firebase 项目签发的登录。
+
+没有维护者账号时可以：
+
+- 打开 Web 和 [Studio](apps/studio/README.md) 的登录页
+- 构建并游玩[立直麻将](apps/web/games/riichi/README.md)
+- 启动[本机 Engine](apps/engine/README.md#without-cloudflare-access)，直接调用它的接口。Web 目前接不上它
+- 运行「提交」一节的全部检查和测试
+
+以下内容需要维护者账号：
+
+- 登录后的首页、冒险、战斗和公寓场景
+- Studio 登录后的内容
+- 连接 Preview 数据的 Engine 和 codex-shell，后者还需要 Docker
 
 ## 目录
 

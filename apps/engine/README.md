@@ -21,11 +21,12 @@ accounts and temporary data, and needs no login, secret or resource ID:
 node --experimental-strip-types tests/helpers/local-engine.ts
 ```
 
+It is for tests and direct API calls. Web cannot use it, because the two sign in with different accounts and tokens.
 [Isolated local fixture](docs/companion-adventures.md#isolated-local-fixture) describes its accounts and options.
 
 ### With preview data
 
-Log in to a Cloudflare account that can reach the preview resources. If the login covers several
+This is for maintainers only. Log in to a Cloudflare account that can reach the preview resources. If the login covers several
 accounts, also set `CLOUDFLARE_ACCOUNT_ID`.
 
 ```sh
@@ -102,6 +103,18 @@ Studio owns role grants and the test-account list; gameplay state remains in
 Engine DO storage. Apply the Studio admin migration and deploy its `AdminAccess`
 entrypoint before deploying this Engine binding. No user is promoted automatically.
 
+## Worker secrets
+
+Set each one with `node_modules/.bin/wrangler secret put <name> --env preview`.
+
+| Secret | Used for |
+| --- | --- |
+| `OIY_API_KEY` | Calls to the image and video endpoints |
+| `OIY_IMAGE_ENDPOINT` | Address of the image endpoint |
+| `OIY_VIDEO_ENDPOINT` | Address of the video endpoint |
+| `ANIFY_MEDIA_SIGNING_KEY` | Signs links to private media. Random, at least 32 characters |
+| `ANIFY_E2E_AUTH_TOKEN` | Sign-in of the cloud smoke test. Same value as the GitHub secret `E2E_AUTH_TOKEN` |
+
 ## Adventure media MCP contract
 
 `anify_generate_adventure_image` and `anify_generate_adventure_video` accept
@@ -128,10 +141,8 @@ prepared Campaign 0 files in any adventure and never contacts the endpoints. Cam
 Generated files go to the private `oiy-ai-anify-media-preview` R2 bucket through
 `ANIFY_MEDIA_ASSETS`, never the public world-assets bucket. Results contain
 15-minute signed asset URLs. Read task status to refresh a link; the public `/r2/`
-route cannot serve private media. Configure `OIY_IMAGE_ENDPOINT`,
-`OIY_VIDEO_ENDPOINT`, `OIY_API_KEY`, and a random `ANIFY_MEDIA_SIGNING_KEY` secret
-(at least 32 characters) in **preview** before accepting paid generation.
-Missing configuration fails closed. Production media bindings are intentionally
+route cannot serve private media. Set the media secrets of [Worker secrets](#worker-secrets)
+in **preview** before accepting paid generation. Missing configuration fails closed. Production media bindings are intentionally
 not enabled by this preview integration.
 
 Web emits the same skill invocation in the existing GM thread, shows pending/error
