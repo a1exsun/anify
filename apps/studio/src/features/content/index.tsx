@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { ConfigDrawer } from '@/components/config-drawer'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
@@ -59,6 +60,7 @@ import {
 } from './grimoire-editor-model'
 import { GrimoireVisualEditor } from './grimoire-visual-editor'
 import {
+  isRevisionConflict,
   usePublishWorldMutation,
   useSaveWorldSourceMutation,
   useWorldSourceQuery,
@@ -94,6 +96,8 @@ import {
   type WorldPair,
 } from './world-editor-model'
 import { WorldVisualEditor } from './world-visual-editor'
+
+const LEAVING_NOTICE = 'Leaving this page will discard your unsaved edits.'
 
 const METADATA_ORDER = [
   'world',
@@ -175,14 +179,12 @@ function metadataIds(source: WorldSourceSnapshot, dimension: string): string[] {
 }
 
 export function WorldContent() {
-  const { activeWorld, activeWorldId } = useWorld()
+  const { activeWorldId } = useWorld()
   const href = useLocation({ select: (location) => location.href })
   const requestedDimensionId = useMemo(() => {
     const query = href.split('?')[1] ?? ''
     return new URLSearchParams(query).get('dimension') ?? ''
   }, [href])
-  const sourceQuery = useWorldSourceQuery(activeWorldId)
-  const sourceResponse = sourceQuery.data
   const dimensions = useMemo(() => dimensionsFor(), [])
   const dimension = dimensions.find(
     (candidate) => candidate.id === requestedDimensionId
@@ -208,22 +210,64 @@ export function WorldContent() {
         </div>
       </Header>
       <Main className='flex flex-1 flex-col gap-5 pt-2'>
-        {sourceQuery.isLoading && (
-          <p className='text-muted-foreground'>Loading world source…</p>
-        )}
-        {sourceQuery.error && (
-          <p className='text-destructive'>{sourceQuery.error.message}</p>
-        )}
-        {sourceResponse && dimension && (
-          <DimensionWorkspace
-            key={`${sourceResponse.baseRevision}:${sourceResponse.publishedRevision}:${dimension.id}`}
-            activeWorld={activeWorld}
-            dimension={dimension}
-            response={sourceResponse}
-            refetch={sourceQuery.refetch}
-          />
+        {dimension && (
+          <DimensionContent key={dimension.id} dimension={dimension} />
         )}
       </Main>
+    </>
+  )
+}
+
+function DimensionContent({ dimension }: { dimension: Dimension }) {
+  const { worlds, activeWorldId, setActiveWorldId } = useWorld()
+  const sourceQuery = useWorldSourceQuery(activeWorldId)
+  const latest = sourceQuery.data
+  const [dirty, setDirty] = useState(false)
+  const [edited, setEdited] = useState(latest)
+  // Unsaved edits belong to the revision they started from, so newer data waits until they are saved or given up.
+  if (!dirty && edited !== latest) setEdited(latest)
+  const response = dirty ? edited : latest
+  const worldId = response?.source.worldId
+  const switchedWorld = dirty && worldId !== activeWorldId
+  const outdated =
+    dirty &&
+    !switchedWorld &&
+    latest !== undefined &&
+    latest.baseRevision !== response?.baseRevision
+  const unsavedChangesDialog = useUnsavedChangesDialog(dirty, LEAVING_NOTICE)
+
+  return (
+    <>
+      {sourceQuery.isLoading && (
+        <p className='text-muted-foreground'>Loading world source…</p>
+      )}
+      {sourceQuery.error && (
+        <p className='text-destructive'>{sourceQuery.error.message}</p>
+      )}
+      {response && (
+        <DimensionWorkspace
+          key={`${worldId}:${response.baseRevision}:${response.publishedRevision}`}
+          activeWorld={worlds.find((world) => world.id === worldId)}
+          dimension={dimension}
+          response={response}
+          refetch={sourceQuery.refetch}
+          dirty={dirty}
+          setDirty={setDirty}
+          outdated={outdated}
+        />
+      )}
+      {unsavedChangesDialog}
+      <ConfirmDialog
+        open={switchedWorld}
+        onOpenChange={(open) => {
+          if (!open && worldId) setActiveWorldId(worldId)
+        }}
+        title='Discard unsaved changes?'
+        desc={LEAVING_NOTICE}
+        confirmText='Discard and switch'
+        destructive
+        handleConfirm={() => setDirty(false)}
+      />
     </>
   )
 }
@@ -233,22 +277,23 @@ function DimensionWorkspace({
   dimension,
   response,
   refetch,
+  dirty,
+  setDirty,
+  outdated,
 }: {
   activeWorld: World | undefined
   dimension: Dimension
   response: WorldSourceResponse
   refetch: () => Promise<unknown>
+  dirty: boolean
+  setDirty: (dirty: boolean) => void
+  outdated: boolean
 }) {
   const [zhText, setZhText] = useState(() =>
     formatJson(dimension.read(response.source, 'zh'))
   )
   const [enText, setEnText] = useState(() =>
     formatJson(dimension.read(response.source, 'en'))
-  )
-  const [dirty, setDirty] = useState(false)
-  const unsavedChangesDialog = useUnsavedChangesDialog(
-    dirty,
-    'Leaving this page will discard your unsaved edits.'
   )
   const isAreasDimension = dimension.id === 'metadata:areas'
   const isWorldDimension = dimension.id === 'metadata:world'
@@ -427,6 +472,8 @@ function DimensionWorkspace({
       if (error instanceof SyntaxError) {
         toast.error(`Invalid JSON: ${error.message}`)
       }
+      // The newer revision brings up the notice that the world was updated.
+      if (isRevisionConflict(error)) await refetch()
     }
   }
 
@@ -531,7 +578,10 @@ function DimensionWorkspace({
   }
 
   const saveDisabled =
-    !dirty || saveMutation.isPending || Boolean(editorBlockingMessage)
+    !dirty ||
+    outdated ||
+    saveMutation.isPending ||
+    Boolean(editorBlockingMessage)
   const publishDisabled =
     dirty ||
     publishMutation.isPending ||
@@ -632,14 +682,28 @@ function DimensionWorkspace({
       )}
 
       {confirmationDialog}
-      {unsavedChangesDialog}
       {publishBlockingMessage && (
         <p className='text-xs text-muted-foreground'>
           Not ready to publish: {publishBlockingMessage.split('\n')[0]}
         </p>
       )}
 
-      {(saveMutation.error || publishMutation.error) && (
+      {outdated && !saveMutation.isPending && (
+        <div
+          role='alert'
+          className='flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive'
+        >
+          <p>
+            This world has been updated. Your edits here cannot be saved on top
+            of it; loading the latest version discards them.
+          </p>
+          <Button variant='outline' size='sm' onClick={() => setDirty(false)}>
+            Load latest version
+          </Button>
+        </div>
+      )}
+
+      {!outdated && (saveMutation.error || publishMutation.error) && (
         <div
           role='alert'
           className='rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm whitespace-pre-wrap text-destructive'

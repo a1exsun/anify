@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { StudioApiError } from '@/api/studio-api'
 import { worldsKeys } from '@/features/worlds/hooks/use-worlds'
 import { contentApi } from './api'
 import type { WorldSourceSnapshot } from './types'
+
+export const isRevisionConflict = (error: unknown) =>
+  error instanceof StudioApiError && error.status === 409
 
 const contentKeys = {
   all: ['content'] as const,
@@ -31,7 +35,9 @@ export function useSaveWorldSourceMutation(worldId: string) {
       queryClient.invalidateQueries({ queryKey: worldsKeys.all })
       toast.success('Draft saved to Studio D1')
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => {
+      if (!isRevisionConflict(error)) toast.error(error.message)
+    },
   })
 }
 

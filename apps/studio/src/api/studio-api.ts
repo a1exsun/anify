@@ -2,7 +2,7 @@ import { auth } from '@/firebase'
 
 const DEFAULT_STUDIO_API_URL = 'https://studio.preview.anify.ai'
 
-class StudioApiError extends Error {
+export class StudioApiError extends Error {
   readonly status: number
   readonly issues: string[]
 

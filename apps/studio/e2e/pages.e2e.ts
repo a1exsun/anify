@@ -84,12 +84,20 @@ class Backend {
           })),
         })
       if (path.endsWith('/members')) return reply({ members: this.members })
-      if (path.endsWith('/source'))
+      if (path.endsWith('/source')) {
+        const source = createEmptyWorldSource(
+          name,
+          `${name} r${this.revision}`
+        )
+        // Saving needs a description in both languages.
+        for (const { metadata } of Object.values(source.locales))
+          Object.assign(metadata.world as object, { description: 'A world' })
         return reply({
           baseRevision: this.revision,
           publishedRevision: null,
-          source: createEmptyWorldSource(name, `${name} r${this.revision}`),
+          source,
         })
+      }
       return reply({ error: 'Not found' }, 404)
     }
     this.writes.push(`${method} ${path}`)
@@ -147,4 +155,55 @@ test('unsaved content edits are only left or refreshed after a question', async 
   await page.getByRole('link', { name: 'Games' }).click()
   await question.getByRole('button', { name: 'Discard and leave' }).click()
   await expect(page).toHaveURL(/\/games$/)
+})
+
+const updated = 'This world has been updated.'
+const focusWindow = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+
+test('a newer revision waits for the writer and replaces the page only without unsaved edits', async ({
+  page,
+  backend,
+}) => {
+  await page.clock.install()
+  await open(page, '/content?dimension=metadata:world')
+  await expect(nameField(page)).toHaveValue('First r1')
+
+  backend.revision = 2
+  await page.clock.fastForward(11_000)
+  await focusWindow(page)
+  await expect(nameField(page)).toHaveValue('First r2')
+
+  await nameField(page).fill('Mine')
+  backend.revision = 3
+  await page.clock.fastForward(11_000)
+  await focusWindow(page)
+  await expect(page.getByText(updated)).toBeVisible()
+  await expect(nameField(page)).toHaveValue('Mine')
+  await page.getByRole('button', { name: 'Load latest version' }).click()
+  await expect(nameField(page)).toHaveValue('First r3')
+  await expect(page.getByText(updated)).toHaveCount(0)
+
+  // Someone else saves first, and the save is refused.
+  await nameField(page).fill('Mine again')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText(updated)).toBeVisible()
+  await expect(page.getByText('since it was loaded')).toHaveCount(0)
+  await expect(nameField(page)).toHaveValue('Mine again')
+  await page.getByRole('button', { name: 'Load latest version' }).click()
+  await expect(nameField(page)).toHaveValue('First r4')
+
+  // Another world is another page to leave for.
+  await nameField(page).fill('Still mine')
+  const chooseSecond = async () => {
+    await page.getByRole('button', { name: /Revision/ }).click()
+    await page.getByRole('menuitem', { name: 'Second' }).click()
+  }
+  const question = page.getByRole('alertdialog')
+  await chooseSecond()
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(nameField(page)).toHaveValue('Still mine')
+  await chooseSecond()
+  await question.getByRole('button', { name: 'Discard and switch' }).click()
+  await expect(nameField(page)).toHaveValue('Second r4')
 })
