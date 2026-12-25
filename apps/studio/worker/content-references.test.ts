@@ -10,7 +10,7 @@ function linkedSource() {
     const m = data.metadata
     ;(m.world as JsonObject).defaultCharacter = 'actor'
     ;(m.world as JsonObject).initialPartyCharacterIds = ['actor']
-    m.areas = [{ id: 'town', realmId: 'realm', regionId: 'region', scene: 'room', connectedAreas: ['forest'], shopItemIds: ['item'], encounterEnemyIds: ['enemy'] }, { id: 'forest', connectedAreas: ['town'] }]
+    m.areas = [{ id: 'town', realmId: 'realm', regionId: 'region', connectedAreas: ['forest'], shopItemIds: ['item'], encounterEnemyIds: ['enemy'] }, { id: 'forest', connectedAreas: ['town'] }]
     m.realms = [{ id: 'realm', defaultAreaId: 'town', connectedRealms: ['other-realm'] }, { id: 'other-realm' }]
     m.regions = [{ id: 'region', realmId: 'realm', defaultAreaId: 'town' }]
     m.characters = [{ id: 'actor', location: 'town', quests: ['quest'] }]
@@ -31,11 +31,6 @@ function linkedSource() {
       rewards: [{ type: 'item', id: 'item', amount: 1 }, { type: 'equipment', id: 'gear', amount: 1 }, { type: 'skill', id: 'ability', amount: 1 }],
       completionConditions: [{ type: 'item_acquired', target: 'gear' }, { type: 'enemy_defeated', target: 'enemy' }, { type: 'adventure_completed', target: 'town' }],
     }, { id: 'prior' }]
-    m.scenes = {
-      room: { id: 'room', name: 'Room', splatUrl: '/room.spz', spawnPosition: { x: 0, y: 0, z: 0 }, floorY: 0, walls: [], interactionPoints: [] },
-      lobby: { id: 'lobby', name: 'Lobby', splatUrl: '/lobby.spz', spawnPosition: { x: 0, y: 0, z: 0 }, floorY: 0, walls: [], interactionPoints: [{ id: 'door', name: 'Door', position: { x: 0, y: 0, z: 0 }, radius: 1, action: { type: 'scene-switch', target: 'room' } }] },
-    }
-    data.sceneCatalog = [{ id: 'catalog', sceneId: 'room' }]
     data.campaigns = [{ id: 'campaign', prerequisiteCampaignIds: ['prior-campaign'], tasks: [{ id: 'start', locationAreaId: 'town' }, { id: 'end', locationAreaId: 'forest', prerequisiteTaskIds: ['start'] }] }, { id: 'prior-campaign' }]
   }
   return completeReferenceFixture(source)
@@ -54,7 +49,6 @@ const deletions: Array<{ name: string; remove: (l: WorldLocaleSource) => void; p
   { name: 'character quest', remove: l => { l.metadata.quests = []; }, paths: ['metadata.characters.actor.quests[0]'] },
   { name: 'campaign', remove: l => { l.campaigns = (l.campaigns as JsonObject[]).filter(c => c.id !== 'prior-campaign') }, paths: ['campaigns.campaign.prerequisiteCampaignIds[0]'] },
   { name: 'task', remove: l => { (l.campaigns[0] as JsonObject).tasks = ((l.campaigns[0] as JsonObject).tasks as JsonObject[]).filter(t => t.id !== 'start') }, paths: ['campaigns.campaign.tasks.end.prerequisiteTaskIds[0]'] },
-  { name: 'scene', remove: l => { delete (l.metadata.scenes as JsonObject).room }, paths: ['metadata.areas.town.scene', 'sceneCatalog.catalog.sceneId', 'metadata.scenes.lobby.interactionPoints.door.action.target'] },
   { name: 'connected realm', remove: l => { l.metadata.realms = (l.metadata.realms as JsonObject[]).filter(r => r.id !== 'other-realm') }, paths: ['metadata.realms.realm.connectedRealms[0]'] },
 ]
 
@@ -104,11 +98,10 @@ describe('draft syntax and reference repair', () => {
     expect(() => validatePublishedWorldSource(completeReferenceFixture(source))).not.toThrow()
   })
 
-  it('rejects reference syntax, numeric geometry and nested duplicate IDs even in drafts', () => {
+  it('rejects reference syntax and nested duplicate IDs even in drafts', () => {
     const mutations: Array<(locale: WorldLocaleSource) => void> = [
       l => { l.metadata.areas = [{ id: 'town', connectedAreas: [3] }] },
       l => { l.metadata.outfits = [{ id: 'outfit', characterId: {} }] },
-      l => { l.metadata.scenes = { room: { id: 'room', spawnPosition: { x: 'bad', y: 0, z: 0 } } } },
       l => { l.campaigns = [{ id: 'campaign', tasks: [{ id: 'same' }, { id: 'same' }] }] },
       l => { l.metadata.quests = [{ id: 'quest', objectives: [{ id: 'same' }, { id: 'same' }] }] },
     ]

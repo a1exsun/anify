@@ -35,7 +35,6 @@ export function completeReferenceFixture(source: WorldSourceSnapshot): WorldSour
       title: 'Campaign', summary: 'Summary', worldview: 'World', presetStory: 'Story', presetCharacters: [], ...campaign,
       tasks: ((campaign.tasks ?? []) as JsonObject[]).map(task => ({ title: 'Task', objective: 'Task objective', completionFlagKey: `done-${task.id}`, ...task })),
     }))
-    data.sceneCatalog = (data.sceneCatalog as JsonObject[]).map(entry => ({ name: 'Scene', thumbnail: '/room.png', type: 'indoor', isUnlocked: true, ...entry }))
   }
   return source
 }

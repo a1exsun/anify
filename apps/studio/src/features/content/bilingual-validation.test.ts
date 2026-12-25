@@ -21,7 +21,6 @@ function source(): WorldSourceSnapshot {
           ],
         },
         campaigns: [],
-        sceneCatalog: [],
         documents: {},
       },
       en: {
@@ -29,7 +28,6 @@ function source(): WorldSourceSnapshot {
           items: [{ id: 'potion', name: 'Potion', description: '' }],
         },
         campaigns: [],
-        sceneCatalog: [],
         documents: {},
       },
     },
@@ -55,40 +53,4 @@ describe('bilingual validation', () => {
     ]
     expect(validateAllBilingualDimensions(value)).toEqual([])
   })
-})
-
-it('validates scene dictionaries by ID instead of requiring a name on the dictionary', () => {
-  const value = source()
-  value.locales.zh.metadata.scenes = {
-    village: { id: 'village', name: '村庄' },
-  }
-  value.locales.en.metadata.scenes = {
-    village: { id: 'village', name: 'Village' },
-  }
-  expect(validateBilingualDimension(value, 'metadata:scenes')).toEqual([])
-  value.locales.en.metadata.scenes = { village: { id: 'village', name: '' } }
-  expect(validateBilingualDimension(value, 'metadata:scenes')[0].path).toBe(
-    'metadata:scenes[village].name'
-  )
-  value.locales.en.metadata.scenes = {}
-  expect(validateBilingualDimension(value, 'metadata:scenes')[0].path).toBe(
-    'metadata:scenes[village]'
-  )
-})
-
-it('allows empty optional catalog descriptions but requires both locales when supplied', () => {
-  const value = source()
-  value.locales.zh.sceneCatalog = [
-    { id: 'village', name: '村庄', description: '' },
-  ]
-  value.locales.en.sceneCatalog = [
-    { id: 'village', name: 'Village', description: '' },
-  ]
-  expect(validateBilingualDimension(value, 'sceneCatalog')).toEqual([])
-  value.locales.zh.sceneCatalog = [
-    { id: 'village', name: '村庄', description: '村口。' },
-  ]
-  expect(validateBilingualDimension(value, 'sceneCatalog')[0].path).toBe(
-    'sceneCatalog[village].description'
-  )
 })

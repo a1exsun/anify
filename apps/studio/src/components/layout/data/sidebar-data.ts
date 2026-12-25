@@ -3,11 +3,9 @@ import {
   Boxes,
   Castle,
   CircleUserRound,
-  Compass,
   Drama,
   Gamepad2,
   Globe,
-  ImageIcon,
   Map,
   MapPin,
   PackageOpen,
@@ -41,16 +39,6 @@ export const sidebarData: SidebarData = {
               title: 'Locations',
               url: '/content?dimension=metadata:areas',
               icon: MapPin,
-            },
-            {
-              title: 'Scenes',
-              url: '/content?dimension=metadata:scenes',
-              icon: Compass,
-            },
-            {
-              title: 'Scene Catalog',
-              url: '/content?dimension=sceneCatalog',
-              icon: ImageIcon,
             },
             {
               title: 'Realms',

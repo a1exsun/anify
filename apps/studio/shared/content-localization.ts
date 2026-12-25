@@ -49,9 +49,6 @@ export const DIMENSION_SPECS: Record<string, RecordSpec> = {
       },
     },
   },
-  'metadata:scenes': {
-    fields: [{ key: 'name', required: true }, { key: 'description' }],
-  },
   'metadata:enemies': NAME_DESCRIPTION,
   'metadata:grimoire': NAME_DESCRIPTION,
   'metadata:realms': {
@@ -86,6 +83,5 @@ export const DIMENSION_SPECS: Record<string, RecordSpec> = {
       },
     },
   },
-  sceneCatalog: { fields: [{ key: 'name', required: true }, { key: 'description' }] },
 }
 

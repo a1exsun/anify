@@ -30,12 +30,12 @@ describe('area editor model', () => {
     })
 
     const updated = updateAreaPair(added.collection, added.id, {
-      shared: { scene: 'town-scene', connectedAreas: ['forest'] },
+      shared: { levelRange: '1-3', connectedAreas: ['forest'] },
       zh: { name: '城镇' },
       en: { name: 'Town' },
     })
-    expect(updated.zh[0].scene).toBe('town-scene')
-    expect(updated.en[0].scene).toBe('town-scene')
+    expect(updated.zh[0].levelRange).toBe('1-3')
+    expect(updated.en[0].levelRange).toBe('1-3')
     expect(updated.zh[0].name).toBe('城镇')
     expect(updated.en[0].name).toBe('Town')
   })

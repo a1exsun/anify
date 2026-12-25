@@ -142,7 +142,7 @@ export function AreaVisualEditor({
           stringValue(collection.en[areaIndex], 'name') ||
           stringValue(area, 'name') ||
           area.id,
-        searchText: `${stringValue(area, 'type')} ${stringValue(area, 'realmId')} ${stringValue(area, 'regionId')} ${stringValue(area, 'scene')}`,
+        searchText: `${stringValue(area, 'type')} ${stringValue(area, 'realmId')} ${stringValue(area, 'regionId')}`,
         cells: {
           type: stringValue(area, 'type') || '—',
           realm: stringValue(area, 'realmId') || '—',
@@ -331,14 +331,6 @@ function AreaDetails({
                   changeShared({
                     levelRange: optionalString(event.target.value),
                   })
-                }
-              />
-            </Field>
-            <Field label='Scene ID'>
-              <Input
-                value={stringValue(zhArea, 'scene')}
-                onChange={(event) =>
-                  changeShared({ scene: optionalString(event.target.value) })
                 }
               />
             </Field>

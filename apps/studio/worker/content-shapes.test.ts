@@ -29,9 +29,6 @@ const invalid: Record<string, (locale: WorldLocaleSource) => void> = {
   questReward: l => { l.metadata.quests = [{ id: 'quest', rewards: [{ type: 'invalid', amount: 1 }] }] },
   campaignTasks: l => { l.campaigns = [{ id: 'campaign', tasks: 'task' }] },
   campaignFlag: l => { l.campaigns = [{ id: 'campaign', tasks: [{ id: 'task', completionFlagKey: 1 }] }] },
-  sceneWalls: l => { l.metadata.scenes = { room: { id: 'room', walls: [{ start: { x: 0, y: 0, z: 0 }, end: { x: '1', y: 0, z: 0 }, height: 2 }] } } },
-  sceneInteractionRadius: l => { l.metadata.scenes = { room: { id: 'room', interactionPoints: [{ id: 'point', radius: '2' }] } } },
-  catalogBoolean: l => { l.sceneCatalog = [{ id: 'catalog', isUnlocked: 'false' }] },
   localizedText: l => { l.metadata.outfits = [{ id: 'outfit', name: { text: 'Name' } }] },
 }
 for (const [name, mutate] of Object.entries(invalid)) {
@@ -46,7 +43,7 @@ for (const [name, mutate] of Object.entries(invalid)) {
 it('preserves valid supplied fields without coercion, defaults or stripping', () => {
   const source = createEmptyWorldSource('test', 'Test')
   for (const locale of ['zh', 'en'] as const) {
-    source.locales[locale].metadata.areas = [{ id: 'area', unlocked: false, mapX: -1.25, scene: null, backgroundUrl: null, realmId: 'future-realm' }]
+    source.locales[locale].metadata.areas = [{ id: 'area', unlocked: false, mapX: -1.25, backgroundUrl: null, realmId: 'future-realm' }]
     source.locales[locale].metadata.characters = [{ id: 'actor', attributes: { custom: 1.5 }, live2d: 'anthromyth/lyra/rig.json' }]
     source.locales[locale].metadata.grimoire = [{ id: 'spell', playerLearnable: false, action: { target: 'self', conditions: [{ type: 'in_field' }], effects: [{ type: 'resource_delta', resource: 'mp', amount: -5 }], cooldownTurns: 0 } }]
   }

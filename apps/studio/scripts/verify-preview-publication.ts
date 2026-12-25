@@ -58,12 +58,6 @@ function markFirstArrayEntity(value: unknown, marker: string, path: string): voi
   markObject(entries[0], marker, `${path}[0]`)
 }
 
-function markFirstRecordEntity(value: unknown, marker: string, path: string): void {
-  const entries = Object.entries(requireObject(value, path))
-  if (entries.length === 0) throw new Error(`${path} needs an existing entity`)
-  markObject(entries[0][1], marker, `${path}.${entries[0][0]}`)
-}
-
 function e2eQuest(locale: SupportedLocale, marker: string): JsonObject {
   return {
     id: 'studio-e2e-publication-quest',
@@ -91,8 +85,6 @@ function buildMarkedSource(
       const path = `locales.${locale}.metadata.${dimension}`
       if (dimension === 'world' || dimension === 'starterKit') {
         markObject(metadata[dimension], marker, path)
-      } else if (dimension === 'scenes') {
-        markFirstRecordEntity(metadata[dimension], marker, path)
       } else if (dimension === 'quests') {
         const quests = requireArray(metadata.quests, path)
         quests.push(e2eQuest(locale, marker))
@@ -102,11 +94,6 @@ function buildMarkedSource(
     }
 
     markFirstArrayEntity(localized.campaigns, marker, `locales.${locale}.campaigns`)
-    markFirstArrayEntity(
-      localized.sceneCatalog,
-      marker,
-      `locales.${locale}.sceneCatalog`
-    )
     localized.documents['studio-e2e-publication'] = { studioE2e: marker }
   }
 
@@ -115,13 +102,6 @@ function buildMarkedSource(
 
 function hasMarkedArrayEntity(value: unknown, marker: string): boolean {
   return Array.isArray(value) && value.some((entry) => isObject(entry) && entry.studioE2e === marker)
-}
-
-function hasMarkedRecordEntity(value: unknown, marker: string): boolean {
-  return (
-    isObject(value) &&
-    Object.values(value).some((entry) => isObject(entry) && entry.studioE2e === marker)
-  )
 }
 
 function assertLocaleMarkers(
@@ -135,17 +115,11 @@ function assertLocaleMarkers(
     const path = `${locale}.metadata.${dimension}`
     if (dimension === 'world' || dimension === 'starterKit') {
       assert.equal(requireObject(value, path).studioE2e, marker, path)
-    } else if (dimension === 'scenes') {
-      assert.ok(hasMarkedRecordEntity(value, marker), path)
     } else {
       assert.ok(hasMarkedArrayEntity(value, marker), path)
     }
   }
   assert.ok(hasMarkedArrayEntity(localized.campaigns, marker), `${locale}.campaigns`)
-  assert.ok(
-    hasMarkedArrayEntity(localized.sceneCatalog, marker),
-    `${locale}.sceneCatalog`
-  )
   assert.equal(
     requireObject(localized.documents['studio-e2e-publication'], `${locale}.documents`).studioE2e,
     marker
@@ -251,7 +225,6 @@ async function verifyEngineMetadata(
         [locale]: {
           metadata,
           campaigns: [],
-          sceneCatalog: [],
           documents: {},
         },
       },
@@ -261,21 +234,10 @@ async function verifyEngineMetadata(
       const value = syntheticBundle.locales[locale].metadata[dimension]
       if (dimension === 'world' || dimension === 'starterKit') {
         assert.equal(requireObject(value, dimension).studioE2e, marker)
-      } else if (dimension === 'scenes') {
-        assert.ok(hasMarkedRecordEntity(value, marker), dimension)
       } else {
         assert.ok(hasMarkedArrayEntity(value, marker), dimension)
       }
     }
-
-    const sceneResponse = requireObject(
-      await engineJson(
-        `/api/v1/home/scenes?worldId=${WORLD_ID}&language=${locale}&revision=${revision}`
-      ),
-      `Engine ${locale} scene catalog`
-    )
-    assert.equal(sceneResponse.revision, revision)
-    assert.ok(hasMarkedArrayEntity(sceneResponse.scenes, marker))
   }
 }
 
@@ -319,7 +281,7 @@ try {
   )
 
   console.log(
-    `[preview-publication] Verified ${METADATA_DIMENSIONS.length + 3} bilingual dimensions in Preview KV and Engine revision ${testRevision}`
+    `[preview-publication] Verified ${METADATA_DIMENSIONS.length + 2} bilingual dimensions in Preview KV and Engine revision ${testRevision}`
   )
 } catch (error) {
   verificationError = error
@@ -360,14 +322,7 @@ try {
       const metadata = await engineJson(
         `/api/v1/worlds/${WORLD_ID}/metadata?language=zh&revision=${restored.revision}`
       )
-      const scenes = requireObject(
-        await engineJson(
-          `/api/v1/home/scenes?worldId=${WORLD_ID}&language=zh&revision=${restored.revision}`
-        ),
-        'restored scenes'
-      )
-      assert.equal(scenes.revision, restored.revision)
-      assert.ok(!JSON.stringify({ metadata, scenes }).includes(marker))
+      assert.ok(!JSON.stringify(metadata).includes(marker))
     })
 
     console.log(

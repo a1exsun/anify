@@ -16,7 +16,6 @@ export const METADATA_DIMENSIONS = [
   'equipment',
   'items',
   'quests',
-  'scenes',
   'enemies',
   'grimoire',
   'realms',
@@ -31,7 +30,6 @@ export type JsonObject = { [key: string]: JsonValue }
 export interface WorldLocaleSource {
   metadata: JsonObject
   campaigns: JsonValue[]
-  sceneCatalog: JsonValue[]
   documents: JsonObject
 }
 
@@ -285,26 +283,6 @@ function assertLocale(
     `${path}.metadata.starterKit`,
     issues
   )
-  if (!isRecord(metadata.scenes)) {
-    issues.push(`${path}.metadata.scenes must be an object`)
-  }
-
-  if (isRecord(metadata.scenes)) {
-    for (const [id, scene] of Object.entries(metadata.scenes)) {
-      if (!id.trim() || !isRecord(scene) || scene.id !== id) issues.push(`${path}.metadata.scenes.${id} must have a matching scene id`)
-      if (isRecord(scene)) {
-        if (scene.splatUrl !== undefined && typeof scene.splatUrl !== 'string') issues.push(`${path}.metadata.scenes.${id}.splatUrl must be a string`)
-        if (scene.spawnPosition !== undefined) {
-          const position = scene.spawnPosition
-          if (!isRecord(position) || ['x', 'y', 'z'].some((axis) => typeof position[axis] !== 'number' || !Number.isFinite(position[axis]))) issues.push(`${path}.metadata.scenes.${id} needs a finite spawnPosition`)
-        }
-        for (const field of ['spawnRotation', 'spawnPitch', 'cameraHeight', 'floorY', 'groundY', 'ambientLight']) {
-          if (scene[field] !== undefined && (typeof scene[field] !== 'number' || !Number.isFinite(scene[field]))) issues.push(`${path}.metadata.scenes.${id}.${field} must be finite`)
-        }
-      }
-      if (isRecord(scene) && scene.interactionPoints !== undefined) assertEntityIds(scene.interactionPoints, `${path}.metadata.scenes.${id}.interactionPoints`, issues)
-    }
-  }
   for (const quest of Array.isArray(metadata.quests) ? metadata.quests.filter(isRecord) : []) {
     if (quest.objectives !== undefined) assertEntityIds(quest.objectives, `${path}.metadata.quests.${quest.id}.objectives`, issues)
   }
@@ -316,23 +294,6 @@ function assertLocale(
     issues.push(`${path}.campaigns must be an array`)
   } else {
     assertEntityIds(value.campaigns, `${path}.campaigns`, issues)
-  }
-  if (!Array.isArray(value.sceneCatalog)) {
-    issues.push(`${path}.sceneCatalog must be an array`)
-  } else {
-    assertEntityIds(value.sceneCatalog, `${path}.sceneCatalog`, issues)
-    for (const entry of value.sceneCatalog.filter(isRecord)) {
-      const scene = typeof entry.sceneId === 'string' && isRecord(metadata.scenes) ? metadata.scenes[entry.sceneId] : undefined
-      if (publication && (!isRecord(scene) || !hasString(scene, 'splatUrl'))) issues.push(`${path}.sceneCatalog.${entry.id}: sceneId must reference a scene with an asset URL`)
-      if (publication && isRecord(scene)) {
-        const position = scene.spawnPosition
-        if (!isRecord(position) || ['x', 'y', 'z'].some((axis) => typeof position[axis] !== 'number' || !Number.isFinite(position[axis]))) issues.push(`${path}.sceneCatalog.${entry.id}: referenced scene needs a finite spawnPosition`)
-        for (const field of ['spawnRotation', 'spawnPitch', 'cameraHeight']) {
-          if (scene[field] !== undefined && (typeof scene[field] !== 'number' || !Number.isFinite(scene[field]))) issues.push(`${path}.sceneCatalog.${entry.id}: ${field} must be finite`)
-        }
-      }
-      if ('splatUrl' in entry) issues.push(`${path}.sceneCatalog.${entry.id}: set the asset URL on the scene definition`)
-    }
   }
   if (!isRecord(value.documents)) {
     issues.push(`${path}.documents must be an object`)
@@ -385,8 +346,6 @@ function assertLocaleParity(
   if (shopSignature(zh.metadata) !== shopSignature(en.metadata)) {
     issues.push('Town shop item IDs and prices must match across locales')
   }
-  const sceneRefs = (locale: WorldLocaleSource) => JSON.stringify(locale.sceneCatalog.filter((entry): entry is JsonObject => isRecord(entry)).map((entry) => [entry.id, entry.sceneId]).sort())
-  if (sceneRefs(zh) !== sceneRefs(en)) issues.push('Scene catalog references must match across locales')
   const metadataKeys = new Set([
     ...Object.keys(zh.metadata),
     ...Object.keys(en.metadata),
@@ -406,10 +365,8 @@ function assertLocaleParity(
     issues.push('metadata.starterKit must be identical in zh and en')
   }
 
-  for (const key of ['campaigns', 'sceneCatalog'] as const) {
-    if (structuralSignature(zh[key]) !== structuralSignature(en[key])) {
-      issues.push(`${key} must have identical ids in zh and en`)
-    }
+  if (structuralSignature(zh.campaigns) !== structuralSignature(en.campaigns)) {
+    issues.push('campaigns must have identical ids in zh and en')
   }
 
   if (structuralSignature(zh.documents) !== structuralSignature(en.documents)) {
@@ -490,7 +447,6 @@ function emptyMetadata(worldId: string, name: string): JsonObject {
     equipment: [],
     items: [],
     quests: [],
-    scenes: {},
     enemies: [],
     grimoire: [],
     realms: [],
@@ -509,13 +465,11 @@ export function createEmptyWorldSource(
       zh: {
         metadata: emptyMetadata(worldId, name),
         campaigns: [],
-        sceneCatalog: [],
         documents: {},
       },
       en: {
         metadata: emptyMetadata(worldId, name),
         campaigns: [],
-        sceneCatalog: [],
         documents: {},
       },
     },

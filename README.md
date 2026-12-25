@@ -46,7 +46,7 @@ node --run hygiene && node --run check && node --run test
 (cd apps/web && node --run ci:guard)
 (cd apps/engine && node --run check && node --run test)
 (cd apps/codex-shell && node --run check && node --run test)
-(cd apps/studio && node --run verify)    # 需要上面的 6 个 Firebase 变量，另加 VITE_SCENE_EDITOR_URL
+(cd apps/studio && node --run verify)    # 需要上面的 6 个 Firebase 变量
 ```
 
 提交信息用英文 Conventional Commits。推送到 `preview` 分支会由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml) 和 [deploy-studio.yml](.github/workflows/deploy-studio.yml) 发布预览。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布。

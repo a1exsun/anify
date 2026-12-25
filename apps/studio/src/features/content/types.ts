@@ -9,7 +9,6 @@ export type StudioLocale = 'en' | 'zh'
 interface WorldLocaleSource {
   metadata: JsonObject
   campaigns: JsonValue[]
-  sceneCatalog: JsonValue[]
   documents: JsonObject
 }
 

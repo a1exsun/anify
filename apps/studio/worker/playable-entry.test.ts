@@ -14,7 +14,7 @@ const realm = (id: string, defaultAreaId: string | null, accessible = true): Jso
   id, name: id, description: id, icon: '', accessible, defaultAreaId, connectedRealms: [], requirements: [], mapX: 0, mapY: 0,
 })
 
-it('publishes a scene-free world whose starting town leads into an adventure and back', () => {
+it('publishes a world whose starting town leads into an adventure and back', () => {
   expect(() => validatePublishedWorldSource(edited(() => {}))).not.toThrow()
 })
 

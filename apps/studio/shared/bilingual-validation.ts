@@ -105,10 +105,10 @@ function dimensionValues(source: WorldSourceSnapshot, dimensionId: string) {
       en: source.locales.en.metadata[key],
     }
   }
-  if (dimensionId === 'campaigns' || dimensionId === 'sceneCatalog') {
+  if (dimensionId === 'campaigns') {
     return {
-      zh: source.locales.zh[dimensionId],
-      en: source.locales.en[dimensionId],
+      zh: source.locales.zh.campaigns,
+      en: source.locales.en.campaigns,
     }
   }
   return null
@@ -123,21 +123,6 @@ export function validateBilingualDimension(
   if (!spec || !values) return []
 
   const issues: BilingualValidationIssue[] = []
-  if (dimensionId === 'metadata:scenes') {
-    const zhScenes = isObject(values.zh) ? values.zh : {}
-    const enScenes = isObject(values.en) ? values.en : {}
-    for (const id of new Set([...Object.keys(zhScenes), ...Object.keys(enScenes)])) {
-      const zh = zhScenes[id]
-      const en = enScenes[id]
-      const path = `${dimensionId}[${id}]`
-      if (!isObject(zh) || !isObject(en)) {
-        issues.push({ path, message: `${path} must exist in both languages.` })
-      } else {
-        validateRecord(zh, en, spec, path, issues)
-      }
-    }
-    return issues
-  }
   if (isObject(values.zh) && isObject(values.en)) {
     validateRecord(values.zh, values.en, spec, dimensionId, issues)
     return issues

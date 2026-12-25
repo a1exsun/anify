@@ -48,7 +48,6 @@ export function contentReferenceIssues(source: WorldSourceSnapshot, publication:
     const characters = ids('characters'), enemies = ids('enemies'), abilities = ids('grimoire')
     const items = ids('items'), equipment = ids('equipment'), quests = ids('quests')
     const catalog = new Set([...items, ...equipment])
-    const scenes = new Set(Object.keys(object(metadata.scenes) ? metadata.scenes : {}))
     const campaigns = data.campaigns.filter(object)
     const campaignIds = new Set(campaigns.map((entry) => String(entry.id)))
     const ref = (value: unknown, targets: Set<string>, path: string) => {
@@ -105,7 +104,6 @@ export function contentReferenceIssues(source: WorldSourceSnapshot, publication:
       refs(area.encounterEnemyIds, enemies, `${path}.encounterEnemyIds`)
       ref(area.realmId, realms, `${path}.realmId`)
       ref(area.regionId, regions, `${path}.regionId`)
-      ref(area.scene, scenes, `${path}.scene`)
     }
     for (const realm of entries('realms')) {
       const path = `${prefix}.metadata.realms.${realm.id}`
@@ -180,17 +178,6 @@ export function contentReferenceIssues(source: WorldSourceSnapshot, publication:
       for (const [records, field, path] of graphs) {
         const issue = prerequisiteCycleIssue(records, field, path)
         if (issue) issues.push(issue)
-      }
-    }
-    for (const entry of data.sceneCatalog.filter(object)) ref(entry.sceneId, scenes, `${prefix}.sceneCatalog.${entry.id}.sceneId`)
-    if (object(metadata.scenes)) {
-      for (const [id, scene] of Object.entries(metadata.scenes)) {
-        if (!object(scene)) continue
-        for (const point of rows(scene.interactionPoints, `${prefix}.metadata.scenes.${id}.interactionPoints`)) {
-          if (object(point.action) && point.action.type === 'scene-switch') {
-            ref(point.action.target, scenes, `${prefix}.metadata.scenes.${id}.interactionPoints.${point.id}.action.target`)
-          }
-        }
       }
     }
   }

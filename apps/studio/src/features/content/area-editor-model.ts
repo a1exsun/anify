@@ -19,7 +19,6 @@ export type AreaSharedPatch = Partial<{
   dangerLevel: number
   levelRange: string | undefined
   backgroundUrl: string | undefined
-  scene: string | undefined
   shopItemIds: string[]
   connectedAreas: string[]
   unlocked: boolean

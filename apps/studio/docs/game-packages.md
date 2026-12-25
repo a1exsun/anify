@@ -136,7 +136,7 @@ Only `https://preview.anify.ai` may frame player games and only `https://studio.
 
 ### Studio page
 
-`VITE_GAME_ORIGIN` is the only source of the site that Studio may open games from. The build writes a `frame-src` policy into `index.html`, ahead of everything else, and into `_headers` for hosts that read that file. The policy allows Firebase sign-in, the reCAPTCHA check for phone sign-in, the scene editor, and the game site. Uploaded packages and launch responses cannot add to it.
+`VITE_GAME_ORIGIN` is the only source of the site that Studio may open games from. The build writes a `frame-src` policy into `index.html`, ahead of everything else, and into `_headers` for hosts that read that file. The policy allows Firebase sign-in, the reCAPTCHA check for phone sign-in, and the game site. Uploaded packages and launch responses cannot add to it.
 
 - While the value is empty, no game site is allowed, "Play" is disabled and no ticket is requested.
 - A wildcard, a path, plain HTTP, or a host on the site of Studio, Web or sign-in stops the build.

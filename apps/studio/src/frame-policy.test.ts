@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  framePolicy,
-  gameOrigin,
-  isPreviewUrl,
-  sceneEditorBaseUrl,
-} from './frame-policy'
+import { framePolicy, gameOrigin, isPreviewUrl } from './frame-policy'
 
 const GAME = 'https://games.example'
 const production = {
@@ -12,24 +7,18 @@ const production = {
   VITE_FIREBASE_AUTH_DOMAIN: 'project.firebaseapp.com',
 }
 
-it('allows only sign-in and the scene editor until a game site is configured', () => {
+it('allows only sign-in until a game site is configured', () => {
   expect(framePolicy(production)).toBe(
-    'frame-src https://project.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://anify-web-preview.invalid'
+    'frame-src https://project.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/'
   )
   for (const VITE_GAME_ORIGIN of [undefined, '', ' ']) {
     expect(gameOrigin({ ...production, VITE_GAME_ORIGIN })).toBeNull()
   }
 })
 
-it('adds exactly the configured game site and scene editor', () => {
-  const config = {
-    ...production,
-    VITE_GAME_ORIGIN: GAME,
-    VITE_SCENE_EDITOR_URL: 'https://editor.test/path/',
-  }
-  expect(sceneEditorBaseUrl(config)).toBe('https://editor.test/path')
-  expect(framePolicy(config)).toMatch(
-    /recaptcha\/ https:\/\/editor\.test https:\/\/games\.example$/
+it('adds exactly the configured game site', () => {
+  expect(framePolicy({ ...production, VITE_GAME_ORIGIN: GAME })).toMatch(
+    /recaptcha\/ https:\/\/games\.example$/
   )
   expect(
     gameOrigin({ DEV: true, VITE_GAME_ORIGIN: 'http://127.0.0.1:8790' })
@@ -55,7 +44,7 @@ it.each([
     ...production,
     ...(DEV
       ? {}
-      : { VITE_SCENE_EDITOR_URL: 'https://web.example.workers.dev' }),
+      : { VITE_STUDIO_API_URL: 'https://studio.example.workers.dev' }),
     DEV,
     VITE_GAME_ORIGIN,
   }

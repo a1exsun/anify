@@ -37,13 +37,10 @@ export function sharedLocaleIssues(zh: WorldLocaleSource, en: WorldLocaleSource)
   const issues: string[] = []
   for (const [dimension, spec] of Object.entries(DIMENSION_SPECS)) {
     const key = dimension.replace('metadata:', '')
-    const left = dimension.startsWith('metadata:') ? zh.metadata[key] : zh[key as 'campaigns' | 'sceneCatalog']
-    const right = dimension.startsWith('metadata:') ? en.metadata[key] : en[key as 'campaigns' | 'sceneCatalog']
+    const left = dimension.startsWith('metadata:') ? zh.metadata[key] : zh[key as 'campaigns']
+    const right = dimension.startsWith('metadata:') ? en.metadata[key] : en[key as 'campaigns']
     if (left === undefined || right === undefined) continue // Structural validation reports missing dimensions.
-    const normalized = (value: JsonValue) => dimension === 'metadata:scenes' && value && typeof value === 'object' && !Array.isArray(value)
-      ? Object.fromEntries(Object.keys(value).sort().map(id => [id, sharedValue(value[id], spec)]))
-      : sharedValue(value, spec)
-    const difference = firstDifference(normalized(left), normalized(right), dimension)
+    const difference = firstDifference(sharedValue(left, spec), sharedValue(right, spec), dimension)
     if (difference) issues.push(`${difference} shared field must match across locales; only declared localized text may differ`)
   }
   return issues

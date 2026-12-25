@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useLocation } from '@tanstack/react-router'
-import { CloudUpload, Cuboid, Save } from 'lucide-react'
+import { CloudUpload, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import { useWorld } from '@/context/world-context'
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
@@ -76,18 +76,6 @@ import {
 } from './quest-editor-model'
 import { QuestVisualEditor } from './quest-visual-editor'
 import {
-  parseSceneCatalogCollection,
-  parseSceneCollection,
-  type SceneCatalogCollection,
-  type SceneCollection,
-} from './scene-content-editor-model'
-import {
-  SceneCatalogVisualEditor,
-  SceneVisualEditor,
-} from './scene-content-visual-editors'
-import { SceneEditorDialog } from './scene-editor-dialog'
-import { applySceneGeometry } from './scene-geometry'
-import {
   parseStarterKitPair,
   type StarterKitRecord,
 } from './starter-kit-editor-model'
@@ -115,7 +103,6 @@ const METADATA_ORDER = [
   'equipment',
   'items',
   'quests',
-  'scenes',
   'enemies',
   'grimoire',
   'realms',
@@ -143,16 +130,14 @@ function dimensionsFor(): Dimension[] {
     },
   }))
 
-  for (const key of ['campaigns', 'sceneCatalog'] as const) {
-    dimensions.push({
-      id: key,
-      label: key,
-      read: (snapshot, locale) => snapshot.locales[locale][key],
-      write: (snapshot, locale, value) => {
-        snapshot.locales[locale][key] = value as JsonValue[]
-      },
-    })
-  }
+  dimensions.push({
+    id: 'campaigns',
+    label: 'campaigns',
+    read: (snapshot, locale) => snapshot.locales[locale].campaigns,
+    write: (snapshot, locale, value) => {
+      snapshot.locales[locale].campaigns = value as JsonValue[]
+    },
+  })
   return dimensions
 }
 
@@ -162,18 +147,6 @@ function formatJson(value: JsonValue): string {
 
 function isJsonObject(value: JsonValue | undefined): value is JsonObject {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
-function sceneTargets(source: WorldSourceSnapshot) {
-  const areas = source.locales.zh.metadata.areas
-  const result = { town: [] as string[], adventure: [] as string[] }
-  if (!Array.isArray(areas)) return result
-  for (const area of areas) {
-    if (!isJsonObject(area) || typeof area.id !== 'string') continue
-    if (area.type === 'town') result.town.push(area.id)
-    if (area.type === 'adventure') result.adventure.push(area.id)
-  }
-  return result
 }
 
 function catalogIds(source: WorldSourceSnapshot): string[] {
@@ -281,10 +254,8 @@ function DimensionWorkspace({
   const isStarterKitDimension = dimension.id === 'metadata:starterKit'
   const isEnemiesDimension = dimension.id === 'metadata:enemies'
   const isQuestsDimension = dimension.id === 'metadata:quests'
-  const isScenesDimension = dimension.id === 'metadata:scenes'
   const isGrimoireDimension = dimension.id === 'metadata:grimoire'
   const isCampaignsDimension = dimension.id === 'campaigns'
-  const isSceneCatalogDimension = dimension.id === 'sceneCatalog'
   const isRealmsDimension = dimension.id === 'metadata:realms'
   const isRegionsDimension = dimension.id === 'metadata:regions'
   const usesCollectionLayout =
@@ -295,10 +266,8 @@ function DimensionWorkspace({
     isOutfitsDimension ||
     isEnemiesDimension ||
     isQuestsDimension ||
-    isScenesDimension ||
     isGrimoireDimension ||
     isCampaignsDimension ||
-    isSceneCatalogDimension ||
     isRealmsDimension ||
     isRegionsDimension
   const hasVisualEditor =
@@ -311,10 +280,8 @@ function DimensionWorkspace({
     isStarterKitDimension ||
     isEnemiesDimension ||
     isQuestsDimension ||
-    isScenesDimension ||
     isGrimoireDimension ||
     isCampaignsDimension ||
-    isSceneCatalogDimension ||
     isRealmsDimension ||
     isRegionsDimension
   const [editorMode, setEditorMode] = useState<'visual' | 'json'>('visual')
@@ -343,17 +310,11 @@ function DimensionWorkspace({
   const parsedQuests = isQuestsDimension
     ? parseQuestCollection(zhText, enText)
     : null
-  const parsedScenes = isScenesDimension
-    ? parseSceneCollection(zhText, enText)
-    : null
   const parsedGrimoire = isGrimoireDimension
     ? parseAbilityCollection(zhText, enText)
     : null
   const parsedCampaigns = isCampaignsDimension
     ? parseCampaignCollection(zhText, enText)
-    : null
-  const parsedSceneCatalog = isSceneCatalogDimension
-    ? parseSceneCatalogCollection(zhText, enText)
     : null
   const parsedRealms = isRealmsDimension
     ? parseRealmCollection(zhText, enText)
@@ -361,15 +322,6 @@ function DimensionWorkspace({
   const parsedRegions = isRegionsDimension
     ? parseRegionCollection(zhText, enText)
     : null
-  const scenesValue = response.source.locales.zh.metadata.scenes
-  const scenes = isJsonObject(scenesValue) ? scenesValue : null
-  const sceneIds = scenes ? Object.keys(scenes).sort() : []
-  const [sceneId, setSceneId] = useState(sceneIds[0] ?? '')
-  const [sceneEditorOpen, setSceneEditorOpen] = useState(false)
-  const availableSceneTargets = useMemo(
-    () => sceneTargets(response.source),
-    [response.source]
-  )
   const availableCatalogIds = useMemo(
     () => catalogIds(response.source),
     [response.source]
@@ -495,21 +447,6 @@ function DimensionWorkspace({
     })
   }
 
-  const saveScene = async (scene: Record<string, unknown>) => {
-    if (!sceneId) throw new Error('No scene selected')
-    const nextSource = applySceneGeometry(response.source, sceneId, scene)
-    await saveMutation.mutateAsync({
-      baseRevision: response.baseRevision,
-      source: nextSource,
-    })
-    window.setTimeout(() => void refetch(), 0)
-  }
-
-  const selectedScene = scenes?.[sceneId]
-  const canEditScene =
-    (isScenesDimension || isSceneCatalogDimension) &&
-    isJsonObject(selectedScene)
-
   const updateItems = (collection: ItemCollection) => {
     setZhText(formatJson(collection.zh))
     setEnText(formatJson(collection.en))
@@ -564,12 +501,6 @@ function DimensionWorkspace({
     setDirty(true)
   }
 
-  const updateScenes = (collection: SceneCollection) => {
-    setZhText(formatJson(collection.zh))
-    setEnText(formatJson(collection.en))
-    setDirty(true)
-  }
-
   const updateGrimoire = (collection: AbilityCollection) => {
     setZhText(formatJson(collection.zh))
     setEnText(formatJson(collection.en))
@@ -577,12 +508,6 @@ function DimensionWorkspace({
   }
 
   const updateCampaigns = (collection: CampaignCollection) => {
-    setZhText(formatJson(collection.zh))
-    setEnText(formatJson(collection.en))
-    setDirty(true)
-  }
-
-  const updateSceneCatalog = (collection: SceneCatalogCollection) => {
     setZhText(formatJson(collection.zh))
     setEnText(formatJson(collection.en))
     setDirty(true)
@@ -677,29 +602,6 @@ function DimensionWorkspace({
                   </Button>
                 ))}
               </div>
-            )}
-            {dimension.id === 'metadata:scenes' && editorMode === 'json' && (
-              <>
-                <select
-                  aria-label='Scene to edit'
-                  value={sceneId}
-                  className='h-9 max-w-52 rounded-md border bg-background px-3 text-sm'
-                  onChange={(event) => setSceneId(event.target.value)}
-                >
-                  {sceneIds.map((id) => (
-                    <option key={id} value={id}>
-                      {id}
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  variant='outline'
-                  disabled={!canEditScene || dirty}
-                  onClick={() => setSceneEditorOpen(true)}
-                >
-                  <Cuboid className='me-2 size-4' /> Gaussian editor
-                </Button>
-              </>
             )}
             <Button
               variant='outline'
@@ -808,16 +710,6 @@ function DimensionWorkspace({
               abilityIds={availableAbilityIds}
               onChange={updateQuests}
             />
-          ) : isScenesDimension && parsedScenes?.collection ? (
-            <SceneVisualEditor
-              collection={parsedScenes.collection}
-              selectedId={sceneId}
-              gaussianDisabled={dirty}
-              onSelectedIdChange={setSceneId}
-              onOpenGaussian={() => setSceneEditorOpen(true)}
-              actions={workspaceActions}
-              onChange={updateScenes}
-            />
           ) : isGrimoireDimension && parsedGrimoire?.collection ? (
             <GrimoireVisualEditor
               collection={parsedGrimoire.collection}
@@ -830,18 +722,6 @@ function DimensionWorkspace({
               areaIds={availableAreaIds}
               actions={workspaceActions}
               onChange={updateCampaigns}
-            />
-          ) : isSceneCatalogDimension && parsedSceneCatalog?.collection ? (
-            <SceneCatalogVisualEditor
-              collection={parsedSceneCatalog.collection}
-              sceneIds={sceneIds}
-              gaussianDisabled={dirty}
-              onOpenGaussian={(id) => {
-                setSceneId(id)
-                setSceneEditorOpen(true)
-              }}
-              actions={workspaceActions}
-              onChange={updateSceneCatalog}
             />
           ) : isRealmsDimension && parsedRealms?.collection ? (
             <RealmVisualEditor
@@ -876,10 +756,8 @@ function DimensionWorkspace({
                     parsedStarterKit?.error ??
                     parsedEnemies?.error ??
                     parsedQuests?.error ??
-                    parsedScenes?.error ??
                     parsedGrimoire?.error ??
                     parsedCampaigns?.error ??
-                    parsedSceneCatalog?.error ??
                     parsedRealms?.error ??
                     parsedRegions?.error}
                 </p>
@@ -929,17 +807,6 @@ function DimensionWorkspace({
           </div>
         )}
       </div>
-      {canEditScene && (
-        <SceneEditorDialog
-          open={sceneEditorOpen}
-          worldId={response.source.worldId}
-          sceneId={sceneId}
-          scene={selectedScene as unknown as Record<string, unknown>}
-          sceneTargets={availableSceneTargets}
-          onOpenChange={setSceneEditorOpen}
-          onSave={saveScene}
-        />
-      )}
     </>
   )
 }

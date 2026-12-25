@@ -10,14 +10,13 @@ it('permits declared translated text and different object-key order', () => {
   expect(() => validateWorldSource(source)).not.toThrow()
 })
 
-it('rejects shared numeric, reference, flag, geometry and action differences even in drafts', () => {
+it('rejects shared numeric, reference, flag and action differences even in drafts', () => {
   const samples = [
     ['characters', [{ id: 'actor', attributes: { strength: 7 } }], [{ id: 'actor', attributes: { strength: 8 } }]],
     ['outfits', [{ id: 'outfit', characterId: 'a' }], [{ id: 'outfit', characterId: 'b' }]],
     ['enemies', [{ id: 'enemy', portrait: '/a.png' }], [{ id: 'enemy', portrait: '/b.png' }]],
     ['equipment', [{ id: 'sword', stats: [{ name: 'ATK', value: 5 }] }], [{ id: 'sword', stats: [{ name: 'DEF', value: 5 }] }]],
     ['grimoire', [{ id: 'skill', action: { effects: [{ type: 'damage', amount: 5 }] } }], [{ id: 'skill', action: { effects: [{ type: 'damage', amount: 6 }] } }]],
-    ['scenes', { scene: { id: 'scene', spawnPosition: { x: 0, y: 0, z: 1 } } }, { scene: { id: 'scene', spawnPosition: { x: 0, y: 0, z: 2 } } }],
   ] as const
   for (const [dimension, zh, en] of samples) {
     const source = createEmptyWorldSource('test', 'Test')

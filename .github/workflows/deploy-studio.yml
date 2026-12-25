@@ -32,7 +32,6 @@ jobs:
       VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
       VITE_GAME_ORIGIN: ${{ vars.VITE_GAME_ORIGIN }}
       VITE_STUDIO_API_URL: https://studio.preview.anify.ai
-      VITE_SCENE_EDITOR_URL: https://preview.anify.ai
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

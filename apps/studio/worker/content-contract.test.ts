@@ -54,7 +54,6 @@ describe('world content contract', () => {
       'equipment',
       'items',
       'quests',
-      'scenes',
           'enemies',
       'grimoire',
       'realms',
@@ -184,24 +183,4 @@ it('rejects dangling realm and region default areas while allowing unpublished d
     invalid.locales.zh.metadata[dimension] = [{ id: dimension === 'realms' ? 'realm' : 'region', defaultAreaId: 'retired-area' }]
     expect(() => validatePublishedWorldSource(invalid)).toThrow(/defaultAreaId must reference an existing area/)
   }
-})
-
-
-it('requires catalog entries to reference the shared scene definition and rejects duplicate asset ownership', () => {
-  const source = createEmptyWorldSource('anthromyth', 'Test')
-  for (const locale of ['zh', 'en'] as const) {
-    source.locales[locale].metadata.scenes = { room: { id: 'room', name: 'Room', splatUrl: '/r2/gs/room_500k.spz', spawnPosition: { x: 1, y: 2, z: 3 }, floorY: 0, walls: [], interactionPoints: [] } }
-    source.locales[locale].sceneCatalog = [{ id: 'home-room', sceneId: 'room' }]
-  }
-  expect(() => validatePublishedWorldSource(completeReferenceFixture(source))).not.toThrow()
-  const missing = structuredClone(source)
-  missing.locales.zh.sceneCatalog = [{ id: 'home-room', sceneId: 'missing' }]
-  expect(() => validatePublishedWorldSource(missing)).toThrow(/sceneId must reference/)
-  const duplicate = structuredClone(source)
-  duplicate.locales.zh.sceneCatalog = [{ id: 'home-room', sceneId: 'room', splatUrl: '/other.spz' }]
-  expect(() => validatePublishedWorldSource(duplicate)).toThrow(/asset URL on the scene definition/)
-  const malformed = structuredClone(source)
-  const scenes = malformed.locales.zh.metadata.scenes as Record<string, Record<string, import('./content-contract.ts').JsonValue>>
-  scenes.room.spawnPosition = { x: 'invalid', y: 0, z: 0 }
-  expect(() => validatePublishedWorldSource(malformed)).toThrow(/finite spawnPosition/)
 })

@@ -36,7 +36,6 @@ const requiredVariables = [
   'VITE_FIREBASE_MESSAGING_SENDER_ID',
   'VITE_FIREBASE_PROJECT_ID',
   'VITE_FIREBASE_STORAGE_BUCKET',
-  'VITE_SCENE_EDITOR_URL',
 ]
 
 function buildEnv(mode: string, command: string) {

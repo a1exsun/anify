@@ -10,8 +10,6 @@ flowchart LR
   D1 -->|publish and compile| Bundle["Complete bilingual world bundle"]
   Bundle -->|single atomic KV put| KV["Engine runtime KV"]
   KV --> Engine["Engine"]
-  Studio -->|iframe messages| Web["Web Gaussian editor"]
-  Web -->|save request| Studio
 ```
 
 - D1 is the only authoring source of truth.
@@ -20,10 +18,9 @@ flowchart LR
 - KV is the Engine runtime source.
 - Owners and editors can publish any world they can access. Engine discovers published worlds by paging through the `worlds:` KV prefix; Studio never writes a shared `worlds:index`.
 - Published content is public; drafts stay visible only to the owner and editors. `available: true` lists the world for adventures and lets players enter it. `available: false` hides it from that list and blocks entry, but does not make it private or undo publication. Changes take effect on the next publication.
-- Publication requires a playable entry: new saves must start in an unlocked town connected in both directions to an unlocked adventure area. 3D scenes are optional.
+- Publication requires a playable entry: new saves must start in an unlocked town connected in both directions to an unlocked adventure area.
 - Drafts can be deleted. The default world, published worlds, and worlds with a pending publication cannot.
 - Every world maintains exactly two structurally aligned locales: `zh` and `en`.
-- The Gaussian editor is implemented once in Anify Web at `/scene-editor`. Studio embeds it in an iframe and persists shared geometry into both locales.
 - R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields; it does not upload or mutate R2.
 
 ## Environments
@@ -41,9 +38,9 @@ pnpm install
 pnpm dev
 ```
 
-Studio runs at `http://localhost:5174` in the current workspace setup. Run Anify Web at `http://localhost:5173` to use the Gaussian iframe editor locally.
+Studio runs at `http://localhost:5174` in the current workspace setup.
 
-Client configuration, in an untracked `.env.local`. A build stops when a Firebase value or `VITE_SCENE_EDITOR_URL` is missing:
+Client configuration, in an untracked `.env.local`. A build stops when a Firebase value is missing:
 
 ```dotenv
 VITE_FIREBASE_API_KEY=
@@ -53,7 +50,6 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=
 VITE_FIREBASE_PROJECT_ID=
 VITE_FIREBASE_STORAGE_BUCKET=
 VITE_STUDIO_API_URL=https://studio.preview.anify.ai
-VITE_SCENE_EDITOR_URL=http://localhost:5173
 # Exact origin of the isolated game site. Private play stays off while it is empty.
 # Locally, with scripts/isolated-games.ts: http://127.0.0.1:8790
 VITE_GAME_ORIGIN=
@@ -96,7 +92,7 @@ E2E_BASE_URL=https://studio.preview.anify.ai pnpm e2e:cloud
 
 `content:verify-publication:preview` is a controlled live verification command. It requires the temporary `STUDIO_E2E_AUTH_TOKEN` Preview Worker secret and matching local environment value. The script:
 
-1. saves a unique test marker in all supported Engine metadata dimensions plus campaigns, scene catalog, and documents for both locales;
+1. saves a unique test marker in all supported Engine metadata dimensions plus campaigns and documents for both locales;
 2. publishes the revision and verifies the exact Preview KV bundle and Engine responses;
 3. restores the original D1 source with optimistic concurrency control;
 4. republishes and verifies that KV and Engine contain no test marker.

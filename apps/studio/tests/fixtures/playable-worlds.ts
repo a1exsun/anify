@@ -2,7 +2,7 @@ import { createEmptyWorldSource, type JsonObject, type WorldSourceSnapshot } fro
 
 type Texts = { name: string; description: string; town: string; wilds: string }
 
-// The smallest world a new save can enter: one town and one adventure, with no 3D scenes.
+// The smallest world a new save can enter: one town and one adventure.
 // Area IDs repeat across worlds on purpose, so any cross-world mix-up is visible.
 export function playableWorldSource(worldId: string, texts: Record<'zh' | 'en', Texts>): WorldSourceSnapshot {
   const source = createEmptyWorldSource(worldId, texts.zh.name)
