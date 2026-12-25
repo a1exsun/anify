@@ -39,7 +39,7 @@ node --run test:e2e -- --project=scene explore-ue
 node --run test:e2e:build
 ```
 
-Both browser suites use synthetic pages and identities on loopback. `tests/explore-ue/measure.ts` runs a real UE package and records first frame, exits and process memory.
+Both browser suites use synthetic pages and identities on loopback.
 
 ## Painting and progress
 
