@@ -94,7 +94,7 @@ export function initBattle(
 
   const playerCombatant: BattleCombatant = {
     id: 'player',
-    name: 'Player',
+    name: byLanguage(save.language, { en: 'Player', zh: '玩家' }),
     hp: playerHp,
     maxHp: playerMaxHp,
     attack: playerAttack,

@@ -629,6 +629,7 @@ test('battle events identify actors and damage without depending on localized pr
     engine.startAdventure('dungeon');
     startBattle(engine, 'goblin');
     const battle = engine.getSave()!.battleState!;
+    assert.equal(battle.playerCombatant.name, language === 'zh' ? '玩家' : 'Player');
     const enemyBefore = battle.enemies[0].hp;
     const playerBefore = battle.playerCombatant.hp;
     const result = withRandom(0.5, () => engine.dispatch('battle.attack goblin'));
