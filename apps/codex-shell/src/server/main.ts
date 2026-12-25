@@ -1,12 +1,14 @@
 import { createServer } from "./createServer.js";
 import { serverConfigFromEnv } from "./config.js";
+import { TurnDrain } from "./turnDrain.js";
 
 const config = serverConfigFromEnv();
 if (config.modelGateway) {
   const { startOiyAdapter } = await import("./oiyAdapter.js");
   config.oiyAdapter = (await startOiyAdapter({ runTimeoutMs: config.runTimeoutMs, gateway: config.modelGateway })).provider;
 }
-const server = createServer({ config });
+const turns = new TurnDrain();
+const server = createServer({ config, turns });
 let shutdownStarted = false;
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
@@ -14,7 +16,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
     if (shutdownStarted) return;
     shutdownStarted = true;
     console.log(JSON.stringify({ code: "CODEX_SHELL_CONTAINER_STOPPING", signal }));
-    void server.close().then(
+    void turns.drained().then(() => server.close()).then(
       () => process.exit(0),
       (error: unknown) => {
         console.error(JSON.stringify({

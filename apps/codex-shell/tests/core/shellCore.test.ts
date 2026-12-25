@@ -119,6 +119,18 @@ describe("CodexShellCore resource API", () => {
     expect(harness.container.countCalls("/internal/sessions/restore")).toBe(2);
   });
 
+  it("completes a run whose container exits right after it sent the snapshot", async () => {
+    const harness = createCoreHarness();
+    const put = harness.snapshots.put.bind(harness.snapshots);
+    harness.snapshots.put = async (...args) => {
+      await harness.core.interruptActiveRuns();
+      return put(...args);
+    };
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
+    await harness.drain();
+    expect(harness.registry.getRun("run-1")).toMatchObject({ status: "completed", error: null });
+  });
+
   it("does not fail queued work that has no execution in the stopped container", async () => {
     const harness = createCoreHarness();
     const queued = baseRun();

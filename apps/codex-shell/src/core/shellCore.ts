@@ -102,6 +102,7 @@ export class CodexShellCore {
   private readonly registry: RuntimeRegistry;
   private readonly subscribers = new Map<string, Set<Subscriber>>();
   private readonly runControllers = new Map<string, AbortController>();
+  private readonly exportedRuns = new Set<string>();
   private readonly runSettlements = new Map<string, RunSettlement>();
   private readonly purgingUsers = new Set<string>();
   private readonly userPurgeTasks = new Map<string, Promise<void>>();
@@ -227,6 +228,7 @@ export class CodexShellCore {
       }
     } finally {
       clearTimeout(timeout);
+      this.exportedRuns.delete(runId);
       const settlement = this.runSettlements.get(runId);
       await this.serializeMutation(() => {
         if (this.runControllers.get(runId) === activeController) {
@@ -244,6 +246,8 @@ export class CodexShellCore {
   async interruptActiveRuns(): Promise<void> {
     const executions = [...this.runControllers.entries()];
     for (const [runId, controller] of executions) {
+      // A stopping container exits once it has sent the snapshot, while the run is still being stored.
+      if (this.exportedRuns.has(runId)) continue;
       const result = await this.serializeMutation(() =>
         this.registry.failRun(runId, "RUN_INTERRUPTED", new Date().toISOString())
       );
@@ -826,6 +830,7 @@ export class CodexShellCore {
       body: JSON.stringify({ codexThreadId }),
       signal,
     });
+    this.exportedRuns.add(run.runId);
     if (!response.ok || !response.body) {
       throw new RunExecutionError("SESSION_SNAPSHOT_INVALID");
     }

@@ -73,7 +73,7 @@ describe("container server shutdown", () => {
     mocks.config.modelGateway = { model: "gateway-model" };
     await import("../../src/server/main.js");
     delete mocks.config.modelGateway;
-    expect(mocks.createServer).toHaveBeenLastCalledWith({ config: expect.objectContaining({ oiyAdapter: provider }) });
+    expect(mocks.createServer).toHaveBeenLastCalledWith({ config: expect.objectContaining({ oiyAdapter: provider }), turns: expect.anything() });
   });
 
   it("exits unsuccessfully when graceful shutdown fails", async () => {

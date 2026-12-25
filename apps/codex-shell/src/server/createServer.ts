@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { anifyLoginRequiredPayload } from "../shared/anifyAuth.js";
 import type { PluginContext } from "../shared/pluginContext.js";
@@ -22,6 +22,7 @@ import {
   SessionSnapshotService,
   SnapshotError,
 } from "./sessionSnapshots.js";
+import { TurnDrain } from "./turnDrain.js";
 
 type PluginRuntimePort = {
   inspectPluginState(config: ServerConfig): PluginRuntimeState;
@@ -33,6 +34,7 @@ export type CreateServerOptions = {
   runner?: CodexRunner;
   pluginRuntime?: PluginRuntimePort;
   snapshots?: SessionSnapshotService;
+  turns?: TurnDrain;
   reportRunFailure?: (entry: RunFailureLogEntry) => void;
   logger?: boolean;
 };
@@ -66,6 +68,15 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
   );
   const reportRunFailure = options.reportRunFailure ?? defaultRunFailureReporter;
   const runControllers = new Map<string, AbortController>();
+  const turns = options.turns ?? new TurnDrain();
+  const beginRequest = (request: "restore" | "run" | "export", reply: FastifyReply): boolean => {
+    if (!turns.begin(request)) {
+      void reply.code(503).send({ error: "Shell container is stopping.", code: "SHELL_CONTAINER_STOPPING" });
+      return false;
+    }
+    reply.raw.once("close", () => turns.end());
+    return true;
+  };
 
   app.get("/internal/health", async () => ({ ok: true }));
   app.get("/internal/ready", async () => ({
@@ -91,6 +102,7 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
       await reply.code(401).send(anifyLoginRequiredPayload("Anify Firebase bearer required."));
       return;
     }
+    if (!beginRequest("run", reply)) return reply;
 
     reply.raw.writeHead(200, {
       "content-type": "application/x-ndjson; charset=utf-8",
@@ -114,6 +126,7 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
           if (failure.message) reportRunFailure(entry);
           writeNdjson(reply.raw, failedTurn(entry));
         } else {
+          if (event.type === "turn.completed") turns.expect("export");
           writeNdjson(reply.raw, event);
         }
       }
@@ -151,6 +164,7 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
       return;
     }
     try {
+      if (!beginRequest("export", reply)) return reply;
       const exported = await snapshots.exportSession(request.body.codexThreadId);
       for (const [name, value] of Object.entries(exportHeaders(exported.descriptor))) {
         reply.header(name, value);
@@ -164,9 +178,11 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
   });
 
   app.post("/internal/sessions/restore", async (request, reply) => {
+    if (!beginRequest("restore", reply)) return reply;
     try {
       const descriptor = restoreDescriptorFromHeaders(request.headers);
       await snapshots.restoreSession(nodeReadable(request.body), descriptor);
+      turns.expect("run");
       await reply.code(204).send();
     } catch (error) {
       const code = error instanceof SnapshotError ? error.code : "SNAPSHOT_RESTORE_FAILED";
