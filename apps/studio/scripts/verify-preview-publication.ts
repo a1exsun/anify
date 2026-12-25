@@ -171,10 +171,8 @@ async function engineJson(path: string): Promise<JsonValue> {
 
 function readPreviewBundle(): PublishedWorldBundle {
   const raw = execFileSync(
-    'pnpm',
+    'node_modules/.bin/wrangler',
     [
-      'exec',
-      'wrangler',
       'kv',
       'key',
       'get',
