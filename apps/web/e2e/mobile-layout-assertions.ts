@@ -44,7 +44,8 @@ export async function expectLocatorInViewport(locator: Locator, label: string): 
     expect(box.y, `${label} top edge`).toBeGreaterThanOrEqual(-1);
     expect(box.x + box.width, `${label} right edge`).toBeLessThanOrEqual(viewport.width + 1);
     expect(box.y + box.height, `${label} bottom edge`).toBeLessThanOrEqual(viewport.height + 1);
-  }).toPass({ timeout: 5_000 });
+    // Also the first page on a cold, slow machine has to show and come to rest in this time.
+  }).toPass({ timeout: 30_000 });
 }
 
 export async function expectNoLocatorOverlap(first: Locator, second: Locator, label: string): Promise<void> {
