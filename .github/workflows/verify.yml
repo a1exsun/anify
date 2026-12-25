@@ -36,6 +36,29 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: placeholder
           VITE_FIREBASE_STORAGE_BUCKET: placeholder
 
+  # The browser tests of apps/web, against its development server and the Engine of this repository.
+  web-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '@anify/web' --filter anify-engine
+      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+      - run: node --run test:e2e -- --shard=${{ matrix.shard }}/4
+
   services:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
