@@ -52,5 +52,5 @@ test('the license is the official MITNC-1.0 text with only the copyright line ch
   const official = read('LICENSE').replace('Copyright (c) 2026 Anify contributors\n', 'Copyright (c) 2026 The Shop\n')
   const blob = createHash('sha1').update(`blob ${Buffer.byteLength(official)}\0${official}`).digest('hex')
   assert.equal(blob, '52c7eee9b8e8f71d992f3824ba33809580a2261d')
-  for (const path of ['package.json', 'apps/web/package.json', 'apps/web/games/riichi/package.json', 'apps/engine/package.json', 'apps/codex-shell/package.json', 'apps/ue/package.json', 'tools/e2e-overlay/package.json']) assert.equal(JSON.parse(read(path)).license, 'SEE LICENSE IN LICENSE')
+  for (const path of ['package.json', 'apps/web/package.json', 'apps/web/games/riichi/package.json', 'apps/engine/package.json', 'apps/codex-shell/package.json', 'apps/studio/package.json', 'apps/ue/package.json', 'tools/e2e-overlay/package.json']) assert.equal(JSON.parse(read(path)).license, 'SEE LICENSE IN LICENSE')
 })

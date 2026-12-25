@@ -10,7 +10,7 @@
 | `apps/web/public/assets/icons/brands/`、`tap.svg` | [Simple Icons](https://github.com/simple-icons/simple-icons)、Google 登录按钮标志、[Lucide](https://github.com/lucide-icons/lucide)；商标归各品牌 | CC0-1.0、Google 品牌指南、ISC 与 MIT，[声明](../apps/web/src/components/ui/THIRD_PARTY_LICENSES.md) |
 | `apps/web/worker-configuration.d.ts`、`apps/codex-shell/worker-configuration.d.ts`、`apps/studio/worker-configuration.d.ts` | Wrangler 生成的 Workers 运行时类型，Cloudflare 和 Microsoft | Apache-2.0，声明在文件开头 |
 | `apps/engine/deploy/comfyui/workflows/*.json` | 改写自 [Comfy-Org/workflow_templates](https://github.com/Comfy-Org/workflow_templates) 提交 `9b91285` | MIT，[声明](../apps/engine/deploy/comfyui/workflows/LICENSE) |
-| `apps/studio` 的模板代码，以及 `public/images/` 的图片 | [satnaing/shadcn-admin](https://github.com/satnaing/shadcn-admin) v2.2.1，团队在其上开发 | MIT，[声明](../apps/studio/LICENSE) |
+| `apps/studio` 的模板代码，以及 `public/images/` 的图片 | [satnaing/shadcn-admin](https://github.com/satnaing/shadcn-admin) v2.2.1，团队在其上开发 | MIT，[声明](../apps/studio/LICENSE.shadcn-admin) |
 | `apps/studio/src/components/ui/`、`src/assets/logo.tsx` 的图标 | [shadcn/ui](https://github.com/shadcn-ui/ui)、[Lucide](https://github.com/lucide-icons/lucide) | MIT、ISC 与 MIT，[声明](../apps/studio/THIRD_PARTY_NOTICES.md) |
 
 `gsap` 和 `@gsap/react` 只作为 npm 依赖使用，适用 [GSAP 标准许可](https://gsap.com/standard-license)：可免费商用，不得用于与 Webflow 竞争的可视化动画制作工具，不得去掉其版权声明。
