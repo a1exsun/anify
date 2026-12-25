@@ -77,6 +77,8 @@ fix(web): Correct a typo on the login page, because the text there named a butto
 
 发布时先等 `dev` 上这个提交的 Verify 通过，再把 `preview` 快进到同一个提交。没有通过的 Verify，部署会在开头失败并写明原因。推送到 `preview` 分支会由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)、[deploy-studio.yml](.github/workflows/deploy-studio.yml) 和 [deploy-ue.yml](.github/workflows/deploy-ue.yml) 发布预览，发布完成后 [acceptance.yml](.github/workflows/acceptance.yml) 用验收账号在预览上走一遍。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布，同样要求这个提交的 Verify 已经通过。
 
+fork 只会用到 Verify。推送 `preview` 需要维护者的密钥，在 fork 里会失败，不会部署到任何地方。
+
 ## 许可
 
 原创代码采用 [MITNC-1.0](LICENSE)。它是源码可用许可，不是 OSI 认可的开源许可，被排除的主体以正文为准。图片素材、UE 资产和生成它们的家具脚本保留所有权利，不在授权范围内，见[素材版权](docs/provenance.md)。第三方代码保留各自的许可，见[清单](docs/provenance.md)。
