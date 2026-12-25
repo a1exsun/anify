@@ -44,7 +44,7 @@ test('the language that is already chosen does nothing when it is pressed', asyn
   await languages.getByRole('button', { name: 'English', exact: true }).tap();
   // The dialog of the other one shows that a press does arrive.
   await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
-  await languages.getByRole('button', { name: 'Chinese', exact: true }).tap();
+  await languages.getByRole('button', { name: '中文', exact: true }).tap();
   await expect(page.getByText('Switch Language', { exact: true })).toBeVisible();
   await expect(page.getByText(/resets the world\. This immediately deletes your character, inventory, .*page where you create a new character\. This cannot be undone/u)).toBeVisible();
 });
