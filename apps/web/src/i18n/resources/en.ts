@@ -205,8 +205,8 @@ export const en = {
       groupLanguageText: 'Language & Text',
       language: 'Language',
       languageResetTitle: 'Switch Language',
-      languageResetHint: 'Changing language will force a world reset and delete your current world progress.',
-      languageResetConfirm: 'Switching to {{language}} will immediately reset the world and delete your current world progress. Continue?',
+      languageResetHint: 'The story is written in this language, so changing it resets the world. You are asked before anything is deleted.',
+      languageResetConfirm: 'Switching to {{language}} resets the world. {{deletes}}',
     },
     audio: {
       groupVolume: 'Volume Settings',
@@ -279,8 +279,8 @@ export const en = {
       resetWorldTitle: 'Reset World (Dev)',
       resetWorldDesc: 'Clear the current world save and return to the initial state.',
       resetWorldAction: 'Reset World',
-      resetWorldConfirm: 'This immediately deletes your character, inventory, quests, companions, adventure progress in every world, all conversations and gallery memories. You then create a new character. This cannot be undone. Continue?',
-      resetWorldFoot: 'Deletes the current world progress, clears the home chat history, and returns to the home page.',
+      resetWorldConfirm: 'This immediately deletes your character, inventory, quests, companions, adventure progress in every world, all conversations and gallery memories. You then go to the page where you create a new character. This cannot be undone. Continue?',
+      resetWorldFoot: 'Deletes all your progress and conversations, then leads you to create a new character.',
       resetWorldFailed: 'Failed to reset world. Please try again later.',
     },
     about: {

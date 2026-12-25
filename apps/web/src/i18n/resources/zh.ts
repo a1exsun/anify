@@ -205,8 +205,8 @@ export const zh = {
       groupLanguageText: '语言与文本',
       language: '语言',
       languageResetTitle: '切换语言',
-      languageResetHint: '更换语言会强制重置世界，并删除当前世界进度。',
-      languageResetConfirm: '切换到 {{language}} 会立即重置世界并删除当前世界进度。是否继续？',
+      languageResetHint: '故事用这种语言写成，所以更换语言会重置世界。删除之前会先问你。',
+      languageResetConfirm: '切换到 {{language}} 会重置世界。{{deletes}}',
     },
     audio: {
       groupVolume: '音量设置',
@@ -279,8 +279,8 @@ export const zh = {
       resetWorldTitle: '重置世界（开发）',
       resetWorldDesc: '清空当前世界存档并回到初始状态。',
       resetWorldAction: '重置世界',
-      resetWorldConfirm: '会立即删除你的角色、背包、任务、队友、所有世界的冒险进度、全部对话和画廊回忆，然后重新创建角色。此操作无法撤销。是否继续？',
-      resetWorldFoot: '会删除当前世界进度、清空首页聊天记录，并跳回首页。',
+      resetWorldConfirm: '会立即删除你的角色、背包、任务、队友、所有世界的冒险进度、全部对话和画廊回忆，然后进入创建新角色的页面。此操作无法撤销。是否继续？',
+      resetWorldFoot: '会删除全部进度和对话，然后进入创建新角色的页面。',
       resetWorldFailed: '重置世界失败，请稍后重试。',
     },
     about: {

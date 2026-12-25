@@ -13,7 +13,7 @@ test('a world reset names what it deletes and waits for the confirmation', async
   await page.getByRole('button', { name: /Developer/u }).tap();
   const reset = page.getByRole('button', { name: 'Reset World', exact: true });
   await reset.tap();
-  await expect(page.getByText(/deletes your character, inventory, .*This cannot be undone/u)).toBeVisible();
+  await expect(page.getByText(/^This immediately deletes your character, inventory, .*page where you create a new character\. This cannot be undone/u)).toBeVisible();
   await page.getByRole('button', { name: 'Cancel', exact: true }).tap();
   await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
   expect(deletes).toEqual([]);
@@ -34,6 +34,7 @@ test('the language that is already chosen does nothing when it is pressed', asyn
   await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
   await languages.getByRole('button', { name: 'Chinese', exact: true }).tap();
   await expect(page.getByText('Switch Language', { exact: true })).toBeVisible();
+  await expect(page.getByText(/resets the world\. This immediately deletes your character, inventory, .*page where you create a new character\. This cannot be undone/u)).toBeVisible();
 });
 
 for (const height of [874, 568]) {

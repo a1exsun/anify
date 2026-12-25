@@ -430,7 +430,7 @@ function SettingsPage() {
 
   const modalMessage =
     modalState?.type === 'language-reset'
-      ? t('settings.display.languageResetConfirm', { language: modalState.nextLanguageLabel })
+      ? t('settings.display.languageResetConfirm', { language: modalState.nextLanguageLabel, deletes: t('settings.developer.resetWorldConfirm') })
       : modalState?.type === 'r18-reset'
         ? t(modalState.nextNsfwEnabled
           ? 'settings.developer.r18EnableConfirm'
