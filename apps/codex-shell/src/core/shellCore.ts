@@ -281,7 +281,7 @@ export class CodexShellCore {
       throw new RunExecutionError("SESSION_SNAPSHOT_MISSING");
     }
     if (run.thread.sessionSnapshot) {
-      await this.restoreSnapshot(run.thread.sessionSnapshot, signal);
+      await this.restoreSnapshot(run.runId, run.thread.sessionSnapshot, signal);
     }
 
     const turn: CompletedTurnState = {
@@ -310,6 +310,7 @@ export class CodexShellCore {
       signal,
     });
     if (!response.ok || !response.body) {
+      logRefusedRequest(run.runId, "RUN_EXECUTION_FAILED", response.status);
       throw new RunExecutionError("RUN_EXECUTION_FAILED");
     }
 
@@ -801,7 +802,7 @@ export class CodexShellCore {
     return null;
   }
 
-  private async restoreSnapshot(pointer: SessionSnapshotPointer, signal: AbortSignal): Promise<void> {
+  private async restoreSnapshot(runId: string, pointer: SessionSnapshotPointer, signal: AbortSignal): Promise<void> {
     if (signal.aborted) {
       throw new RunExecutionError("RUN_CANCELLED");
     }
@@ -818,6 +819,7 @@ export class CodexShellCore {
       signal,
     });
     if (!response.ok) {
+      logRefusedRequest(runId, "SESSION_SNAPSHOT_INVALID", response.status);
       throw new RunExecutionError("SESSION_SNAPSHOT_INVALID");
     }
   }
@@ -1485,6 +1487,10 @@ class HttpError extends Error {
 
 /** The connection to the container broke, unlike an answer that cannot be read. */
 class StreamBrokenError extends Error {}
+
+function logRefusedRequest(runId: string, failureCode: string, status: number): void {
+  console.error(JSON.stringify({ code: "CODEX_RUN_FAILED", runId, failureCode, status }));
+}
 
 class RunExecutionError extends Error {
   constructor(readonly code: string) {

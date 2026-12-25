@@ -113,6 +113,24 @@ describe("CodexShellCore resource API", () => {
     expect(lines).toEqual([{ code: "CODEX_RUN_FAILED", runId: "run-1", failureCode: "RUN_INTERRUPTED", ...(reason ? { reason } : {}) }]);
   });
 
+  it.each([
+    ["/internal/run-stream", "RUN_EXECUTION_FAILED"],
+    ["/internal/sessions/restore", "SESSION_SNAPSHOT_INVALID"],
+  ])("logs the status when the container refuses %s, without its answer", async (path, failureCode) => {
+    const harness = createCoreHarness();
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("baseline", ["anify-lynn"])));
+    await harness.drain();
+    harness.container.setHandler(path, () => Response.json({ error: "private" }, { status: 503 }));
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello", ["anify-lynn"])));
+    await harness.drain();
+    const lines = errorLog.mock.calls.map(([line]) => JSON.parse(line as string));
+    errorLog.mockRestore();
+
+    expect(harness.registry.getRun("run-2")).toMatchObject({ status: "failed", error: failureCode });
+    expect(lines).toEqual([{ code: "CODEX_RUN_FAILED", runId: "run-2", failureCode, status: 503 }]);
+  });
+
   it("ends active executions when the container stops while retaining the last successful snapshot", async () => {
     const harness = createCoreHarness();
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("baseline", ["anify-lynn"])));
