@@ -37,8 +37,4 @@ describe("Codex execution security", () => {
     expect(docker).toContain("USER codex");
     expect(docker).toContain("chmod -R go-w /opt/anify /app");
   });
-
-  it("holds a Queue message until its run ends", () => {
-    expect(readFileSync("src/index.ts", "utf8")).not.toContain("waitUntil");
-  });
 });

@@ -32,13 +32,15 @@ it("adds only the Oiy key to the fixed request and streams the reply", async () 
   });
 });
 
-it("never forwards other paths, methods, models or deployments", async () => {
+it("registers only the gateway and never forwards other hosts, paths, methods, models or deployments", async () => {
+  expect(Object.keys(CodexShell.outboundByHost!)).toEqual(["gateway.example"]);
   const upstream = vi.fn();
   vi.stubGlobal("fetch", upstream);
-  for (const request of [new Request(URL), chat("https://gateway.example/api/v1/models"), chat(`${URL}?debug=1`), chat(URL, "other-model")]) {
-    expect((await egress(request)).status).toBe(403);
-  }
-  expect((await egress(chat("http://gateway.example/api/v1/chat/completions"))).status).toBe(403);
+  for (const request of [
+    new Request(URL),
+    ...["https://gateway.example/api/v1/models", `${URL}?debug=1`, URL.replace("https", "http"), URL.replace("gateway", "other")].map((url) => chat(url)),
+    chat(URL, "other-model"),
+  ]) expect((await egress(request)).status).toBe(403);
   await expect(egress(chat(), { ...env, ANIFY_CODEX_RUN_DLQ_NAME: "anify-codex-shell-runs-dlq" } as never)).rejects.toThrow("Preview-only");
   expect(upstream).not.toHaveBeenCalled();
 });
@@ -48,14 +50,4 @@ it("rejects upstream redirects so the key cannot leave the fixed host", async ()
   const response = await egress(chat());
   expect(response.status).toBe(502);
   expect(response.headers.get("location")).toBeNull();
-});
-
-it("registers only Oiy and rejects legacy model requests", async () => {
-  expect(Object.keys(CodexShell.outboundByHost!)).toEqual(["gateway.example"]);
-  const upstream = vi.fn();
-  vi.stubGlobal("fetch", upstream);
-  expect((await egress(chat(URL, "other-model"))).status).toBe(403);
-  expect((await egress(chat("https://provider.example/responses"))).status).toBe(403);
-  expect((await egress(chat(URL.replace("gateway.example", "other.example")))).status).toBe(403);
-  expect(upstream).not.toHaveBeenCalled();
 });

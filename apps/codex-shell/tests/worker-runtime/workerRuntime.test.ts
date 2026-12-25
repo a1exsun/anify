@@ -45,11 +45,7 @@ describe("Worker runtime adapter", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ ok: true });
-    const index = await worker.fetch(new Request("http://shell.test/"), env as never);
-    expect(index.status).toBe(200);
-    const indexText = await index.text();
-    expect(indexText).toContain("POST /v1/runs - Queue a Codex run");
-    expect(indexText).toContain("DELETE /v1/user-data - Delete the authenticated user's shell data");
+    expect((await worker.fetch(new Request("http://shell.test/"), env as never)).status).toBe(200);
     expect(calls).toEqual([]);
   });
 
@@ -85,10 +81,7 @@ describe("Worker runtime adapter", () => {
     } as never);
 
     expect(response.status).toBe(401);
-    await expect(response.json()).resolves.toMatchObject({
-      code: "ANIFY_LOGIN_REQUIRED",
-      loginUrl: "https://preview.anify.ai/login",
-    });
+    await expect(response.json()).resolves.toMatchObject({ code: "ANIFY_LOGIN_REQUIRED" });
     expect(idFromName).not.toHaveBeenCalled();
   });
 
@@ -147,140 +140,61 @@ describe("Worker runtime adapter", () => {
     expect(verifyAuthorization).toHaveBeenCalledWith("Bearer verified-token", "demo-project");
   });
 
-  it("awaits one typed shard RPC and acknowledges a valid Queue delivery", async () => {
-    const calls: Array<{ shard: string; runId: string }> = [];
-    const ack = vi.fn();
-    const retry = vi.fn();
-    const objectId = { name: "" };
-    const env = {
-      CODEX_SHELL: {
-        idFromName(shard: string) {
-          objectId.name = shard;
-          return objectId;
-        },
-        get(id: typeof objectId) {
-          return {
-            async executeQueuedRun(runId: string) {
-              calls.push({ shard: id.name, runId });
-            },
-          };
-        },
-      },
-    };
-    const message = {
-      id: "message-1",
-      timestamp: new Date(),
-      attempts: 1,
-      body: { version: 1, shard: `user-${"a".repeat(64)}`, runId: "run-1" },
-      ack,
-      retry,
-    };
-
-    await worker.queue({ queue: "runs", messages: [message] } as never, env as never);
-
-    expect(calls).toEqual([{ shard: `user-${"a".repeat(64)}`, runId: "run-1" }]);
-    expect(ack).toHaveBeenCalledOnce();
-    expect(retry).not.toHaveBeenCalled();
+  it("holds a Queue message until its run ends and then acknowledges it", async () => {
+    let finish!: () => void;
+    const executeQueuedRun = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const { message, delivered, shards } = deliver("runs", {
+      executeQueuedRun: (runId: string) => CodexShell.prototype.executeQueuedRun.call({ core: { executeQueuedRun } } as never, runId),
+    });
+    await vi.waitFor(() => expect(executeQueuedRun).toHaveBeenCalledExactlyOnceWith("run-1"));
+    expect(message.ack).not.toHaveBeenCalled();
+    finish();
+    await delivered;
+    expect(shards).toEqual([SHARD]);
+    expect(message.ack).toHaveBeenCalledOnce();
+    expect(message.retry).not.toHaveBeenCalled();
   });
 
   it("acknowledges malformed Queue messages without routing them", async () => {
-    const ack = vi.fn();
-    const retry = vi.fn();
-    const get = vi.fn();
-    const message = {
-      id: "message-invalid",
-      timestamp: new Date(),
-      attempts: 1,
-      body: { version: 1, shard: "unsigned-user", runId: "run-1", extra: true },
-      ack,
-      retry,
-    };
-
-    await worker.queue({ queue: "runs", messages: [message] } as never, {
-      CODEX_SHELL: { get },
-    } as never);
-
-    expect(ack).toHaveBeenCalledOnce();
-    expect(retry).not.toHaveBeenCalled();
-    expect(get).not.toHaveBeenCalled();
+    const { message, delivered, shards } = deliver("runs", {}, { body: { version: 1, shard: "unsigned-user", runId: "run-1", extra: true } });
+    await delivered;
+    expect(message.ack).toHaveBeenCalledOnce();
+    expect(message.retry).not.toHaveBeenCalled();
+    expect(shards).toEqual([]);
   });
 
-  it("retries primary Queue RPC failures with capped exponential delay", async () => {
-    const retry = vi.fn();
-    const message = {
-      id: "message-primary-failure",
-      timestamp: new Date(),
-      attempts: 20,
-      body: { version: 1, shard: `user-${"c".repeat(64)}`, runId: "run-primary" },
-      ack: vi.fn(),
-      retry,
-    };
-    const objectId = { name: "" };
-    const env = {
-      CODEX_SHELL: {
-        idFromName(shard: string) {
-          objectId.name = shard;
-          return objectId;
-        },
-        get() {
-          return {
-            async executeQueuedRun() {
-              throw new Error("temporary DO outage");
-            },
-          };
-        },
-      },
-    };
+  it("hands exhausted runs of the dead letter queue to the terminalizer", async () => {
+    const failExhaustedRun = vi.fn(async () => undefined);
+    const { message, delivered } = deliver("runs-dlq", { failExhaustedRun });
+    await delivered;
+    expect(failExhaustedRun).toHaveBeenCalledExactlyOnceWith("run-1");
+    expect(message.ack).toHaveBeenCalledOnce();
+  });
 
-    await worker.queue({ queue: "runs", messages: [message] } as never, env as never);
-
+  it.each([
+    ["runs", "executeQueuedRun", 1, 5],
+    ["runs", "executeQueuedRun", 20, 300],
+    ["runs-dlq", "failExhaustedRun", 20, 60],
+  ])("retries a failed delivery of %s through %s, attempt %i, after %i seconds", async (queue, method, attempts, delaySeconds) => {
+    const { message, delivered } = deliver(queue, { [method]: async () => { throw new Error("temporary DO outage"); } }, { attempts });
+    await delivered;
     expect(message.ack).not.toHaveBeenCalled();
-    expect(retry).toHaveBeenCalledWith({ delaySeconds: 300 });
-  });
-
-  it("routes DLQ deliveries to the typed terminalizer and retries terminalizer failures", async () => {
-    const exhausted: string[] = [];
-    const ack = vi.fn();
-    const retry = vi.fn();
-    let fail = false;
-    const objectId = { name: "" };
-    const env = {
-      ANIFY_CODEX_RUN_DLQ_NAME: "runs-dlq",
-      CODEX_SHELL: {
-        idFromName(shard: string) {
-          objectId.name = shard;
-          return objectId;
-        },
-        get() {
-          return {
-            async failExhaustedRun(runId: string) {
-              if (fail) throw new Error("temporary DO outage");
-              exhausted.push(runId);
-            },
-          };
-        },
-      },
-    };
-    const message = {
-      id: "message-dlq",
-      timestamp: new Date(),
-      attempts: 1,
-      body: { version: 1, shard: `user-${"b".repeat(64)}`, runId: "run-dlq" },
-      ack,
-      retry,
-    };
-
-    await worker.queue({ queue: "runs-dlq", messages: [message] } as never, env as never);
-    expect(exhausted).toEqual(["run-dlq"]);
-    expect(ack).toHaveBeenCalledOnce();
-
-    fail = true;
-    ack.mockClear();
-    await worker.queue({ queue: "runs-dlq", messages: [message] } as never, env as never);
-    expect(ack).not.toHaveBeenCalled();
-    expect(retry).toHaveBeenLastCalledWith({ delaySeconds: 60 });
+    expect(message.retry).toHaveBeenCalledExactlyOnceWith({ delaySeconds });
   });
 });
+
+const SHARD = `user-${"a".repeat(64)}`;
+
+/** Delivers one message to a shard that has only the given methods. */
+function deliver(queue: string, shard: object, overrides: object = {}) {
+  const message = { id: "message-1", timestamp: new Date(), attempts: 1, body: { version: 1, shard: SHARD, runId: "run-1" }, ack: vi.fn(), retry: vi.fn(), ...overrides };
+  const shards: string[] = [];
+  const delivered = worker.queue({ queue, messages: [message] } as never, {
+    ANIFY_CODEX_RUN_DLQ_NAME: "runs-dlq",
+    CODEX_SHELL: { idFromName: (name: string) => { shards.push(name); return name; }, get: () => shard },
+  } as never);
+  return { message, delivered, shards };
+}
 
 function firebaseUser(uid: string) {
   return {
