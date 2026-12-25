@@ -61,7 +61,7 @@ jobs:
           - --project=chromium --grep-invert @waiting --shard=3/5
           - --project=chromium --grep-invert @waiting --shard=4/5
           - --project=chromium --grep-invert @waiting --shard=5/5
-          # Six tests that sit through real waiting times would make one shard twice as long as the others.
+          # The tests that sit through real waiting times would make one shard twice as long as the others.
           - --project=chromium --grep @waiting
           # The page around the UE scene and the mini-game frame.
           - --project=scene
