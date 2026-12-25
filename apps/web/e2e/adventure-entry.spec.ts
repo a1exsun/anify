@@ -51,9 +51,12 @@ function expectOneReload(requests: AdventureBackend['requests']) {
 
 /** The page still shows reality while Engine is in a world; the refusal of any other action makes the page read its real save. */
 async function resynchronize(page: Page) {
-  await page.getByTestId('game-overlay-panel').getByRole('button', { name: 'Close' }).click();
-  await page.getByTestId('host-buy').click();
+  const buy = page.getByTestId('host-buy');
+  const stale = (await buy.elementHandle())!;
+  await buy.click();
   await expect(page.getByTestId('adventure-refusal-notice')).toContainText('It was switched on another page or device.');
+  // The reason comes before the real save, which mounts the page again and would close a panel opened until then.
+  await stale.waitForElementState('hidden');
 }
 
 async function startAdventure(page: Page, world: string) {
@@ -154,6 +157,7 @@ test('a lost enter response is retried with the same key and never starts a seco
   backend.faults.set('GET /player/save', (route) => route.fulfill({ status: 503, json: { error: 'save_read_failed' } }));
   await page.getByTestId('adventure-entry-enter').click();
   await expect(page.getByRole('alert')).toContainText('save_read_failed');
+  await page.getByTestId('game-overlay-panel').getByRole('button', { name: 'Close' }).click();
   await resynchronize(page);
   await openEntry(page);
   await expect(page.getByTestId('adventure-entry-active')).toContainText('Mira');
@@ -487,6 +491,7 @@ test('entering again after leaving is a new request even when the answer to the 
   await page.getByTestId('adventure-entry-world-sky').click();
   await page.getByTestId('adventure-entry-enter').click();
   await expect(page.getByRole('alert')).toContainText('Request failed');
+  await page.getByTestId('game-overlay-panel').getByRole('button', { name: 'Close' }).click();
   await resynchronize(page);
   await openEntry(page);
   await page.getByTestId('adventure-entry-continue').click();
@@ -809,8 +814,7 @@ test('a write aimed at a slot another tab left is refused, resynchronized and ne
   await enterWorld(otherTab, 'sky');
   await startAdventure(otherTab, 'sky');
 
-  await page.getByTestId('host-buy').click();
-  await expect(page.getByTestId('adventure-refusal-notice')).toContainText('It was switched on another page or device.');
+  await resynchronize(page);
   await openEntry(page);
   await page.getByTestId('adventure-entry-continue').click();
   await expect(page).toHaveURL(/\/adventure\?.*world=sky/u);
