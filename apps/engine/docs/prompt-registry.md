@@ -27,9 +27,11 @@ Old local directories do not select old releases and are not an authoring source
 not editable runtime defaults. The tests also read `prompts/updates/`. The live text is
 only in Studio: author every change there, on top of the latest draft, and never
 overwrite it from either source.
-`node --run db:migrate:preview` creates the registry; `node --run prompts:bootstrap:preview`
-uploads only the original immutable seed, never changing the current published head.
-Run this one-time initialization with an operator credential before deploying. The
+`node --run db:migrate:preview` creates the registry with that first seed as its head, but
+does not upload the release it names, and the seed no longer passes validation. In a new
+environment, an administrator therefore saves the documents of an existing environment
+as the draft and publishes them; until then prompt reads fail.
+Run the migration with an operator credential before deploying. The
 Engine deploy credential needs Worker deployment access, not D1 administration.
 Preview smoke tests verify the published registry after deployment. The existing Studio migration 0005
 supplies the users.role authorization schema and must be applied first.
