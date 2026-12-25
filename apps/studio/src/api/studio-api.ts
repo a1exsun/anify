@@ -37,6 +37,8 @@ export async function studioApi<T>(
         : {}),
       ...init.headers,
     },
+  }).catch(() => {
+    throw new Error('Studio cannot be reached. Check your connection.')
   })
 
   if (response.status === 204) return undefined as T

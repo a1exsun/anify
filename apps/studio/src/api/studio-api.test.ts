@@ -54,3 +54,13 @@ it('leaves the content type of an uploaded form to the browser', async () => {
     { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
   ])
 })
+
+it('explains a lost connection instead of repeating the words of the browser', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+  )
+  await expect(studioApi('/api/worlds')).rejects.toThrow(
+    'Studio cannot be reached. Check your connection.'
+  )
+})
