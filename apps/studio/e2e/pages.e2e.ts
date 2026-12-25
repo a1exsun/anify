@@ -802,3 +802,31 @@ test('a new world is selected at once, wherever it is created', async ({
   await page.reload()
   await expect(current).toContainText('Fourth')
 })
+
+test('switching Campaign 0 off asks before its written opening is lost', async ({
+  page,
+  backend: _,
+}) => {
+  await open(page, '/content?dimension=metadata:world')
+  const campaignZero = page.getByRole('switch', { name: /Campaign 0/ })
+  const opening = page
+    .getByRole('tabpanel', { name: 'Opening narrative 中文' })
+    .getByRole('textbox')
+  const question = page.getByRole('alertdialog')
+
+  // Nothing is written yet, so nothing can be lost.
+  await campaignZero.click()
+  await campaignZero.click()
+  await expect(opening).toHaveCount(0)
+
+  await campaignZero.click()
+  await opening.fill('雾')
+  await campaignZero.click()
+  await expect(question).toContainText('Delete the opening of Campaign 0?')
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(opening).toHaveValue('雾')
+  await campaignZero.click()
+  await question.getByRole('button', { name: 'Delete and switch off' }).click()
+  await expect(campaignZero).not.toBeChecked()
+  await expect(opening).toHaveCount(0)
+})

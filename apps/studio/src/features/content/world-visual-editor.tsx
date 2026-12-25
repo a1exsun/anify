@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { ImageIcon } from 'lucide-react'
+import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -262,6 +263,19 @@ function CampaignZeroCard({
 }) {
   const zh = campaignZeroOf(pair.zh)
   const en = campaignZeroOf(pair.en)
+  const { requestConfirmation, confirmationDialog } = useConfirmDialog()
+  const written = [zh, en].some(
+    (campaign) =>
+      campaign &&
+      [
+        campaign.originAreaId,
+        campaign.areaId,
+        campaign.opening.narrative,
+        ...campaign.opening.choices,
+      ].some(Boolean)
+  )
+  const setEnabled = (enabled: boolean) =>
+    onChange(setCampaignZeroEnabled(pair, enabled))
   return (
     <Card>
       <CardHeader>
@@ -277,10 +291,19 @@ function CampaignZeroCard({
         <SwitchRow
           label='Start new saves in Campaign 0'
           checked={zh !== null}
-          onCheckedChange={(enabled) =>
-            onChange(setCampaignZeroEnabled(pair, enabled))
-          }
+          onCheckedChange={(enabled) => {
+            // The world format has no place for a Campaign 0 that is switched off.
+            if (enabled || !written) return setEnabled(enabled)
+            requestConfirmation({
+              title: 'Delete the opening of Campaign 0?',
+              desc: 'Switching Campaign 0 off deletes its areas, its opening narrative and its choices in both languages. Switching it on again starts empty.',
+              confirmText: 'Delete and switch off',
+              destructive: true,
+              onConfirm: () => setEnabled(false),
+            })
+          }}
         />
+        {confirmationDialog}
         {zh && en && (
           <>
             <div className='grid gap-4 md:grid-cols-2'>
