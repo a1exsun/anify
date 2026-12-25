@@ -42,7 +42,7 @@ for (const enabled of [false, true]) {
       const toggle = page.getByRole('button', { name: 'Toggle Enable R18 Mode', exact: true });
       await expect(toggle).toHaveAttribute('aria-pressed', String(enabled));
       await toggle.click();
-      await expect(page.getByText(/will immediately reset the world and delete.*all character conversations/u)).toBeVisible();
+      await expect(page.getByText(/R18 mode resets the world\. This immediately deletes your character, inventory, .*page where you create a new character\. This cannot be undone/u)).toBeVisible();
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(toggle).toHaveAttribute('aria-pressed', String(enabled));
       expect(deletes).toEqual([]);

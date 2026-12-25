@@ -427,7 +427,7 @@ function SettingsPage() {
       : modalState?.type === 'r18-reset'
         ? t(modalState.nextNsfwEnabled
           ? 'settings.developer.r18EnableConfirm'
-          : 'settings.developer.r18DisableConfirm')
+          : 'settings.developer.r18DisableConfirm', { deletes: t('settings.developer.resetWorldConfirm') })
         : modalState?.type === 'world-reset'
           ? t('settings.developer.resetWorldConfirm')
           : modalState?.type === 'reset-all'
