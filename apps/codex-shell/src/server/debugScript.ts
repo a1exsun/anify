@@ -253,46 +253,51 @@ function campaignStep(step: number, language: Language): Effect {
   const zh = language === "zh";
   switch (step) {
     case 1: return {
-      story: zh ? "有人改写了边境指令，莱拉加入调查。\n\n（提示：点击上方工具栏的任务图标，接受「圣谕之疑」。）"
-        : "Someone rewrote the border decree, and Lyra joins the search.\n\n(Tip: tap the Tasks icon in the top toolbar and accept \"Doubt in the Oracle\".)",
+      story: zh ? "边境指令送出之前，援兵那一段被人删去了。莱拉来找你，加入了队伍。\n\n（提示：点击上方工具栏的任务图标，接受「圣谕之疑」。）"
+        : "Someone cut the reinforcements clause from the border decree before it was sent on. Lyra comes looking for you and joins the party.\n\n(Tip: tap the Tasks icon in the top toolbar and accept \"Doubt in the Oracle\".)",
       commit: { questOffers: [{
         id: "campaign-zero-oracle-doubt", name: zh ? "圣谕之疑" : "Doubt in the Oracle", category: "main",
-        description: zh ? "在真相被掩埋之前，查出是谁改写了边境指令。" : "Find out who rewrote the border decree before the truth is buried.",
-        objectives: [{ id: "trace-the-decree", description: zh ? "追查是谁改写了边境指令" : "Trace who rewrote the border decree" }],
+        description: zh ? "在真相被掩埋之前，查出是谁删改了边境指令。" : "Find out who cut the border decree before the truth is buried.",
+        objectives: [{ id: "trace-the-decree", description: zh ? "追查是谁删改了边境指令" : "Trace who cut the border decree" }],
         rewards: [{ type: "exp", amount: 100 }, { type: "gold", amount: 100 }],
         completionConditions: [{ type: "flag_set", target: "campaign-zero-oracle-doubt-traced" }],
       }] },
     };
-    case 2: return give("original-oracle-decree-copy", zh ? "你找到了指令的原始副本。" : "You find a copy of the original decree.",
+    case 2: return give("original-oracle-decree-copy", zh ? "你找到了指令的原始副本，援兵那一段还在上面。" : "You find a copy of the original decree, with the reinforcements clause still in it.",
       zh ? "原始圣谕指令副本" : "Original Oracle Decree Copy",
-      zh ? "原始指令的抄本，时间戳比执行记录早三刻钟。" : "A transcript of the original decree. Its timestamp predates the execution log by three quarters of an hour.");
+      zh ? "原始指令的抄本，保留着送往灵算阁的副本里没有的援兵那一段。" : "A transcript of the original decree, carrying the clause about the raiders' reinforcements that the copy sent to Arithane never contained.");
     case 3: return {
-      story: zh ? "你收到 120 金币，来到一扇封闭的大门前。\n\n（提示：点击左下角的「快捷功能」，选择「开启沉浸模式」。）"
-        : "You receive 120 gold and reach a sealed great door.\n\n(Tip: open Quick actions at the bottom left and choose \"Enable immersive mode\".)",
+      story: zh ? "你收到 120 金币，和莱拉来到一扇封闭的大门前。\n\n（提示：点击左下角的「快捷功能」，选择「开启沉浸模式」。）"
+        : "You receive 120 gold, and you and Lyra reach a sealed great door.\n\n(Tip: open Quick actions at the bottom left and choose \"Enable immersive mode\".)",
       commit: { gold: 120 },
     };
-    case 4: return { story: zh ? "大门缠满锁链、藤蔓和白百合。" : "Chains, vines and white lilies cover the door.", commit: { showcase: "illustration" } };
-    case 5: return { story: zh ? "大门缓缓打开，门后是一片星海。" : "The door slowly opens onto a sea of stars.", commit: { showcase: "illustration" } };
+    case 4: return { story: zh ? "大门缠着锁链，挂着巨锁，爬满藤蔓和白百合。" : "Chains, a great lock, vines and white lilies cover the door.", commit: { showcase: "illustration" } };
+    case 5: return { story: zh ? "大门缓缓打开，门后是一片星海，羽毛飘落。" : "The door slowly opens onto a sea of stars, feathers drifting down.", commit: { showcase: "illustration" } };
     case 6: return {
-      story: zh ? "你走进门内，远处有一个白光中的少女。\n\n（提示：点击左下角的 ✕ 关闭沉浸模式。）"
-        : "You step through and see a girl in white light far away.\n\n(Tip: tap ✕ at the bottom left to disable immersive mode.)",
+      story: zh ? "你们走进门内，星海远处有一个白光中的少女。\n\n（提示：点击左下角的 ✕ 关闭沉浸模式。）"
+        : "You step through and see a girl in white light far off in the star sea.\n\n(Tip: tap ✕ at the bottom left to disable immersive mode.)",
       commit: { showcase: "illustration" },
     };
     case 7: return {
-      story: zh ? "你穿过星海走向她，看清了改写指令的印记。\n\n（提示：在「快捷功能」中选择「生成视频回忆」，留下这一刻。）"
-        : "You cross the star sea to her and see whose seal changed the decree.\n\n(Tip: choose \"Generate video memory\" in Quick actions to keep this moment.)",
+      story: zh ? "你穿过星海走到她面前。星光重现了指令被删去一段的经过，你认出那是大长老的印记。\n\n（提示：在「快捷功能」中选择「生成视频回忆」，留下这一刻。）"
+        : "You cross the star sea and meet her. Its light replays the decree being cut, and you recognize the Grand Elder's seal.\n\n(Tip: choose \"Generate video memory\" in Quick actions to keep this moment.)",
       commit: { showcase: "video", flags: ["campaign-zero-oracle-doubt-traced"] },
     };
     case 8: return {
-      story: zh ? "她转身看向你。她是琳·泰尔，她加入了队伍。\n\n（提示：在「快捷功能」中选择「生成画册回忆」，留下她看向你的这一刻。）"
-        : "She turns and looks at you. She is Lynn Tale, and she joins the party.\n\n(Tip: choose \"Generate album memory\" in Quick actions to keep the moment she looks at you.)",
+      story: zh ? "她转身看向你，说自己叫 Anify，加入了队伍。\n\n（提示：在「快捷功能」中选择「生成画册回忆」，留下她看向你的这一刻。）"
+        : "She turns and looks at you. She says her name is Anify, and she joins the party.\n\n(Tip: choose \"Generate album memory\" in Quick actions to keep the moment she looks at you.)",
       commit: { showcase: "image" },
     };
-    case 9: return fight(ENEMY, language);
+    case 9: return {
+      ...fight(ENEMY, language),
+      story: zh ? "一头被腐化的野兽从星海边缘的黑暗中扑出，你、莱拉和自称 Anify 的少女一起迎战。"
+        : "A corrupted beast claws out of the dark at the edge of the star sea. You, Lyra and the girl who calls herself Anify stand to fight it.",
+    };
     default: {
       const flagsSet = ["campaign-zero-falling-star", "campaign-zero-oracle-doubt-traced"];
       return {
-        story: zh ? "星海崩塌，你们化作坠星，落在观星殿的外围广场。" : "The star sea gives way, and you fall as a star onto the Stargazer Temple Plaza.",
+        story: zh ? "星海崩塌，你们三人化作坠星，落在观星殿的外围广场。你在档案室的书桌前惊醒，只记得那个自称 Anify 的少女。"
+          : "The star sea gives way, and the three of you fall as a star onto the Stargazer Temple Plaza. You jolt awake at your desk in the archive and remember only the girl who called herself Anify.",
         commit: { adventureEnd: { reason: "completed", flagsSet } },
         markers: [marker("ADVENTURE_END", { outcome: "success", flagsSet })],
         ends: true,
