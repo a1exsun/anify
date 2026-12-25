@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test, { after, before, describe } from 'node:test';
+import { mediaResult } from '../../worker/media-assets.ts';
+import type { MediaJob } from '../../worker/media-model.ts';
+import { completeMedia } from '../helpers/engine-client.ts';
+import { startLocalEngine } from '../helpers/local-engine.ts';
+
+const WEB = 'http://127.0.0.1:5173';
+const PNG = readFileSync(new URL('../helpers/sample.png', import.meta.url));
+const MP4 = readFileSync(new URL('../helpers/sample.mp4', import.meta.url));
+const SIZE = MP4.length;
+
+// Real HTTP against the Worker, Durable Objects and R2 in workerd, on temporary storage with outbound requests refused.
+describe('signed adventure media over HTTP', { concurrency: false }, () => {
+  let engine: Awaited<ReturnType<typeof startLocalEngine>>;
+  let image: Awaited<ReturnType<typeof completeMedia>>;
+  let video: typeof image;
+
+  before(async () => {
+    engine = await startLocalEngine({ corsOrigin: WEB });
+    await engine.seedReality('A');
+    await engine.seedReality('B');
+    image = await completeMedia(engine, 'A', 'image');
+    video = await completeMedia(engine, 'A', 'video');
+  });
+  after(async () => {
+    assert.deepEqual(engine.refused, [], 'no request may leave the fixture');
+    await engine.dispose();
+  });
+
+  const read = async (url: string | URL, headers: Record<string, string> = {}, method = 'GET') => {
+    const response = await fetch(url, { method, headers: { origin: 'http://elsewhere.invalid', ...headers } });
+    return { status: response.status, headers: response.headers, bytes: Buffer.from(await response.arrayBuffer()) };
+  };
+  type Answer = Awaited<ReturnType<typeof read>>;
+  const sign = async (uid: string, id: string) =>
+    (await mediaResult({ task_id: id, status: 'completed', asset_key: 'x' } as MediaJob, uid, engine.url.origin, engine.mediaSigningKey)).url!;
+  const embeddable = ({ headers }: Answer, type: string) => {
+    assert.equal(headers.get('cross-origin-resource-policy'), 'cross-origin');
+    assert.equal(headers.get('content-type'), type);
+    assert.equal(headers.get('cache-control'), 'private, no-store');
+    assert.equal(headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(headers.get('referrer-policy'), 'no-referrer');
+    assert.equal(headers.get('access-control-allow-origin'), WEB, 'an unlisted origin still gets no CORS access');
+    assert.equal(headers.get('access-control-allow-credentials'), null);
+    assert.equal(headers.get('access-control-expose-headers'), null);
+  };
+  const refused = (answer: Answer, label: string) => {
+    assert.equal(answer.status, 404, label);
+    assert.equal(answer.bytes.toString(), 'Not found', label);
+    for (const name of ['cross-origin-resource-policy', 'access-control-allow-origin', 'content-range', 'accept-ranges']) {
+      assert.equal(answer.headers.get(name), null, `${label}: ${name}`);
+    }
+  };
+
+  test('only the owner can refresh a signed link and status responses cannot be cached', async () => {
+    const path = `/api/v1/adventure-media/${video.taskId}`;
+    assert.equal((await engine.request('B', 'GET', path)).status, 404);
+    const renewed = await engine.request('A', 'GET', path);
+    assert.equal(renewed.status, 200);
+    assert.equal(renewed.headers.get('cache-control'), 'private, no-store');
+    assert.equal((await read((await renewed.json() as { url: string }).url)).status, 200);
+  });
+
+  test('finished images and videos can be embedded by an isolated page, with GET and HEAD in agreement', async () => {
+    for (const [media, type, file] of [[image, 'image/png', PNG], [video, 'video/mp4', MP4]] as const) {
+      const [got, head] = [await read(media.url), await read(media.url, {}, 'HEAD')];
+      for (const answer of [got, head]) {
+        assert.equal(answer.status, 200);
+        embeddable(answer, type);
+        assert.equal(answer.headers.get('content-length'), String(file.length));
+        assert.equal(answer.headers.get('accept-ranges'), media === video ? 'bytes' : null);
+        assert.equal(answer.headers.get('content-range'), null);
+      }
+      assert.deepEqual(got.bytes, file);
+      assert.equal(head.bytes.length, 0);
+    }
+  });
+
+  test('one satisfiable video range is answered with exactly those bytes', async () => {
+    for (const [range, start, end] of [
+      ['bytes=0-', 0, SIZE - 1], ['bytes=0-0', 0, 0], ['bytes=100-199', 100, 199], [`bytes=${SIZE - 1}-`, SIZE - 1, SIZE - 1],
+      [`bytes=${SIZE - 2}-${SIZE + 999}`, SIZE - 2, SIZE - 1], ['bytes=-1', SIZE - 1, SIZE - 1], [`bytes=-${SIZE + 1}`, 0, SIZE - 1],
+    ] as const) {
+      const part = await read(video.url, { range });
+      assert.equal(part.status, 206, range);
+      embeddable(part, 'video/mp4');
+      assert.equal(part.headers.get('content-range'), `bytes ${start}-${end}/${SIZE}`, range);
+      assert.equal(part.headers.get('content-length'), String(end - start + 1), range);
+      assert.equal(part.headers.get('accept-ranges'), 'bytes');
+      assert.deepEqual(part.bytes, MP4.subarray(start, end + 1), range);
+    }
+  });
+
+  test('an unsatisfiable range is a closed 416, and a range that cannot apply is ignored', async () => {
+    for (const range of [`bytes=${SIZE}-`, `bytes=${SIZE}-${SIZE + 5}`, 'bytes=99999999999999999999-', 'bytes=-0']) {
+      const { status, headers, bytes } = await read(video.url, { range });
+      assert.equal(status, 416, range);
+      assert.equal(headers.get('content-range'), `bytes */${SIZE}`);
+      assert.equal(headers.get('cache-control'), 'private, no-store');
+      for (const name of ['cross-origin-resource-policy', 'access-control-allow-origin']) assert.equal(headers.get(name), null, name);
+      assert.equal(bytes.toString(), 'Range not satisfiable');
+    }
+    for (const [url, file, headers, method] of [
+      ...['bytes=5-2', 'bytes=-', 'bytes=a-b', 'bytes=1', 'items=0-1', 'bytes=0-1,4-5', 'bytes=0-,0-,0-'].map((range) => [video.url, MP4, { range }, 'GET'] as const),
+      [video.url, MP4, { range: 'bytes=0-1', 'if-range': '"unknown"' }, 'GET'],
+      [video.url, MP4, { range: 'bytes=0-1' }, 'HEAD'],
+      [video.url, MP4, { range: `bytes=${SIZE}-` }, 'HEAD'],
+      [image.url, PNG, { range: 'bytes=0-1' }, 'GET'],
+    ] as const) {
+      const whole = await read(url, headers, method);
+      const label = `${method} ${JSON.stringify(headers)}`;
+      assert.equal(whole.status, 200, label);
+      embeddable(whole, file === MP4 ? 'video/mp4' : 'image/png');
+      assert.equal(whole.headers.get('content-range'), null, label);
+      assert.equal(whole.headers.get('content-length'), String(file.length), label);
+      assert.deepEqual(whole.bytes, method === 'HEAD' ? Buffer.alloc(0) : file, label);
+    }
+  });
+
+  test('a link that is expired, altered or signed for someone else opens nothing', async () => {
+    const changed = (change: (url: URL) => void) => { const url = new URL(video.url); change(url); return url; };
+    const now = Date.now;
+    Date.now = () => now() - 16 * 60 * 1000;
+    const expired = await sign(engine.uids.A, video.taskId).finally(() => { Date.now = now; });
+    const links: Array<[string, string | URL]> = [
+      ['expired', expired],
+      ['forged signature', changed((url) => url.searchParams.set('signature', '0'.repeat(64)))],
+      ['no signature', changed((url) => url.searchParams.delete('signature'))],
+      ['later expiry', changed((url) => url.searchParams.set('expires', String(Number(url.searchParams.get('expires')) + 60)))],
+      ['another uid', changed((url) => url.searchParams.set('uid', engine.uids.B))],
+      ['another task', changed((url) => { url.pathname = url.pathname.replace(video.taskId, image.taskId); })],
+      ['valid for an account without this task', await sign(engine.uids.B, video.taskId)],
+      ['valid for an unknown task', await sign(engine.uids.A, crypto.randomUUID())],
+      ['bare path', changed((url) => { url.search = ''; })],
+    ];
+    for (const [label, url] of links) {
+      for (const [headers, method] of [[{}, 'GET'], [{}, 'HEAD'], [{ range: 'bytes=0-1' }, 'GET'], [{ range: `bytes=${SIZE}-` }, 'GET']] as const) {
+        const answer = await read(url, { authorization: `Bearer ${engine.tokens.A}`, ...headers }, method);
+        refused(method === 'HEAD' ? { ...answer, bytes: Buffer.from('Not found') } : answer, `${label} ${method}`);
+        if (method === 'HEAD') assert.equal(answer.bytes.length, 0);
+      }
+    }
+  });
+
+  test('unfinished, cancelled, missing and mistyped files open nothing, and the public gateway stays as it was', async () => {
+    const { game } = await engine.save('A');
+    const { task_id } = await engine.tool('A', 'anify_generate_adventure_image', { adventure_session_id: image.sourceSessionId, summary: 'Soon.', prompt: crypto.randomUUID() },
+      { thread: game.adventure.gmThreadId });
+    const unfinished = await sign(engine.uids.A, task_id);
+    refused(await read(unfinished), 'unfinished');
+    const cancelled = await (await engine.request('A', 'POST', `/api/v1/adventure-media/${task_id}/cancel`)).json() as { status: string };
+    assert.equal(cancelled.status, 'failed', 'the task had not finished when its link was tried');
+    refused(await read(unfinished), 'cancelled');
+
+    const key = `private-adventure-media/${video.taskId}.mp4`;
+    refused(await read(`${engine.url.origin}/r2/${key}`), 'private file through the public gateway');
+    const fixed = await read(`${engine.url.origin}/r2/intro/gen-1.mp4`);
+    assert.equal(fixed.status, 200);
+    for (const name of ['cross-origin-resource-policy', 'access-control-allow-origin']) assert.equal(fixed.headers.get(name), null, name);
+    const status = await engine.request('A', 'GET', `/api/v1/adventure-media/${video.taskId}`);
+    assert.deepEqual([status.status, status.headers.get('cross-origin-resource-policy')], [200, null]);
+
+    // Stored metadata decides nothing but whether the file is what the task promised.
+    await engine.storeMedia(key, MP4, { contentType: 'video/mp4', cacheControl: 'public, max-age=31536000', contentDisposition: 'attachment' });
+    const relabelled = await read(video.url);
+    assert.equal(relabelled.status, 200);
+    embeddable(relabelled, 'video/mp4');
+    for (const contentType of ['text/html', 'image/png', 'video/webm', undefined]) {
+      await engine.storeMedia(key, MP4, contentType ? { contentType } : {});
+      for (const range of ['', 'bytes=0-1', `bytes=${SIZE}-`]) refused(await read(video.url, range ? { range } : {}), `stored as ${contentType} ${range}`);
+    }
+    await engine.loseAssets('ANIFY_MEDIA_ASSETS', [key]);
+    refused(await read(video.url), 'missing file');
+  });
+});

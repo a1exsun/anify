@@ -1,0 +1,148 @@
+import type { CoreSaveData } from '../src/types.ts';
+import type { StoredTurnEntry } from './turn-entry.ts';
+
+export interface CanonicalPlayerProfile {
+  isInitialized: boolean;
+  name: string;
+  profession: string;
+  gender: string;
+  other: string;
+}
+
+export interface CanonicalSaveRecord {
+  schema_version: 'anify-save-v2';
+  uid: string;
+  slot: 'GM';
+  profile: CanonicalPlayerProfile;
+  game: CoreSaveData;
+  gm_memory: string[];
+  party_memory: string[];
+  turn_log: StoredTurnEntry[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CanonicalSaveEnvelope {
+  initialized: boolean;
+  record: CanonicalSaveRecord | null;
+}
+
+export type CanonicalSaveReplacementResult =
+  | { ok: true; record: CanonicalSaveRecord }
+  | { ok: false; error: 'invalid_save_record' | 'save_owner_mismatch' };
+
+export function canonicalSaveEnvelope(record: CanonicalSaveRecord | null): CanonicalSaveEnvelope {
+  return {
+    initialized: record !== null,
+    record,
+  };
+}
+
+export function parseCanonicalSaveReplacement(
+  value: unknown,
+  expectedUid: string,
+): CanonicalSaveReplacementResult {
+  if (!isObject(value)) return { ok: false, error: 'invalid_save_record' };
+  if (value.uid !== expectedUid) return { ok: false, error: 'save_owner_mismatch' };
+  if (
+    value.schema_version !== 'anify-save-v2'
+    || value.slot !== 'GM'
+    || !isPlayerProfile(value.profile)
+    || !isCoreSave(value.game)
+    || !isStringArray(value.gm_memory)
+    || !isStringArray(value.party_memory)
+    || !Array.isArray(value.turn_log)
+    || !isDateTime(value.created_at)
+    || !isDateTime(value.updated_at)
+  ) {
+    return { ok: false, error: 'invalid_save_record' };
+  }
+
+  const game = { ...value.game };
+  delete game.inventorySlotLimit;
+  delete game.characterStats;
+  delete game.questStatuses;
+  return {
+    ok: true,
+    record: { ...value, game } as unknown as CanonicalSaveRecord,
+  };
+}
+
+export function createCanonicalSaveRecord(input: {
+  uid: string;
+  profile: Omit<CanonicalPlayerProfile, 'isInitialized'>;
+  game: CoreSaveData;
+}): CanonicalSaveRecord {
+  const now = new Date().toISOString();
+  return {
+    schema_version: 'anify-save-v2',
+    uid: input.uid,
+    slot: 'GM',
+    profile: {
+      isInitialized: true,
+      ...input.profile,
+    },
+    game: input.game,
+    gm_memory: [],
+    party_memory: [],
+    turn_log: [],
+    created_at: now,
+    updated_at: now,
+  };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isPlayerProfile(value: unknown): value is CanonicalPlayerProfile {
+  return isObject(value)
+    && value.isInitialized === true
+    && typeof value.name === 'string'
+    && value.name.trim().length > 0
+    && value.name.length <= 20
+    && typeof value.profession === 'string'
+    && typeof value.gender === 'string'
+    && typeof value.other === 'string';
+}
+
+function isCoreSave(value: unknown): value is Record<string, unknown> {
+  if (!isObject(value)) return false;
+  const player = value.player;
+  const narrative = value.narrative;
+  return value.version === 5
+    && typeof value.userId === 'string'
+    && typeof value.worldId === 'string'
+    && value.worldId.length > 0
+    && isDateTime(value.lastSaved)
+    && (value.language === 'en' || value.language === 'zh')
+    && isObject(player)
+    && PLAYER_STAT_KEYS.every((key) => typeof player[key] === 'number' && Number.isFinite(player[key]))
+    && isObject(value.quests)
+    && Array.isArray(value.inventory)
+    && isStringArray(value.visitedAreas)
+    && isObject(value.flags)
+    && isStringArray(value.equippedItems)
+    && isStringArray(value.learnedSkills)
+    && isObject(value.resumeCheckpoint)
+    && isObject(value.dynamicQuests)
+    && Array.isArray(value.dynamicQuests.quests)
+    && isObject(value.storyProgress)
+    && isObject(narrative)
+    && narrative.version === 2
+    && narrative.worldId === value.worldId
+    && value.battleState !== undefined
+    && value.adventure !== undefined;
+}
+
+const PLAYER_STAT_KEYS = [
+  'level', 'exp', 'hp', 'maxHp', 'mp', 'maxMp', 'sp', 'maxSp', 'gold', 'gem',
+] as const;
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+function isDateTime(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && Number.isFinite(Date.parse(value));
+}

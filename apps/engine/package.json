@@ -1,0 +1,50 @@
+{
+  "name": "anify-engine",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "check:core": "tsc -p tsconfig.json --noEmit",
+    "check:node": "tsc -p tsconfig.node.json --noEmit",
+    "check:server": "tsc -p tsconfig.server.json --noEmit",
+    "check": "node --run check:core && node --run check:node && node --run check:server && node --run check:dead-code",
+    "check:dead-code": "knip --no-progress && knip --no-progress --production",
+    "predev": "node --experimental-strip-types scripts/check-preview-contract.ts",
+    "dev": "wrangler dev --env local --ip 0.0.0.0 --port 18787 --inspector-port 9231",
+    "build": "node --run check",
+    "cf-typegen": "wrangler types --include-runtime=false --strict-vars=false",
+    "deploy:preview": "wrangler deploy --env preview",
+    "decimate-spz": "node --experimental-strip-types scripts/decimate-spz.ts",
+    "repair:preview-scenes": "node --experimental-strip-types scripts/repair-preview-scene-variants.ts",
+    "test:core": "node --experimental-strip-types --test tests/battle-characterization.test.ts tests/scenarios/*.spec.ts tests/tools/*.spec.ts",
+    "test:mcp": "node --experimental-strip-types --test tests/mcp/*.spec.ts",
+    "test": "node --experimental-strip-types --experimental-test-coverage --test-coverage-include='src/**/*.ts' --test-coverage-include='worker/**/*.ts' --test-coverage-lines=85 --test-coverage-branches=68 --test-coverage-functions=84 --test tests/battle-characterization.test.ts tests/scenarios/*.spec.ts tests/tools/*.spec.ts tests/mcp/*.spec.ts",
+    "e2e:cloud": "node --experimental-strip-types scripts/e2e-cloud.ts",
+    "db:migrate:preview": "wrangler d1 migrations apply PROMPT_DB --env preview --remote",
+    "prompts:bootstrap:preview": "node --experimental-strip-types scripts/bootstrap-prompts.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./core": "./src/entrypoints/core.ts",
+    "./server": "./src/entrypoints/server.ts",
+    "./types/world-metadata": "./src/types/world-metadata.ts",
+    "./types/save": "./src/types/save.ts",
+    "./tools/spz-decimator": "./src/tools/spz-decimator.ts"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-s3": "3.1091.0",
+    "@cloudflare/workers-types": "5.20260721.1",
+    "@types/node": "26.1.1",
+    "hono": "4.12.31",
+    "jose": "6.2.3",
+    "knip": "6.27.0",
+    "typescript": "7.0.2",
+    "wrangler": "4.112.0"
+  },
+  "dependencies": {
+    "@sparkjsdev/spark": "2.1.0",
+    "three": "0.185.1"
+  }
+}

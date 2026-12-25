@@ -1,0 +1,138 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "anify-engine-mcp-preview",
+  "main": "worker/entrypoint.ts",
+  "compatibility_date": "2026-07-18",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
+  },
+  "vars": {
+    "FIREBASE_PROJECT_ID": "anify-oiy-ai",
+    "CORS_ORIGIN": "http://127.0.0.1:5173,http://localhost:5173",
+    "ENVIRONMENT": "development"
+  },
+  "services": [{ "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess" }],
+  "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "PROMPT_DB_ID_VALUE", "migrations_dir": "migrations", "remote": true }],
+  "kv_namespaces": [
+    {
+      "binding": "WORLD_DATA",
+      "id": "WORLD_DATA_ID_VALUE",
+      "remote": true
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "GS_ASSETS", "bucket_name": "anify", "remote": true },
+    { "binding": "ANIFY_MEDIA_ASSETS", "bucket_name": "oiy-ai-anify-media-preview", "remote": true }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "COMFYUI_TASKS", "class_name": "ComfyUI" },
+      { "name": "ADVENTURE_MEDIA", "class_name": "AdventureMedia" },
+      { "name": "USER_STATE", "class_name": "UserStateDO" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1-player-state-sqlite", "new_sqlite_classes": ["PlayerStateDO"] },
+    { "tag": "v2-user-state-sqlite", "new_sqlite_classes": ["UserStateDO"] },
+    { "tag": "v3-delete-retired-player-state", "deleted_classes": ["PlayerStateDO"] },
+    { "tag": "v4-adventure-media", "new_sqlite_classes": ["AdventureMedia"] }
+  ],
+  "env": {
+    "local": {
+      "name": "anify-engine-local",
+      "vars": {
+        "FIREBASE_PROJECT_ID": "anify-oiy-ai",
+        "CORS_ORIGIN": "http://localhost:5174,http://127.0.0.1:5174",
+        "ANIFY_MEDIA_ORIGIN": "https://api.preview.anify.ai",
+        "ENVIRONMENT": "development"
+      },
+      "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "PROMPT_DB_ID_VALUE", "migrations_dir": "migrations", "remote": true }],
+      "kv_namespaces": [
+        {
+          "binding": "WORLD_DATA",
+          "id": "WORLD_DATA_ID_VALUE",
+          "remote": true
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "GS_ASSETS",
+          "bucket_name": "anify",
+          "remote": true
+        },
+        { "binding": "ANIFY_MEDIA_ASSETS", "bucket_name": "oiy-ai-anify-media-preview", "remote": true }
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "COMFYUI_TASKS",
+            "class_name": "ComfyUI"
+          }
+        ]
+      },
+      "services": [
+        { "binding": "ADVENTURE_MEDIA", "service": "anify-engine-mcp-preview", "entrypoint": "AdventureMediaBinding", "remote": true },
+        { "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess", "remote": true },
+        {
+          "binding": "USER_STATE",
+          "service": "anify-engine-mcp-preview",
+          "entrypoint": "UserStateBinding",
+          "remote": true
+        }
+      ]
+    },
+    "preview": {
+      "name": "anify-engine-mcp-preview",
+      "workers_dev": true,
+      "routes": [
+        {
+          "pattern": "api.preview.anify.ai",
+          "custom_domain": true
+        }
+      ],
+      "vars": {
+        "FIREBASE_PROJECT_ID": "anify-oiy-ai",
+        "CORS_ORIGIN": "https://anify-web-preview.xsun.workers.dev,https://preview.anify.ai",
+        "ENVIRONMENT": "preview",
+        "GAME_ORIGIN": "https://anify-games-preview.xsun.workers.dev",
+        "ANIFY_MEDIA_ORIGIN": "https://api.preview.anify.ai",
+        "OIY_IMAGE_MODEL": "IMAGE_MODEL_NAME_VALUE",
+        "ANIFY_ENABLE_E2E_AUTH": "1",
+        "ANIFY_E2E_AUTH_UID": "e2e-user",
+        "ANIFY_E2E_AUTH_EMAIL": "e2e@anify.local"
+      },
+      "services": [
+        { "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess" },
+        { "binding": "GAME_STUDIO", "service": "anify-studio-preview", "entrypoint": "GamePlayerEntrypoint" }
+      ],
+      "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "PROMPT_DB_ID_VALUE", "migrations_dir": "migrations", "remote": true }],
+      "kv_namespaces": [
+        {
+          "binding": "WORLD_DATA",
+          "id": "WORLD_DATA_ID_VALUE",
+          "remote": true
+        }
+      ],
+      "r2_buckets": [
+        { "binding": "GS_ASSETS", "bucket_name": "anify", "remote": true },
+        { "binding": "ANIFY_MEDIA_ASSETS", "bucket_name": "oiy-ai-anify-media-preview", "remote": true }
+      ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "COMFYUI_TASKS", "class_name": "ComfyUI" },
+          { "name": "ADVENTURE_MEDIA", "class_name": "AdventureMedia" },
+          { "name": "USER_STATE", "class_name": "UserStateDO" }
+        ]
+      },
+      "migrations": [
+        { "tag": "v1-player-state-sqlite", "new_sqlite_classes": ["PlayerStateDO"] },
+        { "tag": "v2-user-state-sqlite", "new_sqlite_classes": ["UserStateDO"] },
+        { "tag": "v3-delete-retired-player-state", "deleted_classes": ["PlayerStateDO"] },
+        { "tag": "v4-adventure-media", "new_sqlite_classes": ["AdventureMedia"] }
+      ]
+    }
+  }
+}

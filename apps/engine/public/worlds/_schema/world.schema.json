@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "world.schema.json",
+  "title": "World",
+  "description": "World metadata schema",
+  "type": "object",
+  "required": ["id", "name", "description", "version", "type"],
+  "properties": {
+    "id": {"type": "string"},
+    "name": {"type": "string"},
+    "description": {"type": "string"},
+    "version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+    "type": {"enum": ["campaign", "sandbox"]},
+    "coverImage": {"type": "string"},
+    "defaultCharacter": {"type": "string"}
+  }
+}

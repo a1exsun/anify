@@ -1,0 +1,71 @@
+name: Deploy Engine
+
+on:
+  push:
+    branches: [preview]
+    paths:
+      - apps/engine/**
+      - pnpm-lock.yaml
+  workflow_dispatch:
+
+concurrency:
+  group: anify-engine-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    if: github.ref == 'refs/heads/preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: preview
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/engine
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-engine
+
+      - name: Type check
+        run: node --run check
+
+      - name: Run tests
+        run: node --run test
+
+      # Secrets rather than variables, because Actions masks only secrets in public logs.
+      - name: Write preview resource IDs and the image model
+        env:
+          WORLD_DATA_ID: ${{ secrets.WORLD_DATA_ID }}
+          PROMPT_DB_ID: ${{ secrets.PROMPT_DB_ID }}
+          IMAGE_MODEL_NAME: ${{ secrets.IMAGE_MODEL_NAME }}
+        run: |
+          sed -i "s/WORLD_DATA_ID_VALUE/${WORLD_DATA_ID:?}/; s/PROMPT_DB_ID_VALUE/${PROMPT_DB_ID:?}/; s|IMAGE_MODEL_NAME_VALUE|${IMAGE_MODEL_NAME:?}|" wrangler.jsonc
+
+      # Unlike `wrangler deploy`, this leaves the custom domain alone. A new Durable Object migration still needs `wrangler deploy`.
+      - name: Deploy preview worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          release_tag="${GITHUB_SHA}-${GITHUB_RUN_ATTEMPT}"
+          node_modules/.bin/wrangler versions upload --env preview --tag "$release_tag"
+          node_modules/.bin/wrangler versions deploy --env preview --version-tag "$release_tag" --yes
+
+      - name: Run cloud smoke E2E
+        env:
+          E2E_BASE_URL: https://api.preview.anify.ai
+          E2E_WORLD_ID: anthromyth
+          E2E_AUTH_TOKEN: ${{ secrets.E2E_AUTH_TOKEN }}
+        run: node --run e2e:cloud

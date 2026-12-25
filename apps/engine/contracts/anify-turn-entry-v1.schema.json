@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anify.ai/contracts/anify-turn-entry-v1.schema.json",
+  "title": "Anify Turn Entry v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "turn",
+    "timestamp",
+    "narration",
+    "options",
+    "player_action",
+    "character_reaction",
+    "consequence"
+  ],
+  "properties": {
+    "schema_version": { "const": "anify-turn-entry-v1" },
+    "turn": { "type": "integer", "minimum": 1 },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "narration": { "type": "string", "minLength": 1 },
+    "options": {
+      "type": "array",
+      "oneOf": [
+        { "maxItems": 0 },
+        { "minItems": 3, "maxItems": 3 }
+      ],
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "player_action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "custom"],
+      "allOf": [
+        {
+          "if": { "properties": { "custom": { "const": true } }, "required": ["custom"] },
+          "then": { "not": { "required": ["choice"] } },
+          "else": { "required": ["choice"] }
+        }
+      ],
+      "properties": {
+        "text": { "type": "string", "minLength": 1 },
+        "custom": { "type": "boolean" },
+        "choice": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "intent": { "type": "string" }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "check_id", "timestamp", "actor", "action", "ability", "stakes", "secret",
+        "dc", "modifier", "advantage", "rolls", "kept_roll", "total", "margin", "outcome"
+      ],
+      "properties": {
+        "check_id": { "type": "string", "minLength": 1 },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "actor": { "type": "string", "minLength": 1 },
+        "action": { "type": "string", "minLength": 1 },
+        "ability": { "type": "string", "minLength": 1 },
+        "stakes": { "type": "string", "minLength": 1 },
+        "secret": { "type": "boolean" },
+        "dc": { "type": "integer" },
+        "modifier": { "type": "integer" },
+        "advantage": { "enum": ["normal", "advantage", "disadvantage"] },
+        "rolls": { "type": "array", "minItems": 1, "items": { "type": "integer" } },
+        "kept_roll": { "type": "integer" },
+        "total": { "type": "integer" },
+        "margin": { "type": "integer" },
+        "outcome": { "enum": ["critical_success", "success", "failure", "critical_failure"] }
+      }
+    },
+    "character_reaction": { "type": "string", "minLength": 1 },
+    "consequence": { "type": "string", "minLength": 1 }
+  }
+}

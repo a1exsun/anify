@@ -1,0 +1,111 @@
+# Companion adventures
+
+A player creates private companions and enters any published world with one of them. Reality remains the single save created by `POST /save`; every world and companion pair has its own separate save.
+
+## Apartment painting
+
+New reality saves start in the published origin town. Creation and reload leave Campaign 0 unopened. A companion save still starts its own world's authored opening when configured.
+
+With a save, `GET /api/v1/player/save` includes a boolean `pending` for a checked turn and a `prologue` status.
+
+- `available` allows an explicit painting click to POST to `/api/v1/player/prologue`. Engine selects the published area and commits the opening, one turn and a reserved GM thread together. Concurrent clicks reuse the session. Reread the current save after a retry or a conflict.
+- `resume` means navigate directly to the existing battle or adventure. Preserve the session, area, return town and thread. A retry returns the current save without advancing it.
+- `completed` and `unavailable` disable starting the prologue. A companion save has its own navigation. A new attempt to open an unavailable prologue returns 409.
+
+The apartment can list and launch games from a reality town or an active reality adventure awaiting a choice. The latter requires a valid adventure area and return town. A pending turn, battle or companion slot blocks games. Opening the apartment leaves the stored adventure unchanged.
+
+## Worlds
+
+Studio publishes each world as `worlds:<id>:published`. Engine pages the KV listing for exactly that key shape and ignores `worlds:index`, older key shapes and malformed snapshots.
+
+`GET /api/v1/worlds?language=zh|en` returns a `WorldSummary[]`, or `[]`. A world is listed only when both locales are `available` and its starting town connects to an unlocked adventure area. `POST /adventure/enter`, `POST /save`, `POST /world` and `anify_save_initialize` apply the same check, so hiding a world also closes direct entry.
+
+## Player API
+
+All routes are under `/api/v1/player` and need a Firebase bearer. Writes need an `Idempotency-Key`.
+
+| Route | Body | Result |
+| --- | --- | --- |
+| `POST /prologue` | `{ "active": null }` | Current player save envelope after opening the painting |
+| `GET /companions` | | `{ companions: [{ id, name, description }], active: { worldId, companionId } \| null }` |
+| `POST /companions` | `{ name, description }`, trimmed, 1-40 and 1-500 characters | `{ companion }` with an Engine-generated ID |
+| `POST /adventure/enter` | `{ worldId, companionId, language }` | Read `GET /save` and `GET /companions` again |
+| `POST /adventure/leave` | `{ worldId, companionId }` | Read `GET /save` and `GET /companions` again |
+
+`POST /action` and `POST /world` accept `active`, the save the page was showing, in the shape `GET /companions` returns. A missing value means reality. If it is not the active save, Engine answers 409 and writes nothing.
+
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| 404 | `companion_not_found` | Not this player's companion. Foreign and unknown IDs are indistinguishable. |
+| 404 | `world_not_available` | Entering: not published, malformed, closed or without a playable start. Inside an adventure: the publication no longer exists. Nothing is written and the player can leave. |
+| 409 | `active_slot_mismatch` | The request was made for a save that is no longer active. |
+| 409 | `slot_changed` | The key, operation, thread or session belongs to another save, or the player switched while the request ran. |
+| 409 | `adventure_active`, `adventure_mismatch` | Leave the current adventure first; the adventure to leave is not the active one. |
+| 409 | `pending_turn` | Finish the checked GM turn before switching. |
+| 409 | `world_revision_conflict` | The republished world no longer contains the saved location. |
+| 409 | `world_switch_requires_enter` | `POST /save` creates reality only in `anthromyth`, and `POST /world` never moves a save to another world. |
+| 409 | `save_already_initialized` | `POST /save` never replaces reality. Reset it with `DELETE /save` first. |
+| 409 | `save_not_initialized`, `idempotency_key_reused` | Create the reality save first; a key was reused with another body. |
+
+## Saves
+
+`readUserState` returns `{ version, active, worldRevision, save, pending }`. `active === null` is the only test for reality: an entered adventure is active before its first opening, while `save.game.adventure` is still null. `version` is account-wide and increases with every commit, including switches.
+
+The reality save stays in its original `user_state` row and is not written during an adventure. Each adventure keeps its save, pending turn, published revision and character memories. GM memory, party memory, relations, inventory and the turn log are part of the save. `DELETE /save` removes everything, including companions and adventures.
+
+`POST /save` creates reality once. A retry with the same key returns the original response without writing; any other request while a save exists is refused, whether it comes from a stale landing page or a double click. `anify_save_initialize` with `force: true` still replaces reality after the player authorizes it, and keeps companions and adventures.
+
+Reality exists only in `anthromyth`. Both entries default to it and refuse every other world, published or not; `force` does not change that. A reality save created in another world before this rule stays readable and playable there.
+
+Entering again restores the stored save. If the world was republished, Engine continues when the saved location still exists and otherwise reports `world_revision_conflict` without changing the save. Leaving does not need the world: if it was closed, republished or removed, even a pending turn does not hold the player, and it stays with that save. A failed KV read is not a removal: it answers 500 `internal_error` without writing, and a player with a pending turn retries leaving.
+
+## Media bookmarks
+
+A player keeps finished images and videos per save at `/api/v1/player/media-bookmarks`. `UserStateDO` stores only the relation (save, task, source session, kind, time) in its own table. The task decides ownership, summary and link on every read; nothing is written to the save, the pending turn or character memories.
+
+`GET` returns `{ active, items: [{ taskId, sourceSessionId, createdAt, kind, summary, url }] }` for the active save, newest first, across all its adventure sessions. `active` is always present, `null` in reality. `createdAt` is ISO 8601. Generated media is signed again on each read and the link expires after 15 minutes; Campaign 0 files use the public `/r2/` path. If the file is gone, `url` is `null`; if the task itself is gone, `summary` is also empty. Such an item can still be removed.
+
+`POST` takes an `Idempotency-Key` and exactly `{ active, sourceSessionId, taskId, saved }`, and answers `{ saved }`. Read the list again afterwards. A retry with the same key returns its original answer without writing, so `saved` describes that request, not the current state. Adding needs the running adventure session and a finished task with a stored file. Removing works for any session of the same save and never deletes the task.
+
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| 400 | `invalid_active`, `invalid_media_bookmark`, `invalid_idempotency_key` | `active` was omitted or malformed; a field is wrong or not allowed, such as a title or URL. |
+| 404 | `media_not_found` | Not this player's task, or not from the named session. |
+| 409 | `active_slot_mismatch`, `slot_changed`, `adventure_session_changed` | The save or adventure session moved on. Read again; do not retry. |
+| 409 | `media_not_ready` | The player's own task has no finished file. |
+| 409 | `idempotency_key_reused` | The key was used with another body. |
+| 503 | `media_unavailable` | This environment has no adventure media service, as in production today. |
+
+`DELETE /save` removes all relations in the same transaction. `anify_save_initialize` with `force: true` removes those of reality only.
+
+## GM runs
+
+A run can outlive the save it was started for. Engine binds operation IDs, GM threads and adventure sessions to their save and refuses both reads and writes from any other.
+
+To cover a run whose first call arrives late, `explore.enter` and an unbound Campaign 0 write `save.game.pendingGmThreadId`. Web must start that run with `thread: { id: pendingGmThreadId }` instead of `mode: "new"`. A companion adventure accepts no other Shell thread.
+
+`save.game.companion` holds the companion and `adventure.partyCharacterIds` contains only its ID; the world's initial party does not join. MCP results add `party` with both identities, and Engine appends them to image and video prompts. World metadata never contains companions, and MCP traces redact them.
+
+## Isolated local fixture
+
+`tests/helpers/local-engine.ts` runs the real Worker in workerd without reading `wrangler.jsonc`. It refuses non-local bindings before writing, stores data in a temporary directory removed on exit, and answers or refuses every outbound request in process. Two synthetic accounts use the normal Firebase verifier with a key generated for that run.
+
+```sh
+FIXTURE_PORT=18979 FIXTURE_CORS_ORIGIN=http://127.0.0.1:5173 node --experimental-strip-types tests/helpers/local-engine.ts
+```
+
+It prints the URL and the path of a private `session.json` with `tokens.A`, `tokens.B` and the seeded reality saves in `original`. `tokens.C` belongs to an account without a save. `FIXTURE_WORLDS=<file>` adds published snapshots as `[{ "key": "worlds:<id>:published", "value": "<json>" }]`; the same variable enables the cross-check in `tests/mcp/companion-adventures.spec.ts`.
+
+Renders finish inside the fixture: it answers the media service with a sample file, and the real task alarm stores it in local R2 within a few seconds. To create a finished task for a seeded account in its active save:
+
+```sh
+node --experimental-strip-types tests/helpers/engine-client.ts <session.json> <A|B|C> <image|video>
+```
+
+It opens an adventure if none is running and prints `{ active, sourceSessionId, taskId, kind, url }`. In `world-two`, a Campaign 0 world, it plays the showcase up to the unlocking step and returns the fixed file. The command accepts only a `127.0.0.1` session.
+
+## Release order
+
+1. Deploy Preview Engine. The contract version changed, so local development needs the matching Preview.
+2. Merge the **Companion adventures** section and the setup step 5 sentence from `prompts/updates/gm-adventure.md` into the live `gm-adventure` draft and publish it. Until then the GM receives `party` but has no instruction to voice the companion.
+3. Deploy Web with `active` and `pendingGmThreadId`.
