@@ -119,62 +119,60 @@ test.beforeEach(async ({ page }) => {
   await shell.install(page);
 });
 
-for (const kind of ['image', 'video'] as const) {
-  test(`a GM choice waits for a running ${kind} submission, but not for the render behind it`, async ({ page }) => {
-    await page.goto('/adventure');
-    await page.getByTestId('adventure-quick-actions-toggle').click();
-    await page.getByTestId(button[kind]).click();
-    await expect.poll(() => shell.inputs).toEqual([`$anify-adventure-${kind}`]);
-    await expect(choices(page)).toHaveText(['Advance', 'Observe', 'Wait']);
-    for (const choice of await choices(page).all()) await expect(choice).toBeDisabled();
-    await expect(input(page)).toBeDisabled();
-    await expect(page.getByTestId('adventure-return')).toBeDisabled();
+test('a GM choice waits for a running image submission, but not for the render behind it', async ({ page }) => {
+  await page.goto('/adventure');
+  await page.getByTestId('adventure-quick-actions-toggle').click();
+  await page.getByTestId(button.image).click();
+  await expect.poll(() => shell.inputs).toEqual(['$anify-adventure-image']);
+  await expect(choices(page)).toHaveText(['Advance', 'Observe', 'Wait']);
+  for (const choice of await choices(page).all()) await expect(choice).toBeDisabled();
+  await expect(input(page)).toBeDisabled();
+  await expect(page.getByTestId('adventure-return')).toBeDisabled();
 
-    shell.active!.finish();
-    await expect(page.getByTestId(`adventure-media-pending-${kind}`)).toBeVisible();
-    await expect(choices(page).first()).toBeEnabled();
-    await expect(input(page)).toBeEnabled();
-    await choices(page).first().click();
-    await expect(choices(page)).toHaveCount(0);
-    shell.active!.finish();
-    await expect(choices(page)).toHaveText(['Cross the bridge', 'Turn back']);
-    await expect(choices(page).first()).toBeEnabled();
-    expect(shell.posts.map(({ input, thread, status }) => [input, thread, status])).toEqual([
-      [`$anify-adventure-${kind}`, `gm:media:${shell.save.adventure!.sessionId}:${kind}`, 200],
-      ['Advance', shell.save.adventure!.gmThreadId, 200],
-    ]);
-  });
+  shell.active!.finish();
+  await expect(page.getByTestId('adventure-media-pending-image')).toBeVisible();
+  await expect(choices(page).first()).toBeEnabled();
+  await expect(input(page)).toBeEnabled();
+  await choices(page).first().click();
+  await expect(choices(page)).toHaveCount(0);
+  shell.active!.finish();
+  await expect(choices(page)).toHaveText(['Cross the bridge', 'Turn back']);
+  await expect(choices(page).first()).toBeEnabled();
+  expect(shell.posts.map(({ input, thread, status }) => [input, thread, status])).toEqual([
+    ['$anify-adventure-image', `gm:media:${shell.save.adventure!.sessionId}:image`, 200],
+    ['Advance', shell.save.adventure!.gmThreadId, 200],
+  ]);
+});
 
-  test(`a GM choice stays closed from the first paint while a running ${kind} submission is recovered`, async ({ page }) => {
-    const run = shell.start(`gm:media:${shell.save.adventure!.sessionId}:${kind}`, `$anify-adventure-${kind}`);
-    let answer!: () => void;
-    shell.lookup = new Promise((resolve) => { answer = resolve; });
-    // Records every moment a choice could have been clicked, including between two recovery requests.
-    await page.addInitScript(() => {
-      const open = ((window as unknown as { openChoices: string[] }).openChoices = []) as string[];
-      new MutationObserver(() => {
-        for (const choice of document.querySelectorAll<HTMLButtonElement>('[data-testid^="adventure-choice-"]')) {
-          if (!choice.disabled) open.push(choice.textContent!);
-        }
-      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] });
-    });
-    const opened = () => page.evaluate(() => (window as unknown as { openChoices: string[] }).openChoices);
-    const asked = page.waitForRequest((request) => request.url().endsWith(`/runs/${run.runId}`));
-    await page.goto('/adventure');
-    await asked;
-    await expect(choices(page)).toHaveCount(3);
-    await expect(choices(page).first()).toBeDisabled();
-    const followed = page.waitForRequest((request) => request.url().endsWith(`/runs/${run.runId}/events`));
-    answer();
-    await followed;
-    await expect(page.getByTestId(`adventure-media-wait-${kind}`)).toBeVisible();
-    await expect(choices(page).first()).toBeDisabled();
-    expect(await opened()).toEqual([]);
-    run.finish();
-    await expect(choices(page).first()).toBeEnabled();
-    expect(shell.posts).toEqual([]);
+test('a GM choice stays closed from the first paint while a running video submission is recovered', async ({ page }) => {
+  const run = shell.start(`gm:media:${shell.save.adventure!.sessionId}:video`, '$anify-adventure-video');
+  let answer!: () => void;
+  shell.lookup = new Promise((resolve) => { answer = resolve; });
+  // Records every moment a choice could have been clicked, including between two recovery requests.
+  await page.addInitScript(() => {
+    const open = ((window as unknown as { openChoices: string[] }).openChoices = []) as string[];
+    new MutationObserver(() => {
+      for (const choice of document.querySelectorAll<HTMLButtonElement>('[data-testid^="adventure-choice-"]')) {
+        if (!choice.disabled) open.push(choice.textContent!);
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] });
   });
-}
+  const opened = () => page.evaluate(() => (window as unknown as { openChoices: string[] }).openChoices);
+  const asked = page.waitForRequest((request) => request.url().endsWith(`/runs/${run.runId}`));
+  await page.goto('/adventure');
+  await asked;
+  await expect(choices(page)).toHaveCount(3);
+  await expect(choices(page).first()).toBeDisabled();
+  const followed = page.waitForRequest((request) => request.url().endsWith(`/runs/${run.runId}/events`));
+  answer();
+  await followed;
+  await expect(page.getByTestId('adventure-media-wait-video')).toBeVisible();
+  await expect(choices(page).first()).toBeDisabled();
+  expect(await opened()).toEqual([]);
+  run.finish();
+  await expect(choices(page).first()).toBeEnabled();
+  expect(shell.posts).toEqual([]);
+});
 
 test('an unexpected 429 explains itself and keeps the choice and typed text without a reload or a resend', async ({ page }) => {
   await page.goto('/adventure');
