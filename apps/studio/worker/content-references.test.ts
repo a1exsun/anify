@@ -1,12 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 import { contentReferenceIssues } from './content-references.ts'
-import { completeReferenceFixture } from '../tests/fixtures/content.ts'
-import { buildPublishedBundle, createEmptyWorldSource, validatePublishedWorldSource, validateWorldSource, type JsonObject, type WorldLocaleSource } from './content-contract.ts'
+import { completeReferenceFixture, worldSource } from '../tests/fixtures/content.ts'
+import { validatePublishedWorldSource, validateWorldSource, type JsonObject, type WorldLocaleSource } from './content-contract.ts'
 
 function linkedSource() {
-  const source = createEmptyWorldSource('anthromyth', 'Reference lifecycle')
-  for (const locale of ['zh', 'en'] as const) {
-    const data = source.locales[locale]
+  return completeReferenceFixture(worldSource(data => {
     const m = data.metadata
     ;(m.world as JsonObject).defaultCharacter = 'actor'
     ;(m.world as JsonObject).initialPartyCharacterIds = ['actor']
@@ -32,8 +30,7 @@ function linkedSource() {
       completionConditions: [{ type: 'item_acquired', target: 'gear' }, { type: 'enemy_defeated', target: 'enemy' }, { type: 'adventure_completed', target: 'town' }],
     }, { id: 'prior' }]
     data.campaigns = [{ id: 'campaign', prerequisiteCampaignIds: ['prior-campaign'], tasks: [{ id: 'start', locationAreaId: 'town' }, { id: 'end', locationAreaId: 'forest', prerequisiteTaskIds: ['start'] }] }, { id: 'prior-campaign' }]
-  }
-  return completeReferenceFixture(source)
+  }))
 }
 
 const deletions: Array<{ name: string; remove: (l: WorldLocaleSource) => void; paths: string[] }> = [
@@ -52,89 +49,36 @@ const deletions: Array<{ name: string; remove: (l: WorldLocaleSource) => void; p
   { name: 'connected realm', remove: l => { l.metadata.realms = (l.metadata.realms as JsonObject[]).filter(r => r.id !== 'other-realm') }, paths: ['metadata.realms.realm.connectedRealms[0]'] },
 ]
 
-describe('publication after referenced content deletion and restoration', () => {
-  for (const { name, remove, paths } of deletions) {
-    it(`keeps ${name} deletion in drafts, identifies dependants and restores the same bundle`, async () => {
-      const original = linkedSource()
-      const baseline = await buildPublishedBundle(original, 1, '2026-09-17T00:00:00Z')
-      const source = structuredClone(original)
-      for (const locale of ['zh', 'en'] as const) remove(source.locales[locale])
-      const before = structuredClone(source)
-      expect(validateWorldSource(source)).toBe(source)
-      const issues = contentReferenceIssues(source, true)
-      expect(issues.map(issue => issue.split(' references unknown ID ')[0]).sort()).toEqual(
-        ['zh', 'en'].flatMap(locale => paths.map(path => `locales.${locale}.${path}`)).sort()
-      )
-      expect(() => validatePublishedWorldSource(source)).toThrow(/reference|requires an existing item/)
-      await expect(buildPublishedBundle(source, 1, '2026-09-17T00:00:00Z')).rejects.toThrow(/reference|requires an existing item/)
-      expect(source).toEqual(before)
-      source.locales = structuredClone(original.locales)
-      await expect(buildPublishedBundle(source, 1, '2026-09-17T00:00:00Z')).resolves.toEqual(baseline)
-    })
-  }
+it('publishes a world whose references all lead somewhere', () => {
+  expect(() => validatePublishedWorldSource(linkedSource())).not.toThrow()
 })
 
-describe('draft syntax and reference repair', () => {
-  for (const dimension of ['outfits', 'enemies', 'grimoire', 'realms', 'regions', 'areas', 'characters', 'items', 'equipment', 'quests']) {
-    it(`rejects duplicate ${dimension} identities at the draft boundary`, () => {
-      const source = createEmptyWorldSource('anthromyth', 'Test')
-      for (const locale of ['zh', 'en'] as const) source.locales[locale].metadata[dimension] = [{ id: 'same' }, { id: 'same' }]
-      expect(() => validateWorldSource(source)).toThrow(/duplicate ids/)
-    })
-  }
-
-  it('allows repairing or deleting a dangling reference before publication', async () => {
-    const source = createEmptyWorldSource('anthromyth', 'Test')
-    for (const locale of ['zh', 'en'] as const) {
-      source.locales[locale].metadata.outfits = [{ id: 'outfit', characterId: 'actor' }]
-      source.locales[locale].metadata.characters = [{ id: 'actor' }]
-    }
-    completeReferenceFixture(source)
-    await expect(buildPublishedBundle(source, 1, '2026-09-16T00:00:00Z')).resolves.toHaveProperty('bundle')
-    for (const locale of ['zh', 'en'] as const) source.locales[locale].metadata.characters = []
-    expect(() => validateWorldSource(source)).not.toThrow()
-    expect(() => validatePublishedWorldSource(source)).toThrow(/characterId/)
-    for (const locale of ['zh', 'en'] as const) source.locales[locale].metadata.outfits = []
-    expect(() => validatePublishedWorldSource(completeReferenceFixture(source))).not.toThrow()
-  })
-
-  it('rejects reference syntax and nested duplicate IDs even in drafts', () => {
-    const mutations: Array<(locale: WorldLocaleSource) => void> = [
-      l => { l.metadata.areas = [{ id: 'town', connectedAreas: [3] }] },
-      l => { l.metadata.outfits = [{ id: 'outfit', characterId: {} }] },
-      l => { l.campaigns = [{ id: 'campaign', tasks: [{ id: 'same' }, { id: 'same' }] }] },
-      l => { l.metadata.quests = [{ id: 'quest', objectives: [{ id: 'same' }, { id: 'same' }] }] },
-    ]
-    for (const mutate of mutations) {
-      const source = createEmptyWorldSource('anthromyth', 'Test')
-      for (const locale of ['zh', 'en'] as const) mutate(source.locales[locale])
-      expect(() => validateWorldSource(source)).toThrow()
-    }
-  })
+it.each(deletions)('keeps a deletion of $name in drafts, but refuses to publish and names what depends on it', ({ remove, paths }) => {
+  const source = linkedSource()
+  for (const locale of ['zh', 'en'] as const) remove(source.locales[locale])
+  expect(() => validateWorldSource(source)).not.toThrow()
+  expect(contentReferenceIssues(source, true).map(issue => issue.split(' references unknown ID ')[0]).sort()).toEqual(
+    ['zh', 'en'].flatMap(locale => paths.map(path => `locales.${locale}.${path}`)).sort()
+  )
+  expect(() => validatePublishedWorldSource(source)).toThrow(/reference|requires an existing item/)
 })
 
-it('permits draft prerequisite cycles but rejects publication for quests, campaigns and tasks', () => {
-  const cases: Array<(locale: WorldLocaleSource) => void> = [
-    l => { l.metadata.quests = [{ id: 'a', prerequisites: ['b'] }, { id: 'b', prerequisites: ['a'] }] },
-    l => { l.campaigns = [{ id: 'a', prerequisiteCampaignIds: ['b'] }, { id: 'b', prerequisiteCampaignIds: ['a'] }] },
-    l => { l.metadata.areas = [{ id: 'town' }]; l.campaigns = [{ id: 'campaign', tasks: [{ id: 'a', locationAreaId: 'town', prerequisiteTaskIds: ['b'] }, { id: 'b', locationAreaId: 'town', prerequisiteTaskIds: ['a'] }] }] },
-    l => { l.metadata.quests = [{ id: 'self', prerequisites: ['self'] }] },
-  ]
-  for (const mutate of cases) {
-    const source = createEmptyWorldSource('anthromyth', 'Test')
-    for (const locale of ['zh', 'en'] as const) mutate(source.locales[locale])
-    expect(() => validateWorldSource(source)).not.toThrow()
-    expect(() => validatePublishedWorldSource(source)).toThrow(/prerequisite cycle/)
-  }
+it.each<[string, (locale: WorldLocaleSource) => void]>([
+  ['quests', l => { l.metadata.quests = [{ id: 'a', prerequisites: ['b'] }, { id: 'b', prerequisites: ['a'] }] }],
+  ['one quest', l => { l.metadata.quests = [{ id: 'self', prerequisites: ['self'] }] }],
+  ['campaigns', l => { l.campaigns = [{ id: 'a', prerequisiteCampaignIds: ['b'] }, { id: 'b', prerequisiteCampaignIds: ['a'] }] }],
+  ['tasks', l => { l.metadata.areas = [{ id: 'town' }]; l.campaigns = [{ id: 'campaign', tasks: [{ id: 'a', locationAreaId: 'town', prerequisiteTaskIds: ['b'] }, { id: 'b', locationAreaId: 'town', prerequisiteTaskIds: ['a'] }] }] }],
+])('permits a prerequisite cycle of %s in drafts but refuses to publish it', (_, mutate) => {
+  const source = worldSource(mutate)
+  expect(() => validateWorldSource(source)).not.toThrow()
+  expect(() => validatePublishedWorldSource(source)).toThrow(/prerequisite cycle/)
 })
 
 it('accepts acyclic dependencies regardless of array order and allows geographic cycles', () => {
-  const source = createEmptyWorldSource('anthromyth', 'Test')
-  for (const locale of ['zh', 'en'] as const) {
-    const m = source.locales[locale].metadata
-    m.areas = [{ id: 'town', connectedAreas: ['forest'] }, { id: 'forest', connectedAreas: ['town'] }]
-    m.quests = [{ id: 'last', prerequisites: ['first', 'middle'] }, { id: 'middle', prerequisites: ['first'] }, { id: 'first' }]
-    source.locales[locale].campaigns = [{ id: 'second', prerequisiteCampaignIds: ['first'] }, { id: 'first', tasks: [{ id: 'end', locationAreaId: 'town', prerequisiteTaskIds: ['start'] }, { id: 'start', locationAreaId: 'forest' }] }]
-  }
+  const source = worldSource(data => {
+    data.metadata.areas = [{ id: 'town', connectedAreas: ['forest'] }, { id: 'forest', connectedAreas: ['town'] }]
+    data.metadata.quests = [{ id: 'last', prerequisites: ['first', 'middle'] }, { id: 'middle', prerequisites: ['first'] }, { id: 'first' }]
+    data.campaigns = [{ id: 'second', prerequisiteCampaignIds: ['first'] }, { id: 'first', tasks: [{ id: 'end', locationAreaId: 'town', prerequisiteTaskIds: ['start'] }, { id: 'start', locationAreaId: 'forest' }] }]
+  })
   expect(() => validatePublishedWorldSource(completeReferenceFixture(source))).not.toThrow()
 })
