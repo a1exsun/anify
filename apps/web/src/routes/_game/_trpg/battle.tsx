@@ -147,7 +147,7 @@ function BattleDialogueBubble({ message }: { message: BattleDialogueMessage }) {
           className={`max-w-full shadow-[0_14px_36px_rgba(0,0,0,0.2)] ${isPlayer ? 'ml-auto' : ''}`}
           cornerRadius={tone.cornerRadius}
           displacementScale={42}
-          padding="12px 16px"
+          padding="8px 16px"
         >
           <div className={`max-w-full break-words text-base leading-6 ${tone.textClass}`}>
             {message.text}
@@ -1090,7 +1090,8 @@ function BattlePage() {
       )}
 
       <div className="pointer-events-auto fixed bottom-0 left-0 right-0 z-10 px-4 sm:px-4">
-        <div className="mx-auto max-w-3xl space-y-2">
+        {/* The enemy's name and bars end at 36% of the height, so a long message scrolls instead of growing over them. */}
+        <div className="mx-auto flex max-h-[64vh] max-w-3xl flex-col justify-end gap-2">
           {selectedAction === 'skill' && (
             <LiquidGlass cornerRadius={20} padding="8px" fullWidth>
               <div className="max-h-[120px] w-full space-y-1.5 overflow-y-auto pr-1">
@@ -1176,9 +1177,9 @@ function BattlePage() {
             </LiquidGlass>
           )}
 
-          <div className="w-full">
+          <div className="flex min-h-0 flex-col" data-testid="battle-dialogue">
             {hasSelectedPortrait && (activeDialogueMessageId === null || closeButtonReadyMessageId === activeDialogueMessageId) && (
-              <div className="pointer-events-auto mb-2 flex justify-center">
+              <div className="pointer-events-auto mb-2 flex shrink-0 justify-center">
                 <button
                   aria-label={t('battle.resetCameraAria')}
                   className="flex h-9 w-9 items-center justify-center rounded-full border border-white/40 bg-black/55 text-xl font-semibold text-white shadow-[0_6px_16px_rgba(0,0,0,0.45)] transition hover:scale-105 hover:border-white/60 hover:bg-black/70"
@@ -1194,7 +1195,7 @@ function BattlePage() {
                 <motion.div
                   key={activeDialogue.currentMessage.id}
                   animate={{ opacity: 1, y: 0 }}
-                  className="pointer-events-none pb-5"
+                  className="pointer-events-none flex min-h-0 gap-2"
                   exit={{ opacity: 0, y: -8 }}
                   initial={{ opacity: 0, y: 8 }}
                   onAnimationComplete={() => {
@@ -1205,45 +1206,45 @@ function BattlePage() {
                   transition={{ duration: 0.24, ease: 'easeOut' }}
                 >
                   {activeDialogue.currentMessage.speaker === 'player' ? (
-                    <div className="flex items-center justify-end gap-3">
-                      <div className="min-w-0 flex-1">
+                    <>
+                      <div className="pointer-events-auto min-w-0 flex-1 overflow-y-auto">
                         <BattleDialogueBubble message={activeDialogue.currentMessage} />
                       </div>
                       <div className="w-16 shrink-0 self-end">
                         <PlayerAvatar src={playerAvatarUrl} size="md" />
                       </div>
-                    </div>
+                    </>
                   ) : (
-                    <div className="flex items-center gap-3">
-                      <div className="w-16 shrink-0">
-                        <div
-                          className={`relative h-14 w-14 overflow-hidden rounded-full shadow-[0_8px_20px_rgba(0,0,0,0.28)] ${
-                            activeDialogue.isEnemy
-                              ? 'border border-red-300/55 bg-red-300/18'
-                              : 'border border-emerald-300/55 bg-emerald-300/18'
-                          }`}
-                        >
-                          {activeDialogue.avatar ? (
-                            <img
-                              alt={activeDialogue.name ?? t('battle.portraitAltFallback')}
-                              className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
-                              style={{ transformOrigin: 'center top' }}
-                              src={activeDialogue.avatar}
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-lg font-semibold text-white/70">
-                              {(activeDialogue.name ?? t('battle.unknownName')).trim().charAt(0).toUpperCase() || '?'}
-                            </div>
-                          )}
-                        </div>
-                        <div className="mt-2 text-center text-base font-semibold uppercase tracking-[0.18em] text-amber-100/90 [overflow-wrap:anywhere]">
+                    <>
+                      <div
+                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-full shadow-[0_8px_20px_rgba(0,0,0,0.28)] ${
+                          activeDialogue.isEnemy
+                            ? 'border border-red-300/55 bg-red-300/18'
+                            : 'border border-emerald-300/55 bg-emerald-300/18'
+                        }`}
+                      >
+                        {activeDialogue.avatar ? (
+                          <img
+                            alt={activeDialogue.name ?? t('battle.portraitAltFallback')}
+                            className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
+                            style={{ transformOrigin: 'center top' }}
+                            src={activeDialogue.avatar}
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-lg font-semibold text-white/70">
+                            {(activeDialogue.name ?? t('battle.unknownName')).trim().charAt(0).toUpperCase() || '?'}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="shrink-0 truncate text-base font-semibold leading-6 text-amber-100/90 [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]" data-testid="battle-dialogue-name">
                           {activeDialogue.name ?? t('battle.unknownName')}
                         </div>
+                        <div className="pointer-events-auto min-h-0 overflow-y-auto" data-testid="battle-dialogue-text">
+                          <BattleDialogueBubble message={activeDialogue.currentMessage} />
+                        </div>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <BattleDialogueBubble message={activeDialogue.currentMessage} />
-                      </div>
-                    </div>
+                    </>
                   )}
                 </motion.div>
               )}

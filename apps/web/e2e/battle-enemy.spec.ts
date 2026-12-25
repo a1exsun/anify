@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { clickEnemy } from './fixtures/battle';
-import { installGameApiMock } from './fixtures/gameApiMock';
+import { createRemoteRecord, installGameApiMock } from './fixtures/gameApiMock';
 import { createBattleSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
+import { expectNoLocatorOverlap } from './mobile-layout-assertions';
 
 const focused = (page: Page) => page.getByTestId('battle-focused-enemy');
 
@@ -60,3 +61,46 @@ test('the allies beside the enemy keep their own area', async ({ page }) => {
   await expect(page.getByTestId('battle-chat-input').getByRole('textbox')).toBeEnabled();
   await expect(focused(page)).toHaveCount(0);
 });
+
+/** A battle whose enemy strikes back, so that its line shows up beside its portrait. */
+async function openLongBattle(page: Page, { name, portrait, companion }: { name: string; portrait: string; companion: boolean }) {
+  const initialSave = createBattleSave();
+  initialSave.adventure!.partyCharacterIds = [];
+  if (companion) initialSave.companion = { id: 'companion', name: '小满', description: '冷静的向导，说话简短。' };
+  initialSave.battleState!.enemies[0]!.name = name;
+  await installGameApiMock(page, { initialSave, world: { ...e2eWorld, enemies: e2eWorld.enemies.map((enemy) => ({ ...enemy, name, portrait })) } });
+  const line = `${name} attacks you for 3 damage! (37/40 HP)`;
+  await page.route('**/api/v1/player/action', async (route) => {
+    if (!route.request().postData()?.includes('battle.attack')) return route.fallback();
+    const next = structuredClone(initialSave);
+    next.battleState!.turn = 2;
+    next.battleState!.playerCombatant.hp = 37;
+    const record = createRemoteRecord(next);
+    const battleEvents = [{ type: 'damage', actorId: 'training-wolf', targetId: 'player', actionId: 'attack', amount: 3, critical: false, text: line }];
+    await route.fulfill({ json: { success: true, message: '', stateChanged: true, data: { save: record.game, record, battleEvents } } });
+  });
+  await page.goto('/battle');
+  return page.getByTestId('battle-dialogue').getByText(line);
+}
+
+for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 402, height: 874 }]) {
+  test.describe(`${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    for (const [name, portrait, companion] of [
+      ['Corrupted Forest Wolf', '/assets/characters/Cas-Oravita.png', true],
+      ['被星海吞噬的远古腐化森林巨狼首领', '', false],
+    ] as const) {
+      test(`the line of ${name} keeps its name in one row and its bars in view`, async ({ page }) => {
+        const line = await openLongBattle(page, { name, portrait, companion });
+        await page.getByTestId('battle-action-attack').click();
+        await clickEnemy(page);
+        await expect(line).toBeVisible();
+        await expect(focused(page)).toHaveCount(1);
+        expect((await page.getByTestId('battle-dialogue-name').boundingBox())!.height, 'less than two rows').toBeLessThan(48);
+        // The camera is still moving towards the enemy.
+        await expect(() => expectNoLocatorOverlap(page.getByTestId('battle-dialogue'), page.getByTestId('battle-enemy-status'), 'line and bars')).toPass();
+      });
+    }
+  });
+}
