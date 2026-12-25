@@ -5,13 +5,11 @@ import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { annotateScenario } from "../helpers/scenario.js";
 
 const execFileAsync = promisify(execFile);
 
 describe("bootstrap-codex-plugin", () => {
   it("[SERVER-PLUGIN-001] installs plugins through fake codex without materializing OAuth auth", async () => {
-    await annotateScenario("SERVER-PLUGIN-001");
     const dir = await mkdtemp(join(tmpdir(), "codex-bootstrap-test-"));
     const binDir = join(dir, "bin");
     const codexHome = join(dir, "codex-home");

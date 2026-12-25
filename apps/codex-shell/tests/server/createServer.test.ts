@@ -13,7 +13,6 @@ import {
   SnapshotError,
   type SnapshotRestoreDescriptor,
 } from "../../src/server/sessionSnapshots.js";
-import { annotateScenario } from "../helpers/scenario.js";
 import { serverConfig } from "../helpers/serverConfig.js";
 
 const INTERNAL_TOKEN = serverConfig().internalToken;
@@ -44,7 +43,6 @@ describe("createServer internal API", () => {
   });
 
   it("[SERVER-INT-001] serves minimal readiness and streams internal run events", async () => {
-    await annotateScenario("SERVER-INT-001");
     const { app, post, run } = start({ runner: fakeRunner(async function* () { yield THREAD_STARTED; yield TURN_COMPLETED; }) });
 
     const ready = await app.inject({ method: "GET", url: "/internal/ready", headers: AUTH });

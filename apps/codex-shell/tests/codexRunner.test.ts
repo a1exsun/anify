@@ -13,7 +13,6 @@ import {
 } from "../src/server/codexRunner.js";
 import type { RuntimePrompts } from "../src/server/publishedPrompts.js";
 import hostPrompts from "./fixtures/host-prompts.json" with { type: "json" };
-import { annotateScenario } from "./helpers/scenario.js";
 import { serverConfig } from "./helpers/serverConfig.js";
 
 const ADULT_PLACEHOLDER = "Placeholder. The published text is maintained in Studio.";
@@ -76,7 +75,6 @@ describe("CodexRunner", () => {
   });
 
   it("[SERVER-AUTH-001] maps API key auth and strips local OAuth envs", async () => {
-    await annotateScenario("SERVER-AUTH-001");
     const env = codexEnvFromConfig(
       { codexHome: "/tmp/codex" },
       {
@@ -135,8 +133,6 @@ describe("CodexRunner", () => {
   });
 
   it("[SERVER-MODE-001] loads shared plugin skills without adding Shell-owned game rules", async () => {
-    await annotateScenario("SERVER-MODE-001");
-
     const { prompts, threadOptions, send } = fakeCodex();
     await send(baseRequest(null));
 
