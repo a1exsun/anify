@@ -1,0 +1,56 @@
+name: Publish Codex plugins
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: preview updates the npm tag preview, production updates latest
+        required: true
+        type: choice
+        options: [preview, production]
+
+concurrency:
+  group: publish-codex-plugins
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # npm trusts this workflow file, so there is no token to store.
+      id-token: write
+    defaults:
+      run:
+        working-directory: apps/codex-shell
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-codex-shell
+
+      - name: Check
+        run: node --run check
+
+      - name: Test
+        run: node --run test
+
+      - name: Build packages
+        env:
+          TARGET: ${{ inputs.target }}
+        run: node --run build:plugins -- "$TARGET"
+
+      - name: Publish packages
+        run: |
+          for package in ./dist/plugins/*/; do npm publish "$package" --dry-run; done
+          for package in ./dist/plugins/*/; do npm publish "$package"; done

@@ -209,6 +209,24 @@ The Shell normalizes plugin order with `anify-gm` first and character ids alphab
 - Concurrent `mode:new` openings with the same user and GM plugin context return the first active run instead of allocating duplicate adventure threads.
 - The resolved GM logical thread id is injected into the GM run instruction and must be passed to Engine as `gm_thread_id` when calling `anify_start_adventure`.
 
+## Plugin packages on npm
+
+The plugins in `plugins/` are the only source of both this image and the npm packages that players install
+directly in Codex: `@oiy-ai/anify-installer`, `anify-gm`, `anify-lynn`, `anify-thera`, and `anify-lyra`.
+The image leaves out `anify-installer`, which guides a player through login and the first remote save.
+
+```bash
+codex plugin marketplace add a1exsun/anify
+codex plugin add anify-gm@anify-codex
+```
+
+The marketplace at the repository root follows the npm tag `latest`. The one in `plugins/marketplaces/preview`
+follows `preview`; add it by its path in a local clone.
+
+`node --run build:plugins -- preview` or `-- production` writes the packages to `dist/plugins`, with the MCP address
+and the npm tag of that target. Running the Publish Codex plugins workflow on the `preview` branch publishes them
+through npm trusted publishing, so no npm token is stored.
+
 ## HTTP API
 
 ### Create a run

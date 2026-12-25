@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "anify": {
+      "type": "http",
+      "url": "https://anify.ai/mcp",
+      "env_http_headers": {
+        "x-anify-operation-id": "ANIFY_OPERATION_ID"
+      },
+      "note": "Anify Engine MCP server. Anify Installer uses this connection to verify client login and initialize the remote GM save."
+    }
+  }
+}

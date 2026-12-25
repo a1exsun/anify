@@ -1,0 +1,73 @@
+{
+  "name": "anify-codex",
+  "interface": {
+    "displayName": "Oiy AI"
+  },
+  "plugins": [
+    {
+      "name": "anify-installer",
+      "source": {
+        "source": "npm",
+        "package": "@oiy-ai/anify-installer",
+        "version": "latest"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "anify-gm",
+      "source": {
+        "source": "npm",
+        "package": "@oiy-ai/anify-gm",
+        "version": "latest"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Entertainment"
+    },
+    {
+      "name": "anify-lynn",
+      "source": {
+        "source": "npm",
+        "package": "@oiy-ai/anify-lynn",
+        "version": "latest"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Entertainment"
+    },
+    {
+      "name": "anify-thera",
+      "source": {
+        "source": "npm",
+        "package": "@oiy-ai/anify-thera",
+        "version": "latest"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Entertainment"
+    },
+    {
+      "name": "anify-lyra",
+      "source": {
+        "source": "npm",
+        "package": "@oiy-ai/anify-lyra",
+        "version": "latest"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Entertainment"
+    }
+  ]
+}

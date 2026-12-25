@@ -7,6 +7,7 @@
   "description": "Business-free Codex SDK runtime gateway for standard Codex plugins.",
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "build:plugins": "node scripts/build-plugin-packages.ts",
     "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.scripts.json --noEmit && node --run check:dead-code",
     "check:dead-code": "knip --no-progress && knip --no-progress --production",
     "cf-typegen": "wrangler types --env preview --env-file .env",
