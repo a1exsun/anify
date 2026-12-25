@@ -622,10 +622,6 @@ function BattlePage() {
     navigate({ to: '/adventure' });
   }, [navigate, resetSession]);
 
-  const handleCenterDockClick = useCallback(() => {
-    flee();
-  }, [flee]);
-
   useEffect(() => {
     const endState = engineBattle.endState;
     if (!endState) return;
@@ -993,7 +989,6 @@ function BattlePage() {
           activeSection={activeDockSection}
           battleLogContent={battleLogContent}
           onActiveSectionChange={setActiveDockSection}
-          onCenterClick={handleCenterDockClick}
           timelineContent={timelineContent}
         />
       </AnimatePresence>

@@ -14,7 +14,6 @@ interface BattleDockProps {
   activeSection: BattleDockSection | null;
   onActiveSectionChange: (section: BattleDockSection | null) => void;
   battleLogContent?: ReactNode;
-  onCenterClick?: () => void;
   timelineContent?: ReactNode;
 }
 
@@ -22,7 +21,6 @@ export function BattleDock({
   activeSection,
   onActiveSectionChange,
   battleLogContent,
-  onCenterClick,
   timelineContent,
 }: BattleDockProps) {
   const navigate = useNavigate();
@@ -56,10 +54,6 @@ export function BattleDock({
 
   const handleGoHome = () => {
     closeLocalSection();
-    if (onCenterClick) {
-      onCenterClick();
-      return;
-    }
     setIsExiting(true);
   };
 
