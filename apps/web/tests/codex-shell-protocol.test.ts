@@ -18,7 +18,6 @@ import {
   itemMetadataById,
   parseCodexOutput,
   resolveItemGiveMarker,
-  splitCharacterReplyBlocks,
   splitCharacterReplyBlocksBySpeaker,
 } from "../src/lib/codex-shell/output.ts";
 import { decodeSseStream, parseSseFrame } from "../src/lib/codex-shell/sse.ts";
@@ -184,10 +183,13 @@ test("ITEM_GIVE projection resolves GM-created items from the committed save", (
 
 test("group character parser assigns each named block to its speaker", () => {
   assert.deepEqual(
-    splitCharacterReplyBlocks("Lynn:\n[smiles]\nLead on.\nLyra: [nods]\nI'm ready.", ["Lynn", "Lyra"]),
+    splitCharacterReplyBlocksBySpeaker(
+      "Lynn:\n[smiles]\nLead on.\nLyra: [nods]\nI'm ready.",
+      [{ id: "lynn", aliases: ["Lynn"] }, { id: "lyra", aliases: ["Lyra"] }],
+    ),
     [
-      { speakerName: "Lynn", text: "[smiles]\nLead on." },
-      { speakerName: "Lyra", text: "[nods]\nI'm ready." },
+      { speakerId: "lynn", text: "[smiles]\nLead on." },
+      { speakerId: "lyra", text: "[nods]\nI'm ready." },
     ],
   );
 });

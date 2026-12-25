@@ -172,11 +172,6 @@ export function resolveItemGiveMarker(
   };
 }
 
-export interface CharacterReplyBlock {
-  speakerName: string;
-  text: string;
-}
-
 export interface CharacterReplySpeaker {
   id: string;
   aliases: readonly string[];
@@ -223,15 +218,4 @@ export function splitCharacterReplyBlocksBySpeaker(
 
   if (active?.text.trim()) blocks.push({ ...active, text: active.text.trim() });
   return blocks;
-}
-
-export function splitCharacterReplyBlocks(
-  input: string,
-  expectedSpeakers: readonly string[],
-): CharacterReplyBlock[] {
-  const namesById = new Map(expectedSpeakers.map((name) => [name, name]));
-  return splitCharacterReplyBlocksBySpeaker(
-    input,
-    expectedSpeakers.map((name) => ({ id: name, aliases: [name] })),
-  ).map((block) => ({ speakerName: namesById.get(block.speakerId) ?? block.speakerId, text: block.text }));
 }

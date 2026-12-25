@@ -2,10 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 
 import {
-  clearIntroCompleted,
-  isIntroCompleted,
   isResetWorldOnboardingPending,
-  markIntroCompleted,
   markResetWorldOnboardingPending,
   clearResetWorldOnboarding,
 } from '../src/lib/resetWorldFlow.ts';
@@ -71,21 +68,4 @@ test('clearResetWorldOnboarding removes the pending marker', () => {
   markResetWorldOnboardingPending();
   clearResetWorldOnboarding();
   assert.equal(isResetWorldOnboardingPending(), false);
-});
-
-test('intro completion is isolated by authenticated uid', () => {
-  markIntroCompleted('user-1');
-
-  assert.equal(isIntroCompleted('user-1'), true);
-  assert.equal(isIntroCompleted('user-2'), false);
-});
-
-test('clearing intro completion only affects the requested uid', () => {
-  markIntroCompleted('user-1');
-  markIntroCompleted('user-2');
-
-  clearIntroCompleted('user-1');
-
-  assert.equal(isIntroCompleted('user-1'), false);
-  assert.equal(isIntroCompleted('user-2'), true);
 });

@@ -43,11 +43,6 @@ function getIntroCompletedStorageKey(uid: string): string {
   return `${INTRO_COMPLETED_STORAGE_KEY_PREFIX}:${uid}`;
 }
 
-export function isIntroCompleted(uid: string): boolean {
-  const storage = getLocalStorage();
-  return storage?.getItem(getIntroCompletedStorageKey(uid)) === "1";
-}
-
 export function markIntroCompleted(uid: string): void {
   const storage = getLocalStorage();
   storage?.setItem(getIntroCompletedStorageKey(uid), "1");
