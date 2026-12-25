@@ -6,6 +6,7 @@ import { AppDock } from "../components/AppDock";
 import { AccountBootstrapNotice } from "../components/AccountBootstrapNotice";
 import { BackgroundMusicPlayer } from "../components/BackgroundMusicPlayer";
 import { ChatInput } from "../components/ChatInput";
+import { NotFound } from "../components/NotFound";
 import { GamePanel, MapPanel } from "../components/panels";
 import { ChatModeProvider, useChatMode } from "../contexts/ChatModeContext";
 import { GameDataProvider, useGameData } from "../contexts/GameDataContext";
@@ -30,6 +31,7 @@ import { isolationConfigured } from "@/explore-ue/scenes";
 
 export const Route = createRootRoute({
   component: RootComponent,
+  notFoundComponent: NotFound,
 });
 
 function RootComponent() {
@@ -38,6 +40,7 @@ function RootComponent() {
   const [startedOnLogin] = React.useState(() => isLoginPath(location.pathname));
   // The rendered route, not the address: during a navigation the old page is still mounted at the new address.
   const isAuthPage = useMatch({ from: "/_auth", shouldThrow: false }) !== undefined;
+  const isNotFound = Route.useMatch({ select: (match) => match.globalNotFound });
   const changesDocument = isolationConfigured && isLoginPath(location.pathname) !== startedOnLogin;
 
   React.useLayoutEffect(() => {
@@ -47,7 +50,7 @@ function RootComponent() {
 
   if (changesDocument) return null;
 
-  if (matchPath(location.pathname, LIGHTWEIGHT_PUBLIC_PATHS)) {
+  if (isNotFound || matchPath(location.pathname, LIGHTWEIGHT_PUBLIC_PATHS)) {
     return (
       <>
         <InteractionFeedback routeKey={location.pathname} />

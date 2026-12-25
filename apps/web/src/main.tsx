@@ -24,7 +24,7 @@ const stopShellWarmup = subscribeAuthState((user) => {
 import.meta.hot?.dispose(stopShellWarmup);
 
 // Create the router
-const router = createRouter({ routeTree });
+const router = createRouter({ routeTree, notFoundMode: "root" });
 
 // Register the router for type safety
 declare module "@tanstack/react-router" {

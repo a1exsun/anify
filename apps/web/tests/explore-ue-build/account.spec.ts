@@ -68,6 +68,13 @@ test('an unverified email is explained and the form keeps its input', async ({ c
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test('a missing page is explained to a signed-out visitor instead of asking for a login', async ({ context }) => {
+  const page = await openPage(context, '/missing');
+  await expect(page.getByRole('heading', { name: 'This page does not exist' })).toBeVisible();
+  await page.getByRole('button', { name: 'Return home' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test('a wrong password is explained and the form keeps its input', async ({ context }) => {
   const page = await openPage(context, '/login');
   await submit(page, 'player-a@example.test', 'wrong');

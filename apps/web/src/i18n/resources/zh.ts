@@ -12,6 +12,10 @@ export const zh = {
     levelPrefix: 'Lv.',
     retry: '重试',
     waiting: '等待中...',
+    notFound: {
+      title: '这个页面不存在',
+      home: '返回主页',
+    },
     language: {
       zh: '中文',
       en: 'English',

@@ -12,6 +12,10 @@ export const en = {
     levelPrefix: 'Lv.',
     retry: 'Retry',
     waiting: 'Waiting...',
+    notFound: {
+      title: 'This page does not exist',
+      home: 'Return home',
+    },
     language: {
       zh: '中文',
       en: 'English',
