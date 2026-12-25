@@ -1,10 +1,10 @@
-// Draws every size of the app icons in public/icons from the portraits and lettering in public/icons/raw.
+// Draws every size of the app icons in public/icons from the portraits and lettering in scripts/icons.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 
 const iconsDir = path.resolve(import.meta.dirname, '../public/icons');
-const rawDir = path.join(iconsDir, 'raw');
+const rawDir = path.join(import.meta.dirname, 'icons');
 
 const BAR_HEIGHT_RATIO = 180 / 1254;
 const BAR_OPACITY = 0.55;
@@ -48,7 +48,7 @@ async function collectIconInputs() {
     const textPath = path.join(inputDir, 'text.png');
 
     if (!await pathExists(portraitPath) || !await pathExists(textPath)) {
-      throw new Error(`Expected ${path.relative(iconsDir, inputDir)} to contain portrait.png and text.png`);
+      throw new Error(`Expected ${path.relative(process.cwd(), inputDir)} to contain portrait.png and text.png`);
     }
 
     inputs.push({
