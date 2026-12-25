@@ -23,12 +23,8 @@
   }
 
   :root {
-    --app-bg: #f4f6fb;
-    --app-bg-card: #ffffff;
     --app-text-main: #10131a;
     --app-text-muted: #5c6573;
-    --app-accent: #6a63ff;
-    --app-border: rgba(15, 23, 42, 0.12);
 
     --glass-bg: rgba(255, 255, 255, 0.06);
     --glass-bg-selected: rgba(255, 255, 255, 0.14);
@@ -60,12 +56,8 @@
   }
 
   .dark {
-    --app-bg: #05070b;
-    --app-bg-card: #0c1017;
     --app-text-main: #eef2ff;
     --app-text-muted: #98a3b3;
-    --app-accent: #97a8ff;
-    --app-border: rgba(255, 255, 255, 0.12);
 
     --glass-bg: rgba(8, 10, 14, 0.42);
     --glass-bg-selected: rgba(24, 27, 44, 0.62);
