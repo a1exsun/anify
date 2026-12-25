@@ -24,6 +24,18 @@ test('a world reset names what it deletes and waits for the confirmation', async
   expect(deletes).toEqual(['/api/codex/v1/user-data', '/api/v1/player/save']);
 });
 
+test('the language that is already chosen does nothing when it is pressed', async ({ page }) => {
+  await installGameApiMock(page);
+  await page.goto('/settings');
+  await page.getByRole('button', { name: /Display/u }).tap();
+  const languages = page.getByRole('group', { name: 'Language', exact: true });
+  await languages.getByRole('button', { name: 'English', exact: true }).tap();
+  // The dialog of the other one shows that a press does arrive.
+  await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
+  await languages.getByRole('button', { name: 'Chinese', exact: true }).tap();
+  await expect(page.getByText('Switch Language', { exact: true })).toBeVisible();
+});
+
 for (const height of [874, 568]) {
   test(`one tap closes the expanded chat on a screen ${height} pixels high`, async ({ page }) => {
     await page.setViewportSize({ width: 402, height });

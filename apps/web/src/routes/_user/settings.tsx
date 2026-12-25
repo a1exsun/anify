@@ -363,7 +363,7 @@ function SettingsPage() {
   const handleLanguageChange = (value: string) => {
     const nextLanguage = value as Language;
 
-    if (isResettingWorld) {
+    if (isResettingWorld || nextLanguage === display.language) {
       return;
     }
 
