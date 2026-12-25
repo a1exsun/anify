@@ -974,18 +974,17 @@ function AdventurePage() {
   }) => (
     <div className="flex justify-center">
       <div className={bubbleClass}>
-        <div className="flex items-stretch gap-4">
-          <div className="flex w-24 shrink-0 self-stretch items-center justify-center overflow-hidden rounded-[22px] border border-white/12 bg-black/18 shadow-[0_12px_28px_rgba(15,23,42,0.28)] sm:w-28">
+        {/* On a phone the label has a row of its own, as its words do not fit beside the picture. */}
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
+          <span className="col-span-2 justify-self-start whitespace-nowrap rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-base font-medium uppercase tracking-[0.24em] text-white/80 max-[359px]:px-2 max-[359px]:tracking-normal sm:col-span-1 sm:col-start-2">
+            {eyebrow}
+          </span>
+          <div className="flex w-24 items-center justify-center overflow-hidden rounded-[22px] border border-white/12 bg-black/18 shadow-[0_12px_28px_rgba(15,23,42,0.28)] sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:w-28">
             {media}
           </div>
 
-          <div className="min-w-0 flex-1 space-y-4">
-            <div className="space-y-2">
-              <span className="inline-flex rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-base font-medium uppercase tracking-[0.24em] text-white/80">
-                {eyebrow}
-              </span>
-              <h2 className="text-lg font-semibold tracking-wide text-white">{title}</h2>
-            </div>
+          <div className="min-w-0 space-y-4 sm:col-start-2">
+            <h2 className="text-lg font-semibold tracking-wide text-white">{title}</h2>
 
             <div className={adventureFeaturePanelClass}>{content}</div>
 

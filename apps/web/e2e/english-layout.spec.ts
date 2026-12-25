@@ -56,6 +56,26 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
       const enemy = order.getByText('Corrupted Forest Wolf').first();
       expect(await enemy.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     });
+
+    test('the label of a received item stays in one line', async ({ page }) => {
+      await installGameApiMock(page);
+      await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { nextCursor: null, messages: [{
+        id: 'gift', runId: 'gift', threadId: 'gm:e2e-adventure', role: 'assistant', createdAt: new Date(0).toISOString(),
+        content: 'You find a sword.\n[ITEM_GIVE: {"itemId":"iron-sword","quantity":1}]',
+      }] } }));
+      await page.goto('/adventure');
+      const label = page.getByText('Item Received');
+      await expect(label).toBeVisible();
+      expect(await lines(label)).toBe(1);
+      expect(await label.evaluate((element) => element.getBoundingClientRect().right <= element.parentElement!.getBoundingClientRect().right)).toBe(true);
+    });
+
+    test('the title of the map stays in one line', async ({ page }) => {
+      await installGameApiMock(page);
+      await page.goto('/adventure');
+      await page.getByRole('button', { name: 'Map' }).click();
+      expect(await lines(page.getByTestId('map-panel').getByText('Map: Six Realms'))).toBe(1);
+    });
   });
 }
 
