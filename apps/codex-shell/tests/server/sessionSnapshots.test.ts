@@ -20,13 +20,7 @@ afterEach(async () => {
 
 describe("SessionSnapshotService", () => {
   it("streams, validates, compresses, and restores the canonical rollout after container sleep", async () => {
-    const home = await testHome();
-    const original = rolloutBytes(THREAD_ID);
-    await writeRollout(home, original);
-    const service = new SessionSnapshotService(home, 1024 * 1024);
-
-    const exported = await service.exportSession(THREAD_ID);
-    const compressed = await collect(exported.stream);
+    const { home, service, original, exported, compressed } = await exportedSession();
     expect(exported.descriptor).toMatchObject({
       relativeRolloutPath: RELATIVE,
       codexThreadId: THREAD_ID,
@@ -74,12 +68,7 @@ describe("SessionSnapshotService", () => {
   });
 
   it("rejects path injection before writing and rejects a tampered gzip stream", async () => {
-    const home = await testHome();
-    const original = rolloutBytes(THREAD_ID);
-    await writeRollout(home, original);
-    const service = new SessionSnapshotService(home, 1024 * 1024);
-    const exported = await service.exportSession(THREAD_ID);
-    const compressed = await collect(exported.stream);
+    const { home, service, exported, compressed } = await exportedSession();
 
     const injected: SnapshotRestoreDescriptor = {
       ...exported.descriptor,
@@ -132,25 +121,15 @@ describe("SessionSnapshotService", () => {
   });
 
   it("rejects descriptor, compressed digest, and raw digest tampering", async () => {
-    const home = await testHome();
-    const original = rolloutBytes(THREAD_ID);
-    await writeRollout(home, original);
-    const service = new SessionSnapshotService(home, 1024 * 1024);
-    const exported = await service.exportSession(THREAD_ID);
-    const compressed = await collect(exported.stream);
+    const { service, exported, compressed } = await exportedSession();
 
-    await expect(service.restoreSession(Readable.from(compressed), {
-      ...exported.descriptor,
-      formatVersion: 2 as 1,
-    })).rejects.toMatchObject({ code: "SNAPSHOT_DESCRIPTOR_INVALID" });
-    await expect(service.restoreSession(Readable.from(compressed), {
-      ...exported.descriptor,
-      gzipSha256: "0".repeat(64),
-    })).rejects.toMatchObject({ code: "SNAPSHOT_COMPRESSED_HASH_MISMATCH" });
-    await expect(service.restoreSession(Readable.from(compressed), {
-      ...exported.descriptor,
-      sha256: "0".repeat(64),
-    })).rejects.toMatchObject({ code: "SNAPSHOT_HASH_MISMATCH" });
+    for (const [change, code] of [
+      [{ formatVersion: 2 as 1 }, "SNAPSHOT_DESCRIPTOR_INVALID"],
+      [{ gzipSha256: "0".repeat(64) }, "SNAPSHOT_COMPRESSED_HASH_MISMATCH"],
+      [{ sha256: "0".repeat(64) }, "SNAPSHOT_HASH_MISMATCH"],
+    ] as const) {
+      await expect(service.restoreSession(Readable.from(compressed), { ...exported.descriptor, ...change })).rejects.toMatchObject({ code });
+    }
 
     await expect(exported.cleanup()).resolves.toBeUndefined();
     await expect(exported.cleanup()).resolves.toBeUndefined();
@@ -161,6 +140,16 @@ async function testHome(): Promise<string> {
   const home = await fs.mkdtemp(join(tmpdir(), "anify-snapshot-test-"));
   homes.push(home);
   return home;
+}
+
+/** A stored session of one turn. */
+async function exportedSession() {
+  const home = await testHome();
+  const original = rolloutBytes(THREAD_ID);
+  await writeRollout(home, original);
+  const service = new SessionSnapshotService(home, 1024 * 1024);
+  const exported = await service.exportSession(THREAD_ID);
+  return { home, service, original, exported, compressed: await collect(exported.stream) };
 }
 
 async function writeRollout(home: string, bytes: Buffer): Promise<void> {
