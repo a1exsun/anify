@@ -181,19 +181,34 @@ test('a monthly card code is redeemed once for the signed-in player, and a used 
 test('the usage table fits a phone, and use without a named feature does not show the model', async ({ context }) => {
   const page = await openPage(context, '/login');
   await signIn(page, 'player-a@example.test');
-  const event = { costUsd: 0.1, createdAt: '2026-12-25T07:47:07.000Z', direction: 'debit', inputTokens: 1, model: 'internal-model-name', outputTokens: 1, totalTokens: 123456, userId: 'player-a' };
-  await page.route('**/api/account/usage/events**', (route) => route.fulfill({ json: { items: [{ ...event, id: '1' }, { ...event, id: '2', meta: { feature: 'adventure_turn_with_a_long_name' } }], total: 2 } }));
+  const event = { costUsd: 0.1, createdAt: '2026-12-25T07:47:07.000Z', direction: 'debit', inputTokens: 1, model: 'internal-model-name', outputTokens: 1, totalTokens: 987_654_321, userId: 'player-a' };
+  const spaced = ['adventure_turn_with_a_long_name', 'Adventure story with a picture'];
+  const features = [undefined, ...spaced, '冒险故事配图与长篇旁白的生成以及角色对话和战斗结算的完整记录', 'a'.repeat(30)];
+  await page.route('**/api/account/usage/events**', (route) => route.fulfill({ json: { items: features.map((feature, id) => ({ ...event, id: String(id), meta: { feature } })), total: features.length } }));
   await page.route('**/api/account/usage/summary**', (route) => route.fulfill({ json: {
     entitlement: { activePeriod: null, monthlyQuotaTokens: 0, monthlyRemainingTokens: 0, monthlyUsedTokens: 0, nextEntitlementStart: null, periods: [], topupRemainingTokens: 0, userId: 'player-a' },
     lifetimeUsedTokens: 2, lifetimeUsedUsd: 0.2, remainingUsd: null, userId: 'player-a',
   } }));
-  for (const width of [320, 390]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto('/token-usage');
-    await expect(page.getByRole('cell', { name: 'Other', exact: true })).toBeVisible();
-    await expect(page.getByText('internal-model-name')).toHaveCount(0);
-    const table = page.getByRole('table');
-    expect(await table.evaluate((element) => element.scrollWidth - element.parentElement!.clientWidth), `${width}px wide`).toBeLessThanOrEqual(0);
+  for (const [language, other] of [['en', 'Other'], ['zh', '其他']] as const) {
+    await page.route('**/api/v1/player/save', (route) => route.fulfill({ json: { initialized: true, record: { ...createRemoteRecord(createBaseSave({ language })), uid: 'player-a' } } }));
+    for (const width of [320, 390]) {
+      const at = `${language} at ${width}px`;
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/token-usage');
+      await expect(page.getByRole('cell', { name: other, exact: true })).toBeVisible();
+      await expect(page.getByText('internal-model-name')).toHaveCount(0);
+      const table = page.getByRole('table');
+      expect(await table.evaluate((element) => element.scrollWidth - element.parentElement!.clientWidth), at).toBeLessThanOrEqual(0);
+      const broken = await table.evaluate((element, names) => [...element.querySelectorAll('td')]
+        .filter((cell) => /^[\d,]+$/.test(cell.innerText) || names.includes(cell.innerText.replaceAll('\u200b', '')))
+        .flatMap((cell) => [...cell.firstChild!.textContent!.matchAll(/[a-z]+|[\d,]+/gi)].filter((word) => {
+          const range = document.createRange();
+          range.setStart(cell.firstChild!, word.index);
+          range.setEnd(cell.firstChild!, word.index + word[0].length);
+          return new Set([...range.getClientRects()].map(({ top }) => top)).size > 1;
+        }).map(String)), spaced);
+      expect(broken, `${at}: numbers and words that break in the middle`).toEqual([]);
+    }
   }
 });
 

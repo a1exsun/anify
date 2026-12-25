@@ -249,7 +249,8 @@ function UsageTable({ logs }: { logs: UsageLog[] }) {
             {logs.map((log) => (
               <tr key={log.id}>
                 <td>{formatDateTime(log.createdAt)}</td>
-                <td>{log.feature ?? t("tokenUsage.table.otherFeature")}</td>
+                {/* A zero-width space lets a name in code break between its words. */}
+                <td>{log.feature?.replaceAll("_", "_\u200b") ?? t("tokenUsage.table.otherFeature")}</td>
                 <td>{formatNumber(log.totalTokens)}</td>
               </tr>
             ))}

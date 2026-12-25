@@ -260,7 +260,25 @@
 
   .table {
     min-width: 0;
+  }
+
+  .table th,
+  .table td {
+    padding-inline: clamp(4px, 2.5vw - 4px, 12px) !important;
+  }
+
+  /* The feature gets all the room that the date and the number leave. */
+  .table td:first-child {
+    width: 1%;
+  }
+
+  .table td:nth-child(2) {
     overflow-wrap: anywhere;
+  }
+
+  .table td:last-child {
+    width: 1%;
+    white-space: nowrap;
   }
 
   .actionsButtons,
