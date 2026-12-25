@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { KvDataProvider } from '../../src/adapters/server/KvDataProvider.ts';
 import { authMiddleware, bearerToken, type AuthPayload } from '../auth.ts';
+import { REALITY_WORLD_ID } from '../game-runtime.ts';
 import { readUserState } from '../operation-store.ts';
 import type { UserStateSnapshot } from '../user-state-do.ts';
 
@@ -17,7 +18,6 @@ type GameContext = {
   Variables: { auth: AuthPayload; games: { studio: GameStudio; origin: string } };
 };
 
-const REALITY_WORLD_ID = 'anthromyth';
 const STUDIO_TIMEOUT_MS = 5_000;
 const POINT_ID = /^game:[0-9a-f]{32}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
