@@ -7,7 +7,6 @@ import type {
   WorldMetaCharacter,
   WorldMetaQuest,
   SceneConfig,
-  Item,
 } from '@/types/world-metadata';
 import { WebDataProvider } from '@/lib/adapters/WebDataProvider';
 
@@ -159,22 +158,7 @@ export function useCurrentWorld() {
   return currentWorld;
 }
 
-export function useWorldAreas() {
-  const { currentWorld } = useWorld();
-  return currentWorld?.areas ?? [];
-}
-
 export function useWorldCharacters() {
   const { currentWorld } = useWorld();
   return currentWorld?.characters ?? [];
-}
-
-export function useWorldEquipment() {
-  const { currentWorld } = useWorld();
-  return currentWorld?.equipment ?? [];
-}
-
-export function useWorldItems(): Item[] {
-  const { currentWorld } = useWorld();
-  return currentWorld?.items ?? [];
 }

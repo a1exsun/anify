@@ -1,6 +1,4 @@
 import * as React from 'react'
-import { Link } from '@tanstack/react-router'
-import { useAppI18n } from '@/i18n/useAppI18n'
 import { cn } from '@/lib/utils'
 
 interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -67,56 +65,6 @@ const GlassContainer = React.forwardRef<HTMLDivElement, GlassContainerProps>(
     }
 )
 GlassContainer.displayName = 'GlassContainer'
-
-interface PageHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
-    title: string
-    backTo?: string
-    backLabel?: string
-    actions?: React.ReactNode
-}
-
-const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
-    ({ className, title, backTo, backLabel, actions, ...props }, ref) => {
-        const { t } = useAppI18n()
-        return (
-            <div
-                ref={ref}
-                className={cn('flex items-center justify-between gap-4 mb-6 md:mb-8', className)}
-                {...props}
-            >
-                <div className="flex items-center gap-3 md:gap-4">
-                    {backTo && (
-                        <Link
-                            to={backTo}
-                            data-ui-feedback="subtle"
-                            className="p-2 hover:bg-white/10 rounded-full transition-colors flex items-center justify-center"
-                            aria-label={backLabel || t('common.backAria')}
-                        >
-                            <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                className="text-white/70 hover:text-white transition-colors"
-                            >
-                                <path d="m12 19-7-7 7-7" />
-                                <path d="M19 12H5" />
-                            </svg>
-                        </Link>
-                    )}
-                    <h1 className="text-xl md:text-2xl lg:text-3xl font-bold">{title}</h1>
-                </div>
-                {actions && <div className="flex items-center gap-2">{actions}</div>}
-            </div>
-        )
-    }
-)
-PageHeader.displayName = 'PageHeader'
 
 interface GlassGridProps extends React.HTMLAttributes<HTMLDivElement> {
     cols?: 1 | 2 | 3 | 4
@@ -185,36 +133,6 @@ const GlassButton = React.forwardRef<HTMLButtonElement, GlassButtonProps>(
     }
 )
 GlassButton.displayName = 'GlassButton'
-
-interface GlassInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-    icon?: React.ReactNode
-}
-
-const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
-    ({ className, icon, ...props }, ref) => {
-        return (
-            <div className="relative">
-                {icon && (
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50">
-                        {icon}
-                    </div>
-                )}
-                <input
-                    ref={ref}
-                    className={cn(
-                        'w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-white placeholder:text-white/40',
-                        'focus:outline-none focus:border-white/50 focus:ring-2 focus:ring-white/20 dark:bg-black/40 dark:border-white/15',
-                        'backdrop-blur-sm transition-all duration-300',
-                        icon && 'pl-10',
-                        className
-                    )}
-                    {...props}
-                />
-            </div>
-        )
-    }
-)
-GlassInput.displayName = 'GlassInput'
 
 interface GlassBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
     variant?: 'default' | 'success' | 'warning' | 'danger' | 'info'
@@ -303,10 +221,8 @@ GlassProgressBar.displayName = 'GlassProgressBar'
 export {
     GlassCard,
     GlassContainer,
-    PageHeader,
     GlassGrid,
     GlassButton,
-    GlassInput,
     GlassBadge,
     GlassProgressBar,
 }

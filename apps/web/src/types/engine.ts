@@ -50,7 +50,7 @@ export interface BattleState {
   skillCooldowns: Record<string, number>;
 }
 
-export type AdventurePhase = 'opening' | 'active';
+type AdventurePhase = 'opening' | 'active';
 
 export interface AdventureSession {
   sessionId: string;
@@ -75,7 +75,7 @@ export interface AdventureCompanion {
   description: string;
 }
 
-export interface NarrativeTranscriptEntry {
+interface NarrativeTranscriptEntry {
   id: string;
   channel: 'adventure' | 'battle' | 'dialogue' | 'system';
   scopeType: 'area' | 'character' | 'global';
@@ -84,7 +84,7 @@ export interface NarrativeTranscriptEntry {
   committedAt: string;
 }
 
-export interface NarrativeScopeSummary {
+interface NarrativeScopeSummary {
   scopeId: string;
   summary: string;
   updatedAt: string;
@@ -105,7 +105,7 @@ export interface NarrativeState {
   characterSummaries: Record<string, NarrativeScopeSummary>;
 }
 
-export type EngineStateNode =
+type EngineStateNode =
   | 'idle'
   | 'town'
   | 'adventure.ready'
@@ -148,7 +148,7 @@ export interface CoreSaveData extends SaveData {
   statusEffects?: string[];
 }
 
-export interface PlayerCharacterStats {
+interface PlayerCharacterStats {
   nextLevelExperience: number;
   levelProgress: number;
   effectiveMaxHp: number;
@@ -161,7 +161,7 @@ export interface PlayerCharacterStats {
   resistance: number;
 }
 
-export interface PlayerQuestStatus {
+interface PlayerQuestStatus {
   completable: boolean;
   conditions: Array<CompletionCondition & { met: boolean }>;
 }
@@ -170,9 +170,9 @@ export interface PlayerQuestStatus {
 // Interfaces (from interfaces.ts)
 // ============================================================================
 
-export type GameSessionState = 'fresh_start' | 'resumed' | 'cleared';
+type GameSessionState = 'fresh_start' | 'resumed' | 'cleared';
 
-export interface ActionResultData extends Record<string, unknown> {
+interface ActionResultData extends Record<string, unknown> {
   sessionState?: GameSessionState;
   battleEvents?: BattleEvent[];
   worldLoaded?: string | null;

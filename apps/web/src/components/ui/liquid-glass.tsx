@@ -539,5 +539,3 @@ export const LiquidGlass = forwardRef<HTMLDivElement, LiquidGlassProps>(
 );
 
 LiquidGlass.displayName = "LiquidGlass";
-
-export default LiquidGlass;

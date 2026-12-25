@@ -4,17 +4,17 @@
 // ENUMS
 // ============================================================================
 
-export type WorldMetaType = 'campaign' | 'sandbox';
-export type AreaType = 'town' | 'adventure';
+type WorldMetaType = 'campaign' | 'sandbox';
+type AreaType = 'town' | 'adventure';
 export type CharacterRole = 'guide' | 'companion' | 'merchant' | 'quest-giver' | 'enemy' | 'npc';
-export type ItemType = 'weapon' | 'armor' | 'accessory' | 'helm' | 'boots' | 'gloves' | 'consumable' | 'material' | 'quest' | 'other';
+type ItemType = 'weapon' | 'armor' | 'accessory' | 'helm' | 'boots' | 'gloves' | 'consumable' | 'material' | 'quest' | 'other';
 export type ItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 
 // ============================================================================
 // WORLD
 // ============================================================================
 
-export interface WorldMeta {
+interface WorldMeta {
   id: string;
   name: string;
   description: string;
@@ -51,10 +51,6 @@ export interface Area {
   regionId?: string;
 }
 
-export interface AreasFile {
-  areas: Area[];
-}
-
 // ============================================================================
 // REALMS (Three-Tier Map System)
 // ============================================================================
@@ -73,10 +69,6 @@ export interface Realm {
   mapY: number;
 }
 
-export interface RealmsFile {
-  realms: Realm[];
-}
-
 export interface Region {
   id: string;
   name: string;
@@ -90,15 +82,11 @@ export interface Region {
   mapY: number;
 }
 
-export interface RegionsFile {
-  regions: Region[];
-}
-
 // ============================================================================
 // CHARACTER
 // ============================================================================
 
-export interface CharacterAttributes {
+interface CharacterAttributes {
   perception: number;
   agility: number;
   strength: number;
@@ -125,15 +113,11 @@ export interface WorldMetaCharacter {
   quests?: string[];
 }
 
-export interface CharactersFile {
-  characters: WorldMetaCharacter[];
-}
-
 // ============================================================================
 // OUTFITS
 // ============================================================================
 
-export type OutfitRarity = 'common' | 'rare' | 'epic' | 'legendary';
+type OutfitRarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 export interface WorldMetaOutfit {
   id: string;
@@ -146,20 +130,16 @@ export interface WorldMetaOutfit {
   rarity: OutfitRarity;
 }
 
-export interface OutfitsFile {
-  outfits: WorldMetaOutfit[];
-}
-
 // ============================================================================
 // EQUIPMENT & ITEMS
 // ============================================================================
 
-export interface ItemStat {
+interface ItemStat {
   name: string;
   value: number;
 }
 
-export interface Equipment {
+interface Equipment {
   id: string;
   name: string;
   type: ItemType;
@@ -168,19 +148,6 @@ export interface Equipment {
   level: number;
   stats: ItemStat[];
   description: string;
-}
-
-export interface StarterKit {
-  enabled: boolean;
-  grants: Array<{
-    itemId: string;
-    quantity: number;
-  }>;
-}
-
-export interface EquipmentFile {
-  starterKit: StarterKit;
-  equipment: Equipment[];
 }
 
 export interface Item {
@@ -196,15 +163,11 @@ export interface Item {
   useAction?: ActionRule;
 }
 
-export interface ItemsFile {
-  items: Item[];
-}
-
 // ============================================================================
 // QUESTS
 // ============================================================================
 
-export interface WorldMetaQuestObjective {
+interface WorldMetaQuestObjective {
   id: string;
   description: string;
   type: 'kill' | 'collect' | 'talk' | 'explore' | 'custom';
@@ -218,7 +181,7 @@ export interface WorldMetaQuestReward {
   amount: number;
 }
 
-export type CompletionConditionType = 'item_acquired' | 'stat_condition' | 'adventure_completed' | 'enemy_defeated' | 'flag_set';
+type CompletionConditionType = 'item_acquired' | 'stat_condition' | 'adventure_completed' | 'enemy_defeated' | 'flag_set';
 
 export interface CompletionCondition {
   type: CompletionConditionType;
@@ -243,15 +206,11 @@ export interface WorldMetaQuest {
   nextQuest?: string;
 }
 
-export interface QuestsFile {
-  quests: WorldMetaQuest[];
-}
-
 // ============================================================================
 // SCENES (3D Configuration)
 // ============================================================================
 
-export interface Vector3 {
+interface Vector3 {
   x: number;
   y: number;
   z: number;
@@ -295,12 +254,12 @@ export interface SceneConfig {
 // ABILITIES (Grimoire)
 // ============================================================================
 
-export type AbilityType = 'active' | 'passive' | 'ultimate';
-export type AbilityElement = 'fire' | 'water' | 'wind' | 'earth' | 'light' | 'dark' | 'neutral';
-export type DamageType = 'physical' | 'magical';
+type AbilityType = 'active' | 'passive' | 'ultimate';
+type AbilityElement = 'fire' | 'water' | 'wind' | 'earth' | 'light' | 'dark' | 'neutral';
+type DamageType = 'physical' | 'magical';
 export type ActionTargetType = 'self' | 'enemy_single' | 'enemy_all' | 'none';
 
-export type ActionCondition =
+type ActionCondition =
   | { type: 'in_battle' }
   | { type: 'in_field' }
   | { type: 'stat_compare'; stat: 'hp' | 'maxHp' | 'mp' | 'maxMp' | 'sp' | 'maxSp' | 'level'; operator: '>=' | '<=' | '==' | '>'; value: number }
@@ -310,7 +269,7 @@ export type ActionCondition =
   | { type: 'cooldown_ready' }
   | { type: 'resource_enough'; resource: 'hp' | 'mp' | 'sp'; amount: number };
 
-export type ActionEffect =
+type ActionEffect =
   | {
     type: 'damage';
     amount: number;
@@ -376,10 +335,6 @@ export interface Enemy {
   gold: number;
 }
 
-export interface EnemiesFile {
-  enemies: Enemy[];
-}
-
 // ============================================================================
 // WORLD INDEX
 // ============================================================================
@@ -390,14 +345,14 @@ export type WorldSummary = Pick<WorldMeta, 'id' | 'name' | 'description' | 'type
 // CAMPAIGNS (from campaign-types.ts)
 // ============================================================================
 
-export interface CampaignCharacterMeta {
+interface CampaignCharacterMeta {
   id?: string;
   name: string;
   summary: string;
   role?: string;
 }
 
-export interface CampaignTaskMeta {
+interface CampaignTaskMeta {
   id: string;
   title: string;
   objective: string;
@@ -407,7 +362,7 @@ export interface CampaignTaskMeta {
   gmGuidance?: string;
 }
 
-export interface CampaignMeta {
+interface CampaignMeta {
   id: string;
   title: string;
   summary: string;
@@ -417,10 +372,6 @@ export interface CampaignMeta {
   prerequisiteCampaignIds?: string[];
   order?: number;
   tasks: CampaignTaskMeta[];
-}
-
-export interface CampaignsFile {
-  campaigns: CampaignMeta[];
 }
 
 // ============================================================================

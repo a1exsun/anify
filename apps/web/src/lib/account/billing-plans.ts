@@ -1,7 +1,7 @@
 // Pure helpers for the Stripe subscription plans stored in Firestore `billing/config`.
 // The server (anify-server) owns quota; these shapes are display and checkout input only.
 
-export interface BillingPlanConfig {
+interface BillingPlanConfig {
   description: string;
   multiplier: number;
   order: number;

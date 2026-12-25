@@ -19,7 +19,7 @@ export interface UsageLog {
   totalTokens: number;
 }
 
-export interface EntitlementPeriodResponse {
+interface EntitlementPeriodResponse {
   periodEnd: string;
   periodId: string;
   periodStart: string;
@@ -30,7 +30,7 @@ export interface EntitlementPeriodResponse {
   usedTokens: number;
 }
 
-export interface EntitlementSummaryResponse {
+interface EntitlementSummaryResponse {
   activePeriod: EntitlementPeriodResponse | null;
   monthlyQuotaTokens: number;
   monthlyRemainingTokens: number;

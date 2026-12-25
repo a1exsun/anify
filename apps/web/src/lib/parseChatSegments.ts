@@ -3,7 +3,7 @@
  * Square-bracketed content becomes narrative. Everything else becomes dialogue.
  */
 
-export type ChatSegmentType = "narrative" | "dialogue";
+type ChatSegmentType = "narrative" | "dialogue";
 
 export interface ChatSegment {
   type: ChatSegmentType;

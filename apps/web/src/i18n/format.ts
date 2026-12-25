@@ -14,14 +14,6 @@ export function formatDate(
   return new Date(value).toLocaleDateString(resolveLocale(language), options);
 }
 
-export function formatTime(
-  value: string | number | Date,
-  options?: Intl.DateTimeFormatOptions,
-  language?: string,
-): string {
-  return new Date(value).toLocaleTimeString(resolveLocale(language), options);
-}
-
 export function formatDateTime(
   value: string | number | Date,
   options?: Intl.DateTimeFormatOptions,

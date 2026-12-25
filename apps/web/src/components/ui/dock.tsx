@@ -9,7 +9,7 @@ import { cn } from "../../lib/utils";
 
 gsap.registerPlugin(useGSAP);
 
-export interface DockProps extends VariantProps<typeof dockVariants> {
+interface DockProps extends VariantProps<typeof dockVariants> {
   children: React.ReactNode;
   className?: string;
   clickFeedback?: boolean;
@@ -142,7 +142,7 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(
 
 Dock.displayName = "Dock";
 
-export interface DockIconProps extends Omit<MotionProps & React.HTMLAttributes<HTMLDivElement>, "children"> {
+interface DockIconProps extends Omit<MotionProps & React.HTMLAttributes<HTMLDivElement>, "children"> {
   children?: React.ReactNode;
   className?: string;
   clickFeedback?: boolean;
@@ -250,4 +250,4 @@ const DockIcon = ({
 
 DockIcon.displayName = "DockIcon";
 
-export { Dock, DockIcon, dockVariants };
+export { Dock, DockIcon };

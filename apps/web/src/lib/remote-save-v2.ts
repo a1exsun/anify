@@ -4,7 +4,7 @@ import type { PaintingState } from "../adventure-entry/painting.ts";
 import type { CoreSaveData } from "@/types/engine";
 import { clearAdventureClientState } from "./clearAdventureClientState.ts";
 
-export interface RemotePlayerProfileV2 {
+interface RemotePlayerProfileV2 {
   isInitialized: boolean;
   name: string;
   profession: string;

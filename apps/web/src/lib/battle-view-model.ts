@@ -1,6 +1,6 @@
 import type { ActionRule, ActionTargetType } from '@/types/world-metadata';
 
-export type BattlePhase = 'active' | 'victory' | 'defeat' | 'empty';
+type BattlePhase = 'active' | 'victory' | 'defeat' | 'empty';
 export type BattleActionId = 'attack' | 'skill' | 'item';
 
 export interface BattleCombatant {

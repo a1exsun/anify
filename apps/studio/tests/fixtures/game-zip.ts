@@ -19,7 +19,7 @@ export type ZipEntry = {
   offset?: number
 }
 
-export type ZipOptions = { prefix?: Buffer; gap?: Buffer; suffix?: Buffer; count?: number }
+type ZipOptions = { prefix?: Buffer; gap?: Buffer; suffix?: Buffer; count?: number }
 
 export function buildZip(entries: ZipEntry[], options: ZipOptions = {}) {
   const locals: Buffer[] = [options.prefix ?? Buffer.alloc(0)]

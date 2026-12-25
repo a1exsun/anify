@@ -64,10 +64,6 @@ export class AccountError extends AccountOperationError {
   }
 }
 
-export function isAccountError(error: unknown): error is AccountError {
-  return error instanceof AccountError;
-}
-
 export function getAccountErrorCode(error: unknown): string | undefined {
   if (error instanceof AccountOperationError) {
     return error.code;

@@ -4,9 +4,9 @@ import { GamePackageError } from './manifest.ts'
 
 const MiB = 1024 * 1024
 export const MAX_ARCHIVE_BYTES = 10 * MiB
-export const MAX_TOTAL_BYTES = 32 * MiB
-export const MAX_FILE_BYTES = 8 * MiB
-export const MAX_FILES = 256
+const MAX_TOTAL_BYTES = 32 * MiB
+const MAX_FILE_BYTES = 8 * MiB
+const MAX_FILES = 256
 // Directory records carry no content but still have to be bounded.
 const MAX_ENTRIES = MAX_FILES * 2
 

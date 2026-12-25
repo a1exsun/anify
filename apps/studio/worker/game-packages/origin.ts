@@ -96,7 +96,7 @@ function securityHeaders(ancestors: string, folder?: string): Record<string, str
 }
 
 /** Headers of one file that a valid, current ticket has already unlocked. */
-export function gameFileHeaders(
+function gameFileHeaders(
   env: Pick<GameOriginEnv, 'GAME_ORIGIN' | 'GAME_PLAYER_ANCESTORS' | 'GAME_AUTHOR_ANCESTORS'>,
   { audience, folder, file }: { audience: Audience; folder: string; file: string }
 ): Record<string, string> {

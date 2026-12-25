@@ -4,13 +4,10 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const shop = read('../src/components/panels/ShopPanel.tsx');
-const worldContext = read('../src/contexts/WorldContext.tsx');
 const worldTypes = read('../src/types/world-metadata.ts');
 
 
 test('the shop renders only listed current-town items at canonical gold prices', () => {
-  assert.match(worldContext, /export function useWorldItems\(\): Item\[\]/);
-  assert.match(worldContext, /return currentWorld\?\.items \?\? \[\];/);
   assert.match(worldTypes, /price: number;/);
   assert.match(shop, /listedIds\.has\(item\.id\)/);
   assert.match(shop, /\{items\.map\(\(item\) => \{/);

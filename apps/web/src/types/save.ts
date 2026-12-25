@@ -4,24 +4,7 @@
 // Story Campaign & Dynamic Quest Types (from campaign-types.ts)
 // ============================================================================
 
-export interface CampaignCharacterMeta {
-  id?: string;
-  name: string;
-  summary: string;
-  role?: string;
-}
-
-export interface CampaignTaskMeta {
-  id: string;
-  title: string;
-  objective: string;
-  locationAreaId: string;
-  completionFlagKey: string;
-  prerequisiteTaskIds?: string[];
-  gmGuidance?: string;
-}
-
-export interface SaveStoryCampaignProgress {
+interface SaveStoryCampaignProgress {
   campaignId: string;
   completed: boolean;
   completedTaskIds: string[];
@@ -37,12 +20,12 @@ export interface SaveStoryProgress {
   campaigns: Record<string, SaveStoryCampaignProgress>;
 }
 
-export interface DynamicQuestObjective {
+interface DynamicQuestObjective {
   id: string;
   description: string;
 }
 
-export interface DynamicQuest {
+interface DynamicQuest {
   id: string;
   name: string;
   description: string;
@@ -90,7 +73,7 @@ export type SaveEquipmentSlot =
   | 'boots'
   | 'accessory';
 
-export type SaveInventoryKind =
+type SaveInventoryKind =
   | 'equipment'
   | 'consumable'
   | 'material'
@@ -104,7 +87,7 @@ export type SaveItemRarity =
   | 'epic'
   | 'legendary';
 
-export interface SaveItemStat {
+interface SaveItemStat {
   name: string;
   value: number;
 }
@@ -122,15 +105,13 @@ export interface SavePlayerStats {
   gem: number;
 }
 
-export interface SaveQuestState {
+interface SaveQuestState {
   /** Sparse enemy counts for each quest, accumulated only while active. */
   enemyDefeats?: Record<string, Record<string, number>>;
   completedQuests: string[];
   activeQuests: string[];
   trackedQuestId: string | null;
 }
-
-export type SaveLanguage = 'en' | 'zh';
 
 export interface SaveData {
   version: 1 | 2 | 3 | 4 | 5;

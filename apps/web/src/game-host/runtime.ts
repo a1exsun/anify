@@ -170,6 +170,6 @@ export function closeActivity(id?: number, error?: GameHostError): void {
   ending?.reject(error ?? new GameHostError('cancelled'));
 }
 
-export function isGameHostActive(): boolean {
+function isGameHostActive(): boolean {
   return hostStore.getState().activity !== null;
 }

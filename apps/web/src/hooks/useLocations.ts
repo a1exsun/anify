@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useWorld } from '@/contexts/WorldContext';
 import type { Area, Realm, Region } from '@/types/world-metadata';
 
-export interface LocationInfo {
+interface LocationInfo {
   id: string;
   name: string;
   type: Area['type'];

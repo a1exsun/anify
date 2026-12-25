@@ -1,4 +1,4 @@
-export type CodexPluginId = string;
+type CodexPluginId = string;
 
 export interface CodexThreadRef {
   id?: string;
@@ -26,7 +26,7 @@ export interface CreateCodexRunRequest {
   thread?: CodexThreadRef;
 }
 
-export interface CodexPluginContext {
+interface CodexPluginContext {
   key: string;
   plugins: CodexPluginId[];
 }
