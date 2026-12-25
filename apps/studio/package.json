@@ -16,7 +16,7 @@
     "check:scripts": "tsc -p tsconfig.scripts.json --noEmit",
     "test": "vitest run",
     "build": "tsc -b && node --run check:worker && node --run check:scripts && vite build",
-    "lint": "eslint .",
+    "lint": "eslint --flag unstable_native_nodejs_ts_config .",
     "preview": "vite preview",
     "format:check": "prettier --check .",
     "format": "prettier --write .",

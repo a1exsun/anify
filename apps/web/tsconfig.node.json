@@ -22,5 +22,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["vite.config.ts", "server/**/*.ts", "worker/**/*.ts", "worker-configuration.d.ts"]
+  "include": ["vite.config.ts", "postcss.config.ts", "scripts/**/*.ts", "server/**/*.ts", "worker/**/*.ts", "worker-configuration.d.ts"]
 }

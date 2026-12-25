@@ -1,5 +1,3 @@
-#!/usr/bin/env node
-
 const baseUrlRaw = process.env.E2E_BASE_URL?.trim();
 const apiStatusUrl = process.env.E2E_API_STATUS_URL?.trim();
 const configuredRoutePath = process.env.E2E_ROUTE_PATH?.trim() || "/login";
@@ -41,7 +39,7 @@ if (accessClientId && accessClientSecret) {
   requestHeaders.set("cf-access-token", accessToken);
 }
 
-function readPositiveIntegerEnv(name, fallback) {
+function readPositiveIntegerEnv(name: string, fallback: number) {
   const raw = process.env[name]?.trim();
   if (!raw) {
     return fallback;
@@ -55,13 +53,13 @@ function readPositiveIntegerEnv(name, fallback) {
   return value;
 }
 
-function sleep(ms) {
+function sleep(ms: number) {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
 }
 
-async function fetchResponse(url, acceptedStatuses) {
+async function fetchResponse(url: string, acceptedStatuses: number[]) {
   const response = await fetch(url, { headers: requestHeaders, redirect: "manual" });
   if (response.status >= 300 && response.status < 400) {
     const location = response.headers.get("location") || "<missing location>";
@@ -81,14 +79,14 @@ async function fetchResponse(url, acceptedStatuses) {
   return response;
 }
 
-function isCloudflareAccessRedirect(location, authenticate) {
+function isCloudflareAccessRedirect(location: string, authenticate: string) {
   return (
     location.includes("cloudflareaccess.com/cdn-cgi/access/login") ||
     authenticate.includes("Cloudflare-Access")
   );
 }
 
-async function fetchText(url, acceptedStatuses) {
+async function fetchText(url: string, acceptedStatuses: number[]) {
   const response = await fetchResponse(url, acceptedStatuses);
   return {
     contentType: response.headers.get("content-type") || "",
@@ -96,12 +94,12 @@ async function fetchText(url, acceptedStatuses) {
   };
 }
 
-async function fetchOk(url, acceptedStatuses = [200]) {
+async function fetchOk(url: string, acceptedStatuses: number[]) {
   await fetchResponse(url, acceptedStatuses);
 }
 
-async function withReadinessRetry(label, task) {
-  let lastError;
+async function withReadinessRetry<T>(label: string, task: () => Promise<T>) {
+  let lastError: unknown;
 
   for (let attempt = 1; attempt <= readyAttempts; attempt += 1) {
     try {

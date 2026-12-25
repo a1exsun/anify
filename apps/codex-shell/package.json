@@ -21,7 +21,7 @@
     "test:node": "node --run codex-shell:node-runtime-tests",
     "test:worker": "node --run codex-shell:worker-runtime-tests",
     "test:watch": "node --run codex-shell:node-runtime-tests:watch",
-    "test:clean": "node scripts/clean-test-results.mjs",
+    "test:clean": "node scripts/clean-test-results.ts",
     "test:matrix": "node --run codex-shell:scenario-matrix-generation",
     "e2e:cloud": "node --experimental-strip-types scripts/e2e-cloud.ts",
     "test:report": "node --run test:clean && ALLURE_ENABLED=1 vitest run -c vitest.config.ts --coverage --reporter=default --reporter=json --reporter=junit --reporter=html --reporter=allure-vitest/reporter --outputFile.json=test-results/vitest-node.json --outputFile.junit=test-results/junit-node.xml --outputFile.html=test-results/vitest-node.html && node --run codex-shell:worker-runtime-tests -- --coverage --reporter=default --reporter=json --reporter=junit --outputFile.json=test-results/vitest-worker.json --outputFile.junit=test-results/junit-worker.xml && node --run codex-shell:scenario-matrix-generation && allure generate allure-results -o allure-report --clean",

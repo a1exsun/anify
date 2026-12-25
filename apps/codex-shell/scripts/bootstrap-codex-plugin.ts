@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+// Runs in the container, whose Node strips the types itself.
 import { mkdirSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ const pluginSelectors = marketplacePluginSelectors(marketplaceRoot);
 
 mkdirSync(codexHome, { recursive: true });
 
-function run(args) {
+function run(args: string[]): string {
   const result = spawnSync("codex", args, {
     env: {
       ...process.env,
@@ -34,10 +34,10 @@ for (const selector of pluginSelectors) {
 console.log(`Codex plugins ${pluginSelectors.join(", ")} installed in ${codexHome}`);
 console.log(`Codex plugin bootstrap complete in ${codexHome}`);
 
-function marketplacePluginSelectors(root) {
-  const marketplace = JSON.parse(readFileSync(join(root, ".agents", "plugins", "marketplace.json"), "utf8"));
+function marketplacePluginSelectors(root: string): string[] {
+  const marketplace = JSON.parse(readFileSync(join(root, ".agents", "plugins", "marketplace.json"), "utf8")) as { name?: unknown; plugins?: unknown };
   const marketplaceName = requiredString(marketplace.name, "marketplace name");
-  const plugins = Array.isArray(marketplace.plugins) ? marketplace.plugins : [];
+  const plugins: ({ name?: unknown } | null)[] = Array.isArray(marketplace.plugins) ? marketplace.plugins : [];
   if (plugins.length === 0) {
     throw new Error("Missing plugins in Anify marketplace manifest.");
   }
@@ -47,7 +47,7 @@ function marketplacePluginSelectors(root) {
   });
 }
 
-function requiredString(value, label) {
+function requiredString(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "") {
     throw new Error(`Missing ${label} in Anify marketplace manifest.`);
   }

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const repoRoot = resolve(import.meta.dirname, '..');
-const smokeScript = readFileSync(resolve(repoRoot, 'scripts/e2e-cloud-smoke.mjs'), 'utf8');
+const smokeScript = readFileSync(resolve(repoRoot, 'scripts/e2e-cloud-smoke.ts'), 'utf8');
 const deployWorkflow = readFileSync(resolve(repoRoot, '../../.github/workflows/deploy-web.yml'), 'utf8');
 const appHtml = readFileSync(resolve(repoRoot, 'index.html'), 'utf8');
 

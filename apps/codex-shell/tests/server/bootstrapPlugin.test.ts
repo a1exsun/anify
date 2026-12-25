@@ -20,7 +20,7 @@ describe("bootstrap-codex-plugin", () => {
     await writeMarketplaceManifest(marketplaceRoot);
     await writeFakeCodex(binDir, callsFile);
 
-    await execFileAsync("node", ["scripts/bootstrap-codex-plugin.mjs"], {
+    await execFileAsync("node", ["scripts/bootstrap-codex-plugin.ts"], {
       env: {
         ...process.env,
         PATH: `${binDir}:${process.env.PATH ?? ""}`,
@@ -49,7 +49,7 @@ describe("bootstrap-codex-plugin", () => {
     await writeFakeCodex(binDir, callsFile, "plugin remove anify-gm@anify-local");
 
     await expect(
-      execFileAsync("node", ["scripts/bootstrap-codex-plugin.mjs"], {
+      execFileAsync("node", ["scripts/bootstrap-codex-plugin.ts"], {
         env: {
           ...process.env,
           PATH: `${binDir}:${process.env.PATH ?? ""}`,

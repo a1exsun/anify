@@ -25,7 +25,7 @@
     "web:browser-e2e:local-mocked-runtime:headed": "sh -c 'while [ \"$1\" = \"--\" ]; do shift; done; playwright test --project=chromium --headed \"$@\"' --",
     "web:browser-e2e:local-mocked-runtime:debug": "sh -c 'while [ \"$1\" = \"--\" ]; do shift; done; playwright test --project=chromium --debug \"$@\"' --",
     "web:browser-e2e:mobile-layout": "./scripts/e2e-mobile-local.sh",
-    "web:cloud-smoke:app-shell-and-runtime": "node ./scripts/e2e-cloud-smoke.mjs",
+    "web:cloud-smoke:app-shell-and-runtime": "node ./scripts/e2e-cloud-smoke.ts",
     "test:e2e": "node --run web:browser-e2e:local-mocked-runtime --",
     "test:e2e:headed": "node --run web:browser-e2e:local-mocked-runtime:headed --",
     "test:e2e:debug": "node --run web:browser-e2e:local-mocked-runtime:debug --",

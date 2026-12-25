@@ -28,7 +28,7 @@ export default defineConfig(
       globals: globals.browser,
     },
     plugins: {
-      'react-hooks': reactHooks,
+      'react-hooks': { rules: reactHooks.rules },
       'react-refresh': reactRefresh,
     },
     rules: {

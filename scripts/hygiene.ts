@@ -21,7 +21,7 @@ const containerHome = /\/home\/codex\b/g
 const googleSigner = /securetoken@system\.gserviceaccount\.com/g
 const allowed: Record<string, RegExp> = {
   'apps/codex-shell/Dockerfile': containerHome,
-  'apps/codex-shell/scripts/bootstrap-codex-plugin.mjs': containerHome,
+  'apps/codex-shell/scripts/bootstrap-codex-plugin.ts': containerHome,
   'apps/codex-shell/src/server/config.ts': containerHome,
   'apps/codex-shell/src/worker/env.ts': containerHome,
   'apps/codex-shell/src/worker/firebaseJwt.ts': googleSigner,
