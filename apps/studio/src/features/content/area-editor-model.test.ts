@@ -13,7 +13,7 @@ describe('area editor model', () => {
       JSON.stringify([{ id: 'forest', name: 'Forest' }])
     )
     expect(result.collection).toBeNull()
-    expect(result.error).toContain('相同且顺序一致')
+    expect(result.error).toContain('the same IDs in the same order')
   })
 
   it('adds Engine-compatible defaults and keeps shared fields synchronized', () => {

@@ -70,7 +70,7 @@ function isJsonObject(value: JsonValue): value is JsonObject {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
-function parseLocaleItems(text: string, locale: '中文' | 'English') {
+function parseLocaleItems(text: string, locale: 'Chinese' | 'English') {
   let value: unknown
   try {
     value = JSON.parse(text)
@@ -113,7 +113,7 @@ export function parseItemCollection(
   enText: string
 ): ParsedItemCollection {
   try {
-    const zh = parseLocaleItems(zhText, '中文')
+    const zh = parseLocaleItems(zhText, 'Chinese')
     const en = parseLocaleItems(enText, 'English')
     const zhIds = zh.map((item) => item.id)
     const enIds = en.map((item) => item.id)
@@ -125,7 +125,7 @@ export function parseItemCollection(
       return {
         collection: null,
         error:
-          '中文和 English items 必须拥有相同且顺序一致的 ID。请切换到 JSON 模式修复。',
+          'The Chinese and English items must have the same IDs in the same order. Fix them in JSON mode.',
       }
     }
 

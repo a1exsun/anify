@@ -34,7 +34,7 @@ function isJsonObject(value: unknown): value is JsonObject {
 
 function parseLocaleOutfits(
   text: string,
-  locale: '中文' | 'English'
+  locale: 'Chinese' | 'English'
 ): OutfitRecord[] {
   let value: unknown
   try {
@@ -69,7 +69,7 @@ export function parseOutfitCollection(
   enText: string
 ): ParsedOutfitCollection {
   try {
-    const zh = parseLocaleOutfits(zhText, '中文')
+    const zh = parseLocaleOutfits(zhText, 'Chinese')
     const en = parseLocaleOutfits(enText, 'English')
     const zhIds = zh.map((outfit) => outfit.id)
     const enIds = en.map((outfit) => outfit.id)
@@ -80,7 +80,7 @@ export function parseOutfitCollection(
       return {
         collection: null,
         error:
-          '中文和 English outfits 必须拥有相同且顺序一致的 ID。请切换到 JSON 模式修复。',
+          'The Chinese and English outfits must have the same IDs in the same order. Fix them in JSON mode.',
       }
     }
     return { collection: { zh, en }, error: null }

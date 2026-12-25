@@ -67,7 +67,7 @@ describe('grimoire editor model', () => {
       JSON.stringify([{ ...zh[0], action: { target: 'self' } }]),
       JSON.stringify(en)
     )
-    expect(mismatch.error).toContain('相同且顺序一致')
+    expect(mismatch.error).toContain('the same IDs in the same order')
     expect(malformed.error).toContain('conditions')
   })
 

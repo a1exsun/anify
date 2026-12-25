@@ -30,7 +30,7 @@ describe('item editor model', () => {
     const result = parseItemCollection('[{"id":"potion"}]', '[{"id":"elixir"}]')
 
     expect(result.collection).toBeNull()
-    expect(result.error).toContain('相同且顺序一致的 ID')
+    expect(result.error).toContain('the same IDs in the same order')
   })
 
   test('adds, updates, renames, and deletes paired items without losing extras', () => {

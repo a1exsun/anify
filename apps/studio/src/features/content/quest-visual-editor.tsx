@@ -249,10 +249,6 @@ export function QuestVisualEditor({
     (currentPage - 1) * pageSize,
     currentPage * pageSize
   )
-  const errorCount = validationIssues.filter(
-    (issue) => issue.severity === 'error'
-  ).length
-  const warningCount = validationIssues.length - errorCount
   const visibleColumnCount =
     4 + Object.values(visibleColumns).filter(Boolean).length
 
@@ -357,17 +353,7 @@ export function QuestVisualEditor({
         </div>
       </div>
 
-      {(errorCount > 0 || warningCount > 0) && (
-        <ValidationSummary
-          issues={validationIssues}
-          title={
-            errorCount > 0
-              ? `${errorCount} issue${errorCount === 1 ? '' : 's'} blocking save or publish`
-              : `${warningCount} suggestion${warningCount === 1 ? '' : 's'} to review`
-          }
-          compact
-        />
-      )}
+      <ValidationSummary issues={validationIssues} limit={3} />
 
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div className='flex flex-1 flex-wrap items-center gap-2'>
@@ -722,12 +708,7 @@ function QuestDetails({
       <ReferenceList id='quest-enemy-ids' values={enemyIds} />
       <ReferenceList id='quest-quest-ids' values={questIds} />
 
-      {validationIssues.length > 0 && (
-        <ValidationSummary
-          issues={validationIssues}
-          title='Complete these Quest fields before saving'
-        />
-      )}
+      <ValidationSummary issues={validationIssues} limit={8} />
 
       <Card>
         <CardHeader className='flex flex-row items-center justify-between'>
@@ -1395,64 +1376,60 @@ function SortableHeader({
   )
 }
 
+/** Lists what blocks saving apart from what can wait. */
 function ValidationSummary({
   issues,
-  title,
-  compact = false,
+  limit,
 }: {
   issues: QuestValidationIssue[]
-  title: string
-  compact?: boolean
+  limit: number
 }) {
-  const errors = issues.filter((issue) => issue.severity === 'error')
-  const warnings = issues.filter((issue) => issue.severity === 'warning')
-  const visibleIssues = compact ? issues.slice(0, 3) : issues.slice(0, 8)
-  const hasErrors = errors.length > 0
-
-  return (
-    <div
-      role={hasErrors ? 'alert' : 'status'}
-      className={cn(
-        'rounded-md border px-4 py-3',
-        hasErrors
-          ? 'border-red-200 bg-red-50 text-red-950 dark:border-red-900 dark:bg-red-950/30 dark:text-red-100'
-          : 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100'
-      )}
-    >
-      <div className='flex items-start gap-3'>
-        <AlertCircle
-          className={cn(
-            'mt-0.5 size-4 shrink-0',
-            hasErrors ? 'text-red-600' : 'text-amber-600'
-          )}
-        />
-        <div className='min-w-0 flex-1'>
-          <p className='text-sm font-medium'>{title}</p>
-          <ul className='mt-1 space-y-1 text-xs opacity-90'>
-            {visibleIssues.map((issue, index) => (
-              <li key={`${issue.questId}:${issue.path}:${index}`}>
-                <span className='font-mono'>{issue.questId}</span> ·{' '}
-                {issue.message}
-              </li>
-            ))}
-          </ul>
-          {issues.length > visibleIssues.length && (
-            <p className='mt-2 text-xs opacity-75'>
-              {issues.length - visibleIssues.length} more issue
-              {issues.length - visibleIssues.length === 1 ? '' : 's'}. Open the
-              related Quest to review.
+  return (['error', 'warning'] as const).map((severity) => {
+    const group = issues.filter((issue) => issue.severity === severity)
+    if (group.length === 0) return null
+    const blocking = severity === 'error'
+    return (
+      <div
+        key={severity}
+        role={blocking ? 'alert' : 'status'}
+        className={cn(
+          'rounded-md border px-4 py-3',
+          blocking
+            ? 'border-red-200 bg-red-50 text-red-950 dark:border-red-900 dark:bg-red-950/30 dark:text-red-100'
+            : 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100'
+        )}
+      >
+        <div className='flex items-start gap-3'>
+          <AlertCircle
+            className={cn(
+              'mt-0.5 size-4 shrink-0',
+              blocking ? 'text-red-600' : 'text-amber-600'
+            )}
+          />
+          <div className='min-w-0 flex-1'>
+            <p className='text-sm font-medium'>
+              {blocking
+                ? 'Complete these fields before saving'
+                : 'Suggestions, not needed to save a draft'}
             </p>
-          )}
-          {hasErrors && warnings.length > 0 && (
-            <p className='mt-2 text-xs opacity-75'>
-              {warnings.length} additional non-blocking suggestion
-              {warnings.length === 1 ? '' : 's'}.
-            </p>
-          )}
+            <ul className='mt-1 space-y-1 text-xs opacity-90'>
+              {group.slice(0, limit).map((issue, index) => (
+                <li key={`${issue.questId}:${issue.path}:${index}`}>
+                  <span className='font-mono'>{issue.questId}</span> ·{' '}
+                  {issue.message}
+                </li>
+              ))}
+            </ul>
+            {group.length > limit && (
+              <p className='mt-2 text-xs opacity-75'>
+                {group.length - limit} more. Open the related quest to review.
+              </p>
+            )}
+          </div>
         </div>
       </div>
-    </div>
-  )
+    )
+  })
 }
 
 function Choice({

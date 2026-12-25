@@ -66,7 +66,7 @@ describe('enemy editor model', () => {
       JSON.stringify(enEnemies)
     )
 
-    expect(mismatched.error).toContain('相同且顺序一致')
+    expect(mismatched.error).toContain('the same IDs in the same order')
     expect(malformed.error).toContain('numeric chance')
   })
 

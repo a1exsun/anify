@@ -52,7 +52,7 @@ function isJsonObject(value: JsonValue): value is JsonObject {
 
 function parseStats(
   value: JsonValue | undefined,
-  locale: '中文' | 'English',
+  locale: 'Chinese' | 'English',
   itemIndex: number
 ): EquipmentStatRecord[] {
   if (!Array.isArray(value)) {
@@ -79,7 +79,7 @@ function parseStats(
 
 function parseLocaleEquipment(
   text: string,
-  locale: '中文' | 'English'
+  locale: 'Chinese' | 'English'
 ): EquipmentRecord[] {
   let value: unknown
   try {
@@ -121,7 +121,7 @@ export function parseEquipmentCollection(
   enText: string
 ): ParsedEquipmentCollection {
   try {
-    const zh = parseLocaleEquipment(zhText, '中文')
+    const zh = parseLocaleEquipment(zhText, 'Chinese')
     const en = parseLocaleEquipment(enText, 'English')
     const zhIds = zh.map((equipment) => equipment.id)
     const enIds = en.map((equipment) => equipment.id)
@@ -133,7 +133,7 @@ export function parseEquipmentCollection(
       return {
         collection: null,
         error:
-          '中文和 English equipment 必须拥有相同且顺序一致的 ID。请切换到 JSON 模式修复。',
+          'The Chinese and English equipment must have the same IDs in the same order. Fix them in JSON mode.',
       }
     }
 

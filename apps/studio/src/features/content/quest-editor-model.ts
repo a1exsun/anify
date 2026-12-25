@@ -113,7 +113,7 @@ function isJsonObject(value: unknown): value is JsonObject {
 
 function parseObjectives(
   value: unknown,
-  locale: '中文' | 'English',
+  locale: 'Chinese' | 'English',
   questIndex: number
 ): QuestObjective[] {
   if (!Array.isArray(value)) {
@@ -160,7 +160,7 @@ function parseObjectives(
 
 function parseRewards(
   value: unknown,
-  locale: '中文' | 'English',
+  locale: 'Chinese' | 'English',
   questIndex: number
 ): QuestReward[] {
   if (!Array.isArray(value)) {
@@ -191,7 +191,7 @@ function parseRewards(
 
 function parseCompletionConditions(
   value: unknown,
-  locale: '中文' | 'English',
+  locale: 'Chinese' | 'English',
   questIndex: number
 ): CompletionConditionRecord[] | undefined {
   if (value === undefined) return undefined
@@ -220,7 +220,7 @@ function parseCompletionConditions(
 
 function parseLocaleQuests(
   text: string,
-  locale: '中文' | 'English'
+  locale: 'Chinese' | 'English'
 ): QuestRecord[] {
   let value: unknown
   try {
@@ -266,7 +266,7 @@ export function parseQuestCollection(
   enText: string
 ): ParsedQuestCollection {
   try {
-    const zh = parseLocaleQuests(zhText, '中文')
+    const zh = parseLocaleQuests(zhText, 'Chinese')
     const en = parseLocaleQuests(enText, 'English')
     const zhIds = zh.map((quest) => quest.id)
     const enIds = en.map((quest) => quest.id)
@@ -277,7 +277,7 @@ export function parseQuestCollection(
       return {
         collection: null,
         error:
-          '中文和 English quests 必须拥有相同且顺序一致的 ID。请切换到 JSON 模式修复。',
+          'The Chinese and English quests must have the same IDs in the same order. Fix them in JSON mode.',
       }
     }
     for (let index = 0; index < zh.length; index += 1) {
@@ -295,13 +295,13 @@ export function parseQuestCollection(
       ) {
         return {
           collection: null,
-          error: `Quest "${zh[index].id}" 的中英文 objectives 必须拥有相同且顺序一致的 ID。`,
+          error: `Quest "${zh[index].id}" needs the same objective IDs in the same order in Chinese and English.`,
         }
       }
       if (zh[index].rewards.length !== en[index].rewards.length) {
         return {
           collection: null,
-          error: `Quest "${zh[index].id}" 的中英文 rewards 数量必须一致。`,
+          error: `Quest "${zh[index].id}" needs the same number of rewards in Chinese and English.`,
         }
       }
       if (
@@ -310,7 +310,7 @@ export function parseQuestCollection(
       ) {
         return {
           collection: null,
-          error: `Quest "${zh[index].id}" 的中英文 completionConditions 数量必须一致。`,
+          error: `Quest "${zh[index].id}" needs the same number of completion conditions in Chinese and English.`,
         }
       }
     }
@@ -360,7 +360,7 @@ function validateReference(
       'warning',
       questId,
       path,
-      `${label} “${value}” 不存在；可保存草稿，发布前需补齐。`
+      `${label} “${value}” does not exist. Add it before publishing.`
     )
   }
 }
@@ -393,7 +393,7 @@ export function validateQuestCollection(
     const questId = zhQuest.id
 
     for (const [locale, quest] of [
-      ['中文', zhQuest],
+      ['Chinese', zhQuest],
       ['English', enQuest],
     ] as const) {
       if (!nonEmptyString(quest, 'name')) {
@@ -402,7 +402,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${locale}.name`,
-          `${locale}名称为必填项。`
+          `Enter the ${locale} name.`
         )
       }
       if (!nonEmptyString(quest, 'description')) {
@@ -411,7 +411,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${locale}.description`,
-          `${locale}描述为必填项。`
+          `Enter the ${locale} description.`
         )
       }
     }
@@ -423,7 +423,7 @@ export function validateQuestCollection(
           'error',
           questId,
           field,
-          `${field} 是语言无关字段，中英文数据必须完全一致。`
+          `Use the same ${field} in Chinese and English.`
         )
       }
     }
@@ -434,7 +434,7 @@ export function validateQuestCollection(
         'error',
         questId,
         'category',
-        `Category 必须是 ${QUEST_CATEGORIES.join('、')} 之一。`
+        `Category must be one of ${QUEST_CATEGORIES.join(', ')}.`
       )
     }
     if (
@@ -448,7 +448,7 @@ export function validateQuestCollection(
         'error',
         questId,
         'level',
-        `Level 必须是 ${QUEST_LEVEL_RANGE.min}–${QUEST_LEVEL_RANGE.max} 的整数。`
+        `Level must be a whole number from ${QUEST_LEVEL_RANGE.min} to ${QUEST_LEVEL_RANGE.max}.`
       )
     }
     validateReference(
@@ -485,7 +485,7 @@ export function validateQuestCollection(
           'error',
           questId,
           'prerequisites',
-          'Prerequisite quest IDs 不能重复。'
+          'Prerequisite quest IDs must not repeat.'
         )
       }
       for (const prerequisite of prerequisites) {
@@ -506,7 +506,7 @@ export function validateQuestCollection(
         'warning',
         questId,
         'objectives',
-        'Quest 尚未设置 objective。'
+        'This quest has no objectives yet.'
       )
     }
     for (
@@ -524,8 +524,8 @@ export function validateQuestCollection(
           issues,
           'error',
           questId,
-          `${path}.中文.description`,
-          `Objective “${zhObjective.id}” 的中文描述为必填项。`
+          `${path}.Chinese.description`,
+          `Enter the Chinese description of objective “${zhObjective.id}”.`
         )
       }
       if (!enObjective.description.trim()) {
@@ -534,7 +534,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.English.description`,
-          `Objective “${zhObjective.id}” 的 English 描述为必填项。`
+          `Enter the English description of objective “${zhObjective.id}”.`
         )
       }
       for (const field of ['id', 'type', 'target', 'count'] as const) {
@@ -544,7 +544,7 @@ export function validateQuestCollection(
             'error',
             questId,
             `${path}.${field}`,
-            `Objective ${field} 是语言无关字段，中英文数据必须一致。`
+            `Use the same objective ${field} in Chinese and English.`
           )
         }
       }
@@ -554,7 +554,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.type`,
-          `Objective type “${zhObjective.type}” 不受 Engine 支持。`
+          `Objective type “${zhObjective.type}” is not supported.`
         )
       }
       if (!Number.isInteger(zhObjective.count) || zhObjective.count < 1) {
@@ -563,7 +563,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.count`,
-          'Objective count 必须是大于或等于 1 的整数。'
+          'Objective count must be a whole number of at least 1.'
         )
       }
       const target = zhObjective.target
@@ -576,7 +576,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.target`,
-          `Objective type “${zhObjective.type}” 必须填写 target ID。`
+          `Objective type “${zhObjective.type}” needs a target ID.`
         )
       }
       const targetValues =
@@ -605,7 +605,7 @@ export function validateQuestCollection(
         'error',
         questId,
         'rewards',
-        'Rewards 是语言无关字段，中英文数据必须完全一致。'
+        'Use the same rewards in Chinese and English.'
       )
     }
     for (
@@ -621,7 +621,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.type`,
-          `Reward type “${reward.type}” 不受 Engine 支持。`
+          `Reward type “${reward.type}” is not supported.`
         )
       }
       if (
@@ -634,7 +634,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.amount`,
-          `Reward amount 必须是 ${QUEST_REWARD_RANGE.min}–${QUEST_REWARD_RANGE.max} 的整数。`
+          `Reward amount must be a whole number from ${QUEST_REWARD_RANGE.min} to ${QUEST_REWARD_RANGE.max}.`
         )
       }
       const rewardId = reward.id
@@ -655,7 +655,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.id`,
-          `Reward type “${reward.type}” 必须填写 ID。`
+          `Reward type “${reward.type}” needs an ID.`
         )
       }
       validateReference(
@@ -676,7 +676,7 @@ export function validateQuestCollection(
         'error',
         questId,
         'completionConditions',
-        'Completion conditions 是语言无关字段，中英文数据必须完全一致。'
+        'Use the same completion conditions in Chinese and English.'
       )
     }
     const conditions = zhQuest.completionConditions ?? []
@@ -686,7 +686,7 @@ export function validateQuestCollection(
         'warning',
         questId,
         'completionConditions',
-        '未设置额外 completion condition，将按 objectives 判定；custom objective 需要明确的完成条件。'
+        'Without completion conditions, the objectives decide when the quest is complete. A custom objective needs a condition.'
       )
     }
     for (
@@ -702,7 +702,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.type`,
-          `Completion condition type “${condition.type}” 不受 Engine 支持。`
+          `Completion condition type “${condition.type}” is not supported.`
         )
       }
       if (!condition.target.trim()) {
@@ -711,7 +711,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.target`,
-          'Completion condition target 为必填项。'
+          'Enter the target of the completion condition.'
         )
       }
       if (
@@ -723,7 +723,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.operator`,
-          `Operator “${condition.operator}” 不受 Engine 支持。`
+          `Operator “${condition.operator}” is not supported.`
         )
       }
       if (
@@ -736,7 +736,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.value`,
-          'Condition value 必须是整数。'
+          'Condition value must be a whole number.'
         )
       }
       if (
@@ -750,7 +750,7 @@ export function validateQuestCollection(
           'error',
           questId,
           `${path}.count`,
-          'Condition count 必须是大于或等于 1 的整数。'
+          'Condition count must be a whole number of at least 1.'
         )
       }
       const conditionValues =

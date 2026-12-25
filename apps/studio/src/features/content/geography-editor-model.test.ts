@@ -118,7 +118,7 @@ describe('geography editor model', () => {
       JSON.stringify(enRegions)
     )
 
-    expect(realmMismatch.error).toContain('相同且顺序一致')
+    expect(realmMismatch.error).toContain('the same IDs in the same order')
     expect(malformedRegion.error).toContain('string or null')
   })
 

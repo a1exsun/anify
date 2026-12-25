@@ -54,7 +54,7 @@ describe('character editor model', () => {
       JSON.stringify([{ ...enCharacters[0], id: 'other' }])
     )
     expect(result.collection).toBeNull()
-    expect(result.error).toContain('相同且顺序一致')
+    expect(result.error).toContain('the same IDs in the same order')
   })
 
   test('adds, updates, renames, and deletes paired characters', () => {

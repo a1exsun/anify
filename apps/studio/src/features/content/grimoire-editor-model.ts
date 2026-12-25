@@ -119,7 +119,7 @@ export function parseActionRule(
 
 function parseLocale(
   text: string,
-  locale: '中文' | 'English'
+  locale: 'Chinese' | 'English'
 ): AbilityRecord[] {
   let value: unknown
   try {
@@ -178,7 +178,7 @@ export function parseAbilityCollection(
   enText: string
 ): ParsedAbilityCollection {
   try {
-    const zh = parseLocale(zhText, '中文')
+    const zh = parseLocale(zhText, 'Chinese')
     const en = parseLocale(enText, 'English')
     if (
       zh.length !== en.length ||
@@ -187,7 +187,7 @@ export function parseAbilityCollection(
       return {
         collection: null,
         error:
-          '中文和 English grimoire 必须拥有相同且顺序一致的 ID。请切换到 JSON 模式修复。',
+          'The Chinese and English grimoire must have the same IDs in the same order. Fix them in JSON mode.',
       }
     }
     return { collection: { zh, en }, error: null }

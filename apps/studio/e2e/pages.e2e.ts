@@ -287,3 +287,19 @@ test('the menu opens the group of the current section and marks it', async ({
     'false'
   )
 })
+
+test('a new quest lists the required fields apart from the suggestions', async ({
+  page,
+  backend: _,
+}) => {
+  await open(page, '/content?dimension=metadata:quests')
+  await page.getByRole('button', { name: 'Add Quest' }).click()
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'before saving' })
+  ).toContainText('Enter the English name.')
+  const suggestions = page
+    .getByRole('status')
+    .filter({ hasText: 'not needed to save' })
+  await expect(suggestions).toContainText('This quest has no objectives yet.')
+  await expect(suggestions).not.toContainText('Enter the')
+})

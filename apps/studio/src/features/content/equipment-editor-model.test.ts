@@ -47,7 +47,7 @@ describe('equipment editor model', () => {
       JSON.stringify([{ ...enEquipment[0], id: 'other-sword' }])
     )
     expect(result.collection).toBeNull()
-    expect(result.error).toContain('相同且顺序一致')
+    expect(result.error).toContain('the same IDs in the same order')
   })
 
   test('adds, updates, renames, and deletes without losing extras', () => {

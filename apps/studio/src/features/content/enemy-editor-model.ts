@@ -67,7 +67,7 @@ function isJsonObject(value: unknown): value is JsonObject {
 
 function parseAttributes(
   value: JsonValue | undefined,
-  locale: '中文' | 'English',
+  locale: 'Chinese' | 'English',
   index: number
 ): EnemyAttributes {
   if (!isJsonObject(value)) {
@@ -112,7 +112,7 @@ function parseDrops(value: JsonValue | undefined, path: string): EnemyDrop[] {
 
 function parseLocaleEnemies(
   text: string,
-  locale: '中文' | 'English'
+  locale: 'Chinese' | 'English'
 ): EnemyRecord[] {
   let value: unknown
   try {
@@ -156,7 +156,7 @@ export function parseEnemyCollection(
   enText: string
 ): ParsedEnemyCollection {
   try {
-    const zh = parseLocaleEnemies(zhText, '中文')
+    const zh = parseLocaleEnemies(zhText, 'Chinese')
     const en = parseLocaleEnemies(enText, 'English')
     const zhIds = zh.map((enemy) => enemy.id)
     const enIds = en.map((enemy) => enemy.id)
@@ -167,7 +167,7 @@ export function parseEnemyCollection(
       return {
         collection: null,
         error:
-          '中文和 English enemies 必须拥有相同且顺序一致的 ID。请切换到 JSON 模式修复。',
+          'The Chinese and English enemies must have the same IDs in the same order. Fix them in JSON mode.',
       }
     }
     return { collection: { zh, en }, error: null }

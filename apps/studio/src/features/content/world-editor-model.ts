@@ -94,7 +94,7 @@ function parseCampaignZero(value: JsonValue, path: string): CampaignZeroRecord {
   }
 }
 
-function parseWorld(text: string, locale: '中文' | 'English'): WorldRecord {
+function parseWorld(text: string, locale: 'Chinese' | 'English'): WorldRecord {
   let value: unknown
   try {
     value = JSON.parse(text)
@@ -141,7 +141,7 @@ export function parseWorldPair(
   enText: string
 ): ParsedWorldPair {
   try {
-    const zh = parseWorld(zhText, '中文')
+    const zh = parseWorld(zhText, 'Chinese')
     const en = parseWorld(enText, 'English')
     if (zh.id !== en.id)
       throw new Error('World IDs must match across languages.')

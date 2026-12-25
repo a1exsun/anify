@@ -34,7 +34,7 @@ describe('starter kit editor model', () => {
           grants: [{ itemId: 'a', quantity: 1 }],
         })
       ).error
-    ).toContain('必须完全一致')
+    ).toContain('must be identical')
     expect(
       parseStarterKit(
         JSON.stringify({

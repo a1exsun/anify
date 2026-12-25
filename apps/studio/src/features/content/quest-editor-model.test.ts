@@ -111,10 +111,10 @@ describe('quest editor model', () => {
       JSON.stringify(enQuests)
     )
 
-    expect(questMismatch.error).toContain('相同且顺序一致')
-    expect(objectiveMismatch.error).toContain('objectives')
+    expect(questMismatch.error).toContain('the same IDs in the same order')
+    expect(objectiveMismatch.error).toContain('objective IDs')
     expect(rewardMismatch.error).toContain('rewards')
-    expect(conditionMismatch.error).toContain('completionConditions')
+    expect(conditionMismatch.error).toContain('completion conditions')
     expect(malformedObjective.error).toContain('non-empty id')
     expect(malformedReward.error).toContain('numeric amount')
   })
@@ -234,6 +234,9 @@ describe('quest editor model', () => {
           path: 'objectives.defeat-wolves.English.description',
         }),
       ])
+    )
+    expect(issues.map((issue) => issue.message).join()).not.toMatch(
+      /\p{Script=Han}/u
     )
   })
 

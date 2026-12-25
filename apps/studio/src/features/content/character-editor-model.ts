@@ -67,7 +67,7 @@ function isJsonObject(value: unknown): value is JsonObject {
 
 function parseAttributes(
   value: JsonValue | undefined,
-  locale: '中文' | 'English',
+  locale: 'Chinese' | 'English',
   index: number
 ): CharacterAttributes {
   if (!isJsonObject(value)) {
@@ -83,7 +83,7 @@ function parseAttributes(
 
 function parseLocaleCharacters(
   text: string,
-  locale: '中文' | 'English'
+  locale: 'Chinese' | 'English'
 ): CharacterRecord[] {
   let value: unknown
   try {
@@ -125,7 +125,7 @@ export function parseCharacterCollection(
   enText: string
 ): ParsedCharacterCollection {
   try {
-    const zh = parseLocaleCharacters(zhText, '中文')
+    const zh = parseLocaleCharacters(zhText, 'Chinese')
     const en = parseLocaleCharacters(enText, 'English')
     const zhIds = zh.map((character) => character.id)
     const enIds = en.map((character) => character.id)
@@ -137,7 +137,7 @@ export function parseCharacterCollection(
       return {
         collection: null,
         error:
-          '中文和 English characters 必须拥有相同且顺序一致的 ID。请切换到 JSON 模式修复。',
+          'The Chinese and English characters must have the same IDs in the same order. Fix them in JSON mode.',
       }
     }
 

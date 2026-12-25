@@ -82,7 +82,8 @@ export function parseStarterKitPair(
   if (JSON.stringify(zh.kit) !== JSON.stringify(en.kit)) {
     return {
       kit: null,
-      error: '中文和 English starterKit 必须完全一致。请切换到 JSON 模式修复。',
+      error:
+        'The Chinese and English starter kits must be identical. Fix them in JSON mode.',
     }
   }
   return {

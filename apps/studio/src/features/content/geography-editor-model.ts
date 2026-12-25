@@ -136,7 +136,7 @@ function parseNullableString(
 
 function parseLocaleRealms(
   text: string,
-  locale: '中文' | 'English'
+  locale: 'Chinese' | 'English'
 ): RealmRecord[] {
   const entries = parseJsonArray(text, `${locale} realms`)
   const ids = new Set<string>()
@@ -183,7 +183,7 @@ function parseLocaleRealms(
 
 function parseLocaleRegions(
   text: string,
-  locale: '中文' | 'English'
+  locale: 'Chinese' | 'English'
 ): RegionRecord[] {
   const entries = parseJsonArray(text, `${locale} regions`)
   const ids = new Set<string>()
@@ -243,13 +243,13 @@ export function parseRealmCollection(
   enText: string
 ): ParsedRealmCollection {
   try {
-    const zh = parseLocaleRealms(zhText, '中文')
+    const zh = parseLocaleRealms(zhText, 'Chinese')
     const en = parseLocaleRealms(enText, 'English')
     if (!idsAlign(zh, en)) {
       return {
         collection: null,
         error:
-          '中文和 English realms 必须拥有相同且顺序一致的 ID。请切换到 JSON 模式修复。',
+          'The Chinese and English realms must have the same IDs in the same order. Fix them in JSON mode.',
       }
     }
     return { collection: { zh, en }, error: null }
@@ -266,13 +266,13 @@ export function parseRegionCollection(
   enText: string
 ): ParsedRegionCollection {
   try {
-    const zh = parseLocaleRegions(zhText, '中文')
+    const zh = parseLocaleRegions(zhText, 'Chinese')
     const en = parseLocaleRegions(enText, 'English')
     if (!idsAlign(zh, en)) {
       return {
         collection: null,
         error:
-          '中文和 English regions 必须拥有相同且顺序一致的 ID。请切换到 JSON 模式修复。',
+          'The Chinese and English regions must have the same IDs in the same order. Fix them in JSON mode.',
       }
     }
     return { collection: { zh, en }, error: null }
