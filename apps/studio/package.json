@@ -21,7 +21,7 @@
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "knip": "knip",
-    "verify": "node --run lint && node --run format:check && node --run build && node --run test"
+    "verify": "node --run lint && node --run format:check && node --run knip && node --run build && node --run test"
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",

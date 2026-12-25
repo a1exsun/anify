@@ -3,7 +3,7 @@ import { isolatedOrigin } from '../shared/isolated-origin'
 // Every page Studio may embed. The list comes only from this file and the build
 // configuration, never from an uploaded package or a launch response.
 
-export type FrameConfig = {
+type FrameConfig = {
   VITE_FIREBASE_AUTH_DOMAIN?: string
   VITE_GAME_ORIGIN?: string
   VITE_STUDIO_API_URL?: string
