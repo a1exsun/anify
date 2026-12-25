@@ -2,17 +2,11 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022", "ESNext.Disposable"],
-    "types": ["@cloudflare/workers-types"],
-    "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx"
+    "types": ["@cloudflare/workers-types"]
   },
   "include": [
     "worker-configuration.d.ts",
-    "worker/runtime-env.d.ts",
     "src/adapters/server/**/*.ts",
-    "worker/auth.ts",
-    "worker/index.ts",
-    "worker/turn-entry.ts",
     "worker/**/*.ts"
   ]
 }
