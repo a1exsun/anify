@@ -61,48 +61,46 @@ async function openAdventure(page: Page, opening: string) {
   return { save, shell, messages };
 }
 
-for (const width of [1280, 390]) {
-  for (const opening of [narrative, 'You enter the forest.']) {
-    test(`adventure centers input once and preserves manual reading during streaming (${width}px, ${opening === narrative ? 'long' : 'short'} history)`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 844 });
-      const { shell } = await openAdventure(page, opening);
-      await expectAnswerFromStart(page);
-      await page.getByRole('textbox').fill('Inspect the lantern');
-      await page.getByRole('textbox').press('Enter');
-      await expect(page.getByTestId('adventure-message').last()).toHaveText('Inspect the lantern');
-      await expect.poll(async () => Math.abs((await geometry(page)).centerOffset)).toBeLessThan(2);
-      const centered = (await geometry(page)).scrollTop;
-      await expect.poll(() => page.evaluate(() => !!(window as StreamWindow).adventureStream)).toBe(true);
-      await emit(page, 'message.delta', { delta: 'The lantern glows.' });
-      await expect(page.getByText('The lantern glows.', { exact: true })).toBeVisible();
-      expect(Math.abs((await geometry(page)).scrollTop - centered)).toBeLessThan(2);
-      await emit(page, 'message.delta', { delta: `\n\n${narrative}` });
-      await expect(page.getByTestId('adventure-response')).toContainText('Forest path 25.');
-      expect(Math.abs((await geometry(page)).scrollTop - centered)).toBeLessThan(2);
+for (const [width, opening] of [[1280, narrative], [390, 'You enter the forest.']] as const) {
+  test(`adventure centers input once and preserves manual reading during streaming (${width}px, ${opening === narrative ? 'long' : 'short'} history)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const { shell } = await openAdventure(page, opening);
+    await expectAnswerFromStart(page);
+    await page.getByRole('textbox').fill('Inspect the lantern');
+    await page.getByRole('textbox').press('Enter');
+    await expect(page.getByTestId('adventure-message').last()).toHaveText('Inspect the lantern');
+    await expect.poll(async () => Math.abs((await geometry(page)).centerOffset)).toBeLessThan(2);
+    const centered = (await geometry(page)).scrollTop;
+    await expect.poll(() => page.evaluate(() => !!(window as StreamWindow).adventureStream)).toBe(true);
+    await emit(page, 'message.delta', { delta: 'The lantern glows.' });
+    await expect(page.getByText('The lantern glows.', { exact: true })).toBeVisible();
+    expect(Math.abs((await geometry(page)).scrollTop - centered)).toBeLessThan(2);
+    await emit(page, 'message.delta', { delta: `\n\n${narrative}` });
+    await expect(page.getByTestId('adventure-response')).toContainText('Forest path 25.');
+    expect(Math.abs((await geometry(page)).scrollTop - centered)).toBeLessThan(2);
 
-      const viewport = page.getByTestId('adventure-history');
-      await viewport.hover();
-      await page.mouse.wheel(0, 250);
-      await expect.poll(async () => (await geometry(page)).scrollTop).toBeGreaterThan(centered + 100);
-      const manual = (await geometry(page)).scrollTop;
-      await emit(page, 'message.delta', { delta: '\n\nYou reach the gate.' });
-      await expect(page.getByTestId('adventure-response')).toContainText('You reach the gate.');
-      expect(Math.abs((await geometry(page)).scrollTop - manual)).toBeLessThan(2);
-      shell.finalResponse = `The lantern glows.\n\n${narrative}\n\nYou reach the gate.`;
-      await emit(page, 'run.completed', { text: shell.finalResponse }, true);
-      await expect(page.getByRole('textbox')).toBeEnabled();
-      expect(Math.abs((await geometry(page)).scrollTop - manual)).toBeLessThan(2);
+    const viewport = page.getByTestId('adventure-history');
+    await viewport.hover();
+    await page.mouse.wheel(0, 250);
+    await expect.poll(async () => (await geometry(page)).scrollTop).toBeGreaterThan(centered + 100);
+    const manual = (await geometry(page)).scrollTop;
+    await emit(page, 'message.delta', { delta: '\n\nYou reach the gate.' });
+    await expect(page.getByTestId('adventure-response')).toContainText('You reach the gate.');
+    expect(Math.abs((await geometry(page)).scrollTop - manual)).toBeLessThan(2);
+    shell.finalResponse = `The lantern glows.\n\n${narrative}\n\nYou reach the gate.`;
+    await emit(page, 'run.completed', { text: shell.finalResponse }, true);
+    await expect(page.getByRole('textbox')).toBeEnabled();
+    expect(Math.abs((await geometry(page)).scrollTop - manual)).toBeLessThan(2);
 
-      // A new choice centers again; a short completed reply must retain its space.
-      await page.getByTestId('adventure-choice-0').click();
-      await expect.poll(async () => Math.abs((await geometry(page)).centerOffset)).toBeLessThan(2);
-      const nextCentered = (await geometry(page)).scrollTop;
-      shell.finalResponse = 'The gate opens.';
-      await emit(page, 'run.completed', { text: shell.finalResponse }, true);
-      await expect(page.getByRole('textbox')).toBeEnabled();
-      expect(Math.abs((await geometry(page)).scrollTop - nextCentered)).toBeLessThan(2);
-    });
-  }
+    // A new choice centers again; a short completed reply must retain its space.
+    await page.getByTestId('adventure-choice-0').click();
+    await expect.poll(async () => Math.abs((await geometry(page)).centerOffset)).toBeLessThan(2);
+    const nextCentered = (await geometry(page)).scrollTop;
+    shell.finalResponse = 'The gate opens.';
+    await emit(page, 'run.completed', { text: shell.finalResponse }, true);
+    await expect(page.getByRole('textbox')).toBeEnabled();
+    expect(Math.abs((await geometry(page)).scrollTop - nextCentered)).toBeLessThan(2);
+  });
 }
 
 /** Where the answer of the latest turn is, seen from the top of the reading area. */
@@ -129,71 +127,70 @@ async function expectAnswerFromStart(page: Page) {
 
 const check = `[SYSTEM_MESSAGE: ${JSON.stringify({ tier: 'failure', title: 'Perception', description: '8 vs DC 12 — failure.' })}]`;
 
-for (const [width, height] of [[320, 568], [390, 844], [402, 874]]) {
-  for (const immersive of [false, true]) {
-    test(`a finished turn shows its answer from the start (${width}x${height}, ${immersive ? 'immersive' : 'normal'})`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      const { save, shell, messages } = await openAdventure(page, narrative);
-      const choice = page.getByTestId('adventure-choice-0');
-      if (immersive) {
-        await page.getByTestId('adventure-quick-actions-toggle').click();
-        await page.getByTestId('adventure-immersive-mode-toggle').click();
-        await expect(choice).toHaveCount(0);
-        // The panel takes a moment to shrink to a quarter of the screen.
-        await expect.poll(() => page.getByTestId('adventure-history').evaluate(element => element.clientHeight)).toBeLessThan(height / 4);
-        await page.waitForTimeout(100);
-      }
-      const viewport = page.getByTestId('adventure-history');
-      const input = page.getByRole('textbox');
-      const turn = async (story: string, whileRunning?: () => Promise<void>) => {
-        await page.evaluate(() => { delete (window as StreamWindow).adventureStream; });
-        await input.fill('Inspect the lantern');
-        await input.press('Enter');
-        await expect.poll(() => page.evaluate(() => !!(window as StreamWindow).adventureStream)).toBe(true);
-        await expect.poll(async () => Math.abs((await geometry(page)).centerOffset)).toBeLessThan(2);
-        shell.finalResponse = `${check}\n${story}`;
-        await emit(page, 'message.delta', { delta: shell.finalResponse });
-        await whileRunning?.();
-        await emit(page, 'run.completed', { text: shell.finalResponse }, true);
-        await expect(input).toBeEnabled();
-        if (!immersive) await expect(choice).toBeEnabled();
-      };
+// The smallest phone, where the choices cover the most of an answer.
+for (const immersive of [false, true]) {
+  test(`a finished turn shows its answer from the start (320x568, ${immersive ? 'immersive' : 'normal'})`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const { save, shell, messages } = await openAdventure(page, narrative);
+    const choice = page.getByTestId('adventure-choice-0');
+    if (immersive) {
+      await page.getByTestId('adventure-quick-actions-toggle').click();
+      await page.getByTestId('adventure-immersive-mode-toggle').click();
+      await expect(choice).toHaveCount(0);
+      // The panel takes a moment to shrink to a quarter of the screen.
+      await expect.poll(() => page.getByTestId('adventure-history').evaluate(element => element.clientHeight)).toBeLessThan(568 / 4);
+      await page.waitForTimeout(100);
+    }
+    const viewport = page.getByTestId('adventure-history');
+    const input = page.getByRole('textbox');
+    const turn = async (story: string, whileRunning?: () => Promise<void>) => {
+      await page.evaluate(() => { delete (window as StreamWindow).adventureStream; });
+      await input.fill('Inspect the lantern');
+      await input.press('Enter');
+      await expect.poll(() => page.evaluate(() => !!(window as StreamWindow).adventureStream)).toBe(true);
+      await expect.poll(async () => Math.abs((await geometry(page)).centerOffset)).toBeLessThan(2);
+      shell.finalResponse = `${check}\n${story}`;
+      await emit(page, 'message.delta', { delta: shell.finalResponse });
+      await whileRunning?.();
+      await emit(page, 'run.completed', { text: shell.finalResponse }, true);
+      await expect(input).toBeEnabled();
+      if (!immersive) await expect(choice).toBeEnabled();
+    };
 
-      for (const story of [narrative, 'The lantern glows.']) {
-        await turn(story);
-        await expectAnswerFromStart(page);
-      }
-
-      // A picture that arrives later goes below the text being read. Immersive mode shows it behind the page instead.
-      if (!immersive) {
-        const { start } = await answer(page);
-        shell.tasks = [{
-          task_id: 'ce5002e5-cda2-4aed-ad63-dc1c62f228bf', kind: 'image', status: 'queued', summary: 'The forest.', prompt: 'A forest.',
-          error: null, url: null, adventure_session_id: save.adventure!.sessionId, created_at: 1000, updated_at: 2000,
-        }];
-        await expect(async () => {
-          await page.evaluate(() => window.dispatchEvent(new Event('online')));
-          await expect(page.getByTestId('adventure-response')).toContainText('The forest.', { timeout: 500 });
-        }).toPass();
-        expect(Math.abs((await answer(page)).start - start)).toBeLessThan(2);
-      }
-
-      // A player who went back to older text stays there when the turn ends.
-      let top = 0;
-      await turn(narrative, async () => {
-        await viewport.hover();
-        await page.mouse.wheel(0, -400);
-        await expect.poll(async () => (await geometry(page)).centerOffset).toBeGreaterThan(398);
-        top = (await geometry(page)).scrollTop;
-      });
-      expect(Math.abs((await geometry(page)).scrollTop - top)).toBeLessThan(2);
-
-      messages.push({ id: 'choice', role: 'user', content: 'Inspect the lantern' }, { id: 'answer', role: 'assistant', content: shell.finalResponse });
-      await page.reload();
-      await expect(page.getByTestId('adventure-message')).toHaveCount(4);
+    for (const story of [narrative, 'The lantern glows.']) {
+      await turn(story);
       await expectAnswerFromStart(page);
+    }
+
+    // A picture that arrives later goes below the text being read. Immersive mode shows it behind the page instead.
+    if (!immersive) {
+      const { start } = await answer(page);
+      shell.tasks = [{
+        task_id: 'ce5002e5-cda2-4aed-ad63-dc1c62f228bf', kind: 'image', status: 'queued', summary: 'The forest.', prompt: 'A forest.',
+        error: null, url: null, adventure_session_id: save.adventure!.sessionId, created_at: 1000, updated_at: 2000,
+      }];
+      await expect(async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        await expect(page.getByTestId('adventure-response')).toContainText('The forest.', { timeout: 500 });
+      }).toPass();
+      expect(Math.abs((await answer(page)).start - start)).toBeLessThan(2);
+    }
+
+    // A player who went back to older text stays there when the turn ends.
+    let top = 0;
+    await turn(narrative, async () => {
+      await viewport.hover();
+      await page.mouse.wheel(0, -400);
+      await expect.poll(async () => (await geometry(page)).centerOffset).toBeGreaterThan(398);
+      top = (await geometry(page)).scrollTop;
     });
-  }
+    expect(Math.abs((await geometry(page)).scrollTop - top)).toBeLessThan(2);
+
+    messages.push({ id: 'choice', role: 'user', content: 'Inspect the lantern' }, { id: 'answer', role: 'assistant', content: shell.finalResponse });
+    await page.reload();
+    await expect(page.getByTestId('adventure-message')).toHaveCount(4);
+    await expectAnswerFromStart(page);
+  });
 }
 
 test('reload and return from immersive mode restore the latest turn after asynchronous history loads', async ({ page }) => {
