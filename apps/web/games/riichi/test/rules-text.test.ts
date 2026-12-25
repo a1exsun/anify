@@ -20,3 +20,7 @@ test("the rules page describes the configured rules", () => {
   }
   assert.ok(text.includes(`最近 ${MAX_RECORDED_ROUNDS} 局`));
 });
+
+test("the rules page says that a second press on the chosen tile discards it", () => {
+  assert.ok(text.includes("再点一下已选中的牌会直接打出"));
+});
