@@ -1,7 +1,17 @@
 import { hasOiyGateway, isOiyGateway, oiyGateway } from "../shared/oiyGateway.js";
 import { configuredRunTimeoutMs } from "../shared/runTimeout.js";
 
-export type WorkerEnv = Env;
+/** The generated types know only what wrangler.jsonc sets. These are the secrets and the overrides of a local .env. */
+export type WorkerEnv = Env & {
+  ANIFY_CODEX_HOME?: string;
+  ANIFY_CODEX_SHELL_MODEL_PROVIDER?: string;
+  ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL?: string;
+  ANIFY_CODEX_SHELL_MODEL_PROVIDER_NAME?: string;
+  ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH?: string;
+  ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS?: string;
+  CODEX_API_KEY?: string;
+  OIY_PREVIEW_API_KEY?: string;
+};
 
 export type WorkerConfig = {
   firebaseProjectId: string;
@@ -56,11 +66,10 @@ export function collectContainerEnv(env: WorkerEnv, internalToken: string): Reco
   assertStartable(env);
   const collected: Record<string, string> = {};
   const preview = isPreview(env);
-  const source = env as unknown as Record<string, unknown>;
   for (const key of CONTAINER_ENV_ALLOWLIST) {
     if (preview && (key === "CODEX_API_KEY" || key.startsWith("ANIFY_CODEX_SHELL_MODEL_PROVIDER"))) continue;
-    const value = source[key];
-    if (typeof value === "string" && value.trim() !== "") {
+    const value = env[key];
+    if (value !== undefined && value.trim() !== "") {
       collected[key] = value;
     }
   }
@@ -96,12 +105,11 @@ export function assertModelProviderCredentials(env: WorkerEnv): void {
     oiyGateway(env);
     return;
   }
-  const source = env as unknown as Record<string, unknown>;
   if (
-    typeof source.ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL === "string"
-    && source.ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL.trim() !== ""
-    && source.ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH !== "0"
-    && (typeof source.CODEX_API_KEY !== "string" || source.CODEX_API_KEY.trim() === "")
+    env.ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL !== undefined
+    && env.ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL.trim() !== ""
+    && env.ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH !== "0"
+    && (env.CODEX_API_KEY === undefined || env.CODEX_API_KEY.trim() === "")
   ) {
     throw new Error("CODEX_API_KEY is required for the configured authenticated model provider.");
   }

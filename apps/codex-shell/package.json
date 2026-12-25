@@ -8,9 +8,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "build:plugins": "node scripts/build-plugin-packages.ts",
-    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.scripts.json --noEmit && node --run check:dead-code",
+    "check": "node --run check:worker && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.scripts.json --noEmit && node --run check:dead-code",
+    "check:worker": "wrangler types --check --env preview --env-file /dev/null",
     "check:dead-code": "knip --no-progress && knip --no-progress --production",
-    "cf-typegen": "wrangler types --env preview --env-file .env --include-runtime=false",
+    "cf-typegen": "wrangler types --env preview --env-file /dev/null --include-runtime=false --strict-vars=false",
     "dev": "wrangler dev --env preview --port 28787 --inspector-port 9230",
     "test": "node --run test:clean && node --run codex-shell:node-runtime-tests -- --coverage --reporter=default --reporter=json --outputFile.json=test-results/vitest-node.json && node --run codex-shell:worker-runtime-tests -- --coverage --reporter=default --reporter=json --outputFile.json=test-results/vitest-worker.json && node --run codex-shell:scenario-matrix-generation",
     "codex-shell:node-runtime-tests": "vitest run -c vitest.config.ts",
