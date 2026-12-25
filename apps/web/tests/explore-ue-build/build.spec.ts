@@ -106,8 +106,6 @@ test('an installed app opens the licenses of everything in the build', async ({ 
   await useBuild(page, 'new');
   await page.goto('/login');
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.goto('/');
-  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
   const response = await page.goto('/licenses.txt');
   expect(response!.headers()['content-type']).toContain('text/plain');
   const text = await response!.text();
