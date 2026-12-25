@@ -9,7 +9,6 @@ import { registerDynamicQuest, activateDynamicQuest } from '../../quest-engine.t
 interface AcceptQuestOfferOptions {
   save: CoreSaveData;
   offer: QuestOfferPayload;
-  persist?: () => void;
 }
 
 interface AcceptQuestOfferResult {
@@ -19,7 +18,7 @@ interface AcceptQuestOfferResult {
 }
 
 export function acceptQuestOffer(options: AcceptQuestOfferOptions): AcceptQuestOfferResult {
-  const { save, offer, persist } = options;
+  const { save, offer } = options;
 
   const objectives: DynamicQuestObjective[] = (offer.objectives ?? []).map((obj, index) => {
     if (typeof obj === 'string') {
@@ -58,8 +57,6 @@ export function acceptQuestOffer(options: AcceptQuestOfferOptions): AcceptQuestO
 
   registerDynamicQuest(save.dynamicQuests, dynamicQuest);
   const activated = activateDynamicQuest(save.dynamicQuests, dynamicQuest.id);
-
-  persist?.();
 
   return {
     accepted: activated,
