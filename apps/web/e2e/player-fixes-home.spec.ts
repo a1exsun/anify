@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { createBaseSave } from './fixtures/save';
@@ -40,3 +40,24 @@ for (const height of [874, 568]) {
     await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
   });
 }
+
+test('the cross of a panel and of the map can be tapped 44 pixels wide and high', async ({ page }) => {
+  await installGameApiMock(page);
+  const tappable = (cross: Locator) => cross.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const [left, top] = [x + width / 2 - 22, y + height / 2 - 22];
+    return [[1, 22], [43, 22], [22, 1], [22, 43]].every(([right, down]) => element.parentElement!.contains(document.elementFromPoint(left + right!, top + down!)));
+  });
+  await page.goto('/');
+  await page.getByText('Contacts', { exact: true }).locator('..').tap();
+  const panel = page.getByTestId('game-overlay-panel');
+  const cross = panel.getByRole('button', { name: 'Close', exact: true }).locator('svg');
+  await expect.poll(() => tappable(cross)).toBe(true);
+  expect((await cross.boundingBox())!.width, 'the drawing keeps its size').toBeCloseTo(14, 0);
+  await cross.tap();
+  await expect(panel).toHaveCount(0);
+
+  await page.goto('/adventure?world=e2e-world&area=forest');
+  await page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Map' }).tap();
+  await expect.poll(() => tappable(page.getByTestId('map-panel-close').locator('svg'))).toBe(true);
+});

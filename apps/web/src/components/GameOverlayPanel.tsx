@@ -29,7 +29,8 @@ function CloseButton({ onClick }: { onClick: () => void }) {
       data-ui-feedback="subtle"
       aria-label={t("common.close")}
       onClick={onClick}
-      className="ml-auto flex h-8 items-center justify-end text-white/55 transition-colors hover:text-white/80 active:text-white"
+      // 44px to tap, in a row that stays 32px high and keeps the cross at its right edge.
+      className="-my-1.5 -mr-[15px] ml-auto flex h-11 w-11 shrink-0 items-center justify-center text-white/55 transition-colors hover:text-white/80 active:text-white"
     >
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
         <path d="M3 3L11 11M3 11L11 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />

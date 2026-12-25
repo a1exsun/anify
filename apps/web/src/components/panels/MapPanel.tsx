@@ -94,7 +94,7 @@ export function MapPanel() {
             </div>
             {/* Floating close button */}
             <button
-              className="absolute top-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 backdrop-blur-sm transition-colors active:bg-black/60"
+              className="absolute top-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 backdrop-blur-sm transition-colors after:absolute after:-inset-1.5 active:bg-black/60"
               data-testid="map-panel-close"
               aria-label={t('common.close')}
               onClick={handleClose}
