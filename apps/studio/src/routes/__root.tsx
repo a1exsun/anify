@@ -43,7 +43,7 @@ function RootComponent() {
   React.useEffect(() => {
     if (isAuthenticated === null) return
 
-    const publicPaths = ['/sign-in', '/sign-up', '/forgot-password', '/otp']
+    const publicPaths = ['/sign-in', '/sign-up', '/forgot-password']
     const isPublic = publicPaths.some(
       (path) =>
         location.pathname === path || location.pathname.startsWith(`${path}/`)

@@ -1,6 +1,6 @@
 # Third-party notices
 
-`LICENSE` is the notice of the template, [shadcn-admin](https://github.com/satnaing/shadcn-admin) by Sat Naing. It also covers these images, unchanged from v2.2.1: `public/images/favicon*` and `src/features/auth/sign-in/assets/dashboard-*.png`. The code below was copied from other projects. `worker-configuration.d.ts` carries its own notice.
+`LICENSE` is the notice of the template, [shadcn-admin](https://github.com/satnaing/shadcn-admin) by Sat Naing. It also covers `public/images/favicon*`, unchanged from v2.2.1. The code below was copied from other projects. `worker-configuration.d.ts` carries its own notice.
 
 ## shadcn/ui
 
