@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CodexShellCore } from "../../src/core/shellCore.js";
 import worker, { CodexShell, verifiedUserShard } from "../../src/index.js";
-import { MemoryRuntimeRegistry } from "../helpers/memoryRuntimeRegistry.js";
 
 const verifyAuthorization = vi.hoisted(() => vi.fn());
 
@@ -281,104 +279,6 @@ describe("Worker runtime adapter", () => {
     await worker.queue({ queue: "runs-dlq", messages: [message] } as never, env as never);
     expect(ack).not.toHaveBeenCalled();
     expect(retry).toHaveBeenLastCalledWith({ delaySeconds: 60 });
-  });
-
-  it("[WORKER-AUTH-001] runs auth inside the per-user Durable Object and isolates run ownership", async () => {
-    const registry = new MemoryRuntimeRegistry();
-    const core = new CodexShellCore({
-      registry,
-      getConfig: () => ({
-        firebaseProjectId: "demo-project",
-        maxConcurrency: 2,
-        runTimeoutMs: 1000,
-        queueExecutionTimeoutMs: 2000,
-        heartbeatIntervalMs: 15_000,
-        snapshotMaxBytes: 1024 * 1024,
-      }),
-      assertModelProvider: () => undefined,
-      auth: {
-        verify: async (authorization) => {
-          if (!authorization?.startsWith("Bearer ")) {
-            const error = new Error("Missing bearer token.") as Error & { statusCode: number };
-            error.statusCode = 401;
-            throw error;
-          }
-          const token = authorization.slice("Bearer ".length);
-          return {
-            uid: token,
-            firebaseIdToken: token,
-            firebaseIdTokenExpiresAt: Math.floor(Date.now() / 1000) + 3600,
-          };
-        },
-      },
-      container: {
-        fetch: async (input) => {
-          const path = new URL(input).pathname;
-          if (path === "/internal/plugin-context") {
-            return Response.json({
-              key: "anify-gm",
-              plugins: ["anify-gm"],
-              skills: ["anify-gm:anify-gm-adventure"],
-            });
-          }
-          if (path === "/internal/run-stream") {
-            return new Response(
-              [
-                JSON.stringify({ type: "thread.started", thread_id: "thread-worker" }),
-                JSON.stringify({
-                  type: "turn.completed",
-                  usage: {
-                    input_tokens: 1,
-                    cached_input_tokens: 0,
-                    output_tokens: 1,
-                    reasoning_output_tokens: 0,
-                  },
-                }),
-                "",
-              ].join("\n"),
-              { headers: { "content-type": "application/x-ndjson" } },
-            );
-          }
-          return new Response("not found", { status: 404 });
-        },
-      },
-      queue: { send: async () => undefined },
-      snapshots: {} as R2Bucket,
-      shardForUid: async () => `user-${"a".repeat(64)}`,
-      internalToken: "internal-test-token-0123456789abcdef",
-      randomUUID: () => "run-worker",
-    });
-
-    const unauthenticated = await core.fetch(new Request("http://shell.test/v1/runs", { method: "POST" }));
-    expect(unauthenticated.status).toBe(401);
-
-    const created = await core.fetch(
-      new Request("http://shell.test/v1/runs", {
-        method: "POST",
-        headers: {
-          authorization: "Bearer user-a",
-          "content-type": "application/json",
-          "idempotency-key": "worker-run",
-        },
-        body: JSON.stringify({ input: "hello", plugins: ["anify-gm"] }),
-      }),
-    );
-    expect(created.status).toBe(202);
-
-    const ownRun = await core.fetch(
-      new Request("http://shell.test/v1/runs/run-worker", {
-        headers: { authorization: "Bearer user-a" },
-      }),
-    );
-    expect(ownRun.status).toBe(200);
-    await expect(ownRun.json()).resolves.not.toHaveProperty("uid");
-
-    const otherUserRun = await core.fetch(
-      new Request("http://shell.test/v1/runs/run-worker", {
-        headers: { authorization: "Bearer user-b" },
-      }),
-    );
-    expect(otherUserRun.status).toBe(404);
   });
 });
 

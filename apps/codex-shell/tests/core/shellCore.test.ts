@@ -10,6 +10,7 @@ import {
   jsonRequest,
   readStreamText,
 } from "../helpers/coreHarness.js";
+import { baseRun, userMessage } from "../helpers/registry.js";
 
 describe("CodexShellCore resource API", () => {
   it.each((["nsfwEnabled", "debug"] as const).flatMap((mode) => [undefined, false, true].map((value) => [mode, value] as const)))("persists %s=%s through the queue without changing visible input", async (mode, value) => {
@@ -175,7 +176,7 @@ describe("CodexShellCore resource API", () => {
   it("does not fail queued work that has no execution in the stopped container", async () => {
     const harness = createCoreHarness();
     const queued = baseRun();
-    harness.registry.createQueuedRun(queued, seededUserMessage(queued));
+    harness.registry.createQueuedRun(queued, userMessage(queued));
     await harness.core.interruptActiveRuns();
     expect(harness.registry.getRun(queued.runId)?.status).toBe("queued");
   });
@@ -223,6 +224,22 @@ describe("CodexShellCore resource API", () => {
     );
     expect(rejectedOptions.status).toBe(400);
     await expect(rejectedOptions.json()).resolves.toEqual({ error: "Unknown run field 'options'." });
+  });
+
+  it("[WORKER-AUTH-001] keeps the runs of one player out of reach of another", async () => {
+    const harness = createCoreHarness();
+    hangRunStream(harness);
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
+    for (const request of [
+      authedGet("/v1/runs/run-1", "user-2"),
+      authedGet("/v1/runs/run-1/events", "user-2"),
+      jsonRequest("/v1/runs/run-1/cancel", {}, "user-2"),
+    ]) expect((await harness.core.fetch(request)).status).toBe(404);
+    expect(await (await harness.core.fetch(authedGet("/v1/messages?threadId=gm%3Aanify-gm%3Adefault", "user-2"))).json())
+      .toEqual({ messages: [], nextCursor: null });
+    expect((await harness.core.fetch(authedGet("/v1/runs/run-1"))).status).toBe(200);
+    await harness.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}));
+    await harness.drain();
   });
 
   it("requires Firebase auth and purges only the authenticated user's persisted shell data", async () => {
@@ -301,7 +318,7 @@ describe("CodexShellCore resource API", () => {
   it("cancels queued runs without a local controller and ignores their late delivery", async () => {
     const harness = createCoreHarness();
     const queuedRun = baseRun();
-    harness.registry.createQueuedRun(queuedRun, seededUserMessage(queuedRun));
+    harness.registry.createQueuedRun(queuedRun, userMessage(queuedRun));
 
     const response = await harness.core.fetch(authedDelete("/v1/user-data"));
 
@@ -606,7 +623,7 @@ describe("CodexShellCore resource API", () => {
       idempotencyFingerprint: JSON.stringify({ input: "hello", pluginKey: "anify-gm", thread: null, nsfwEnabled: false, debug: false }),
       enqueuedAt: "2026-07-10T00:00:00.000Z",
     });
-    harness.registry.createQueuedRun(queued, seededUserMessage(queued));
+    harness.registry.createQueuedRun(queued, userMessage(queued));
 
     const replay = await harness.core.fetch(
       jsonRequest("/v1/runs", runBody("hello"), "user-1", "stale-queued-run"),
@@ -630,7 +647,7 @@ describe("CodexShellCore resource API", () => {
 
     const stale = createCoreHarness();
     const running = baseRun({ status: "running" });
-    stale.registry.createQueuedRun(running, seededUserMessage(running));
+    stale.registry.createQueuedRun(running, userMessage(running));
     await stale.core.executeQueuedRun(running.runId);
     expect(stale.registry.getRun(running.runId)).toMatchObject({
       status: "failed",
@@ -643,7 +660,7 @@ describe("CodexShellCore resource API", () => {
   it("terminalizes exhausted queued and stale-running deliveries without killing a live controller", async () => {
     const queued = createCoreHarness();
     const queuedRun = baseRun();
-    queued.registry.createQueuedRun(queuedRun, seededUserMessage(queuedRun));
+    queued.registry.createQueuedRun(queuedRun, userMessage(queuedRun));
     await queued.core.failExhaustedRun(queuedRun.runId);
     expect(queued.registry.getRun(queuedRun.runId)).toMatchObject({
       status: "failed",
@@ -654,7 +671,7 @@ describe("CodexShellCore resource API", () => {
 
     const stale = createCoreHarness();
     const staleRun = baseRun({ status: "running" });
-    stale.registry.createQueuedRun(staleRun, seededUserMessage(staleRun));
+    stale.registry.createQueuedRun(staleRun, userMessage(staleRun));
     await stale.core.failExhaustedRun(staleRun.runId);
     expect(stale.registry.getRun(staleRun.runId)).toMatchObject({
       status: "failed",
@@ -681,7 +698,7 @@ describe("CodexShellCore resource API", () => {
         sessionSnapshot: null,
       },
     });
-    harness.registry.createQueuedRun(seeded, seededUserMessage(seeded));
+    harness.registry.createQueuedRun(seeded, userMessage(seeded));
     await harness.core.executeQueuedRun(seeded.runId);
     expect(harness.registry.getRun(seeded.runId)).toMatchObject({
       status: "failed",
@@ -1194,59 +1211,6 @@ function completedTurn(): ThreadEvent {
   return {
     type: "turn.completed",
     usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1, reasoning_output_tokens: 0 },
-  };
-}
-
-export function baseRun(overrides: Partial<StoredRunRecord> = {}): StoredRunRecord {
-  const now = new Date().toISOString();
-  return {
-    runId: "run-1",
-    uid: "user-1",
-    pluginContext: {
-      key: "anify-gm",
-      plugins: ["anify-gm"],
-      skills: ["anify-gm:anify-gm-adventure"],
-    },
-    thread: {
-      uid: "user-1",
-      id: "gm:anify-gm:default",
-      kind: "gm",
-      pluginKey: "anify-gm",
-      codexThreadId: null,
-      sessionSnapshot: null,
-      createdAt: now,
-      updatedAt: now,
-    },
-    status: "queued",
-    codexThreadId: null,
-    input: "hello",
-    nsfwEnabled: false,
-    debug: false,
-    idempotencyKey: "base-run",
-    idempotencyFingerprint: "base-run",
-    createdNewThread: false,
-    enqueuedAt: null,
-    engineBearerToken: "firebase-token",
-    engineBearerExpiresAt: 4_102_444_800,
-    finalResponse: null,
-    usage: null,
-    error: null,
-    createdAt: now,
-    updatedAt: now,
-    completedAt: null,
-    ...overrides,
-  };
-}
-
-function seededUserMessage(run: StoredRunRecord) {
-  return {
-    id: `user:${run.runId}`,
-    uid: run.uid,
-    runId: run.runId,
-    threadId: run.thread.id,
-    role: "user" as const,
-    content: run.input,
-    createdAt: run.createdAt,
   };
 }
 

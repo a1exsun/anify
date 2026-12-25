@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { CodexShellCore, type ShellCoreConfig } from "../../src/core/shellCore.js";
 import { createPluginContext } from "../../src/shared/pluginContext.js";
 import type { QueuedRunMessage } from "../../src/shared/types.js";
-import { MemoryRuntimeRegistry } from "./memoryRuntimeRegistry.js";
+import { createRegistry } from "./registry.js";
 
 type RouteHandler = (input: string, init?: RequestInit) => Promise<Response> | Response;
 
@@ -152,7 +152,7 @@ function fakeR2Object(
 }
 
 export function createCoreHarness({ assertModelProvider = () => undefined, ...overrides }: Partial<ShellCoreConfig> & { assertModelProvider?: () => void } = {}) {
-  const registry = new MemoryRuntimeRegistry();
+  const registry = createRegistry();
   const container = new FakeContainer();
   const snapshots = new FakeSnapshotBucket();
   const pending: Promise<void>[] = [];

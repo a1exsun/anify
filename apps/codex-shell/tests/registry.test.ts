@@ -1,16 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import type { RuntimeRegistry } from "../src/core/runtimeRegistry.js";
+import { DatabaseSync } from "node:sqlite";
 import type { StoredRunRecord } from "../src/shared/types.js";
-import { DurableObjectRuntimeRegistry } from "../src/worker/registry.js";
-import { MemoryRuntimeRegistry } from "./helpers/memoryRuntimeRegistry.js";
+import { baseRun, createRegistry, TOKEN_EXPIRES_AT, userMessage } from "./helpers/registry.js";
 
-const registryFactories: Array<[string, () => RuntimeRegistry]> = [
-  ["MemoryRuntimeRegistry", () => new MemoryRuntimeRegistry()],
-  ["DurableObjectRuntimeRegistry", createDurableRegistry],
-];
-
-describe.each(registryFactories)("%s", (_name, createRegistry) => {
+describe("DurableObjectRuntimeRegistry", () => {
   it.each([false, true])("retains the queued modes %s when claiming a run", (mode) => {
     const registry = createRegistry();
     const run = baseRun({ nsfwEnabled: mode, debug: !mode });
@@ -31,53 +24,53 @@ describe.each(registryFactories)("%s", (_name, createRegistry) => {
     const run = baseRun();
     registry.createQueuedRun(run, userMessage(run));
 
-    expect(registry.getThread("u1", "gm:default")).toMatchObject({
+    expect(registry.getThread("user-1", "gm:anify-gm:default")).toMatchObject({
       codexThreadId: null,
       sessionSnapshot: null,
     });
-    expect(registry.getRunByIdempotencyKey("u1", "request-1")?.runId).toBe("run-1");
+    expect(registry.getRunByIdempotencyKey("user-1", "base-run")?.runId).toBe("run-1");
     expect(registry.countActiveRuns()).toBe(1);
-    expect(registry.listMessages("u1", "gm:default", 10).messages).toMatchObject([
+    expect(registry.listMessages("user-1", "gm:anify-gm:default", 10).messages).toMatchObject([
       { role: "user", content: "hello" },
     ]);
   });
 
   it("rolls back every queued-run write when the idempotency key already exists", () => {
     const registry = createRegistry();
-    const original = runAt("run-1", "gm:default", "2026-01-01T00:00:00.000Z");
+    const original = runAt("run-1", "gm:anify-gm:default", "2026-01-01T00:00:00.000Z");
     registry.createQueuedRun(original, userMessage(original));
     const duplicate = {
-      ...runAt("run-2", "gm:default", "2026-01-01T00:00:01.000Z"),
+      ...runAt("run-2", "gm:anify-gm:default", "2026-01-01T00:00:01.000Z"),
       idempotencyKey: original.idempotencyKey,
     };
 
     expect(() => registry.createQueuedRun(duplicate, userMessage(duplicate))).toThrow();
 
     expect(registry.getRun("run-2")).toBeNull();
-    expect(registry.getThread("u1", "gm:default")?.updatedAt).toBe("2026-01-01T00:00:00.000Z");
-    expect(registry.listMessages("u1", "gm:default", 10).messages.map((message) => message.id))
+    expect(registry.getThread("user-1", "gm:anify-gm:default")?.updatedAt).toBe("2026-01-01T00:00:00.000Z");
+    expect(registry.listMessages("user-1", "gm:anify-gm:default", 10).messages.map((message) => message.id))
       .toEqual(["user:run-1"]);
   });
 
   it("selects the newest active run and lists updated threads newest first", () => {
     const registry = createRegistry();
-    const earlier = runAt("run-1", "gm:default", "2026-01-01T00:00:00.000Z");
+    const earlier = runAt("run-1", "gm:anify-gm:default", "2026-01-01T00:00:00.000Z");
     const later = runAt("run-2", "gm:second", "2026-01-01T00:00:01.000Z");
-    const latest = runAt("run-3", "gm:default", "2026-01-01T00:00:02.000Z");
+    const latest = runAt("run-3", "gm:anify-gm:default", "2026-01-01T00:00:02.000Z");
     for (const run of [earlier, later, latest]) {
       registry.createQueuedRun(run, userMessage(run));
     }
 
-    expect(registry.listThreads("u1").map((thread) => thread.id)).toEqual([
-      "gm:default",
+    expect(registry.listThreads("user-1").map((thread) => thread.id)).toEqual([
+      "gm:anify-gm:default",
       "gm:second",
     ]);
-    expect(registry.getActiveRunForThread("u1", "gm:default")?.runId).toBe("run-3");
-    expect(registry.getActiveNewRunForPluginContext("u1", "anify-gm")?.runId).toBe("run-3");
+    expect(registry.getActiveRunForThread("user-1", "gm:anify-gm:default")?.runId).toBe("run-3");
+    expect(registry.getActiveNewRunForPluginContext("user-1", "anify-gm")?.runId).toBe("run-3");
 
     registry.failRun("run-3", "TEST_FAILURE", "2026-01-01T00:00:03.000Z");
-    expect(registry.getActiveRunForThread("u1", "gm:default")?.runId).toBe("run-1");
-    expect(registry.getActiveNewRunForPluginContext("u1", "anify-gm")?.runId).toBe("run-2");
+    expect(registry.getActiveRunForThread("user-1", "gm:anify-gm:default")?.runId).toBe("run-1");
+    expect(registry.getActiveNewRunForPluginContext("user-1", "anify-gm")?.runId).toBe("run-2");
   });
 
   it("marks a queued run as enqueued and records one terminal failure", () => {
@@ -107,20 +100,20 @@ describe.each(registryFactories)("%s", (_name, createRegistry) => {
 
   it("creates idempotent messages with stable cursor pagination", () => {
     const registry = createRegistry();
-    const first = { ...runAt("run-1", "gm:default", "2026-01-01T00:00:01.000Z"), input: "first" };
-    const second = { ...runAt("run-2", "gm:default", "2026-01-01T00:00:02.000Z"), input: "second" };
-    const repeated = runAt("run-3", "gm:default", "2026-01-01T00:00:03.000Z");
+    const first = { ...runAt("run-1", "gm:anify-gm:default", "2026-01-01T00:00:01.000Z"), input: "first" };
+    const second = { ...runAt("run-2", "gm:anify-gm:default", "2026-01-01T00:00:02.000Z"), input: "second" };
+    const repeated = runAt("run-3", "gm:anify-gm:default", "2026-01-01T00:00:03.000Z");
 
     registry.createQueuedRun(first, userMessage(first));
     registry.createQueuedRun(second, userMessage(second));
     registry.createQueuedRun(repeated, { ...userMessage(first), content: "must-not-replace" });
 
-    const latest = registry.listMessages("u1", "gm:default", 1);
+    const latest = registry.listMessages("user-1", "gm:anify-gm:default", 1);
     expect(latest).toMatchObject({
       messages: [{ id: "user:run-2", content: "second" }],
       nextCursor: "2",
     });
-    expect(registry.listMessages("u1", "gm:default", 1, Number(latest.nextCursor)).messages)
+    expect(registry.listMessages("user-1", "gm:anify-gm:default", 1, Number(latest.nextCursor)).messages)
       .toMatchObject([{ id: "user:run-1", content: "first" }]);
   });
 
@@ -214,7 +207,7 @@ describe.each(registryFactories)("%s", (_name, createRegistry) => {
       "message.completed",
       "run.completed",
     ]);
-    expect(registry.listMessages("u1", "gm:default", 10).messages.map((message) => message.role)).toEqual([
+    expect(registry.listMessages("user-1", "gm:anify-gm:default", 10).messages.map((message) => message.role)).toEqual([
       "user",
       "assistant",
     ]);
@@ -283,24 +276,24 @@ describe.each(registryFactories)("%s", (_name, createRegistry) => {
     const retainedBase = runAt("run-other", "gm:other", "2026-01-01T00:00:04.000Z");
     const retainedRun = {
       ...retainedBase,
-      uid: "u2",
-      thread: { ...retainedBase.thread, uid: "u2" },
+      uid: "user-2",
+      thread: { ...retainedBase.thread, uid: "user-2" },
     };
     registry.createQueuedRun(retainedRun, userMessage(retainedRun));
 
-    expect(registry.listActiveRuns("u1").map((run) => run.runId)).toEqual(["run-2"]);
-    expect(registry.listUserSnapshotObjectKeys("u1")).toEqual([snapshot.objectKey]);
+    expect(registry.listActiveRuns("user-1").map((run) => run.runId)).toEqual(["run-2"]);
+    expect(registry.listUserSnapshotObjectKeys("user-1")).toEqual([snapshot.objectKey]);
 
-    registry.purgeUserData("u1");
+    registry.purgeUserData("user-1");
 
-    expect(registry.listThreads("u1")).toEqual([]);
+    expect(registry.listThreads("user-1")).toEqual([]);
     expect(registry.getRun("run-1")).toBeNull();
     expect(registry.getRun("run-2")).toBeNull();
     expect(registry.getEventsAfter("run-1", 0)).toEqual([]);
-    expect(registry.listMessages("u1", "gm:default", 10).messages).toEqual([]);
-    expect(registry.getRun("run-other")).toMatchObject({ uid: "u2", status: "queued" });
-    expect(registry.listThreads("u2").map((thread) => thread.id)).toEqual(["gm:other"]);
-    expect(registry.listMessages("u2", "gm:other", 10).messages).toHaveLength(1);
+    expect(registry.listMessages("user-1", "gm:anify-gm:default", 10).messages).toEqual([]);
+    expect(registry.getRun("run-other")).toMatchObject({ uid: "user-2", status: "queued" });
+    expect(registry.listThreads("user-2").map((thread) => thread.id)).toEqual(["gm:other"]);
+    expect(registry.listMessages("user-2", "gm:other", 10).messages).toHaveLength(1);
     expect(registry.getOrCreateInternalToken(() => "b".repeat(64))).toBe(internalToken);
   });
 
@@ -311,7 +304,7 @@ describe.each(registryFactories)("%s", (_name, createRegistry) => {
       data: {
         version: 1,
         runId: "run-1",
-        threadId: "gm:default",
+        threadId: "gm:anify-gm:default",
         status: "running",
         startedAt: "2026-01-01T00:00:00.000Z",
       },
@@ -329,18 +322,18 @@ describe.each(registryFactories)("%s", (_name, createRegistry) => {
 describe("DurableObjectRuntimeRegistry schema", () => {
   it("preserves current-schema records when a new registry instance starts", () => {
     const database = new DatabaseSync(":memory:");
-    const first = createDurableRegistry(database);
+    const first = createRegistry(database);
     first.createQueuedRun(baseRun({ nsfwEnabled: true, debug: true }), userMessage(baseRun()));
 
-    const restarted = createDurableRegistry(database);
+    const restarted = createRegistry(database);
 
     expect(restarted.getRun("run-1")).toMatchObject({
-      uid: "u1",
+      uid: "user-1",
       status: "queued",
       nsfwEnabled: true,
       debug: true,
     });
-    expect(restarted.listMessages("u1", "gm:default", 10).messages).toMatchObject([
+    expect(restarted.listMessages("user-1", "gm:anify-gm:default", 10).messages).toMatchObject([
       { role: "user", content: "hello" },
     ]);
     database.close();
@@ -348,7 +341,7 @@ describe("DurableObjectRuntimeRegistry schema", () => {
 
   it.each([4, 5])("upgrades schema version %s without losing queued runs, messages, or idempotency", (version) => {
     const database = new DatabaseSync(":memory:");
-    const first = createDurableRegistry(database);
+    const first = createRegistry(database);
     const oldFingerprint = { input: "hello", pluginKey: "anify-gm", thread: null, ...(version === 5 ? { nsfwEnabled: false } : {}) };
     const run = baseRun({ idempotencyFingerprint: JSON.stringify(oldFingerprint) });
     first.createQueuedRun(run, userMessage(run));
@@ -356,13 +349,13 @@ describe("DurableObjectRuntimeRegistry schema", () => {
     if (version === 4) database.exec("ALTER TABLE runs DROP COLUMN nsfw_enabled");
     database.prepare("UPDATE shell_schema SET version = ?").run(version);
 
-    const upgraded = createDurableRegistry(database);
+    const upgraded = createRegistry(database);
     expect(upgraded.getRun("run-1")).toMatchObject({
       status: "queued", nsfwEnabled: false, debug: false,
       idempotencyFingerprint: JSON.stringify({ ...oldFingerprint, nsfwEnabled: false, debug: false }),
     });
-    expect(upgraded.listMessages("u1", "gm:default", 10).messages[0]?.content).toBe("hello");
-    expect(createDurableRegistry(database).getRun("run-1")).toEqual(upgraded.getRun("run-1"));
+    expect(upgraded.listMessages("user-1", "gm:anify-gm:default", 10).messages[0]?.content).toBe("hello");
+    expect(createRegistry(database).getRun("run-1")).toEqual(upgraded.getRun("run-1"));
     database.close();
   });
 
@@ -379,87 +372,17 @@ describe("DurableObjectRuntimeRegistry schema", () => {
     database.prepare("INSERT INTO shell_schema(version, applied_at) VALUES (?, ?)")
       .run(version, "2026-01-01T00:00:00.000Z");
 
-    expect(() => createDurableRegistry(database)).toThrow(`Unsupported Shell schema version ${version}.`);
+    expect(() => createRegistry(database)).toThrow(`Unsupported Shell schema version ${version}.`);
     expect(database.prepare("SELECT value FROM preserved_data").get()).toEqual({ value: "keep-me" });
     database.close();
   });
 });
 
-const TOKEN_EXPIRES_AT = 4_102_444_800;
-
-function createDurableRegistry(database = new DatabaseSync(":memory:")): RuntimeRegistry {
-  const storage = {
-    sql: {
-      exec(query: string, ...bindings: unknown[]) {
-        const statement = database.prepare(query);
-        const rows = statement.all(...bindings as SQLInputValue[]) as Record<string, unknown>[];
-        return {
-          toArray: () => rows,
-        };
-      },
-    },
-    transactionSync<T>(callback: () => T): T {
-      database.exec("BEGIN IMMEDIATE");
-      try {
-        const result = callback();
-        database.exec("COMMIT");
-        return result;
-      } catch (error) {
-        database.exec("ROLLBACK");
-        throw error;
-      }
-    },
-  };
-  const registry = new DurableObjectRuntimeRegistry(storage);
-  registry.ensureSchema();
-  return registry;
-}
-
-function baseRun(overrides: Partial<StoredRunRecord> = {}): StoredRunRecord {
-  const now = "2026-01-01T00:00:00.000Z";
-  return {
-    runId: "run-1",
-    uid: "u1",
-    pluginContext: {
-      key: "anify-gm",
-      plugins: ["anify-gm"],
-      skills: ["anify-gm:anify-gm-adventure"],
-    },
-    thread: {
-      uid: "u1",
-      id: "gm:default",
-      kind: "gm",
-      pluginKey: "anify-gm",
-      codexThreadId: null,
-      sessionSnapshot: null,
-      createdAt: now,
-      updatedAt: now,
-    },
-    status: "queued",
-    codexThreadId: null,
-    input: "hello",
-    nsfwEnabled: false,
-    debug: false,
-    idempotencyKey: "request-1",
-    idempotencyFingerprint: "fingerprint-1",
-    createdNewThread: true,
-    enqueuedAt: null,
-    engineBearerToken: "firebase-token",
-    engineBearerExpiresAt: TOKEN_EXPIRES_AT,
-    finalResponse: null,
-    usage: null,
-    error: null,
-    createdAt: now,
-    updatedAt: now,
-    completedAt: null,
-    ...overrides,
-  };
-}
-
 function runAt(runId: string, threadId: string, timestamp: string): StoredRunRecord {
   const base = baseRun();
   return baseRun({
     runId,
+    createdNewThread: true,
     idempotencyKey: `request-${runId}`,
     idempotencyFingerprint: `fingerprint-${runId}`,
     createdAt: timestamp,
@@ -471,16 +394,4 @@ function runAt(runId: string, threadId: string, timestamp: string): StoredRunRec
       updatedAt: timestamp,
     },
   });
-}
-
-function userMessage(run: StoredRunRecord) {
-  return {
-    id: `user:${run.runId}`,
-    uid: run.uid,
-    runId: run.runId,
-    threadId: run.thread.id,
-    role: "user" as const,
-    content: run.input,
-    createdAt: run.createdAt,
-  };
 }
