@@ -13,9 +13,9 @@ import {
   type RemoteSaveEnvelopeV2,
 } from '@/lib/remote-save-v2';
 
-export const SAVE_KEY = '/api/v1/player/save' as const;
+const SAVE_KEY = '/api/v1/player/save' as const;
 
-export function getSaveCacheKey(uid: string): string {
+function getSaveCacheKey(uid: string): string {
   return `${SAVE_KEY}#${encodeURIComponent(uid)}`;
 }
 

@@ -190,7 +190,7 @@ export interface CompletionCondition {
   count?: number;
 }
 
-export interface WorldMetaQuest {
+interface WorldMetaQuest {
   id: string;
   name: string;
   description: string;

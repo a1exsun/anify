@@ -8,7 +8,7 @@ interface PanelStore {
   isOpen: boolean;
 
   // Actions
-  openPanel: (panelType: PanelType, config?: Partial<Omit<PanelConfig, 'panelType'>>) => void;
+  openPanel: (panelType: PanelType) => void;
   closePanel: () => void;
 }
 
@@ -20,11 +20,10 @@ const initialState = {
 export const usePanelStore = create<PanelStore>((set) => ({
   ...initialState,
 
-  openPanel: (panelType, config = {}) =>
+  openPanel: (panelType) =>
     set({
       activePanel: {
         panelType,
-        ...config,
       },
       isOpen: true,
     }),

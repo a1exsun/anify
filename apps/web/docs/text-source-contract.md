@@ -83,7 +83,7 @@
 
 | 场景 | 归类 | 说明 |
 |------|------|------|
-| `t('chatSystem.voiceSendFailed', { message })` | A + 动态插值 | 句式走 i18n，`message` 为服务端原文——**允许** |
+| `t('adventureEntry.error.requestFailed', { message })` | A + 动态插值 | 句式走 i18n，`message` 为服务端原文——**允许** |
 | B/C 同源气泡 | 按来源归类 | 长文可能来自 B 或 C，按数据来源判断，不要求对 C 使用 `t()` |
 
 ---

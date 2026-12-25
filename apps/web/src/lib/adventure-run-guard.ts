@@ -58,6 +58,7 @@ export function clearAdventureRunIdempotencyKey(storage: Storage, attempt: Adven
   storage.removeItem(runStorageKey(attempt));
 }
 
+/** @internal Exported only for focused opening failure tests. */
 export function getAdventureOpeningFailure(storage: Storage, scope: string): AdventureOpeningFailure | null {
   const message = storage.getItem(failureStorageKey(scope));
   return message ? { scope, message } : null;

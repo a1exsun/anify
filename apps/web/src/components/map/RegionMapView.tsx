@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import type { Location, RealmInfo, RegionInfo } from '@/hooks/useLocations';
+import type { Location } from '@/hooks/useLocations';
+import type { Realm, Region } from '@/types/world-metadata';
 import { NoviceBranchFixedMap } from '@/components/map/NoviceBranchFixedMap';
 
 interface RegionMapViewProps {
-  realms: RealmInfo[];
-  regions: RegionInfo[];
+  realms: Realm[];
+  regions: Region[];
   locations: Location[];
   backgroundImageUrl?: string;
   zoomLevel: 'realm' | 'town';

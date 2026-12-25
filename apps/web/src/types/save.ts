@@ -1,5 +1,7 @@
 // Save data types, kept apart from apps/engine so that Web does not depend on it
 
+import type { CompletionCondition, WorldMetaQuestReward } from './world-metadata.ts';
+
 // ============================================================================
 // Story Campaign & Dynamic Quest Types (from campaign-types.ts)
 // ============================================================================
@@ -34,8 +36,8 @@ interface DynamicQuest {
   location?: string;
   campaignId?: string;
   objectives: DynamicQuestObjective[];
-  rewards: import('./world-metadata.ts').WorldMetaQuestReward[];
-  completionConditions: import('./world-metadata.ts').CompletionCondition[];
+  rewards: WorldMetaQuestReward[];
+  completionConditions: CompletionCondition[];
   createdAt: string;
   completedAt?: string;
 }

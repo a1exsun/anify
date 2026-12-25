@@ -2,7 +2,6 @@ import { useGlobalRequestErrorStore } from "../stores/globalRequestErrorStore.ts
 
 interface ReportGlobalRequestErrorOptions {
   endpoint?: string;
-  fingerprint?: string;
   retry?: (() => void | Promise<void>) | undefined;
   status?: number;
 }
@@ -21,7 +20,6 @@ export function reportGlobalRequestError(
   useGlobalRequestErrorStore.getState().report({
     detail,
     endpoint: options.endpoint,
-    fingerprint: options.fingerprint,
     retry: options.retry,
     status,
   });

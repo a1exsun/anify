@@ -11,13 +11,8 @@ export interface ChatBubbleMessage {
   id: string;
   sender: string;
   content: string;
-  timestamp?: number;
-  isVoice?: boolean;
-  audioUrl?: string;
-  transcription?: string;
   characterId?: string;
   systemType?: "character-switch" | "error";
-  runId?: string;
   status?: "streaming" | "final";
   speakerName?: string;
 }
@@ -46,7 +41,6 @@ export function ChatBubble({ message }: ChatBubbleProps) {
   const { t } = useAppI18n();
   const { getCharacter } = useAllCharacters();
   const playerAvatarUrl = usePlayerAvatar();
-  const playerVoiceIndicatorColor = "var(--color-chat-player-voice-indicator)";
   const bubbleBaseClass = "inline-block max-w-2xl rounded-2xl px-4 py-3";
   const playerBubbleClass = `${bubbleBaseClass} rounded-br-md bg-emerald-500 text-white`;
   const otherBubbleClass = `${bubbleBaseClass} rounded-bl-md bg-white text-slate-900`;
@@ -60,7 +54,6 @@ export function ChatBubble({ message }: ChatBubbleProps) {
   const isPlayer = message.sender === "player";
   const isSystemMessage = message.sender === "system";
   const isErrorMessage = message.sender === "system" && message.systemType === "error";
-  const showVoice = message.isVoice;
   const npcAvatarUrl = senderCharacter?.portrait ?? null;
   const npcAvatarInitial = senderDisplayName.trim().charAt(0).toUpperCase() || "?";
   const isTypingPlaceholder = !isPlayer && !isSystemMessage && message.status === "streaming" && !message.content.trim();
@@ -226,15 +219,6 @@ export function ChatBubble({ message }: ChatBubbleProps) {
               <p className="whitespace-pre-wrap text-base leading-relaxed text-white">
                 <InlineMarkdownText text={message.content} />
               </p>
-              {showVoice && (
-                <div className="mt-2 flex items-center gap-1 text-base text-white/70">
-                  <span
-                    className="inline-block h-1.5 w-1.5 animate-pulse rounded-full"
-                    style={{ backgroundColor: playerVoiceIndicatorColor }}
-                  />
-                  {t("chat.bubble.voice")}
-                </div>
-              )}
             </div>
           </div>
           <div className="w-14 shrink-0">

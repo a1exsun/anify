@@ -27,7 +27,6 @@ export interface ParsedBattleShowData {
 }
 
 export interface DerivedBattleFeedback {
-  enemyActionLine: string | null;
   enemyDialogueLine: string | null;
   partyDamageAmount: number | null;
 }
@@ -111,7 +110,6 @@ export function parseBattleShowData(
       description: ability.description,
       target: action.target,
       action,
-      cooldownTurns: action.cooldownTurns ?? 0,
     };
   });
 
@@ -123,7 +121,6 @@ export function parseBattleShowData(
       icon: item.icon,
       description: item.description,
       target: item.useAction!.target,
-      action: item.useAction!,
       quantity: entry.quantity,
     };
   });
@@ -149,18 +146,9 @@ function mapPlayerCombatant(
     maxHp: player.maxHp,
     mp: save.player.mp,
     maxMp: save.player.maxMp,
-    sp: save.player.sp,
-    maxSp: save.player.maxSp,
-    atk: player.attack,
-    def: player.defense,
     spd: player.speed,
-    critRate: player.critRate,
-    evaRate: player.evaRate,
-    res: player.res,
-    level: player.level,
     isEnemy: false,
     status: save.statusEffects ?? [],
-    abilities: player.abilities,
   };
 }
 
@@ -173,18 +161,9 @@ function mapEnemyCombatant(enemy: BattleState['enemies'][number]): BattleCombata
     maxHp: enemy.maxHp,
     mp: 0,
     maxMp: 0,
-    sp: 0,
-    maxSp: 0,
-    atk: enemy.attack,
-    def: enemy.defense,
     spd: enemy.speed,
-    critRate: enemy.critRate,
-    evaRate: enemy.evaRate,
-    res: enemy.res,
-    level: enemy.level,
     isEnemy: true,
     status: enemy.hp <= 0 ? ['Defeated'] : undefined,
-    abilities: enemy.abilities,
   };
 }
 
@@ -204,16 +183,15 @@ export function deriveBattleFeedback(
   playerId: string,
 ): DerivedBattleFeedback {
   const enemies = new Set(enemyIds);
-  let enemyActionLine: string | null = null;
+  let enemyDialogueLine: string | null = null;
   let damage = 0;
   for (const event of events) {
     if (!enemies.has(event.actorId)) continue;
-    enemyActionLine = event.text;
+    enemyDialogueLine = event.text;
     if (event.type === 'damage' && event.targetId === playerId) damage += event.amount;
   }
   return {
-    enemyActionLine,
-    enemyDialogueLine: enemyActionLine,
+    enemyDialogueLine,
     partyDamageAmount: damage > 0 ? damage : null,
   };
 }

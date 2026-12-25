@@ -8,8 +8,7 @@ export interface Vec2 {
 export interface ShaderOptions {
   width: number;
   height: number;
-  fragment: (uv: Vec2, mouse?: Vec2) => Vec2;
-  mousePosition?: Vec2;
+  fragment: (uv: Vec2) => Vec2;
 }
 
 function smoothStep(a: number, b: number, t: number): number {
@@ -63,7 +62,7 @@ export class ShaderDisplacementGenerator {
     this.context = context;
   }
 
-  updateShader(mousePosition?: Vec2): string {
+  updateShader(): string {
     const w = this.options.width * this.canvasDPI;
     const h = this.options.height * this.canvasDPI;
 
@@ -75,7 +74,7 @@ export class ShaderDisplacementGenerator {
       for (let x = 0; x < w; x++) {
         const uv: Vec2 = { x: x / w, y: y / h };
 
-        const pos = this.options.fragment(uv, mousePosition);
+        const pos = this.options.fragment(uv);
         const dx = pos.x * w - x;
         const dy = pos.y * h - y;
 
@@ -126,9 +125,5 @@ export class ShaderDisplacementGenerator {
 
   destroy(): void {
     this.canvas.remove();
-  }
-
-  getScale(): number {
-    return this.canvasDPI;
   }
 }

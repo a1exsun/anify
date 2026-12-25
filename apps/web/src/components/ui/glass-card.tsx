@@ -42,13 +42,7 @@ const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
 )
 GlassCard.displayName = 'GlassCard'
 
-interface GlassContainerProps extends React.HTMLAttributes<HTMLDivElement> {
-    showBackButton?: boolean
-    backTo?: string
-    title?: string
-}
-
-const GlassContainer = React.forwardRef<HTMLDivElement, GlassContainerProps>(
+const GlassContainer = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
     ({ className, children, ...props }, ref) => {
         return (
             <div

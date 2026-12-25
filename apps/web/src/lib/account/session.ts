@@ -16,10 +16,7 @@ import { AccountError } from './errors';
 export interface AccountSession {
   displayName: string | null;
   email: string | null;
-  emailVerified: boolean;
-  phoneNumber: string | null;
   photoURL: string | null;
-  providerIds: string[];
   uid: string;
 }
 
@@ -31,10 +28,7 @@ function toAccountSession(user: FirebaseUser | null): AccountSession | null {
   return {
     displayName: user.displayName,
     email: user.email,
-    emailVerified: user.emailVerified,
-    phoneNumber: user.phoneNumber,
     photoURL: user.photoURL,
-    providerIds: user.providerData.map((provider) => provider.providerId),
     uid: user.uid,
   };
 }
@@ -43,10 +37,7 @@ function getE2EAccountSession(): AccountSession {
   return {
     displayName: e2eUser.displayName,
     email: e2eUser.email,
-    emailVerified: e2eUser.emailVerified,
-    phoneNumber: e2eUser.phoneNumber,
     photoURL: e2eUser.photoURL,
-    providerIds: ['e2e'],
     uid: e2eUser.uid,
   };
 }

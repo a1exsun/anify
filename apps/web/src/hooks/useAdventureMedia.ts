@@ -151,7 +151,6 @@ export function useAdventureMedia(
     holdsRun: anySubmitting || image.recovering || video.recovering,
     illustration: latestIllustration(allTasks, true),
     illustrationTask: latestIllustration(allTasks),
-    refresh,
     cancel,
     cancellingId,
     historyLoading: isLoading,

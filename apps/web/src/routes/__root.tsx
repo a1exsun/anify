@@ -222,14 +222,12 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
     applyBootstrapRuntimeState({
       status: "ready",
       profileInitialized: playerRecord?.profile.isInitialized ?? false,
-      characterName: playerRecord?.profile.name ?? null,
     });
   }, [
     applyBootstrapRuntimeState,
     isAuthenticated,
     markBootstrapIdle,
     playerRecord?.profile.isInitialized,
-    playerRecord?.profile.name,
     playerStateError,
     playerStateLoading,
   ]);

@@ -26,7 +26,7 @@ interface UseEngineBattleSessionOptions {
   initKey: string;
 }
 
-export type EngineBattleEndKind = 'continue' | 'return_to_world';
+type EngineBattleEndKind = 'continue' | 'return_to_world';
 
 export interface EngineBattleEndState {
   version: number;
@@ -85,8 +85,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
   const [, setEndVersion] = useState(0);
   const [enemyDialogueLine, setEnemyDialogueLine] = useState<string | null>(null);
   const [enemyDialogueVersion, setEnemyDialogueVersion] = useState(0);
-  const [enemyActionLine, setEnemyActionLine] = useState<string | null>(null);
-  const [enemyActionVersion, setEnemyActionVersion] = useState(0);
   const [partyDamageFlashAmount, setPartyDamageFlashAmount] = useState<number | null>(null);
   const [partyDamageFlashTargetId, setPartyDamageFlashTargetId] = useState<string | null>(null);
   const [partyDamageFlashVersion, setPartyDamageFlashVersion] = useState(0);
@@ -117,8 +115,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
       setEndState(null);
       setEnemyDialogueLine(null);
       setEnemyDialogueVersion(0);
-      setEnemyActionLine(null);
-      setEnemyActionVersion(0);
       setPartyDamageFlashAmount(null);
       setPartyDamageFlashTargetId(null);
       setPartyDamageFlashVersion(0);
@@ -131,8 +127,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     setEndState(null);
     setEnemyDialogueLine(null);
     setEnemyDialogueVersion(0);
-    setEnemyActionLine(null);
-    setEnemyActionVersion(0);
     setPartyDamageFlashAmount(null);
     setPartyDamageFlashTargetId(null);
     setPartyDamageFlashVersion(0);
@@ -210,9 +204,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
       if (!Array.isArray(events)) throw new Error('Engine battle response is missing battleEvents.');
       if (activeBattle) {
         const feedback = deriveBattleFeedback(events, activeBattle.enemies.map(enemy => enemy.id), activeBattle.playerCombatant.id);
-        if (feedback.enemyActionLine) {
-          setEnemyActionLine(feedback.enemyActionLine);
-          setEnemyActionVersion(value => value + 1);
+        if (feedback.enemyDialogueLine) {
           setEnemyDialogueLine(feedback.enemyDialogueLine);
           setEnemyDialogueVersion(value => value + 1);
         }
@@ -352,10 +344,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     executeSelectedTargetAction(targetId);
   }, [executeSelectedTargetAction]);
 
-  const clearSelection = useCallback(() => {
-    setSelection(createEmptySelection());
-  }, []);
-
   const flee = useCallback(() => {
     if (!battle || requestPending) return;
     void settleBattleAction('battle.flee');
@@ -386,8 +374,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
           selection: createEmptySelection(),
           enemyDialogueLine,
           enemyDialogueVersion,
-          enemyActionLine,
-          enemyActionVersion,
           partyDamageFlashAmount,
           partyDamageFlashTargetId,
           partyDamageFlashVersion,
@@ -407,8 +393,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
         selection: createEmptySelection(),
         enemyDialogueLine: null,
         enemyDialogueVersion: 0,
-        enemyActionLine: null,
-        enemyActionVersion: 0,
         partyDamageFlashAmount: null,
         partyDamageFlashTargetId: null,
         partyDamageFlashVersion: 0,
@@ -431,8 +415,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
       selection,
       enemyDialogueLine,
       enemyDialogueVersion,
-      enemyActionLine,
-      enemyActionVersion,
       partyDamageFlashAmount,
       partyDamageFlashTargetId,
       partyDamageFlashVersion,
@@ -441,8 +423,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     battle,
     enabled,
     endState,
-    enemyActionLine,
-    enemyActionVersion,
     enemyDialogueLine,
     enemyDialogueVersion,
     initKey,
@@ -481,7 +461,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     selectSkill,
     selectItem,
     selectTarget,
-    clearSelection,
     flee,
     requestPending,
     optionsLoading,

@@ -8,7 +8,8 @@ const PREVIEW_ENGINE = 'https://api.preview.anify.ai';
 const isMediaOrigin = (origin: string) => origin === PREVIEW_ENGINE
   || (LOCAL_ENGINE.test(origin) && URL.canParse(origin) && new URL(origin).origin === origin);
 
-/** A local or Preview page shows a fixed file through its own `/r2` when the build declares the one origin that serves the same files; any other URL stays as it is. */
+/** A local or Preview page shows a fixed file through its own `/r2` when the build declares the one origin that serves the same files; any other URL stays as it is.
+ * @internal Exported only for focused media URL tests. */
 export function localMediaUrl(url: string, pageOrigin: string, mediaOrigin: string | undefined): string {
   const preview = pageOrigin === 'https://preview.anify.ai' || pageOrigin === 'https://anify-web-preview.xsun.workers.dev';
   if (!mediaOrigin || !(preview ? mediaOrigin === PREVIEW_ENGINE : LOCAL_PAGE.test(pageOrigin) && isMediaOrigin(mediaOrigin))) return url;

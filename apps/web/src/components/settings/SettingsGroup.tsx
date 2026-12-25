@@ -7,7 +7,6 @@ interface SettingsGroupProps {
   icon?: ReactNode;
   description?: string;
   children: ReactNode;
-  className?: string;
 }
 
 export function SettingsGroup({
@@ -15,10 +14,9 @@ export function SettingsGroup({
   icon,
   description,
   children,
-  className,
 }: SettingsGroupProps) {
   return (
-    <GlassCard className={className}>
+    <GlassCard>
       <div className="flex items-center gap-3 mb-4">
         {icon && (
           <span className="text-xl text-white/80">{icon}</span>

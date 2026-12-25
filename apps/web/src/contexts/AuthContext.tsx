@@ -5,8 +5,6 @@ import { getCurrentAuthUser, subscribeAuthState } from "@/lib/auth/current-user"
 
 interface User {
   uid: string;
-  email?: string | null;
-  displayName?: string | null;
 }
 
 interface AuthContextValue {
@@ -25,8 +23,6 @@ function toUser(currentUser: ReturnType<typeof getCurrentAuthUser>): User | null
   return currentUser
     ? {
         uid: currentUser.uid,
-        email: currentUser.email,
-        displayName: currentUser.displayName,
       }
     : null;
 }

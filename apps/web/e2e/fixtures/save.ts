@@ -16,7 +16,7 @@ export function cloneFixture<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-export const e2ePlayerCombatant: BattleCombatant = {
+const e2ePlayerCombatant: BattleCombatant = {
   id: 'player',
   name: 'E2E Player',
   hp: 40,
@@ -32,7 +32,7 @@ export const e2ePlayerCombatant: BattleCombatant = {
   level: 1,
 };
 
-export const e2eTrainingWolfCombatant: BattleCombatant = {
+const e2eTrainingWolfCombatant: BattleCombatant = {
   id: 'training-wolf',
   name: 'Training Wolf',
   hp: 24,
@@ -48,7 +48,7 @@ export const e2eTrainingWolfCombatant: BattleCombatant = {
   level: 1,
 };
 
-export function createBattleState(): BattleState {
+function createBattleState(): BattleState {
   return {
     playerCombatant: cloneFixture(e2ePlayerCombatant),
     enemies: [cloneFixture(e2eTrainingWolfCombatant)],
@@ -201,10 +201,4 @@ export function createBattleSave(): CoreSaveData {
   const adventure = createAdventureSession();
   return createBaseSave({ currentAreaId: 'forest', adventure, battleState,
     resumeCheckpoint: createResumeCheckpoint(adventure, battleState, 'forest') });
-}
-
-export function createPostEquipSave(): CoreSaveData {
-  return createBaseSave({
-    equippedItems: ['iron-sword'],
-  });
 }

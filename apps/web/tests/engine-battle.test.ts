@@ -206,7 +206,7 @@ test('battle feedback uses actor IDs and structured damage independently of pros
     {type:'damage',actorId:'wisp',targetId:'player',actionId:'spark',amount:4,critical:true,text:'Totally different localized wording'},
   ], ['wolf','wisp'], 'player');
   assert.equal(feedback.partyDamageAmount, 7);
-  assert.equal(feedback.enemyActionLine, 'Totally different localized wording');
+  assert.equal(feedback.enemyDialogueLine, 'Totally different localized wording');
 });
 
 test('healing and evasion never produce damage flashes', () => {

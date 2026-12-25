@@ -86,7 +86,6 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
   const [commentary, setCommentary] = useState<string[]>([]);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [progress, setProgress] = useState<CodexRunProgress | null>(null);
-  const [threadId, setThreadId] = useState<string | null>(options.historyThreadId ?? options.thread?.id ?? null);
   const threadIdRef = useRef<string | null>(options.historyThreadId ?? options.thread?.id ?? null);
   const subscriptionRef = useRef<AbortController | null>(null);
   const runBusyRef = useRef(false);
@@ -107,11 +106,6 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
   const visibleMessages = useMemo(() => hideRetriedRuns(currentMessages), [currentMessages]);
 
   const clearMessages = useCallback(() => setMessages([]), []);
-
-  const rememberThreadId = useCallback((nextThreadId: string | null) => {
-    threadIdRef.current = nextThreadId;
-    setThreadId(nextThreadId);
-  }, []);
 
   const appendMessage = useCallback((message: Omit<CodexConversationMessage, "id" | "timestamp">) => {
     setMessages((current) => [
@@ -161,7 +155,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
   }: FollowCodexRunOptions): Promise<CodexRunRecord> => {
     const assistantId = `assistant:${runId}`;
     finalTextRef.current = "";
-    rememberThreadId(thread?.id ?? configuredThreadId ?? threadIdRef.current);
+    threadIdRef.current = thread?.id ?? configuredThreadId ?? threadIdRef.current;
     if (subscriptionRef.current === controller) setCreatingRun(false);
     setActiveRunId(runId);
     setCommentary([]);
@@ -241,7 +235,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       const record = await subscribeToCodexRun(runId, updateAssistant, controller.signal);
       const finalText = record.finalResponse ?? finalTextRef.current;
       if (renderedConversationKeyRef.current !== runConversationKey) return record;
-      rememberThreadId(record.thread?.id ?? thread?.id ?? configuredThreadId ?? threadIdRef.current);
+      threadIdRef.current = record.thread?.id ?? thread?.id ?? configuredThreadId ?? threadIdRef.current;
       setMessages((current) => current.map((message) => message.id === assistantId
         ? {
             ...message,
@@ -262,7 +256,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       }
       setActiveRunId((current) => current === runId ? null : current);
     }
-  }, [configuredThreadId, rememberThreadId]);
+  }, [configuredThreadId]);
 
   useEffect(() => {
     subscriptionRef.current?.abort();
@@ -279,7 +273,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     setProgress(null);
     setHistoryLoading(false);
     setRecoveredKey(null);
-    rememberThreadId(configuredThreadId);
+    threadIdRef.current = configuredThreadId;
     setMessages([]);
     if (recovers) {
       void (async () => {
@@ -331,7 +325,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     return () => {
       recoveryController.abort();
     };
-  }, [appendMessage, configuredThreadId, conversationKey, followRun, pluginKey, recovers, refreshHistory, rememberThreadId]);
+  }, [appendMessage, configuredThreadId, conversationKey, followRun, pluginKey, recovers, refreshHistory]);
 
   useEffect(() => () => {
     subscriptionRef.current?.abort();
@@ -419,7 +413,6 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     commentaryMessages: activeRunId && renderedConversationKeyRef.current === conversationKey ? commentary : [],
     appendMessage,
     clearMessages,
-    refreshHistory,
     sendMessage,
     historyLoading,
     /** Whether a run started earlier is still being looked for or followed; true from the first render. */
@@ -427,6 +420,5 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     streaming: creatingRun || activeRunId !== null,
     progress: renderedConversationKeyRef.current === conversationKey ? progress : null,
     activeRunId,
-    threadId,
   };
 }

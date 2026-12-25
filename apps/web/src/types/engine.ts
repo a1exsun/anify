@@ -29,6 +29,7 @@ export type BattleEvent = {
   | { type: 'evade' }
 );
 
+/** @internal Exported only for test fixtures. */
 export interface BattleCombatant {
   id: string;
   name: string;
@@ -56,6 +57,7 @@ export interface BattleState {
 
 type AdventurePhase = 'opening' | 'active';
 
+/** @internal Exported only for test fixtures. */
 export interface AdventureSession {
   sessionId: string;
   areaId: string;
@@ -94,6 +96,7 @@ interface NarrativeScopeSummary {
   updatedAt: string;
 }
 
+/** @internal Exported only for test fixtures. */
 export interface NarrativeState {
   version: 2;
   userId: string;
@@ -119,6 +122,7 @@ type EngineStateNode =
   | 'battle.resolving'
   | 'error_recovery';
 
+/** @internal Exported only for test fixtures. */
 export interface ResumeCheckpoint {
   revision: number;
   stateNode: EngineStateNode;
@@ -204,6 +208,6 @@ export type BootstrapErrorCategory =
 export type BootstrapRuntimeState =
   | { status: 'loading' }
   | { status: 'unauthenticated' }
-  | { status: 'ready'; profileInitialized: boolean; characterName?: string | null }
+  | { status: 'ready'; profileInitialized: boolean }
   | { status: 'degraded'; error: Error; errorCategory: BootstrapErrorCategory }
   | { status: 'error'; error: Error; errorCategory: BootstrapErrorCategory };

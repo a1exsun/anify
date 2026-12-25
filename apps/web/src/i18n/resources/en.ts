@@ -418,8 +418,6 @@ export const en = {
         consumable: 'Consumable',
         material: 'Material',
         quest: 'Quest',
-        treasure: 'Treasure',
-        currency: 'Currency',
         other: 'Other',
       },
     },
@@ -485,7 +483,6 @@ export const en = {
     bubble: {
       switchedTo: 'Switched to {{name}}',
       unknownCharacter: 'Unknown character',
-      voice: 'Voice',
       typingAria: 'Typing',
     },
   },
@@ -540,8 +537,6 @@ export const en = {
   chatSystem: {
     conversationSwitched: 'Conversation switched',
     activeRunAttached: 'The previous reply is still running, so this input was not sent. Reattached to the active reply.',
-    voiceMessageSummary: '[Voice Message - {{sizeKb}}KB]',
-    voiceSendFailed: 'Failed to send voice message: {{message}}',
   },
   interaction: {
     accept: 'Accept',

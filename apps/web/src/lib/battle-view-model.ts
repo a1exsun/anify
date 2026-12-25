@@ -11,18 +11,9 @@ export interface BattleCombatant {
   maxHp: number;
   mp: number;
   maxMp: number;
-  sp: number;
-  maxSp: number;
-  atk: number;
-  def: number;
   spd: number;
-  critRate: number;
-  evaRate: number;
-  res: number;
-  level: number;
   isEnemy: boolean;
   status?: string[];
-  abilities: string[];
 }
 
 export interface BattleSkill {
@@ -32,7 +23,6 @@ export interface BattleSkill {
   description: string;
   target: ActionTargetType;
   action: ActionRule | null;
-  cooldownTurns: number;
 }
 
 export interface BattleItem {
@@ -41,7 +31,6 @@ export interface BattleItem {
   icon: string;
   description: string;
   target: ActionTargetType;
-  action: ActionRule | null;
   quantity: number;
 }
 
@@ -64,8 +53,6 @@ export interface BattleSession {
   selection: BattleSelection;
   enemyDialogueLine: string | null;
   enemyDialogueVersion: number;
-  enemyActionLine: string | null;
-  enemyActionVersion: number;
   partyDamageFlashAmount: number | null;
   partyDamageFlashTargetId: string | null;
   partyDamageFlashVersion: number;

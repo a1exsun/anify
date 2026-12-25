@@ -14,10 +14,9 @@ import { Dock, DockIcon } from "./ui/dock";
 interface GameDockProps {
   /** Render in the page flow at full width instead of floating over the top edge. */
   inline?: boolean;
-  onCenterClick?: () => void;
 }
 
-export function GameDock({ inline = false, onCenterClick }: GameDockProps) {
+export function GameDock({ inline = false }: GameDockProps) {
   const { t } = useAppI18n();
   const navigate = useNavigate();
   const [isExiting, setIsExiting] = useState(false);
@@ -34,14 +33,6 @@ export function GameDock({ inline = false, onCenterClick }: GameDockProps) {
 
   const handleGoHome = () => {
     setIsExiting(true);
-  };
-
-  const handleCenterClick = () => {
-    if (onCenterClick) {
-      onCenterClick();
-      return;
-    }
-    handleGoHome();
   };
 
   const handleAnimationComplete = () => {
@@ -92,7 +83,7 @@ export function GameDock({ inline = false, onCenterClick }: GameDockProps) {
         </DockIcon>
 
         {/* Home - 回到首页 */}
-        <DockIcon className="scale-130" onClick={handleCenterClick}>
+        <DockIcon className="scale-130" onClick={handleGoHome}>
           <Gamepad2 style={{ stroke: "url(#game-dock-gradient)" }} />
         </DockIcon>
 

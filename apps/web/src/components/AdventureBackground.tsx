@@ -5,17 +5,15 @@ import { useLocation } from "@tanstack/react-router";
 import { useWorld } from "@/contexts/WorldContext";
 import { displayMediaUrl } from "@/lib/adventure-media-display";
 
+const DEFAULT_BACKGROUND = "/background.jpg";
+
 interface AdventureBackgroundProps {
-  imageUrl?: string;
-  style?: CSSProperties;
   /** When set, overrides the world/area background with this URL (image URL or video URL). */
   overrideUrl?: string | null;
   overrideKind?: "image" | "video" | null;
 }
 
 export function AdventureBackground({
-  imageUrl = "/background.jpg",
-  style = {},
   overrideUrl = null,
   overrideKind = null,
 }: AdventureBackgroundProps) {
@@ -29,9 +27,9 @@ export function AdventureBackground({
   // useMemo must be called before any early returns to maintain consistent hook order
   const resolvedImageUrl = useMemo(() => {
     if (overrideUrl) return displayMediaUrl(overrideUrl);
-    if (!currentWorld || !areaIdFromSearch) return imageUrl;
-    return currentWorld.areas.find((area) => area.id === areaIdFromSearch)?.backgroundUrl ?? imageUrl;
-  }, [currentWorld, areaIdFromSearch, imageUrl, overrideUrl]);
+    if (!currentWorld || !areaIdFromSearch) return DEFAULT_BACKGROUND;
+    return currentWorld.areas.find((area) => area.id === areaIdFromSearch)?.backgroundUrl ?? DEFAULT_BACKGROUND;
+  }, [currentWorld, areaIdFromSearch, overrideUrl]);
 
   const containerBaseStyle: CSSProperties = {
     height: "calc(var(--ios-lvh, 100dvh) + var(--ios-blur-offset, 0px))",
@@ -42,7 +40,6 @@ export function AdventureBackground({
     width: "100%",
     zIndex: 0,
     overflow: "hidden",
-    ...style,
   };
 
   // Don't render until world data is loaded (unless we have an override)

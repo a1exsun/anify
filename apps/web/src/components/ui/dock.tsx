@@ -2,7 +2,7 @@ import { useGSAP } from "@gsap/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { gsap } from "gsap";
 import { motion, type MotionProps, type MotionValue, useMotionValue, useSpring, useTransform } from "motion/react";
-import React, { type PropsWithChildren, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { isMobileDevice } from "../../lib/deviceDetect";
 import { cn } from "../../lib/utils";
@@ -14,16 +14,12 @@ interface DockProps extends VariantProps<typeof dockVariants> {
   className?: string;
   clickFeedback?: boolean;
   direction?: "bottom" | "middle" | "top";
-  disableMagnification?: boolean;
-  iconDistance?: number;
   iconMagnification?: number;
-  iconSize?: number;
 }
 
-const DEFAULT_SIZE = 40;
+const ICON_SIZE = 40;
 const DEFAULT_MAGNIFICATION = 60;
-const DEFAULT_DISTANCE = 140;
-const DEFAULT_DISABLEMAGNIFICATION = false;
+const MAGNIFICATION_DISTANCE = 140;
 
 function getIsMobileDockDevice() {
   if (typeof window === "undefined") {
@@ -75,17 +71,13 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(
       className,
       clickFeedback = false,
       direction = "middle",
-      disableMagnification = DEFAULT_DISABLEMAGNIFICATION,
-      iconDistance = DEFAULT_DISTANCE,
       iconMagnification = DEFAULT_MAGNIFICATION,
-      iconSize = DEFAULT_SIZE,
       ...props
     },
     ref,
   ) => {
     const [isMobile, setIsMobile] = useState(getIsMobileDockDevice);
     const mouseX = useMotionValue(Infinity);
-    const shouldDisableHoverEffects = disableMagnification || isMobile;
 
     useEffect(() => {
       if (typeof window === "undefined") {
@@ -109,11 +101,9 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(
           return React.cloneElement(child, {
             ...child.props,
             clickFeedback,
-            disableMagnification: shouldDisableHoverEffects,
-            distance: iconDistance,
+            disableMagnification: isMobile,
             magnification: iconMagnification,
             mouseX,
-            size: iconSize,
           });
         }
 
@@ -122,8 +112,8 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(
 
     return (
       <motion.div
-        onMouseLeave={shouldDisableHoverEffects ? undefined : () => mouseX.set(Infinity)}
-        onMouseMove={shouldDisableHoverEffects ? undefined : (e) => mouseX.set(e.pageX)}
+        onMouseLeave={isMobile ? undefined : () => mouseX.set(Infinity)}
+        onMouseMove={isMobile ? undefined : (e) => mouseX.set(e.pageX)}
         ref={ref}
         {...props}
         className={cn(dockVariants({ className }), {
@@ -147,11 +137,8 @@ interface DockIconProps extends Omit<MotionProps & React.HTMLAttributes<HTMLDivE
   className?: string;
   clickFeedback?: boolean;
   disableMagnification?: boolean;
-  distance?: number;
   magnification?: number;
   mouseX?: MotionValue<number>;
-  props?: PropsWithChildren;
-  size?: number;
 }
 
 const DockIcon = ({
@@ -159,10 +146,8 @@ const DockIcon = ({
   className,
   clickFeedback = false,
   disableMagnification,
-  distance = DEFAULT_DISTANCE,
   magnification = DEFAULT_MAGNIFICATION,
   mouseX,
-  size = DEFAULT_SIZE,
   onClickCapture,
   ...props
 }: DockIconProps) => {
@@ -171,7 +156,7 @@ const DockIcon = ({
   const glowRef = useRef<HTMLSpanElement>(null);
   const sheenRef = useRef<HTMLSpanElement>(null);
   const clickAnimationRef = useRef<gsap.core.Timeline | null>(null);
-  const padding = Math.max(6, size * 0.2);
+  const padding = Math.max(6, ICON_SIZE * 0.2);
   const defaultMouseX = useMotionValue(Infinity);
 
   const distanceCalc = useTransform(mouseX ?? defaultMouseX, (val: number) => {
@@ -180,9 +165,9 @@ const DockIcon = ({
     return val - bounds.x - bounds.width / 2;
   });
 
-  const targetSize = disableMagnification ? size : magnification;
+  const targetSize = disableMagnification ? ICON_SIZE : magnification;
 
-  const sizeTransform = useTransform(distanceCalc, [-distance, 0, distance], [size, targetSize, size]);
+  const sizeTransform = useTransform(distanceCalc, [-MAGNIFICATION_DISTANCE, 0, MAGNIFICATION_DISTANCE], [ICON_SIZE, targetSize, ICON_SIZE]);
 
   const scaleSize = useSpring(sizeTransform, {
     damping: 12,

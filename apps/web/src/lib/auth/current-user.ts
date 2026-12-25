@@ -10,8 +10,6 @@ export interface AppAuthUser {
   displayName: string | null;
   photoURL: string | null;
   emailVerified: boolean;
-  providerData: [];
-  phoneNumber: string | null;
   getIdToken(forceRefresh?: boolean): Promise<string>;
 }
 
@@ -27,8 +25,6 @@ export const e2eUser: AppAuthUser = {
   displayName: 'E2E Player',
   photoURL: null,
   emailVerified: true,
-  providerData: [],
-  phoneNumber: null,
   async getIdToken() {
     return 'local-e2e-token';
   },

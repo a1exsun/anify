@@ -418,8 +418,6 @@ export const zh = {
         consumable: '消耗品',
         material: '材料',
         quest: '任务',
-        treasure: '宝物',
-        currency: '货币',
         other: '其他',
       },
     },
@@ -485,7 +483,6 @@ export const zh = {
     bubble: {
       switchedTo: '切换至 {{name}}',
       unknownCharacter: '未知角色',
-      voice: '语音',
       typingAria: '输入中',
     },
   },
@@ -540,8 +537,6 @@ export const zh = {
   chatSystem: {
     conversationSwitched: '对话已切换',
     activeRunAttached: '上一条回复仍在进行，本次输入未发送；现已恢复订阅进行中的回复。',
-    voiceMessageSummary: '[语音消息 - {{sizeKb}}KB]',
-    voiceSendFailed: '语音消息发送失败：{{message}}',
   },
   interaction: {
     accept: '领取',

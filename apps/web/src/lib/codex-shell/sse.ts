@@ -8,6 +8,7 @@ function findFrameBoundary(buffer: string): { index: number; length: number } | 
   return { index: lf, length: 2 };
 }
 
+/** @internal Exported only for focused stream parser tests. */
 export function parseSseFrame(rawFrame: string): CodexSseFrame | null {
   const data: string[] = [];
   let id: string | undefined;

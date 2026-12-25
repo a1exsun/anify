@@ -53,7 +53,6 @@ interface BattleDialogueEntry {
 }
 
 interface BattlePortraitTarget {
-  id: string;
   isEnemy: boolean;
 }
 
@@ -552,8 +551,8 @@ function BattlePage() {
   }, [allyPortraitSpacing, battleStatusLabels, combatantHitEffects, displayAllies, enemy, enemyPortraitUrl, focusedAllyPortraitId, focusedPortraitId]);
 
   const portraitTargetsById = useMemo(() => new Map<string, BattlePortraitTarget>([
-    ...(enemy ? [[enemy.id, { id: enemy.id, isEnemy: true }] as const] : []),
-    ...displayAllies.map((ally) => [ally.id, { id: ally.id, isEnemy: false }] as const),
+    ...(enemy ? [[enemy.id, { isEnemy: true }] as const] : []),
+    ...displayAllies.map((ally) => [ally.id, { isEnemy: false }] as const),
   ]), [displayAllies, enemy]);
 
   const combatantById = useMemo(

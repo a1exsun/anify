@@ -12,11 +12,7 @@ interface GameOverlayPanelProps {
   closeOnBackdropClick?: boolean;
   /** Fit panel height to content instead of forcing a tall viewport panel */
   fitContentHeight?: boolean;
-  /** Panel height class */
-  heightClass?: string;
   onClose: () => void;
-  /** Skip content padding (for full-bleed content like maps) */
-  noPadding?: boolean;
   /** Panel vertical position: center or top offset */
   position?: "center" | "top";
   /** Panel title, renders title bar + close button when provided */
@@ -52,8 +48,6 @@ export function GameOverlayPanel({
   children,
   closeOnBackdropClick = true,
   fitContentHeight = false,
-  heightClass = "h-[min(75vh,calc(100dvh-var(--mobile-overlay-top)-var(--mobile-overlay-bottom)))]",
-  noPadding = false,
   onClose,
   position = "center",
   title,
@@ -67,7 +61,9 @@ export function GameOverlayPanel({
   };
 
   const positionClass = position === "top" ? "items-start pt-[var(--mobile-overlay-top)]" : "items-center";
-  const resolvedHeightClass = fitContentHeight ? "h-auto max-h-[80vh]" : heightClass;
+  const heightClass = fitContentHeight
+    ? "h-auto max-h-[80vh]"
+    : "h-[min(75vh,calc(100dvh-var(--mobile-overlay-top)-var(--mobile-overlay-bottom)))]";
   const glassClassName = fitContentHeight
     ? "overflow-hidden rounded-2xl shadow-[0_20px_55px_rgba(0,0,0,0.28)]"
     : "h-full overflow-hidden rounded-2xl shadow-[0_20px_55px_rgba(0,0,0,0.28)] [&_.glass]:h-full [&_.glass>div]:h-full";
@@ -75,8 +71,8 @@ export function GameOverlayPanel({
     ? "relative flex max-h-[80vh] flex-col overflow-hidden rounded-2xl"
     : "relative flex h-full flex-col overflow-hidden rounded-2xl";
   const contentClassName = fitContentHeight
-    ? `relative overflow-y-auto ${noPadding ? "" : "p-4"}`
-    : `relative min-h-0 flex-1 overflow-y-auto ${noPadding ? "" : "p-4"}`;
+    ? "relative overflow-y-auto p-4"
+    : "relative min-h-0 flex-1 overflow-y-auto p-4";
 
   return createPortal(
     <AnimatePresence>
@@ -102,7 +98,7 @@ export function GameOverlayPanel({
 
           {/* Panel */}
           <motion.div
-            className={`relative z-10 mx-4 will-change-transform mobile-overlay-frame ${widthClass} ${resolvedHeightClass}`}
+            className={`relative z-10 mx-4 will-change-transform mobile-overlay-frame ${widthClass} ${heightClass}`}
             data-testid="game-overlay-panel"
             onClick={(e) => e.stopPropagation()}
             initial={{ scale: 0.97, opacity: 0 }}

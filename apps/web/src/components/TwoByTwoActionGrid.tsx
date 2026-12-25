@@ -19,7 +19,6 @@ interface TwoByTwoActionGridProps {
   compact?: boolean;
   disabled?: boolean;
   onItemClick: (id: string) => void;
-  topRightOverlay?: ReactNode;
   getItemTestId?: (id: string) => string | undefined;
 }
 
@@ -29,7 +28,6 @@ export function TwoByTwoActionGrid({
   compact = false,
   disabled = false,
   onItemClick,
-  topRightOverlay,
   getItemTestId,
 }: TwoByTwoActionGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -79,12 +77,7 @@ export function TwoByTwoActionGrid({
 
   return (
     <div ref={containerRef} className="relative" data-ui-feedback={compact ? "off" : undefined}>
-      {topRightOverlay ? (
-        <div className="pointer-events-none absolute right-2 top-2 z-10">
-          {topRightOverlay}
-        </div>
-      ) : null}
-      <div className={`${compact ? "flex flex-nowrap gap-2" : "grid grid-cols-2 gap-1.5"} ${topRightOverlay ? "pt-12" : ""}`}>
+      <div className={compact ? "flex flex-nowrap gap-2" : "grid grid-cols-2 gap-1.5"}>
         {items.map(({ id, icon, label, tone = "default" }) => (
           <div
             key={id}

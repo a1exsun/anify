@@ -4,7 +4,6 @@ import { persist } from 'zustand/middleware';
 interface CharacterStore {
   activeCharacterId: string | null;
   setActiveCharacter: (id: string) => void;
-  clearActiveCharacter: () => void;
 }
 
 export const useCharacterStore = create<CharacterStore>()(
@@ -12,7 +11,6 @@ export const useCharacterStore = create<CharacterStore>()(
     (set) => ({
       activeCharacterId: null,
       setActiveCharacter: (id) => set({ activeCharacterId: id }),
-      clearActiveCharacter: () => set({ activeCharacterId: null }),
     }),
     {
       name: 'anify-active-character',

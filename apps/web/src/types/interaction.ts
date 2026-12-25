@@ -5,6 +5,4 @@ export type PanelType = 'shop' | 'storage' | 'tasks' | 'character' | 'inventory'
 export interface PanelConfig {
   /** Type of panel to open */
   panelType: PanelType;
-  /** Optional initial tab or category */
-  initialTab?: string;
 }

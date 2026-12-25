@@ -3,9 +3,7 @@
 import * as React from 'react';
 import type {
   WorldMetadata,
-  Area,
   WorldMetaCharacter,
-  WorldMetaQuest,
 } from '@/types/world-metadata';
 import { WebDataProvider } from '@/lib/adapters/WebDataProvider';
 
@@ -28,9 +26,7 @@ interface WorldContextActions {
   loadWorld: (worldId: string, forceRefresh?: boolean) => Promise<void>;
 
   // 便捷访问器
-  getArea: (areaId: string) => Area | undefined;
   getCharacter: (characterId: string) => WorldMetaCharacter | undefined;
-  getQuest: (questId: string) => WorldMetaQuest | undefined;
 }
 
 type WorldContextType = WorldContextState & WorldContextActions;
@@ -80,18 +76,8 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // 便捷访问器
-  const getArea = React.useCallback(
-    (areaId: string) => snapshot.currentWorld?.areas.find(a => a.id === areaId),
-    [snapshot.currentWorld]
-  );
-
   const getCharacter = React.useCallback(
     (characterId: string) => snapshot.currentWorld?.characters.find(c => c.id === characterId),
-    [snapshot.currentWorld]
-  );
-
-  const getQuest = React.useCallback(
-    (questId: string) => snapshot.currentWorld?.quests.find(q => q.id === questId),
     [snapshot.currentWorld]
   );
 
@@ -105,9 +91,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
 
       // Actions
       loadWorld,
-      getArea,
       getCharacter,
-      getQuest,
     }),
     [
       snapshot.currentWorld,
@@ -115,9 +99,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
       snapshot.isLoading,
       snapshot.error,
       loadWorld,
-      getArea,
       getCharacter,
-      getQuest,
     ]
   );
 

@@ -9,10 +9,6 @@ export interface CharacterChatMessage {
   id: string;
   sender: string;
   content: string;
-  timestamp: number;
-  isVoice?: boolean;
-  audioUrl?: string;
-  transcription?: string;
   characterId?: string;
   systemType?: "character-switch" | "error";
   runId?: string;
@@ -27,9 +23,6 @@ interface UseCharacterChatSessionOptions {
 }
 
 interface SendCharacterChatOptions {
-  echoContent?: string;
-  echoOverrides?: Partial<Omit<CharacterChatMessage, "id" | "timestamp" | "content">>;
-  skipLocalEcho?: boolean;
   onAccepted?: () => void;
   onAttached?: (unsentInput: string) => void;
 }
@@ -52,14 +45,13 @@ export function useCharacterChatSession(options: UseCharacterChatSessionOptions)
     id: message.id,
     sender: message.role === "user" ? "player" : message.role === "assistant" ? characterId : "system",
     content: message.content,
-    timestamp: message.timestamp,
     characterId: message.role === "assistant" ? characterId : undefined,
     systemType: message.status === "error" ? "error" : undefined,
     runId: message.runId,
     status: message.status === "streaming" ? "streaming" : "final",
   })), [characterId, conversation.messages]);
 
-  const appendLocalMessage = useCallback((message: Omit<CharacterChatMessage, "id" | "timestamp">) => {
+  const appendLocalMessage = useCallback((message: Omit<CharacterChatMessage, "id">) => {
     conversation.appendMessage({
       role: message.sender === "player" ? "user" : message.sender === "system" ? "system" : "assistant",
       content: message.content,
@@ -93,15 +85,10 @@ export function useCharacterChatSession(options: UseCharacterChatSessionOptions)
     }
   }, [appendLocalMessage, conversation.sendMessage, sessionEnabled]);
 
-  const refreshHistory = useCallback(async () => {
-    await conversation.refreshHistory();
-  }, [conversation.refreshHistory]);
-
   return {
     messages,
     appendLocalMessage,
     sendMessage,
-    refreshHistory,
     clearMessages: conversation.clearMessages,
     streaming: conversation.streaming,
     // Loading starts one render late and pauses between two reads; recovering covers both gaps.

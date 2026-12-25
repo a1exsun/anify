@@ -7,9 +7,7 @@ import { requireCurrentFirebaseUser } from './session';
 
 export interface AccountProfile {
   displayName: string;
-  email: string | null;
   photoURL: string | null;
-  uid: string;
 }
 
 const PROFILE_ERROR_MAPPINGS: Record<string, string> = {
@@ -19,9 +17,7 @@ const PROFILE_ERROR_MAPPINGS: Record<string, string> = {
 function toAccountProfile(user: ReturnType<typeof requireCurrentFirebaseUser>): AccountProfile {
   return {
     displayName: user.displayName ?? '',
-    email: user.email,
     photoURL: user.photoURL,
-    uid: user.uid,
   };
 }
 

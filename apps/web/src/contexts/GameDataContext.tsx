@@ -10,7 +10,6 @@ import { useCharacters } from "@/hooks/useCharacters";
 import { useSave } from "@/hooks/useSave";
 
 export interface GameCharacter {
-  id: string;
   name: string;
   level: number;
   experience: number;
@@ -33,7 +32,7 @@ export interface GameCharacter {
 
 export interface Message extends CharacterChatMessage {}
 
-export interface GameDataContextType {
+interface GameDataContextType {
   /** Current chat session messages */
   messages: Message[];
   chatStreaming: boolean;
@@ -41,8 +40,6 @@ export interface GameDataContextType {
   chatHistoryLoading: boolean;
   character: GameCharacter | null;
   sendMessage: (content: string) => Promise<void>;
-  sendVoiceMessage: (input: Blob | string) => Promise<void>;
-  addMessage: (message: Omit<Message, "id" | "timestamp">) => void;
   clearMessages: () => void;
 }
 
@@ -100,7 +97,6 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     }
 
     return {
-      id: "player",
       name: characterName,
       level: playerStats.level,
       experience: playerStats.exp,
@@ -142,7 +138,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
   }, [messages.length]);
 
   const addMessage = React.useCallback(
-    (message: Omit<Message, "id" | "timestamp">) => {
+    (message: Omit<Message, "id">) => {
       appendLocalMessage({
         ...message,
         characterId: message.characterId ?? activeCharacterId ?? undefined,
@@ -183,39 +179,6 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     [sendSessionMessage],
   );
 
-  const sendVoiceMessage = React.useCallback(
-    async (input: Blob | string) => {
-      try {
-        let content: string;
-        let audioUrl: string | undefined;
-
-        if (input instanceof Blob) {
-          // Recorded voice message.
-          audioUrl = URL.createObjectURL(input);
-          content = t("chatSystem.voiceMessageSummary", { sizeKb: Math.round(input.size / 1024) });
-        } else {
-          // Voice-call transcript.
-          content = input;
-        }
-
-        await sendSessionMessage(content, {
-          echoOverrides: {
-            isVoice: true,
-            audioUrl,
-          },
-        });
-      } catch (err) {
-        console.error('[GameDataContext] Failed to send voice message:', err);
-        addMessage({
-          sender: "system",
-          content: t("chatSystem.voiceSendFailed", { message: err instanceof Error ? err.message : String(err) }),
-          systemType: "error",
-        });
-      }
-    },
-    [addMessage, sendSessionMessage],
-  );
-
   const clearMessages = React.useCallback(() => {
     clearSessionMessages();
   }, [clearSessionMessages]);
@@ -228,11 +191,9 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
       chatHistoryLoading,
       character,
       sendMessage,
-      sendVoiceMessage,
-      addMessage,
       clearMessages,
     }),
-    [messages, chatStreaming, chatReady, chatHistoryLoading, character, sendMessage, sendVoiceMessage, addMessage, clearMessages]
+    [messages, chatStreaming, chatReady, chatHistoryLoading, character, sendMessage, clearMessages]
   );
 
   return (
