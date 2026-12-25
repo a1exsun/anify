@@ -55,6 +55,12 @@ async function submit(page: Page, email: string, password = 'synthetic') {
   await page.locator('input[name="password"]').press('Enter');
 }
 
+/** Signing in ends with a page load of its own, which gives the page its isolation and would interrupt the next one. */
+async function signIn(page: Page, email: string) {
+  await submit(page, email);
+  await page.waitForFunction(() => crossOriginIsolated);
+}
+
 test.beforeEach(async ({ context, request }) => {
   expect((await request.post('/__build', { data: 'new' })).ok()).toBe(true);
   await installAccounts(context);
@@ -84,8 +90,7 @@ test('a wrong password is explained and the form keeps its input', async ({ cont
 
 test('another account signed in from a second tab gets a fresh session in the first one', async ({ context }) => {
   const page = await openPage(context, '/login');
-  await submit(page, 'player-a@example.test');
-  await expect(page).toHaveURL(/:\d+\/$/);
+  await signIn(page, 'player-a@example.test');
   await page.goto('/adventure');
   await expect(page.getByTestId('adventure-history')).toContainText('Story of player-a.');
   const draft = page.getByTestId('adventure-chat-input').getByRole('textbox');
@@ -122,8 +127,7 @@ test('signing out while the inventory is open leads to a working login page', as
 
 test('signing out turns debug mode off', async ({ context }) => {
   const page = await openPage(context, '/login');
-  await submit(page, 'player-a@example.test');
-  await expect(page).toHaveURL(/:\d+\/$/);
+  await signIn(page, 'player-a@example.test');
   await page.goto('/settings');
   await page.getByRole('button', { name: /Developer/ }).click();
   await page.getByTestId('debug-mode-switch').click();
