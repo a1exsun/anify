@@ -661,7 +661,7 @@ export const en = {
         title: 'Quick actions',
         returnToTown: 'Return to town',
         returnScroll: 'Return Scroll',
-        image: 'Generate image memory',
+        image: 'Generate album memory',
         video: 'Generate video memory',
         mute: 'Turn off music',
         play: 'Turn on music',
