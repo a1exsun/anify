@@ -255,16 +255,22 @@ const runs = {
   'webkit-models': name => models(safari, name),
 };
 try {
-  const results = await Promise.allSettled(Object.entries(runs).map(async ([name, run]) => {
-    const {context, problems} = await run(name);
-    assert.deepEqual(problems, []);
-    await context.close();
-  }));
-  Object.keys(runs).forEach((name, i) => {
-    console.log(results[i].status === 'fulfilled' ? 'ok   ' + name : `FAIL ${name}\n${results[i].reason.stack}`);
-  });
+  // Each demo depends on live animation frames. Avoid competing tabs on small CI runners.
+  for (const [name, run] of Object.entries(runs)) {
+    try {
+      const {problems} = await run(name);
+      assert.deepEqual(problems, []);
+      console.log('ok   ' + name);
+    } catch (error) {
+      console.error('FAIL ' + name, error);
+      process.exitCode = 1;
+    } finally {
+      for (const browser of [chrome, safari]) {
+        for (const context of browser.contexts()) await context.close();
+      }
+    }
+  }
   console.log(`Chrome ${chrome.version()}, WebKit ${safari.version()}`);
-  if (results.some(({status}) => status === 'rejected')) process.exitCode = 1;
 } finally {
   await Promise.all([chrome.close(), safari.close()]);
   server.kill();
