@@ -8,7 +8,6 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -30,6 +29,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { EditorTablePagination } from './editor-table-pagination'
+import { useDeleteEntries } from './use-delete-entries'
 
 type EntityCollectionRow = {
   id: string
@@ -107,10 +107,12 @@ export function EntityCollectionList({
     (column) => !column.hideable || visibleColumns[column.key]
   )
 
-  const removeOne = (row: EntityCollectionRow) => {
-    onDelete(row.id)
-    setSelectedRows((current) => current.filter((id) => id !== row.id))
-  }
+  const { confirmDelete, confirmationDialog } = useDeleteEntries()
+  const removeOne = (row: EntityCollectionRow) =>
+    confirmDelete(`"${row.title}"`, [row.id], () => {
+      onDelete(row.id)
+      setSelectedRows((current) => current.filter((id) => id !== row.id))
+    })
 
   const removeSelected = () => {
     onDeleteMany(selectedRows)
@@ -149,10 +151,7 @@ export function EntityCollectionList({
           </div>
         </div>
         <div className='flex items-center gap-2'>
-          <DeleteSelectedButton
-            count={selectedRows.length}
-            onDelete={removeSelected}
-          />
+          <DeleteSelectedButton ids={selectedRows} onDelete={removeSelected} />
           {columns.some((column) => column.hideable) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -320,6 +319,7 @@ export function EntityCollectionList({
           setPage(1)
         }}
       />
+      {confirmationDialog}
     </div>
   )
 }
@@ -365,16 +365,41 @@ export function EntityEditorHeader({
   )
 }
 
-export function DeleteSelectedButton({
-  count,
+export function DeleteEntryButton({
+  id,
+  name,
   onDelete,
 }: {
-  count: number
+  id: string
+  name: string
   onDelete: () => void
 }) {
-  const { requestConfirmation, confirmationDialog } = useConfirmDialog()
-  if (count === 0) return null
-  const entries = count === 1 ? '1 entry' : `${count} entries`
+  const { confirmDelete, confirmationDialog } = useDeleteEntries()
+  return (
+    <>
+      <Button
+        type='button'
+        variant='destructive'
+        size='sm'
+        onClick={() => confirmDelete(`"${name || id}"`, [id], onDelete)}
+      >
+        <Trash2 className='size-4' /> Delete
+      </Button>
+      {confirmationDialog}
+    </>
+  )
+}
+
+export function DeleteSelectedButton({
+  ids,
+  onDelete,
+}: {
+  ids: string[]
+  onDelete: () => void
+}) {
+  const { confirmDelete, confirmationDialog } = useDeleteEntries()
+  if (ids.length === 0) return null
+  const entries = ids.length === 1 ? '1 entry' : `${ids.length} entries`
   return (
     <>
       <Button
@@ -382,17 +407,9 @@ export function DeleteSelectedButton({
         variant='outline'
         size='sm'
         className='text-destructive hover:text-destructive'
-        onClick={() =>
-          requestConfirmation({
-            title: `Delete ${entries}?`,
-            desc: 'They are removed from both languages when you save the draft.',
-            confirmText: 'Delete',
-            destructive: true,
-            onConfirm: onDelete,
-          })
-        }
+        onClick={() => confirmDelete(entries, ids, onDelete)}
       >
-        <Trash2 className='size-4' /> Delete {count}
+        <Trash2 className='size-4' /> Delete {ids.length}
       </Button>
       {confirmationDialog}
     </>

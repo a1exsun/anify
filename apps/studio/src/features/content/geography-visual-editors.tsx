@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ImageIcon, Trash2 } from 'lucide-react'
+import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -11,6 +10,7 @@ import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
 import {
+  DeleteEntryButton,
   EntityCollectionList,
   EntityEditorHeader,
 } from './entity-collection-layout'
@@ -316,14 +316,11 @@ function RealmDetails({
       <Card>
         <CardHeader className='flex flex-row items-center justify-between'>
           <CardTitle className='text-base'>Realm details</CardTitle>
-          <Button
-            type='button'
-            variant='destructive'
-            size='sm'
-            onClick={remove}
-          >
-            <Trash2 className='size-4' /> Delete
-          </Button>
+          <DeleteEntryButton
+            id={zhRealm.id}
+            name={enRealm.name || zhRealm.name}
+            onDelete={remove}
+          />
         </CardHeader>
         <CardContent className='space-y-5'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
@@ -604,14 +601,11 @@ function RegionDetails({
       <Card>
         <CardHeader className='flex flex-row items-center justify-between'>
           <CardTitle className='text-base'>Region details</CardTitle>
-          <Button
-            type='button'
-            variant='destructive'
-            size='sm'
-            onClick={remove}
-          >
-            <Trash2 className='size-4' /> Delete
-          </Button>
+          <DeleteEntryButton
+            id={zhRegion.id}
+            name={enRegion.name || zhRegion.name}
+            onDelete={remove}
+          />
         </CardHeader>
         <CardContent className='space-y-5'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>

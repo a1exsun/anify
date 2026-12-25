@@ -40,6 +40,7 @@ import {
   type EnemyCollection,
 } from './enemy-editor-model'
 import { EnemyVisualEditor } from './enemy-visual-editor'
+import { lostReferences } from './entry-references'
 import {
   parseEquipmentCollection,
   type EquipmentCollection,
@@ -92,6 +93,7 @@ import type {
   WorldSourceResponse,
   WorldSourceSnapshot,
 } from './types'
+import { EntryReferences } from './use-delete-entries'
 import {
   parseWorldPair,
   publicationNotice,
@@ -442,8 +444,9 @@ function DimensionWorkspace({
       null)
     : null
   let draftBilingualMessage: string | null = null
+  let draftSource = response.source
   try {
-    const draftSource = structuredClone(response.source)
+    draftSource = structuredClone(response.source)
     dimension.write(draftSource, 'zh', JSON.parse(zhText) as JsonValue)
     dimension.write(draftSource, 'en', JSON.parse(enText) as JsonValue)
     draftBilingualMessage =
@@ -466,6 +469,21 @@ function DimensionWorkspace({
   }
   if (publishBlockingMessage)
     publishBlockingMessage = issueText(publishBlockingMessage)
+  const referencesTo = (ids: string[]) => {
+    const remaining = structuredClone(draftSource)
+    for (const locale of ['zh', 'en'] as const) {
+      const entries = dimension.read(remaining, locale)
+      if (Array.isArray(entries))
+        dimension.write(
+          remaining,
+          locale,
+          entries.filter(
+            (entry) => !isJsonObject(entry) || !ids.includes(String(entry.id))
+          )
+        )
+    }
+    return lostReferences(draftSource, remaining)
+  }
   const saveMutation = useSaveWorldSourceMutation(response.source.worldId)
   const publishMutation = usePublishWorldMutation(response.source.worldId)
   const { requestConfirmation, confirmationDialog } = useConfirmDialog()
@@ -736,169 +754,174 @@ function DimensionWorkspace({
         disabled={saveMutation.isPending}
         className='grid min-h-0 min-w-0 flex-1 gap-4'
       >
-        {hasVisualEditor && editorMode === 'visual' ? (
-          isWorldDimension && parsedWorld?.pair ? (
-            <WorldVisualEditor
-              pair={parsedWorld.pair}
-              areaIds={availableAreaIds}
-              characterIds={availableCharacterIds}
-              onChange={updateWorld}
-            />
-          ) : isAreasDimension && parsedAreas?.collection ? (
-            <AreaVisualEditor
-              collection={parsedAreas.collection}
-              realmIds={availableRealmIds}
-              regionIds={availableRegionIds}
-              actions={workspaceActions}
-              onChange={updateAreas}
-            />
-          ) : isItemsDimension && parsedItems?.collection ? (
-            <ItemsVisualEditor
-              collection={parsedItems.collection}
-              actions={workspaceActions}
-              onChange={updateItems}
-            />
-          ) : isEquipmentDimension && parsedEquipment?.collection ? (
-            <EquipmentVisualEditor
-              collection={parsedEquipment.collection}
-              actions={workspaceActions}
-              onChange={updateEquipment}
-            />
-          ) : isCharactersDimension && parsedCharacters?.collection ? (
-            <CharacterVisualEditor
-              collection={parsedCharacters.collection}
-              actions={workspaceActions}
-              onChange={updateCharacters}
-            />
-          ) : isOutfitsDimension && parsedOutfits?.collection ? (
-            <OutfitVisualEditor
-              collection={parsedOutfits.collection}
-              actions={workspaceActions}
-              onChange={updateOutfits}
-            />
-          ) : isStarterKitDimension && parsedStarterKit?.kit ? (
-            <StarterKitVisualEditor
-              kit={parsedStarterKit.kit}
-              catalogIds={availableCatalogIds}
-              onChange={updateStarterKit}
-            />
-          ) : isEnemiesDimension && parsedEnemies?.collection ? (
-            <EnemyVisualEditor
-              collection={parsedEnemies.collection}
-              catalogIds={availableCatalogIds}
-              abilityIds={availableAbilityIds}
-              actions={workspaceActions}
-              onChange={updateEnemies}
-            />
-          ) : isQuestsDimension && parsedQuests?.collection ? (
-            <QuestVisualEditor
-              collection={parsedQuests.collection}
-              actions={workspaceActions}
-              validationIssues={questValidationIssues}
-              areaIds={availableAreaIds}
-              characterIds={availableCharacterIds}
-              enemyIds={availableEnemyIds}
-              itemIds={availableItemIds}
-              equipmentIds={availableEquipmentIds}
-              abilityIds={availableAbilityIds}
-              onChange={updateQuests}
-            />
-          ) : isGrimoireDimension && parsedGrimoire?.collection ? (
-            <GrimoireVisualEditor
-              collection={parsedGrimoire.collection}
-              actions={workspaceActions}
-              onChange={updateGrimoire}
-            />
-          ) : isCampaignsDimension && parsedCampaigns?.collection ? (
-            <CampaignVisualEditor
-              collection={parsedCampaigns.collection}
-              areaIds={availableAreaIds}
-              actions={workspaceActions}
-              onChange={updateCampaigns}
-            />
-          ) : isRealmsDimension && parsedRealms?.collection ? (
-            <RealmVisualEditor
-              collection={parsedRealms.collection}
-              areaIds={availableAreaIds}
-              actions={workspaceActions}
-              onChange={updateRealms}
-            />
-          ) : isRegionsDimension && parsedRegions?.collection ? (
-            <RegionVisualEditor
-              collection={parsedRegions.collection}
-              realmIds={availableRealmIds}
-              areaIds={availableAreaIds}
-              actions={workspaceActions}
-              onChange={updateRegions}
-            />
+        <EntryReferences value={referencesTo}>
+          {hasVisualEditor && editorMode === 'visual' ? (
+            isWorldDimension && parsedWorld?.pair ? (
+              <WorldVisualEditor
+                pair={parsedWorld.pair}
+                areaIds={availableAreaIds}
+                characterIds={availableCharacterIds}
+                onChange={updateWorld}
+              />
+            ) : isAreasDimension && parsedAreas?.collection ? (
+              <AreaVisualEditor
+                collection={parsedAreas.collection}
+                realmIds={availableRealmIds}
+                regionIds={availableRegionIds}
+                actions={workspaceActions}
+                onChange={updateAreas}
+              />
+            ) : isItemsDimension && parsedItems?.collection ? (
+              <ItemsVisualEditor
+                collection={parsedItems.collection}
+                actions={workspaceActions}
+                onChange={updateItems}
+              />
+            ) : isEquipmentDimension && parsedEquipment?.collection ? (
+              <EquipmentVisualEditor
+                collection={parsedEquipment.collection}
+                actions={workspaceActions}
+                onChange={updateEquipment}
+              />
+            ) : isCharactersDimension && parsedCharacters?.collection ? (
+              <CharacterVisualEditor
+                collection={parsedCharacters.collection}
+                actions={workspaceActions}
+                onChange={updateCharacters}
+              />
+            ) : isOutfitsDimension && parsedOutfits?.collection ? (
+              <OutfitVisualEditor
+                collection={parsedOutfits.collection}
+                actions={workspaceActions}
+                onChange={updateOutfits}
+              />
+            ) : isStarterKitDimension && parsedStarterKit?.kit ? (
+              <StarterKitVisualEditor
+                kit={parsedStarterKit.kit}
+                catalogIds={availableCatalogIds}
+                onChange={updateStarterKit}
+              />
+            ) : isEnemiesDimension && parsedEnemies?.collection ? (
+              <EnemyVisualEditor
+                collection={parsedEnemies.collection}
+                catalogIds={availableCatalogIds}
+                abilityIds={availableAbilityIds}
+                actions={workspaceActions}
+                onChange={updateEnemies}
+              />
+            ) : isQuestsDimension && parsedQuests?.collection ? (
+              <QuestVisualEditor
+                collection={parsedQuests.collection}
+                actions={workspaceActions}
+                validationIssues={questValidationIssues}
+                areaIds={availableAreaIds}
+                characterIds={availableCharacterIds}
+                enemyIds={availableEnemyIds}
+                itemIds={availableItemIds}
+                equipmentIds={availableEquipmentIds}
+                abilityIds={availableAbilityIds}
+                onChange={updateQuests}
+              />
+            ) : isGrimoireDimension && parsedGrimoire?.collection ? (
+              <GrimoireVisualEditor
+                collection={parsedGrimoire.collection}
+                actions={workspaceActions}
+                onChange={updateGrimoire}
+              />
+            ) : isCampaignsDimension && parsedCampaigns?.collection ? (
+              <CampaignVisualEditor
+                collection={parsedCampaigns.collection}
+                areaIds={availableAreaIds}
+                actions={workspaceActions}
+                onChange={updateCampaigns}
+              />
+            ) : isRealmsDimension && parsedRealms?.collection ? (
+              <RealmVisualEditor
+                collection={parsedRealms.collection}
+                areaIds={availableAreaIds}
+                actions={workspaceActions}
+                onChange={updateRealms}
+              />
+            ) : isRegionsDimension && parsedRegions?.collection ? (
+              <RegionVisualEditor
+                collection={parsedRegions.collection}
+                realmIds={availableRealmIds}
+                areaIds={availableAreaIds}
+                actions={workspaceActions}
+                onChange={updateRegions}
+              />
+            ) : (
+              <Card className='border-destructive/50'>
+                <CardHeader>
+                  <CardTitle className='text-base text-destructive'>
+                    {dimension.label} cannot be shown visually
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className='space-y-3 text-sm'>
+                  <p>
+                    {parsedItems?.error ??
+                      parsedWorld?.error ??
+                      parsedAreas?.error ??
+                      parsedEquipment?.error ??
+                      parsedCharacters?.error ??
+                      parsedOutfits?.error ??
+                      parsedStarterKit?.error ??
+                      parsedEnemies?.error ??
+                      parsedQuests?.error ??
+                      parsedGrimoire?.error ??
+                      parsedCampaigns?.error ??
+                      parsedRealms?.error ??
+                      parsedRegions?.error}
+                  </p>
+                  <Button
+                    variant='outline'
+                    onClick={() => setEditorMode('json')}
+                  >
+                    Open JSON editor
+                  </Button>
+                </CardContent>
+              </Card>
+            )
           ) : (
-            <Card className='border-destructive/50'>
-              <CardHeader>
-                <CardTitle className='text-base text-destructive'>
-                  {dimension.label} cannot be shown visually
-                </CardTitle>
-              </CardHeader>
-              <CardContent className='space-y-3 text-sm'>
-                <p>
-                  {parsedItems?.error ??
-                    parsedWorld?.error ??
-                    parsedAreas?.error ??
-                    parsedEquipment?.error ??
-                    parsedCharacters?.error ??
-                    parsedOutfits?.error ??
-                    parsedStarterKit?.error ??
-                    parsedEnemies?.error ??
-                    parsedQuests?.error ??
-                    parsedGrimoire?.error ??
-                    parsedCampaigns?.error ??
-                    parsedRealms?.error ??
-                    parsedRegions?.error}
-                </p>
-                <Button variant='outline' onClick={() => setEditorMode('json')}>
-                  Open JSON editor
-                </Button>
-              </CardContent>
-            </Card>
-          )
-        ) : (
-          <div className='min-w-0 space-y-3'>
-            {editorBlockingMessage && (
-              <div
-                role='alert'
-                className='rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-950 dark:border-red-900 dark:bg-red-950/30 dark:text-red-100'
-              >
-                <p className='font-medium'>Validation failed</p>
-                <p className='mt-1 text-xs'>{editorBlockingMessage}</p>
+            <div className='min-w-0 space-y-3'>
+              {editorBlockingMessage && (
+                <div
+                  role='alert'
+                  className='rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-950 dark:border-red-900 dark:bg-red-950/30 dark:text-red-100'
+                >
+                  <p className='font-medium'>Validation failed</p>
+                  <p className='mt-1 text-xs'>{editorBlockingMessage}</p>
+                </div>
+              )}
+              <div className='grid min-w-0 gap-4 lg:grid-cols-2'>
+                {(
+                  [
+                    ['zh', zhText, setZhText, '中文'],
+                    ['en', enText, setEnText, 'English'],
+                  ] as const
+                ).map(([locale, value, setter, label]) => (
+                  <Card key={locale} className='min-w-0'>
+                    <CardHeader className='py-4'>
+                      <CardTitle className='text-base'>{label}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <Textarea
+                        aria-label={`${dimension.label} ${label}`}
+                        value={value}
+                        spellCheck={false}
+                        className='min-h-[58vh] resize-y font-mono text-xs leading-5'
+                        onChange={(event) => {
+                          setter(event.target.value)
+                          setDirty(true)
+                        }}
+                      />
+                    </CardContent>
+                  </Card>
+                ))}
               </div>
-            )}
-            <div className='grid min-w-0 gap-4 lg:grid-cols-2'>
-              {(
-                [
-                  ['zh', zhText, setZhText, '中文'],
-                  ['en', enText, setEnText, 'English'],
-                ] as const
-              ).map(([locale, value, setter, label]) => (
-                <Card key={locale} className='min-w-0'>
-                  <CardHeader className='py-4'>
-                    <CardTitle className='text-base'>{label}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Textarea
-                      aria-label={`${dimension.label} ${label}`}
-                      value={value}
-                      spellCheck={false}
-                      className='min-h-[58vh] resize-y font-mono text-xs leading-5'
-                      onChange={(event) => {
-                        setter(event.target.value)
-                        setDirty(true)
-                      }}
-                    />
-                  </CardContent>
-                </Card>
-              ))}
             </div>
-          </div>
-        )}
+          )}
+        </EntryReferences>
       </fieldset>
     </>
   )

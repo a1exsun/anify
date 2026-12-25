@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ImageIcon, Trash2 } from 'lucide-react'
+import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -30,6 +29,7 @@ import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
 import {
+  DeleteEntryButton,
   EntityCollectionList,
   EntityEditorHeader,
 } from './entity-collection-layout'
@@ -214,14 +214,11 @@ function AreaDetails({
       <Card>
         <CardHeader className='flex flex-row items-center justify-between'>
           <CardTitle className='text-base'>Location details</CardTitle>
-          <Button
-            type='button'
-            variant='destructive'
-            size='sm'
-            onClick={remove}
-          >
-            <Trash2 className='size-4' /> Delete
-          </Button>
+          <DeleteEntryButton
+            id={zhArea.id}
+            name={stringValue(enArea, 'name') || stringValue(zhArea, 'name')}
+            onDelete={remove}
+          />
         </CardHeader>
         <CardContent className='space-y-4'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>

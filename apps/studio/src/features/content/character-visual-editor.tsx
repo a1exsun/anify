@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ImageIcon, Trash2 } from 'lucide-react'
+import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -32,6 +31,7 @@ import {
 } from './character-editor-model'
 import { IdInput, NumberInput } from './draft-input'
 import {
+  DeleteEntryButton,
   EntityCollectionList,
   EntityEditorHeader,
 } from './entity-collection-layout'
@@ -211,14 +211,14 @@ function CharacterDetails({
       <Card>
         <CardHeader className='flex flex-row items-center justify-between'>
           <CardTitle className='text-base'>Character profile</CardTitle>
-          <Button
-            type='button'
-            variant='destructive'
-            size='sm'
-            onClick={deleteCharacter}
-          >
-            <Trash2 className='size-4' /> Delete
-          </Button>
+          <DeleteEntryButton
+            id={zhCharacter.id}
+            name={
+              stringValue(enCharacter, 'name') ||
+              stringValue(zhCharacter, 'name')
+            }
+            onDelete={deleteCharacter}
+          />
         </CardHeader>
         <CardContent className='space-y-4'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>

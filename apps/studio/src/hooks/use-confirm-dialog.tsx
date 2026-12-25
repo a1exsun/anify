@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, type JSX } from 'react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 
 type Confirmation = {
   title: string
-  desc: string
+  desc: JSX.Element | string
   confirmText: string
   destructive?: boolean
   onConfirm: () => void

@@ -57,7 +57,12 @@ import {
 } from './campaign-editor-model'
 import { IdInput, NumberInput } from './draft-input'
 import { EditorTablePagination } from './editor-table-pagination'
-import { DeleteSelectedButton, EmptyRow } from './entity-collection-layout'
+import {
+  DeleteEntryButton,
+  DeleteSelectedButton,
+  EmptyRow,
+} from './entity-collection-layout'
+import { useDeleteEntries } from './use-delete-entries'
 
 type Props = {
   collection: CampaignCollection
@@ -145,10 +150,12 @@ export function CampaignVisualEditor({
     }))
   }
 
-  const removeFromList = (campaign: CampaignRecord) => {
-    onChange(deleteCampaignPair(collection, campaign.id))
-    setSelectedRows((current) => current.filter((id) => id !== campaign.id))
-  }
+  const { confirmDelete, confirmationDialog } = useDeleteEntries()
+  const removeFromList = ({ id }: CampaignRecord, title: string) =>
+    confirmDelete(`"${title}"`, [id], () => {
+      onChange(deleteCampaignPair(collection, id))
+      setSelectedRows((current) => current.filter((entry) => entry !== id))
+    })
 
   const removeSelected = () => {
     onChange(
@@ -237,10 +244,7 @@ export function CampaignVisualEditor({
           </div>
         </div>
         <div className='flex items-center gap-2'>
-          <DeleteSelectedButton
-            count={selectedRows.length}
-            onDelete={removeSelected}
-          />
+          <DeleteSelectedButton ids={selectedRows} onDelete={removeSelected} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type='button' variant='outline' size='sm'>
@@ -407,7 +411,12 @@ export function CampaignVisualEditor({
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           variant='destructive'
-                          onSelect={() => removeFromList(campaign)}
+                          onSelect={() =>
+                            removeFromList(
+                              campaign,
+                              english.title || campaign.title || campaign.id
+                            )
+                          }
                         >
                           Delete from both languages
                         </DropdownMenuItem>
@@ -432,6 +441,7 @@ export function CampaignVisualEditor({
           setPage(1)
         }}
       />
+      {confirmationDialog}
     </div>
   )
 }
@@ -497,14 +507,11 @@ function CampaignDetails({
       <Card>
         <CardHeader className='flex flex-row items-center justify-between'>
           <CardTitle className='text-base'>Campaign details</CardTitle>
-          <Button
-            type='button'
-            size='sm'
-            variant='destructive'
-            onClick={remove}
-          >
-            <Trash2 className='size-4' /> Delete
-          </Button>
+          <DeleteEntryButton
+            id={zh.id}
+            name={en.title || zh.title}
+            onDelete={remove}
+          />
         </CardHeader>
         <CardContent className='space-y-5'>
           <Field label='ID' className='md:max-w-[50%]'>

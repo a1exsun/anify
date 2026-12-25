@@ -38,7 +38,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
 import { EditorTablePagination } from './editor-table-pagination'
-import { DeleteSelectedButton, EmptyRow } from './entity-collection-layout'
+import {
+  DeleteEntryButton,
+  DeleteSelectedButton,
+  EmptyRow,
+} from './entity-collection-layout'
 import {
   addCompletionConditionPair,
   addObjectivePair,
@@ -73,6 +77,7 @@ import {
   type QuestSharedPatch,
   type QuestValidationIssue,
 } from './quest-editor-model'
+import { useDeleteEntries } from './use-delete-entries'
 
 type QuestVisualEditorProps = {
   collection: QuestCollection
@@ -259,10 +264,12 @@ export function QuestVisualEditor({
     setSelectedId(result.id)
   }
 
-  const removeQuest = (id: string) => {
-    onChange(deleteQuestPair(collection, id))
-    setSelectedRows((current) => current.filter((entry) => entry !== id))
-  }
+  const { confirmDelete, confirmationDialog } = useDeleteEntries()
+  const removeQuest = (id: string, name: string) =>
+    confirmDelete(`"${name}"`, [id], () => {
+      onChange(deleteQuestPair(collection, id))
+      setSelectedRows((current) => current.filter((entry) => entry !== id))
+    })
 
   const removeSelected = () => {
     onChange(
@@ -386,10 +393,7 @@ export function QuestVisualEditor({
           </select>
         </div>
         <div className='flex items-center gap-2'>
-          <DeleteSelectedButton
-            count={selectedRows.length}
-            onDelete={removeSelected}
-          />
+          <DeleteSelectedButton ids={selectedRows} onDelete={removeSelected} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type='button' variant='outline' size='sm'>
@@ -614,7 +618,14 @@ export function QuestVisualEditor({
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             variant='destructive'
-                            onSelect={() => removeQuest(id)}
+                            onSelect={() =>
+                              removeQuest(
+                                id,
+                                stringValue(quest, 'name') ||
+                                  stringValue(sharedQuest, 'name') ||
+                                  id
+                              )
+                            }
                           >
                             Delete from both languages
                           </DropdownMenuItem>
@@ -640,6 +651,7 @@ export function QuestVisualEditor({
           setPage(1)
         }}
       />
+      {confirmationDialog}
     </div>
   )
 }
@@ -685,14 +697,11 @@ function QuestDetails({
       <Card>
         <CardHeader className='flex flex-row items-center justify-between'>
           <CardTitle className='text-base'>Quest details</CardTitle>
-          <Button
-            type='button'
-            variant='destructive'
-            size='sm'
-            onClick={remove}
-          >
-            <Trash2 className='size-4' /> Delete
-          </Button>
+          <DeleteEntryButton
+            id={zhQuest.id}
+            name={stringValue(enQuest, 'name') || stringValue(zhQuest, 'name')}
+            onDelete={remove}
+          />
         </CardHeader>
         <CardContent className='space-y-5'>
           <Field label='ID' className='md:max-w-[50%]'>

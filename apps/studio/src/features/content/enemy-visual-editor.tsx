@@ -24,6 +24,7 @@ import {
   type EnemySharedPatch,
 } from './enemy-editor-model'
 import {
+  DeleteEntryButton,
   EntityCollectionList,
   EntityEditorHeader,
 } from './entity-collection-layout'
@@ -210,14 +211,11 @@ function EnemyDetails({
       <Card>
         <CardHeader className='flex flex-row items-center justify-between'>
           <CardTitle className='text-base'>Enemy profile</CardTitle>
-          <Button
-            type='button'
-            variant='destructive'
-            size='sm'
-            onClick={remove}
-          >
-            <Trash2 className='size-4' /> Delete
-          </Button>
+          <DeleteEntryButton
+            id={zhEnemy.id}
+            name={stringValue(enEnemy, 'name') || stringValue(zhEnemy, 'name')}
+            onDelete={remove}
+          />
         </CardHeader>
         <CardContent className='space-y-5'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>

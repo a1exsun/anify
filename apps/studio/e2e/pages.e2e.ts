@@ -683,3 +683,83 @@ test('a number can be cleared and typed again, and is corrected when it is left'
     await expect(health).toHaveValue('1')
   }
 })
+
+test('deleting one entry is confirmed by name with the places that use it', async ({
+  page,
+  backend,
+}) => {
+  const source = createEmptyWorldSource('First', 'First')
+  for (const locale of Object.values(source.locales)) {
+    locale.metadata.items = [{ id: 'letter', name: 'Old Letter' }]
+    locale.metadata.quests = [
+      {
+        id: 'find',
+        name: 'Find It',
+        description: 'x',
+        objectives: [],
+        rewards: [{ type: 'item', id: 'letter', amount: 1 }],
+        prerequisites: [],
+      },
+    ]
+    locale.campaigns = [
+      {
+        id: 'story',
+        title: 'Story',
+        summary: 'x',
+        worldview: 'x',
+        presetStory: 'x',
+        presetCharacters: [],
+        tasks: [],
+      },
+    ]
+  }
+  backend.saved = source
+  const question = page.getByRole('alertdialog')
+  const answer = (name: string) =>
+    question.getByRole('button', { name, exact: true }).click()
+  await open(page, '/worlds')
+  for (const [section, title, usedIn] of [
+    ['metadata:items', 'Old Letter', 'Quests › "find" › Rewards › #1 › ID'],
+    ['metadata:quests', 'Find It', ''],
+    ['campaigns', 'Story', ''],
+  ]) {
+    await page.goto(`/content?dimension=${section}`)
+    const row = page.getByRole('button', { name: title, exact: true })
+    const fromForm = async () => {
+      await row.click()
+      await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    }
+    const fromList = async () => {
+      await page.getByRole('button', { name: /^(Quest a|A)ctions for/ }).click()
+      await page.getByRole('menuitem', { name: /^Delete/ }).click()
+    }
+    const check = async () => {
+      await expect(question).toContainText(`Delete "${title}"?`)
+      await expect(question.getByRole('listitem')).toHaveText(
+        usedIn ? [usedIn] : []
+      )
+    }
+    await fromForm()
+    await check()
+    await answer('Cancel')
+    await page.getByRole('button', { name: /^Back to/ }).click()
+    await fromList()
+    await check()
+    await answer('Cancel')
+    await expect(row).toBeVisible()
+
+    await page.getByRole('checkbox', { name: /^Select (?!all)/ }).click()
+    await page.getByRole('button', { name: 'Delete 1' }).click()
+    await expect(question.getByRole('listitem')).toHaveCount(usedIn ? 1 : 0)
+    await answer('Cancel')
+
+    if (usedIn) await fromList()
+    else await fromForm()
+    await answer('Delete')
+    await expect(row).toHaveCount(0)
+    // The page still answers after the question closed.
+    await page.getByRole('button', { name: /^Add/ }).click()
+    await expect(page.getByRole('button', { name: /^Back to/ })).toBeVisible()
+    page.once('dialog', (dialog) => void dialog.accept())
+  }
+})

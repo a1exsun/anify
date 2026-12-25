@@ -39,9 +39,9 @@ function fieldName(key: string): string {
   return words[0].toUpperCase() + words.slice(1)
 }
 
-/** Turns the path of one content check into section, entry and field, followed by what to do. */
-function readableLine(line: string): string {
-  const [, locale, section, path, problem] = ISSUE.exec(line) ?? []
+/** Turns the path of one content check into section, entry and field. */
+export function issuePlace(line: string): string {
+  const [, , section, path] = ISSUE.exec(line) ?? []
   if (!SECTIONS.has(section)) return line
   const parts = [sectionTitle(section)]
   // Entries follow a list of records: a plain or quoted ID, or a position in brackets.
@@ -58,12 +58,19 @@ function readableLine(line: string): string {
       entryNext = key === 'objectives' || key === 'tasks'
     }
   }
+  return parts.join(' › ')
+}
+
+/** The place of one content check, followed by what to do. */
+function readableLine(line: string): string {
+  const [, locale, section, , problem] = ISSUE.exec(line) ?? []
+  if (!SECTIONS.has(section)) return line
   const language = { zh: ' (Chinese)', en: ' (English)' }[locale] ?? ''
   const advice = ADVICE.reduce(
     (text, [pattern, replacement]) => text.replace(pattern, replacement),
     problem
   )
-  return `${parts.join(' › ')}${language}: ${advice}`
+  return `${issuePlace(line)}${language}: ${advice}`
 }
 
 export const issueText = (message: string) =>
