@@ -585,7 +585,9 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
             className="text-base"
             data-testid="battle-enemy-status"
             style={{
-              width: statusDisplayMode === "full" ? "200px" : "112px",
+              width: statusDisplayMode === "full" ? "200px" : "max-content",
+              minWidth: "112px",
+              maxWidth: "220px",
               // The panel is centred on its point: this lifts it by half a row when the state has one of its own.
               marginBottom: statusDisplayMode === "full" ? "26px" : undefined,
               padding: "2px 4px",

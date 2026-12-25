@@ -1,8 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
-import { createBaseSave } from './fixtures/save';
+import { createBaseSave, createBattleSave } from './fixtures/save';
 import { expectLocatorInViewport } from './mobile-layout-assertions';
+
+const lines = (text: Locator) => text.evaluate((element) => {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+});
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
@@ -24,6 +30,22 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
       for (const tab of ['equipment', 'consumable', 'material', 'other']) {
         await expect(panel.getByTestId(`inventory-panel-subtab-${tab}`)).toBeInViewport({ ratio: 1 });
       }
+    });
+
+    test('a battle names the player and the enemy in full', async ({ page }) => {
+      const initialSave = createBattleSave();
+      initialSave.battleState!.enemies[0]!.name = 'Corrupted Forest Wolf';
+      await installGameApiMock(page, { initialSave });
+      await page.goto('/battle');
+      const status = page.getByTestId('battle-enemy-status');
+      await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
+      expect(await lines(status.getByText('Corrupted Forest Wolf', { exact: true }))).toBe(1);
+
+      await page.getByTestId('battle-top-nav-root').locator('.cursor-pointer.rounded-full').first().click();
+      const order = page.getByTestId('battle-dock-list');
+      await expect(order.getByText('E2E Player').first()).toBeVisible();
+      const enemy = order.getByText('Corrupted Forest Wolf').first();
+      expect(await enemy.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     });
   });
 }

@@ -871,7 +871,7 @@ function BattlePage() {
               <span>{combatant.avatar}</span>
             </div>
             <span
-              className={`max-w-[82px] truncate text-base ${
+              className={`min-w-0 truncate text-base ${
                 index === displayedTurnOrder.length - 1
                   ? 'font-semibold text-amber-200'
                   : combatant.isEnemy
