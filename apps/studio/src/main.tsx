@@ -69,6 +69,8 @@ initSentry()
 const router = createRouter({
   routeTree,
   context: { queryClient },
+  // The page of the root route, also for an unknown address below another page.
+  notFoundMode: 'root',
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
 })

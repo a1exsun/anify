@@ -410,3 +410,13 @@ test('empty lists of worlds and editors say what to do', async ({
   await page.goto('/worlds')
   await expect(page.getByText('No worlds yet. Create one')).toBeVisible()
 })
+
+test('an unknown address below settings shows the way back', async ({
+  page,
+  backend: _,
+}) => {
+  await open(page, '/settings/account')
+  await expect(page.getByText('Page Not Found')).toBeVisible()
+  await page.getByRole('button', { name: 'Back to Home' }).click()
+  await expect(page).toHaveURL(/\/worlds$/)
+})
