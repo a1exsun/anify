@@ -95,7 +95,7 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      # The debug mode test of codex-shell also starts Engine.
+      # The debug mode and shutdown tests of codex-shell also start Engine.
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-${{ matrix.app }} --filter anify-engine
       - run: node --run check
       - run: node --run test
