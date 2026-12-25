@@ -311,6 +311,8 @@ test('loads the login page as a separate document without isolation', async ({ p
   await page.waitForFunction(() => !crossOriginIsolated);
   await expect(page).toHaveURL(/\/login\?recover=%22true%22$/);
   await expect.poll(async () => (await scene.control()).alive).toBe(0);
+  // The new document exists before the app in it listens to navigation.
+  await expect(page.locator('input[type="email"]')).toBeVisible();
   await navigate(page, '/explore');
   await page.waitForFunction(() => crossOriginIsolated);
   await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
