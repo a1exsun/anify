@@ -627,13 +627,14 @@ function BattlePage() {
     // A victory stays on screen until the player has read it.
     if (!endState || endState.phase === 'victory') return;
     if (handledEngineEndVersionRef.current === endState.version) return;
-    handledEngineEndVersionRef.current = endState.version;
 
     let cancelled = false;
 
     void (async () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 700));
       if (cancelled) return;
+      // Not before the wait: a save that changes meanwhile cancels it, and the next run must start it again.
+      handledEngineEndVersionRef.current = endState.version;
 
       const targetAreaId = endState.areaId ?? save?.adventure?.areaId ?? undefined;
 

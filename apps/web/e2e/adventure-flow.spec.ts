@@ -11,11 +11,11 @@ function answer(message: string, save: CoreSaveData) {
   return { success: true, stateChanged: true, message, data: { battleEvents: [], save: record.game, record } };
 }
 
-/** Engine settles the battle with this save. Later reads of the save give it too. */
-async function settleBattle(page: Page, command: string, message: string, settled: CoreSaveData) {
+/** Engine settles the battle with this save. Later reads of the save give it too, unless it has changed since. */
+async function settleBattle(page: Page, command: string, message: string, settled: CoreSaveData, later = settled) {
   await page.route('**/api/v1/player/action', async (route) => {
     if (!route.request().postDataJSON().command.startsWith(command)) return route.fallback();
-    await page.route('**/api/v1/player/save', (read) => read.fulfill({ json: { initialized: true, record: createRemoteRecord(settled), pending: false, prologue: 'resume' } }));
+    await page.route('**/api/v1/player/save', (read) => read.fulfill({ json: { initialized: true, record: createRemoteRecord(later), pending: false, prologue: 'resume' } }));
     return route.fulfill({ json: answer(message, settled) });
   });
 }
@@ -83,6 +83,36 @@ test('fleeing leaves the battle without a victory', async ({ page }) => {
   await expect(page.getByTestId('battle-victory')).toHaveCount(0);
   await expect(page.getByTestId('adventure-page')).toBeVisible();
 });
+
+for (const { name, command, settled } of [
+  { name: 'fleeing', command: 'battle.flee', settled: createBaseSave() },
+  { name: 'a defeat', command: 'battle.attack', settled: createBaseSave({ adventure: null }) },
+]) {
+  test(`${name} leaves the battle even when the save changes before the page does`, async ({ page }) => {
+    await installGameApiMock(page, { initialSave: createBattleSave() });
+    const later = createBaseSave({ adventure: createAdventureSession({ areaId: 'town' }) });
+    await settleBattle(page, command, 'The battle is over.', settled, later);
+    await page.goto('/battle');
+    const action = page.getByTestId(`battle-action-${command.slice('battle.'.length)}`);
+    await expect(action).toBeVisible({ timeout: 30_000 });
+    // The save is read again on a reconnection only when the last read is more than two seconds old.
+    await page.waitForTimeout(2_100);
+    // Reconnect from within the page, as it leaves 700 ms after the message.
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (!document.body.textContent!.includes('The battle is over.')) return;
+        observer.disconnect();
+        window.dispatchEvent(new Event('online'));
+      });
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    const read = page.waitForResponse('**/api/v1/player/save');
+    await action.click();
+    if (command === 'battle.attack') await clickEnemy(page);
+    await read;
+    await expect(page.getByTestId('battle-page')).toHaveCount(0);
+  });
+}
 
 test('the middle of the battle dock goes home and keeps the battle', async ({ page }) => {
   const commands = commandsOf(page);
