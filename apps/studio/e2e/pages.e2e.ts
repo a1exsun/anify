@@ -21,6 +21,8 @@ class Backend {
   ]
   writes: string[] = []
   acceptSaves = false
+  /** Answers every save with this problem instead. */
+  saveIssue = ''
   /** The status of every answer to reading the worlds, and how often they were read. */
   worldsStatus = 200
   worldsReads = 0
@@ -112,6 +114,8 @@ class Backend {
     }
     this.writes.push(`${method} ${path}`)
     if (method === 'PUT') {
+      if (this.saveIssue)
+        return reply({ error: 'Not saved', issues: [this.saveIssue] }, 400)
       const { baseRevision, source } = request.postDataJSON()
       const accepted = this.acceptSaves && baseRevision === this.revision
       this.revision++
@@ -509,4 +513,18 @@ test('a first visit without an account mentions no expired session', async ({
   await page.goto('/worlds')
   await expect(page.getByLabel('Email')).toBeVisible()
   await expect(page.getByText('Your session has expired.')).toHaveCount(0)
+})
+
+test('a refused save gives its reasons once and keeps the edits', async ({
+  page,
+  backend,
+}) => {
+  backend.saveIssue = 'locales.zh.metadata.world.version must be a string'
+  await open(page, '/content?dimension=metadata:world')
+  await nameField(page).fill('Mine')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  const reason = page.getByText('World Definition › Version (Chinese)')
+  await expect(reason).toBeVisible()
+  await expect(reason).toHaveCount(1)
+  await expect(nameField(page)).toHaveValue('Mine')
 })

@@ -3,7 +3,6 @@ import { toast } from 'sonner'
 import { StudioApiError } from '@/api/studio-api'
 import { worldsKeys } from '@/features/worlds/hooks/use-worlds'
 import { contentApi } from './api'
-import { issueText } from './issue-text'
 import type { WorldSourceResponse, WorldSourceSnapshot } from './types'
 
 export const isRevisionConflict = (error: unknown) =>
@@ -43,9 +42,6 @@ export function useSaveWorldSourceMutation(worldId: string) {
       queryClient.invalidateQueries({ queryKey: worldsKeys.all })
       toast.success('Draft saved')
     },
-    onError: (error) => {
-      if (!isRevisionConflict(error)) toast.error(issueText(error.message))
-    },
   })
 }
 
@@ -59,6 +55,5 @@ export function usePublishWorldMutation(worldId: string) {
       queryClient.invalidateQueries({ queryKey: worldsKeys.all })
       toast.success(`Revision ${result.revision} published`)
     },
-    onError: (error) => toast.error(issueText(error.message)),
   })
 }
