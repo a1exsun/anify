@@ -33,7 +33,7 @@ test('English of the prologue fits a screen 320 pixels wide', async ({ page }) =
   await openPainting(page);
   await page.getByTestId('adventure-entry-prologue').click();
 
-  const music = page.getByRole('button', { name: /background music/ });
+  const music = page.getByRole('button', { name: /(Play|Mute) music/ });
   await expectNoLocatorOverlap(page.getByText('1 / 9', { exact: true }), music, 'page and music');
   for (let picture = 1; picture <= 9; picture += 1) await page.getByRole('img', { name: `Anify intro ${picture}`, exact: true }).click();
 

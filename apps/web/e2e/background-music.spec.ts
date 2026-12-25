@@ -15,13 +15,13 @@ for (const [name, warns] of [['NotAllowedError', false], ['AbortError', false], 
     await page.goto('/');
     const button = page.getByTestId('background-music-button');
     const blocked = name === 'NotAllowedError';
-    await expect(button).toHaveAccessibleName(blocked ? 'Play background music' : 'Mute background music');
+    await expect(button).toHaveAccessibleName(blocked ? 'Play music' : 'Mute music');
 
     // A blocked player offers to play. Otherwise the first click mutes and the second one plays again.
     await button.click();
     if (!blocked) await button.click();
-    await expect(page.getByText('Play BGM?')).toHaveCount(blocked ? 1 : 0);
-    await expect(button).toHaveAccessibleName(blocked ? 'Play background music' : 'Mute background music');
+    await expect(page.getByText('Play music?')).toHaveCount(blocked ? 1 : 0);
+    await expect(button).toHaveAccessibleName(blocked ? 'Play music' : 'Mute music');
     // The console arrives in order, so nothing is still on its way after this.
     await page.evaluate(() => console.info('[BackgroundMusicPlayer] end'));
     await expect.poll(() => logged.at(-1)).toContain('end');

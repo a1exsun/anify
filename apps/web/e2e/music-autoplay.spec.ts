@@ -39,7 +39,7 @@ test('background music downloads nothing until the player starts it and never re
   await page.goto('/');
   await settled;
   const button = page.getByTestId('background-music-button');
-  await expect(button).toHaveAccessibleName('Play background music');
+  await expect(button).toHaveAccessibleName('Play music');
   const attempts = (await played()).length;
   expect(attempts).toBeGreaterThan(0);
   expect(downloads).toEqual([]);

@@ -136,7 +136,7 @@ test.describe('mobile layout launch checks', () => {
     await expectNoHorizontalOverflow(page);
 
     const panel = page.getByTestId('game-overlay-panel');
-    for (const name of ['Character', 'Inventory', 'Tasks']) {
+    for (const name of ['Character', 'Inventory', 'Quests']) {
       await topDock.getByRole('button', { name }).tap();
       await expectLocatorInViewport(panel, `${name} panel`);
       if (name === 'Character') {

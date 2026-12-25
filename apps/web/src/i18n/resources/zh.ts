@@ -424,7 +424,7 @@ export const zh = {
     grimoire: {
       emptyHintSecondary: '学会的法术会显示在这里。',
       stats: {
-        unlocked: '技能解锁',
+        unlocked: '法术解锁',
         mastered: '已精通',
       },
       badge: {
@@ -433,7 +433,7 @@ export const zh = {
       },
       noDescription: '暂无描述',
       detailNoDescription: '该法术暂无详细描述。',
-      selectHint: '选择一个技能查看详情',
+      selectHint: '选择一个法术查看详情',
     },
   },
   status: {
@@ -821,20 +821,20 @@ export const zh = {
     errorWithReason: '错误：{{error}}',
     cards: {
       tokensUsed: '已使用',
-      monthlyRemaining: '月卡剩余额度',
+      monthlyRemaining: '本月剩余 tokens',
       topUpBalance: '充值余额',
       thisCycle: '本周期',
       usedQuota: '本周期已使用 {{used}} / {{quota}}',
       availableForAi: '可用于 AI 用量',
-      usedAfterMonthly: '月卡额度用完后使用',
+      usedAfterMonthly: '本月 tokens 用完后使用',
       tokenUnit: 'tokens',
     },
     actions: {
       adjustPlan: '想调整套餐或需要更多 tokens？',
-      manageSubscription: '管理订阅',
+      manageSubscription: '查看套餐',
       buyExtraTokens: '购买额外 tokens',
-      subscribeOrTopUp: '想订阅高级套餐或需要更多 tokens？',
-      viewPlans: '查看订阅方案',
+      subscribeOrTopUp: '想订阅套餐或需要更多 tokens？',
+      viewPlans: '查看套餐',
       addTokensOnce: '单次充值 tokens',
     },
     table: {
@@ -894,17 +894,17 @@ export const zh = {
     },
   },
   subscriptionPlans: {
-    title: '订阅方案',
+    title: '套餐',
     subtitle: '输入月卡兑换码，获得一个月的 tokens。',
     backToUsage: '返回 token 用量',
     current: {
-      title: '当前月卡',
+      title: '本月 tokens',
       loading: '正在加载当前用量...',
       loadFailed: '加载当前用量失败。',
       errorWithReason: '加载当前用量失败：{{error}}',
-      noMonthlyCard: '当前暂无生效月卡。输入有效兑换码即可开始。',
+      noMonthlyCard: '你还没有本月 tokens，可以兑换月卡或订阅套餐。',
       period: '周期：{{start}} - {{end}}',
-      remaining: '月卡剩余：{{tokens}} tokens',
+      remaining: '剩余：{{tokens}} tokens',
       used: '已用：{{used}} / {{quota}} tokens',
       topUpBalance: '充值余额：{{tokens}} tokens',
     },

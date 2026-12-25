@@ -453,7 +453,7 @@ for (const fixed of [false, true]) {
     await installGameApiMock(page, { initialSave: createBaseSave() });
     await page.goto('/settings');
     await page.getByRole('button', { name: 'Audio' }).click();
-    await expect(page.getByText('Background music', { exact: true })).toBeVisible();
+    await expect(page.getByText('Music', { exact: true })).toBeVisible();
     await expect(page.getByRole('slider')).toHaveCount(fixed ? 0 : 2);
   });
 }
