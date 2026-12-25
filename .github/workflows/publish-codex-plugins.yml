@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
+      actions: read
       contents: read
       # npm trusts this workflow file, so there is no token to store.
       id-token: write
@@ -31,6 +32,8 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: ./.github/actions/require-verify
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -38,12 +41,6 @@ jobs:
 
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-codex-shell
-
-      - name: Check
-        run: node --run check
-
-      - name: Test
-        run: node --run test
 
       - name: Build packages
         env:

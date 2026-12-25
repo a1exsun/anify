@@ -12,6 +12,6 @@ runs:
           --json status,conclusion,url --jq '[.[] | "\(if .status == "completed" then .conclusion else .status end) \(.url)"] | join(", ")')"
         echo "Verify: ${runs:=never ran}"
         if ! grep -qE '(^|, )success ' <<< "$runs"; then
-          echo "::error::Not deployed, because Verify has not passed on dev for $GITHUB_SHA: $runs"
+          echo "::error::Stopped, because Verify has not passed on dev for $GITHUB_SHA: $runs"
           exit 1
         fi
