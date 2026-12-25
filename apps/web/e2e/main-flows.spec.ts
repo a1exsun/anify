@@ -27,6 +27,29 @@ test('home chat waits for character metadata before accepting a message', async 
   }
 });
 
+test('home chat accepts a message only after the whole conversation has loaded', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createTownSave() });
+  const question = { id: 'question', runId: 'answered-run', role: 'user', content: 'An earlier question', createdAt: new Date(0).toISOString() };
+  const answer = { ...question, id: 'answer', role: 'assistant', content: 'An earlier answer' };
+  let reads = 0;
+  // The run ends between the two reads, so the page reads the conversation twice.
+  await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { messages: reads++ ? [question, answer] : [question], nextCursor: null } }));
+  await page.route('**/api/codex/v1/runs/answered-run', (route) => route.fulfill({ json: { runId: 'answered-run', status: 'completed' } }));
+  await page.addInitScript(() => {
+    const states: boolean[] = [];
+    Object.assign(window, { inputStates: states });
+    new MutationObserver(() => {
+      const input = document.querySelector<HTMLInputElement>('#anify-chat-message');
+      if (input && input.disabled !== states.at(-1)) states.push(input.disabled);
+    }).observe(document, { subtree: true, childList: true, attributeFilter: ['disabled'] });
+  });
+  await page.goto('/?mode=chat');
+  await expect(page.getByText('An earlier answer', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox')).toBeEnabled();
+  // Text typed while the input is open for a moment stays unsent, because Enter then reaches a disabled input.
+  expect(await page.evaluate(() => (window as unknown as { inputStates: boolean[] }).inputStates), 'disabled once, then enabled').toEqual([true, false]);
+});
+
 test('the intro address leads to the apartment unless the prologue has just started', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
