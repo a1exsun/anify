@@ -1,62 +1,46 @@
-import { describe, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 import {
   addStarterGrant,
+  deleteStarterGrant,
+  normalizeStarterQuantity,
   parseStarterKit,
   parseStarterKitPair,
   updateStarterGrant,
 } from './starter-kit-editor-model'
 
-describe('starter kit editor model', () => {
-  it('parses current Engine grants', () => {
-    const parsed = parseStarterKit(
-      JSON.stringify({
-        enabled: true,
-        grants: [{ itemId: 'potion', quantity: 3 }],
-      })
-    )
-    expect(parsed.kit?.grants).toEqual([{ itemId: 'potion', quantity: 3 }])
-  })
+const kit = {
+  enabled: true,
+  grants: [{ itemId: 'potion', quantity: 3, custom: true }],
+}
+const parse = (zh: object, en: object) =>
+  parseStarterKitPair(JSON.stringify(zh), JSON.stringify(en))
 
-  it('rejects the retired items-only format', () => {
-    const parsed = parseStarterKit(
-      JSON.stringify({ enabled: false, items: ['sword', 'potion'] })
-    )
-    expect(parsed.kit).toBeNull()
-    expect(parsed.error).toContain('starterKit.grants must be an array')
-  })
+it('reads one kit for both languages', () => {
+  expect(parse(kit, kit)).toEqual({ kit, error: null })
+  expect(parse(kit, { ...kit, enabled: false }).kit).toBeNull()
+})
 
-  it('requires shared bilingual content and positive unique grants', () => {
-    expect(
-      parseStarterKitPair(
-        JSON.stringify({ enabled: false, grants: [] }),
-        JSON.stringify({
-          enabled: true,
-          grants: [{ itemId: 'a', quantity: 1 }],
-        })
-      ).error
-    ).toContain('must be identical')
-    expect(
-      parseStarterKit(
-        JSON.stringify({
-          enabled: true,
-          grants: [{ itemId: 'a', quantity: 0 }],
-        })
-      ).error
-    ).toContain('positive integer')
-  })
+it.each([
+  { enabled: 'yes' },
+  { grants: undefined },
+  { grants: [{ itemId: ' ', quantity: 1 }] },
+  { grants: [{ itemId: 'a', quantity: 0 }] },
+  { grants: [kit.grants[0], kit.grants[0]] },
+])('refuses a kit with %j', (change) => {
+  const invalid = JSON.stringify({ ...kit, ...change })
+  expect(parseStarterKit(invalid).kit).toBeNull()
+})
 
-  it('adds and updates grants without discarding extra fields', () => {
-    const kit = {
-      enabled: false,
-      grants: [{ itemId: 'potion', quantity: 1, custom: true }],
-    }
-    const added = addStarterGrant(kit)
-    expect(added.grants).toHaveLength(2)
-    const updated = updateStarterGrant(added, 0, { quantity: 4 })
-    expect(updated.grants[0]).toEqual({
-      itemId: 'potion',
-      quantity: 4,
-      custom: true,
-    })
-  })
+it('adds, updates and deletes grants without discarding extra fields', () => {
+  const added = addStarterGrant(kit)
+  const updated = updateStarterGrant(added, 0, { quantity: 4 })
+  expect(updated.grants).toEqual([
+    { itemId: 'potion', quantity: 4, custom: true },
+    { itemId: 'item-id', quantity: 1 },
+  ])
+  expect(() => updateStarterGrant(added, 1, { itemId: 'potion' })).toThrow(
+    'already exists'
+  )
+  expect(deleteStarterGrant(added, 1)).toEqual(kit)
+  expect(normalizeStarterQuantity('0')).toBe(1)
 })
