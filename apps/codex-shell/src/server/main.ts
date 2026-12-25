@@ -12,7 +12,8 @@ const server = createServer({ config, turns });
 let shutdownStarted = false;
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
-  process.once(signal, () => {
+  // Not `once`: without a listener, a second signal would end the process in the middle of a turn.
+  process.on(signal, () => {
     if (shutdownStarted) return;
     shutdownStarted = true;
     console.log(JSON.stringify({ code: "CODEX_SHELL_CONTAINER_STOPPING", signal }));

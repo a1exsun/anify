@@ -314,30 +314,36 @@ export class CodexShellCore {
     }
 
     let terminalStatus: "completed" | "failed" | null = null;
-    let terminalFailureCode = "RUN_EXECUTION_FAILED";
+    // Stays when the stream is cut off before the container tells how the turn ended.
+    let terminalFailureCode = "RUN_INTERRUPTED";
     let failureReason: string | undefined;
-    for await (const event of readNdjson(response.body)) {
-      if (this.registry.getRun(run.runId)?.status === "cancelled") {
-        return;
+    try {
+      for await (const event of readNdjson(response.body)) {
+        if (this.registry.getRun(run.runId)?.status === "cancelled") {
+          return;
+        }
+        const delta = this.applySdkEvent(event, turn, run.runId);
+        if (delta) {
+          const stored = await this.serializeMutation(() =>
+            this.registry.getRun(run.runId)?.status === "running"
+              ? this.registry.appendEvent(run.runId, delta)
+              : null,
+          );
+          if (stored) this.broadcast(stored);
+        }
+        if (event.type === "turn.completed") {
+          terminalStatus = "completed";
+          turn.usage = event.usage;
+        } else if (event.type === "turn.failed" || event.type === "error") {
+          terminalStatus = "failed";
+          terminalFailureCode = failureCodeFromEvent(event);
+          // The first reason is the cause; later ones only report that the turn stopped.
+          failureReason ||= (event as Partial<FailedTurnEvent>).error?.reason;
+        }
       }
-      const delta = this.applySdkEvent(event, turn, run.runId);
-      if (delta) {
-        const stored = await this.serializeMutation(() =>
-          this.registry.getRun(run.runId)?.status === "running"
-            ? this.registry.appendEvent(run.runId, delta)
-            : null,
-        );
-        if (stored) this.broadcast(stored);
-      }
-      if (event.type === "turn.completed") {
-        terminalStatus = "completed";
-        turn.usage = event.usage;
-      } else if (event.type === "turn.failed" || event.type === "error") {
-        terminalStatus = "failed";
-        terminalFailureCode = failureCodeFromEvent(event);
-        // The first reason is the cause; later ones only report that the turn stopped.
-        failureReason ||= (event as Partial<FailedTurnEvent>).error?.reason;
-      }
+    } catch (error) {
+      if (!(error instanceof StreamBrokenError) || signal.aborted || terminalStatus === "completed") throw error;
+      failureReason ||= error.message;
     }
     if (this.registry.getRun(run.runId)?.status === "cancelled") {
       return;
@@ -1031,7 +1037,9 @@ export async function* readNdjson(stream: ReadableStream<Uint8Array>): AsyncGene
   let pendingLineBytes = 0;
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      const { done, value } = await reader.read().catch((error: unknown) => {
+        throw new StreamBrokenError(error instanceof Error ? error.message : String(error));
+      });
       if (done) {
         break;
       }
@@ -1474,6 +1482,9 @@ class HttpError extends Error {
     this.statusCode = statusCode;
   }
 }
+
+/** The connection to the container broke, unlike an answer that cannot be read. */
+class StreamBrokenError extends Error {}
 
 class RunExecutionError extends Error {
   constructor(readonly code: string) {

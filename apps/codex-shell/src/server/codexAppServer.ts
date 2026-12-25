@@ -81,10 +81,11 @@ export class CodexAppServer implements CodexClientPort {
     const signal = turnOptions.signal;
     const explicitSkills = this.options.skillInputs ? await Promise.all(this.options.skillInputs.map(async skill => ({ ...skill, path: await realpath(skill.path) }))) : undefined;
     signal?.throwIfAborted();
+    // In its own process group, because a signal for the whole group of a stopping container would end the turn.
     const child = spawn(process.execPath, [
       createRequire(import.meta.url).resolve("@openai/codex/bin/codex.js"),
       "app-server", "--listen", "stdio://",
-    ], { env: this.options.env as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"] });
+    ], { env: this.options.env as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"], detached: true });
     const lines = createInterface({ input: child.stdout });
     let stderr = "";
     let processError: Error | null = null;

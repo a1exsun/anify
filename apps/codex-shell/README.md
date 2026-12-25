@@ -45,7 +45,8 @@ The model is not responsible for persisting the identity that Web uses to reload
 `POST /v1/runs` persists a queued run before publishing its minimal `{ version, shard, runId }`
 message. The Queue consumer awaits the owning shard's typed RPC for the whole run; it does not
 detach work with `waitUntil`. Duplicate deliveries are safe no-ops, while a `running` record with
-no live controller is terminated as `RUN_INTERRUPTED` instead of being executed twice. Exhausted primary
+no live controller is terminated as `RUN_INTERRUPTED` instead of being executed twice. So is a run whose
+container stream ends before `turn.completed` or `turn.failed`. Exhausted primary
 deliveries move to the environment's DLQ; its consumer calls the owning shard's typed terminalizer
 and records `RUN_QUEUE_EXHAUSTED` unless that exact run still has a live controller.
 

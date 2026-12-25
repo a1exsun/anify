@@ -90,6 +90,29 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.getRun(runId)?.finalResponse).toBe("首字");
   });
 
+  it.each([
+    ["ends", (stream: ReadableStreamDefaultController<Uint8Array>) => stream.close(), undefined],
+    ["breaks", (stream: ReadableStreamDefaultController<Uint8Array>) => stream.error(new Error("Network connection lost.")), "Network connection lost."],
+  ])("calls a run interrupted when the stream of the container %s before the turn does", async (_name, cut, reason) => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const harness = createCoreHarness();
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    harness.container.setHandler("/internal/run-stream", () => new Response(new ReadableStream<Uint8Array>({
+      start(controller) { stream = controller; },
+    })));
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
+    await vi.waitFor(() => expect(stream).toBeDefined());
+    stream.enqueue(new TextEncoder().encode(`${JSON.stringify(defaultRunEvents()[0])}\n`));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    cut(stream);
+    await harness.drain();
+    const lines = errorLog.mock.calls.map(([line]) => JSON.parse(line as string));
+    errorLog.mockRestore();
+
+    expect(harness.registry.getRun("run-1")).toMatchObject({ status: "failed", error: "RUN_INTERRUPTED" });
+    expect(lines).toEqual([{ code: "CODEX_RUN_FAILED", runId: "run-1", failureCode: "RUN_INTERRUPTED", ...(reason ? { reason } : {}) }]);
+  });
+
   it("ends active executions when the container stops while retaining the last successful snapshot", async () => {
     const harness = createCoreHarness();
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("baseline", ["anify-lynn"])));

@@ -30,12 +30,12 @@ describe("container server shutdown", () => {
       close: mocks.close,
       listen: mocks.listen,
     });
-    vi.spyOn(process, "once").mockImplementation(((event: string, listener: () => void) => {
+    vi.spyOn(process, "on").mockImplementation(((event: string, listener: () => void) => {
       if (event === "SIGTERM" || event === "SIGINT") {
         listeners.set(event, listener);
       }
       return process;
-    }) as typeof process.once);
+    }) as typeof process.on);
     vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);

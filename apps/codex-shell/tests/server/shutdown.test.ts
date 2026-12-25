@@ -1,40 +1,46 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const HELPER = new URL("../../../engine/tests/helpers/local-engine.ts", import.meta.url).pathname;
 
 // The real server process with the real Codex, stopped by the signal that a rollout of a new image sends.
 describe.skipIf(!existsSync("../engine/node_modules"))("container process during a rollout", () => {
   let engine: any;
-  let child: ChildProcess | undefined;
-  let home: string;
+  const cleanups: (() => Promise<void>)[] = [];
 
-  afterEach(async () => {
-    child?.kill("SIGKILL");
-    await engine?.dispose();
-    await rm(home, { recursive: true, force: true, maxRetries: 5 });
+  beforeAll(async () => {
+    engine = await (await import(HELPER)).startLocalEngine();
+  }, 60_000);
+  afterAll(async () => {
+    await Promise.all(cleanups.map((cleanup) => cleanup()));
+    await engine.dispose();
   });
 
-  it("finishes the slow turn in progress with its snapshot, refuses a new one, and then exits", async () => {
-    home = await mkdtemp(join(tmpdir(), "anify-shutdown-"));
-    engine = await (await import(HELPER)).startLocalEngine();
+  const start = async () => {
+    const home = await mkdtemp(join(tmpdir(), "anify-shutdown-"));
     const probe = createServer().listen(0, "127.0.0.1");
     await once(probe, "listening");
     const { port } = probe.address() as { port: number };
     await new Promise((resolve) => probe.close(resolve));
-    child = spawn(process.execPath, ["--import", "tsx", "src/server/main.ts"], {
+    const child = spawn(process.execPath, ["--import", "tsx", "src/server/main.ts"], {
+      // The leader of its own process group, as in the container.
+      detached: true,
       stdio: ["ignore", "inherit", "inherit"],
       env: {
         PATH: process.env.PATH, HOME: home, HOST: "127.0.0.1", PORT: String(port), ANIFY_CODEX_HOME: home, FIREBASE_PROJECT_ID: "demo",
         ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_ENGINE_MCP_URL: new URL("/mcp", engine.url).href,
         ANIFY_PREVIEW_ROUTING: "1", ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy",
       },
+    });
+    cleanups.push(async () => {
+      child.kill("SIGKILL");
+      await rm(home, { recursive: true, force: true, maxRetries: 5 });
     });
     const exited = once(child, "exit");
     const request = (path: string, body?: object) => fetch(`http://127.0.0.1:${port}/internal/${path}`, {
@@ -44,28 +50,50 @@ describe.skipIf(!existsSync("../engine/node_modules"))("container process during
     await expect.poll(() => request("health").then(({ status }) => status, () => 0), { timeout: 10_000 }).toBe(200);
 
     const uid = engine.uids.A;
-    const turn = (runId: string) => ({
-      uid, runId, codexThreadId: null, input: "模拟慢回复", nsfwEnabled: false, debug: true, runTimeoutMs: 60_000,
+    const turn = (runId: string, input: string) => ({
+      uid, runId, codexThreadId: null, input, nsfwEnabled: false, debug: true, runTimeoutMs: 60_000,
       anifyAuth: { uid, firebaseIdToken: engine.tokens.A },
       pluginContext: { key: "anify-lynn", plugins: ["anify-lynn"], skills: ["anify-lynn:anify-character-chat"] },
       thread: { uid, id: "character:anify-lynn", kind: "character", pluginKey: "anify-lynn", codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
     });
+    /** The Shell counts a turn only once it has stored the snapshot, which it fetches after the reply. */
+    const expectWholeTurn = async (reply: string) => {
+      const events = reply.trim().split("\n").map((line) => JSON.parse(line));
+      expect(events.at(-1).type).toBe("turn.completed");
+      expect(events.findLast(({ item }) => item?.type === "agent_message").item.text).toContain("调试回复：");
+      const exported = await request("sessions/export", { codexThreadId: events[0].thread_id });
+      expect(exported.status).toBe(200);
+      expect((await exported.arrayBuffer()).byteLength).toBeGreaterThan(0);
+      expect(await exited).toEqual([0, null]);
+    };
+    return { pid: child.pid!, request, turn, expectWholeTurn };
+  };
+
+  it.concurrent("finishes the slow turn in progress with its snapshot, refuses a new one, and then exits", async () => {
+    const { pid, request, turn, expectWholeTurn } = await start();
     const started = Date.now();
-    const slow = await request("run-stream", turn("slow"));
+    const slow = await request("run-stream", turn("slow", "模拟慢回复"));
     await new Promise((resolve) => setTimeout(resolve, 5_000));
-    child.kill("SIGTERM");
+    process.kill(pid, "SIGTERM");
     await new Promise((resolve) => setTimeout(resolve, 500));
-    expect((await request("run-stream", turn("late"))).status).toBe(503);
+    expect((await request("run-stream", turn("late", "你好"))).status).toBe(503);
 
-    const events = (await slow.text()).trim().split("\n").map((line) => JSON.parse(line));
+    const reply = await slow.text();
     expect(Date.now() - started).toBeGreaterThan(20_000);
-    expect(events.at(-1).type).toBe("turn.completed");
-    expect(events.findLast(({ item }) => item?.type === "agent_message").item.text).toContain("调试回复：");
-
-    // The turn counts only once the Shell has stored its snapshot, which it fetches after the reply.
-    const exported = await request("sessions/export", { codexThreadId: events[0].thread_id });
-    expect(exported.status).toBe(200);
-    expect((await exported.arrayBuffer()).byteLength).toBeGreaterThan(0);
-    expect(await exited).toEqual([0, null]);
+    await expectWholeTurn(reply);
   }, 60_000);
+
+  it.concurrent.each([
+    ["is signalled twice", (pid: number) => { process.kill(pid, "SIGTERM"); setTimeout(() => process.kill(pid, "SIGTERM"), 100); }],
+    ["is signalled together with every process it started", (pid: number) => process.kill(-pid, "SIGTERM")],
+  ])("finishes the turn in progress when it %s", async (_name, stop) => {
+    const { pid, request, turn, expectWholeTurn } = await start();
+    const { body } = await request("run-stream", turn("quick", "你好"));
+    let reply = "";
+    for await (const chunk of body!.pipeThrough(new TextDecoderStream())) {
+      if (!reply.includes("turn.started") && (reply + chunk).includes("turn.started")) stop(pid);
+      reply += chunk;
+    }
+    await expectWholeTurn(reply);
+  }, 30_000);
 });
