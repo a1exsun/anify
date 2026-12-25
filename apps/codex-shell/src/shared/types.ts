@@ -1,6 +1,12 @@
 import type { Usage } from "@openai/codex-sdk";
 import type { PluginContext } from "./pluginContext.js";
 
+/** What the container tells the Worker about a failed turn. Only the code goes on to the player and the save. */
+export type FailedTurnEvent = {
+  type: "turn.failed";
+  error: { message: string; reason?: string };
+};
+
 export type RunStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 
 export type ThreadSelection = {

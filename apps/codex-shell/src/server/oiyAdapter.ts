@@ -234,14 +234,18 @@ async function* responseEvents(
   let thinking = false;
   let text = "";
   let finish: string | undefined;
+  let done = false;
   let usage: ChatChunk["usage"];
   yield { type: "response.created", response };
 
   for await (const data of sseData(body)) {
     onProgress();
-    if (data === "[DONE]") break;
+    if (data === "[DONE]") {
+      done = true;
+      break;
+    }
     const chunk = parseChunk(data);
-    if (chunk.error) throw new UpstreamError("model reported an error");
+    if (chunk.error) throw new UpstreamError(`model reported an error: code=${logLabel(chunk.error.code)}`);
     usage = chunk.usage ?? usage;
     const choice = chunk.choices?.[0];
     finish = choice?.finish_reason ?? finish;
@@ -271,10 +275,13 @@ async function* responseEvents(
     yield { type: "response.incomplete", response: { ...response, incomplete_details: { reason: incomplete } } };
     return;
   }
-  if (finish !== "stop" && finish !== "tool_calls") throw new UpstreamError("model stream ended early");
+  if (finish !== "stop" && finish !== "tool_calls") {
+    throw new UpstreamError(`model stream ended early: finish_reason=${logLabel(finish)}, done=${done}`);
+  }
   // Codex runs a tool as soon as it sees the call, so calls are released only after the stream is known complete.
   const toolItems = calls.filter(Boolean).map((call) => {
-    if (!call.name || !call.id) throw new UpstreamError("model returned an incomplete tool call");
+    const missing = (["name", "id"] as const).filter((key) => !call[key]);
+    if (missing.length) throw new UpstreamError(`model returned an incomplete tool call: missing=${missing.join("+")}`);
     // Codex itself answers an unknown name with "unsupported call", so the model can correct it within the turn.
     const tool = tools.get(call.name) ?? { name: call.name };
     return { type: "function_call", id: `fc_${randomUUID()}`, call_id: call.id, ...tool, arguments: call.arguments || "{}" };
@@ -297,11 +304,17 @@ async function* responseEvents(
   } : null } };
 }
 
+/** Upstream text reaches the logs only as a short label; the quotes tell an empty value from a missing one. */
+function logLabel(value: unknown): string {
+  if (typeof value !== "string" && typeof value !== "number") return "none";
+  return `"${String(value).replace(/[^\w.-]/gu, "").slice(0, 64)}"`;
+}
+
 function parseChunk(data: string): ChatChunk {
   try {
     return JSON.parse(data) as ChatChunk;
   } catch {
-    throw new UpstreamError("model stream was malformed");
+    throw new UpstreamError(`model stream was malformed: length=${data.length}`);
   }
 }
 

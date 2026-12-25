@@ -238,12 +238,15 @@ describe("Oiy adapter translation", () => {
 
   const pendingCall = tool(0, "{}", "call-a", "mcp__anify__look");
   it.each([
-    ["an ended stream", [pendingCall], "model stream ended early"],
-    ["[DONE] without a finish reason", [pendingCall, DONE], "model stream ended early"],
-    ["a malformed chunk", [pendingCall, "data: {oops\n\n"], "model stream was malformed"],
-    ["an in-band error", [pendingCall, "data: {\"error\":{\"message\":\"secret\"}}\n\n"], "model reported an error"],
-    ["a call without a name", [tool(0, "{}", "call-a"), chunk({}, "tool_calls"), DONE], "model returned an incomplete tool call"],
-    ["a call without an id", [tool(0, "{}", undefined, "mcp__anify__look"), chunk({}, "tool_calls"), DONE], "model returned an incomplete tool call"],
+    ["an ended stream", [pendingCall], "model stream ended early: finish_reason=none, done=false"],
+    ["[DONE] without a finish reason", [pendingCall, DONE], "model stream ended early: finish_reason=none, done=true"],
+    ["an empty finish reason", [pendingCall, chunk({}, ""), DONE], "model stream ended early: finish_reason=\"\", done=true"],
+    ["a malformed chunk", [pendingCall, "data: {oops\n\n"], "model stream was malformed: length=5"],
+    ["an in-band error", [pendingCall, "data: {\"error\":{\"message\":\"secret\"}}\n\n"], "model reported an error: code=none"],
+    ["an in-band error with a code", [pendingCall, `data: ${JSON.stringify({ error: { code: `rate limit/${"x".repeat(80)}` } })}\n\n`],
+      `model reported an error: code="ratelimit${"x".repeat(55)}"`],
+    ["a call without a name", [tool(0, "{}", "call-a"), chunk({}, "tool_calls"), DONE], "model returned an incomplete tool call: missing=name"],
+    ["a call without an id", [tool(0, "{}", undefined, "mcp__anify__look"), chunk({}, "tool_calls"), DONE], "model returned an incomplete tool call: missing=id"],
   ])("fails on %s without releasing any tool call", async (_name, parts, detail) => {
     upstream = () => sse(...parts);
     const received = await events(await post({ input: [], tools: roomTools }));

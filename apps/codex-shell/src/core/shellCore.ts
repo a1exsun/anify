@@ -7,6 +7,7 @@ import type {
   AnifyAuthContext,
   CompletedTurnState,
   CreateRunResponse,
+  FailedTurnEvent,
   FirebaseUser,
   InternalRunRequest,
   PublicShellThreadListItem,
@@ -307,6 +308,7 @@ export class CodexShellCore {
 
     let terminalStatus: "completed" | "failed" | null = null;
     let terminalFailureCode = "RUN_EXECUTION_FAILED";
+    let failureReason: string | undefined;
     for await (const event of readNdjson(response.body)) {
       if (this.registry.getRun(run.runId)?.status === "cancelled") {
         return;
@@ -326,12 +328,20 @@ export class CodexShellCore {
       } else if (event.type === "turn.failed" || event.type === "error") {
         terminalStatus = "failed";
         terminalFailureCode = failureCodeFromEvent(event);
+        // The first reason is the cause; later ones only report that the turn stopped.
+        failureReason ||= (event as Partial<FailedTurnEvent>).error?.reason;
       }
     }
     if (this.registry.getRun(run.runId)?.status === "cancelled") {
       return;
     }
     if (terminalStatus !== "completed") {
+      console.error(JSON.stringify({
+        code: "CODEX_RUN_FAILED",
+        runId: run.runId,
+        failureCode: terminalFailureCode,
+        reason: failureReason,
+      }));
       throw new RunExecutionError(terminalFailureCode);
     }
     const codexThreadId = turn.codexThreadId ?? run.codexThreadId;

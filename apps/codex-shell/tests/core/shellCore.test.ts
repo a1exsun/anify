@@ -467,6 +467,34 @@ describe("CodexShellCore resource API", () => {
     });
   });
 
+  it.each([
+    ['502 upstream unavailable: model reported an error: code="overloaded"'],
+    ['502 upstream unavailable: model stream ended early: finish_reason="", done=true'],
+    ["502 upstream unavailable: model returned an incomplete tool call: missing=id"],
+    ["502 upstream unavailable: model stream was malformed: length=5"],
+  ])("logs why a run failed without telling the player or the save: %s", async (reason) => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const harness = createCoreHarness();
+    harness.container.runEvents = [
+      { type: "turn.failed", error: { message: "RUN_PROVIDER_UNAVAILABLE", reason } },
+      { type: "turn.failed", error: { message: "RUN_PROVIDER_UNAVAILABLE", reason: "Codex stopped" } },
+    ] as ThreadEvent[];
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
+    await harness.drain();
+    const lines = errorLog.mock.calls.map(([line]) => JSON.parse(line as string));
+    errorLog.mockRestore();
+
+    expect(lines).toEqual([{ code: "CODEX_RUN_FAILED", runId: "run-1", failureCode: "RUN_PROVIDER_UNAVAILABLE", reason }]);
+    const run = harness.registry.getRun("run-1");
+    expect(run).toMatchObject({ status: "failed", error: "RUN_PROVIDER_UNAVAILABLE" });
+    expect(harness.registry.getEventsAfter("run-1", 0).at(-1)?.event).toEqual({
+      type: "run.failed",
+      data: { version: 1, runId: "run-1", status: "failed", error: "RUN_PROVIDER_UNAVAILABLE", completedAt: run?.completedAt },
+    });
+    const seen = await (await harness.core.fetch(authedGet("/v1/runs/run-1/events"))).text();
+    expect(JSON.stringify([run, harness.registry.getEventsAfter("run-1", 0)]) + seen).not.toContain(reason.slice(4, 24));
+  });
+
   it("[CORE-RUN-004] enforces per-user shard concurrency capacity", async () => {
     const harness = createCoreHarness({ maxConcurrency: 1 });
     const active = baseRun({ status: "running", engineBearerToken: "firebase-token" });

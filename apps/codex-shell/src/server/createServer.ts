@@ -3,7 +3,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { anifyLoginRequiredPayload } from "../shared/anifyAuth.js";
 import type { PluginContext } from "../shared/pluginContext.js";
-import type { InternalRunRequest } from "../shared/types.js";
+import type { FailedTurnEvent, InternalRunRequest } from "../shared/types.js";
 import {
   CodexRunError,
   type CodexRunFailureCode,
@@ -110,17 +110,9 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
         if (event.type === "turn.failed" || event.type === "error") {
           const failure = failureFromSdkEvent(event);
           observedFailureCode = preferredFailureCode(observedFailureCode, failure.code);
-          if (failure.message) {
-            reportRunFailure(runFailureLog(
-              request.body.runId,
-              observedFailureCode,
-              failure.error,
-            ));
-          }
-          writeNdjson(reply.raw, {
-            type: "turn.failed",
-            error: { message: observedFailureCode },
-          } satisfies ThreadEvent);
+          const entry = runFailureLog(request.body.runId, observedFailureCode, failure.error);
+          if (failure.message) reportRunFailure(entry);
+          writeNdjson(reply.raw, failedTurn(entry));
         } else {
           writeNdjson(reply.raw, event);
         }
@@ -131,12 +123,10 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
         observedFailureCode,
         failureCodeFor(error, controller.signal.aborted),
       );
-      reportRunFailure(runFailureLog(request.body.runId, failureCode, error));
+      const entry = runFailureLog(request.body.runId, failureCode, error);
+      reportRunFailure(entry);
       if (!reply.raw.writableEnded) {
-        writeNdjson(reply.raw, {
-          type: "turn.failed",
-          error: { message: failureCode },
-        } satisfies ThreadEvent);
+        writeNdjson(reply.raw, failedTurn(entry));
         reply.raw.end();
       }
     } finally {
@@ -229,6 +219,11 @@ function validateRunRequest(body: InternalRunRequest, maxRunTimeoutMs: number): 
   return null;
 }
 
+/** The Worker logs the reason, which never leaves it. */
+function failedTurn(entry: RunFailureLogEntry): FailedTurnEvent {
+  return { type: "turn.failed", error: { message: entry.failureCode, reason: entry.message } };
+}
+
 function writeNdjson(stream: NodeJS.WritableStream, event: ThreadEvent): void {
   stream.write(`${JSON.stringify(event)}\n`);
 }
@@ -267,9 +262,9 @@ function runFailureLog(
 function errorMessage(error: unknown): string {
   if (error === undefined || error === null) return "";
   if (error instanceof Error) {
-    const cause = error.cause;
-    if (cause instanceof Error && cause.message.trim()) return cause.message;
-    return error.message;
+    const cause = error.cause instanceof Error && error.cause.message.trim() ? error.cause : error;
+    // JSON.parse quotes the text it could not read, which may be a prompt or a reply.
+    return cause instanceof SyntaxError ? "invalid JSON" : cause.message;
   }
   if (error && typeof error === "object" && "message" in error) {
     const message = (error as { message?: unknown }).message;
@@ -280,6 +275,7 @@ function errorMessage(error: unknown): string {
 
 function redactErrorMessage(message: string): string {
   return message
+    .replace(/\bhttps?:\/\/\S+/giu, "[REDACTED_URL]")
     .replace(/\b(?:sk|rk|pk)-[A-Za-z0-9_-]{8,}\b/gu, "[REDACTED_KEY]")
     .replace(/\bBearer\s+\S+/giu, "Bearer [REDACTED]")
     .replace(/\b(api[_-]?key|token|secret)\s*[=:]\s*\S+/giu, "$1=[REDACTED]")

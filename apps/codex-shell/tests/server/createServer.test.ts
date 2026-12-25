@@ -6,7 +6,7 @@ import {
   createServer,
   type CreateServerOptions,
 } from "../../src/server/createServer.js";
-import type { CodexRunner } from "../../src/server/codexRunner.js";
+import { CodexRunError, type CodexRunner } from "../../src/server/codexRunner.js";
 import type { ServerConfig } from "../../src/server/config.js";
 import {
   SessionSnapshotService,
@@ -126,11 +126,10 @@ describe("createServer internal API", () => {
       headers: authHeaders(),
       payload: internalRunPayload(),
     });
-    expect(JSON.parse(failed.body.trim())).toMatchObject({
+    expect(JSON.parse(failed.body.trim())).toEqual({
       type: "turn.failed",
-      error: { message: "RUN_EXECUTION_FAILED" },
+      error: { message: "RUN_EXECUTION_FAILED", reason: "runner failed with [REDACTED_KEY]" },
     });
-    expect(failed.body).not.toContain("runner failed");
     expect(failureLogs).toEqual([expect.objectContaining({
       code: "CODEX_RUN_FAILED",
       runId: "run-1",
@@ -367,7 +366,6 @@ describe("createServer internal API", () => {
     expect(cancelled.statusCode).toBe(202);
     expect(observedSignal?.aborted).toBe(true);
     expect(streamed.body).toContain("RUN_CANCELLED");
-    expect(streamed.body).not.toContain("secret details");
     expect(failureLogs).toEqual([expect.objectContaining({ failureCode: "RUN_CANCELLED" })]);
     await app.close();
   });
@@ -412,6 +410,29 @@ describe("createServer internal API", () => {
       message: "unexpected status 502 Bad Gateway CODEX_API_KEY=[REDACTED_KEY]",
     });
     expect(JSON.stringify(failureLogs)).not.toContain("sk-secret-value");
+    await app.close();
+  });
+
+  it.each([
+    [parseFailure("你是旅人的向导"), "invalid JSON"],
+    [new Error("request to https://gateway.example/v1/chat?key=1 failed"), "request to [REDACTED_URL] failed"],
+  ])("keeps unread text and addresses out of the failure reason", async (cause, reason) => {
+    const failureLogs: Array<Record<string, unknown>> = [];
+    const app = createServer({
+      config: testConfig(),
+      runner: { async *run() { throw new CodexRunError("RUN_EXECUTION_FAILED", cause); } } as unknown as CodexRunner,
+      pluginRuntime: fakePluginRuntime(),
+      reportRunFailure: (entry) => failureLogs.push(entry),
+      logger: false,
+    });
+    const response = await app.inject({
+      method: "POST",
+      url: "/internal/run-stream",
+      headers: authHeaders(),
+      payload: internalRunPayload(),
+    });
+    expect(JSON.parse(response.body)).toEqual({ type: "turn.failed", error: { message: "RUN_EXECUTION_FAILED", reason } });
+    expect(failureLogs).toEqual([expect.objectContaining({ message: reason })]);
     await app.close();
   });
 
@@ -544,4 +565,12 @@ function snapshotDescriptor(gzipByteLength: number): SnapshotRestoreDescriptor {
     gzipByteLength,
     formatVersion: 1,
   };
+}
+
+function parseFailure(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    return error;
+  }
 }
