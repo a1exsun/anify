@@ -10,71 +10,27 @@ test('authentication accepts only a bearer header token', () => {
   assert.equal(bearerToken(null), null);
 });
 
-test('local E2E token is rejected unless explicitly enabled', async () => {
-  await assert.rejects(
-    () =>
-      resolveAuthPayloadFromToken('local-e2e-token', {
-        FIREBASE_PROJECT_ID: 'anify-oiy-ai',
-        ANIFY_E2E_AUTH_TOKEN: 'local-e2e-token',
-        ANIFY_E2E_AUTH_UID: 'e2e-user',
-      }),
-    /Invalid token|E2E auth is disabled/,
-  );
+const enabled = {
+  FIREBASE_PROJECT_ID: 'anify-oiy-ai', ANIFY_ENABLE_E2E_AUTH: '1',
+  ANIFY_E2E_AUTH_TOKEN: 'local-e2e-token', ANIFY_E2E_AUTH_UID: 'e2e-user', ANIFY_E2E_AUTH_EMAIL: 'e2e@anify.local',
+} as unknown as Env;
+
+test('the local E2E token opens its account only where E2E auth is enabled and configured, and never in production', async () => {
+  assert.deepEqual(await resolveAuthPayloadFromToken('local-e2e-token', enabled), { uid: 'e2e-user', email: 'e2e@anify.local', emailVerified: true });
+  for (const [change, error] of [
+    [{ ANIFY_ENABLE_E2E_AUTH: undefined }, /E2E auth is disabled/],
+    [{ ENVIRONMENT: 'production' }, /E2E auth is disabled in production/],
+    [{ ENVIRONMENT: 'preview', ANIFY_E2E_AUTH_TOKEN: undefined }, { code: 'ERR_JWS_INVALID' }],
+  ] as const) {
+    await assert.rejects(resolveAuthPayloadFromToken('local-e2e-token', { ...enabled, ...change } as unknown as Env), error);
+  }
 });
 
-test('local E2E token resolves deterministic user when explicitly enabled', async () => {
-  const auth = await resolveAuthPayloadFromToken('local-e2e-token', {
-    FIREBASE_PROJECT_ID: 'anify-oiy-ai',
-    ANIFY_ENABLE_E2E_AUTH: '1',
-    ANIFY_E2E_AUTH_TOKEN: 'local-e2e-token',
-    ANIFY_E2E_AUTH_UID: 'e2e-user',
-    ANIFY_E2E_AUTH_EMAIL: 'e2e@anify.local',
+test('enabled E2E auth leaves every other token to the Firebase verification', async () => {
+  const player = { uid: 'firebase-user', email: 'firebase@anify.local', emailVerified: true };
+  const auth = await resolveAuthPayloadFromToken('firebase-token', enabled, async (token, projectId) => {
+    assert.deepEqual([token, projectId], ['firebase-token', 'anify-oiy-ai']);
+    return player;
   });
-
-  assert.deepEqual(auth, {
-    uid: 'e2e-user',
-    email: 'e2e@anify.local',
-    emailVerified: true,
-  });
-});
-
-test('preview without a configured E2E token rejects the local one', async () => {
-  await assert.rejects(
-    () => resolveAuthPayloadFromToken('local-e2e-token', {
-      FIREBASE_PROJECT_ID: 'anify-oiy-ai',
-      ENVIRONMENT: 'preview',
-      ANIFY_ENABLE_E2E_AUTH: '1',
-      ANIFY_E2E_AUTH_UID: 'e2e-user',
-    }),
-    { code: 'ERR_JWS_INVALID' },
-  );
-});
-
-test('enabled E2E auth delegates non-E2E tokens to Firebase verification', async () => {
-  const calls: Array<{ token: string; projectId: string }> = [];
-  const auth = await resolveAuthPayloadFromToken(
-    'firebase-token',
-    {
-      FIREBASE_PROJECT_ID: 'anify-oiy-ai',
-      ANIFY_ENABLE_E2E_AUTH: '1',
-      ANIFY_E2E_AUTH_TOKEN: 'local-e2e-token',
-      ANIFY_E2E_AUTH_UID: 'e2e-user',
-      ANIFY_E2E_AUTH_EMAIL: 'e2e@anify.local',
-    },
-    async (token, projectId) => {
-      calls.push({ token, projectId });
-      return {
-        uid: 'firebase-user',
-        email: 'firebase@anify.local',
-        emailVerified: true,
-      };
-    },
-  );
-
-  assert.deepEqual(auth, {
-    uid: 'firebase-user',
-    email: 'firebase@anify.local',
-    emailVerified: true,
-  });
-  assert.deepEqual(calls, [{ token: 'firebase-token', projectId: 'anify-oiy-ai' }]);
+  assert.deepEqual(auth, player);
 });
