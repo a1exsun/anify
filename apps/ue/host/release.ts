@@ -52,14 +52,16 @@ function pack() {
   execFileSync('python3', [join(UE_ROOT, 'Engine/Platforms/Wasm/Build/Tools/deploy/check_stage.py'), stage], { stdio: 'inherit', env: { ...process.env, USER: '', USERNAME: '' } })
 }
 
-async function upload({ version, files }: Release) {
+async function upload(release: Release) {
+  const { version, files } = release
   if ((await manifest(stage)).version !== version) throw new Error('release.json does not describe the package in Saved/WebExport')
   await inParallel(Object.keys(files), async (path) => {
     await wrangler('r2', 'object', 'put', `${bucket}/${version}/${path}`, '--file', join(stage, path), '--remote')
   })
+  await verify(release)
 }
 
-/** Reads every file back from R2, so a missing, cut or changed file stops the deployment. */
+/** Reads every file back from R2 and fails on a missing, cut or changed one. It runs here because the token of the deployment cannot read R2. */
 async function verify({ version, files }: Release) {
   const folder = await mkdtemp(join(tmpdir(), 'anify-ue-'))
   try {

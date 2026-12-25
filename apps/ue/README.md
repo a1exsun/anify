@@ -89,10 +89,12 @@ node host/release.ts pack      # 打 Shipping 包到 Saved/WebExport，再检查
 
 ```bash
 export CLOUDFLARE_ACCOUNT_ID=<账号编号>    # 登录的账号不止一个时
-node --run release                        # 打包、更新 release.json、上传到 R2 里以版本号命名的新目录
+node --run release                        # 打包、更新 release.json、上传到 R2 里以版本号命名的新目录，再逐个读回核对
 ```
 
-版本号由文件内容算出，已有目录不会被改写成别的内容。提交新的 `release.json`，它进入 `preview` 分支后，[deploy-ue.yml](../../.github/workflows/deploy-ue.yml) 从 R2 读回每个文件核对，一致才部署。要回退，把 `release.json` 恢复成之前的提交，再发布一次。
+版本号由文件内容算出，已有目录不会被改写成别的内容。上传后有文件缺失或不一致，命令会报错退出，这时不要提交。核对通过后提交新的 `release.json`，它进入 `preview` 分支后，[deploy-ue.yml](../../.github/workflows/deploy-ue.yml) 只发布这个 Worker，不再检查 R2。
+
+要回退，先把 `release.json` 恢复成之前的版本，在本机运行 `node host/release.ts verify` 确认旧目录完整，再提交并发布一次。
 
 ## 操作说明与场景交互
 

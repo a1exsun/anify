@@ -1,7 +1,8 @@
 name: Deploy UE
 
-# The web package is built and uploaded to R2 on a developer's machine, because the engine does not fit on a GitHub runner.
-# To roll back, restore an earlier apps/ue/host/release.json and publish again.
+# The web package is built on a developer's machine, because the engine does not fit on a GitHub runner. The upload command there
+# also reads every file back from R2 and compares it with apps/ue/host/release.json. This workflow only publishes the Worker.
+# To roll back, restore an earlier release.json, run `node host/release.ts verify` in apps/ue on that machine, and publish again.
 on:
   push:
     branches: [preview]
@@ -44,15 +45,11 @@ jobs:
       - name: Run tests
         run: node --run test
 
-      - name: Compare the package in R2 with release.json
-        env: &cloudflare
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node host/release.ts verify
-
       # Unlike `wrangler deploy`, this leaves the custom domain alone. The Worker keeps its secret SESSION_KEY.
       - name: Deploy preview worker
-        env: *cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           release_tag="${GITHUB_SHA}-${GITHUB_RUN_ATTEMPT}"
