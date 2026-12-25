@@ -9,8 +9,6 @@ const sceneGameOrigin = `http://localhost:${port + 2000}`;
 const gameOrigin = `http://localhost:${port + 3000}`;
 const engineOrigin = `http://127.0.0.1:${port + 3000}`;
 const gatewayOrigin = `http://127.0.0.1:${port + 4000}`;
-// Every proxy points at a closed port: an API call that a test does not answer must fail instead of leaving this machine.
-const nowhere = 'http://127.0.0.1:9';
 const buildDir = './node_modules/.cache/e2e-build';
 
 const appEnv = {
@@ -74,10 +72,11 @@ const onDevServer = {
         ...appEnv,
         // Vite refuses a second server on one dependency cache, because each may replace the files of the other.
         ANIFY_VITE_CACHE_DIR: `node_modules/.cache/e2e-vite/${port}`,
-        VITE_CODEX_SHELL_PROXY_TARGET: nowhere,
-        VITE_DEV_PROXY_TARGET: nowhere,
+        // An API call that a test does not answer must fail instead of leaving this machine. The scene server refuses it, as Vite logs every call to a closed port.
+        VITE_CODEX_SHELL_PROXY_TARGET: sceneOrigin,
+        VITE_DEV_PROXY_TARGET: sceneOrigin,
         VITE_E2E: '1',
-        VITE_WEB_WORKER_PROXY_TARGET: nowhere,
+        VITE_WEB_WORKER_PROXY_TARGET: sceneOrigin,
       },
       url: baseURL,
       timeout: 120_000,

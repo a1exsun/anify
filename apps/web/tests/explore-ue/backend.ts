@@ -71,6 +71,8 @@ createServer(async (request, response) => {
     response.setHeader('content-type', 'application/json');
     return void response.end(JSON.stringify({ alive, opened }));
   }
+  // Everything else is an API call that no test answered.
+  if (path !== '/alive' && path !== '/index.html') return void response.writeHead(502).end();
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   response.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
@@ -81,7 +83,6 @@ createServer(async (request, response) => {
     response.once('close', () => { alive -= 1; });
     return response.flushHeaders();
   }
-  if (path !== '/index.html') return void response.writeHead(404).end();
   opened += 1;
   response.setHeader('Content-Type', 'text/html');
   response.end(PAGE());
