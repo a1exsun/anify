@@ -26,10 +26,12 @@ let server: Server
 let origin: string
 let site: 'old' | 'without the script' | 'new'
 let asked: string[]
+let beforeScript: string
 
 test.beforeEach(async () => {
   site = 'old'
   asked = []
+  beforeScript = ''
   server = createServer((request, response) => {
     const { pathname } = new URL(request.url!, 'http://127.0.0.1')
     asked.push(pathname)
@@ -38,7 +40,7 @@ test.beforeEach(async () => {
     if (site === 'old') return pathname === '/sw.js' ? send(200, 'text/javascript', oldWorker) : send(200, 'text/html', oldPage)
     const file = join(dist, pathname.endsWith('/') ? `${pathname}index.html` : pathname)
     if ((site !== 'new' && pathname === '/sw.js') || !existsSync(file) || !statSync(file).isFile()) return send(404, 'text/html', readFileSync(join(dist, '404.html')))
-    return send(200, types[extname(file)] ?? 'text/html', readFileSync(file))
+    return send(200, types[extname(file)] ?? 'text/html', pathname === '/sw.js' ? beforeScript + readFileSync(file, 'utf8') : readFileSync(file))
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -94,6 +96,27 @@ test('the former preview retires itself in every open tab, once, and leaves ever
   site = 'new'
   await page.goto(origin)
   await expect(page).toHaveTitle('Anify Open 验证页', { timeout: 15_000 })
+  expect((await left(page)).workers).toBe(0)
+})
+
+// Which of the two comes first is up to the browser. Here the script can never move a tab, so only the old page's own reload is left.
+test('a tab that reloads itself before the script can move it also gets to the new site, once', async ({ page, context }) => {
+  beforeScript = `WindowClient.prototype.navigate = async () => { throw new TypeError('too late') };\n`
+  await visitOld(page)
+  const adventure = await context.newPage()
+  await adventure.goto(`${origin}/adventure/`)
+  const gone = await context.newPage()
+  await gone.goto(`${origin}/play/room#part`)
+
+  site = 'new'
+  const loads: string[] = []
+  for (const tab of [adventure, gone]) tab.on('framenavigated', (frame) => loads.push(new URL(frame.url()).pathname))
+  await page.goto(origin)
+  await expect(page).toHaveTitle('Anify Open 验证页', { timeout: 15_000 })
+  await expect(adventure).toHaveTitle('本地冒险样例 · Anify Open')
+  await expect(gone).toHaveTitle('Anify Open 验证页')
+  await page.waitForTimeout(1500)
+  expect(loads.sort()).toEqual(['/', '/adventure/'])
   expect((await left(page)).workers).toBe(0)
 })
 

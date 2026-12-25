@@ -6,10 +6,22 @@ self.addEventListener('install', (event) => {
   event.waitUntil(caches.delete(`workbox-precache-v2-${self.registration.scope}`))
 })
 
+// Most old addresses do not exist here, so they lead to the start page.
+const home = (url) => new URL(url).pathname === '/adventure/' ? '/adventure/' : '/'
+
 self.addEventListener('activate', (event) => event.waitUntil((async () => {
-  // Quick on purpose: the old pages reload themselves now as well, and WebKit would load them twice if this came later.
+  // The old pages reload themselves now as well. Browsers hold those reloads back until this is done, but only the ones that
+  // start before the worker is gone. shortcut: half a second for that, a tab that needs longer can end on the 404 page.
+  await new Promise((resolve) => setTimeout(resolve, 500))
   const pages = await self.clients.matchAll({ type: 'window' })
   await self.registration.unregister()
-  // Without a worker nothing can repeat this. Most old addresses do not exist here, so they lead to the start page.
-  await Promise.allSettled(pages.map((page) => page.navigate(new URL(page.url).pathname === '/adventure/' ? '/adventure/' : '/')))
+  // Without a worker nothing can repeat this. A reload that is still held back is replaced, so each tab loads once.
+  await Promise.allSettled(pages.map((page) => page.navigate(home(page.url))))
 })()))
+
+// Only for a reload that was held back and not replaced: it would end on the 404 page. That page handles these two by itself.
+self.addEventListener('fetch', (event) => {
+  const { pathname } = new URL(event.request.url)
+  if (event.request.mode !== 'navigate' || ['/login', '/register', home(event.request.url)].includes(pathname)) return
+  event.respondWith(Response.redirect('/'))
+})
