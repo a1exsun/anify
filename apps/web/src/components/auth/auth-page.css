@@ -34,7 +34,8 @@
   cursor: pointer;
 }
 
-/* The build gives the default button reset a higher priority than a class, so the look sits on the label inside. */
+/* Development and the build alike rewrite the layers of index.css into selectors that outrank the classes of this file,
+   so the reset in there wins over it. That is why the look sits on the label inside the button. */
 .auth-page__language-option span {
   display: grid;
   place-items: center;
@@ -75,7 +76,7 @@
 }
 
 /* The card is in the middle while it fits. A taller one scrolls with the page, and the last row keeps the music button
-   (2.5rem) off it. A row, because the reset of the build sets every padding in this file to 0. */
+   (2.5rem) off it. A row, because the reset of index.css wins over every padding in this file. */
 .auth-page__content--centered {
   width: 100%;
   grid-template-rows: 1fr max-content minmax(calc(var(--music-button-bottom) + 2.5rem + 0.5rem), 1fr);
