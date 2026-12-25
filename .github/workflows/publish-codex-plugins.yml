@@ -39,9 +39,6 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
 
-      - name: Install dependencies
-        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-codex-shell
-
       - name: Build packages
         env:
           TARGET: ${{ inputs.target }}
