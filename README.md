@@ -8,6 +8,12 @@
 
 这个下载包用于验证框架和独立样例。原产品界面仍在迁移，线上 Preview 继续运行原版。
 
+## 添加独立冒险
+
+复制 `samples/starter/adventure.json` 到 `samples/<新目录>/adventure.json`，将顶层 `id` 改为唯一值。运行 `node scripts/samples.ts` 即可检查全部冒险的场景跳转、任务、物品引用和重复 ID，无需启动网页。破坏旧存档兼容性时递增 `revision`。
+
+提交前在 [来源清单](docs/provenance.md) 登记新目录和许可。CI 自动检查新样例。网页当前只加载 starter，添加目录不会替换默认故事。
+
 ## 仓库结构
 
 Anify 新框架的起点。目前有这些部分：
