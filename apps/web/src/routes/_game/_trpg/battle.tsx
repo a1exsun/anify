@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTexture } from '@react-three/drei';
 import { AnimatePresence, motion } from 'motion/react';
 import { Loader2 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { BattleDock, type BattleDockSection } from '@/components/BattleDock';
 import { Canvas } from '@react-three/fiber';
@@ -1010,7 +1010,10 @@ function BattlePage() {
             initialPitch={BATTLE_CAMERA_INITIAL_PITCH}
             startPosition={BATTLE_CAMERA_START_POSITION}
           />
-          <BattlePortraits groundY={-0.63} onSelect={onPortraitSelect} portraits={portraits} />
+          {/* Without a boundary here, a loading portrait hides the whole page and stops the dock's entrance animation. */}
+          <Suspense fallback={null}>
+            <BattlePortraits groundY={-0.63} onSelect={onPortraitSelect} portraits={portraits} />
+          </Suspense>
         </Canvas>
       </div>
       <span className="sr-only" data-testid="battle-enemy">{enemy.name}</span>
