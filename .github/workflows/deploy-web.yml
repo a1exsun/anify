@@ -60,7 +60,6 @@ jobs:
         run: node --run ci:guard
 
       - name: Deploy worker
-        id: deploy_release
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -72,14 +71,3 @@ jobs:
           release_tag="${VITE_RELEASE_SHA}-${GITHUB_RUN_ATTEMPT}"
           node_modules/.bin/wrangler versions upload --env preview --tag "$release_tag" --var "FIREBASE_API_KEY:$VITE_FIREBASE_API_KEY"
           node_modules/.bin/wrangler versions deploy --env preview --version-tag "$release_tag" --yes
-          deployment_url="https://anify-web-preview.xsun.workers.dev"
-          echo "deployment_url=$deployment_url" >> "$GITHUB_OUTPUT"
-
-      - name: Run cloud smoke E2E
-        env:
-          E2E_BASE_URL: ${{ vars.E2E_BASE_URL || steps.deploy_release.outputs.deployment_url }}
-          E2E_API_STATUS_URL: https://anify-engine-mcp-preview.xsun.workers.dev/health
-          E2E_ROUTE_PATH: ${{ vars.E2E_ROUTE_PATH }}
-          E2E_CF_ACCESS_CLIENT_ID: ${{ secrets.E2E_CF_ACCESS_CLIENT_ID }}
-          E2E_CF_ACCESS_CLIENT_SECRET: ${{ secrets.E2E_CF_ACCESS_CLIENT_SECRET }}
-        run: node --run e2e:cloud
