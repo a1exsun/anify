@@ -1,10 +1,14 @@
-// Draws every size of the app icons in public/icons from the portraits and lettering in scripts/icons.
-import fs from 'node:fs/promises';
+// Draws every size of the app icons in public/icons from the portrait and lettering in scripts/icons.
 import path from 'node:path';
 import sharp from 'sharp';
 
 const iconsDir = path.resolve(import.meta.dirname, '../public/icons');
 const rawDir = path.join(import.meta.dirname, 'icons');
+const portraitPath = path.join(rawDir, 'portrait.png');
+const textPath = path.join(rawDir, 'text.png');
+
+/** Every size is scaled down from one drawing of this size. */
+const BASE_SIZE = 1024;
 
 const BAR_HEIGHT_RATIO = 180 / 1254;
 const BAR_OPACITY = 0.55;
@@ -13,7 +17,6 @@ const TEXT_BLACK_THRESHOLD = 24;
 const TEXT_PADDING = 6;
 
 type Target = { file: string; size: number };
-type Input = { name: string; portraitPath: string; textPath: string; outputDir: string };
 
 const targets: Target[] = [
   { file: 'apple-touch-icon.png', size: 180 },
@@ -23,46 +26,8 @@ const targets: Target[] = [
   { file: 'icon-512x512.png', size: 512 },
   { file: 'icon-maskable-512x512.png', size: 512 },
 ];
-const optionalTargets: Target[] = [
-  { file: 'icon-1024x1024.png', size: 1024 },
-];
 
-async function pathExists(filePath: string) {
-  try {
-    await fs.access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function collectIconInputs() {
-  const entries = await fs.readdir(rawDir, { withFileTypes: true });
-  const inputs: Input[] = [];
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-
-    const inputDir = path.join(rawDir, entry.name);
-    const portraitPath = path.join(inputDir, 'portrait.png');
-    const textPath = path.join(inputDir, 'text.png');
-
-    if (!await pathExists(portraitPath) || !await pathExists(textPath)) {
-      throw new Error(`Expected ${path.relative(process.cwd(), inputDir)} to contain portrait.png and text.png`);
-    }
-
-    inputs.push({
-      name: entry.name,
-      portraitPath,
-      textPath,
-      outputDir: entry.name === 'main' ? iconsDir : path.join(iconsDir, entry.name),
-    });
-  }
-
-  return inputs.sort((left, right) => left.name.localeCompare(right.name));
-}
-
-async function makeTransparentText(textPath: string) {
+async function makeTransparentText() {
   const { data, info } = await sharp(textPath)
     .removeAlpha()
     .raw()
@@ -127,14 +92,9 @@ async function makeTransparentText(textPath: string) {
     .toBuffer();
 }
 
-function canGenerateTarget(metadata: sharp.Metadata, target: Target) {
-  return metadata.width >= target.size
-    && metadata.height >= target.size;
-}
-
-async function composeIcon(input: Input, iconSize: number) {
+async function composeIcon(iconSize: number) {
   const barHeight = Math.round(iconSize * BAR_HEIGHT_RATIO);
-  const portraitBuffer = await sharp(input.portraitPath)
+  const portraitBuffer = await sharp(portraitPath)
     .resize(iconSize, iconSize, {
       fit: 'cover',
       position: 'center',
@@ -142,7 +102,7 @@ async function composeIcon(input: Input, iconSize: number) {
     .png()
     .toBuffer();
 
-  const textBuffer = await makeTransparentText(input.textPath);
+  const textBuffer = await makeTransparentText();
   const textHeight = Math.round(barHeight * TEXT_HEIGHT_RATIO);
   const resizedText = await sharp(textBuffer)
     .resize({ height: textHeight })
@@ -151,7 +111,7 @@ async function composeIcon(input: Input, iconSize: number) {
   const textMetadata = await sharp(resizedText).metadata();
 
   if (!textMetadata.width || !textMetadata.height) {
-    throw new Error(`Could not read resized text dimensions for ${input.name}`);
+    throw new Error('Could not read resized text dimensions');
   }
 
   const barBuffer = await sharp({
@@ -180,36 +140,15 @@ async function composeIcon(input: Input, iconSize: number) {
     .toBuffer();
 }
 
-async function writeIconSet(input: Input) {
-  await fs.mkdir(input.outputDir, { recursive: true });
-
-  const portraitMetadata = await sharp(input.portraitPath).metadata();
-  const outputTargets = [
-    ...targets,
-    ...optionalTargets.filter((target) => canGenerateTarget(portraitMetadata, target)),
-  ];
-  const maxTargetSize = Math.max(...outputTargets.map((target) => target.size));
-  const baseIcon = await composeIcon(input, maxTargetSize);
-
-  for (const target of outputTargets) {
-    const outputPath = path.join(input.outputDir, target.file);
-    await sharp(baseIcon)
-      .resize(target.size, target.size, {
-        fit: 'cover',
-        position: 'center',
-      })
-      .png()
-      .toFile(outputPath);
-  }
-
-  console.log(`Wrote ${path.relative(process.cwd(), input.outputDir)}`);
+const baseIcon = await composeIcon(BASE_SIZE);
+for (const target of targets) {
+  await sharp(baseIcon)
+    .resize(target.size, target.size, {
+      fit: 'cover',
+      position: 'center',
+    })
+    .png()
+    .toFile(path.join(iconsDir, target.file));
 }
 
-const inputs = await collectIconInputs();
-if (inputs.length === 0) {
-  throw new Error(`No icon input folders found in ${rawDir}`);
-}
-
-for (const input of inputs) {
-  await writeIconSet(input);
-}
+console.log(`Wrote ${path.relative(process.cwd(), iconsDir)}`);
