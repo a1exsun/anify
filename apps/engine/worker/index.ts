@@ -41,6 +41,7 @@ import { partyContext, redactCompanion } from './party-context.ts';
 const MCP_PATH = '/mcp';
 const DEFAULT_LANGUAGE = 'zh';
 const QUEST_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const GM_THREAD_ID_PATTERN = /^gm:[A-Za-z0-9:._+-]{1,157}$/u;
 const OPERATION_TOOL_NAMES = new Set([
   'anify_start_adventure',
   'anify_apply_gm_resolution',
@@ -183,7 +184,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
 
   if (request.method === 'GET' && url.pathname === '/api/v1/adventure-media') {
     let user: AuthPayload;
-    try { user = await verifyBearerToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
+    try { user = await resolveAuthPayloadFromToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
     catch { return unauthorized('Missing or invalid access token', env); }
     const sessionId = url.searchParams.get('adventure_session_id') ?? '';
     const limitText = url.searchParams.get('limit') ?? '40';
@@ -236,7 +237,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
       return withCors(new Response(object?.body ?? null, { status: range ? 206 : 200, headers }), request, env);
     }
     let user: AuthPayload;
-    try { user = await verifyBearerToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
+    try { user = await resolveAuthPayloadFromToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
     catch { return unauthorized('Missing or invalid access token', env); }
     try { return withCors(json(await adventureMediaStatus({ task_id: mediaPath[1] }, user.uid, env, url.origin), 200, { 'Cache-Control': 'private, no-store' }), request, env); }
     catch { return withCors(json({ error: 'Media task not found.' }, 404), request, env); }
@@ -248,7 +249,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
       return withCors(json({ error: 'Media service unavailable.' }, 503), request, env);
     }
     let user: AuthPayload;
-    try { user = await verifyBearerToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
+    try { user = await resolveAuthPayloadFromToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
     catch { return unauthorized('Missing or invalid access token', env); }
     const job = await env.ADVENTURE_MEDIA.getByName(user.uid).cancel(mediaCancelPath[1]);
     if (!job) return withCors(json({ error: 'Media task not found.' }, 404), request, env);
@@ -364,7 +365,7 @@ async function handleMcp(request: Request, env: Env): Promise<Response> {
 
   let user: AuthPayload;
   try {
-    user = await verifyBearerToken(token, env);
+    user = await resolveAuthPayloadFromToken(token, env);
   } catch {
     return unauthorized('Missing or invalid access token', env);
   }
@@ -857,7 +858,7 @@ async function startAdventure(
 ): Promise<ToolResult> {
   const operationId = requireOperationId(args, trustedOperationId);
   const shellGmThreadId = gmThreadHeader?.trim() ?? null;
-  if (shellGmThreadId !== null && !/^gm:[A-Za-z0-9:._+-]{1,157}$/u.test(shellGmThreadId)) {
+  if (shellGmThreadId !== null && !GM_THREAD_ID_PATTERN.test(shellGmThreadId)) {
     throw new Error('Invalid Shell GM thread id.');
   }
   return runOperationStage({
@@ -1455,7 +1456,7 @@ async function rollCheck(
     shouldCommit: (result) => result.status !== 'state_changed',
     execute: async (state) => {
       const save = state.save;
-      if (gmThreadHeader && (!/^gm:[A-Za-z0-9:._+-]{1,157}$/u.test(gmThreadHeader)
+      if (gmThreadHeader && (!GM_THREAD_ID_PATTERN.test(gmThreadHeader)
         || save?.game.adventure?.gmThreadId !== gmThreadHeader)) {
         throw new Error('Shell GM thread does not match the active adventure. Resume the canonical session before rolling.');
       }
@@ -1524,7 +1525,7 @@ async function rollCheck(
         margin: total - dc,
         outcome: classifyOutcome(kept, total, dc),
       };
-      const outcome = requiredCheckOutcome(result.outcome);
+      const { outcome } = result;
       const actionKind = classifyAction(action);
       state.pending = {
         kind: 'resolution',
@@ -1696,7 +1697,7 @@ async function requireCurrentOrPendingOperationId(
 }
 
 function buildRuleDeltas(actionKind: string, outcome: string): AdventureRuleDelta {
-  const success = outcome === 'success' || outcome === 'critical_success' || outcome === 'none';
+  const success = outcome === 'success' || outcome === 'critical_success';
   const critical = outcome === 'critical_success';
   if (actionKind === 'combat') {
     return success
@@ -1743,10 +1744,6 @@ function buildRuleAdvice(actionKind: string, outcome: string) {
   if (outcome === 'critical_failure') return promptRef('engine.rule.critical_failure', { actionKind });
   if (outcome === 'failure') return promptRef('engine.rule.failure', { actionKind });
   return promptRef('engine.rule.success', { actionKind });
-}
-
-async function verifyBearerToken(token: string, env: Env): Promise<AuthPayload> {
-  return resolveAuthPayloadFromToken(token, env);
 }
 
 function emptySchema(): ToolResult {
@@ -2019,18 +2016,6 @@ function requiredString(value: unknown, name: string): string {
     throw new Error(`${name} is required.`);
   }
   return cleaned;
-}
-
-function requiredCheckOutcome(value: unknown): string {
-  if (
-    value === 'critical_success' ||
-    value === 'success' ||
-    value === 'failure' ||
-    value === 'critical_failure'
-  ) {
-    return value;
-  }
-  throw new Error('check_result.outcome must come from roll_check.');
 }
 
 function requiredSafeName(value: unknown, name: string): string {
