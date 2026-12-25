@@ -134,11 +134,15 @@ const test = base.extend<{ backend: Backend }>({
   },
 })
 
-async function open(page: Page, path: string) {
-  await page.goto('/sign-in')
+async function signIn(page: Page) {
   await page.getByLabel('Email').fill(email)
   await page.getByRole('textbox', { name: 'Password' }).fill('password')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+}
+
+async function open(page: Page, path: string) {
+  await page.goto('/sign-in')
+  await signIn(page)
   await expect(page).toHaveURL(/\/worlds$/)
   await page.goto(path)
 }
@@ -379,4 +383,15 @@ test('a failed read is repeated at most once and can be tried again', async ({
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByText('First').last()).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('signing in returns to the page that asked for it', async ({
+  page,
+  backend: _,
+}) => {
+  await page.goto('/content?dimension=metadata:quests')
+  await expect(page).toHaveURL(/\/sign-in/)
+  await signIn(page)
+  await expect(page.getByRole('heading', { name: 'Quests' })).toBeVisible()
+  await expect(page).toHaveURL(/\/content\?dimension=metadata(:|%3A)quests$/)
 })

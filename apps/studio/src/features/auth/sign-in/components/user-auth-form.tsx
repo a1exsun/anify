@@ -36,7 +36,7 @@ const formSchema = z.object({
 })
 
 interface UserAuthFormProps extends React.HTMLAttributes<HTMLFormElement> {
-  redirectTo?: string
+  redirectTo: string
 }
 
 export function UserAuthForm({
@@ -74,8 +74,7 @@ export function UserAuthForm({
       }
 
       toast.success(`Welcome back, ${data.email}!`)
-      const targetPath = redirectTo || '/'
-      navigate({ to: targetPath, replace: true })
+      navigate({ href: redirectTo, replace: true })
     } catch (err: unknown) {
       const error = err as { code?: string }
       let message = 'Login failed. Please check your email and password.'
@@ -103,8 +102,7 @@ export function UserAuthForm({
     try {
       await signInWithPopup(auth, googleProvider)
       toast.success('Google sign-in successful!')
-      const targetPath = redirectTo || '/'
-      navigate({ to: targetPath, replace: true })
+      navigate({ href: redirectTo, replace: true })
     } catch (err: unknown) {
       const error = err as { code?: string }
       if (error?.code === 'auth/popup-closed-by-user') {
@@ -124,8 +122,7 @@ export function UserAuthForm({
     try {
       await signInWithPopup(auth, appleProvider)
       toast.success('Apple sign-in successful!')
-      const targetPath = redirectTo || '/'
-      navigate({ to: targetPath, replace: true })
+      navigate({ href: redirectTo, replace: true })
     } catch (err: unknown) {
       const error = err as { code?: string }
       if (error?.code === 'auth/popup-closed-by-user') {

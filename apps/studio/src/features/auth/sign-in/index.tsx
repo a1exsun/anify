@@ -1,4 +1,5 @@
 import { useSearch } from '@tanstack/react-router'
+import { safeRedirect } from '@/lib/safe-redirect'
 import {
   Card,
   CardContent,
@@ -23,7 +24,7 @@ export function SignIn() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <UserAuthForm redirectTo={redirect} />
+          <UserAuthForm redirectTo={safeRedirect(redirect)} />
         </CardContent>
       </Card>
     </AuthLayout>

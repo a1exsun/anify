@@ -11,6 +11,7 @@ import { auth } from '@/firebase'
 // import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import { onAuthStateChanged } from 'firebase/auth'
 import { useAuthStore } from '@/stores/auth-store'
+import { safeRedirect } from '@/lib/safe-redirect'
 import { Toaster } from '@/components/ui/sonner'
 import { NavigationProgress } from '@/components/navigation-progress'
 import { GeneralError } from '@/features/errors/general-error'
@@ -52,11 +53,16 @@ function RootComponent() {
     const hasAuthenticatedUser = Boolean(auth.currentUser?.emailVerified)
 
     if (hasAuthenticatedUser && isPublic) {
-      navigate({ to: '/', replace: true })
+      const { redirect } = location.search as { redirect?: unknown }
+      navigate({ href: safeRedirect(redirect), replace: true })
     } else if (!hasAuthenticatedUser && !isPublic) {
-      navigate({ to: '/sign-in', replace: true })
+      navigate({
+        to: '/sign-in',
+        search: { redirect: location.href },
+        replace: true,
+      })
     }
-  }, [isAuthenticated, location.pathname, navigate])
+  }, [isAuthenticated, location, navigate])
 
   if (isAuthenticated === null) {
     return (
