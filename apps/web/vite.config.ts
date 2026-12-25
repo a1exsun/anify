@@ -221,11 +221,9 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
       react(),
       VitePWA({
         injectRegister: false,
-        includeAssets: [
-          "icons/apple-touch-icon.png",
-          "icons/favicon-16x16.png",
-          "icons/favicon-32x32.png",
-        ],
+        includeAssets: ["icons/favicon-16x16.png", "icons/favicon-32x32.png"],
+        // The system loads the large icons itself when somebody installs the app.
+        includeManifestIcons: false,
         manifest: {
           name: "Anify",
           short_name: "Anify",
@@ -264,7 +262,7 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
           clientsClaim: true,
           // The cached page carries the isolation headers, and sign-in needs the login page without them.
           navigateFallbackDenylist: [/^\/(login|register)([/?]|$)/, /^\/licenses\.txt$/],
-          // Only the app shell. Pictures load when a page shows them, and the icons come from the lists above.
+          // Only the app shell. Pictures load when a page shows them, and the small icons come from the list above.
           globPatterns: ["**/*.{js,css,html,svg,woff2}"],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         },
