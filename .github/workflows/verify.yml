@@ -43,7 +43,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        tests:
+          - --grep-invert @waiting --shard=1/5
+          - --grep-invert @waiting --shard=2/5
+          - --grep-invert @waiting --shard=3/5
+          - --grep-invert @waiting --shard=4/5
+          - --grep-invert @waiting --shard=5/5
+          # Six tests that sit through real waiting times would make one shard twice as long as the others.
+          - --grep @waiting
     defaults:
       run:
         working-directory: apps/web
@@ -57,7 +64,7 @@ jobs:
           package-manager-cache: false
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '@anify/web' --filter anify-engine
       - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
-      - run: node --run test:e2e -- --shard=${{ matrix.shard }}/6
+      - run: node --run test:e2e -- ${{ matrix.tests }}
 
   services:
     runs-on: ubuntu-24.04
