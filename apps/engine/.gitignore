@@ -2,9 +2,7 @@ node_modules/
 dist/
 *.tsbuildinfo
 .DS_Store
-.agent/
 .wrangler/
-worker/.generated/
 .env
 .env.*
 !.env.example
