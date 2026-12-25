@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { QueryError } from '@/components/query-error'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { useStudioSession } from './session'
 
@@ -31,7 +32,7 @@ export function PlayerSaves() {
         {session.isPending ? (
           <p>Checking access…</p>
         ) : session.error ? (
-          <p role='alert'>{session.error.message}</p>
+          <QueryError query={session} />
         ) : session.data?.role !== 'admin' ? (
           <p role='alert'>Studio admin access is required.</p>
         ) : (
@@ -154,7 +155,7 @@ function SaveEditor({ actorUid }: { actorUid: string }) {
         the full save and clears its pending Engine turn. Reload after gameplay
         changes; stale edits are rejected.
       </p>
-      {players.error && <p role='alert'>{players.error.message}</p>}
+      <QueryError query={players} />
       {!players.isPending &&
         !players.error &&
         !players.data?.players.length && (

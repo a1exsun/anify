@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { QueryError } from '@/components/query-error'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { useStudioSession } from '@/features/admin/session'
 import { promptsApi, type PromptDocument, type PromptState } from './api'
@@ -34,7 +35,7 @@ export function Prompts() {
         {session.isPending ? (
           <p>Checking access…</p>
         ) : session.error ? (
-          <p role='alert'>{session.error.message}</p>
+          <QueryError query={session} />
         ) : session.data?.role !== 'admin' ? (
           <p role='alert'>Studio admin access is required.</p>
         ) : (
@@ -51,15 +52,7 @@ function PromptEditor({ uid }: { uid: string }) {
     queryFn: promptsApi.load,
   })
   if (state.isPending) return <p>Loading prompts…</p>
-  if (state.error)
-    return (
-      <div role='alert'>
-        <p>{state.error.message}</p>
-        <Button variant='outline' onClick={() => void state.refetch()}>
-          Retry
-        </Button>
-      </div>
-    )
+  if (state.error) return <QueryError query={state} />
   return <Editor initial={state.data} />
 }
 

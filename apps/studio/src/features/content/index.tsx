@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { QueryError } from '@/components/query-error'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import type { World } from '@/features/worlds/data/schema'
@@ -246,9 +247,7 @@ function DimensionContent({ dimension }: { dimension: Dimension }) {
       {sourceQuery.isLoading && (
         <p className='text-muted-foreground'>Loading world source…</p>
       )}
-      {sourceQuery.error && (
-        <p className='text-destructive'>{sourceQuery.error.message}</p>
-      )}
+      <QueryError query={sourceQuery} />
       {response && (
         <DimensionWorkspace
           key={`${worldId}:${loads}`}

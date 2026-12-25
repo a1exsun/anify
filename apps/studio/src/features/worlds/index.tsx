@@ -9,11 +9,13 @@ import { CreateWorldDialog } from '@/components/layout/create-world-dialog'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { QueryError } from '@/components/query-error'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { useDeleteWorldMutation, useWorldsQuery } from './hooks/use-worlds'
 
 export function Worlds() {
-  const { data: worlds = [], isLoading, error } = useWorldsQuery()
+  const worldsQuery = useWorldsQuery()
+  const { data: worlds = [], isLoading } = worldsQuery
   const { activeWorldId, setActiveWorldId } = useWorld()
   const deleteWorld = useDeleteWorldMutation()
   const { requestConfirmation, confirmationDialog } = useConfirmDialog()
@@ -43,7 +45,7 @@ export function Worlds() {
         </div>
 
         {isLoading && <p className='text-muted-foreground'>Loading worlds…</p>}
-        {error && <p className='text-destructive'>{error.message}</p>}
+        <QueryError query={worldsQuery} />
         <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>
           {worlds.map((world) => (
             <Card

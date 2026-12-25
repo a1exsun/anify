@@ -21,6 +21,9 @@ class Backend {
   ]
   writes: string[] = []
   acceptSaves = false
+  /** The status of every answer to reading the worlds, and how often they were read. */
+  worldsStatus = 200
+  worldsReads = 0
   saved: unknown
 
   async install(page: Page, origin: string) {
@@ -71,7 +74,10 @@ class Backend {
     if (method === 'GET') {
       if (path === '/api/session')
         return reply({ uid: 'owner', role: this.role })
-      if (path === '/api/worlds')
+      if (path === '/api/worlds') {
+        this.worldsReads++
+        if (this.worldsStatus !== 200)
+          return reply({ error: 'Not now' }, this.worldsStatus)
         return reply({
           worlds: this.worlds.map((world) => ({
             id: world,
@@ -86,6 +92,7 @@ class Backend {
             isDefault: false,
           })),
         })
+      }
       if (path.endsWith('/members')) return reply({ members: this.members })
       if (path.endsWith('/source')) {
         const source = createEmptyWorldSource(
@@ -351,4 +358,25 @@ test('saving keeps the open entry, and the next save builds on it', async ({
   }
   await page.reload()
   await expect(page.getByRole('button', { name: 'Second' })).toBeVisible()
+})
+
+test('a failed read is repeated at most once and can be tried again', async ({
+  page,
+  backend,
+}) => {
+  await open(page, '/games')
+  for (const [status, reads] of [
+    [500, 2],
+    [403, 1],
+  ]) {
+    backend.worldsStatus = status
+    backend.worldsReads = 0
+    await page.goto('/worlds')
+    await expect(page.getByRole('alert')).toContainText('Not now')
+    expect(backend.worldsReads).toBe(reads)
+  }
+  backend.worldsStatus = 200
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByText('First').last()).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })

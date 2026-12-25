@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { QueryError } from '@/components/query-error'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { useStudioSession } from '@/features/admin/session'
 import {
@@ -84,9 +85,7 @@ export function Collaborators() {
         {collaborators.isLoading && (
           <p className='text-muted-foreground'>Loading editors…</p>
         )}
-        {collaborators.error && (
-          <p className='text-destructive'>{collaborators.error.message}</p>
-        )}
+        <QueryError query={collaborators} />
         <div className='grid gap-3'>
           {collaborators.data?.map((member) => (
             <Card key={member.userId}>

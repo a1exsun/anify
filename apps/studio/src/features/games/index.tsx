@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
+import { QueryError } from '@/components/query-error'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { gamesApi, playOrigin, type GameVersion } from './api'
 import { GamePreview } from './game-preview'
@@ -111,11 +112,7 @@ export function Games() {
         {games.isLoading && (
           <p className='text-muted-foreground'>Loading games…</p>
         )}
-        {games.error && (
-          <p role='alert' className='text-destructive'>
-            {games.error.message}
-          </p>
-        )}
+        <QueryError query={games} />
         {games.data?.points.length === 0 && (
           <p className='text-muted-foreground'>No games uploaded yet.</p>
         )}
