@@ -2,22 +2,14 @@
 
 > The images in `public/` are not covered by the code license. All rights reserved, see [ASSETS.md](ASSETS.md).
 
-> Default test entrypoint: run `node --run test` inside `apps/web`. It executes the root Web/GUI Node test suite in `tests/*.test.ts`.
-> Release/deploy guardrails live in `node --run ci:guard`: Web tests + app typecheck + build + boundary lint.
+> Default test entrypoint: run `node --run test` inside `apps/web`. It runs the Node tests in `tests/*.test.ts`.
+> Release/deploy guardrails live in `node --run ci:guard`: Web tests + typechecks of the app, the tests and the browser tests + build + boundary lint. The build needs the six Firebase variables of the [root README](../../README.md#运行).
 
 > Guides: [sign-in and tokens](FIREBASE_AUTH_FLOW.md), [browser tests](docs/local-browser-e2e.md), [mobile release checks](docs/mobile-launch-readiness.md).
 
 > 📝 Anify is an **AI companion app** and an **AI-driven adventure game** prototype built during UNIHACK.
 
-<p align="center">
-
-<a href="https://a1exsun.github.io/anify-landing-page/"><img src="https://img.shields.io/badge/%F0%9F%8C%90_Official_Website-Visit-8B5CF6?style=for-the-badge" alt="Official Website" /></a>
-&nbsp;
-<a href="https://preview.anify.ai/"><img src="https://img.shields.io/badge/%F0%9F%8E%AE_Live_Demo-Play_Now-EC4899?style=for-the-badge" alt="Live Demo" /></a>
-&nbsp;
-<a href="https://discord.gg/RMhmQ5GV"><img src="https://img.shields.io/badge/%F0%9F%92%AC_Discord-Join_Us-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" /></a>
-
-</p>
+[Official website](https://a1exsun.github.io/anify-landing-page/) · [Live demo](https://preview.anify.ai/)
 
 ## Inspiration
 
@@ -42,14 +34,6 @@ Compared to traditional games, we adopted a highly AI-driven product design appr
 | **🎭 GM AI storytelling** | Delivering a D&D-style TRPG adventure experience |
 | **🧩 Metadata worldbuilding** | Frameworks define world and story skeleton, while quests, plotlines, and dialogue are generated in real time |
 | **⚙️ Structured AI+game loop** | Game logic tracks equipment, items, HP, affinity; AI plays inside this system for context-aware interactions |
-
-![Anify Screenshot 1](https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/img/img.png)
-
-![Anify Screenshot 2](https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/img/img_1.png)
-
-![Anify Screenshot 3](https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/img/img_2.png)
-
-![Anify Screenshot 4](https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev/img/img_3.png)
 
 ## How We Built It
 
