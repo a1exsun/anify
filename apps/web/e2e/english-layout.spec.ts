@@ -32,15 +32,6 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
       }
     });
 
-    test('the music button does not cover the last line of the sign-in card when it explains an error', async ({ page }) => {
-      await page.goto('/login');
-      await page.locator('button[type="submit"]').click();
-      await expect(page.getByText('Please enter both email and password.')).toBeVisible();
-      const create = page.getByText("Don't have an account?");
-      await expectLocatorInViewport(create, 'last line');
-      await expectNoLocatorOverlap(create, page.getByTestId('background-music-button'), 'last line and music button');
-    });
-
     test('a battle names the player and the enemy in full', async ({ page }) => {
       const initialSave = createBattleSave();
       initialSave.battleState!.enemies[0]!.name = 'Corrupted Forest Wolf';
@@ -77,6 +68,26 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
       expect(await lines(page.getByTestId('map-panel').getByText('Map: Six Realms'))).toBe(1);
     });
   });
+}
+
+for (const [width, height] of [[320, 568], [390, 720], [844, 390]] as const) {
+  for (const textSize of ['100%', '130%']) {
+    test(`the whole sign-in card can be reached beside the music button at ${width}x${height} with ${textSize} text`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/login');
+      await page.addStyleTag({ content: `html { font-size: ${textSize} !important; }` });
+      await page.locator('button[type="submit"]').click();
+      await expect(page.getByText('Please enter both email and password.')).toBeVisible();
+      const scroll = page.locator('.auth-page');
+      await scroll.evaluate((element) => { element.scrollTop = 0; });
+      await expectLocatorInViewport(page.locator('.auth-page__card-eyebrow'), 'first line');
+      const create = page.getByText("Don't have an account?");
+      // Larger text and a phone on its side need the scroll.
+      if (textSize === '130%' || height < 568) await scroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+      await expectLocatorInViewport(create, 'last line');
+      await expectNoLocatorOverlap(create, page.getByTestId('background-music-button'), 'last line and music button');
+    });
+  }
 }
 
 test('a new player sees how long a name can be once it is reached', async ({ page }) => {
