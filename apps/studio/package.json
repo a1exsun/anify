@@ -7,7 +7,6 @@
     "dev": "vite --host",
     "worker:deploy:preview": "wrangler deploy --env preview",
     "games:deploy:preview": "wrangler deploy --config wrangler.games.preview.jsonc",
-    "build:preview": "tsc -b && tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.scripts.json --noEmit && vite build --mode preview",
     "db:migrate:preview": "wrangler d1 migrations apply CONTENT_DB --env preview --remote",
     "content:verify-publication:preview": "node --experimental-strip-types scripts/verify-preview-publication.ts",
     "e2e:cloud": "node --experimental-strip-types scripts/e2e-cloud.ts",
