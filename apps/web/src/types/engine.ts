@@ -1,4 +1,5 @@
-// Core engine types, kept apart from apps/engine so that Web does not depend on it
+// Core engine types, kept apart from apps/engine so that Web does not depend on it.
+// Refusals are the exception: Web has to word every one, so the compiler compares it with Engine's own list.
 
 import type {
   SaveData,
@@ -6,6 +7,9 @@ import type {
   SaveDynamicQuestState,
   SaveInventoryEntry,
 } from './save.ts';
+import type { Refusal } from '../../../engine/src/refusal.ts';
+
+export type { Refusal };
 import type { QuestOfferPayload } from './game-protocol.ts';
 import type { CompletionCondition } from './world-metadata.ts';
 
@@ -181,6 +185,7 @@ interface ActionResultData extends Record<string, unknown> {
 export interface ActionResult {
   success: boolean;
   message: string;
+  refusal?: Refusal;
   stateChanged: boolean;
   data?: ActionResultData;
 }

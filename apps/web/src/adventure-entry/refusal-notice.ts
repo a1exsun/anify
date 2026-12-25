@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 
+import type { Refusal } from '../types/engine.ts';
 import type { AdventureEntryErrorCode } from './mutation-gate.ts';
 
-export type RefusalReason = { code: AdventureEntryErrorCode } | { message: string };
+export type RefusalReason = { code: AdventureEntryErrorCode } | { refusal: Refusal; item: string };
 
 /**
  * Why the player's last write was refused. Reading the real slot afterwards can close the panel or page
@@ -15,9 +16,9 @@ export function showRefusal(uid: string, code: AdventureEntryErrorCode): void {
   useRefusalNotice.setState({ notice: { uid, code } });
 }
 
-/** For a refused command, whose reason Engine words itself. */
-export function showRefusalMessage(uid: string, message: string): void {
-  useRefusalNotice.setState({ notice: { uid, message } });
+/** For a refused command. `item` is the name of the item the refusal is about, if any. */
+export function showEngineRefusal(uid: string, refusal: Refusal, item: string): void {
+  useRefusalNotice.setState({ notice: { uid, refusal, item } });
 }
 
 export function dismissRefusal(): void {

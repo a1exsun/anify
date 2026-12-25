@@ -4,6 +4,7 @@ import type { SaveLanguage } from './types/save.ts';
 import type { WorldMetadata, WorldSummary } from './types/world-metadata.ts';
 import type { CoreSaveData, BattleEvent } from './types.ts';
 import type { CampaignMeta } from './campaign-types.ts';
+import type { Refusal } from './refusal.ts';
 
 /**
  * Data loading abstraction.
@@ -33,7 +34,9 @@ export interface StateStorage {
  */
 export interface ActionResult {
   success: boolean;
+  /** English for the model, which corrects itself from it. Players are shown `refusal`. */
   message: string;
+  refusal?: Refusal;
   stateChanged: boolean;
   data?: {
     errorCode?: string | null;
@@ -47,6 +50,9 @@ export interface ActionResult {
     [key: string]: unknown;
   };
 }
+
+/** The result of a command behind a player's button: a refusal always carries its reason. */
+export type PlayerCommandResult = ActionResult & ({ success: true } | { success: false; refusal: Refusal });
 
 /**
  * Context passed to every Screen's execute method.

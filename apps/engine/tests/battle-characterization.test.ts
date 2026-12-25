@@ -505,6 +505,7 @@ test('battle rejects consumables without a canonical action without consuming th
   assert.equal(use.success, false);
   assert.equal(use.stateChanged, false);
   assert.equal(use.data?.errorCode, 'E_INVALID_STATE');
+  assert.deepEqual(use.refusal, { code: 'notUsable' });
   assert.equal(save.inventory.find((entry) => entry.itemId === 'sealed-tonic')?.quantity, 1);
 });
 

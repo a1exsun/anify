@@ -1,4 +1,5 @@
 import type { ActionResult, GameContext } from './interfaces.ts';
+import type { Refusal } from './refusal.ts';
 import { getScreen, listScreens } from './screens/index.ts';
 import { appendNarrativeTranscript, updateAreaProgress, updateCharacterRelation } from './narrative-types.ts';
 import { recordEnemyDefeats } from './quest-engine.ts';
@@ -66,29 +67,29 @@ function isReadonlyAction(action: string): boolean {
   ]).has(action);
 }
 
-function validateCommandForNode(save: CoreSaveData, command: string): string | null {
+function validateCommandForNode(save: CoreSaveData, command: string): { refusal?: Refusal; message: string } | null {
   const parsed = parseCommand(command);
-  if (!parsed) return 'Invalid command format.';
+  if (!parsed) return { refusal: { code: 'invalidCommand' }, message: 'Invalid command format.' };
   const node = deriveStateNode(save);
 
   if (node === 'error_recovery' && !isReadonlyAction(parsed.action)) {
-    return 'Engine is in error recovery mode. Resolve the failed turn before issuing write commands.';
+    return { refusal: { code: 'turnUnfinished' }, message: 'Engine is in error recovery mode. Resolve the failed turn before issuing write commands.' };
   }
 
   if (parsed.screenName === 'battle' && parsed.action !== 'start' && !node.startsWith('battle')) {
-    return 'Battle commands require battle.await_action state.';
+    return { refusal: { code: 'notInBattle' }, message: 'Battle commands require battle.await_action state.' };
   }
 
   if (parsed.screenName === 'adventure' && !node.startsWith('adventure')) {
-    return 'Adventure command requires an active adventure state.';
+    return { message: 'Adventure command requires an active adventure state.' };
   }
 
   if (parsed.screenName !== 'battle' && node === 'battle.resolving' && !isReadonlyAction(parsed.action)) {
-    return 'Only battle resolution may mutate state while battle.resolving is active.';
+    return { refusal: { code: 'turnUnfinished' }, message: 'Only battle resolution may mutate state while battle.resolving is active.' };
   }
 
   if (parsed.screenName !== 'adventure' && node === 'adventure.resolving' && !isReadonlyAction(parsed.action)) {
-    return 'Only adventure resolution may mutate state while adventure.resolving is active.';
+    return { refusal: { code: 'turnUnfinished' }, message: 'Only adventure resolution may mutate state while adventure.resolving is active.' };
   }
 
   return null;
@@ -402,7 +403,7 @@ export function applyEngineEvent(
     const validationError = validateCommandForNode(workingSave, event.command);
     if (validationError) {
       return {
-        result: { success: false, message: validationError, stateChanged: false },
+        result: { success: false, ...validationError, stateChanged: false },
         nextSave: workingSave,
       };
     }
@@ -410,7 +411,7 @@ export function applyEngineEvent(
     const parsed = parseCommand(event.command);
     if (!parsed) {
       return {
-        result: { success: false, message: 'Invalid command format.', stateChanged: false },
+        result: { success: false, refusal: { code: 'invalidCommand' }, message: 'Invalid command format.', stateChanged: false },
         nextSave: workingSave,
       };
     }
@@ -419,7 +420,7 @@ export function applyEngineEvent(
     if (!screen) {
       const available = listScreens().map((entry) => entry.name).join(', ');
       return {
-        result: { success: false, message: `Unknown screen: "${parsed.screenName}". Available: ${available}`, stateChanged: false },
+        result: { success: false, refusal: { code: 'invalidCommand' }, message: `Unknown screen: "${parsed.screenName}". Available: ${available}`, stateChanged: false },
         nextSave: workingSave,
       };
     }
@@ -427,6 +428,7 @@ export function applyEngineEvent(
       return {
         result: {
           success: false,
+          refusal: { code: 'invalidCommand' },
           message: `Unknown action "${parsed.action}" for ${parsed.screenName}. Available: ${screen.actions.join(', ')}`,
           stateChanged: false,
         },

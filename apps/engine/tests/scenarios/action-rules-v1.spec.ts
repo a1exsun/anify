@@ -194,6 +194,7 @@ test('battle.show exposes structured availability and battle.skill/battle.item s
   assert.ok(bolt, 'battle.show must include learned active skill');
   assert.equal(bolt?.available, false);
   assert.equal(bolt?.errorCode, 'E_RESOURCE_NOT_ENOUGH');
+  assert.deepEqual(engine.dispatch('battle.skill arcane-bolt slime').refusal, { code: 'mpTooLow', need: 10, have: 0 });
 
   const tonic = items.find((entry) => entry.id === 'field-tonic');
   assert.ok(tonic, 'battle.show must include inventory consumable');
@@ -203,10 +204,12 @@ test('battle.show exposes structured availability and battle.skill/battle.item s
   const skillBadTarget = engine.dispatch('battle.skill arcane-bolt ghost');
   assert.equal(skillBadTarget.success, false);
   assert.equal(dataOf(skillBadTarget).errorCode, 'E_TARGET_NOT_FOUND');
+  assert.deepEqual(skillBadTarget.refusal, { code: 'targetGone' });
 
   const itemBadTarget = engine.dispatch('battle.item battle-bomb ghost');
   assert.equal(itemBadTarget.success, false);
   assert.equal(dataOf(itemBadTarget).errorCode, 'E_TARGET_NOT_FOUND');
+  assert.deepEqual(itemBadTarget.refusal, { code: 'targetGone' });
 
   const bombQty = save.inventory.find((entry) => entry.itemId === 'battle-bomb')?.quantity;
   assert.equal(bombQty, 1, 'failed battle.item must not consume inventory');

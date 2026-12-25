@@ -1,3 +1,5 @@
+import type { Refusal } from '../../types/engine.ts';
+
 export const en = {
   common: {
     loading: 'Loading...',
@@ -955,6 +957,28 @@ export const en = {
     sessionNotInitialized: 'Session not initialized',
     notReady: 'Engine not ready',
     noWorldLoaded: 'No world loaded',
+    refusal: {
+      alreadyEquipped: '“{{item}}” is already equipped.',
+      notEquipped: '“{{item}}” is not equipped. It may have been taken off on another page or device.',
+      notEquippable: '“{{item}}” cannot be equipped.',
+      notInInventory: '“{{item}}” is no longer in your inventory.',
+      levelTooLow: '“{{item}}” requires level {{required}}. You are level {{level}}.',
+      hpTooLow: 'Not enough HP: {{need}} needed, you have {{have}}.',
+      mpTooLow: 'Not enough MP: {{need}} needed, you have {{have}}.',
+      spTooLow: 'Not enough SP: {{need}} needed, you have {{have}}.',
+      onCooldown: 'This skill is still on cooldown. Turns left: {{turns}}.',
+      nothingToClaim: 'There are no items waiting to be claimed.',
+      inventoryFull: 'Your inventory is full. Make some room before claiming.',
+      notInBattle: 'You are not in a battle.',
+      outsideBattleOnly: 'You cannot do this during a battle.',
+      targetRequired: 'Choose a target first.',
+      targetGone: 'This target can no longer be attacked. Choose another one.',
+      noTarget: 'There is nothing to attack.',
+      conditionNotMet: 'The conditions for using this are not met yet.',
+      notUsable: 'This cannot be used right now.',
+      turnUnfinished: 'The previous turn is not finished yet. Complete it first.',
+      invalidCommand: 'This action was not recognized. Refresh the page and try again.',
+    } satisfies Record<Refusal['code'], string>,
   },
   exploreUe: {
     phase: { loading: 'Preparing resources', engine: 'Starting engine', level: 'Loading apartment', ready: 'Preparing display', click: 'Click to start', lifted: 'Checking frame and controls' },

@@ -1,7 +1,7 @@
 // src/screens/character.ts — Character stats, equip/unequip
 
 import { ScreenFSM } from './base.ts';
-import type { ActionResult, GameContext } from '../interfaces.ts';
+import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
 import type { SaveEquipmentSlot } from '../types/save.ts';
 import { calculatePlayerCharacterStats } from '../character-stats.ts';
 
@@ -92,9 +92,9 @@ function inferEquipmentSlot(type: string | undefined): SaveEquipmentSlot | undef
   }
 }
 
-function equip(ctx: GameContext, equipId: string | undefined): ActionResult {
+function equip(ctx: GameContext, equipId: string | undefined): PlayerCommandResult {
   if (!equipId) {
-    return { success: false, message: 'Usage: character.equip <equipmentId>', stateChanged: false };
+    return { success: false, refusal: { code: 'invalidCommand' }, message: 'Usage: character.equip <equipmentId>', stateChanged: false };
   }
 
   const { save, world } = ctx;
@@ -103,23 +103,28 @@ function equip(ctx: GameContext, equipId: string | undefined): ActionResult {
 
   if (equipped.includes(equipId)) {
     const existing = save.inventory.find((entry) => entry.itemId === equipId);
-    return { success: false, message: `${existing?.name ?? worldEquipment?.name ?? equipId} is already equipped.`, stateChanged: false };
+    return { success: false, refusal: { code: 'alreadyEquipped', itemId: equipId }, message: `${existing?.name ?? worldEquipment?.name ?? equipId} is already equipped.`, stateChanged: false };
   }
 
   const inventoryEntry = save.inventory.find((entry) => entry.itemId === equipId);
   if (!inventoryEntry || inventoryEntry.quantity <= 0) {
-    return { success: false, message: `You don't have "${equipId}" in inventory.`, stateChanged: false };
+    return { success: false, refusal: { code: 'notInInventory', itemId: equipId }, message: `You don't have "${equipId}" in inventory.`, stateChanged: false };
   }
 
   const equipmentName = inventoryEntry.name || worldEquipment?.name || equipId;
   const equipmentSlot = inventoryEntry.slot ?? inferEquipmentSlot(worldEquipment?.type);
   const isEquipment = inventoryEntry.kind === 'equipment' || !!worldEquipment;
   if (!isEquipment || !equipmentSlot) {
-    return { success: false, message: `${equipmentName} is not equippable.`, stateChanged: false };
+    return { success: false, refusal: { code: 'notEquippable', itemId: equipId }, message: `${equipmentName} is not equippable.`, stateChanged: false };
   }
 
   if (worldEquipment && worldEquipment.level > save.player.level) {
-    return { success: false, message: `${worldEquipment.name} requires level ${worldEquipment.level}. You are level ${save.player.level}.`, stateChanged: false };
+    return {
+      success: false,
+      refusal: { code: 'levelTooLow', itemId: equipId, required: worldEquipment.level, level: save.player.level },
+      message: `${worldEquipment.name} requires level ${worldEquipment.level}. You are level ${save.player.level}.`,
+      stateChanged: false,
+    };
   }
 
   const existing = equipped.findIndex((id) => {
@@ -151,9 +156,9 @@ function equip(ctx: GameContext, equipId: string | undefined): ActionResult {
   };
 }
 
-function unequip(ctx: GameContext, equipId: string | undefined): ActionResult {
+function unequip(ctx: GameContext, equipId: string | undefined): PlayerCommandResult {
   if (!equipId) {
-    return { success: false, message: 'Usage: character.unequip <equipmentId>', stateChanged: false };
+    return { success: false, refusal: { code: 'invalidCommand' }, message: 'Usage: character.unequip <equipmentId>', stateChanged: false };
   }
 
   const { save } = ctx;
@@ -161,7 +166,7 @@ function unequip(ctx: GameContext, equipId: string | undefined): ActionResult {
   const idx = equipped.indexOf(equipId);
 
   if (idx === -1) {
-    return { success: false, message: `"${equipId}" is not equipped.`, stateChanged: false };
+    return { success: false, refusal: { code: 'notEquipped', itemId: equipId }, message: `"${equipId}" is not equipped.`, stateChanged: false };
   }
 
   equipped.splice(idx, 1);

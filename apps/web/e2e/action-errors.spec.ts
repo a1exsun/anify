@@ -1,22 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createRemoteRecord, installGameApiMock } from './fixtures/gameApiMock';
 import { createBaseSave, createBattleSave } from './fixtures/save';
+import type { Refusal } from '@/types/engine';
 
 const EQUIPMENT = '/me?cat=character&tab=equipment';
 const town = () => createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'] });
 
-/** Engine refuses every command that `refused` matches and leaves the save as it is. */
-async function refuse(page: Page, save = town(), refused = /./u) {
+/** Engine refuses every command that `refused` matches and leaves the save as it is. Its message is for the model only. */
+async function refuse(page: Page, refusal: Refusal, save = town(), refused = /./u) {
   const record = createRemoteRecord(save);
   await installGameApiMock(page, { initialSave: save });
   await page.route('**/api/v1/player/action', route => refused.test(route.request().postDataJSON().command) ? route.fulfill({
     status: 409, contentType: 'application/json',
-    body: JSON.stringify({ success: false, message: 'Requires level 5.', stateChanged: false, data: { record, save: record.game } }),
+    body: JSON.stringify({ success: false, refusal, message: 'For the model.', stateChanged: false, data: { record, save: record.game } }),
   }) : route.fallback());
 }
 
 async function refuseEquip(page: Page) {
-  await refuse(page);
+  await refuse(page, { code: 'levelTooLow', itemId: 'iron-sword', required: 5, level: 1 });
   await page.goto(EQUIPMENT);
   const answered = page.waitForResponse('**/api/v1/player/action');
   await page.getByTestId('equipment-equip-iron-sword').click();
@@ -32,45 +33,46 @@ test('an expected rejection keeps the save and is not a global error', async ({ 
 
 test('an expected rejection tells the player why', async ({ page }) => {
   await refuseEquip(page);
-  await expect(page.getByText('Requires level 5.')).toBeVisible();
+  await expect(page.getByText('“Iron Sword” requires level 5. You are level 1.')).toBeVisible();
 
   // The reason leaves once the player acts again.
   await page.unroute('**/api/v1/player/action');
   await installGameApiMock(page, { initialSave: town() });
   await page.getByTestId('equipment-equip-iron-sword').click();
   await expect(page.getByTestId('equipment-slot-weapon')).toContainText('Iron Sword');
-  await expect(page.getByText('Requires level 5.')).toHaveCount(0);
+  await expect(page.getByText('“Iron Sword” requires level 5. You are level 1.')).toHaveCount(0);
 });
 
-test('a rejected unequip tells the player why', async ({ page }) => {
-  await refuse(page, createBaseSave({ equippedItems: ['iron-sword'] }));
+test('a rejected unequip tells the player why in Chinese, by the name of the item', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: 'zh' } }, version: 0 })));
+  await refuse(page, { code: 'notEquipped', itemId: 'iron-sword' }, createBaseSave({ equippedItems: ['iron-sword'] }));
   await page.goto(EQUIPMENT);
   await page.getByTestId('equipment-card-iron-sword').click();
   await page.getByTestId('equipment-unequip-iron-sword').click();
-  await expect(page.getByText('Requires level 5.')).toBeVisible();
+  await expect(page.getByText('“Iron Sword”没有装备着，可能已在其他页面或设备上卸下。')).toBeVisible();
 });
 
 test('a rejected drop tells the player why', async ({ page }) => {
-  await refuse(page);
+  await refuse(page, { code: 'notInInventory', itemId: 'healing-potion' });
   await page.goto('/me?cat=inventory&tab=consumable');
   await page.getByTestId('inventory-drop-healing-potion').click();
-  await expect(page.getByText('Requires level 5.')).toBeVisible();
+  await expect(page.getByText('“Healing Potion” is no longer in your inventory.')).toBeVisible();
 });
 
 test('a rejected claim of waiting items tells the player why', async ({ page }) => {
   const save = town();
-  await refuse(page, { ...save, pendingInventory: [save.inventory[0]!] });
+  await refuse(page, { code: 'inventoryFull' }, { ...save, pendingInventory: [save.inventory[0]!] });
   await page.goto('/me?cat=inventory&tab=consumable');
   await page.getByTestId('inventory-claim').click();
-  await expect(page.getByText('Requires level 5.')).toBeVisible();
+  await expect(page.getByText('Your inventory is full. Make some room before claiming.')).toBeVisible();
 });
 
 test('a rejected battle command tells the player why', async ({ page }) => {
-  await refuse(page, createBattleSave(), /^battle\.attack/u);
+  await refuse(page, { code: 'targetGone' }, createBattleSave(), /^battle\.attack/u);
   await page.goto('/battle');
   // The browser draws the 3D scene without a graphics card, and its first frame can hold the page for seconds.
   await page.getByTestId('battle-action-attack').click({ timeout: 30000 });
-  await expect(page.getByText('Requires level 5.')).toBeVisible();
+  await expect(page.getByText('This target can no longer be attacked. Choose another one.')).toBeVisible();
   await expect(page.getByTestId('battle-action-attack')).toBeEnabled();
 });
 

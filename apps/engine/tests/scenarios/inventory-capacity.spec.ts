@@ -40,7 +40,7 @@ test('full inventory preserves overflow and claims only what fits without duplic
   assert.equal(inventoryQuantity(ctx.save.inventory, 'potion'), 10000);
   assert.equal(ctx.save.pendingInventory?.[0].quantity, 50);
   const full = structuredClone(ctx.save);
-  assert.equal(inventoryScreen.execute(ctx, 'claim', []).success, false);
+  assert.deepEqual(inventoryScreen.execute(ctx, 'claim', []).refusal, { code: 'inventoryFull' });
   assert.deepEqual(ctx.save, full);
   inventoryScreen.execute(ctx, 'drop', ['potion', '25']);
   assert.equal(inventoryScreen.execute(ctx, 'claim', []).success, true);
@@ -49,7 +49,7 @@ test('full inventory preserves overflow and claims only what fits without duplic
   inventoryScreen.execute(ctx, 'claim', []);
   assert.deepEqual(ctx.save.pendingInventory, []);
   assert.equal(inventoryQuantity(ctx.save.inventory, 'potion'), 9900);
-  assert.equal(inventoryScreen.execute(ctx, 'claim', []).success, false);
+  assert.deepEqual(inventoryScreen.execute(ctx, 'claim', []).refusal, { code: 'nothingToClaim' });
 });
 
 test('purchases reject insufficient space atomically, including existing stack space', () => {

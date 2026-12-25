@@ -3,7 +3,7 @@ import { inventoryQuantity, removeInventory } from '../app/actions/inventory.ts'
 
 import type { BattleEvent } from '../types.ts';
 import { ScreenFSM } from './base.ts';
-import type { ActionResult, GameContext } from '../interfaces.ts';
+import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
 import type { Ability } from '../types/world-metadata.ts';
 import { settleAdventure } from '../app/adventure/adventure-session.ts';
 import {
@@ -81,7 +81,7 @@ function handleVictory(
   ctx: GameContext,
   allLog: string[],
   actionData: ActionResultData,
-): ActionResult {
+): PlayerCommandResult {
   const { world, save } = ctx;
   const battle = save.battleState!;
   const enemies = world.enemies ?? [];
@@ -101,7 +101,7 @@ function handleDefeat(
   ctx: GameContext,
   allLog: string[],
   actionData: ActionResultData,
-): ActionResult {
+): PlayerCommandResult {
   const settlement = settleDefeat(ctx);
   allLog.push('', byLanguage(ctx.save.language, { en: 'You died...', zh: '你死亡了...' }), settlement.message);
   return {
@@ -121,7 +121,7 @@ function executeTurnFlow(
   ctx: GameContext,
   grimoire: Ability[],
   playerActionFn: () => { logs: string[]; events: BattleEvent[]; data: ActionResultData },
-): ActionResult {
+): PlayerCommandResult {
   const { save } = ctx;
   const battle = save.battleState!;
 
@@ -348,11 +348,11 @@ function showBattle(ctx: GameContext): ActionResult {
   };
 }
 
-function attack(ctx: GameContext, targetId: string | undefined): ActionResult {
+function attack(ctx: GameContext, targetId: string | undefined): PlayerCommandResult {
   const { world, save } = ctx;
 
   if (!save.battleState) {
-    return { success: false, message: 'Not in battle.', stateChanged: false };
+    return { success: false, refusal: { code: 'notInBattle' }, message: 'Not in battle.', stateChanged: false };
   }
 
   const battle = save.battleState;
@@ -360,12 +360,13 @@ function attack(ctx: GameContext, targetId: string | undefined): ActionResult {
 
   const effectiveTarget = targetId ?? battle.enemies.find((e) => e.hp > 0)?.id;
   if (!effectiveTarget) {
-    return { success: false, message: 'No enemies to attack.', stateChanged: false };
+    return { success: false, refusal: { code: 'noTarget' }, message: 'No enemies to attack.', stateChanged: false };
   }
   const target = battle.enemies.find((enemy) => enemy.id === effectiveTarget || enemy.name === effectiveTarget);
   if (!target || target.hp <= 0) {
     return {
       success: false,
+      refusal: { code: 'targetGone' },
       message: target ? `${target.name} is already defeated.` : `Target "${effectiveTarget}" not found.`,
       stateChanged: false,
       data: { errorCode: target ? 'E_TARGET_INVALID' : 'E_TARGET_NOT_FOUND' },
@@ -378,15 +379,15 @@ function attack(ctx: GameContext, targetId: string | undefined): ActionResult {
   });
 }
 
-function useSkill(ctx: GameContext, skillRef: string | undefined, targetId: string | undefined): ActionResult {
+function useSkill(ctx: GameContext, skillRef: string | undefined, targetId: string | undefined): PlayerCommandResult {
   const { world, save } = ctx;
 
   if (!save.battleState) {
-    return { success: false, message: 'Not in battle.', stateChanged: false };
+    return { success: false, refusal: { code: 'notInBattle' }, message: 'Not in battle.', stateChanged: false };
   }
 
   if (!skillRef) {
-    return { success: false, message: 'Usage: battle.skill <skillId|number> [targetId]', stateChanged: false };
+    return { success: false, refusal: { code: 'invalidCommand' }, message: 'Usage: battle.skill <skillId|number> [targetId]', stateChanged: false };
   }
 
   const battle = save.battleState;
@@ -396,6 +397,7 @@ function useSkill(ctx: GameContext, skillRef: string | undefined, targetId: stri
   if (!ability) {
     return {
       success: false,
+      refusal: { code: 'notUsable' },
       message: `Skill "${skillRef}" not found.`,
       stateChanged: false,
     };
@@ -404,6 +406,7 @@ function useSkill(ctx: GameContext, skillRef: string | undefined, targetId: stri
   if (!battle.playerCombatant.abilities.includes(ability.id)) {
     return {
       success: false,
+      refusal: { code: 'notUsable' },
       message: `You have not learned "${ability.name}".`,
       stateChanged: false,
       data: {
@@ -418,6 +421,7 @@ function useSkill(ctx: GameContext, skillRef: string | undefined, targetId: stri
   if (ability.type !== 'active') {
     return {
       success: false,
+      refusal: { code: 'notUsable' },
       message: `"${ability.name}" is not an active skill.`,
       stateChanged: false,
       data: {
@@ -442,6 +446,7 @@ function useSkill(ctx: GameContext, skillRef: string | undefined, targetId: stri
   if (!actionResult.success) {
     return {
       success: false,
+      refusal: actionResult.refusal,
       message: actionResult.failureReason ?? `Failed to use ${ability.name}.`,
       stateChanged: false,
       data: {
@@ -467,15 +472,15 @@ function useSkill(ctx: GameContext, skillRef: string | undefined, targetId: stri
   }));
 }
 
-function useBattleItem(ctx: GameContext, itemId: string | undefined, targetId: string | undefined): ActionResult {
+function useBattleItem(ctx: GameContext, itemId: string | undefined, targetId: string | undefined): PlayerCommandResult {
   const { world, save } = ctx;
 
   if (!save.battleState) {
-    return { success: false, message: 'Not in battle.', stateChanged: false };
+    return { success: false, refusal: { code: 'notInBattle' }, message: 'Not in battle.', stateChanged: false };
   }
 
   if (!itemId) {
-    return { success: false, message: 'Usage: battle.item <itemId> [targetId]', stateChanged: false };
+    return { success: false, refusal: { code: 'invalidCommand' }, message: 'Usage: battle.item <itemId> [targetId]', stateChanged: false };
   }
 
   const battle = save.battleState;
@@ -483,16 +488,17 @@ function useBattleItem(ctx: GameContext, itemId: string | undefined, targetId: s
 
   const entry = save.inventory.find((invEntry) => invEntry.itemId === itemId);
   if (!entry || entry.quantity <= 0) {
-    return { success: false, message: `You don't have "${itemId}" in inventory.`, stateChanged: false };
+    return { success: false, refusal: { code: 'notInInventory', itemId }, message: `You don't have "${itemId}" in inventory.`, stateChanged: false };
   }
 
   const consumable = resolveConsumableItem(ctx, entry);
   if (!consumable) {
-    return { success: false, message: `Catalog item "${itemId}" is not consumable.`, stateChanged: false };
+    return { success: false, refusal: { code: 'notUsable' }, message: `Catalog item "${itemId}" is not consumable.`, stateChanged: false };
   }
   if (!consumable.action) {
     return {
       success: false,
+      refusal: { code: 'notUsable' },
       message: `${consumable.name} has no canonical battle action.`,
       stateChanged: false,
       data: {
@@ -515,6 +521,7 @@ function useBattleItem(ctx: GameContext, itemId: string | undefined, targetId: s
   if (!actionResult.success) {
     return {
       success: false,
+      refusal: actionResult.refusal,
       message: actionResult.failureReason ?? `${consumable.name} cannot be used in battle.`,
       stateChanged: false,
       data: {
@@ -546,11 +553,11 @@ function useBattleItem(ctx: GameContext, itemId: string | undefined, targetId: s
   }));
 }
 
-function flee(ctx: GameContext): ActionResult {
+function flee(ctx: GameContext): PlayerCommandResult {
   const { save, world } = ctx;
 
   if (!save.battleState) {
-    return { success: false, message: 'Not in battle.', stateChanged: false };
+    return { success: false, refusal: { code: 'notInBattle' }, message: 'Not in battle.', stateChanged: false };
   }
 
   const grimoire = world.grimoire ?? [];

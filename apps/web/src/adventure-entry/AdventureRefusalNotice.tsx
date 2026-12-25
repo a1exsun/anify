@@ -14,7 +14,9 @@ export function AdventureRefusalNotice({ reason }: { reason: RefusalReason }) {
     >
       <div className="min-w-0 flex-1 text-base leading-6 [overflow-wrap:anywhere]">
         <p className="font-semibold">{t('adventureEntry.refused')}</p>
-        <p className="text-white/85">{'message' in reason ? reason.message : t(`adventureEntry.error.${reason.code}`)}</p>
+        <p className="text-white/85">{'refusal' in reason
+          ? t(`engine.refusal.${reason.refusal.code}`, { ...reason.refusal, item: reason.item })
+          : t(`adventureEntry.error.${reason.code}`)}</p>
       </div>
       <button
         aria-label={t('common.close')}

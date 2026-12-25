@@ -2,7 +2,7 @@ import { allocateInventory, INVENTORY_SLOT_LIMIT, inventoryQuantity, removeInven
 // src/screens/inventory.ts — Inventory management
 
 import { ScreenFSM } from './base.ts';
-import type { ActionResult, GameContext } from '../interfaces.ts';
+import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
 import {
   executePlayerAction,
   previewPlayerAction,
@@ -26,22 +26,25 @@ class InventoryScreenFSM extends ScreenFSM {
     return showInventory(ctx);
   }
 
-  handleClaim(ctx: GameContext): ActionResult {
+  handleClaim(ctx: GameContext): PlayerCommandResult {
     let claimed = 0;
     for (const entry of ctx.save.pendingInventory ?? []) {
       const remaining = allocateInventory(ctx.world, ctx.save.inventory, entry);
       claimed += entry.quantity - remaining;
       entry.quantity = remaining;
     }
-    if (claimed) {
-      ctx.save.pendingInventory = ctx.save.pendingInventory!.filter((entry) => entry.quantity > 0);
+    const pendingQuantity = (ctx.save.pendingInventory ?? []).reduce((sum, entry) => sum + entry.quantity, 0);
+    if (!claimed) {
+      return {
+        success: false,
+        refusal: { code: pendingQuantity ? 'inventoryFull' : 'nothingToClaim' },
+        message: 'No pending items fit in inventory.',
+        stateChanged: false,
+        data: { claimed, pendingQuantity },
+      };
     }
-    return {
-      success: claimed > 0,
-      stateChanged: claimed > 0,
-      message: claimed ? `Claimed ${claimed} item(s).` : 'No pending items fit in inventory.',
-      data: { claimed, pendingQuantity: (ctx.save.pendingInventory ?? []).reduce((sum, entry) => sum + entry.quantity, 0) },
-    };
+    ctx.save.pendingInventory = ctx.save.pendingInventory!.filter((entry) => entry.quantity > 0);
+    return { success: true, message: `Claimed ${claimed} item(s).`, stateChanged: true, data: { claimed, pendingQuantity } };
   }
 
   handleUse(ctx: GameContext, args: string[]): ActionResult {
@@ -212,21 +215,21 @@ function useItem(ctx: GameContext, itemId: string | undefined): ActionResult {
   };
 }
 
-function dropItem(ctx: GameContext, itemId: string | undefined, amountStr: string | undefined): ActionResult {
+function dropItem(ctx: GameContext, itemId: string | undefined, amountStr: string | undefined): PlayerCommandResult {
   if (!itemId) {
-    return { success: false, message: 'Usage: inventory.drop <itemId> [amount]', stateChanged: false };
+    return { success: false, refusal: { code: 'invalidCommand' }, message: 'Usage: inventory.drop <itemId> [amount]', stateChanged: false };
   }
 
   const { save } = ctx;
   const entry = save.inventory.find((e) => e.itemId === itemId);
 
   if (!entry || entry.quantity <= 0) {
-    return { success: false, message: `You don't have "${itemId}" in inventory.`, stateChanged: false };
+    return { success: false, refusal: { code: 'notInInventory', itemId }, message: `You don't have "${itemId}" in inventory.`, stateChanged: false };
   }
 
   const amount = amountStr === undefined ? inventoryQuantity(save.inventory, itemId) : Number(amountStr);
   if (!Number.isSafeInteger(amount) || amount <= 0) {
-    return { success: false, message: 'Invalid amount.', stateChanged: false };
+    return { success: false, refusal: { code: 'invalidCommand' }, message: 'Invalid amount.', stateChanged: false };
   }
 
   const actual = removeInventory(save, itemId, amount);

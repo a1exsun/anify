@@ -1,3 +1,5 @@
+import type { Refusal } from '../../types/engine.ts';
+
 export const zh = {
   common: {
     loading: '加载中...',
@@ -955,6 +957,28 @@ export const zh = {
     sessionNotInitialized: '会话未初始化',
     notReady: '引擎未就绪',
     noWorldLoaded: '未加载世界',
+    refusal: {
+      alreadyEquipped: '“{{item}}”已经装备了。',
+      notEquipped: '“{{item}}”没有装备着，可能已在其他页面或设备上卸下。',
+      notEquippable: '“{{item}}”不能装备。',
+      notInInventory: '背包里已经没有“{{item}}”了。',
+      levelTooLow: '“{{item}}”需要 {{required}} 级，你现在是 {{level}} 级。',
+      hpTooLow: '生命不足：需要 {{need}}，现有 {{have}}。',
+      mpTooLow: '法力不足：需要 {{need}}，现有 {{have}}。',
+      spTooLow: '体力不足：需要 {{need}}，现有 {{have}}。',
+      onCooldown: '技能还在冷却，还需 {{turns}} 回合。',
+      nothingToClaim: '没有等待领取的物品。',
+      inventoryFull: '背包已满，请先腾出空位再领取。',
+      notInBattle: '现在不在战斗中。',
+      outsideBattleOnly: '战斗中不能这样做。',
+      targetRequired: '请先选择目标。',
+      targetGone: '这个目标已经不能攻击了，请换一个。',
+      noTarget: '没有可以攻击的目标。',
+      conditionNotMet: '还不满足使用条件。',
+      notUsable: '现在不能使用。',
+      turnUnfinished: '上一回合还没有处理完，请先完成它。',
+      invalidCommand: '无法识别这个操作，请刷新页面后再试。',
+    } satisfies Record<Refusal['code'], string>,
   },
   exploreUe: {
     phase: { loading: '正在准备资源', engine: '正在启动引擎', level: '正在加载公寓', ready: '正在准备画面', click: '请点击画面开始', lifted: '正在确认画面与交互' },

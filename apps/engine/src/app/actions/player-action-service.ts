@@ -8,6 +8,7 @@ import type {
 } from '../../types/world-metadata.ts';
 import { byLanguage } from '../../i18n.ts';
 import { numericStandards } from '../../balance/numeric-standards.ts';
+import type { Refusal } from '../../refusal.ts';
 
 type PlayerActionErrorCode =
   | 'E_INVALID_STATE'
@@ -35,8 +36,7 @@ interface PlayerActionResolvedTargeting {
   targetIds: string[];
 }
 
-export interface PlayerActionResult {
-  success: boolean;
+interface PlayerActionReport {
   errorCode?: PlayerActionErrorCode;
   failureReason?: string;
   logs: string[];
@@ -44,6 +44,8 @@ export interface PlayerActionResult {
   appliedEffects: AppliedActionEffect[];
   battleEvents: BattleEvent[];
 }
+
+export type PlayerActionResult = PlayerActionReport & ({ success: true } | { success: false; refusal: Refusal });
 
 interface PlayerActionRequest {
   ctx: GameContext;
@@ -58,6 +60,7 @@ interface PlayerActionRequest {
 interface ValidationFailure {
   errorCode: PlayerActionErrorCode;
   failureReason: string;
+  refusal: Refusal;
 }
 
 interface ResolvedTargets {
@@ -82,30 +85,30 @@ function resolveTargets(
   }
 
   if (!battle) {
-    return { errorCode: 'E_NOT_IN_BATTLE', failureReason: 'This action requires an active battle.' };
+    return { errorCode: 'E_NOT_IN_BATTLE', failureReason: 'This action requires an active battle.', refusal: { code: 'notInBattle' } };
   }
 
   if (action.target === 'enemy_all') {
     const enemies = battle.enemies.filter((entry) => entry.hp > 0);
     if (enemies.length === 0) {
-      return { errorCode: 'E_TARGET_INVALID', failureReason: 'No valid enemy targets.' };
+      return { errorCode: 'E_TARGET_INVALID', failureReason: 'No valid enemy targets.', refusal: { code: 'noTarget' } };
     }
     return { ids: enemies.map((entry) => entry.id), enemies };
   }
 
   const targetRequired = conditions.some((entry) => entry.type === 'target_required');
   if (!targetId && targetRequired) {
-    return { errorCode: 'E_ARG_REQUIRED', failureReason: 'This action requires a target.' };
+    return { errorCode: 'E_ARG_REQUIRED', failureReason: 'This action requires a target.', refusal: { code: 'targetRequired' } };
   }
 
   const resolvedTargetId = targetId ?? battle.enemies.find((entry) => entry.hp > 0)?.id;
   if (!resolvedTargetId) {
-    return { errorCode: 'E_TARGET_INVALID', failureReason: 'No valid enemy targets.' };
+    return { errorCode: 'E_TARGET_INVALID', failureReason: 'No valid enemy targets.', refusal: { code: 'noTarget' } };
   }
 
   const target = battle.enemies.find((enemy) => enemy.id === resolvedTargetId || enemy.name === resolvedTargetId);
   if (!target) {
-    return { errorCode: 'E_TARGET_NOT_FOUND', failureReason: `Target "${resolvedTargetId}" not found.` };
+    return { errorCode: 'E_TARGET_NOT_FOUND', failureReason: `Target "${resolvedTargetId}" not found.`, refusal: { code: 'targetGone' } };
   }
 
   return { ids: [target.id], enemies: [target] };
@@ -136,15 +139,15 @@ function evaluateCondition(
 ): ValidationFailure | null {
   switch (condition.type) {
     case 'in_battle':
-      if (!battle) return { errorCode: 'E_NOT_IN_BATTLE', failureReason: 'This action can only be used in battle.' };
+      if (!battle) return { errorCode: 'E_NOT_IN_BATTLE', failureReason: 'This action can only be used in battle.', refusal: { code: 'notInBattle' } };
       return null;
     case 'in_field':
-      if (battle) return { errorCode: 'E_INVALID_STATE', failureReason: 'This action can only be used outside battle.' };
+      if (battle) return { errorCode: 'E_INVALID_STATE', failureReason: 'This action can only be used outside battle.', refusal: { code: 'outsideBattleOnly' } };
       return null;
     case 'flag_required': {
       const expected = condition.expected ?? true;
       if (ctx.save.flags[condition.flag] !== expected) {
-        return { errorCode: 'E_CONDITION_NOT_MET', failureReason: `Required flag "${condition.flag}" is not satisfied.` };
+        return { errorCode: 'E_CONDITION_NOT_MET', failureReason: `Required flag "${condition.flag}" is not satisfied.`, refusal: { code: 'conditionNotMet' } };
       }
       return null;
     }
@@ -159,25 +162,25 @@ function evaluateCondition(
             ? current === target
             : current > target;
       if (!ok) {
-        return { errorCode: 'E_CONDITION_NOT_MET', failureReason: `Condition failed for stat "${condition.stat}".` };
+        return { errorCode: 'E_CONDITION_NOT_MET', failureReason: `Condition failed for stat "${condition.stat}".`, refusal: { code: 'conditionNotMet' } };
       }
       return null;
     }
     case 'target_required':
       if (resolved.ids.length === 0) {
-        return { errorCode: 'E_ARG_REQUIRED', failureReason: 'This action requires a target.' };
+        return { errorCode: 'E_ARG_REQUIRED', failureReason: 'This action requires a target.', refusal: { code: 'targetRequired' } };
       }
       return null;
     case 'target_alive':
       if (resolved.enemies.some((entry) => entry.hp <= 0)) {
-        return { errorCode: 'E_TARGET_INVALID', failureReason: 'Target is not alive.' };
+        return { errorCode: 'E_TARGET_INVALID', failureReason: 'Target is not alive.', refusal: { code: 'targetGone' } };
       }
       return null;
     case 'cooldown_ready': {
-      if (!battle) return { errorCode: 'E_NOT_IN_BATTLE', failureReason: 'Cooldown can only be checked in battle.' };
-      if (!cooldownKey) return { errorCode: 'E_INVALID_STATE', failureReason: 'Cooldown key is missing.' };
+      if (!battle) return { errorCode: 'E_NOT_IN_BATTLE', failureReason: 'Cooldown can only be checked in battle.', refusal: { code: 'notInBattle' } };
+      if (!cooldownKey) return { errorCode: 'E_INVALID_STATE', failureReason: 'Cooldown key is missing.', refusal: { code: 'notUsable' } };
       const cd = battle.skillCooldowns[cooldownKey] ?? 0;
-      if (cd > 0) return { errorCode: 'E_COOLDOWN_ACTIVE', failureReason: `Action is on cooldown (${cd} turns remaining).` };
+      if (cd > 0) return { errorCode: 'E_COOLDOWN_ACTIVE', failureReason: `Action is on cooldown (${cd} turns remaining).`, refusal: { code: 'onCooldown', turns: cd } };
       return null;
     }
     case 'resource_enough': {
@@ -186,6 +189,7 @@ function evaluateCondition(
         return {
           errorCode: 'E_RESOURCE_NOT_ENOUGH',
           failureReason: `Not enough ${condition.resource.toUpperCase()}. Need ${condition.amount}, have ${have}.`,
+          refusal: { code: `${condition.resource}TooLow`, need: condition.amount, have },
         };
       }
       return null;
@@ -238,6 +242,7 @@ function buildFailureResult(
     success: false,
     errorCode: failure.errorCode,
     failureReason: failure.failureReason,
+    refusal: failure.refusal,
     logs: [failure.failureReason],
     resolvedTargeting: { target: action.target, targetIds: [] },
     appliedEffects: [],
@@ -249,7 +254,7 @@ function validateAndResolve(request: PlayerActionRequest): { action: ActionRule;
   if (!request.action) {
     return buildFailureResult(
       { target: 'none', conditions: [], effects: [] },
-      { errorCode: 'E_INVALID_STATE', failureReason: `${request.actionName} has no action rules configured.` },
+      { errorCode: 'E_INVALID_STATE', failureReason: `${request.actionName} has no action rules configured.`, refusal: { code: 'notUsable' } },
     );
   }
 

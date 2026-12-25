@@ -155,10 +155,11 @@ test('starter grants remain unequipped until owned equipment is explicitly equip
   assert.equal(unequip.success, true);
   assert.deepEqual(engine.getSave()!.equippedItems, []);
   assert.match(engine.dispatch('character.show').message, /ATK: 16  DEF: 7  SPD: 11/);
-  assert.equal(engine.dispatch('character.unequip starter-sword').success, false);
+  assert.deepEqual(engine.dispatch('character.unequip starter-sword').refusal, { code: 'notEquipped', itemId: 'starter-sword' });
 
   const equipNotOwned = engine.dispatch('character.equip steel-broadsword');
   assert.equal(equipNotOwned.success, false);
+  assert.deepEqual(equipNotOwned.refusal, { code: 'notInInventory', itemId: 'steel-broadsword' });
   assert.match(equipNotOwned.message, /You don't have "steel-broadsword" in inventory\./);
 });
 
