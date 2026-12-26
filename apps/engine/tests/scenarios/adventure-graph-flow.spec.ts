@@ -112,3 +112,18 @@ test('Return Scroll uses one scroll and leads to the origin town, never the far 
   assert.deepEqual([save.currentAreaId, save.adventure, save.resumeCheckpoint.stateNode], ['town-a', null, 'town']);
   assert.equal(save.inventory.find((item) => item.itemId === 'return-scroll')?.quantity, 9);
 });
+
+test('a player enters only an area next to the current town, and no second one while the GM has not started, so nobody is stranded', async () => {
+  const engine = await startEngine(gameWorld({ areas: [
+    area('town', 'town', ['road']), area('road', 'adventure', ['town', 'cave']), area('cave', 'adventure', ['road', 'far']), area('far', 'town', ['cave']),
+  ] }));
+  const refused = (command: string, message: RegExp) => {
+    const before = structuredClone(engine.getSave());
+    assert.match(engine.dispatch(command).message, message);
+    assert.deepEqual(engine.getSave(), before);
+  };
+  refused('explore.enter cave', /not adjacent/);
+  assert.equal(engine.dispatch('explore.enter road').success, true);
+  refused('explore.enter cave', /only be entered from the current town/);
+  assert.equal(engine.startAdventure('road').success, true);
+});
