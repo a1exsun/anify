@@ -1,6 +1,6 @@
 # 换角色
 
-框架只认一份 `AnifyCharacterDefinition` 资产。它写明网格、动作、碰撞、速度和镜头，代码里没有任何角色的名字或骨骼名。
+框架只认一份 `AnifyCharacterDefinition` 资产。它写明网格、动作、碰撞和速度，代码里没有任何角色的名字或骨骼名。
 
 ## 接入步骤
 
@@ -13,7 +13,7 @@
 | `Mesh` | 骨骼网格 |
 | `Locomotion` | 至少填 `Idle` 和 `Walk`。没有填的移动状态用 `Walk`，其余用 `Idle` |
 | `Locomotion` 的 `GroundSpeed` | 该动作按原速播放时脚步对应的地面速度，单位 cm/s。填 0 则不随速度变速 |
-| `Actions` | 可选的一次性动作。控制台 `Anify.PlayAction <名字>` 或 `PlayCharacterAction` 播放 |
+| `Actions` | 可选的一次性动作。用 `PlayCharacterAction` 播放 |
 | `Feet` | 左脚、右脚的踝骨与脚掌骨名字，用来放脚下的阴影。留空则不显示 |
 | `CapsuleHalfHeight`、`MeshRelativeLocation` | 胶囊半高，以及让脚底落在胶囊底部的偏移 |
 | `Parts`、`SlotOverlays` | 可选的附加网格和按材质槽叠加的材质 |

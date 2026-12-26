@@ -36,7 +36,6 @@ EAnifyLocomotion FAnifyMotion::Next(EAnifyLocomotion State, bool bFinished) cons
 {
 	using enum EAnifyLocomotion;
 	const bool bMoving = Speed > 3;
-	if (bSeated) return Seated;
 	if (bFalling)
 	{
 		if (State == FallLoop || (State == JumpStart && bFinished)) return FallLoop;
@@ -63,7 +62,7 @@ void FAnifyCharacterAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSec
 	if (Owner)
 	{
 		Motion = {Instance->IsAnyMontagePlaying() ? 0.f : float(Owner->GetVelocity().Size2D()), Owner->GetCurrentGait(),
-			Owner->GetCharacterMovement()->IsFalling(), !!Owner->bIsCrouched, Owner->IsSeated()};
+			Owner->GetCharacterMovement()->IsFalling(), !!Owner->bIsCrouched};
 	}
 }
 

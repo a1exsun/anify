@@ -13,7 +13,6 @@ struct FAnifyMotion
 	EAnifyGaitMode Gait = EAnifyGaitMode::Run;
 	bool bFalling = false;
 	bool bCrouched = false;
-	bool bSeated = false;
 
 	EAnifyLocomotion Next(EAnifyLocomotion State, bool bFinished) const;
 };

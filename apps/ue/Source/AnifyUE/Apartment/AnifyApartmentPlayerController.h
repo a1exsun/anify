@@ -51,19 +51,16 @@ public:
 	void ApplySolacePreset(int32 Index) const;
 	static int32 PhoneScenePercent(int32 Index);
 	bool IsHUDVisible() const { return bHUDVisible; }
-	FText GetToastMessage() const { return ToastMessage; }
-	float GetToastAlpha() const;
 
 	// Actions invoked by input or Slate UI
 	void SetSettingsMenuOpen(bool bOpen);
 	void ToggleSettingsMenu();
 	void SetGameMenuOpen(bool bOpen);
 	void ToggleHUDVisibility();
-	void UpdateSettings(const FAnifyApartmentSettingsData& NewSettings, bool bSnapZoom = false);
+	void UpdateSettings(const FAnifyApartmentSettingsData& NewSettings);
 	void ResetSettingsToDefault();
 	void ResetPlayerPosition();
 	void QuitApplication();
-	void ShowToast(const FText& Message, float Duration = 2.6f);
 
 	// Requests from the embedding page
 	void OfferScenePoints(const TArray<FScenePoint>& Points);
@@ -79,12 +76,11 @@ private:
 	float GetUIScale() const;
 	void ApplyMove(FVector2D Direction);
 	void ApplyLook(FVector2D Delta);
-	void ApplyZoom(float Amount);
 
 	void BuildRuntimeInputMappings();
 	void LoadSettingsFromConfig();
 	void SaveSettingsToConfig() const;
-	void ApplySettingsToWorld(bool bSnapZoom, const FAnifyApartmentSettingsData* Previous = nullptr);
+	void ApplySettingsToWorld(const FAnifyApartmentSettingsData* Previous = nullptr);
 	void RefreshInputMode();
 	void MountUI();
 	void UnmountUI();
@@ -93,7 +89,6 @@ private:
 	void OnMove(const FInputActionValue& Value);
 	void OnLookMouse(const FInputActionValue& Value);
 	void OnLookGamepad(const FInputActionValue& Value);
-	void OnZoom(const FInputActionValue& Value);
 	void OnJumpStarted();
 	void OnJumpCompleted();
 	void OnSprintStarted();
@@ -118,9 +113,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> IA_LookGamepad;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> IA_Zoom;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> IA_Jump;
@@ -177,10 +169,6 @@ private:
 	double FrameWindowStart = 0.0;
 	int32 WindowFrames = 0;
 	TSharedPtr<class STextBlock> FrameRateText;
-
-	FText ToastMessage;
-	float ToastTimeRemaining = 0.0f;
-	float ToastTotalDuration = 2.6f;
 
 	FTransform CachedEntrywayTransform;
 

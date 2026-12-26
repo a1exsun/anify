@@ -16,7 +16,7 @@ class USkeletalMeshComponent;
 UENUM(BlueprintType)
 enum class EAnifyLocomotion : uint8
 {
-	Idle, Walk, Run, Stop, JumpStart, FallLoop, Land, CrouchIdle, CrouchWalk, Seated
+	Idle, Walk, Run, Stop, JumpStart, FallLoop, Land, CrouchIdle, CrouchWalk
 };
 
 /** In-place clip for one locomotion state. */
@@ -93,7 +93,7 @@ struct FAnifyCharacterPart
 	bool bCastShadow = true;
 };
 
-/** Everything that makes a playable character: meshes, animation, collision, locomotion speeds and camera framing. */
+/** Everything that makes a playable character: meshes, animation, collision, and locomotion speeds. */
 UCLASS(BlueprintType)
 class ANIFYUE_API UAnifyCharacterDefinition : public UPrimaryDataAsset
 {
@@ -102,7 +102,7 @@ class ANIFYUE_API UAnifyCharacterDefinition : public UPrimaryDataAsset
 public:
 	UAnifyCharacterDefinition();
 
-	TArray<TObjectPtr<USkeletalMeshComponent>> AttachParts(USkeletalMeshComponent* Body) const;
+	void AttachParts(USkeletalMeshComponent* Body) const;
 
 	/** The state's own clip. Otherwise Walk for moving states and Idle for the rest. */
 	const FAnifyLocomotionClip* FindClip(EAnifyLocomotion State) const;
@@ -158,13 +158,4 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Locomotion")
 	float JumpZVelocity = 480.0f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interaction")
-	float SitDropZ = -22.0f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interaction")
-	float LieDropZ = -18.0f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera")
-	FVector CameraSocketOffset = FVector(0.0f, 22.0f, 56.0f);
 };

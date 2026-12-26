@@ -39,7 +39,7 @@ bool FAnifyCharacterStates::RunTest(const FString&)
 	Minimal->Mesh = Default->Mesh;
 	Minimal->Locomotion = {{Idle, *Default->FindClip(Idle)}, {Walk, *Default->FindClip(Walk)}};
 	TestTrue(TEXT("Run borrows Walk"), Minimal->FindClip(Run) == Minimal->FindClip(Walk));
-	TestTrue(TEXT("Seated borrows Idle"), Minimal->FindClip(Seated) == Minimal->FindClip(Idle));
+	TestTrue(TEXT("Crouch idle borrows Idle"), Minimal->FindClip(CrouchIdle) == Minimal->FindClip(Idle));
 
 	// The same character with its own one-shots plays each to the end.
 	auto* Full = NewObject<UAnifyCharacterDefinition>();
@@ -77,8 +77,6 @@ bool FAnifyCharacterStates::RunTest(const FString&)
 		Step(CrouchIdle);
 		P.Motion.Speed = 180;
 		Step(CrouchWalk);
-		P.Motion.bSeated = true;
-		Step(Seated);
 		P.Motion = {};
 		Step(Idle);
 	}

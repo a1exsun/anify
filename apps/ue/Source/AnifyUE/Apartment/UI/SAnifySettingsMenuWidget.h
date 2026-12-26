@@ -47,7 +47,7 @@ private:
 
 	TSharedRef<SWidget> BuildControlGuideRow(const FString& Action, const FString& KBMKey, const FString& PadKey);
 
-	void PushSettings(bool bSnapZoom = false);
+	void PushSettings();
 
 	TWeakObjectPtr<AAnifyApartmentPlayerController> OwnerPC;
 	FAnifyApartmentSettingsData CachedSettings;

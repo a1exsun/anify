@@ -5,7 +5,6 @@
 #include "AnifySuite.h"
 #include "AnifyCharacterDefinition.h"
 #include "AnifyCharacterSettings.h"
-#include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -16,7 +15,7 @@
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAnifyCharacterDefinitionTest, "Anify.Character.Definition",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 
-/** Runs against the live resident: the configured definition is applied and its parts hide with the body. */
+/** Runs against the live resident: the configured definition is applied. */
 bool FAnifyCharacterDefinitionTest::RunTest(const FString& Parameters)
 {
 	const UAnifyCharacterDefinition* Definition = GetDefault<UAnifyCharacterSettings>()->DefaultCharacter.LoadSynchronous();
@@ -58,24 +57,6 @@ bool FAnifyCharacterDefinitionTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Part custom depth"), (bool)Got->bRenderCustomDepth, Want.bRenderCustomDepth);
 		TestEqual(TEXT("Part cast shadow"), (bool)Got->CastShadow, Want.bCastShadow);
 		TestEqual(TEXT("Part leader pose"), Got->LeaderPoseComponent.Get() == Character->GetMesh(), Want.bLeaderPose);
-	}
-
-	// Pull the camera into the body: the proximity hide must cover every part, then release it again.
-	UCameraComponent* Camera = Character->GetFollowCamera();
-	const FVector CameraLocation = Camera->GetComponentLocation();
-	Camera->SetWorldLocation(Character->GetActorLocation() + FVector(0.0f, 0.0f, 50.0f));
-	Character->Tick(0.0f);
-	TestTrue(TEXT("Body hidden when the camera is inside"), (bool)Character->GetMesh()->bOwnerNoSee);
-	for (const USkeletalMeshComponent* Part : Parts)
-	{
-		TestTrue(TEXT("Part hidden with the body"), (bool)Part->bOwnerNoSee);
-	}
-	Camera->SetWorldLocation(CameraLocation);
-	Character->Tick(0.0f);
-	TestFalse(TEXT("Body visible again"), (bool)Character->GetMesh()->bOwnerNoSee);
-	for (const USkeletalMeshComponent* Part : Parts)
-	{
-		TestFalse(TEXT("Part visible again"), (bool)Part->bOwnerNoSee);
 	}
 	return true;
 }

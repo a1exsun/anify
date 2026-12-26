@@ -8,7 +8,6 @@
 #include "MeridianRoller.h"
 #include "MeridianChime.h"
 #include "MeridianShuttle.h"
-#include "AnifyApartmentInteractable.h"
 #include "SceneEntrance.h"
 #include "UI/SAnifyApartmentTouchWidget.h"
 #include "UI/SAnifySettingsMenuWidget.h"
@@ -110,10 +109,8 @@ void AAnifyApartmentPlayerController::BeginPlay()
 		Painting->Dress(TEXT("绘画冒险"), Scale);
 		Cabinet = GetWorld()->SpawnActor<ASceneEntrance>(FVector(-90, 228, 122), FRotator(0, -90, 0));
 		Cabinet->Dress(TEXT("游戏柜"), Scale);
-		SettingsData.GraphicsQuality = 0;
-		SettingsData.FrameRateLimit = 120;
 	}
-	ApplySettingsToWorld(true);
+	ApplySettingsToWorld();
 
 	if (IsLocalPlayerController() && FSlateApplication::IsInitialized())
 	{
@@ -172,7 +169,6 @@ void AAnifyApartmentPlayerController::SetupInputComponent()
 		EIC->BindAction(IA_Move, ETriggerEvent::Triggered, this, &AAnifyApartmentPlayerController::OnMove);
 		EIC->BindAction(IA_LookMouse, ETriggerEvent::Triggered, this, &AAnifyApartmentPlayerController::OnLookMouse);
 		EIC->BindAction(IA_LookGamepad, ETriggerEvent::Triggered, this, &AAnifyApartmentPlayerController::OnLookGamepad);
-		EIC->BindAction(IA_Zoom, ETriggerEvent::Triggered, this, &AAnifyApartmentPlayerController::OnZoom);
 
 		EIC->BindAction(IA_Jump, ETriggerEvent::Started, this, &AAnifyApartmentPlayerController::OnJumpStarted);
 		EIC->BindAction(IA_Jump, ETriggerEvent::Completed, this, &AAnifyApartmentPlayerController::OnJumpCompleted);
@@ -211,7 +207,6 @@ void AAnifyApartmentPlayerController::BuildRuntimeInputMappings()
 	IA_Move = MakeAction(TEXT("IA_Apt_Move"), EInputActionValueType::Axis2D);
 	IA_LookMouse = MakeAction(TEXT("IA_Apt_LookMouse"), EInputActionValueType::Axis2D);
 	IA_LookGamepad = MakeAction(TEXT("IA_Apt_LookGamepad"), EInputActionValueType::Axis2D);
-	IA_Zoom = MakeAction(TEXT("IA_Apt_Zoom"), EInputActionValueType::Axis1D);
 	IA_Jump = MakeAction(TEXT("IA_Apt_Jump"), EInputActionValueType::Boolean);
 	IA_Sprint = MakeAction(TEXT("IA_Apt_Sprint"), EInputActionValueType::Boolean);
 	IA_WalkRun = MakeAction(TEXT("IA_Apt_WalkRun"), EInputActionValueType::Boolean);
@@ -282,15 +277,6 @@ void AAnifyApartmentPlayerController::BuildRuntimeInputMappings()
 		FEnhancedActionKeyMapping& RightStick = ApartmentIMC->MapKey(IA_LookGamepad, EKeys::Gamepad_Right2D);
 		AddDeadZone(RightStick, 0.16f);
 		AddNegate(RightStick, false, true, false);
-	}
-
-	// --- Camera Zoom (Mouse Wheel + Gamepad D-Pad Up / Down) ---
-	{
-		ApartmentIMC->MapKey(IA_Zoom, EKeys::MouseWheelAxis);
-
-		ApartmentIMC->MapKey(IA_Zoom, EKeys::Gamepad_DPad_Up);
-		FEnhancedActionKeyMapping& ZoomOutPad = ApartmentIMC->MapKey(IA_Zoom, EKeys::Gamepad_DPad_Down);
-		AddNegate(ZoomOutPad);
 	}
 
 	// --- Jump (Space + Gamepad A / Cross) ---
@@ -378,12 +364,6 @@ void AAnifyApartmentPlayerController::PlayerTick(float DeltaTime)
 			++WindowFrames;
 		}
 	}
-
-	if (ToastTimeRemaining > 0.0f)
-	{
-		ToastTimeRemaining = FMath::Max(0.0f, ToastTimeRemaining - DeltaTime);
-	}
-
 }
 
 bool AAnifyApartmentPlayerController::InputKey(const FInputKeyEventArgs& Params)
@@ -474,10 +454,6 @@ FText AAnifyApartmentPlayerController::GetInteractionPrompt() const
 {
 	if (const auto* Character = Cast<AAnifyApartmentCharacter>(GetPawn()))
 	{
-		if (Character->IsSeated())
-		{
-			return FText::FromString(TEXT("起身 · Stand Up"));
-		}
 		if (Transit.IsValid())
 		{
 			const FText Prompt = Transit->Prompt(*Character);
@@ -496,25 +472,8 @@ FText AAnifyApartmentPlayerController::GetInteractionPrompt() const
 		{
 			if (Entrance && Entrance->CanUse(*Character)) return Entrance->Prompt();
 		}
-		if (const auto* Focus = Character->GetFocusedInteractable())
-		{
-			return Focus->GetPromptText();
-		}
 	}
 	return FText::GetEmpty();
-}
-
-float AAnifyApartmentPlayerController::GetToastAlpha() const
-{
-	if (ToastTimeRemaining <= 0.0f)
-	{
-		return 0.0f;
-	}
-	if (ToastTimeRemaining < 0.45f)
-	{
-		return ToastTimeRemaining / 0.45f;
-	}
-	return 1.0f;
 }
 
 void AAnifyApartmentPlayerController::SetSettingsMenuOpen(bool bOpen)
@@ -643,32 +602,25 @@ bool AAnifyApartmentPlayerController::EnterAt(const FString& StandId)
 void AAnifyApartmentPlayerController::ToggleHUDVisibility()
 {
 	bHUDVisible = !bHUDVisible;
-	ShowToast(bHUDVisible ? FText::FromString(TEXT("已显示 HUD")) : FText::FromString(TEXT("已隐藏 HUD（按 H 恢复）")), 1.8f);
 }
 
-void AAnifyApartmentPlayerController::UpdateSettings(const FAnifyApartmentSettingsData& NewSettings, bool bSnapZoom)
+void AAnifyApartmentPlayerController::UpdateSettings(const FAnifyApartmentSettingsData& NewSettings)
 {
 	const auto Previous = SettingsData;
 	SettingsData = NewSettings;
-	ApplySettingsToWorld(bSnapZoom, &Previous);
+	ApplySettingsToWorld(&Previous);
 	SaveSettingsToConfig();
 }
 
 void AAnifyApartmentPlayerController::ResetSettingsToDefault()
 {
 	SettingsData = FAnifyApartmentSettingsData();
-	if (bSolaceDisplay)
-	{
-		SettingsData.GraphicsQuality = 0;
-		SettingsData.FrameRateLimit = 120;
-	}
-	ApplySettingsToWorld(true);
+	ApplySettingsToWorld();
 	SaveSettingsToConfig();
 	if (SettingsWidget.IsValid())
 	{
 		SettingsWidget->RefreshFromController();
 	}
-	ShowToast(FText::FromString(TEXT("已恢复默认设置")));
 }
 
 void AAnifyApartmentPlayerController::ResetPlayerPosition()
@@ -679,23 +631,11 @@ void AAnifyApartmentPlayerController::ResetPlayerPosition()
 		if (const auto* Suite = GetWorld()->GetAuthGameMode<AAnifySuiteMode>()) Suite->FaceResident();
 	}
 	SetSettingsMenuOpen(false);
-	ShowToast(FText::FromString(TEXT("已返回起点")));
 }
 
 void AAnifyApartmentPlayerController::QuitApplication()
 {
 	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
-}
-
-void AAnifyApartmentPlayerController::ShowToast(const FText& Message, float Duration)
-{
-	if (Message.IsEmpty())
-	{
-		return;
-	}
-	ToastMessage = Message;
-	ToastTotalDuration = FMath::Max(0.5f, Duration);
-	ToastTimeRemaining = ToastTotalDuration;
 }
 
 void AAnifyApartmentPlayerController::LoadSettingsFromConfig()
@@ -710,17 +650,12 @@ void AAnifyApartmentPlayerController::LoadSettingsFromConfig()
 	GConfig->GetFloat(AnifyApartmentConfigSection, TEXT("GamepadTurnRate"), SettingsData.GamepadTurnRate, GGameUserSettingsIni);
 	GConfig->GetBool(AnifyApartmentConfigSection, TEXT("bInvertX"), SettingsData.bInvertX, GGameUserSettingsIni);
 	GConfig->GetBool(AnifyApartmentConfigSection, TEXT("bInvertY"), SettingsData.bInvertY, GGameUserSettingsIni);
-	GConfig->GetFloat(AnifyApartmentConfigSection, TEXT("DefaultCameraDistance"), SettingsData.DefaultCameraDistance, GGameUserSettingsIni);
 	GConfig->GetFloat(AnifyApartmentConfigSection, TEXT("CameraFOV"), SettingsData.CameraFOV, GGameUserSettingsIni);
-	GConfig->GetBool(AnifyApartmentConfigSection, TEXT("bAutoFollowCamera"), SettingsData.bAutoFollowCamera, GGameUserSettingsIni);
 	GConfig->GetBool(AnifyApartmentConfigSection, TEXT("bDefaultWalkMode"), SettingsData.bDefaultWalkMode, GGameUserSettingsIni);
 
 	if (UGameUserSettings* GUS = UGameUserSettings::GetGameUserSettings())
 	{
-		SettingsData.GraphicsQuality = FMath::Clamp(GUS->GetOverallScalabilityLevel(), 0, 3);
 		SettingsData.bVSync = GUS->IsVSyncEnabled();
-		const float FPS = GUS->GetFrameRateLimit();
-		SettingsData.FrameRateLimit = (FPS <= 0.0f) ? 0 : FMath::RoundToInt(FPS);
 	}
 }
 
@@ -736,31 +671,29 @@ void AAnifyApartmentPlayerController::SaveSettingsToConfig() const
 	GConfig->SetFloat(AnifyApartmentConfigSection, TEXT("GamepadTurnRate"), SettingsData.GamepadTurnRate, GGameUserSettingsIni);
 	GConfig->SetBool(AnifyApartmentConfigSection, TEXT("bInvertX"), SettingsData.bInvertX, GGameUserSettingsIni);
 	GConfig->SetBool(AnifyApartmentConfigSection, TEXT("bInvertY"), SettingsData.bInvertY, GGameUserSettingsIni);
-	GConfig->SetFloat(AnifyApartmentConfigSection, TEXT("DefaultCameraDistance"), SettingsData.DefaultCameraDistance, GGameUserSettingsIni);
 	GConfig->SetFloat(AnifyApartmentConfigSection, TEXT("CameraFOV"), SettingsData.CameraFOV, GGameUserSettingsIni);
-	GConfig->SetBool(AnifyApartmentConfigSection, TEXT("bAutoFollowCamera"), SettingsData.bAutoFollowCamera, GGameUserSettingsIni);
 	GConfig->SetBool(AnifyApartmentConfigSection, TEXT("bDefaultWalkMode"), SettingsData.bDefaultWalkMode, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
-void AAnifyApartmentPlayerController::ApplySettingsToWorld(bool bSnapZoom, const FAnifyApartmentSettingsData* Previous)
+void AAnifyApartmentPlayerController::ApplySettingsToWorld(const FAnifyApartmentSettingsData* Previous)
 {
 	if (AAnifyApartmentCharacter* AptChar = Cast<AAnifyApartmentCharacter>(GetPawn()))
 	{
-		AptChar->ApplyCameraAndControlSettings(SettingsData, bSnapZoom);
+		AptChar->ApplyCameraAndControlSettings(SettingsData);
 	}
 
 	// Changing a camera slider must not reapply scalability or rebuild shadow targets.
 	const bool bPresetChanged = !Previous || Previous->GraphicsQuality != SettingsData.GraphicsQuality;
 	const bool bTimingChanged = !Previous || Previous->FrameRateLimit != SettingsData.FrameRateLimit ||
 		Previous->bVSync != SettingsData.bVSync;
-	if (bTimingChanged || (!bSolaceDisplay && bPresetChanged))
+	if (bTimingChanged)
 	{
 		if (UGameUserSettings* GUS = UGameUserSettings::GetGameUserSettings())
 		{
-			if (!bSolaceDisplay || !Previous)
+			if (!Previous)
 			{
-				GUS->SetOverallScalabilityLevel(bSolaceDisplay ? 3 : FMath::Clamp(SettingsData.GraphicsQuality, 0, 3));
+				GUS->SetOverallScalabilityLevel(3);
 			}
 			GUS->SetVSyncEnabled(SettingsData.bVSync);
 			GUS->SetFrameRateLimit(static_cast<float>(FMath::Max(0, SettingsData.FrameRateLimit)));
@@ -768,7 +701,7 @@ void AAnifyApartmentPlayerController::ApplySettingsToWorld(bool bSnapZoom, const
 			GUS->SaveSettings();
 		}
 	}
-	if (bSolaceDisplay && bPresetChanged)
+	if (bPresetChanged)
 	{
 		ApplySolacePreset(SettingsData.GraphicsQuality);
 	}
@@ -1035,23 +968,6 @@ void AAnifyApartmentPlayerController::OnLookGamepad(const FInputActionValue& Val
 	}
 }
 
-void AAnifyApartmentPlayerController::OnZoom(const FInputActionValue& Value)
-{
-	ApplyZoom(Value.Get<float>());
-}
-
-void AAnifyApartmentPlayerController::ApplyZoom(float Amount)
-{
-	if (IsInputBlocked())
-	{
-		return;
-	}
-	if (AAnifyApartmentCharacter* AptChar = Cast<AAnifyApartmentCharacter>(GetPawn()))
-	{
-		AptChar->HandleZoomInput(Amount);
-	}
-}
-
 void AAnifyApartmentPlayerController::OnJumpStarted()
 {
 	if (IsInputBlocked())
@@ -1139,11 +1055,6 @@ void AAnifyApartmentPlayerController::OnInteract()
 			if (Entrance->GetPoints().Num() > 1) SetGameMenuOpen(true);
 			else OpenScenePoint(Entrance->GetPoints()[0].Id);
 			return;
-		}
-		const FText Feedback = AptChar->TriggerInteract();
-		if (!Feedback.IsEmpty())
-		{
-			ShowToast(Feedback);
 		}
 	}
 }

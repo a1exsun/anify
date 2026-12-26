@@ -69,23 +69,21 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 {
 	OwnerPC = InArgs._PlayerController;
 	RefreshFromController();
-	const bool bSolace = OwnerPC.IsValid() && OwnerPC->GetWorld()->GetAuthGameMode<AAnifySuiteMode>();
 #if defined(__EMSCRIPTEN__)
-	const TCHAR* AutoRate = bSolace ? TEXT("自动") : TEXT("不限");
-	const bool bMeasure = bSolace && MAIN_THREAD_EM_ASM_INT({ return typeof window.solaceMeasure === 'function'; });
+	const TCHAR* AutoRate = TEXT("自动");
+	const bool bMeasure = MAIN_THREAD_EM_ASM_INT({ return typeof window.solaceMeasure === 'function'; });
 #else
 	const TCHAR* AutoRate = TEXT("不限");
 #endif
 	const auto Presets = SNew(SHorizontalBox);
-	const TCHAR* SuiteLabels[] = {TEXT("标准"), TEXT("高"), TEXT("极高")};
-	const TCHAR* DefaultLabels[] = {TEXT("低"), TEXT("中"), TEXT("高"), TEXT("极高")};
-	for (int32 Index = 0; Index < (bSolace ? 3 : 4); ++Index)
+	const TCHAR* PresetLabels[] = {TEXT("标准"), TEXT("高"), TEXT("极高")};
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(PresetLabels); ++Index)
 	{
 		Presets->AddSlot().FillWidth(1.f).Padding(FMargin(2, 0))
 		[
-			BuildSegmentedOptionButton(bSolace ? SuiteLabels[Index] : DefaultLabels[Index],
+			BuildSegmentedOptionButton(PresetLabels[Index],
 				TAttribute<bool>::CreateLambda([this, Index]() { return CachedSettings.GraphicsQuality == Index; }),
-				[this, Index]() { CachedSettings.GraphicsQuality = Index; PushSettings(false); })
+				[this, Index]() { CachedSettings.GraphicsQuality = Index; PushSettings(); })
 		];
 	}
 
@@ -138,9 +136,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 							.Padding(FMargin(0.0f, 3.0f, 0.0f, 0.0f))
 							[
 								SNew(STextBlock)
-								.Text(FText::FromString(bSolace
-									? TEXT("SOLACE  ·  BASIC SETTINGS & CONTROLS")
-									: TEXT("SOLACE APARTMENT  ·  BASIC SETTINGS & CONTROLS")))
+								.Text(FText::FromString(TEXT("SOLACE  ·  BASIC SETTINGS & CONTROLS")))
 								.Font(FCoreStyle::GetDefaultFontStyle("Regular", 9))
 								.ColorAndOpacity(AnifyMenuStyle::AccentCyan)
 							]
@@ -239,7 +235,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 											TEXT("水平视角灵敏度 (Yaw)"),
 											TAttribute<FText>::CreateLambda([this]() { return FText::FromString(FString::Printf(TEXT("%.2fx"), CachedSettings.YawSensitivity)); }),
 											TAttribute<float>::CreateLambda([this]() { return (CachedSettings.YawSensitivity - 0.2f) / 2.8f; }),
-											[this](float Norm) { CachedSettings.YawSensitivity = FMath::Lerp(0.2f, 3.0f, Norm); PushSettings(false); })
+											[this](float Norm) { CachedSettings.YawSensitivity = FMath::Lerp(0.2f, 3.0f, Norm); PushSettings(); })
 									]
 
 									+ SVerticalBox::Slot().AutoHeight()
@@ -248,16 +244,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 											TEXT("垂直视角灵敏度 (Pitch)"),
 											TAttribute<FText>::CreateLambda([this]() { return FText::FromString(FString::Printf(TEXT("%.2fx"), CachedSettings.PitchSensitivity)); }),
 											TAttribute<float>::CreateLambda([this]() { return (CachedSettings.PitchSensitivity - 0.2f) / 2.8f; }),
-											[this](float Norm) { CachedSettings.PitchSensitivity = FMath::Lerp(0.2f, 3.0f, Norm); PushSettings(false); })
-									]
-
-									+ SVerticalBox::Slot().AutoHeight()
-									[
-										BuildSliderRow(
-											TEXT("默认视距 (Camera Distance)"),
-											TAttribute<FText>::CreateLambda([this]() { return FText::FromString(FString::Printf(TEXT("%.0f cm"), CachedSettings.DefaultCameraDistance)); }),
-											TAttribute<float>::CreateLambda([this]() { return (CachedSettings.DefaultCameraDistance - 150.0f) / 300.0f; }),
-											[this](float Norm) { CachedSettings.DefaultCameraDistance = FMath::Lerp(150.0f, 450.0f, Norm); PushSettings(true); })
+											[this](float Norm) { CachedSettings.PitchSensitivity = FMath::Lerp(0.2f, 3.0f, Norm); PushSettings(); })
 									]
 
 									+ SVerticalBox::Slot().AutoHeight()
@@ -266,7 +253,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 											TEXT("视野范围 (FOV)"),
 											TAttribute<FText>::CreateLambda([this]() { return FText::FromString(FString::Printf(TEXT("%.0f°"), CachedSettings.CameraFOV)); }),
 											TAttribute<float>::CreateLambda([this]() { return (CachedSettings.CameraFOV - 65.0f) / 40.0f; }),
-											[this](float Norm) { CachedSettings.CameraFOV = FMath::Lerp(65.0f, 105.0f, Norm); PushSettings(false); })
+											[this](float Norm) { CachedSettings.CameraFOV = FMath::Lerp(65.0f, 105.0f, Norm); PushSettings(); })
 									]
 
 									+ SVerticalBox::Slot().AutoHeight()
@@ -274,7 +261,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 										BuildToggleRow(
 											TEXT("反转垂直视角 (Invert Y)"),
 											TAttribute<bool>::CreateLambda([this]() { return CachedSettings.bInvertY; }),
-											[this]() { CachedSettings.bInvertY = !CachedSettings.bInvertY; PushSettings(false); })
+											[this]() { CachedSettings.bInvertY = !CachedSettings.bInvertY; PushSettings(); })
 									]
 
 									+ SVerticalBox::Slot().AutoHeight()
@@ -282,15 +269,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 										BuildToggleRow(
 											TEXT("反转水平视角 (Invert X)"),
 											TAttribute<bool>::CreateLambda([this]() { return CachedSettings.bInvertX; }),
-											[this]() { CachedSettings.bInvertX = !CachedSettings.bInvertX; PushSettings(false); })
-									]
-
-									+ SVerticalBox::Slot().AutoHeight()
-									[
-										BuildToggleRow(
-											TEXT("奔跑时自动跟随视角 (Auto-Follow)"),
-											TAttribute<bool>::CreateLambda([this]() { return CachedSettings.bAutoFollowCamera; }),
-											[this]() { CachedSettings.bAutoFollowCamera = !CachedSettings.bAutoFollowCamera; PushSettings(false); })
+											[this]() { CachedSettings.bInvertX = !CachedSettings.bInvertX; PushSettings(); })
 									]
 
 									+ SVerticalBox::Slot().AutoHeight()
@@ -298,7 +277,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 										BuildToggleRow(
 											TEXT("默认漫步模式 (Default Walk)"),
 											TAttribute<bool>::CreateLambda([this]() { return CachedSettings.bDefaultWalkMode; }),
-											[this]() { CachedSettings.bDefaultWalkMode = !CachedSettings.bDefaultWalkMode; PushSettings(false); })
+											[this]() { CachedSettings.bDefaultWalkMode = !CachedSettings.bDefaultWalkMode; PushSettings(); })
 									]
 								]
 							]
@@ -362,25 +341,25 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 											[
 												BuildSegmentedOptionButton(TEXT("30"),
 													TAttribute<bool>::CreateLambda([this]() { return CachedSettings.FrameRateLimit == 30; }),
-													[this]() { CachedSettings.FrameRateLimit = 30; PushSettings(false); })
+													[this]() { CachedSettings.FrameRateLimit = 30; PushSettings(); })
 											]
 											+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(2, 0, 2, 0))
 											[
 												BuildSegmentedOptionButton(TEXT("60"),
 													TAttribute<bool>::CreateLambda([this]() { return CachedSettings.FrameRateLimit == 60; }),
-													[this]() { CachedSettings.FrameRateLimit = 60; PushSettings(false); })
+													[this]() { CachedSettings.FrameRateLimit = 60; PushSettings(); })
 											]
 											+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(2, 0, 2, 0))
 											[
 												BuildSegmentedOptionButton(TEXT("120"),
 													TAttribute<bool>::CreateLambda([this]() { return CachedSettings.FrameRateLimit == 120; }),
-													[this]() { CachedSettings.FrameRateLimit = 120; PushSettings(false); })
+													[this]() { CachedSettings.FrameRateLimit = 120; PushSettings(); })
 											]
 											+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(3, 0, 0, 0))
 											[
 												BuildSegmentedOptionButton(AutoRate,
 													TAttribute<bool>::CreateLambda([this]() { return CachedSettings.FrameRateLimit == 0; }),
-													[this]() { CachedSettings.FrameRateLimit = 0; PushSettings(false); })
+													[this]() { CachedSettings.FrameRateLimit = 0; PushSettings(); })
 											]
 										]
 									]
@@ -390,7 +369,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 										BuildToggleRow(
 											TEXT("垂直同步 (VSync)"),
 											TAttribute<bool>::CreateLambda([this]() { return CachedSettings.bVSync; }),
-											[this]() { CachedSettings.bVSync = !CachedSettings.bVSync; PushSettings(false); })
+											[this]() { CachedSettings.bVSync = !CachedSettings.bVSync; PushSettings(); })
 									]
 								]
 							]
@@ -419,12 +398,11 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("移动"), TEXT("W A S D"), TEXT("左摇杆 LS")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("旋转视角"), TEXT("移动鼠标"), TEXT("右摇杆 RS")) ]
-								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("拉近/拉远视距"), TEXT("鼠标滚轮"), TEXT("十字键 ↑ / ↓")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("冲刺"), TEXT("Shift / 右键"), TEXT("RB / L3")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("走 / 跑切换"), TEXT("Ctrl / Caps"), TEXT("十字键 ←")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("跳跃"), TEXT("Space"), TEXT("A / ✕")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("蹲伏"), TEXT("C"), TEXT("右摇杆按下 R3")) ]
-								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("交互 / 起身"), TEXT("F"), TEXT("B / ◯")) ]
+								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("交互"), TEXT("F"), TEXT("B / ◯")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("解锁鼠标指针"), TEXT("按住 Left Alt"), TEXT("—")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("隐藏/显示 HUD"), TEXT("H"), TEXT("View / Share")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("打开/关闭菜单"), TEXT("Esc / Tab"), TEXT("Start / Options")) ]
@@ -663,10 +641,10 @@ TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildControlGuideRow(const FString
 		];
 }
 
-void SAnifySettingsMenuWidget::PushSettings(bool bSnapZoom)
+void SAnifySettingsMenuWidget::PushSettings()
 {
 	if (OwnerPC.IsValid())
 	{
-		OwnerPC->UpdateSettings(CachedSettings, bSnapZoom);
+		OwnerPC->UpdateSettings(CachedSettings);
 	}
 }

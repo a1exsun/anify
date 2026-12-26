@@ -27,7 +27,7 @@ const FAnifyLocomotionClip* UAnifyCharacterDefinition::FindClip(EAnifyLocomotion
 	return Find(Idle);
 }
 
-TArray<TObjectPtr<USkeletalMeshComponent>> UAnifyCharacterDefinition::AttachParts(USkeletalMeshComponent* Body) const
+void UAnifyCharacterDefinition::AttachParts(USkeletalMeshComponent* Body) const
 {
 	for (const auto& Pair : SlotOverlays)
 	{
@@ -37,7 +37,6 @@ TArray<TObjectPtr<USkeletalMeshComponent>> UAnifyCharacterDefinition::AttachPart
 			Body->SetOverlayMaterial(Pair.Value, true, Index);
 		}
 	}
-	TArray<TObjectPtr<USkeletalMeshComponent>> PartComponents;
 	for (const FAnifyCharacterPart& Part : Parts)
 	{
 		USkeletalMeshComponent* Component = NewObject<USkeletalMeshComponent>(Body->GetOwner(), NAME_None, RF_Transient);
@@ -53,8 +52,5 @@ TArray<TObjectPtr<USkeletalMeshComponent>> UAnifyCharacterDefinition::AttachPart
 		{
 			Component->SetLeaderPoseComponent(Body);
 		}
-		PartComponents.Add(Component);
 	}
-
-	return PartComponents;
 }

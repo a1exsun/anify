@@ -10,7 +10,6 @@
 #include "Engine/GameViewportClient.h"
 #include "SceneView.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/SpringArmComponent.h"
 #if PLATFORM_WASM
 #include "Engine/Engine.h"
 #include "Stats/ThreadIdleStats.h"
@@ -32,12 +31,10 @@ void AAnifySuiteMode::FlushShaderCompilationForCapture()
 AAnifySuiteVisitor::AAnifySuiteVisitor()
 {
 	bFirstPerson = true;
-	FollowCamera->SetupAttachment(GetRootComponent());
 	FollowCamera->SetRelativeLocation(FVector(0, 0, 68));
 	FollowCamera->bUsePawnControlRotation = true;
 	FollowCamera->bOverrideAspectRatioAxisConstraint = true;
 	FollowCamera->AspectRatioAxisConstraint = AspectRatio_MaintainYFOV;
-	CameraBoom->SetAutoActivate(false);
 	GetCapsuleComponent()->InitCapsuleSize(28, 90);
 	GetCharacterMovement()->MaxStepHeight = 23;
 	GetCharacterMovement()->MinAnalogWalkSpeed = 0;
