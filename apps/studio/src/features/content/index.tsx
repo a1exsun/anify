@@ -35,6 +35,7 @@ import {
   type CharacterCollection,
 } from './character-editor-model'
 import { CharacterVisualEditor } from './character-visual-editor'
+import { isJsonObject } from './editor-values'
 import {
   parseEnemyCollection,
   type EnemyCollection,
@@ -87,7 +88,6 @@ import {
 } from './starter-kit-editor-model'
 import { StarterKitVisualEditor } from './starter-kit-visual-editor'
 import type {
-  JsonObject,
   JsonValue,
   StudioLocale,
   WorldSourceResponse,
@@ -152,10 +152,6 @@ function dimensionsFor(): Dimension[] {
 
 function formatJson(value: JsonValue): string {
   return JSON.stringify(value, null, 2)
-}
-
-function isJsonObject(value: JsonValue | undefined): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
 function catalogIds(source: WorldSourceSnapshot): string[] {

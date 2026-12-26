@@ -1,14 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
-  ArrowUpDown,
   MoreHorizontal,
   Plus,
   Search,
   SlidersHorizontal,
-  Trash2,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -22,7 +19,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Table,
   TableBody,
@@ -56,6 +52,7 @@ import {
   type CampaignTaskSharedPatch,
 } from './campaign-editor-model'
 import { IdInput, NumberInput } from './draft-input'
+import { SortableHeader, DeleteButton, Empty, Field } from './editor-parts'
 import { EditorTablePagination } from './editor-table-pagination'
 import {
   DeleteEntryButton,
@@ -442,34 +439,6 @@ export function CampaignVisualEditor({
       />
       {confirmationDialog}
     </div>
-  )
-}
-
-function SortableHeader({
-  label,
-  active,
-  direction,
-  onClick,
-}: {
-  label: string
-  active: boolean
-  direction: 'asc' | 'desc'
-  onClick: () => void
-}) {
-  return (
-    <button
-      type='button'
-      className='flex items-center gap-1.5 font-medium hover:text-foreground'
-      aria-label={`Sort ${label} ${
-        active && direction === 'asc' ? 'descending' : 'ascending'
-      }`}
-      onClick={onClick}
-    >
-      {label}
-      <ArrowUpDown
-        className={cn('size-3.5', active ? 'opacity-100' : 'opacity-45')}
-      />
-    </button>
   )
 }
 
@@ -917,53 +886,8 @@ function OptionalNumberField({
   )
 }
 
-function DeleteButton({
-  label,
-  onClick,
-}: {
-  label: string
-  onClick: () => void
-}) {
-  return (
-    <Button
-      type='button'
-      size='icon'
-      variant='outline'
-      aria-label={label}
-      onClick={onClick}
-    >
-      <Trash2 className='size-4' />
-    </Button>
-  )
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return (
-    <p className='rounded-md border border-dashed p-4 text-sm text-muted-foreground'>
-      {children}
-    </p>
-  )
-}
-
 function Hint({ children }: { children: ReactNode }) {
   return <p className='mt-1 text-xs text-muted-foreground'>{children}</p>
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <div className={cn('space-y-2', className)}>
-      <Label>{label}</Label>
-      {children}
-    </div>
-  )
 }
 
 function optionalText(value: string): string | undefined {

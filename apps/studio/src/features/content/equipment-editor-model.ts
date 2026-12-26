@@ -1,3 +1,4 @@
+import { isJsonObject } from './editor-values'
 import type { JsonObject, JsonValue } from './types'
 
 export const EQUIPMENT_STAT_NAMES = [
@@ -45,10 +46,6 @@ type EquipmentLocalizedPatch = Partial<{
 type ParsedEquipmentCollection =
   | { collection: EquipmentCollection; error: null }
   | { collection: null; error: string }
-
-function isJsonObject(value: JsonValue): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
 
 function parseStats(
   value: JsonValue | undefined,

@@ -1,3 +1,4 @@
+import { isJsonObject } from './editor-values'
 import { parseActionRule, type ActionRuleRecord } from './grimoire-editor-model'
 import type { JsonObject, JsonValue } from './types'
 
@@ -64,10 +65,6 @@ export function normalizeItemPrice(input: string): number | undefined {
     ITEM_PRICE_RANGE.max,
     Math.max(ITEM_PRICE_RANGE.min, Math.trunc(value))
   )
-}
-
-function isJsonObject(value: JsonValue): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
 function parseLocaleItems(text: string, locale: 'Chinese' | 'English') {

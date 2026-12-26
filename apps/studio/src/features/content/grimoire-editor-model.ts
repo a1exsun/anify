@@ -1,3 +1,4 @@
+import { isJsonObject } from './editor-values'
 import type { JsonObject } from './types'
 
 export const ABILITY_TYPES = ['active', 'passive', 'ultimate'] as const
@@ -85,17 +86,13 @@ type ParsedAbilityCollection =
   | { collection: AbilityCollection; error: null }
   | { collection: null; error: string }
 
-function isObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
 export function parseActionRule(
   value: unknown,
   path: string
 ): ActionRuleRecord | undefined {
   if (value === undefined) return undefined
   if (
-    !isObject(value) ||
+    !isJsonObject(value) ||
     typeof value.target !== 'string' ||
     !Array.isArray(value.conditions) ||
     !Array.isArray(value.effects)
@@ -103,13 +100,13 @@ export function parseActionRule(
     throw new Error(`${path} needs target, conditions, and effects.`)
   }
   const conditions = value.conditions.map((entry, index) => {
-    if (!isObject(entry) || typeof entry.type !== 'string') {
+    if (!isJsonObject(entry) || typeof entry.type !== 'string') {
       throw new Error(`${path}.conditions[${index}] needs a type.`)
     }
     return { ...entry, type: entry.type }
   })
   const effects = value.effects.map((entry, index) => {
-    if (!isObject(entry) || typeof entry.type !== 'string') {
+    if (!isJsonObject(entry) || typeof entry.type !== 'string') {
       throw new Error(`${path}.effects[${index}] needs a type.`)
     }
     return { ...entry, type: entry.type }
@@ -135,7 +132,7 @@ function parseLocale(
   const ids = new Set<string>()
   return value.map((entry, index) => {
     if (
-      !isObject(entry) ||
+      !isJsonObject(entry) ||
       typeof entry.id !== 'string' ||
       !entry.id.trim() ||
       typeof entry.name !== 'string' ||

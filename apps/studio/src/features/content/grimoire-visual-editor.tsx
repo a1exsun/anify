@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -9,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
+import { DeleteButton, Empty, Field } from './editor-parts'
 import {
   DeleteEntryButton,
   EntityCollectionList,
@@ -727,50 +727,5 @@ function RangedInteger({
         }
       />
     </Field>
-  )
-}
-
-function DeleteButton({
-  label,
-  onClick,
-}: {
-  label: string
-  onClick: () => void
-}) {
-  return (
-    <Button
-      type='button'
-      size='icon'
-      variant='outline'
-      aria-label={label}
-      onClick={onClick}
-    >
-      <Trash2 className='size-4' />
-    </Button>
-  )
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return (
-    <p className='rounded-md border border-dashed p-4 text-sm text-muted-foreground'>
-      {children}
-    </p>
-  )
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <div className={cn('space-y-2', className)}>
-      <Label>{label}</Label>
-      {children}
-    </div>
   )
 }

@@ -1,3 +1,4 @@
+import { isJsonObject, nextId } from './editor-values'
 import type { JsonObject } from './types'
 
 export const QUEST_CATEGORIES = ['main', 'side', 'daily'] as const
@@ -106,10 +107,6 @@ type QuestValidationReferences = Partial<{
   equipmentIds: string[]
   abilityIds: string[]
 }>
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
 
 function parseObjectives(
   value: unknown,
@@ -782,14 +779,6 @@ export function normalizeQuestInteger(
   const value = Number(input)
   if (!Number.isFinite(value)) return range.min
   return Math.min(range.max, Math.max(range.min, Math.trunc(value)))
-}
-
-function nextId(used: string[], prefix: string): string {
-  const ids = new Set(used)
-  if (!ids.has(prefix)) return prefix
-  let suffix = 2
-  while (ids.has(`${prefix}-${suffix}`)) suffix += 1
-  return `${prefix}-${suffix}`
 }
 
 function emptyQuest(id: string): QuestRecord {

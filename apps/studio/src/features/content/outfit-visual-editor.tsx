@@ -1,8 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -13,6 +11,7 @@ import {
 import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput } from './draft-input'
+import { Field } from './editor-parts'
 import {
   DeleteEntryButton,
   EntityCollectionList,
@@ -253,23 +252,6 @@ function OutfitDetails({
           </div>
         </CardContent>
       </Card>
-    </div>
-  )
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <div className={cn('space-y-2', className)}>
-      <Label>{label}</Label>
-      {children}
     </div>
   )
 }

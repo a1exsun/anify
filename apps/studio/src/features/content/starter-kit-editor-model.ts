@@ -1,3 +1,4 @@
+import { isJsonObject } from './editor-values'
 import type { JsonObject } from './types'
 
 type StarterGrant = JsonObject & {
@@ -13,10 +14,6 @@ export type StarterKitRecord = JsonObject & {
 type ParsedStarterKit =
   | { kit: StarterKitRecord; error: null }
   | { kit: null; error: string }
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
 
 function parseGrants(value: unknown): StarterGrant[] {
   if (!Array.isArray(value))

@@ -1,3 +1,4 @@
+import { isJsonObject } from './editor-values'
 import type { JsonObject, JsonValue } from './types'
 
 export const CHARACTER_ROLES = [
@@ -60,10 +61,6 @@ export type CharacterLocalizedPatch = Partial<{
 type ParsedCharacterCollection =
   | { collection: CharacterCollection; error: null }
   | { collection: null; error: string }
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
 
 function parseAttributes(
   value: JsonValue | undefined,

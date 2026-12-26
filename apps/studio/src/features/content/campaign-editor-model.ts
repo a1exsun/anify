@@ -1,3 +1,4 @@
+import { isJsonObject } from './editor-values'
 import type { JsonObject } from './types'
 
 export type CampaignCharacterRecord = JsonObject & {
@@ -57,10 +58,6 @@ type ParsedCampaignCollection =
   | { collection: CampaignCollection; error: null }
   | { collection: null; error: string }
 
-function isObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
 function requiredString(record: JsonObject, key: string, path: string) {
   const value = record[key]
   if (typeof value !== 'string') {
@@ -102,7 +99,7 @@ function parseCharacters(value: unknown, path: string) {
   if (!Array.isArray(value)) throw new Error(`${path} must be an array.`)
   return value.map((raw, index): CampaignCharacterRecord => {
     const entryPath = `${path}[${index}]`
-    if (!isObject(raw)) throw new Error(`${entryPath} must be an object.`)
+    if (!isJsonObject(raw)) throw new Error(`${entryPath} must be an object.`)
     const character: CampaignCharacterRecord = {
       ...raw,
       name: requiredString(raw, 'name', entryPath),
@@ -121,7 +118,7 @@ function parseTasks(value: unknown, path: string) {
   const ids = new Set<string>()
   return value.map((raw, index): CampaignTaskRecord => {
     const entryPath = `${path}[${index}]`
-    if (!isObject(raw)) throw new Error(`${entryPath} must be an object.`)
+    if (!isJsonObject(raw)) throw new Error(`${entryPath} must be an object.`)
     const id = requiredString(raw, 'id', entryPath).trim()
     if (!id) throw new Error(`${entryPath}.id cannot be empty.`)
     if (ids.has(id)) throw new Error(`${path} has duplicate id "${id}".`)
@@ -160,7 +157,7 @@ function parseLocale(text: string, locale: string): CampaignRecord[] {
   const ids = new Set<string>()
   return value.map((raw, index) => {
     const path = `${locale} campaign ${index + 1}`
-    if (!isObject(raw)) throw new Error(`${path} must be an object.`)
+    if (!isJsonObject(raw)) throw new Error(`${path} must be an object.`)
     const id = requiredString(raw, 'id', path).trim()
     if (!id) throw new Error(`${path}.id cannot be empty.`)
     if (ids.has(id))

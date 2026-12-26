@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -14,6 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
+import { Field } from './editor-parts'
 import {
   DeleteEntryButton,
   EntityCollectionList,
@@ -269,23 +269,6 @@ export function ItemsVisualEditor({
           onChange={(useAction) => changeShared({ useAction })}
         />
       </div>
-    </div>
-  )
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className={cn('space-y-2', className)}>
-      <Label>{label}</Label>
-      {children}
     </div>
   )
 }

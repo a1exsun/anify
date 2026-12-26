@@ -1,3 +1,4 @@
+import { isJsonObject, parseStringArray, nextId } from './editor-values'
 import type { JsonObject, JsonValue } from './types'
 
 export const FOG_STATES = ['hidden', 'partial', 'clear'] as const
@@ -74,23 +75,6 @@ type ParsedRealmCollection =
 type ParsedRegionCollection =
   | { collection: RegionCollection; error: null }
   | { collection: null; error: string }
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
-function parseStringArray(
-  value: JsonValue | undefined,
-  path: string
-): string[] {
-  if (
-    !Array.isArray(value) ||
-    value.some((entry) => typeof entry !== 'string')
-  ) {
-    throw new Error(`${path} must be a string array.`)
-  }
-  return value as string[]
-}
 
 function parseJsonArray(text: string, label: string): JsonObject[] {
   let value: unknown
@@ -288,14 +272,6 @@ export function parseRegionCollection(
 export function normalizeMapCoordinate(input: string, fallback = 0): number {
   const value = Number(input)
   return Number.isFinite(value) ? value : fallback
-}
-
-function nextId(used: string[], prefix: string): string {
-  const ids = new Set(used)
-  if (!ids.has(prefix)) return prefix
-  let suffix = 2
-  while (ids.has(`${prefix}-${suffix}`)) suffix += 1
-  return `${prefix}-${suffix}`
 }
 
 function emptyRealm(id: string): RealmRecord {

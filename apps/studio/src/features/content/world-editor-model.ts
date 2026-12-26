@@ -1,3 +1,4 @@
+import { isJsonObject, parseStringArray } from './editor-values'
 import type { JsonObject, JsonValue } from './types'
 
 export const WORLD_TYPES = ['campaign', 'sandbox'] as const
@@ -41,10 +42,6 @@ type ParsedWorldPair =
   | { pair: WorldPair; error: null }
   | { pair: null; error: string }
 
-function isObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
 function stringValue(record: JsonObject, key: string, path: string): string {
   const value = record[key]
   if (typeof value !== 'string')
@@ -67,23 +64,11 @@ function optionalString(record: JsonObject, key: string, path: string) {
   return value
 }
 
-function parseStringArray(
-  value: JsonValue | undefined,
-  path: string
-): string[] {
-  if (
-    !Array.isArray(value) ||
-    value.some((entry) => typeof entry !== 'string')
-  ) {
-    throw new Error(`${path} must be a string array.`)
-  }
-  return value as string[]
-}
-
 function parseCampaignZero(value: JsonValue, path: string): CampaignZeroRecord {
-  if (!isObject(value)) throw new Error(`${path} must be an object.`)
+  if (!isJsonObject(value)) throw new Error(`${path} must be an object.`)
   const opening = value.opening
-  if (!isObject(opening)) throw new Error(`${path}.opening must be an object.`)
+  if (!isJsonObject(opening))
+    throw new Error(`${path}.opening must be an object.`)
   return {
     originAreaId: stringValue(value, 'originAreaId', path),
     areaId: stringValue(value, 'areaId', path),
@@ -102,7 +87,8 @@ function parseWorld(text: string, locale: 'Chinese' | 'English'): WorldRecord {
     const message = error instanceof Error ? error.message : 'Invalid JSON'
     throw new Error(`${locale} world JSON is invalid: ${message}`)
   }
-  if (!isObject(value)) throw new Error(`${locale} world must be an object.`)
+  if (!isJsonObject(value))
+    throw new Error(`${locale} world must be an object.`)
   const path = `${locale} world`
   const world: WorldRecord = {
     ...value,
@@ -201,7 +187,7 @@ const EMPTY_CAMPAIGN_ZERO: CampaignZeroRecord = {
 }
 
 export function campaignZeroOf(record: WorldRecord): CampaignZeroRecord | null {
-  return isObject(record.campaignZero)
+  return isJsonObject(record.campaignZero)
     ? (record.campaignZero as unknown as CampaignZeroRecord)
     : null
 }

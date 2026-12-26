@@ -1,3 +1,4 @@
+import { isJsonObject } from './editor-values'
 import type { JsonObject, JsonValue } from './types'
 
 export const AREA_TYPES = ['town', 'adventure'] as const
@@ -34,10 +35,6 @@ export type AreaLocalizedPatch = Partial<{
 type ParsedAreaCollection =
   | { collection: AreaCollection; error: null }
   | { collection: null; error: string }
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
 
 function parseLocaleAreas(
   text: string,

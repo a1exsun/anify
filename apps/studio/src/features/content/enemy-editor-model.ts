@@ -1,3 +1,4 @@
+import { isJsonObject, parseStringArray } from './editor-values'
 import type { JsonObject, JsonValue } from './types'
 
 export const ENEMY_ATTRIBUTE_NAMES = [
@@ -61,10 +62,6 @@ type ParsedEnemyCollection =
   | { collection: EnemyCollection; error: null }
   | { collection: null; error: string }
 
-function isJsonObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
 function parseAttributes(
   value: JsonValue | undefined,
   locale: 'Chinese' | 'English',
@@ -79,19 +76,6 @@ function parseAttributes(
     }
   }
   return value as EnemyAttributes
-}
-
-function parseStringArray(
-  value: JsonValue | undefined,
-  path: string
-): string[] {
-  if (
-    !Array.isArray(value) ||
-    value.some((entry) => typeof entry !== 'string')
-  ) {
-    throw new Error(`${path} must be a string array.`)
-  }
-  return value as string[]
 }
 
 function parseDrops(value: JsonValue | undefined, path: string): EnemyDrop[] {

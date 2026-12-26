@@ -2,7 +2,6 @@ import { useMemo, useState, type ReactNode } from 'react'
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowUpDown,
   CheckCircle2,
   MoreHorizontal,
   Plus,
@@ -25,7 +24,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Table,
   TableBody,
@@ -37,6 +35,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
+import { SortableHeader, ReferenceList, Field } from './editor-parts'
 import { EditorTablePagination } from './editor-table-pagination'
 import {
   DeleteEntryButton,
@@ -1303,34 +1302,6 @@ function CompletionConditionEditor({
   )
 }
 
-function SortableHeader({
-  label,
-  active,
-  direction,
-  onClick,
-}: {
-  label: string
-  active: boolean
-  direction: 'asc' | 'desc'
-  onClick: () => void
-}) {
-  return (
-    <button
-      type='button'
-      className='flex items-center gap-1.5 font-medium hover:text-foreground'
-      aria-label={`Sort ${label} ${
-        active && direction === 'asc' ? 'descending' : 'ascending'
-      }`}
-      onClick={onClick}
-    >
-      {label}
-      <ArrowUpDown
-        className={cn('size-3.5', active ? 'opacity-100' : 'opacity-45')}
-      />
-    </button>
-  )
-}
-
 /** Lists what blocks saving apart from what can wait. */
 function ValidationSummary({
   issues,
@@ -1412,16 +1383,6 @@ function Choice({
   )
 }
 
-function ReferenceList({ id, values }: { id: string; values: string[] }) {
-  return (
-    <datalist id={id}>
-      {values.map((value) => (
-        <option key={value} value={value} />
-      ))}
-    </datalist>
-  )
-}
-
 function ReferenceField({
   label,
   value,
@@ -1467,22 +1428,5 @@ function EmptyState({ children }: { children: ReactNode }) {
     <p className='rounded-md border border-dashed p-4 text-sm text-muted-foreground'>
       {children}
     </p>
-  )
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <div className={cn('space-y-2', className)}>
-      <Label>{label}</Label>
-      {children}
-    </div>
   )
 }

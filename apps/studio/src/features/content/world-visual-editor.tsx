@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { AssetImage, AssetInput } from './asset-field'
 import { resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
+import { Field } from './editor-parts'
 import {
   campaignZeroOf,
   setCampaignZeroEnabled,
@@ -385,23 +386,6 @@ function CampaignZeroCard({
         )}
       </CardContent>
     </Card>
-  )
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className={className ? `space-y-2 ${className}` : 'space-y-2'}>
-      <Label>{label}</Label>
-      {children}
-    </div>
   )
 }
 

@@ -1,3 +1,4 @@
+import { isJsonObject } from './editor-values'
 import type { JsonObject, JsonValue } from './types'
 
 export const OUTFIT_RARITIES = ['common', 'rare', 'epic', 'legendary'] as const
@@ -27,10 +28,6 @@ export type OutfitLocalizedPatch = Partial<{
 type ParsedOutfitCollection =
   | { collection: OutfitCollection; error: null }
   | { collection: null; error: string }
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
 
 function parseLocaleOutfits(
   text: string,

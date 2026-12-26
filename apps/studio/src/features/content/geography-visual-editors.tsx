@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -8,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
+import { ReferenceList, Field } from './editor-parts'
 import {
   DeleteEntryButton,
   EntityCollectionList,
@@ -55,16 +55,6 @@ function parseStringList(value: string): string[] {
 
 function stringValue(record: RealmRecord | RegionRecord, key: string): string {
   return typeof record[key] === 'string' ? record[key] : ''
-}
-
-function ReferenceList({ id, values }: { id: string; values: string[] }) {
-  return (
-    <datalist id={id}>
-      {values.map((value) => (
-        <option key={value} value={value} />
-      ))}
-    </datalist>
-  )
 }
 
 function Choice({
@@ -698,23 +688,6 @@ function RegionDetails({
           />
         </CardContent>
       </Card>
-    </div>
-  )
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <div className={cn('space-y-2', className)}>
-      <Label>{label}</Label>
-      {children}
     </div>
   )
 }
