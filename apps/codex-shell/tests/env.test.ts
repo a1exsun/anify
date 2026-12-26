@@ -70,7 +70,7 @@ describe("workerConfigFromEnv", () => {
       ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "1",
       CODEX_API_KEY: "provider-key",
     };
-    expect(collectContainerEnv({ ...settings, SOME_WORKER_SECRET: "secret" } as unknown as WorkerEnv, "control-token")).toEqual({
+    expect(collectContainerEnv({ ...settings, FIREBASE_PROJECT_ID: "demo-project", SOME_WORKER_SECRET: "secret" } as unknown as WorkerEnv, "control-token")).toEqual({
       ...settings,
       ANIFY_CODEX_HOME: "/home/codex/.codex",
       ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "control-token",
