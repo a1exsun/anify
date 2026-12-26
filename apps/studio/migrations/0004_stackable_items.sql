@@ -4,14 +4,6 @@ CREATE TABLE world_stackable_items (
   PRIMARY KEY (world_id, item_id)
 );
 
-INSERT OR IGNORE INTO world_stackable_items (world_id, item_id)
-SELECT w.id, json_extract(item.value, '$.id')
-FROM worlds w
-JOIN world_revisions r ON r.world_id = w.id AND r.revision = w.current_revision,
-     json_each(r.source_json, '$.locales') locale,
-     json_each(locale.value, '$.metadata.items') item
-WHERE json_extract(item.value, '$.stackable') = 1;
-
 CREATE TRIGGER prevent_disabling_item_stacking
 BEFORE INSERT ON world_revisions
 BEGIN
