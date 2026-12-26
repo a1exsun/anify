@@ -27,7 +27,7 @@ type TransactionalStorage = {
   transactionSync<T>(callback: () => T): T;
 };
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 const INTERNAL_TOKEN_KEY = "internal_control_token";
 
 export class DurableObjectRuntimeRegistry {
@@ -99,7 +99,6 @@ export class DurableObjectRuntimeRegistry {
         idempotency_key TEXT NOT NULL,
         idempotency_fingerprint TEXT NOT NULL,
         created_new_thread INTEGER NOT NULL,
-        enqueued_at TEXT,
         engine_bearer_token TEXT,
         engine_bearer_expires_at INTEGER,
         final_response TEXT,
