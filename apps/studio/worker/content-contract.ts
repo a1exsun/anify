@@ -5,6 +5,8 @@ import { contentReferenceIssues } from './content-references.ts'
 
 const CONTENT_SCHEMA_VERSION = 1 as const
 export const ENGINE_WORLD_ID = 'anthromyth'
+// Step 9 of Campaign 0 in Engine is always a battle with this enemy.
+const CAMPAIGN_ZERO_ENEMY_ID = 'corrupted-forest-wolf'
 const MAX_SOURCE_BYTES = 900_000
 
 export const METADATA_DIMENSIONS = [
@@ -223,6 +225,10 @@ function assertLocale(
       issues.push(`${path}.metadata.world.initialPartyCharacterIds contains duplicate character IDs`)
     }
   }
+  const enemies = Array.isArray(metadata.enemies) ? metadata.enemies.filter(isRecord) : []
+  if (publication && isRecord(world) && isRecord(world.campaignZero) && !enemies.some((enemy) => enemy.id === CAMPAIGN_ZERO_ENEMY_ID)) {
+    issues.push(`${path}.metadata.world.campaignZero needs the enemy "${CAMPAIGN_ZERO_ENEMY_ID}", which the player fights near its end`)
+  }
   if (publication && isRecord(world) && isRecord(world.campaignZero) && Array.isArray(metadata.areas)) {
     issues.push(...campaignZeroIssues(world.campaignZero, metadata.areas.filter(isRecord), `${path}.metadata.world.campaignZero`))
   }
@@ -250,7 +256,7 @@ function assertLocale(
     }
   }
   if (Array.isArray(metadata.areas)) {
-    const enemyIds = new Set((Array.isArray(metadata.enemies) ? metadata.enemies : []).filter(isRecord).map((enemy) => enemy.id))
+    const enemyIds = new Set(enemies.map((enemy) => enemy.id))
     for (const area of metadata.areas.filter(isRecord)) {
       if (area.encounterEnemyIds === undefined) continue
       const encounters = area.encounterEnemyIds

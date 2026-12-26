@@ -22,6 +22,7 @@ function campaignZeroSource(): WorldSourceSnapshot {
       { id: 'sancuria', type: 'adventure', connectedAreas: ['chaos-space', 'plaza'] },
       { id: 'plaza', type: 'town', connectedAreas: [] },
     ]
+    metadata.enemies = [{ id: 'corrupted-forest-wolf' }]
     ;(metadata.world as JsonObject).campaignZero = { originAreaId: 'chaos-space', areaId: 'sancuria', opening: structuredClone(openings[locale]) }
   }
   return completeReferenceFixture(source)
@@ -59,13 +60,15 @@ describe('Campaign 0 world configuration', () => {
     }))).toThrow(/shared field must match across locales/)
   })
 
-  it('rejects topologies that would leak players out of Campaign 0', () => {
+  it('rejects worlds that would leak players out of Campaign 0 or stop them in it', () => {
     const cases: Array<[(metadata: JsonObject) => void, RegExp]> = [
       [(metadata) => { (area(metadata, 'chaos-space').connectedAreas as string[]).push('plaza') }, /origin town must connect only to the Campaign 0 area/],
       [(metadata) => { area(metadata, 'chaos-space').shopItemIds = ['potion']; metadata.items = [{ id: 'potion', name: 'Potion', description: 'Potion', type: 'consumable', rarity: 'common', icon: '', stackable: true, maxStack: 10, price: 1 }] }, /must not sell items/],
       [(metadata) => { area(metadata, 'sancuria').type = 'town' }, /areaId must reference an unlocked adventure area/],
       [(metadata) => { area(metadata, 'plaza').unlocked = false }, /exactly one other unlocked town/],
       [(metadata) => { campaignZero(metadata).areaId = 'missing' }, /campaignZero\.areaId references unknown ID missing/],
+      // Engine asks for this battle in step 9, and without the enemy no player could go on.
+      [(metadata) => { metadata.enemies = [] }, /campaignZero needs the enemy "corrupted-forest-wolf"/],
     ]
     for (const [mutate, error] of cases) {
       expect(() => validatePublishedWorldSource(edit((zh, en) => { mutate(zh); mutate(en) }))).toThrow(error)
