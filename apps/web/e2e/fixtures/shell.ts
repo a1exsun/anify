@@ -11,6 +11,7 @@ export interface ShellRun {
   input: string;
   text: string;
   error?: string;
+  cancelled?: boolean;
   done: boolean;
   finished: Promise<void>;
   finish: () => void;
@@ -81,10 +82,10 @@ export class Shell {
     await page.route('**/api/v1/adventure-media?**', (route) => route.fulfill({ json: { tasks: this.tasks } }));
     await page.route('**/api/codex/v1/messages?**', (route) => {
       const threadId = new URL(route.request().url()).searchParams.get('threadId');
-      // A failed run leaves no reply in the history.
-      const messages = this.runs.filter((run) => run.threadId === threadId).flatMap(({ runId, input, done, text, error }) => [
+      // Only a completed run leaves a reply in the history.
+      const messages = this.runs.filter((run) => run.threadId === threadId).flatMap(({ runId, input, done, text, error, cancelled }) => [
         { id: `${runId}:u`, runId, role: 'user', content: input },
-        ...(done && !error ? [{ id: `${runId}:a`, runId, role: 'assistant', content: text }] : []),
+        ...(done && !error && !cancelled ? [{ id: `${runId}:a`, runId, role: 'assistant', content: text }] : []),
       ]);
       const opening = this.opening && threadId === this.save.adventure?.gmThreadId ? [{ id: 'opening', role: 'assistant', content: this.opening }] : [];
       return route.fulfill({ json: { messages: [...opening, ...messages], nextCursor: null } });
@@ -106,7 +107,7 @@ export class Shell {
           error: 'A run is already active for this thread.', code: 'THREAD_RUN_ACTIVE', runId: active.runId, status: 'running', thread: { id: active.threadId },
         } });
       }
-      const run = this.start(thread?.id ?? 'gm:new', input);
+      const run = this.start(thread?.id ?? (body.plugins.includes('anify-gm') ? 'gm:new' : `character:${body.plugins.join('+')}`), input);
       if (!this.hold) run.finish();
       return route.fulfill({ status: 202, json: { runId: run.runId, status: 'queued', thread: { id: run.threadId } } });
     });
@@ -114,11 +115,11 @@ export class Shell {
       const [, runId, events] = /runs\/(run-\d+)(\/events)?$/u.exec(new URL(route.request().url()).pathname)!;
       const run = this.runs.find((item) => item.runId === runId)!;
       await (events ? run.finished : this.lookup);
-      const { done, error, text, threadId } = run;
-      const status = !done ? 'running' : error ? 'failed' : 'completed';
+      const { done, error, cancelled, text, threadId } = run;
+      const status = !done ? 'running' : cancelled ? 'cancelled' : error ? 'failed' : 'completed';
       // A page that has moved on no longer waits for the answer.
       return route.fulfill(events ? sse([`run.${status}`, { runId, status, error, text }])
-        : { json: { runId, status, error, finalResponse: error ? null : text, thread: { id: threadId } } }).catch(() => undefined);
+        : { json: { runId, status, error, finalResponse: status === 'completed' ? text : null, thread: { id: threadId } } }).catch(() => undefined);
     });
   }
 }
