@@ -147,6 +147,12 @@ for (const failed of [false, true]) {
   test(`the words of the player stay until the ally ${failed ? 'fails to answer, with the reason' : 'answers'}`, async ({ page }) => {
     await openBattle(page, '/assets/characters/Cas-Oravita.webp');
     const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
+    const { promise: read, resolve: showHistory } = Promise.withResolvers<void>();
+    await page.route('**/api/codex/v1/messages?**', async (route) => {
+      await read;
+      // The page that has sent something no longer waits for the history.
+      await route.fulfill({ json: { messages: [], nextCursor: null } }).catch(() => undefined);
+    });
     await page.route('**/api/codex/v1/runs/e2e-run/events', async (route) => {
       await answered;
       await route.fulfill(failed ? sse(['run.failed', { status: 'failed', error: 'RUN_TIMEOUT' }])
@@ -165,6 +171,7 @@ for (const failed of [false, true]) {
     await input.press('Enter');
 
     await expect(dialogue.getByLabel('Typing')).toBeVisible();
+    showHistory();
     // Longer than a change of bubbles takes.
     await page.waitForTimeout(600);
     await expect(words).toBeVisible();

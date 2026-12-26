@@ -201,7 +201,11 @@ export async function subscribeToCodexRun(
 ): Promise<CodexRunRecord> {
   let lastEventId: string | undefined;
   let attempt = 0;
-  let sawTurnCompleted = false;
+  /** Shell refuses to show a run it no longer has; any other failure may pass. */
+  const throwUnlessTransient = (error: unknown) => {
+    if (signal?.aborted || (error instanceof CodexShellError && !isRetryableCodexShellStatus(error.status))) throw error;
+    console.error("[codex-shell] poll error", { runId, error, attempt });
+  };
 
   // Reconnect the replayable SSE stream and verify terminal state through the run resource.
   while (!signal?.aborted) {
@@ -215,78 +219,21 @@ export async function subscribeToCodexRun(
 
       for await (const frame of decodeSseStream(response.body)) {
         if (frame.id) lastEventId = frame.id;
-        const parsed = parseStreamEvent(frame.event, frame.data, frame.id);
-        onEvent(parsed);
+        onEvent(parseStreamEvent(frame.event, frame.data, frame.id));
         attempt = 0;
-        if (parsed.type === "run.completed" || parsed.type === "run.failed" || parsed.type === "run.cancelled") {
-          sawTurnCompleted = true;
-        }
       }
-      // Always verify final state via getCodexRun — SSE may have died before terminal event.
-      const record = await getCodexRun(runId, signal);
-      if (TERMINAL_RUN_STATUSES.has(record.status)) {
-        // Synthesize a run.completed event so the UI knows to lock the message as final.
-        if (!sawTurnCompleted) {
-          onEvent({
-            type: "run.completed",
-            runId,
-            text: record.finalResponse ?? "",
-            id: "synthesized",
-          });
-        }
-        return record;
-      }
-      await waitForRetry(attempt, signal);
-      attempt += 1;
     } catch (error) {
-      if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
-      console.error("[codex-shell] poll error", { runId, error, attempt });
-      if (error instanceof CodexShellError && !isRetryableCodexShellStatus(error.status)) {
-        // Run was lost (e.g. Durable Object restart). Synthesize a run.failed event so
-        // the UI unblocks instead of looping forever.
-        onEvent({
-          type: "run.failed",
-          runId,
-          text: error.message,
-          error: error.message,
-          id: "synthesized",
-        });
-        throw error;
-      }
-      let record: CodexRunRecord | null = null;
-      try {
-        record = await getCodexRun(runId, signal);
-      } catch (lookupError) {
-        console.error("[codex-shell] getCodexRun lookup error", { runId, error: lookupError });
-        if (
-          lookupError instanceof CodexShellError
-          && !isRetryableCodexShellStatus(lookupError.status)
-        ) {
-          // Run not found in shell — treat as run.failed.
-          onEvent({
-            type: "run.failed",
-            runId,
-            text: lookupError.message,
-            error: lookupError.message,
-            id: "synthesized",
-          });
-          throw lookupError;
-        }
-      }
-      if (record && TERMINAL_RUN_STATUSES.has(record.status)) {
-        if (!sawTurnCompleted) {
-          onEvent({
-            type: "run.completed",
-            runId,
-            text: record.finalResponse ?? "",
-            id: "synthesized",
-          });
-        }
-        return record;
-      }
-      await waitForRetry(attempt, signal);
-      attempt += 1;
+      throwUnlessTransient(error);
     }
+    try {
+      // The stream may have ended early or never opened, so only the run says how it ended.
+      const record = await getCodexRun(runId, signal);
+      if (TERMINAL_RUN_STATUSES.has(record.status)) return record;
+    } catch (error) {
+      throwUnlessTransient(error);
+    }
+    await waitForRetry(attempt, signal);
+    attempt += 1;
   }
 
   throw new DOMException("Aborted", "AbortError");

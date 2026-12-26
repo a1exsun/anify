@@ -61,7 +61,6 @@ interface FollowCodexRunOptions {
   attached: boolean;
   controller: AbortController;
   input?: string;
-  runConversationKey: string;
   runId: string;
   thread?: CodexThread;
 }
@@ -76,13 +75,6 @@ function historyMessageToConversation(message: CodexHistoryMessage): CodexConver
     runId: message.runId,
     status: "final",
   };
-}
-
-function eventError(event: CodexStreamEvent): string {
-  const error = typeof event.error === "string"
-    ? event.error
-    : event.error?.message || event.message || codexRunError({ status: event.type === "run.cancelled" ? "cancelled" : "failed" });
-  return error;
 }
 
 export function useCodexConversation(options: UseCodexConversationOptions) {
@@ -146,14 +138,9 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     historyRequestRef.current?.abort();
     const controller = new AbortController();
     historyRequestRef.current = controller;
-    const requestConversationKey = conversationKey;
     setHistoryLoading(true);
     try {
       const history = await getCodexMessages(targetThreadId, { limit: PAGE_SIZE, signal: controller.signal });
-      if (
-        historyRequestRef.current !== controller
-        || renderedConversationKeyRef.current !== requestConversationKey
-      ) return;
       replaceMessages(history.messages.map(historyMessageToConversation), history.nextCursor);
       return history;
     } catch (error) {
@@ -165,7 +152,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
         setHistoryLoading(false);
       }
     }
-  }, [configuredThreadId, conversationKey, enabled, replaceMessages]);
+  }, [configuredThreadId, enabled, replaceMessages]);
 
   const { cursor } = earlier;
   const loadEarlier = useCallback(async () => {
@@ -175,7 +162,6 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     setEarlier({ cursor, loading: true, error: null });
     try {
       const page = await getCodexMessages(configuredThreadId, { cursor, limit: PAGE_SIZE, signal: controller.signal });
-      if (controller.signal.aborted) return;
       setMessages((current) => [...page.messages.map(historyMessageToConversation), ...current]);
       setEarlier({ ...NO_EARLIER, cursor: page.nextCursor ?? null });
     } catch (error) {
@@ -190,7 +176,6 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     attached,
     controller,
     input,
-    runConversationKey,
     runId,
     thread,
   }: FollowCodexRunOptions): Promise<CodexRunRecord> => {
@@ -229,8 +214,10 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     });
 
     let streamingMessageId: string | undefined;
+    const updateMessage = (content: string, status: CodexConversationMessage["status"]) => {
+      setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content, status } : message));
+    };
     const updateAssistant = (event: CodexStreamEvent) => {
-      if (renderedConversationKeyRef.current !== runConversationKey) return;
       if (event.type === "message.commentary" && typeof event.text === "string") {
         setCommentary((messages) => [...messages, event.text!]);
       }
@@ -252,40 +239,27 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
         setProgress({ phase: "finishing", state: "in_progress" });
         finalTextRef.current = event.text ?? "";
       }
-      if (event.type === "run.completed" && event.text !== undefined) {
-        finalTextRef.current = event.text;
-      }
-      const isFinal = event.type === "run.completed";
-      if (event.type === "message.delta" || event.type === "message.completed" || isFinal) {
-        setMessages((current) => current.map((message) => message.id === assistantId
-          ? { ...message, content: finalTextRef.current, status: isFinal ? "final" : "streaming" }
-          : message));
-      }
-      if (event.type === "run.failed" || event.type === "run.cancelled") {
-        setMessages((current) => current.map((message) => message.id === assistantId
-          ? { ...message, content: formatCodexRunFailure(finalTextRef.current, eventError(event), useSettingsStore.getState().display.language), status: "error" }
-          : message));
-      }
-      if (isFinal || event.type === "run.failed" || event.type === "run.cancelled") {
+      if (event.type === "message.delta" || event.type === "message.completed") {
+        updateMessage(finalTextRef.current, "streaming");
+      } else if (event.type === "run.completed" || event.type === "run.failed" || event.type === "run.cancelled") {
         // Keep inputs locked until the completion handler has synchronized the save.
         setProgress({ phase: "finishing", state: "in_progress" });
       }
     };
 
     try {
-      const record = await subscribeToCodexRun(runId, updateAssistant, controller.signal);
-      const finalText = record.finalResponse ?? finalTextRef.current;
-      if (renderedConversationKeyRef.current !== runConversationKey) return record;
+      const showFailure = (text: string, reason: string) => {
+        updateMessage(formatCodexRunFailure(text, reason, useSettingsStore.getState().display.language), "error");
+      };
+      const record = await subscribeToCodexRun(runId, updateAssistant, controller.signal).catch((error: Error) => {
+        // Shell no longer has the run, so its message must not wait any longer.
+        if (!controller.signal.aborted) showFailure(finalTextRef.current, error.message);
+        throw error;
+      });
+      const finalText = record.finalResponse || finalTextRef.current;
       threadIdRef.current = record.thread?.id ?? thread?.id ?? configuredThreadId ?? threadIdRef.current;
-      setMessages((current) => current.map((message) => message.id === assistantId
-        ? {
-            ...message,
-            content: record.status === "completed"
-              ? finalText || message.content
-              : formatCodexRunFailure(finalText, codexRunError(record), useSettingsStore.getState().display.language),
-            status: record.status === "completed" ? "final" : "error",
-          }
-        : message));
+      if (record.status === "completed") updateMessage(finalText, "final");
+      else showFailure(finalText, codexRunError(record));
       await onRunCompletedRef.current?.(record, finalText);
       return record;
     } finally {
@@ -329,11 +303,11 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
         const latest = history.messages.at(-1);
         if (latest?.role !== "user" || !latest.runId) return;
         const run = await getCodexRun(latest.runId, recoveryController.signal);
+        if (runBusyRef.current) return;
         if (run.status === "completed") {
           await refreshHistory();
           return;
         }
-        if (runBusyRef.current) return;
         if (run.status === "failed" || run.status === "cancelled") {
           // Shell stores no reply for such a run, so its record tells how the turn ended.
           appendMessage({
@@ -350,7 +324,6 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
         await followRun({
           attached: true,
           controller: recoveryController,
-          runConversationKey: conversationKey,
           runId: run.runId,
           thread: run.thread ?? { id: configuredThreadId },
         });
@@ -359,7 +332,6 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
           console.error("[useCodexConversation] Failed to recover active run:", error);
           reportGlobalRequestError(error, { endpoint: "/api/codex/v1/runs" });
         }
-        setHistoryLoading(false);
       }).finally(() => {
         if (recoveryRequestRef.current === recoveryController) setRecoveredKey(conversationKey);
       });
@@ -399,7 +371,6 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     subscriptionRef.current?.abort();
     const controller = new AbortController();
     subscriptionRef.current = controller;
-    const runConversationKey = conversationKey;
 
     let created: Awaited<ReturnType<typeof createCodexRun>>;
     try {
@@ -423,13 +394,6 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       if (controller.signal.aborted) throw new DOMException("Conversation context changed.", "AbortError");
       throw error;
     }
-    if (
-      controller.signal.aborted
-      || subscriptionRef.current !== controller
-      || renderedConversationKeyRef.current !== runConversationKey
-    ) {
-      throw new DOMException("Conversation context changed.", "AbortError");
-    }
     const runId = created.runId;
     if (created.attached) {
       sendOptions?.onAttached?.(text);
@@ -440,7 +404,6 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       attached: created.attached === true,
       controller,
       input: text,
-      runConversationKey,
       runId,
       thread: created.thread,
     });

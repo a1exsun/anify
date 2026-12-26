@@ -111,6 +111,18 @@ test('home chat reads back to its first message, stays there when a reply arrive
   await page.waitForTimeout(300);
   expect(await stayed()).toBeLessThan(2);
   await expectFrom('Lynn', 1);
+
+  // Words that Shell accepts only after the player has left do not appear in the next conversation.
+  const { promise: accepted, resolve: accept } = Promise.withResolvers<void>();
+  await page.route('**/api/codex/v1/runs', async (route) => { await accepted; await route.fallback(); });
+  await page.getByRole('textbox').fill('Sleep well.');
+  await page.getByRole('textbox').press('Enter');
+  await page.getByText('Contacts', { exact: true }).locator('..').click();
+  await page.getByText('Lyra', { exact: true }).first().click();
+  await expectFrom('Lyra', 71);
+  accept();
+  await page.waitForTimeout(300);
+  await expect(page.getByText('Sleep well.', { exact: true })).toHaveCount(0);
 });
 
 test('a reply that arrives before the page hears of the scroll up leaves the player there', async ({ page }) => {

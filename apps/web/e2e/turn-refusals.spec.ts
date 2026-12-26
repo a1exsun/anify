@@ -74,6 +74,13 @@ for (const place of ['home', 'story'] as const) {
   });
 }
 
+test('home: an answer whose stream never opens still arrives', async ({ page }) => {
+  await open(page, 'home', answers);
+  await page.route('**/api/codex/v1/runs/*/events', (route) => route.fulfill({ status: 503, body: '' }));
+  await send(page, 'home');
+  await expect(page.getByText(/好。$/u)).toBeVisible();
+});
+
 test('team: a failed turn says so, also after a reload', async ({ page }) => {
   await open(page, 'team', timesOut);
   await send(page, 'team');

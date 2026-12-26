@@ -130,9 +130,24 @@ test('attaching to a turn another page started keeps the choice and draft, then 
   await expect(choices(page)).toHaveText(['Advance', 'Observe', 'Wait']);
   await expect(choices(page).first()).toBeDisabled();
   await expect(input(page)).toHaveValue('My own plan');
+  await expect(page.getByTestId('adventure-message').filter({ hasText: 'Advance' })).toHaveCount(0);
+  // Only a save read after the turn has its choices.
+  const { promise: read, resolve: answer } = Promise.withResolvers<void>();
+  await page.route('**/api/v1/player/save', async (route) => { await read; return route.fallback(); });
   other.finish();
+  await expect(page.getByText('The path opens.')).toBeVisible();
+  await expect(choices(page).first()).toBeDisabled();
+  answer();
   await expect(choices(page)).toHaveText(['Cross the bridge', 'Turn back']);
   await expect(choices(page).first()).toBeEnabled();
   await expect(input(page)).toHaveValue('My own plan');
   expect(shell.posts.map(({ status }) => status)).toEqual([409]);
+
+  // A turn that still runs after a reload keeps the words of the player.
+  const words = page.getByTestId('adventure-message').filter({ hasText: 'Turn back' });
+  await choices(page).nth(1).click();
+  await expect(words).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByTestId('codex-run-status')).toBeVisible();
+  await expect(words).toHaveCount(1);
 });
