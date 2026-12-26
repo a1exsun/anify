@@ -144,3 +144,19 @@ test("the human seat accepts one legal reply per prompt", () => {
   assert.equal(human.respond(choice), false, "a second click does nothing");
   assert.ok(table.step());
 });
+
+test("400 seeded deals reach the player's first discard, or end by the rules before it", () => {
+  let ended = 0;
+  for (let i = 0; i < 400; i++) {
+    const human = new Human();
+    const table = new Table([human, new CheckedCpu(), new CheckedCpu(), new CheckedCpu()], { seed: `deal-${i}` });
+    while (table.step() || (!human.options?.turn && human.respond({})));
+    const { options } = human;
+    if (options?.turn) assert.ok(human.respond({ dapai: options.dapai[0] }) && table.step(), `deal ${i}`);
+    else {
+      assert.ok(table.roundEnded, `deal ${i}`);
+      ended++;
+    }
+  }
+  assert.ok(ended > 0 && ended < 20, `${ended} hands ended early`);
+});
