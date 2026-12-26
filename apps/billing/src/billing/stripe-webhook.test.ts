@@ -228,7 +228,7 @@ test("first Checkout invoice and refunds reach the wallet summary through signed
     requests.push({ method: req.method, url, version: req.headers["stripe-version"] });
     res.setHeader("content-type", "application/json");
 
-    if (requests.length === 1) {
+    if (requests.length === 1 || requests.length > 3) {
       res.writeHead(503).end(JSON.stringify({ error: { message: "synthetic outage", type: "api_error" } }));
 
       return;
@@ -327,6 +327,7 @@ test("first Checkout invoice and refunds reach the wallet summary through signed
   assert.equal(revoked.get("revokedTokens"), 100);
   assert.equal((await periods.doc("stripe_in_other").get()).get("revokedReason"), "refund");
   await deliver("charge.refunded", full, "full", true);
+  assert.equal(requests.length, 3);
   assert.deepEqual((await ref.get()).updateTime, revoked.updateTime);
   const restored = await getUsageSummary(uid);
 

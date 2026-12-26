@@ -1,7 +1,7 @@
 import * as logger from "firebase-functions/logger";
 import type Stripe from "stripe";
 
-import { applyStripeEvent } from "./service.ts";
+import { applyStripeEvent, hasProcessedStripeEvent } from "./service.ts";
 
 export interface StripeWebhookConfig {
   /** Holds a restricted key with Invoices: Read, used only to map refunded charges to invoices. */
@@ -46,6 +46,12 @@ export async function handleStripeWebhook(
   let refundedInvoiceIds: string[] = [];
 
   if (event.type === "charge.refunded" && event.data.object.refunded) {
+    if (await hasProcessedStripeEvent(event.id)) {
+      res.status(200).json({ duplicate: true, received: true });
+
+      return;
+    }
+
     refundedInvoiceIds = await listPaidInvoiceIds(stripe, event.data.object);
   }
 

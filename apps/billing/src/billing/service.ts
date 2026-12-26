@@ -105,6 +105,11 @@ export async function grantFreeTier(userId: string, now: Date = new Date()): Pro
   });
 }
 
+/** Skip the external invoice lookup on replay. The transaction still checks concurrent deliveries. */
+export async function hasProcessedStripeEvent(eventId: string): Promise<boolean> {
+  return (await db.collection(STRIPE_EVENTS_COLLECTION).doc(eventId).get()).exists;
+}
+
 export function stripePeriodId(invoiceId: string): string {
   return `stripe_${invoiceId}`;
 }
