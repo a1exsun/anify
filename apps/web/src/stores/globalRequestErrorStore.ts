@@ -10,9 +10,14 @@ export interface GlobalRequestErrorNotice {
 }
 
 interface GlobalRequestErrorState {
+  /** The player closes the shown notice; a covered one with a retry comes back. */
+  close: () => void;
+  /** A notice with a retry that a newer reason covers. */
+  covered: GlobalRequestErrorNotice | null;
+  /** The failed request has succeeded after all, so nothing is left to tell. */
   dismiss: () => void;
   notice: GlobalRequestErrorNotice | null;
-  report: (payload: Omit<GlobalRequestErrorNotice, "fingerprint" | "occurredAt">) => void;
+  report: (payload: Omit<GlobalRequestErrorNotice, "fingerprint" | "occurredAt"> & { coversRetry?: boolean }) => void;
 }
 
 const DEDUPE_WINDOW_MS = 4_000;
@@ -22,8 +27,10 @@ function buildFingerprint(payload: { endpoint?: string; status?: number; detail?
 }
 
 export const useGlobalRequestErrorStore = create<GlobalRequestErrorState>()((set, get) => ({
+  covered: null,
   notice: null,
-  dismiss: () => set({ notice: null }),
+  close: () => set(({ covered }) => ({ notice: covered, covered: null })),
+  dismiss: () => set({ notice: null, covered: null }),
   report: (payload) => {
     const occurredAt = Date.now();
     const fingerprint = buildFingerprint(payload);
@@ -37,12 +44,15 @@ export const useGlobalRequestErrorStore = create<GlobalRequestErrorState>()((set
       return;
     }
     // Something else that fails as well, as without a network, must not take away the button to try again.
-    if (current?.retry && !payload.retry) return;
+    if (current?.retry && !payload.retry && !payload.coversRetry) return;
+    const covered = payload.retry ? null : current?.retry ? current : get().covered;
 
     set({
+      covered,
       notice: {
         detail: payload.detail,
-        endpoint: payload.endpoint,
+        // The request that succeeds after all finds its notice by the endpoint, also a covered one.
+        endpoint: covered?.endpoint ?? payload.endpoint,
         fingerprint,
         occurredAt,
         retry: payload.retry,

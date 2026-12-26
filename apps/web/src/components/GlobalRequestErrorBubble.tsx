@@ -22,7 +22,7 @@ function getSummary(status: number | undefined, t: ReturnType<typeof useAppI18n>
 
 export function GlobalRequestErrorBubble({ notice }: { notice: GlobalRequestErrorNotice }) {
   const { t } = useAppI18n();
-  const dismiss = useGlobalRequestErrorStore((state) => state.dismiss);
+  const close = useGlobalRequestErrorStore((state) => state.close);
 
   const statusLabel = notice.status == null ? t("common.globalApiError.networkShort") : `HTTP ${notice.status}`;
   const summary = getSummary(notice.status, t);
@@ -78,7 +78,7 @@ export function GlobalRequestErrorBubble({ notice }: { notice: GlobalRequestErro
           <button
             aria-label={t("common.globalApiError.dismiss")}
             className="inline-flex size-11 items-center justify-center rounded-full border border-white/12 bg-white/8 text-white/78 transition hover:bg-white/14 hover:text-white"
-            onClick={dismiss}
+            onClick={close}
             type="button"
           >
             <X size={14} />

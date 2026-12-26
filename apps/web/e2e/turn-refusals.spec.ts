@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { storeSettings } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
@@ -132,4 +132,39 @@ test('story: the input waits for a world that could not be read, and a retry ope
   await retry.click();
   await send(page, 'story');
   await expect(page.getByText(/好。$/u)).toBeVisible();
+});
+
+test('story: a refusal is shown over the retry of a world, which comes back once it is closed, and both leave when a world is read', async ({ page }) => {
+  const refuse = (route: Route) => route.fulfill({ status: 413, json: { error: 'input must not exceed 32768 UTF-8 bytes.' } });
+  const shell = new Shell(createBaseSave({ language: 'zh' }), answers);
+  await storeSettings(page, { display: { language: 'zh' } });
+  await shell.install(page);
+  // The stand-in answers every other address with the world of the save, so the page has it and can send.
+  let away = true;
+  await page.route('**/api/v1/worlds/e2e-world/metadata*', (route) => away ? route.abort() : route.fallback());
+  await page.goto('/adventure');
+  shell.refuse = refuse;
+  const notice = page.getByTestId('global-request-error');
+  const retry = notice.getByRole('button', { name: '重试', exact: true });
+  const reason = notice.getByText('这段文字太长，没有发送。请缩短后再试。');
+  await expect(retry).toBeVisible();
+  await send(page, 'story');
+  await expect(reason).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  // A second press at the same place must not close the retry too.
+  await notice.getByRole('button', { name: '关闭错误提示' }).dblclick();
+  await expect(reason).toHaveCount(0);
+  await expect(retry).toBeVisible();
+
+  shell.refuse = refuse;
+  await send(page, 'story');
+  await expect(reason).toBeVisible();
+  away = false;
+  // The page reads the world once more when the player comes back to it.
+  await page.evaluate(() => history.pushState({}, '', '/me'));
+  await expect(page).toHaveURL(/\/me$/u);
+  await expect(page.getByTestId('adventure-page')).toHaveCount(0);
+  await expect(reason).toBeVisible();
+  await page.goBack();
+  await expect(notice).toHaveCount(0);
 });

@@ -18,6 +18,7 @@ export function reportGlobalRequestError(
       : undefined
   );
   useGlobalRequestErrorStore.getState().report({
+    coversRetry: true,
     detail,
     endpoint: options.endpoint,
     retry: options.retry,
