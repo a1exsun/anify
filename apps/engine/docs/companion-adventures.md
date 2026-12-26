@@ -74,7 +74,7 @@ A player keeps finished images and videos per save at `/api/v1/player/media-book
 | 409 | `active_slot_mismatch`, `slot_changed`, `adventure_session_changed` | The save or adventure session moved on. Read again; do not retry. |
 | 409 | `media_not_ready` | The player's own task has no finished file. |
 | 409 | `idempotency_key_reused` | The key was used with another body. |
-| 503 | `media_unavailable` | This environment has no adventure media service, as in production today. |
+| 503 | `media_unavailable` | This environment has no adventure media service. |
 
 `DELETE /save` removes all relations in the same transaction. `anify_save_initialize` with `force: true` removes those of reality only.
 

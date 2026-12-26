@@ -35,21 +35,17 @@ node --run dev
 ```
 
 `wrangler.jsonc` holds placeholders for the preview resource IDs. Replace `WORLD_DATA_ID_VALUE` and
-`PROMPT_DB_ID_VALUE` locally and do not commit them; the deployment workflow writes them from secrets.
+`PROMPT_DB_ID_VALUE` locally and do not commit them. A deployment by hand also needs `IMAGE_MODEL_NAME_VALUE`.
+The deployment workflow writes all three from secrets.
 
 The local server listens on port `18787`, with its inspector on `9231`. It runs local Engine code
-against preview world metadata, assets, and player state. `USER_STATE` is a remote service binding
-to the preview Engine's `UserStateBinding`; its native RPC target awaits calls to the existing
-DO methods within the remote invocation. Game rules and atomic transactions stay in Engine.
-There is no local player-state fallback. Resetting the world through this local server resets
+against preview world metadata, assets, and player state, through a remote service binding
+to the preview Engine's `UserStateBinding`. There is no local player-state fallback. Resetting the world through this local server resets
 the authenticated account's preview state.
 
-Media tasks also use preview state through the remote `AdventureMediaBinding` service.
-Deploy preview with this entrypoint before starting local development. Set
+Media tasks also run in preview, through the remote `AdventureMediaBinding` service. Set
 `ANIFY_MEDIA_SIGNING_KEY` in the git-ignored `.dev.vars.local` to the same secret as preview.
-`ANIFY_MEDIA_ORIGIN` points completed media links to the preview HTTPS asset gateway;
-the preview DO runs generation with its existing Oiy configuration, so local development
-does not need an Oiy API key or a separate media task database.
+Links to completed media point to preview, and local development needs no API key for generation.
 
 `node --run dev` first checks that Preview's contract version matches local code. A mismatch
 stops startup: local gameplay uses the remote Preview DO, so deploy the matching Preview
@@ -61,6 +57,9 @@ node --run test
 node --run deploy:preview
 ```
 
+A push to `preview` deploys through the workflow instead, which then runs `node --run e2e:cloud`. It cannot apply a new
+Durable Object migration; that needs `deploy:preview` by hand.
+
 Use local `anify-codex-shell` on `28787` with the same model settings as Preview,
 and Web on an available local Vite port. Firebase provides account authentication; gameplay
 and character memory remain in Engine. Regenerate binding types with `node --run cf-typegen`
@@ -68,9 +67,6 @@ after changing Wrangler configuration.
 
 For local E2E login, set `ANIFY_ENABLE_E2E_AUTH=1`, `ANIFY_E2E_AUTH_TOKEN=local-e2e-token` and
 `ANIFY_E2E_AUTH_UID=e2e-user` in `.dev.vars.local`. Preview reads the token only from its Worker secret.
-
-Local development shares Preview's player state. For tests that must not touch it, use the isolated
-fixture described in [Companion adventures](docs/companion-adventures.md#isolated-local-fixture).
 
 ### GM commit recovery
 
@@ -100,8 +96,7 @@ turn state is cleared by a successful edit, but this endpoint does not cancel
 active Shell generation. Stop gameplay before editing.
 
 Studio owns role grants and the test-account list; gameplay state remains in
-Engine DO storage. Apply the Studio admin migration and deploy its `AdminAccess`
-entrypoint before deploying this Engine binding. No user is promoted automatically.
+Engine DO storage. [Studio's README](../studio/README.md#admin-test-save-editing) describes how to grant them.
 
 ## Worker secrets
 
@@ -128,7 +123,7 @@ Status is `queued`, `running`, `completed` or `failed`. Read it with
 `GET /api/v1/adventure-media/:id`. Identical input in one adventure returns the
 existing task. Status queries never start another generation.
 
-Two Oiy service endpoints run the pinned image/video workflows in `deploy/comfyui/workflows`.
+Two service endpoints run the pinned image/video workflows in `deploy/comfyui/workflows`.
 The image model file name comes from `OIY_IMAGE_MODEL`, which the deployment workflow writes from a secret.
 The ComfyUI extension must advertise durable prompt receipts and queue protection
 before Engine submits work. Submission retries reuse a stable UUID, completed
@@ -138,17 +133,13 @@ of only that task. Workflow errors and supplier responses are not echoed to user
 A request with the header `x-anify-debug: 1`, which Codex Shell sends for debug runs, returns the
 prepared Campaign 0 files in any adventure and never contacts the endpoints. Campaign 0 keeps its own order.
 
-Generated files go to the private `oiy-ai-anify-media-preview` R2 bucket through
+Generated files go to the private R2 bucket behind
 `ANIFY_MEDIA_ASSETS`, never the public world-assets bucket. Results contain
 signed asset URLs that stay the same within a 15-minute window and are valid for 15 to 30 minutes, for
 which the browser may keep the file. Read task status to refresh a link; the public `/r2/`
 route cannot serve private media. Set the media secrets of [Worker secrets](#worker-secrets)
-in **preview** before accepting paid generation. Missing configuration fails closed. Production media bindings are intentionally
-not enabled by this preview integration.
+first; missing configuration fails closed.
 
 Web emits the same skill invocation in the existing GM thread, shows pending/error
 states, refreshes task status automatically and renews signed links on restored
 conversation cards.
-
-Local contract and browser tests do not prove GPU generation, cloud availability,
-five-minute idle sleep or billing; those remain separate end-to-end acceptance gates.

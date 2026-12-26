@@ -33,7 +33,7 @@ environment, an administrator therefore saves the documents of an existing envir
 as the draft and publishes them; until then prompt reads fail.
 Run the migration with an operator credential before deploying. The
 Engine deploy credential needs Worker deployment access, not D1 administration.
-Preview smoke tests verify the published registry after deployment. The existing Studio migration 0005
+Preview smoke tests verify the published registry after deployment. Studio migration 0005
 supplies the users.role authorization schema and must be applied first.
 
 Prompt text is data, never executable template code. Publishing validates required
