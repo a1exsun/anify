@@ -130,6 +130,11 @@ test('a task that lands after its conversation is polled until it ends, then onl
   await expect(page.getByRole('button', { name: 'Set image as chat background' })).toBeVisible();
   expect(await readsDuring(240)).toBe(0);
   expect(await readsDuring(60)).toBe(1);
+  // A page that was asleep missed its renewal, so coming back to it reads the list.
+  const beforeFocus = reads;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await pass(5);
+  expect(reads - beforeFocus).toBe(1);
 
   // With a finished card the next poll used to be five minutes away.
   await generate();
@@ -250,10 +255,13 @@ test('selecting generated media keeps the actual result as the immersive backgro
   const imageUrl = 'https://assets.test/api/v1/adventure-media/1/asset?signature=first';
   const videoUrl = 'https://assets.test/api/v1/adventure-media/2/asset?signature=video';
   shell.opening = `${openingNarrative}\n\nThe crystals illuminate the next step.`;
-  shell.tasks.push(shell.task(1, { url: imageUrl }), shell.task(2, { kind: 'video', url: videoUrl }));
+  shell.tasks.push(shell.task(1, { url: imageUrl }), shell.task(2, { kind: 'video', url: videoUrl }),
+    shell.task(3, { url: 'https://assets.test/scene.png', illustration: { operation_id: 'scene', turn_number: 1 } }));
   await shell.install(page);
   await page.route('https://assets.test/**', (route) => route.fulfill(PICTURE));
   await page.goto('/adventure');
+  // The picture that GM draws for a step belongs behind the text, not among the pictures the player asked for.
+  await expect(page.getByRole('button', { name: /^Set (image|video) as chat background$/u })).toHaveCount(2);
   await page.getByRole('button', { name: 'Set image as chat background' }).click();
   const backgroundImage = page.locator('div[aria-hidden="true"] > img');
   await expect(backgroundImage).toHaveAttribute('src', imageUrl);

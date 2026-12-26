@@ -433,12 +433,13 @@ function AdventurePage() {
   );
   const latestGmInput = [...gmConversation.messages].reverse().find((message) => message.role === 'user')?.content ?? '';
   const canGenerateMedia = gmChatAvailable && save?.adventure?.phase === 'active';
+  // Shell allows one run per player, so anything sent while another one runs is refused with 429.
+  const chatHoldsRun = gmConversation.streaming || gmConversation.recovering || groupConversation.streaming;
   const media = useAdventureMedia(storyAdventure?.sessionId ?? null, {
     image: canGenerateMedia && !!save?.mediaUnlocked.image,
     video: canGenerateMedia && !!save?.mediaUnlocked.video,
-  }, gmConversation.streaming && immersiveTurnAction(latestGmInput) !== null, gmConversation.streaming);
-  // Shell allows one run per player, so a GM turn sent while another one runs is refused with 429.
-  const gmTurnBlocked = gmConversation.streaming || gmConversation.recovering || groupConversation.streaming || media.holdsRun;
+  }, gmConversation.streaming && immersiveTurnAction(latestGmInput) !== null, chatHoldsRun);
+  const gmTurnBlocked = chatHoldsRun || media.holdsRun;
   const activeChatStreaming = isGMTab
     ? gmTurnBlocked
     : isTeamChatTab

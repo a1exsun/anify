@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import useSWR, { mutate as globalMutate } from 'swr';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
@@ -45,6 +45,5 @@ export function useRecentAdventureMedia(
   // SWR exposes refresh failures through error; submission completion must not
   // turn a history-read failure into a failed generation.
   const refresh = useCallback(() => mutate().catch(() => undefined), [mutate]);
-  useEffect(() => { if (awaitingIllustration) void refresh(); }, [awaitingIllustration, refresh]);
   return { tasks: data ?? [], error: !!error, refresh, isLoading };
 }

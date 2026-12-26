@@ -32,9 +32,11 @@ test('a GM choice waits for a running image submission, but not for the render b
   await expect(input(page)).toBeEnabled();
   await choices(page).first().click();
   await expect(choices(page)).toHaveCount(0);
+  await expect(page.getByTestId(button.video)).toBeDisabled();
   shell.active!.finish();
   await expect(choices(page)).toHaveText(['Cross the bridge', 'Turn back']);
   await expect(choices(page).first()).toBeEnabled();
+  await expect(page.getByTestId(button.video)).toBeEnabled();
   expect(shell.posts.map(({ input, thread, status }) => [input, thread, status])).toEqual([
     ['$anify-adventure-image', { id: `gm:media:${shell.save.adventure!.sessionId}:image` }, 200],
     ['Advance', { id: shell.save.adventure!.gmThreadId }, 200],

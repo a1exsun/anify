@@ -68,6 +68,10 @@ test('team actions split from streaming dialogue and render identically after re
   await expect(page.getByText('Hello.', { exact: true })).toBeVisible();
   await expect(page.getByText('[lifts', { exact: false })).toHaveCount(0);
   expect(completed).toBe(false);
+  // Shell allows one run per player, so the story waits for the team.
+  await page.getByText('Adventure', { exact: true }).locator('..').click();
+  await expect(page.getByTestId('adventure-choice-0')).toBeDisabled();
+  await page.getByText('Team Chat', { exact: true }).locator('..').click();
   release();
   await expect(page.getByText('lifts the lantern', { exact: true })).toBeVisible();
   await expect(page.getByText('nods', { exact: true })).toBeVisible();

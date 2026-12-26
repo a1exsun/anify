@@ -279,7 +279,11 @@ test('the player reads back to the first step, page by page, while the text on s
     expect(await moved()).toBeLessThan(2);
   }
   await toTop();
+  const failed = page.waitForEvent('requestfailed', (request) => request.url().includes('/adventure-media?'));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await failed;
   await page.waitForTimeout(300);
+  expect(await viewport.evaluate((element) => element.scrollTop), 'another failed list of pictures').toBe(0);
   expect(reads, 'the first step ends it').toEqual(['gm:e2e-adventure@end', 'gm:e2e-adventure@70', 'gm:e2e-adventure@70', 'gm:e2e-adventure@20']);
   await expect(notice).toBeEmpty();
 
