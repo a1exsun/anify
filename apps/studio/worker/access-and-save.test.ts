@@ -1,10 +1,13 @@
 import { expect, it, vi } from 'vitest'
 import { contentDb } from '../tests/fixtures/content-db.ts'
+import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
+import { serveKeys } from '../tests/fixtures/serve-keys.ts'
 import app from './index.ts'
 import { createEmptyWorldSource, type JsonObject } from './content-contract.ts'
 import { WorldPublisher } from './world-publisher.ts'
 
 vi.mock('cloudflare:workers', () => import('../tests/fixtures/cloudflare-workers.ts'))
+serveKeys(keySet)
 
 function fixture() {
   const { db, prepare, batch, addWorld } = contentDb('owner', 'editor', 'outsider')
@@ -15,12 +18,11 @@ function fixture() {
   const publish = vi.fn(async () => new Response(JSON.stringify({ published: true }), { status: 200 }))
   const publisher = new WorldPublisher({ storage: { get: async () => undefined } } as unknown as DurableObjectState, { CONTENT_DB: { prepare } } as unknown as Env)
   const remove = publisher.remove.bind(publisher)
-  const request = (uid: string | null, path: string, method = 'GET', body?: unknown) => app.request(`https://studio.test/api${path}`, {
-    method, headers: { ...(uid ? { Authorization: 'Bearer isolated-test-token' } : {}), 'Content-Type': 'application/json' },
+  const request = async (uid: string | null, path: string, method = 'GET', body?: unknown) => app.request(`https://studio.test/api${path}`, {
+    method, headers: { ...(uid ? { Authorization: `Bearer ${await firebaseToken(uid)}` } : {}), 'Content-Type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }, {
-    ENVIRONMENT: 'test', CORS_ORIGIN: 'https://studio.test', ANIFY_E2E_AUTH_TOKEN: 'isolated-test-token',
-    ANIFY_E2E_AUTH_UID: uid, ANIFY_E2E_AUTH_EMAIL: `${uid}@test.invalid`,
+    ENVIRONMENT: 'test', CORS_ORIGIN: 'https://studio.test', FIREBASE_PROJECT_ID: PROJECT,
     CONTENT_DB: { prepare, batch }, WORLD_PUBLISHER: { getByName: () => ({ publish, remove }) },
   } as unknown as Env)
   const save = (uid: string, id: string, baseRevision: number, source: unknown) =>

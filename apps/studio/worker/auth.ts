@@ -4,18 +4,10 @@ import { createMiddleware } from 'hono/factory'
 interface AuthUser {
   uid: string
   email: string
-  testSession?: boolean
-}
-
-type AuthBindings = Env & {
-  // Only tests set these three.
-  ANIFY_E2E_AUTH_TOKEN?: string
-  ANIFY_E2E_AUTH_UID?: string
-  ANIFY_E2E_AUTH_EMAIL?: string
 }
 
 export type StudioWorkerContext = {
-  Bindings: AuthBindings
+  Bindings: Env
   Variables: { auth: AuthUser }
 }
 
@@ -42,21 +34,6 @@ async function verifyFirebaseToken(
   return { uid: payload.sub, email: payload.email }
 }
 
-function resolvePreviewToken(token: string, env: AuthBindings): AuthUser | null {
-  if (env.ENVIRONMENT === 'production') return null
-  if (!env.ANIFY_E2E_AUTH_TOKEN || token !== env.ANIFY_E2E_AUTH_TOKEN) {
-    return null
-  }
-  if (!env.ANIFY_E2E_AUTH_UID || !env.ANIFY_E2E_AUTH_EMAIL) {
-    throw new Error('Preview auth identity is not configured')
-  }
-  return {
-    uid: env.ANIFY_E2E_AUTH_UID,
-    email: env.ANIFY_E2E_AUTH_EMAIL,
-    testSession: true,
-  }
-}
-
 async function upsertUser(db: D1Database, user: AuthUser): Promise<void> {
   await db
     .prepare(
@@ -79,10 +56,7 @@ export const authMiddleware = createMiddleware<StudioWorkerContext>(
 
     let user: AuthUser
     try {
-      const token = header.slice(7)
-      user =
-        resolvePreviewToken(token, c.env) ??
-        (await verifyFirebaseToken(token, c.env.FIREBASE_PROJECT_ID))
+      user = await verifyFirebaseToken(header.slice(7), c.env.FIREBASE_PROJECT_ID)
     } catch {
       return c.json({ error: 'Sign in is required' }, 401)
     }

@@ -1,11 +1,12 @@
-// Isolated test entry, never deployed. The real Studio Worker behind two synthetic
-// accounts. Every other caller is refused here, so Firebase is never consulted.
+// Isolated test entry, never deployed. The real Studio Worker with the keys that signed
+// the tokens of two synthetic accounts, so Firebase is never consulted.
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import studio from '../../worker/index.ts'
+import { serveKeys } from '../fixtures/serve-keys.ts'
 
 export { GamePlayerEntrypoint, GameTicketEntrypoint } from '../../worker/index.ts'
 
-type StudioEnv = Env & { ISOLATED_TOKENS: { a: string; b: string } }
+type StudioEnv = Env & { TEST_KEYS: unknown }
 
 /** Does what an operator would do in D1. Only the Engine stand-in is bound to it. */
 export class OperatorEntrypoint extends WorkerEntrypoint<StudioEnv> {
@@ -19,23 +20,9 @@ export class OperatorEntrypoint extends WorkerEntrypoint<StudioEnv> {
   }
 }
 
-globalThis.fetch = () =>
-  Promise.reject(new Error('Outbound requests are disabled in the isolated test entry'))
-
 export default {
-  async fetch(request: Request, env: StudioEnv, ctx: ExecutionContext): Promise<Response> {
-    if (request.method === 'OPTIONS' || !new URL(request.url).pathname.startsWith('/api/')) {
-      return studio.fetch(request, env, ctx)
-    }
-    const token = request.headers.get('Authorization')?.replace(/^Bearer /, '')
-    const { a, b } = env.ISOLATED_TOKENS
-    const account = token === a ? 'a' : token === b ? 'b' : null
-    if (!account) return Response.json({ error: 'Unknown test account' }, { status: 401 })
-    const identity = {
-      ANIFY_E2E_AUTH_TOKEN: token,
-      ANIFY_E2E_AUTH_UID: `creator-${account}`,
-      ANIFY_E2E_AUTH_EMAIL: `creator-${account}@test.invalid`,
-    }
-    return studio.fetch(request, { ...env, ...identity }, ctx)
+  fetch(request: Request, env: StudioEnv, ctx: ExecutionContext) {
+    serveKeys(env.TEST_KEYS)
+    return studio.fetch(request, env, ctx)
   },
 }

@@ -2,6 +2,7 @@
 import { readdirSync } from 'node:fs'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
 import { STAR_PEAK, TIDE_HARBOR, playableWorldSource } from '../tests/fixtures/playable-worlds.ts'
 import { buildPublishedBundle, type JsonObject, type PublishedWorldBundle } from './content-contract.ts'
 
@@ -20,7 +21,7 @@ const server = createTestHarness({
       main: 'tests/fixtures/isolated-worker.ts',
       compatibility_date: '2026-07-16',
       compatibility_flags: ['nodejs_compat'],
-      vars: { ENVIRONMENT: 'test', CORS_ORIGIN: '', FIREBASE_PROJECT_ID: 'isolated', ANIFY_E2E_AUTH_TOKEN: 'isolated-test-token' },
+      vars: { ENVIRONMENT: 'test', CORS_ORIGIN: '', FIREBASE_PROJECT_ID: PROJECT, TEST_KEYS: keySet },
       d1_databases: [{ binding: 'CONTENT_DB', database_name: 'isolated', database_id: 'isolated', migrations_dir: 'migrations' }],
       kv_namespaces: [{ binding: 'WORLD_DATA', id: 'isolated' }],
       durable_objects: { bindings: [{ name: 'WORLD_PUBLISHER', class_name: 'WorldPublisher' }] },
@@ -35,7 +36,7 @@ let kv: KVNamespace
 async function api(uid: string | null, path: string, method = 'GET', body?: unknown) {
   const response = await server.fetch(`/api${path}`, {
     method,
-    headers: uid ? { Authorization: 'Bearer isolated-test-token', 'x-test-uid': uid } : {},
+    headers: uid ? { Authorization: `Bearer ${await firebaseToken(uid)}` } : {},
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   const text = await response.text()
@@ -116,7 +117,7 @@ it('rejects outsiders, stale revisions and unplayable drafts without writing KV'
   expect(await published(id)).toBeNull()
 
   expect((await api('owner', `/worlds/${id}/source`, 'PUT', { baseRevision: 3, source: playableWorldSource(id, TIDE_HARBOR) })).status).toBe(200)
-  expect((await api('owner', `/worlds/${id}/members`, 'POST', { email: 'outsider@example.test' })).status).toBe(201)
+  expect((await api('owner', `/worlds/${id}/members`, 'POST', { email: 'outsider@test.invalid' })).status).toBe(201)
   expect((await api('outsider', `/worlds/${id}`, 'DELETE')).status).toBe(403)
   expect((await publish('outsider', id, 4)).status).toBe(200)
 })

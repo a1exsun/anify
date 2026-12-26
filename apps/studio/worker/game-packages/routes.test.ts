@@ -1,10 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { contentDb } from '../../tests/fixtures/content-db.ts'
+import { firebaseToken, keySet, PROJECT } from '../../tests/fixtures/firebase.ts'
 import { buildZip, minimalGame } from '../../tests/fixtures/game-zip.ts'
+import { serveKeys } from '../../tests/fixtures/serve-keys.ts'
 import app, { GamePlayerEntrypoint, GameTicketEntrypoint } from '../index.ts'
 import gameOrigin, { type GameOriginEnv } from './origin.ts'
 
 vi.mock('cloudflare:workers', () => import('../../tests/fixtures/cloudflare-workers.ts'))
+serveKeys(keySet)
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -67,6 +70,7 @@ function fixture(overrides: Record<string, unknown> = {}) {
   }
   const env: Record<string, unknown> = {
     ENVIRONMENT: 'test',
+    FIREBASE_PROJECT_ID: PROJECT,
     CORS_ORIGIN: STUDIO,
     CONTENT_DB: { prepare },
     GAME_PACKAGES: bucket,
@@ -74,19 +78,14 @@ function fixture(overrides: Record<string, unknown> = {}) {
     GAME_URL_SECRET: 's'.repeat(32),
     ...overrides,
   }
-  const request = (uid: string | null, path: string, init: RequestInit = {}) =>
+  const request = async (uid: string | null, path: string, init: RequestInit = {}) =>
     app.request(
       `${STUDIO}/api${path}`,
       {
         ...init,
-        headers: { ...(uid ? { Authorization: 'Bearer token' } : {}), ...init.headers },
+        headers: { ...(uid ? { Authorization: `Bearer ${await firebaseToken(uid)}` } : {}), ...init.headers },
       },
-      {
-        ...env,
-        ANIFY_E2E_AUTH_TOKEN: 'token',
-        ANIFY_E2E_AUTH_UID: uid,
-        ANIFY_E2E_AUTH_EMAIL: `${uid}@test.invalid`,
-      } as unknown as Env
+      env as unknown as Env
     )
   const upload = (
     uid: string | null,

@@ -18,6 +18,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const WRANGLER = join(ROOT, 'node_modules/wrangler/bin/wrangler.js')
@@ -63,7 +64,9 @@ export async function startIsolatedGames({
     writeFileSync(path, JSON.stringify(value, null, 2), { mode: 0o600 })
     return path
   }
-  const tokens = { a: randomBytes(32).toString('hex'), b: randomBytes(32).toString('hex') }
+  // Long enough for an environment that stays open for days.
+  const token = (uid: string) => firebaseToken(uid, {}, { expires: '30d' })
+  const tokens = { a: await token('creator-a'), b: await token('creator-b') }
   const secret = randomBytes(32).toString('hex')
   const games = `http://127.0.0.1:${port}`
   const common = { compatibility_date: '2026-07-16', observability: { enabled: false } }
@@ -86,11 +89,11 @@ export async function startIsolatedGames({
       main: entry('studio.ts'),
       vars: {
         ENVIRONMENT: 'isolated-test',
-        FIREBASE_PROJECT_ID: 'isolated-test',
+        FIREBASE_PROJECT_ID: PROJECT,
         CORS_ORIGIN: studio,
         GAME_ORIGIN: games,
         GAME_URL_SECRET: secret,
-        ISOLATED_TOKENS: tokens,
+        TEST_KEYS: keySet,
       },
       d1_databases: [
         {

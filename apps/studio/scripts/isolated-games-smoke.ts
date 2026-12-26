@@ -75,7 +75,7 @@ async function httpChecks() {
     const refused = await fetch(`${api}/api/game-points`, {
       headers: { Authorization: 'Bearer unknown' },
     })
-    assert.deepEqual([refused.status, await refused.json()], [401, { error: 'Unknown test account' }])
+    assert.deepEqual([refused.status, await refused.json()], [401, { error: 'Sign in is required' }])
   })
 
   await step('hostile archives are refused by workerd and the service survives', async () => {

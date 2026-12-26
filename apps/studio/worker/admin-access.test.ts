@@ -35,9 +35,6 @@ function fixture() {
     CORS_ORIGIN: 'https://studio.test',
     CONTENT_DB: { prepare },
     ANIFY_ENGINE: { fetch: engine },
-    ANIFY_E2E_AUTH_TOKEN: 'preview-token',
-    ANIFY_E2E_AUTH_UID: 'admin',
-    ANIFY_E2E_AUTH_EMAIL: 'admin@test.invalid',
   } as unknown as Env
   const request = (
     uid: string | null,
@@ -83,7 +80,7 @@ it('refuses everything for admins to world owners, editors, caller claims and th
     ['/api/admin/prompts/state', 'GET'],
     [promote, 'POST'],
   ]
-  for (const uid of ['member', 'owner', 'editor', 'preview-token']) {
+  for (const uid of ['member', 'owner', 'editor']) {
     expect(await (await f.request(uid, '/api/session')).json()).toMatchObject({ role: 'member' })
     for (const [path, method] of requests) {
       expect([uid, path, (await f.request(uid, path, method)).status]).toEqual([uid, path, 403])

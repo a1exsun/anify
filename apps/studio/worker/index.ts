@@ -74,14 +74,14 @@ app.route('/api', gameRoutes)
 
 app.get('/api/session', async (c) => {
   const user = c.get('auth')
-  const admin = !user.testSession && await isStudioAdmin(c.env.CONTENT_DB, user.uid)
+  const admin = await isStudioAdmin(c.env.CONTENT_DB, user.uid)
   return c.json({ uid: user.uid, role: admin ? 'admin' : 'member' })
 })
 
 app.use('/api/admin/*', async (c, next) => {
   if (c.env.ENVIRONMENT !== 'preview') return c.json({ error: 'Not found' }, 404)
   const user = c.get('auth')
-  if (user.testSession || !(await isStudioAdmin(c.env.CONTENT_DB, user.uid))) {
+  if (!(await isStudioAdmin(c.env.CONTENT_DB, user.uid))) {
     return c.json({ error: 'Admin access required' }, 403)
   }
   await next()
