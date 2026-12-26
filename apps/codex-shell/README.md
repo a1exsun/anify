@@ -373,7 +373,7 @@ If a different request targets a thread with an active run, the Shell returns `4
 
 `POST /v1/runs` accepts at most 64 KiB of JSON and rejects larger streamed bodies with `413`,
 independent of `Content-Length`. One active run permits at most eight SSE subscribers; a subscriber
-is disconnected if pending output exceeds 256 KiB. Web then reads `GET /v1/runs/:runId` and, when
+is disconnected if more than 256 KiB of new events are pending; the replay does not count. Web then reads `GET /v1/runs/:runId` and, when
 needed, reconnects with `Last-Event-ID`. Assistant-message and NDJSON-line limits bound runtime
 memory. Text deltas are persisted and published as they arrive; a message outside the output bounds
 fails as `RUN_OUTPUT_LIMIT`.

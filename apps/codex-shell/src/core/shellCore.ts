@@ -729,10 +729,12 @@ export class CodexShellCore {
       closed: false,
     };
     subscriber.abortHandler = () => this.removeSubscriber(subscriber);
-    this.enqueueChunk(subscriber, ": connected\n\n");
-    for (const event of this.registry.getEventsAfter(runId, afterSeq)) {
-      this.enqueueEvent(subscriber, event);
-    }
+    const replay = this.registry.getEventsAfter(runId, afterSeq);
+    subscriber.lastSeq = replay.at(-1)?.seq ?? afterSeq;
+    // Not counted as pending: the limit is for a reader that is too slow for new events, and a long reply is above it.
+    subscriber.writeChain = subscriber.writer
+      .write(encoder.encode([": connected\n\n", ...replay.map(({ seq, event }) => formatSseEvent(seq, event))].join("")))
+      .catch(() => this.removeSubscriber(subscriber));
     const latestRun = this.registry.getRun(runId);
     if (!latestRun || isTerminal(latestRun.status)) {
       this.closeSubscriber(subscriber);

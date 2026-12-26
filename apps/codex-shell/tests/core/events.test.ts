@@ -173,13 +173,34 @@ describe("CodexShellCore public SSE", () => {
     stream.close();
     await harness.drain();
 
-    await slow.text().catch(() => "slow subscriber closed");
+    await expect(slow.text().catch(() => "slow subscriber closed")).resolves.toBe("slow subscriber closed");
     const terminal = await harness.core.fetch(authedGet("/v1/runs/run-1"));
     expect(terminal.status).toBe(200);
     await expect(terminal.json()).resolves.toMatchObject({
       status: "completed",
       finalResponse: text,
     });
+  });
+
+  it("replays a long reply that is still being written to a player who reloads, and then goes on", async () => {
+    const harness = createCoreHarness();
+    const stream = harness.container.openRunStream();
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
+    await stream.started;
+    const written = Array.from({ length: 3000 }, (_, index) => agentEvent("item.updated", "字".repeat(index + 1)));
+    stream.emit({ type: "thread.started", thread_id: "019d0000-0000-7000-8000-000000000001" });
+    for (const event of written) stream.emit(event);
+    await vi.waitFor(() => expect(harness.registry.getEventsAfter("run-1", 0)).toHaveLength(3001), { timeout: 5_000 });
+
+    const reloaded = await harness.core.fetch(authedGet("/v1/runs/run-1/events"));
+    stream.emit(agentEvent("item.completed", "字".repeat(3000)), completedTurn());
+    stream.close();
+    const text = await reloaded.text();
+    await harness.drain();
+    expect(new TextEncoder().encode(text).byteLength).toBeGreaterThan(256 * 1024);
+    expect(text.match(/^event: message\.delta$/gmu)).toHaveLength(3000);
+    expect([...text.matchAll(/^id: (\d+)$/gmu)].map(([, id]) => Number(id))).toEqual(harness.registry.getEventsAfter("run-1", 0).map(({ seq }) => seq));
+    expect(text).toContain("event: run.completed");
   });
 
   it("streams long agent messages without publishing reasoning item updates", async () => {
