@@ -25,9 +25,3 @@ export function withPartyIdentity(prompt: string, save: CanonicalSaveRecord): st
   const traits = [player.gender, player.profession, player.other].filter(Boolean).join(', ').slice(0, 500);
   return `${prompt}\n\n${IDENTITY_HEADING}\n- Player ${player.name}${traits ? `: ${traits}` : ''}\n- ${companion.name}, the player's companion: ${companion.description}`;
 }
-
-/** JSON.stringify replacer that keeps a private companion's profile out of logs. */
-export function redactCompanion(key: string, value: unknown): unknown {
-  if (key === 'companion' || key === 'party') return '[REDACTED]';
-  return typeof value === 'string' ? value.split(`\n\n${IDENTITY_HEADING}`)[0] : value;
-}

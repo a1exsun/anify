@@ -40,7 +40,7 @@ async function verifyFirebaseToken(token: string, projectId: string): Promise<Au
   };
 }
 
-export function isE2EAuthEnabled(env: Pick<Env, 'ENVIRONMENT' | 'ANIFY_ENABLE_E2E_AUTH'>): boolean {
+function isE2EAuthEnabled(env: Pick<Env, 'ENVIRONMENT' | 'ANIFY_ENABLE_E2E_AUTH'>): boolean {
   if (env.ENVIRONMENT === 'production') return false;
   return env.ANIFY_ENABLE_E2E_AUTH === '1' || env.ANIFY_ENABLE_E2E_AUTH === 'true';
 }

@@ -9,7 +9,7 @@ import { resolveWorldDefaultAreaId } from '../src/app/world/resolveWorldDefaultA
 import type { AdventureResolution, AdventureRuleDelta, CampaignZeroShowcaseStep } from '../src/types.ts';
 import { CAMPAIGN_ZERO_SHOWCASE, campaignZeroStep, deliversCampaignZeroStep } from '../src/app/adventure/campaign-zero-showcase.ts';
 import type { WorldMetadata } from '../src/types/world-metadata.ts';
-import { bearerToken, isE2EAuthEnabled, resolveAuthPayloadFromToken, type AuthPayload } from './auth.ts';
+import { bearerToken, resolveAuthPayloadFromToken, type AuthPayload } from './auth.ts';
 import { isFirebaseFunctionsApiPath, proxyFirebaseFunctionsRequest } from './firebase-api.ts';
 import {
   applyCanonicalGmResolution,
@@ -36,7 +36,7 @@ import worldsRoutes from './routes/v1/worlds.ts';
 import { normalizeAndValidateTurnEntry, normalTurnEntry, openingTurnEntry } from './turn-entry.ts';
 import { ENGINE_MCP_CONTRACT_VERSION } from './contract.ts';
 import type { CanonicalSaveRecord } from './canonical-save.ts';
-import { partyContext, redactCompanion } from './party-context.ts';
+import { partyContext } from './party-context.ts';
 
 const MCP_PATH = '/mcp';
 const DEFAULT_LANGUAGE = 'zh';
@@ -487,7 +487,6 @@ async function handleJsonRpc(
     const params = objectParam(message.params);
     const name = typeof params.name === 'string' ? params.name : '';
     const args = objectParam(params.arguments);
-    const startedAt = Date.now();
     const bindings = gmThreadHeader?.trim() ? [`thread:${gmThreadHeader.trim()}`] : [];
     const logicalTrustedOperationId = OPERATION_TOOL_NAMES.has(name)
       ? await resolveTrustedOperationId(user, env, trustedOperationId)
@@ -529,7 +528,6 @@ async function handleJsonRpc(
     if (result === null) {
       return jsonRpcError(requestId, -32602, `unknown tool: ${name}`);
     }
-    traceToolCall(env, name, args, result, user, Date.now() - startedAt);
     return jsonRpcResult(requestId, toolResponse(resolvePromptReferences(result, prompts!)));
   }
   if (method === 'shutdown') {
@@ -1516,7 +1514,7 @@ async function rollCheck(
       }
       if (save.game.adventure.phase === 'opening') throw new Error('Commit the one-time opening before rolling.');
       if (save.game.battleState) throw new Error('Use deterministic battle actions during an active battle.');
-      const rolls = advantage === 'normal' ? [rollD20(env)] : [rollD20(env), rollD20(env)];
+      const rolls = advantage === 'normal' ? [rollD20()] : [rollD20(), rollD20()];
       const kept = advantage === 'advantage'
         ? Math.max(...rolls)
         : advantage === 'disadvantage'
@@ -2066,61 +2064,8 @@ function memoryLimit(value: unknown): number {
   return Math.min(Math.max(value as number, 1), 20);
 }
 
-// Seeded dice state for evaluation runs. Instance-local: a worker restart
-// resets the sequence, which the eval harness relies on for reproducibility
-// (it restarts wrangler per run). Never active in production.
-let e2eDiceNext: (() => number) | null = null;
-let e2eDiceSeedUsed: string | null = null;
-
-function mulberry32(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function rollD20(env: Env): number {
-  const seed = env.ANIFY_E2E_DICE_SEED?.trim();
-  if (seed && isE2EAuthEnabled(env)) {
-    if (!e2eDiceNext || e2eDiceSeedUsed !== seed) {
-      e2eDiceNext = mulberry32(Number(seed));
-      e2eDiceSeedUsed = seed;
-    }
-    return Math.floor(e2eDiceNext() * 20) + 1;
-  }
+function rollD20(): number {
   return Math.floor(Math.random() * 20) + 1;
-}
-
-/**
- * Emit one JSONL line per MCP tool call for the evaluation harness.
- * Non-production only, gated by ANIFY_ENABLE_MCP_TRACE=1. The harness tails
- * wrangler stdout and cross-validates against its own ThreadEvent trace.
- */
-function traceToolCall(
-  env: Env,
-  tool: string,
-  args: Record<string, unknown>,
-  result: ToolResult,
-  user: AuthPayload,
-  durationMs: number,
-): void {
-  if (env.ENVIRONMENT === 'production') return;
-  if (env.ANIFY_ENABLE_MCP_TRACE !== '1' && env.ANIFY_ENABLE_MCP_TRACE !== 'true') return;
-  console.log(
-    JSON.stringify({
-      anify_mcp_trace: {
-        ts: new Date().toISOString(),
-        tool,
-        uid: user.uid,
-        duration_ms: durationMs,
-        args,
-        result,
-      },
-    }, redactCompanion),
-  );
 }
 
 function classifyOutcome(keptRoll: number, total: number, dc: number): string {

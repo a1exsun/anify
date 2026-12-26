@@ -106,28 +106,6 @@ test('anify_get_context finds items and equipment by name and otherwise leaves t
   assert.deepEqual(await matches({}), []);
 });
 
-test('MCP traces are written only on request, without a private companion but with ordinary prompts', async (t) => {
-  const lines: string[] = [];
-  t.mock.method(console, 'log', (line: string) => { lines.push(line); });
-  const env = createEnv();
-  await openAdventure(env);
-  assert.deepEqual(lines, []);
-  Object.assign(env, { ANIFY_ENABLE_MCP_TRACE: '1' });
-  const image = async () => tool(env, 'anify_generate_adventure_image', {
-    adventure_session_id: (await state(env)).save!.game.adventure!.sessionId, summary: 'Pier', prompt: 'Two figures on a pier.' });
-  await image();
-  assert.equal(JSON.parse(lines.at(-1)!).anify_mcp_trace.tool, 'anify_generate_adventure_image');
-  assert.match(lines.at(-1)!, /Two figures on a pier\./);
-  await runOperationStage({ namespace: env.USER_STATE, uid: UID, operationId: 'companion', stage: 'test', arguments: {}, execute: async (context) => {
-    context.save!.game.companion = { id: 'companion-1', name: 'Hidden Mo', description: 'Private fox.' };
-    return {};
-  } });
-  assert.match((await image()).prompt, /Hidden Mo, the player's companion: Private fox\./);
-  await tool(env, 'anify_save_get');
-  assert.match(lines.at(-2)!, /Two figures on a pier\./);
-  assert.doesNotMatch(lines.join('\n'), /Hidden Mo|Private fox/);
-});
-
 test('a failed tool call logs one diagnostic without its arguments', async (t) => {
   const lines: string[] = [];
   t.mock.method(console, 'error', (line: string) => { lines.push(line); });
