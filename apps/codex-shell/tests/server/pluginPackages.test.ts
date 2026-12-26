@@ -16,7 +16,7 @@ describe.each([
   ["preview", join(projectRoot, "plugins/marketplaces/preview")],
   ["production", join(projectRoot, "../..")],
 ] as const)("%s plugin packages", (target, marketplaceRoot) => {
-  const { mcpUrl, tag } = targets[target];
+  const { mcpUrl, tag, docs } = targets[target];
 
   it("are complete, point at the target and carry its dist-tag", () => {
     buildPluginPackages(target, output);
@@ -40,6 +40,29 @@ describe.each([
       for (const path of [manifest.interface.composerIcon, manifest.interface.logo]) expect(existsSync(join(folder, path))).toBe(true);
       expect(existsSync(join(folder, "skills/anify-character-chat/SKILL.md"))).toBe(character);
     }
+  });
+
+  it("explain on their npm page how to install them from the marketplace of the target", () => {
+    buildPluginPackages(target, output);
+    const marketplace = readJson(join(marketplaceRoot, ".agents/plugins/marketplace.json")).name;
+    for (const { name, zh } of plugins) {
+      const readme = readFileSync(join(output, name, "README.md"), "utf8");
+      expect(readme).not.toMatch(/\{\{|undefined/);
+      for (const part of [`# @oiy-ai/${name}\n`, zh, "https://github.com/a1exsun/anify)", "assets/ASSETS-LICENSE.md"]) expect(readme).toContain(part);
+      expect(readme.split(`(${docs})`)).toHaveLength(3);
+
+      const commands = /```bash\n(.*?)\n```/s.exec(readme)![1]!.split("\n");
+      expect(commands.at(-1)).toBe("codex mcp login anify");
+      expect(commands.filter((command) => command.startsWith("codex plugin add "))).toEqual(
+        ["anify-installer", name === "anify-installer" ? "anify-gm" : name].map((plugin) => `codex plugin add ${plugin}@${marketplace}`),
+      );
+      // The repository itself is the production marketplace; the other one is a folder of the clone.
+      const source = commands.find((command) => command.startsWith("codex plugin marketplace add "))!.split(" ").at(-1)!;
+      expect(join(projectRoot, "../..", source.replace(/^(a1exsun|\.)\/anify/, ""), ".")).toBe(join(marketplaceRoot, "."));
+    }
+    // The link leads to a heading that exists.
+    expect(docs.split("#")[1]).toBe("plugin-packages-on-npm");
+    expect(readFileSync(join(projectRoot, "README.md"), "utf8")).toContain("\n## Plugin packages on npm\n");
   });
 
   it("are all listed in the marketplace under the same dist-tag", () => {
