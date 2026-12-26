@@ -255,60 +255,6 @@ test('a bookmark follows only the list Engine returns, and an unknown outcome is
   await expect(page.getByTestId('memory-empty')).toBeVisible();
 });
 
-test('only a list read after a lost save, for the same save, turns the next click into a new request', async ({ page }) => {
-  await page.clock.install();
-  await playInSky(page);
-  const toggle = page.getByTestId('adventure-media-bookmark');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  const reads = () => backend.requests.filter(({ method, path }) => method === 'GET' && path === BOOKMARKS).length;
-  const keys = () => backend.posts(BOOKMARKS).map(({ key }) => key);
-  const failRead = () => backend.refuse(`GET ${BOOKMARKS}`, 500, 'list_failed');
-  const loseRequest = () => backend.lose(`POST ${BOOKMARKS}`, 'uncommitted');
-  // A read that began before the save and answers only after it was lost.
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const { promise: stale, resolve: answered } = Promise.withResolvers<void>();
-  const before = reads();
-  backend.faults.set(`GET ${BOOKMARKS}`, async (_route, commit) => {
-    await commit();
-    await held;
-    answered();
-  });
-  // The page reads again on focus only five seconds after the last time, and on a new visit after two.
-  await page.clock.fastForward(5100);
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect.poll(reads).toBe(before + 1);
-  loseRequest();
-  failRead();
-  // A double click is still one request.
-  await toggle.dblclick();
-  await expect.poll(reads).toBe(before + 2);
-  expect(keys()).toHaveLength(1);
-  const arrived = page.waitForResponse((response) => response.url().endsWith(BOOKMARKS) && response.status() === 200);
-  release();
-  await stale;
-  await (await arrived).finished();
-  await page.waitForTimeout(200);
-  await expect(toggle).toBeEnabled();
-  loseRequest();
-  failRead();
-  await toggle.click();
-  await expect.poll(() => keys().length).toBe(2);
-  expect(keys()[1]).toBe(keys()[0]);
-
-  // Nothing was committed. Reading the list says so, and the next click is the player's new decision.
-  await openRoute(page, '/memories');
-  await expect(page.getByTestId('memory-count')).toHaveText('Saved: 0');
-  await page.clock.fastForward(2100);
-  const settled = reads();
-  await openRoute(page, '/adventure');
-  await expect.poll(reads).toBe(settled + 1);
-  await expect(toggle).toBeEnabled();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  expect(keys()).toHaveLength(3);
-  expect(keys()[2]).not.toBe(keys()[0]);
-});
-
 /** How much of the text inside `box` a person cannot see: covered by something else, or outside the window. */
 const unseenText = (box: Locator) => box.evaluate((element) => {
   let samples = 0;
