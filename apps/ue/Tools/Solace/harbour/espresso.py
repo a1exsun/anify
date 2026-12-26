@@ -14,7 +14,6 @@ ESTATE = metal("266460")
 AQUA = finish("satin", "74c8b1")
 CHINA = finish("satin", "ffebd5")
 IRON = metal("26313a")
-GRAIN = finish("oak", "a2653d")
 
 
 def demitasse(b, x, y, h, paint, *, full=False, handle=pi / 2):

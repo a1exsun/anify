@@ -11,7 +11,6 @@ MINT = "#93d3ca"
 CLOUD = "#f5edd5"
 WARM = "#fbbc49"
 RUST = "#d84a33"
-SWEET = "#ee8358"
 
 
 def egret(a, x, y, d, c):

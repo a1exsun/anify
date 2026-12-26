@@ -56,26 +56,6 @@ def box(c, s, mat, bevel=0.0, segs=2, rot=(0, 0, 0)):
     return _finish(bm, mat)
 
 
-def cut_slab(bounds, opening, z, thickness, mat, bevel):
-    """A bevelled countertop with a through-cut for a drop-in basin."""
-    bm = bmesh.new()
-
-    def loop(rect, height):
-        a, b, c, d = rect
-        return [bm.verts.new((x, y, height)) for x, y in ((a, b), (c, b), (c, d), (a, d))]
-
-    rings = [loop(rect, height) for rect, height in (
-        (bounds, z), (opening, z), (opening, z - thickness), (bounds, z - thickness)
-    )]
-    for start, end in zip(rings, rings[1:] + rings[:1]):
-        for i in range(4):
-            bm.faces.new((start[i-1], start[i], end[i], end[i-1]))
-    bm.normal_update()
-    bmesh.ops.bevel(bm, geom=[e for e in bm.edges if e.calc_face_angle() > 0.1],
-                    offset=bevel, segments=3, profile=0.5, affect='EDGES', clamp_overlap=True)
-    return _finish(bm, mat)
-
-
 def cyl(c, r, h, mat, segs=32, rot=(0, 0, 0), r2=None, bevel=0.0):
     """Cylinder/cone along local Z, centred at c. r = bottom radius, r2 = top radius."""
     bm = bmesh.new()
@@ -228,35 +208,6 @@ def quad(corners, mat, uvs=((0, 0), (1, 0), (1, 1), (0, 1))):
     return _finish(bm, mat, smooth=False, keep_uv=True)
 
 
-def soft_box(c, s, mat, radius=0.05, puff=0.0, cuts=8, rot=(0, 0, 0), tufts=None, tuft_depth=0.02):
-    """Rounded upholstery block: box of full size s with corner `radius`, bulging by `puff`.
-
-    tufts: optional list of (x, y) button positions on the top face (local metres from centre).
-    """
-    half = Vector(s) / 2
-    inner = Vector([max(h - radius, 1e-4) for h in half])
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=2.0)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True)
-    for v in bm.verts:
-        t = v.co.copy()  # unit cube coordinates in [-1, 1]
-        p = Vector((t.x * half.x, t.y * half.y, t.z * half.z))
-        q = Vector((max(-inner.x, min(inner.x, p.x)), max(-inner.y, min(inner.y, p.y)), max(-inner.z, min(inner.z, p.z))))
-        d = p - q
-        v.co = q + (d.normalized() * radius if d.length > 1e-9 else d)
-        if puff:
-            for axis in range(3):
-                if abs(t[axis]) > 0.999:
-                    a, b = [t[k] for k in range(3) if k != axis]
-                    v.co[axis] += math.copysign(puff * (1 - a * a) * (1 - b * b), t[axis])
-        if tufts and t.z > 0.999:
-            for tx, ty in tufts:
-                d2 = (v.co.x - tx) ** 2 + (v.co.y - ty) ** 2
-                v.co.z -= tuft_depth * math.exp(-d2 / (0.045 ** 2))
-    bm.transform(Matrix.Translation(Vector(c)) @ _rot(rot))
-    return _finish(bm, mat)
-
-
 def cut(target, cutter):
     """Boolean-subtract cutter from target (door arches, window openings); the cutter is consumed."""
     mod = target.modifiers.new("cut", 'BOOLEAN')
@@ -279,16 +230,6 @@ def arc(c, r, a0, a1, n, plane="XZ"):
         d = {"XY": Vector((math.cos(a), math.sin(a), 0)), "XZ": Vector((math.cos(a), 0, math.sin(a))),
              "YZ": Vector((0, math.cos(a), math.sin(a)))}[plane]
         pts.append(c + d * r)
-    return pts
-
-
-def rounded_rect(w, h, r, n=6):
-    """Closed 2D outline of a w x h rectangle with corner radius r, centred on the origin."""
-    pts = []
-    for cx, cy, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90), (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
-        for i in range(n + 1):
-            a = math.radians(a0 + 90 * i / n)
-            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
     return pts
 
 

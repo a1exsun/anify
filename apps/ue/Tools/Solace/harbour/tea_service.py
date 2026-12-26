@@ -4,7 +4,7 @@ from math import pi, sin, cos
 from random import Random
 import bpy
 from mathutils import Matrix
-from atelier import Block, finish, metal, tabletop, WHITE, CREAM, INK, GOLD
+from atelier import Block, finish, tabletop, WHITE, CREAM, INK, GOLD
 from jasmine import HOUSE, WALNUT, CHESTNUT, CHERRY, CYPRESS, PARCHMENT, PAPER, LACQUER, IJU
 from fair import QUINCE, BLUE, BONE, JADE, COCO, BOARDS
 from tower import BRASS, STEEL, SABLE, LAMP
@@ -15,7 +15,6 @@ from florist import Bouquet, LILAC, ROSE, PEARL
 MARBLE = finish("limestone", "ffebb8")
 TINS = ("38654d", "aa4a39", "578778", "284650")
 EMBER = "c5582d"
-LID = metal("967557")
 TEA = "bc6828"
 JUNIPER = "41786a"
 

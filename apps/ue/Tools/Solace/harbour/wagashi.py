@@ -17,7 +17,6 @@ BISCUIT = "eda84c"
 PLUM = "972448"
 SAGE = "88bc55"
 RICE = "fff1d9"
-NEW = finish("tile", "1b5351")
 MINT = "9ed989"
 TOP = 0.99
 Y = -1.832

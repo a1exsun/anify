@@ -11,7 +11,6 @@ ROSE = "e47f72"
 NAVY = finish("cloth", "20344a")
 PINE = finish("oak", "f1b16b")
 RUST = finish("cloth", "ac3b2b")
-SOFT = finish("cloth", "3d2931")
 GRILLE = metal("273034")
 HUES = ["9ad0db", INK, "ffbfbb", "fa7546", "0d6669", "f1dec8", "443b76", "adc35d"]
 

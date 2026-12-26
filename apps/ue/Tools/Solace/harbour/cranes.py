@@ -14,7 +14,6 @@ FEET = "ed9b3d"
 BLACK = metal("263445")
 ECRU = "fff3c6"
 MINT = "69c7b8"
-CLOVER = "81b34a"
 MULBERRY = "953f60"
 SPOTS = [(6.589, v, 0) for v in (-4.801, -3.351, 3.351, 4.801)]
 

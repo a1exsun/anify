@@ -18,7 +18,6 @@ TOMATO = ("a81a12", "fc4127", "ff8940")
 LEAVES = ("204b28", "498340", "aac658")
 HEART = ("634029", "986440", "d39555")
 WALNUT = finish("oak", "7d4237")
-BURLAP = finish("cloth", "b8935c")
 
 
 def trug(b, x, y, z, w, d, h=0.18, tile=BOARDS):

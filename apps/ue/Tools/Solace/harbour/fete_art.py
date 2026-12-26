@@ -17,7 +17,6 @@ POPPY = "#df4556"
 APRICOT = "#fdc85a"
 IRIS = "#714c77"
 PLUM = "#841c41"
-INKY = "#153449"
 PAPER = "#fff3db"
 
 COUNTERS = [

@@ -11,14 +11,6 @@ PRINTS = {
 }
 
 
-def print_uv(name, panel=None):
-    x, y, width = PRINTS[name]
-    if panel is not None:
-        x += panel
-        width = 1
-    return ((x+0.022)/4, (y+0.022)/4, (x+width-0.022)/4, (y+0.978)/4)
-
-
 def paper():
     import numpy as np
     rng = np.random.default_rng(5821)

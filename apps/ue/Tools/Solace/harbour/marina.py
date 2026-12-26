@@ -26,7 +26,6 @@ SHOE = "283337"
 ROPES = "e7c191"
 BULB = glow("fff9da")
 INK = "164175"
-SUNSET = "e8581f"
 TEAL = "0e827d"
 
 

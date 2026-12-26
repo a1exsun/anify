@@ -21,7 +21,6 @@ LOFT = 8.52
 CHINA = finish("tile", "e0e1bb")
 SEA = finish("tile", "48807b")
 COPPER = finish("tiles", "e4efe7")
-OPAQUE = finish("vault", "c6eaf2", "Glow")
 PANE = finish("plain", "ffffff", "Pane")
 
 

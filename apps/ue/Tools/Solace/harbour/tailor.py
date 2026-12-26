@@ -9,7 +9,6 @@ from tower import BRASS, LAMP, STEEL, SABLE
 GILT = metal("d3a456")
 COTTON = finish("cloth", "f7e9c4")
 SLATE = finish("cloth", "1b353a")
-HEM = "e8c277"
 COLORS = [
     "54867a",
     "dcb04b",

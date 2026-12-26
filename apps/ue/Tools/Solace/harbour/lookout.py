@@ -18,7 +18,6 @@ ANGLE = degrees(atan2(DROP, FLIGHT))
 TREAD = finish("terrazzo", "deceb0")
 WOOD = finish("oak", "9a5336")
 TEAL = metal("204444")
-PIANO = "fff4d6"
 
 
 def rail(b, start, end, n):

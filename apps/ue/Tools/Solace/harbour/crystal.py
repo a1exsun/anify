@@ -22,7 +22,6 @@ CONCRETE = finish("granite", "84a39b")
 COPPER = metal("c2783c")
 DEEP = finish("tile", "21584c")
 GLAZE = finish("tile", "98c9af")
-LACE = metal("e6dba8")
 GILT = metal("edb355")
 CROWN = 7.94
 L = 13.5

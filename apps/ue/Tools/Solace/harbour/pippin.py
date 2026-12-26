@@ -38,7 +38,6 @@ SLEEPER = finish("oak", "724330")
 BLACK = metal("183342")
 CHROME = metal("abb9b5")
 BENCH = finish("cloth", "2f6961")
-PRINT = finish("satin", "df3223")
 SOOT = finish("render", "3c3946")
 RATIO = (HIGH - DOCK) / (PEAK - LOW)
 OFFSET = 1.031

@@ -19,7 +19,6 @@ CEDAR = finish("oak", "bc6d3e")
 CYAN = glow("42ddd6")
 RUBY = glow("ea4a27")
 WHITE = "fff3d5"
-FLAG = finish("cloth", "ce3621")
 RUN = 74.0
 PORT = -37.11
 ISLE = PORT - RUN

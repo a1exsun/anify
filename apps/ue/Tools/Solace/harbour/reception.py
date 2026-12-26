@@ -14,7 +14,6 @@ LACQUER = finish("satin", "2c5552")
 PATINA = metal("836746")
 CLOTH = finish("cloth", "bd553c")
 HIDE = finish("cloth", "b37441")
-CANTALOUPE = finish("cloth", "ffa458")
 
 
 def cap(b, x, y, z, halfwidth, depth, height, skin, name):

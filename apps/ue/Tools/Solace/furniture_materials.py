@@ -1,45 +1,14 @@
 """Palette entries for the furniture meshes (same schema as palette.py)."""
 MATERIALS = {
     # --- upholstery and textiles ---
-    "MI_SofaSage": dict(tint=(0.56, 0.65, 0.57), rough=1.0),
-    "MI_SofaPiping": dict(tint=(0.43, 0.52, 0.45), rough=1.0),
-    "MI_CushionCream": dict(tint=(0.90, 0.86, 0.76), rough=1.0),
-    "MI_CushionMoss": dict(tint=(0.42, 0.52, 0.42), rough=1.0),
-    "MI_CushionBlush": dict(tint=(0.82, 0.66, 0.60), rough=1.0),
     "MI_RugWool": dict(tint=(0.88, 0.87, 0.82), rough=1.0),
     "MI_RugBorder": dict(tint=(0.66, 0.71, 0.65), rough=1.0),
     "MI_RugFringe": dict(tint=(0.93, 0.91, 0.84), rough=0.95),
     # --- wood ---
     "MI_WalnutDark": dict(tint=(0.50, 0.44, 0.42), tex="Walnut", preview=(0.20, 0.12, 0.08), rough=1.0, tile=1.0),
-    "MI_OwlWood": dict(tint=(1.0, 0.86, 0.74), tex="Walnut", preview=(0.46, 0.27, 0.15), rough=0.9, tile=2.0, two_sided=True),
-    "MI_Ebony": dict(tint=(0.07, 0.055, 0.05), rough=0.4),
-    # --- aquarium ---
-    "MI_AquariumWater": dict(tint=(0.62, 0.84, 0.80), rough=0.02, glass=(0.05, 0.20)),
-    "MI_AquariumGlow": dict(tint=(1, 1, 1), glow=(1.0, 0.80, 0.50, 3.66)),
-    "MI_AquaSand": dict(tint=(0.86, 0.71, 0.44), rough=0.92),
-    "MI_AquaGravel": dict(tint=(0.74, 0.56, 0.34), rough=0.8),
-    "MI_AquaRock": dict(tint=(0.40, 0.40, 0.38), rough=0.8),
-    "MI_AquaDriftwood": dict(tint=(0.66, 0.54, 0.40), rough=0.85),
-    "MI_AquaPlantGreen": dict(tint=(0.30, 0.58, 0.24), rough=0.5, two_sided=True),
-    "MI_AquaPlantDark": dict(tint=(0.13, 0.38, 0.22), rough=0.5, two_sided=True),
-    "MI_AquaPlantRed": dict(tint=(0.66, 0.22, 0.18), rough=0.5, two_sided=True),
-    "MI_FishOrange": dict(tint=(0.96, 0.40, 0.07), rough=0.32),
-    "MI_FishGold": dict(tint=(0.98, 0.70, 0.20), rough=0.32),
-    "MI_FishFin": dict(tint=(1.0, 0.66, 0.36), rough=0.4, two_sided=True),
-    "MI_FishEye": dict(tint=(0.02, 0.02, 0.02), rough=0.15),
     # --- plants and flowers ---
     "MI_PlantLeaf": dict(tint=(0.17, 0.36, 0.19), rough=0.42, two_sided=True),
     "MI_PlantLeafLight": dict(tint=(0.33, 0.50, 0.25), rough=0.45, two_sided=True),
     "MI_PlantStem": dict(tint=(0.34, 0.45, 0.22), rough=0.6),
-    "MI_Soil": dict(tint=(0.11, 0.085, 0.07), rough=1.0),
     "MI_PotCeramic": dict(tint=(0.91, 0.89, 0.83), rough=0.22),
-    "MI_PetalPink": dict(tint=(0.92, 0.60, 0.63), rough=0.6, two_sided=True),
-    "MI_PetalRed": dict(tint=(0.70, 0.17, 0.22), rough=0.6, two_sided=True),
-    "MI_PetalCream": dict(tint=(0.96, 0.91, 0.80), rough=0.6, two_sided=True),
-    "MI_FlowerCentre": dict(tint=(0.90, 0.68, 0.20), rough=0.7),
-    # --- electronics and lamps ---
-    "MI_TVScreen": dict(tint=(0.01, 0.01, 0.012), rough=0.08, glow=(1.0, 1.0, 1.0, 0.732), glow_tex="T_Art_TV"),
-    "MI_SmartPanelScreen": dict(tint=(0.01, 0.01, 0.012), rough=0.08, glow=(1.0, 1.0, 1.0, 0.732), glow_tex="T_Art_SmartPanel"),
-    "MI_SconceGlow": dict(tint=(1, 1, 1), glow=(1.0, 0.80, 0.52, 2.562)),
-    "MI_SaucerGlow": dict(tint=(1, 1, 1), glow=(1.0, 0.93, 0.82, 1.83)),
 }

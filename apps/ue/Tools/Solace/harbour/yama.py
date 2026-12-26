@@ -15,7 +15,6 @@ JAMB = 1.033
 WARM = finish("render", "ffe6bd")
 COOL = finish("render", "daece1")
 LOQUAT = finish("oak", "e6b472")
-ASANOHA = finish("oak", "5b3124")
 CEIL = finish("oak", "b67551")
 WALNUT = finish("oak", "693529")
 PINE = finish("oak", "305155")

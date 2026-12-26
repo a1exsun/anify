@@ -7,7 +7,6 @@ NAVY = "#24354d"
 CYAN = "#48b3b1"
 TOMATO = "#ec5435"
 MAIZE = "#ffcc51"
-CELERY = "#cae38a"
 PASTEL = "#ffdfcd"
 
 

@@ -14,7 +14,6 @@ GINGER = "db8654"
 GLAZE = "b7e1da"
 MILK = "ffedd6"
 INDIGO = "27426c"
-PAPAYA = "fd9164"
 TILES = finish("tile", "cff2f2")
 EARTH = finish("terrazzo", "fff4dc")
 
