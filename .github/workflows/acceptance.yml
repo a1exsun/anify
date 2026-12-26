@@ -41,7 +41,7 @@ jobs:
           deployments() { gh run list -R "$GITHUB_REPOSITORY" --branch preview --commit "$GITHUB_SHA" --json name,status,conclusion --jq "[.[] | select(.name | startswith(\"Deploy\")) | select($1)] | length"; }
           until [ "$(deployments '.status != "completed"')" = 0 ]; do sleep 15; done
           [ "$(deployments '.conclusion != "success"')" = 0 ] || { echo "A deployment did not succeed." >&2; exit 1; }
-          # The Codex Shell containers roll over after its deployment and end the turns they are running.
+          # The Codex Shell containers roll over after its deployment. Each finishes its turn and refuses new ones, which wait for the next container.
           sleep 120
 
       - name: Play through Preview
