@@ -1,7 +1,8 @@
 import type { ThreadEvent } from "@openai/codex-sdk";
 import type { FastifyInstance } from "fastify";
 import { Readable } from "node:stream";
-import { afterEach, describe, expect, it } from "vitest";
+import { setTimeout as delay } from "node:timers/promises";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   constantTimeTokenMatches,
   createServer,
@@ -9,10 +10,12 @@ import {
 } from "../../src/server/createServer.js";
 import { CodexRunError, type CodexRunner } from "../../src/server/codexRunner.js";
 import {
+  exportHeaders,
   SessionSnapshotService,
   SnapshotError,
   type SnapshotRestoreDescriptor,
 } from "../../src/server/sessionSnapshots.js";
+import { TurnDrain } from "../../src/server/turnDrain.js";
 import { serverConfig } from "../helpers/serverConfig.js";
 
 const INTERNAL_TOKEN = serverConfig().internalToken;
@@ -213,6 +216,53 @@ describe("createServer internal API", () => {
     expect(response.status).toBe(200);
     expect(JSON.parse(await response.text())).toEqual(TURN_COMPLETED);
     expect(observedSignal?.aborted).toBe(false);
+  });
+
+  it("stops Codex when the Shell that asked for the turn is gone", async () => {
+    let observedSignal: AbortSignal | undefined;
+    const { app } = start({ runner: fakeRunner(async function* (_request, signal) {
+      observedSignal = signal;
+      yield THREAD_STARTED;
+      await new Promise<void>((resolve) => signal?.addEventListener("abort", () => resolve(), { once: true }));
+    }) });
+    const address = await app.listen({ host: "127.0.0.1", port: 0 });
+    const shell = new AbortController();
+    const response = await fetch(`${address}/internal/run-stream`, {
+      method: "POST",
+      headers: { ...AUTH, "content-type": "application/json" },
+      body: JSON.stringify(internalRunPayload()),
+      signal: shell.signal,
+    });
+    expect(response.status).toBe(200);
+    expect(observedSignal?.aborted).toBe(false);
+    shell.abort();
+    await vi.waitFor(() => expect(observedSignal?.aborted).toBe(true));
+  });
+
+  it("keeps a stopping container until the restored turn has run and its session is stored", async () => {
+    const turns = new TurnDrain();
+    const { app, post, run } = start({
+      turns,
+      runner: fakeRunner(async function* () { yield TURN_COMPLETED; }),
+      snapshots: {
+        restoreSession: async () => undefined,
+        exportSession: async () => ({ descriptor: snapshotDescriptor(4), stream: Readable.from(["gzip"]), cleanup: async () => undefined }),
+      } as unknown as SessionSnapshotService,
+    });
+    const restored = await app.inject({
+      method: "POST", url: "/internal/sessions/restore", payload: "gzip",
+      headers: { ...AUTH, ...exportHeaders(snapshotDescriptor(4)) },
+    });
+    expect(restored.statusCode).toBe(204);
+    const drained = vi.fn();
+    void turns.drained().then(drained);
+    await delay(20);
+    expect(drained).not.toHaveBeenCalled();
+    expect((await run()).statusCode).toBe(200);
+    await delay(20);
+    expect(drained).not.toHaveBeenCalled();
+    expect((await post("sessions/export", { codexThreadId: "thread" })).statusCode).toBe(200);
+    await vi.waitFor(() => expect(drained).toHaveBeenCalled());
   });
 
   it("compares control tokens without exposing their shape", () => {

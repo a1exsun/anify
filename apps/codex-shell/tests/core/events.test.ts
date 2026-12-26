@@ -1,7 +1,8 @@
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { readNdjson } from "../../src/core/shellCore.js";
-import { authedGet, createCoreHarness, defaultRunEvents, jsonRequest, runBody } from "../helpers/coreHarness.js";
+import { authedDelete, authedGet, createCoreHarness, defaultRunEvents, jsonRequest, runBody } from "../helpers/coreHarness.js";
+import { baseRun, userMessage } from "../helpers/registry.js";
 
 describe("CodexShellCore public SSE", () => {
   it("persists and publishes text deltas before a turn completes, then replays them in order", async () => {
@@ -108,6 +109,51 @@ describe("CodexShellCore public SSE", () => {
     await expect(rejected.json()).resolves.toMatchObject({ code: "SSE_SUBSCRIBER_LIMIT" });
     controllers.forEach((controller) => controller.abort());
     await harness.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}));
+    await harness.drain();
+  });
+
+  type Harness = ReturnType<typeof createCoreHarness>;
+  const live = async (harness: Harness) => {
+    const stream = harness.container.openRunStream();
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
+    await stream.started;
+    return stream;
+  };
+  const stored = (status: "queued" | "running") => async (harness: Harness) => {
+    const run = baseRun({ status });
+    harness.registry.createQueuedRun(run, userMessage(run));
+  };
+  const cancel = (harness: Harness) => harness.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}));
+  it.each<[string, string, (harness: Harness) => Promise<unknown>, (harness: Harness) => unknown]>([
+    ["fails", "run.failed", stored("queued"), (harness) => { harness.container.runResponseStatus = 503; return harness.core.executeQueuedRun("run-1"); }],
+    ["is cancelled", "run.cancelled", live, cancel],
+    ["is cancelled in the queue", "run.cancelled", stored("queued"), cancel],
+    ["is never delivered", "run.failed", stored("queued"), (harness) => harness.core.failExhaustedRun("run-1")],
+    ["was cut off by a restart", "run.failed", stored("running"), (harness) => harness.core.executeQueuedRun("run-1")],
+    ["stops with its container", "run.failed", live, (harness) => harness.core.interruptActiveRuns()],
+    ["is deleted with all data", "run.cancelled", live, (harness) => harness.core.fetch(authedDelete("/v1/user-data"))],
+  ])("tells the player and ends the stream when the run %s", async (_name, event, begin, end) => {
+    const harness = createCoreHarness();
+    await begin(harness);
+    const followed = await harness.core.fetch(authedGet("/v1/runs/run-1/events"));
+    await end(harness);
+    expect(await followed.text()).toContain(`event: ${event}
+`);
+    await harness.drain();
+  });
+
+  it("gives a player who left room to follow the run again", async () => {
+    const harness = createCoreHarness();
+    await live(harness);
+    const follow = async (signal?: AbortSignal) => (await harness.core.fetch(new Request("http://shell.test/v1/runs/run-1/events", {
+      headers: { authorization: "Bearer user-1" }, signal,
+    }))).status;
+    const pages = Array.from({ length: 8 }, () => new AbortController());
+    for (const page of pages) expect(await follow(page.signal)).toBe(200);
+    expect(await follow()).toBe(429);
+    pages[0]!.abort();
+    expect(await follow()).toBe(200);
+    await cancel(harness);
     await harness.drain();
   });
 

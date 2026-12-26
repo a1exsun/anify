@@ -232,6 +232,17 @@ describe("CodexShellCore resource API", () => {
     expect(harness.container.countCalls("/internal/runs/run-1/cancel")).toBe(1);
   });
 
+  it("lets the player start again after a purge, and purge again", async () => {
+    const harness = createCoreHarness();
+    for (const key of ["first", "second"]) {
+      expect((await harness.send(runBody("hello"), "user-1", key)).status).toBe(202);
+      expect(harness.registry.listThreads("user-1")).toHaveLength(1);
+      expect((await harness.core.fetch(authedDelete("/v1/user-data"))).status).toBe(204);
+      expect(harness.registry.listThreads("user-1")).toEqual([]);
+      expect(harness.snapshots.keys()).toEqual([]);
+    }
+  });
+
   it("cancels queued runs without a local controller and ignores their late delivery", async () => {
     const harness = createCoreHarness();
     const queuedRun = baseRun();
@@ -391,6 +402,28 @@ describe("CodexShellCore resource API", () => {
     });
   });
 
+  it("keeps a conversation with the characters it began with", async () => {
+    const harness = createCoreHarness();
+    const thread = { id: "gm:save-1" };
+    expect((await harness.send({ ...runBody("hello", ["anify-gm", "anify-lynn"]), thread })).status).toBe(202);
+    expect((await harness.send({ ...runBody("hello", ["anify-gm", "anify-thera"]), thread })).status).toBe(409);
+    expect((await harness.send({ ...runBody("hello"), thread: { id: "character:anify-lynn" } })).status).toBe(400);
+    expect(harness.container.runPayloads()).toHaveLength(1);
+  });
+
+  it("cancels for the player even when the container does not answer", async () => {
+    const harness = createCoreHarness();
+    const stream = harness.container.openRunStream();
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
+    await stream.started;
+    harness.container.setHandler("/internal/runs/run-1/cancel", () => { throw new Error("container is gone"); });
+    const response = await harness.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}));
+    await harness.drain();
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ status: "cancelled" });
+    expect(harness.container.countCalls("/internal/runs/run-1/cancel")).toBe(1);
+  });
+
   it("cancels, fails, and times out with public terminal events", async () => {
     const cancelled = createCoreHarness();
     cancelled.container.openRunStream();
@@ -506,6 +539,23 @@ describe("CodexShellCore resource API", () => {
     }]);
     await harness.drain();
     expect(harness.registry.getRun("run-1")?.status).toBe("completed");
+  });
+
+  it("says when publishing fails again, and runs a repeated request with its new token", async () => {
+    const harness = createCoreHarness();
+    const queued = baseRun({
+      idempotencyKey: "repeated",
+      idempotencyFingerprint: JSON.stringify({ input: "hello", pluginKey: "anify-gm", thread: null, nsfwEnabled: false, debug: false }),
+      engineBearerExpiresAt: 1,
+    });
+    harness.registry.createQueuedRun(queued, userMessage(queued));
+    harness.failNextEnqueues();
+
+    const failed = await harness.send(runBody("hello"), "user-1", "repeated");
+    expect(failed.status).toBe(503);
+    await expect(failed.json()).resolves.toMatchObject({ code: "RUN_ENQUEUE_FAILED", runId: "run-1" });
+    expect((await harness.send(runBody("hello"), "user-1", "repeated")).status).toBe(202);
+    expect(harness.registry.getRun("run-1")).toMatchObject({ status: "completed", error: null });
   });
 
   it("no-ops duplicate Queue deliveries and interrupts a stale running record", async () => {
