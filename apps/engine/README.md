@@ -68,6 +68,7 @@ after changing Wrangler configuration.
 
 For local E2E login, set `ANIFY_ENABLE_E2E_AUTH=1`, `ANIFY_E2E_AUTH_TOKEN=local-e2e-token` and
 `ANIFY_E2E_AUTH_UID=e2e-user` in `.dev.vars.local`. Preview reads the token only from its Worker secret.
+The check after a deployment of Engine uses the same player on Preview and deletes its save.
 
 ### GM commit recovery
 
