@@ -60,12 +60,11 @@ export async function completeMedia(client: ReturnType<typeof engineClient>, acc
     await resolve(operation_id, step);
     ({ game } = await save(account));
   }
-  const { task_id } = await tool(account, `anify_generate_adventure_${kind}`, { ...session,
-    summary: `A synthetic ${kind}.`, prompt: `Private prompt ${crypto.randomUUID()}.` }, { thread });
-  for (const deadline = Date.now() + 30_000; Date.now() < deadline; await new Promise((done) => setTimeout(done, 200))) {
-    const { tasks } = await (await request(account, 'GET', `/api/v1/adventure-media?adventure_session_id=${session.adventure_session_id}`)).json() as { tasks: any[] };
-    const task = tasks.find((entry) => entry.task_id === task_id);
-    if (task.status === 'completed') return { active, sourceSessionId: session.adventure_session_id, taskId: task_id as string, kind, url: task.url as string };
+  const input = { ...session, summary: `A synthetic ${kind}.`, prompt: `Private prompt ${crypto.randomUUID()}.` };
+  // Asking again returns the same task and wakes its alarm, which otherwise looks after five seconds.
+  for (const deadline = Date.now() + 30_000; Date.now() < deadline; await new Promise((done) => setTimeout(done, 50))) {
+    const task = await tool(account, `anify_generate_adventure_${kind}`, input, { thread });
+    if (task.status === 'completed') return { active, sourceSessionId: session.adventure_session_id, taskId: task.task_id as string, kind, url: task.url as string };
     assert.notEqual(task.status, 'failed', task.error);
   }
   throw new Error('The synthetic media task did not finish in time.');

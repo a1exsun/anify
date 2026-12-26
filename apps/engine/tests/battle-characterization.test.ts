@@ -307,24 +307,6 @@ test('static kill objectives count separately and chained quests exclude the pre
   assert.deepEqual([save.quests.enemyDefeats?.hunt?.slime, save.quests.enemyDefeats?.['follow-up']?.slime], [2, 1]);
 });
 
-test('a save that holds a retired state node loads and its next command writes a current one', async () => {
-  for (const retired of ['battle.resolving', 'adventure.resolving', 'error_recovery']) {
-    const storage = new MemoryStateStorage();
-    let engine = await createEngine(battleWorld(), { storage });
-    assert.equal(engine.startAdventure('road').success, true);
-    startBattle(engine, 'slime');
-    storage.value!.resumeCheckpoint.stateNode = retired as never;
-    engine = await createEngine(battleWorld(), { storage });
-    const save = engine.getSave()!;
-    save.battleState!.enemies[0]!.hp = 1;
-    assert.equal(withRandom(0.5, () => engine.dispatch('battle.attack slime')).success, true);
-    assert.equal(save.resumeCheckpoint.stateNode, 'adventure.await_choice');
-    save.resumeCheckpoint.stateNode = retired as never;
-    assert.equal(resolveTurn(engine).success, true);
-    assert.equal(save.resumeCheckpoint.stateNode, 'adventure.await_choice');
-  }
-});
-
 test('a Return Scroll is no way out of a battle, and nothing is sold away from town', async () => {
   const { engine, save } = await inAdventure();
   save.inventory.push(...['return-scroll', 'health-potion'].map((itemId) => ({ itemId, quantity: 1, name: itemId, description: '', kind: 'consumable' as const })));

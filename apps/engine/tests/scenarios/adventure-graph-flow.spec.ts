@@ -23,16 +23,9 @@ test('entering an adventure area waits for the GM, whose session then starts the
   assert.match(engine.dispatch('adventure.show').message, /=== Adventure: road ===[\s\S]*State: opening[\s\S]*Turns: 0/);
 
   assert.equal(engine.dispatch('adventure.return').success, true);
-  assert.equal(save.currentAreaId, 'town-a');
+  assert.deepEqual([save.currentAreaId, save.adventure, save.resumeCheckpoint.stateNode], ['town-a', null, 'town'], 'never the far town');
+  assert.equal(save.inventory.find((item) => item.itemId === 'return-scroll')?.quantity, 9);
   assert.equal(engine.dispatch('adventure.show').success, false);
-});
-
-test('an area that is not next to the town cannot be entered and changes nothing', async () => {
-  const engine = await createEngine();
-  const before = structuredClone(engine.getSave());
-  assert.equal(engine.dispatch('explore.enter crystal-ridge').success, false);
-  assert.match(engine.startAdventure('crystal-ridge').message, /unavailable/);
-  assert.deepEqual(engine.getSave(), before);
 });
 
 test('area entry count increments only for successful new adventure sessions', async () => {
@@ -102,15 +95,6 @@ test('a bridge adventure requires the GM to choose one adjacent destination town
   assert.equal(save.currentAreaId, 'road');
   assert.equal(end({ destinationAreaId: 'town-b' }).success, true);
   assert.deepEqual([save.currentAreaId, save.adventure, save.player.gold], ['town-b', null, 507]);
-});
-
-test('Return Scroll uses one scroll and leads to the origin town, never the far one', async () => {
-  const engine = await createEngine();
-  const save = engine.getSave()!;
-  assert.equal(engine.startAdventure('road').success, true);
-  assert.equal(engine.dispatch('adventure.return').success, true);
-  assert.deepEqual([save.currentAreaId, save.adventure, save.resumeCheckpoint.stateNode], ['town-a', null, 'town']);
-  assert.equal(save.inventory.find((item) => item.itemId === 'return-scroll')?.quantity, 9);
 });
 
 test('a player enters only an area next to the current town, and no second one while the GM has not started, so nobody is stranded', async () => {

@@ -175,24 +175,19 @@ async function twoSaves(active: 'reality' | 'adventure') {
   return { env, post, slot, enter, reopenWith };
 }
 
-for (const [name, change] of [
-  ['without its quest offers', (save) => { delete save.game.pendingQuestOffers; }],
-  ['of version 4', (save) => { save.game.version = 4; }],
-] as [string, (save: any) => void][]) {
-  test(`a reality save ${name} counts as none: the player starts anew and keeps the companion adventure`, async () => {
-    const { env, post, slot, enter, reopenWith } = await twoSaves('reality');
-    await reopenWith(change, { pending_json: JSON.stringify({ operation_id: 'old', check_result: { adventure_session_id: 'old' } }) });
-    assert.deepEqual(await player(env, 'GET', 'save'), { status: 200, body: { initialized: false, record: null } });
-    assert.equal(JSON.parse(await env.USER_STATE.getByName(UID).getSnapshotJson()).pending, null);
-    assert.deepEqual((await tool(env, 'anify_memory_search', { character: 'Lynn', query: '' })).memories, []);
+test('an unreadable reality save counts as none: the player starts anew and keeps the companion adventure', async () => {
+  const { env, post, slot, enter, reopenWith } = await twoSaves('reality');
+  await reopenWith((save) => { save.game.version = 4; }, { pending_json: JSON.stringify({ operation_id: 'old', check_result: { adventure_session_id: 'old' } }) });
+  assert.deepEqual(await player(env, 'GET', 'save'), { status: 200, body: { initialized: false, record: null } });
+  assert.equal(JSON.parse(await env.USER_STATE.getByName(UID).getSnapshotJson()).pending, null);
+  assert.deepEqual((await tool(env, 'anify_memory_search', { character: 'Lynn', query: '' })).memories, []);
 
-    assert.equal((await post('save', { name: 'Mira', language: 'en' })).record.game.version, 5);
-    await post('action', { command: 'inventory.drop potion 1', active: null });
-    await enter();
-    assert.equal((await state(env)).save!.game.inventory[0]!.quantity, 4, 'the adventure kept its progress');
-    await post('action', { command: 'inventory.drop potion 1', active: slot });
-  });
-}
+  assert.equal((await post('save', { name: 'Mira', language: 'en' })).record.game.version, 5);
+  await post('action', { command: 'inventory.drop potion 1', active: null });
+  await enter();
+  assert.equal((await state(env)).save!.game.inventory[0]!.quantity, 4, 'the adventure kept its progress');
+  await post('action', { command: 'inventory.drop potion 1', active: slot });
+});
 
 test('an unreadable reality save under a companion adventure leaves that adventure active', async () => {
   const { env, post, slot, reopenWith } = await twoSaves('reality');

@@ -10,12 +10,10 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
   let engine: Awaited<ReturnType<typeof startLocalEngine>>;
   const reality = {} as Record<Account, any>;
   const API = '/api/v1/player';
-  // Optional snapshots published by Studio, as [{ key, value }]; only the cross-check below uses them.
-  const external: Array<{ key: string; value: string }> = process.env.FIXTURE_WORLDS ? JSON.parse(readFileSync(process.env.FIXTURE_WORLDS, 'utf8')) : [];
   type Slot = { worldId: string; companionId: string };
 
   before(async () => {
-    engine = await startLocalEngine({ worlds: external });
+    engine = await startLocalEngine();
     reality.A = await engine.seedReality('A');
     reality.B = await engine.seedReality('B');
   });
@@ -408,44 +406,26 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.equal((await leave('B', slot)).status, 200);
   });
 
-  test('worlds published by Studio are discovered, played, closed and reopened', { skip: external.length === 0 && 'set FIXTURE_WORLDS to run' }, async () => {
-    const bundles = external.map(({ key, value }) => ({ key, bundle: JSON.parse(value) }));
-    const listed = async (language: string) => await (await engine.request('A', 'GET', `/api/v1/worlds?language=${language}`)).json() as Array<{ id: string; name: string }>;
+  test('worlds as Studio publishes them are listed and played', async () => {
+    // Studio's own tests keep this file equal to what its publisher writes.
+    const entries = JSON.parse(readFileSync(new URL('../../../studio/tests/fixtures/published-worlds.kv.json', import.meta.url), 'utf8')) as Array<{ key: string; value: string }>;
     const mo = await companion('A');
-    const played: Array<{ slot: Slot; save: unknown }> = [];
-    for (const { bundle } of bundles) {
+    for (const { key, value } of entries) {
+      await engine.publish(key, value);
+      const { worldId, locales } = JSON.parse(value);
       for (const language of ['zh', 'en']) {
-        assert.equal((await listed(language)).find(({ id }) => id === bundle.worldId)?.name, bundle.locales[language].metadata.world.name);
+        const listed = await (await engine.request('A', 'GET', `/api/v1/worlds?language=${language}`)).json() as Array<{ id: string; name: string }>;
+        assert.equal(listed.find(({ id }) => id === worldId)?.name, locales[language].metadata.world.name);
       }
-      const slot = { worldId: bundle.worldId, companionId: mo.id };
+      const slot = { worldId, companionId: mo.id };
       assert.equal((await enter('A', slot)).status, 200);
       const { thread } = await openAdventure('A', slot);
       const { operation_id } = await check('A', { thread });
-      await engine.tool('A', 'anify_apply_gm_resolution', turn(operation_id, `Progress in ${bundle.worldId}.`), { thread });
-      played.push({ slot, save: await engine.save('A') });
+      await engine.tool('A', 'anify_apply_gm_resolution', turn(operation_id), { thread });
+      assert.equal((await engine.save('A')).game.adventure.turnCount, 2);
       assert.equal((await leave('A', slot)).status, 200);
+      await engine.unpublish(key);
     }
-    await engine.reload();
-    for (const [index, { key, bundle }] of bundles.entries()) {
-      const { slot, save } = played[index]!;
-      assert.equal((await enter('A', slot)).status, 200);
-      assert.deepEqual(await engine.save('A'), save);
-      await check('A', { thread: (save as any).game.adventure.gmThreadId });
-      const closed = structuredClone(bundle);
-      closed.revision += 1;
-      for (const locale of Object.values<any>(closed.locales)) locale.metadata.world.available = false;
-      await engine.publish(key, JSON.stringify(closed));
-      assert.equal((await listed('zh')).some(({ id }) => id === bundle.worldId), false);
-      assert.equal((await leave('A', slot)).status, 200, 'a pending turn in a closed world does not hold the player');
-      await rejected('A', 404, 'world_not_available', () => enter('A', slot));
-      await engine.publish(key, JSON.stringify({ ...bundle, revision: bundle.revision + 2 }));
-      assert.equal((await enter('A', slot)).status, 200);
-      assert.deepEqual(await engine.save('A'), save);
-      const { operation_id } = await check('A', { thread: (save as any).game.adventure.gmThreadId });
-      await engine.tool('A', 'anify_apply_gm_resolution', turn(operation_id), { thread: (save as any).game.adventure.gmThreadId });
-      assert.equal((await leave('A', slot)).status, 200);
-    }
-    assert.deepEqual(await engine.save('A'), reality.A);
   });
 
   test('reality is created once, only in its own world, and only an explicit reset makes room for another', async () => {

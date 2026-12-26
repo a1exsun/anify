@@ -4,7 +4,6 @@ import { generateKeyPair } from 'jose';
 import type { CanonicalSaveRecord } from '../../worker/canonical-save.ts';
 import workerHandler from '../../worker/index.ts';
 import { explorationSave, explorationWorld, isolateIdentity } from '../helpers/game-points-fixture.ts';
-import { requestWorker } from './worker-handler-test-utils.ts';
 
 const identity = await isolateIdentity();
 const tokenA = await identity.token('account-a');
@@ -16,6 +15,9 @@ const POINT = { pointId: `game:${UPLOAD}`, kind: 'game', title: '测试小游戏
 const OTHER = { pointId: `game:${'c'.repeat(32)}`, kind: 'game', title: 'Other', sha256: 'd'.repeat(64) };
 const entryUrl = ({ origin = ORIGIN, audience = 'player', upload = UPLOAD, launchId = '', epoch = '1', seconds = 3600, sha256 = POINT.sha256, file = 'index.html' } = {}) =>
   `${origin}/${audience}/${upload}.${launchId}.${epoch}.${Math.floor(Date.now() / 1000) + seconds}.${'S'.repeat(43)}/${sha256}/${file}`;
+
+const requestWorker = async (path: string, init: RequestInit, env: Record<string, unknown>) =>
+  workerHandler.fetch(new Request(`https://unit.test${path}`, init), env as never, { waitUntil: () => {}, passThroughOnException: () => {} } as never);
 
 type Snapshot = { version: number; active: unknown; save: CanonicalSaveRecord | null; pending: unknown };
 
@@ -55,7 +57,7 @@ function fixture() {
     } }) },
   };
   const send = async (path: string, init: RequestInit) => {
-    const response = await requestWorker(workerHandler, path, init, env);
+    const response = await requestWorker(path, init, env);
     const body = await response.json() as Record<string, unknown>;
     assert.equal(response.headers.get('Cache-Control'), 'no-store', `${path} ${response.status}`);
     return { status: response.status, body };
@@ -109,7 +111,7 @@ test('every door of Engine tells a player without a verified email to verify it 
     ['GET', '/api/game-points'], ['POST', '/api/game-points/launch'], ['GET', '/api/v1/player/save'], ['POST', '/api/v1/player/action'],
     ['GET', '/api/v1/adventure-media?adventure_session_id=a'], ['GET', task], ['POST', `${task}/cancel`], ['POST', '/mcp'],
   ]) {
-    const response = await requestWorker(workerHandler, path, { method, headers: { Authorization } }, env);
+    const response = await requestWorker(path, { method, headers: { Authorization } }, env);
     assert.deepEqual([response.status, await response.json()], [403, { error: 'EMAIL_NOT_VERIFIED' }], path);
   }
   assert.deepEqual([reads, launches], [[], []]);
@@ -349,7 +351,7 @@ test('a hanging Studio times out without affecting other routes', async (t) => {
   try {
     const hanging = launch();
     while (launches.length < 2) await new Promise(setImmediate);
-    const health = await requestWorker(workerHandler, '/health', {}, env);
+    const health = await requestWorker('/health', {}, env);
     assert.equal(health.status, 200);
     mock.timers.tick(5_000);
     assert.deepEqual(await hanging, refused(503, 'games_unavailable'));
@@ -358,7 +360,7 @@ test('a hanging Studio times out without affecting other routes', async (t) => {
 
 test('the browser preflight is answered and nothing left this process', async () => {
   const { env } = fixture();
-  const response = await requestWorker(workerHandler, '/api/game-points/launch', {
+  const response = await requestWorker('/api/game-points/launch', {
     method: 'OPTIONS', headers: { Origin: 'http://localhost:5174' },
   }, env);
   assert.equal(response.status, 204);

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { KvDataProvider } from '../../src/adapters/server/KvDataProvider.ts';
+import { resolveEngineLanguage } from '../../src/i18n.ts';
 import type { WorldMetadata } from '../../src/types/world-metadata.ts';
+import { getKvText } from '../../worker/kv-read.ts';
 
 function createSourceWorld(): WorldMetadata {
   return {
@@ -165,4 +167,17 @@ test('world discovery pages through KV and lists only enterable published snapsh
   for (const id of ['', 'a:b', 'offline', 'offline-zh', 'unplayable', 'broken-json', 'missing']) assert.equal(await provider.findEnterableWorld(id), null, id);
   assert.deepEqual(await new KvDataProvider(worldKv({})).listWorlds(), []);
   await assert.rejects(new KvDataProvider({ get: async () => { throw new Error('KV unavailable'); } } as unknown as KVNamespace).findEnterableWorld('second'), /KV unavailable/);
+});
+
+test('an uppercase Chinese locale is still Chinese', () => {
+  assert.equal(resolveEngineLanguage('ZH-CN'), 'zh');
+});
+
+test('a KV read that fails twice is repeated, and a lasting failure is an error', async () => {
+  const flaky = (failures: number) => ({ get: async () => {
+    if (failures-- > 0) throw new Error('KV GET failed: 400 Bad Request');
+    return 'value';
+  } }) as unknown as KVNamespace;
+  assert.equal(await getKvText(flaky(2), 'key'), 'value');
+  await assert.rejects(getKvText(flaky(3), 'key'), /KV GET failed/);
 });

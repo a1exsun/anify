@@ -96,7 +96,7 @@ To cover a run whose first call arrives late, `explore.enter` and an unbound Cam
 FIXTURE_PORT=18979 FIXTURE_CORS_ORIGIN=http://127.0.0.1:5173 node --experimental-strip-types tests/helpers/local-engine.ts
 ```
 
-It prints the URL and the path of a private `session.json` with `tokens.A`, `tokens.B` and the seeded reality saves in `original`. `tokens.C` belongs to an account without a save. `FIXTURE_WORLDS=<file>` adds published snapshots as `[{ "key": "worlds:<id>:published", "value": "<json>" }]`; the same variable enables the cross-check in `tests/mcp/companion-adventures.spec.ts`.
+It prints the URL and the path of a private `session.json` with `tokens.A`, `tokens.B` and the seeded reality saves in `original`. `tokens.C` belongs to an account without a save. `FIXTURE_WORLDS=<file>` adds published snapshots as `[{ "key": "worlds:<id>:published", "value": "<json>" }]`.
 
 Renders finish inside the fixture: it answers the media service with a sample file, and the real task alarm stores it in local R2 within a few seconds. To create a finished task for a seeded account in its active save:
 

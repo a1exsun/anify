@@ -227,7 +227,7 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
     const illustration = await engine.tool('B', 'anify_generate_adventure_image', { ...media, operation_id }, run);
     assert.equal(illustration.status, 'completed');
     assert.match(new URL(illustration.url).pathname, /^\/r2\/intro\/immersive-[123]\.png$/u);
-    for (const kind of ['image', 'video']) {
+    await Promise.all(['image', 'video'].map(async (kind) => {
       const { task_id } = await engine.tool('B', `anify_generate_adventure_${kind}`, media, run);
       let task: Record<string, any>;
       do {
@@ -235,7 +235,7 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
         task = await engine.tool('B', 'anify_adventure_media_status', { task_id });
       } while (task.status === 'running');
       assert.equal(new URL(task.url).pathname, `/r2/intro/gen-1.${kind === 'image' ? 'png' : 'mp4'}`);
-    }
+    }));
     assert.equal(engine.renders.length, renders);
   });
 });

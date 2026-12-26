@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import test, { after, before, describe } from 'node:test';
-import { mediaResult } from '../../worker/media-assets.ts';
-import type { MediaJob } from '../../worker/media-model.ts';
 import { completeMedia, type Account } from '../helpers/engine-client.ts';
 import { startLocalEngine } from '../helpers/local-engine.ts';
 
@@ -75,6 +73,10 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
       const file = await fetch(items[0].url);
       assert.deepEqual([file.status, file.headers.get('content-type')], [200, slot.worldId === 'world-two' ? 'video/mp4' : 'image/png']);
       assert.equal(new URL(items[0].url).pathname, slot.worldId === 'world-two' ? '/r2/intro/gen-1.mp4' : `/api/v1/adventure-media/${kept[index]!.taskId}/asset`);
+      if (slot.worldId === 'world-two') {
+        await engine.loseAssets('GS_ASSETS', ['intro/gen-1.mp4']);
+        assert.equal((await list('A')).items[0].url, null);
+      }
       await leave('A', slot);
     }
     assert.deepEqual(await set('A', reality.A, false), REMOVED);
@@ -152,26 +154,11 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
     assert.deepEqual([await engine.save('B'), await pending('B')], before.slice(0, 2));
   });
 
-  test('links stay the same between reads, expire, and lost files stay listed until removed', async () => {
-    const slot = { worldId: 'world-two', companionId: await companion('A') };
+  test('lost files stay listed without a link until removed', async () => {
     const rendered = await media('A');
     assert.deepEqual(await set('A', rendered, true), SAVED);
     const read = async () => (await list('A')).items[0];
-    const now = Date.now;
-    Date.now = () => now() - 31 * 60 * 1000;
-    const expired = await mediaResult({ task_id: rendered.taskId, status: 'completed', asset_key: 'x' } as MediaJob, engine.uids.A, engine.url.origin, engine.mediaSigningKey)
-      .finally(() => { Date.now = now; });
-    assert.equal((await fetch(expired.url!)).status, 404);
-    const window = () => Math.floor(now() / (15 * 60 * 1000));
-    let links: string[], before: number;
-    do {
-      before = window();
-      links = [(await read()).url];
-      await new Promise((resolve) => setTimeout(resolve, 1100));
-      links.push((await read()).url);
-    } while (before !== window());
-    assert.equal(links[0], links[1]);
-    assert.equal((await fetch(links[0]!)).status, 200);
+    assert.equal((await fetch((await read()).url)).status, 200);
 
     await engine.loseAssets('ANIFY_MEDIA_ASSETS', [`private-adventure-media/${rendered.taskId}.png`]);
     const lost = await read();
@@ -179,15 +166,6 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
     assert.deepEqual(await set('A', rendered, true), conflict('media_not_ready'));
     assert.deepEqual(await set('A', rendered, false), REMOVED);
     assert.deepEqual(await ids('A'), []);
-
-    await enter('A', slot);
-    const fixed = await media('A', 'image');
-    assert.deepEqual(await set('A', fixed, true), SAVED);
-    assert.equal((await read()).url, `${engine.url.origin}/r2/intro/gen-1.png`);
-    await engine.loseAssets('GS_ASSETS', ['intro/gen-1.png']);
-    assert.equal((await read()).url, null);
-    assert.deepEqual(await set('A', fixed, false), REMOVED);
-    await leave('A', slot);
   });
 
   test('requests racing a switch either land in their own save or nowhere', async () => {

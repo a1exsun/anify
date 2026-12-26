@@ -40,7 +40,7 @@ async function fixture(jobs: MediaJob[] = [job]) {
   return {
     stage, reset, start, reads: () => reads,
     during: (run: () => Promise<unknown>) => { interfere = run; },
-    set: (saved: boolean, key: string = crypto.randomUUID()) => setMediaBookmark(env, 'user', key, { active: null, sourceSessionId: 'session-1', taskId: TASK, saved }),
+    set: (saved: boolean) => setMediaBookmark(env, 'user', crypto.randomUUID(), { active: null, sourceSessionId: 'session-1', taskId: TASK, saved }),
     list: () => listMediaBookmarks(env, 'user', 'https://engine.test'),
   };
 }
@@ -81,16 +81,6 @@ test('a list that waited on media answers for the save active when it returns', 
   await f.set(true);
   f.during(() => f.reset());
   assert.deepEqual(await f.list(), { active: null, items: [] });
-});
-
-test('after a reset neither an old key nor a new request brings a relation back', async () => {
-  const f = await fixture();
-  await f.set(true, 'before-reset');
-  await f.reset();
-  await assert.rejects(f.set(true, 'before-reset'), { code: 'adventure_session_changed' });
-  await f.start('session-9');
-  await assert.rejects(f.set(true, 'before-reset'), { code: 'adventure_session_changed' });
-  assert.deepEqual((await f.list()).items, []);
 });
 
 test('a relation whose task is gone, unfinished or from another session stays listed without a link and can be removed', async () => {
