@@ -1,0 +1,74 @@
+name: Deploy Billing
+
+# The first setup and the way back to an earlier version are in apps/billing/docs/deployment.md.
+on:
+  push:
+    branches: [preview]
+    paths:
+      - apps/billing/**
+      - pnpm-lock.yaml
+  workflow_dispatch:
+
+# A deployment that is stopped halfway leaves functions and rules of different commits, so a newer one waits.
+concurrency:
+  group: anify-billing-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    if: github.ref == 'refs/heads/preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Its own environment, so that the other workflows of Preview cannot get the Google credentials of this one.
+    environment: billing-preview
+    permissions:
+      actions: read
+      contents: read
+      # Google exchanges the identity of this job for short-lived credentials. There is no stored key.
+      id-token: write
+    defaults:
+      run:
+        working-directory: apps/billing
+    env:
+      FIREBASE_PROJECT: anify-oiy-ai
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/require-verify
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-billing
+
+      - name: Build the folder to deploy
+        run: node --run release
+
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      # Without --force, the deployment stops when it would delete a function, and keeps an index that is missing here.
+      - name: Deploy functions, Firestore rules and indexes, and storage rules
+        env:
+          # This check wants access to the App Engine account, which the functions do not run as. Google still checks every request.
+          FIREBASE_SKIP_INFORMATIONAL_IAM: "1"
+        run: node_modules/.bin/firebase deploy --only functions,firestore,storage --project "$FIREBASE_PROJECT" --non-interactive
+
+      - name: Check that both functions answer
+        run: |
+          set -euo pipefail
+          origin="https://us-central1-${FIREBASE_PROJECT}.cloudfunctions.net"
+          status() { curl -sS --retry 5 --retry-all-errors -o /dev/null -w '%{http_code}' "$@"; }
+          test "$(status "$origin/api/health")" = 200
+          test "$(status "$origin/api/account/usage/summary")" = 401
+          # An unsigned event is refused before anything is read or written.
+          test "$(status -X POST "$origin/stripeBillingWebhook")" = 400

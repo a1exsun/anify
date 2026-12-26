@@ -40,3 +40,8 @@ node --run release
 `release` builds `release/`, the folder that is deployed. Google's build cannot install a pnpm workspace, so the folder has its
 own `package.json` and lock file, with the versions of the lock file of this repository. The command also installs the folder
 the way Google's build does and loads the functions once.
+
+## Deployment
+
+A push to `preview` deploys through a workflow. [Deployment](docs/deployment.md) covers the first setup of your own Firebase
+project and the way back to an earlier version.
