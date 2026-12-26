@@ -269,16 +269,35 @@ The Shell normalizes plugin order with `anify-gm` first and character ids alphab
 ## Plugin packages on npm
 
 The plugins in `plugins/` are the only source of both this image and the npm packages that players install
-directly in Codex: `@oiy-ai/anify-installer`, `anify-gm`, `anify-lynn`, `anify-thera`, and `anify-lyra`.
-The image leaves out `anify-installer`, which guides a player through login and the first remote save.
+directly in Codex: `@oiy-ai/anify-installer`, `@oiy-ai/anify-gm`, `@oiy-ai/anify-lynn`, `@oiy-ai/anify-thera`, and
+`@oiy-ai/anify-lyra`. The image leaves out `anify-installer`, which guides a player through the first remote save.
 
 ```bash
 codex plugin marketplace add a1exsun/anify
+codex plugin add anify-installer@anify-codex
 codex plugin add anify-gm@anify-codex
+codex mcp login anify
+```
+
+The last command opens the browser to sign in with an Anify account. Without it Codex starts, but has no Anify tools.
+Then start `codex` and send `$anify-installer:anify-installer set up my save`, and after that
+`$anify-gm:anify-gm-adventure start an adventure`. The characters `anify-lynn`, `anify-thera` and `anify-lyra` are
+added like `anify-gm`. Codex asks before it runs an Anify tool; "Always allow" remembers the answer
+for that tool. `codex exec` cannot ask and cancels these calls.
+
+To update, run `codex plugin add` again for each plugin. To uninstall, sign out first, because Codex keeps the
+sign-in when the plugins are gone. Then remove every plugin, and the marketplace last:
+
+```bash
+codex mcp logout anify
+codex plugin remove anify-installer@anify-codex
+codex plugin remove anify-gm@anify-codex
+codex plugin marketplace remove anify-codex
 ```
 
 The marketplace at the repository root follows the npm tag `latest`. The one in `plugins/marketplaces/preview`
-follows `preview`; add it by its path in a local clone.
+follows `preview`, is named `anify-codex-preview`, and is added by its path in a local clone. Install the plugins of
+only one marketplace at a time: all of them name their server `anify`, so Codex would connect both to the same address.
 
 `node --run build:plugins -- preview` or `-- production` writes the packages to `dist/plugins`, with the MCP address
 and the npm tag of that target. Running the Publish Codex plugins workflow on the `preview` branch publishes them
