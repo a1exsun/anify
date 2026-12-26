@@ -213,7 +213,8 @@ for (const build of ['old', 'new']) {
     await request.post('/__build', { data: build });
     const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
     const avatar = 'https://firebasestorage.googleapis.com/v0/b/placeholder/o/avatar.png?alt=media';
-    const [google, engine, foreign] = ['https://lh3.googleusercontent.com/a/avatar', 'https://assets.test/generated.png', 'https://pictures.test/icon.png'];
+    // Verify makes the build without a scene in another step, so both builds keep the media origin that applies when none is set.
+    const [google, engine, foreign] = ['https://lh3.googleusercontent.com/a/avatar', 'https://api.preview.anify.ai/generated.png', 'https://pictures.test/icon.png'];
     const asked = new Set<string>();
     for (const url of [avatar, google, engine, foreign, 'https://firebasestorage.googleapis.com/v0/b/foreign/o/icon.png']) {
       await context.route(url, (route) => { asked.add(url); return route.fulfill({ contentType: 'image/png', headers: { 'cross-origin-resource-policy': 'cross-origin' }, body: pixel }); });
@@ -235,7 +236,7 @@ for (const build of ['old', 'new']) {
     const check = async () => {
       expect(await load([...local, avatar, google, engine])).toEqual([true, true, true, true, true]);
       expect(await load([foreign, 'https://firebasestorage.googleapis.com/v0/b/foreign/o/icon.png'])).toEqual([false, false]);
-      expect(await videos(['blob:gone', 'data:video/mp4,', '/r2/gone.mp4', 'https://assets.test/gone.mp4', 'https://pictures.test/gone.mp4'])).toEqual(['https://pictures.test/gone.mp4']);
+      expect(await videos(['blob:gone', 'data:video/mp4,', '/r2/gone.mp4', 'https://api.preview.anify.ai/gone.mp4', 'https://pictures.test/gone.mp4'])).toEqual(['https://pictures.test/gone.mp4']);
       expect([...asked].sort()).toEqual([avatar, engine, google].sort());
     };
     await check();

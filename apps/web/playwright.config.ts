@@ -12,8 +12,6 @@ const gatewayOrigin = `http://127.0.0.1:${port + 4000}`;
 const buildDir = './node_modules/.cache/e2e-build';
 
 const appEnv = {
-  // The synthetic pictures and videos of Engine. The page may load from no other site.
-  VITE_ADVENTURE_MEDIA_ORIGIN: 'https://assets.test',
   // Firebase refuses to start without these names. Any value will do, as nothing reaches it.
   VITE_FIREBASE_API_KEY: 'placeholder',
   VITE_FIREBASE_APP_ID: 'placeholder',
@@ -72,6 +70,8 @@ const onDevServer = {
       command: `./node_modules/.bin/vite --host 127.0.0.1 --port ${port} --strictPort`,
       env: {
         ...appEnv,
+        // The synthetic pictures and videos of Engine. The page may load from no other site.
+        VITE_ADVENTURE_MEDIA_ORIGIN: 'https://assets.test',
         // Vite refuses a second server on one dependency cache, because each may replace the files of the other.
         ANIFY_VITE_CACHE_DIR: `node_modules/.cache/e2e-vite/${port}`,
         // An API call that a test does not answer must fail instead of leaving this machine. The scene server refuses it, as Vite logs every call to a closed port.
