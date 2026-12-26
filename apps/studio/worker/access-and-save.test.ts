@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { contentDb } from '../tests/fixtures/content-db.ts'
 import app from './index.ts'
-import { createEmptyWorldSource } from './content-contract.ts'
+import { createEmptyWorldSource, type JsonObject } from './content-contract.ts'
 import { WorldPublisher } from './world-publisher.ts'
 
 vi.mock('cloudflare:workers', () => import('../tests/fixtures/cloudflare-workers.ts'))
@@ -54,6 +54,8 @@ it('allows editor reads, saves and publication but reserves membership and delet
   expect((await f.request('editor', '/worlds/draft/source')).status).toBe(404)
   expect((await f.request('owner', '/worlds/draft', 'DELETE')).status).toBe(204)
   expect(f.db.prepare("SELECT * FROM world_revisions WHERE world_id='draft'").all()).toEqual([])
+  // The other world keeps its editor and its content.
+  expect((await f.request('editor', '/worlds/anthromyth/source')).status).toBe(200)
 })
 
 it('rejects stale saves and publishes without overwriting the winning draft or calling publisher', async () => {
@@ -65,6 +67,60 @@ it('rejects stale saves and publishes without overwriting the winning draft or c
   const saved = await (await f.request('editor', '/worlds/anthromyth/source')).json() as { baseRevision: number; source: unknown; publishedRevision: unknown }
   expect(saved).toMatchObject({ baseRevision: 2, source, publishedRevision: null })
   expect(f.publish).not.toHaveBeenCalled()
+})
+
+it('lists every world with the role, the Chinese name and the last change first', async () => {
+  const f = fixture()
+  f.db.exec("UPDATE worlds SET updated_at='2020-01-01' WHERE id='draft'; UPDATE worlds SET updated_at='2021-01-01' WHERE id='anthromyth'")
+  const list = async (uid: string) => (await (await f.request(uid, '/worlds')).json() as { worlds: Array<{ id: string; name: string; role: string }> }).worlds.map(({ id, name, role }) => [id, name, role])
+  expect(await list('editor')).toEqual([['anthromyth', 'anthromyth', 'editor'], ['draft', 'draft', 'editor']])
+  const renamed = createEmptyWorldSource('draft', 'New name')
+  ;(renamed.locales.zh.metadata.world as JsonObject).name = '新名字'
+  expect((await f.save('editor', 'draft', 1, renamed)).status).toBe(200)
+  expect(await list('owner')).toEqual([['draft', '新名字', 'owner'], ['anthromyth', 'anthromyth', 'owner']])
+})
+
+it('creates a world only with a name, ready to be opened by its owner alone', async () => {
+  const f = fixture()
+  for (const name of [undefined, 7, ' ']) expect((await f.request('owner', '/worlds', 'POST', { name })).status).toBe(400)
+  const response = await f.request('owner', '/worlds', 'POST', { name: ' Harbor ' })
+  expect(response.status).toBe(201)
+  const { world } = await response.json() as { world: { id: string } }
+  expect(world).toMatchObject({ name: 'Harbor', role: 'owner', currentRevision: 1, publishedRevision: null })
+  expect((await f.request('owner', `/worlds/${world.id}/source`)).status).toBe(200)
+  expect((await f.request('editor', `/worlds/${world.id}/source`)).status).toBe(404)
+})
+
+it('lets only the pages of Studio call it from a browser', async () => {
+  const ask = async (method: string, Origin: string) => {
+    const response = await app.request('https://api.test/none', { method, headers: { Origin } }, { CORS_ORIGIN: 'https://studio.test, https://other.test' } as unknown as Env)
+    return [response.status, response.headers.get('Access-Control-Allow-Origin'), response.headers.get('Access-Control-Allow-Methods')]
+  }
+  expect(await ask('OPTIONS', 'https://other.test')).toEqual([204, 'https://other.test', 'DELETE, GET, OPTIONS, POST, PUT'])
+  expect(await ask('OPTIONS', 'https://evil.test')).toEqual([204, null, null])
+  expect(await ask('GET', 'https://studio.test')).toEqual([404, 'https://studio.test', null])
+  expect(await ask('GET', 'https://evil.test')).toEqual([404, null, null])
+})
+
+it('adds a person who has signed in once, by email in any case and as often as asked', async () => {
+  const f = fixture()
+  const add = async (email?: unknown) => (await f.request('owner', '/worlds/draft/members', 'POST', { email })).status
+  expect([await add(), await add(' '), await add('nobody@test.invalid'), await add('owner@test.invalid')]).toEqual([400, 400, 404, 409])
+  expect([await add(' Outsider@Test.invalid '), await add('outsider@test.invalid')]).toEqual([201, 201])
+  expect((await f.request('outsider', '/worlds/draft')).status).toBe(200)
+  expect((await f.request('outsider', '/worlds/anthromyth')).status).toBe(404)
+})
+
+it('keeps an item stackable once it was saved so, but only in its own world', async () => {
+  const f = fixture()
+  const item = (id: string, stackable: boolean) => {
+    const source = createEmptyWorldSource(id, id)
+    for (const locale of ['zh', 'en'] as const) source.locales[locale].metadata.items = [{ id: 'potion', stackable }]
+    return source
+  }
+  expect((await f.save('owner', 'draft', 1, item('draft', true))).status).toBe(200)
+  expect((await f.save('owner', 'draft', 2, item('draft', false))).status).toBe(400)
+  expect((await f.save('owner', 'anthromyth', 1, item('anthromyth', false))).status).toBe(200)
 })
 
 it('reports storage outages as server errors rather than claiming a conflicting edit', async () => {
