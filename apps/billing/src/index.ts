@@ -9,6 +9,7 @@ import express from "express";
 import { defineSecret } from "firebase-functions/params";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { onRequest } from "firebase-functions/v2/https";
+import Stripe from "stripe";
 
 import { handleStripeWebhook } from "./billing/stripe-webhook.ts";
 import { getAccountUsageEventsHandler, getAccountUsageSummaryHandler } from "./handlers/account.ts";
@@ -71,7 +72,7 @@ export const stripeBillingWebhook = onRequest(
   { cors: false, secrets: [STRIPE_BILLING_API_KEY, STRIPE_BILLING_WEBHOOK_SECRET] },
   async (req, res) => {
     await handleStripeWebhook(req, res, {
-      apiKey: STRIPE_BILLING_API_KEY.value(),
+      stripe: new Stripe(STRIPE_BILLING_API_KEY.value()),
       webhookSecret: STRIPE_BILLING_WEBHOOK_SECRET.value(),
     });
   },

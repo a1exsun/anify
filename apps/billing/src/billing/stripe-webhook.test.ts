@@ -1,15 +1,22 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import test from "node:test";
 
 import Stripe from "stripe";
 
 import { db } from "../firebaseAdmin.ts";
+import { getUsageSummary } from "../token/service.ts";
 
 import { applyStripeEvent, grantFreeTier } from "./service.ts";
 import { handleStripeWebhook } from "./stripe-webhook.ts";
 
-const CONFIG = { apiKey: "rk_test_unused", webhookSecret: "whsec_test" };
+function localStripe(port: number) {
+  return new Stripe("rk_test_unused", { host: "127.0.0.1", maxNetworkRetries: 0, port, protocol: "http" });
+}
+
+const CONFIG = { stripe: localStripe(1), webhookSecret: "whsec_test" };
 
 function response() {
   const sent: { body?: unknown; status?: number } = {};
@@ -45,7 +52,7 @@ test("handleStripeWebhook rejects an unsigned or wrongly signed event before tou
   }
 });
 
-async function fixture() {
+async function fixture(config = CONFIG) {
   assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? "", /^127\.0\.0\.1:/u, "start with node --run test");
   const uid = randomUUID();
   const customer = `cus_${uid}`;
@@ -70,7 +77,7 @@ async function fixture() {
       livemode: false,
       type,
     });
-    const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: CONFIG.webhookSecret });
+    const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: config.webhookSecret });
     const { res, sent } = response();
 
     await handleStripeWebhook(
@@ -80,7 +87,7 @@ async function fixture() {
         rawBody: Buffer.from(payload),
       },
       res,
-      CONFIG,
+      config,
     );
     assert.deepEqual(sent, { body: { duplicate, received: true }, status: 200 });
 
@@ -211,4 +218,119 @@ test("full refund before invoice still blocks a grant after a late partial refun
   await applyStripeEvent(refundEvent(uid, 500), ["late"]);
   assert.equal(await deliver("invoice.paid", invoice(`sub_${uid}`, "late")), "ignored");
   assert.equal((await periods.doc("stripe_late").get()).get("quotaTokens"), 0);
+});
+
+test("first Checkout invoice and refunds reach the wallet summary through signed events and Stripe HTTP", async (t) => {
+  const requests: Array<{ method?: string; url: URL; version?: string | string[] }> = [];
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+
+    requests.push({ method: req.method, url, version: req.headers["stripe-version"] });
+    res.setHeader("content-type", "application/json");
+
+    if (requests.length === 1) {
+      res.writeHead(503).end(JSON.stringify({ error: { message: "synthetic outage", type: "api_error" } }));
+
+      return;
+    }
+
+    const next = url.searchParams.has("starting_after");
+
+    res.end(
+      JSON.stringify({
+        data: [
+          {
+            id: next ? "inpay_second" : "inpay_first",
+            invoice: next ? { id: "in_checkout" } : "in_other",
+            object: "invoice_payment",
+            payment: { payment_intent: "pi_checkout", type: "payment_intent" },
+            status: "paid",
+          },
+        ],
+        has_more: !next,
+        object: "list",
+        url: "/v1/invoice_payments",
+      }),
+    );
+  });
+
+  server.listen(0, "127.0.0.1");
+  t.after(() => {
+    server.close();
+  });
+  await once(server, "listening");
+  const address = server.address();
+
+  assert.ok(address && typeof address !== "string");
+  const { deliver, invoice, periods, uid } = await fixture({ ...CONFIG, stripe: localStripe(address.port) });
+  const wallet = db.collection("tokenWallets").doc(uid);
+  const initial = await getUsageSummary(uid);
+  const originalWallet = await wallet.get();
+
+  assert.equal(initial.entitlement.activePeriod?.source, "free_tier");
+  const subscription = `sub_${uid}`;
+  const paid = {
+    ...invoice(subscription, "in_checkout"),
+    amount_paid: 1000,
+    billing_reason: "subscription_create",
+    currency: "usd",
+    status: "paid",
+  };
+
+  assert.equal(
+    await deliver("checkout.session.completed", {
+      id: "cs_test",
+      invoice: paid.id,
+      mode: "subscription",
+      payment_status: "paid",
+      subscription,
+    }),
+    "ignored",
+  );
+  assert.equal((await periods.get()).size, 1);
+  assert.equal(await deliver("invoice.paid", paid, "first"), "granted");
+  await deliver("invoice.paid", paid, "first", true);
+  assert.equal(await deliver("invoice.paid", paid), "ignored");
+  const summary = await getUsageSummary(uid);
+
+  assert.equal(summary.entitlement.activePeriod?.periodId, "stripe_in_checkout");
+  assert.equal(summary.entitlement.monthlyRemainingTokens, 100);
+  assert.equal(summary.entitlement.periods.length, 2);
+  assert.equal(summary.topupBalanceTokens, initial.topupBalanceTokens);
+  const partial = { ...refund(uid, 300), payment_intent: "pi_checkout" };
+
+  assert.equal(await deliver("charge.refunded", partial, "partial"), "manual_review");
+  await deliver("charge.refunded", partial, "partial", true);
+  assert.equal(requests.length, 0);
+  assert.equal((await getUsageSummary(uid)).entitlement.monthlyRemainingTokens, 100);
+  const full = { ...refund(uid, 1000), payment_intent: "pi_checkout" };
+
+  await assert.rejects(deliver("charge.refunded", full, "full"), /synthetic outage/u);
+  assert.equal((await db.doc(`stripeWebhookEvents/evt_${uid}full`).get()).exists, false);
+  assert.equal((await getUsageSummary(uid)).entitlement.monthlyRemainingTokens, 100);
+  assert.equal(await deliver("charge.refunded", full, "full"), "revoked");
+  assert.equal(requests.length, 3);
+  assert.equal(requests[2]?.url.searchParams.get("starting_after"), "inpay_first");
+
+  for (const { method, url, version } of requests) {
+    assert.equal(method, "GET");
+    assert.equal(version, "2026-11-18.endive");
+    assert.equal(url.pathname, "/v1/invoice_payments");
+    assert.equal(url.searchParams.get("payment[type]"), "payment_intent");
+    assert.equal(url.searchParams.get("payment[payment_intent]"), "pi_checkout");
+    assert.equal(url.searchParams.get("status"), "paid");
+  }
+
+  const ref = periods.doc("stripe_in_checkout");
+  const revoked = await ref.get();
+
+  assert.equal(revoked.get("revokedTokens"), 100);
+  assert.equal((await periods.doc("stripe_in_other").get()).get("revokedReason"), "refund");
+  await deliver("charge.refunded", full, "full", true);
+  assert.deepEqual((await ref.get()).updateTime, revoked.updateTime);
+  const restored = await getUsageSummary(uid);
+
+  assert.equal(restored.entitlement.activePeriod?.source, "free_tier");
+  assert.equal(restored.entitlement.monthlyRemainingTokens, 10);
+  assert.deepEqual((await wallet.get()).updateTime, originalWallet.updateTime);
 });

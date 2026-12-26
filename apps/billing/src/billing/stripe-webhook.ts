@@ -1,11 +1,11 @@
 import * as logger from "firebase-functions/logger";
-import Stripe from "stripe";
+import type Stripe from "stripe";
 
 import { applyStripeEvent } from "./service.ts";
 
 export interface StripeWebhookConfig {
-  /** Restricted key with Invoices: Read, used only to map refunded charges to invoices. */
-  apiKey: string;
+  /** Holds a restricted key with Invoices: Read, used only to map refunded charges to invoices. */
+  stripe: Stripe;
   webhookSecret: string;
 }
 
@@ -27,7 +27,7 @@ export async function handleStripeWebhook(
     return;
   }
 
-  const stripe = new Stripe(config.apiKey);
+  const { stripe } = config;
   let event: Stripe.Event;
 
   try {
