@@ -520,7 +520,6 @@ export const en = {
     },
     engineSession: {
       noActiveBattle: 'No active battle.',
-      playerDefeated: 'You are defeated.',
     },
     victoryTitle: 'Victory!',
     defeatTitle: 'Defeat',

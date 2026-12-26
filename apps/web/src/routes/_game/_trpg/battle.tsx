@@ -214,7 +214,6 @@ function BattlePage() {
 
   const initKey = `${effectiveWorldId ?? 'no-world'}:${requestedEnemyId ?? 'auto'}`;
   const engineBattle = useEngineBattleSession({
-    enabled: true,
     world: currentWorld,
     initKey,
   });
@@ -223,7 +222,6 @@ function BattlePage() {
     selectedSkill,
     selectedItem,
     needsEnemyTarget,
-    canTargetCombatant,
     getSkillAvailability,
     getItemAvailability,
     selectAction,
@@ -638,32 +636,9 @@ function BattlePage() {
       // Not before the wait: a save that changes meanwhile cancels it, and the next run must start it again.
       handledEngineEndVersionRef.current = endState.version;
 
-      const targetAreaId = endState.areaId ?? save?.adventure?.areaId ?? undefined;
-
-      if (endState.kind === 'continue') {
-        if (cancelled) return;
-        navigate({
-          to: '/adventure',
-          search: {
-            area: targetAreaId,
-            world: effectiveWorldId ?? undefined,
-          },
-        });
-        return;
-      }
-
-      if (save?.adventure && targetAreaId) {
-        navigate({
-          to: '/adventure',
-          search: {
-            area: targetAreaId,
-            world: effectiveWorldId ?? undefined,
-          },
-        });
-        return;
-      }
-
-      navigate({ to: '/explore' });
+      const area = save?.adventure?.areaId;
+      if (area) navigate({ to: '/adventure', search: { area, world: effectiveWorldId ?? undefined } });
+      else navigate({ to: '/explore' });
     })();
 
     return () => {
@@ -833,7 +808,7 @@ function BattlePage() {
     const target = portraitTargetsById.get(portrait.id);
     if (!target) return;
     focusPortrait(portrait, target);
-    if (target.isEnemy && canTargetCombatant(portrait.id)) {
+    if (target.isEnemy && needsEnemyTarget) {
       markEnemyResponsePending();
       selectTarget(portrait.id);
     }

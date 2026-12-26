@@ -520,7 +520,6 @@ export const zh = {
     },
     engineSession: {
       noActiveBattle: '当前没有进行中的战斗。',
-      playerDefeated: '你已战败。',
     },
     victoryTitle: '胜利！',
     defeatTitle: '战败',

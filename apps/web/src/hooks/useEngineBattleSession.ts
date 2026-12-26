@@ -21,19 +21,14 @@ import type { WorldMetadata } from '@/types/world-metadata';
 import i18n from '@/i18n';
 
 interface UseEngineBattleSessionOptions {
-  enabled: boolean;
   world: WorldMetadata | null;
   initKey: string;
 }
 
-type EngineBattleEndKind = 'continue' | 'return_to_world';
-
 export interface EngineBattleEndState {
   version: number;
-  kind: EngineBattleEndKind;
   phase: 'victory' | 'defeat' | 'fled';
   message: string;
-  areaId?: string | null;
 }
 
 function createEmptySelection(): BattleSelection {
@@ -72,21 +67,10 @@ function describeQuests(before: CoreSaveData, after: CoreSaveData, world: WorldM
   ];
 }
 
-function appendTarget(command: string, targetId?: string): string {
-  return targetId ? `${command} ${targetId}` : command;
-}
-
-function isAliveEnemyTarget(save: CoreSaveData | null, targetId: string | undefined): boolean {
-  if (!targetId) return false;
-  return !!save?.battleState?.enemies.some((enemy) => enemy.id === targetId && enemy.hp > 0);
-}
-
 export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
-  const { enabled, world, initKey } = options;
-  const { save: liveSave, record } = useSave();
+  const { world, initKey } = options;
+  const { save: sourceSave, record } = useSave();
   const { dispatch, dispatchExplained } = useDispatch();
-
-  const sourceSave: CoreSaveData | null = liveSave;
 
   const battle = sourceSave?.battleState ?? null;
   const battleEnemies = battle?.enemies ?? [];
@@ -121,23 +105,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
   }, [sourceSave]);
 
   useEffect(() => {
-    if (!enabled) {
-      setSelection(createEmptySelection());
-      setSkills([]);
-      setItems([]);
-      setSkillOptions({});
-      setItemOptions({});
-      setRequestPending(false);
-      setOptionsLoading(false);
-      setEndState(null);
-      setEnemyDialogueLine(null);
-      setEnemyDialogueVersion(0);
-      setPartyDamageFlashAmount(null);
-      setPartyDamageFlashTargetId(null);
-      setPartyDamageFlashVersion(0);
-      return;
-    }
-
     setSelection(createEmptySelection());
     setRequestPending(false);
     setOptionsLoading(false);
@@ -147,10 +114,10 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     setPartyDamageFlashAmount(null);
     setPartyDamageFlashTargetId(null);
     setPartyDamageFlashVersion(0);
-  }, [enabled, initKey]);
+  }, [initKey]);
 
   useEffect(() => {
-    if (!enabled || !world || !battle) {
+    if (!world || !battle) {
       setSkills([]);
       setItems([]);
       setSkillOptions({});
@@ -183,31 +150,12 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     battleEnemiesSignature,
     battle?.log.length,
     battle?.turn,
-    enabled,
     inventorySignature,
     dispatch,
     sourceSave?.player.mp,
     sourceSave?.player.sp,
     world,
   ]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    if (!battle) {
-      setSelection(createEmptySelection());
-      return;
-    }
-
-    setSelection((current) => {
-      if (current.action === 'skill' && current.skillId && !skillOptions[current.skillId]) {
-        return createEmptySelection();
-      }
-      if (current.action === 'item' && current.itemId && !itemOptions[current.itemId]) {
-        return createEmptySelection();
-      }
-      return current;
-    });
-  }, [battle, enabled, itemOptions, skillOptions]);
 
   const settleBattleAction = useCallback(async (command: string) => {
     setRequestPending(true);
@@ -235,36 +183,17 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
         }
       }
 
-
-      if (result.data?.defeat && result.data?.autoResolved) {
-        setEndVersion((value) => {
-          const nextVersion = value + 1;
-          setEndState({
-            version: nextVersion,
-            kind: 'return_to_world',
-            phase: 'defeat',
-            message: result.message,
-          });
-          return nextVersion;
-        });
-        return result;
-      }
-
-      if (settledSave && !settledSave.battleState) {
-        const kind: EngineBattleEndKind = settledSave.adventure ? 'continue' : 'return_to_world';
+      if (!settledSave.battleState) {
         const phase = !settledSave.adventure ? 'defeat' : command === 'battle.flee' ? 'fled' : 'victory';
         const quests = phase === 'victory' && previousSave && world ? describeQuests(previousSave, settledSave, world) : [];
-        const areaId = settledSave.adventure?.areaId ?? null;
 
         setEndVersion((value) => {
           const nextVersion = value + 1;
           setEndState({
             version: nextVersion,
-            kind,
             phase,
             // The page has its own heading for a victory.
             message: [result.message.replace(/\n(?:Victory!|战斗胜利！)(?=\n)/u, ''), ...quests].join('\n'),
-            areaId,
           });
           return nextVersion;
         });
@@ -287,34 +216,23 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     return items.find((item) => item.id === selection.itemId) ?? null;
   }, [items, selection.itemId]);
 
-  const canTargetCombatant = useCallback((combatantId: string) => {
-    const battleState = saveRef.current?.battleState;
-    if (!battleState) return false;
-    return isEnemyTargetSelectionPending(selection, selectedSkill, selectedItem)
-      && battleState.enemies.some((enemy) => enemy.id === combatantId && enemy.hp > 0);
-  }, [selectedItem, selectedSkill, selection]);
+  const needsEnemyTarget = isEnemyTargetSelectionPending(selection, selectedSkill, selectedItem);
 
-  const executeSelectedTargetAction = useCallback((targetId: string) => {
-    if (!canTargetCombatant(targetId)) return;
-
+  const selectTarget = useCallback((targetId: string) => {
     if (selection.action === 'attack') {
-      void settleBattleAction(appendTarget('battle.attack', targetId));
-      return;
+      void settleBattleAction(`battle.attack ${targetId}`);
+    } else if (selection.action === 'skill') {
+      void settleBattleAction(`battle.skill ${selection.skillId} ${targetId}`);
+    } else {
+      void settleBattleAction(`battle.item ${selection.itemId} ${targetId}`);
     }
-    if (selection.action === 'skill' && selection.skillId) {
-      void settleBattleAction(appendTarget(`battle.skill ${selection.skillId}`, targetId));
-      return;
-    }
-    if (selection.action === 'item' && selection.itemId) {
-      void settleBattleAction(appendTarget(`battle.item ${selection.itemId}`, targetId));
-    }
-  }, [canTargetCombatant, selection, settleBattleAction]);
+  }, [selection, settleBattleAction]);
 
   const selectAction = useCallback((action: BattleActionId, targetId?: string) => {
     if (!battle || requestPending) return;
     if (action === 'attack') {
-      if (isAliveEnemyTarget(saveRef.current, targetId)) {
-        void settleBattleAction(appendTarget('battle.attack', targetId));
+      if (targetId) {
+        void settleBattleAction(`battle.attack ${targetId}`);
         return;
       }
       setSelection({ action: 'attack', skillId: null, itemId: null });
@@ -334,8 +252,8 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     if (!option?.available) return;
 
     if (option.target === 'enemy_single') {
-      if (isAliveEnemyTarget(saveRef.current, targetId)) {
-        void settleBattleAction(appendTarget(`battle.skill ${skillId}`, targetId));
+      if (targetId) {
+        void settleBattleAction(`battle.skill ${skillId} ${targetId}`);
         return;
       }
       setSelection({ action: 'skill', skillId, itemId: null });
@@ -351,8 +269,8 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     if (!option?.available) return;
 
     if (option.target === 'enemy_single') {
-      if (isAliveEnemyTarget(saveRef.current, targetId)) {
-        void settleBattleAction(appendTarget(`battle.item ${itemId}`, targetId));
+      if (targetId) {
+        void settleBattleAction(`battle.item ${itemId} ${targetId}`);
         return;
       }
       setSelection({ action: 'item', skillId: null, itemId });
@@ -361,10 +279,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
 
     void settleBattleAction(`battle.item ${itemId}`);
   }, [battle, itemOptions, requestPending, settleBattleAction]);
-
-  const selectTarget = useCallback((targetId: string) => {
-    executeSelectedTargetAction(targetId);
-  }, [executeSelectedTargetAction]);
 
   /** Resolves with whether the player is still in the battle after trying. */
   const flee = useCallback(async () => {
@@ -379,7 +293,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
   }, []);
 
   const session = useMemo<BattleSession | null>(() => {
-    if (!enabled || !world || !sourceSave) {
+    if (!world || !sourceSave) {
       return null;
     }
 
@@ -424,11 +338,9 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     }
 
     const mapped = mapBattleStateToCombatants(battle, sourceSave, record?.profile.name);
-    const phase = (battle.playerCombatant?.hp ?? 1) <= 0 ? 'defeat' : 'active';
-
     return {
-      phase,
-      outcome: phase === 'defeat' ? i18n.t('battle.engineSession.playerDefeated') : null,
+      phase: 'active',
+      outcome: null,
       party: mapped.party,
       enemies: mapped.enemies,
       skills,
@@ -445,7 +357,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     };
   }, [
     battle,
-    enabled,
     endState,
     enemyDialogueLine,
     enemyDialogueVersion,
@@ -466,8 +377,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     session,
     selectedSkill,
     selectedItem,
-    needsEnemyTarget: isEnemyTargetSelectionPending(selection, selectedSkill, selectedItem),
-    canTargetCombatant,
+    needsEnemyTarget,
     getSkillAvailability: (skill: BattleSkill) => {
       const option = skillOptions[skill.id];
       return {
