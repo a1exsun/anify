@@ -132,12 +132,10 @@ function BattleDialogueBubble({ message }: { message: BattleDialogueMessage }) {
     <div className={`flex w-full ${isPlayer ? 'justify-end' : 'justify-start'}`}>
       <div className="inline-block max-w-[min(100%,36rem)]">
         <LiquidGlass
-          aberrationIntensity={1}
           backgroundColor={tone.backgroundColor}
           blurAmount={12}
           className={`max-w-full shadow-[0_14px_36px_rgba(0,0,0,0.2)] ${isPlayer ? 'ml-auto' : ''}`}
           cornerRadius={tone.cornerRadius}
-          displacementScale={42}
           padding="8px 16px"
         >
           <div className={`max-w-full whitespace-pre-line break-words text-base leading-6 ${tone.textClass}`}>

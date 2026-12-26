@@ -214,15 +214,12 @@ export function BackgroundMusicPlayer() {
           />
           <div className="relative z-10 w-full max-w-md">
             <LiquidGlass
-              aberrationIntensity={0}
               backgroundColor="rgba(255, 255, 255, 0.14)"
               blurAmount={14}
               className="overflow-hidden rounded-[28px] text-white shadow-[0_24px_70px_rgba(0,0,0,0.32)]"
               cornerRadius={28}
-              displacementScale={70}
               fullWidth
               fullWidthContentLayout="stretch"
-              mode="prominent"
               padding="24px"
             >
               <div className="space-y-5">

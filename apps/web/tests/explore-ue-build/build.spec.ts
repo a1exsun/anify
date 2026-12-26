@@ -185,7 +185,7 @@ test('an installed app opens the licenses of everything in the build', async ({ 
   const fonts = Object.keys(dependencies).filter((name) => name.startsWith('@fontsource/'));
   for (const notice of [
     'gsap.com/standard-license', '## react - ', '## @firebase/app - ', 'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION',
-    'Copyright 2018 Google LLC', 'Copyright (c) Tailwind Labs', 'Copyright (c) 2025 Shu Ding', 'uses Unreal® Engine',
+    'Copyright 2018 Google LLC', 'Copyright (c) Tailwind Labs', 'uses Unreal® Engine',
     ...fonts, ...(fonts.length > 0 ? ['SIL OPEN FONT LICENSE'] : []),
   ]) expect(text).toContain(notice);
 });

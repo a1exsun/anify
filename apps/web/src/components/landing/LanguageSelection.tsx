@@ -103,8 +103,6 @@ export function LanguageSelection({ onComplete }: LanguageSelectionProps) {
                 <LiquidGlass
                   padding="12px 20px"
                   cornerRadius={16}
-                  displacementScale={40}
-                  aberrationIntensity={1}
                   fullWidth
                   backgroundColor={
                     selected === language.value
@@ -168,8 +166,6 @@ export function LanguageSelection({ onComplete }: LanguageSelectionProps) {
             <LiquidGlass
               padding="16px"
               cornerRadius={16}
-              displacementScale={40}
-              aberrationIntensity={1}
               fullWidth
               backgroundColor="rgba(251, 191, 36, 0.1)"
             >
@@ -200,8 +196,6 @@ export function LanguageSelection({ onComplete }: LanguageSelectionProps) {
               <LiquidGlass
                 padding="16px 20px"
                 cornerRadius={24}
-                displacementScale={40}
-                aberrationIntensity={1}
                 fullWidth
               >
                 <span

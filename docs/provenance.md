@@ -5,7 +5,7 @@
 | 路径 | 来源 | 许可 |
 | --- | --- | --- |
 | `LICENSE` | [the-shop/mitnc](https://github.com/the-shop/mitnc) 提交 `c60939f`，只改了版权行 | 许可正文 |
-| `apps/web/src/components/ui/liquid-glass.tsx`、`liquid-glass-maps.ts`、`liquid-glass-shader.ts` | 改写自 [rdev/liquid-glass-react](https://github.com/rdev/liquid-glass-react) 和 [shuding/liquid-glass](https://github.com/shuding/liquid-glass) | MIT，[声明](../apps/web/src/components/ui/THIRD_PARTY_LICENSES.md) |
+| `apps/web/src/components/ui/liquid-glass.tsx` | 改写自 [rdev/liquid-glass-react](https://github.com/rdev/liquid-glass-react) | MIT，[声明](../apps/web/src/components/ui/THIRD_PARTY_LICENSES.md) |
 | `apps/web/src/components/ui/dock.tsx` | 改写自 [Magic UI](https://github.com/magicuidesign/magicui) 的 Dock | MIT，[声明](../apps/web/src/components/ui/THIRD_PARTY_LICENSES.md) |
 | `apps/web/public/assets/icons/brands/` | [Simple Icons](https://github.com/simple-icons/simple-icons)、Google 登录按钮标志；商标归各品牌 | CC0-1.0、Google 品牌指南，[声明](../apps/web/src/components/ui/THIRD_PARTY_LICENSES.md) |
 | `apps/engine/deploy/comfyui/workflows/*.json` | 改写自 [Comfy-Org/workflow_templates](https://github.com/Comfy-Org/workflow_templates) 提交 `9b91285` | MIT，[声明](../apps/engine/deploy/comfyui/workflows/LICENSE) |

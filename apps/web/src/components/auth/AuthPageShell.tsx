@@ -24,11 +24,9 @@ export function AuthPageShell({
 
       <main className="auth-page__content auth-page__content--centered">
         <LiquidGlass
-          aberrationIntensity={1.2}
           blurAmount={18}
           className="auth-page__card-shell"
           cornerRadius={30}
-          displacementScale={42}
           padding="20px"
         >
           <section className="auth-page__card">

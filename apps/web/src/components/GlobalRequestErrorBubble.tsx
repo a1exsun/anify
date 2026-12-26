@@ -29,11 +29,9 @@ export function GlobalRequestErrorBubble({ notice }: { notice: GlobalRequestErro
 
   return (
     <LiquidGlass
-      aberrationIntensity={1.4}
       backgroundColor="rgba(120, 10, 22, 0.54)"
       blurAmount={16}
       cornerRadius={24}
-      displacementScale={48}
       fullWidth
       fullWidthContentLayout="stretch"
       padding="0"

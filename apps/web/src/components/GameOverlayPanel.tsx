@@ -111,15 +111,12 @@ export function GameOverlayPanel({
             }}
           >
             <LiquidGlass
-              aberrationIntensity={0}
               backgroundColor="rgba(255, 255, 255, 0.14)"
               blurAmount={14}
               className={glassClassName}
               cornerRadius={24}
-              displacementScale={70}
               fullWidth
               fullWidthContentLayout="stretch"
-              mode="prominent"
               padding="0"
             >
               <div className={frameClassName}>

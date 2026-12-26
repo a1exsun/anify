@@ -71,8 +71,6 @@ export function CharacterCreation({ onComplete }: CharacterCreationProps) {
         <LiquidGlass
           padding="16px 20px"
           cornerRadius={24}
-          displacementScale={40}
-          aberrationIntensity={1}
           fullWidth
         >
           <input
@@ -98,8 +96,6 @@ export function CharacterCreation({ onComplete }: CharacterCreationProps) {
             <LiquidGlass
               padding="16px 20px"
               cornerRadius={24}
-              displacementScale={40}
-              aberrationIntensity={1}
               fullWidth
             >
               <span
