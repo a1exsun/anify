@@ -5,6 +5,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 import { ADVENTURE_MEDIA_SKILLS } from '@/lib/codex-shell/adventure-media';
 import { api } from '@/lib/api';
 import { cancelCodexRun } from '@/lib/codex-shell/client';
+import { publicCodexRunFailureMessage } from '@/lib/codex-shell/errors';
 import { latestIllustration } from '@/lib/adventure-illustration';
 import { isPendingMediaTask } from '@/lib/adventure-media-list';
 import { useRecentAdventureMedia } from '@/lib/adventure-media-state';
@@ -14,7 +15,7 @@ const MEDIA_PLUGINS = ['anify-gm'];
 
 function useMediaSubmission(sessionId: string | null, kind: MediaKind, refresh: () => void) {
   const { user } = useAuth();
-  const { t } = useAppI18n();
+  const { language, t } = useAppI18n();
   const scope = `${user?.uid ?? ''}:${sessionId ?? ''}`;
   const [attempt, setAttempt] = useState<{ scope: string; startedAt: number | null; error: string | null } | null>(null);
   const thread = useMemo(() => ({ id: `gm:media:${sessionId}:${kind}` }), [sessionId, kind]);
@@ -49,7 +50,7 @@ function useMediaSubmission(sessionId: string | null, kind: MediaKind, refresh: 
       });
       // A cancel is the player's own action, not a submission failure.
       if (record && record.status !== 'completed' && record.status !== 'cancelled') {
-        throw new Error(record.error || t('adventure.media.submissionFailed'));
+        throw new Error(record.error ? publicCodexRunFailureMessage(record.error, language) : t('adventure.media.submissionFailed'));
       }
     } catch (cause) {
       if (!(cause instanceof DOMException && cause.name === 'AbortError')) {

@@ -110,3 +110,9 @@ for (const place of ['home', 'team', 'story'] as const) {
     await expect(input(page)).toHaveValue('');
   });
 }
+
+test('picture: a failed turn is explained without its code', async ({ page }) => {
+  await open(page, 'picture', { end: { status: 'failed', error: 'RUN_TIMEOUT' } });
+  await send(page, 'picture');
+  await expect(page.getByRole('alert')).toHaveText('AI 响应超时，请重试。');
+});
