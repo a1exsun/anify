@@ -251,8 +251,11 @@ test('a bookmark follows only the list Engine returns, and an unknown outcome is
   await page.goto('/memories');
   await expect(page.getByRole('alert')).toContainText('not available right now');
   await expect(page.getByTestId('memory-empty')).toHaveCount(0);
+  // The list of the world another device switched to never appears under this one: the page moves there first.
+  backend.switchFromAnotherDevice('player-a', { worldId: 'sea', companionId: 'companion-1' });
   await page.getByTestId('memory-retry').click();
   await expect(page.getByTestId('memory-empty')).toBeVisible();
+  await expect.poll(() => page.evaluate(async () => (await import('/src/lib/remote-save-v2.ts' as string)).getRemoteSaveRecord()?.game.worldId)).toBe('sea');
 });
 
 /** How much of the text inside `box` a person cannot see: covered by something else, or outside the window. */
@@ -461,6 +464,18 @@ test('the home chat of one account is gone when another account signs in from an
   await switchUser(page, 'player-b');
   await expect(page.getByText('Words of player-b')).toBeVisible();
   await expect(page.getByText('Words of player-a')).toHaveCount(0);
+});
+
+test('a turn that is being sent when the account changes ends without an error for the next player', async ({ page }) => {
+  await playInSky(page);
+  await page.route('**/api/codex/v1/runs', () => undefined);
+  const sent = page.waitForRequest('**/api/codex/v1/runs');
+  await page.getByTestId('adventure-choice-0').click();
+  await sent;
+  await switchUser(page, 'player-b');
+  await expect(page.getByTestId('adventure-choice-0')).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('global-request-error')).toHaveCount(0);
 });
 
 test('a closed or unreadable world still lets the player return to reality but not enter again', async ({ page }) => {

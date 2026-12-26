@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { installGameApiMock } from './fixtures/gameApiMock';
+import { createRemoteRecord, installGameApiMock } from './fixtures/gameApiMock';
+import { createAdventureSession, createBaseSave } from './fixtures/save';
 import { streamRun } from './fixtures/stream';
 
 const groupThreadId = 'character:anify-lynn+anify-lyra';
@@ -38,6 +39,12 @@ test('team history shares private-chat action rendering and preserves speakers a
   await page.locator('span.sr-only').filter({ hasText: /^Lynn$/u }).locator('..').click();
   await expect(page.getByText('靠近', { exact: true })).toBeVisible();
   await expect(page.getByText('我在听。', { exact: true })).toBeVisible();
+
+  // Nobody is left to talk to, so the page goes back to the story instead of an empty chat without tabs.
+  const alone = createBaseSave({ adventure: createAdventureSession({ choices: ['Advance', 'Observe', 'Wait'], partyCharacterIds: [] }) });
+  await page.route('**/api/v1/player/save', (route) => route.fulfill({ json: { initialized: true, record: createRemoteRecord(alone), pending: false, prologue: 'completed' } }));
+  await page.evaluate(async (module) => (await import(module)).reloadSave(), '/src/hooks/useSave.ts');
+  await expect(page.getByTestId('adventure-choice-0')).toBeVisible();
 });
 
 test('team actions split from streaming dialogue and render identically after reload', async ({ page }) => {

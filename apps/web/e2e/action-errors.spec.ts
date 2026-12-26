@@ -132,6 +132,22 @@ test('rejected action cannot replace the save with another owner', async ({ page
   await expect(page.getByTestId('equipment-slot-weapon')).not.toContainText('Iron Sword');
 });
 
+test('the late answer of an action does not bring back the save of the account that has left', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: town() });
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  await page.route('**/api/v1/player/action', async (route) => { await held; await route.fallback(); });
+  await page.goto(EQUIPMENT);
+  const sent = page.waitForRequest('**/api/v1/player/action');
+  await page.getByTestId('equipment-equip-iron-sword').click();
+  const action = await sent;
+  const cancelled = page.waitForEvent('requestfailed', { predicate: (request) => request === action, timeout: 5000 });
+  await page.evaluate(async ([module, record]) => (await import(module)).setRemoteSaveRecord(record),
+    ['/src/lib/remote-save-v2.ts', { ...createRemoteRecord(town()), uid: 'next-player' }] as const);
+  await cancelled;
+  release();
+  await expect(page.getByTestId('global-request-error')).toHaveCount(0);
+});
+
 test('manual retry after a pre-commit failure equips once and survives reload', async ({ page }) => {
   await installGameApiMock(page, { initialSave: town() });
   let attempts = 0;
