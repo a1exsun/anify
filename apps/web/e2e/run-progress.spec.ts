@@ -50,7 +50,6 @@ for (const terminal of ['completed', 'failed', 'lost'] as const) {
     await expect(status).toContainText('Writing the reply');
     await expect(page.getByText(output, { exact: true })).toBeVisible();
     expect(finished).toBe(false);
-    await page.screenshot({ path: test.info().outputPath('progress.png') });
     finish.resolve();
     await expect(status).toHaveCount(0);
     await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();

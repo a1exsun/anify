@@ -1,5 +1,3 @@
-import { writeFile } from 'node:fs/promises';
-
 import { expect, test as base, type Page } from '@playwright/test';
 
 import { createCompanion, enterWorld, openRoute, switchUser } from '../../e2e/fixtures/adventureEntry.ts';
@@ -49,7 +47,7 @@ async function explore(page: Page) {
   await expect(ueFrame(page).getByRole('button', { name: 'Art adventure' })).toBeVisible();
 }
 
-test('isolates the page and gives the scene display points only', async ({ page, scene }, testInfo) => {
+test('isolates the page and gives the scene display points only', async ({ page, scene }) => {
   await explore(page);
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   await expect(ueFrame(page).locator('#isolated')).toHaveText('true');
@@ -63,17 +61,15 @@ test('isolates the page and gives the scene display points only', async ({ page,
   await expect(frame).toHaveAttribute('allow', 'cross-origin-isolated; autoplay; gamepad');
   await expect(page.locator('canvas')).toHaveCount(0);
   await expect.poll(async () => (await scene.control()).alive).toBe(1);
-  await page.screenshot({ path: testInfo.outputPath('explore.png') });
 });
 
-test('pauses the same scene while the selector is open and resumes it on cancel', async ({ page, scene }, testInfo) => {
+test('pauses the same scene while the selector is open and resumes it on cancel', async ({ page, scene }) => {
   await explore(page);
   const { opened } = await scene.control();
   await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
   await expect(page.getByTestId('adventure-entry')).toBeVisible();
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
   await expect(ueFrame(page).locator('#log')).toHaveText(/^start( points)? pause$/);
-  await page.screenshot({ path: testInfo.outputPath('selector.png') });
   await page.getByRole('button', { name: /^(Close|关闭)$/ }).click();
   await expect(page.getByTestId('adventure-entry')).toHaveCount(0);
   await expect(ue(page)).toHaveAttribute('data-paused', 'false');
@@ -235,7 +231,7 @@ test('runs a game page with the Studio headers inside the isolated page without 
 // Every size is there from the start: when it changed before the page opened, full Chromium sometimes sent no click into the game at all.
 for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 }, { width: 393, height: 852 }]) test.describe(`${viewport.width}x${viewport.height}`, () => {
   test.use({ viewport });
-  test('gives a game the whole area below the host bar', async ({ page }, testInfo) => {
+  test('gives a game the whole area below the host bar', async ({ page }) => {
     await explore(page);
     await page.getByTestId(`explore-point-${GAME}`).click();
     await page.getByRole('alertdialog').getByRole('button').first().click();
@@ -269,11 +265,6 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 
     await expect(game.locator('#played')).toHaveText('1 14');
     expect(await scroll()).toEqual(before);
     expect(before).toEqual([[0, 0, 0], [0, 0, 0]]);
-    await page.screenshot({ path: testInfo.outputPath('game.png') });
-    await writeFile(testInfo.outputPath('geometry.json'), JSON.stringify({
-      viewport, frame: box, exit: exitBox, scrollBefore: before, scrollAfter: await scroll(),
-      headers: (await page.request.get('/explore')).headers(),
-    }, null, 2));
     await page.mouse.click(exitBox.x + exitBox.width / 2, exitBox.y + exitBox.height / 2);
     await page.getByRole('alertdialog').getByRole('button').first().click();
     await expect(page.getByTestId('game-host')).toHaveCount(0);
@@ -284,11 +275,10 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 
 // The last size is a phone held sideways with the browser's own bars on screen.
 for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 }, { width: 393, height: 852 }, { width: 852, height: 306 }]) test.describe(`${viewport.width}x${viewport.height}`, () => {
   test.use({ viewport });
-  test('keeps every entry of the scene page reachable', async ({ page }, testInfo) => {
+  test('keeps every entry of the scene page reachable', async ({ page }) => {
     await explore(page);
     const entries = page.locator('[data-testid^="explore-point-"]');
     await expect(entries).toHaveCount(2);
-    await page.screenshot({ path: testInfo.outputPath('entries.png') });
     for (const entry of await entries.all()) await entry.click({ trial: true });
     const boxes = await Promise.all([...await entries.all(), page.getByTestId('background-music-button')].map(async (entry) => (await entry.boundingBox())!));
     for (const [index, a] of boxes.entries()) {

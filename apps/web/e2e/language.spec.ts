@@ -107,7 +107,7 @@ for (const [name, emailVerified, status, answer, message] of [
 for (const [language, allow, cancel, read] of [
   ['en', 'Allow', 'Cancel', 'Read your save, adventures and character memories'], ['zh', '允许', '取消', '读取你的存档、冒险和角色记忆'],
 ] as const) {
-  test(`a program gets access only after the player has read who asks for what and allows it, in ${language}`, async ({ page }, testInfo) => {
+  test(`a program gets access only after the player has read who asks for what and allows it, in ${language}`, async ({ page }) => {
     const name = `Codex <b>${'x'.repeat(74)}`;
     const callback = 'http://127.0.0.1:1/callback';
     const address = `/authorize?${new URLSearchParams({ response_type: 'code', client_id: 'client', redirect_uri: callback, state: 's&1' })}`;
@@ -129,7 +129,6 @@ for (const [language, allow, cancel, read] of [
       expect(box.x + box.width).toBeLessThanOrEqual(320);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-    await testInfo.attach('consent', { body: await page.screenshot(), contentType: 'image/png' });
     expect(granted).toBe(0);
     await page.getByRole('button', { name: cancel, exact: true }).click();
     await expect(page).toHaveURL(`${callback}?error=access_denied&state=s%261`);

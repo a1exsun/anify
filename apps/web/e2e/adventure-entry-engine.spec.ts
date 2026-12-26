@@ -482,7 +482,7 @@ for (const [kind, talkMs, reload] of [
   });
 }
 
-test('renews links before they expire and lets the player remove media whose file is gone, on a small phone', async ({ page }, testInfo) => {
+test('renews links before they expire and lets the player remove media whose file is gone, on a small phone', async ({ page }) => {
   const media = await engine.completeMedia(A, 'image');
   const other = await engine.completeMedia(A, 'video');
   for (const { sourceSessionId, taskId } of [media, other]) {
@@ -533,7 +533,6 @@ test('renews links before they expire and lets the player remove media whose fil
     await expect(page.getByTestId('memory-missing')).toHaveCount(1);
     await expect(page.locator('video')).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await testInfo.attach(path.slice(1), { body: await page.screenshot(), contentType: 'image/png' });
   }
   page.on('dialog', (dialog) => void dialog.accept());
   const remove = page.getByTestId(`memory-${media.taskId}`).getByTestId('memory-delete');

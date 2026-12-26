@@ -280,7 +280,7 @@ const unseenText = (box: Locator) => box.evaluate((element) => {
   return { samples, unseen };
 });
 
-test('the reason for a refused save can be read and closed while the error of an earlier request is still open', async ({ page }, testInfo) => {
+test('the reason for a refused save can be read and closed while the error of an earlier request is still open', async ({ page }) => {
   await playInSky(page);
   const toggle = page.getByTestId('adventure-media-bookmark');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -307,7 +307,6 @@ test('the reason for a refused save can be read and closed while the error of an
   const closeError = page.getByRole('button', { name: 'Dismiss request error' });
   for (const size of [{ width: 1280, height: 720 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(size);
-    await page.screenshot({ path: testInfo.outputPath(`both-${size.width}.png`) });
     for (const box of [notice, error]) {
       const { samples, unseen } = await unseenText(box);
       expect(samples).toBeGreaterThan(40);
@@ -711,13 +710,12 @@ test('shows empty and failed lists in Chinese and recovers on retry', async ({ p
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('fits a 320x568 phone with long names', async ({ page }, testInfo) => {
+test('fits a 320x568 phone with long names', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/explore');
   await openEntry(page);
   await createCompanion(page, 'M'.repeat(40), 'Patient. '.repeat(55));
   await expect(page.getByRole('button', { name: 'Close' })).toBeInViewport();
-  await testInfo.attach('selector', { body: await page.screenshot(), contentType: 'image/png' });
   const entry = page.getByTestId('adventure-entry');
   expect(await entry.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.getByTestId('adventure-entry-world-sky').click();
@@ -732,7 +730,6 @@ test('fits a 320x568 phone with long names', async ({ page }, testInfo) => {
   await expect(page.getByTestId('adventure-companion')).toBeVisible();
   await expect(page.getByTestId('adventure-chat-input')).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await testInfo.attach('adventure', { body: await page.screenshot(), contentType: 'image/png' });
 });
 
 test('a panel keeps its height and the focused field in view when the phone keyboard opens', async ({ page }) => {

@@ -76,14 +76,12 @@ test('runs an isolated game, confirms every exit request and restores the scene'
   expect(await inputDisabled(page)).toBe(true);
   await expect(game(page).locator('#blocked')).toHaveText('parent cookie storage');
   await expect(game(page).locator('#reachable')).toHaveText('');
-  await page.screenshot({ path: testInfo.outputPath('game.png') });
 
   // Two child messages make one dialog, and neither destroys the game.
   await game(page).locator('#exit').click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog).toHaveCount(1);
   await expect(dialog.getByRole('button', { name: '继续游戏' })).toBeFocused();
-  await page.screenshot({ path: testInfo.outputPath('confirm.png') });
   await dialog.getByRole('button', { name: '继续游戏' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(frame).toBeFocused();

@@ -219,6 +219,5 @@ test.describe('393x852', () => {
     await expect(game.locator('#played')).toHaveText('1 14');
     const frame = (await page.locator('[data-testid="game-host"] iframe').boundingBox())!;
     expect([frame.x, frame.width, Math.round(frame.y + frame.height)]).toEqual([0, viewport.width, viewport.height]);
-    await page.screenshot({ path: testInfo.outputPath('game.png') });
   });
 });
