@@ -11,9 +11,15 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "storage": {
+    "rules": "storage.rules"
+  },
   "emulators": {
     "firestore": {
       "port": 18081
+    },
+    "storage": {
+      "port": 19299
     },
     "hub": {
       "port": 14401

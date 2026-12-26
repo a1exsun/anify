@@ -23,9 +23,11 @@ in hexadecimal. Its field `quotaTokens` is optional and defaults to 1,000,000. A
 Optional environment variables of `api`: `ALLOWED_CORS_ORIGINS` (comma-separated, by default only the local Web server),
 `TOKEN_HARD_LIMIT_USD_DEFAULT` (10) and `MONTHLY_CARD_QUOTA_TOKENS` (1,000,000).
 
+`storage.rules` covers the avatars that Web uploads to Firebase Storage. Everything else in the bucket is closed.
+
 ## Checks
 
-The tests run against the Firestore emulator and need Java 25 or later. The Firebase CLI downloads the emulator on first use.
+The tests, also those of `firestore.rules` and `storage.rules`, run against the Firebase emulators and need Java 25 or later. The Firebase CLI downloads the emulators on first use.
 They need no Firebase or Stripe account.
 
 ```sh

@@ -11,7 +11,7 @@
   "scripts": {
     "check": "tsc",
     "release": "node scripts/release.ts",
-    "test": "firebase emulators:exec --only firestore --project demo-anify-billing \"node --test --test-concurrency=1 '**/*.test.ts'\""
+    "test": "firebase emulators:exec --only firestore,storage --project demo-anify-billing \"node --test --test-concurrency=1 '**/*.test.ts'\""
   },
   "dependencies": {
     "@google-cloud/functions-framework": "5.0.5",
