@@ -8,6 +8,7 @@ import {
 } from "@/lib/codex-shell/client";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { codexRunError, formatCodexRunFailure } from "@/lib/codex-shell/errors";
+import { reportGlobalRequestError } from "@/lib/reportGlobalRequestError";
 import { hideRetriedRuns } from "@/lib/codex-shell/retried";
 import type {
   CodexHistoryMessage,
@@ -356,6 +357,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       })().catch((error) => {
         if (!(error instanceof DOMException && error.name === "AbortError")) {
           console.error("[useCodexConversation] Failed to recover active run:", error);
+          reportGlobalRequestError(error, { endpoint: "/api/codex/v1/runs" });
         }
         setHistoryLoading(false);
       }).finally(() => {

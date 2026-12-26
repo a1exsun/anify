@@ -129,3 +129,18 @@ for (const place of ['team', 'story'] as const) {
     await expect(input(page)).toHaveValue(words);
   });
 }
+
+for (const place of ['home', 'team', 'story'] as const) {
+  test(`${place}: a reload that cannot learn how the last turn ended says so and lets the player go on`, async ({ page }) => {
+    const shell: Shell = { end: { status: 'failed', error: 'RUN_TIMEOUT' } };
+    await open(page, place, shell);
+    await send(page, place);
+    await expect(page.getByText('AI 响应超时，请重试。')).toBeVisible();
+    shell.lookup = 503;
+    await page.reload();
+    await show(page, place);
+    await expect(page.getByText('服务器暂时不可用。')).toBeVisible();
+    await expect(page.getByText(words)).toBeVisible();
+    await expect(input(page)).toBeEnabled();
+  });
+}
