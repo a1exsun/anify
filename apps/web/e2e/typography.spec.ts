@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
+import { storeSettings } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
 import { expectNoHorizontalOverflow } from './mobile-layout-assertions';
 
@@ -61,7 +62,7 @@ for (const [path, ready] of [
 
 for (const theme of ['light', 'dark'] as const) {
   test(`the token packs are readable cards in the ${theme} theme`, async ({ page }) => {
-    await page.addInitScript((value) => localStorage.setItem('anify-settings', JSON.stringify({ version: 0, state: { display: { theme: value, language: 'en' } } })), theme);
+    await storeSettings(page, { display: { theme, language: 'en' } });
     await installGameApiMock(page);
     await page.goto('/top-up-tokens');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

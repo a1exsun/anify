@@ -1,12 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
+import { postsTo, storeSettings } from './fixtures/page';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
 import { expectNoLocatorOverlap } from './mobile-layout-assertions';
 
 const badge = (page: Page) => page.getByTestId('debug-mode-badge');
 const toggle = (page: Page) => page.getByTestId('debug-mode-switch');
+const choosing = () => createBaseSave({ adventure: createAdventureSession({ choices: ['Advance', 'Observe', 'Wait'] }) });
 
 async function openDeveloperSettings(page: Page) {
   await page.goto('/settings');
@@ -14,11 +16,8 @@ async function openDeveloperSettings(page: Page) {
 }
 
 test('debug mode survives a reload, marks every page and asks for fixed replies until it is turned off', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createBaseSave({ adventure: createAdventureSession({ choices: ['Advance', 'Observe', 'Wait'] }) }) });
-  const runs: Array<{ debug?: boolean }> = [];
-  page.on('request', (request) => {
-    if (request.method() === 'POST' && request.url().endsWith('/api/codex/v1/runs')) runs.push(request.postDataJSON());
-  });
+  await installGameApiMock(page, { initialSave: choosing() });
+  const runs = postsTo<{ debug?: boolean }>(page, '/api/codex/v1/runs');
   await openDeveloperSettings(page);
   await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
   await expect(badge(page)).toHaveCount(0);
@@ -44,8 +43,8 @@ test('debug mode survives a reload, marks every page and asks for fixed replies 
 for (const width of [320, 390]) {
   test(`the debug badge stays clear of the controls at ${width}px, also below a notch`, async ({ page }) => {
     await page.setViewportSize({ width, height: 640 });
-    await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { debugMode: true }, version: 0 })));
-    await installGameApiMock(page, { initialSave: createBaseSave({ adventure: createAdventureSession({ choices: ['Advance', 'Observe', 'Wait'] }) }) });
+    await storeSettings(page, { debugMode: true });
+    await installGameApiMock(page, { initialSave: choosing() });
     // The pages without a dock at the top scroll below the notch, with or without the badge.
     for (const [path, notches] of [['/', ['0px', '59px']], ['/adventure', ['0px', '59px']], ['/me', ['0px']], ['/memories', ['0px']], ['/settings', ['0px']]] as const) {
       await page.goto(path);
@@ -62,7 +61,7 @@ for (const width of [320, 390]) {
 
 test('the debug badge stays clear of a long name of a character on the home page', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { debugMode: true }, version: 0 })));
+  await storeSettings(page, { debugMode: true });
   await installGameApiMock(page, { world: { ...e2eWorld, characters: e2eWorld.characters.map((character) => ({ ...character, name: 'Lyra Oravia' })) } });
   await page.goto('/');
   await expectNoLocatorOverlap(badge(page), page.locator('.home-container').getByText('Lyra Oravia', { exact: true }), 'badge and name');
@@ -70,8 +69,8 @@ test('the debug badge stays clear of a long name of a character on the home page
 
 test('no fixed layer spans the top or bottom edge or holds the dock on iOS in debug mode, where it takes the status bar and toolbar color', async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 812 });
-  await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { debugMode: true }, version: 0 })));
-  await installGameApiMock(page, { initialSave: createBaseSave({ adventure: createAdventureSession({ choices: ['Advance', 'Observe', 'Wait'] }) }) });
+  await storeSettings(page, { debugMode: true });
+  await installGameApiMock(page, { initialSave: choosing() });
   for (const path of ['/', '/?mode=chat', '/me', '/settings', '/adventure']) {
     await page.goto(path);
     await expect(badge(page)).toBeVisible();

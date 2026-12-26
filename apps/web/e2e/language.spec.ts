@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { installGameApiMock, openPainting } from './fixtures/gameApiMock';
+import { storeLanguage, useFirebaseUser } from './fixtures/page';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
 import { expectNoLocatorOverlap } from './mobile-layout-assertions';
@@ -8,7 +9,7 @@ import { expectNoLocatorOverlap } from './mobile-layout-assertions';
 for (const language of ['en', 'zh'] as const) {
   test(`the gallery describes its pictures in ${language}`, async ({ page }) => {
     const wrong = language === 'zh' ? /AI-generated|^Video$|^Close$/ : /\p{Script=Han}/u;
-    await page.addInitScript((value) => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: value } }, version: 0 })), language);
+    await storeLanguage(page, language);
     await installGameApiMock(page, { initialSave: createBaseSave({ language }) });
     await page.goto('/gallery');
     const pictures = page.locator('section img');
@@ -71,7 +72,7 @@ for (const [locale, stored, title, message, action] of [
     test.use({ locale });
 
     test('reads the authorization of the Codex plugin in its language', async ({ page }) => {
-      if (stored) await page.addInitScript((language) => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language } }, version: 0 })), stored);
+      if (stored) await storeLanguage(page, stored);
       await page.goto(AUTHORIZE);
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
       await expect(page.getByText(message, { exact: true })).toBeVisible();
@@ -89,12 +90,8 @@ for (const [name, emailVerified, status, answer, message] of [
   ['any other refusal', true, 400, { error: 'invalid_grant', error_description: 'Firebase refresh token is invalid.' }, '授权 Codex 使用 Anify 失败。'],
 ] as const) {
   test(`the authorization of the Codex plugin explains ${name} in Chinese`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: 'zh' } }, version: 0 })));
-    await page.route((url) => url.pathname === '/src/firebase.ts', (route) => route.fulfill({ contentType: 'text/javascript', body: `
-      const user = { uid: 'synthetic', emailVerified: ${emailVerified}, refreshToken: 'synthetic', getIdToken: async () => 'synthetic' };
-      export const auth = { currentUser: user, authStateReady: async () => {}, onAuthStateChanged: (next) => { queueMicrotask(() => next(user)); return () => {}; }, onIdTokenChanged: () => () => {} };
-      export const appleProvider = {}, firestore = {}, googleProvider = {}, storage = {};
-    ` }));
+    await storeLanguage(page, 'zh');
+    await useFirebaseUser(page, { emailVerified });
     const sent: string[] = [];
     await page.route('**/oauth/authorize/complete*', (route) => { sent.push(route.request().method()); return route.fulfill({ status, json: answer }); });
     await page.goto(AUTHORIZE);
@@ -106,7 +103,7 @@ for (const [name, emailVerified, status, answer, message] of [
 
 for (const [language, title, hide, show, reload] of [['en', 'Something went wrong', 'Hide Error', 'Show Error', 'Reload'], ['zh', '出错了', '隐藏错误', '显示错误', '重新加载']] as const) {
   test(`a page that crashes says so in ${language}`, async ({ page }) => {
-    await page.addInitScript((value) => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: value } }, version: 0 })), language);
+    await storeLanguage(page, language);
     await installGameApiMock(page, { initialSave: createBaseSave({ language }) });
     await page.route('**/src/components/gallery/Gallery.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export function Gallery() { throw new Error("Synthetic crash"); }' }));
     await page.goto('/gallery');
@@ -124,19 +121,18 @@ for (const [language, title, hide, show, reload] of [['en', 'Something went wron
 
 for (const [stored, language, word, wrong] of [['en', 'zh', '通讯录', 'Contacts'], ['zh', 'en', 'Contacts', '通讯录']] as const) {
   test(`a phone that stored ${stored} shows a save in ${language} without a word of ${stored} before it`, async ({ page }) => {
-    await page.addInitScript(({ value, text }) => {
-      if (!localStorage.getItem('anify-settings')) localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: value } }, version: 0 }));
+    await storeLanguage(page, stored);
+    await page.addInitScript((text) => {
       new MutationObserver(() => { if (document.body?.innerText.includes(text)) document.documentElement.dataset.flashed = 'true'; })
         .observe(document, { childList: true, characterData: true, subtree: true });
-    }, { value: stored, text: wrong });
+    }, wrong);
     await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language }) });
     // The names of the world come in the language that is asked for.
     const area = (value: string | null) => `Town in ${value}`;
     await page.route('**/api/v1/worlds/*/metadata*', (route) => route.fulfill({ json: {
       ...e2eWorld, realms: [{ ...e2eWorld.realms[0], name: area(new URL(route.request().url()).searchParams.get('language')) }],
     } }));
-    let answer = () => {};
-    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
     await page.route('**/api/v1/player/save', async (route) => { await answered; await route.fallback(); });
     const early = page.waitForResponse(/metadata/);
     await page.goto('/');
@@ -156,8 +152,7 @@ for (const [stored, language, word, wrong] of [['en', 'zh', '通讯录', 'Contac
 
 test('a save that never answers does not keep the page away, and its language still comes with a late answer', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language: 'zh' }) });
-  let answer = () => {};
-  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
   await page.route('**/api/v1/player/save', async (route) => { await answered; await route.fallback(); });
   await page.goto('/');
   await expect(page.getByText('Contacts', { exact: true })).toBeVisible();

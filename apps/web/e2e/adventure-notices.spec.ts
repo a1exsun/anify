@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { AdventureBackend } from './fixtures/adventureEntryMock';
 import { EngineFixture } from './fixtures/engineFixture';
 import { holdFade } from './fixtures/fade';
+import { storeSettings } from './fixtures/page';
 
 // Both messages over a running adventure of reality, with a real Engine list. Every press and scroll is a pointer at a coordinate.
 test.use({
@@ -52,9 +53,7 @@ const parts = (page: Page, language: Language) => ({
 async function showBoth(page: Page, language: Language, size: { width: number; height: number }) {
   const { sourceSessionId, taskId } = await engine.completeMedia(A, 'image');
   engine.saveLanguage = language;
-  await page.addInitScript((value) => localStorage.setItem('anify-settings', JSON.stringify({ version: 0, state: {
-    display: { theme: 'light', language: value, showFPS: false, homeSceneParallaxEnabled: true },
-  } })), language);
+  await storeSettings(page, { display: { theme: 'light', language } });
   await page.setViewportSize(size);
   await page.goto('/adventure');
   const on = parts(page, language);

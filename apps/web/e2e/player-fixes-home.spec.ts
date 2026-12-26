@@ -1,14 +1,14 @@
 import { expect, test, type Locator } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
+import { deletesOf, storeLanguage, useFirebaseUser } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
 
 test.use({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, launchOptions: { args: ['--mute-audio'] } });
 
 test('a world reset names what it deletes and waits for the confirmation', async ({ page }) => {
   await installGameApiMock(page);
-  const deletes: string[] = [];
-  page.on('request', (request) => { if (request.method() === 'DELETE') deletes.push(new URL(request.url()).pathname); });
+  const deletes = deletesOf(page);
   await page.goto('/settings');
   await page.getByRole('button', { name: /Developer/u }).tap();
   const reset = page.getByRole('button', { name: 'Reset World', exact: true });
@@ -97,11 +97,8 @@ for (const [locale, stored, title] of [
     test.use({ locale });
 
     test('opens the login in its language and keeps it after a reload', async ({ page }) => {
-      if (stored) await page.addInitScript((language) => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language } }, version: 0 })), stored);
-      await page.route((url) => url.pathname === '/src/firebase.ts', (route) => route.fulfill({ contentType: 'text/javascript', body: `
-        export const auth = { currentUser: null, authStateReady: async () => {}, onAuthStateChanged: (next) => { queueMicrotask(() => next(null)); return () => {}; }, onIdTokenChanged: () => () => {} };
-        export const appleProvider = {}, firestore = {}, googleProvider = {}, storage = {};
-      ` }));
+      if (stored) await storeLanguage(page, stored);
+      await useFirebaseUser(page, null);
       await page.goto('/login');
       const submit = page.locator('form button[type=submit]');
       await expect(submit).toHaveText(new RegExp(title, 'iu'));
