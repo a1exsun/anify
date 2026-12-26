@@ -54,13 +54,18 @@ test('a failed opening offers one explanation and a retry before any choice', as
   expect(shell.posts).toHaveLength(4);
 
   error = undefined;
+  // The page is reloaded before Shell answers, so the same opening is sent again under the same key.
+  await page.route('**/api/codex/v1/runs', () => undefined, { times: 1 });
+  const unanswered = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/runs'));
   await page.getByTestId('adventure-start-retry').click();
+  const lostKey = (await unanswered).headers()['idempotency-key'];
+  await page.reload();
   await expect(page.getByText(openingNarrative)).toBeVisible();
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
   await expect(box).toHaveCount(0);
   // Shell would answer a kept key with the old run.
   expect(new Set(shell.posts.map(({ key }) => key)).size).toBe(5);
-  expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('anify.adventure-run')))).toEqual([]);
+  expect(shell.posts[4].key).toBe(lostKey);
 
   // A choice that fails later stays there to be chosen again.
   error = 'RUN_PROVIDER_UNAVAILABLE';

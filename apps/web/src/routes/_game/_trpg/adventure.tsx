@@ -495,7 +495,8 @@ function AdventurePage() {
         // Only the refusal of a busy Shell is written for players.
         message: error instanceof CodexShellError && error.status === 429 ? error.message : "RUN_EXECUTION_FAILED",
       };
-      persistAdventureOpeningFailure(sessionStorage, failure);
+      // Without an answer, as when the page is reloaded, Shell may have the run, so the next attempt asks for the same one.
+      if (error instanceof CodexShellError) persistAdventureOpeningFailure(sessionStorage, failure);
       setAdventureOpeningFailure(failure);
       reportGlobalRequestError(error, { endpoint: "/api/codex/v1/runs" });
     });
