@@ -1,5 +1,4 @@
 import { useGSAP } from "@gsap/react";
-import { cva, type VariantProps } from "class-variance-authority";
 import { gsap } from "gsap";
 import { motion, type MotionProps, type MotionValue, useMotionValue, useSpring, useTransform } from "motion/react";
 import React, { useEffect, useRef, useState } from "react";
@@ -9,16 +8,14 @@ import { cn } from "../../lib/utils";
 
 gsap.registerPlugin(useGSAP);
 
-interface DockProps extends VariantProps<typeof dockVariants> {
+interface DockProps {
   children: React.ReactNode;
   className?: string;
   clickFeedback?: boolean;
-  direction?: "bottom" | "middle" | "top";
-  iconMagnification?: number;
 }
 
 const ICON_SIZE = 40;
-const DEFAULT_MAGNIFICATION = 60;
+const MAGNIFICATION = 50;
 const MAGNIFICATION_DISTANCE = 140;
 
 function getIsMobileDockDevice() {
@@ -28,10 +25,6 @@ function getIsMobileDockDevice() {
 
   return isMobileDevice();
 }
-
-const dockVariants = cva(
-  "relative mx-auto flex h-[58px] w-max items-center justify-center rounded-2xl p-2 gap-(--dock-gap) bg-white/[0.06] dark:bg-black/[0.42] backdrop-blur-[6px]",
-);
 
 const borderStyle: React.CSSProperties = {
   position: "absolute",
@@ -70,8 +63,6 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(
       children,
       className,
       clickFeedback = false,
-      direction = "middle",
-      iconMagnification = DEFAULT_MAGNIFICATION,
       ...props
     },
     ref,
@@ -102,7 +93,6 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(
             ...child.props,
             clickFeedback,
             disableMagnification: isMobile,
-            magnification: iconMagnification,
             mouseX,
           });
         }
@@ -116,11 +106,10 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(
         onMouseMove={isMobile ? undefined : (e) => mouseX.set(e.pageX)}
         ref={ref}
         {...props}
-        className={cn(dockVariants({ className }), {
-          "items-center": direction === "middle",
-          "items-end": direction === "bottom",
-          "items-start": direction === "top",
-        })}
+        className={cn(
+          "relative mx-auto flex h-[58px] w-max items-center justify-center rounded-2xl p-2 gap-(--dock-gap) bg-white/[0.06] dark:bg-black/[0.42] backdrop-blur-[6px]",
+          className,
+        )}
       >
         <span style={borderStyle} />
         <span style={borderStyle2} />
@@ -137,7 +126,6 @@ interface DockIconProps extends Omit<MotionProps & React.HTMLAttributes<HTMLDivE
   className?: string;
   clickFeedback?: boolean;
   disableMagnification?: boolean;
-  magnification?: number;
   mouseX?: MotionValue<number>;
 }
 
@@ -146,7 +134,6 @@ const DockIcon = ({
   className,
   clickFeedback = false,
   disableMagnification,
-  magnification = DEFAULT_MAGNIFICATION,
   mouseX,
   onClickCapture,
   ...props
@@ -165,7 +152,7 @@ const DockIcon = ({
     return val - bounds.x - bounds.width / 2;
   });
 
-  const targetSize = disableMagnification ? ICON_SIZE : magnification;
+  const targetSize = disableMagnification ? ICON_SIZE : MAGNIFICATION;
 
   const sizeTransform = useTransform(distanceCalc, [-MAGNIFICATION_DISTANCE, 0, MAGNIFICATION_DISTANCE], [ICON_SIZE, targetSize, ICON_SIZE]);
 

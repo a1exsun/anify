@@ -75,7 +75,7 @@ export function AppDock() {
     >
       <DockGradientDefs />
 
-      <Dock direction="middle" iconMagnification={50} clickFeedback>
+      <Dock clickFeedback>
         <DockIcon>
           <NavLink activeOptions={{ exact: true }} to="/">
             {(isActive) => <Home style={{ stroke: getIconStroke(isActive) }} />}

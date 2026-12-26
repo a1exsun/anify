@@ -67,7 +67,7 @@ export function GameDock({ inline = false }: GameDockProps) {
         </defs>
       </svg>
 
-      <Dock className={inline ? "w-full justify-around" : undefined} direction="middle" iconMagnification={50} clickFeedback>
+      <Dock className={inline ? "w-full justify-around" : undefined} clickFeedback>
         {/* Character - 角色 */}
         <DockIcon>
           <button type="button" aria-label={t("panel.game.character")} onClick={() => openPanel('character')} className="flex size-full items-center justify-center cursor-pointer">

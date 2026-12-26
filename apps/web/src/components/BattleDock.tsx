@@ -92,7 +92,7 @@ export function BattleDock({
         </defs>
       </svg>
 
-      <Dock direction="middle" iconMagnification={50}>
+      <Dock>
         <DockIcon data-ui-feedback="glass" onClick={() => toggleSection('timeline')}>
           <div className="flex size-full cursor-pointer items-center justify-center">
             <ListOrdered style={{ stroke: iconStroke('timeline') }} />

@@ -218,7 +218,8 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
       }),
       isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, env.VITE_GAME_ORIGINS),
       workerDevProxyPlugin(webWorkerProxyTarget),
-      noticesPlugin(["THIRD_PARTY_NOTICES.md", "src/components/ui/THIRD_PARTY_LICENSES.md", "node_modules/tailwindcss/LICENSE"]),
+      // The Firebase packages ship no license text. The one of TypeScript is the Apache License that they are under.
+      noticesPlugin(["THIRD_PARTY_NOTICES.md", "src/components/ui/THIRD_PARTY_LICENSES.md", "node_modules/tailwindcss/LICENSE", "node_modules/typescript/LICENSE.txt"]),
       tanstackRouter({ autoCodeSplitting: true }),
       react(),
       VitePWA({
