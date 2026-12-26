@@ -444,6 +444,23 @@ test('accounts are isolated, including a response that arrives after switching a
   answer.resolve();
   await (await late).finished();
   expect(await owner()).toBe('player-b');
+
+  // While the next account's save is on its way, nothing of the last one is left.
+  backend.refuse('GET /player/save', 500, 'save_failed');
+  await switchUser(page, 'player-a');
+  await expect.poll(owner).not.toBe('player-b');
+});
+
+test('the home chat of one account is gone when another account signs in from another tab', async ({ page }) => {
+  await page.route('**/api/codex/v1/messages?**', (route) => {
+    const uid = route.request().headers().authorization.replace('Bearer token-', '');
+    return route.fulfill({ json: { messages: [{ id: uid, role: 'user', content: `Words of ${uid}` }], nextCursor: null } });
+  });
+  await page.goto('/?mode=chat');
+  await expect(page.getByText('Words of player-a')).toBeVisible();
+  await switchUser(page, 'player-b');
+  await expect(page.getByText('Words of player-b')).toBeVisible();
+  await expect(page.getByText('Words of player-a')).toHaveCount(0);
 });
 
 test('a closed or unreadable world still lets the player return to reality but not enter again', async ({ page }) => {

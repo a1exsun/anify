@@ -6,6 +6,7 @@ import {
   getCodexRun,
   subscribeToCodexRun,
 } from "@/lib/codex-shell/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { codexRunError, formatCodexRunFailure } from "@/lib/codex-shell/errors";
 import { reportGlobalRequestError } from "@/lib/reportGlobalRequestError";
@@ -105,7 +106,9 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
 
   const plugins = useMemo(() => options.plugins.filter(Boolean), [pluginKey]);
   const configuredThreadId = options.historyThreadId ?? options.thread?.id ?? null;
-  const conversationKey = `${pluginKey}\0${configuredThreadId ?? options.thread?.mode ?? "default"}\0${enabled ? "on" : "off"}`;
+  // The thread of a character has the same name in every account.
+  const uid = useAuth().user?.uid ?? "";
+  const conversationKey = `${uid}\0${pluginKey}\0${configuredThreadId ?? options.thread?.mode ?? "default"}\0${enabled ? "on" : "off"}`;
   const recovers = enabled && loadHistory && !!configuredThreadId;
   const renderedConversationKeyRef = useRef(conversationKey);
   const currentMessages = renderedConversationKeyRef.current === conversationKey ? messages : [];
