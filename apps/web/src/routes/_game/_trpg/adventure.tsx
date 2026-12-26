@@ -237,6 +237,10 @@ function buildPartyDisplayMessages(
       message.content,
       partyMembers.map((member) => ({ id: member.id, aliases: member.replyAliases })),
     );
+    // The notice of a failed turn has no speaker.
+    if (blocks.length === 0 && message.status === "error") {
+      return [{ id: message.id, sender: "system", systemType: "error" as const, content: message.content }];
+    }
     return blocks.flatMap((block, index) => {
       const speaker = byId.get(block.speakerId);
       return speaker ? [{

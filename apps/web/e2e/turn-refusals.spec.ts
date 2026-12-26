@@ -87,3 +87,12 @@ for (const place of ['home', 'story'] as const) {
     await expect(input(page)).toBeEnabled();
   });
 }
+
+test('team: a failed turn says so, also after a reload', async ({ page }) => {
+  await open(page, 'team', { end: { status: 'failed', error: 'RUN_TIMEOUT' } });
+  await send(page, 'team');
+  await expect(page.getByText('AI 响应超时，请重试。')).toBeVisible();
+  await page.reload();
+  await show(page, 'team');
+  await expect(page.getByText('AI 响应超时，请重试。')).toBeVisible();
+});
