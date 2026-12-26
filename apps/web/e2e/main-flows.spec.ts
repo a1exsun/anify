@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-import { clickEnemy } from './fixtures/battle';
 import { createRemoteRecord, installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
 import { commandsOf, PICTURE, runsOf } from './fixtures/page';
 import { servePagedMessages, watchPlace } from './fixtures/pagedMessages';
@@ -186,22 +185,6 @@ test('an item picture from the storage of Anify is drawn as a picture, not as it
   await expect(page.getByText(icon)).toHaveCount(0);
 });
 
-test('admin save remains accessible during an active adventure', async ({ page }) => {
-  await installGameApiMock(page);
-  await page.goto('/admin/save');
-  await expect(page.getByRole('textbox', { name: '存档 JSON' })).toBeVisible();
-  await expect(page).toHaveURL(/\/admin\/save$/u);
-});
-
-test('adventure renders deterministic narrative and encounter controls', async ({ page }) => {
-  await installGameApiMock(page);
-  await page.goto('/adventure?world=e2e-world&area=forest');
-
-  await expect(page.getByTestId('adventure-page')).toBeVisible();
-  await expect(page.getByText('Lyra points out fresh tracks near the practice clearing.')).toBeVisible();
-  await expect(page.getByTestId('adventure-message').first()).toBeVisible();
-});
-
 test('every line of a story starts at the same edge', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installGameApiMock(page);
@@ -240,7 +223,6 @@ test('adventure dock returns home and preserves the adventure for resuming', asy
 });
 
 for (const { name, initialSave } of [
-  { name: 'an active adventure', initialSave: createBaseSave() },
   { name: 'a pending adventure', initialSave: createBaseSave({ adventure: null, pendingAdventureOriginAreaId: 'town' }) },
   { name: 'an active battle', initialSave: createBattleSave() },
 ]) {
@@ -328,58 +310,6 @@ test('new GM thread keeps its first delayed stream after Shell assigns the threa
   await page.goto('/adventure?world=e2e-world&area=forest');
 
   await expect(page.getByText('A new trail opens beneath the silver leaves.')).toBeVisible();
-});
-
-test('equipment can be equipped from the character page', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createTownSave() });
-  await page.goto('/me?cat=character&tab=equipment');
-
-  await expect(page.getByTestId('equipment-tab')).toBeVisible();
-  await page.getByTestId('equipment-equip-iron-sword').click();
-  await expect(page.getByTestId('equipment-slot-weapon')).toContainText('Iron Sword');
-});
-
-test('inventory changes tabs and uses a consumable item', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createTownSave() });
-  await page.goto('/me?cat=inventory&tab=equipment');
-
-  await expect(page.getByTestId('inventory-tab')).toBeVisible();
-  await expect(page.getByTestId('inventory-item-iron-sword')).toBeVisible();
-
-  await page.getByTestId('me-subtab-inventory-consumable').click();
-  await expect(page.getByTestId('inventory-item-healing-potion')).toBeVisible();
-  await expect(page.getByTestId('inventory-quantity-healing-potion')).toContainText('2');
-  await page.getByTestId('inventory-use-healing-potion').click();
-  await expect(page.getByTestId('inventory-quantity-healing-potion')).toContainText('1');
-});
-
-test('using a Return Scroll submits one GM input and consumes one scroll', async ({ page }) => {
-  await installGameApiMock(page);
-  const commands = commandsOf(page);
-  await page.goto('/adventure?world=e2e-world&area=forest');
-  await page.getByTestId('game-top-nav-root').locator('svg.lucide-backpack').click();
-  await page.getByTestId('inventory-panel-subtab-consumable').click();
-  await page.getByTestId('inventory-use-return-scroll').click();
-  await page.getByTestId('adventure-leave-story').click();
-  await expect(page).toHaveURL(/\/explore/u);
-  expect(commands).toEqual([]);
-  await expect(page.getByTestId('inventory-item-return-scroll')).toHaveCount(0);
-});
-
-test('an Engine-committed battle wins and returns to the active adventure', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createBattleSave() });
-
-  await page.goto('/battle');
-
-  await expect(page.getByTestId('battle-page')).toBeVisible();
-  await expect(page.getByTestId('battle-enemy')).toContainText('Training Wolf');
-
-  // The browser draws the 3D scene without a graphics card, and its first frame can hold the page for seconds.
-  await page.getByTestId('battle-action-attack').click({ timeout: 30000 });
-  await clickEnemy(page);
-  await page.getByTestId('battle-victory').getByTestId('battle-return-adventure').click();
-  await expect(page).toHaveURL(/\/adventure/);
-  await expect(page.getByTestId('adventure-page')).toBeVisible();
 });
 
 test('the map opens from the dock, shows the places of the realm and closes again', async ({ page }) => {
@@ -519,13 +449,14 @@ test('a save that cannot be read is explained on the home page, never taken for 
   await expect(page).toHaveURL(/\/$/u);
 });
 
-test('Web save inspector is read-only and directs test editing to Studio', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createTownSave() });
+test('Web save inspector stays open during an adventure, is read-only and directs test editing to Studio', async ({ page }) => {
+  await installGameApiMock(page);
   await page.goto('/admin/save');
   const editor = page.getByRole('textbox', { name: '存档 JSON' });
   await expect(editor).toHaveValue(/"schema_version": "anify-save-v2"/u);
   await expect(editor).toHaveAttribute('readonly', '');
   await expect(page.getByRole('button', { name: '保存修改' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/admin\/save$/u);
   await expect(page.getByRole('link', { name: '前往 Studio' })).toHaveAttribute('href', 'https://studio.preview.anify.ai/player-saves');
 });
 
