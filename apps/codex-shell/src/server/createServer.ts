@@ -69,19 +69,20 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
   const reportRunFailure = options.reportRunFailure ?? defaultRunFailureReporter;
   const runControllers = new Map<string, AbortController>();
   const turns = options.turns ?? new TurnDrain();
+  const refuseStopping = (reply: FastifyReply) =>
+    reply.code(503).send({ error: "Shell container is stopping.", code: "SHELL_CONTAINER_STOPPING" });
   const beginRequest = (request: "restore" | "run" | "export", reply: FastifyReply): boolean => {
     if (!turns.begin(request)) {
-      void reply.code(503).send({ error: "Shell container is stopping.", code: "SHELL_CONTAINER_STOPPING" });
+      void refuseStopping(reply);
       return false;
     }
     reply.raw.once("close", () => turns.end());
     return true;
   };
 
-  app.get("/internal/ready", async () => ({
-    ok: true,
-    ...pluginRuntime.inspectPluginState(),
-  }));
+  app.get("/internal/ready", async (_request, reply) => turns.stopping
+    ? refuseStopping(reply)
+    : { ok: true, ...pluginRuntime.inspectPluginState() });
 
   // Only for the previous Worker, which an active player keeps for up to an hour after a release.
   app.post<{ Body: { plugins?: unknown } }>("/internal/plugin-context", async (request, reply) => {

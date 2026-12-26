@@ -84,6 +84,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("container process during
     await new Promise((resolve) => setTimeout(resolve, 5_000));
     process.kill(pid, "SIGTERM");
     await new Promise((resolve) => setTimeout(resolve, 500));
+    expect((await request("ready")).status).toBe(503);
     expect((await request("run-stream", turn("late", "你好"))).status).toBe(503);
 
     const reply = await slow.text();

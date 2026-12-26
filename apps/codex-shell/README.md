@@ -48,6 +48,9 @@ and records `RUN_QUEUE_EXHAUSTED` unless that exact run still has a live control
 Object first terminates every `running` record as `RUN_INTERRUPTED`, because its message may already be acknowledged,
 and every queued one whose token has expired.
 
+Before a run is claimed, the container must answer `/internal/ready`. If it is stopping or not there yet, the run stays
+`queued` and the Queue delivers it again after 5, 10, 20, 40 and 80 seconds; `RUN_CONTAINER_NOT_READY` in the log says why.
+
 Codex rollout files are runtime state, not business state. After a successful turn the canonical
 rollout is validated, streamed to the environment's R2 bucket, and its pointer is committed atomically
 with the final public messages/events. If it cannot be stored, the turn still completes, as Engine has
@@ -104,7 +107,8 @@ and pick the new version; this cuts off the turns in progress.
 
 A new image follows its own path: Cloudflare sends SIGTERM to each old container and stops it by force after
 [15 minutes](https://developers.cloudflare.com/containers/configuration/rollouts/), which outlasts any turn. The container
-finishes the turn in progress, up to the export of its snapshot, refuses new ones with 503 and then exits.
+finishes the turn in progress, up to the export of its snapshot, refuses new ones with 503 and then exits;
+a run that it refuses waits in the Queue for the next container.
 Codex and the commands it runs ignore SIGTERM, so the turn also survives a signal to every process of the container.
 `rollout_active_grace_period` is not needed: it counts from the start of a container and does not know about turns.
 

@@ -546,6 +546,28 @@ describe("CodexShellCore resource API", () => {
     expect(harness.queued).toEqual([]);
   });
 
+  it.each([
+    ["is stopping", () => Response.json({ code: "SHELL_CONTAINER_STOPPING" }, { status: 503 })],
+    ["cannot be reached", () => { throw new Error("connection refused"); }],
+  ])("accepts a message while the container %s and runs it once when it is delivered again", async (_state, answer) => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const harness = createCoreHarness();
+    harness.container.setHandler("/internal/ready", answer);
+    expect((await harness.send(runBody("hello"))).status).toBe(202);
+    await expect(harness.core.executeQueuedRun("run-1")).rejects.toThrow();
+    // The library reports the end of the old container before it starts the next one.
+    await harness.core.interruptActiveRuns();
+    expect(harness.registry.getRun("run-1")?.status).toBe("queued");
+    expect(harness.container.countCalls("/internal/run-stream")).toBe(0);
+
+    harness.container.resetHandler("/internal/ready");
+    await harness.core.executeQueuedRun("run-1");
+    await harness.core.executeQueuedRun("run-1");
+    expect(harness.registry.getRun("run-1")?.status).toBe("completed");
+    expect(harness.container.countCalls("/internal/run-stream")).toBe(1);
+    expect(harness.registry.getEventsAfter("run-1", 0).filter(({ event }) => event.type === "run.started")).toHaveLength(1);
+  });
+
   it("no-ops duplicate Queue deliveries and interrupts a stale running record", async () => {
     const harness = createCoreHarness();
     await harness.send(runBody("hello"));

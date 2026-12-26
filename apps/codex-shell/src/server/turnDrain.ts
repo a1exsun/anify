@@ -7,9 +7,13 @@ export class TurnDrain {
   private timer: NodeJS.Timeout | undefined;
   private finish: (() => void) | undefined;
 
+  get stopping(): boolean {
+    return this.finish !== undefined;
+  }
+
   /** Refuses to start another turn once the container is stopping. */
   begin(request: "restore" | "run" | "export"): boolean {
-    if (this.finish && request !== "export" && request !== this.expected) return false;
+    if (this.stopping && request !== "export" && request !== this.expected) return false;
     this.expect(null);
     this.open += 1;
     return true;

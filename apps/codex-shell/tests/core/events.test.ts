@@ -62,6 +62,7 @@ describe("CodexShellCore public SSE", () => {
     await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
     const response = await harness.core.fetch(authedGet("/v1/runs/run-1/events"));
 
+    await stream.started;
     stream.emit(
       { type: "thread.started", thread_id: "thread-live" },
       agentEvent("item.completed", "Reading the workflow next.", "message-progress"),
@@ -164,6 +165,7 @@ describe("CodexShellCore public SSE", () => {
     const slow = await harness.core.fetch(authedGet("/v1/runs/run-1/events"));
     const chunk = "x".repeat(2048);
     let text = "";
+    await stream.started;
     stream.emit({ type: "thread.started", thread_id: "thread-slow" });
     for (let index = 0; index < 128; index += 1) {
       text += chunk;

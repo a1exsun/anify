@@ -173,6 +173,9 @@ export class CodexShellCore {
   }
 
   async executeQueuedRun(runId: string): Promise<void> {
+    if (await this.serializeMutation(() => this.registry.getRun(runId)?.status) === "queued") {
+      await this.assertContainerReady(runId);
+    }
     let controller: AbortController | null = null;
     const config = this.options.getConfig();
     const startedAt = new Date();
@@ -238,6 +241,15 @@ export class CodexShellCore {
         settlement.resolve();
       }
     }
+  }
+
+  /** Comes before the claim: a run that is still queued can be delivered again when the container is stopping or not there yet. */
+  private async assertContainerReady(runId: string): Promise<void> {
+    const response = await this.internalFetch("http://container/internal/ready");
+    const answer = await response.text();
+    if (response.ok) return;
+    console.warn(JSON.stringify({ code: "RUN_CONTAINER_NOT_READY", runId, status: response.status, reason: answer.slice(0, 100) }));
+    throw new Error("Shell container is not ready.");
   }
 
   async interruptActiveRuns(): Promise<void> {
