@@ -46,6 +46,7 @@ test('a won battle shows what Engine gave until the player leaves, and the story
   await settleBattle(page, 'battle.attack', 'You hit the wolf.\n\nVictory!\n+50 EXP, +20 Gold', won);
   const runs = runsOf(page);
 
+  await page.clock.install();
   await page.goto('/battle');
   await page.getByTestId('battle-action-attack').click({ timeout: 30_000 });
   await clickEnemy(page);
@@ -60,7 +61,7 @@ test('a won battle shows what Engine gave until the player leaves, and the story
     await picture.decode();
   });
   // The page used to leave by itself after 700 ms.
-  await page.waitForTimeout(1_500);
+  await page.clock.fastForward(1_500);
   await expect(victory).toBeVisible();
   await victory.getByTestId('battle-return-adventure').click();
 
@@ -156,8 +157,9 @@ async function endStory(page: Page) {
 }
 
 test('an ended story stays to be read until the player goes back to the apartment', async ({ page }) => {
+  await page.clock.install();
   await endStory(page);
-  await page.waitForTimeout(1_500);
+  await page.clock.fastForward(1_500);
   await expect(page.getByText('Returned to town.', { exact: true })).toBeVisible();
   await expect(page.getByTestId('adventure-chat-input').getByRole('textbox')).toBeDisabled();
   await page.getByTestId('adventure-leave-story').click();

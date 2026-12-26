@@ -59,7 +59,8 @@ for (const party of [['lynn'], ['lynn', 'lyra']]) {
       const { x, y, width, height } = (await status.boundingBox())!;
       await page.mouse.click(x + width / 2 + dx, y + height / 2 + dy);
       await expect(focused(page), `${dx},${dy} from the name`).toHaveCount(1);
-      await page.reload();
+      await page.getByRole('button', { name: 'Reset camera position' }).click();
+      await expect(focused(page)).toHaveCount(0);
     }
   });
 }

@@ -36,7 +36,10 @@ test('English of the prologue fits a screen 320 pixels wide', async ({ page }) =
 
   const music = page.getByRole('button', { name: /(Play|Mute) music/ });
   await expectNoLocatorOverlap(page.getByText('1 / 9', { exact: true }), music, 'page and music');
-  for (let picture = 1; picture <= 9; picture += 1) await page.getByRole('img', { name: `Anify intro ${picture}`, exact: true }).click();
+  for (let picture = 1; picture <= 9; picture += 1) {
+    await expect(page.getByText(`${picture} / 9`, { exact: true })).toBeVisible();
+    await page.mouse.click(160, 200);
+  }
 
   // The message comes and goes, so it is measured in one step.
   const [left, right] = await page.getByTestId('adventure-status-overlay').locator('p').first().evaluate((element) => {
