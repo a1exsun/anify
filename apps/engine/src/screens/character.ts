@@ -1,34 +1,15 @@
 // src/screens/character.ts — Character stats, equip/unequip
 
-import { ScreenFSM } from './base.ts';
+import type { Screen } from './base.ts';
 import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
 import { mapWorldType } from '../app/actions/grants.ts';
 import { calculatePlayerCharacterStats } from '../character-stats.ts';
 
-class CharacterScreenFSM extends ScreenFSM {
-  readonly name = 'character';
-  readonly actions = ['show', 'equip', 'unequip'];
-
-  protected readonly actionMap: Record<string, string> = {
-    show: 'handleShow',
-    equip: 'handleEquip',
-    unequip: 'handleUnequip',
-  };
-
-  handleShow(ctx: GameContext): ActionResult {
-    return showCharacter(ctx);
-  }
-
-  handleEquip(ctx: GameContext, args: string[]): ActionResult {
-    return equip(ctx, args[0]);
-  }
-
-  handleUnequip(ctx: GameContext, args: string[]): ActionResult {
-    return unequip(ctx, args[0]);
-  }
-}
-
-export const characterScreen = new CharacterScreenFSM();
+export const characterScreen: Screen = {
+  show: showCharacter,
+  equip: (ctx, [first]) => equip(ctx, first),
+  unequip: (ctx, [first]) => unequip(ctx, first),
+};
 
 function showCharacter(ctx: GameContext): ActionResult {
   const { save, world } = ctx;

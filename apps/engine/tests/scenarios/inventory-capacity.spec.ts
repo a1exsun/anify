@@ -41,16 +41,16 @@ test('full inventory preserves overflow and claims only what fits without duplic
   assert.equal(inventoryQuantity(ctx.save.inventory, 'potion'), 10000);
   assert.equal(ctx.save.pendingInventory?.[0].quantity, 50);
   const full = structuredClone(ctx.save);
-  assert.deepEqual(inventoryScreen.execute(ctx, 'claim', []).refusal, { code: 'inventoryFull' });
+  assert.deepEqual(inventoryScreen.claim(ctx, []).refusal, { code: 'inventoryFull' });
   assert.deepEqual(ctx.save, full);
-  inventoryScreen.execute(ctx, 'drop', ['potion', '25']);
-  assert.equal(inventoryScreen.execute(ctx, 'claim', []).success, true);
+  inventoryScreen.drop(ctx, ['potion', '25']);
+  assert.equal(inventoryScreen.claim(ctx, []).success, true);
   assert.equal(ctx.save.pendingInventory?.[0].quantity, 25);
-  inventoryScreen.execute(ctx, 'drop', ['potion', '125']);
-  inventoryScreen.execute(ctx, 'claim', []);
+  inventoryScreen.drop(ctx, ['potion', '125']);
+  inventoryScreen.claim(ctx, []);
   assert.deepEqual(ctx.save.pendingInventory, []);
   assert.equal(inventoryQuantity(ctx.save.inventory, 'potion'), 9900);
-  assert.deepEqual(inventoryScreen.execute(ctx, 'claim', []).refusal, { code: 'nothingToClaim' });
+  assert.deepEqual(inventoryScreen.claim(ctx, []).refusal, { code: 'nothingToClaim' });
 });
 
 test('purchases reject insufficient space atomically, including existing stack space', () => {
@@ -71,7 +71,7 @@ test('selling and dropping span stacks, and quests count all occupied stacks', (
   assert.equal(evaluateCondition({ type: 'item_acquired', target: 'potion', count: 250 }, ctx.save.player, ctx.save.inventory), true);
   assert.equal(sellItem(ctx, 'potion', '150').success, true);
   assert.equal(inventoryQuantity(ctx.save.inventory, 'potion'), 100);
-  inventoryScreen.execute(ctx, 'drop', ['potion']);
+  inventoryScreen.drop(ctx, ['potion']);
   assert.equal(ctx.save.inventory.length, 0);
 });
 
@@ -80,9 +80,9 @@ test('using the last item in one stack preserves every other stack', () => {
   ctx.world.items[0].useAction = { target: 'self', conditions: [], effects: [{ type: 'heal', amount: 20, resource: 'hp' }] };
   ctx.save.player.hp = 1;
   grantItem(ctx.world, ctx.save, 'potion', 101);
-  inventoryScreen.execute(ctx, 'drop', ['potion', '99']);
+  inventoryScreen.drop(ctx, ['potion', '99']);
   assert.deepEqual(ctx.save.inventory.map((entry) => entry.quantity), [1, 1]);
-  assert.equal(inventoryScreen.execute(ctx, 'use', ['potion']).success, true);
+  assert.equal(inventoryScreen.use(ctx, ['potion']).success, true);
   assert.equal(ctx.save.player.hp, 21);
   assert.equal(inventoryQuantity(ctx.save.inventory, 'potion'), 1);
   assert.equal(ctx.save.inventory.length, 1);

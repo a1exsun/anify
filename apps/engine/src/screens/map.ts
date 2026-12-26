@@ -1,44 +1,17 @@
 // src/screens/map.ts — Map/travel screen (three-tier: universe → world → area)
 
-import { ScreenFSM } from './base.ts';
+import type { Screen } from './base.ts';
 import type { ActionResult, GameContext } from '../interfaces.ts';
 import type { Realm, Region } from '../types/world-metadata.ts';
 import { resolveWorldDefaultAreaId } from '../app/world/resolveWorldDefaultArea.ts';
 
-class MapScreenFSM extends ScreenFSM {
-  readonly name = 'map';
-  readonly actions = ['worlds', 'realms', 'regions', 'show', 'info'];
-
-  protected readonly actionMap: Record<string, string> = {
-    worlds: 'handleWorlds',
-    realms: 'handleRealms',
-    regions: 'handleRegions',
-    show: 'handleShow',
-    info: 'handleInfo',
-  };
-
-  handleWorlds(ctx: GameContext): ActionResult {
-    return showWorlds(ctx);
-  }
-
-  handleRealms(ctx: GameContext): ActionResult {
-    return showRealms(ctx);
-  }
-
-  handleRegions(ctx: GameContext, args: string[]): ActionResult {
-    return showRegions(ctx, args[0]);
-  }
-
-  handleShow(ctx: GameContext, args: string[]): ActionResult {
-    return showMap(ctx, args[0]);
-  }
-
-  handleInfo(ctx: GameContext, args: string[]): ActionResult {
-    return showInfo(ctx, args[0]);
-  }
-}
-
-export const mapScreen = new MapScreenFSM();
+export const mapScreen: Screen = {
+  worlds: showWorlds,
+  realms: showRealms,
+  regions: (ctx, [first]) => showRegions(ctx, first),
+  show: (ctx, [first]) => showMap(ctx, first),
+  info: (ctx, [first]) => showInfo(ctx, first),
+};
 
 function getCurrentRealm(ctx: GameContext): Realm | undefined {
   const realms = ctx.world.realms;

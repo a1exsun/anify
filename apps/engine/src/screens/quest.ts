@@ -1,52 +1,19 @@
 import { inventoryQuantity } from '../app/actions/inventory.ts';
 // src/screens/quest.ts — Quest log: view active quests, complete them (dynamic quest system)
 
-import { ScreenFSM } from './base.ts';
+import type { Screen } from './base.ts';
 import type { ActionResult, GameContext } from '../interfaces.ts';
 import { isQuestCompletable, evaluateCondition, findDynamicQuest } from '../quest-engine.ts';
 import { acceptQuestOffer } from '../app/quest/acceptQuestOffer.ts';
 import type { QuestOfferPayload } from '../types.ts';
 
-class QuestScreenFSM extends ScreenFSM {
-  readonly name = 'quest';
-  readonly actions = [
-    'active',
-    'info',
-    'offer-accept',
-    'offer-reject',
-    'offer-shelve',
-  ];
-
-  protected readonly actionMap: Record<string, string> = {
-    active: 'handleActive',
-    info: 'handleInfo',
-    'offer-accept': 'handleOfferAccept',
-    'offer-reject': 'handleOfferReject',
-    'offer-shelve': 'handleOfferShelve',
-  };
-
-  handleActive(ctx: GameContext): ActionResult {
-    return showActive(ctx);
-  }
-
-  handleInfo(ctx: GameContext, args: string[]): ActionResult {
-    return questInfo(ctx, args[0]);
-  }
-
-  handleOfferAccept(ctx: GameContext, args: string[]): ActionResult {
-    return acceptPendingOffer(ctx, args[0]);
-  }
-
-  handleOfferReject(ctx: GameContext, args: string[]): ActionResult {
-    return rejectPendingOffer(ctx, args[0]);
-  }
-
-  handleOfferShelve(ctx: GameContext, args: string[]): ActionResult {
-    return shelvePendingOffer(ctx, args[0]);
-  }
-}
-
-export const questScreen = new QuestScreenFSM();
+export const questScreen: Screen = {
+  active: showActive,
+  info: (ctx, [first]) => questInfo(ctx, first),
+  'offer-accept': (ctx, [first]) => acceptPendingOffer(ctx, first),
+  'offer-reject': (ctx, [first]) => rejectPendingOffer(ctx, first),
+  'offer-shelve': (ctx, [first]) => shelvePendingOffer(ctx, first),
+};
 
 function getPendingOffers(ctx: GameContext): QuestOfferPayload[] {
   if (!Array.isArray(ctx.save.pendingQuestOffers)) {

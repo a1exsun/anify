@@ -1,6 +1,5 @@
 import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
 import { GameEngine } from '../src/engine.ts';
-import { listScreens } from '../src/screens/index.ts';
 import type { ActionResult, DataProvider, StateStorage } from '../src/interfaces.ts';
 import type { CoreSaveData, AdventureResolution, PlayerCompanion, SaveLanguage } from '../src/types.ts';
 
@@ -30,17 +29,6 @@ class MemoryStateStorage implements StateStorage {
   save(data: CoreSaveData): void {
     this.current = data;
   }
-}
-
-const PLAYER_COMMANDS = new Set(
-  listScreens().flatMap((screen) => (
-    screen.actions.map((action) => `${screen.name}.${action}`)
-  )),
-);
-
-function isPlayerCommand(command: string): boolean {
-  const commandName = command.trim().split(/\s+/, 1)[0] ?? '';
-  return PLAYER_COMMANDS.has(commandName);
 }
 
 /** Refuse to play a companion adventure whose saved location a republished world no longer contains. */
@@ -115,14 +103,6 @@ export async function dispatchCanonicalGameAction(input: {
   record: CanonicalSaveRecord;
   command: string;
 }): Promise<ActionResult> {
-  if (!isPlayerCommand(input.command)) {
-    return {
-      success: false,
-      message: 'This command is not available to players.',
-      stateChanged: false,
-      data: { errorCode: 'E_PERMISSION_DENIED' },
-    };
-  }
   const language = input.record.game.language;
   const { engine, storage } = await hydrateEngine(
     new KvDataProvider(input.worldData),

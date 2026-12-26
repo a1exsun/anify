@@ -2,7 +2,7 @@ import { inventoryQuantity, removeInventory } from '../app/actions/inventory.ts'
 // src/screens/battle.ts — Battle screen: start, show, attack, skill, item, flee
 
 import type { BattleEvent } from '../types.ts';
-import { ScreenFSM } from './base.ts';
+import type { Screen } from './base.ts';
 import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
 import type { Ability } from '../types/world-metadata.ts';
 import { settleAdventure } from '../app/adventure/adventure-session.ts';
@@ -20,41 +20,13 @@ import {
 import { byLanguage } from '../i18n.ts';
 import { recordEnemyDefeats } from '../quest-engine.ts';
 
-class BattleScreenFSM extends ScreenFSM {
-  readonly name = 'battle';
-  readonly actions = ['show', 'attack', 'skill', 'item', 'flee'];
-
-  protected readonly actionMap: Record<string, string> = {
-    show: 'handleShow',
-    attack: 'handleAttack',
-    skill: 'handleSkill',
-    item: 'handleItem',
-    flee: 'handleFlee',
-  };
-
-  handleShow(ctx: GameContext): ActionResult {
-    return showBattle(ctx);
-  }
-
-  handleAttack(ctx: GameContext, args: string[]): ActionResult {
-    return attack(ctx, args[0]);
-  }
-
-  handleSkill(ctx: GameContext, args: string[]): ActionResult {
-    return useSkill(ctx, args[0], args[1]);
-  }
-
-  handleItem(ctx: GameContext, args: string[]): ActionResult {
-    return useBattleItem(ctx, args[0], args[1]);
-  }
-
-  handleFlee(ctx: GameContext): ActionResult {
-    return flee(ctx);
-  }
-
-}
-
-export const battleScreen = new BattleScreenFSM();
+export const battleScreen: Screen = {
+  show: showBattle,
+  attack: (ctx, [first]) => attack(ctx, first),
+  skill: (ctx, [first, second]) => useSkill(ctx, first, second),
+  item: (ctx, [first, second]) => useBattleItem(ctx, first, second),
+  flee: flee,
+};
 
 // ============================================================================
 // BATTLE FSM - Turn Flow Template

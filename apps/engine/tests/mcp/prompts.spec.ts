@@ -3,7 +3,7 @@ import test from 'node:test';
 import { en } from '../../../web/src/i18n/resources/en.ts';
 import { zh } from '../../../web/src/i18n/resources/zh.ts';
 import { parseCodexOutput } from '../../../web/src/lib/codex-shell/output.ts';
-import { listScreens } from '../../src/screens/index.ts';
+import { screens } from '../../src/screens/index.ts';
 import { validatePromptDocuments, renderPrompt } from '../../worker/prompt-contract.ts';
 import { promptDocuments } from '../helpers/prompt-fixture.ts';
 
@@ -24,7 +24,7 @@ const section = (content: string, from: string, to: string) => {
 test('the gameplay reference lists exactly the commands a player has', () => {
   const listed = text('gm.reference.engine-gameplay-commands').split('\n').filter((line) => line.startsWith('- '))
     .flatMap((line) => [...line.matchAll(/`([a-z]+\.[a-z-]+)/gu)].map(([, command]) => command));
-  const commands = listScreens().flatMap((screen) => screen.actions.map((action) => `${screen.name}.${action}`));
+  const commands = Object.entries(screens).flatMap(([name, screen]) => Object.keys(screen).map((action) => `${name}.${action}`));
   // The Web entry transition is not offered to the GM, which starts the adventure instead.
   assert.deepEqual([...new Set(listed), 'explore.enter'].sort(), commands.sort());
 });

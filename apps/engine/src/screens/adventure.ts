@@ -1,17 +1,8 @@
-import { ScreenFSM } from './base.ts';
-import type { ActionResult, GameContext } from '../interfaces.ts';
+import type { Screen } from './base.ts';
 import { returnFromAdventure } from '../app/adventure/adventure-session.ts';
 
-class AdventureScreenFSM extends ScreenFSM {
-  readonly name = 'adventure';
-  readonly actions = ['show', 'return'];
-
-  protected readonly actionMap: Record<string, string> = {
-    show: 'handleShow',
-    return: 'handleReturn',
-  };
-
-  handleShow(ctx: GameContext): ActionResult {
+export const adventureScreen: Screen = {
+  show(ctx) {
     const adventure = ctx.save.adventure;
     if (!adventure) {
       return { success: false, message: 'No active adventure.', stateChanged: false };
@@ -26,9 +17,8 @@ class AdventureScreenFSM extends ScreenFSM {
       lines.push('', ...adventure.choices.map((choice, index) => `${index + 1}. ${choice}`));
     }
     return { success: true, message: lines.join('\n'), stateChanged: false };
-  }
-
-  handleReturn(ctx: GameContext): ActionResult {
+  },
+  return(ctx) {
     const result = returnFromAdventure(ctx.world, ctx.save);
     if (typeof result === 'string') {
       return { success: false, message: result, stateChanged: false };
@@ -40,7 +30,5 @@ class AdventureScreenFSM extends ScreenFSM {
       stateChanged: true,
       data: { adventureEnded: true, reason: 'return', destinationAreaId: result.destinationAreaId },
     };
-  }
-}
-
-export const adventureScreen = new AdventureScreenFSM();
+  },
+};

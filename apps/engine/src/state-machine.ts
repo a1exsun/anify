@@ -1,6 +1,6 @@
 import type { ActionResult, GameContext } from './interfaces.ts';
 import type { Refusal } from './refusal.ts';
-import { getScreen, listScreens } from './screens/index.ts';
+import { screens } from './screens/index.ts';
 import { appendNarrativeTranscript, updateAreaProgress, updateCharacterRelation } from './narrative-types.ts';
 import { numericStandards } from './balance/numeric-standards.ts';
 import { initBattle } from './combat-engine.ts';
@@ -47,12 +47,10 @@ function deriveStateNode(save: CoreSaveData | null): EngineStateNode {
   return 'idle';
 }
 
-function validateCommandForNode(save: CoreSaveData, command: string): { refusal?: Refusal; message: string } | null {
-  const parsed = parseCommand(command);
-  if (!parsed) return { refusal: { code: 'invalidCommand' }, message: 'Invalid command format.' };
+function validateCommandForNode(save: CoreSaveData, parsed: { screenName: string; action: string }): { refusal?: Refusal; message: string } | null {
   const node = deriveStateNode(save);
 
-  if (parsed.screenName === 'battle' && parsed.action !== 'start' && !node.startsWith('battle')) {
+  if (parsed.screenName === 'battle' && !node.startsWith('battle')) {
     return { refusal: { code: 'notInBattle' }, message: 'Battle commands require battle.await_action state.' };
   }
 
@@ -307,14 +305,6 @@ export function applyEngineEvent(
   };
 
   if (event.type === 'command') {
-    const validationError = validateCommandForNode(workingSave, event.command);
-    if (validationError) {
-      return {
-        result: { success: false, ...validationError, stateChanged: false },
-        nextSave: workingSave,
-      };
-    }
-
     const parsed = parseCommand(event.command);
     if (!parsed) {
       return {
@@ -323,27 +313,23 @@ export function applyEngineEvent(
       };
     }
 
-    const screen = getScreen(parsed.screenName);
-    if (!screen) {
-      const available = listScreens().map((entry) => entry.name).join(', ');
+    const screen = Object.hasOwn(screens, parsed.screenName) ? screens[parsed.screenName]! : {};
+    if (!Object.hasOwn(screen, parsed.action)) {
       return {
-        result: { success: false, refusal: { code: 'invalidCommand' }, message: `Unknown screen: "${parsed.screenName}". Available: ${available}`, stateChanged: false },
-        nextSave: workingSave,
-      };
-    }
-    if (!screen.actions.includes(parsed.action)) {
-      return {
-        result: {
-          success: false,
-          refusal: { code: 'invalidCommand' },
-          message: `Unknown action "${parsed.action}" for ${parsed.screenName}. Available: ${screen.actions.join(', ')}`,
-          stateChanged: false,
-        },
+        result: { success: false, refusal: { code: 'invalidCommand' }, message: `The command ${parsed.screenName}.${parsed.action} is not available to players.`, stateChanged: false },
         nextSave: workingSave,
       };
     }
 
-    const result = screen.execute(workingContext, parsed.action, parsed.args);
+    const validationError = validateCommandForNode(workingSave, parsed);
+    if (validationError) {
+      return {
+        result: { success: false, ...validationError, stateChanged: false },
+        nextSave: workingSave,
+      };
+    }
+
+    const result = screen[parsed.action]!(workingContext, parsed.args);
     if (result.stateChanged) {
       updateCheckpoint(
         workingSave,

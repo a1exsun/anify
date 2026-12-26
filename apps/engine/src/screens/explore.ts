@@ -1,21 +1,10 @@
-import { ScreenFSM } from './base.ts';
+import type { Screen } from './base.ts';
 import type { ActionResult, GameContext } from '../interfaces.ts';
 import { buyItem, sellItem, showShop } from './shop.ts';
 import { enterAdventureArea } from '../app/adventure/adventure-session.ts';
 
-class ExploreScreenFSM extends ScreenFSM {
-  readonly name = 'explore';
-  readonly actions = ['show', 'enter', 'shop', 'buy', 'sell'];
-
-  protected readonly actionMap: Record<string, string> = {
-    show: 'handleShow',
-    enter: 'handleEnter',
-    shop: 'handleShop',
-    buy: 'handleBuy',
-    sell: 'handleSell',
-  };
-
-  handleShow(ctx: GameContext): ActionResult {
+export const exploreScreen: Screen = {
+  show(ctx) {
     const town = currentTown(ctx);
     if (typeof town === 'string') return failure(town);
     const adventures = town.connectedAreas
@@ -26,14 +15,8 @@ class ExploreScreenFSM extends ScreenFSM {
       lines.push(`  ${area!.id}: Start adventure — ${area!.name}`);
     }
     return { success: true, message: lines.join('\n'), stateChanged: false };
-  }
-
-  handleShop(ctx: GameContext): ActionResult {
-    const town = currentTown(ctx);
-    return typeof town === 'string' ? failure(town) : showShop(ctx);
-  }
-
-  handleEnter(ctx: GameContext, args: string[]): ActionResult {
+  },
+  enter(ctx, args) {
     const areaId = args[0]?.trim();
     if (!areaId) return failure('Adventure area id is required.');
     const entered = enterAdventureArea(ctx, areaId);
@@ -44,18 +27,20 @@ class ExploreScreenFSM extends ScreenFSM {
         stateChanged: true,
       }
       : failure(entered.message);
-  }
-
-  handleBuy(ctx: GameContext, args: string[]): ActionResult {
+  },
+  shop(ctx) {
+    const town = currentTown(ctx);
+    return typeof town === 'string' ? failure(town) : showShop(ctx);
+  },
+  buy(ctx, args) {
     const town = currentTown(ctx);
     return typeof town === 'string' ? failure(town) : buyItem(ctx, args[0], args[1]);
-  }
-
-  handleSell(ctx: GameContext, args: string[]): ActionResult {
+  },
+  sell(ctx, args) {
     const town = currentTown(ctx);
     return typeof town === 'string' ? failure(town) : sellItem(ctx, args[0], args[1]);
-  }
-}
+  },
+};
 
 function currentTown(ctx: GameContext) {
   if (ctx.save.adventure) return 'Town interactions are unavailable during an adventure.';
@@ -67,5 +52,3 @@ function currentTown(ctx: GameContext) {
 function failure(message: string): ActionResult {
   return { success: false, message, stateChanged: false };
 }
-
-export const exploreScreen = new ExploreScreenFSM();

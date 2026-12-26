@@ -1,29 +1,18 @@
 import { allocateInventory, INVENTORY_SLOT_LIMIT, inventoryQuantity, removeInventory } from '../app/actions/inventory.ts';
 // src/screens/inventory.ts — Inventory management
 
-import { ScreenFSM } from './base.ts';
+import type { Screen } from './base.ts';
 import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
 import {
   executePlayerAction,
   previewPlayerAction,
 } from '../app/actions/player-action-service.ts';
 
-class InventoryScreenFSM extends ScreenFSM {
-  readonly name = 'inventory';
-  readonly actions = ['show', 'use', 'drop', 'claim'];
-
-  protected readonly actionMap: Record<string, string> = {
-    show: 'handleShow',
-    claim: 'handleClaim',
-    use: 'handleUse',
-    drop: 'handleDrop',
-  };
-
-  handleShow(ctx: GameContext): ActionResult {
-    return showInventory(ctx);
-  }
-
-  handleClaim(ctx: GameContext): PlayerCommandResult {
+export const inventoryScreen: Screen = {
+  show: showInventory,
+  use: (ctx, [first]) => useItem(ctx, first),
+  drop: (ctx, [first, second]) => dropItem(ctx, first, second),
+  claim(ctx): PlayerCommandResult {
     let claimed = 0;
     for (const entry of ctx.save.pendingInventory ?? []) {
       const remaining = allocateInventory(ctx.world, ctx.save.inventory, entry);
@@ -42,18 +31,8 @@ class InventoryScreenFSM extends ScreenFSM {
     }
     ctx.save.pendingInventory = ctx.save.pendingInventory!.filter((entry) => entry.quantity > 0);
     return { success: true, message: `Claimed ${claimed} item(s).`, stateChanged: true, data: { claimed, pendingQuantity } };
-  }
-
-  handleUse(ctx: GameContext, args: string[]): ActionResult {
-    return useItem(ctx, args[0]);
-  }
-
-  handleDrop(ctx: GameContext, args: string[]): ActionResult {
-    return dropItem(ctx, args[0], args[1]);
-  }
-}
-
-export const inventoryScreen = new InventoryScreenFSM();
+  },
+};
 
 function showInventory(ctx: GameContext): ActionResult {
   const { save, world } = ctx;
