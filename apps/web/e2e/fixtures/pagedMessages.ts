@@ -38,9 +38,12 @@ export async function watchPlace(page: Page, text: string) {
     };
     requestAnimationFrame(frame);
   }, text);
-  return () => page.evaluate(() => {
+  return () => page.evaluate(async () => {
     const seen = (window as unknown as { place: { moved: number; frames: number; on: boolean } }).place;
+    // Frames, not time: a busy machine may draw none within a tenth of a second.
+    const enough = seen.frames + 4;
+    while (seen.frames < enough) await new Promise(requestAnimationFrame);
     seen.on = false;
-    return seen.frames > 3 ? seen.moved : NaN;
+    return seen.moved;
   });
 }

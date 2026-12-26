@@ -112,6 +112,39 @@ test('home chat reads back to its first message, stays there when a reply arrive
   await expectFrom('Lynn', 1);
 });
 
+test('a reply that arrives before the page hears of the scroll up leaves the player there', async ({ page }) => {
+  const reply = 'Sleep well.';
+  await installGameApiMock(page, { initialSave: createTownSave(), codexOutput: reply });
+  await servePagedMessages(page, { 'character:anify-lyra': Array.from({ length: 40 }, (_, index) => ({ id: `line-${index + 1}`, role: index % 2 ? 'assistant' : 'user', content: `Line ${index + 1}.` })) });
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('**/api/codex/v1/runs/e2e-run/events', async (route) => {
+    await answered;
+    await route.fallback();
+  });
+  await page.goto('/?mode=chat');
+  await expect(page.getByText('Line 40.', { exact: true })).toBeInViewport();
+  await page.getByRole('textbox').fill('Good night.');
+  await page.getByRole('textbox').press('Enter');
+  const viewport = page.getByTestId('earlier-messages').locator('xpath=ancestor::*[contains(@class, "overflow-y-auto")][1]');
+  await expect(page.getByText('Good night.', { exact: true })).toBeInViewport();
+  await (await watchPlace(page, 'Good night.'))();
+
+  // The browser reports a scroll only with the next frame, which takes long on a busy phone.
+  await viewport.evaluate((element) => {
+    const late = (event: Event) => event.stopImmediatePropagation();
+    window.addEventListener('scroll', late, true);
+    Object.assign(window, { endFrame: () => window.removeEventListener('scroll', late, true) });
+    element.scrollTop = 0;
+  });
+  answer();
+  await expect(page.getByText(reply, { exact: true })).toBeAttached();
+  await page.evaluate(() => (window as unknown as { endFrame: () => void }).endFrame());
+  await expect(page.getByRole('textbox')).toBeEnabled();
+  await page.waitForTimeout(500);
+  expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
 test('the intro address leads to the apartment unless the prologue has just started', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
