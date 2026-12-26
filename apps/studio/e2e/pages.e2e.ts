@@ -147,6 +147,10 @@ test('the theme settings open with their description and without a warning', asy
 test('an expired session leads to the sign-in page and back', async ({ page, backend }) => {
   const address = /\/content\?dimension=metadata(:|%3A)world$/
   await open(page, '/worlds')
+  // Otherwise this page may get the refusal, show the notice and sign out just before the test leaves it.
+  await expect(page.getByRole('button', { name: /Revision/ })).toContainText(
+    'First'
+  )
   backend.worldsStatus = 401
   await page.goto('/content?dimension=metadata:world')
   await expect(page).toHaveURL(/\/sign-in\?redirect=/)
