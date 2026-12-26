@@ -472,6 +472,14 @@ test('a turn that is being sent when the account changes ends without an error f
   const sent = page.waitForRequest('**/api/codex/v1/runs');
   await page.getByTestId('adventure-choice-0').click();
   await sent;
+  // Nor can the player leave the world while its GM still writes to it.
+  await openRoute(page, '/explore');
+  await openEntry(page);
+  await page.getByTestId('adventure-entry-leave').click();
+  await expect(page.getByRole('alert')).toContainText(/still/iu);
+  expect(backend.player('player-a').reality).not.toBeNull();
+  await openRoute(page, '/adventure');
+  await expect(page.getByTestId('adventure-page')).toBeVisible();
   await switchUser(page, 'player-b');
   await expect(page.getByTestId('adventure-choice-0')).toHaveCount(0);
   await page.waitForTimeout(300);
