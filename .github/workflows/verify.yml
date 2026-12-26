@@ -86,6 +86,12 @@ jobs:
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '@anify/web' --filter anify-engine
       - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium ${{ contains(matrix.tests, 'iphone') && 'webkit' || '' }}
       - run: node --run test:e2e -- ${{ matrix.tests }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: web-e2e-${{ strategy.job-index }}
+          path: apps/web/test-results
+          retention-days: 7
 
   services:
     runs-on: ubuntu-24.04
