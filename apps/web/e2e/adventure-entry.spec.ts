@@ -481,6 +481,21 @@ test('accounts are isolated, including a response that arrives after switching a
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page).toHaveURL(/\/explore$/u);
   await expect(page.getByText(/Mira/u)).toHaveCount(0);
+
+  // Nothing cancels the read of a save, so its answer can still arrive for the account that has left.
+  const read = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<void>();
+  backend.faults.set('GET /player/save', async (_route, commit) => { await commit(); read.resolve(); await answer.promise; });
+  await page.evaluate(() => localStorage.setItem('test.uid', 'player-a'));
+  await page.reload();
+  await read.promise;
+  await switchUser(page, 'player-b');
+  const owner = () => page.evaluate(async () => (await import('/src/lib/remote-save-v2.ts' as string)).getRemoteSaveRecord()?.uid);
+  await expect.poll(owner).toBe('player-b');
+  const late = page.waitForResponse((response) => response.url().endsWith('/player/save'));
+  answer.resolve();
+  await (await late).finished();
+  expect(await owner()).toBe('player-b');
 });
 
 test('a closed or unreadable world still lets the player return to reality but not enter again', async ({ page }) => {
