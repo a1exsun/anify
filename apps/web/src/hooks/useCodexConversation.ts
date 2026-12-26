@@ -7,7 +7,7 @@ import {
   subscribeToCodexRun,
 } from "@/lib/codex-shell/client";
 import { useSettingsStore } from "@/stores/settingsStore";
-import { formatCodexRunFailure } from "@/lib/codex-shell/errors";
+import { codexRunError, formatCodexRunFailure } from "@/lib/codex-shell/errors";
 import { hideRetriedRuns } from "@/lib/codex-shell/retried";
 import type {
   CodexHistoryMessage,
@@ -80,7 +80,7 @@ function historyMessageToConversation(message: CodexHistoryMessage): CodexConver
 function eventError(event: CodexStreamEvent): string {
   const error = typeof event.error === "string"
     ? event.error
-    : event.error?.message || event.message || "codex-shell run failed.";
+    : event.error?.message || event.message || codexRunError({ status: event.type === "run.cancelled" ? "cancelled" : "failed" });
   return error;
 }
 
@@ -281,7 +281,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
             ...message,
             content: record.status === "completed"
               ? finalText || message.content
-              : formatCodexRunFailure(finalText, record.error ?? "RUN_EXECUTION_FAILED", useSettingsStore.getState().display.language),
+              : formatCodexRunFailure(finalText, codexRunError(record), useSettingsStore.getState().display.language),
             status: record.status === "completed" ? "final" : "error",
           }
         : message));
@@ -337,7 +337,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
           // Shell stores no reply for such a run, so its record tells how the turn ended.
           appendMessage({
             role: "assistant",
-            content: formatCodexRunFailure("", run.error ?? "RUN_EXECUTION_FAILED", useSettingsStore.getState().display.language),
+            content: formatCodexRunFailure("", codexRunError(run), useSettingsStore.getState().display.language),
             runId: run.runId,
             status: "error",
           });

@@ -75,3 +75,15 @@ for (const place of ['home', 'team', 'story', 'picture'] as const) {
     await expect(page.getByText('could not be queued')).toHaveCount(0);
   });
 }
+
+for (const place of ['home', 'story'] as const) {
+  test(`${place}: a cancelled turn is called cancelled, also after a reload`, async ({ page }) => {
+    await open(page, place, { end: { status: 'cancelled' } });
+    await send(page, place);
+    await expect(page.getByText('AI 响应已取消。')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(words)).toBeVisible();
+    await expect(page.getByText('AI 响应已取消。')).toBeVisible();
+    await expect(input(page)).toBeEnabled();
+  });
+}
