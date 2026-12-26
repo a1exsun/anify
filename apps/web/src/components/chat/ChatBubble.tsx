@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { motion } from "motion/react";
 import { useAppI18n } from "@/i18n/useAppI18n";
-import { useAllCharacters } from "@/hooks/useAllCharacters";
+import { useCharacters } from "@/hooks/useCharacters";
 import { usePlayerAvatar } from "@/hooks/usePlayerAvatar";
 import { parseChatContent, type ChatSegment } from "@/lib/parseChatSegments";
 import { InlineMarkdownText } from "@/components/ui/InlineMarkdownText";
@@ -38,7 +38,7 @@ interface ChatBubbleProps {
 }
 
 export function ChatBubble({ message }: ChatBubbleProps) {
-  const { getCharacter } = useAllCharacters();
+  const { getCharacter } = useCharacters();
   const playerAvatarUrl = usePlayerAvatar();
   const bubbleBaseClass = "inline-block max-w-2xl rounded-2xl px-4 py-3";
   const playerBubbleClass = `${bubbleBaseClass} rounded-br-md bg-emerald-500 text-white`;

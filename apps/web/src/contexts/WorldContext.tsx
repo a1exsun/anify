@@ -6,7 +6,7 @@ import type {
   WorldMetaCharacter,
 } from '@/types/world-metadata';
 import i18n from '@/i18n';
-import { WebDataProvider } from '@/lib/adapters/WebDataProvider';
+import { loadWorldMetadata } from '@/lib/adapters/WebDataProvider';
 import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
 import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
 
@@ -28,7 +28,7 @@ interface WorldContextState {
 
 interface WorldContextActions {
   // 世界管理。失败时顶部提示带「重试」，不会抛出
-  loadWorld: (worldId: string, forceRefresh?: boolean) => Promise<void>;
+  loadWorld: (worldId: string) => Promise<void>;
 
   // 便捷访问器
   getCharacter: (characterId: string) => WorldMetaCharacter | undefined;
@@ -47,7 +47,6 @@ const WorldContext = React.createContext<WorldContextType | null>(null);
 // ============================================================================
 
 export function WorldProvider({ children }: { children: React.ReactNode }) {
-  const providerRef = React.useRef(new WebDataProvider());
   const latestRequestRef = React.useRef(0);
   const latestWorldIdRef = React.useRef<string | null>(null);
   const [snapshot, setSnapshot] = React.useState<WorldContextState>({
@@ -57,14 +56,14 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
     error: null,
   });
 
-  const loadWorld = React.useCallback(async (worldId: string, forceRefresh?: boolean) => {
+  const loadWorld = React.useCallback(async (worldId: string) => {
     const targetWorldId = worldId.trim();
     if (!targetWorldId) throw new Error('World ID is required');
     const request = ++latestRequestRef.current;
     latestWorldIdRef.current = targetWorldId;
     setSnapshot((current) => ({ ...current, isLoading: true, error: null }));
     try {
-      const currentWorld = await providerRef.current.loadWorld(targetWorldId, { skipCache: forceRefresh });
+      const currentWorld = await loadWorldMetadata(targetWorldId);
       // A slower response for a world the player already left must not replace the current one.
       if (request !== latestRequestRef.current) return;
       setSnapshot((current) => ({
@@ -149,9 +148,4 @@ export function useWorld() {
 export function useCurrentWorld() {
   const { currentWorld } = useWorld();
   return currentWorld;
-}
-
-export function useWorldCharacters() {
-  const { currentWorld } = useWorld();
-  return currentWorld?.characters ?? [];
 }

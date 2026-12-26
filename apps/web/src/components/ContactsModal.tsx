@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Check } from "lucide-react";
 
-import { useAllCharacters } from "@/hooks/useAllCharacters";
-import type { CharacterInfo } from "@/hooks/useCharacters";
+import { useCharacters } from "@/hooks/useCharacters";
+import type { WorldMetaCharacter } from "@/types/world-metadata";
 import { useAppI18n } from "@/i18n/useAppI18n";
 import { useCharacterStore } from "@/stores/characterStore";
 
@@ -10,7 +10,7 @@ import { GameOverlayPanel } from "./GameOverlayPanel";
 import { NameInitial, WorldPicture } from "./ui/WorldPicture";
 
 interface CharacterCardProps {
-  character: CharacterInfo;
+  character: WorldMetaCharacter;
   isSelected: boolean;
   onSelect: (id: string) => void;
   cardRef?: React.RefObject<HTMLDivElement | null>;
@@ -63,7 +63,7 @@ function CharacterCard({
           <div
             className="h-full rounded-full bg-gradient-to-r from-pink-400 to-pink-500"
             style={{
-              width: `${character.favorability}%`,
+              width: `${character.baseFavorability}%`,
               boxShadow: "0 0 6px rgba(244,114,182,0.6)",
             }}
           />
@@ -90,7 +90,7 @@ interface ContactsModalProps {
 
 export function ContactsModal({ onClose }: ContactsModalProps) {
   const { t } = useAppI18n();
-  const { characters: worldCharacters } = useAllCharacters();
+  const { characters: worldCharacters } = useCharacters();
   const characters = worldCharacters.filter((character) => !!character.codexPluginId);
   const { activeCharacterId, setActiveCharacter } = useCharacterStore();
   const activeCardRef = useRef<HTMLDivElement>(null);

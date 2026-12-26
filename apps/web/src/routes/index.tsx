@@ -11,7 +11,6 @@ import { WorldPicture } from "@/components/ui/WorldPicture";
 import { useChatMode } from "@/contexts/ChatModeContext";
 import { useGameData } from "@/contexts/GameDataContext";
 import { useCurrentWorld } from "@/contexts/WorldContext";
-import { useAllCharacters } from "@/hooks/useAllCharacters";
 import { useCharacters } from "@/hooks/useCharacters";
 import { useCharacterStore } from "@/stores/characterStore";
 import { characterPortraitOptions, selectedCharacterPortrait } from "@/lib/characterPortraits";
@@ -62,8 +61,7 @@ function Dashboard() {
   const [showOutfits, setShowOutfits] = useState(false);
   const { messages, earlier, chatHistoryLoading: isHistoryLoading } = useGameData();
   const { activeCharacterId } = useCharacterStore();
-  const { getCharacter } = useAllCharacters();
-  const { defaultCharacter } = useCharacters();
+  const { getCharacter, defaultCharacter } = useCharacters();
   const currentWorld = useCurrentWorld();
   const { getEquippedOutfitId } = useOutfitStore();
   const activeCharacter = activeCharacterId ? getCharacter(activeCharacterId) : null;
