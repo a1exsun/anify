@@ -37,8 +37,6 @@ class AAnifySuiteMode : public AAnifyApartmentGameMode
 public:
 	AAnifySuiteMode();
 	AAnifyApartmentCharacter* GetResident() const { return Resident; }
-	UFUNCTION(BlueprintCallable, Category="Solace|Editor")
-	static void FlushShaderCompilationForCapture();
 	virtual void StartPlay() override;
 	void FaceResident() const;
 	FString ResidentStatus() const;

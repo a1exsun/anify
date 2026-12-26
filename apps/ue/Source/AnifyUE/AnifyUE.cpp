@@ -1,6 +1,6 @@
 // Copyright Anify. All Rights Reserved.
 
-#include "AnifyUE.h"
+#include "CoreMinimal.h"
 #include "Modules/ModuleManager.h"
 #if PLATFORM_WASM
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -68,4 +68,3 @@ using FAnifyUEModule = FDefaultGameModuleImpl;
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FAnifyUEModule, AnifyUE, "AnifyUE");
 
-DEFINE_LOG_CATEGORY(LogAnifyUE)

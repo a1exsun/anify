@@ -17,16 +17,6 @@
 #include <emscripten/threading.h>
 #include <atomic>
 #endif
-#if WITH_EDITOR
-#include "ShaderCompiler.h"
-#endif
-
-void AAnifySuiteMode::FlushShaderCompilationForCapture()
-{
-#if WITH_EDITOR
-	if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
-#endif
-}
 
 AAnifySuiteVisitor::AAnifySuiteVisitor()
 {

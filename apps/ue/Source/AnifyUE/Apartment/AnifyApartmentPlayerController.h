@@ -39,15 +39,12 @@ public:
 
 	// Settings & UI queries
 	const FAnifyApartmentSettingsData& GetSettings() const { return SettingsData; }
-	EAnifyInputDeviceType GetActiveInputDevice() const { return ActiveInputDevice; }
 	bool IsTouchInput() const { return ActiveInputDevice == EAnifyInputDeviceType::Touch; }
 	FText GetInteractionPrompt() const;
 	bool IsSettingsMenuOpen() const { return bSettingsMenuOpen; }
 	bool IsGameMenuOpen() const { return bGameMenuOpen; }
-	bool IsScenePaused() const { return bScenePaused; }
 	/** A menu or the embedding page has the player's attention. */
 	bool IsInputBlocked() const { return bSettingsMenuOpen || bGameMenuOpen || bScenePaused; }
-	bool IsCursorFreeMode() const { return bAltCursorMode; }
 	void ApplySolacePreset(int32 Index) const;
 	bool IsHUDVisible() const { return bHUDVisible; }
 
