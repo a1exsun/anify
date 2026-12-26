@@ -1180,6 +1180,8 @@ async function applyGmResolution(
         && pending.turn_context.action_kind === 'combat'
         && !startsBattle
         && (!campaignStep || campaignStep.step <= 3)
+        // Without any enemy no battle can start, so the story must be able to end the turn.
+        && (await new KvDataProvider(env.WORLD_DATA).loadWorld(save.game.worldId, save.game.language)).enemies?.length
       ) {
         throw new Error('Combat resolutions must start an Engine battle. Provide resolution.battle and no choices.');
       }

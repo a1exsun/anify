@@ -3,7 +3,7 @@ import test, { type TestContext } from 'node:test';
 
 import type { PendingTurn } from '../../worker/operation-store.ts';
 import {
-  allowAdmin, CHECK, commit, createEnv, createSave, openAdventure, PASSAGE, player, refusal, refuseCommit, replaceSave, resume,
+  allowAdmin, anthromyth, CHECK, commit, createEnv, createSave, openAdventure, PASSAGE, player, refusal, refuseCommit, replaceSave, resume,
   scene, start, state, tool, UID, WOLF,
 } from '../helpers/engine-env.ts';
 
@@ -226,6 +226,18 @@ test('a later Shell run finishes a pending fight only under its original operati
   assert.deepEqual([turn_log.at(-1).options, turn_log.at(-1)._validation.valid], [[], true]);
   assert.equal((await tool(env, 'anify_begin_operation', {}, 'finalizer')).operation_id, 'original');
   assert.deepEqual(await commit(env, 'original', battle, 'finalizer'), committed);
+});
+
+test('in a world without enemies the story ends a fight, also for a player whose fight was refused before', async () => {
+  const env = createEnv({ world: { ...anthromyth(), enemies: [] } });
+  await openAdventure(env);
+  assert.equal((await tool(env, 'roll_check', { ...CHECK, action: 'Attack the beast' }, 'original')).actionKind, 'combat');
+  assert.match((await refuseCommit(env, 'original', { choices: [], battle: { enemyId: WOLF } }, 'original')).message, /not found/);
+  assert.equal((await tool(env, 'roll_check', CHECK, 'later')).status, 'recovered');
+  const { save } = await commit(env, 'original', {}, 'later');
+  assert.deepEqual([save.game.battleState, save.game.adventure.choices], [null, ['Follow', 'Inspect', 'Wait']]);
+  assert.equal((await state(env)).pending, null);
+  assert.equal((await tool(env, 'roll_check', CHECK, 'next')).status, 'resolved');
 });
 
 test('a commit without its check is refused with the arguments of the missing check and plays on after it', async () => {
