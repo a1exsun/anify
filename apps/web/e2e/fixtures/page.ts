@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 
+import type { CreateCodexRunRequest } from '../../src/lib/codex-shell/types';
+
 /** Settings that this device kept from an earlier visit. What the page stores itself survives a reload. */
 export async function storeSettings(page: Page, state: object): Promise<void> {
   await page.addInitScript((settings) => {
@@ -11,7 +13,7 @@ export async function storeSettings(page: Page, state: object): Promise<void> {
 export const storeLanguage = (page: Page, language: string) => storeSettings(page, { display: { language } });
 
 /** The bodies of all POST requests to `path`, in order. The list grows while the page runs. */
-export function postsTo<T>(page: Page, path: string): T[] {
+function postsTo<T>(page: Page, path: string): T[] {
   const bodies: T[] = [];
   page.on('request', (request) => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === path) bodies.push(request.postDataJSON() as T);
@@ -19,9 +21,9 @@ export function postsTo<T>(page: Page, path: string): T[] {
   return bodies;
 }
 
-export function commandsOf(page: Page): Array<{ command: string }> {
-  return postsTo(page, '/api/v1/player/action');
-}
+export const runsOf = (page: Page) => postsTo<CreateCodexRunRequest>(page, '/api/codex/v1/runs');
+
+export const commandsOf = (page: Page) => postsTo<{ command: string }>(page, '/api/v1/player/action');
 
 /** The paths of all DELETE requests, in order. */
 export function deletesOf(page: Page): string[] {

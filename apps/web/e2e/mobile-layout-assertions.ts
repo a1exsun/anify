@@ -1,22 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-type Bounds = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-};
-
-async function expectBounds(locator: Locator, label: string): Promise<Bounds> {
+async function boundsOf(locator: Locator, label: string) {
   await expect(locator, `${label} is visible`).toBeVisible();
-
-  const box = await locator.boundingBox();
-  expect(box, `${label} has a bounding box`).not.toBeNull();
-  if (!box) {
-    throw new Error(`${label} has no bounding box`);
-  }
-
-  return box;
+  return (await locator.boundingBox())!;
 }
 
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
@@ -32,14 +18,8 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 export async function expectLocatorInViewport(locator: Locator, label: string): Promise<void> {
   await expect(async () => {
-    const box = await expectBounds(locator, label);
-    const viewport = locator.page().viewportSize();
-
-    expect(viewport, `${label} has a viewport`).not.toBeNull();
-    if (!viewport) {
-      throw new Error(`${label} cannot be checked without a viewport`);
-    }
-
+    const box = await boundsOf(locator, label);
+    const viewport = locator.page().viewportSize()!;
     expect(box.x, `${label} left edge`).toBeGreaterThanOrEqual(-1);
     expect(box.y, `${label} top edge`).toBeGreaterThanOrEqual(-1);
     expect(box.x + box.width, `${label} right edge`).toBeLessThanOrEqual(viewport.width + 1);
@@ -49,8 +29,8 @@ export async function expectLocatorInViewport(locator: Locator, label: string): 
 }
 
 export async function expectNoLocatorOverlap(first: Locator, second: Locator, label: string): Promise<void> {
-  const firstBox = await expectBounds(first, `${label} first locator`);
-  const secondBox = await expectBounds(second, `${label} second locator`);
+  const firstBox = await boundsOf(first, `${label} first locator`);
+  const secondBox = await boundsOf(second, `${label} second locator`);
 
   const overlapsHorizontally = Math.max(firstBox.x, secondBox.x) < Math.min(firstBox.x + firstBox.width, secondBox.x + secondBox.width);
   const overlapsVertically = Math.max(firstBox.y, secondBox.y) < Math.min(firstBox.y + firstBox.height, secondBox.y + secondBox.height);

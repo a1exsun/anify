@@ -4,7 +4,7 @@ import type { ActionResult, AdventureSession, CoreSaveData } from '@/types/engin
 import { e2eUser } from './auth.ts';
 import { sse } from './stream.ts';
 import { e2eWorld } from './world.ts';
-import { cloneFixture, createAdventureSession, createBaseSave, createBattleSave } from './save.ts';
+import { createAdventureSession, createBaseSave, createBattleSave } from './save.ts';
 
 export const openingNarrative = 'Lyra points out fresh tracks near the practice clearing.';
 
@@ -47,7 +47,7 @@ export function createRemoteRecord(save: CoreSaveData): Record<string, unknown> 
     uid: e2eUser.uid,
     slot: 'GM',
     profile: { isInitialized: true, name: 'E2E Player', profession: '', gender: '', other: '' },
-    game: { ...cloneFixture(save), mediaUnlocked: mediaUnlocked(save) },
+    game: { ...structuredClone(save), mediaUnlocked: mediaUnlocked(save) },
     gm_memory: [],
     party_memory: [],
     turn_log: [],
@@ -123,7 +123,7 @@ interface InstallGameApiMockOptions {
 export async function installGameApiMock(page: Page, options: InstallGameApiMockOptions = {}): Promise<void> {
   const world = options.world ?? e2eWorld;
   await page.route('**/api/codex/ready', route => json(route, { ok: true, availablePlugins: ['anify-gm'] }));
-  const currentSave = cloneFixture(options.initialSave ?? createBaseSave());
+  const currentSave = structuredClone(options.initialSave ?? createBaseSave());
   let worldReset = options.initialized === false;
   let prologueStarted = false;
   const envelope = () => (worldReset
@@ -167,7 +167,7 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
   });
   await page.route('**/api/v1/player/prologue', (route) => {
     prologueStarted = true;
-    currentSave.adventure = cloneFixture(options.prologue!);
+    currentSave.adventure = structuredClone(options.prologue!);
     currentSave.currentAreaId = currentSave.adventure.areaId;
     currentSave.resumeCheckpoint = { ...currentSave.resumeCheckpoint, stateNode: 'adventure.await_choice', areaId: currentSave.adventure.areaId };
     return json(route, envelope());

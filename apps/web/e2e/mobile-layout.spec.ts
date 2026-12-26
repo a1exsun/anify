@@ -7,6 +7,7 @@ import {
 } from './mobile-layout-assertions';
 import { clickEnemy } from './fixtures/battle';
 import { installGameApiMock } from './fixtures/gameApiMock';
+import { commandsOf } from './fixtures/page';
 import { createAdventureSession, createBaseSave, createBattleSave } from './fixtures/save';
 
 async function focusFirstTextInput(label: string, locator: Locator): Promise<void> {
@@ -274,10 +275,8 @@ test.describe('mobile layout launch checks', () => {
 
   test('an attack without a target asks for one in full view, and choosing the enemy attacks', async ({ page }) => {
     await installGameApiMock(page, { initialSave: createBattleSave() });
-    const attacks: string[] = [];
-    page.on('request', (request) => {
-      if (request.url().endsWith('/api/v1/player/action') && request.postData()?.includes('battle.attack')) attacks.push(request.postData()!);
-    });
+    const commands = commandsOf(page);
+    const attacks = () => commands.filter(({ command }) => command.startsWith('battle.attack')).length;
     await page.goto('/battle');
     const status = page.getByTestId('battle-enemy-status');
     await expect(status).toBeVisible({ timeout: 30_000 });
@@ -288,11 +287,11 @@ test.describe('mobile layout launch checks', () => {
     await expectNoLocatorOverlap(hint, page.getByTestId('battle-top-nav-root').locator(':scope > div'), 'target hint and top dock');
     await expectNoLocatorOverlap(hint, status, 'target hint and enemy status');
     await expectNoLocatorOverlap(hint, page.getByTestId('battle-action-grid'), 'target hint and actions');
-    expect(attacks).toEqual([]);
+    expect(attacks()).toBe(0);
 
     await clickEnemy(page);
     await expect(hint).toHaveCount(0);
-    await expect.poll(() => attacks.length).toBe(1);
+    await expect.poll(attacks).toBe(1);
   });
 
   test('an open notice does not cut off the adventure background, which reaches both ends of the page behind the status bar and the toolbar of Safari', async ({ page }) => {

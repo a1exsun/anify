@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { CoreSaveData } from '@/types/engine';
 import { clickEnemy } from './fixtures/battle';
 import { createRemoteRecord, installGameApiMock, openPainting } from './fixtures/gameApiMock';
+import { commandsOf, runsOf } from './fixtures/page';
 import { createAdventureSession, createBaseSave, createBattleSave } from './fixtures/save';
 
 /** The answer of Engine to a battle command. */
@@ -11,6 +12,11 @@ function answer(message: string, save: CoreSaveData) {
   return { success: true, stateChanged: true, message, data: { battleEvents: [], save: record.game, record } };
 }
 
+/** Every attempt to flee fails and leaves this save. */
+const failToFlee = (page: Page, save: CoreSaveData) => page.route('**/api/v1/player/action', (route) => (route.request().postDataJSON().command === 'battle.flee'
+  ? route.fulfill({ json: answer('Failed to flee!\nThe wolf bites for 7 damage.', save) })
+  : route.fallback()));
+
 /** Engine settles the battle with this save. Later reads of the save give it too, unless it has changed since. */
 async function settleBattle(page: Page, command: string, message: string, settled: CoreSaveData, later = settled) {
   await page.route('**/api/v1/player/action', async (route) => {
@@ -18,14 +24,6 @@ async function settleBattle(page: Page, command: string, message: string, settle
     await page.route('**/api/v1/player/save', (read) => read.fulfill({ json: { initialized: true, record: createRemoteRecord(later), pending: false, prologue: 'resume' } }));
     return route.fulfill({ json: answer(message, settled) });
   });
-}
-
-function commandsOf(page: Page): string[] {
-  const commands: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/player/action') commands.push(request.postDataJSON().command);
-  });
-  return commands;
 }
 
 test('a won battle shows what Engine gave until the player leaves, and the story then offers a way on', async ({ page }) => {
@@ -46,10 +44,7 @@ test('a won battle shows what Engine gave until the player leaves, and the story
   won.player.level = 2;
   won.dynamicQuests = { ...won.dynamicQuests!, activeQuestIds: [], completedQuestIds: ['wolf'] };
   await settleBattle(page, 'battle.attack', 'You hit the wolf.\n\nVictory!\n+50 EXP, +20 Gold', won);
-  const inputs: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/codex/v1/runs') inputs.push(request.postDataJSON().input);
-  });
+  const runs = runsOf(page);
 
   await page.goto('/battle');
   await page.getByTestId('battle-action-attack').click({ timeout: 30_000 });
@@ -71,9 +66,9 @@ test('a won battle shows what Engine gave until the player leaves, and the story
 
   const next = page.getByTestId('adventure-choice-0');
   await expect(next).toHaveText('Go on');
-  expect(inputs).toEqual([]);
+  expect(runs).toEqual([]);
   await next.click();
-  await expect.poll(() => inputs).toEqual(['Go on']);
+  await expect.poll(() => runs.map(({ input }) => input)).toEqual(['Go on']);
 });
 
 for (const { name, command, settled } of [
@@ -114,9 +109,7 @@ test('a failed attempt to flee is said, and the health of the player follows', a
   await installGameApiMock(page, { initialSave });
   const hurt = structuredClone(initialSave);
   hurt.battleState!.playerCombatant.hp -= 7;
-  await page.route('**/api/v1/player/action', (route) => (route.request().postDataJSON().command === 'battle.flee'
-    ? route.fulfill({ json: answer('Failed to flee!\nThe wolf bites for 7 damage.', hurt) })
-    : route.fallback()));
+  await failToFlee(page, hurt);
   await page.goto('/battle');
   const { hp, maxHp } = initialSave.battleState!.playerCombatant;
   const health = page.getByTestId('battle-player-hp');
@@ -131,9 +124,7 @@ test('a failed attempt to flee is said while an ally is selected', async ({ page
   await page.setViewportSize(viewport);
   const initialSave = createBattleSave();
   await installGameApiMock(page, { initialSave });
-  await page.route('**/api/v1/player/action', (route) => (route.request().postDataJSON().command === 'battle.flee'
-    ? route.fulfill({ json: answer('Failed to flee!\nThe wolf bites for 7 damage.', initialSave) })
-    : route.fallback()));
+  await failToFlee(page, initialSave);
   await page.goto('/battle');
   await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
   await page.mouse.click(viewport.width / 2 - viewport.height * 0.123, viewport.height * 0.44);
@@ -148,7 +139,7 @@ test('the middle of the battle dock goes home and keeps the battle', async ({ pa
   await page.goto('/battle');
   await page.getByTestId('battle-top-nav-root').locator('svg.lucide-gamepad-2').click();
   await expect(page).toHaveURL(/:\d+\/$/u);
-  expect(commands).not.toContain('battle.flee');
+  expect(commands).not.toContainEqual(expect.objectContaining({ command: 'battle.flee' }));
   await openPainting(page);
   await page.getByTestId('adventure-entry-continue').click();
   await expect(page.getByTestId('battle-enemy')).toHaveText('Training Wolf');

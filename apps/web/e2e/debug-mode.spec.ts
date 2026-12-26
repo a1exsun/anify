@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
-import { postsTo, storeSettings } from './fixtures/page';
+import { runsOf, storeSettings } from './fixtures/page';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
 import { expectNoLocatorOverlap } from './mobile-layout-assertions';
@@ -17,7 +17,7 @@ async function openDeveloperSettings(page: Page) {
 
 test('debug mode survives a reload, marks every page and asks for fixed replies until it is turned off', async ({ page }) => {
   await installGameApiMock(page, { initialSave: choosing() });
-  const runs = postsTo<{ debug?: boolean }>(page, '/api/codex/v1/runs');
+  const runs = runsOf(page);
   await openDeveloperSettings(page);
   await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
   await expect(badge(page)).toHaveCount(0);

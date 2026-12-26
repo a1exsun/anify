@@ -2,7 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { clickEnemy } from './fixtures/battle';
 import { createRemoteRecord, installGameApiMock } from './fixtures/gameApiMock';
+import { commandsOf } from './fixtures/page';
 import { createBattleSave } from './fixtures/save';
+import { sse } from './fixtures/stream';
 import { e2eWorld } from './fixtures/world';
 import { expectNoLocatorOverlap } from './mobile-layout-assertions';
 
@@ -11,6 +13,9 @@ const focused = (page: Page) => page.getByTestId('battle-focused-enemy');
 // The smallest phone leaves the least room for the enemy, its name and bars, and the words below them.
 const viewport = { width: 320, height: 568 };
 test.use({ viewport });
+
+/** Selects the ally on the left. */
+const clickAlly = (page: Page) => page.mouse.click(viewport.width / 2 - viewport.height * 0.123, viewport.height * 0.44);
 
 async function openBattle(page: Page, portrait: string, party = ['lynn', 'lyra']) {
   const initialSave = createBattleSave();
@@ -21,10 +26,7 @@ async function openBattle(page: Page, portrait: string, party = ['lynn', 'lyra']
 
 for (const [name, portrait] of [['no portrait', ''], ['a portrait that does not load', '/assets/characters/gone.png']] as const) {
   test(`an enemy with ${name} shows its name and bars and can be attacked`, async ({ page }) => {
-    const attacks: string[] = [];
-    page.on('request', (request) => {
-      if (request.url().endsWith('/api/v1/player/action') && request.postData()?.includes('battle.attack')) attacks.push(request.postData()!);
-    });
+    const commands = commandsOf(page);
     await page.route('**/gone.png', (route) => route.fulfill({ status: 404 }));
     await openBattle(page, portrait);
     const status = page.getByTestId('battle-enemy-status');
@@ -32,7 +34,7 @@ for (const [name, portrait] of [['no portrait', ''], ['a portrait that does not 
     await expect(status.locator('img')).toHaveCount(0);
     await page.getByTestId('battle-action-attack').click();
     await clickEnemy(page);
-    await expect.poll(() => attacks.length).toBe(1);
+    await expect.poll(() => commands.filter(({ command }) => command.startsWith('battle.attack')).length).toBe(1);
   });
 }
 
@@ -121,7 +123,7 @@ test('a long answer of an ally leaves the button that resets the camera within r
     { id: 'long', runId: 'long', threadId: 'character:anify-lynn', role: 'assistant', content: 'Mind its left paw. '.repeat(40), createdAt: new Date(0).toISOString() },
   ] } }));
   await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
-  await page.mouse.click(viewport.width / 2 - viewport.height * 0.123, viewport.height * 0.44);
+  await clickAlly(page);
   await expect(page.getByTestId('battle-dialogue').getByText('Mind its left paw.')).toBeVisible();
   const reset = page.getByRole('button', { name: 'Reset camera position' });
   await reset.click();
@@ -144,21 +146,18 @@ test('the line of an enemy appears once and does not start again when the battle
 for (const failed of [false, true]) {
   test(`the words of the player stay until the ally ${failed ? 'fails to answer, with the reason' : 'answers'}`, async ({ page }) => {
     await openBattle(page, '/assets/characters/Cas-Oravita.webp');
-    let answer = () => {};
-    const answered = new Promise<void>((resolve) => { answer = resolve; });
-    const event = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ version: 1, runId: 'e2e-run', ...data })}\n\n`;
+    const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
     await page.route('**/api/codex/v1/runs/e2e-run/events', async (route) => {
       await answered;
-      await route.fulfill({ contentType: 'text/event-stream', body: failed
-        ? event('run.failed', { status: 'failed', error: 'RUN_TIMEOUT' })
-        : event('message.completed', { messageId: 'm', text: 'I will go left.' }) + event('run.completed', { status: 'completed' }) });
+      await route.fulfill(failed ? sse(['run.failed', { status: 'failed', error: 'RUN_TIMEOUT' }])
+        : sse(['message.completed', { text: 'I will go left.' }], ['run.completed', { status: 'completed' }]));
     });
     await page.route('**/api/codex/v1/runs/e2e-run', (route) => route.fulfill({ json: {
       runId: 'e2e-run', thread: { id: 'character:anify-lynn', kind: 'character' },
       ...(failed ? { status: 'failed', error: 'RUN_TIMEOUT', finalResponse: null } : { status: 'completed', error: null, finalResponse: 'I will go left.' }),
     } }));
     await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
-    await page.mouse.click(viewport.width / 2 - viewport.height * 0.123, viewport.height * 0.44);
+    await clickAlly(page);
     const input = page.getByTestId('battle-chat-input').getByRole('textbox');
     const dialogue = page.getByTestId('battle-dialogue');
     const words = dialogue.getByText('Which side do you take?');

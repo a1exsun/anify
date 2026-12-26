@@ -12,46 +12,18 @@ import { e2eWorld } from './world.ts';
 
 const NOW = '2026-04-26T00:00:00.000Z';
 
-export function cloneFixture<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
-const e2ePlayerCombatant: BattleCombatant = {
-  id: 'player',
-  name: 'E2E Player',
-  hp: 40,
-  maxHp: 40,
-  attack: 8,
-  defense: 4,
-  speed: 6,
-  isPlayer: true,
-  critRate: 0.05,
-  evaRate: 0.02,
-  res: 0,
-  abilities: ['basic-strike'],
-  level: 1,
-};
-
-const e2eTrainingWolfCombatant: BattleCombatant = {
-  id: 'training-wolf',
-  name: 'Training Wolf',
-  hp: 24,
-  maxHp: 24,
-  attack: 5,
-  defense: 2,
-  speed: 5,
-  isPlayer: false,
-  critRate: 0,
-  evaRate: 0,
-  res: 0,
-  abilities: ['bite'],
-  level: 1,
-};
+const combatant = (fields: Omit<BattleCombatant, 'res' | 'level'>): BattleCombatant => ({ res: 0, level: 1, ...fields });
 
 function createBattleState(): BattleState {
   return {
-    playerCombatant: cloneFixture(e2ePlayerCombatant),
-    enemies: [cloneFixture(e2eTrainingWolfCombatant)],
+    playerCombatant: combatant({
+      id: 'player', name: 'E2E Player', hp: 40, maxHp: 40, attack: 8, defense: 4, speed: 6, isPlayer: true,
+      critRate: 0.05, evaRate: 0.02, abilities: ['basic-strike'],
+    }),
+    enemies: [combatant({
+      id: 'training-wolf', name: 'Training Wolf', hp: 24, maxHp: 24, attack: 5, defense: 2, speed: 5, isPlayer: false,
+      critRate: 0, evaRate: 0, abilities: ['bite'],
+    })],
     turn: 1,
     log: ['Training Wolf appears.'],
     areaId: 'forest',

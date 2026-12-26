@@ -3,7 +3,7 @@ import { expect, type BrowserContext, type Route } from '@playwright/test';
 import type { AdventureCompanion, CoreSaveData } from '@/types/engine';
 import type { EngineFixture } from './engineFixture.ts';
 import { createRemoteRecord, fulfillWithHost } from './gameApiMock.ts';
-import { cloneFixture, createAdventureSession, createBaseSave } from './save.ts';
+import { createAdventureSession, createBaseSave } from './save.ts';
 import { sse } from './stream.ts';
 import { e2eWorld } from './world.ts';
 
@@ -35,7 +35,7 @@ const WORLDS = { sky: ['Sky Isles', '天空群岛'], sea: ['Sunken Sea', '沉没
 
 // Every world reuses the same area ids and NPCs, so any mix-up between worlds becomes visible.
 function worldMetadata(id: string) {
-  const world = cloneFixture(e2eWorld);
+  const world = structuredClone(e2eWorld);
   world.world.id = id;
   world.world.name = id in WORLDS ? WORLDS[id as keyof typeof WORLDS][0] : 'Home';
   return world;

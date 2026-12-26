@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { clickEnemy } from './fixtures/battle';
 import { createRemoteRecord, installGameApiMock } from './fixtures/gameApiMock';
+import { storeLanguage } from './fixtures/page';
 import { createBaseSave, createBattleSave } from './fixtures/save';
 import type { Refusal } from '@/types/engine';
 
@@ -12,8 +13,7 @@ async function refuse(page: Page, refusal: Refusal, save = town(), refused = /./
   const record = createRemoteRecord(save);
   await installGameApiMock(page, { initialSave: save });
   await page.route('**/api/v1/player/action', route => refused.test(route.request().postDataJSON().command) ? route.fulfill({
-    status: 409, contentType: 'application/json',
-    body: JSON.stringify({ success: false, refusal, message: 'For the model.', stateChanged: false, data: { record, save: record.game } }),
+    status: 409, json: { success: false, refusal, message: 'For the model.', stateChanged: false, data: { record, save: record.game } },
   }) : route.fallback());
 }
 
@@ -45,7 +45,7 @@ test('an expected rejection tells the player why', async ({ page }) => {
 });
 
 test('a rejected unequip tells the player why in Chinese, by the name of the item', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: 'zh' } }, version: 0 })));
+  await storeLanguage(page, 'zh');
   await refuse(page, { code: 'notEquipped', itemId: 'iron-sword' }, createBaseSave({ equippedItems: ['iron-sword'], language: 'zh' }));
   await page.goto(EQUIPMENT);
   await page.getByTestId('equipment-card-iron-sword').click();
@@ -81,9 +81,7 @@ test('a rejected battle command tells the player why', async ({ page }) => {
 for (const status of [401, 409, 500]) {
   test(`unexpected HTTP ${status} remains a global error`, async ({ page }) => {
     await installGameApiMock(page, { initialSave: town() });
-    await page.route('**/api/v1/player/action', route => route.fulfill({
-      status, contentType: 'application/json', body: JSON.stringify({ error: 'Unexpected failure' }),
-    }));
+    await page.route('**/api/v1/player/action', route => route.fulfill({ status, json: { error: 'Unexpected failure' } }));
     await page.goto(EQUIPMENT);
     await page.getByTestId('equipment-equip-iron-sword').click();
     await expect(page.getByText(`HTTP ${status}`, { exact: true })).toBeVisible();
@@ -106,8 +104,7 @@ test('rejected action cannot replace the save with another owner', async ({ page
   const record = { ...createRemoteRecord(save), uid: 'different-owner' };
   await installGameApiMock(page, { initialSave: save });
   await page.route('**/api/v1/player/action', route => route.fulfill({
-    status: 409, contentType: 'application/json',
-    body: JSON.stringify({ success: false, message: 'Rejected', stateChanged: false, data: { record, save: { ...save, equippedItems: ['iron-sword'] } } }),
+    status: 409, json: { success: false, message: 'Rejected', stateChanged: false, data: { record, save: { ...save, equippedItems: ['iron-sword'] } } },
   }));
   await page.goto(EQUIPMENT);
   await page.getByTestId('equipment-equip-iron-sword').click();
@@ -118,14 +115,7 @@ test('rejected action cannot replace the save with another owner', async ({ page
 test('manual retry after a pre-commit failure equips once and survives reload', async ({ page }) => {
   await installGameApiMock(page, { initialSave: town() });
   let attempts = 0;
-  await page.route('**/api/v1/player/action', async route => {
-    attempts += 1;
-    if (attempts === 1) {
-      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Temporarily unavailable' }) });
-      return;
-    }
-    await route.fallback();
-  });
+  await page.route('**/api/v1/player/action', route => (++attempts === 1 ? route.fulfill({ status: 503, json: { error: 'Temporarily unavailable' } }) : route.fallback()));
   await page.goto(EQUIPMENT);
   const slot = page.getByTestId('equipment-slot-weapon');
   await page.getByTestId('equipment-equip-iron-sword').click();

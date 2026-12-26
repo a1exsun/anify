@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
+import { runsOf } from './fixtures/page';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
 
 const campaignZeroChoices = ['Wake the night clerk', 'Slip past the grille', 'Copy the mismatch'];
@@ -44,17 +45,14 @@ test('a new player starts Campaign 0 from the painting and lands on its committe
 
 test('Campaign 0 immersive turns reach the GM as plain actions', async ({ page }) => {
   await installGameApiMock(page, { initialSave: campaignZeroSave(0) });
-  const inputs: string[] = [];
-  page.on('request', request => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/codex/v1/runs') inputs.push(request.postDataJSON().input);
-  });
+  const runs = runsOf(page);
   await page.goto('/adventure');
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
   await page.getByTestId('adventure-quick-actions-toggle').click();
   await page.getByTestId('adventure-immersive-mode-toggle').click();
   await page.getByRole('textbox').fill('Touch the sealed door');
   await page.getByRole('textbox').press('Enter');
-  await expect.poll(() => inputs).toEqual(['Touch the sealed door']);
+  await expect.poll(() => runs.map(({ input }) => input)).toEqual(['Touch the sealed door']);
 });
 
 for (const [showcase, video, album] of [[3, false, false], [4, true, false], [5, true, true]] as const) {

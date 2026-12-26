@@ -1,20 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { installGameApiMock } from './fixtures/gameApiMock';
+import { commandsOf, runsOf } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
-import type { CreateCodexRunRequest } from '../src/lib/codex-shell/types';
 
 for (const control of ['inventory', 'return'] as const) {
   test(`${control} submits one identical Return Scroll input to the adventure thread`, async ({ page }) => {
     // The adventure ends in Engine before the finished run has been fetched.
     await installGameApiMock(page, { codexEventsDelayMs: 500, codexRunDelayMs: 1_000 });
-    const runs: CreateCodexRunRequest[] = [];
-    const commands: string[] = [];
-    page.on('request', request => {
-      if (request.method() !== 'POST') return;
-      const path = new URL(request.url()).pathname;
-      if (path === '/api/codex/v1/runs') runs.push(request.postDataJSON());
-      if (path === '/api/v1/player/action') commands.push(request.postDataJSON().command);
-    });
+    const runs = runsOf(page);
+    const commands = commandsOf(page);
     await page.goto('/adventure?world=e2e-world&area=forest');
     await expect(page.getByTestId('adventure-choice-0')).toBeVisible();
     if (control === 'inventory') {
@@ -60,12 +54,7 @@ test('a rejected return stays in the adventure with choices and no check card', 
 
 test('inventory from the personal page joins the existing adventure conversation', async ({ page }) => {
   await installGameApiMock(page, { codexEventsDelayMs: 500 });
-  const inputs: string[] = [];
-  page.on('request', request => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/codex/v1/runs') {
-      inputs.push(request.postDataJSON().input);
-    }
-  });
+  const runs = runsOf(page);
   await page.goto('/me?cat=inventory&tab=consumable');
   await page.getByTestId('inventory-use-healing-potion').click();
   await expect(page).toHaveURL(/\/adventure/u);
@@ -73,7 +62,7 @@ test('inventory from the personal page joins the existing adventure conversation
   await expect(page.getByText('Use item: Healing Potion', { exact: true })).toBeVisible();
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
   await expect(page.getByText(/vs DC/u)).toHaveCount(0);
-  expect(inputs).toHaveLength(1);
+  expect(runs).toHaveLength(1);
 });
 
 test('attaching an existing run does not use the item or present its reply as the item result', async ({ page }) => {

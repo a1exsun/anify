@@ -7,8 +7,7 @@ import { expectLocatorInViewport, expectNoLocatorOverlap } from './mobile-layout
 
 test('the battle dock is visible while the portraits load and after they arrive', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBattleSave() });
-  let releasePortraits = () => {};
-  const released = new Promise<void>((resolve) => { releasePortraits = resolve; });
+  const { promise: released, resolve: releasePortraits } = Promise.withResolvers<void>();
   let heldPortraits = 0;
   await page.route('**/assets/characters/**', async (route) => {
     heldPortraits += 1;
