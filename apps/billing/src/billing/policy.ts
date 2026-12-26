@@ -83,9 +83,14 @@ export function resolveInvoiceGrant(invoice: Stripe.Invoice, config: BillingConf
   }
 
   // The flat tier price line decides the plan; the metered overage line (if any) matches no plan.priceId.
+  // After a plan switch, the prorations of the old period come first, so the line that ends last is the new period.
+  // shortcut: an event holds only the first lines of a long invoice. One with too many prorations fails like an unknown price;
+  // list its lines through the API if that ever happens.
   const match = invoice.lines.data
+    .filter((line) => !isProration(line))
     .map((line) => ({ line, plan: findPlanByPriceId(config, linePriceId(line) ?? "") }))
-    .find((candidate) => candidate.plan !== null);
+    .filter((candidate) => candidate.plan !== null)
+    .sort((left, right) => right.line.period.end - left.line.period.end)[0];
 
   if (!match?.plan) {
     return { ignored: "no invoice line matches a billing/config plan", unpriced: true };
@@ -118,6 +123,10 @@ export function revokeUnusedQuota(
     revokedTokens: Math.max(0, period.quotaTokens - period.usedTokens),
     updatedAt: nowTs,
   };
+}
+
+function isProration(line: Stripe.InvoiceLineItem): boolean {
+  return Boolean(line.parent?.subscription_item_details?.proration ?? line.parent?.invoice_item_details?.proration);
 }
 
 function linePriceId(line: Stripe.InvoiceLineItem): null | string {

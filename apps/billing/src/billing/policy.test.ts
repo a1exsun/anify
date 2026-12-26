@@ -51,6 +51,26 @@ test("resolveInvoiceGrant grants the tier of the flat price line over that line'
   assert.equal("ignored" in resolveInvoiceGrant(invoice({ billing_reason: "subscription_cycle" }), CONFIG), false);
 });
 
+test("resolveInvoiceGrant takes the new period of a renewal after a plan switch", () => {
+  const { end, start } = PERIOD;
+  const proration = (parent: string, price: string, period: object) => ({
+    ...line(price, period as typeof PERIOD),
+    parent: { [parent]: { proration: true } },
+  });
+  const data = [
+    // The credit for the rest of a yearly plan ends after the new month.
+    proration("subscription_item_details", "price_tier10", { end: end + 9_000_000, start: start - 1000 }),
+    proration("invoice_item_details", "price_tier10", { end: end + 9_000_000, start: start - 1000 }),
+    line("price_tier10", { end: start, start: start - 1000 }),
+    line("price_tier30"),
+  ];
+  const grant = resolveInvoiceGrant(invoice({ billing_reason: "subscription_cycle", lines: { data } }), CONFIG);
+
+  assert.ok(!("ignored" in grant));
+  assert.equal(grant.plan.tier, "tier30");
+  assert.equal(grant.periodEnd.getTime(), end * 1000);
+});
+
 test("resolveInvoiceGrant ignores proration, non-subscription and unpriced invoices", () => {
   assert.deepEqual(resolveInvoiceGrant(invoice({ billing_reason: "subscription_update" }), CONFIG), {
     ignored: "billing_reason subscription_update does not grant quota",

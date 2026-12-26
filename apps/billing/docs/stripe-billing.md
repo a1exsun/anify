@@ -202,7 +202,8 @@ All of these rules live in `src/billing/policy.ts`.
    period. With `cancel_at_period_end`, the quota is kept until the period ends, because the
    deletion fires only at the end.
 5. **Plan switch / proration:** only `subscription_create` and `subscription_cycle` invoices grant
-   quota. Other billing reasons are recorded and grant nothing. The web hides Subscribe while a
+   quota. Other billing reasons are recorded and grant nothing. A renewal after a switch also lists prorations of the old period.
+   They are skipped, and the matching line that ends last sets the plan and the dates. The web hides Subscribe while a
    subscription is active.
 6. **Free tier:** one period of the free plan's `tokensPerPeriod` (30 days), granted once per uid
    when its token wallet is first created (usage summary or first redemption). It never goes
