@@ -164,7 +164,8 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   // The save decides the language, so after a login no page is shown before it has been read, has failed once or takes too long.
   const [waitedForSave, setWaitedForSave] = React.useState(false);
   const languageKnown = useSettingsStore((state) => state.languageFromSave) || waitedForSave;
-  const defaultWorldLoadAttemptedRef = React.useRef(false);
+  // Once on each page: after a failure the notice offers to try again, and the next page asks anew.
+  const defaultWorldLoadAttemptedRef = React.useRef<string | null>(null);
   const handledBootstrapRetryRef = React.useRef(bootstrapRetryToken);
   React.useLayoutEffect(() => {
     applyTheme(displayTheme);
@@ -207,7 +208,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
 
   React.useEffect(() => {
     if (isAuthenticated !== true) {
-      defaultWorldLoadAttemptedRef.current = false;
+      defaultWorldLoadAttemptedRef.current = null;
       setWaitedForSave(false);
       markBootstrapIdle();
       return;
@@ -255,19 +256,17 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
 
   React.useEffect(() => {
     if (isAuthenticated !== true || isPublic || !needsWorldData) {
-      defaultWorldLoadAttemptedRef.current = false;
+      defaultWorldLoadAttemptedRef.current = null;
       return;
     }
 
-    if (currentWorld || defaultWorldLoadAttemptedRef.current) {
+    if (currentWorld || defaultWorldLoadAttemptedRef.current === location.pathname) {
       return;
     }
 
-    defaultWorldLoadAttemptedRef.current = true;
-    void loadWorld(DEFAULT_MAIN_WORLD).catch((error) => {
-      console.error("[RootLayout] Failed to load default world:", error);
-    });
-  }, [currentWorld, isAuthenticated, isPublic, loadWorld, needsWorldData]);
+    defaultWorldLoadAttemptedRef.current = location.pathname;
+    void loadWorld(DEFAULT_MAIN_WORLD);
+  }, [currentWorld, isAuthenticated, isPublic, loadWorld, location.pathname, needsWorldData]);
 
   React.useEffect(() => {
     // If auth status is still loading, do nothing yet

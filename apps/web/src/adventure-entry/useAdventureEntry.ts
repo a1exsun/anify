@@ -12,7 +12,6 @@ import { createIdempotencyKey } from '@/lib/idempotency';
 import { reloadSave } from '@/hooks/useSave';
 import { freshOpening, paintingActions } from './painting';
 import { getActiveAdventure, getPaintingState, getRemoteSaveRecord, getRemoteSaveSignal, parseRemoteSaveEnvelope } from '@/lib/remote-save-v2';
-import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
 import type { AdventureCompanion, CoreSaveData } from '@/types/engine';
 import type { WorldSummary } from '@/types/world-metadata';
 import { AdventureEntryError, createMutationGate, type MutationStatus } from './mutation-gate';
@@ -123,12 +122,7 @@ export function useAdventureEntry(): AdventureEntryState {
   ) => {
     const { active, save } = await reloadActiveSlot();
     const signal = getRemoteSaveSignal();
-    if (save) {
-      const load = () => loadWorld(save.worldId);
-      await load().catch((error) => {
-        reportGlobalRequestError(error, { endpoint: '/api/v1/worlds', retry: load });
-      });
-    }
+    if (save) await loadWorld(save.worldId);
     // The account or save may have changed again while the world loaded.
     if (signal.aborted || !matches(active, save)) throw new AdventureEntryError('outOfSync');
   }, [loadWorld]);

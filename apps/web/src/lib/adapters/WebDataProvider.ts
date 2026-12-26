@@ -30,7 +30,8 @@ export class WebDataProvider {
     const encodedWorldId = encodeURIComponent(worldId);
     const metadataPath = `/v1/worlds/${encodedWorldId}/metadata?language=${encodeURIComponent(language)}`;
     const metadata = expectWorldMetadataResponse(
-      await api.request(metadataPath),
+      // The caller reports a failure together with a way to try again.
+      await api.request(metadataPath, { suppressGlobalError: true }),
       metadataPath,
     );
 

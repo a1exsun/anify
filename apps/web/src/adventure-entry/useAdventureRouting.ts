@@ -16,8 +16,6 @@ export function useAdventureRouting(): void {
   const pageWorldId = pathname === '/' ? HOME_WORLD_ID : PLAYER_PATHS.includes(pathname) ? save?.worldId : undefined;
   useEffect(() => {
     if (!save || !currentWorldId || !pageWorldId || currentWorldId === pageWorldId) return;
-    void loadWorld(pageWorldId).catch((error) => {
-      console.error('[useAdventureRouting] Failed to load the page world:', error);
-    });
+    void loadWorld(pageWorldId);
   }, [currentWorldId, loadWorld, pageWorldId, save]);
 }

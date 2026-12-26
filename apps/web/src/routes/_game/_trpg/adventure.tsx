@@ -754,8 +754,7 @@ function AdventurePage() {
   useEffect(() => {
     // The default world may replace this request and arrive first; asking again then is what brings this one back.
     if (!effectiveWorldId || effectiveWorldId === currentWorldId) return;
-    void loadWorld(effectiveWorldId)
-      .catch((error) => reportGlobalRequestError(error, { endpoint: "/api/v1/worlds", retry: () => loadWorld(effectiveWorldId) }));
+    void loadWorld(effectiveWorldId);
   }, [currentWorldId, effectiveWorldId, loadWorld]);
 
   useEffect(() => {

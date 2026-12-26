@@ -29,3 +29,15 @@ test('network failures and invalid status properties do not fabricate HTTP respo
     assert.equal(useGlobalRequestErrorStore.getState().notice?.status, undefined);
   }
 });
+
+test('a later failure without a retry does not take the retry away', () => {
+  const { dismiss, report } = useGlobalRequestErrorStore.getState();
+  dismiss();
+  const retry = () => undefined;
+  report({ endpoint: '/a', retry });
+  report({ endpoint: '/b' });
+  assert.equal(useGlobalRequestErrorStore.getState().notice?.retry, retry);
+  dismiss();
+  report({ endpoint: '/b' });
+  assert.equal(useGlobalRequestErrorStore.getState().notice?.endpoint, '/b');
+});

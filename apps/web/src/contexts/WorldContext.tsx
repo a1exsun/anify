@@ -7,6 +7,10 @@ import type {
 } from '@/types/world-metadata';
 import i18n from '@/i18n';
 import { WebDataProvider } from '@/lib/adapters/WebDataProvider';
+import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
+import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
+
+const WORLDS_ENDPOINT = '/api/v1/worlds';
 
 // ============================================================================
 // Types
@@ -23,7 +27,7 @@ interface WorldContextState {
 }
 
 interface WorldContextActions {
-  // 世界管理
+  // 世界管理。失败时顶部提示带「重试」，不会抛出
   loadWorld: (worldId: string, forceRefresh?: boolean) => Promise<void>;
 
   // 便捷访问器
@@ -69,12 +73,14 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
         currentWorldId: targetWorldId,
         isLoading: false,
       }));
+      const { notice, dismiss } = useGlobalRequestErrorStore.getState();
+      if (notice?.endpoint === WORLDS_ENDPOINT) dismiss();
     } catch (cause) {
+      if (request !== latestRequestRef.current) return;
       const error = cause instanceof Error ? cause : new Error(String(cause));
-      if (request === latestRequestRef.current) {
-        setSnapshot((current) => ({ ...current, error, isLoading: false }));
-      }
-      throw error;
+      setSnapshot((current) => ({ ...current, error, isLoading: false }));
+      // The page may have asked for another world by the time the player presses the button.
+      reportGlobalRequestError(error, { endpoint: WORLDS_ENDPOINT, retry: () => loadWorld(latestWorldIdRef.current!) });
     }
   }, []);
 
@@ -83,9 +89,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
     const reload = () => {
       if (!latestWorldIdRef.current) return;
       setSnapshot((current) => ({ ...current, currentWorld: null }));
-      void loadWorld(latestWorldIdRef.current).catch((error) => {
-        console.error('[WorldProvider] Failed to load the world in another language:', error);
-      });
+      void loadWorld(latestWorldIdRef.current);
     };
     i18n.on('languageChanged', reload);
     return () => i18n.off('languageChanged', reload);

@@ -36,6 +36,8 @@ export const useGlobalRequestErrorStore = create<GlobalRequestErrorState>()((set
     ) {
       return;
     }
+    // Something else that fails as well, as without a network, must not take away the button to try again.
+    if (current?.retry && !payload.retry) return;
 
     set({
       notice: {
