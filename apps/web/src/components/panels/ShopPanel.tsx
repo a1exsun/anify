@@ -30,7 +30,6 @@ export function ShopPanel() {
   const [error, setError] = useState<string | null>(null);
 
   const buyItem = async (item: Item) => {
-    if (!ready || buyingItemId || gold < item.price) return;
     setBuyingItemId(item.id);
     setError(null);
     try {

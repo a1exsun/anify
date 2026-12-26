@@ -122,9 +122,7 @@ function IntroPage() {
       const accountUid = getCurrentAccountSession()?.uid;
       if (!accountUid || !save?.adventure?.campaignZero || save.battleState || save.companion) return;
       markIntroCompleted(accountUid);
-      navigate(save?.adventure
-        ? { to: "/adventure", search: { area: save.adventure.areaId, world: save.worldId } }
-        : { to: "/explore" });
+      navigate({ to: "/adventure", search: { area: save.adventure.areaId, world: save.worldId } });
       return;
     }
     setActiveIndex((current) => current + 1);
