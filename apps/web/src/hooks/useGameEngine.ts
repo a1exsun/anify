@@ -4,7 +4,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { ApiRequestError } from '@/lib/api-error';
-import { getCurrentAuthUser } from '@/lib/auth/current-user';
 import { createIdempotencyKey } from '@/lib/idempotency';
 import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
 import { showRefusal } from '@/adventure-entry/refusal-notice';
@@ -16,9 +15,6 @@ import { mutateSave } from './useSave';
 function applyCanonicalActionResult(result: ActionResult, expectedUid: string): ActionResult {
   const record = result.data?.record as RemoteSaveRecordV2 | undefined;
   const save = result.data?.save;
-  if (getCurrentAuthUser()?.uid !== expectedUid) {
-    throw new Error('Discarded a response for a previous authenticated user.');
-  }
   if (record?.schema_version !== 'anify-save-v2' || record.uid !== expectedUid) {
     throw new Error('Engine action response contains an invalid save owner.');
   }

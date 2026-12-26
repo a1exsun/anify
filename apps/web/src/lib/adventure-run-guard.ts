@@ -54,7 +54,6 @@ export function clearAdventureRunIdempotencyKey(storage: Storage, attempt: Adven
   storage.removeItem(runStorageKey(attempt));
 }
 
-/** @internal Exported only for focused opening failure tests. */
 export function getAdventureOpeningFailure(storage: Storage, scope: string): AdventureOpeningFailure | null {
   const message = storage.getItem(failureStorageKey(scope));
   return message ? { scope, message } : null;
@@ -66,26 +65,4 @@ export function setAdventureOpeningFailure(storage: Storage, failure: AdventureO
 
 export function clearAdventureOpeningFailure(storage: Storage, scope: string): void {
   storage.removeItem(failureStorageKey(scope));
-}
-
-export function reconcileAdventureOpeningFailureScope(
-  storage: Storage,
-  targetScope: string,
-  relatedScopes: readonly string[] = [],
-): AdventureOpeningFailure | null {
-  const current = getAdventureOpeningFailure(storage, targetScope);
-  if (current) return current;
-
-  for (const sourceScope of relatedScopes) {
-    if (sourceScope === targetScope) continue;
-    const related = getAdventureOpeningFailure(storage, sourceScope);
-    if (!related) continue;
-
-    clearAdventureOpeningFailure(storage, sourceScope);
-    const migrated = { ...related, scope: targetScope };
-    setAdventureOpeningFailure(storage, migrated);
-    return migrated;
-  }
-
-  return null;
 }

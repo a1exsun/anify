@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { openingNarrative } from './fixtures/gameApiMock';
 import { storeLanguage } from './fixtures/page';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
-import { Shell } from './fixtures/shell';
+import { refuseCapacity, Shell } from './fixtures/shell';
 
 const choices = ['Wake the night clerk', 'Slip past the grille', 'Copy the mismatch'];
 const text = { unavailable: 'AI 服务暂时不可用，请重试。', failed: 'AI 响应失败，请重试。' };
@@ -34,24 +34,33 @@ test('a failed opening offers one explanation and a retry before any choice', as
     await expect(page.getByTestId(/^adventure-choice-/u)).toHaveCount(0);
     await expect(page.getByRole('textbox')).toBeDisabled();
   };
+  shell.refuse = refuseCapacity;
   await page.goto('/adventure');
+  await expect(box).toContainText('另一条回复、图片或视频还在进行');
+  await page.reload();
+  await expectOnlyRetry('另一条回复、图片或视频还在进行');
+  expect(shell.posts).toHaveLength(1);
+  await page.getByTestId('adventure-start-retry').click();
   await expectOnlyRetry(text.unavailable);
   // Shell has codes without a text of their own.
   error = 'RUN_OUTPUT_LIMIT';
-  for (let runs = 2; runs <= 3; runs++) {
+  for (let runs = 3; runs <= 4; runs++) {
     await page.getByTestId('adventure-start-retry').click();
     await expect.poll(() => shell.posts.length).toBe(runs);
     await expectOnlyRetry(text.failed);
   }
   await page.reload();
   await expectOnlyRetry(text.failed);
-  expect(shell.posts).toHaveLength(3);
+  expect(shell.posts).toHaveLength(4);
 
   error = undefined;
   await page.getByTestId('adventure-start-retry').click();
   await expect(page.getByText(openingNarrative)).toBeVisible();
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
   await expect(box).toHaveCount(0);
+  // Shell would answer a kept key with the old run.
+  expect(new Set(shell.posts.map(({ key }) => key)).size).toBe(5);
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('anify.adventure-run')))).toEqual([]);
 
   // A choice that fails later stays there to be chosen again.
   error = 'RUN_PROVIDER_UNAVAILABLE';
@@ -62,7 +71,7 @@ test('a failed opening offers one explanation and a retry before any choice', as
   error = undefined;
   await page.getByTestId('adventure-choice-0').click();
   await expect(page.getByText('The path continues.')).toBeVisible();
-  expect(shell.posts).toHaveLength(6);
+  expect(shell.posts).toHaveLength(7);
 });
 
 test('a save that cannot be read is explained without its code', async ({ page }) => {

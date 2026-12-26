@@ -36,7 +36,7 @@ import {
   clearAdventureOpeningFailure,
   clearAdventureRunIdempotencyKey,
   getAdventureRunIdempotencyKey,
-  reconcileAdventureOpeningFailureScope,
+  getAdventureOpeningFailure,
   setAdventureOpeningFailure as persistAdventureOpeningFailure,
   type AdventureOpeningAttempt,
   type AdventureOpeningFailure,
@@ -363,7 +363,6 @@ function AdventurePage() {
     }
     if (!attempt) return;
 
-    clearAdventureRunIdempotencyKey(sessionStorage, attempt);
     const refreshedAdventure = refreshedRecord?.game.adventure;
     const failureScope = attempt.kind === "start" && refreshedAdventure?.phase === "opening"
       ? `opening:${refreshedAdventure.sessionId}`
@@ -509,18 +508,9 @@ function AdventurePage() {
       || !resolvedAdventureAreaId
       || !adventureOpeningScope
     ) return;
-    if (pendingAdventureOpeningRef.current) return;
     if (!adventureAwaitsGmRun(adventure)) return;
     if (attemptedAdventureOpeningScopeRef.current === adventureOpeningScope) return;
-    if (adventureOpeningFailure?.scope === adventureOpeningScope) return;
-    const relatedStartScope = adventure?.phase === "opening"
-      ? `start:${effectiveWorldId}:${adventure.areaId}`
-      : null;
-    const persistedFailure = reconcileAdventureOpeningFailureScope(
-      sessionStorage,
-      adventureOpeningScope,
-      relatedStartScope ? [relatedStartScope] : [],
-    );
+    const persistedFailure = getAdventureOpeningFailure(sessionStorage, adventureOpeningScope);
     if (persistedFailure) {
       attemptedAdventureOpeningScopeRef.current = adventureOpeningScope;
       setAdventureOpeningFailure(persistedFailure);
@@ -543,7 +533,6 @@ function AdventurePage() {
         return;
       }
       pendingAdventureOpeningRef.current = null;
-      clearAdventureRunIdempotencyKey(sessionStorage, attempt);
       const failure = {
         scope: adventureOpeningScope,
         // Only the refusal of a busy Shell is written for players.

@@ -7,7 +7,6 @@ import {
   clearAdventureRunIdempotencyKey,
   getAdventureOpeningFailure,
   getAdventureRunIdempotencyKey,
-  reconcileAdventureOpeningFailureScope,
   setAdventureOpeningFailure,
 } from "../src/lib/adventure-run-guard.ts";
 import { buildBattleDisplayAllies } from "../src/lib/battle-display-allies.ts";
@@ -294,23 +293,6 @@ test("failed adventure starts block automatic replay until explicit retry rotate
   const retryKey = getAdventureRunIdempotencyKey(storage, attempt, createId);
   assert.notEqual(retryKey, firstKey);
   assert.equal(getAdventureOpeningFailure(storage, attempt.scope), null);
-});
-
-test("a failed start follows the canonical session scope and blocks automatic opening replay", () => {
-  const storage = memoryStorage();
-  const startScope = "start:anthromyth:forest:lynn_tale+lyra_oravia";
-  const openingScope = "opening:session-1";
-  setAdventureOpeningFailure(storage, { scope: startScope, message: "Shell interrupted." });
-
-  assert.deepEqual(
-    reconcileAdventureOpeningFailureScope(storage, openingScope, [startScope]),
-    { scope: openingScope, message: "Shell interrupted." },
-  );
-  assert.equal(getAdventureOpeningFailure(storage, startScope), null);
-  assert.deepEqual(getAdventureOpeningFailure(storage, openingScope), {
-    scope: openingScope,
-    message: "Shell interrupted.",
-  });
 });
 
 test("Battle projects canonical Lynn and Lyra party members as display-only plugin allies", () => {

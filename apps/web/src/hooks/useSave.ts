@@ -85,7 +85,6 @@ async function fetchSave(expectedUid: string): Promise<CoreSaveData | null> {
   const envelope = parseRemoteSaveEnvelope(
     await api.request('/v1/player/save', { method: 'GET', suppressGlobalError: true }) as RemoteSaveEnvelopeV2,
   );
-  if (getCurrentAuthUser()?.uid !== expectedUid) return null;
   if (envelope.record && envelope.record.uid !== expectedUid) {
     throw new Error('Engine save owner does not match the authenticated Firebase user.');
   }
@@ -136,7 +135,6 @@ export async function reloadSave(): Promise<CoreSaveData | null> {
   const uid = getCurrentAuthUser()?.uid;
   if (!uid) throw new Error('Not authenticated.');
   const save = await fetchSave(uid);
-  if (getCurrentAuthUser()?.uid !== uid) throw new Error('Discarded a response for a previous authenticated user.');
   await mutateSave(save, false);
   return save;
 }

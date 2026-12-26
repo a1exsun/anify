@@ -53,15 +53,6 @@ export async function getAuthToken(options: AuthTokenOptions = {}): Promise<stri
     return getUserAuthToken(user, options.minimumValidityMs);
   }
 
-  if (isE2EMode()) {
-    return 'local-e2e-token';
-  }
-
-  const loadedUser = auth.currentUser;
-  if (loadedUser) {
-    return getUserAuthToken(loadedUser, options.minimumValidityMs);
-  }
-
   return new Promise<string>((resolve, reject) => {
     let unsubscribe: (() => void) | null = null;
     const timeout = setTimeout(() => {
