@@ -96,14 +96,9 @@ function nextTurnNumber(
     : 1;
 }
 
-export function normalizeAndValidateTurnEntry(value: unknown): StoredTurnEntry {
-  const entry = typeof value === 'string' ? { text: value } : objectValue(value);
-  delete entry._validation;
-  if (typeof entry.timestamp !== 'string' || entry.timestamp.length === 0) {
-    entry.timestamp = new Date().toISOString();
-  }
-  const validation = validateTurnEntry(entry);
-  return { ...entry, timestamp: String(entry.timestamp), _validation: validation };
+export function stampAndValidateTurnEntry(input: Record<string, unknown>): StoredTurnEntry {
+  const entry = { ...input, timestamp: new Date().toISOString() };
+  return { ...entry, _validation: validateTurnEntry(entry) };
 }
 
 function validateTurnEntry(entry: Record<string, unknown>): TurnEntryValidation {

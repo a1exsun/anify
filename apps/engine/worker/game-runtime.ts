@@ -9,7 +9,7 @@ import {
   type CanonicalSaveRecord,
 } from './canonical-save.ts';
 import { StateConflict } from './operation-store.ts';
-import { normalizeAndValidateTurnEntry, openingTurnEntry } from './turn-entry.ts';
+import { stampAndValidateTurnEntry, openingTurnEntry } from './turn-entry.ts';
 import type { WorldMetadata } from '../src/types/world-metadata.ts';
 
 /** The one world that holds every player's reality save. */
@@ -70,7 +70,7 @@ function recordCampaignZeroOpening(record: CanonicalSaveRecord): void {
   const narrative = record.game.narrative.adventureProgress[adventure.areaId]!.lastNarrative;
   record.turn_log = [
     ...record.turn_log,
-    normalizeAndValidateTurnEntry(openingTurnEntry(record, narrative, adventure.choices)),
+    stampAndValidateTurnEntry(openingTurnEntry(record, narrative, adventure.choices)),
   ].slice(-200);
 }
 

@@ -33,7 +33,7 @@ import gamePointRoutes from './routes/game-points.ts';
 import playerRoutes from './routes/v1/player.ts';
 import adminRoutes from './routes/v1/admin.ts';
 import worldsRoutes from './routes/v1/worlds.ts';
-import { normalizeAndValidateTurnEntry, normalTurnEntry, openingTurnEntry } from './turn-entry.ts';
+import { stampAndValidateTurnEntry, normalTurnEntry, openingTurnEntry } from './turn-entry.ts';
 import { ENGINE_MCP_CONTRACT_VERSION } from './contract.ts';
 import type { CanonicalSaveRecord } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
@@ -1203,7 +1203,7 @@ async function applyGmResolution(
         throw new Error('Adventure resolution choices must contain exactly three entries, or zero for battle/end.');
       }
 
-      let turnEntryInput: unknown;
+      let turnEntryInput: Record<string, unknown>;
       let engineRuleDelta: unknown;
       if (openingPending) {
         turnEntryInput = openingTurnEntry(save, narrative, choices);
@@ -1259,7 +1259,7 @@ async function applyGmResolution(
         turnEntryInput = normalTurnEntry(save, pending.turn_context, narrative, choices);
       }
 
-      const turnEntry = normalizeAndValidateTurnEntry(turnEntryInput);
+      const turnEntry = stampAndValidateTurnEntry(turnEntryInput);
       if (!turnEntry._validation.valid) {
         throw new Error(`Engine produced an invalid turn entry: ${turnEntry._validation.errors.join('; ')}`);
       }
