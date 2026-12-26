@@ -17,6 +17,5 @@ Use only explicitly authorized Preview administrators and test data.
 Deployment credentials are scoped to Worker deployment. Apply pending schema
 migrations with `node --run db:migrate:preview` using an operator credential before
 rollout; Engine prompt initialization is documented in
-[prompt-registry.md](../../engine/docs/prompt-registry.md). Studio's
-health endpoint checks the required authorization schema, and deployment smoke
-requires `schemaReady: true` before accepting the release.
+[prompt-registry.md](../../engine/docs/prompt-registry.md). The check after a
+Studio deployment fails while a file in `migrations/` is not applied.

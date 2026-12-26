@@ -1,54 +1,52 @@
+// What only the deployed Studio can show: the new version answers with its page, all migrations are applied,
+// and the Worker of the games answers on its own site.
 import assert from 'node:assert/strict'
+import { readdirSync } from 'node:fs'
 
-const baseUrl = process.env.E2E_BASE_URL?.trim()
-assert.ok(baseUrl, 'E2E_BASE_URL is required')
+const setting = (name: string) => {
+  const value = process.env[name]?.trim()
+  assert.ok(value, `${name} is required`)
+  return value
+}
+const baseUrl = setting('E2E_BASE_URL')
+const versionTag = setting('E2E_VERSION_TAG')
+const gameOrigin = setting('VITE_GAME_ORIGIN')
 
-const readyTimeoutMs = 120_000
-const readyIntervalMs = 5_000
-const deadline = Date.now() + readyTimeoutMs
-let lastError: Error | null = null
-
-async function assertWebApp(): Promise<void> {
-  const rootResponse = await fetch(new URL('/', baseUrl))
-  assert.equal(rootResponse.status, 200)
-  assert.match(rootResponse.headers.get('content-type') ?? '', /text\/html/)
-
-  const rootHtml = await rootResponse.text()
-  assert.match(rootHtml, /id=["']root["']/)
-
-  const routeResponse = await fetch(new URL('/sign-in', baseUrl))
-  assert.equal(routeResponse.status, 200)
-  assert.match(routeResponse.headers.get('content-type') ?? '', /text\/html/)
-  assert.match(await routeResponse.text(), /id=["']root["']/)
-
-  const assetPath = rootHtml.match(/(?:src|href)=["']([^"']+\.(?:js|css))["']/)?.[1]
-  assert.ok(assetPath, 'App shell must reference a JavaScript or CSS asset')
-  assert.equal((await fetch(new URL(assetPath, baseUrl))).status, 200)
+async function page(path: string) {
+  const response = await fetch(new URL(path, baseUrl))
+  assert.equal(response.status, 200, `${path} answered ${response.status}`)
+  return response
 }
 
-async function assertApi(): Promise<void> {
-  const response: Response = await fetch(new URL('/health', baseUrl))
-  assert.equal(response.status, 200)
-
-  const health = (await response.json()) as Record<string, unknown>
+async function checkStudio() {
+  const health = await (await page('/health')).json()
+  assert.equal(health.version, versionTag, 'the deployed version does not answer yet')
   assert.equal(health.environment, 'preview')
-  assert.equal(health.service, 'anify-studio-api')
-  assert.equal(health.schemaReady, true, 'Preview D1 migrations must be applied')
+  const missing = readdirSync(new URL('../migrations', import.meta.url)).filter(
+    (name) => !health.migrations.includes(name)
+  )
+  assert.deepEqual(missing, [], 'Preview D1 lacks migrations, run db:migrate:preview')
+
+  const html = await (await page('/sign-in')).text()
+  const script = /<script[^>]+src="([^"]+\.js)"/.exec(html)?.[1]
+  assert.ok(script, 'the page has no script')
+  // A missing file would get the page itself, also with status 200.
+  assert.match((await page(script)).headers.get('Content-Type') ?? '', /javascript/)
+
+  // Without a ticket it refuses everything, but only this Worker does so with a policy.
+  const games = await fetch(gameOrigin)
+  assert.equal(games.status, 404, `the game origin answered ${games.status}`)
+  assert.match(games.headers.get('Content-Security-Policy') ?? '', /^sandbox allow-scripts; default-src 'none'/)
 }
 
-while (Date.now() < deadline) {
+for (const deadline = Date.now() + 120_000; ; ) {
   try {
-    await Promise.all([assertWebApp(), assertApi()])
-
-    console.log(`[e2e-cloud] Preview Studio and API are healthy at ${baseUrl}`)
-    process.exit(0)
+    await checkStudio()
+    console.log(`[e2e-cloud] Studio ${versionTag} works at ${baseUrl}`)
+    break
   } catch (error) {
-    lastError = error instanceof Error ? error : new Error(String(error))
-    console.log(`[e2e-cloud] Waiting for Preview worker: ${lastError.message}`)
-    await new Promise((resolve) => setTimeout(resolve, readyIntervalMs))
+    if (Date.now() > deadline) throw error
+    console.log(`[e2e-cloud] waiting: ${error instanceof Error ? error.message : error}`)
+    await new Promise((resolve) => setTimeout(resolve, 5_000))
   }
 }
-
-throw new Error(
-  `Preview worker did not become healthy within ${readyTimeoutMs}ms: ${lastError?.message ?? 'unknown error'}`
-)

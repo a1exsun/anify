@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { readdirSync } from 'node:fs'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { STAR_PEAK, TIDE_HARBOR, playableWorldSource } from '../tests/fixtures/playable-worlds.ts'
@@ -72,6 +73,11 @@ beforeAll(async () => {
   kv = env.WORLD_DATA
 }, 60_000)
 afterAll(() => server.close())
+
+it('names every applied migration, which the check of a deployment compares with the files', async () => {
+  const { migrations } = await (await server.fetch('/health')).json() as { migrations: string[] }
+  expect(migrations).toEqual(readdirSync(new URL('../migrations', import.meta.url)).sort())
+})
 
 it('publishes two worlds that never overwrite each other and keeps later drafts private', async () => {
   const [tide, star] = [await createWorld(TIDE_HARBOR), await createWorld(STAR_PEAK)]

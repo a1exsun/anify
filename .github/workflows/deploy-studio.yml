@@ -53,14 +53,12 @@ jobs:
         run: ./node_modules/.bin/vite build --mode preview
 
       # Secrets rather than variables, because Actions masks only secrets in public logs.
-      - name: Write preview resource IDs and the test identity
+      - name: Write preview resource IDs
         env:
           STUDIO_D1_DATABASE_ID: ${{ secrets.STUDIO_D1_DATABASE_ID }}
           STUDIO_KV_NAMESPACE_ID: ${{ secrets.STUDIO_KV_NAMESPACE_ID }}
-          STUDIO_E2E_AUTH_UID: ${{ secrets.STUDIO_E2E_AUTH_UID }}
-          STUDIO_E2E_AUTH_EMAIL: ${{ secrets.STUDIO_E2E_AUTH_EMAIL }}
         run: |
-          names='VITE_GAME_ORIGIN VITE_FIREBASE_PROJECT_ID STUDIO_D1_DATABASE_ID STUDIO_KV_NAMESPACE_ID STUDIO_E2E_AUTH_UID STUDIO_E2E_AUTH_EMAIL'
+          names='VITE_GAME_ORIGIN VITE_FIREBASE_PROJECT_ID STUDIO_D1_DATABASE_ID STUDIO_KV_NAMESPACE_ID'
           for name in $names; do
             [ -n "${!name}" ] || { echo "$name is not set" >&2; exit 1; }
           done
@@ -86,4 +84,5 @@ jobs:
       - name: Run cloud smoke E2E
         env:
           E2E_BASE_URL: https://studio.preview.anify.ai
+          E2E_VERSION_TAG: ${{ github.sha }}-${{ github.run_attempt }}
         run: node --run e2e:cloud

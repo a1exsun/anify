@@ -56,7 +56,7 @@ cd apps/studio
 node --run dev    # http://localhost:5174
 ```
 
-Local Studio frontend development uses the deployed Preview API. Do not run a local Worker against the shared Preview D1/KV bindings: a locally simulated Durable Object would be a second publication coordinator. Worker fault tests use isolated fakes; live publication checks use the deployed Preview coordinator.
+Local Studio frontend development uses the deployed Preview API. Do not run a local Worker against the shared Preview D1/KV bindings: a locally simulated Durable Object would be a second publication coordinator. Tests use isolated fakes.
 
 Firebase authenticates users. The API verifies Firebase ID tokens, records the authenticated user in D1, and enforces world owner/editor access.
 
@@ -87,20 +87,13 @@ Publication uses one `WorldPublisher` Durable Object per world. It serializes re
 node --run verify      # lint, format, unused code, build and unit tests; needs the six Firebase values
 ./node_modules/.bin/playwright install chromium    # once
 node --run test:e2e    # browser tests
-node scripts/isolated-games-smoke.ts http
-E2E_BASE_URL=https://studio.preview.anify.ai node --run e2e:cloud
+node scripts/isolated-games-smoke.ts    # uploaded games on a real local Worker
 ```
 
 `isolated-games-smoke.ts` runs only on macOS, because it uses the macOS sandbox to block outbound traffic.
 
-`content:verify-publication:preview` is a controlled live verification command. It requires a temporary token, set as the Preview Worker secret `ANIFY_E2E_AUTH_TOKEN` and locally as `STUDIO_E2E_AUTH_TOKEN`. The script:
-
-1. saves a unique test marker in all supported Engine metadata dimensions plus campaigns and documents for both locales;
-2. publishes the revision and verifies the exact Preview KV bundle and Engine responses;
-3. restores the original D1 source with optimistic concurrency control;
-4. republishes and verifies that KV and Engine contain no test marker.
-
-Delete the temporary Worker secret immediately after the verification run.
+After a deployment the workflow runs `node --run e2e:cloud`. It fails unless the new version answers with its page, every
+file in `migrations/` is applied to the Preview database, and the game origin answers.
 
 ### Multi-world integration fixture
 

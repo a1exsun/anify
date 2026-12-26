@@ -8,7 +8,10 @@ interface AuthUser {
 }
 
 type AuthBindings = Env & {
+  // Only tests set these three.
   ANIFY_E2E_AUTH_TOKEN?: string
+  ANIFY_E2E_AUTH_UID?: string
+  ANIFY_E2E_AUTH_EMAIL?: string
 }
 
 export type StudioWorkerContext = {

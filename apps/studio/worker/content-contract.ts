@@ -9,21 +9,6 @@ export const ENGINE_WORLD_ID = 'anthromyth'
 const CAMPAIGN_ZERO_ENEMY_ID = 'corrupted-forest-wolf'
 const MAX_SOURCE_BYTES = 900_000
 
-export const METADATA_DIMENSIONS = [
-  'world',
-  'areas',
-  'characters',
-  'outfits',
-  'starterKit',
-  'equipment',
-  'items',
-  'quests',
-  'enemies',
-  'grimoire',
-  'realms',
-  'regions',
-] as const
-
 export type SupportedLocale = 'en' | 'zh'
 type JsonPrimitive = boolean | null | number | string
 export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue }

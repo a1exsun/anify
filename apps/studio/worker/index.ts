@@ -61,11 +61,13 @@ app.use('*', async (c, next) => {
 })
 
 app.get('/health', async (c) => {
-  // Deployment credentials do not administer D1. The operator applies migrations
-  // before rollout; the runtime checks the required schema without exposing data.
-  await c.env.CONTENT_DB.prepare('SELECT role FROM users LIMIT 0').all()
-  await c.env.CONTENT_DB.prepare('SELECT uid FROM admin_test_players LIMIT 0').all()
-  return c.json({ environment: c.env.ENVIRONMENT, service: 'anify-studio-api', schemaReady: true })
+  // Deployment credentials cannot read D1, so the check of a deployment learns here which migrations are applied.
+  const { results } = await c.env.CONTENT_DB.prepare('SELECT name FROM d1_migrations').all<{ name: string }>()
+  return c.json({
+    environment: c.env.ENVIRONMENT,
+    version: c.env.CF_VERSION_METADATA?.tag,
+    migrations: results.map(({ name }) => name),
+  })
 })
 app.use('/api/*', authMiddleware)
 app.route('/api', gameRoutes)

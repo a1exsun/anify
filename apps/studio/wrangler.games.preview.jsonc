@@ -17,6 +17,7 @@
     "GAME_PLAYER_ANCESTORS": "https://preview.anify.ai",
     "GAME_AUTHOR_ANCESTORS": "https://studio.preview.anify.ai"
   },
+  "secrets": { "required": ["GAME_URL_SECRET"] },
   "r2_buckets": [{ "binding": "GAME_PACKAGES", "bucket_name": "anify-game-packages-preview" }],
   "services": [
     { "binding": "GAME_TICKETS", "service": "anify-studio-preview", "entrypoint": "GameTicketEntrypoint" }

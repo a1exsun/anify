@@ -29,9 +29,10 @@
         "ENVIRONMENT": "preview",
         "FIREBASE_PROJECT_ID": "${VITE_FIREBASE_PROJECT_ID}",
         "CORS_ORIGIN": "http://127.0.0.1:5174,http://localhost:5174,https://studio.preview.anify.ai",
-        "ANIFY_E2E_AUTH_UID": "${STUDIO_E2E_AUTH_UID}",
-        "ANIFY_E2E_AUTH_EMAIL": "${STUDIO_E2E_AUTH_EMAIL}",
       },
+      // A deployment fails while this is not set on the Worker.
+      "secrets": { "required": ["GAME_URL_SECRET"] },
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "CONTENT_DB",

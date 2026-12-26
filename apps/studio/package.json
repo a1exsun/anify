@@ -8,7 +8,6 @@
     "worker:deploy:preview": "wrangler deploy --env preview",
     "games:deploy:preview": "wrangler deploy --config wrangler.games.preview.jsonc",
     "db:migrate:preview": "wrangler d1 migrations apply CONTENT_DB --env preview --remote",
-    "content:verify-publication:preview": "node --experimental-strip-types scripts/verify-preview-publication.ts",
     "e2e:cloud": "node --experimental-strip-types scripts/e2e-cloud.ts",
     "cf-typegen": "wrangler types --env preview --env-file /dev/null --include-runtime=false --strict-vars=false",
     "check:worker": "wrangler types --check --env-file /dev/null && tsc -p tsconfig.worker.json --noEmit",
