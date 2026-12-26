@@ -1,6 +1,4 @@
 import * as React from 'react'
-import { storage } from '@/firebase'
-import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage'
 import { Camera, Loader2 } from 'lucide-react'
 import { getInitials } from '@/stores/auth-store'
 import { cn } from '@/lib/utils'
@@ -8,62 +6,22 @@ import { Avatar, AvatarFallback, AvatarImage } from './avatar'
 
 type AvatarUploadProps = {
   value?: string
-  onChange?: (url: string | undefined) => void
-  storagePath?: string
+  onSelect: (file: File) => void
+  uploading: boolean
   fallback?: string
 }
 
 export function AvatarUpload({
   value,
-  onChange,
-  storagePath = 'avatars',
+  onSelect,
+  uploading,
   fallback = 'U',
 }: AvatarUploadProps) {
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const [preview, setPreview] = React.useState<string | null>(null)
-  const [uploading, setUploading] = React.useState(false)
-  const [progress, setProgress] = React.useState(0)
 
-  const displayUrl = preview || value
-
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (!file) return
-
-    // Show local preview immediately
-    const localPreview = URL.createObjectURL(file)
-    setPreview(localPreview)
-
-    // Upload to Firebase Storage
-    setUploading(true)
-    setProgress(0)
-
-    const ext = file.name.split('.').pop()
-    const filename = `${Date.now()}.${ext}`
-    const storageRef = ref(storage, `${storagePath}/${filename}`)
-
-    const uploadTask = uploadBytesResumable(storageRef, file)
-
-    uploadTask.on(
-      'state_changed',
-      (snapshot) => {
-        const pct = (snapshot.bytesTransferred / snapshot.totalBytes) * 100
-        setProgress(pct)
-      },
-      (error) => {
-        console.error('Upload error:', error)
-        setUploading(false)
-        setPreview(null)
-        URL.revokeObjectURL(localPreview)
-      },
-      async () => {
-        const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref)
-        onChange?.(downloadUrl)
-        setUploading(false)
-        setPreview(null)
-        URL.revokeObjectURL(localPreview)
-      }
-    )
+    if (file) onSelect(file)
 
     // Reset input value to allow re-selecting the same file
     e.target.value = ''
@@ -94,7 +52,7 @@ export function AvatarUpload({
         )}
       >
         <Avatar className='h-32 w-32 border-2 border-muted'>
-          <AvatarImage src={displayUrl} alt='Avatar' />
+          <AvatarImage src={value} alt='Avatar' />
           <AvatarFallback className='text-lg'>
             {getInitials(fallback)}
           </AvatarFallback>
@@ -107,13 +65,10 @@ export function AvatarUpload({
           </div>
         )}
 
-        {/* Upload progress overlay */}
+        {/* Upload overlay */}
         {uploading && (
-          <div className='absolute inset-0 flex flex-col items-center justify-center rounded-full bg-black/60'>
+          <div className='absolute inset-0 flex items-center justify-center rounded-full bg-black/60'>
             <Loader2 className='size-6 animate-spin text-white' />
-            <span className='mt-1 text-xs text-white'>
-              {Math.round(progress)}%
-            </span>
           </div>
         )}
       </div>

@@ -27,6 +27,8 @@ class Backend {
   worldsStatus = 200
   worldsReads = 0
   saved: unknown
+  /** The last change to the name and avatar of the account. */
+  profile?: { displayName?: string; photoUrl?: string }
 
   private world(name: string) {
     return {
@@ -74,6 +76,10 @@ class Backend {
         if (url.pathname.endsWith(':lookup')) {
           const user = { localId: 'owner', email, emailVerified: true }
           return reply({ users: [user] })
+        }
+        if (url.pathname.endsWith(':update')) {
+          this.profile = request.postDataJSON()
+          return reply(this.profile)
         }
         if (url.port !== '9') return route.abort()
         return this.api(request, url.pathname, reply)

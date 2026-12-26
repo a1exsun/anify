@@ -197,3 +197,70 @@ test('a new world is selected at once, wherever it is created', async ({ page })
   await page.reload()
   await expect(current).toContainText('Fourth')
 })
+
+test('the avatar is shrunk and saved to the place that Web uses', async ({ page, backend }) => {
+  const uploads: { address: string; body: Buffer }[] = []
+  await page.route('https://firebasestorage.googleapis.com/**', (route) => {
+    const request = route.request()
+    if (request.method() === 'POST')
+      uploads.push({
+        address: decodeURIComponent(request.url()),
+        body: request.postDataBuffer()!,
+      })
+    // The browser shows an avatar only once it has loaded.
+    if (request.url().includes('alt=media'))
+      return route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+      })
+    return route.fulfill({
+      json: {
+        name: 'avatars/owner/avatar.png',
+        bucket: 'placeholder',
+        downloadTokens: 'new',
+      },
+      headers: {
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': '*',
+      },
+    })
+  })
+  await open(page, '/settings')
+  const avatar = page.getByRole('img', { name: 'Avatar' })
+  const input = page.locator('input[type=file]')
+
+  await input.setInputFiles({
+    name: 'notes.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('not a picture'),
+  })
+  await expect(page.getByText('cannot be read as a picture')).toBeVisible()
+  await expect(avatar).toHaveCount(0)
+
+  const picture = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1200
+    canvas.height = 900
+    canvas.getContext('2d')!.fillRect(0, 0, 1200, 900)
+    return canvas.toDataURL('image/jpeg').split(',')[1]!
+  })
+  await input.setInputFiles({
+    name: 'me.jpeg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(picture, 'base64'),
+  })
+  await expect(avatar).toHaveAttribute('src', /^blob:/)
+  // An upload would already end the address of the avatar that Web shows.
+  expect(uploads).toEqual([])
+
+  await page.getByRole('button', { name: 'Update profile' }).click()
+  await expect(page.getByText('Profile updated successfully')).toBeVisible()
+  expect(uploads).toHaveLength(1)
+  expect(uploads[0]!.address).toMatch(/[?&]name=avatars\/owner\/avatar\.png$/)
+  // The width and height in the header of the PNG inside the upload.
+  const header = uploads[0]!.body.indexOf('IHDR') + 4
+  expect(uploads[0]!.body.readUInt32BE(header)).toBe(512)
+  expect(uploads[0]!.body.readUInt32BE(header + 4)).toBe(512)
+  expect(backend.profile?.photoUrl).toContain('avatars%2Fowner%2Favatar.png')
+  await expect(avatar).toHaveAttribute('src', backend.profile!.photoUrl!)
+})

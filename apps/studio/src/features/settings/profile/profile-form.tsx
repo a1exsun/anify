@@ -6,6 +6,7 @@ import { auth } from '@/firebase'
 import { updateProfile } from 'firebase/auth'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
+import { shrinkAvatar, uploadAvatar } from '@/lib/avatar'
 import { AvatarUpload } from '@/components/ui/avatar-upload'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,9 +19,9 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 const profileFormSchema = z.object({
-  avatar: z.string().optional(),
   username: z
     .string({ message: 'Please enter your username.' })
     .min(2, 'Username must be at least 2 characters.')
@@ -33,11 +34,19 @@ export function ProfileForm() {
   const user = useAuthStore((state) => state.user)
   const setUser = useAuthStore((state) => state.setUser)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  // Uploaded only with the form: the upload replaces the file and ends the address that the account still uses.
+  const [avatar, setAvatar] = React.useState<{ blob: Blob; url: string }>()
+
+  React.useEffect(
+    () => () => {
+      if (avatar) URL.revokeObjectURL(avatar.url)
+    },
+    [avatar]
+  )
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
     defaultValues: {
-      avatar: user?.avatar || '',
       username: user?.name || '',
     },
     mode: 'onChange',
@@ -47,11 +56,19 @@ export function ProfileForm() {
   React.useEffect(() => {
     if (user) {
       form.reset({
-        avatar: user.avatar || '',
         username: user.name || '',
       })
     }
   }, [user, form])
+
+  const selectAvatar = async (file: File) => {
+    try {
+      const blob = await shrinkAvatar(file)
+      setAvatar({ blob, url: URL.createObjectURL(blob) })
+    } catch {
+      toast.error('This file cannot be read as a picture')
+    }
+  }
 
   const onSubmit = async (data: ProfileFormValues) => {
     const firebaseUser = auth.currentUser
@@ -64,11 +81,12 @@ export function ProfileForm() {
     try {
       await updateProfile(firebaseUser, {
         displayName: data.username,
-        photoURL: data.avatar || undefined,
+        photoURL: avatar && (await uploadAvatar(firebaseUser, avatar.blob)),
       })
 
       // Update the auth store with new user info
       setUser(firebaseUser)
+      setAvatar(undefined)
 
       toast.success('Profile updated successfully')
     } catch {
@@ -81,28 +99,19 @@ export function ProfileForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-8'>
-        <FormField
-          control={form.control}
-          name='avatar'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Avatar</FormLabel>
-              <FormControl>
-                <AvatarUpload
-                  value={field.value}
-                  onChange={field.onChange}
-                  storagePath='avatars'
-                  fallback={user?.name || 'U'}
-                />
-              </FormControl>
-              <FormDescription>
-                Click to upload a new avatar. Recommended size is 256x256
-                pixels.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <div className='grid gap-2'>
+          <Label>Avatar</Label>
+          <AvatarUpload
+            value={avatar?.url ?? user?.avatar}
+            onSelect={selectAvatar}
+            uploading={isSubmitting && avatar !== undefined}
+            fallback={user?.name || 'U'}
+          />
+          <p className='text-sm text-muted-foreground'>
+            Click to choose a picture. &quot;Update profile&quot; saves it, also
+            for the game.
+          </p>
+        </div>
         <FormField
           control={form.control}
           name='username'
