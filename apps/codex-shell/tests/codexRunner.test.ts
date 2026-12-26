@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { CodexAppServer, type CodexAppServerOptions } from "../src/server/codexAppServer.js";
 import {
@@ -13,24 +13,29 @@ import {
 } from "../src/server/codexRunner.js";
 import type { RuntimePrompts } from "../src/server/publishedPrompts.js";
 import hostPrompts from "./fixtures/host-prompts.json" with { type: "json" };
+import { SessionSnapshotService } from "../src/server/sessionSnapshots.js";
 import { serverConfig } from "./helpers/serverConfig.js";
 
 const ADULT_PLACEHOLDER = "Placeholder. The published text is maintained in Studio.";
 const loadPrompts = async (): Promise<RuntimePrompts> => ({ root: "/tmp/prompts", bundle: { revision: 1, hash: "0".repeat(64), documents: hostPrompts } });
 
+const PROVIDER = { modelProvider: "oiy", modelProviderName: "Oiy", modelProviderBaseUrl: "http://127.0.0.1:1/v1", modelProviderApiKey: "sk-test" };
+const config = serverConfig({ oiyAdapter: PROVIDER, modelGateway: { origin: "https://gateway.example", model: "gateway-model" } as never });
+beforeEach(() => { vi.spyOn(SessionSnapshotService.prototype, "verifyOiySnapshot").mockResolvedValue(); });
+
 describe("CodexRunner", () => {
   it("binds GM thread context through MCP headers independently of model-authored arguments", () => {
     const auth = { firebaseIdToken: "firebase-token", uid: "uid-1" };
     const source = { ANIFY_GM_THREAD_ID: "gm:stale" };
-    const env = codexEnvFromConfig({ codexHome: "/tmp/codex" }, source, auth, "run-1", "gm:adventure-1");
+    const env = codexEnvFromConfig({ codexHome: "/tmp/codex", modelProviderApiKey: "sk-test" }, source, auth, "run-1", "gm:adventure-1");
     expect(env[ANIFY_GM_THREAD_ID_ENV]).toBe("gm:adventure-1");
-    expect(codexConfigForRun(serverConfig(), true)).toMatchObject({
+    expect(codexConfigForRun({ ...config, ...PROVIDER }, true)).toMatchObject({
       mcp_servers: { anify: { env_http_headers: { "x-anify-gm-thread-id": ANIFY_GM_THREAD_ID_ENV } } },
     });
-    expect(codexEnvFromConfig({ codexHome: "/tmp/codex" }, source, auth, "run-2")[ANIFY_GM_THREAD_ID_ENV]).toBeUndefined();
-    expect(JSON.stringify(codexConfigForRun(serverConfig()))).not.toContain("x-anify-gm-thread-id");
+    expect(codexEnvFromConfig({ codexHome: "/tmp/codex", modelProviderApiKey: "sk-test" }, source, auth, "run-2")[ANIFY_GM_THREAD_ID_ENV]).toBeUndefined();
+    expect(JSON.stringify(codexConfigForRun({ ...config, ...PROVIDER }))).not.toContain("x-anify-gm-thread-id");
     for (const invalid of ["character:lynn", "gm:bad id", "gm:" + "x".repeat(158)]) {
-      expect(() => codexEnvFromConfig({ codexHome: "/tmp/codex" }, source, auth, "run-1", invalid)).toThrow("Invalid GM thread id");
+      expect(() => codexEnvFromConfig({ codexHome: "/tmp/codex", modelProviderApiKey: "sk-test" }, source, auth, "run-1", invalid)).toThrow("Invalid GM thread id");
     }
   });
   it.each([
@@ -45,7 +50,7 @@ describe("CodexRunner", () => {
       pluginContext: { key: plugins.join("+"), plugins, skills: ["anify-character-chat"] },
     };
     await send(request);
-    await send({ ...request, codexThreadId: "existing-thread" });
+    await send({ ...baseRequest("existing-thread"), nsfwEnabled: true, pluginContext: request.pluginContext });
     await send({ ...request, nsfwEnabled: false });
 
     expect(prompts[0]).toContain(ADULT_PLACEHOLDER);
@@ -65,7 +70,7 @@ describe("CodexRunner", () => {
   });
 
   it("reports the runner timeout as a stable failure code", async () => {
-    const runner = new CodexRunner({ loadPrompts, config: serverConfig(), client: abortingClient() });
+    const runner = new CodexRunner({ loadPrompts, config, client: abortingClient() });
     const request = { ...baseRequest(null), runTimeoutMs: 5 };
 
     await expect(drainRun(runner, request)).rejects.toMatchObject({
@@ -76,10 +81,10 @@ describe("CodexRunner", () => {
 
   it("maps API key auth and strips local OAuth envs", async () => {
     const env = codexEnvFromConfig(
-      { codexHome: "/tmp/codex" },
+      { codexHome: "/tmp/codex", modelProviderApiKey: "sk-test" },
       {
         PATH: "/bin",
-        CODEX_API_KEY: "sk-test",
+        CODEX_API_KEY: "sk-from-the-container",
         ANIFY_ENGINE_BEARER_TOKEN: "stale-engine-token",
         ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "control-secret",
         OPENAI_API_KEY: "sk-other",
@@ -106,7 +111,6 @@ describe("CodexRunner", () => {
           modelProvider: "OpenAI",
           modelProviderName: "OpenAI",
           modelProviderBaseUrl: "https://provider.example",
-          modelProviderRequiresOpenAiAuth: true,
         },
       ),
     ).toMatchObject({
@@ -126,7 +130,7 @@ describe("CodexRunner", () => {
           base_url: "https://provider.example",
           env_key: "CODEX_API_KEY",
           wire_api: "responses",
-          requires_openai_auth: true,
+          requires_openai_auth: false,
         },
       },
     });
@@ -188,7 +192,7 @@ function fakeCodex() {
       },
     };
   };
-  const runner = new CodexRunner({ loadPrompts, config: serverConfig(), client: {
+  const runner = new CodexRunner({ loadPrompts, config, client: {
     startThread: (options) => thread("start", options),
     resumeThread: (id, options) => thread(`resume:${id}`, options),
   } });
@@ -249,6 +253,7 @@ function baseRequest(codexThreadId: string | null) {
       kind: "gm",
       pluginKey: "anify-gm+anify-lynn",
       codexThreadId,
+      ...(codexThreadId ? { sessionSnapshot: { codexThreadId } as never } : {}),
       createdAt: "2026-01-01T00:00:00.000Z",
       updatedAt: "2026-01-01T00:00:00.000Z",
     },
@@ -273,7 +278,7 @@ it("attaches the latest skills of the active GM and character plugins on start a
   vi.spyOn(CodexAppServer.prototype, "startThread").mockImplementation(thread);
   vi.spyOn(CodexAppServer.prototype, "resumeThread").mockImplementation(thread);
   try {
-    const runner = new CodexRunner({ config: serverConfig(), loadPrompts: async () => ({ root: "/tmp/current", bundle: { ...bundle, documents } }) });
+    const runner = new CodexRunner({ config, loadPrompts: async () => ({ root: "/tmp/current", bundle: { ...bundle, documents } }) });
     await drainRun(runner, baseRequest(null));
     await drainRun(runner, { ...baseRequest("same-thread"), input: "$anify-adventure-image" });
     await drainRun(runner, { ...baseRequest("same-thread"), pluginContext: { key: "anify-lynn", plugins: ["anify-lynn"], skills: ["anify-lynn:anify-character-chat", "anify-lynn:anify-lynn-persona"] } });

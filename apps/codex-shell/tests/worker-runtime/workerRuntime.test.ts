@@ -93,8 +93,8 @@ describe("Worker runtime adapter", () => {
       headers: { authorization: "Bearer verified-token" },
     }), {
       FIREBASE_PROJECT_ID: "demo-project",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "1",
+      ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example",
+      ANIFY_CODEX_SHELL_MODEL: "gateway-model",
       CODEX_SHELL: { idFromName },
     } as never);
 
@@ -109,9 +109,9 @@ describe("Worker runtime adapter", () => {
     const routedRequests: Request[] = [];
     const env = {
       FIREBASE_PROJECT_ID: "demo-project",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "1",
-      CODEX_API_KEY: "provider-key",
+      ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example",
+      ANIFY_CODEX_SHELL_MODEL: "gateway-model",
+      OIY_PREVIEW_API_KEY: "oiy-key",
       CODEX_SHELL: {
         idFromName(shard: string) {
           objectId.name = shard;

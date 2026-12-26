@@ -2,7 +2,7 @@ import { PublishedPrompts, renderPrompt, selectedPromptSkills, type RuntimePromp
 import type { CodexOptions, ThreadEvent, ThreadOptions, TurnOptions } from "@openai/codex-sdk";
 import { CodexAppServer, type CodexAppServerOptions, type CodexClientPort } from "./codexAppServer.js";
 import type { AnifyAuthContext, InternalRunRequest } from "../shared/types.js";
-import type { ServerConfig } from "./config.js";
+import type { ModelProvider, ServerConfig } from "./config.js";
 import { startDebugModel } from "./debugModel.js";
 import { SessionSnapshotService } from "./sessionSnapshots.js";
 
@@ -19,6 +19,8 @@ export type CodexRunFailureCode =
   | "RUN_CANCELLED"
   | "RUN_PROVIDER_UNAVAILABLE"
   | "RUN_EXECUTION_FAILED";
+
+type ModelRoute = ServerConfig & ModelProvider & { model: string };
 
 export class CodexRunError extends Error {
   constructor(readonly code: CodexRunFailureCode, cause?: unknown) {
@@ -129,12 +131,9 @@ export class CodexRunner {
 
   private async routeFor(
     request: InternalRunRequest,
-    debugModel?: { provider: NonNullable<ServerConfig["oiyAdapter"]>; model: string },
-  ): Promise<ServerConfig> {
+    debugModel?: { provider: ModelProvider; model: string },
+  ): Promise<ModelRoute> {
     const config = this.config;
-    if (!config.previewRouting) {
-      return debugModel ? { ...config, ...debugModel.provider, model: debugModel.model, previewRouting: true, modelProviderRequiresOpenAiAuth: false } : config;
-    }
     const { thread, codexThreadId, uid } = request;
     const pointer = thread.sessionSnapshot;
     if (thread.uid !== uid || request.anifyAuth.uid !== uid || thread.codexThreadId !== codexThreadId ||
@@ -148,17 +147,14 @@ export class CodexRunner {
     return { ...config, ...adapter, model };
   }
 
-  private threadOptions(config: ServerConfig): ThreadOptions {
+  private threadOptions(config: ModelRoute): ThreadOptions {
     const options: ThreadOptions = {
+      model: config.model,
       sandboxMode: config.sandboxMode,
       skipGitRepoCheck: true,
       networkAccessEnabled: config.networkAccessEnabled,
       approvalPolicy: "never",
     };
-    const model = config.model;
-    if (model) {
-      options.model = model;
-    }
     const reasoning = config.modelReasoningEffort;
     if (reasoning) {
       options.modelReasoningEffort = reasoning;
@@ -186,7 +182,7 @@ export class CodexRunner {
     ].join("\n\n");
   }
 
-  private clientFor(request: InternalRunRequest, prompts: RuntimePrompts, config: ServerConfig): CodexClientPort {
+  private clientFor(request: InternalRunRequest, prompts: RuntimePrompts, config: ModelRoute): CodexClientPort {
     if (this.client) {
       return this.client;
     }
@@ -207,7 +203,7 @@ export class CodexRunner {
 
 /** @internal Exported only for focused runtime configuration tests. */
 export function codexEnvFromConfig(
-  config: Pick<ServerConfig, "codexHome" | "modelProviderApiKey">,
+  config: Pick<ModelRoute, "codexHome" | "modelProviderApiKey">,
   sourceEnv: NodeJS.ProcessEnv,
   anifyAuth: AnifyAuthContext,
   operationId?: string,
@@ -235,19 +231,13 @@ export function codexEnvFromConfig(
     env[ANIFY_GM_THREAD_ID_ENV] = gmThreadId;
   }
 
-  const apiKey = config.modelProviderApiKey ?? sourceEnv.CODEX_API_KEY;
-  if (apiKey) {
-    env.CODEX_API_KEY = apiKey;
-  }
+  env.CODEX_API_KEY = config.modelProviderApiKey;
   return env;
 }
 
 /** @internal Exported only for focused runtime configuration tests. */
 export function codexConfigForRun(
-  config: Pick<
-    ServerConfig,
-    "engineMcpUrl" | "modelReasoningEffort" | "modelProvider" | "modelProviderBaseUrl" | "modelProviderName" | "modelProviderRequiresOpenAiAuth" | "previewRouting"
-  >,
+  config: Pick<ModelRoute, "engineMcpUrl" | "modelReasoningEffort" | "modelProvider" | "modelProviderBaseUrl" | "modelProviderName">,
   hasGmThread = false,
   debug = false,
 ): NonNullable<CodexOptions["config"]> {
@@ -274,18 +264,18 @@ export function codexConfigForRun(
       url: config.engineMcpUrl,
     },
   };
-  if (config.modelProvider && config.modelProviderBaseUrl && config.modelProviderName) {
-    codexConfig.model_provider = config.modelProvider;
-    codexConfig.model_providers = {
-      [config.modelProvider]: {
-        name: config.modelProviderName,
-        base_url: config.modelProviderBaseUrl,
-        env_key: "CODEX_API_KEY",
-        wire_api: "responses",
-        requires_openai_auth: config.modelProviderRequiresOpenAiAuth ?? true,
-        ...(config.previewRouting ? { request_max_retries: 0, stream_max_retries: 0, supports_websockets: false } : {}),
-      },
-    };
-  }
+  codexConfig.model_provider = config.modelProvider;
+  codexConfig.model_providers = {
+    [config.modelProvider]: {
+      name: config.modelProviderName,
+      base_url: config.modelProviderBaseUrl,
+      env_key: "CODEX_API_KEY",
+      wire_api: "responses",
+      requires_openai_auth: false,
+      request_max_retries: 0,
+      stream_max_retries: 0,
+      supports_websockets: false,
+    },
+  };
   return codexConfig;
 }

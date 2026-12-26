@@ -11,7 +11,6 @@ export default defineConfig({
         // src/index.ts registers the gateway host while it loads.
         bindings: {
           ANIFY_CODEX_RUN_DLQ_NAME: "anify-codex-shell-preview-runs-dlq",
-          ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy",
           ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example",
           ANIFY_CODEX_SHELL_MODEL: "gateway-model",
         },

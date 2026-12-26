@@ -19,7 +19,7 @@ type Upstream = (body: ChatBody, init: RequestInit) => Response | Promise<Respon
 type ChatBody = { model: string; messages: { role: string; content: string | null; tool_calls?: unknown[]; tool_call_id?: string }[]; tools?: { function: { name: string } }[] };
 type SseEvent = { type: string; item?: Record<string, unknown>; delta?: string; response?: Record<string, unknown> };
 
-const SETTINGS = { ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy", ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example", ANIFY_CODEX_SHELL_MODEL: "gateway-model" };
+const SETTINGS = { ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example", ANIFY_CODEX_SHELL_MODEL: "gateway-model" };
 const GATEWAY = oiyGateway(SETTINGS);
 const realFetch = globalThis.fetch;
 const upstreamCalls: { url: string; init: RequestInit; body: ChatBody }[] = [];
@@ -319,13 +319,13 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
   const config = serverConfigFromEnv({
     ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
     ANIFY_ENGINE_MCP_URL: `http://127.0.0.1:${address.port}/mcp`, ANIFY_CODEX_SHELL_REASONING: "high",
-    ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example", ANIFY_PREVIEW_ROUTING: "1", ...SETTINGS,
+    ...SETTINGS,
   });
   Object.assign(config, adapter.provider);
   const env = codexEnvFromConfig(config, { PATH: process.env.PATH, HOME: home, CODEX_API_KEY: "old-provider-key" }, { uid: "u", firebaseIdToken: "synthetic" }, "run-1");
   expect(env.CODEX_API_KEY).toBe(adapter.provider.modelProviderApiKey);
   const client = new CodexAppServer({ env, config: codexConfigForRun(config), skillInputs: [] });
-  const options: ThreadOptions = { model: config.model!, modelReasoningEffort: "high", approvalPolicy: "never", sandboxMode: "danger-full-access", webSearchMode: "disabled", workingDirectory: home };
+  const options: ThreadOptions = { model: config.modelGateway!.model, modelReasoningEffort: "high", approvalPolicy: "never", sandboxMode: "danger-full-access", webSearchMode: "disabled", workingDirectory: home };
   const run = async (threadId: string | null, input: string, signal = AbortSignal.timeout(20_000), onEvent?: (event: ThreadEvent) => void) => {
     const seen: ThreadEvent[] = [];
     const thread = threadId ? client.resumeThread(threadId, options) : client.startThread(options);
@@ -445,7 +445,7 @@ it("starts and resumes every Preview character and GM on Oiy and rejects foreign
   vi.stubEnv("HOME", home);
   const config = serverConfigFromEnv({
     ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
-    ANIFY_ENGINE_MCP_URL: "http://127.0.0.1:1/mcp", ANIFY_PREVIEW_ROUTING: "1", ...SETTINGS,
+    ANIFY_ENGINE_MCP_URL: "http://127.0.0.1:1/mcp", ...SETTINGS,
   });
   const runner = new CodexRunner({
     config: { ...config, oiyAdapter: adapter.provider },

@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import Fastify from "fastify";
 import { OIY_PROVIDER, type OiyGateway } from "../shared/oiyGateway.js";
-import type { ServerConfig } from "./config.js";
+import type { ModelProvider } from "./config.js";
 import { constantTimeTokenMatches } from "./createServer.js";
 
 type ContentPart = { type: string; text?: string };
@@ -141,7 +141,7 @@ export async function startOiyAdapter(options: OiyAdapterOptions) {
     modelProviderName: "Oiy",
     modelProviderBaseUrl,
     modelProviderApiKey: token,
-  } satisfies Partial<ServerConfig>;
+  } satisfies ModelProvider;
   return { provider, close: () => app.close() };
 }
 

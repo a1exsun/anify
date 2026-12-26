@@ -37,7 +37,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     vi.stubEnv("HOME", home);
     const config = serverConfigFromEnv({
       ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
-      ANIFY_ENGINE_MCP_URL: new URL("/mcp", engine.url).href, ANIFY_PREVIEW_ROUTING: "1", ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy",
+      ANIFY_ENGINE_MCP_URL: new URL("/mcp", engine.url).href,
       ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "MODEL_GATEWAY_URL_VALUE", ANIFY_CODEX_SHELL_MODEL: "MODEL_NAME_VALUE",
     });
     runner = new CodexRunner({ config });

@@ -47,88 +47,40 @@ describe("workerConfigFromEnv", () => {
     }
   });
 
-  it.each([
-    ["credential validation", assertModelProviderCredentials],
-    ["container startup", (env: WorkerEnv) => collectContainerEnv(env, "control-token")],
-  ] as const)("rejects missing provider credentials at %s", (_boundary, validate) => {
-    expect(() => validate({
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "1",
-    } as WorkerEnv)).toThrow(/CODEX_API_KEY is required/u);
-  });
-
-  it("allows providers that explicitly do not require OpenAI authentication", () => {
-    expect(() => assertModelProviderCredentials({
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "0",
-    } as WorkerEnv)).not.toThrow();
-  });
-
   it("passes only the settings that the Container needs, with the Codex home and control token", () => {
-    const settings = {
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "1",
-      CODEX_API_KEY: "provider-key",
-    };
-    expect(collectContainerEnv({ ...settings, FIREBASE_PROJECT_ID: "demo-project", SOME_WORKER_SECRET: "secret" } as unknown as WorkerEnv, "control-token")).toEqual({
-      ...settings,
+    expect(collectContainerEnv({ FIREBASE_PROJECT_ID: "demo-project", SOME_WORKER_SECRET: "secret" } as unknown as WorkerEnv, "control-token")).toEqual({
       ANIFY_CODEX_HOME: "/home/codex/.codex",
       ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "control-token",
     });
   });
 
-  it.each([
-    ["https://provider.example/v1", "http://host.docker.internal:18787/mcp", ["provider.example", "host.docker.internal"]],
-    ["http://host.docker.internal:8000/v1", "https://engine.example/mcp", ["host.docker.internal", "engine.example"]],
-  ])("allows the Container to reach only the provider %s and Engine %s", (provider, engine, hosts) => {
-    expect(allowedContainerHosts({ ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: provider, ANIFY_ENGINE_MCP_URL: engine } as WorkerEnv)).toEqual(hosts);
-  });
-
-  it.each([
-    ["https://provider.example/v1", "http://engine.test:18787/mcp"],
-    ...[
-      "http://provider.example:8000/v1",
-      "http://host.docker.internal:8001/v1",
-      "http://127.0.0.1:8000/v1",
-      "http://user:password@host.docker.internal:8000/v1",
-      "https://provider.example:8000/v1",
-    ].map((provider) => [provider, "https://engine.example/mcp"]),
-  ])("rejects the unsupported pair of provider %s and Engine %s", (provider, engine) => {
-    expect(() => allowedContainerHosts({ ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: provider, ANIFY_ENGINE_MCP_URL: engine } as WorkerEnv)).toThrow(/local dev endpoint/u);
+  it("allows only standard HTTPS or the local development address for Engine", () => {
+    const hosts = (url: string) => allowedContainerHosts({ ANIFY_ENGINE_MCP_URL: url } as WorkerEnv);
+    expect(hosts("https://engine.example/mcp")).toEqual(["engine.example"]);
+    expect(hosts("http://host.docker.internal:18787/mcp")).toEqual(["host.docker.internal"]);
+    for (const url of ["http://engine.test:18787/mcp", "https://engine.example:8443/mcp", "http://user:password@host.docker.internal:18787/mcp"]) {
+      expect(() => hosts(url)).toThrow(/local dev endpoint/u);
+    }
   });
 });
 
 describe("Preview Oiy gateway", () => {
   const preview = {
-    ANIFY_CODEX_RUN_DLQ_NAME: "anify-codex-shell-preview-runs-dlq",
-    ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy",
     ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example",
     ANIFY_CODEX_SHELL_MODEL: "gateway-model",
-    ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example",
     ANIFY_ENGINE_MCP_URL: "https://engine.example/mcp",
-    CODEX_API_KEY: "old-provider-key",
     OIY_PREVIEW_API_KEY: "oiy-key",
   } as unknown as WorkerEnv;
 
-  it("keeps both provider keys out of the Container and allows only Oiy and Engine", () => {
+  it("keeps the key out of the Container and allows only Oiy and Engine", () => {
     const collected = collectContainerEnv(preview, "control-token");
-    expect(JSON.stringify(collected)).not.toMatch(/old-provider-key|oiy-key/u);
-    expect(collected).toMatchObject({ ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy", ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example", ANIFY_CODEX_SHELL_MODEL: "gateway-model" });
+    expect(JSON.stringify(collected)).not.toMatch(/oiy-key/u);
+    expect(collected).toMatchObject({ ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example", ANIFY_CODEX_SHELL_MODEL: "gateway-model" });
     expect(allowedContainerHosts(preview)).toEqual(["gateway.example", "engine.example"]);
   });
 
-  it("needs only the Oiy secret and fails closed if the gateway is removed", () => {
-    const collected = collectContainerEnv({ ...preview, CODEX_API_KEY: undefined } as unknown as WorkerEnv, "control-token");
-    expect(collected.CODEX_API_KEY).toBeUndefined();
-    expect(collected.ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL).toBeUndefined();
-    expect(collected.ANIFY_PREVIEW_ROUTING).toBe("1");
-    expect(() => collectContainerEnv({ ...preview, ANIFY_CODEX_SHELL_MODEL_GATEWAY: "" } as unknown as WorkerEnv, "token")).toThrow("requires the Oiy gateway");
-  });
-
-  it("fails closed outside Preview, without its own key, or with an unknown gateway", () => {
-    expect(() => assertModelProviderCredentials({ ...preview, ANIFY_CODEX_RUN_DLQ_NAME: "anify-codex-shell-runs-dlq" })).toThrow(/Preview-only/u);
+  it("fails closed without its own key", () => {
     expect(() => assertModelProviderCredentials({ ...preview, OIY_PREVIEW_API_KEY: " " } as unknown as WorkerEnv)).toThrow(/OIY_PREVIEW_API_KEY is required/u);
-    expect(() => assertModelProviderCredentials({ ...preview, ANIFY_CODEX_SHELL_MODEL_GATEWAY: "Oiy" } as unknown as WorkerEnv)).toThrow(/must be oiy or unset/u);
   });
 
   it.each([
@@ -146,7 +98,7 @@ describe("Preview Oiy gateway", () => {
     expect(() => allowedContainerHosts(env)).toThrow(reason);
     expect(() => modelEgress(env)).toThrow(reason);
     await expect(oiyEgress(new Request("https://gateway.example/api/v1/chat/completions", { method: "POST" }), env)).rejects.toThrow(reason);
-    expect(() => serverConfigFromEnv({ ...SERVER_ENV, ...(env as object), ANIFY_PREVIEW_ROUTING: "1" })).toThrow(reason);
+    expect(() => serverConfigFromEnv({ ...SERVER_ENV, ...(env as object) })).toThrow(reason);
   });
 
   it.each([undefined, "", "MODEL_GATEWAY_URL_VALUE"])("starts for debug runs only when the gateway address is %j", (url) => {
@@ -155,9 +107,7 @@ describe("Preview Oiy gateway", () => {
     expect(allowedContainerHosts(env)).toEqual(["engine.example"]);
     expect(modelEgress(env)).toEqual({});
     const config = serverConfigFromEnv({ ...SERVER_ENV, ...collectContainerEnv(env, "token") });
-    expect(config.previewRouting).toBe(true);
     expect(config.modelGateway).toBeUndefined();
-    expect(config.model).toBeUndefined();
     expect(() => assertModelProviderCredentials(env)).toThrow(/OIY_PREVIEW_API_KEY is required/u);
     expect(() => assertModelProviderCredentials({ ...env, OIY_PREVIEW_API_KEY: "oiy-key" } as WorkerEnv)).toThrow(/must be an HTTPS origin/u);
   });
@@ -181,20 +131,6 @@ describe("Preview Oiy gateway", () => {
       upstream.mockRestore();
     }
   });
-
-  it("drops legacy configuration before starting the Preview server", () => {
-    const config = serverConfigFromEnv({
-      ...SERVER_ENV,
-      ANIFY_CODEX_SHELL_MODEL: "gateway-model",
-      ANIFY_PREVIEW_ROUTING: "1",
-      ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy",
-      ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example",
-      ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example",
-    });
-    expect(config).toMatchObject({ previewRouting: true, model: "gateway-model", modelProviderRequiresOpenAiAuth: false });
-    expect(config.modelProviderBaseUrl).toBeUndefined();
-    expect(serverConfigFromEnv(SERVER_ENV).previewRouting).toBeUndefined();
-  });
 });
 
 describe("Preview deployment", () => {
@@ -206,7 +142,6 @@ describe("Preview deployment", () => {
     // The workflow replaces both placeholders with secrets.
     expect(preview.vars.ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL).toBe("MODEL_GATEWAY_URL_VALUE");
     expect(preview.vars.ANIFY_CODEX_SHELL_MODEL).toBe("MODEL_NAME_VALUE");
-    expect(Object.keys(preview.vars).some((key) => key.startsWith("ANIFY_CODEX_SHELL_MODEL_PROVIDER"))).toBe(false);
   });
 
   it("deploys only from the preview branch, without a public address, against the preview Engine", () => {
@@ -247,20 +182,6 @@ describe("serverConfigFromEnv", () => {
     expect(config.sandboxMode).toBe("danger-full-access");
     expect(config.networkAccessEnabled).toBe(false);
     expect(config.webSearchMode).toBe("disabled");
-  });
-
-  it("reads a model with and without a custom provider", () => {
-    const model = { ...SERVER_ENV, ANIFY_CODEX_SHELL_MODEL: "test-model" };
-    const plain = serverConfigFromEnv(model);
-    expect(plain.model).toBe("test-model");
-    expect(plain.modelProvider).toBeUndefined();
-
-    const provider = { ...model, ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL: "https://provider.example" };
-    expect(serverConfigFromEnv(provider)).toMatchObject({
-      model: "test-model", modelProvider: "OpenAI", modelProviderName: "OpenAI",
-      modelProviderBaseUrl: "https://provider.example", modelProviderRequiresOpenAiAuth: true,
-    });
-    expect(serverConfigFromEnv({ ...provider, ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH: "0" }).modelProviderRequiresOpenAiAuth).toBe(false);
   });
 
   it("accepts only Codex SDK reasoning effort values", () => {

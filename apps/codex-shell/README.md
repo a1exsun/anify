@@ -157,9 +157,8 @@ node_modules/.bin/wrangler r2 bucket create anify-codex-shell-preview-session-sn
 
 ### Model gateway
 
-Preview accepts only the value of `ANIFY_CODEX_SHELL_MODEL_GATEWAY` in `wrangler.jsonc`. The gateway offers Chat Completions but not the
-Responses API that Codex requires, so the Container starts an adapter on a random loopback port with
-a token created for that process. It serves only `POST /responses` and calls only
+The gateway offers Chat Completions but not the Responses API that Codex requires, so the Container
+starts an adapter on a random loopback port with a token created for that process. It serves only `POST /responses` and calls only
 the configured model at the configured gateway. It never retries,
 follows redirects, or falls back to another provider, and Codex's own retries are off for it.
 

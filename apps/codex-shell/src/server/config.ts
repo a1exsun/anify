@@ -1,8 +1,10 @@
 import type { ModelReasoningEffort, SandboxMode, WebSearchMode } from "@openai/codex-sdk";
-import { hasOiyGateway, isOiyGateway, oiyGateway, type OiyGateway } from "../shared/oiyGateway.js";
+import { hasOiyGateway, oiyGateway, type OiyGateway } from "../shared/oiyGateway.js";
 import { configuredRunTimeoutMs } from "../shared/runTimeout.js";
 
 const MODEL_REASONING_EFFORTS = ["minimal", "low", "medium", "high", "xhigh"] as const;
+
+export type ModelProvider = Record<"modelProvider" | "modelProviderName" | "modelProviderBaseUrl" | "modelProviderApiKey", string>;
 
 export type ServerConfig = {
   host: string;
@@ -12,15 +14,8 @@ export type ServerConfig = {
   engineMcpUrl: string;
   internalToken: string;
   snapshotMaxBytes: number;
-  model?: string;
-  modelProvider?: string;
-  modelProviderName?: string;
-  modelProviderBaseUrl?: string;
-  modelProviderRequiresOpenAiAuth?: boolean;
-  modelProviderApiKey?: string;
-  previewRouting?: boolean;
   modelGateway?: OiyGateway;
-  oiyAdapter?: Required<Pick<ServerConfig, "modelProvider" | "modelProviderName" | "modelProviderBaseUrl" | "modelProviderApiKey">>;
+  oiyAdapter?: ModelProvider;
   modelReasoningEffort?: ModelReasoningEffort;
   sandboxMode: SandboxMode;
   networkAccessEnabled: boolean;
@@ -49,18 +44,6 @@ export function serverConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Serve
     webSearchMode: "disabled" as WebSearchMode,
   };
 
-  const model = optionalString(env.ANIFY_CODEX_SHELL_MODEL);
-  if (model) {
-    config.model = model;
-  }
-  const modelProviderBaseUrl = optionalString(env.ANIFY_CODEX_SHELL_MODEL_PROVIDER_BASE_URL);
-  if (modelProviderBaseUrl) {
-    config.modelProviderBaseUrl = modelProviderBaseUrl;
-    config.modelProvider = optionalString(env.ANIFY_CODEX_SHELL_MODEL_PROVIDER) || "OpenAI";
-    config.modelProviderName = optionalString(env.ANIFY_CODEX_SHELL_MODEL_PROVIDER_NAME) || "OpenAI";
-    config.modelProviderRequiresOpenAiAuth =
-      optionalString(env.ANIFY_CODEX_SHELL_MODEL_PROVIDER_REQUIRES_OPENAI_AUTH) !== "0";
-  }
   const reasoning = optionalString(env.ANIFY_CODEX_SHELL_REASONING);
   if (reasoning) {
     if (!isModelReasoningEffort(reasoning)) {
@@ -68,22 +51,7 @@ export function serverConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Serve
     }
     config.modelReasoningEffort = reasoning;
   }
-  const gateway = isOiyGateway(env.ANIFY_CODEX_SHELL_MODEL_GATEWAY);
-  if (env.ANIFY_PREVIEW_ROUTING === "1") {
-    if (!gateway) throw new Error("Preview requires the Oiy gateway.");
-    config.previewRouting = true;
-    delete config.model;
-    if (hasOiyGateway(env)) {
-      config.modelGateway = oiyGateway(env);
-      config.model = config.modelGateway.model;
-    }
-    delete config.modelProvider;
-    delete config.modelProviderName;
-    delete config.modelProviderBaseUrl;
-    config.modelProviderRequiresOpenAiAuth = false;
-  } else if (gateway) {
-    throw new Error("The Oiy model gateway is Preview-only.");
-  }
+  if (hasOiyGateway(env)) config.modelGateway = oiyGateway(env);
   return config;
 }
 

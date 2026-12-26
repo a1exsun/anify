@@ -4,8 +4,6 @@ import type { WorkerEnv } from "../../src/worker/env.js";
 
 const URL = "https://gateway.example/api/v1/chat/completions";
 const env = {
-  ANIFY_CODEX_RUN_DLQ_NAME: "anify-codex-shell-preview-runs-dlq",
-  ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy",
   ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example",
   ANIFY_CODEX_SHELL_MODEL: "gateway-model",
   OIY_PREVIEW_API_KEY: "oiy-key",
@@ -32,7 +30,7 @@ it("adds only the Oiy key to the fixed request and streams the reply", async () 
   });
 });
 
-it("registers only the gateway and never forwards other hosts, paths, methods, models or deployments", async () => {
+it("registers only the gateway and never forwards other hosts, paths, methods or models", async () => {
   expect(Object.keys(CodexShell.outboundByHost!)).toEqual(["gateway.example"]);
   const upstream = vi.fn();
   vi.stubGlobal("fetch", upstream);
@@ -41,7 +39,6 @@ it("registers only the gateway and never forwards other hosts, paths, methods, m
     ...["https://gateway.example/api/v1/models", `${URL}?debug=1`, URL.replace("https", "http"), URL.replace("gateway", "other")].map((url) => chat(url)),
     chat(URL, "other-model"),
   ]) expect((await egress(request)).status).toBe(403);
-  await expect(egress(chat(), { ...env, ANIFY_CODEX_RUN_DLQ_NAME: "anify-codex-shell-runs-dlq" } as never)).rejects.toThrow("Preview-only");
   expect(upstream).not.toHaveBeenCalled();
 });
 

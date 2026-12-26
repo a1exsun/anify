@@ -3,13 +3,6 @@ export const OIY_PROVIDER = "oiy";
 
 export type OiyGateway = { host: string; endpoint: string; model: string };
 
-/** Unknown values fail closed so a typo can never fall back to another provider. */
-export function isOiyGateway(value: unknown): boolean {
-  if (value === undefined || value === "") return false;
-  if (value !== "oiy") throw new Error("ANIFY_CODEX_SHELL_MODEL_GATEWAY must be oiy or unset.");
-  return true;
-}
-
 /** Without an address, whether empty or still the placeholder of wrangler.jsonc, only debug runs work. */
 export function hasOiyGateway(env: { ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL?: string }): boolean {
   return !["", "MODEL_GATEWAY_URL_VALUE"].includes(env.ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL ?? "");

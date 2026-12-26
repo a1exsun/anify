@@ -21,7 +21,6 @@
         "ANIFY_CODEX_RUN_DLQ_NAME": "anify-codex-shell-preview-runs-dlq",
         "ANIFY_CODEX_SNAPSHOT_MAX_BYTES": "16777216",
         "ANIFY_ENGINE_MCP_URL": "https://anify-engine-mcp-preview.xsun.workers.dev/mcp",
-        "ANIFY_CODEX_SHELL_MODEL_GATEWAY": "oiy",
         "ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL": "MODEL_GATEWAY_URL_VALUE",
         "ANIFY_CODEX_SHELL_MODEL": "MODEL_NAME_VALUE",
         "ANIFY_CODEX_SHELL_REASONING": "high"

@@ -42,7 +42,6 @@ describe.skipIf(!existsSync("../engine/node_modules"))("container process during
       env: {
         PATH: process.env.PATH, HOME: home, HOST: "127.0.0.1", ANIFY_CODEX_HOME: home,
         ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_ENGINE_MCP_URL: new URL("/mcp", engine.url).href,
-        ANIFY_PREVIEW_ROUTING: "1", ANIFY_CODEX_SHELL_MODEL_GATEWAY: "oiy",
       },
     });
     cleanups.push(async () => {
