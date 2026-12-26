@@ -8,8 +8,10 @@ const privateName = /(^|\/)(\.env[^/]*|\.dev\.vars[^/]*|\.npmrc|id_(rsa|ed25519)
 const content: [string, RegExp][] = [
   ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY/],
   ['access key', /\b(AIza[\w-]{30,}|sk-[\w-]{20,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|npm_\w{30,}|AKIA[A-Z0-9]{16}|xox[abprs]-[\w-]{10,}|([sr]k_live|whsec|hf|cf(k|ut|at))_\w{16,}|(glpat|GOCSPX)-[\w-]{16,}|hooks\.slack\.com\/services\/T)/],
-  // Keys without a known prefix, by the name in front of them: a long value with letters and digits that is not a test value.
-  ['secret value', /(token|secret|password|api_?key)["']?\s*[:=]\s*["'`]?(?![\w-]*test)(?=[\w+/-]*\d)(?=[\w+/-]*[a-z])[\w+/-]{24,}|\bBearer (?=\S*\d)[\w.-]{24,}/i],
+  // Keys without a known prefix, by the name in front of them: a long value with letters and digits that is neither a test value nor a call.
+  ['secret value', /(token|secret|password|api_?key|signing_?key)["']?\s*[:=]\s*["'`]?(?![\w-]*test)(?![\w+/.-]*\()(?=[\w+/-]*\d)(?=[\w+/-]*[a-z])[\w+/-]{24,}|\bBearer (?=\S*\d)[\w.-]{24,}/i],
+  // The deployment writes these into wrangler.jsonc, and so does a developer.
+  ['resource id', /"(database_)?id":\s*"(?!0{8})([0-9a-f]{32}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})"/],
   ['signed token', /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\./],
   // /home/scenes is a route of the product's API.
   ['local path', /((?<![\w.-])\/(Users\/|home\/(?!scenes\b))|[A-Z]:[\\/]{1,2}Users[\\/]{1,2}|\/Volumes\/)\w/],
@@ -19,7 +21,8 @@ const fileType = /(^|\/)(LICENSE[^/]*|Dockerfile|commit-msg|pre-push|\.(docker|g
 const maxBytes = 2_000_000
 // The look-behind starts one search per word, or a large file without spaces would take minutes.
 const email = /(?<![\w.+-])[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,}\b/gi
-const placeholder = /@((.+\.)?example\.(com|net|org)|.+\.(example|test|invalid|local|localhost)|users\.noreply\.github\.com)$/i
+// Also the address of a Git remote and the name of a picture for sharp screens.
+const placeholder = /^git@github\.com$|@\dx\.(png|jpg|webp)$|@((.+\.)?example\.(com|net|org)|.+\.(example|test|invalid|local|localhost)|users\.noreply\.github\.com)$/i
 /** Compressed bytes look like short addresses by chance, so a binary file must show a longer one. */
 const emailInBinary = /(?<![\w.+-])[\w.+-]{4,}@[\w-]{4,}(?:\.[\w-]+)*\.(?:com|net|org|edu|io|ai|dev|app|work|cn|au)\b/gi
 
@@ -53,7 +56,7 @@ export function inspect(path: string, bytes: Buffer, size = bytes.length): strin
   // The lock file quotes deprecation notices of npm packages, which name their authors.
   const addresses = path === 'pnpm-lock.yaml' ? [] : text.match(text.includes('\0') ? emailInBinary : email) ?? []
   return [
-    ...(privateName.test(path) ? ['private file name'] : fileType.test(path) ? [] : ['file type']),
+    ...(privateName.test(path) ? ['private file name'] : fileType.test(path) ? [] : ['file type is not in the list fileType of scripts/hygiene.ts']),
     ...(size > maxBytes ? ['large file'] : []),
     ...content.filter(([, pattern]) => pattern.test(text)).map(([label]) => label),
     ...(addresses.some((address) => !placeholder.test(address)) ? ['email address'] : []),

@@ -9,6 +9,7 @@ test('leaks are found without printing the value', () => {
     'access key': 'AI' + 'za' + 'x'.repeat(35),
     'signed token': ['eyJ' + 'a'.repeat(12), 'eyJ' + 'b'.repeat(12), 'c'].join('.'),
     'secret value': 'API_TOKEN=' + 'aB3-dE6_'.repeat(5),
+    'resource id': `"database_id": "${['3f2b8c1e', '5d4a', '4f6b', '9a7c', '1e2d3c4b5a69'].join('-')}"`,
     'private address': ['192', '168', '1', '20'].join('.'),
     'email address': ['someone', 'mail.com'].join('@'),
     'local path': ['', 'Users', 'someone', 'file'].join('/'),
@@ -17,12 +18,14 @@ test('leaks are found without printing the value', () => {
     assert.deepEqual(inspect('file.md', Buffer.from(`x ${sample} y`)), [`file.md: ${label}`])
     assert.deepEqual(inspect('image.png', Buffer.from(`\0 ${sample} \0`)), [`image.png: ${label}`])
   }
+  assert.deepEqual(inspect('file.md', Buffer.from('MEDIA_SIGNING_KEY=' + '9f8e7d6c'.repeat(4))), ['file.md: secret value'])
+  assert.deepEqual(inspect('file.md', Buffer.from(`"id": "${'9f8e7d6c'.repeat(4)}"`)), ['file.md: resource id'])
   const home = ['', 'home', 'someone'].join('/')
   for (const text of [home, `file://${home}`]) assert.deepEqual(inspect('file.md', Buffer.from(text)), ['file.md: local path'], text)
 })
 
 test('placeholders, versions and routes are not leaks', () => {
-  for (const text of ['10.0.0 and 1.10.2.3.4', 'token = "internal-test-token-0123456789abcdef"', 'const token = readTokenFromTheRequest', 'you@example.com', 'player@example.test', 'e2e@anify.local', '@types/node@24.19.5', 'apps/home/src', '/api/v1/home/scenes', "'/home/scenes'"]) {
+  for (const text of ['10.0.0 and 1.10.2.3.4', 'token = "internal-test-token-0123456789abcdef"', 'const token = readTokenFromTheRequest', 'token = readFirebaseIdTokenV2FromHeader(request)', '"database_id": "00000000-0000-0000-0000-000000000000"', 'git@github.com:owner/repo.git', './logo@2x.png', 'you@example.com', 'player@example.test', 'e2e@anify.local', '@types/node@24.19.5', 'apps/home/src', '/api/v1/home/scenes', "'/home/scenes'"]) {
     assert.deepEqual(inspect('file.md', Buffer.from(text)), [], text)
   }
   assert.deepEqual(inspect('image.png', Buffer.from(`\0 ${['q', 'Zx.cn'].join('@')} \0`)), [], 'chance bytes of a compressed image')
@@ -46,7 +49,7 @@ test('private file names are refused', () => {
 })
 
 test('large files and types that have no place here are refused, but a file in LFS counts as its pointer', () => {
-  for (const name of ['.DS_Store', 'backup.sqlite', 'export.zip', 'debug.log', 'notes']) assert.deepEqual(inspect(name, Buffer.from('')), [`${name}: file type`])
+  for (const name of ['.DS_Store', 'backup.sqlite', 'export.zip', 'debug.log', 'notes']) assert.deepEqual(inspect(name, Buffer.from('')), [`${name}: file type is not in the list fileType of scripts/hygiene.ts`])
   assert.deepEqual(inspect('a.png', Buffer.alloc(2_000_001)), ['a.png: large file'])
   assert.deepEqual(inspect('a.uasset', Buffer.alloc(2_000_001), 130), [])
 })
