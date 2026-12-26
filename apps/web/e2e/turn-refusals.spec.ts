@@ -74,10 +74,16 @@ for (const place of ['home', 'story'] as const) {
   });
 }
 
-test('home: an answer whose stream never opens still arrives', async ({ page }) => {
+test('home: an answer whose stream never opens still arrives, and its turn starts with a token that lasts until its end', async ({ page }) => {
+  await page.route((url) => url.pathname === '/src/lib/auth/current-user.ts', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/async getIdToken\s*\(\) \{/u, "async getIdToken(renew) { if (!renew) return 'ends-soon';") });
+  });
   await open(page, 'home', answers);
+  const post = page.waitForRequest('**/api/codex/v1/runs');
   await page.route('**/api/codex/v1/runs/*/events', (route) => route.fulfill({ status: 503, body: '' }));
   await send(page, 'home');
+  expect((await post).headers().authorization).toBe('Bearer local-e2e-token');
   await expect(page.getByText(/好。$/u)).toBeVisible();
 });
 

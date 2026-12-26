@@ -253,7 +253,7 @@ test('selecting generated media keeps the actual result as the immersive backgro
   await page.clock.install();
   const shell = new Shell();
   const imageUrl = 'https://assets.test/api/v1/adventure-media/1/asset?signature=first';
-  const videoUrl = 'https://assets.test/api/v1/adventure-media/2/asset?signature=video';
+  const videoUrl = 'https://assets.test/api/v1/adventure-media/2/asset?expires=9999999999&signature=video';
   shell.opening = `${openingNarrative}\n\nThe crystals illuminate the next step.`;
   shell.tasks.push(shell.task(1, { url: imageUrl }), shell.task(2, { kind: 'video', url: videoUrl }),
     shell.task(3, { url: 'https://assets.test/scene.png', illustration: { operation_id: 'scene', turn_number: 1 } }));
@@ -272,6 +272,8 @@ test('selecting generated media keeps the actual result as the immersive backgro
   await page.clock.runFor(2500);
   const renewedUrl = imageUrl.replace('signature=first', 'signature=renewed');
   shell.tasks[0] = shell.task(1, { url: renewedUrl });
+  // A link that is still good stays, so that a video on screen does not start again.
+  shell.tasks[1] = shell.task(2, { kind: 'video', url: videoUrl.replace('signature=video', 'signature=other') });
   await page.clock.fastForward(10 * 60 * 1000 + 1000);
   await expect(backgroundImage).toHaveAttribute('src', renewedUrl);
   await page.getByRole('button', { name: 'Return to chat' }).click();
