@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { AssetInput } from './asset-field'
+import { AssetImage, AssetInput } from './asset-field'
 import { resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import {
@@ -182,7 +182,7 @@ export function WorldVisualEditor({
           {coverImage && (
             <div className='overflow-hidden rounded-md border bg-muted/30'>
               {coverPreview ? (
-                <img
+                <AssetImage
                   src={coverPreview}
                   alt='World cover preview'
                   className='max-h-56 w-full object-cover'

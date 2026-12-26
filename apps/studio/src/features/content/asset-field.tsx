@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -55,6 +55,33 @@ export function AssetInput({
   )
 }
 
+/** A picture, or the words that its address gives none. */
+export function AssetImage({
+  src,
+  alt,
+  className,
+}: {
+  src: string
+  alt: string
+  className: string
+}) {
+  const [failedSrc, setFailedSrc] = useState('')
+  if (src === failedSrc)
+    return (
+      <p role='status' className='p-3 text-xs text-destructive'>
+        这个地址没有图片。This address gives no picture.
+      </p>
+    )
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      onError={() => setFailedSrc(src)}
+    />
+  )
+}
+
 /** The address of a picture with its preview. */
 export function AssetField({
   previewAlt,
@@ -68,7 +95,7 @@ export function AssetField({
       <AssetInput className={className} {...input} />
       <div className='flex min-h-20 items-center justify-center rounded-md border bg-muted/30 p-2'>
         {previewUrl ? (
-          <img
+          <AssetImage
             src={previewUrl}
             alt={previewAlt}
             className='max-h-20 max-w-full object-contain'

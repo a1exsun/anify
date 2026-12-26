@@ -442,6 +442,9 @@ test('a picture is shown from the website, and a short path gets a hint while it
         .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth), { message: section })
         .toBe(1)
     }
+    await input.fill('/gone.png')
+    await expect(page.getByText('这个地址没有图片。This address gives no picture.'), section).toBeVisible()
+    await expect(picture).toHaveCount(0)
     // Nothing was saved, so the browser asks before the next section opens.
     page.once('dialog', (dialog) => void dialog.accept())
   }
