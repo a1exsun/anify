@@ -104,7 +104,7 @@ for (const [name, emailVerified, status, answer, message] of [
   });
 }
 
-for (const [language, title, hide, show] of [['en', 'Something went wrong', 'Hide Error', 'Show Error'], ['zh', '出错了', '隐藏错误', '显示错误']] as const) {
+for (const [language, title, hide, show, reload] of [['en', 'Something went wrong', 'Hide Error', 'Show Error', 'Reload'], ['zh', '出错了', '隐藏错误', '显示错误', '重新加载']] as const) {
   test(`a page that crashes says so in ${language}`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: value } }, version: 0 })), language);
     await installGameApiMock(page, { initialSave: createBaseSave({ language }) });
@@ -116,6 +116,9 @@ for (const [language, title, hide, show] of [['en', 'Something went wrong', 'Hid
     await page.getByRole('button', { name: hide, exact: true }).click();
     await expect(page.getByText('Synthetic crash', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: show, exact: true })).toBeVisible();
+    await page.unroute('**/src/components/gallery/Gallery.tsx*');
+    await page.getByRole('button', { name: reload, exact: true }).click();
+    await expect(page.locator('section img')).toHaveCount(12);
   });
 }
 

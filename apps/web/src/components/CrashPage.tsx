@@ -3,6 +3,8 @@ import { useState } from "react";
 
 import { useAppI18n } from "@/i18n/useAppI18n";
 
+const buttonStyle = { border: "1px solid currentColor", borderRadius: ".25rem", fontWeight: "bold", padding: ".1rem .2rem" };
+
 /** The error page of the router in the language of the interface. The page behind it is black in both themes. */
 export function CrashPage({ error }: ErrorComponentProps) {
   const { t } = useAppI18n();
@@ -13,10 +15,13 @@ export function CrashPage({ error }: ErrorComponentProps) {
         <strong>{t("common.crash.title")}</strong>
         <button
           onClick={() => setShow((shown) => !shown)}
-          style={{ border: "1px solid currentColor", borderRadius: ".25rem", fontWeight: "bold", padding: ".1rem .2rem" }}
+          style={buttonStyle}
           type="button"
         >
           {t(show ? "common.crash.hide" : "common.crash.show")}
+        </button>
+        <button onClick={() => window.location.reload()} style={buttonStyle} type="button">
+          {t("common.crash.reload")}
         </button>
       </div>
       {show ? (

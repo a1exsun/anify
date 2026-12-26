@@ -17,6 +17,7 @@ export const en = {
       title: 'Something went wrong',
       show: 'Show Error',
       hide: 'Hide Error',
+      reload: 'Reload',
     },
     notFound: {
       title: 'This page does not exist',

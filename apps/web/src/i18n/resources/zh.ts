@@ -17,6 +17,7 @@ export const zh = {
       title: '出错了',
       show: '显示错误',
       hide: '隐藏错误',
+      reload: '重新加载',
     },
     notFound: {
       title: '这个页面不存在',
