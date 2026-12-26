@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { buildZip, minimalGame, type ZipEntry } from '../../tests/fixtures/game-zip.ts'
 import { GamePackageError, gameManifestV1 } from './manifest.ts'
 import { validateGamePackage } from './validate.ts'
-import { MAX_ARCHIVE_BYTES } from './zip.ts'
+import { MAX_ARCHIVE_BYTES, readZip } from './zip.ts'
 
 async function issues(archive: Uint8Array<ArrayBuffer>): Promise<string> {
   try {
@@ -166,6 +166,33 @@ describe('archive attacks', () => {
     expect(await issues(new Uint8Array(MAX_ARCHIVE_BYTES + 1))).toContain('exceeds 10 MiB')
   })
 
+  it('never crashes on a damaged archive and never takes changed files from it', async () => {
+    const pack = { extra: extra(0x5455), attributes: 0 }
+    const archive = buildZip([
+      ...minimalGame().map((entry, index) => ({ ...entry, ...pack, descriptor: index % 2 === 0 })),
+      { name: 'stored.png', data: 'stored', method: 0 },
+      { name: 'folder/' },
+    ])
+    const original = await readZip(archive.slice())
+    const wrong: string[] = []
+    const probe = async (label: string, damaged: Uint8Array<ArrayBuffer>) => {
+      try {
+        expect(await readZip(damaged)).toEqual(original)
+      } catch (error) {
+        if (!(error instanceof GamePackageError)) wrong.push(`${label}: ${error}`)
+      }
+    }
+    for (let at = 0; at < archive.length; at++) {
+      await probe(`cut at ${at}`, archive.slice(0, at))
+      for (const bits of [1, 0xff]) {
+        const damaged = archive.slice()
+        damaged[at] ^= bits
+        await probe(`byte ${at} ^ ${bits}`, damaged)
+      }
+    }
+    expect(wrong).toEqual([])
+  })
+
   it('limits the number of files', async () => {
     const files = (count: number) =>
       buildZip(Array.from({ length: count }, (_, i) => ({ name: `f${i}.png`, data: 'x' })))
@@ -209,6 +236,9 @@ describe('package content', () => {
     ['an uppercase extension', { 'b.PNG': 'x' }, 'b.PNG: file type'],
     ['a fake image', { 'b.png': '<script>' }, 'content is not image/png'],
     ['a fake WebP', { 'b.webp': 'RIFFxxxxWAVE' }, 'content is not image/webp'],
+    ['a PNG named like a JPEG', { 'b.jpg': '\x89PNG\r\n\x1a\n' }, 'content is not image/jpeg'],
+    ['a page of more than 256 KiB', { 'index.html': 'x'.repeat((256 << 10) + 1) }, 'larger than 256 KiB'],
+    ['a manifest of more than 16 KiB', { 'manifest.json': ' '.repeat((16 << 10) + 1) }, 'larger than 16 KiB'],
     ['binary text', { 'game.js': new Uint8Array([0xff, 0xfe]) }, 'valid UTF-8'],
     ['a broken manifest', { 'manifest.json': '{' }, 'not valid JSON'],
     ['a CSS import', { 'game.css': '@import "x.css";' }, '@import'],
@@ -216,6 +246,15 @@ describe('package content', () => {
     ['a CSS data URL', { 'game.css': 'a{background:url("data:image/png,x")}' }, 'package file'],
   ])('refuses %s', async (_label, files, message) => {
     expect(await issues(withFiles(files as Record<string, string>))).toContain(message)
+  })
+
+  it('accepts every permitted kind of image', async () => {
+    const images = {
+      'a.jpg': new Uint8Array([0xff, 0xd8, 0xff, 0xe0]),
+      'b.jpeg': new Uint8Array([0xff, 0xd8, 0xff, 0xe1]),
+      'c.webp': 'RIFFxxxxWEBP',
+    }
+    expect(await issues(withFiles(images))).toBe('accepted')
   })
 
   it.each([
@@ -258,6 +297,7 @@ describe('package content', () => {
     ['<img src="https://x.test/a.png">', 'not a package image'],
     ['<img src="images/tile.png" onload="x()">', 'onload'],
     ['<img/onerror=alert(1) src=x>', 'malformed'],
+    ['<img src="images/tile.png" src="https://x.test/a.png">', 'duplicate src'],
     ['<p style="color:red">', 'style attribute'],
     ['<a href="https://x.test">x</a>', 'href'],
     ['<a href="javascript:x">x</a>', 'href'],
