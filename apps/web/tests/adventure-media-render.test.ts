@@ -28,7 +28,6 @@ const STUBS: Record<string, string> = {
 /** Builds the three real components like a release does, so the environment is read as Vite injects it. Nothing is served or written. */
 async function components(mediaOrigin: string): Promise<(media: object) => string[]> {
   process.env.VITE_ADVENTURE_MEDIA_ORIGIN = mediaOrigin;
-  process.env.VITE_WORLD_ASSET_BASE_URL = 'https://world-assets.example';
   const { output } = await build({
     configFile: false, logLevel: 'error', publicDir: false, css: { postcss: {} },
     resolve: { alias: [{ find: /^@\/(?!contexts\/WorldContext$|i18n\/useAppI18n$)/u, replacement: source('') }] },
@@ -62,7 +61,7 @@ test('without a declared media origin nothing changes', async () => {
   at(PAGE);
   for (const path of FILES) {
     assert.deepEqual(show(media(ENGINE + path)), Array(3).fill(ENGINE + path));
-    assert.deepEqual(show(media(path)), [path, path, `https://world-assets.example${path}`]);
+    assert.deepEqual(show(media(path)), [path, path, path]);
   }
 });
 
