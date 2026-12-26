@@ -116,7 +116,7 @@ interface SaveQuestState {
 }
 
 export interface SaveData {
-  version: 1 | 2 | 3 | 4 | 5;
+  version: 5;
   userId: string;
   worldId: string;
   lastSaved: string;
@@ -126,8 +126,4 @@ export interface SaveData {
   pendingInventory?: SaveInventoryEntry[];
   visitedAreas: string[];
   flags: Record<string, boolean>;
-  learnedSkills?: string[];
-  dynamicQuests?: SaveDynamicQuestState;
-  storyProgress?: SaveStoryProgress;
-  statusEffects?: string[];
 }

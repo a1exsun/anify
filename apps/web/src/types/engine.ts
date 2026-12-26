@@ -128,17 +128,17 @@ export interface ResumeCheckpoint {
 }
 
 export interface CoreSaveData extends SaveData {
-  language?: 'en' | 'zh';
+  language: 'en' | 'zh';
   narrative: NarrativeState;
-  currentAreaId?: string;
+  currentAreaId: string;
   pendingAdventureOriginAreaId: string | null;
-  equippedItems?: string[];
+  equippedItems: string[];
   learnedSkills: string[];
   resumeCheckpoint: ResumeCheckpoint;
   inventory: SaveInventoryEntry[];
   battleState: BattleState | null;
   adventure: AdventureSession | null;
-  companion?: AdventureCompanion | null;
+  companion?: AdventureCompanion;
   /** GM thread Engine reserved for the next unbound run of this save. */
   pendingGmThreadId?: string;
   dynamicQuests: SaveDynamicQuestState;

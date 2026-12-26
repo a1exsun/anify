@@ -12,7 +12,7 @@ export function paintingActions(save: CoreSaveData, state: PaintingState) {
   const adventure = save.adventure;
   const resume = battle || companion || adventure || save.pendingAdventureOriginAreaId || state.prologue === 'resume';
   const locked = battle || Boolean(state.pending || save.pendingAdventureOriginAreaId)
-    || Boolean(adventure && (adventure.phase !== 'active' || save.resumeCheckpoint?.stateNode !== 'adventure.await_choice'));
+    || Boolean(adventure && (adventure.phase !== 'active' || save.resumeCheckpoint.stateNode !== 'adventure.await_choice'));
   return {
     destination: battle ? '/battle' as const : resume ? '/adventure' as const : null,
     canStart: !resume && !locked && state.prologue === 'available',
