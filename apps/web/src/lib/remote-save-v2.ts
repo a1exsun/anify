@@ -17,14 +17,8 @@ interface RemotePlayerProfileV2 {
 export interface RemoteSaveRecordV2 {
   schema_version: "anify-save-v2";
   uid: string;
-  slot: "GM";
   profile: RemotePlayerProfileV2;
   game: CoreSaveData;
-  gm_memory: string[];
-  party_memory: string[];
-  turn_log: Record<string, unknown>[];
-  created_at: string;
-  updated_at: string;
 }
 
 export interface RemoteSaveEnvelopeV2 extends PaintingState {

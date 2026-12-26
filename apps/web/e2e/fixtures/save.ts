@@ -3,7 +3,6 @@ import type {
   BattleCombatant,
   BattleState,
   CoreSaveData,
-  NarrativeState,
   ResumeCheckpoint,
 } from '@/types/engine';
 
@@ -37,32 +36,6 @@ export function createAdventureSession(overrides: Partial<AdventureSession> = {}
     partyCharacterIds: ['lynn', 'lyra'], gmThreadId: 'gm:e2e-adventure', startedAt: NOW,
     turnCount: 1, choices: ['Search the clearing', 'Start training battle', 'Return to town'],
     ...overrides,
-  };
-}
-
-function createNarrativeState(): NarrativeState {
-  return {
-    version: 2,
-    userId: e2eUser.uid,
-    worldId: 'e2e-world',
-    lastUpdated: NOW,
-    activeCampaignPhase: 'intro',
-    characterRelations: {},
-    adventureProgress: {},
-    gmMemory: [],
-    narrativeFlags: {},
-    transcript: [
-      {
-        id: 'e2e-transcript-1',
-        channel: 'adventure',
-        scopeType: 'area',
-        scopeId: 'forest',
-        text: 'Lyra points out fresh tracks near the practice clearing.',
-        committedAt: NOW,
-      },
-    ],
-    areaSummaries: {},
-    characterSummaries: {},
   };
 }
 
@@ -139,7 +112,6 @@ export function createBaseSave(overrides: Partial<CoreSaveData> = {}): CoreSaveD
     visitedAreas: ['town', 'forest'],
     flags: {},
     learnedSkills: ['basic-strike'],
-    narrative: createNarrativeState(),
     currentAreaId: 'forest',
     pendingAdventureOriginAreaId: null,
     equippedItems: [],

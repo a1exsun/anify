@@ -11,11 +11,9 @@ export interface PlanInfo {
 }
 
 export interface UsageLog {
-  costUsd: number;
   createdAt: string;
   feature?: string;
   id: string;
-  model: string;
   totalTokens: number;
 }
 
@@ -54,20 +52,15 @@ export interface TokenEventResponse {
   createdAt: string;
   direction: 'credit' | 'debit';
   id: string;
-  inputTokens: number;
   meta?: {
     feature?: string;
-    source?: string;
   };
   model: string;
-  outputTokens: number;
   totalTokens: number;
-  userId: string;
 }
 
 export interface TokenEventsResponse {
   items: TokenEventResponse[];
-  total: number;
 }
 
 export interface AccountUsageOverview {

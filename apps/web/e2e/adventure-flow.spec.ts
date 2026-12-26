@@ -32,7 +32,7 @@ test('a won battle shows what Engine gave until the player leaves, and the story
   initialSave.adventure!.choices = [];
   initialSave.player.level = 1;
   initialSave.dynamicQuests!.quests = [{
-    id: 'wolf', name: 'Wolf hunt', description: '', category: 'side', objectives: [], rewards: [], completionConditions: [], createdAt: '',
+    id: 'wolf', name: 'Wolf hunt', description: '', category: 'side', objectives: [], rewards: [], createdAt: '',
   }];
   initialSave.dynamicQuests!.activeQuestIds = ['wolf'];
   await installGameApiMock(page, { initialSave });

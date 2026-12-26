@@ -1,9 +1,7 @@
 import { AccountError } from './errors';
 import { requestAccountApi } from './transport';
-import type { TokenSummaryResponse } from './usage';
 
 export interface RedeemMonthlyCardCodeResponse {
-  summary?: TokenSummaryResponse;
 }
 
 export async function redeemMonthlyCardCode(code: string): Promise<RedeemMonthlyCardCodeResponse> {

@@ -24,8 +24,6 @@ interface WorldMeta {
   available: boolean;
   defaultCharacter?: string;
   initialPartyCharacterIds?: string[];
-  createdAt?: string;
-  updatedAt?: string;
 }
 
 // ============================================================================
@@ -104,12 +102,10 @@ export interface WorldMetaCharacter {
   live2d?: string;
   role: CharacterRole;
   personality?: string;
-  backstory?: string;
   location?: string;
   baseFavorability: number;
   greeting?: string;
   attributes: CharacterAttributes;
-  quests?: string[];
 }
 
 // ============================================================================
@@ -169,9 +165,6 @@ export interface Item {
 interface WorldMetaQuestObjective {
   id: string;
   description: string;
-  type: 'kill' | 'collect' | 'talk' | 'explore' | 'custom';
-  target?: string;
-  count: number;
 }
 
 export interface WorldMetaQuestReward {
@@ -180,29 +173,13 @@ export interface WorldMetaQuestReward {
   amount: number;
 }
 
-type CompletionConditionType = 'item_acquired' | 'stat_condition' | 'adventure_completed' | 'enemy_defeated' | 'flag_set';
-
-export interface CompletionCondition {
-  type: CompletionConditionType;
-  target: string;
-  operator?: '>=' | '<=' | '==' | '>';
-  value?: number;
-  count?: number;
-}
-
 interface WorldMetaQuest {
   id: string;
   name: string;
   description: string;
   category: 'main' | 'side' | 'daily';
-  level: number;
-  giver?: string;
-  location?: string;
   objectives: WorldMetaQuestObjective[];
   rewards: WorldMetaQuestReward[];
-  prerequisites?: string[];
-  completionConditions?: CompletionCondition[];
-  nextQuest?: string;
 }
 
 // ============================================================================
@@ -217,12 +194,12 @@ export type ActionTargetType = 'self' | 'enemy_single' | 'enemy_all' | 'none';
 type ActionCondition =
   | { type: 'in_battle' }
   | { type: 'in_field' }
-  | { type: 'stat_compare'; stat: 'hp' | 'maxHp' | 'mp' | 'maxMp' | 'sp' | 'maxSp' | 'level'; operator: '>=' | '<=' | '==' | '>'; value: number }
-  | { type: 'flag_required'; flag: string; expected?: boolean }
+  | { type: 'stat_compare' }
+  | { type: 'flag_required' }
   | { type: 'target_required' }
   | { type: 'target_alive' }
   | { type: 'cooldown_ready' }
-  | { type: 'resource_enough'; resource: 'hp' | 'mp' | 'sp'; amount: number };
+  | { type: 'resource_enough' };
 
 type ActionEffect =
   | {
@@ -236,16 +213,8 @@ type ActionEffect =
     amount: number;
     resource?: 'hp' | 'mp' | 'sp';
   }
-  | {
-    type: 'resource_delta';
-    resource: 'hp' | 'mp' | 'sp';
-    amount: number;
-  }
-  | {
-    type: 'set_flag';
-    flag: string;
-    value: boolean;
-  };
+  | { type: 'resource_delta' }
+  | { type: 'set_flag' };
 
 export interface ActionRule {
   target: ActionTargetType;
@@ -295,34 +264,8 @@ export type WorldSummary = Pick<WorldMeta, 'id' | 'name' | 'description' | 'type
 // CAMPAIGNS (from campaign-types.ts)
 // ============================================================================
 
-interface CampaignCharacterMeta {
-  id?: string;
-  name: string;
-  summary: string;
-  role?: string;
-}
 
-interface CampaignTaskMeta {
-  id: string;
-  title: string;
-  objective: string;
-  locationAreaId: string;
-  completionFlagKey: string;
-  prerequisiteTaskIds?: string[];
-  gmGuidance?: string;
-}
 
-interface CampaignMeta {
-  id: string;
-  title: string;
-  summary: string;
-  worldview: string;
-  presetStory: string;
-  presetCharacters: CampaignCharacterMeta[];
-  prerequisiteCampaignIds?: string[];
-  order?: number;
-  tasks: CampaignTaskMeta[];
-}
 
 // ============================================================================
 // FULL WORLD METADATA (Loaded State)
@@ -341,7 +284,6 @@ export interface WorldMetadata {
   quests: WorldMetaQuest[];
   enemies?: Enemy[];
   grimoire?: Ability[];
-  campaigns?: CampaignMeta[];
   realms?: Realm[];
   regions?: Region[];
 }

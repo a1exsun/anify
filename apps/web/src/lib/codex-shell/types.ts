@@ -11,7 +11,6 @@ export interface CodexThread {
 }
 
 export interface CodexThreadListItem extends CodexThread {
-  activeRunId: string | null;
   activeRunStatus: "queued" | "running" | null;
 }
 
@@ -28,8 +27,6 @@ export interface CreateCodexRunRequest {
 }
 
 interface CodexPluginContext {
-  key: string;
-  plugins: CodexPluginId[];
 }
 
 export interface CreateCodexRunResponse {
@@ -41,13 +38,10 @@ export interface CreateCodexRunResponse {
 }
 
 export interface CodexActiveRunConflict {
-  code: "THREAD_RUN_ACTIVE";
   runId: string;
   status?: string;
   pluginContext?: CodexPluginContext;
   thread?: CodexThread;
-  error?: string;
-  message?: string;
 }
 
 export function isCodexActiveRunConflict(
@@ -71,10 +65,6 @@ export interface CodexRunRecord {
   finalResponse?: string | null;
   error?: string | null;
   thread?: CodexThread;
-  pluginContext?: CodexPluginContext;
-  createdAt?: string;
-  updatedAt?: string;
-  completedAt?: string | null;
 }
 
 export interface CodexHistoryMessage {
@@ -83,7 +73,6 @@ export interface CodexHistoryMessage {
   content: string;
   createdAt?: string;
   runId?: string;
-  threadId?: string;
 }
 
 export interface CodexMessageHistory {
@@ -104,7 +93,6 @@ export type CodexStreamEventType =
 export interface CodexStreamEvent {
   type: CodexStreamEventType;
   id?: string;
-  version?: number;
   runId?: string;
   messageId?: string;
   text?: string;

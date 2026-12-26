@@ -1,18 +1,12 @@
 // Save data types, kept apart from apps/engine so that Web does not depend on it
 
-import type { CompletionCondition, WorldMetaQuestReward } from './world-metadata.ts';
+import type { WorldMetaQuestReward } from './world-metadata.ts';
 
 // ============================================================================
 // Story Campaign & Dynamic Quest Types (from campaign-types.ts)
 // ============================================================================
 
 interface SaveStoryCampaignProgress {
-  campaignId: string;
-  completed: boolean;
-  completedTaskIds: string[];
-  currentTaskId: string | null;
-  lastAdvancedAt?: string;
-  completedAt?: string;
 }
 
 export interface SaveStoryProgress {
@@ -32,19 +26,12 @@ interface DynamicQuest {
   name: string;
   description: string;
   category: 'main' | 'side';
-  giver?: string;
-  location?: string;
-  campaignId?: string;
   objectives: DynamicQuestObjective[];
   rewards: WorldMetaQuestReward[];
-  completionConditions: CompletionCondition[];
   createdAt: string;
-  completedAt?: string;
 }
 
 export interface SaveDynamicQuestState {
-  /** Sparse enemy counts for each quest, accumulated only while active. */
-  enemyDefeats?: Record<string, Record<string, number>>;
   quests: DynamicQuest[];
   activeQuestIds: string[];
   completedQuestIds: string[];
@@ -108,8 +95,6 @@ export interface SavePlayerStats {
 }
 
 interface SaveQuestState {
-  /** Sparse enemy counts for each quest, accumulated only while active. */
-  enemyDefeats?: Record<string, Record<string, number>>;
   completedQuests: string[];
   activeQuests: string[];
   trackedQuestId: string | null;

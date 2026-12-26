@@ -11,7 +11,6 @@ import type { Refusal } from '../../../engine/src/refusal.ts';
 
 export type { Refusal };
 import type { QuestOfferPayload } from './game-protocol.ts';
-import type { CompletionCondition } from './world-metadata.ts';
 
 // ============================================================================
 // Extended Save Data (from types.ts)
@@ -80,37 +79,6 @@ export interface AdventureCompanion {
   description: string;
 }
 
-interface NarrativeTranscriptEntry {
-  id: string;
-  channel: 'adventure' | 'battle' | 'dialogue' | 'system';
-  scopeType: 'area' | 'character' | 'global';
-  scopeId: string;
-  text: string;
-  committedAt: string;
-}
-
-interface NarrativeScopeSummary {
-  scopeId: string;
-  summary: string;
-  updatedAt: string;
-}
-
-/** @internal Exported only for test fixtures. */
-export interface NarrativeState {
-  version: 2;
-  userId: string;
-  worldId: string;
-  lastUpdated: string;
-  activeCampaignPhase?: string;
-  characterRelations: Record<string, unknown>;
-  adventureProgress: Record<string, unknown>;
-  gmMemory: string[];
-  narrativeFlags: Record<string, string>;
-  transcript: NarrativeTranscriptEntry[];
-  areaSummaries: Record<string, NarrativeScopeSummary>;
-  characterSummaries: Record<string, NarrativeScopeSummary>;
-}
-
 type EngineStateNode =
   | 'idle'
   | 'town'
@@ -129,7 +97,6 @@ export interface ResumeCheckpoint {
 
 export interface CoreSaveData extends SaveData {
   language: 'en' | 'zh';
-  narrative: NarrativeState;
   currentAreaId: string;
   pendingAdventureOriginAreaId: string | null;
   equippedItems: string[];
@@ -166,20 +133,15 @@ interface PlayerCharacterStats {
 }
 
 interface PlayerQuestStatus {
-  completable: boolean;
-  conditions: Array<CompletionCondition & { met: boolean }>;
 }
 
 // ============================================================================
 // Interfaces (from interfaces.ts)
 // ============================================================================
 
-type GameSessionState = 'fresh_start' | 'resumed' | 'cleared';
 
 interface ActionResultData extends Record<string, unknown> {
-  sessionState?: GameSessionState;
   battleEvents?: BattleEvent[];
-  worldLoaded?: string | null;
 }
 
 export interface ActionResult {

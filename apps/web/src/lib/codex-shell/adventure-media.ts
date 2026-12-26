@@ -11,7 +11,6 @@ export type AdventureMediaResult = {
   task_id: string;
   kind: 'image' | 'video';
   summary: string;
-  prompt: string;
   error: string | null;
 } & ({ status: 'queued' | 'running' | 'failed'; url: null } | { status: 'completed'; url: string });
 
