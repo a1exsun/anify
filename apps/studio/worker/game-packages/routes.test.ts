@@ -16,7 +16,8 @@ const LAUNCH_ID = '3f0c8f7e-3d54-4c9e-8a53-0d1f6f3f6a11'
 function fixture(overrides: Record<string, unknown> = {}) {
   const { db, prepare } = contentDb('alice', 'bob', 'player')
   db.exec(`INSERT INTO worlds(id,owner_uid,display_name) VALUES
-    ('world-a','alice','A'), ('other','bob','B')`)
+    ('world-a','alice','A'), ('other','bob','B');
+    INSERT INTO world_members(world_id,user_uid,role) VALUES ('world-a','bob','editor')`)
   const grant = (uid: string) =>
     db.prepare('INSERT INTO game_publisher_grants(uid) VALUES (?)').run(uid)
   const revoke = (uid: string) =>
@@ -77,7 +78,7 @@ function fixture(overrides: Record<string, unknown> = {}) {
     })
   const points = async (uid: string) =>
     ((await (await request(uid, '/game-points')).json()) as {
-      points: Array<{ pointId: string; published: boolean; revision: number }>
+      points: Array<{ pointId: string; version: string; published: boolean; revision: number }>
     }).points
   /** Publishes against the revision the author would currently see. */
   const release = async (uid: string, pointId: string, revision?: number) =>
@@ -160,6 +161,8 @@ it('requires authentication, a trusted origin and a creator', async () => {
   const cookieOnly = await f.request(null, '/game-points', { headers: { Cookie: 'token=token' } })
   expect(cookieOnly.status).toBe(401)
   expect(f.rows()).toBe(1)
+  f.db.exec("INSERT INTO world_members(world_id,user_uid,role) VALUES ('world-a','player','editor')")
+  expect((await f.upload('player')).status).toBe(201)
 })
 
 it('rejects malformed requests before anything is stored', async () => {
@@ -207,10 +210,23 @@ it('makes versions immutable, increasing and owned, and repeats without side eff
 
   const changed = buildZip(minimalGame({ 'game.css': 'a{}' }))
   expect((await f.upload('alice', changed)).status).toBe(409)
+  expect((await f.upload('alice', buildZip(minimalGame({}, { title: 'New title' })))).status).toBe(409)
   expect((await f.upload('alice', buildZip(minimalGame({}, { version: '0.9.9' })))).status).toBe(409)
   expect((await f.upload('alice', buildZip(minimalGame({}, { version: '1.0.10' })))).status).toBe(201)
   expect((await f.upload('alice', buildZip(minimalGame({}, { version: '1.0.9' })))).status).toBe(409)
   expect(f.rows()).toBe(2)
+  expect((await f.points('alice')).map((point) => point.version)).toEqual(['1.0.10', '1.0.0'])
+})
+
+it('keeps the releases of two games of one author apart', async () => {
+  const f = fixture()
+  const one = await f.publishGame()
+  expect((await f.release('alice', one.pointId)).status).toBe(204)
+  const two = await f.publishGame({ id: 'other-game' })
+  expect((await f.points('alice')).map(({ pointId, revision }) => [pointId, revision])).toEqual([[one.pointId, 2], [two.pointId, 1]])
+  expect((await f.act('alice', 'unpublish', two.pointId)).status).toBe(204)
+  expect((await f.engine.listPublished()).map(({ pointId }) => pointId)).toEqual([one.pointId])
+  expect((await f.open(await one.launch())).status).toBe(200)
 })
 
 it('cleans up failed uploads and never deletes a committed version', async () => {
