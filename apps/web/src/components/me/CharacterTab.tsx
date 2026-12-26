@@ -47,7 +47,6 @@ export function CharacterTab() {
                 max={character.maxExperience}
                 variant="exp"
                 size="sm"
-                showLabel={false}
               />
             </div>
           </div>
@@ -67,7 +66,6 @@ export function CharacterTab() {
               max={character.maxHp}
               variant="hp"
               size="md"
-              showLabel={false}
             />
           </div>
           <div>
@@ -80,7 +78,6 @@ export function CharacterTab() {
               max={character.maxMp}
               variant="mp"
               size="md"
-              showLabel={false}
             />
           </div>
           <div>
@@ -93,7 +90,6 @@ export function CharacterTab() {
               max={character.maxSp}
               variant="sp"
               size="md"
-              showLabel={false}
             />
           </div>
         </div>

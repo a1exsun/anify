@@ -36,7 +36,7 @@ function MemoriesPage() {
       </Link>
 
       {items?.length ? (
-        <GlassGrid cols={3}>
+        <GlassGrid>
           {items.map((memory) => (
             <MemoryCard
               key={memory.taskId}

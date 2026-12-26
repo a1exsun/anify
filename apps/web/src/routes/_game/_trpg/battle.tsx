@@ -1128,7 +1128,7 @@ function BattlePage() {
             {save?.companion && <AdventureCompanionBadge companion={save.companion} />}
             <div className="flex shrink-0 items-center gap-2 rounded-full bg-black/55 px-3 text-base text-white" data-testid="battle-player-hp">
               <span className="tabular-nums">{t('status.hp')} {currentTurn.hp}/{currentTurn.maxHp}</span>
-              <GlassProgressBar className="flex-1" max={currentTurn.maxHp} showLabel={false} size="sm" value={currentTurn.hp} variant="hp" />
+              <GlassProgressBar className="flex-1" max={currentTurn.maxHp} size="sm" value={currentTurn.hp} variant="hp" />
             </div>
           </div>
           <div data-testid="battle-action-grid">

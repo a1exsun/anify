@@ -23,7 +23,7 @@ export function MemoryCard({ memory, disabled, onOpen, onRemove }: MemoryCardPro
         <MemoryMedia className="h-full w-full object-cover" memory={memory} />
         {memory.kind === 'video' && (
           <span className="absolute bottom-2 left-2">
-            <GlassBadge variant="default"><Film aria-hidden size={12} /></GlassBadge>
+            <GlassBadge><Film aria-hidden size={12} /></GlassBadge>
           </span>
         )}
       </button>
