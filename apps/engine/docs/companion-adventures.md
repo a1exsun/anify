@@ -18,7 +18,7 @@ The apartment can list and launch games from a reality town or an active reality
 
 Studio publishes each world as `worlds:<id>:published`. Engine pages the KV listing for exactly that key shape and ignores `worlds:index`, older key shapes and malformed snapshots.
 
-`GET /api/v1/worlds?language=zh|en` returns a `WorldSummary[]`, or `[]`. A world is listed only when both locales are `available` and its starting town connects to an unlocked adventure area. `POST /adventure/enter`, `POST /save`, `POST /world` and `anify_save_initialize` apply the same check, so hiding a world also closes direct entry.
+`GET /api/v1/worlds?language=zh|en` returns a `WorldSummary[]`, or `[]`. A world is listed only when both locales are `available` and its starting town connects to an unlocked adventure area. `POST /adventure/enter`, `POST /save` and `anify_save_initialize` apply the same check, so hiding a world also closes direct entry.
 
 ## Player API
 
@@ -53,9 +53,11 @@ All routes are under `/api/v1/player` and need a Firebase bearer. Writes need an
 
 The reality save stays in its original `user_state` row and is not written during an adventure. Each adventure keeps its save, pending turn, published revision and character memories. GM memory, party memory, relations, inventory and the turn log are part of the save. `DELETE /save` removes everything, including companions and adventures.
 
+When the database of an account opens, Engine permanently deletes every stored save that `isCanonicalSave` does not accept, together with its pending turn, memories, bookmarks and receipts, and logs `UNREADABLE_SAVE_DROPPED`. The player starts that save anew and keeps the others. So a stricter check there deletes saves.
+
 `POST /save` creates reality once. A retry with the same key returns the original response without writing; any other request while a save exists is refused, whether it comes from a stale landing page or a double click. `anify_save_initialize` with `force: true` still replaces reality after the player authorizes it, and keeps companions and adventures.
 
-Reality exists only in `anthromyth`. Both entries default to it and refuse every other world, published or not; `force` does not change that. A reality save created in another world before this rule stays readable and playable there.
+Reality exists only in `anthromyth`. Both entries default to it and refuse every other world, published or not; `force` does not change that.
 
 Entering again restores the stored save. If the world was republished, Engine continues when the saved location still exists and otherwise reports `world_revision_conflict` without changing the save. Leaving does not need the world: if it was closed, republished or removed, even a pending turn does not hold the player, and it stays with that save. A failed KV read is not a removal: it answers 500 `internal_error` without writing, and a player with a pending turn retries leaving.
 
@@ -84,7 +86,7 @@ A run can outlive the save it was started for. Engine binds operation IDs, GM th
 
 To cover a run whose first call arrives late, `explore.enter` and an unbound Campaign 0 write `save.game.pendingGmThreadId`. A companion adventure that a client without a thread starts, such as native Codex, keeps it until a Shell run binds it. Web must start that run with `thread: { id: pendingGmThreadId }` instead of `mode: "new"`. A companion adventure accepts no other Shell thread.
 
-`save.game.companion` holds the companion and `adventure.partyCharacterIds` contains only its ID; the world's initial party does not join. MCP results add `party` with both identities, and Engine appends them to image and video prompts. World metadata never contains companions, and MCP traces redact them.
+`save.game.companion` holds the companion and `adventure.partyCharacterIds` contains only its ID; the world's initial party does not join. MCP results add `party` with both identities, and Engine appends them to image and video prompts. World metadata never contains companions.
 
 ## Isolated local fixture
 

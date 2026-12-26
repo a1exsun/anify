@@ -37,6 +37,9 @@ Each user shard stores only Shell delivery state in Durable Object SQLite:
 - versioned public display events;
 - user and final assistant messages for Web history.
 
+There is no upgrade between schema versions: a shard with another `SCHEMA_VERSION` starts with empty tables and keeps only its
+control token. The threads and messages of that user are then gone, while the save in Engine stays.
+
 `POST /v1/runs` publishes the minimal `{ version, shard, runId }` message first and stores the queued run only
 when that worked, in one step that a delivery waits for. So no stored run is without a message, and a message
 without a stored run does nothing. The Queue consumer awaits the owning shard's typed RPC for the whole run; it does not
