@@ -86,7 +86,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
   const [enemyDialogueLine, setEnemyDialogueLine] = useState<string | null>(null);
   const [enemyDialogueVersion, setEnemyDialogueVersion] = useState(0);
   const [partyDamageFlashAmount, setPartyDamageFlashAmount] = useState<number | null>(null);
-  const [partyDamageFlashTargetId, setPartyDamageFlashTargetId] = useState<string | null>(null);
   const [partyDamageFlashVersion, setPartyDamageFlashVersion] = useState(0);
   const battleEnemiesSignature = useMemo(
     () => battleEnemies.map((enemy) => `${enemy.id}:${enemy.hp}`).join('|'),
@@ -165,7 +164,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
         }
         if (feedback.partyDamageAmount) {
           setPartyDamageFlashAmount(feedback.partyDamageAmount);
-          setPartyDamageFlashTargetId(activeBattle.playerCombatant.id);
           setPartyDamageFlashVersion(value => value + 1);
         }
       }
@@ -300,7 +298,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
           enemyDialogueLine,
           enemyDialogueVersion,
           partyDamageFlashAmount,
-          partyDamageFlashTargetId,
           partyDamageFlashVersion,
         };
       }
@@ -319,7 +316,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
         enemyDialogueLine: null,
         enemyDialogueVersion: 0,
         partyDamageFlashAmount: null,
-        partyDamageFlashTargetId: null,
         partyDamageFlashVersion: 0,
       };
     }
@@ -339,7 +335,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
       enemyDialogueLine,
       enemyDialogueVersion,
       partyDamageFlashAmount,
-      partyDamageFlashTargetId,
       partyDamageFlashVersion,
     };
   }, [
@@ -349,7 +344,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     enemyDialogueVersion,
     items,
     partyDamageFlashAmount,
-    partyDamageFlashTargetId,
     partyDamageFlashVersion,
     record?.profile.name,
     selection,

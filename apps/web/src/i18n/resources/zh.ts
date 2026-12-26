@@ -536,10 +536,6 @@ export const zh = {
     },
     status: {
       normal: '正常',
-      shielded: '护盾',
-      focused: '专注',
-      burning: '燃烧',
-      weakened: '虚弱',
     },
     targetHint: {
       enemy: '请选择场景中的敌方目标',

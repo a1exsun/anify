@@ -56,8 +56,6 @@ interface CombatantHitEffectState {
   version: number;
 }
 
-type DamageVignetteMode = 'left' | 'right' | 'both';
-
 const BATTLE_CAMERA_START_POSITION: [number, number, number] = [0, -1.1, 0];
 const BATTLE_CAMERA_HEIGHT = 1.5;
 const BATTLE_CAMERA_INITIAL_PITCH = -0.12;
@@ -82,8 +80,7 @@ function buildLinePosition(index: number, total: number, z: number, spacing: num
   return [(index - centerOffset) * spacing, 0, z];
 }
 
-function buildPortraitStatus(combatant: Combatant, index: number, statusLabels: string[], enemyPortraitUrl?: string) {
-  const stateIcons = ['●', '■', '◆', '✦', '▲'];
+function buildPortraitStatus(combatant: Combatant, normalStatus: string, enemyPortraitUrl?: string) {
   return {
     avatarUrl: combatant.isEnemy
       ? enemyPortraitUrl
@@ -97,8 +94,8 @@ function buildPortraitStatus(combatant: Combatant, index: number, statusLabels: 
       current: combatant.mp,
       max: combatant.maxMp,
     },
-    stateIcon: stateIcons[index % stateIcons.length],
-    state: combatant.status?.[0] ?? statusLabels[index % statusLabels.length],
+    stateIcon: '●',
+    state: combatant.status?.[0] ?? normalStatus,
   };
 }
 
@@ -108,13 +105,6 @@ function getBattleDialogueBubbleTone(speaker: BattleDialogueSpeaker) {
       backgroundColor: 'var(--color-chat-player-bubble)',
       cornerRadius: '18px 18px 0 18px',
       textClass: 'text-white',
-    };
-  }
-  if (speaker === 'system') {
-    return {
-      backgroundColor: 'rgba(245, 158, 11, 0.18)',
-      cornerRadius: '18px 18px 18px 0',
-      textClass: 'text-amber-50',
     };
   }
   return {
@@ -161,19 +151,6 @@ function buildAllyPortraitFocusYaw(pointPosition: [number, number, number]): num
   return Math.atan2(-dx, -dz);
 }
 
-function getDamageVignetteClipPath(mode: DamageVignetteMode): string | undefined {
-  if (mode === 'left') return 'inset(0 50% 0 0)';
-  if (mode === 'right') return 'inset(0 0 0 50%)';
-  return undefined;
-}
-
-function getDamageVignetteBackground(mode: DamageVignetteMode): string {
-  if (mode === 'both') {
-    return 'radial-gradient(circle at center, rgba(127,29,29,0) 54%, rgba(220,38,38,0.08) 66%, rgba(220,38,38,0.28) 82%, rgba(127,29,29,0.78) 100%)';
-  }
-  return 'radial-gradient(circle at center, rgba(127,29,29,0) 42%, rgba(220,38,38,0.16) 64%, rgba(220,38,38,0.34) 80%, rgba(127,29,29,0.7) 100%)';
-}
-
 function getSkillMpCost(skill: { action: { effects: Array<{ type: string; resource?: string; amount?: number }> } | null }) {
   if (!skill.action) return 0;
   const costEffect = skill.action.effects.find(
@@ -217,17 +194,6 @@ function BattlePage() {
     flee,
     resetSession,
   } = engineBattle;
-
-  const battleStatusLabels = useMemo(
-    () => [
-      t('battle.status.normal'),
-      t('battle.status.shielded'),
-      t('battle.status.focused'),
-      t('battle.status.burning'),
-      t('battle.status.weakened'),
-    ],
-    [t],
-  );
 
   const party = session?.party ?? [];
   const enemy = session?.enemies[0] ?? null;
@@ -289,17 +255,15 @@ function BattlePage() {
   const prevSessionSnapshotRef = useRef<string | null>(null);
   const hasSelectedPortrait = focusedPortraitId !== null;
   const [damageVignetteActive, setDamageVignetteActive] = useState(false);
-  const [damageVignetteMode, setDamageVignetteMode] = useState<DamageVignetteMode>('both');
   const [combatantHitEffects, setCombatantHitEffects] = useState<Record<string, CombatantHitEffectState>>({});
   const hpSnapshotRef = useRef<Record<string, { hp: number; maxHp: number }>>({});
   const pendingEnemyResponseRef = useRef(false);
-  const enemyResponseDelayMsRef = useRef(0);
   const enemyResponseDelayTimeoutRef = useRef<number | null>(null);
   const previousBattleTurnRef = useRef<number | null>(session?.turn ?? null);
   const [enemyResponseDelayActive, setEnemyResponseDelayActive] = useState(false);
   const handledEngineEndVersionRef = useRef<number | null>(null);
 
-  const scheduleDamageFeedback = useCallback((damageAmount: number, delayMs: number, mode: DamageVignetteMode = 'both') => {
+  const scheduleDamageFeedback = useCallback((damageAmount: number, delayMs: number) => {
     if (damageFeedbackDelayTimeoutRef.current) {
       window.clearTimeout(damageFeedbackDelayTimeoutRef.current);
     }
@@ -307,7 +271,6 @@ function BattlePage() {
       window.clearTimeout(damageVignetteTimeoutRef.current);
     }
     damageFeedbackDelayTimeoutRef.current = window.setTimeout(() => {
-      setDamageVignetteMode(mode);
       setDamageVignetteActive(true);
       document.dispatchEvent(new CustomEvent('battle:cameraShake', {
         detail: {
@@ -318,7 +281,6 @@ function BattlePage() {
       }));
       damageVignetteTimeoutRef.current = window.setTimeout(() => {
         setDamageVignetteActive(false);
-        setDamageVignetteMode('both');
         damageVignetteTimeoutRef.current = null;
       }, 900);
       damageFeedbackDelayTimeoutRef.current = null;
@@ -411,9 +373,7 @@ function BattlePage() {
       hpSnapshotRef.current = {};
       setCombatantHitEffects({});
       setDamageVignetteActive(false);
-      setDamageVignetteMode('both');
       pendingEnemyResponseRef.current = false;
-      enemyResponseDelayMsRef.current = 0;
       previousBattleTurnRef.current = null;
       setEnemyResponseDelayActive(false);
       return;
@@ -493,13 +453,11 @@ function BattlePage() {
     }
 
     pendingEnemyResponseRef.current = false;
-    enemyResponseDelayMsRef.current = BATTLE_ENEMY_RESPONSE_DELAY_MS;
     setEnemyResponseDelayActive(true);
     if (enemyResponseDelayTimeoutRef.current) {
       window.clearTimeout(enemyResponseDelayTimeoutRef.current);
     }
     enemyResponseDelayTimeoutRef.current = window.setTimeout(() => {
-      enemyResponseDelayMsRef.current = 0;
       setEnemyResponseDelayActive(false);
       enemyResponseDelayTimeoutRef.current = null;
     }, BATTLE_ENEMY_RESPONSE_DELAY_MS);
@@ -518,7 +476,7 @@ function BattlePage() {
         imageScale: 1.3,
         imageUrl: enemyPortraitUrl,
         hitEffect: combatantHitEffects[enemy.id],
-        status: buildPortraitStatus(enemy, 0, battleStatusLabels, enemyPortraitUrl),
+        status: buildPortraitStatus(enemy, t('battle.status.normal'), enemyPortraitUrl),
         statusDisplayMode: focusedPortraitId === enemy.id ? 'full' : 'compact',
       });
     }
@@ -534,7 +492,7 @@ function BattlePage() {
     });
 
     return entries;
-  }, [allyPortraitSpacing, battleStatusLabels, combatantHitEffects, displayAllies, enemy, enemyPortraitUrl, focusedAllyPortraitId, focusedPortraitId]);
+  }, [allyPortraitSpacing, combatantHitEffects, displayAllies, enemy, enemyPortraitUrl, focusedAllyPortraitId, focusedPortraitId, t]);
 
   const portraitTargetsById = useMemo(() => new Map<string, BattlePortraitTarget>([
     ...(enemy ? [[enemy.id, { isEnemy: true }] as const] : []),
@@ -545,21 +503,6 @@ function BattlePage() {
     () => new Map([...(enemy ? [enemy] : []), ...party].map((combatant) => [combatant.id, combatant])),
     [enemy, party],
   );
-
-  const resolveDamageVignetteMode = useCallback((targetId: string | null | undefined): DamageVignetteMode => {
-    if (!targetId || targetId === party[0]?.id) {
-      return 'both';
-    }
-    const allyMembers = party.slice(1);
-    const allyIndex = allyMembers.findIndex((member) => member.id === targetId);
-    if (allyIndex < 0) {
-      return 'both';
-    }
-    const [x] = buildLinePosition(allyIndex, allyMembers.length, -2.8, allyPortraitSpacing);
-    if (x < -0.1) return 'left';
-    if (x > 0.1) return 'right';
-    return 'both';
-  }, [allyPortraitSpacing, party]);
 
   const setDialogueMessage = useCallback((combatantId: string, message: BattleDialogueMessage) => {
     setBattleDialogueEntries((current) => {
@@ -780,13 +723,10 @@ function BattlePage() {
   useEffect(() => {
     if (!session?.partyDamageFlashAmount) return;
     const damageAmount = session.partyDamageFlashAmount;
-    const mode = resolveDamageVignetteMode(session.partyDamageFlashTargetId);
-    scheduleDamageFeedback(damageAmount, BATTLE_ENEMY_RESPONSE_DELAY_MS, mode);
+    scheduleDamageFeedback(damageAmount, BATTLE_ENEMY_RESPONSE_DELAY_MS);
   }, [
-    resolveDamageVignetteMode,
     scheduleDamageFeedback,
     session?.partyDamageFlashAmount,
-    session?.partyDamageFlashTargetId,
     session?.partyDamageFlashVersion,
   ]);
 
@@ -1016,8 +956,7 @@ function BattlePage() {
               animate={{ opacity: [0.6, 0.92, 0] }}
               className="absolute inset-0"
               style={{
-                background: getDamageVignetteBackground(damageVignetteMode),
-                clipPath: getDamageVignetteClipPath(damageVignetteMode),
+                background: 'radial-gradient(circle at center, rgba(127,29,29,0) 54%, rgba(220,38,38,0.08) 66%, rgba(220,38,38,0.28) 82%, rgba(127,29,29,0.78) 100%)',
                 mixBlendMode: 'screen',
               }}
               transition={{ duration: 0.9, ease: 'easeOut' }}

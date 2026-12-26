@@ -188,7 +188,6 @@ interface SinglePortraitProps {
   portrait: BattlePortrait;
 }
 
-const SHOW_PORTRAIT_HIT_AREA_DEBUG = false;
 
 function getBarPercent(current: number, max: number): number {
   if (max <= 0) return 0;
@@ -547,8 +546,8 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
         <planeGeometry args={[portraitHitArea.width, portraitHitArea.height]} />
         <meshBasicMaterial
           transparent
-          opacity={SHOW_PORTRAIT_HIT_AREA_DEBUG ? 0.35 : 0.001}
-          color={SHOW_PORTRAIT_HIT_AREA_DEBUG ? "#ff2d2d" : "#ffffff"}
+          opacity={0.001}
+          color="#ffffff"
           side={THREE.DoubleSide}
           depthTest={false}
           depthWrite={false}

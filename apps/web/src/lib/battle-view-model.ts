@@ -54,6 +54,5 @@ export interface BattleSession {
   enemyDialogueLine: string | null;
   enemyDialogueVersion: number;
   partyDamageFlashAmount: number | null;
-  partyDamageFlashTargetId: string | null;
   partyDamageFlashVersion: number;
 }

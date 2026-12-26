@@ -536,10 +536,6 @@ export const en = {
     },
     status: {
       normal: 'Normal',
-      shielded: 'Shielded',
-      focused: 'Focused',
-      burning: 'Burning',
-      weakened: 'Weakened',
     },
     targetHint: {
       enemy: 'Select an enemy in the scene',
