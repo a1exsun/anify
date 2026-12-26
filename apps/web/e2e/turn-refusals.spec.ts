@@ -96,3 +96,17 @@ test('team: a failed turn says so, also after a reload', async ({ page }) => {
   await show(page, 'team');
   await expect(page.getByText('AI 响应超时，请重试。')).toBeVisible();
 });
+
+for (const place of ['home', 'team', 'story'] as const) {
+  test(`${place}: a refused turn leaves the typed words, which can be sent once more`, async ({ page }) => {
+    const shell: Shell = { refusal: [429, { error: 'Capacity.', code: 'RUN_CAPACITY_REACHED' }], end: { status: 'completed' } };
+    await open(page, place, shell);
+    await send(page, place);
+    await expect(page.getByText(/GM 还在忙/u).first()).toBeVisible();
+    await expect(input(page)).toHaveValue(words);
+    shell.refusal = undefined;
+    await input(page).press('Enter');
+    await expect(page.getByText(/好。$/u)).toBeVisible();
+    await expect(input(page)).toHaveValue('');
+  });
+}

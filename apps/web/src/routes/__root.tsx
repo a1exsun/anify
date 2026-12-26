@@ -193,8 +193,8 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
 
   // Route chat input through the shared game-data transport.
   const handleSendMessage = React.useCallback(
-    async (message: string) => {
-      await sendMessage(message);
+    async (message: string, onAccepted: () => void) => {
+      await sendMessage(message, onAccepted);
     },
     [sendMessage]
   );

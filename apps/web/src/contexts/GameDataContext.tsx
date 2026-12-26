@@ -41,7 +41,7 @@ interface GameDataContextType {
   chatReady: boolean;
   chatHistoryLoading: boolean;
   character: GameCharacter | null;
-  sendMessage: (content: string) => Promise<void>;
+  sendMessage: (content: string, onAccepted: () => void) => Promise<void>;
   clearMessages: () => void;
 }
 
@@ -171,13 +171,13 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
   }, [activeCharacterId, addMessage, t]);
 
   const sendMessage = React.useCallback(
-    async (content: string) => {
+    async (content: string, onAccepted: () => void) => {
       const trimmedContent = content.trim();
       if (!trimmedContent) {
         return;
       }
 
-      await sendSessionMessage(trimmedContent);
+      await sendSessionMessage(trimmedContent, { onAccepted });
     },
     [sendSessionMessage],
   );

@@ -13,8 +13,8 @@ interface ChatInputProps {
   value?: string;
   onChange?: (value: string) => void;
   onSend?: () => void;
-  /** Uncontrolled callback (home page). ChatInput manages its own state. */
-  onSendMessage?: (message: string) => void;
+  /** Uncontrolled callback (home page). ChatInput manages its own state and keeps the text until `onAccepted`. */
+  onSendMessage?: (message: string, onAccepted: () => void) => void;
   disabled?: boolean;
   className?: string;
   /** Render without the animated bottom-bar wrapper */
@@ -47,8 +47,7 @@ export function ChatInput({
     if (isControlled) {
       onSend?.();
     } else {
-      onSendMessage?.(inputValue.trim());
-      setInternalValue("");
+      onSendMessage?.(inputValue.trim(), () => setInternalValue(""));
     }
   };
 
