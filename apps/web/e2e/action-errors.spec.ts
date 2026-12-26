@@ -98,7 +98,12 @@ for (const status of [401, 409, 500]) {
 for (const lost of ['command', 'renewal of the sign-in'] as const) {
   test(`a ${lost} that cannot reach the server says so in the words of the game`, async ({ page }) => {
     await installGameApiMock(page, { initialSave: town() });
-    await page.route('**/api/v1/player/action', route => route.abort('failed'));
+    // Engine has done what the command says before its answer is lost.
+    await page.route('**/api/v1/player/action', async route => {
+      const record = createRemoteRecord({ ...town(), equippedItems: ['iron-sword'] });
+      await page.route('**/api/v1/player/save', read => read.fulfill({ json: { initialized: true, record, pending: false, prologue: 'completed' } }));
+      await route.abort('failed');
+    });
     await page.goto(EQUIPMENT);
     const equip = page.getByTestId('equipment-equip-iron-sword');
     await expect(equip).toBeVisible();
@@ -110,6 +115,7 @@ for (const lost of ['command', 'renewal of the sign-in'] as const) {
     const error = page.getByTestId('global-request-error');
     await expect(error).toContainText('The app could not reach the server.');
     await expect(error).not.toContainText(/Failed to fetch|Firebase|\/player\/action/u);
+    if (lost === 'command') await expect(page.getByTestId('equipment-slot-weapon')).toContainText('Iron Sword');
   });
 }
 

@@ -89,7 +89,11 @@ export function useGameEngine() {
         }) as ActionResult;
         return applyCanonicalActionResult(result, expectedUid);
       } catch (error) {
-        if (!explained && !(error instanceof DOMException && error.name === 'AbortError')) reportGlobalRequestError(error, { endpoint: '/v1/player/action' });
+        if (!explained && !(error instanceof DOMException && error.name === 'AbortError')) {
+          reportGlobalRequestError(error, { endpoint: '/v1/player/action' });
+          // Engine may have done it before the answer was lost, and the old save would invite the player to do it again.
+          void mutateSave(undefined, true);
+        }
         throw error;
       }
     });
