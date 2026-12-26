@@ -19,7 +19,7 @@ function rememberTypedField({ target }: Event): void {
 function isInUse(field: TextField, pathname: string): boolean {
   // A field may leave its text to the page, as the name in the settings does until it is saved.
   if (!field.isConnected) return field.value !== '' && window.location.pathname === pathname;
-  // A chat empties its field before the message has left, and locks it until the reply is there.
+  // A chat empties its field once the message is accepted, and keeps it locked until the reply is there.
   return field.disabled || field.value !== '';
 }
 

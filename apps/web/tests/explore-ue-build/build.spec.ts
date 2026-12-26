@@ -131,7 +131,7 @@ test('a new version waits for the page where a message is being typed and sent, 
   await expect(input).toHaveValue('half a sen');
   expect(await isolated(page)).toBe(false);
 
-  // The field is empty from here on, but the message has not arrived yet.
+  // The field keeps the message, locked, until Shell has accepted it.
   let deliver = () => {};
   const delivery = new Promise<void>((resolve) => { deliver = resolve; });
   const sent: string[] = [];
@@ -143,7 +143,8 @@ test('a new version waits for the page where a message is being typed and sent, 
   await input.fill('half a sentence');
   await input.press('Enter');
   await expect.poll(() => sent).toEqual(['half a sentence']);
-  await expect(input).toHaveValue('');
+  await expect(input).toHaveValue('half a sentence');
+  await expect(input).toBeDisabled();
   expect(await isolated(page)).toBe(false);
   const accepted = page.waitForResponse('**/api/codex/v1/runs');
   deliver();
