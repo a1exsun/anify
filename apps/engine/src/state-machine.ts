@@ -38,8 +38,7 @@ function parseCommand(command: string): { screenName: string; action: string; ar
   };
 }
 
-function deriveStateNode(save: CoreSaveData | null): EngineStateNode {
-  if (!save) return 'idle';
+function deriveStateNode(save: CoreSaveData): EngineStateNode {
   if (save.battleState) return 'battle.await_action';
   if (save.adventure) return 'adventure.await_choice';
   if (save.pendingAdventureOriginAreaId) return 'adventure.ready';
@@ -60,10 +59,10 @@ function validateCommandForNode(save: CoreSaveData, parsed: { screenName: string
   return null;
 }
 
-function updateCheckpoint(save: CoreSaveData, commandId: string, nextNode?: EngineStateNode): void {
+function updateCheckpoint(save: CoreSaveData, commandId: string): void {
   save.resumeCheckpoint = {
     revision: save.resumeCheckpoint.revision + 1,
-    stateNode: nextNode ?? deriveStateNode(save),
+    stateNode: deriveStateNode(save),
     areaId: save.currentAreaId,
     updatedAt: new Date().toISOString(),
     lastCommandId: commandId,
@@ -172,7 +171,6 @@ function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution
       const enemyId = resolution.battle.enemyId;
       const enemy = ctx.world.enemies?.find((entry) => entry.id === enemyId)!;
       save.battleState = initBattle(enemy, save, save.adventure.areaId);
-      save.resumeCheckpoint.stateNode = 'battle.await_action';
     } else if (resolution.adventureEnd) {
       if (resolution.adventureEnd.flagsSet?.length) {
         for (const flag of resolution.adventureEnd.flagsSet) {
@@ -187,9 +185,6 @@ function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution
         resolution.adventureEnd.destinationAreaId,
       );
       if (typeof settlement === 'string') return settlement;
-      save.resumeCheckpoint.stateNode = 'town';
-    } else {
-      save.resumeCheckpoint.stateNode = 'adventure.await_choice';
     }
     return null;
   }
@@ -330,11 +325,7 @@ export function applyEngineEvent(
 
     const result = screen[parsed.action]!(workingContext, parsed.args);
     if (result.stateChanged) {
-      updateCheckpoint(
-        workingSave,
-        `command:${event.command}`,
-        deriveStateNode(workingSave),
-      );
+      updateCheckpoint(workingSave, `command:${event.command}`);
     }
     return { result, nextSave: workingSave };
   }
@@ -347,7 +338,7 @@ export function applyEngineEvent(
         nextSave: workingSave,
       };
     }
-    updateCheckpoint(workingSave, 'adventure:start', deriveStateNode(workingSave));
+    updateCheckpoint(workingSave, 'adventure:start');
     return {
       result: {
         success: true,
@@ -384,7 +375,7 @@ export function applyEngineEvent(
       nextSave: workingSave,
     };
   }
-  updateCheckpoint(workingSave, 'gm:adventure', deriveStateNode(workingSave));
+  updateCheckpoint(workingSave, 'gm:adventure');
   return {
     result: {
       success: true,
