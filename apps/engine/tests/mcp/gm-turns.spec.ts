@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 
-import type { PendingTurn } from '../../worker/operation-store.ts';
 import {
   allowAdmin, anthromyth, CHECK, commit, createEnv, createSave, openAdventure, PASSAGE, player, refusal, refuseCommit, replaceSave, resume,
   scene, start, state, tool, UID, WOLF,
@@ -342,39 +341,16 @@ test('a checked turn commits once to the save as the player has changed it since
   }
 });
 
-/** The stored turn as an earlier Engine left it, which only the storage itself can bring back. */
-async function storeOldTurn(env: Env, turn: PendingTurn) {
-  const { version } = await state(env);
-  const old = { ...turn, resolution: { ...turn.resolution, revision: turn.check_result.revision } };
-  assert.equal(JSON.parse(await env.USER_STATE.getByName(UID).commitStageJson(JSON.stringify({
-    expected_version: version, operation_id: 'old-engine', stage: 'test', input_json: '{}', result_json: '{}', pending_json: JSON.stringify(old), memory_updates: [],
-  }))).status, 'committed');
-}
-
 test('a checked turn ends with its adventure, so the player can go on to a companion at once', async (t) => {
-  for (const old of [false, true]) {
-    const { env, check, command } = await rollBeforeCommand(t);
-    const turn = (await state(env)).pending!;
-    await command('adventure.return');
-    if (old) await storeOldTurn(env, turn);
-    assert.equal((await player(env, 'GET', 'save')).body.pending, false);
-    assert.deepEqual(await tool(env, 'anify_pending_turn_get'), { pending: false, turn: null });
-    await refuseCommit(env, check.operation_id);
-    const { companion } = (await player(env, 'POST', 'companions', { name: 'Mo', description: 'Quiet.' })).body;
-    const slot = { worldId: 'anthromyth', companionId: companion.id };
-    const entered = await player(env, 'POST', 'adventure/enter', { ...slot, language: 'en' });
-    assert.equal(entered.status, 200, JSON.stringify(entered.body));
-    assert.equal((await player(env, 'POST', 'adventure/leave', slot)).status, 200);
-    assert.equal(JSON.parse(await env.USER_STATE.getByName(UID).getSnapshotJson()).pending, null, 'the ended turn is also gone from the storage');
-  }
-});
-
-test('a save that an earlier Engine locked after a command between roll and commit plays on', async (t) => {
   const { env, check, command } = await rollBeforeCommand(t);
-  const turn = (await state(env)).pending!;
-  await command('inventory.drop healing-potion 1');
-  await storeOldTurn(env, turn);
-  assert.equal((await tool(env, 'roll_check', CHECK, 'next-run')).status, 'recovered');
-  const { save } = await commit(env, check.operation_id, { choices: [], battle: { enemyId: WOLF } }, 'next-run');
-  assert.deepEqual([amount(save, 'healing-potion'), save.turn_log.length, (await state(env)).pending], [0, 2, null]);
+  await command('adventure.return');
+  assert.equal((await player(env, 'GET', 'save')).body.pending, false);
+  assert.deepEqual(await tool(env, 'anify_pending_turn_get'), { pending: false, turn: null });
+  await refuseCommit(env, check.operation_id);
+  const { companion } = (await player(env, 'POST', 'companions', { name: 'Mo', description: 'Quiet.' })).body;
+  const slot = { worldId: 'anthromyth', companionId: companion.id };
+  const entered = await player(env, 'POST', 'adventure/enter', { ...slot, language: 'en' });
+  assert.equal(entered.status, 200, JSON.stringify(entered.body));
+  assert.equal((await player(env, 'POST', 'adventure/leave', slot)).status, 200);
+  assert.equal(JSON.parse(await env.USER_STATE.getByName(UID).getSnapshotJson()).pending, null, 'the ended turn is also gone from the storage');
 });

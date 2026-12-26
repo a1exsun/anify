@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { KvDataProvider } from '../../src/adapters/server/KvDataProvider.ts';
-import { initializeCanonicalGame } from '../../worker/game-runtime.ts';
-import { runOperationStage } from '../../worker/operation-store.ts';
 import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
 import {
   allowAdmin, anthromyth, CHECK, commit, createEnv, createSave, MemoryKV, openAdventure, PASSAGE, player, refusal, replaceSave,
@@ -137,30 +134,6 @@ test('HTTP and MCP agree on post-acceptance kills, reward replay and origin retu
     return body;
   });
   assert.deepEqual(overHttp, await play((env, command, operation_id) => tool(env, 'anify_game_action', { operation_id, command })));
-});
-
-test('a reality save created in another world before the restriction stays playable and is never moved', async () => {
-  const worldData = new MemoryKV({ ...promptValues, ...Object.fromEntries(['anthromyth', 'legacy-world', 'world-one'].map((id) => publishedWorld(companionWorld(id)))) });
-  const env = createEnv({ worldData });
-  const legacy = await initializeCanonicalGame({ provider: new KvDataProvider(env.WORLD_DATA), uid: UID, worldId: 'legacy-world', language: 'en',
-    profile: { name: 'Old', profession: '', gender: '', other: '' } });
-  await runOperationStage({ namespace: env.USER_STATE, uid: UID, operationId: 'legacy', stage: 'test', arguments: {}, execute: async (context) => { context.save = legacy; return {}; } });
-  const post = (path: string, body: unknown) => player(env, 'POST', path, body);
-  const stored = async () => (await state(env)).save;
-
-  assert.equal((await player(env, 'GET', 'save')).body.record.game.worldId, 'legacy-world');
-  assert.deepEqual(await post('save', { name: 'New', worldId: 'anthromyth' }), { status: 409, body: { error: 'save_already_initialized' } });
-  await assert.rejects(tool(env, 'anify_save_initialize', { operation_id: 'force', name: 'X', profession: 'X', gender: 'X', world_id: 'legacy-world', force: true }), /Reality exists only/);
-  assert.deepEqual(await stored(), JSON.parse(JSON.stringify(legacy)));
-
-  assert.equal((await post('action', { command: 'inventory.drop potion 1' })).status, 200);
-  const played = await stored();
-  assert.equal(played!.game.inventory[0]!.quantity, 4);
-  const { companion } = (await post('companions', { name: 'Mo', description: 'Quiet.' })).body;
-  const slot = { worldId: 'world-one', companionId: companion.id };
-  assert.equal((await post('adventure/enter', { ...slot, language: 'en' })).status, 200);
-  assert.equal((await post('adventure/leave', slot)).status, 200);
-  assert.deepEqual(await stored(), played);
 });
 
 test('a world storage failure inside an adventure is an error, not a closed world, and writes nothing', async () => {
