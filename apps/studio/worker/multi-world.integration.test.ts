@@ -51,6 +51,7 @@ async function createWorld(texts: typeof TIDE_HARBOR): Promise<string> {
   return id
 }
 
+const listed = async (id: string) => (await api('owner', '/worlds')).body.worlds.find((world: { id: string }) => world.id === id)
 const publish = (uid: string, id: string, expectedRevision: number) => api(uid, `/worlds/${id}/publish`, 'POST', { expectedRevision })
 const published = (id: string) => kv.get<PublishedWorldBundle>(`worlds:${id}:published`, 'json')
 
@@ -135,7 +136,7 @@ it('recovers a half-finished publication after eviction and blocks deletion mean
   expect(await api('owner', `/worlds/${id}`, 'DELETE')).toMatchObject({ status: 409, body: { error: expect.stringContaining('being published') } })
   await db.prepare('DROP TRIGGER outage').run()
   expect((await publish('owner', id, 2)).status).toBe(200)
-  expect((await api('owner', `/worlds/${id}`)).body.world.publishedRevision).toBe(2)
+  expect((await listed(id)).publishedRevision).toBe(2)
   const rows = await db.prepare('SELECT DISTINCT status FROM world_publications WHERE world_id = ?1').bind(id).all()
   expect(rows.results).toEqual([{ status: 'published' }])
 })
@@ -175,7 +176,7 @@ it('applies availability only on republication and keeps the world published and
     expect(await live()).toEqual([!next, !next])
     expect((await publish('owner', id, revision)).status).toBe(200)
     expect(await live()).toEqual([next, next])
-    expect((await api('owner', `/worlds/${id}`)).body.world.publishedRevision).toBe(revision)
+    expect((await listed(id)).publishedRevision).toBe(revision)
     expect((await api('owner', `/worlds/${id}`, 'DELETE')).status).toBe(409)
   }
 })
@@ -186,7 +187,7 @@ it('never orphans a KV bundle when publication and deletion race', async () => {
     const requests = [() => publish('owner', id, 2), () => api('owner', `/worlds/${id}`, 'DELETE')]
     if (round % 2) requests.reverse()
     const statuses = (await Promise.all(requests.map((send) => send()))).map(({ status }) => status).sort()
-    const exists = (await api('owner', `/worlds/${id}`)).status === 200
+    const exists = Boolean(await listed(id))
     expect(statuses).toEqual(exists ? [200, 409] : [204, 404])
     expect((await published(id)) !== null).toBe(exists)
   }

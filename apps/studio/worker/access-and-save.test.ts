@@ -34,7 +34,7 @@ it('rejects unauthenticated requests and hides unrelated worlds from authenticat
   const f = fixture()
   expect((await f.request(null, '/worlds')).status).toBe(401)
   expect(await (await f.request('outsider', '/worlds')).json()).toEqual({ worlds: [] })
-  for (const [path, method] of [['/worlds/draft', 'GET'], ['/worlds/draft/source', 'GET'], ['/worlds/draft/source', 'PUT'], ['/worlds/draft', 'DELETE'], ['/worlds/draft/members', 'GET'], ['/worlds/draft/members', 'POST'], ['/worlds/draft/members/editor', 'DELETE'], ['/worlds/anthromyth/publish', 'POST'], ['/worlds/draft/publish', 'POST']]) {
+  for (const [path, method] of [['/worlds/draft/source', 'GET'], ['/worlds/draft/source', 'PUT'], ['/worlds/draft', 'DELETE'], ['/worlds/draft/members', 'GET'], ['/worlds/draft/members', 'POST'], ['/worlds/draft/members/editor', 'DELETE'], ['/worlds/anthromyth/publish', 'POST'], ['/worlds/draft/publish', 'POST']]) {
     expect((await f.request('outsider', path, method, method === 'PUT' || method === 'POST' ? {} : undefined)).status).toBe(404)
   }
   expect(f.publish).not.toHaveBeenCalled()
@@ -110,8 +110,8 @@ it('adds a person who has signed in once, by email in any case and as often as a
   const add = async (email?: unknown) => (await f.request('owner', '/worlds/draft/members', 'POST', { email })).status
   expect([await add(), await add(' '), await add('nobody@test.invalid'), await add('owner@test.invalid')]).toEqual([400, 400, 404, 409])
   expect([await add(' Outsider@Test.invalid '), await add('outsider@test.invalid')]).toEqual([201, 201])
-  expect((await f.request('outsider', '/worlds/draft')).status).toBe(200)
-  expect((await f.request('outsider', '/worlds/anthromyth')).status).toBe(404)
+  expect((await f.request('outsider', '/worlds/draft/members')).status).toBe(200)
+  expect((await f.request('outsider', '/worlds/anthromyth/members')).status).toBe(404)
 })
 
 it('keeps an item stackable once it was saved so, but only in its own world', async () => {

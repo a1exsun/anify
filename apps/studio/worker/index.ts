@@ -220,18 +220,6 @@ app.post('/api/worlds', async (c) => {
   return c.json({ world: worldResponse(access!.world) }, 201)
 })
 
-app.get('/api/worlds/:worldId', async (c) => {
-  const access = await accessFor(
-    c.env.CONTENT_DB,
-    c.req.param('worldId'),
-    c.get('auth').uid
-  )
-  if (!access) return c.json({ error: 'World not found' }, 404)
-  return c.json({
-    world: worldResponse({ ...access.world, role: access.role }),
-  })
-})
-
 app.delete('/api/worlds/:worldId', async (c) => {
   const worldId = c.req.param('worldId')
   if (worldId === ENGINE_WORLD_ID) {
