@@ -52,6 +52,13 @@ test("handleStripeWebhook rejects an unsigned or wrongly signed event before tou
   }
 });
 
+const PLANS = {
+  plans: {
+    free: { priceId: null, tokensPerPeriod: 10 },
+    paid: { priceId: "price_test", tokensPerPeriod: 100 },
+  },
+};
+
 async function fixture(config = CONFIG) {
   assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? "", /^127\.0\.0\.1:/u, "start with node --run test");
   const uid = randomUUID();
@@ -59,12 +66,7 @@ async function fixture(config = CONFIG) {
   const periods = db.collection("users").doc(uid).collection("entitlementPeriods");
   const now = Math.floor(Date.now() / 1000);
 
-  await db.doc("billing/config").set({
-    plans: {
-      free: { priceId: null, tokensPerPeriod: 10 },
-      paid: { priceId: "price_test", tokensPerPeriod: 100 },
-    },
-  });
+  await db.doc("billing/config").set(PLANS);
   await db.collection("customers").doc(uid).set({ stripeId: customer });
 
   async function deliver(type: string, object: object, key: string = randomUUID(), duplicate = false) {
@@ -94,12 +96,12 @@ async function fixture(config = CONFIG) {
     return (await db.collection("stripeWebhookEvents").doc(id).get()).get("outcome.action") as string;
   }
 
-  function invoice(subscription: string, id: string) {
+  function invoice(subscription: string, id: string, price = "price_test") {
     return {
       billing_reason: "subscription_cycle",
       id,
       lines: {
-        data: [{ period: { end: now + 3600, start: now - 10 }, pricing: { price_details: { price: "price_test" } } }],
+        data: [{ period: { end: now + 3600, start: now - 10 }, pricing: { price_details: { price } } }],
       },
       parent: { subscription_details: { subscription } },
     };
@@ -334,4 +336,45 @@ test("first Checkout invoice and refunds reach the wallet summary through signed
   assert.equal(restored.entitlement.activePeriod?.source, "free_tier");
   assert.equal(restored.entitlement.monthlyRemainingTokens, 10);
   assert.deepEqual((await wallet.get()).updateTime, originalWallet.updateTime);
+});
+
+test("a paid invoice without a usable plan fails until billing/config is repaired", async () => {
+  const { deliver, invoice, periods, uid } = await fixture();
+  const config = db.doc("billing/config");
+  const paid = (plan: object) => ({ plans: { ...PLANS.plans, paid: plan } });
+
+  for (const [id, broken] of [
+    ["missing", null],
+    ["replaced", paid({ priceId: "price_new", tokensPerPeriod: 100 })],
+    ["text", paid({ priceId: "price_test", tokensPerPeriod: "100" })],
+  ] as const) {
+    const deliverPaid = async () => await deliver("invoice.paid", invoice(`sub_${uid}`, id), id);
+
+    await (broken ? config.set(broken) : config.delete());
+    await assert.rejects(deliverPaid(), /no plan in billing\/config/u, id);
+    assert.equal((await db.doc(`stripeWebhookEvents/evt_${uid}${id}`).get()).exists, false);
+    await config.set(PLANS);
+    assert.equal(await deliverPaid(), "granted");
+    assert.equal((await periods.doc(`stripe_${id}`).get()).get("quotaTokens"), 100);
+  }
+
+  await config.set(paid({ previousPriceIds: ["price_test"], priceId: "price_new", tokensPerPeriod: 100 }));
+  assert.equal(await deliver("invoice.paid", invoice(`sub_${uid}`, "renewed")), "granted");
+});
+
+test("events of another product in the same Stripe account do not fail", async () => {
+  const { deliver, invoice, uid } = await fixture();
+  const customer = `cus_other_${uid}`;
+  const subscription = (id: string) => ({ customer, id: `sub_other_${uid}`, items: { data: [{ price: { id } }] } });
+  const refunded = refundEvent(uid, 1000);
+
+  refunded.data.object.customer = customer;
+
+  assert.equal(await deliver("invoice.paid", { ...invoice("sub_other", "other", "price_other"), customer }), "ignored");
+  assert.equal(await deliver("customer.subscription.deleted", subscription("price_other")), "ignored");
+  assert.equal((await applyStripeEvent(refunded, ["in_other"])).outcome.action, "manual_review");
+
+  // A price of ours without a user is a missing link, which must not be passed over.
+  await assert.rejects(deliver("invoice.paid", { ...invoice("sub_other", "unlinked"), customer }), /no Firebase user/u);
+  await assert.rejects(deliver("customer.subscription.deleted", subscription("price_test")), /no Firebase user/u);
 });

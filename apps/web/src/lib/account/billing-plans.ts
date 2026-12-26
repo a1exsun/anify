@@ -6,6 +6,7 @@ interface BillingPlanConfig {
   multiplier: number;
   order: number;
   overageMeteredPriceId: string | null;
+  previousPriceIds?: string[];
   priceId: string | null;
   title: string;
   tokensPerPeriod: number;
@@ -54,5 +55,9 @@ export function buildCheckoutSession(plan: BillingPlan, accountUrl: string): Che
 }
 
 export function findSubscribedPlan(plans: BillingPlan[], subscriptionPriceIds: string[]): BillingPlan | null {
-  return plans.find((plan) => plan.priceId !== null && subscriptionPriceIds.includes(plan.priceId)) ?? null;
+  return (
+    plans.find((plan) =>
+      [plan.priceId, ...(plan.previousPriceIds ?? [])].some((id) => id !== null && subscriptionPriceIds.includes(id)),
+    ) ?? null
+  );
 }

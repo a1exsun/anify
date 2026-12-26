@@ -12,6 +12,7 @@ import { db } from "../firebaseAdmin.ts";
 
 import {
   type BillingConfigDocument,
+  findPlanByPriceId,
   findPlanByTier,
   FREE_TIER,
   FREE_TIER_PERIOD_ID,
@@ -148,44 +149,48 @@ async function applyInTransaction(
   return ignored(null, `unhandled event type ${event.type}`);
 }
 
-async function findUserId(tx: Transaction, customer: null | string | { id: string }): Promise<string> {
+/** The extension links a customer before checkout, so one without a user bought another product of the Stripe account. */
+async function findUserId(tx: Transaction, customer: null | string | { id: string }): Promise<null | string> {
   const customerId = typeof customer === "string" ? customer : customer?.id;
 
   if (!customerId) {
-    throw new Error("Stripe object has no customer.");
+    return null;
   }
 
   const snapshot = await tx.get(
     db.collection(STRIPE_CUSTOMERS_COLLECTION).where("stripeId", "==", customerId).limit(1),
   );
 
-  const customerDoc = snapshot.docs[0];
-
-  if (!customerDoc) {
-    // Throw so Stripe retries: the extension writes customers/{uid} before checkout, so a miss is a real fault.
-    throw new Error(`No Firebase user is linked to Stripe customer ${customerId}.`);
-  }
-
-  return customerDoc.id;
+  return snapshot.docs[0]?.id ?? null;
 }
 
 async function grantPaidInvoice(tx: Transaction, invoice: Stripe.Invoice, now: Date): Promise<StripeEventOutcome> {
   const configSnap = await tx.get(db.doc(BILLING_CONFIG_DOC));
   const grant = resolveInvoiceGrant(invoice, configSnap.data() as BillingConfigDocument | undefined);
 
+  if ("ignored" in grant && !grant.unpriced) {
+    return ignored(null, grant.ignored);
+  }
+
+  const userId = await findUserId(tx, invoice.customer);
+
+  // Throw where a customer has paid but cannot get the quota yet. Stripe retries for days, so a repair in time is enough.
   if ("ignored" in grant) {
-    if (grant.unpriced) {
-      logger.error("[billing] Paid invoice has no price configured in billing/config", { invoice: invoice.id });
+    if (!userId) {
+      return ignored(null, "invoice of another product");
     }
 
-    return ignored(null, grant.ignored);
+    throw new Error(`Invoice ${invoice.id} is paid, but no plan in billing/config has its price and a valid quota.`);
+  }
+
+  if (!userId) {
+    throw new Error(`Invoice ${grant.invoiceId} is paid, but no Firebase user is linked to its customer.`);
   }
 
   if ((await tx.get(deletedSubscriptions.doc(grant.subscriptionId))).exists) {
     return ignored(null, `subscription ${grant.subscriptionId} was deleted`);
   }
 
-  const userId = await findUserId(tx, invoice.customer);
   const periodRef = userPeriodRef(userId, stripePeriodId(grant.invoiceId));
 
   if ((await tx.get(periodRef)).exists) {
@@ -223,6 +228,17 @@ async function revokeDeletedSubscription(
   now: Date,
 ): Promise<StripeEventOutcome> {
   const userId = await findUserId(tx, subscription.customer);
+
+  if (!userId) {
+    const config = (await tx.get(db.doc(BILLING_CONFIG_DOC))).data() as BillingConfigDocument | undefined;
+
+    if (subscription.items.data.some((item) => findPlanByPriceId(config, item.price.id))) {
+      throw new Error(`Subscription ${subscription.id} has a plan, but no Firebase user is linked to its customer.`);
+    }
+
+    return ignored(null, `subscription ${subscription.id} is of another product`);
+  }
+
   const activePeriods = await tx.get(userPeriodsCollection(userId).where("periodEnd", ">", Timestamp.fromDate(now)));
   const targets = activePeriods.docs
     .filter((doc) => doc.get("stripeSubscriptionId") === subscription.id && !doc.get("revokedAt"))
@@ -249,6 +265,18 @@ async function revokeRefundedInvoices(
   }
 
   const userId = await findUserId(tx, charge.customer);
+
+  if (!userId) {
+    // The charge does not say what was bought. A person can tell another product from a missing link.
+    return {
+      action: "manual_review",
+      chargeId: charge.id,
+      detail: "refunded customer is not linked to a Firebase user",
+      periodIds: [],
+      userId: null,
+    };
+  }
+
   const refs = invoiceIds.map((invoiceId) => userPeriodRef(userId, stripePeriodId(invoiceId)));
   const snaps = await Promise.all(refs.map(async (ref) => await tx.get(ref)));
   const targets = snaps

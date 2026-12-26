@@ -173,9 +173,17 @@ The document is keyed by tier id. The code reads only these fields and never har
 - `tokensPerPeriod` is the only number the server grants. `multiplier` is descriptive: the operator
   bakes it into `tokensPerPeriod` (placeholders: 1x = 1,000,000; free = 20% of one 1x period).
 - `priceId: null` marks the free tier. The Firestore rules refuse to check it out.
+- `previousPriceIds` is an optional list of earlier monthly prices of the tier. See [Changing a price](#changing-a-price).
 - `overageMeteredPriceId` is optional. When it is set, the web adds it as a second Checkout line
   item, and the rules require exactly that line.
 - Prices shown to users come from `title` and `description`. The web never formats amounts.
+
+### Changing a price
+
+A Stripe price cannot be edited, and existing subscriptions keep renewing at the price they were bought at. An old price ID
+must therefore stay in `billing/config` for as long as a subscription uses it. In one edit, write the new ID into `priceId` and
+move the old one into the `previousPriceIds` of the same tier. Renewals at the old price then still grant the quota, and new
+subscribers can buy only the new price.
 
 ## Billing policy
 
@@ -223,9 +231,12 @@ against the event ID separately.
   when no usable grant remains.
 - If a full refund arrives before its `invoice.paid`, the code writes a revoked placeholder period, so
   the late grant is skipped.
-- If an invoice price is not in `billing/config`, the event is recorded as ignored and an error is
-  logged.
-- If a Stripe customer has no `customers/{uid}` link, the handler returns 500 so Stripe retries.
+- If a customer with a `customers/{uid}` link pays an invoice that matches no plan with a valid quota, the handler logs an error,
+  answers 500 and records nothing. Stripe retries for a few days, so the quota arrives after `billing/config` is repaired.
+  After that, resend the event in Stripe.
+- A customer without a link bought another product in the same Stripe account: invoices and deletions are ignored unless
+  their price is in `billing/config`. That case answers 500, because the link is missing. Full refunds do not name a price and are
+  recorded as `manual_review`. Sell other subscriptions to customers of their own: one on a linked customer fails as above.
 
 ## Next steps (not built)
 

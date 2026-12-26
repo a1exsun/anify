@@ -40,6 +40,8 @@ export interface BillingPlan {
   overageMeteredPriceId: null | string;
   /** Monthly Stripe price; null for the free tier, which never goes through Checkout. */
   priceId: null | string;
+  /** Earlier monthly prices of this tier. Existing subscriptions renew at them; new ones cannot buy them. */
+  previousPriceIds?: string[];
   title: string;
   tokensPerPeriod: number;
 }
@@ -55,7 +57,9 @@ export interface ResolvedPlan {
 }
 
 export function findPlanByPriceId(config: BillingConfigDocument | undefined, priceId: string): null | ResolvedPlan {
-  const entry = Object.entries(config?.plans ?? {}).find(([, plan]) => plan.priceId === priceId);
+  const entry = Object.entries(config?.plans ?? {}).find(
+    ([, plan]) => plan.priceId === priceId || plan.previousPriceIds?.includes(priceId),
+  );
 
   return entry ? resolvePlan(entry[0], entry[1]) : null;
 }

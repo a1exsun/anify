@@ -55,7 +55,11 @@ export async function handleStripeWebhook(
     refundedInvoiceIds = await listPaidInvoiceIds(stripe, event.data.object);
   }
 
-  const result = await applyStripeEvent(event, refundedInvoiceIds);
+  const result = await applyStripeEvent(event, refundedInvoiceIds).catch((error: unknown) => {
+    // The runtime answers 500 but prints the error without a severity, so no alert on errors would see it.
+    logger.error("[stripeWebhook] Event failed, Stripe retries it", { error: String(error), id: event.id, type: event.type });
+    throw error;
+  });
 
   logger.info("[stripeWebhook] Processed event", { id: event.id, type: event.type, ...result });
   res.status(200).json({ duplicate: result.duplicate, received: true });

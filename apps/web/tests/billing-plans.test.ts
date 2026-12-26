@@ -45,4 +45,5 @@ test('the subscribed plan is matched by any subscription price id', () => {
 
   assert.equal(findSubscribedPlan(plans, ['price_10_meter', 'price_10'])?.tier, 'tier10');
   assert.equal(findSubscribedPlan(plans, ['price_other']), null);
+  assert.equal(findSubscribedPlan([{ ...plans[1], previousPriceIds: ['price_old'] }], ['price_old'])?.tier, 'tier10');
 });
