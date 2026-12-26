@@ -18,7 +18,7 @@ const bucket = 'anify-ue-preview'
 const run = promisify(execFile)
 const wrangler = (...args: string[]) => run(join(root, 'node_modules/.bin/wrangler'), args, { cwd: tmpdir(), maxBuffer: 1 << 26 })
 
-async function describe(path: string) {
+export async function describe(path: string) {
   const hash = createHash('sha256')
   await pipeline(createReadStream(path), hash)
   return { size: (await stat(path)).size, sha256: hash.digest('hex') }
@@ -34,7 +34,7 @@ export async function manifest(folder: string): Promise<Release> {
   return { version: createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 12), files }
 }
 
-async function inParallel(paths: string[], work: (path: string) => Promise<void>) {
+export async function inParallel(paths: string[], work: (path: string) => Promise<void>) {
   const queue = [...paths]
   const strands = Array.from({ length: 4 }, async () => {
     try { for (let path = queue.shift(); path; path = queue.shift()) await work(path) } finally { queue.length = 0 }

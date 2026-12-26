@@ -112,6 +112,27 @@ Set each one with `node_modules/.bin/wrangler secret put <name> --env preview`. 
 | `ANIFY_MEDIA_SIGNING_KEY` | Signs links to private media. Random, at least 32 characters |
 | `ANIFY_E2E_AUTH_TOKEN` | Sign-in of the cloud smoke test. Same value as the GitHub secret `E2E_AUTH_TOKEN` |
 
+## Public files
+
+Engine serves the bucket behind `GS_ASSETS` under `/r2/`: the background music, the prologue, the gallery video, the pictures
+of Campaign 0 and the pictures of the published world. [public-files.json](public-files.json) lists all of them with their size,
+SHA-256 and content type. The files themselves are not in this repository, and its licence does not cover
+them. [ASSETS.md](../web/ASSETS.md) names who holds the rights; do not reuse any of them without permission.
+
+```sh
+node --run public-files -- check https://preview.anify.ai   # downloads every file and compares it
+node --run public-files -- upload <folder>                  # lists what the bucket lacks or holds differently
+node --run public-files -- upload <folder> --write          # uploads that, then reads everything back
+```
+
+`upload` needs a Wrangler login that can reach the bucket `anify`. The folder holds the files under the paths of the list.
+
+For an installation of your own, create a bucket named `anify` in your account, put your own files under the same paths, write
+their values into the list, and upload them. Your world may name other pictures: Studio takes any path under `/r2/`.
+
+Add a file to the list when the code or a published world starts to use it. Give changed content a new path, because browsers
+keep a file for a year.
+
 ## Adventure media MCP contract
 
 `anify_generate_adventure_image` and `anify_generate_adventure_video` accept

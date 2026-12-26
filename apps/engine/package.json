@@ -17,6 +17,7 @@
     "deploy:preview": "wrangler deploy --env preview",
     "test": "node --experimental-strip-types --experimental-test-coverage --test-coverage-include='src/**/*.ts' --test-coverage-include='worker/**/*.ts' --test-coverage-lines=85 --test-coverage-branches=68 --test-coverage-functions=84 --test tests/battle-characterization.test.ts tests/scenarios/*.spec.ts tests/tools/*.spec.ts tests/mcp/*.spec.ts",
     "e2e:cloud": "node --experimental-strip-types scripts/e2e-cloud.ts",
+    "public-files": "node --experimental-strip-types scripts/public-files.ts",
     "db:migrate:preview": "wrangler d1 migrations apply PROMPT_DB --env preview --remote"
   },
   "devDependencies": {
