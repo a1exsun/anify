@@ -1089,7 +1089,7 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
     throw new HttpError("input must be a non-empty string.", 400);
   }
   if (encoder.encode(raw.input).byteLength > MAX_INPUT_BYTES) {
-    throw new HttpError(`input must not exceed ${MAX_INPUT_BYTES} UTF-8 bytes.`, 400);
+    throw new HttpError(`input must not exceed ${MAX_INPUT_BYTES} UTF-8 bytes.`, 413);
   }
   if (!Array.isArray(raw.plugins) || raw.plugins.length === 0) {
     throw new HttpError("plugins must be a non-empty array.", 400);

@@ -541,6 +541,7 @@ export const zh = {
   },
   chatSystem: {
     conversationSwitched: '对话已切换',
+    inputTooLong: '这段文字太长，没有发送。请缩短后再试。',
     activeRunAttached: '上一条回复仍在进行，这次输入没有发送，已重新接上正在进行的回复。',
     runFailure: {
       RUN_PROVIDER_UNAVAILABLE: 'AI 服务暂时不可用，请重试。',
@@ -586,7 +587,7 @@ export const zh = {
       invalidCompanion: '姓名需为 1-40 个字，描述需为 1-500 个字。',
       unavailable: '这个世界或队友目前不可用。',
       worldChanged: '世界已更新，不再包含这份存档所在的位置，存档没有改动。',
-      shellBusy: 'GM 还在忙，可能正在准备图片、视频或另一段对话。这次操作没有发送，请稍后再试。',
+      shellBusy: '另一条回复、图片或视频还在进行，这次操作没有发送，请稍后再试。',
       bookmarkChanged: '这个图片或视频的收藏状态已在其他页面或设备上改变，现在显示的是实际状态。',
       sessionChanged: '这场冒险已结束或已更换，只能保存当前冒险中的图片和视频。',
       mediaNotReady: '这个图片或视频还没有生成完成的文件，暂时不能保存。',

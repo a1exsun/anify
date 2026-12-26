@@ -37,6 +37,7 @@ export class CodexShellError extends Error {
   constructor(shellMessage: string, status: number) {
     super(i18n.t(status === 429
       ? "adventureEntry.error.shellBusy"
+      : status === 413 ? "chatSystem.inputTooLong"
       : status >= 500 ? "common.globalApiError.server" : "common.globalApiError.client"), { cause: shellMessage });
     this.name = "CodexShellError";
     this.status = status;

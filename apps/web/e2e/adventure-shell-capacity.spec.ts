@@ -180,7 +180,7 @@ test('an unexpected 429 explains itself and keeps the choice and typed text with
   // Another device holds the only slot, which this page cannot know.
   const elsewhere = shell.start('character:anify-lynn', 'Hello');
   await choices(page).nth(1).click();
-  await expect(notice(page)).toContainText('The GM is still busy');
+  await expect(notice(page)).toContainText('Another reply, image or video is still being made');
   await expect(choices(page)).toHaveText(['Advance', 'Observe', 'Wait']);
   await expect(choices(page).nth(1)).toBeEnabled();
   await expect(input(page)).toHaveValue('');
@@ -210,7 +210,7 @@ test('a refused image submission and scroll explain the 429 in Chinese', async (
   shell.save.language = 'zh';
   await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: 'zh' } }, version: 0 })));
   await page.goto('/adventure');
-  const explained = page.getByRole('alert').filter({ hasText: 'GM 还在忙' });
+  const explained = page.getByRole('alert').filter({ hasText: '另一条回复、图片或视频还在进行' });
   for (const [index, action] of [button.image, 'adventure-return'].entries()) {
     shell.refuse = capacity;
     await page.getByTestId('adventure-quick-actions-toggle').click();

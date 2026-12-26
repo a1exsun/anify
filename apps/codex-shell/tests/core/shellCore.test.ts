@@ -624,7 +624,7 @@ describe("CodexShellCore resource API", () => {
   it("rejects inputs above the strict UTF-8 byte cap", async () => {
     const harness = createCoreHarness();
     const response = await harness.core.fetch(jsonRequest("/v1/runs", runBody("界".repeat(11_000))));
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(413);
     await expect(response.json()).resolves.toMatchObject({ error: expect.stringContaining("32768") });
     expect(harness.queued).toEqual([]);
   });

@@ -76,6 +76,15 @@ for (const place of ['home', 'team', 'story', 'picture'] as const) {
   });
 }
 
+for (const place of ['home', 'team', 'story'] as const) {
+  test(`${place}: a text over the limit of Shell stays and is called too long`, async ({ page }) => {
+    await open(page, place, { refusal: [413, { error: 'input must not exceed 32768 UTF-8 bytes.' }], end: { status: 'completed' } });
+    await send(page, place);
+    await expect(page.getByText('这段文字太长，没有发送。请缩短后再试。').first()).toBeVisible();
+    await expect(input(page)).toHaveValue(words);
+  });
+}
+
 for (const place of ['home', 'story'] as const) {
   test(`${place}: a cancelled turn is called cancelled, also after a reload`, async ({ page }) => {
     await open(page, place, { end: { status: 'cancelled' } });
@@ -102,7 +111,7 @@ for (const place of ['home', 'team', 'story'] as const) {
     const shell: Shell = { refusal: [429, { error: 'Capacity.', code: 'RUN_CAPACITY_REACHED' }], end: { status: 'completed' } };
     await open(page, place, shell);
     await send(page, place);
-    await expect(page.getByText(/GM 还在忙/u).first()).toBeVisible();
+    await expect(page.getByText(/另一条回复、图片或视频还在进行/u).first()).toBeVisible();
     await expect(input(page)).toHaveValue(words);
     shell.refusal = undefined;
     await input(page).press('Enter');
