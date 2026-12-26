@@ -79,9 +79,13 @@ test('a rejected battle command tells the player why', async ({ page }) => {
   await page.goto('/battle');
   // The browser draws the 3D scene without a graphics card, and its first frame can hold the page for seconds.
   await page.getByTestId('battle-action-attack').click({ timeout: 30000 });
+  const hint = page.getByText('Select an enemy in the scene');
+  await expect(hint).toBeVisible();
   await clickEnemy(page);
   await expect(page.getByText('This target can no longer be attacked. Choose another one.')).toBeVisible();
   await expect(page.getByTestId('battle-action-attack')).toBeEnabled();
+  // The attack is over, so a click that only looks at an enemy does not start another.
+  await expect(hint).toHaveCount(0);
 });
 
 for (const status of [401, 409, 500]) {
