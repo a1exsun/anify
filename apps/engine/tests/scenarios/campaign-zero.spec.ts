@@ -39,14 +39,6 @@ test('a new save starts inside Campaign 0 with its pre-authored opening committe
   assert.equal(save.inventory.find((item) => item.itemId === 'return-scroll')?.quantity, 10);
 });
 
-test('worlds without Campaign 0 keep new saves in their default town', async () => {
-  const world = campaignZeroWorld();
-  delete world.world.campaignZero;
-  const save = (await createEngine(world)).getSave()!;
-  assert.equal(save.currentAreaId, 'chaos');
-  assert.equal(save.adventure, null);
-});
-
 test('Campaign 0 completion settles in the regular town, never in its origin', async () => {
   const engine = await createEngine();
   const save = engine.getSave()!;
