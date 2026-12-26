@@ -13,8 +13,8 @@ export const E2E: InlineConfig = {resolve: {conditions: ['anify-e2e', ...default
 export async function buildConsumer(config: InlineConfig, edit: (folder: string) => void = () => {}) {
   const folder = mkdtempSync(join(tmpdir(), 'e2e-overlay-consumer-')), outDir = join(folder, 'dist');
   cpSync(join(root, 'test/consumer'), folder, {recursive: true});
-  mkdirSync(join(folder, 'node_modules/@anify-open'), {recursive: true});
-  symlinkSync(root, join(folder, 'node_modules/@anify-open/e2e-overlay'));
+  mkdirSync(join(folder, 'node_modules/@anify'), {recursive: true});
+  symlinkSync(root, join(folder, 'node_modules/@anify/e2e-overlay'));
   edit(folder);
   await build({root: folder, base: './', configFile: false, logLevel: 'error', ...config, build: {outDir}});
   return {outDir, remove: () => rmSync(folder, {recursive: true})};

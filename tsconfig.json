@@ -16,8 +16,8 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "@anify-open/e2e-overlay": ["./tools/e2e-overlay/src/disabled.ts"],
-      "@anify-open/e2e-overlay/game": ["./tools/e2e-overlay/src/disabled.ts"]
+      "@anify/e2e-overlay": ["./tools/e2e-overlay/src/disabled.ts"],
+      "@anify/e2e-overlay/game": ["./tools/e2e-overlay/src/disabled.ts"]
     }
   },
   "include": ["commitlint.config.ts", "scripts", "tools", "apps/web/games"]

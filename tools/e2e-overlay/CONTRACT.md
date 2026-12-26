@@ -15,11 +15,11 @@ UE 画布直接位于顶层页面时同样适用，此时 `gameWindow` 就是 `w
 
 ```js
 // 宿主页
-import {mountOverlay} from '@anify-open/e2e-overlay';
+import {mountOverlay} from '@anify/e2e-overlay';
 mountOverlay({gameWindow: iframe.contentWindow, gameOrigin: 'https://game.test.example', focusTarget: iframe});
 
 // UE 页
-import {connectGame} from '@anify-open/e2e-overlay/game';
+import {connectGame} from '@anify/e2e-overlay/game';
 const game = connectGame({origins: ['https://host.test.example'], build: 'development', source: 'ue', adapter});
 ```
 

@@ -92,9 +92,9 @@ test('ordinary builds resolve to a stub that cannot be enabled', () => {
   const resolve = (flags: string[], entry: string) => execFileSync(process.execPath,
     [...flags, '-e', `import(${JSON.stringify(entry)}).then(m => console.log(JSON.stringify([m.mountOverlay?.({}) ?? null, m.connectGame?.({}) ?? null])))`],
     {cwd: root, encoding: 'utf8'}).trim();
-  assert.equal(resolve([], '@anify-open/e2e-overlay'), '[null,null]');
-  assert.equal(resolve([], '@anify-open/e2e-overlay/game'), '[null,null]');
-  const deep = spawnSync(process.execPath, ['-e', 'import("@anify-open/e2e-overlay/src/overlay.ts")'], {cwd: root, encoding: 'utf8'});
+  assert.equal(resolve([], '@anify/e2e-overlay'), '[null,null]');
+  assert.equal(resolve([], '@anify/e2e-overlay/game'), '[null,null]');
+  const deep = spawnSync(process.execPath, ['-e', 'import("@anify/e2e-overlay/src/overlay.ts")'], {cwd: root, encoding: 'utf8'});
   assert.match(deep.stderr, /ERR_PACKAGE_PATH_NOT_EXPORTED/);
 });
 

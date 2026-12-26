@@ -25,7 +25,7 @@ test('leaks are found without printing the value', () => {
 })
 
 test('placeholders, versions and routes are not leaks', () => {
-  for (const text of ['10.0.0 and 1.10.2.3.4', 'token = "internal-test-token-0123456789abcdef"', 'const token = readTokenFromTheRequest', 'token = readFirebaseIdTokenV2FromHeader(request)', '"database_id": "00000000-0000-0000-0000-000000000000"', 'git@github.com:owner/repo.git', './logo@2x.png', 'you@example.com', 'player@example.test', 'e2e@anify.local', '@types/node@24.19.5', 'apps/home/src', '/api/v1/home/scenes', "'/home/scenes'"]) {
+  for (const text of ['10.0.0 and 1.10.2.3.4', 'token = "internal-test-token-0123456789abcdef"', 'const token = readTokenFromTheRequest', 'token = readFirebaseIdTokenV2FromHeader(request)', '"database_id": "00000000-0000-0000-0000-000000000000"', 'git@github.com:owner/repo.git', './logo@2x.png', 'you@example.com', 'player@example.test', 'e2e@anify.local', '@types/node@24.19.5', 'apps/home/src']) {
     assert.deepEqual(inspect('file.md', Buffer.from(text)), [], text)
   }
   assert.deepEqual(inspect('image.png', Buffer.from(`\0 ${['q', 'Zx.cn'].join('@')} \0`)), [], 'chance bytes of a compressed image')

@@ -1,7 +1,7 @@
 // A page that wires in both ends, as a real host would. consumer.ts builds it with and without the condition.
-import {mountOverlay} from '@anify-open/e2e-overlay';
-import type {Value} from '@anify-open/e2e-overlay';
-import {connectGame} from '@anify-open/e2e-overlay/game';
+import {mountOverlay} from '@anify/e2e-overlay';
+import type {Value} from '@anify/e2e-overlay';
+import {connectGame} from '@anify/e2e-overlay/game';
 import models from '#e2e-models';
 
 const {origin} = location, id = 'model.character';

@@ -13,8 +13,7 @@ const content: [string, RegExp][] = [
   // The deployment writes these into wrangler.jsonc, and so does a developer.
   ['resource id', /"(database_)?id":\s*"(?!0{8})([0-9a-f]{32}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})"/],
   ['signed token', /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\./],
-  // /home/scenes is a route of the product's API.
-  ['local path', /((?<![\w.-])\/(Users\/|home\/(?!scenes\b))|[A-Z]:[\\/]{1,2}Users[\\/]{1,2}|\/Volumes\/)\w/],
+  ['local path', /((?<![\w.-])\/(Users|home)\/|[A-Z]:[\\/]{1,2}Users[\\/]{1,2}|\/Volumes\/)\w/],
   ['private address', /(?<![\d.])(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d+\.\d+(?![\d.])|\.ts\.net\b/],
 ]
 const fileType = /(^|\/)(LICENSE[^/]*|Dockerfile|commit-msg|pre-push|\.(docker|git|prettier)ignore|\.gitattributes|\.lfsconfig|\.node-version|\.prettierrc)$|\.(ts|tsx|js|css|html|svg|py|sh|sql|json|jsonc|yml|yaml|md|txt|png|jpg|webp|mp4|sb|h|cpp|cs|ini|uproject|uasset|umap|blend|npy|mid|mei)$/
