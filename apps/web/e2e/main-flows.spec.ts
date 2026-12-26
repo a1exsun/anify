@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { clickEnemy } from './fixtures/battle';
-import { installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
+import { createRemoteRecord, installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
 import { commandsOf, PICTURE, runsOf } from './fixtures/page';
 import { servePagedMessages, watchPlace } from './fixtures/pagedMessages';
 import { createBaseSave, createBattleSave } from './fixtures/save';
@@ -445,7 +445,7 @@ for (const [name, change] of [['another world', { worldId: 'another-world' }], [
   });
 }
 
-test('reset world deletes Shell data before Engine state, and the new character is created once', async ({ page }) => {
+test('reset world deletes Shell data before Engine state, and the new character is created once, even when the answer is lost', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createTownSave() });
   const resetRequests: string[] = [];
   const creations: unknown[] = [];
@@ -468,6 +468,11 @@ test('reset world deletes Shell data before Engine state, and the new character 
     '/api/v1/player/save',
   ]);
 
+  await page.route('**/api/v1/player/save', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    await page.route('**/api/v1/player/save', (read) => read.fulfill({ json: { initialized: true, record: createRemoteRecord(createTownSave()) } }));
+    return route.abort('failed');
+  });
   await page.getByRole('textbox').fill('Second life');
   await page.getByRole('button', { name: 'Begin Adventure' }).dblclick();
   await expect(page.getByTestId('bottom-nav-root')).toBeVisible();

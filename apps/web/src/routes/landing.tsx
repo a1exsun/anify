@@ -14,7 +14,7 @@ import type { Language } from '@/stores/settingsStore';
 import { api } from '@/lib/api';
 import { createIdempotencyKey } from '@/lib/idempotency';
 import { parseRemoteSaveEnvelope, setRemoteSaveRecord } from '@/lib/remote-save-v2';
-import { mutateSave } from '@/hooks/useSave';
+import { mutateSave, reloadSave } from '@/hooks/useSave';
 
 export const Route = createFileRoute('/landing')({
   component: LandingPage,
@@ -36,13 +36,18 @@ function LandingPage() {
 
   const handleCharacterCreated = async (name: string) => {
     const language = useSettingsStore.getState().display.language;
-    const envelope = parseRemoteSaveEnvelope(await api.request('/v1/player/save', {
-      method: 'POST',
-      body: JSON.stringify({ name, worldId: 'anthromyth', language }),
-      idempotencyKey: createIdempotencyKey('save-initialize'),
-    }));
-    setRemoteSaveRecord(envelope.record, envelope);
-    await mutateSave(envelope.record?.game ?? null, false);
+    try {
+      const envelope = parseRemoteSaveEnvelope(await api.request('/v1/player/save', {
+        method: 'POST',
+        body: JSON.stringify({ name, worldId: 'anthromyth', language }),
+        idempotencyKey: createIdempotencyKey('save-initialize'),
+      }));
+      setRemoteSaveRecord(envelope.record, envelope);
+      await mutateSave(envelope.record?.game ?? null, false);
+    } catch (error) {
+      // Engine creates one save only, so after a lost answer another attempt would be refused forever.
+      if (!await reloadSave().catch(() => null)) throw error;
+    }
 
     clearResetWorldOnboarding();
     navigate({ to: '/' });
