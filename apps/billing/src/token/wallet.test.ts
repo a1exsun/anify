@@ -2,26 +2,26 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 
+import { Timestamp } from "firebase-admin/firestore";
+
 import { db } from "../firebaseAdmin.ts";
 
 import { getOrCreateWallet, getUsageSummary } from "./service.ts";
 import { createTokenWallet } from "./wallet.ts";
 
 test("createTokenWallet returns the complete canonical wallet schema", () => {
-  const wallet = createTokenWallet("user-1", new Date("2026-07-19T00:00:00.000Z"));
+  const now = new Date("2026-07-19T00:00:00.000Z");
 
-  assert.deepEqual(Object.keys(wallet).sort(), [
-    "createdAt",
-    "hardLimitUsd",
-    "lifetimeUsedTokens",
-    "lifetimeUsedUsd",
-    "softLimitUsd",
-    "topupBalanceTokens",
-    "updatedAt",
-    "userId",
-  ]);
-  assert.equal(wallet.topupBalanceTokens, 5000);
-  assert.equal(wallet.userId, "user-1");
+  assert.deepEqual(createTokenWallet("user-1", now), {
+    createdAt: Timestamp.fromDate(now),
+    hardLimitUsd: 10,
+    lifetimeUsedTokens: 0,
+    lifetimeUsedUsd: 0,
+    softLimitUsd: null,
+    topupBalanceTokens: 5000,
+    updatedAt: Timestamp.fromDate(now),
+    userId: "user-1",
+  });
 });
 
 const CONFIG = { plans: { free: { priceId: null, tokensPerPeriod: 10 } } };

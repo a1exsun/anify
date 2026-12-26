@@ -1,26 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AuthHttpError, extractBearerToken } from "./auth.ts";
+import { extractBearerToken } from "./auth.ts";
 
-test("extractBearerToken rejects missing Authorization header", () => {
-  assert.throws(
-    () => extractBearerToken({ headers: {} }),
-    (error) => error instanceof AuthHttpError && error.status === 401 && error.code === "unauthorized",
-  );
+test("extractBearerToken refuses a request without a bearer token, also when it names a user", () => {
+  for (const headers of [
+    {},
+    { authorization: "Bearer   " },
+    { authorization: "Basic token-123" },
+    { "x-user-id": "spoofed-user" },
+  ]) {
+    assert.throws(() => extractBearerToken({ headers }), {
+      code: "unauthorized",
+      message: "Missing bearer token.",
+      status: 401,
+    });
+  }
 });
 
-test("extractBearerToken rejects an empty bearer token", () => {
-  assert.throws(
-    () => extractBearerToken({ headers: { authorization: "Bearer   " } }),
-    (error) => error instanceof AuthHttpError && error.status === 401 && error.code === "unauthorized",
-  );
-});
+test("extractBearerToken takes only the trimmed token, whatever the case of the header name", () => {
+  const headers = { "authorization": "Bearer token-123  ", "x-user-id": "spoofed-user" };
 
-test("extractBearerToken trims a valid bearer token", () => {
-  assert.equal(extractBearerToken({ headers: { authorization: "Bearer token-123  " } }), "token-123");
-});
-
-test("extractBearerToken accepts capitalized Express authorization header key", () => {
+  assert.equal(extractBearerToken({ headers }), "token-123");
   assert.equal(extractBearerToken({ headers: { Authorization: "Bearer token-abc" } }), "token-abc");
 });

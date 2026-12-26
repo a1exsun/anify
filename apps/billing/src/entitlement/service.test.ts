@@ -18,39 +18,19 @@ import {
 import type { EntitlementPeriodDocument } from "./types.ts";
 
 test("addMonthlyCardDuration adds a fixed 30-day monthly card duration", () => {
-  const result = addMonthlyCardDuration(new Date("2026-01-31T12:34:56.789Z"));
-
-  assert.equal(result.toISOString(), "2026-03-02T12:34:56.789Z");
+  assert.deepEqual(
+    addMonthlyCardDuration(new Date("2026-01-31T12:34:56.789Z")),
+    new Date("2026-03-02T12:34:56.789Z"),
+  );
 });
 
 test("normalizeRedemptionCode and buildRedemptionCodeId avoid raw code document ids", () => {
-  const compactCode = normalizeRedemptionCode(" red 123 ");
-  const spacedCodeId = buildRedemptionCodeId(" red 123 ");
-  const compactCodeId = buildRedemptionCodeId("RED123");
-
-  assert.equal(compactCode, "RED123");
-  assert.equal(spacedCodeId, compactCodeId);
-  assert.notEqual(spacedCodeId, compactCode);
-  assert.match(spacedCodeId, /^[a-f0-9]{64}$/u);
+  assert.equal(normalizeRedemptionCode(" red 123 "), "RED123");
+  assert.equal(buildRedemptionCodeId(" red 123 "), buildRedemptionCodeId("RED123"));
+  assert.match(buildRedemptionCodeId("RED123"), /^[a-f0-9]{64}$/u);
 });
 
-test("deriveEntitlementStatus derives exhausted instead of trusting stored status", () => {
-  const period: EntitlementPeriodDocument = {
-    createdAt: Timestamp.fromDate(new Date("2026-04-01T00:00:00.000Z")),
-    periodEnd: Timestamp.fromDate(new Date("2026-05-01T00:00:00.000Z")),
-    periodStart: Timestamp.fromDate(new Date("2026-04-01T00:00:00.000Z")),
-    quotaTokens: 100,
-    source: "redemption_code",
-    sourceCodeId: "code-id",
-    updatedAt: Timestamp.fromDate(new Date("2026-04-01T00:00:00.000Z")),
-    usedTokens: 100,
-    userId: "user-1",
-  };
-
-  assert.equal(deriveEntitlementStatus(period, new Date("2026-04-15T00:00:00.000Z")), "exhausted");
-});
-
-test("buildEntitlementSummary keeps exhausted current monthly period totals", () => {
+test("buildEntitlementSummary derives an exhausted period and keeps its totals", () => {
   const period: EntitlementPeriodDocument = {
     createdAt: Timestamp.fromDate(new Date("2026-04-01T00:00:00.000Z")),
     periodEnd: Timestamp.fromDate(new Date("2026-05-01T00:00:00.000Z")),

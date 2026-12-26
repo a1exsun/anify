@@ -29,16 +29,13 @@ test("serializeUsageSummaryResponse exposes only the canonical account usage con
     userId: "user-1",
   } satisfies TokenUsageSummary;
 
-  const payload = serializeUsageSummaryResponse(summary);
-
-  assert.deepEqual(Object.keys(payload).sort(), [
-    "entitlement",
-    "lifetimeUsedTokens",
-    "lifetimeUsedUsd",
-    "remainingUsd",
-    "userId",
-  ]);
-  assert.equal(payload.remainingUsd, 5);
+  assert.deepEqual(serializeUsageSummaryResponse(summary), {
+    entitlement: summary.entitlement,
+    lifetimeUsedTokens: 0,
+    lifetimeUsedUsd: 0,
+    remainingUsd: 5,
+    userId: "user-1",
+  });
 });
 
 test("serializeUsageEvent converts createdAt timestamp to ISO string", () => {
@@ -54,7 +51,5 @@ test("serializeUsageEvent converts createdAt timestamp to ISO string", () => {
     userId: "user-1",
   } satisfies TokenUsageEvent;
 
-  const payload = serializeUsageEvent(event);
-
-  assert.equal(payload.createdAt, "2026-04-11T11:12:13.456Z");
+  assert.equal(serializeUsageEvent(event).createdAt, "2026-04-11T11:12:13.456Z");
 });

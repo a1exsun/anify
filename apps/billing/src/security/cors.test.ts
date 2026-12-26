@@ -3,19 +3,14 @@ import test from "node:test";
 
 import { resolveAllowedOrigin } from "./cors.ts";
 
-test("resolveAllowedOrigin allows configured production origins", () => {
-  const origin = resolveAllowedOrigin("https://app.anify.local", "https://app.anify.local,https://preview.anify.local");
+test("resolveAllowedOrigin allows exactly the configured origins, and localhost only when it is one of them", () => {
+  const configured = "https://app.anify.local, https://preview.anify.local";
 
-  assert.equal(origin, "https://app.anify.local");
-});
+  assert.equal(resolveAllowedOrigin("https://app.anify.local", configured), "https://app.anify.local");
+  assert.equal(resolveAllowedOrigin("https://preview.anify.local", configured), "https://preview.anify.local");
+  for (const origin of ["https://evil.example", "http://127.0.0.1:5173", undefined]) {
+    assert.equal(resolveAllowedOrigin(origin, configured), false);
+  }
 
-test("resolveAllowedOrigin rejects unconfigured origins", () => {
-  const origin = resolveAllowedOrigin("https://evil.example", "https://app.anify.local");
-
-  assert.equal(origin, false);
-});
-
-test("resolveAllowedOrigin allows localhost only when explicitly configured", () => {
   assert.equal(resolveAllowedOrigin("http://127.0.0.1:5173", "http://127.0.0.1:5173"), "http://127.0.0.1:5173");
-  assert.equal(resolveAllowedOrigin("http://127.0.0.1:5173", "https://app.anify.local"), false);
 });
