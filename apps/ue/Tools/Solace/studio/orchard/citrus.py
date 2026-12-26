@@ -79,11 +79,3 @@ tree()
 from arbor import guide
 guide(scene.objects)
 save(out,'Orchard')
-if '--preview' in sys.argv:
-    studio((-.81,7.612,1.34),1.32)
-    light((2.11,4.15,2.923),(2.38,2.83,1.18),108,2.24,(.91,.983,1))
-    light((-1.6,3.22,2.64),(-2.95,3.47,1.05),95,2.28)
-    photo(out/'trio.png',(-1.20,4.321,1.532),(-1.,8.111,1.38),lens=36,res=(1300,960),samples=12)
-    photo(out/'console.png',(1.932,5.124,1.703),(2.786,2.91,.956),lens=42,res=(1128,991),samples=14)
-    photo(out/'zest.png',(-1.022,4.23,1.381),(-2.95,3.47,.94),lens=36,res=(794,1024),samples=14)
-

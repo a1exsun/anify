@@ -104,8 +104,3 @@ for side in (0,1):
     for row in (0,98):
         tube('Hemming',p[side,row,::2].tolist(),.0022,body,5,deep if side else bone)
 save(out,'Lagoon')
-if '--preview' in sys.argv:
-    studio((11.65,13.92,1.2),1.37)
-    photo(out/'lagoon.png',(12.359,10.517,1.732),(11.598,13.92,1.18),39,(886,814),14)
-    photo(out/'pool.png',(11.867,12.476,1.568),(11.475,13.865,.6),44,(807,658),14)
-

@@ -83,10 +83,3 @@ for ob in scene.objects:
         v.co.y=14.31+.75*(v.co.y-14.31)
     ob.data.update()
 save(out,'Library')
-if '--preview' in sys.argv:
-    studio((cx,13.73,1.2),1.88)
-    light((2.4,10.3,2.3),(-1.74,14.22,1.31),271,2.2,(1,.935,.85))
-    photo(out/'full.png',(1.34,8.84,1.655),(cx,14.409,1.398),lens=32,res=(1512,801),samples=10)
-    photo(out/'red.png',(-.595,12.35,1.883),(cx,14.481,1.729),lens=40,res=(1000,944),samples=12)
-    photo(out/'shelf.png',(1.10,13.215,1.456),(1.908,14.356,1.675),lens=40,res=(904,855),samples=12)
-

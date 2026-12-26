@@ -53,15 +53,3 @@ for i in range(10):
     mesh('Narcissus • leaf',vert,fs,uv,petal)
     tube('Leaf base',[vert[1],vert[1]-.104*Z],.0023,oak,5,fern)
 save(out,'Portico')
-if '--preview' in sys.argv:
-    for o in list(scene.objects):
-        if max(v.co.y for v in o.data.vertices)<1:o.hide_render=True
-    studio((2.5,2.24,1.15),1.14)
-    light((3.294,.085,2.2),(2.513,2.304,1.393),103,1.6,(.9,.96,1))
-    photo(out/'meridian.png',(2.64,-.686,1.391),(2.536,2.291,1.114),lens=44,res=(983,1062),samples=12)
-    photo(out/'paperwhite.png',(2.611,1.572,1.619),(2.95,2.347,1.261),lens=37,res=(790,978),samples=12)
-    for o in list(scene.objects):
-        if o.type=='MESH' and o.data.materials[0].name!='Screen':
-            o.hide_render=min(v.co.y for v in o.data.vertices)>1
-    photo(out/'coast.png',(1.40,4.248,1.64),(2.69,.832,1.443),lens=40,res=(902,1154),samples=12)
-

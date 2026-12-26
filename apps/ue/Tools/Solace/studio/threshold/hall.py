@@ -130,7 +130,3 @@ def hooks():
         box('Key bit',P(-.008,.03,-.089+.009*i),(.005,.013,.006),g,plain,bevel=.001)
 hooks()
 save(out,'Threshold')
-if '--preview' in sys.argv:
-    studio((13.7,-.24,1.35))
-    photo(out/'door.png',(12.87,-.39,1.53),(14.9,-.23,1.29),23,(720,840),6)
-    photo(out/'bag.png',(13.61,-.49,1.48),(12.6,-.615,1.28),28,(820,695),6)

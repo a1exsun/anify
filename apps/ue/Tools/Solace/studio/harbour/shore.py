@@ -124,5 +124,3 @@ def tram():
         m.bar(c+Z*4.53,c+Z*4.21-X*3,.063,'6b7784')
     m.finish()
 street();tram()
-if '--test' in sys.argv:render(near,'Shore',1024,6)
-

@@ -62,9 +62,3 @@ def arrange():
     for i in range(2):filmroll(-1.494+i*.087,2.175,.57)
 arrange()
 save(out,'Media')
-if '--preview' in sys.argv:
-    studio((-.9,2.2,1.1),1.32)
-    light((-.012,.369,2.5),(-.96,2.253,1.12),180,1.91,(1,.94,.83))
-    photo(out/'ferry.png',(.05,-.82,1.571),(-.918,2.293,1.15),lens=37,res=(1060,952),samples=12)
-    photo(out/'bay.png',(-1.206,1.319,1.95),(-1.066,2.299,1.726),lens=31,res=(1060,914),samples=13)
-

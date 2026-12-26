@@ -65,10 +65,3 @@ def service():
             tube('Service • scoring',path,[.001,.002,.0026,.003,.0025,.002,.001],oak,5,matgold)
 service()
 save(out,'Supper')
-if '--preview' in sys.argv:
-    studio((0,5.50,1.11),1.33)
-    light((0,5.44,1.89),(0,5.5,.7795),22,.74)
-    photo(out/'all.png',(3.29,1.95,1.75),(.17,5.5,1.234),lens=38,res=(1280,910),samples=14)
-    photo(out/'place.png',(1.456,3.965,1.442),(.235,5.50,.755),lens=48,res=(1140,868),samples=12)
-    photo(out/'bread.png',(-1.424,4.655,1.25),(-.795,5.5,.792),lens=54,res=(981,770),samples=12)
-

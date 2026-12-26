@@ -123,13 +123,3 @@ def photo(file,eye,at,lens=54,res=(920,930),samples=10,ortho=None,bounces=4):
 def light(eye,at,watts,size,color=(1,.9,.75)):
     bpy.ops.object.light_add(type='AREA',location=eye)
     ob=bpy.context.object;ob.data.energy=watts;ob.data.shape='DISK';ob.data.size=size;ob.data.color=color;aim(ob,at)
-def studio(at,scale=1):
-    a=V(at)
-    bpy.ops.mesh.primitive_plane_add(size=140,location=(a.x,a.y,0))
-    bpy.context.object.data.materials.append(material("Screen",(.79,.77,.71)))
-    scene.world=bpy.data.worlds.new('Fill')
-    scene.world.color=(.33,.38,.4)
-    light(a+scale*V((-2.6,1.5,2.2)),at,290*scale**2,2.6*scale,(1,.97,.88))
-    light(a+scale*V((2.6,-1.2,1.9)),at,180*scale**2,1.7*scale,(1,.92,.79))
-    light(a+scale*V((.7,2,.4)),at,55*scale**2,2.7*scale,(.81,.85,1))
-

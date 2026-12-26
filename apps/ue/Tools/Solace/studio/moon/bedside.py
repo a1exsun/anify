@@ -95,10 +95,3 @@ def journal():
     tube('Pencil',[p+rot@V((-.048,-.078,.0548)),p+rot@V((.034,.069,.0548))],.005,brass,8)
 wall();night(-1);night(1);alarm();journal()
 save(out,'Moon')
-if '--preview' in sys.argv:
-    with bpy.data.libraries.load(str(out.parents[1]/'Models/Tide/Tide.blend')) as (a,b):b.objects=list(a.objects)
-    for o in b.objects:scene.collection.objects.link(o)
-    studio((6.91,13.79,.98),2.17)
-    photo(out/'bedside.png',(6.27,7.153,2.293),(6.91,13.835,1.27),46,(1250,854),16)
-    photo(out/'night.png',(6.288,12.885,1.38),(5.39,14.33,.833),58,(930,890),12)
-

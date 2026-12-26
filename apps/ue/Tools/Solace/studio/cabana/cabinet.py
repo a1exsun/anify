@@ -98,7 +98,3 @@ p=base-Y*.044-X*.092
 tube('Paper',[p-X*.061,p+X*.061],.066,glaze,24,bone)
 tube('Core',[p-X*.064,p-X*.06],.023,body,18,deep)
 save(out,'Cabana')
-if '--preview' in sys.argv:
-    studio((14.746,10.875,1.08),1.24)
-    photo(out/'cabana.png',(11.966,10.368,1.645),(14.712,10.925,1.221),37,(590,817),14)
-

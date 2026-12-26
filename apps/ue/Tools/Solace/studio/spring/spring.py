@@ -89,8 +89,3 @@ for i in (-1,1):
     panel('Brush',tip+.014*Z,.017,.015,.042,body,.004,.002,honey,Q(X,-.22*i),n=2)
     for j in range(4):box('Tuft',tip+V((.011,i*.002*j,.003+.007*j)),(.014,.012,.005),body,bone)
 save(out,'Spring')
-if '--preview' in sys.argv:
-    studio((10.55,10.9,1.4),1.4)
-    photo(out/'twins.png',(14.08,11.194,1.745),(10.31,10.89,1.37),41,(842,713),14)
-    photo(out/'spout.png',(11.412,10.158,1.51),(10.428,10.263,1.115),43,(690,581),11)
-

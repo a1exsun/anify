@@ -123,8 +123,3 @@ joinery()
 bureau()
 lemons()
 save(out,'Post')
-if '--preview' in sys.argv:
-    studio((10.645,3.38,1.25))
-    photo(out/'console.png',(10.26,.45,1.53),(10.645,3.32,1.25),38,(790,880),6)
-    photo(out/'rack.png',(10.74,2.63,1.35),(10.764,3.336,.985),27,(840,565),9)
-

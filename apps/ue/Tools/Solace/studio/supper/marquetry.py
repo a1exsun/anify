@@ -134,9 +134,3 @@ def shade():
         lathe('Pendant • opal',o,[(.205,1.972),(.256,1.981),(.28,2.004),(.269,2.008)],glow,32)
 joinery()
 shade()
-if __name__=='__main__':
-    save(out,'Supper')
-    studio((0,5.50,1.11),1.33)
-    photo(out/'shape.png',(2.92,2.032,1.676),(.05,5.5,1.184),lens=39,res=(1056,845),samples=8)
-    photo(out/'chair.png',(-.07,3.126,.989),(-1.,4.63,.508),lens=51,res=(936,872),samples=8)
-

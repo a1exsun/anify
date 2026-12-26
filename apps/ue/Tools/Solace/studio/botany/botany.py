@@ -98,9 +98,3 @@ for j,(a,h,dist,count) in enumerate([(300,.77,.084,9),(79,.49,.17,6),(190,.56,.1
         tube('Fig | Spur %d.%d'%(j,k),[s,tip],[.0045,.003],foliage,5,bark)
         blade('Fig | Leaf %d.%d'%(j,k),tip,ax,.185+.059*sin(t*pi),.054+.013*sin(k*8+j),28+47*t**3,66-38*t**3,18*sin(k*2),26*cos(2*j+k),2 if k==count-1 else (3,0,1)[k%3],True)
 save(out,'Conservatory')
-if '--portrait' in sys.argv:
-    for o in bpy.data.collections['S9_Fern'].objects:o.location+=V((2.35,1.805,0))
-    for o in bpy.data.collections['S9_Pot'].objects:o.location+=V((3.36,-2.02,0))
-    studio((0,0,.81))
-    photo(out.parent.parent/'review'/'garden.png',(.69,4.2,1.72),(0,0,.866),58,(1080,940),10)
-

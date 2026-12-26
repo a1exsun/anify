@@ -52,8 +52,3 @@ def metronome():
     box('Weight',A(.021,.01,.125),(.028,.013,.017),brass,plain,q@Q(Y,.17),.002)
 poster();lightstand();metronome()
 save(out,'Nocturne')
-if '--preview' in sys.argv:
-    studio((5.42,-2,1.23),1.42)
-    photo(out/'show.png',(4.53,2.52,1.843),(5.48,-2.,1.272),47,(992,1040),12)
-    photo(out/'music.png',(5.645,-1.02,1.485),(5.457,-1.96,1.008),61,(1060,800),12)
-

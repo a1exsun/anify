@@ -96,19 +96,3 @@ def makebook(tag,p,w,d,th,t,c):
         panel(tag+' foil',at(w*j,-.5*d-.002,.5*th),.003,.0018,th-.004,foil,.0007,.00045,plain,q,n=1)
 makebook('Quay',big+V((-.093,.056,.392)),.305,.222,.032,-9,teal)
 makebook('Orchard',big+V((-.105,.054,.424)),.272,.202,.027,4,sienna)
-def finish():
-    save(out,'Salon')
-    studio((-.98,-.92,.73))
-    photo(out/'service.png',(-.02,.3,1.31),(-.881,-.807,.44),55,(1110,830),18)
-    photo(out/'pair.png',(-1.16,.42,1.81),(-1.04,-2.429,1.69),51,(1070,690),10)
-    # Load neighbouring authored pieces only for composition review
-    for folder in ('Sofa','Conservatory','Origami'):
-        base=out.parents[1]/'revision'/folder
-        if not base.exists():base=out.parents[1]/'Models'/folder
-        with bpy.data.libraries.load(str(base/(folder+'.blend'))) as (src,tar):
-            tar.objects=list(src.objects)
-        for ob in tar.objects:
-            if not any(k in ob.name for k in ('Cord','Shade','Collar','Dawn','Noon','Dusk')):
-                scene.collection.objects.link(ob)
-    photo(out/'interior.png',(.87,2.73,1.86),(-1.09,-1.821,1.1),50,(1380,990),16)
-if __name__=='__main__':finish()

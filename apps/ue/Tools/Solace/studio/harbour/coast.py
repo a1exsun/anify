@@ -201,6 +201,3 @@ def boats():
             m.bar(p-normal(a)*1.9+unit(a)*d*.5,p-normal(a)*6.3+unit(a)*d*1.3,.061,'dbf1e7')
     m.finish()
 sky();ridges();water();city();bridge();boats()
-if '--bay' in sys.argv:
-    render(far,'Bay',1024,5)
-

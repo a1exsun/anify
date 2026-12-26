@@ -54,10 +54,3 @@ for part in range(6):
             faces.append(ix)
     mesh('Tide leaf %02d'%(part+1),verts,faces,uv,m,False)
 save(out,'Inlay')
-if '--preview' in sys.argv:
-    at=V((12.605,6.23,1.38))
-    studio(at,1.85)
-    light((13.10,3.11,2.55),at,470,3.81,(1,.94,.82))
-    photo(out/'inlay.png',(12.605,-.05,1.423),at,44,(1320,771),13)
-    photo(out/'detail.png',(12.982,3.81,1.532),(12.858,6.23,1.795),55,(896,648),13)
-

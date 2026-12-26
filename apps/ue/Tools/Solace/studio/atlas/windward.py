@@ -68,8 +68,3 @@ def documents():
         lathe('Lid',(x,8.79,.899),[(.031,0),(.031,.014)],brass,14)
 stand();globe();documents()
 save(out,'Atlas')
-if '--preview' in sys.argv:
-    studio((-1.44,9.1,1.08),1.29)
-    photo(out/'chart.png',(-2.001,12.336,1.539),(-1.024,8.654,1.239),lens=36,res=(1216,895),samples=13)
-    photo(out/'globe.png',(-2.105,9.642,1.369),(-2.232,8.711,1.04),lens=36,res=(887,787),samples=11)
-

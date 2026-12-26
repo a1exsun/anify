@@ -47,9 +47,3 @@ def chair():
         o.data.update()
 swing();chair()
 save(out,'Drafting')
-if '--preview' in sys.argv:
-    studio((-.4,11.21,.87),1.04)
-    photo(out/'front.png',(.628,13.528,1.965),(-.41,11.1,.889),lens=32,res=(1104,864),samples=12)
-    photo(out/'plan.png',(.112,11.687,1.416),(.197,11.144,.831),lens=40,res=(1124,811),samples=11)
-    photo(out/'rear.png',(-1.73,9.144,1.386),(-.345,11.095,.861),lens=30,res=(1104,936),samples=10)
-

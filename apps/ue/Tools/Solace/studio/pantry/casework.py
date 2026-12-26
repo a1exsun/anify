@@ -109,9 +109,3 @@ TileWall()
 upper()
 frames()
 save(out,'Pantry')
-if '--preview' in sys.argv:
-    studio((2,-2,1.4),1)
-    light((1.75,-2.11,1.54),(1.79,-2.28,.924),8,.9)
-    photo(out/'pantry.png',(-1.1,3.9,2.36),(2.01,-1.53,1.398),lens=56,res=(1056,844),samples=10)
-    photo(out/'reed.png',(1.55,-.10,1.937),(1.81,-2.11,2.015),lens=46,res=(1140,898),samples=10)
-

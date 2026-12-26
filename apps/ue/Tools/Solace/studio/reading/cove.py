@@ -86,8 +86,3 @@ def lamp():
     lathe('Diffuser',t,[(.071,.943),(.099,.958),(.084,1.021),(.04,1.055)],shade,22,linen)
 chair();lamp()
 save(out,'Reading')
-if '--preview' in sys.argv:
-    studio((2.63,11.58,.54),.886)
-    photo(out/'rest.png',(.183,12.24,1.27),(2.619,11.545,.54),lens=37,res=(1048,813),samples=14)
-    photo(out/'wind.png',(1.471,11.493,1.342),(2.715,11.974,.564),lens=49,res=(988,965),samples=10)
-

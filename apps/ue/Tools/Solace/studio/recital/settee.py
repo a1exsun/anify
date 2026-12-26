@@ -112,8 +112,3 @@ def scatter(x,uv,angle,seed):
 base();back=bvh([body()]);seat=bvh([cushion()])
 scatter(-.495,ginger,9,273);scatter(.502,star,-12,254)
 save(out,'Recital')
-if '--preview' in sys.argv:
-    studio((7.35,-.865,.42),1.63)
-    photo(out/'velvet.png',(10.86,-2.23,1.48),(7.32,-.866,.51),59,(1060,696),15)
-    photo(out/'rear.png',(4.66,-.396,1.46),(7.31,-.89,.56),47,(994,698),10)
-

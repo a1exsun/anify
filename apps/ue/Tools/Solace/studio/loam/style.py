@@ -96,5 +96,4 @@ def pillows(name,x,w,h,depth,turn,swatch,seed,forward=.0):
 pillows('Myrtle',-1.852,.443,.427,.112,[16,7,-12],moss,58)
 pillows('Honey',-1.402,.467,.309,.102,[18,-7,6],amber,24,.0)
 pillows('Sumi',-.256,.452,.47,.113,[16,-11,15],fern,69)
-if __name__=="__main__":finish()
 

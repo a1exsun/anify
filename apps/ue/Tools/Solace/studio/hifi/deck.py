@@ -135,8 +135,3 @@ def gallery():
         disc('Keeper',a+.28,-.18,1.697,[(.008,0),(.008,.022)],brass,plain,10)
 case();monitor(-1.268);monitor(1.26);amp();deck();gallery()
 save(out,'Hifi')
-if '--preview' in sys.argv:
-    studio((9.1,-.7,1.15),1.3)
-    photo(out/'stereo.png',(4.85,-1.54,2.23),(9.03,-.69,1.14),43,(1220,932),12)
-    photo(out/'tonearm.png',(7.71,-.111,1.738),(9.11,-.62,.95),45,(999,678),12)
-

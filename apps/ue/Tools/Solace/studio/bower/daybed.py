@@ -119,10 +119,3 @@ for i in range(13):
     mesh('Leaf',vs,fs,st,leaf)
     tube('Midrib',spine[:9],[.007*(1-j/12) for j in range(9)],leaf,4,blade)
 save(out,'Bower')
-if '--preview' in sys.argv:
-    studio((9.33,10.46,.68),1.1)
-    light((7.46,12,2.3),(9.5,14,1),170,1.57)
-    photo(out/'sofa.png',(6.63,11.63,1.39),(9.53,10.39,.54),43,(860,520),12)
-    photo(out/'leaf.png',(7.23,13.77,1.53),(9.46,14.03,1.005),31,(580,690),10)
-    photo(out/'hang.png',(6.8,11.68,1.54),(3.77,11.5,1.59),46,(720,550),9)
-

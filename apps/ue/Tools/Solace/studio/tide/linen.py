@@ -127,9 +127,3 @@ for i,s in enumerate([-1,1]):
     back=sham('Sleep',(6.91+s*.485,14.263,.906),(.958,.544,.15),(16,4*s,2*s),percale,gold,449+i,under,None)
     front=sham('Lagoon',(6.91+s*.45,13.989,.924),(.686,.427,.13),(17,-4*s,3*s),(bird,braid)[i],gold,657+i,under,bvh([back]))
 save(out,'Tide')
-if '--preview' in sys.argv:
-    studio((6.91,13.39,.489),1.73)
-    photo(out/'deck.png',(4.871,9.89,2.228),(6.91,13.328,.54),43,(1178,860),16)
-    photo(out/'edge.png',(7.72,11.06,1.188),(6.923,12.984,.65),47,(1112,734),13)
-    photo(out/'side.png',(4.56,13.28,1.281),(6.52,13.59,.694),43,(983,801),11)
-

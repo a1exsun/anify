@@ -132,9 +132,3 @@ model()
 tablelamp()
 catalogues()
 save(out,'Promenade')
-if '--preview' in sys.argv:
-    studio((8.55,5.82,1.33))
-    for o in list(scene.objects):
-        if o.type=='MESH' and o.name!='Plane' and all(v.co.y<4.121 for v in o.data.vertices):o.hide_render=True
-    photo(out/'balloon.png',(8.353,2.472,1.523),(8.59,5.91,1.258),37,(774,710),6)
-

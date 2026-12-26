@@ -120,5 +120,3 @@ def season():
                 mesh('Herb • basil',vs,fs,st,matte)
 cuttingboards();towel();bowl();season()
 save(out,'Service')
-if '--preview' in sys.argv:review()
-

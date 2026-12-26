@@ -87,11 +87,3 @@ for j,S in enumerate((-1,1)):
     for y in [1.59,2.38]:
         tube(prefix+' fixing',[(-3.337,y*S,2.873),(-3.337,y*S,2.9)],.017,metal,8)
 save(out,'Origami')
-if '--portrait' in sys.argv:
-    for o in bpy.data.collections['S9_Curtains'].objects:o.hide_render=True
-    studio((-1.12,-.83,2.3))
-    photo(out.parent.parent/'review'/'pendant.png',(-1.2,1.23,1.68),(-1.12,-.83,2.36),49,(1040,720),14)
-    for o in bpy.data.collections['S9_Curtains'].objects:o.hide_render=False
-    for o in bpy.data.collections['S9_Pendant'].objects:o.hide_render=True
-    photo(out.parent.parent/'review'/'curtain.png',(.27,-1.55,1.35),(-3.36,-2.0,1.45),36,(530,930),10)
-

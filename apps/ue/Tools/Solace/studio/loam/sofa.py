@@ -140,12 +140,3 @@ for i in range(3):
     x=cx+(i-1)*.72
     seats.append(pillowform('Seat.'+str(i),(x,-1.919,.456),.3567,.414,.091,Q((1,0,0),.006),i))
     backs.append(pillowform('Back.'+str(i),(x,-2.163,.818+(.004,-.003,.002)[i]),.357,.282,.119,Q((1,0,0),radians(-79+i)),i+.4,True))
-def finish():
-    save(out,'Sofa')
-    studio((cx,-1.96,.54))
-    bpy.context.object
-    bpy.data.objects['Plane'].location.z=.0219
-    photo(out/'loam.png',(cx-1.79,2.32,2.04),(cx,-1.96,.56),52,(1380,775),12)
-    photo(out/'detail.png',(cx+1.63,-.28,1.17),(cx+.8,-1.84,.685),59,(900,820),12)
-
-

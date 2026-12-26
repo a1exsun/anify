@@ -46,4 +46,4 @@ for i in range(19):
     tube('Fringe %02d'%i,[p,q,(q*.78+s*.22),s],[.003,.005,.0035,.006],cloth,5,pale if i%3 else moss)
 for k in (0,n):
     tube('Whip stitch '+str(k),[vs[j*(n+1)+k] for j in range(m+1)],.003,cloth,5,pale)
-finish()
+save(out,'Sofa')

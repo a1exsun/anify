@@ -55,12 +55,3 @@ for i,(dx,dy,r,color) in enumerate([(.188,.275,-.074,clay),(.172,.251,.132,green
     box('Back',p+q@V((-.5*dx+.002,0,.015)),(.006,dy,.028),cloth,color,q,.001)
     h+=.02986
 save(out,'Shore')
-if '--preview' in sys.argv:
-    for k in ['Tide','Moon']:
-        with bpy.data.libraries.load(str(out.parents[1]/'Models'/k/(k+'.blend'))) as (a,b):b.objects=list(a.objects)
-        for o in b.objects:scene.collection.objects.link(o)
-    studio((6.91,13.888,.94),2.29)
-    photo(out/'full.png',(6.731,6.119,2.236),(6.91,13.77,1.05),47,(1200,930),16)
-    photo(out/'bench.png',(5.852,9.885,1.060),(6.91,11.894,.401),39,(1098,674),12)
-    photo(out/'notes.png',(6.426,11.413,1.078),(6.64,11.91,.505),60,(1020,790),13)
-
