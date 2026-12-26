@@ -391,6 +391,20 @@ body.bg-transparent {
   }
 }
 
+/* On its side the phone has room beside the Dock, which stays in the middle and is 344px wide from 768px. */
+@media (min-width: 640px) and (max-height: 500px) and (orientation: landscape) {
+  .app-dock ~ .background-music-button {
+    left: calc(50vw - 140px - 40px - 0.5rem);
+    bottom: calc(var(--mobile-dock-bottom) + 9px);
+  }
+
+  @media (min-width: 768px) {
+    .app-dock ~ .background-music-button {
+      left: calc(50vw - 172px - 40px - 0.5rem);
+    }
+  }
+}
+
 @media (max-width: 359px) {
   .app-dock > div {
     gap: 0.5rem;

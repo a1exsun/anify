@@ -43,6 +43,22 @@ test('the notch of a phone on its side does not cover the music button of the ap
   await expectNoLocatorOverlap(music, page.getByTestId('game-top-nav-root').locator(':scope > div'), 'music button and top dock');
 });
 
+test('the music button of a phone on its side stands beside the Dock', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+  await page.goto('/me?cat=character&tab=stats');
+  const music = page.getByTestId('background-music-button');
+  const dock = page.getByTestId('bottom-nav-root').locator(':scope > div');
+  for (const size of [landscape, { width: 667, height: 375 }]) {
+    await page.setViewportSize(size);
+    // The Dock slides in first.
+    await expect(async () => {
+      const [button, bar] = [(await music.boundingBox())!, (await dock.boundingBox())!];
+      expect(bar.x - button.x - button.width, `gap at ${size.width}px`).toBeCloseTo(8, 0);
+      expect(button.y + button.height / 2, `middle at ${size.width}px`).toBeCloseTo(bar.y + bar.height / 2, 0);
+    }).toPass({ timeout: 30_000 });
+  }
+});
+
 test('the request for a target hides neither the enemy nor a button on phones of three sizes', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBattleSave() });
   await page.goto('/battle');
