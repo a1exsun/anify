@@ -32,7 +32,7 @@ All routes are under `/api/v1/player` and need a Firebase bearer. Writes need an
 | `POST /adventure/enter` | `{ worldId, companionId, language }` | Read `GET /save` and `GET /companions` again |
 | `POST /adventure/leave` | `{ worldId, companionId }` | Read `GET /save` and `GET /companions` again |
 
-`POST /action` and `POST /world` accept `active`, the save the page was showing, in the shape `GET /companions` returns. A missing value means reality. If it is not the active save, Engine answers 409 and writes nothing.
+`POST /action` requires `active`, the save the page was showing, in the shape `GET /companions` returns; `null` means reality. If it is not the active save, Engine answers 409 and writes nothing.
 
 | Status | `error` | Meaning |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ All routes are under `/api/v1/player` and need a Firebase bearer. Writes need an
 | 409 | `adventure_active`, `adventure_mismatch` | Leave the current adventure first; the adventure to leave is not the active one. |
 | 409 | `pending_turn` | Finish the checked GM turn before switching. |
 | 409 | `world_revision_conflict` | The republished world no longer contains the saved location. |
-| 409 | `world_switch_requires_enter` | `POST /save` creates reality only in `anthromyth`, and `POST /world` never moves a save to another world. |
+| 409 | `world_switch_requires_enter` | `POST /save` creates reality only in `anthromyth`. |
 | 409 | `save_already_initialized` | `POST /save` never replaces reality. Reset it with `DELETE /save` first. |
 | 409 | `save_not_initialized`, `idempotency_key_reused` | Create the reality save first; a key was reused with another body. |
 

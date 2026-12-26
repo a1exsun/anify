@@ -108,7 +108,7 @@ test('an admin edit of an active companion adventure cannot change whose adventu
     assert.deepEqual(await replaceSave(env, record), { status: 409, body: { error: 'save_slot_mismatch' } });
   }
   // A stale page is refused before anything is recorded: not even the account version or a receipt changes.
-  assert.equal((await player(env, 'POST', 'action', { command: 'inventory.drop return-scroll 1' }, 'stale-page')).status, 409);
+  assert.equal((await player(env, 'POST', 'action', { command: 'inventory.drop return-scroll 1', active: null }, 'stale-page')).status, 409);
   assert.deepEqual(await state(env), before);
   assert.equal(await env.USER_STATE.getByName(UID).getReceiptJson('stale-page', 'browser-game-action'), null);
 

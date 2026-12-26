@@ -34,7 +34,7 @@ test('immersive images require the pending D20, bind recovered Shell operations 
   await assert.rejects(image(), /current resolved D20 turn/);
   await assert.rejects(tool(env, 'anify_generate_adventure_video', input), /Unsupported/);
   await tool(env, 'roll_check', { ...CHECK, operation_id });
-  assert.equal((await player(env, 'POST', 'action', { command: 'inventory.drop return-scroll 1' })).status, 200, 'a changed save keeps its picture');
+  assert.equal((await player(env, 'POST', 'action', { command: 'inventory.drop return-scroll 1', active: null })).status, 200, 'a changed save keeps its picture');
   const pending = await state(env);
   await assert.rejects(image({ operation_id: 'different-turn' }), /current resolved D20 turn/);
   await assert.rejects(image({}, 'unrelated-run'), /does not match/);

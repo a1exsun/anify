@@ -131,11 +131,10 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     const mo = await companion('A');
     const one = { worldId: 'world-one', companionId: mo.id };
     const two = { worldId: 'world-two', companionId: mo.id };
-    const drop = (slot?: Slot | null, key?: string) => call('A', 'POST', '/action', { command: 'inventory.drop potion 1', ...(slot === undefined ? {} : { active: slot }) }, key);
+    const drop = (slot: Slot | null, key?: string) => call('A', 'POST', '/action', { command: 'inventory.drop potion 1', active: slot }, key);
 
     assert.equal((await enter('A', one, 'stale-enter')).status, 200);
-    // A client that still shows reality, with or without the new field.
-    for (const stale of [undefined, null, two]) await rejected('A', 409, 'active_slot_mismatch', () => drop(stale));
+    for (const stale of [null, two]) await rejected('A', 409, 'active_slot_mismatch', () => drop(stale));
     await rejected('A', 400, 'invalid_active', () => call('A', 'POST', '/action', { command: 'inventory.drop potion 1', active: { worldId: 'world-one' } }));
     await rejected('A', 409, 'active_slot_mismatch', () => call('A', 'POST', '/save', { name: 'Overwrite', worldId: 'anthromyth' }));
     await rejected('A', 409, 'adventure_active', () => enter('A', two));

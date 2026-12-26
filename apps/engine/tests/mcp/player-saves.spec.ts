@@ -47,9 +47,9 @@ test('save read failures report unavailability without claiming corruption or de
 test('player mutations refuse malformed requests, a missing key and a missing save', async () => {
   const env = createEnv();
   for (const [path, body, error] of [
-    ['save', '{', 'invalid_json_body'], ['action', '{', 'invalid_json_body'], ['action', {}, 'missing_command'],
+    ['save', '{', 'invalid_json_body'], ['action', '{', 'invalid_json_body'], ['action', { active: null }, 'missing_command'], ['action', { command: 'inventory.show' }, 'invalid_active'],
   ] as const) assert.deepEqual(await player(env, 'POST', path, body), { status: 400, body: { error } }, path);
-  const command = { command: 'inventory.show' };
+  const command = { command: 'inventory.show', active: null };
   assert.deepEqual(await player(env, 'POST', 'action', command, ''), { status: 400, body: { error: 'invalid_idempotency_key' } });
   const refused = await player(env, 'POST', 'action', command);
   assert.deepEqual([refused.status, refused.body.data.errorCode], [409, 'E_SAVE_NOT_INITIALIZED']);
@@ -129,7 +129,7 @@ test('HTTP and MCP agree on post-acceptance kills, reward replay and origin retu
     return [...seen, comparable({ game })];
   };
   const overHttp = await play(async (env, command, operation) => {
-    const { status, body } = await player(env, 'POST', 'action', { command }, operation);
+    const { status, body } = await player(env, 'POST', 'action', { command, active: null }, operation);
     assert.equal(status, 200);
     return body;
   });

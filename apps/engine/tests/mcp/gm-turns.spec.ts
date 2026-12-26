@@ -130,7 +130,7 @@ test('a quest offer needs known goals and rewards, is accepted from the browser 
 
   await commit(env, operation_id, { questOffers: [{ ...quest, category: 'side', objectives: [{ id: 'trace', description: 'Trace the handoff mark.' }],
     rewards: [{ type: 'exp', amount: 25 }] }] });
-  assert.equal((await player(env, 'POST', 'action', { command: 'quest.offer-accept crystal-diversion' })).body.success, true);
+  assert.equal((await player(env, 'POST', 'action', { command: 'quest.offer-accept crystal-diversion', active: null })).body.success, true);
   const accepted = (await state(env)).save!.game;
   assert.deepEqual([accepted.pendingQuestOffers, accepted.dynamicQuests.activeQuestIds], [[], ['crystal-diversion']]);
 
@@ -305,7 +305,7 @@ async function rollBeforeCommand(t: TestContext, die = 20) {
   const check = await tool(env, 'roll_check', { ...CHECK, action: 'Attack the wolf', dc: 12 });
   random.mock.restore();
   const command = async (text: string) => {
-    const { status, body } = await player(env, 'POST', 'action', { command: text });
+    const { status, body } = await player(env, 'POST', 'action', { command: text, active: null });
     assert.deepEqual([status, body.success], [200, true], `${text}: ${body.message}`);
   };
   return { env, check, command, was: record.game.player };

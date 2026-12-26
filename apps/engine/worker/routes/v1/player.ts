@@ -268,7 +268,7 @@ app.post('/media-bookmarks', async (c) => {
   if (!body || typeof body !== 'object' || Object.keys(body).some((key) => !['active', 'sourceSessionId', 'taskId', 'saved'].includes(key))) {
     return c.json({ error: 'invalid_media_bookmark' }, 400);
   }
-  const active = body.active === undefined ? undefined : parseActive(body.active);
+  const active = parseActive(body.active);
   if (active === undefined) return c.json({ error: 'invalid_active' }, 400);
   const { sourceSessionId, taskId, saved } = body;
   if (typeof sourceSessionId !== 'string' || !sourceSessionId || sourceSessionId.length > 200
@@ -280,10 +280,10 @@ app.post('/media-bookmarks', async (c) => {
   return c.json(await setMediaBookmark(c.env, c.var.auth.uid, operationId, { active, sourceSessionId, taskId, saved }));
 });
 
-/** The save a request was made for; a missing value means reality and undefined means malformed. */
+/** The save a request was made for; null means reality and undefined means malformed. */
 function parseActive(value: unknown): AdventureSlot | null | undefined {
-  if (value === undefined || value === null) return null;
-  const { worldId, companionId } = value as Partial<AdventureSlot>;
+  if (value === null) return null;
+  const { worldId, companionId } = (value ?? {}) as Partial<AdventureSlot>;
   return typeof worldId === 'string' && worldId && typeof companionId === 'string' && companionId
     ? { worldId, companionId }
     : undefined;
