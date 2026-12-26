@@ -131,6 +131,7 @@ html .notice-frame--scroll {
   position: relative;
   height: var(--frame-height);
   overflow: hidden auto;
+  overflow-anchor: none; /* Else the browser moves the messages to make up for a change of the page below them. */
 }
 
 /* The whole page, so the background also stays behind the status bar and the toolbar. */
