@@ -588,7 +588,7 @@ export const en = {
       invalidCompanion: 'Enter a name of 1-40 characters and a description of 1-500 characters.',
       unavailable: 'This world or companion is not available.',
       worldChanged: 'The world was updated and no longer contains this save\'s location. Your save is unchanged.',
-      shellBusy: 'Another reply, image or video is still being made, so nothing was sent. Please try again in a moment.',
+      shellBusy: 'Another reply, image or video is still being made. Nothing was sent. Please try again in a moment.',
       bookmarkChanged: 'This image or video was changed on another page or device. You now see what is really saved.',
       sessionChanged: 'This adventure has ended or changed. Only media from the running adventure can be saved.',
       mediaNotReady: 'This image or video has no finished file yet, so it cannot be saved.',
