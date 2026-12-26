@@ -226,6 +226,13 @@ function assertLocale(
     }
   }
   const enemies = Array.isArray(metadata.enemies) ? metadata.enemies.filter(isRecord) : []
+  for (const enemy of publication ? enemies : []) {
+    // Without health, or with negative experience, no player could win the battle. Negative gold would leave them in debt.
+    if (Number(enemy.health) <= 0) issues.push(`${path}.metadata.enemies.${String(enemy.id)}.health must be above 0`)
+    for (const reward of ['experience', 'gold']) {
+      if (Number(enemy[reward]) < 0) issues.push(`${path}.metadata.enemies.${String(enemy.id)}.${reward} must not be negative`)
+    }
+  }
   if (publication && isRecord(world) && isRecord(world.campaignZero) && !enemies.some((enemy) => enemy.id === CAMPAIGN_ZERO_ENEMY_ID)) {
     issues.push(`${path}.metadata.world.campaignZero needs the enemy "${CAMPAIGN_ZERO_ENEMY_ID}", which the player fights near its end`)
   }

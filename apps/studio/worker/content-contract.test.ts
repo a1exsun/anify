@@ -47,6 +47,13 @@ it('validates the enemies that an area can meet', () => {
   }
 })
 
+it.each(['health', 'experience', 'gold'])('refuses to publish an enemy whose %s would spoil every victory over it', (field) => {
+  const enemy = (value: number) => publish(({ metadata }) => { metadata.enemies = [{ id: 'wolf', [field]: value }] })
+  const least = field === 'health' ? 1 : 0
+  expect(enemy(least)).not.toThrow()
+  expect(enemy(least - 1)).toThrow(new RegExp(`enemies\\.wolf\\.${field} must`))
+})
+
 it('permits declared translated text and different object-key order', () => {
   const source = worldSource()
   source.locales.zh.metadata.characters = [{ id: 'actor', name: '角色', description: '描述', personality: '安静', attributes: { strength: 7, agility: 8 } }]
