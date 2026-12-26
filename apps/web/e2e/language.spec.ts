@@ -47,7 +47,8 @@ test('English of the prologue fits a screen 320 pixels wide', async ({ page }) =
   expect(right).toBeLessThanOrEqual(320);
   await page.getByRole('textbox').fill('inspect_tracks');
   await page.getByRole('textbox').press('Enter');
-  expect((await page.getByText('D20 Check', { exact: true }).boundingBox())!.height, 'one row').toBeLessThan(40);
+  // The card of the running turn gives way to the one of the message when the turn ends, so only that one stays to be measured.
+  expect((await page.getByTestId('adventure-message').getByText('D20 Check', { exact: true }).boundingBox())!.height, 'one row').toBeLessThan(40);
 });
 
 test('a card of the contacts shows the whole name of a character on a screen 320 pixels wide', async ({ page }) => {
