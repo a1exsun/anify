@@ -73,10 +73,18 @@ it('refuses a value of the wrong kind anywhere, also in drafts', () => {
   expect(accepted).toEqual([])
 })
 
-it('requires bilingual publication text without making optional fields mandatory', () => {
-  const source = completeReferenceFixture(worldSource())
-  expect(() => validatePublishedWorldSource(source)).not.toThrow()
-  ;(source.locales.en.metadata.world as JsonObject).description = ''
-  expect(() => validateWorldSource(source)).not.toThrow()
-  expect(() => validatePublishedWorldSource(source)).toThrow(/description requires both/)
+it('needs every text that a player reads in both languages for publication', () => {
+  const texts = /^(name|description|title|summary|worldview|presetStory|objective)$/
+  const accepted = places(complete()).filter((path) => texts.test(String(path.at(-1)))).flatMap((path) =>
+    [['zh'], ['en'], ['zh', 'en']].filter((locales) => {
+      const source = complete()
+      for (const locale of locales) {
+        const changed = change(complete(), path, (parent, key) => { parent[key] = ' ' })
+        source.locales[locale as 'zh'] = changed.locales[locale as 'zh']
+      }
+      try { validatePublishedWorldSource(source); return true } catch (error) { return !(error instanceof ContentValidationError) }
+    }).map((locales) => [...path, ...locales].join('.')))
+  expect(accepted).toEqual([])
+  const draft = change(complete(), ['metadata', 'world', 'description'], (world, key) => { world[key] = '' })
+  expect(() => validateWorldSource(draft)).not.toThrow()
 })
