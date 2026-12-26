@@ -177,6 +177,8 @@ test.describe('mobile layout launch checks', () => {
 
     for (const path of ['/', '/memories', '/me', '/settings']) {
       await page.goto(path);
+      // The Dock slides in first.
+      await expect(dock).toHaveCSS('transform', 'none');
       for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 640 });
         for (const safeBottom of ['0px', '34px']) {
