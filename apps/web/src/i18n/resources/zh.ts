@@ -628,7 +628,6 @@ export const zh = {
       },
     },
     a11y: {
-      dialoguePortrait: '对话立绘',
     },
     itemGain: {
       summary: '{{name}} x{{quantity}}',

@@ -12,7 +12,6 @@ import { EarlierMessages } from "@/components/EarlierMessages";
 import type { ChatBubbleMessage } from "@/components/chat/ChatBubble";
 import { GameDock } from "@/components/GameDock";
 import { TwoByTwoActionGrid } from "@/components/TwoByTwoActionGrid";
-import { PlayerAvatar } from "@/components/ui/PlayerAvatar";
 import { InlineMarkdownText } from "@/components/ui/InlineMarkdownText";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { NameInitial, WorldIcon, WorldPicture } from "@/components/ui/WorldPicture";
@@ -25,7 +24,6 @@ import {
 } from "@/hooks/useCodexConversation";
 import { useGmConversation } from "@/contexts/GmConversationContext";
 import { displayItemUseInput } from "@/lib/item-use-input";
-import { usePlayerAvatar } from "@/hooks/usePlayerAvatar";
 import { mutateSave, useSave } from "@/hooks/useSave";
 import i18n from "@/i18n";
 import { useAppI18n } from "@/i18n/useAppI18n";
@@ -77,11 +75,11 @@ interface AdventureSearch {
 interface NarrativeMessage {
   id: string;
   text: string;
-  type: "narrative" | "system" | "error" | "user" | "item_gain" | "choice";
+  type: "narrative" | "system" | "item_gain" | "choice";
   /** The conversation message of a choice; a retry gets a new one although it takes the same place. */
   inputId?: string;
   systemResult?: {
-    tier: "critical_success" | "success_with_cost" | "failure" | "damage";
+    tier: "critical_success" | "success_with_cost" | "failure";
     title: string;
     description: string;
   };
@@ -269,7 +267,6 @@ function buildPartyDisplayMessages(
 
 function AdventurePage() {
   const { t, language } = useAppI18n();
-  const playerAvatarUrl = usePlayerAvatar();
   const { area: areaId, world: worldId } = useSearch({ from: "/_game/_trpg/adventure" });
   const { currentWorld, currentWorldId, loadWorld } = useWorld();
   const {
@@ -796,11 +793,6 @@ function AdventurePage() {
   }
 
   const chatBubbleBaseClass = "inline-block border px-4 py-3 shadow-[0_14px_36px_rgba(0,0,0,0.2)]";
-  const playerChatBubbleClass = `${chatBubbleBaseClass} max-w-[min(85%,36rem)] rounded-[18px] rounded-br-[4px] border-emerald-300/40 bg-[#25D366]/70 text-white`;
-  const otherChatBubbleClass = `${chatBubbleBaseClass} max-w-[min(100%,36rem)] rounded-[18px] rounded-bl-[4px] border-white/20 bg-white/70 text-slate-900`;
-  const adventureHistoryBubbleClass = `${chatBubbleBaseClass} max-w-[min(85%,36rem)] rounded-[18px]`;
-  const adventurePlayerBubbleClass = `${adventureHistoryBubbleClass} border-emerald-300/40 bg-[#25D366]/70 text-white`;
-  const adventureSystemBubbleClass = `${adventureHistoryBubbleClass} border-sky-300/40 bg-sky-300/70 text-sky-950`;
   const adventureFeatureBubbleClass = `${chatBubbleBaseClass} w-[min(92%,34rem)] rounded-[26px] text-white backdrop-blur-xl`;
   const adventureFeaturePanelClass =
     "space-y-2 rounded-[20px] border border-white/12 bg-black/12 px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
@@ -849,18 +841,12 @@ function AdventurePage() {
     type = "narrative",
     systemResult,
     itemGain,
-    avatarUrl,
-    speakerName,
-    accentClass,
     animated = false,
   }: {
     text: string;
-    type?: NarrativeMessage["type"] | "dialogue";
+    type?: NarrativeMessage["type"];
     systemResult?: NarrativeMessage["systemResult"];
     itemGain?: NarrativeMessage["itemGain"];
-    avatarUrl?: string | null;
-    speakerName?: string;
-    accentClass?: string;
     animated?: boolean;
   }) => {
     if (type === "choice") {
@@ -870,37 +856,6 @@ function AdventurePage() {
             <p className="whitespace-pre-wrap text-center font-medium leading-6 text-emerald-50">
               <InlineMarkdownText text={text} />
             </p>
-          </div>
-        </div>
-      );
-    }
-
-    if (type === "user") {
-      if (isGMTab) {
-        return (
-          <div className="flex justify-center">
-            <div className={adventurePlayerBubbleClass}>
-              <p className="whitespace-pre-wrap text-center leading-6 text-white">
-                <InlineMarkdownText text={text} />
-              </p>
-            </div>
-          </div>
-        );
-      }
-
-      return (
-        <div className="flex justify-end">
-          <div className="flex w-full items-end justify-end gap-3">
-            <div className="min-w-0">
-              <div className={playerChatBubbleClass}>
-                <p className="whitespace-pre-wrap leading-6 text-white">
-                  <InlineMarkdownText text={text} />
-                </p>
-              </div>
-            </div>
-            <div className="w-14 shrink-0">
-              <PlayerAvatar src={playerAvatarUrl} />
-            </div>
           </div>
         </div>
       );
@@ -925,12 +880,6 @@ function AdventurePage() {
           accentClass: "text-indigo-100",
           ringClass: "drop-shadow-[0_0_16px_rgba(129,140,248,0.24)]",
           tagClass: "border-indigo-200/30 bg-indigo-200/10 text-indigo-100/90",
-        },
-        damage: {
-          bubbleClass: `${adventureFeatureBubbleClass} border-red-300/35 bg-[linear-gradient(180deg,rgba(248,113,113,0.22),rgba(127,29,29,0.82))]`,
-          accentClass: "text-red-100",
-          ringClass: "drop-shadow-[0_0_16px_rgba(248,113,113,0.24)]",
-          tagClass: "border-red-200/30 bg-red-200/10 text-red-100/90",
         },
       } satisfies Record<NonNullable<NarrativeMessage["systemResult"]>["tier"], {
         bubbleClass: string;
@@ -966,18 +915,6 @@ function AdventurePage() {
       );
     }
 
-    if (type === "system") {
-      return (
-        <div className="flex justify-center">
-          <div className={adventureSystemBubbleClass}>
-            <p className="whitespace-pre-wrap text-center leading-6 text-sky-950">
-              <InlineMarkdownText text={text} />
-            </p>
-          </div>
-        </div>
-      );
-    }
-
     if (type === "item_gain" && itemGain) {
       return renderAdventureMediaBubble({
         bubbleClass: itemGainBubbleClass,
@@ -1005,44 +942,12 @@ function AdventurePage() {
       });
     }
 
-    if (type === "narrative") {
-      return (
-        <div className="flex justify-center">
-          <div className={`flex w-[min(85%,36rem)] justify-center ${animated ? "animate-pulse" : ""}`}>
-            <p className="w-full whitespace-pre-wrap text-left leading-7 text-white/92">
-              <InlineMarkdownText text={text} />
-            </p>
-          </div>
-        </div>
-      );
-    }
-
     return (
-      <div className="flex justify-start">
-        <div className={`flex w-full items-end gap-3 ${animated ? "animate-pulse" : ""}`}>
-          <div className="w-14 shrink-0">
-            <div
-              className={`relative h-12 w-12 overflow-hidden rounded-full border shadow-[0_8px_20px_rgba(0,0,0,0.28)] ${accentClass ?? "border-emerald-300/55 bg-emerald-300/18"}`}
-            >
-              <WorldPicture
-                alt={t("adventure.a11y.dialoguePortrait")}
-                className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
-                src={avatarUrl}
-                style={{ transformOrigin: "center top" }}
-                fallback={<NameInitial name={speakerName} />}
-              />
-            </div>
-            {speakerName ? (
-              <p className="mt-1 text-center text-base leading-4 text-white/75">{speakerName}</p>
-            ) : null}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className={otherChatBubbleClass}>
-              <p className="whitespace-pre-wrap leading-6 text-slate-900">
-                <InlineMarkdownText text={text} />
-              </p>
-            </div>
-          </div>
+      <div className="flex justify-center">
+        <div className={`flex w-[min(85%,36rem)] justify-center ${animated ? "animate-pulse" : ""}`}>
+          <p className="w-full whitespace-pre-wrap text-left leading-7 text-white/92">
+            <InlineMarkdownText text={text} />
+          </p>
         </div>
       </div>
     );
@@ -1217,11 +1122,11 @@ function AdventurePage() {
                       ) : (
                         <p className="text-center text-base text-red-50/80">{pendingBattleEnemyId}</p>
                       ),
-                      actions: isTransitioningToBattle ? (
+                      actions: (
                         <div className="flex-1 rounded-2xl border border-red-100/20 bg-black/12 px-4 py-3 text-center text-base font-medium text-red-50/90">
                           {t("adventure.page.battleEncounter.startBattle")}
                         </div>
-                      ) : undefined,
+                      ),
                     })}
                   </div>
                 )}

@@ -628,7 +628,6 @@ export const en = {
       },
     },
     a11y: {
-      dialoguePortrait: 'Dialogue portrait',
     },
     itemGain: {
       summary: '{{name}} x{{quantity}}',
