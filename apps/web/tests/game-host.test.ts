@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { after, mock, type TestContext } from 'node:test';
 
-import { gameFrameSourcePlugin } from '../scripts/game-host-vite.ts';
+import { pagePolicyPlugin } from '../scripts/game-host-vite.ts';
 import { GameHostError, parseEntryUrl, parseGameOrigins, parseGamePoints, type GameHostErrorCode } from '../src/game-host/contract.ts';
 import { ApiRequestError } from '../src/lib/api-error.ts';
 import { connectGame } from '../src/game-host/handshake.ts';
@@ -525,8 +525,10 @@ test('a second ready, a second load, a closed port and a timeout each end the se
 });
 
 test('the page may frame only configured game origins and Firebase sign-in', () => {
-  const transform = (origins?: string) => (gameFrameSourcePlugin(origins).transformIndexHtml as unknown as () => { attrs: { content: string } }[])();
-  assert.deepEqual(transform(), []);
-  assert.equal(transform(`${ORIGIN},https://evil.example; script-src *`)[0].attrs.content,
-    `frame-src https://anify-oiy-ai.firebaseapp.com ${ORIGIN}`);
+  const policy = (frameOrigins?: string, mediaOrigin?: string) => (pagePolicyPlugin({ frameOrigins, mediaOrigin, avatarBucket: 'bucket' })
+    .transformIndexHtml as unknown as () => { attrs: { content: string } }[])()[0].attrs.content;
+  const sources = (engine: string) => `img-src 'self' data: blob: ${engine} https://firebasestorage.googleapis.com/v0/b/bucket/ https://lh3.googleusercontent.com; media-src 'self' data: blob: ${engine}`;
+  assert.equal(policy(), sources('https://api.preview.anify.ai'));
+  assert.equal(policy(`${ORIGIN},https://evil.example; script-src *`, 'https://engine.test/'),
+    `frame-src https://anify-oiy-ai.firebaseapp.com ${ORIGIN}; ${sources('https://engine.test')}`);
 });

@@ -12,6 +12,8 @@ const gatewayOrigin = `http://127.0.0.1:${port + 4000}`;
 const buildDir = './node_modules/.cache/e2e-build';
 
 const appEnv = {
+  // The synthetic pictures and videos of Engine. The page may load from no other site.
+  VITE_ADVENTURE_MEDIA_ORIGIN: 'https://assets.test',
   // Firebase refuses to start without these names. Any value will do, as nothing reaches it.
   VITE_FIREBASE_API_KEY: 'placeholder',
   VITE_FIREBASE_APP_ID: 'placeholder',

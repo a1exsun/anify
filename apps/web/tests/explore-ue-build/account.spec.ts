@@ -208,6 +208,53 @@ test('a missing page is explained to a signed-out visitor instead of asking for 
   await expect(page).toHaveURL(/\/login$/);
 });
 
+for (const build of ['old', 'new']) {
+  test(`pictures and videos load from our own places only, in the ${build === 'new' ? 'build with' : 'build without'} a scene`, async ({ context, request }) => {
+    await request.post('/__build', { data: build });
+    const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const avatar = 'https://firebasestorage.googleapis.com/v0/b/placeholder/o/avatar.png?alt=media';
+    const [google, engine, foreign] = ['https://lh3.googleusercontent.com/a/avatar', 'https://assets.test/generated.png', 'https://pictures.test/icon.png'];
+    const asked = new Set<string>();
+    for (const url of [avatar, google, engine, foreign, 'https://firebasestorage.googleapis.com/v0/b/foreign/o/icon.png']) {
+      await context.route(url, (route) => { asked.add(url); return route.fulfill({ contentType: 'image/png', headers: { 'cross-origin-resource-policy': 'cross-origin' }, body: pixel }); });
+    }
+    await context.route('https://identitytoolkit.googleapis.com/**/accounts:lookup?**', (route) => route.fulfill({
+      json: { users: [{ localId: 'player-a', email: 'player-a@example.test', emailVerified: true, photoUrl: avatar, providerUserInfo: [] }] },
+    }));
+    const page = await openPage(context, '/login');
+    const load = (urls: string[]) => page.evaluate((sources) => Promise.all(sources.map((src) => new Promise<boolean>((resolve) => {
+      Object.assign(new Image(), { onload: () => resolve(true), onerror: () => resolve(false), src });
+    }))), urls);
+    const videos = (urls: string[]) => page.evaluate(async (sources) => {
+      const refused: string[] = [];
+      document.addEventListener('securitypolicyviolation', ({ blockedURI }) => refused.push(blockedURI));
+      await Promise.all(sources.map((src) => new Promise((resolve) => { Object.assign(document.createElement('video'), { onerror: resolve, src }); })));
+      return refused;
+    }, urls);
+    const local = ['/background.webp', `data:image/png;base64,${pixel.toString('base64')}`];
+    const check = async () => {
+      expect(await load([...local, avatar, google, engine])).toEqual([true, true, true, true, true]);
+      expect(await load([foreign, 'https://firebasestorage.googleapis.com/v0/b/foreign/o/icon.png'])).toEqual([false, false]);
+      expect(await videos(['blob:gone', 'data:video/mp4,', '/r2/gone.mp4', 'https://assets.test/gone.mp4', 'https://pictures.test/gone.mp4'])).toEqual(['https://pictures.test/gone.mp4']);
+      expect([...asked].sort()).toEqual([avatar, engine, google].sort());
+    };
+    await check();
+
+    if (build === 'new') await signIn(page, 'player-a@example.test');
+    else {
+      await submit(page, 'player-a@example.test');
+      await expect(page).toHaveURL(/:\d+\/$/);
+    }
+    const save = createBaseSave();
+    save.inventory = save.inventory.map((entry) => ({ ...entry, icon: foreign }));
+    await page.route('**/api/v1/player/save', (route) => route.fulfill({ json: { initialized: true, record: { ...createRemoteRecord(save), uid: 'player-a' } } }));
+    await page.goto('/me?cat=inventory&tab=equipment');
+    await expect(page.getByText('🧩', { exact: true })).toBeVisible();
+    await expect.poll(() => page.locator(`img[src="${avatar}"]`).first().evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
+    await check();
+  });
+}
+
 test('a wrong password is explained and the form keeps its input', async ({ context }) => {
   const page = await openPage(context, '/login');
   await submit(page, 'player-a@example.test', 'wrong');

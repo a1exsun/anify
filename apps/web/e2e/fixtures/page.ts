@@ -2,6 +2,9 @@ import type { Page } from '@playwright/test';
 
 import type { CreateCodexRunRequest } from '../../src/lib/codex-shell/types';
 
+/** `VITE_ADVENTURE_MEDIA_ORIGIN` of playwright.config.ts. */
+export const MEDIA_ORIGIN = 'https://assets.test';
+
 /** Settings that this device kept from an earlier visit. What the page stores itself survives a reload. */
 export async function storeSettings(page: Page, state: object): Promise<void> {
   await page.addInitScript((settings) => {

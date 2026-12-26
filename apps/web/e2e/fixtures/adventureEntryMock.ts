@@ -3,6 +3,7 @@ import { expect, type BrowserContext, type Route } from '@playwright/test';
 import type { AdventureCompanion, CoreSaveData } from '@/types/engine';
 import type { EngineFixture } from './engineFixture.ts';
 import { createRemoteRecord, fulfillWithHost } from './gameApiMock.ts';
+import { MEDIA_ORIGIN } from './page.ts';
 import { createAdventureSession, createBaseSave } from './save.ts';
 import { sse } from './stream.ts';
 import { e2eWorld } from './world.ts';
@@ -158,13 +159,14 @@ export class AdventureBackend {
   private async handle(route: Route): Promise<void> {
     const request = route.request();
     const url = new URL(request.url());
+    // Media links name the media origin, and the Engine fixture has the files.
+    if (this.engine && url.origin === MEDIA_ORIGIN) {
+      return route.fulfill({ response: await route.fetch({ url: this.engine.url + url.pathname + url.search }) });
+    }
     if (url.hostname !== '127.0.0.1') {
       this.remoteAttempts.push(url.origin);
       return route.abort('blockedbyclient');
     }
-    // Media links point at the Engine fixture itself. The page is served by this handler, so Chromium does not
-    // treat it as local and would block a direct loopback load; fetch the real signed link for it instead.
-    if (this.engine && url.origin === this.engine.url) return route.fulfill({ response: await route.fetch() });
     if (url.pathname === AUTH_MODULE) {
       return route.fulfill({ contentType: 'text/javascript', body: AUTH_STUB });
     }
@@ -359,7 +361,7 @@ export class AdventureBackend {
   private media(sessionId: string) {
     return [{
       task_id: `ce5002e5-cda2-4aed-ad63-${sessionId.replace(/\D/gu, '').padStart(12, '0')}`, adventure_session_id: sessionId, kind: 'image', status: 'completed',
-      url: `https://media.invalid/${sessionId}.png?expires=4102444800`, summary: `Painting of ${sessionId}`, prompt: 'A quiet clearing.', error: null,
+      url: `${MEDIA_ORIGIN}/${sessionId}.png?expires=4102444800`, summary: `Painting of ${sessionId}`, prompt: 'A quiet clearing.', error: null,
       created_at: 1, updated_at: 2,
     }];
   }

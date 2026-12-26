@@ -25,7 +25,7 @@ Anify 只用线上 Firebase Auth 作为身份源。Engine 在非生产环境另�
 | 验证邮箱 | 邮箱密码注册后。验证之前不能登录 | 不带返回地址 |
 | 重设密码 | 在登录页找回密码时 | Web 的 `/login`，Studio 的 `/sign-in`，域名是发出请求的那个页面 |
 
-`VITE_FIREBASE_AUTH_DOMAIN` 填 `<项目 ID>.firebaseapp.com`，登录弹窗从这里打开。Web 设了 `VITE_GAME_ORIGINS` 时，页面只允许嵌入列出的网站，还要把 `scripts/game-host-vite.ts` 里的 `FIREBASE_AUTH_ORIGIN` 改成这个域名；Studio 直接读变量，不用改。
+`VITE_FIREBASE_AUTH_DOMAIN` 填 `<项目 ID>.firebaseapp.com`，登录弹窗从这里打开。Web 设了 `VITE_GAME_ORIGINS` 时，页面只允许嵌入列出的网站，还要把 `scripts/game-host-vite.ts` 里的 `FIREBASE_AUTH_ORIGIN` 改成这个域名；Studio 直接读变量，不用改。页面只从 `VITE_FIREBASE_STORAGE_BUCKET` 这个存储桶和 Google 账号加载头像。
 
 ## Web 端流程
 

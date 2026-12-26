@@ -7,7 +7,7 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 import { isolatedDocumentsPlugin, ueOrigins } from "./scripts/explore-ue-vite.ts";
-import { gameFrameSourcePlugin } from "./scripts/game-host-vite.ts";
+import { pagePolicyPlugin } from "./scripts/game-host-vite.ts";
 import { noticesPlugin } from "../../scripts/notices-vite.ts";
 
 const WORKER_DEV_PROXY_PATHS = new Set([
@@ -210,7 +210,11 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
     cacheDir: process.env.ANIFY_VITE_CACHE_DIR,
     plugins: [
       // Only the frame policy lists UE. The game host keeps trusting VITE_GAME_ORIGINS alone.
-      gameFrameSourcePlugin([env.VITE_GAME_ORIGINS, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(",")),
+      pagePolicyPlugin({
+        frameOrigins: [env.VITE_GAME_ORIGINS, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(","),
+        mediaOrigin: env.VITE_ADVENTURE_MEDIA_ORIGIN,
+        avatarBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
+      }),
       isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, env.VITE_GAME_ORIGINS),
       workerDevProxyPlugin(webWorkerProxyTarget),
       noticesPlugin(["THIRD_PARTY_NOTICES.md", "src/components/ui/THIRD_PARTY_LICENSES.md", "node_modules/tailwindcss/LICENSE"]),

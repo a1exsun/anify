@@ -2,6 +2,7 @@ import { fork, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 
 import type { ActiveAdventure, RemoteSaveRecordV2 } from '@/lib/remote-save-v2';
+import { MEDIA_ORIGIN } from './page.ts';
 
 const ACCOUNTS: Record<string, 'A' | 'B'> = { 'fixture-user-a': 'A', 'fixture-user-b': 'B' };
 
@@ -85,7 +86,8 @@ export class EngineFixture {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
-    const json = await response.json() as { record?: RemoteSaveRecordV2 };
+    // The page may load media from one fixed origin only, as on a deployment.
+    const json = JSON.parse((await response.text()).replaceAll(this.url, MEDIA_ORIGIN)) as { record?: RemoteSaveRecordV2 };
     if (json.record?.game) json.record.game.language = this.saveLanguage;
     return { status: response.status, json };
   }

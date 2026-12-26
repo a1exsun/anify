@@ -48,7 +48,7 @@ The client uses the existing same-origin `/api` route to Engine with the signed-
 - `POST /api/game-points/launch` takes `{ pointId }` and returns `{ entryUrl }`.
 - `entryUrl` must be exactly `<origin>/player/<uploadId>.<launchId>.<epoch>.<expiry>.<signature>/<sha256>/index.html`, where the origin is listed in `VITE_GAME_ORIGINS` and `uploadId` matches the point. The game origin enforces expiry; the browser clock is never consulted.
 
-An empty `VITE_GAME_ORIGINS` disables games: nothing is requested, shown or launched. A configured value also adds a `frame-src` policy for those origins and Firebase sign-in to `index.html`.
+An empty `VITE_GAME_ORIGINS` disables games: nothing is requested, shown or launched. A configured value also adds those origins and Firebase sign-in as `frame-src` to the policy in `index.html`.
 
 ## Protocol v1
 

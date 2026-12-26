@@ -18,7 +18,7 @@ The six Firebase variables are required. Set the others in the shell or in `apps
 | `VITE_WEB_WORKER_PROXY_TARGET` | Web Worker that answers `/mcp` and its sign-in for `node --run dev` | The deployed Preview |
 | `VITE_GAME_ORIGINS` | Origins that may serve mini-games, separated by commas | No mini-games |
 | `VITE_UE_SCENE_URL` | Address of the apartment scene | The explore page says that the scene is unavailable |
-| `VITE_ADVENTURE_MEDIA_ORIGIN` | Engine origin whose intro pictures and video load through the page's own `/r2` | They load from the address Engine gives |
+| `VITE_ADVENTURE_MEDIA_ORIGIN` | Engine origin that links pictures and videos (its `ANIFY_MEDIA_ORIGIN`). The page may load them from there, and the intro files load through its own `/r2` | They load from the address Engine gives. The page then allows pictures and videos of the Preview Engine only |
 | `VITE_SENTRY_DSN` | Error reports to Sentry | No reports |
 | `VITE_ENVIRONMENT` | Environment named in the reports | The Vite mode, such as `development` |
 | `VITE_RELEASE_SHA` | Commit named in the reports and in the scene diagnostics | No commit in the reports, `local` in the diagnostics |
