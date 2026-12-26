@@ -116,3 +116,16 @@ test('picture: a failed turn is explained without its code', async ({ page }) =>
   await send(page, 'picture');
   await expect(page.getByRole('alert')).toHaveText('AI 响应超时，请重试。');
 });
+
+for (const place of ['team', 'story'] as const) {
+  test(`${place}: a turn that meets another one is not blamed on the connection`, async ({ page }) => {
+    await open(page, place, { end: { status: 'completed' } });
+    await send(page, place);
+    await expect(page.getByText(/好。$/u)).toBeVisible();
+    await page.route('**/api/codex/v1/runs', route => route.fulfill({ status: 409, json: { code: 'THREAD_RUN_ACTIVE', runId: 'turn-1', status: 'running' } }));
+    await send(page, place);
+    await expect(page.getByText(/这次输入没有发送/u)).toBeVisible();
+    await expect(page.getByText('无法连接到服务器。')).toHaveCount(0);
+    await expect(input(page)).toHaveValue(words);
+  });
+}

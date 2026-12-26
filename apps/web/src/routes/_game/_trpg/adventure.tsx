@@ -821,6 +821,7 @@ function AdventurePage() {
     setInputValue((draft) => draft || (immersiveTurnAction(unsentInput) ?? unsentInput));
     reportGlobalRequestError(new Error(t("chatSystem.activeRunAttached")), {
       endpoint: "/api/codex/v1/runs",
+      status: 409,
     });
   }, [t]);
 

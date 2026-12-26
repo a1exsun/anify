@@ -100,7 +100,7 @@ function GmSession({ children }: { children: ReactNode }) {
         setItemInputVersion(version => version + 1);
         onAccepted?.();
       },
-      onAttached: () => reportGlobalRequestError(new Error(t('chatSystem.activeRunAttached')), { endpoint: '/api/codex/v1/runs' }),
+      onAttached: () => reportGlobalRequestError(new Error(t('chatSystem.activeRunAttached')), { endpoint: '/api/codex/v1/runs', status: 409 }),
     });
     return accepted ? run : null;
   }, [conversation.sendMessage, language, ready, save, t]);
