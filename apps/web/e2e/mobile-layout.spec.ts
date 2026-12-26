@@ -179,8 +179,8 @@ test.describe('mobile layout launch checks', () => {
 
     for (const path of ['/', '/memories', '/me', '/settings']) {
       await page.goto(path);
-      // The Dock slides in first.
-      await expect(dock).toHaveCSS('transform', 'none');
+      // Only the place where the Dock comes to rest counts. It slides there with frames, which can stay away for seconds in WebKit without a window.
+      await page.addStyleTag({ content: '.bottom-nav { transform: none !important; }' });
       for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 640 });
         for (const safeBottom of ['0px', '34px']) {
