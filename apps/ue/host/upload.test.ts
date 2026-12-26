@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+// The script runs in a copy of its folders, where a stand-in for Wrangler keeps the bucket in a folder. Nothing reaches R2.
+const wranglerFor = (bucket: string) => `#!${process.execPath}
+const { cpSync, mkdirSync } = require('node:fs'), { dirname, join } = require('node:path')
+const [, , , , step, key, , file] = process.argv, kept = join(${JSON.stringify(bucket)}, key)
+if (step === 'put') mkdirSync(dirname(kept), { recursive: true })
+cpSync(...(step === 'put' ? [file, kept] : [kept, file]))
+`
+
+test('an upload is read back, and a missing, cut or changed file or another package is refused', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'anify-ue-upload-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const stage = join(root, 'Saved/WebExport/Wasm')
+  const scratch = join(root, 'tmp')
+  for (const folder of ['host', 'node_modules/.bin', 'Saved/WebExport/Wasm/Paks', 'tmp']) mkdirSync(join(root, folder), { recursive: true })
+  cpSync(join(import.meta.dirname, 'release.ts'), join(root, 'host/release.ts'))
+  const wrangler = join(root, 'node_modules/.bin/wrangler')
+  writeFileSync(wrangler, wranglerFor(join(root, 'bucket')))
+  chmodSync(wrangler, 0o755)
+  writeFileSync(join(stage, 'index.html'), 'page')
+  writeFileSync(join(stage, 'Paks/a.pak'), 'world')
+  const step = (name: string) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(root, 'host/release.ts'), name], { encoding: 'utf8', env: { ...process.env, TMPDIR: scratch } })
+    return `${status} ${stdout}${stderr}`
+  }
+
+  assert.match(step('manifest'), /^0 /)
+  assert.match(step('upload'), /^0 [0-9a-f]{12}: 2 files in R2 match\./)
+  const bucket = join(root, 'bucket/anify-ue-preview')
+  const kept = join(bucket, readdirSync(bucket)[0]!, 'Paks/a.pak')
+  for (const broken of ['worl', 'w0rld']) {
+    writeFileSync(kept, broken)
+    assert.match(step('verify'), /^1 [\s\S]*Paks\/a\.pak in R2 differs from release\.json/)
+  }
+  rmSync(kept)
+  assert.match(step('verify'), /^1 /)
+  assert.deepEqual(readdirSync(scratch).filter((name) => name.startsWith('anify-ue-')), [])
+
+  writeFileSync(join(stage, 'index.html'), 'other page')
+  assert.match(step('upload'), /^1 [\s\S]*release\.json does not describe the package/)
+  assert.equal(existsSync(kept), false)
+  assert.match(step('unknown'), /^1 [\s\S]*Usage/)
+})
