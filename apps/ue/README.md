@@ -94,6 +94,12 @@ node --run release                        # 打包、更新 release.json、上�
 
 版本号由文件内容算出，已有目录不会被改写成别的内容。上传后有文件缺失或不一致，命令会报错退出，这时不要提交。核对通过后提交新的 `release.json`，它进入 `preview` 分支后，[deploy-ue.yml](../../.github/workflows/deploy-ue.yml) 只发布这个 Worker，不再检查 R2。
 
+Worker 用密钥 `SESSION_KEY` 给会话签名。没有它，场景的会话接口返回 503。它只需设置一次，以后的发布会保留它；更换后，已发出的会话立即失效：
+
+```bash
+openssl rand -base64 32 | node_modules/.bin/wrangler secret put SESSION_KEY --config host/wrangler.jsonc --env preview
+```
+
 要回退，先把 `release.json` 恢复成之前的版本，在本机运行 `node host/release.ts verify` 确认旧目录完整，再提交并发布一次。
 
 ## 操作说明与场景交互

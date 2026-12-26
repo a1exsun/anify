@@ -103,8 +103,8 @@ node --run build
 node_modules/.bin/wrangler deploy --env preview --dry-run    # needs Docker
 ```
 
-Pushing changes of the Shell or its image to the `preview` branch runs the full check and test suites,
-then deploys only `anify-codex-shell-preview`.
+Pushing changes of the Shell or its image to the `preview` branch checks that Verify has passed for
+this commit on `dev`, then deploys only `anify-codex-shell-preview`. It does not run the tests again.
 
 An active player keeps the previous Worker code for up to an hour. When a release must reach everyone at once, for example
 because it changes the requests between Worker and container, run
@@ -187,10 +187,11 @@ history fails closed, as does removing the gateway setting. There is no secondar
 The workflow and the Docker build install with `--ignore-scripts`. The image is built from the
 repository root, because the only lock file is there.
 
-Release in dependency order: deploy Engine first, then Shell after its Queue, DLQ, R2, and secrets
-exist, and deploy Web last after both Service Binding targets are live. Finish with Engine `/health`, Web `/api/codex/ready`, and an authenticated
+Release in dependency order: deploy Studio first, after its D1 migrations, then Engine, then Shell after its
+Queue, DLQ, R2, and secrets exist, and deploy Web last after both Service Binding targets are live. Finish with Engine `/health`, Web `/api/codex/ready`, and an authenticated
 Firebase SSE smoke test. Do not deploy Web first: a Service Binding cannot target a Worker that
-does not yet exist.
+does not yet exist. Studio and Engine bind each other, so on a new account the first deployment of Studio
+leaves out its `ANIFY_ENGINE` binding.
 
 Preview is limited to 10 basic Containers (0.25 vCPU, 1 GiB memory). Each user shard permits one active run,
 each Queue batch contains one message, and the Container sleeps after four idle minutes.
