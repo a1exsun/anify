@@ -27,14 +27,14 @@ describe("bootstrap-codex-plugin", () => {
   });
 });
 
-/** Runs the script with a codex that only writes down its arguments. */
+/** Runs the script with a codex that only writes down its arguments in the home it is given, as the real one would change that home. */
 async function bootstrap(failingCall = "none") {
   const home = await mkdtemp(join(tmpdir(), "codex-bootstrap-test-"));
   homes.push(home);
   await writeMarketplace(home);
   await mkdir(join(home, "bin"));
   await writeFile(join(home, "bin/codex"), `#!/bin/sh
-echo "$*" >> "${home}/calls.log"
+echo "$*" >> "$CODEX_HOME/calls.log"
 if [ "$*" = "${failingCall}" ]; then echo "simulated plugin failure" >&2; exit 41; fi
 `);
   await chmod(join(home, "bin/codex"), 0o755);
@@ -47,5 +47,5 @@ if [ "$*" = "${failingCall}" ]; then echo "simulated plugin failure" >&2; exit 4
       OPENAI_CODEX_OAUTH_JSON_BASE64: Buffer.from("{\"auth_mode\":\"chatgpt\"}").toString("base64"),
     },
   });
-  return { home, calls: async () => (await readFile(join(home, "calls.log"), "utf8")).trim().split("\n") };
+  return { home, calls: async () => (await readFile(join(home, "codex-home/calls.log"), "utf8")).trim().split("\n") };
 }
