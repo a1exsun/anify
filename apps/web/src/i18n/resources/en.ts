@@ -497,8 +497,6 @@ export const en = {
     voiceDevTitle: 'Feature in Development',
     voiceDevMessage: 'Voice call is under development. Stay tuned!',
     bubble: {
-      switchedTo: 'Switched to {{name}}',
-      unknownCharacter: 'Unknown character',
       typingAria: 'Typing',
     },
   },
@@ -552,7 +550,6 @@ export const en = {
     defeatReturnTown: 'Return to Town',
   },
   chatSystem: {
-    conversationSwitched: 'Conversation switched',
     inputTooLong: 'This text is too long and was not sent. Please shorten it and try again.',
     activeRunAttached: 'The previous reply is still running, so this input was not sent. Reattached to the active reply.',
     runFailure: {

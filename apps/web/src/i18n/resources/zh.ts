@@ -497,8 +497,6 @@ export const zh = {
     voiceDevTitle: '功能开发中',
     voiceDevMessage: '语音通话功能正在开发中，敬请期待！',
     bubble: {
-      switchedTo: '切换至 {{name}}',
-      unknownCharacter: '未知角色',
       typingAria: '输入中',
     },
   },
@@ -552,7 +550,6 @@ export const zh = {
     defeatReturnTown: '回到城镇',
   },
   chatSystem: {
-    conversationSwitched: '对话已切换',
     inputTooLong: '这段文字太长，没有发送。请缩短后再试。',
     activeRunAttached: '上一条回复仍在进行，这次输入没有发送，已重新接上正在进行的回复。',
     runFailure: {

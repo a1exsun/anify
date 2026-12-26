@@ -38,7 +38,6 @@ import {
   getAdventureRunIdempotencyKey,
   getAdventureOpeningFailure,
   setAdventureOpeningFailure as persistAdventureOpeningFailure,
-  type AdventureOpeningAttempt,
   type AdventureOpeningFailure,
 } from "@/lib/adventure-run-guard";
 import {
@@ -323,8 +322,6 @@ function AdventurePage() {
   const [selectedMediaTaskId, setSelectedMediaTaskId] = useState<string | null>(null);
   // Hides the choices of a turn that Shell accepted until it ends and Engine has given the next ones.
   const [turnAccepted, setTurnAccepted] = useState(false);
-  // Track the user's chosen option text, persists across rounds.
-  const pendingAdventureOpeningRef = useRef<AdventureOpeningAttempt | null>(null);
   const attemptedAdventureOpeningScopeRef = useRef<string | null>(null);
 
   const bookmarks = useMediaBookmarks();
@@ -338,50 +335,19 @@ function AdventurePage() {
     const completion = gmConversation.completion;
     if (!completion || handledCompletionRef.current === completion) return;
     handledCompletionRef.current = completion;
-    const { run, record: refreshedRecord, previousRecord } = completion;
-    let attempt = pendingAdventureOpeningRef.current;
-    if (!attempt && previousRecord?.game.adventure && adventureAwaitsGmRun(previousRecord.game.adventure)) {
-      attempt = {
-        kind: "opening",
-        scope: `opening:${previousRecord.game.adventure.sessionId}`,
-        sessionId: previousRecord.game.adventure.sessionId,
-      };
-    } else if (!attempt && !previousRecord?.game.adventure && adventureOpeningScope?.startsWith("start:")) {
-      attempt = { kind: "start", scope: adventureOpeningScope };
-    }
-    const openingFailureMessage = run.error?.trim() || (run.status === "completed"
-      ? t("adventure.page.openingNotCommitted")
-      : run.status === "cancelled" ? "RUN_CANCELLED" : "RUN_EXECUTION_FAILED");
-    if (!attempt && refreshedRecord?.game.adventure && adventureAwaitsGmRun(refreshedRecord.game.adventure)) {
-      attempt = {
-        kind: "opening",
-        scope: `opening:${refreshedRecord.game.adventure.sessionId}`,
-        sessionId: refreshedRecord.game.adventure.sessionId,
-      };
-    } else if (!attempt && !refreshedRecord?.game.adventure && adventureOpeningScope?.startsWith("start:")) {
-      attempt = { kind: "start", scope: adventureOpeningScope };
-    }
-    if (!attempt) return;
-
-    const refreshedAdventure = refreshedRecord?.game.adventure;
-    const failureScope = attempt.kind === "start" && refreshedAdventure?.phase === "opening"
-      ? `opening:${refreshedAdventure.sessionId}`
-      : attempt.scope;
-    if (failureScope !== attempt.scope) {
-      clearAdventureOpeningFailure(sessionStorage, attempt.scope);
-    }
-
-    if (adventureAwaitsGmRun(refreshedAdventure)) {
-      const failure = { scope: failureScope, message: openingFailureMessage };
-      attemptedAdventureOpeningScopeRef.current = failureScope;
-      persistAdventureOpeningFailure(sessionStorage, failure);
-      setAdventureOpeningFailure(failure);
-      pendingAdventureOpeningRef.current = null;
-    } else {
-      clearAdventureOpeningFailure(sessionStorage, failureScope);
-      pendingAdventureOpeningRef.current = null;
-      setAdventureOpeningFailure(null);
-    }
+    const { run, record } = completion;
+    const adventure = record?.game.adventure;
+    if (!adventureAwaitsGmRun(adventure)) return;
+    const scope = adventure ? `opening:${adventure.sessionId}` : adventureOpeningScope;
+    if (!scope) return;
+    const failure = {
+      scope,
+      message: run.error?.trim() || (run.status === "completed"
+        ? t("adventure.page.openingNotCommitted")
+        : run.status === "cancelled" ? "RUN_CANCELLED" : "RUN_EXECUTION_FAILED"),
+    };
+    persistAdventureOpeningFailure(sessionStorage, failure);
+    setAdventureOpeningFailure(failure);
   }, [adventureOpeningScope, gmConversation.completion, t]);
 
   const seenItemInputRef = useRef(gmConversation.itemInputVersion);
@@ -468,7 +434,7 @@ function AdventurePage() {
   const battleMarker = gmMarkers.find((entry) => entry.type === "BATTLE");
   const canonicalBattle = save?.battleState ?? null;
   // A turn that starts a battle has no choices of its own, so after the battle the player needs a way on.
-  const battleIsOver = !!battleMarker && !canonicalBattle && !gmConversation.streaming
+  const battleIsOver = !!battleMarker && !canonicalBattle
     && save?.adventure?.phase === "active" && activeAdventureChoices.length === 0;
   const offeredChoices = battleIsOver ? [t("adventure.page.goOn")] : activeAdventureChoices;
   // Hide the choices belonging to the submitted turn, and those of an opening the player has not seen yet.
@@ -481,7 +447,6 @@ function AdventurePage() {
     ? battleMarker.payload.enemyId
     : null;
   const isTransitioningToBattle = !!pendingBattleEnemyId;
-  const isEncounterBlocking = isTransitioningToBattle;
   const isLoading = gmConversation.streaming;
   const streamingOutput = useMemo(() => {
       const messages = gmConversation.messages;
@@ -516,23 +481,15 @@ function AdventurePage() {
       setAdventureOpeningFailure(persistedFailure);
       return;
     }
-    const attempt: AdventureOpeningAttempt = adventure
-      ? { kind: "opening", scope: adventureOpeningScope, sessionId: adventure.sessionId }
-      : { kind: "start", scope: adventureOpeningScope };
     attemptedAdventureOpeningScopeRef.current = adventureOpeningScope;
-    pendingAdventureOpeningRef.current = attempt;
     void gmConversation.sendMessage(ANIFY_GM_INVOCATION, {
-      idempotencyKey: getAdventureRunIdempotencyKey(sessionStorage, attempt),
+      idempotencyKey: getAdventureRunIdempotencyKey(sessionStorage, adventureOpeningScope),
     }).catch((error) => {
       if (error instanceof DOMException && error.name === "AbortError") {
-        if (pendingAdventureOpeningRef.current === attempt) {
-          pendingAdventureOpeningRef.current = null;
-          attemptedAdventureOpeningScopeRef.current = null;
-          setAdventureOpeningRetryVersion((current) => current + 1);
-        }
+        attemptedAdventureOpeningScopeRef.current = null;
+        setAdventureOpeningRetryVersion((current) => current + 1);
         return;
       }
-      pendingAdventureOpeningRef.current = null;
       const failure = {
         scope: adventureOpeningScope,
         // Only the refusal of a busy Shell is written for players.
@@ -560,32 +517,19 @@ function AdventurePage() {
   useEffect(() => {
     const adventure = save?.adventure;
     if (!adventure) return;
-    const scope = `${effectiveWorldId}:${adventure.areaId}`;
-    clearAdventureRunIdempotencyKey(sessionStorage, { kind: "start", scope: `start:${scope}` });
-    if (!adventureAwaitsGmRun(adventure)) {
-      clearAdventureRunIdempotencyKey(sessionStorage, {
-        kind: "opening",
-        scope: `opening:${adventure.sessionId}`,
-        sessionId: adventure.sessionId,
-      });
-      clearAdventureOpeningFailure(sessionStorage, `opening:${adventure.sessionId}`);
-      clearAdventureOpeningFailure(sessionStorage, `start:${scope}`);
-      setAdventureOpeningFailure(null);
-    }
+    const start = `start:${effectiveWorldId}:${adventure.areaId}`;
+    clearAdventureRunIdempotencyKey(sessionStorage, start);
+    if (adventureAwaitsGmRun(adventure)) return;
+    clearAdventureOpeningFailure(sessionStorage, start);
+    setAdventureOpeningFailure(null);
   }, [effectiveWorldId, save?.adventure]);
 
   const retryAdventureOpening = useCallback(() => {
     if (!adventureOpeningFailure || adventureOpeningFailure.scope !== adventureOpeningScope) return;
-    const adventure = save?.adventure;
-    const attempt: AdventureOpeningAttempt = adventure
-      ? { kind: "opening", scope: adventureOpeningFailure.scope, sessionId: adventure.sessionId }
-      : { kind: "start", scope: adventureOpeningFailure.scope };
-    clearAdventureRunIdempotencyKey(sessionStorage, attempt);
-    clearAdventureOpeningFailure(sessionStorage, adventureOpeningFailure.scope);
+    clearAdventureOpeningFailure(sessionStorage, adventureOpeningScope);
     attemptedAdventureOpeningScopeRef.current = null;
-    pendingAdventureOpeningRef.current = null;
     setAdventureOpeningFailure(null);
-  }, [adventureOpeningFailure, adventureOpeningScope, save?.adventure]);
+  }, [adventureOpeningFailure, adventureOpeningScope]);
 
   useEffect(() => {
     if (!isLoading) {
@@ -600,18 +544,8 @@ function AdventurePage() {
   }, [isLoading]);
 
   useEffect(() => {
-    if (!battleMarker) return;
-    void refreshCanonicalSave();
-  }, [battleMarker, refreshCanonicalSave]);
-
-  useEffect(() => {
     if (!canonicalBattle) return;
-    const enemyId = canonicalBattle.enemies.find((enemy) => enemy.hp > 0)?.id ?? canonicalBattle.enemies[0]?.id;
-    navigate({
-      to: "/battle",
-      search: enemyId ? { enemy: enemyId } : {},
-      replace: true,
-    });
+    navigate({ to: "/battle", replace: true });
   }, [canonicalBattle, navigate]);
 
   const [companionAdventureEnded, setCompanionAdventureEnded] = useState(false);
@@ -789,11 +723,10 @@ function AdventurePage() {
 
   const handleSend = useCallback(() => {
     const message = inputValue.trim();
-    if (!message || !activeChatAvailable || activeChatStreaming || isTransitioningToBattle) return;
     submitChatText(message, {
       onAccepted: () => setInputValue((current) => current.trim() === message ? "" : current),
     });
-  }, [activeChatAvailable, activeChatStreaming, inputValue, isTransitioningToBattle, submitChatText]);
+  }, [inputValue, submitChatText]);
 
   const handleReturnToTown = useCallback(() => {
     const scroll = save?.inventory.find(item => item.itemId === "return-scroll");
@@ -1271,10 +1204,8 @@ function AdventurePage() {
                 <div className="shrink-0 px-3 pb-2 pt-1" inert={showQuickActions} aria-hidden={showQuickActions} style={showQuickActions ? { visibility: "hidden" } : undefined}>
                   <ChoiceButtons
                     choices={!ended ? visibleAdventureChoices : isLoading ? [] : [t("adventure.page.backToApartment")]}
-                    getChoiceTestId={(choice, index) => (
-                      ended ? "adventure-leave-story" : choice === t("adventure.page.battleEncounter.startBattle") || choice === "start_battle"
-                        ? "adventure-start-battle"
-                        : `adventure-choice-${index}`
+                    getChoiceTestId={(_choice, index) => (
+                      ended ? "adventure-leave-story" : `adventure-choice-${index}`
                     )}
                     isLoading={!ended && (!canonicalSaveReady || gmTurnBlocked || isTransitioningToBattle || !gmConversation.ready)}
                     onChoice={ended ? handleLeaveStory : handleChoice}
@@ -1454,7 +1385,6 @@ function AdventurePage() {
                     || activeChatStreaming
                     || (isGMTab && (
                       isTransitioningToBattle
-                      || isEncounterBlocking
                       || !!activeAdventureFailureMessage
                     ))}
                   onChange={setInputValue}

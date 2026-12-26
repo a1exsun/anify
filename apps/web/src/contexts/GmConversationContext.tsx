@@ -17,7 +17,6 @@ const MEDIA_TOOLS = ['anify_generate_adventure_image', 'anify_generate_adventure
 
 interface GmCompletion {
   run: CodexRunRecord;
-  previousRecord: RemoteSaveRecordV2 | null;
   record: RemoteSaveRecordV2 | null;
 }
 
@@ -74,10 +73,9 @@ function GmSession({ children }: { children: ReactNode }) {
   }, [currentWorld, adventure?.partyCharacterIds, save?.companion]);
   const thread = useMemo(() => threadId ? { id: threadId } : { mode: 'new' as const }, [threadId]);
   const onRunCompleted = useCallback(async (run: CodexRunRecord) => {
-    const previousRecord = getRemoteSaveRecord();
     // A read that fails does not reject; `useSave` tells the pages.
     await mutateSave(undefined, true);
-    setCompletion({ run, previousRecord, record: getRemoteSaveRecord() });
+    setCompletion({ run, record: getRemoteSaveRecord() });
   }, []);
   const conversation = useCodexConversation({
     plugins, thread, historyThreadId: threadId,

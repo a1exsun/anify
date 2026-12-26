@@ -12,6 +12,8 @@ for (const control of ['inventory', 'return'] as const) {
     await page.goto('/adventure?world=e2e-world&area=forest');
     await expect(page.getByTestId('adventure-choice-0')).toBeVisible();
     if (control === 'inventory') {
+      // The answer belongs to the story, so the page leaves the chat with Lynn.
+      await page.locator('span.sr-only').filter({ hasText: /^Lynn$/u }).locator('..').click();
       await page.getByTestId('game-top-nav-root').locator('svg.lucide-backpack').click();
       await page.getByTestId('inventory-panel-subtab-consumable').click();
       await page.getByTestId('inventory-use-return-scroll').click();

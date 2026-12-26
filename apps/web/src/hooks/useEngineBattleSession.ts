@@ -22,7 +22,6 @@ import i18n from '@/i18n';
 
 interface UseEngineBattleSessionOptions {
   world: WorldMetadata | null;
-  initKey: string;
 }
 
 export interface EngineBattleEndState {
@@ -68,7 +67,7 @@ function describeQuests(before: CoreSaveData, after: CoreSaveData, world: WorldM
 }
 
 export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
-  const { world, initKey } = options;
+  const { world } = options;
   const { save: sourceSave, record } = useSave();
   const { dispatch, dispatchExplained } = useDispatch();
 
@@ -103,18 +102,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
   useEffect(() => {
     saveRef.current = sourceSave;
   }, [sourceSave]);
-
-  useEffect(() => {
-    setSelection(createEmptySelection());
-    setRequestPending(false);
-    setOptionsLoading(false);
-    setEndState(null);
-    setEnemyDialogueLine(null);
-    setEnemyDialogueVersion(0);
-    setPartyDamageFlashAmount(null);
-    setPartyDamageFlashTargetId(null);
-    setPartyDamageFlashVersion(0);
-  }, [initKey]);
 
   useEffect(() => {
     if (!world || !battle) {
@@ -360,7 +347,6 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     endState,
     enemyDialogueLine,
     enemyDialogueVersion,
-    initKey,
     items,
     partyDamageFlashAmount,
     partyDamageFlashTargetId,

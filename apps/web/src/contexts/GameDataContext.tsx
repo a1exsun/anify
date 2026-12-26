@@ -1,6 +1,5 @@
 import * as React from "react";
 import { useLocation } from "@tanstack/react-router";
-import { useAppI18n } from "@/i18n/useAppI18n";
 
 import type { EarlierHistory } from "@/hooks/useCodexConversation";
 import { useCharacterChatSession, type CharacterChatMessage } from "@/hooks/useCharacterChatSession";
@@ -31,11 +30,9 @@ export interface GameCharacter {
   };
 }
 
-export interface Message extends CharacterChatMessage {}
-
 interface GameDataContextType {
   /** Current chat session messages */
-  messages: Message[];
+  messages: CharacterChatMessage[];
   earlier: EarlierHistory;
   chatStreaming: boolean;
   chatReady: boolean;
@@ -47,7 +44,6 @@ interface GameDataContextType {
 
 const GameDataContext = React.createContext<GameDataContextType | null>(null);
 export function GameDataProvider({ children }: { children: React.ReactNode }) {
-  const { t } = useAppI18n();
   const location = useLocation();
   const { chatMode } = useChatMode();
 
@@ -60,8 +56,6 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
   const { save, record } = useSave();
 
   // Track previous character to detect switches
-  const prevCharacterIdRef = React.useRef<string | null>(null);
-  const previousSessionMessageCountRef = React.useRef(0);
   const isHomeChatSessionEnabled = location.pathname === "/" && chatMode !== "off";
   const chatCharacters = React.useMemo(
     () => worldCharacters.filter((character) => !!character.codexPluginId),
@@ -123,9 +117,8 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
   const {
     messages,
     earlier,
-    appendLocalMessage,
     sendMessage: sendSessionMessage,
-    clearMessages: clearSessionMessages,
+    clearMessages,
     streaming: chatStreaming,
     historyLoading: chatHistoryLoading,
   } = useCharacterChatSession({
@@ -135,40 +128,6 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     loadHistory: true,
   });
   const chatReady = isHomeChatSessionEnabled && Boolean(activeCharacter?.codexPluginId) && !chatHistoryLoading;
-
-  React.useEffect(() => {
-    previousSessionMessageCountRef.current = messages.length;
-  }, [messages.length]);
-
-  const addMessage = React.useCallback(
-    (message: Omit<Message, "id">) => {
-      appendLocalMessage({
-        ...message,
-        characterId: message.characterId ?? activeCharacterId ?? undefined,
-      });
-    },
-    [activeCharacterId, appendLocalMessage],
-  );
-
-  // Insert system message when character switches (only if there were visible messages)
-  React.useEffect(() => {
-    const prevId = prevCharacterIdRef.current;
-
-    if (
-      prevId !== null &&
-      prevId !== activeCharacterId &&
-      previousSessionMessageCountRef.current > 0
-    ) {
-      addMessage({
-        sender: "system",
-        content: t("chatSystem.conversationSwitched"),
-        systemType: "character-switch",
-        characterId: activeCharacterId ?? undefined,
-      });
-    }
-
-    prevCharacterIdRef.current = activeCharacterId;
-  }, [activeCharacterId, addMessage, t]);
 
   const sendMessage = React.useCallback(
     async (content: string, onAccepted: () => void) => {
@@ -181,10 +140,6 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     },
     [sendSessionMessage],
   );
-
-  const clearMessages = React.useCallback(() => {
-    clearSessionMessages();
-  }, [clearSessionMessages]);
 
   const value = React.useMemo(
     () => ({

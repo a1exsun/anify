@@ -9,8 +9,7 @@ export interface CharacterChatMessage {
   id: string;
   sender: string;
   content: string;
-  characterId?: string;
-  systemType?: "character-switch" | "error";
+  systemType?: "error";
   runId?: string;
   status?: "streaming" | "final";
 }
@@ -45,20 +44,10 @@ export function useCharacterChatSession(options: UseCharacterChatSessionOptions)
     id: message.id,
     sender: message.role === "user" ? "player" : message.role === "assistant" ? characterId : "system",
     content: message.content,
-    characterId: message.role === "assistant" ? characterId : undefined,
     systemType: message.status === "error" ? "error" : undefined,
     runId: message.runId,
     status: message.status === "streaming" ? "streaming" : "final",
   })), [characterId, conversation.messages]);
-
-  const appendLocalMessage = useCallback((message: Omit<CharacterChatMessage, "id">) => {
-    conversation.appendMessage({
-      role: message.sender === "player" ? "user" : message.sender === "system" ? "system" : "assistant",
-      content: message.content,
-      runId: message.runId,
-      status: message.status === "streaming" ? "streaming" : message.systemType === "error" ? "error" : "final",
-    });
-  }, [conversation.appendMessage]);
 
   const sendMessage = useCallback(async (text: string, sendOptions?: SendCharacterChatOptions) => {
     if (!sessionEnabled) return;
@@ -76,19 +65,17 @@ export function useCharacterChatSession(options: UseCharacterChatSessionOptions)
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       reportGlobalRequestError(error, { endpoint: "/api/codex/v1/runs" });
-      appendLocalMessage({
-        sender: "system",
+      conversation.appendMessage({
+        role: "system",
         content: error instanceof Error ? error.message : String(error),
-        systemType: "error",
-        status: "final",
+        status: "error",
       });
     }
-  }, [appendLocalMessage, conversation.sendMessage, sessionEnabled]);
+  }, [conversation.appendMessage, conversation.sendMessage, sessionEnabled]);
 
   return {
     messages,
     earlier: conversation.earlier,
-    appendLocalMessage,
     sendMessage,
     clearMessages: conversation.clearMessages,
     streaming: conversation.streaming,

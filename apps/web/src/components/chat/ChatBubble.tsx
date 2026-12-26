@@ -12,8 +12,7 @@ export interface ChatBubbleMessage {
   id: string;
   sender: string;
   content: string;
-  characterId?: string;
-  systemType?: "character-switch" | "error";
+  systemType?: "error";
   status?: "streaming" | "final";
   speakerName?: string;
 }
@@ -39,7 +38,6 @@ interface ChatBubbleProps {
 }
 
 export function ChatBubble({ message }: ChatBubbleProps) {
-  const { t } = useAppI18n();
   const { getCharacter } = useAllCharacters();
   const playerAvatarUrl = usePlayerAvatar();
   const bubbleBaseClass = "inline-block max-w-2xl rounded-2xl px-4 py-3";
@@ -50,8 +48,6 @@ export function ChatBubble({ message }: ChatBubbleProps) {
 
   const senderCharacter = getCharacter(message.sender);
   const senderDisplayName = message.speakerName ?? senderCharacter?.name ?? message.sender;
-  const switchToCharacter = message.characterId ? getCharacter(message.characterId) : null;
-  const isCharacterSwitch = message.systemType === "character-switch";
   const isPlayer = message.sender === "player";
   const isSystemMessage = message.sender === "system";
   const isErrorMessage = message.sender === "system" && message.systemType === "error";
@@ -139,27 +135,6 @@ export function ChatBubble({ message }: ChatBubbleProps) {
       </div>
     </motion.div>
   );
-
-  if (isCharacterSwitch) {
-    return (
-      <motion.div
-        className="flex justify-center my-2"
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ type: "spring", stiffness: 300, damping: 25 }}
-      >
-        <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 sm:gap-2.5 sm:px-4 sm:py-1.5">
-          <div className="h-px w-4 shrink-0 bg-white/20 sm:w-6" />
-          <span className="text-base text-white/50">
-            {t("chat.bubble.switchedTo", {
-              name: switchToCharacter?.name ?? t("chat.bubble.unknownCharacter"),
-            })}
-          </span>
-          <div className="h-px w-4 shrink-0 bg-white/20 sm:w-6" />
-        </div>
-      </motion.div>
-    );
-  }
 
   if (isErrorMessage) {
     return (

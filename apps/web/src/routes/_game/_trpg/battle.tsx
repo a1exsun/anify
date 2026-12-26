@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useSearch } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useTexture } from '@react-three/drei';
 import { AnimatePresence, motion } from 'motion/react';
 import { Loader2 } from 'lucide-react';
@@ -28,15 +28,8 @@ import { shouldDisableBattleActionGrid } from '@/lib/engine-battle';
 import type { BattleCombatant as Combatant, BattleItem } from '@/lib/battle-view-model';
 import { useWorld } from '@/contexts/WorldContext';
 
-interface BattleSearch {
-  enemy?: string;
-}
-
 export const Route = createFileRoute('/_game/_trpg/battle')({
   component: BattlePage,
-  validateSearch: (search: Record<string, unknown>): BattleSearch => ({
-    enemy: typeof search.enemy === 'string' ? search.enemy : undefined,
-  }),
 });
 
 type BattleDialogueSpeaker = 'player' | 'combatant' | 'system';
@@ -195,7 +188,6 @@ function BattlePage() {
   const { t } = useAppI18n();
   const playerAvatarUrl = usePlayerAvatar();
   const navigate = useNavigate();
-  const { enemy: requestedEnemyId } = useSearch({ from: '/_game/_trpg/battle' });
   const { save } = useSave();
   const {
     currentWorld,
@@ -212,11 +204,7 @@ function BattlePage() {
     void loadWorld(effectiveWorldId);
   }, [currentWorld?.world.id, effectiveWorldId, loadWorld]);
 
-  const initKey = `${effectiveWorldId ?? 'no-world'}:${requestedEnemyId ?? 'auto'}`;
-  const engineBattle = useEngineBattleSession({
-    world: currentWorld,
-    initKey,
-  });
+  const engineBattle = useEngineBattleSession({ world: currentWorld });
   const {
     session,
     selectedSkill,

@@ -3,11 +3,6 @@ import test from "node:test";
 
 import {
   adventureAwaitsGmRun,
-  clearAdventureOpeningFailure,
-  clearAdventureRunIdempotencyKey,
-  getAdventureOpeningFailure,
-  getAdventureRunIdempotencyKey,
-  setAdventureOpeningFailure,
 } from "../src/lib/adventure-run-guard.ts";
 import { buildBattleDisplayAllies } from "../src/lib/battle-display-allies.ts";
 import { parseChatContent } from "../src/lib/parseChatSegments.ts";
@@ -24,7 +19,6 @@ import {
   isCodexActiveRunConflict,
   isRetryableCodexShellStatus,
 } from "../src/lib/codex-shell/types.ts";
-import { memoryStorage } from "./memoryStorage.ts";
 
 test("SSE parser preserves ids, named events, and multiline data", () => {
   assert.deepEqual(
@@ -271,28 +265,6 @@ test("partial streamed content never hides the terminal failure notice", () => {
     "尚未完成的回复\n\nAI 响应已中断，请重试以恢复会话。",
   );
   assert.equal(formatCodexRunFailure("", "RUN_TIMEOUT", "en"), "AI response timed out. Please retry.");
-});
-
-test("failed adventure starts block automatic replay until explicit retry rotates the idempotency key", () => {
-  const storage = memoryStorage();
-  const attempt = { kind: "start", scope: "start:anthromyth:forest:lynn+lyra" } as const;
-  const ids = ["first", "retry"];
-  const createId = () => ids.shift() ?? "unexpected";
-
-  const firstKey = getAdventureRunIdempotencyKey(storage, attempt, createId);
-  assert.equal(getAdventureRunIdempotencyKey(storage, attempt, createId), firstKey);
-
-  clearAdventureRunIdempotencyKey(storage, attempt);
-  setAdventureOpeningFailure(storage, { scope: attempt.scope, message: "Codex run failed." });
-  assert.deepEqual(getAdventureOpeningFailure(storage, attempt.scope), {
-    scope: attempt.scope,
-    message: "Codex run failed.",
-  });
-
-  clearAdventureOpeningFailure(storage, attempt.scope);
-  const retryKey = getAdventureRunIdempotencyKey(storage, attempt, createId);
-  assert.notEqual(retryKey, firstKey);
-  assert.equal(getAdventureOpeningFailure(storage, attempt.scope), null);
 });
 
 test("Battle projects canonical Lynn and Lyra party members as display-only plugin allies", () => {

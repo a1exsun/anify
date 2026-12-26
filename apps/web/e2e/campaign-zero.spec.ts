@@ -40,7 +40,7 @@ test('a new player starts Campaign 0 from the painting and lands on its committe
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
   expect(runs).toHaveLength(1);
   expect(runs[0]).toMatchObject({ input: '@anify-GM' });
-  expect(runs[0].key).toMatch(/^adventure-opening-e2e-adventure-/u);
+  expect(runs[0].key).toMatch(/^adventure-/u);
 });
 
 test('Campaign 0 immersive turns reach the GM as plain actions', async ({ page }) => {

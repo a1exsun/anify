@@ -1,9 +1,3 @@
-export interface AdventureOpeningAttempt {
-  kind: "start" | "opening";
-  scope: string;
-  sessionId?: string;
-}
-
 export interface AdventureOpeningFailure {
   message: string;
   scope: string;
@@ -25,33 +19,21 @@ export function adventureAwaitsGmRun(
   return !adventure || adventure.phase === "opening" || (adventure.campaignZero && !adventure.gmThreadId);
 }
 
-function runStorageKey(attempt: AdventureOpeningAttempt): string {
-  return `${RUN_KEY_PREFIX}${attempt.scope}`;
-}
-
 function failureStorageKey(scope: string): string {
   return `${FAILURE_PREFIX}${scope}`;
 }
 
-export function getAdventureRunIdempotencyKey(
-  storage: Storage,
-  attempt: AdventureOpeningAttempt,
-  createId: () => string = () => crypto.randomUUID(),
-): string {
-  const storageKey = runStorageKey(attempt);
+export function getAdventureRunIdempotencyKey(storage: Storage, scope: string): string {
+  const storageKey = RUN_KEY_PREFIX + scope;
   const existing = storage.getItem(storageKey);
   if (existing) return existing;
-
-  const prefix = attempt.kind === "start"
-    ? "adventure-start"
-    : `adventure-opening-${attempt.sessionId ?? "unknown"}`;
-  const created = `${prefix}-${createId()}`;
+  const created = `adventure-${crypto.randomUUID()}`;
   storage.setItem(storageKey, created);
   return created;
 }
 
-export function clearAdventureRunIdempotencyKey(storage: Storage, attempt: AdventureOpeningAttempt): void {
-  storage.removeItem(runStorageKey(attempt));
+export function clearAdventureRunIdempotencyKey(storage: Storage, scope: string): void {
+  storage.removeItem(RUN_KEY_PREFIX + scope);
 }
 
 export function getAdventureOpeningFailure(storage: Storage, scope: string): AdventureOpeningFailure | null {
@@ -59,7 +41,9 @@ export function getAdventureOpeningFailure(storage: Storage, scope: string): Adv
   return message ? { scope, message } : null;
 }
 
+/** The failed run keeps its key, so the next attempt needs a new one. */
 export function setAdventureOpeningFailure(storage: Storage, failure: AdventureOpeningFailure): void {
+  clearAdventureRunIdempotencyKey(storage, failure.scope);
   storage.setItem(failureStorageKey(failure.scope), failure.message);
 }
 

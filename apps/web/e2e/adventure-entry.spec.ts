@@ -97,6 +97,8 @@ test('creates a companion, enters once, recovers on reload, leaves and switches 
   const narrative = page.getByText(/^Mira answers in sky, session-\d+\.$/u);
   await expect(narrative).toBeVisible();
   const firstNarrative = await narrative.textContent();
+  // With a kept key, Shell would answer the next adventure in this area with this run.
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('anify.adventure-run')))).toEqual([]);
   expect(backend.posts(ENTER).map(({ body }) => body)).toEqual([{ worldId: 'sky', companionId: 'companion-1', language: 'en' }]);
 
   // Only the private companion joins: no public NPC tab and no NPC plugin.
