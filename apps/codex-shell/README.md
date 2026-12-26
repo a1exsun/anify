@@ -37,11 +37,6 @@ Each user shard stores only Shell delivery state in Durable Object SQLite:
 - versioned public display events;
 - user and final assistant messages for Web history.
 
-GM runs pass their logical thread id to Engine through `x-anify-gm-thread-id`, using the
-per-run `ANIFY_GM_THREAD_ID` environment variable. Engine binds that id when starting an
-adventure or resuming an unbound adventure, and rejects replacement of an existing binding.
-The model is not responsible for persisting the identity that Web uses to reload chat history.
-
 `POST /v1/runs` publishes the minimal `{ version, shard, runId }` message first and stores the queued run only
 when that worked, in one step that a delivery waits for. So no stored run is without a message, and a message
 without a stored run does nothing. The Queue consumer awaits the owning shard's typed RPC for the whole run; it does not
@@ -73,7 +68,7 @@ Local startup needs a running Docker engine, because `wrangler dev` builds the c
 `Dockerfile`. The checks and tests do not need Docker.
 
 For debug runs no model setting is needed; see [Debug mode](#debug-mode). For real replies, set `OIY_PREVIEW_API_KEY`, `ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL` and `ANIFY_CODEX_SHELL_MODEL` in the
-gitignored `.env`, and never commit that file. Then:
+gitignored `.env`. Then:
 
 ```bash
 corepack pnpm install --frozen-lockfile --ignore-scripts
@@ -83,31 +78,24 @@ node --run dev
 
 Once it is ready, `http://127.0.0.1:28787/health` returns `{"ok":true}`.
 
-`wrangler dev` remains available locally even though deployed Workers do not have public routes.
-It uses the preview settings in `wrangler.jsonc`. Local Codex OAuth state is intentionally unavailable inside the isolated
-container.
-
-Local development and Preview both use the configured model with high reasoning and a 270-second turn limit. Overrides
-`ANIFY_CODEX_SHELL_REASONING` and `ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS` configure reasoning
-and the turn limit. Explicit reasoning enables native reasoning metadata for custom model
-IDs; reasoning events remain internal. The Queue
-execution envelope adds 30 seconds. Containers sleep after four idle minutes; in-flight
+`wrangler dev` uses the preview settings in `wrangler.jsonc`: the configured model with high reasoning and a
+270-second turn limit. `ANIFY_CODEX_SHELL_REASONING` and `ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS` override them.
+The Queue execution envelope adds 30 seconds. Containers sleep after four idle minutes; in-flight
 container requests keep them awake, and the idle timer restarts after the last request completes. Timeout
 overrides are capped at 840 seconds to stay below the Queue consumer's 15-minute limit.
 
 The Engine URL is fixed in `wrangler.jsonc`. To use a local Engine, set `ANIFY_ENGINE_MCP_URL` in `.env`.
 
-Useful verification commands:
+Other checks:
 
 ```bash
 node --run check
-node --run test
 node --run build
 node_modules/.bin/wrangler deploy --env preview --dry-run    # needs Docker
 ```
 
 Pushing changes of the Shell or its image to the `preview` branch checks that Verify has passed for
-this commit on `dev`, then deploys only `anify-codex-shell-preview`. It does not run the tests again.
+this commit on `dev`, then deploys only `anify-codex-shell-preview`.
 
 An active player keeps the previous Worker code for up to an hour. When a release must reach everyone at once, for example
 because it changes the requests between Worker and container, run
@@ -162,9 +150,9 @@ node_modules/.bin/wrangler queues create anify-codex-shell-preview-runs-dlq
 node_modules/.bin/wrangler r2 bucket create anify-codex-shell-preview-session-snapshots
 ```
 
-### Preview Oiy gateway
+### Model gateway
 
-Preview sets `ANIFY_CODEX_SHELL_MODEL_GATEWAY` to `oiy`. Oiy offers Chat Completions but not the
+Preview accepts only the value of `ANIFY_CODEX_SHELL_MODEL_GATEWAY` in `wrangler.jsonc`. The gateway offers Chat Completions but not the
 Responses API that Codex requires, so the Container starts an adapter on a random loopback port with
 a token created for that process. It serves only `POST /responses` and calls only
 the configured model at the configured gateway. It never retries,
@@ -175,36 +163,40 @@ have no default. `wrangler.jsonc` holds placeholders, which the workflow replace
 `MODEL_GATEWAY_URL` and `MODEL_NAME`; set both in `.env` for local development. The egress allowlist is
 derived from the origin. A malformed value stops the Worker and the Container; without one, only debug runs are accepted.
 
-The Oiy key is a separate Worker secret:
+The gateway key is a separate Worker secret:
 
 ```bash
 node_modules/.bin/wrangler secret put OIY_PREVIEW_API_KEY --env preview
 ```
 
-Only the Preview Worker holds the Oiy key. The Container can reach the Engine and the configured Oiy
-endpoint. The Worker accepts only streaming POSTs for the configured Oiy model, replaces caller
-headers and rejects redirects. All new and resumed Preview threads use Oiy. Before a resume the
-server verifies the snapshot path, length, digest, thread, provider and model. Missing or foreign
-history fails closed, as does removing the gateway setting. There is no secondary provider.
+Only the Preview Worker holds the key. The Container can reach only the Engine and the configured gateway.
+The Worker accepts only streaming POSTs for the configured model, replaces caller headers and rejects
+redirects. Before a resume the server verifies the snapshot path, length, digest, thread, provider and
+model. Missing or foreign history fails closed, as does removing the gateway setting.
 
 The workflow and the Docker build install with `--ignore-scripts`. The image is built from the
 repository root, because the only lock file is there.
 
-Release in dependency order: deploy Studio first, after its D1 migrations, then Engine, then Shell after its
-Queue, DLQ, R2, and secrets exist, and deploy Web last after both Service Binding targets are live. Finish with Engine `/health`, Web `/api/codex/ready`, and an authenticated
-Firebase SSE smoke test. Do not deploy Web first: a Service Binding cannot target a Worker that
-does not yet exist. Studio and Engine bind each other, so on a new account the first deployment of Studio
-leaves out its `ANIFY_ENGINE` binding.
+### First deployment
 
-Preview is limited to 10 basic Containers (0.25 vCPU, 1 GiB memory). Each user shard permits one active run,
-each Queue batch contains one message, and the Container sleeps after four idle minutes.
-Web sends one authenticated `/api/codex/ready` warmup request on page load once login resolves,
-without blocking navigation or starting an AI run. The Codex turn limit is 270 seconds and the Shell
-execution envelope is 300 seconds, below Cloudflare Queues' 15-minute consumer wall-time limit.
-These limits are capacity ceilings rather than reservations: active Containers and
-Queue operations are the main cost drivers, while backlog provides admission pressure.
-Confirm the Cloudflare account's Containers and Queues quotas admit those ceilings before
-deploying; lower both matching limits together if the account has a smaller approved quota.
+A Service Binding cannot target a Worker that does not exist yet, so a new account needs this order:
+
+1. Studio, after its D1 migrations. Studio and Engine bind each other, so this first deployment leaves out its
+   `ANIFY_ENGINE` binding.
+2. Engine.
+3. Shell, once its queues, bucket and secret exist.
+4. Web.
+
+Finish with Engine `/health`, Web `/api/codex/ready`, and an authenticated SSE smoke test. Later pushes to `preview`
+deploy the changed apps at the same time, in no fixed order.
+
+### Capacity
+
+Preview is limited to 10 basic Containers (0.25 vCPU, 1 GiB memory). Each user has one active run at a time and
+each Queue batch contains one message. Web sends one authenticated `/api/codex/ready` warmup request on page load once
+login resolves, without starting an AI run. Active Containers and Queue operations are the main cost
+drivers. Confirm that the Containers and Queues quotas of the Cloudflare account admit these ceilings before
+deploying; lower `max_instances` and the Queue's `max_concurrency` together if they do not.
 
 Primary delivery retries five times before entering the DLQ. The DLQ terminalizer retries up to the
 platform maximum of 100 times at 60-second intervals. Alert on any DLQ backlog: an owning Durable
@@ -236,17 +228,13 @@ it to cover the 300-second execution envelope plus 30 seconds; otherwise the run
 
 Codex runs as the unprivileged container user with `approvalPolicy:never`, network access and Web search disabled.
 Selected workflows are resolved through native `skills/list` and attached as `skill` items
-in `turn/start`, alongside the text invocation. This uses the installed catalog's canonical
-paths and rejects missing, disabled, ambiguous or unselected-plugin skills. It follows the
-[native app-server skill contract](https://learn.chatgpt.com/docs/app-server#start-a-turn-invoke-a-skill)
-without copying gameplay rules into the host. A native-runtime test verifies that the skill
-body reaches the model request on both new and resumed threads.
+in `turn/start`, alongside the text invocation. Missing, disabled, ambiguous or unselected-plugin skills are
+rejected; see the [native app-server skill contract](https://learn.chatgpt.com/docs/app-server#start-a-turn-invoke-a-skill).
 Shell and unified-exec remain enabled for the skills' referenced files inside the container.
 Multi-agent, apps, the remote plugin catalog, tool suggestions, image generation,
 code mode, and dependency installation are disabled; installed local plugins and Engine MCP remain
 enabled. Container egress is default-deny and HTTPS inspection permits only the configured
-model-provider and Engine hosts. The Container process runs as the unprivileged `codex` user; every
-internal HTTP route requires a per-shard control token that is generated once and persisted in
+model-provider and Engine hosts. Every internal HTTP route requires a per-shard control token that is generated once and persisted in
 Durable Object SQLite.
 
 ## Plugin and thread rules
@@ -266,9 +254,10 @@ The Shell normalizes plugin order with `anify-gm` first and character ids alphab
 - A GM context defaults to `gm:<plugin-key>:default`.
 - `{ "thread": { "mode": "new" } }` creates `gm:<uuid>`.
 - `{ "thread": { "id": "gm:<id>" } }` resumes an existing GM logical thread with the same plugin context.
-- Only one run may be active on a logical thread.
+- Only one run may be active on a logical thread. Another one gets `409 THREAD_RUN_ACTIVE`.
+- Only one run may be active per user. A run on another thread meanwhile gets `429 RUN_CAPACITY_REACHED`.
 - Concurrent `mode:new` openings with the same user and GM plugin context return the first active run instead of allocating duplicate adventure threads.
-- Shell sends the resolved GM logical thread id to Engine in the `x-anify-gm-thread-id` header. The run instruction also names it, so the model may repeat it as `gm_thread_id` of `anify_start_adventure`; Engine accepts the call without it and refuses another id.
+- Shell sends the resolved GM logical thread id to Engine in the `x-anify-gm-thread-id` header. The run instruction also names it, so the model may repeat it as `gm_thread_id` of `anify_start_adventure`; Engine accepts the call without it, binds the id when an adventure starts or an unbound one resumes, and refuses another id.
 
 ## Plugin packages on npm
 
@@ -372,7 +361,7 @@ If a different request targets a thread with an active run, the Shell returns `4
 ```
 
 `POST /v1/runs` accepts at most 32 KiB of input and 64 KiB of JSON and rejects anything larger with `413`,
-independent of `Content-Length`. One active run permits at most eight SSE subscribers; a subscriber
+independent of `Content-Length`. One active run permits at most eight SSE subscribers and answers a ninth with `429 SSE_SUBSCRIBER_LIMIT`; a subscriber
 is disconnected if more than 256 KiB of new events are pending; the replay does not count. Web then reads `GET /v1/runs/:runId` and, when
 needed, reconnects with `Last-Event-ID`. Assistant-message and NDJSON-line limits bound runtime
 memory. Text deltas are persisted and published as they arrive; a message outside the output bounds
@@ -418,7 +407,7 @@ role/page switch. Thread objects nested in create-run and run-status responses r
 GET /v1/messages?threadId=<logical-thread-id>&limit=50&cursor=<cursor>
 ```
 
-`limit` defaults to `50` and is capped at `100`. Each page is chronological; `nextCursor` requests the next older page.
+`limit` defaults to `50`. Anything but an integer from 1 to 100 gets `400`. Each page is chronological; `nextCursor` requests the next older page.
 
 ```json
 {
@@ -435,6 +424,15 @@ GET /v1/messages?threadId=<logical-thread-id>&limit=50&cursor=<cursor>
   "nextCursor": null
 }
 ```
+
+### Delete user data
+
+```text
+DELETE /v1/user-data
+```
+
+Cancels the user's runs, deletes their threads, messages and snapshots, and returns `204`. A new run meanwhile gets
+`409 USER_DATA_PURGE_IN_PROGRESS`.
 
 ## Public SSE protocol
 
@@ -481,8 +479,7 @@ Progress uses the same persisted SSE replay as text, without becoming conversati
 Completed native assistant messages with `phase: "commentary"` are sent as `message.commentary`
 with `{ version: 1, runId, messageId, text }` while the turn is still running. They retain the same
 persisted SSE replay guarantees, but never replace the final response or enter the final transcript.
-Consumers can render the intermediate content their UI understands independently of final narration.
-Shell transports this generic phase without interpreting game markers. Reasoning text remains private.
+Shell does not interpret game markers in them.
 
 Native final-answer text deltas
 are projected as `message.delta` with `{ version: 1, runId, messageId, delta }` immediately, so Web can

@@ -9,15 +9,14 @@ bundled prompt fallback.
 The host downloads and verifies one SHA-256 document bundle, writes native skill
 files under `CODEX_HOME/anify-prompts/<hash>/.agents/skills`, and makes that directory
 the thread's current working directory. It refreshes the native skill catalog and
-attaches canonical discovered paths explicitly. This is required by the locked
-Codex runtime; arbitrary undiscovered skill paths are silently ignored by Codex.
+attaches the discovered paths, because Codex silently ignores a path it has not discovered.
 Host rules and turn templates come from the same bundle. Existing Codex thread IDs
 and snapshots remain intact; a publication changes instructions on the next run.
 
 `plugins/anify-codex` is the source of the plugin manifests and lightweight remote
 instruction entry points. It is not the prompt source. The character entry point in
 `shared/anify-character` is kept once and copied into each role plugin by the build. `tests/fixtures/host-prompts.json` is a
-frozen migration fixture for assertions, not a runtime default.
+frozen fixture for the tests, not a runtime default.
 
 GM runs attach the GM workflow plus selected party personas. Character chat attaches
 the shared workflow and its personas. An explicit media skill selects only that
