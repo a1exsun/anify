@@ -226,6 +226,8 @@ export class CodexShellCore {
       }
     } finally {
       clearTimeout(timeout);
+      // Closes an answer of the container that a failed run left unread.
+      activeController.abort();
       this.exportedRuns.delete(runId);
       const settlement = this.runSettlements.get(runId);
       await this.serializeMutation(() => {

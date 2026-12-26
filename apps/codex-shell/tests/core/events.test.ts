@@ -245,6 +245,17 @@ describe("CodexShellCore public SSE", () => {
     expect(harness.container.countCalls("/internal/sessions/export")).toBe(0);
   });
 
+  it("closes the answer of the container when it gives a run up, because the container does not sleep before that", async () => {
+    const harness = createCoreHarness();
+    const stream = harness.container.openRunStream();
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
+    await stream.started;
+    stream.emit(agentEvent("item.updated", "x".repeat(256 * 1024 + 1)));
+    await harness.drain();
+    expect(harness.registry.getRun("run-1")).toMatchObject({ status: "failed", error: "RUN_OUTPUT_LIMIT" });
+    expect(stream.aborted).toBe(true);
+  });
+
   it("rejects an NDJSON line above 2 MiB before decoding it", async () => {
     const oversized = new Uint8Array(2 * 1024 * 1024 + 1).fill(0x61);
     const events = readNdjson(new ReadableStream<Uint8Array>({
