@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { ApiRequestError } from '@/lib/api-error';
 import { createIdempotencyKey } from '@/lib/idempotency';
 import { reloadSave } from '@/hooks/useSave';
-import { freshOpening, paintingActions } from './painting';
+import { freshOpening } from './painting';
 import { getActiveAdventure, getPaintingState, getRemoteSaveRecord, getRemoteSaveSignal, parseRemoteSaveEnvelope } from '@/lib/remote-save-v2';
 import type { AdventureCompanion, CoreSaveData } from '@/types/engine';
 import type { WorldSummary } from '@/types/world-metadata';
@@ -158,14 +158,6 @@ export function useAdventureEntry(): AdventureEntryState {
 
   const startPrologue = useCallback(() => perform('prologue', async (key, signal) => {
     if (streaming) throw new AdventureEntryError('turnRunning');
-    const record = getRemoteSaveRecord();
-    if (!uid || record?.uid !== uid || !paintingActions(record.game, getPaintingState()).canStart) {
-      throw new AdventureEntryError('outOfSync');
-    }
-    const current = await reloadSave();
-    if (signal.aborted || !current || !paintingActions(current, getPaintingState()).canStart) {
-      throw new AdventureEntryError('outOfSync');
-    }
     const result = parseRemoteSaveEnvelope(await post('/v1/player/prologue', { active: null }, key, signal));
     const started = result.record?.game.adventure;
     return result.record?.uid === uid && started?.campaignZero ? started.sessionId : '';

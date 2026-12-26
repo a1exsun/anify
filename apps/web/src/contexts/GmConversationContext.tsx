@@ -83,9 +83,6 @@ function GmSession({ children }: { children: ReactNode }) {
     onToolCompleted: (tool) => { if (MEDIA_TOOLS.includes(tool)) void refreshAdventureMedia(); },
   });
   const useItem = useCallback(async (itemId: string, name: string, onAccepted?: () => void) => {
-    if (!ready || save.battleState || (save.adventure && save.adventure.phase !== 'active')) {
-      return null;
-    }
     let accepted = false;
     const run = await conversation.sendMessage(formatItemUseInput(itemId, name, language), {
       onAccepted: () => {
@@ -96,7 +93,7 @@ function GmSession({ children }: { children: ReactNode }) {
       onAttached: () => reportGlobalRequestError(new Error(t('chatSystem.activeRunAttached')), { endpoint: '/api/codex/v1/runs', status: 409 }),
     });
     return accepted ? run : null;
-  }, [conversation.sendMessage, language, ready, save, t]);
+  }, [conversation.sendMessage, language, t]);
   return <Context.Provider value={{ ...conversation, ready, completion, ended, closeEnded, itemInputVersion, useItem }}>{children}</Context.Provider>;
 }
 
