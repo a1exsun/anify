@@ -26,6 +26,8 @@ function fixture() {
   const restart = () => new WorldPublisher({ storage } as unknown as DurableObjectState, env as unknown as Env)
   return {
     restart,
+    /** Time passes: the platform clears the alarm and then calls the object. */
+    ring: () => { alarm = null; return restart().alarm() },
     publisher: restart(),
     batch,
     prepare,
@@ -40,7 +42,7 @@ function fixture() {
       published: db.prepare("SELECT published_revision FROM worlds WHERE id='world'").get()!.published_revision,
       jobs: db.prepare('SELECT status FROM world_publications ORDER BY revision').all().map(({ status }) => status),
       kv: kv && JSON.parse(kv).revision,
-      pending: records.size > 0 && alarm !== null,
+      pending: records.size > 0 === (alarm !== null) ? alarm !== null : 'journal without alarm, or alarm without journal',
     }),
   }
 }
@@ -79,7 +81,7 @@ it.each([
   expect(f.state()).toEqual({
     published: committed ? 1 : null, jobs: [committed ? 'published' : 'publishing'], kv: 1, pending: true,
   })
-  await f.restart().alarm()
+  await f.ring()
   expect(f.state()).toEqual({ published: 1, jobs: ['published'], kv: 1, pending: false })
   expect(f.put).toHaveBeenCalledTimes(1)
   expect(f.batch).toHaveBeenCalledTimes(committed ? 1 : 2)
@@ -120,11 +122,11 @@ it('keeps retrying after prolonged outages and rejects obsolete requested revisi
   const write = f.put.getMockImplementation()!
   f.put.mockRejectedValue(new Error('KV unavailable'))
   await f.publisher.publish('world', 'owner', 1)
-  await f.restart().alarm()
+  await f.ring()
   expect((await f.restart().publish('world', 'owner', 1)).status).toBe(503)
   expect(f.state()).toEqual({ published: null, jobs: ['publishing'], kv: null, pending: true })
   f.put.mockImplementation(write)
-  await f.restart().alarm()
+  await f.ring()
   expect(f.state().published).toBe(1)
   f.advance()
   expect((await f.publisher.publish('world', 'owner', 1)).status).toBe(409)
