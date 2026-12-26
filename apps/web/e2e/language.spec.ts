@@ -106,8 +106,18 @@ for (const [language, title, hide, show, reload] of [['en', 'Something went wron
     await storeLanguage(page, language);
     await installGameApiMock(page, { initialSave: createBaseSave({ language }) });
     await page.route('**/src/components/gallery/Gallery.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export function Gallery() { throw new Error("Synthetic crash"); }' }));
+    // The status bar and the camera of a phone, over a page as narrow as the smallest one.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59 } });
     await page.goto('/gallery');
     await expect(page.getByText(title, { exact: true })).toBeVisible();
+    expect((await page.getByText(title, { exact: true }).boundingBox())!.y).toBeGreaterThanOrEqual(59);
+    for (const name of [hide, reload]) {
+      const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(59);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
     await expect(page.getByText(title, { exact: true })).toHaveCSS('color', 'rgb(238, 242, 255)');
     await expect(page.getByText('Synthetic crash', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: hide, exact: true }).click();
