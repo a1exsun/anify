@@ -19,8 +19,8 @@ test('unsaved content edits are only left or refreshed after a question', async 
     asked++
     void dialog.dismiss()
   })
-  await page.reload({ timeout: 2_000 }).catch(() => undefined)
-  expect(asked).toBe(1)
+  await page.evaluate(() => window.location.reload())
+  await expect.poll(() => asked).toBe(1)
 
   const question = questionOf(page)
   for (const link of ['Starter Kit', 'Games']) {
