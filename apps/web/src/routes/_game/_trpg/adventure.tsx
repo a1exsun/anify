@@ -545,6 +545,11 @@ function AdventurePage() {
   }, [isLoading]);
 
   useEffect(() => {
+    // After a reload, the turn that starts the battle can end just after the save was read.
+    if (battleMarker) void refreshCanonicalSave();
+  }, [battleMarker, refreshCanonicalSave]);
+
+  useEffect(() => {
     if (!canonicalBattle) return;
     navigate({ to: "/battle", replace: true });
   }, [canonicalBattle, navigate]);

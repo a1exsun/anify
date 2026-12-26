@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createAdventureSession, createBaseSave } from './fixtures/save';
+import { createAdventureSession, createBaseSave, createBattleSave } from './fixtures/save';
 import { Shell } from './fixtures/shell';
 
 test('GM history shows a loading placeholder until real messages arrive, including after reload', async ({ page }) => {
@@ -83,4 +83,22 @@ test('a completed model reply without an opening commit requires explicit retry 
   await expect(page.getByTestId('adventure-summary-button')).toBeEnabled();
   const thread = { id: shell.save.adventure!.gmThreadId };
   expect(shell.posts.map(post => post.thread)).toEqual([thread, thread]);
+});
+
+test('a battle opens when its turn ends between the read of the save and the lookup of the run after a reload', async ({ page }) => {
+  const shell = new Shell(createBaseSave({ adventure: createAdventureSession() }), (run) => {
+    run.text = 'The Training Wolf lunges.\n[BATTLE: {"enemyId":"training-wolf"}]';
+    shell.save.battleState = createBattleSave().battleState;
+  });
+  const run = shell.start(shell.save.adventure!.gmThreadId!, 'Go into the clearing');
+  const lookup = Promise.withResolvers<void>();
+  shell.lookup = lookup.promise;
+  await shell.install(page);
+  // The page looks for the run only once it has the save.
+  const asked = page.waitForRequest('**/api/codex/v1/runs/run-1');
+  await page.goto('/adventure');
+  await asked;
+  run.finish();
+  lookup.resolve();
+  await expect(page).toHaveURL(/\/battle$/u);
 });
