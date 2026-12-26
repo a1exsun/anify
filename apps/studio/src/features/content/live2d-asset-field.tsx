@@ -88,7 +88,7 @@ export function Live2dAssetField({
         <Input
           id={id}
           value={value}
-          placeholder='/r2/…/rig.json or https://…'
+          placeholder='/r2/…/rig.json'
           aria-invalid={wrong || undefined}
           onChange={(event) => {
             setRequest(undefined)

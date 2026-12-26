@@ -281,7 +281,7 @@ function EquipmentDetails({
               label='Icon'
               value={icon}
               kind='icon'
-              placeholder='⚔️, /r2/… or https://…'
+              placeholder='⚔️ or /r2/…'
               previewAlt='Equipment icon preview'
               onChange={(icon) => changeShared({ icon })}
             />

@@ -142,8 +142,8 @@ test('every Campaign 0 player turn must commit an Anify feature', async () => {
     assert.deepEqual([code, next_step.tool, next_step.arguments], ['GM_FEATURE_REQUIRED', 'anify_apply_gm_resolution', { operation_id, resolution: scene() }]);
   }
   const decree = { itemId: 'original-oracle-decree-copy', quantity: 1, name: 'Original Oracle Decree Copy' };
-  for (const icon of ['decree.png', '/decree.png', '/r2/', '/r2/web/a decree.png', '/r2/web/../decree.png']) {
-    assert.match((await refuseCommit(env, operation_id, { items: [{ ...decree, icon }] })).message, /icon must be an http\(s\) URL, a \/r2\/ path or a single emoji/, icon);
+  for (const icon of ['https://pictures.test/decree.png', '//pictures.test/r2/decree.png', 'decree.png', '/decree.png', '/r2/', '/r2/web/a decree.png', '/r2/web/../decree.png']) {
+    assert.match((await refuseCommit(env, operation_id, { items: [{ ...decree, icon }] })).message, /icon must be a \/r2\/ path or a single emoji/, icon);
   }
   assert.deepEqual(await state(env), before);
   const seal = '/r2/web/v1/worlds/印章.png';

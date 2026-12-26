@@ -366,7 +366,7 @@ function RealmDetails({
               label='Icon'
               value={zhRealm.icon}
               kind='icon'
-              placeholder='🌐, /r2/… or https://…'
+              placeholder='🌐 or /r2/…'
               previewAlt='Realm icon preview'
               onChange={(icon) => changeShared({ icon })}
             />

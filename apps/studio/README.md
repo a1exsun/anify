@@ -21,7 +21,7 @@ flowchart LR
 - Publication requires a playable entry: new saves must start in an unlocked town connected in both directions to an unlocked adventure area. Every enemy needs health above zero and no negative reward, and Campaign 0 needs the enemy `corrupted-forest-wolf` for its last battle.
 - Drafts can be deleted. The default world, published worlds, and worlds with a pending publication cannot.
 - Every world maintains exactly two structurally aligned locales: `zh` and `en`.
-- R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields; it does not upload or mutate R2. [Public files](../engine/README.md#public-files) tells how they get there.
+- R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields, which are paths of the website such as `/r2/…`; it does not upload or mutate R2. [Public files](../engine/README.md#public-files) tells how they get there.
 
 ## Environments
 

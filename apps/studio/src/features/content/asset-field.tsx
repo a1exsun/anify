@@ -24,7 +24,7 @@ export function AssetInput({
   label,
   value,
   kind = 'image',
-  placeholder = '/r2/… or https://…',
+  placeholder = '/r2/…',
   className,
   onChange,
 }: AssetInputProps) {

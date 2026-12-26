@@ -1,22 +1,26 @@
 import { expect, test } from 'vitest'
 import { isWrongAsset, resolveAnifyAssetUrl } from './asset-url'
 
-test('shows a path from the website and a complete address as it is', () => {
+test('shows a path from the website and nothing of another site', () => {
   expect(resolveAnifyAssetUrl(' /r2/web/v1/worlds/初级.png ')).toBe(
     'https://preview.anify.ai/r2/web/v1/worlds/初级.png'
   )
   expect(resolveAnifyAssetUrl('/worlds/anthromyth/cover.png')).toBe(
     'https://preview.anify.ai/worlds/anthromyth/cover.png'
   )
-  expect(resolveAnifyAssetUrl('https://example.com/icon.png')).toBe(
-    'https://example.com/icon.png'
-  )
-  for (const value of ['', '📜', 'town', 'anthromyth/a.png', '//a.png'])
+  for (const value of [
+    'https://example.com/icon.png',
+    '',
+    '📜',
+    'town',
+    'anthromyth/a.png',
+    '//a.png',
+  ])
     expect(resolveAnifyAssetUrl(value), value).toBeNull()
 })
 
-test('finds what is neither a path from the root nor a complete address', () => {
-  for (const value of ['', '/r2/a.png', '/a.png', 'https://example.com/a'])
+test('finds what is no path from the root of the website', () => {
+  for (const value of ['', '/r2/a.png', '/a.png'])
     for (const kind of ['image', 'icon'] as const)
       expect([value, kind, isWrongAsset(value, kind)]).toEqual([
         value,
@@ -34,6 +38,8 @@ test('finds what is neither a path from the root nor a complete address', () => 
     '/\t/evil.test/a.png',
     'ftp://evil.test/a.png',
     'data:image/png;base64,AA',
+    'https://example.com/a.png',
+    'http://example.com/a.png',
     'https://',
   ])
     for (const kind of ['image', 'icon', 'rig'] as const)

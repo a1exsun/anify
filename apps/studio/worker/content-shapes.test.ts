@@ -65,7 +65,7 @@ it('accepts the pictures of the main world, which the website itself serves', ()
 it('preserves valid supplied fields and unknown sections without coercion, defaults or stripping', () => {
   const source = worldSource(({ metadata }) => {
     metadata.areas = [{ id: 'area', unlocked: false, mapX: -1.25, backgroundUrl: null, realmId: 'future-realm' }]
-    metadata.characters = [{ id: 'actor', attributes: { custom: 1.5 }, live2d: '/r2/anthromyth/lyra/rig.json', portrait: 'https://example.test/lyra.png' }]
+    metadata.characters = [{ id: 'actor', attributes: { custom: 1.5 }, live2d: '/r2/anthromyth/lyra/rig.json', portrait: '/r2/anthromyth/lyra/body.png' }]
     metadata.grimoire = [{ id: 'spell', playerLearnable: false, action: { target: 'self', conditions: [{ type: 'in_field' }], effects: [{ type: 'resource_delta', resource: 'mp', amount: -5 }], cooldownTurns: 0 } }]
     metadata.items = [{ id: 'letter', icon: '📜' }, { id: 'coin', icon: '/r2/coin.png' }]
     metadata.dialogues = { greeting: { id: 'greeting', nodes: [] } }

@@ -220,7 +220,7 @@ export function ItemsVisualEditor({
               label='Icon'
               value={icon}
               kind='icon'
-              placeholder='📜, /r2/… or https://…'
+              placeholder='📜 or /r2/…'
               className='md:col-span-2'
               previewAlt='Item icon preview'
               onChange={(icon) => changeShared({ icon })}
