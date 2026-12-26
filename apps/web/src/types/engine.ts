@@ -204,7 +204,5 @@ export type BootstrapErrorCategory =
 
 export type BootstrapRuntimeState =
   | { status: 'loading' }
-  | { status: 'unauthenticated' }
   | { status: 'ready'; profileInitialized: boolean }
-  | { status: 'degraded'; errorCategory: BootstrapErrorCategory }
-  | { status: 'error'; errorCategory: BootstrapErrorCategory };
+  | { status: 'degraded'; errorCategory: BootstrapErrorCategory };

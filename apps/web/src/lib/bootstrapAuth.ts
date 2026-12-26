@@ -2,24 +2,8 @@ import type {
   BootstrapErrorCategory,
 } from '@/types/engine';
 import { ApiRequestError, EMAIL_NOT_VERIFIED, ServerUnreachableError, describeApiError } from '@/lib/api-error';
-import { AccountError } from '@/lib/account/errors';
 
 export function classifyBootstrapError(error: unknown): BootstrapErrorCategory {
-  if (error instanceof AccountError) {
-    if (error.code === 'offline') {
-      return 'offline';
-    }
-    if (error.code === 'timeout') {
-      return 'timeout';
-    }
-    if (error.code === 'unauthorized') {
-      return 'unauthorized';
-    }
-    if (error.code === 'service-unavailable' || error.code === 'upstream-failed') {
-      return 'service-unavailable';
-    }
-  }
-
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return 'offline';
   }

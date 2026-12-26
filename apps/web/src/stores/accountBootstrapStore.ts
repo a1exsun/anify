@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import type { BootstrapErrorCategory, BootstrapRuntimeState } from '@/types/engine';
 
-type AccountBootstrapStatus = 'idle' | 'loading' | 'ready' | 'degraded' | 'error';
+type AccountBootstrapStatus = 'idle' | 'loading' | 'ready' | 'degraded';
 
 interface AccountBootstrapState {
   errorCategory: BootstrapErrorCategory | null;
@@ -28,38 +28,7 @@ const initialState: AccountBootstrapState = {
 
 export const useAccountBootstrapStore = create<AccountBootstrapStore>()((set) => ({
   ...initialState,
-  applyRuntimeState: (state) => set(() => {
-    switch (state.status) {
-      case 'loading':
-        return {
-          ...initialState,
-          retryToken: useAccountBootstrapStore.getState().retryToken,
-          status: 'loading',
-        };
-      case 'unauthenticated':
-        return {
-          ...initialState,
-          retryToken: useAccountBootstrapStore.getState().retryToken,
-        };
-      case 'ready':
-        return {
-          errorCategory: null,
-          profileInitialized: state.profileInitialized,
-          retryToken: useAccountBootstrapStore.getState().retryToken,
-          status: 'ready',
-        };
-      case 'degraded':
-      case 'error':
-        return {
-          errorCategory: state.errorCategory,
-          profileInitialized: null,
-          retryToken: useAccountBootstrapStore.getState().retryToken,
-          status: state.status,
-        };
-      default:
-        return initialState;
-    }
-  }),
+  applyRuntimeState: (state) => set({ errorCategory: null, profileInitialized: null, ...state }),
   markIdle: () => set((state) => ({
     ...initialState,
     retryToken: state.retryToken,

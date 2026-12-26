@@ -27,7 +27,7 @@ export function AccountBootstrapNotice() {
   const requestRetry = useAccountBootstrapStore((state) => state.requestRetry);
   const status = useAccountBootstrapStore((state) => state.status);
 
-  if (status !== "degraded" && status !== "error") {
+  if (status !== "degraded") {
     return null;
   }
 
