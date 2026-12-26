@@ -64,7 +64,7 @@ function Apartment({ uid, url, retry, games, forward, retryForward }: { forward:
     setStage('playable');
   }, [historyKey]);
   const [error, fail] = useState<SceneError | `session-${string}` | null>(null);
-  const panelOpen = usePanelStore((state) => state.isOpen);
+  const panelOpen = usePanelStore((state) => state.activePanel !== null);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const suspendInput = useCallback(() => {
     setOverlayOpen(true);

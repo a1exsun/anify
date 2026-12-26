@@ -24,7 +24,7 @@ export function resetWorldClientState(options: {
   useCharacterStore.setState({ activeCharacterId: null });
   useOutfitStore.setState({ equippedByCharacter: {} });
   useMapStore.getState().reset();
-  usePanelStore.setState({ activePanel: null, isOpen: false });
+  usePanelStore.setState({ activePanel: null });
   clearPersistedWorldState(getLocalStorage());
   clearAdventureSessionCache(getSessionStorage());
 }

@@ -47,7 +47,7 @@ export function BattleDock({
     const isActive =
       target === 'timeline' || target === 'battle-log'
         ? activeSection === target
-        : activePanel?.panelType === target;
+        : activePanel === target;
 
     return isActive ? 'url(#battle-dock-gradient)' : 'white';
   };

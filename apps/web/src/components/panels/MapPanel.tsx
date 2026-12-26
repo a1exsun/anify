@@ -14,8 +14,8 @@ import { RegionMapView } from '../map/RegionMapView';
 
 export function MapPanel() {
   const { t } = useAppI18n();
-  const { isOpen, activePanel, closePanel } = usePanelStore();
-  const isMapOpen = isOpen && activePanel?.panelType === 'map';
+  const { activePanel, closePanel } = usePanelStore();
+  const isMapOpen = activePanel === 'map';
 
   const {
     zoomLevel,

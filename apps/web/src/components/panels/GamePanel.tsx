@@ -11,7 +11,7 @@ import { ShopPanel } from './ShopPanel';
 import { TasksPanel } from './TasksPanel';
 import { GAME_DOCK_PANEL_SIZE_CLASS } from './panelSize';
 
-const PANEL_COMPONENTS: Partial<Record<PanelType, React.ComponentType<{ onClose?: () => void }>>> = {
+const PANEL_COMPONENTS: Partial<Record<PanelType, React.ComponentType>> = {
   shop: ShopPanel,
   tasks: TasksPanel,
   character: CharacterPanel,
@@ -27,18 +27,18 @@ const PANEL_TITLE_KEYS: Partial<Record<PanelType, string>> = {
 
 export function GamePanel() {
   const { t } = useAppI18n();
-  const { isOpen, activePanel, closePanel } = usePanelStore();
+  const { activePanel, closePanel } = usePanelStore();
 
-  if (!isOpen || !activePanel) {
+  if (!activePanel) {
     return null;
   }
 
-  const PanelComponent = PANEL_COMPONENTS[activePanel.panelType];
+  const PanelComponent = PANEL_COMPONENTS[activePanel];
   if (!PanelComponent) {
     return null;
   }
 
-  const titleKey = PANEL_TITLE_KEYS[activePanel.panelType];
+  const titleKey = PANEL_TITLE_KEYS[activePanel];
   const title = titleKey ? t(titleKey) : undefined;
 
   return (
@@ -49,7 +49,7 @@ export function GamePanel() {
       title={title}
       widthClass={GAME_DOCK_PANEL_SIZE_CLASS}
     >
-      <PanelComponent onClose={closePanel} />
+      <PanelComponent />
     </GameOverlayPanel>
   );
 }

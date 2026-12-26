@@ -29,7 +29,7 @@ export function GameDock({ inline = false }: GameDockProps) {
   };
 
   const iconStroke = (panelType: PanelType) =>
-    activePanel?.panelType === panelType ? "url(#game-dock-gradient)" : "white";
+    activePanel === panelType ? "url(#game-dock-gradient)" : "white";
 
   const handleGoHome = () => {
     setIsExiting(true);
