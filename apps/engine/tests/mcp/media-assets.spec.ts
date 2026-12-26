@@ -197,6 +197,10 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
     const fixed = await read(`${engine.url.origin}/r2/intro/gen-1.mp4`);
     assert.equal(fixed.status, 200);
     assert.deepEqual(['cross-origin-resource-policy', 'access-control-allow-origin'].map((name) => fixed.headers.get(name)), [null, '*']);
+    for (const init of [{}, { headers: { range: 'bytes=0-1' } }, { method: 'HEAD' }]) {
+      const { headers } = await fetch(`${engine.url.origin}/r2/intro/gen-1.mp4`, init);
+      assert.deepEqual(['content-type', 'x-content-type-options', 'content-security-policy'].map((name) => headers.get(name)), ['video/mp4', 'nosniff', 'sandbox']);
+    }
     const status = await engine.request('A', 'GET', `/api/v1/adventure-media/${video.taskId}`);
     assert.deepEqual([status.status, status.headers.get('cross-origin-resource-policy')], [200, null]);
 

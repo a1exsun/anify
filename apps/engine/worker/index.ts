@@ -290,6 +290,9 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
       // Studio reads Live2D files from another host. Nothing here is private or depends on the caller.
       headers.set('Access-Control-Allow-Origin', '*');
       headers.set('Accept-Ranges', 'bytes');
+      // This is the origin of the website, so a file opened as a page must not run as one.
+      headers.set('X-Content-Type-Options', 'nosniff');
+      headers.set('Content-Security-Policy', 'sandbox');
       if (!headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/octet-stream');
       }
