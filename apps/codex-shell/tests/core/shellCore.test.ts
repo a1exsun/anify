@@ -568,6 +568,24 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.getEventsAfter("run-1", 0).filter(({ event }) => event.type === "run.started")).toHaveLength(1);
   });
 
+  it("hands a message back to the queue when the container takes the readiness request but never answers", async () => {
+    // AbortSignal.timeout does not follow fake timers.
+    const limit = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => AbortSignal.abort(new DOMException("too late", "TimeoutError")));
+    const harness = createCoreHarness();
+    harness.container.setHandler("/internal/ready", (_input, init) => new Promise((_resolve, reject) => {
+      if (init?.signal?.aborted) reject(init.signal.reason);
+    }));
+    expect((await harness.send(runBody("hello"))).status).toBe(202);
+    expect(limit).toHaveBeenCalledExactlyOnceWith(30_000);
+    limit.mockRestore();
+    await expect(harness.pending[0]).rejects.toThrow("too late");
+    expect(harness.registry.getRun("run-1")?.status).toBe("queued");
+
+    harness.container.resetHandler("/internal/ready");
+    await harness.core.executeQueuedRun("run-1");
+    expect(harness.registry.getRun("run-1")?.status).toBe("completed");
+  });
+
   it("no-ops duplicate Queue deliveries and interrupts a stale running record", async () => {
     const harness = createCoreHarness();
     await harness.send(runBody("hello"));

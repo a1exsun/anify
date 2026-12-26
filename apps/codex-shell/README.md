@@ -48,8 +48,9 @@ and records `RUN_QUEUE_EXHAUSTED` unless that exact run still has a live control
 Object first terminates every `running` record as `RUN_INTERRUPTED`, because its message may already be acknowledged,
 and every queued one whose token has expired.
 
-Before a run is claimed, the container must answer `/internal/ready`. If it is stopping or not there yet, the run stays
-`queued` and the Queue delivers it again after 5, 10, 20, 40 and 80 seconds; `RUN_CONTAINER_NOT_READY` in the log says why.
+Before a run is claimed, the container must answer `/internal/ready`. If it is stopping, not there yet or
+silent for 30 seconds, the run stays `queued` and the Queue delivers it again after 5, 10, 20, 40 and 80 seconds;
+`RUN_CONTAINER_NOT_READY` in the log says why.
 
 Codex rollout files are runtime state, not business state. After a successful turn the canonical
 rollout is validated, streamed to the environment's R2 bucket, and its pointer is committed atomically

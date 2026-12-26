@@ -97,6 +97,8 @@ const MAX_ASSISTANT_MESSAGE_BYTES = 256 * 1024;
 const BEARER_EXPIRY_MARGIN_MS = 30_000;
 const INTERNAL_TOKEN_HEADER = "x-anify-shell-internal-token";
 const SNAPSHOT_FORMAT_VERSION = 1;
+/** Outlasts a cold start, which the library gives up after about 28 seconds. The time limit of the run begins only after the claim. */
+const READY_TIMEOUT_MS = 30_000;
 
 export class CodexShellCore {
   private readonly registry: RuntimeRegistry;
@@ -245,7 +247,7 @@ export class CodexShellCore {
 
   /** Comes before the claim: a run that is still queued can be delivered again when the container is stopping or not there yet. */
   private async assertContainerReady(runId: string): Promise<void> {
-    const response = await this.internalFetch("http://container/internal/ready");
+    const response = await this.internalFetch("http://container/internal/ready", { signal: AbortSignal.timeout(READY_TIMEOUT_MS) });
     const answer = await response.text();
     if (response.ok) return;
     console.warn(JSON.stringify({ code: "RUN_CONTAINER_NOT_READY", runId, status: response.status, reason: answer.slice(0, 100) }));
