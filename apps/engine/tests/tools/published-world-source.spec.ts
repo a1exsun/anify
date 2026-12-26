@@ -121,7 +121,7 @@ test('language selection and campaigns come from the same cached published revis
   assert.equal((await provider.loadWorld('anthromyth', 'zh')).areas[0]?.name, 'Studio 中文城镇');
   assert.equal((await provider.loadWorldMeta('anthromyth', 'zh')).name, 'Studio 中文世界');
   assert.equal((await provider.loadWorldMeta('anthromyth', 'en')).name, bundle.locales.en.metadata.world.name);
-  assert.deepEqual(await provider.loadCampaigns('anthromyth', 'zh'), bundle.locales.zh.campaigns);
+  assert.deepEqual((await provider.loadWorld('anthromyth', 'zh')).campaigns, bundle.locales.zh.campaigns);
   assert.deepEqual(reads, ['worlds:anthromyth:published']);
 });
 
@@ -129,7 +129,6 @@ test('a world without a publication cannot be loaded', async () => {
   const provider = providerFor(null);
   assert.equal(await provider.findWorld('anthromyth'), null);
   await assert.rejects(provider.loadWorld('anthromyth'), /Published world not found/);
-  await assert.rejects(provider.loadCampaigns('anthromyth'), /Published world not found/);
 });
 
 test('invalid publication identity, version and missing locales fail closed', async () => {

@@ -972,7 +972,6 @@ async function getContext(args: Record<string, unknown>, env: Env): Promise<Tool
   const worldId = stringArg(args.world_id, REALITY_WORLD_ID);
   const language = languageArg(args.language);
   const world = await provider.loadWorld(worldId, language);
-  const campaigns = await provider.loadCampaigns(worldId, language);
   const areaId = stringArg(args.area_id, resolveWorldDefaultAreaId(world));
   const area = world.areas.find((entry) => entry.id === areaId) ?? null;
   const catalogQuery = stringArg(args.catalog_query, '').trim();
@@ -986,7 +985,7 @@ async function getContext(args: Record<string, unknown>, env: Env): Promise<Tool
     characters: world.characters.slice(0, 12).map(projectCharacter),
     quests: world.quests.slice(0, 12).map(projectQuest),
     enemies: (world.enemies ?? []).slice(0, 12).map(projectEnemy),
-    campaigns: campaigns.slice(0, 5).map(projectCampaign),
+    campaigns: (world.campaigns ?? []).slice(0, 5).map(projectCampaign),
     catalog_matches: catalogQuery ? searchCatalog(world, catalogQuery) : [],
   };
 }

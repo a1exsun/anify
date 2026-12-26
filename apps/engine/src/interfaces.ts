@@ -3,7 +3,6 @@ import type { SaveLanguage } from './types/save.ts';
 
 import type { WorldMetadata } from './types/world-metadata.ts';
 import type { CoreSaveData, BattleEvent } from './types.ts';
-import type { CampaignMeta } from './campaign-types.ts';
 import type { Refusal } from './refusal.ts';
 
 /**
@@ -12,8 +11,6 @@ import type { Refusal } from './refusal.ts';
  */
 export interface DataProvider {
   loadWorld(worldId: string, language?: SaveLanguage): Promise<WorldMetadata>;
-  /** Optional heavy payload fetch for story campaign/task metadata. */
-  loadCampaigns?(worldId: string, language?: SaveLanguage): Promise<CampaignMeta[]>;
 }
 
 /**

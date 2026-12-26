@@ -114,10 +114,4 @@ export class KvDataProvider implements DataProvider {
     const { id, name, description, type, coverImage, available } = (await this.loadWorld(worldId, language)).world;
     return { id, name, description, type, coverImage, available };
   }
-
-  async loadCampaigns(worldId: string, language: SaveLanguage = 'en'): Promise<CampaignMeta[]> {
-    const bundle = await this.loadPublished(worldId);
-    if (!bundle) throw new PublishedWorldNotFound(worldId);
-    return bundle.locales[language].campaigns;
-  }
 }

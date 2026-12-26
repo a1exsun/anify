@@ -40,13 +40,8 @@ export class GameEngine {
   /** `companion` joins only a save created by this call; an existing save keeps its own. */
   async loadWorld(worldId: string, language: SaveLanguage, companion?: PlayerCompanion, deferPrologue = false): Promise<void> {
     const existing = this.stateStorage.load();
-    const loadedWorld = await this.dataProvider.loadWorld(worldId, language);
-    const loadedCampaigns = await this.dataProvider.loadCampaigns?.(worldId, language) ?? [];
-    this.world = {
-      ...loadedWorld,
-      campaigns: loadedCampaigns.length > 0 ? loadedCampaigns : undefined,
-    };
-    this.campaigns = loadedCampaigns;
+    this.world = await this.dataProvider.loadWorld(worldId, language);
+    this.campaigns = this.world.campaigns ?? [];
 
     // Try loading existing save
     if (existing && existing.worldId === worldId) {
