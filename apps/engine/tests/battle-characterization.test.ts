@@ -324,3 +324,17 @@ test('a save that holds a retired state node loads and its next command writes a
     assert.equal(save.resumeCheckpoint.stateNode, 'adventure.await_choice');
   }
 });
+
+test('a Return Scroll is no way out of a battle, and nothing is sold away from town', async () => {
+  const { engine, save } = await inAdventure();
+  save.inventory.push(...['return-scroll', 'health-potion'].map((itemId) => ({ itemId, quantity: 1, name: itemId, description: '', kind: 'consumable' as const })));
+  const refused = (command: string) => {
+    const before = structuredClone(save);
+    assert.equal(engine.dispatch(command).success, false, command);
+    assert.deepEqual(engine.getSave(), before);
+  };
+  refused('explore.sell health-potion');
+  startBattle(engine, 'goblin');
+  refused('adventure.return');
+  refused('explore.sell health-potion');
+});

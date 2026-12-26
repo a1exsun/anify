@@ -13,6 +13,8 @@ const createEngine = () => startEngine(gameWorld({
   items: [
     consumable('healing-potion', { price: 25, useAction: { target: 'self', conditions: [], effects: [{ type: 'heal', amount: 20, resource: 'hp' }] } }),
     consumable('sealed-tonic'),
+    consumable('oath-tonic', { useAction: { target: 'self', effects: [{ type: 'heal', amount: 20 }],
+      conditions: [{ type: 'flag_required', flag: 'oath-sworn' }, { type: 'stat_compare', stat: 'level', operator: '>=', value: 3 }] } }),
   ],
 }));
 
@@ -83,6 +85,25 @@ test('consumables without a canonical action fail without being consumed', async
   assert.equal(use.stateChanged, false);
   assert.equal(use.data?.errorCode, 'E_INVALID_STATE');
   assert.equal(save.inventory.find((entry) => entry.itemId === 'sealed-tonic')?.quantity, 1);
+});
+
+test('an item with a required flag and level is kept until the player has both', async () => {
+  const engine = await createEngine();
+  const save = engine.getSave()!;
+  grantItem(engine.getWorld()!, save, 'oath-tonic', 1);
+  save.player.hp = 10;
+  const use = () => {
+    const { success, data } = engine.dispatch('inventory.use oath-tonic');
+    return [success, data?.errorCode, save.player.hp, save.inventory.some(({ itemId }) => itemId === 'oath-tonic')];
+  };
+  const kept = [false, 'E_CONDITION_NOT_MET', 10, true];
+  save.player.level = 3;
+  assert.deepEqual(use(), kept);
+  save.flags['oath-sworn'] = true;
+  save.player.level = 2;
+  assert.deepEqual(use(), kept);
+  save.player.level = 3;
+  assert.deepEqual(use(), [true, null, 30, false]);
 });
 
 test('town shop sells canonical metadata items directly', async () => {
