@@ -162,7 +162,6 @@ test('invalid reality states are refused', async () => {
     'area outside the world': (state) => { state.save!.game.currentAreaId = 'nowhere'; },
     'adventure area': (state) => { state.save!.game.currentAreaId = 'forest'; },
     'unknown version': (state) => { (state as Record<string, unknown>).version = null; },
-    'unknown schema': (state) => { Object.assign(state.save!, { schema_version: 'anify-save-v3' }); },
     'activity slot': (state) => { Object.assign(state.save!, { slot: 'world-2' }); },
     'uninitialized profile': (state) => { state.save!.profile.isInitialized = false; },
     'another world': (state) => { state.save!.game.worldId = 'painted-world'; },

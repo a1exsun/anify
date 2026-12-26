@@ -12,19 +12,6 @@ import { resolveWorldDefaultAreaId } from './app/world/resolveWorldDefaultArea.t
 import { applyEngineEvent } from './state-machine.ts';
 import type { AdventureResolution } from './types.ts';
 
-function cloneCanonicalSave(input: CoreSaveData): CoreSaveData {
-  if (
-    input.version !== 5
-    || !input.language
-    || !input.narrative
-    || !input.resumeCheckpoint
-    || !input.storyProgress
-  ) {
-    throw new Error('Stored game state does not match the canonical v5 save schema.');
-  }
-  return JSON.parse(JSON.stringify(input)) as CoreSaveData;
-}
-
 export class GameEngine {
   private dataProvider: DataProvider;
   private stateStorage: StateStorage;
@@ -45,7 +32,7 @@ export class GameEngine {
 
     // Try loading existing save
     if (existing && existing.worldId === worldId) {
-      this.save = cloneCanonicalSave(existing);
+      this.save = JSON.parse(JSON.stringify(existing)) as CoreSaveData;
       this.save.language = language;
       this.stateStorage.save(this.save);
 

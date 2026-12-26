@@ -65,7 +65,7 @@ async function explorationVersion(env: Env, uid: string): Promise<number | null>
     || Object.keys(unknown).length > 0 || !Number.isSafeInteger(version)) return null;
   const { game } = save;
   const area = world?.areas.find(({ id }) => id === game.currentAreaId);
-  if (save.schema_version !== 'anify-save-v2' || save.slot !== 'GM' || save.uid !== uid
+  if (save.slot !== 'GM' || save.uid !== uid
     || save.profile.isInitialized !== true || game.worldId !== REALITY_WORLD_ID || game.companion
     || game.battleState !== null || game.pendingAdventureOriginAreaId !== null) return null;
   const node = game.resumeCheckpoint.stateNode;

@@ -1770,7 +1770,7 @@ function toolResponse(result: ToolResult): ToolResult {
   // Hosts can truncate large tool responses. Keep the current state ahead of
   // growing narrative history so stale revisions cannot masquerade as current.
   const save = result.save as CanonicalSaveRecord | null | undefined;
-  if (save?.schema_version === 'anify-save-v2') {
+  if (save) {
     const { resumeCheckpoint, currentAreaId, adventure, ...otherGameState } = save.game;
     const party = partyContext(save);
     result = { ...(party ? { party } : {}), ...result, save: { ...save, game: {

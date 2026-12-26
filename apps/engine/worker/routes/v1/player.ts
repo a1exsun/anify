@@ -49,7 +49,7 @@ app.onError((error, c) => {
 async function painting(state: UserStateSnapshot, uid: string, provider: KvDataProvider) {
   const { save } = state;
   if (state.active !== null || state.worldRevision !== null || !save || save.uid !== uid
-    || save.schema_version !== 'anify-save-v2' || save.slot !== 'GM' || !save.profile.isInitialized
+    || save.slot !== 'GM' || !save.profile.isInitialized
     || save.game.companion || save.game.worldId !== REALITY_WORLD_ID) return 'unavailable';
   const { game } = save;
   if (game.adventure || game.battleState || game.pendingAdventureOriginAreaId) return 'resume';
