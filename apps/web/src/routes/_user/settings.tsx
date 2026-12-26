@@ -23,7 +23,6 @@ import {
 } from '@/lib/account';
 import { saveAccountProfile } from '@/lib/account/profile';
 import { loadPlayerStateSnapshot } from '@/lib/player-state';
-import { useAuth } from '../../contexts/AuthContext';
 import { useGameData } from '../../contexts/GameDataContext';
 import { useSettingsStore, type Language } from '../../stores/settingsStore';
 import { formatDate, formatDateTime, formatNumber } from '@/i18n/format';
@@ -60,7 +59,6 @@ type SettingsModalState =
 function SettingsPage() {
   const { t } = useAppI18n();
   const navigate = useNavigate();
-  const { refreshUser } = useAuth();
   const { clearMessages } = useGameData();
   const [activeSection, setActiveSection] = useState<SettingSectionId>('account');
   const [accountUser, setAccountUser] = useState(() => getCurrentAccountSession());
@@ -146,7 +144,6 @@ function SettingsPage() {
       setAccountName(savedProfile.displayName);
       setCustomAvatarUrl(savedProfile.photoURL);
       pendingBlobRef.current = null;
-      refreshUser();
       setAccountUser(getCurrentAccountSession());
       setAccountSuccess(t('settings.account.saveSuccess'));
     } catch (error) {

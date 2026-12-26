@@ -1,6 +1,5 @@
 import i18n from '@/i18n';
 import { getCurrentAuthUser } from '@/lib/auth/current-user';
-import { getApiBaseUrl } from '@/lib/server-url';
 import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
 import { ApiRequestError, EMAIL_NOT_VERIFIED, describeApiError, parseApiErrorPayload } from '@/lib/api-error';
 import { fetchFromServer, readIdToken } from '@/lib/fetchFromServer';
@@ -13,7 +12,6 @@ interface ApiOptions extends RequestInit {
 
 const request = async (endpoint: string, options: ApiOptions = {}) => {
         const { idempotencyKey, suppressGlobalError, ...requestOptions } = options;
-        const baseUrl = getApiBaseUrl();
 
         // Snapshot the current user once so auth headers stay consistent
         // during startup races around auth hydration.
@@ -28,13 +26,10 @@ const request = async (endpoint: string, options: ApiOptions = {}) => {
             headers['Idempotency-Key'] = idempotencyKey;
         }
 
-        const cleanBase = baseUrl.replace(/\/$/, '');
-        const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-
         let response: Response;
         try {
             if (user) headers['Authorization'] = `Bearer ${await readIdToken(user)}`;
-            response = await fetchFromServer(`${cleanBase}${cleanEndpoint}`, {
+            response = await fetchFromServer(`/api${endpoint}`, {
                 ...requestOptions,
                 headers,
             });
@@ -43,7 +38,7 @@ const request = async (endpoint: string, options: ApiOptions = {}) => {
             if (!suppressGlobalError && !requestOptions.signal?.aborted) {
                 useGlobalRequestErrorStore.getState().report({
                     detail,
-                    endpoint: cleanEndpoint,
+                    endpoint,
                 });
             }
             throw error;
@@ -60,7 +55,7 @@ const request = async (endpoint: string, options: ApiOptions = {}) => {
             if (!suppressGlobalError) {
                 useGlobalRequestErrorStore.getState().report({
                     detail,
-                    endpoint: cleanEndpoint,
+                    endpoint,
                     status: response.status,
                 });
             }

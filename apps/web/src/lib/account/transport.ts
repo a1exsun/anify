@@ -1,5 +1,4 @@
 import { auth } from '@/firebase';
-import { getApiBaseUrl } from '@/lib/server-url';
 
 import { AccountError, type AccountErrorCode } from './errors';
 
@@ -64,7 +63,7 @@ export async function requestAccountApi<T>(options: AccountApiRequestOptions): P
   let response: Response;
 
   try {
-    response = await fetch(`${getApiBaseUrl()}${options.path}`, {
+    response = await fetch(`/api${options.path}`, {
       method,
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
