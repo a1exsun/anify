@@ -32,9 +32,20 @@ for (const [name, portrait] of [['no portrait', ''], ['a portrait that does not 
     const status = page.getByTestId('battle-enemy-status');
     await expect(status).toContainText('Training Wolf', { timeout: 30_000 });
     await expect(status.locator('img')).toHaveCount(0);
+    const { promise: settled, resolve: settle } = Promise.withResolvers<void>();
+    await page.route('**/api/v1/player/action', async (route) => {
+      if (route.request().postDataJSON().command.startsWith('battle.attack')) await settled;
+      return route.fallback();
+    });
     await page.getByTestId('battle-action-attack').click();
     await clickEnemy(page);
-    await expect.poll(() => commands.filter(({ command }) => command.startsWith('battle.attack')).length).toBe(1);
+    await expect(focused(page)).toHaveCount(1);
+    // A second click before the answer is not a second attack.
+    await clickEnemy(page);
+    settle();
+    await expect(page.getByTestId('battle-victory')).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(commands.filter(({ command }) => command.startsWith('battle.attack'))).toHaveLength(1);
   });
 }
 

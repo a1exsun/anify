@@ -216,7 +216,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     return items.find((item) => item.id === selection.itemId) ?? null;
   }, [items, selection.itemId]);
 
-  const needsEnemyTarget = isEnemyTargetSelectionPending(selection, selectedSkill, selectedItem);
+  const needsEnemyTarget = !requestPending && isEnemyTargetSelectionPending(selection, selectedSkill, selectedItem);
 
   const selectTarget = useCallback((targetId: string) => {
     if (selection.action === 'attack') {
