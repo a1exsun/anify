@@ -97,10 +97,7 @@ function parseWorld(text: string, locale: 'Chinese' | 'English'): WorldRecord {
     description: stringValue(value, 'description', path),
     version: stringValue(value, 'version', path),
     type: stringValue(value, 'type', path),
-    available:
-      value.available === undefined
-        ? true
-        : booleanValue(value, 'available', path),
+    available: booleanValue(value, 'available', path),
   }
   const coverImage = optionalString(value, 'coverImage', path)
   const defaultCharacter = optionalString(value, 'defaultCharacter', path)
