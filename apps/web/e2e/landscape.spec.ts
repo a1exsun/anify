@@ -48,7 +48,7 @@ test('the music button of a phone on its side stands beside the Dock', async ({ 
   await page.goto('/me?cat=character&tab=stats');
   const music = page.getByTestId('background-music-button');
   const dock = page.getByTestId('bottom-nav-root').locator(':scope > div');
-  for (const size of [landscape, { width: 667, height: 375 }]) {
+  for (const size of [landscape, { width: 667, height: 375 }, { width: 1024, height: 480 }, { width: 1280, height: 500 }]) {
     await page.setViewportSize(size);
     // The Dock slides in first.
     await expect(async () => {

@@ -30,7 +30,7 @@ function getIsMobileDockDevice() {
 }
 
 const dockVariants = cva(
-  "relative mx-auto flex h-[58px] w-max items-center justify-center rounded-2xl p-2 gap-4 md:gap-8 lg:gap-12 bg-white/[0.06] dark:bg-black/[0.42] backdrop-blur-[6px]",
+  "relative mx-auto flex h-[58px] w-max items-center justify-center rounded-2xl p-2 gap-(--dock-gap) bg-white/[0.06] dark:bg-black/[0.42] backdrop-blur-[6px]",
 );
 
 const borderStyle: React.CSSProperties = {
