@@ -6,14 +6,10 @@ import { baseRun, userMessage } from "../helpers/registry.js";
 describe("CodexShellCore resource API", () => {
   it.each((["nsfwEnabled", "debug"] as const).flatMap((mode) => [undefined, false, true].map((value) => [mode, value] as const)))("persists %s=%s through the queue without changing visible input", async (mode, value) => {
     const harness = createCoreHarness();
-    harness.failNextEnqueues();
     const body = { ...runBody("hello"), [mode]: value };
-    const first = await harness.core.fetch(jsonRequest("/v1/runs", body, "user-1", "mode-retry"));
-    expect(first.status).toBe(503);
+    expect((await harness.send(body, "user-1", "mode-retry")).status).toBe(202);
     expect(harness.registry.getRun("run-1")?.[mode]).toBe(value ?? false);
-    const replay = await harness.core.fetch(jsonRequest("/v1/runs", body, "user-1", "mode-retry"));
-    expect(replay.status).toBe(202);
-    await harness.drain();
+    expect((await harness.send(body, "user-1", "mode-retry")).status).toBe(202);
     expect(harness.container.runPayloads()).toMatchObject([{ input: "hello", nsfwEnabled: mode === "nsfwEnabled" && value === true }]);
     // The container of a new release also gets requests from a Worker that does not know the field yet.
     expect((harness.container.runPayloads()[0] as { debug?: boolean }).debug).toBe(mode === "debug" && value ? true : undefined);
@@ -500,62 +496,53 @@ describe("CodexShellCore resource API", () => {
     await expect(response.json()).resolves.toMatchObject({ code: "RUN_CAPACITY_REACHED" });
   });
 
-  it("re-enqueues a persisted run only through an idempotent replay after producer failure", async () => {
-    const harness = createCoreHarness();
+  it("keeps nothing of a run that did not reach the queue, and runs the same request when it is sent again", async () => {
+    const harness = createCoreHarness({ maxConcurrency: 1 });
     harness.failNextEnqueues();
-    const first = await harness.core.fetch(
-      jsonRequest("/v1/runs", runBody("hello"), "user-1", "enqueue-retry"),
-    );
-    expect(first.status).toBe(503);
-    await expect(first.json()).resolves.toMatchObject({ code: "RUN_ENQUEUE_FAILED", runId: "run-1" });
-    expect(harness.registry.getRun("run-1")).toMatchObject({ status: "queued", enqueuedAt: null });
+    const failed = await harness.send(runBody("hello", ["anify-lynn"]), "user-1", "opening");
+    expect(failed.status).toBe(503);
+    await expect(failed.json()).resolves.toEqual({ error: "Run enqueue failed.", code: "RUN_ENQUEUE_FAILED" });
+    expect(harness.registry.listActiveRuns("user-1")).toEqual([]);
+    expect(harness.registry.listThreads("user-1")).toEqual([]);
+    expect(harness.registry.listMessages("user-1", "character:anify-lynn", 10).messages).toEqual([]);
 
-    const replay = await harness.core.fetch(
-      jsonRequest("/v1/runs", runBody("hello"), "user-1", "enqueue-retry"),
-    );
-    expect(replay.status).toBe(202);
-    await harness.drain();
-    expect(harness.container.countCalls("/internal/run-stream")).toBe(1);
-    expect(harness.registry.getRun("run-1")?.status).toBe("completed");
+    expect((await harness.send(runBody("hi", ["anify-lyra"]), "user-1", "other")).status).toBe(202);
+    const again = await harness.send(runBody("hello", ["anify-lynn"]), "user-1", "opening");
+    expect(again.status).toBe(202);
+    const { runId } = await again.json() as { runId: string };
+    expect(harness.registry.getRun(runId)?.status).toBe("completed");
+    expect(harness.container.countCalls("/internal/run-stream")).toBe(2);
   });
 
-  it("republishes a still-queued run on idempotent replay after Queue delivery exhaustion", async () => {
+  it("runs a message that is delivered before its run is stored, and ignores one whose run never was", async () => {
     const harness = createCoreHarness();
-    const queued = baseRun({
-      idempotencyKey: "stale-queued-run",
-      idempotencyFingerprint: JSON.stringify({ input: "hello", pluginKey: "anify-gm", thread: null, nsfwEnabled: false, debug: false }),
-      enqueuedAt: "2026-07-10T00:00:00.000Z",
+    let delivered!: Promise<void>;
+    harness.beforeEnqueueEnds((message) => {
+      delivered = harness.core.executeQueuedRun(message.runId);
+      expect(harness.registry.getRun(message.runId)).toBeNull();
+      return new Promise((resolve) => setTimeout(resolve, 5));
     });
-    harness.registry.createQueuedRun(queued, userMessage(queued));
-
-    const replay = await harness.core.fetch(
-      jsonRequest("/v1/runs", runBody("hello"), "user-1", "stale-queued-run"),
-    );
-    expect(replay.status).toBe(202);
-    expect(harness.queued).toEqual([{
-      version: 1,
-      shard: `user-${"a".repeat(64)}`,
-      runId: "run-1",
-    }]);
-    await harness.drain();
+    expect((await harness.send(runBody("hello"))).status).toBe(202);
+    await delivered;
     expect(harness.registry.getRun("run-1")?.status).toBe("completed");
+    expect(harness.container.countCalls("/internal/run-stream")).toBe(1);
+
+    await harness.core.executeQueuedRun("run-lost");
+    await harness.core.failExhaustedRun("run-lost");
+    expect(harness.registry.getRun("run-lost")).toBeNull();
   });
 
-  it("says when publishing fails again, and runs a repeated request with its new token", async () => {
+  it("returns the stored run for a repeated request without a second message", async () => {
     const harness = createCoreHarness();
     const queued = baseRun({
       idempotencyKey: "repeated",
       idempotencyFingerprint: JSON.stringify({ input: "hello", pluginKey: "anify-gm", thread: null, nsfwEnabled: false, debug: false }),
-      engineBearerExpiresAt: 1,
     });
     harness.registry.createQueuedRun(queued, userMessage(queued));
-    harness.failNextEnqueues();
-
-    const failed = await harness.send(runBody("hello"), "user-1", "repeated");
-    expect(failed.status).toBe(503);
-    await expect(failed.json()).resolves.toMatchObject({ code: "RUN_ENQUEUE_FAILED", runId: "run-1" });
-    expect((await harness.send(runBody("hello"), "user-1", "repeated")).status).toBe(202);
-    expect(harness.registry.getRun("run-1")).toMatchObject({ status: "completed", error: null });
+    const replay = await harness.send(runBody("hello"), "user-1", "repeated");
+    expect(replay.status).toBe(202);
+    await expect(replay.json()).resolves.toMatchObject({ runId: "run-1", status: "queued" });
+    expect(harness.queued).toEqual([]);
   });
 
   it("no-ops duplicate Queue deliveries and interrupts a stale running record", async () => {

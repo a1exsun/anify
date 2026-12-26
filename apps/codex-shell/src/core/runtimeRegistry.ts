@@ -51,12 +51,6 @@ export interface RuntimeRegistry {
   getActiveNewRunForPluginContext(uid: string, pluginKey: string): StoredRunRecord | null;
   getRunByIdempotencyKey(uid: string, idempotencyKey: string): StoredRunRecord | null;
   createQueuedRun(record: StoredRunRecord, userMessage: Omit<StoredMessage, "sequence">): void;
-  refreshQueuedRunToken(
-    runId: string,
-    engineBearerToken: string,
-    engineBearerExpiresAt: number,
-  ): StoredRunRecord | null;
-  markRunEnqueued(runId: string, enqueuedAt: string): StoredRunRecord | null;
   claimQueuedRun(
     runId: string,
     hasInMemoryController: boolean,

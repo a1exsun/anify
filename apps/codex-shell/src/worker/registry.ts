@@ -268,32 +268,6 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
     });
   }
 
-  refreshQueuedRunToken(
-    runId: string,
-    engineBearerToken: string,
-    engineBearerExpiresAt: number,
-  ): StoredRunRecord | null {
-    this.sql.exec(
-      `UPDATE runs SET engine_bearer_token = ?, engine_bearer_expires_at = ?, updated_at = ?
-       WHERE run_id = ? AND status = 'queued'`,
-      engineBearerToken,
-      engineBearerExpiresAt,
-      new Date().toISOString(),
-      runId,
-    );
-    return this.getRun(runId);
-  }
-
-  markRunEnqueued(runId: string, enqueuedAt: string): StoredRunRecord | null {
-    this.sql.exec(
-      "UPDATE runs SET enqueued_at = ?, updated_at = ? WHERE run_id = ? AND status = 'queued'",
-      enqueuedAt,
-      enqueuedAt,
-      runId,
-    );
-    return this.getRun(runId);
-  }
-
   claimQueuedRun(
     runId: string,
     hasInMemoryController: boolean,
@@ -531,9 +505,9 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
         INSERT INTO runs(
           run_id, uid, thread_id, thread_kind, plugin_key, plugins_json, skills_json, status,
           codex_thread_id, session_snapshot_json, input, nsfw_enabled, debug, idempotency_key, idempotency_fingerprint,
-          created_new_thread, enqueued_at, engine_bearer_token, engine_bearer_expires_at,
+          created_new_thread, engine_bearer_token, engine_bearer_expires_at,
           final_response, usage_json, error, created_at, updated_at, completed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       record.runId,
       record.uid,
@@ -551,7 +525,6 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
       record.idempotencyKey,
       record.idempotencyFingerprint,
       record.createdNewThread ? 1 : 0,
-      record.enqueuedAt,
       record.engineBearerToken,
       record.engineBearerExpiresAt,
       record.finalResponse,
@@ -659,7 +632,6 @@ function rowToRun(row: Record<string, unknown> | undefined): StoredRunRecord | n
     idempotencyKey: String(row.idempotency_key),
     idempotencyFingerprint: String(row.idempotency_fingerprint),
     createdNewThread: Number(row.created_new_thread) === 1,
-    enqueuedAt: typeof row.enqueued_at === "string" ? row.enqueued_at : null,
     engineBearerToken: typeof row.engine_bearer_token === "string" ? row.engine_bearer_token : null,
     engineBearerExpiresAt: typeof row.engine_bearer_expires_at === "number"
       ? row.engine_bearer_expires_at

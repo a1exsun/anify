@@ -42,8 +42,9 @@ per-run `ANIFY_GM_THREAD_ID` environment variable. Engine binds that id when sta
 adventure or resuming an unbound adventure, and rejects replacement of an existing binding.
 The model is not responsible for persisting the identity that Web uses to reload chat history.
 
-`POST /v1/runs` persists a queued run before publishing its minimal `{ version, shard, runId }`
-message. The Queue consumer awaits the owning shard's typed RPC for the whole run; it does not
+`POST /v1/runs` publishes the minimal `{ version, shard, runId }` message first and stores the queued run only
+when that worked, in one step that a delivery waits for. So no stored run is without a message, and a message
+without a stored run does nothing. The Queue consumer awaits the owning shard's typed RPC for the whole run; it does not
 detach work with `waitUntil`. Duplicate deliveries are safe no-ops, while a `running` record with
 no live controller is terminated as `RUN_INTERRUPTED` instead of being executed twice. So is a run whose
 container stream ends before `turn.completed` or `turn.failed`. Exhausted primary
@@ -345,10 +346,9 @@ Repeating the same request with the same `Idempotency-Key` returns the original 
 }
 ```
 
-If Queue publication fails, Shell returns `503 RUN_ENQUEUE_FAILED` with the persisted `runId`.
-Retry the identical request with the same `Idempotency-Key`; that is the only path that republishes
-the queued run. Duplicate messages remain safe because the owning shard claims once; delivery
-exhaustion is terminalized by the environment's DLQ consumer.
+If Queue publication fails, Shell returns `503 RUN_ENQUEUE_FAILED` and has accepted nothing: there is no run, no message
+in the history and no new thread. The request may be sent again, also with the same `Idempotency-Key`. Duplicate messages
+remain safe because the owning shard claims once; delivery exhaustion is terminalized by the environment's DLQ consumer.
 
 If a different request targets a thread with an active run, the Shell returns `409`; the caller subscribes to the returned run instead of cancelling it:
 

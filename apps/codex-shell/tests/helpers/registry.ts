@@ -59,7 +59,6 @@ export function baseRun(overrides: Partial<StoredRunRecord> = {}): StoredRunReco
     idempotencyKey: "base-run",
     idempotencyFingerprint: "base-run",
     createdNewThread: false,
-    enqueuedAt: null,
     engineBearerToken: "firebase-token",
     engineBearerExpiresAt: TOKEN_EXPIRES_AT,
     finalResponse: null,

@@ -49,15 +49,10 @@ describe("DurableObjectRuntimeRegistry", () => {
     expect(registry.getActiveNewRunForPluginContext("user-1", "anify-gm")?.runId).toBe("run-2");
   });
 
-  it("marks a queued run as enqueued and records one terminal failure", () => {
+  it("records one terminal failure", () => {
     const registry = createRegistry();
     registry.createQueuedRun(baseRun(), userMessage(baseRun()));
 
-    expect(registry.markRunEnqueued("missing", "2026-01-01T00:00:01.000Z")).toBeNull();
-    expect(registry.markRunEnqueued("run-1", "2026-01-01T00:00:01.000Z")).toMatchObject({
-      enqueuedAt: "2026-01-01T00:00:01.000Z",
-      updatedAt: "2026-01-01T00:00:01.000Z",
-    });
     const failed = registry.failRun("run-1", "CONTAINER_FAILED", "2026-01-01T00:00:02.000Z");
 
     expect(failed?.run).toMatchObject({
@@ -68,8 +63,6 @@ describe("DurableObjectRuntimeRegistry", () => {
       completedAt: "2026-01-01T00:00:02.000Z",
     });
     expect(failed?.events.map((event) => event.event.type)).toEqual(["run.failed"]);
-    expect(registry.markRunEnqueued("run-1", "2026-01-01T00:00:03.000Z")?.enqueuedAt)
-      .toBe("2026-01-01T00:00:01.000Z");
     expect(registry.failRun("run-1", "SECOND_FAILURE", "2026-01-01T00:00:04.000Z")?.events)
       .toEqual([]);
   });
@@ -131,21 +124,6 @@ describe("DurableObjectRuntimeRegistry", () => {
       engineBearerToken: null,
       engineBearerExpiresAt: null,
     });
-  });
-
-  it("refreshes both the token and its verified expiry only while queued", () => {
-    const registry = createRegistry();
-    registry.createQueuedRun(baseRun({ engineBearerExpiresAt: 1 }), userMessage(baseRun()));
-
-    registry.refreshQueuedRunToken("run-1", "fresh-token", TOKEN_EXPIRES_AT);
-    expect(registry.getRun("run-1")).toMatchObject({
-      engineBearerToken: "fresh-token",
-      engineBearerExpiresAt: TOKEN_EXPIRES_AT,
-    });
-    expect(registry.claimQueuedRun("run-1", false, "2026-01-01T00:00:01.000Z", TOKEN_EXPIRES_AT).kind)
-      .toBe("execute");
-    registry.refreshQueuedRunToken("run-1", "too-late", TOKEN_EXPIRES_AT + 1);
-    expect(registry.getRun("run-1")?.engineBearerToken).toBe("fresh-token");
   });
 });
 

@@ -184,6 +184,7 @@ export function createCoreHarness({ assertModelProvider = () => undefined, ...ov
   const queued: QueuedRunMessage[] = [];
   let nextId = 1;
   let queueFailures = 0;
+  let beforeEnqueueEnds: ((message: QueuedRunMessage) => Promise<void>) | undefined;
   let core: CodexShellCore;
   const config: ShellCoreConfig = {
     firebaseProjectId: "demo-project",
@@ -223,6 +224,7 @@ export function createCoreHarness({ assertModelProvider = () => undefined, ...ov
         queued.push(message);
         const task = Promise.resolve().then(() => core.executeQueuedRun(message.runId));
         pending.push(task);
+        await beforeEnqueueEnds?.(message);
       },
     },
     snapshots,
@@ -242,6 +244,9 @@ export function createCoreHarness({ assertModelProvider = () => undefined, ...ov
     config,
     failNextEnqueues(count = 1) {
       queueFailures += count;
+    },
+    beforeEnqueueEnds(callback: (message: QueuedRunMessage) => Promise<void>) {
+      beforeEnqueueEnds = callback;
     },
     drain,
     /** Sends a message and waits for the end of its run. */

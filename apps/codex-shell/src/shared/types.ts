@@ -93,7 +93,6 @@ export type StoredRunRecord = {
   debug: boolean;
   idempotencyFingerprint: string;
   createdNewThread: boolean;
-  enqueuedAt: string | null;
   engineBearerToken: string | null;
   engineBearerExpiresAt: number | null;
 };

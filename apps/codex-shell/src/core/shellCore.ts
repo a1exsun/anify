@@ -438,18 +438,7 @@ export class CodexShellCore {
           runId: existing.runId,
         }, 409);
       }
-      const refreshed = this.registry.refreshQueuedRunToken(
-        existing.runId,
-        auth.firebaseIdToken,
-        user.firebaseIdTokenExpiresAt,
-      ) ?? existing;
-      if (refreshed.status === "queued") {
-        const enqueueError = await this.enqueueRun(refreshed.runId);
-        if (enqueueError) {
-          return enqueueError;
-        }
-      }
-      return json(toCreateRunResponse(this.registry.getRun(existing.runId) ?? refreshed), 202);
+      return json(toCreateRunResponse(existing), 202);
     }
 
     if (threadSelection?.mode === "new" && pluginContext.plugins.includes(GM_PLUGIN)) {
@@ -485,7 +474,6 @@ export class CodexShellCore {
       idempotencyKey,
       idempotencyFingerprint: fingerprint,
       createdNewThread: threadSelection?.mode === "new",
-      enqueuedAt: null,
       engineBearerToken: auth.firebaseIdToken,
       engineBearerExpiresAt: user.firebaseIdTokenExpiresAt,
       finalResponse: null,
@@ -495,6 +483,13 @@ export class CodexShellCore {
       updatedAt: now,
       completedAt: null,
     };
+    // Published before it is stored, so that no stored run can be without a message. A delivery that comes first waits
+    // for this mutation; one whose run was never stored finds nothing to do.
+    try {
+      await this.options.queue.send({ version: 1, shard: await this.options.shardForUid(user.uid), runId });
+    } catch {
+      return json({ error: "Run enqueue failed.", code: "RUN_ENQUEUE_FAILED" }, 503);
+    }
     this.registry.createQueuedRun(run, {
       id: `user:${runId}`,
       uid: user.uid,
@@ -504,11 +499,7 @@ export class CodexShellCore {
       content: body.input,
       createdAt: now,
     });
-    const enqueueError = await this.enqueueRun(runId);
-    if (enqueueError) {
-      return enqueueError;
-    }
-    return json(toCreateRunResponse(this.registry.getRun(runId) ?? run), 202);
+    return json(toCreateRunResponse(run), 202);
   }
 
   private async handlePurgeUserData(user: FirebaseUser): Promise<Response> {
@@ -573,21 +564,6 @@ export class CodexShellCore {
       await this.serializeMutation(() => this.registry.purgeUserData(uid));
     } finally {
       this.purgingUsers.delete(uid);
-    }
-  }
-
-  private async enqueueRun(runId: string): Promise<Response | null> {
-    try {
-      const run = this.registry.getRun(runId);
-      if (!run) {
-        throw new Error("Queued run disappeared before enqueue.");
-      }
-      const shard = await this.options.shardForUid(run.uid);
-      await this.options.queue.send({ version: 1, shard, runId });
-      this.registry.markRunEnqueued(runId, new Date().toISOString());
-      return null;
-    } catch {
-      return json({ error: "Run enqueue failed.", code: "RUN_ENQUEUE_FAILED", runId }, 503);
     }
   }
 
