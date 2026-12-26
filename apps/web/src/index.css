@@ -127,10 +127,15 @@ html.is-iphone-safari .app-viewport {
 
 /* No z-index: the messages must stay above the panels that are mounted on the body. */
 html .notice-frame--scroll {
+  --frame-height: 100dvh;
   position: relative;
-  top: var(--ios-scroll-target, 0px);
-  height: 100dvh;
+  height: var(--frame-height);
   overflow: hidden auto;
+}
+
+/* The whole page, so the background also stays behind the status bar and the toolbar. */
+html.is-iphone-safari .notice-frame--scroll {
+  --frame-height: calc(var(--ios-lvh, 100lvh) + var(--ios-blur-offset, 120px));
 }
 
 html .notice-frame--scroll > * {
@@ -140,8 +145,15 @@ html .notice-frame--scroll > * {
 html .notice-frame--scroll > .app-viewport {
   position: sticky;
   top: 0;
-  height: 100dvh;
+  height: var(--frame-height);
+  border: solid transparent; /* Keeps its fixed children in the visible part of the page. */
+  border-width: var(--ios-scroll-target, 0px) 0 calc(var(--frame-height) - var(--ios-scroll-target, 0px) - 100dvh);
+  overflow: visible;
   transform: translate(0); /* Its fixed children then pass the wheel and swipes on to the frame. */
+}
+
+html .notice-frame--scroll > .app-viewport > [aria-hidden] {
+  margin-top: calc(-1 * var(--ios-scroll-target, 0px));
 }
 
 /* Outside adventure the page does not scroll the notices. Keep both close controls reachable on short screens. */
@@ -152,7 +164,8 @@ html .notice-frame--scroll > .app-viewport {
 
 html .notice-frame--scroll > .notice-column {
   position: relative;
-  padding-bottom: calc(100dvh - 12px); /* The lower edge of the last message stays visible above the page. */
+  margin-top: var(--ios-scroll-target, 0px);
+  padding-bottom: calc(var(--frame-height) - var(--ios-scroll-target, 0px) - 12px); /* The lower edge of the last message stays visible above the page. */
 }
 
 /* 应用内容层 - 包裹除背景外的所有内容 */
@@ -447,6 +460,20 @@ body.bg-transparent {
 
   /* The installed app has no toolbar, so its panels keep the full height. A game is black itself, also at the toolbar. */
   @media (display-mode: browser) {
+    .app-content {
+      height: calc(100dvh - 12px);
+      padding-bottom: 0;
+    }
+
+    /* The Dock and the chat input are placed from the end of the content layer and stay where they are. */
+    .bottom-nav {
+      padding-bottom: calc(var(--mobile-dock-bottom) - 6px);
+    }
+
+    .bottom-nav .mobile-keyboard-padding {
+      padding-bottom: calc(1rem - 6px + var(--mobile-safe-bottom) + var(--keyboard-inset-bottom));
+    }
+
     body > .fixed.inset-0:not(.bg-black),
     .fixed.inset-0[class*="bg-black/"] {
       bottom: 6px;

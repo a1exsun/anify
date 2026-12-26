@@ -293,6 +293,28 @@ test.describe('mobile layout launch checks', () => {
     await expect.poll(() => attacks.length).toBe(1);
   });
 
+  test('an open notice does not cut off the adventure background, which reaches both ends of the page behind the status bar and the toolbar of Safari', async ({ page }) => {
+    await page.goto('/adventure');
+    const frame = page.locator('.notice-frame');
+    await expect(page.locator('#app-viewport-root > [aria-hidden]')).toBeAttached();
+    const missing = () => frame.evaluate((element) => {
+      const parts = [element, ...element.querySelectorAll('.app-viewport, .app-viewport > [aria-hidden]')];
+      const [page, ...boxes] = [document.documentElement, ...parts].map((part) => part.getBoundingClientRect());
+      return boxes.flatMap((box) => [box.top - page.top, page.bottom - box.bottom]).filter((gap) => gap >= 1);
+    });
+    const content = page.locator('.app-content');
+    await expect.poll(missing).toEqual([]);
+    const place = await content.boundingBox();
+    await page.evaluate(async (path) => {
+      const { useGlobalRequestErrorStore } = await import(path) as typeof import('../src/stores/globalRequestErrorStore');
+      useGlobalRequestErrorStore.getState().report({ status: 500 });
+    }, '/src/stores/globalRequestErrorStore.ts');
+    await expect(page.getByTestId('global-request-error')).toBeVisible();
+    await expect(frame).toHaveClass(/notice-frame--scroll/u);
+    await expect.poll(missing).toEqual([]);
+    expect(await content.boundingBox()).toEqual(place);
+  });
+
   test('adventure and battle bottom bars remain visible after input focus', async ({ page }) => {
     await page.goto('/adventure?world=e2e-world&area=forest');
 

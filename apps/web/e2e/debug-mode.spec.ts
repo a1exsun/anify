@@ -68,11 +68,11 @@ test('the debug badge stays clear of a long name of a character on the home page
   await expectNoLocatorOverlap(badge(page), page.locator('.home-container').getByText('Lyra Oravia', { exact: true }), 'badge and name');
 });
 
-test('no fixed layer spans the top edge or holds the dock on iOS in debug mode, where it takes the status bar and toolbar color', async ({ page }) => {
+test('no fixed layer spans the top or bottom edge or holds the dock on iOS in debug mode, where it takes the status bar and toolbar color', async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 812 });
   await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { debugMode: true }, version: 0 })));
   await installGameApiMock(page, { initialSave: createBaseSave({ adventure: createAdventureSession({ choices: ['Advance', 'Observe', 'Wait'] }) }) });
-  for (const path of ['/', '/me', '/settings', '/adventure']) {
+  for (const path of ['/', '/?mode=chat', '/me', '/settings', '/adventure']) {
     await page.goto(path);
     await expect(badge(page)).toBeVisible();
     // Chromium does not know the property that marks iOS, so those styles are turned on here.
@@ -87,14 +87,20 @@ test('no fixed layer spans the top edge or holds the dock on iOS in debug mode, 
     })).toBeGreaterThan(0);
     if (path !== '/adventure') {
       await expect(dock).toHaveCSS('position', 'absolute');
-      // It still keeps its distance to the bottom of the screen, once it has slid in.
-      await expect.poll(() => dock.evaluate((element) =>
-        Math.round(innerHeight - element.getBoundingClientRect().bottom - parseFloat(getComputedStyle(element).bottom))), path).toBe(0);
+      // It stays where it is without these styles, also while it slides in.
+      expect(await dock.evaluate((element) => {
+        const style = document.head.lastElementChild as HTMLStyleElement;
+        const bottom = () => element.querySelector('a, input')!.getBoundingClientRect().bottom;
+        const changed = bottom();
+        style.disabled = true;
+        return changed - bottom();
+      }), path).toBe(0);
+      await page.evaluate(() => { (document.head.lastElementChild as HTMLStyleElement).disabled = false; });
     }
-    // Layers of the page start 6px down. An empty layer has nothing to take a color from.
+    // Layers of the page stop 6px short of both edges. An empty layer has nothing to take a color from.
     await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('*')].filter((element) => {
       const { top, bottom, width } = element.getBoundingClientRect();
-      return getComputedStyle(element).position === 'fixed' && width >= innerWidth && top < 6 && bottom > 0;
+      return getComputedStyle(element).position === 'fixed' && width >= innerWidth && bottom > top && (top < 6 || bottom > innerHeight - 6);
     }).map((element) => element.className)), path).toEqual([]);
     // The media query for the browser is copied too. A panel over the whole page, also a dark one inside it, stops short of both edges.
     const layer = page.locator(path === '/' ? 'body > .fixed.inset-0' : '.fixed.inset-0[class*="bg-black/"]');
