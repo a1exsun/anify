@@ -32,7 +32,6 @@ import { useAppI18n } from "@/i18n/useAppI18n";
 import { CodexRunStatus } from "@/components/chat/CodexRunStatus";
 import {
   adventureAwaitsGmRun,
-  adventureRunRequiresExplicitRetry,
   ANIFY_GM_INVOCATION,
   clearAdventureOpeningFailure,
   clearAdventureRunIdempotencyKey,
@@ -93,10 +92,6 @@ interface PartyChatTab {
   id: PartyChatTabId;
   name: string;
   icon: React.ReactNode;
-}
-
-interface AdventureCanonicalSyncFailure {
-  attempt: AdventureOpeningAttempt | null;
 }
 
 const PLUGIN_REPLY_ALIASES: Record<string, string[]> = {
@@ -324,7 +319,6 @@ function AdventurePage() {
   }, [ended, effectiveWorldId, resolvedAdventureAreaId, save?.adventure]);
 
   const [adventureOpeningFailure, setAdventureOpeningFailure] = useState<AdventureOpeningFailure | null>(null);
-  const [adventureCanonicalSyncFailure, setAdventureCanonicalSyncFailure] = useState<AdventureCanonicalSyncFailure | null>(null);
   const [adventureOpeningRetryVersion, setAdventureOpeningRetryVersion] = useState(0);
   const [selectedMediaTaskId, setSelectedMediaTaskId] = useState<string | null>(null);
   // Hide the choices of a turn Shell accepted until Engine commits the next turn.
@@ -337,7 +331,6 @@ function AdventurePage() {
 
   const refreshCanonicalSave = useCallback(async () => {
     await mutateSave(undefined, true);
-    return getRemoteSaveRecord();
   }, []);
 
   const handledCompletionRef = useRef(gmConversation.completion);
@@ -345,7 +338,7 @@ function AdventurePage() {
     const completion = gmConversation.completion;
     if (!completion || handledCompletionRef.current === completion) return;
     handledCompletionRef.current = completion;
-    const { run, record: refreshedRecord, previousRecord, error } = completion;
+    const { run, record: refreshedRecord, previousRecord } = completion;
     let attempt = pendingAdventureOpeningRef.current;
     if (!attempt && previousRecord?.game.adventure && adventureAwaitsGmRun(previousRecord.game.adventure)) {
       attempt = {
@@ -359,22 +352,6 @@ function AdventurePage() {
     const openingFailureMessage = run.error?.trim() || (run.status === "completed"
       ? t("adventure.page.openingNotCommitted")
       : run.status === "cancelled" ? "RUN_CANCELLED" : "RUN_EXECUTION_FAILED");
-    if (error) {
-      if (attempt) {
-        const failure = { scope: attempt.scope, message: openingFailureMessage };
-        if (adventureRunRequiresExplicitRetry(run.status)) {
-          clearAdventureRunIdempotencyKey(sessionStorage, attempt);
-        }
-        attemptedAdventureOpeningScopeRef.current = attempt.scope;
-        persistAdventureOpeningFailure(sessionStorage, failure);
-        setAdventureOpeningFailure(failure);
-      }
-      setAdventureCanonicalSyncFailure({ attempt });
-      pendingAdventureOpeningRef.current = null;
-      return;
-    }
-
-    setAdventureCanonicalSyncFailure(null);
     setDismissedChoicesMarkerId(null);
     if (!attempt && refreshedRecord?.game.adventure && adventureAwaitsGmRun(refreshedRecord.game.adventure)) {
       attempt = {
@@ -419,9 +396,7 @@ function AdventurePage() {
     plugins: partyPluginIds,
     historyThreadId: groupThreadId,
     enabled: partyPluginIds.length > 0,
-    onRunCompleted: async () => {
-      await refreshCanonicalSave();
-    },
+    onRunCompleted: refreshCanonicalSave,
   });
 
   const isGMTab = activeChatTab === GM_TAB_ID;
@@ -545,7 +520,7 @@ function AdventurePage() {
       || !resolvedAdventureAreaId
       || !adventureOpeningScope
     ) return;
-    if (pendingAdventureOpeningRef.current || adventureCanonicalSyncFailure) return;
+    if (pendingAdventureOpeningRef.current) return;
     if (!adventureAwaitsGmRun(adventure)) return;
     if (attemptedAdventureOpeningScopeRef.current === adventureOpeningScope) return;
     if (adventureOpeningFailure?.scope === adventureOpeningScope) return;
@@ -593,7 +568,6 @@ function AdventurePage() {
     adventureOpeningFailure?.scope,
     adventureOpeningRetryVersion,
     adventureOpeningScope,
-    adventureCanonicalSyncFailure,
     canonicalSaveReady,
     gmConversation.ready,
     gmConversation.sendMessage,
@@ -635,48 +609,6 @@ function AdventurePage() {
     setAdventureOpeningFailure(null);
   }, [adventureOpeningFailure, adventureOpeningScope, save?.adventure]);
 
-  const retryCanonicalAdventureSync = useCallback(async () => {
-    const failure = adventureCanonicalSyncFailure;
-    if (!failure) return;
-    try {
-      const refreshedRecord = await refreshCanonicalSave();
-      setAdventureCanonicalSyncFailure(null);
-      const refreshedAdventure = refreshedRecord?.game.adventure;
-      const stillNeedsOpening = adventureAwaitsGmRun(refreshedAdventure);
-      if (!failure.attempt) return;
-      if (!stillNeedsOpening) {
-        clearAdventureOpeningFailure(sessionStorage, failure.attempt.scope);
-        setAdventureOpeningFailure(null);
-        return;
-      }
-
-      const retryAttempt: AdventureOpeningAttempt = refreshedAdventure
-        ? {
-            kind: "opening",
-            scope: `opening:${refreshedAdventure.sessionId}`,
-            sessionId: refreshedAdventure.sessionId,
-          }
-        : failure.attempt;
-      clearAdventureRunIdempotencyKey(sessionStorage, failure.attempt);
-      clearAdventureRunIdempotencyKey(sessionStorage, retryAttempt);
-      clearAdventureOpeningFailure(sessionStorage, failure.attempt.scope);
-      clearAdventureOpeningFailure(sessionStorage, retryAttempt.scope);
-      attemptedAdventureOpeningScopeRef.current = null;
-      pendingAdventureOpeningRef.current = null;
-      setAdventureOpeningFailure(null);
-    } catch (error) {
-      reportGlobalRequestError(error, { endpoint: "/api/v1/player/save" });
-    }
-  }, [adventureCanonicalSyncFailure, refreshCanonicalSave]);
-
-  const retryCanonicalSaveLoad = useCallback(async () => {
-    try {
-      await refreshCanonicalSave();
-    } catch (error) {
-      reportGlobalRequestError(error, { endpoint: "/api/v1/player/save" });
-    }
-  }, [refreshCanonicalSave]);
-
   useEffect(() => {
     if (!isLoading) {
       setElapsedSeconds(0);
@@ -691,9 +623,7 @@ function AdventurePage() {
 
   useEffect(() => {
     if (!battleMarker) return;
-    void refreshCanonicalSave().catch((error) => {
-      reportGlobalRequestError(error, { endpoint: "/api/v1/player/save" });
-    });
+    void refreshCanonicalSave();
   }, [battleMarker, refreshCanonicalSave]);
 
   useEffect(() => {
@@ -898,7 +828,7 @@ function AdventurePage() {
   const activeAdventureOpeningFailure = adventureOpeningFailure?.scope === adventureOpeningScope
     ? adventureOpeningFailure
     : null;
-  const activeAdventureFailureMessage = adventureCanonicalSyncFailure || canonicalSaveError
+  const activeAdventureFailureMessage = canonicalSaveError
     ? t("exploreUe.save")
     : activeAdventureOpeningFailure && publicCodexRunFailureMessage(activeAdventureOpeningFailure.message, language);
   const showAdventureInitOverlay = isGMTab
@@ -1300,11 +1230,7 @@ function AdventurePage() {
                             <button
                               className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-base font-medium text-white transition hover:bg-white/15"
                               data-testid="adventure-start-retry"
-                              onClick={adventureCanonicalSyncFailure
-                                ? () => void retryCanonicalAdventureSync()
-                                : canonicalSaveError
-                                  ? () => void retryCanonicalSaveLoad()
-                                  : retryAdventureOpening}
+                              onClick={canonicalSaveError ? () => void refreshCanonicalSave() : retryAdventureOpening}
                               type="button"
                             >
                               {t("adventure.page.retry")}

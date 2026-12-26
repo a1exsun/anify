@@ -3,7 +3,6 @@ import test from "node:test";
 
 import {
   adventureAwaitsGmRun,
-  adventureRunRequiresExplicitRetry,
   clearAdventureOpeningFailure,
   clearAdventureRunIdempotencyKey,
   getAdventureOpeningFailure,
@@ -276,9 +275,6 @@ test("partial streamed content never hides the terminal failure notice", () => {
 });
 
 test("failed adventure starts block automatic replay until explicit retry rotates the idempotency key", () => {
-  assert.equal(adventureRunRequiresExplicitRetry("failed"), true);
-  assert.equal(adventureRunRequiresExplicitRetry("cancelled"), true);
-  assert.equal(adventureRunRequiresExplicitRetry("completed"), false);
   const storage = memoryStorage();
   const attempt = { kind: "start", scope: "start:anthromyth:forest:lynn+lyra" } as const;
   const ids = ["first", "retry"];

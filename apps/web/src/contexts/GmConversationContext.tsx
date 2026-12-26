@@ -19,7 +19,6 @@ interface GmCompletion {
   run: CodexRunRecord;
   previousRecord: RemoteSaveRecordV2 | null;
   record: RemoteSaveRecordV2 | null;
-  error?: unknown;
 }
 
 type GmContext = ReturnType<typeof useCodexConversation> & {
@@ -76,13 +75,9 @@ function GmSession({ children }: { children: ReactNode }) {
   const thread = useMemo(() => threadId ? { id: threadId } : { mode: 'new' as const }, [threadId]);
   const onRunCompleted = useCallback(async (run: CodexRunRecord) => {
     const previousRecord = getRemoteSaveRecord();
-    try {
-      await mutateSave(undefined, true);
-      setCompletion({ run, previousRecord, record: getRemoteSaveRecord() });
-    } catch (error) {
-      reportGlobalRequestError(error, { endpoint: '/api/v1/player/save' });
-      setCompletion({ run, previousRecord, record: null, error });
-    }
+    // A read that fails does not reject; `useSave` tells the pages.
+    await mutateSave(undefined, true);
+    setCompletion({ run, previousRecord, record: getRemoteSaveRecord() });
   }, []);
   const conversation = useCodexConversation({
     plugins, thread, historyThreadId: threadId,

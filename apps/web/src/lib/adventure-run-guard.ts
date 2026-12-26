@@ -25,10 +25,6 @@ export function adventureAwaitsGmRun(
   return !adventure || adventure.phase === "opening" || (adventure.campaignZero && !adventure.gmThreadId);
 }
 
-export function adventureRunRequiresExplicitRetry(status: string): boolean {
-  return status === "failed" || status === "cancelled";
-}
-
 function runStorageKey(attempt: AdventureOpeningAttempt): string {
   return `${RUN_KEY_PREFIX}${attempt.scope}`;
 }
