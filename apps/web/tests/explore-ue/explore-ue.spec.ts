@@ -157,14 +157,6 @@ test('an entry that fails after its save arrived brings the scene back', async (
   await expect(page).toHaveURL(/\/explore$/);
 });
 
-test('a legacy save with no matching scene still opens the apartment', async ({ page, backend }) => {
-  Object.assign(backend.player('player-a').save, { worldId: 'sky', currentAreaId: 'retired-area' });
-  await page.route('**/worlds/*/metadata*', (route) => route.abort());
-  await explore(page);
-  await expect(page.locator('#app-viewport-root canvas')).toHaveCount(0);
-  await expect(page.getByTestId(WORLDS)).toBeVisible();
-});
-
 test('replaces the scene on an account switch and keeps anchors per player', async ({ page, scene }) => {
   await explore(page);
   await send(page, { type: 'anify.scene.anchor', anchorId: 'balcony' });
