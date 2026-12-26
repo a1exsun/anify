@@ -53,11 +53,17 @@ test('a rejected unequip tells the player why in Chinese, by the name of the ite
   await expect(page.getByText('“Iron Sword”没有装备着，可能已在其他页面或设备上卸下。')).toBeVisible();
 });
 
-test('a rejected drop tells the player why', async ({ page }) => {
+test('a drop cannot be sent twice before its answer, and a rejected one tells the player why', async ({ page }) => {
+  const answer = Promise.withResolvers<void>();
   await refuse(page, { code: 'notInInventory', itemId: 'healing-potion' });
+  await page.route('**/api/v1/player/action', async route => { await answer.promise; await route.fallback(); });
   await page.goto('/me?cat=inventory&tab=consumable');
-  await page.getByTestId('inventory-drop-healing-potion').click();
+  const drop = page.getByTestId('inventory-drop-healing-potion');
+  await drop.click();
+  await expect(drop).toBeDisabled();
+  answer.resolve();
   await expect(page.getByText('“Healing Potion” is no longer in your inventory.')).toBeVisible();
+  await expect(drop).toBeEnabled();
 });
 
 test('a rejected claim of waiting items tells the player why', async ({ page }) => {

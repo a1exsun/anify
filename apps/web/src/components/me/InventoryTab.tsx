@@ -71,13 +71,7 @@ export function InventoryTab({ subTab }: InventoryTabProps) {
   };
 
   const handleClaim = async () => {
-    if (!ready || usingItemId) return;
-    setUsingItemId('claim');
-    try {
-      await dispatchExplained('inventory.claim');
-    } finally {
-      setUsingItemId(null);
-    }
+    await dispatchExplained('inventory.claim');
   };
 
   return (
