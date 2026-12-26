@@ -47,6 +47,11 @@ jobs:
         working-directory: apps/web
         env:
           ANIFY_E2E_PLAIN_BUILD: dist
+      # The riichi game. Its unit tests are part of the root test script above. Its browser tests use the Chromium installed above and have no WebKit project.
+      - run: node --run build
+        working-directory: apps/web/games/riichi
+      - run: node --run test:e2e
+        working-directory: apps/web/games/riichi
 
   # The browser tests of apps/web, against its development server and the Engine of this repository.
   web-e2e:
