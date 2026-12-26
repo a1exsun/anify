@@ -25,7 +25,7 @@ new paid period runs at the same time as a card that was scheduled after the pre
 Optional environment variables of `api`: `ALLOWED_CORS_ORIGINS` (comma-separated, by default only the local Web server),
 `TOKEN_HARD_LIMIT_USD_DEFAULT` (10) and `MONTHLY_CARD_QUOTA_TOKENS` (1,000,000).
 
-`storage.rules` covers the avatars that Web uploads to Firebase Storage. Everything else in the bucket is closed.
+`storage.rules` covers the avatars that Web and Studio upload to Firebase Storage. Everything else in the bucket is closed.
 
 ## Checks
 
