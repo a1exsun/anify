@@ -618,7 +618,6 @@ if __name__ == "__main__":
         "Quartz": import_texture("Quartz"),
         "Walnut": import_texture("Veneer"),
         "Prints": import_texture("Prints"),
-        "Rug": import_texture("Rug"),
     }
     fresco = import_gain("S9Fresco")
     day_master = finish_master(import_gain("Daylight"))

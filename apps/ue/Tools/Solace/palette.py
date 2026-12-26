@@ -43,7 +43,6 @@ MATERIALS = {
     "MI_OfficeShell": dict(tint=(0.355, 0.384, 0.387), rough=0.61, metal=0.08),
     "MI_LibraryLining": dict(tex="Walnut", tint=(0.93, 1.08, 1.16), rough=0.79, fill=0.46),
     "MI_LinenShade": dict(glow=(0.539, 0.481, 0.393, 1.72), rough=0.96),
-    "MI_LoungeWeave": dict(tex="Rug", rough=0.97, preview=(0.72, 0.69, 0.59)),
     "MI_SolacePrint": dict(tex="Prints", rough=0.84, preview=(0.68, 0.62, 0.46)),
     "MI_UtilityStone": dict(tex="Quartz", tint=(0.76, 0.80, 0.79), rough=0.68, tile=0.83),
     "MI_Quartz": dict(tex="Quartz", rough=0.67, tile=0.83, preview=(0.84, 0.82, 0.78)),

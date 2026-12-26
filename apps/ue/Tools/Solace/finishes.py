@@ -48,19 +48,3 @@ def bake_finishes(directory):
     quartz = 1 + .023*noise(5, 5) + .026*noise(64, 64) + .024*noise(310, 310) - .15*flakes
     save("T_SolaceQuartz", (.73, .704, .64) * np.clip(quartz, .68, 1.17)[:, :, None])
     save("T_SolacePrints", paper())
-
-    # Mid-scale woven diamonds and double binding, independent of the wall prints.
-    x, y = 3.05*(u-0.5), 1.92*(v-0.5)
-    border = np.minimum(1.525-abs(x), 0.96-abs(y))
-    fabric = np.empty((size, size, 3), dtype=np.float32)
-    fabric[:] = (0.578, 0.515, 0.421)
-    fabric[border < 0.042] = (0.311, 0.298, 0.227)
-    fabric[(border > 0.064) & (border < 0.079)] = (0.164, 0.232, 0.179)
-    fabric[(border > 0.105) & (border < 0.126)] = (0.401, 0.313, 0.194)
-    for col in range(-2, 3):
-        diamond = abs(x - 0.53*col)/0.231 + abs(y)/0.622
-        fabric[diamond < 1] = (0.422, 0.452, 0.338) if col%2 else (0.479, 0.401, 0.284)
-        fabric[diamond < 0.79] = (0.616, 0.552, 0.457)
-        fabric[diamond < 0.46] = (0.287, 0.354, 0.279)
-    weave = 1 + 0.022*noise(57, 94) + 0.019*noise(133, 78)
-    save("T_SolaceRug", fabric*weave[:, :, None])

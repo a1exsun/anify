@@ -15,7 +15,7 @@
 | `Dapple`、`LanternLight`、`Rain`、`StreetEcho` | 从港城几何烘焙，`dapple.py`、`afterrain.py` |
 | `Negatives.jpg` | 在这座港城里拍的 12 张画面，由 `photo_art.py` 拼成 |
 | 公寓的白底、大理石、墙砖贴图 | `Tools/Solace/surfaces.py` |
-| 挂画、木皮、石英、地毯 | `prints.py`、`finishes.py` |
+| 挂画、木皮、石英 | `prints.py`、`finishes.py` |
 | 受光、遮蔽、反射贴图 | `daylight.py`、`occlusion.py`、`reflections.py`，由公寓几何烘焙 |
 | 钟声和琴声 `SC_Lantern`、`SC_Harp` | `harbour/chord.py` 合成波形 |
 | 钢琴上的曲谱 Under the Jetty | 由 `studio/nocturne/ferry.py` 写在脚本旁边，定稿 `Jetty.mei` 和 `Jetty.mid` 在 `Tools/Solace/Models/Nocturne/`，是同一首 |

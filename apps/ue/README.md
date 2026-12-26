@@ -19,7 +19,7 @@
 | Xcode | 首次打开后接受许可，再运行 `xcodebuild -downloadComponent MetalToolchain`。缺少 Metal 工具链时编辑器一启动就会退出 |
 | Git LFS | `.uasset`、`.umap`、`.blend` 和模型贴图由它托管 |
 
-大文件默认不下载，普通克隆只得到指针文件。做 UE 开发时在仓库根目录运行一次，约 480 MB：
+大文件默认不下载，普通克隆只得到指针文件。做 UE 开发时在仓库根目录运行一次，约 415 MB：
 
 ```bash
 brew install git-lfs

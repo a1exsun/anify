@@ -115,7 +115,7 @@ def sky(texture):
     return mat
 
 
-def materials(charts, refresh):
+def materials(charts, slots, refresh):
     dome = dusk() if refresh or "Nimbus" in charts else None
     parent = surface() if refresh else assets.load_asset(DEST + "/M_SolaceHarbour")
     result = {}
@@ -136,6 +136,8 @@ def materials(charts, refresh):
             result[name] = readout(tex, name)
         for suffix, params in FINISHES.items():
             key = f"MI_{chart}{suffix}"
+            if key not in slots:
+                continue
             mat = material_asset(key, u.MaterialInstanceConstant, u.MaterialInstanceConstantFactoryNew)
             mel.set_material_instance_parent(mat, parent)
             mel.clear_all_material_instance_parameters(mat)
@@ -385,7 +387,8 @@ def populate(*, selected=None, charts=None):
         assert actors.destroy_actors(old)
     if charts is None:
         charts = {key for record in records for key in record["charts"]}
-    finishes = materials(sorted(charts), selected is None) if charts else {}
+    slots = {m for r in records for m in r["slots"]}
+    finishes = materials(sorted(charts), slots, selected is None) if charts else {}
 
     if any(r["label"] == "Basin" for r in records):
         from harbour import water
