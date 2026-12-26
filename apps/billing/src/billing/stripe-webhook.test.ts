@@ -223,7 +223,7 @@ test("partial refunds leave balances intact and cumulative full refund revokes o
 test("full refund before invoice still blocks a grant after a late partial refund", async () => {
   const { deliver, invoice, periods, uid } = await fixture();
 
-  await applyStripeEvent(refundEvent(uid, 1000), ["late"]);
+  await applyStripeEvent(refundEvent(uid, 1000), ["late", "late"]);
   await applyStripeEvent(refundEvent(uid, 500), ["late"]);
   assert.equal(await deliver("invoice.paid", invoice(`sub_${uid}`, "late")), "ignored");
   assert.equal((await periods.doc("stripe_late").get()).get("quotaTokens"), 0);

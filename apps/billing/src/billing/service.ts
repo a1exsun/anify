@@ -279,7 +279,8 @@ async function revokeRefundedInvoices(
     };
   }
 
-  const refs = invoiceIds.map((invoiceId) => userPeriodRef(userId, stripePeriodId(invoiceId)));
+  // Several payments of one charge can name the same invoice, and a document can be created only once.
+  const refs = [...new Set(invoiceIds)].map((invoiceId) => userPeriodRef(userId, stripePeriodId(invoiceId)));
   const snaps = await Promise.all(refs.map(async (ref) => await tx.get(ref)));
   const targets = snaps
     .filter((snap) => snap.exists && !snap.get("revokedAt"))
