@@ -63,6 +63,7 @@ it('rejects stale saves and publishes without overwriting the winning draft or c
   const source = createEmptyWorldSource('anthromyth', 'Winner')
   expect((await f.save('owner', 'anthromyth', 1, source)).status).toBe(200)
   expect((await f.save('editor', 'anthromyth', 1, createEmptyWorldSource('anthromyth', 'Stale'))).status).toBe(409)
+  expect((await f.save('editor', 'anthromyth', 9, createEmptyWorldSource('anthromyth', 'Ahead'))).status).toBe(409)
   expect((await f.request('owner', '/worlds/anthromyth/publish', 'POST', { expectedRevision: 1 })).status).toBe(409)
   const saved = await (await f.request('editor', '/worlds/anthromyth/source')).json() as { baseRevision: number; source: unknown; publishedRevision: unknown }
   expect(saved).toMatchObject({ baseRevision: 2, source, publishedRevision: null })
