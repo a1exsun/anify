@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import React, { type ChangeEvent, type FormEvent } from "react";
+import React, { type ChangeEvent, type FormEvent, type ReactNode } from "react";
 
 import { AuthLanguageSwitcher } from "@/components/auth/AuthLanguageSwitcher";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
@@ -49,6 +49,32 @@ const auxiliaryStrongStyle: React.CSSProperties = {
   color: "#fff8f1",
   fontWeight: 650,
 };
+
+function ButtonGlass({ backgroundColor, children }: { backgroundColor: string; children: ReactNode }) {
+  return (
+    <LiquidGlass
+      backgroundColor={backgroundColor}
+      blurAmount={14}
+      className="auth-page__liquid-surface"
+      cornerRadius={18}
+      fullWidth
+      fullWidthContentLayout="stretch"
+      padding="0"
+    >
+      {children}
+    </LiquidGlass>
+  );
+}
+
+function SubmitButton({ disabled, children }: { disabled: boolean; children: ReactNode }) {
+  return (
+    <button className="auth-page__submit-shell auth-page__liquid-button-shell" disabled={disabled} type="submit">
+      <ButtonGlass backgroundColor="rgba(232, 204, 166, 0.35)">
+        <span className="auth-page__submit-button">{children}</span>
+      </ButtonGlass>
+    </button>
+  );
+}
 
 export const Route = createFileRoute("/_auth/login")({
   component: Login,
@@ -512,21 +538,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
               </p>
             ) : null}
 
-            <button className="auth-page__submit-shell auth-page__liquid-button-shell" disabled={isResetSubmitting} type="submit">
-              <LiquidGlass
-                backgroundColor="rgba(232, 204, 166, 0.35)"
-                blurAmount={14}
-                className="auth-page__liquid-surface"
-                cornerRadius={18}
-                fullWidth
-                fullWidthContentLayout="stretch"
-                padding="0"
-              >
-                <span className="auth-page__submit-button">
-                  {isResetSubmitting ? t("auth.forgotPasswordReset.saving") : t("auth.forgotPasswordReset.resetPassword")}
-                </span>
-              </LiquidGlass>
-            </button>
+            <SubmitButton disabled={isResetSubmitting}>{isResetSubmitting ? t("auth.forgotPasswordReset.saving") : t("auth.forgotPasswordReset.resetPassword")}</SubmitButton>
           </form>
         )
       ) : showForgotPasswordPanel ? (
@@ -564,25 +576,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
             </p>
           ) : null}
 
-          <button
-            className="auth-page__submit-shell auth-page__liquid-button-shell"
-            disabled={isForgotPasswordSending}
-            type="submit"
-          >
-            <LiquidGlass
-              backgroundColor="rgba(232, 204, 166, 0.35)"
-              blurAmount={14}
-              className="auth-page__liquid-surface"
-              cornerRadius={18}
-              fullWidth
-              fullWidthContentLayout="stretch"
-              padding="0"
-            >
-              <span className="auth-page__submit-button">
-                {isForgotPasswordSending ? t("auth.forgotPassword.sending") : t("auth.forgotPassword.sendResetEmail")}
-              </span>
-            </LiquidGlass>
-          </button>
+          <SubmitButton disabled={isForgotPasswordSending}>{isForgotPasswordSending ? t("auth.forgotPassword.sending") : t("auth.forgotPassword.sendResetEmail")}</SubmitButton>
         </form>
       ) : isLoginMode ? (
         <form aria-busy={isLoginSubmitting} className="auth-page__form" noValidate onSubmit={handleLoginSubmit}>
@@ -638,92 +632,31 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
             {t("auth.login.forgotPassword")}
           </Link>
 
-          <button className="auth-page__submit-shell auth-page__liquid-button-shell" disabled={isLoginSubmitting} type="submit">
-            <LiquidGlass
-              backgroundColor="rgba(232, 204, 166, 0.35)"
-              blurAmount={14}
-              className="auth-page__liquid-surface"
-              cornerRadius={18}
-              fullWidth
-              fullWidthContentLayout="stretch"
-              padding="0"
-            >
-              <span className="auth-page__submit-button">
-                {pendingMethod === "password" ? t("auth.login.signingIn") : t("auth.login.signIn")}
-              </span>
-            </LiquidGlass>
-          </button>
+          <SubmitButton disabled={isLoginSubmitting}>{pendingMethod === "password" ? t("auth.login.signingIn") : t("auth.login.signIn")}</SubmitButton>
 
           <div className="auth-page__provider-actions">
-            <button
-              className="auth-page__provider-button-shell auth-page__liquid-button-shell"
-              aria-label={pendingMethod === "google" ? t("auth.login.signingIn") : t("auth.login.continueWithGoogle")}
-              aria-busy={pendingMethod === "google"}
-              disabled={isLoginSubmitting}
-              onClick={() => handleProviderSignIn("google", loginWithGoogle, t("auth.login.errors.googleFailed"))}
-              title={t("auth.login.continueWithGoogle")}
-              type="button"
-            >
-              <LiquidGlass
-                backgroundColor="rgba(255, 255, 255, 0.12)"
-                blurAmount={14}
-                className="auth-page__liquid-surface"
-                cornerRadius={18}
-                fullWidth
-                fullWidthContentLayout="stretch"
-                padding="0"
+            {([
+              ["google", loginWithGoogle, t("auth.login.continueWithGoogle"), t("auth.login.errors.googleFailed")],
+              ["apple", loginWithApple, t("auth.login.continueWithApple"), t("auth.login.errors.appleFailed")],
+              ["x", null, "X", ""],
+            ] as const).map(([provider, signIn, label, failure]) => (
+              <button
+                key={provider}
+                className="auth-page__provider-button-shell auth-page__liquid-button-shell"
+                aria-label={pendingMethod === provider ? t("auth.login.signingIn") : label}
+                aria-busy={signIn ? pendingMethod === provider : undefined}
+                disabled={!signIn || isLoginSubmitting}
+                onClick={signIn ? () => void handleProviderSignIn(provider, signIn, failure) : undefined}
+                title={label}
+                type="button"
               >
-                <span className="auth-page__provider-icon-button">
-                  <AuthProviderLogo provider="google" />
-                </span>
-              </LiquidGlass>
-            </button>
-
-            <button
-              className="auth-page__provider-button-shell auth-page__liquid-button-shell"
-              aria-label={pendingMethod === "apple" ? t("auth.login.signingIn") : t("auth.login.continueWithApple")}
-              aria-busy={pendingMethod === "apple"}
-              disabled={isLoginSubmitting}
-              onClick={() => handleProviderSignIn("apple", loginWithApple, t("auth.login.errors.appleFailed"))}
-              title={t("auth.login.continueWithApple")}
-              type="button"
-            >
-              <LiquidGlass
-                backgroundColor="rgba(255, 255, 255, 0.12)"
-                blurAmount={14}
-                className="auth-page__liquid-surface"
-                cornerRadius={18}
-                fullWidth
-                fullWidthContentLayout="stretch"
-                padding="0"
-              >
-                <span className="auth-page__provider-icon-button">
-                  <AuthProviderLogo provider="apple" />
-                </span>
-              </LiquidGlass>
-            </button>
-
-            <button
-              aria-label="X"
-              className="auth-page__provider-button-shell auth-page__liquid-button-shell"
-              disabled
-              title="X"
-              type="button"
-            >
-              <LiquidGlass
-                backgroundColor="rgba(255, 255, 255, 0.12)"
-                blurAmount={14}
-                className="auth-page__liquid-surface"
-                cornerRadius={18}
-                fullWidth
-                fullWidthContentLayout="stretch"
-                padding="0"
-              >
-                <span className="auth-page__provider-icon-button">
-                  <AuthProviderLogo provider="x" />
-                </span>
-              </LiquidGlass>
-            </button>
+                <ButtonGlass backgroundColor="rgba(255, 255, 255, 0.12)">
+                  <span className="auth-page__provider-icon-button">
+                    <AuthProviderLogo provider={provider} />
+                  </span>
+                </ButtonGlass>
+              </button>
+            ))}
           </div>
         </form>
       ) : (
@@ -774,21 +707,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
             </p>
           ) : null}
 
-          <button className="auth-page__submit-shell auth-page__liquid-button-shell" disabled={isRegisterSending} type="submit">
-            <LiquidGlass
-              backgroundColor="rgba(232, 204, 166, 0.35)"
-              blurAmount={14}
-              className="auth-page__liquid-surface"
-              cornerRadius={18}
-              fullWidth
-              fullWidthContentLayout="stretch"
-              padding="0"
-            >
-              <span className="auth-page__submit-button">
-                {isRegisterSending ? t("auth.register.sending") : t("auth.register.sendVerificationEmail")}
-              </span>
-            </LiquidGlass>
-          </button>
+          <SubmitButton disabled={isRegisterSending}>{isRegisterSending ? t("auth.register.sending") : t("auth.register.sendVerificationEmail")}</SubmitButton>
         </form>
       )}
     </AuthPageShell>
