@@ -237,8 +237,8 @@ export async function subscribeToCodexRun(
       await waitForRetry(attempt, signal);
       attempt += 1;
     } catch (error) {
-      console.error("[codex-shell] poll error", { runId, error, attempt });
       if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
+      console.error("[codex-shell] poll error", { runId, error, attempt });
       if (error instanceof CodexShellError && !isRetryableCodexShellStatus(error.status)) {
         // Run was lost (e.g. Durable Object restart). Synthesize a run.failed event so
         // the UI unblocks instead of looping forever.
