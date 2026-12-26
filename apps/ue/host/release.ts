@@ -36,7 +36,11 @@ export async function manifest(folder: string): Promise<Release> {
 
 async function inParallel(paths: string[], work: (path: string) => Promise<void>) {
   const queue = [...paths]
-  await Promise.all(Array.from({ length: 4 }, async () => { for (let path = queue.shift(); path; path = queue.shift()) await work(path) }))
+  const strands = Array.from({ length: 4 }, async () => {
+    try { for (let path = queue.shift(); path; path = queue.shift()) await work(path) } finally { queue.length = 0 }
+  })
+  // After a failure nothing new starts, and the caller may clean up only when the others have ended.
+  try { await Promise.all(strands) } finally { await Promise.allSettled(strands) }
 }
 
 function pack() {

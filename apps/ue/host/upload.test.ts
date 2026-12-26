@@ -7,10 +7,13 @@ import test from 'node:test'
 
 // The script runs in a copy of its folders, where a stand-in for Wrangler keeps the bucket in a folder. Nothing reaches R2.
 const wranglerFor = (bucket: string) => `#!${process.execPath}
-const { cpSync, mkdirSync } = require('node:fs'), { dirname, join } = require('node:path')
+const { cpSync, mkdirSync, rmSync, writeFileSync } = require('node:fs'), { dirname, join } = require('node:path')
 const [, , , , step, key, , file] = process.argv, kept = join(${JSON.stringify(bucket)}, key)
 if (step === 'put') mkdirSync(dirname(kept), { recursive: true })
+const busy = join(${JSON.stringify(bucket)}, 'busy'), slow = step === 'get' && key.endsWith('index.html')
+if (slow) { writeFileSync(busy, ''); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300) }
 cpSync(...(step === 'put' ? [file, kept] : [kept, file]))
+if (slow) rmSync(busy)
 `
 
 test('an upload is read back, and a missing, cut or changed file or another package is refused', (t) => {
@@ -37,6 +40,7 @@ test('an upload is read back, and a missing, cut or changed file or another pack
   for (const broken of ['worl', 'w0rld']) {
     writeFileSync(kept, broken)
     assert.match(step('verify'), /^1 [\s\S]*Paks\/a\.pak in R2 differs from release\.json/)
+    assert.equal(existsSync(join(root, 'bucket/busy')), false, 'the slow download of the other file has ended')
   }
   rmSync(kept)
   assert.match(step('verify'), /^1 /)
