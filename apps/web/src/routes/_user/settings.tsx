@@ -22,7 +22,6 @@ import {
   type TokenSummaryResponse,
 } from '@/lib/account';
 import { saveAccountProfile } from '@/lib/account/profile';
-import { loadPlayerStateSnapshot } from '@/lib/player-state';
 import { useGameData } from '../../contexts/GameDataContext';
 import { useSettingsStore, type Language } from '../../stores/settingsStore';
 import { formatDate, formatDateTime, formatNumber } from '@/i18n/format';
@@ -31,9 +30,9 @@ import { api } from '@/lib/api';
 import { createIdempotencyKey } from '@/lib/idempotency';
 import { resetWorldClientState } from '@/lib/resetWorldClientState';
 import { markResetWorldOnboardingPending } from '@/lib/resetWorldFlow';
-import { mutateSave } from '@/hooks/useSave';
+import { mutateSave, reloadSave } from '@/hooks/useSave';
 import { deleteCodexUserData } from '@/lib/codex-shell/client';
-import { setRemoteSaveRecord } from '@/lib/remote-save-v2';
+import { getRemoteSaveRecord, setRemoteSaveRecord } from '@/lib/remote-save-v2';
 import { AvatarCropModal } from '@/components/ui/AvatarCropModal';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 
@@ -800,13 +799,9 @@ function SettingsPage() {
                   onClick={async () => {
                     setIsLoadingState(true);
                     try {
-                      const snapshot = await loadPlayerStateSnapshot();
-                      setPlayerState(snapshot
-                        ? {
-                            isInitialized: snapshot.isInitialized,
-                            characterName: snapshot.characterName,
-                          }
-                        : null);
+                      await reloadSave();
+                      const profile = getRemoteSaveRecord()?.profile;
+                      setPlayerState(profile ? { isInitialized: profile.isInitialized, characterName: profile.name } : null);
                     } catch (error) {
                       console.error('Failed to fetch player state:', error);
                       setPlayerState(null);
