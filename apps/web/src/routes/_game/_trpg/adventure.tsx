@@ -311,7 +311,8 @@ function AdventurePage() {
     [partyMembers],
   );
   const groupThreadId = partyPluginIds.length > 0 ? `character:${partyPluginIds.join("+")}` : null;
-  const gmChatAvailable = canonicalSaveReady && !ended && (
+  // Without the world of the save a turn would be dropped without a word.
+  const gmChatAvailable = canonicalSaveReady && gmConversation.ready && !ended && (
     !!save?.adventure
     || (!save?.adventure && !!effectiveWorldId && !!resolvedAdventureAreaId)
   );

@@ -117,3 +117,19 @@ for (const place of ['home', 'team', 'story'] as const) {
     await expect(input(page)).toBeEnabled();
   });
 }
+
+test('story: the input waits for a world that could not be read, and a retry opens it again', async ({ page }) => {
+  let away = true;
+  const shell = new Shell(createBaseSave({ language: 'zh' }), answers);
+  await storeSettings(page, { display: { language: 'zh' } });
+  await shell.install(page);
+  await page.route('**/api/v1/worlds/*/metadata*', (route) => away ? route.abort() : route.fallback());
+  await page.goto('/adventure');
+  const retry = page.getByTestId('global-request-error').getByRole('button', { name: '重试', exact: true });
+  await expect(retry).toBeVisible();
+  await expect(input(page)).toBeDisabled();
+  away = false;
+  await retry.click();
+  await send(page, 'story');
+  await expect(page.getByText(/好。$/u)).toBeVisible();
+});
