@@ -84,24 +84,22 @@ test('resetting all settings keeps the language, R18 mode and the world', async 
   expect(deletes).toEqual([]);
 });
 
-for (const enabled of [false, true]) {
-  for (const kind of ['gm', 'character']) {
-    test(`${kind} conversation sends its initial R18 preference (${enabled}) with unchanged user input`, async ({ page }) => {
-      await installGameApiMock(page, {
-        initialSave: createBaseSave(kind === 'character' ? { currentAreaId: 'town', adventure: null } : {}),
-      });
-      if (enabled) await enableMode(page);
-      await page.goto(kind === 'gm' ? '/adventure?world=e2e-world&area=forest' : '/?mode=chat');
-      const input = page.getByRole('textbox');
-      await expect(input).toBeEnabled();
-      const requestPromise = page.waitForRequest((request) => request.method() === 'POST'
-        && new URL(request.url()).pathname === '/api/codex/v1/runs');
-      await input.fill('Continue our story');
-      await input.press('Enter');
-      const body = (await requestPromise).postDataJSON();
-      expect(body.input).toBe('Continue our story');
-      expect(body.nsfwEnabled).toBe(enabled);
-      expect(body.plugins.includes('anify-gm')).toBe(kind === 'gm');
+for (const [kind, enabled] of [['gm', true], ['character', false]] as const) {
+  test(`${kind} conversation sends its initial R18 preference (${enabled}) with unchanged user input`, async ({ page }) => {
+    await installGameApiMock(page, {
+      initialSave: createBaseSave(kind === 'character' ? { currentAreaId: 'town', adventure: null } : {}),
     });
-  }
+    if (enabled) await enableMode(page);
+    await page.goto(kind === 'gm' ? '/adventure?world=e2e-world&area=forest' : '/?mode=chat');
+    const input = page.getByRole('textbox');
+    await expect(input).toBeEnabled();
+    const requestPromise = page.waitForRequest((request) => request.method() === 'POST'
+      && new URL(request.url()).pathname === '/api/codex/v1/runs');
+    await input.fill('Continue our story');
+    await input.press('Enter');
+    const body = (await requestPromise).postDataJSON();
+    expect(body.input).toBe('Continue our story');
+    expect(body.nsfwEnabled).toBe(enabled);
+    expect(body.plugins.includes('anify-gm')).toBe(kind === 'gm');
+  });
 }

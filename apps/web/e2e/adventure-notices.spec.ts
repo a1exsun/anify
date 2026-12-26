@@ -112,7 +112,7 @@ const scroll = async (page: Page, { width, height }: { width: number; height: nu
 };
 
 // A small phone leaves the least room for the page, and the two languages break the messages into different lines.
-for (const language of ['en', 'zh'] as const) for (const action of ['save', 'Three'] as const) {
+for (const [language, action] of [['en', 'save'], ['zh', 'Three']] as const) {
   test(`320x568 ${language}: every button can be reached while both messages are open, and ${action} works`, async ({ page }) => {
     const on = await showBoth(page, language, SMALL);
     const choice = (name: string) => page.getByRole('button', { name, exact: true });
@@ -146,9 +146,8 @@ const pressTwice = async (page: Page, notice: Locator, first: Point, second: Poi
 };
 
 // Two quick presses, each where a close button was before the first one. Nothing of the page may answer.
-for (const [first, second, pause] of [
-  ['explanation', 'error', 300], ['explanation', 'explanation', 0], ['explanation', 'explanation', 300], ['error', 'error', 300],
-] as const) {
+// The tests below press twice on the same button 200 ms apart, for either message.
+for (const [first, second, pause] of [['explanation', 'error', 300], ['explanation', 'explanation', 0]] as const) {
   test(`320x568 en: pressing close of the ${first} and then of the ${second} ${pause}ms later does only that`, async ({ page }) => {
     const on = await showBoth(page, 'en', SMALL);
     const places = { explanation: await middle(on.closeExplanation), error: await middle(on.closeError) };

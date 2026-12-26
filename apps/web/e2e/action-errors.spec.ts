@@ -25,16 +25,12 @@ async function refuseEquip(page: Page) {
   await (await answered).finished();
 }
 
-test('an expected rejection keeps the save and is not a global error', async ({ page }) => {
+test('an expected rejection keeps the save and tells the player why, without a global error', async ({ page }) => {
   await refuseEquip(page);
+  await expect(page.getByText('“Iron Sword” requires level 5. You are level 1.')).toBeVisible();
   await expect(page.getByTestId('equipment-equip-iron-sword')).toBeEnabled();
   await expect(page.getByTestId('equipment-slot-weapon')).not.toContainText('Iron Sword');
   await expect(page.getByTestId('global-request-error')).toHaveCount(0);
-});
-
-test('an expected rejection tells the player why', async ({ page }) => {
-  await refuseEquip(page);
-  await expect(page.getByText('“Iron Sword” requires level 5. You are level 1.')).toBeVisible();
 
   // The reason leaves once the player acts again.
   await page.unroute('**/api/v1/player/action');

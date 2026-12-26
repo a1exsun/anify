@@ -87,11 +87,10 @@ test('the cross of a panel and of the map can be tapped 44 pixels wide and high'
   await expect.poll(() => tappable(page.getByTestId('map-panel-close').locator('svg'))).toBe(true);
 });
 
+// language.spec.ts opens the authorization page in the other combinations.
 for (const [locale, stored, title] of [
   ['zh-CN', null, '登录'],
   ['zh-CN', 'en', 'Sign in'],
-  ['en-US', 'zh', '登录'],
-  ['fr-FR', null, 'Sign in'],
 ] as const) {
   test.describe(`a ${locale} phone with ${stored ?? 'no'} stored language`, () => {
     test.use({ locale });
