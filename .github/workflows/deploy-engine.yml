@@ -63,6 +63,6 @@ jobs:
       - name: Run cloud smoke E2E
         env:
           E2E_BASE_URL: https://api.preview.anify.ai
-          E2E_WORLD_ID: anthromyth
+          E2E_VERSION_TAG: ${{ github.sha }}-${{ github.run_attempt }}
           E2E_AUTH_TOKEN: ${{ secrets.E2E_AUTH_TOKEN }}
         run: node --run e2e:cloud

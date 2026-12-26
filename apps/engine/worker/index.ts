@@ -179,6 +179,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
       status: 'ok',
       service: 'anify-engine-mcp',
       contract_version: ENGINE_MCP_CONTRACT_VERSION,
+      version: env.CF_VERSION_METADATA?.tag,
     });
   }
 

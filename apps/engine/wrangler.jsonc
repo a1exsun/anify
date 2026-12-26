@@ -93,6 +93,10 @@
         "ANIFY_E2E_AUTH_UID": "e2e-user",
         "ANIFY_E2E_AUTH_EMAIL": "e2e@anify.local"
       },
+      "secrets": {
+        "required": ["ANIFY_E2E_AUTH_TOKEN", "ANIFY_MEDIA_SIGNING_KEY", "OIY_API_KEY", "OIY_IMAGE_ENDPOINT", "OIY_VIDEO_ENDPOINT"]
+      },
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "services": [
         { "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess" },
         { "binding": "GAME_STUDIO", "service": "anify-studio-preview", "entrypoint": "GamePlayerEntrypoint" }

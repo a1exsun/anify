@@ -57,8 +57,9 @@ node --run test
 node --run deploy:preview
 ```
 
-A push to `preview` deploys through the workflow instead, which then runs `node --run e2e:cloud`. It cannot apply a new
-Durable Object migration; that needs `deploy:preview` by hand.
+A push to `preview` deploys through the workflow instead, which then runs `node --run e2e:cloud`: does the new
+version answer, with its bindings, secrets and storage? The workflow cannot apply a new Durable Object migration; that
+needs `deploy:preview` by hand.
 
 Use local `anify-codex-shell` on `28787` with the same model settings as Preview,
 and Web on an available local Vite port. Firebase provides account authentication; gameplay
@@ -100,7 +101,7 @@ Engine DO storage. [Studio's README](../studio/README.md#admin-test-save-editing
 
 ## Worker secrets
 
-Set each one with `node_modules/.bin/wrangler secret put <name> --env preview`.
+Set each one with `node_modules/.bin/wrangler secret put <name> --env preview`. A deployment fails while one is missing.
 
 | Secret | Used for |
 | --- | --- |

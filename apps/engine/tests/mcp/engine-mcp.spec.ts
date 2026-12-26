@@ -6,7 +6,7 @@ import { runOperationStage } from '../../worker/operation-store.ts';
 import { createEnv, MemoryKV, memoryR2, openAdventure, refusal, send, state, tool, UID } from '../helpers/engine-env.ts';
 import { promptDocuments, promptValues } from '../helpers/prompt-fixture.ts';
 
-test('health exposes the exact MCP contract version used by deployment smoke tests', async () => {
+test('health exposes the exact MCP contract version, which a local Engine compares with Preview', async () => {
   const response = await send(createEnv(), '/health', { token: null });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { status: 'ok', service: 'anify-engine-mcp', contract_version: ENGINE_MCP_CONTRACT_VERSION });
