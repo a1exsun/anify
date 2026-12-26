@@ -154,7 +154,9 @@ async function mcp(env: Env, name: string, args: Record<string, unknown>, run?: 
     headers: { ...(run ? { 'x-anify-operation-id': run } : {}), ...(thread ? { 'x-anify-gm-thread-id': thread } : {}) },
   });
   assert.equal(response.status, 200);
-  const { error, result } = await response.json() as any;
+  const text = await response.text();
+  assert.doesNotMatch(text, /@anify-prompt:/, 'every instruction is sent as its text, not as a reference');
+  const { error, result } = JSON.parse(text);
   // Codex clients that consume only text content receive the same answer.
   if (result) assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
   return { error: error ?? (result.isError ? result.structuredContent.error : undefined), result: result?.structuredContent };
