@@ -44,21 +44,9 @@ export function parseCanonicalSaveReplacement(
 ): CanonicalSaveReplacementResult {
   if (!isObject(value)) return { ok: false, error: 'invalid_save_record' };
   if (value.uid !== expectedUid) return { ok: false, error: 'save_owner_mismatch' };
-  if (
-    value.schema_version !== 'anify-save-v2'
-    || value.slot !== 'GM'
-    || !isPlayerProfile(value.profile)
-    || !isCoreSave(value.game)
-    || !isStringArray(value.gm_memory)
-    || !isStringArray(value.party_memory)
-    || !Array.isArray(value.turn_log)
-    || !isDateTime(value.created_at)
-    || !isDateTime(value.updated_at)
-  ) {
-    return { ok: false, error: 'invalid_save_record' };
-  }
+  if (!isCanonicalSave(value) || value.profile.name.length > 20) return { ok: false, error: 'invalid_save_record' };
 
-  const game = { ...value.game };
+  const game: Record<string, unknown> = { ...value.game };
   delete game.inventorySlotLimit;
   delete game.characterStats;
   delete game.questStatuses;
@@ -67,6 +55,20 @@ export function parseCanonicalSaveReplacement(
     ok: true,
     record: { ...value, game } as unknown as CanonicalSaveRecord,
   };
+}
+
+/** Whether this Engine can read a stored save. */
+export function isCanonicalSave(value: unknown): value is CanonicalSaveRecord {
+  return isObject(value)
+    && value.schema_version === 'anify-save-v2'
+    && value.slot === 'GM'
+    && isPlayerProfile(value.profile)
+    && isCoreSave(value.game)
+    && isStringArray(value.gm_memory)
+    && isStringArray(value.party_memory)
+    && Array.isArray(value.turn_log)
+    && isDateTime(value.created_at)
+    && isDateTime(value.updated_at);
 }
 
 export function createCanonicalSaveRecord(input: {
@@ -101,7 +103,6 @@ function isPlayerProfile(value: unknown): value is CanonicalPlayerProfile {
     && value.isInitialized === true
     && typeof value.name === 'string'
     && value.name.trim().length > 0
-    && value.name.length <= 20
     && typeof value.profession === 'string'
     && typeof value.gender === 'string'
     && typeof value.other === 'string';

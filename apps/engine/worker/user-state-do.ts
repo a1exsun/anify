@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 
-import type { CanonicalSaveRecord } from './canonical-save.ts';
+import { isCanonicalSave, type CanonicalSaveRecord } from './canonical-save.ts';
 import type { MediaKind } from './media-model.ts';
 import type { PendingTurn } from './operation-store.ts';
 import type { PlayerCompanion } from '../src/types.ts';
@@ -149,6 +149,29 @@ export class UserStateDO extends DurableObject {
         PRIMARY KEY (slot, task_id)
       );
     `);
+    const saves = this.ctx.storage.sql.exec<{ slot: string; save_json: string }>(
+      `SELECT '${REALITY}' AS slot, save_json FROM user_state WHERE save_json IS NOT NULL
+       UNION ALL SELECT slot, save_json FROM adventure_slots`,
+    ).toArray();
+    for (const { slot, save_json } of saves) if (!isCanonicalSave(JSON.parse(save_json))) this.dropSave(slot);
+  }
+
+  /** Removes a save that this Engine cannot read with everything that belongs to it, so the player starts that one anew. */
+  private dropSave(slot: string): void {
+    console.warn(JSON.stringify({ code: 'UNREADABLE_SAVE_DROPPED', save: slot === REALITY ? 'reality' : 'adventure' }));
+    this.ctx.storage.transactionSync(() => {
+      const { sql } = this.ctx.storage;
+      sql.exec('UPDATE user_state SET version = version + 1');
+      if (slot === REALITY) {
+        sql.exec('UPDATE user_state SET save_json = NULL, pending_json = NULL');
+        sql.exec('DELETE FROM character_memories');
+      }
+      sql.exec("DELETE FROM operation_receipts WHERE 'op:' || operation_id IN (SELECT key FROM slot_bindings WHERE slot = ?)", slot);
+      for (const table of ['adventure_slots', 'slot_memories', 'slot_bindings', 'media_bookmarks']) {
+        sql.exec(`DELETE FROM ${table} WHERE slot = ?`, slot);
+      }
+      sql.exec('UPDATE active_slot SET slot = ? WHERE slot = ?', REALITY, slot);
+    });
   }
 
   private activeKey(): string {

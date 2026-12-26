@@ -136,6 +136,91 @@ test('HTTP and MCP agree on post-acceptance kills, reward replay and origin retu
   assert.deepEqual(overHttp, await play((env, command, operation_id) => tool(env, 'anify_game_action', { operation_id, command })));
 });
 
+/** A player with progress in reality and in a companion adventure; `active` is the save being played. */
+async function twoSaves(active: 'reality' | 'adventure') {
+  const env = createEnv({ worldData: new MemoryKV({ ...promptValues, ...Object.fromEntries(['anthromyth', 'world-one'].map((id) => publishedWorld(companionWorld(id)))) }) });
+  const db = env.USER_STATE as unknown as { reload(): void };
+  const post = async (path: string, body: unknown, key?: string) => {
+    const answer = await player(env, 'POST', path, body, key);
+    assert.equal(answer.status, 200, `${path}: ${JSON.stringify(answer.body)}`);
+    return answer.body;
+  };
+  await post('save', { name: 'Mira', language: 'en' });
+  await tool(env, 'anify_memory_remember', { operation_id: 'chat', character: 'Lynn', memory: 'Mira likes tea.' });
+  const { companion } = await post('companions', { name: 'Mo', description: 'Quiet.' });
+  const slot = { worldId: 'world-one', companionId: companion.id };
+  const enter = () => post('adventure/enter', { ...slot, language: 'en' });
+  await enter();
+  await post('action', { command: 'inventory.drop potion 1', active: slot }, 'drop-in-adventure');
+  if (active === 'reality') await post('adventure/leave', slot);
+  /** Stores the active save as an older Engine left it and opens the database again, as a release does. */
+  const reopenWith = async (change: (save: any) => void, extra: object = {}) => {
+    const { version, save } = await state(env);
+    change(save);
+    assert.equal(JSON.parse(await env.USER_STATE.getByName(UID).commitStageJson(JSON.stringify({
+      expected_version: version, operation_id: 'old-engine', stage: 'test', input_json: '{}', result_json: '{}', memory_updates: [],
+      save_json: JSON.stringify(save), ...extra,
+    }))).status, 'committed');
+    db.reload();
+  };
+  return { env, post, slot, enter, reopenWith };
+}
+
+for (const [name, change] of [
+  ['without its quest offers', (save) => { delete save.game.pendingQuestOffers; }],
+  ['of version 4', (save) => { save.game.version = 4; }],
+] as [string, (save: any) => void][]) {
+  test(`a reality save ${name} counts as none: the player starts anew and keeps the companion adventure`, async () => {
+    const { env, post, slot, enter, reopenWith } = await twoSaves('reality');
+    await reopenWith(change, { pending_json: JSON.stringify({ operation_id: 'old', check_result: { adventure_session_id: 'old' } }) });
+    assert.deepEqual(await player(env, 'GET', 'save'), { status: 200, body: { initialized: false, record: null } });
+    assert.equal(JSON.parse(await env.USER_STATE.getByName(UID).getSnapshotJson()).pending, null);
+    assert.deepEqual((await tool(env, 'anify_memory_search', { character: 'Lynn', query: '' })).memories, []);
+
+    assert.equal((await post('save', { name: 'Mira', language: 'en' })).record.game.version, 5);
+    await post('action', { command: 'inventory.drop potion 1', active: null });
+    await enter();
+    assert.equal((await state(env)).save!.game.inventory[0]!.quantity, 4, 'the adventure kept its progress');
+    await post('action', { command: 'inventory.drop potion 1', active: slot });
+  });
+}
+
+test('an unreadable reality save under a companion adventure leaves that adventure active', async () => {
+  const { env, post, slot, reopenWith } = await twoSaves('reality');
+  await reopenWith((save) => { save.game.version = 4; }, { switch_to: { slot, world_revision: 1 } });
+  assert.deepEqual((await state(env)).active, slot);
+  await post('action', { command: 'inventory.drop potion 1', active: slot });
+  assert.equal((await state(env)).save!.game.inventory[0]!.quantity, 3);
+  await post('adventure/leave', slot);
+  assert.equal((await player(env, 'GET', 'save')).body.initialized, false);
+  await post('save', { name: 'Mira', language: 'en' });
+});
+
+test('readable saves stay as they are when the database opens again, also with a longer name than the page allows', async () => {
+  for (const active of ['reality', 'adventure'] as const) {
+    const { env, reopenWith } = await twoSaves(active);
+    await reopenWith((save) => { save.profile.name = 'A name the GM tool accepted'; });
+    const before = await state(env);
+    (env.USER_STATE as unknown as { reload(): void }).reload();
+    assert.deepEqual(await state(env), before);
+    assert.deepEqual([before.active !== null, before.save!.profile.name], [active === 'adventure', 'A name the GM tool accepted']);
+  }
+});
+
+test('an unreadable companion save puts the player back into an untouched reality, and the adventure starts anew', async () => {
+  const { env, post, slot, enter, reopenWith } = await twoSaves('adventure');
+  await reopenWith((save) => { delete save.game.pendingQuestOffers; });
+  const now = await state(env);
+  assert.deepEqual([now.active, now.save!.game.worldId], [null, 'anthromyth']);
+  assert.deepEqual((await tool(env, 'anify_memory_search', { character: 'Lynn', query: '' })).memories.length, 1);
+  await post('action', { command: 'inventory.drop potion 1', active: null });
+
+  await enter();
+  assert.equal((await state(env)).save!.game.inventory[0]!.quantity, 5, 'a new adventure');
+  await post('action', { command: 'inventory.drop potion 1', active: slot }, 'drop-in-adventure');
+  assert.equal((await state(env)).save!.game.inventory[0]!.quantity, 4, 'the old receipt is gone with its save');
+});
+
 test('a world storage failure inside an adventure is an error, not a closed world, and writes nothing', async () => {
   const worldData = new MemoryKV({ ...promptValues, ...Object.fromEntries(['anthromyth', 'world-one'].map((id) => publishedWorld(companionWorld(id)))) });
   const read = worldData.get.bind(worldData);
