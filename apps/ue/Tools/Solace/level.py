@@ -388,13 +388,7 @@ def contact_atlas():
 
 def contact_material():
     name = "M_SolaceContact"
-    path = DEST + "/" + name
-    mel = u.MaterialEditingLibrary
-    mat = (
-        assets.load_asset(path)
-        if assets.does_asset_exist(path)
-        else tools.create_asset(name, DEST, u.Material, u.MaterialFactoryNew())
-    )
+    mat = material_asset(name, u.Material, u.MaterialFactoryNew)
     mel.delete_all_material_expressions(mat)
     mat.set_editor_property("blend_mode", u.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("shading_model", u.MaterialShadingModel.MSM_UNLIT)

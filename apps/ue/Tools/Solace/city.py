@@ -8,7 +8,7 @@ import sys
 import unreal as u
 
 sys.path.insert(0, os.path.dirname(__file__))
-from harbour import chord, mist
+from harbour import chord, mist, swim, tidal, water
 from harbour.evening import surface, install as dusk, TREES, trees
 from level import (
     ROOT,
@@ -115,9 +115,9 @@ def sky(texture):
     return mat
 
 
-def materials(charts, slots, refresh):
-    dome = dusk() if refresh or "Nimbus" in charts else None
-    parent = surface() if refresh else assets.load_asset(DEST + "/M_SolaceHarbour")
+def materials(charts, slots):
+    dome = dusk()
+    parent = surface()
     result = {}
     for chart in charts:
         if chart == "Nimbus":
@@ -241,38 +241,16 @@ def transit(meshes):
         part = "LiftLeaf" if name.startswith(("Lift", "Lobby")) else name
         if name.startswith("Street"):
             part = "StreetLeaf"
-        if part not in meshes:
-            meshes[part] = assets.load_asset(DEST + "/SM_Solace" + part)
-        assert meshes[part], part
         component.set_static_mesh(meshes[part])
         assert component.get_editor_property("static_mesh") == meshes[part]
         u.log("[meridian] " + name + " -> " + part)
 
 
-WHEEL = {"HaloRim", "HaloLeaf", "HaloGate", "HaloBerry", "HaloLagoon", "HaloGold"}
-
-
-CHIME = {"Cedar", "Braids"}
-
-
-ROLLER = {"TideBall", "TideReadout", "TideMarker"}
-
-
-INCLINE = {"Pippin", "PippinLeaf", "PeakLeaf"}
-
-
-FERRY = {"Swift", "SwiftLeaf", "LandLeaf"}
-
-
-def attraction(cls, name, position, keys, meshes):
+def attraction(cls, name, position, meshes):
     ride = spawn(cls, name, cm(position))
     ride.set_editor_property("tags", ["Meridian_" + name, "SolaceStreet"])
     for component in ride.get_components_by_class(u.StaticMeshComponent):
         key = component.get_name().partition("_")[0]
-        assert key in keys, key
-        if key not in meshes:
-            meshes[key] = assets.load_asset(DEST + "/SM_Solace" + key)
-        assert meshes[key], key
         component.set_static_mesh(meshes[key])
         assert component.get_editor_property("static_mesh") == meshes[key]
     return ride
@@ -355,78 +333,23 @@ def zones():
             actor.set_editor_property("tags", [t for t in tags if t not in groups] + [zone])
 
 
-def populate(*, selected=None, charts=None):
+def populate():
     records = [json.loads(path.read_text()) for path in sorted(MANIFEST.glob("*.json"))]
     assert records, "Export the harbour with Blender first"
-    if selected is not None:
-        records = [r for r in records if r["label"] in selected]
-        assert not selected - {r["label"] for r in records} - {"HomeLeaf"}, selected
-    make_lift = selected is None or any(
-        key in selected for key in ("HomeLeaf", "Cabin", "LiftLeaf", "StreetLeaf")
-    )
-    tags = {"Meridian_" + r["label"] for r in records}
-    if make_lift:
-        tags.add("Meridian_Express")
-    make_wheel = selected is None or bool(WHEEL.intersection(selected))
-    if make_wheel:
-        tags.add("Meridian_Halo")
-    make_incline = selected is None or bool(INCLINE.intersection(selected))
-    if make_incline:
-        tags.add("Meridian_HillLine")
-    make_ferry = selected is None or bool(FERRY.intersection(selected))
-    if make_ferry:
-        tags.add("Meridian_HarbourLine")
-    make_chime = selected is None or bool(CHIME.intersection(selected))
-    if make_chime:
-        tags.add("Meridian_Bell")
-    make_roller = selected is None or bool(ROLLER.intersection(selected))
-    if make_roller:
-        tags.add("Meridian_RollingTide")
-    old = [a for a in actors.get_all_level_actors() if any(str(t) in tags for t in a.tags)]
+    old = [a for a in actors.get_all_level_actors() if any(str(t).startswith("Meridian_") for t in a.tags)]
     if old:
         assert actors.destroy_actors(old)
-    if charts is None:
-        charts = {key for record in records for key in record["charts"]}
     slots = {m for r in records for m in r["slots"]}
-    finishes = materials(sorted(charts), slots, selected is None) if charts else {}
-
-    if any(r["label"] == "Basin" for r in records):
-        from harbour import water
-
-        finishes.update(water.install())
-
-    if any(r["label"] == "Ocean" for r in records):
-        from harbour import tidal
-
-        finishes["MI_MeridianTide"] = tidal.ocean()
-    if any(r["label"] == "Stillwater" for r in records):
-        from harbour import swim
-
-        finishes["MI_MeridianRipple"] = swim.ripples()
-    if any(r["label"] == "Koi" for r in records):
-        from harbour import swim
-
-        finishes["MI_MeridianCarp"] = swim.install()
-
-    if any(r["label"] == "WindStrips" for r in records):
-        from harbour import swim
-
-        finishes["MI_MeridianBreeze"] = swim.install("Breeze", swim.BREEZE)
-
-    if any(r["label"] == "Gliders" for r in records):
-        from harbour import swim
-
-        finishes["MI_MeridianRay"] = swim.install("Ray", swim.GLIDE)
-
+    finishes = materials(sorted({key for r in records for key in r["charts"]}), slots)
+    finishes.update(water.install())
+    finishes["MI_MeridianTide"] = tidal.ocean()
+    finishes["MI_MeridianRipple"] = swim.ripples()
+    finishes["MI_MeridianCarp"] = swim.install()
+    finishes["MI_MeridianBreeze"] = swim.install("Breeze", swim.BREEZE)
+    finishes["MI_MeridianRay"] = swim.install("Ray", swim.GLIDE)
+    finishes.update(paving({m for m in slots if m.endswith("Paved")}))
+    finishes["MI_MeridianSprays"] = trees()
     streets = {"Causeway", "Pavement", "Green", "Cape"}
-    ground = {m for r in records for m in r["slots"] if m.endswith("Paved")}
-    if any(r["label"] in streets for r in records):
-        ground.add("MI_PiazzaPaved")
-    if ground:
-        finishes.update(paving(ground))
-
-    if selected is None:
-        finishes["MI_MeridianSprays"] = trees()
 
     def resolve(name):
         if label in TREES and name == "MI_MeridianMatte":
@@ -442,36 +365,21 @@ def populate(*, selected=None, charts=None):
         meshes[label] = mesh
         u.log(f"[meridian] {label} {mesh.get_num_sections(0)} sections, {len(r['actors'])} locations")
         install(r, mesh)
-    if make_lift:
-        if selected is None or "HomeLeaf" in selected:
-            meshes["HomeLeaf"] = import_piece("HomeLeaf", resolve)
-        transit(meshes)
-    if make_wheel:
-        # Axle position in the poured truss supports, 17.48 m above grade.
-        attraction(u.SolaceWheel, "Halo", (120.5, 63.4, -35.64 + 17.48), WHEEL, meshes)
-    if make_chime:
-        bell = attraction(u.MeridianChime, "Bell", (6.683, -73.93, -22.964), CHIME, meshes)
-        bell.set_editor_property("chord", instrument("SC_Lantern", chord.strike))
-    if make_roller:
-        attraction(u.MeridianRoller, "RollingTide", (145.04, 64.55, -35.64 + 0.023), ROLLER, meshes)
-    if make_incline:
-        attraction(u.MeridianIncline, "HillLine", (29.791, -41.62, -35.64 + 1.124), INCLINE, meshes)
-    if make_ferry:
-        attraction(u.MeridianFerry, "HarbourLine", (-37.11, 0, -35.64 - 0.696), FERRY, meshes)
-    if selected is None:
-        mist.install()
+    meshes["HomeLeaf"] = import_piece("HomeLeaf", resolve)
+    transit(meshes)
+    # Axle position in the poured truss supports, 17.48 m above grade.
+    attraction(u.SolaceWheel, "Halo", (120.5, 63.4, -35.64 + 17.48), meshes)
+    bell = attraction(u.MeridianChime, "Bell", (6.683, -73.93, -22.964), meshes)
+    bell.set_editor_property("chord", instrument("SC_Lantern", chord.strike))
+    attraction(u.MeridianRoller, "RollingTide", (145.04, 64.55, -35.64 + 0.023), meshes)
+    attraction(u.MeridianIncline, "HillLine", (29.791, -41.62, -35.64 + 1.124), meshes)
+    attraction(u.MeridianFerry, "HarbourLine", (-37.11, 0, -35.64 - 0.696), meshes)
+    mist.install()
     zones()
 
 
 if __name__ == "__main__":
     assert levels.load_level(MAP)
-    parts = os.getenv("SOLACE_PARTS", "")
-    charts = os.getenv("SOLACE_CHARTS", "")
-    if parts:
-        if os.environ.get("SOLACE_SURFACE") == "1":
-            surface()
-        populate(selected=set(parts.split(",")), charts=set(charts.split(",")) if charts else set())
-    else:
-        populate()
+    populate()
     assert levels.save_current_level()
     u.log("[meridian] saved")
