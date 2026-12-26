@@ -34,6 +34,36 @@ test('the tool list offers every tool the prompts name, and never the fields Eng
   for (const field of ['revision', 'ruleDelta']) assert.equal(field in resolution.properties, false, field);
 });
 
+// Each handler was read before its tool came into one of these lists. A tool that writes anything, even a receipt, is not read-only.
+const READ_ONLY: Record<string, object> = {
+  anify_prompt_get: { ids: ['installer'] }, anify_auth_status: {}, anify_pending_turn_get: {}, anify_save_get: {},
+  anify_get_context: {}, anify_adventure_media_status: {}, anify_memory_search: { character: 'lynn_tale' },
+};
+const ONLY_ADDS = ['anify_begin_operation', 'roll_check'];
+
+test('Codex may run only the checked tools without asking the player', async () => {
+  const response = await send(createEnv(), '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
+  const tools = (await response.json() as any).result.tools as Array<{ name: string; annotations?: Record<string, boolean> }>;
+  const names = (matches: (hints: Record<string, boolean>) => boolean) => tools.filter(({ annotations = {} }) => matches(annotations)).map(({ name }) => name).sort();
+  assert.deepEqual(names((hints) => hints.readOnlyHint === true), Object.keys(READ_ONLY).sort());
+  // The rule of Codex for the other tools: both hints count as true when they are missing.
+  assert.deepEqual(names((hints) => !hints.readOnlyHint && hints.destructiveHint === false && hints.openWorldHint === false), ONLY_ADDS);
+});
+
+test('the read-only tools leave the state of the player as it is', async () => {
+  const env = createEnv();
+  const { sessionId } = (await openAdventure(env)).game.adventure!;
+  const { task_id } = await tool(env, 'anify_generate_adventure_image', { adventure_session_id: sessionId, summary: 'A grove.', prompt: 'A grove.' });
+  // Every commit raises the version, also one that stores only a receipt.
+  const before = await state(env);
+  for (const [name, args] of Object.entries(READ_ONLY)) {
+    await tool(env, name, name === 'anify_adventure_media_status' ? { task_id } : { ...args });
+    assert.deepEqual(await state(env), before, name);
+  }
+  await tool(env, 'anify_begin_operation');
+  assert.equal((await state(env)).version, before.version + 1);
+});
+
 test('the public R2 gateway serves whole files and byte ranges by their exact name', async () => {
   const video = 'intro/gen-1.mp4';
   const env = createEnv({ files: memoryR2(video, 'gs/hall with space.png', 'gs/场景.png', 'gs/literal%20name.png') });

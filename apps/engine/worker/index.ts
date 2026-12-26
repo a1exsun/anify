@@ -539,24 +539,33 @@ async function handleJsonRpc(
   return jsonRpcError(requestId, -32601, `method not found: ${method}`);
 }
 
+// Codex runs a tool without asking the player only when these hints allow it.
+/** The handler writes nothing at all, not even a receipt. */
+const READ_ONLY = { readOnlyHint: true };
+/** The handler records something for the player's own turn, but changes and removes nothing they have. */
+const ONLY_ADDS = { destructiveHint: false, openWorldHint: false };
+
 function listTools(): ToolResult {
   return {
     tools: [
-      { name: 'anify_prompt_get', description: promptRef('engine.prompts.tool'), inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 50 } }, required: ['ids'], additionalProperties: false }, annotations: { readOnlyHint: true } },
+      { name: 'anify_prompt_get', description: promptRef('engine.prompts.tool'), inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 50 } }, required: ['ids'], additionalProperties: false }, annotations: READ_ONLY },
       {
         name: 'anify_auth_status',
         description: promptRef('engine.protocol.004'),
         inputSchema: emptySchema(),
+        annotations: READ_ONLY,
       },
       {
         name: 'anify_begin_operation',
         description: promptRef('engine.protocol.005'),
         inputSchema: emptySchema(),
+        annotations: ONLY_ADDS,
       },
       {
         name: 'anify_pending_turn_get',
         description: promptRef('engine.protocol.006'),
         inputSchema: emptySchema(),
+        annotations: READ_ONLY,
       },
       {
         name: 'anify_save_initialize',
@@ -581,6 +590,7 @@ function listTools(): ToolResult {
         name: 'anify_save_get',
         description: promptRef('engine.protocol.008'),
         inputSchema: emptySchema(),
+        annotations: READ_ONLY,
       },
       {
         name: 'anify_start_adventure',
@@ -625,6 +635,7 @@ function listTools(): ToolResult {
           },
           additionalProperties: false,
         },
+        annotations: READ_ONLY,
       },
       ...adventureMediaTools,
       {
@@ -648,6 +659,7 @@ function listTools(): ToolResult {
           required: ['adventure_session_id', 'revision', 'dc', 'action', 'ability', 'stakes'],
           additionalProperties: false,
         },
+        annotations: ONLY_ADDS,
       },
       {
         name: 'anify_apply_gm_resolution',
@@ -841,6 +853,7 @@ function listTools(): ToolResult {
           required: ['character'],
           additionalProperties: false,
         },
+        annotations: READ_ONLY,
       },
     ],
   };
