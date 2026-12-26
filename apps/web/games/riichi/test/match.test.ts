@@ -4,7 +4,7 @@ import type { Callback, Message, Reply } from "@kobalab/majiang-core";
 import { Cpu } from "../src/ai.ts";
 import type { MatchRecord, Options } from "../src/engine.ts";
 import { boardAt, entryOf, Human, isLegal, MAX_RECORDED_ROUNDS, replayRound, RULE, shuffledWall, Table } from "../src/engine.ts";
-import { Scripted } from "./helpers.ts";
+import { Scripted, wall } from "./helpers.ts";
 
 /** Computer seat that also proves each decision was one of the legal options. */
 class CheckedCpu extends Cpu {
@@ -30,8 +30,10 @@ function playMatch(seed: string, players: Cpu[] = [0, 1, 2, 3].map(() => new Che
 const total = (points: number[]) => points.reduce((a, b) => a + b);
 
 test("24 seeded matches finish, conserve points and replay exactly from serialised records", () => {
+  const played: Message[][] = [];
   for (let i = 0; i < 24; i++) {
     const { table, logs } = playMatch(`match-${i}`);
+    played.push(...logs.map((log) => JSON.parse(log) as Message[]));
     assert.ok(table.finished);
     const record = JSON.parse(JSON.stringify(table.record())) as MatchRecord;
     assert.equal(record.rounds.length, logs.length);
@@ -53,6 +55,17 @@ test("24 seeded matches finish, conserve points and replay exactly from serialis
     const last = record.rounds[record.rounds.length - 1]!;
     assert.ok(last.start.jushu === 3 || last.result.defen.some((d) => d < 0), "ends after East 4 or on a negative score");
   }
+
+  // The computers play to win: they win both ways, call and declare riichi in moderation, and seldom pay a riichi they did not join.
+  const riichi = (log: Message[]) => log.filter((e) => e.dapai?.p.includes("*")).map((e) => e.dapai!.l);
+  const share = (count: (log: Message[]) => number) => total(played.map(count)) / played.length;
+  const wins = (ron: boolean) => share((log) => log.filter((e) => e.hule && (e.hule.baojia != null) === ron).length);
+  const calls = share((log) => log.filter((e) => e.fulou).length);
+  const paid = share((log) => log.filter(({ hule }) => hule?.baojia != null && riichi(log).includes(hule.l) && !riichi(log).includes(hule.baojia)).length);
+  assert.ok(wins(true) > 0.4 && wins(false) > 0.1, "wins");
+  assert.ok(calls > 1 && calls < 3, `${calls} calls per hand`);
+  assert.ok(share((log) => riichi(log).length) > 0.7, "riichi");
+  assert.ok(paid < 0.22 * share((log) => riichi(log).length), "deals into riichi");
 });
 
 test("the same seed gives the same match; another seed does not", () => {
@@ -143,6 +156,28 @@ test("the human seat accepts one legal reply per prompt", () => {
   assert.equal(human.respond(choice), true);
   assert.equal(human.respond(choice), false, "a second click does nothing");
   assert.ok(table.step());
+});
+
+test("after riichi and with calls switched off the seat plays on by itself, but still offers a win and a kan", () => {
+  const JUNK: [string, string, string] = ["m147p258s369z1234", "m258p369s147z1235", "m369p147s258z1236"];
+  const offers = (hand: string, draws: string, skipCalls: boolean) => {
+    const seen: string[] = [];
+    const human = new Human();
+    human.skipCalls = skipCalls;
+    const table = new Table([new Scripted(), human, new Scripted(), new Scripted()],
+      { seed: "fixed", qijia: 0, walls: [wall({ hands: [JUNK[0], hand, JUNK[1], JUNK[2]], draws })] });
+    while (table.step() || human.options) {
+      const { options } = human;
+      if (!options) continue;
+      if (options.hule) return [...seen, options.turn ? "tsumo" : "ron"];
+      seen.push(options.turn ? options.lizhi.length ? "riichi" : options.gang.length ? "kan" : "discard" : "call");
+      human.respond(options.turn ? { dapai: options.lizhi.length ? `${options.lizhi.at(-1)}*` : options.dapai.at(-1)! } : {});
+    }
+    return seen;
+  };
+  assert.deepEqual(offers("m678p345s6799z777", "z5z6z5z6z5z4z6z4z4z7z1z2z3s8", false), ["riichi", "kan", "tsumo"]);
+  assert.deepEqual(offers("m234678p345s6722", "s2z6s8", false), ["call", "riichi", "ron"]);
+  assert.deepEqual(offers("m234678p345s6722", "s2z6s8", true), ["riichi", "ron"]);
 });
 
 test("400 seeded deals reach the player's first discard, or end by the rules before it", () => {

@@ -162,6 +162,12 @@ test("kan: new indicator timing, dead-wall draw and robbing an added kan", () =>
   assert.deepEqual(typesOf(closed.log).slice(1, 6), ["zimo", "gang", "gangzimo", "kaigang", "hule"]);
   assert.ok(yakuOf(closed.events[0]).includes("嶺上開花"));
 
+  // South has no yaku until it calls the kan and wins on the replacement tile.
+  const open = playHand({ hands: [JUNK[0], "m111p345678s78z44", JUNK[1], JUNK[2]], draws: "z5", dead: { 0: "s9" } },
+    [(o) => o.turn && { dapai: "m1" }, (o, seat) => won()(o, seat) || (!o.turn && o.gang.length && { fulou: o.gang[0] })]);
+  assert.deepEqual(typesOf(open.log).slice(3, 5), ["fulou", "gangzimo"]);
+  assert.equal(yakuOf(open.events[0])[0], "嶺上開花");
+
   // East pons West's s5 and later adds the red five, which completes North's otherwise yakuless hand.
   const spec = { hands: ["m147p258s55z12346", "m258p369s147z1235", "m369p147s289z1236", "m234678p345s46z77"], draws: "z4z5s5z6z6z7s0" };
   const robbed = playHand(spec, [(o) => {

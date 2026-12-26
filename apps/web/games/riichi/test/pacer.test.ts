@@ -31,3 +31,19 @@ test("pausing freezes the single pending step and resuming never catches up", (t
   t.mock.timers.tick(1000);
   assert.equal(ran.length, 3);
 });
+
+test("a new step replaces the waiting one, and no step runs twice or after clear", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const ran: string[] = [];
+  const pacer = new Pacer();
+  pacer.after(100, () => ran.push("old"));
+  pacer.after(100, () => ran.push("new"));
+  t.mock.timers.tick(200);
+  pacer.setPaused(true);
+  pacer.setPaused(false);
+  t.mock.timers.tick(200);
+  pacer.after(100, () => ran.push("cleared"));
+  pacer.clear();
+  t.mock.timers.tick(200);
+  assert.deepEqual(ran, ["new"]);
+});
