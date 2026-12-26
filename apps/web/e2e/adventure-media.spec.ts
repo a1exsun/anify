@@ -222,9 +222,13 @@ test('a cancelled picture or video leaves no failure behind, whether or not its 
   expect(cancels).toEqual([shell.tasks[0].task_id]);
 
   shell.hold = true;
+  // Engine lists the video once it is submitted. Listed before, a read in between would rightly close the button.
+  await page.route('**/api/codex/v1/runs', (route) => {
+    shell.tasks.push(shell.task(shell.tasks.length + 1, { kind: 'video', status: 'queued' }));
+    return route.fallback();
+  });
   for (const [count, answers] of [[2, false], [3, true]] as const) {
     ends = answers;
-    shell.tasks.push(shell.task(count, { kind: 'video', status: 'queued' }));
     await submit('adventure-video-button');
     await cancel('video');
     await expect(failed).toHaveCount(count);
