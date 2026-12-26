@@ -1,6 +1,6 @@
 # Embedded UE scene
 
-The player opens one apartment at `/explore`. Area, scene, world metadata and legacy query strings never select a renderer. Leaving destroys the iframe and closes its port. A return in the same document restores the last anchor for that account.
+The player opens one apartment at `/explore`. Area, scene, world metadata and query strings never select a renderer. Leaving destroys the iframe and closes its port. A return in the same document restores the last anchor for that account.
 
 ## Configuration
 

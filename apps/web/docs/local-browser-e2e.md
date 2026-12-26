@@ -19,7 +19,7 @@ node --run test:e2e -- e2e/main-flows.spec.ts --headed
 node --run test:e2e -- --list
 ```
 
-`playwright.config.ts` starts every server a test needs. `ANIFY_E2E_PORT` moves the app to another port; the synthetic pages and services follow 1000, 2000, 3000 and 4000 above it, so parallel runs can use neighbouring ports. Every port has its own dependency cache and its own folder in `test-results`, so `node --run dev` can stay open too. `playwright-report` holds the run that ended last.
+`playwright.config.ts` starts every server a test needs. `ANIFY_E2E_PORT` moves the app to another port; the synthetic pages and services follow 1000, 2000, 3000 and 4000 above it, so parallel runs can use neighbouring ports. Every port has its own dependency cache and its own output folder `test-results/<port>`, so `node --run dev` can stay open too. `playwright-report` holds the run that ended last.
 
 The project `scene` covers the page around the UE scene (`tests/explore-ue`) and the mini-game frame (`tests/game-host`) against synthetic pages. `tests/explore-ue-build` needs production builds, for the installed app, cross-origin isolation and account changes, and has its own command, which makes them:
 
@@ -31,7 +31,7 @@ Before pushing, also run `node --run ci:guard`: unit tests, type checks, build a
 
 ## Engine and codex-shell integration
 
-The checked-in browser suite stays deterministic. Before release, run Engine and codex-shell locally and follow `docs/real-backend-e2e.md` to verify the authenticated save and SSE contracts without restoring a second browser-side runtime.
+The checked-in browser suite stays deterministic. Before release, run Engine and codex-shell locally and follow `docs/real-backend-e2e.md` to verify the authenticated save and SSE contracts.
 
 ## Covered Flows
 
@@ -49,10 +49,6 @@ The Playwright suite in `e2e/main-flows.spec.ts` covers:
 
 Both block every request that is not loopback, replace Firebase authentication with a fake account, and fail on any unmocked API call. Codex Shell is always simulated. In the two Engine files, media tasks, files, signed links and bookmarks come from that Engine; its own fixture only stands in for the renderer.
 
-## Known defects
-
-A test marked `test.fixme` describes the wanted behavior of a known product defect and does not run. Remove the mark together with the fix.
-
 ## E2E Mode
 
 The Playwright web server starts Vite with:
@@ -62,15 +58,6 @@ VITE_E2E=1
 ```
 
 In development E2E mode, the app uses a deterministic auth user and Playwright route mocks for game/world/save APIs. The E2E mode is gated by `import.meta.env.DEV`, so production builds do not enable the fake auth path.
-
-## Artifacts
-
-Playwright output is written to:
-
-```text
-test-results
-playwright-report
-```
 
 ## Mobile Launch Lane
 

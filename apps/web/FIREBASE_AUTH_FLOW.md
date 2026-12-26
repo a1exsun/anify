@@ -50,7 +50,6 @@ const headers = {
 ## Token 生命周期
 
 - Firebase SDK 负责浏览器端 token 刷新与持久化。
-- 前端每次调用 API 时都应优先读取当前用户的最新 token。
 - 服务端只信任已验证的 token，不信任客户端自报 UID。
 
 ## 相关代码

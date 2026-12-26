@@ -3,7 +3,7 @@
 > The images in `public/` are not covered by the code license. All rights reserved, see [ASSETS.md](ASSETS.md).
 
 > Default test entrypoint: run `node --run test` inside `apps/web`. It runs the Node tests in `tests/*.test.ts`.
-> Release/deploy guardrails live in `node --run ci:guard`: Web tests + a check that the binding types match `wrangler.jsonc` (`node --run cf-typegen` updates them) + typechecks of the app, the tests and the browser tests + build + boundary lint. The build needs the six Firebase variables of the [root README](../../README.md#运行).
+> Release/deploy guardrails live in `node --run ci:guard`: a check for unused code + Web tests + a check that the binding types match `wrangler.jsonc` (`node --run cf-typegen` updates them) + typechecks of the app, the tests and the browser tests + build + boundary lint. The build needs the six Firebase variables of the [root README](../../README.md#运行).
 
 > Guides: [sign-in and tokens](FIREBASE_AUTH_FLOW.md), [browser tests](docs/local-browser-e2e.md), [mobile release checks](docs/mobile-launch-readiness.md), [where text comes from](docs/text-source-contract.md).
 

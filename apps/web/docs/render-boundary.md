@@ -16,9 +16,8 @@
 
 ## Exceptions
 
-- 例外必须按文件逐条登记在 allowlist，并写清原因。
+- 例外必须按文件逐条登记在 `scripts/render-boundary-allowlist.txt`，由 `node --run lint:boundary` 检查，并写清原因。
 - 禁止按目录整段放行。
-- 例外文件中必须附注释说明为何不能下沉到 `apps/engine`。
 
 ## Review Rule
 
