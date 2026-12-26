@@ -102,11 +102,12 @@ test('only the verified identity selects the player state', async () => {
   assert.deepEqual(await launch(tokenB), refused(409, 'not_exploring'));
 });
 
-test('missing, forged, foreign, expired and synthetic identities never reach player state or Studio', async () => {
+test('missing, forged, foreign, expired, nameless and synthetic identities never reach player state or Studio', async () => {
   const { env, list, launch, launches, reads } = fixture();
   const { privateKey } = await generateKeyPair('RS256');
   const tokens = [null, 'garbage', await identity.token('account-a', { key: privateKey }),
-    await identity.token('account-a', { projectId: 'another-project' }), await identity.token('account-a', { expires: '-1m' })];
+    await identity.token('account-a', { projectId: 'another-project' }), await identity.token('account-a', { expires: '-1m' }),
+    await identity.token('')];
   for (const token of tokens) {
     assert.equal((await list(token)).status, 401);
     assert.equal((await launch(token)).status, 401);

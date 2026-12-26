@@ -17,6 +17,11 @@ test('admin access fails closed before reading or changing any save', async () =
   assert.deepEqual([await read(), (await replaceSave(env, save)).status], [403, 403]);
   allowAdmin(env, async () => { throw new Error('unavailable'); });
   assert.equal(await read(), 503);
+  // Only the exact answer of the access check opens a save, not every answer without a refusal.
+  for (const status of [200, 500]) {
+    allowAdmin(env, async () => new Response(null, { status }));
+    assert.deepEqual([await read(), (await replaceSave(env, save)).status], [503, 503]);
+  }
   assert.deepEqual(await state(env), before);
   allowAdmin(env);
   assert.equal(await read(), 200);
