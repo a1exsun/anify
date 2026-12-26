@@ -47,6 +47,9 @@ test('admin replacements target a designated player, replay safely and reject st
   const put = (key: string, value: unknown = record, expectedVersion = 0) => replaceSave(env, value, { uid, key, expectedVersion });
   assert.equal((await put('')).status, 400);
   assert.equal((await put('bad-version', record, -1)).status, 400);
+  for (const field of ['currentAreaId', 'pendingQuestOffers']) {
+    assert.deepEqual(await put(`without-${field}`, { ...record, game: { ...record.game, [field]: undefined } }), { status: 400, body: { error: 'invalid_save_record' } });
+  }
   assert.deepEqual(await put('bad-owner', { ...record, uid: 'another' }), { status: 400, body: { error: 'save_owner_mismatch' } });
   const first = await put('admin-edit');
   assert.equal(first.status, 200);

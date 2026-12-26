@@ -53,7 +53,7 @@ export function initBattle(
     critRate: stats.criticalChance,
     evaRate: stats.evasionChance,
     res: stats.resistance,
-    abilities: [...(save.learnedSkills ?? [])],
+    abilities: [...save.learnedSkills],
     level: p.level,
   };
 

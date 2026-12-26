@@ -14,7 +14,7 @@ export const characterScreen: Screen = {
 function showCharacter(ctx: GameContext): ActionResult {
   const { save, world } = ctx;
   const p = save.player;
-  const equipped = save.equippedItems ?? [];
+  const equipped = save.equippedItems;
   const stats = calculatePlayerCharacterStats(save);
 
   const lines = [
@@ -58,7 +58,7 @@ function equip(ctx: GameContext, equipId: string | undefined): PlayerCommandResu
   }
 
   const { save, world } = ctx;
-  const equipped = save.equippedItems ?? [];
+  const equipped = save.equippedItems;
   const worldEquipment = world.equipment.find((entry) => entry.id === equipId);
 
   if (equipped.includes(equipId)) {
@@ -122,7 +122,7 @@ function unequip(ctx: GameContext, equipId: string | undefined): PlayerCommandRe
   }
 
   const { save } = ctx;
-  const equipped = save.equippedItems ?? [];
+  const equipped = save.equippedItems;
   const idx = equipped.indexOf(equipId);
 
   if (idx === -1) {

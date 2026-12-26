@@ -36,7 +36,7 @@ export const inventoryScreen: Screen = {
 
 function showInventory(ctx: GameContext): ActionResult {
   const { save, world } = ctx;
-  const equippedItemIds = new Set(save.equippedItems ?? []);
+  const equippedItemIds = new Set(save.equippedItems);
 
   const lines = ['=== Inventory ===', ''];
 

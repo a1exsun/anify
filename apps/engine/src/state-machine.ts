@@ -43,8 +43,7 @@ function deriveStateNode(save: CoreSaveData | null): EngineStateNode {
   if (save.battleState) return 'battle.await_action';
   if (save.adventure) return 'adventure.await_choice';
   if (save.pendingAdventureOriginAreaId) return 'adventure.ready';
-  if (save.currentAreaId) return 'town';
-  return 'idle';
+  return 'town';
 }
 
 function validateCommandForNode(save: CoreSaveData, parsed: { screenName: string; action: string }): { refusal?: Refusal; message: string } | null {
@@ -63,9 +62,9 @@ function validateCommandForNode(save: CoreSaveData, parsed: { screenName: string
 
 function updateCheckpoint(save: CoreSaveData, commandId: string, nextNode?: EngineStateNode): void {
   save.resumeCheckpoint = {
-    revision: (save.resumeCheckpoint?.revision ?? 0) + 1,
+    revision: save.resumeCheckpoint.revision + 1,
     stateNode: nextNode ?? deriveStateNode(save),
-    areaId: save.currentAreaId ?? null,
+    areaId: save.currentAreaId,
     updatedAt: new Date().toISOString(),
     lastCommandId: commandId,
   };
@@ -127,7 +126,7 @@ function applyAdventureRuleDelta(ctx: GameContext, save: CoreSaveData, delta: Ad
 
 function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution: AdventureResolution): string | null {
   const narrativeText = resolution.narrative.trim();
-  const scopeId = save.adventure?.areaId ?? save.currentAreaId ?? 'global';
+  const scopeId = save.adventure?.areaId ?? save.currentAreaId;
   appendNarrativeTranscript(save.narrative, {
     channel: 'adventure',
     scopeType: 'area',
@@ -162,7 +161,7 @@ function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution
       if (itemError) return itemError;
     }
     if (resolution.questOffers?.length) {
-      save.pendingQuestOffers = [...(save.pendingQuestOffers ?? []), ...resolution.questOffers];
+      save.pendingQuestOffers = [...save.pendingQuestOffers, ...resolution.questOffers];
     }
     if (resolution.relationChanges?.length) {
       for (const relation of resolution.relationChanges) {
@@ -202,7 +201,7 @@ function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution
 function validateQuestOffers(ctx: GameContext, save: CoreSaveData, offers: QuestOfferPayload[]): string | null {
   const { world } = ctx;
   const existingIds = new Set([
-    ...(save.pendingQuestOffers ?? []).map((offer) => offer.id),
+    ...save.pendingQuestOffers.map((offer) => offer.id),
     ...save.dynamicQuests.quests.map((quest) => quest.id),
     ...world.quests.map((quest) => quest.id),
   ]);

@@ -58,7 +58,7 @@ function calcEquippedStats(equippedItemIds: string[], inventory: SaveInventoryEn
 }
 
 export function calculatePlayerCharacterStats(game: CoreSaveData): PlayerCharacterStats {
-  const equippedStats = calcEquippedStats(game.equippedItems ?? [], game.inventory);
+  const equippedStats = calcEquippedStats(game.equippedItems, game.inventory);
   const formulas = numericStandards.formulas;
   const nextLevelExperience = game.player.level * formulas.levelExpStep;
 

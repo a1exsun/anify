@@ -191,7 +191,7 @@ export interface CoreSaveData extends SaveData {
   adventure: AdventureSession | null;
   dynamicQuests: SaveDynamicQuestState;
   storyProgress: SaveStoryProgress;
-  pendingQuestOffers?: QuestOfferPayload[];
+  pendingQuestOffers: QuestOfferPayload[];
   statusEffects?: string[];
 }
 

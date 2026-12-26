@@ -125,6 +125,8 @@ function isCoreSave(value: unknown): value is Record<string, unknown> {
     && isObject(value.flags)
     && isStringArray(value.equippedItems)
     && isStringArray(value.learnedSkills)
+    && typeof value.currentAreaId === 'string'
+    && Array.isArray(value.pendingQuestOffers)
     && isObject(value.resumeCheckpoint)
     && isObject(value.dynamicQuests)
     && Array.isArray(value.dynamicQuests.quests)

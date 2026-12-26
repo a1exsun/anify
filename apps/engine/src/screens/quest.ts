@@ -15,19 +15,12 @@ export const questScreen: Screen = {
   'offer-shelve': (ctx, [first]) => shelvePendingOffer(ctx, first),
 };
 
-function getPendingOffers(ctx: GameContext): QuestOfferPayload[] {
-  if (!Array.isArray(ctx.save.pendingQuestOffers)) {
-    ctx.save.pendingQuestOffers = [];
-  }
-  return ctx.save.pendingQuestOffers;
-}
-
 function resolveOfferTarget(
   ctx: GameContext,
   questId: string | undefined,
   usage: string,
 ): { offer?: QuestOfferPayload; error?: ActionResult } {
-  const pending = getPendingOffers(ctx);
+  const pending = ctx.save.pendingQuestOffers;
   if (pending.length === 0) {
     return {
       error: { success: false, message: 'No pending quest offers.', stateChanged: false },
@@ -56,7 +49,7 @@ function resolveOfferTarget(
 }
 
 function removePendingOffer(ctx: GameContext, offerId: string): void {
-  const pending = getPendingOffers(ctx);
+  const pending = ctx.save.pendingQuestOffers;
   ctx.save.pendingQuestOffers = pending.filter((entry) => entry.id !== offerId);
 }
 
@@ -110,7 +103,7 @@ function showActive(ctx: GameContext): ActionResult {
   const { save } = ctx;
   const dq = save.dynamicQuests;
   const active = [...new Set([...save.quests.activeQuests, ...dq.activeQuestIds])];
-  const pending = getPendingOffers(ctx);
+  const pending = ctx.save.pendingQuestOffers;
 
   if (active.length === 0 && pending.length === 0) {
     return { success: true, message: 'No active quests. Talk to NPCs to discover quests.', stateChanged: false };

@@ -3,7 +3,6 @@
 import type { Screen } from './base.ts';
 import type { ActionResult, GameContext } from '../interfaces.ts';
 import type { Realm, Region } from '../types/world-metadata.ts';
-import { resolveWorldDefaultAreaId } from '../app/world/resolveWorldDefaultArea.ts';
 
 export const mapScreen: Screen = {
   worlds: showWorlds,
@@ -16,7 +15,7 @@ export const mapScreen: Screen = {
 function getCurrentRealm(ctx: GameContext): Realm | undefined {
   const realms = ctx.world.realms;
   if (!realms) return undefined;
-  const currentAreaId = ctx.save.currentAreaId ?? resolveWorldDefaultAreaId(ctx.world);
+  const currentAreaId = ctx.save.currentAreaId;
   const currentArea = ctx.world.areas.find((a) => a.id === currentAreaId);
   if (!currentArea?.realmId) return undefined;
   return realms.find((r) => r.id === currentArea.realmId);
@@ -31,7 +30,7 @@ function getAllRegions(ctx: GameContext): Region[] {
 }
 
 function getCurrentRegion(ctx: GameContext): Region | undefined {
-  const currentAreaId = ctx.save.currentAreaId ?? resolveWorldDefaultAreaId(ctx.world);
+  const currentAreaId = ctx.save.currentAreaId;
   const area = ctx.world.areas.find((entry) => entry.id === currentAreaId);
   if (!area) return undefined;
   const regions = getAllRegions(ctx);
@@ -47,7 +46,7 @@ function getRegionAreas(ctx: GameContext, regionId: string) {
 
 function showMapHierarchy(ctx: GameContext): ActionResult {
   const { save } = ctx;
-  const currentAreaId = save.currentAreaId ?? resolveWorldDefaultAreaId(ctx.world);
+  const currentAreaId = save.currentAreaId;
   const currentArea = ctx.world.areas.find((entry) => entry.id === currentAreaId);
   const currentRealm = getCurrentRealm(ctx);
   const currentRegion = getCurrentRegion(ctx);
@@ -186,7 +185,7 @@ function showMap(ctx: GameContext, regionOrRealmIdArg?: string): ActionResult {
   }
 
   const { save } = ctx;
-  const currentId = save.currentAreaId ?? resolveWorldDefaultAreaId(ctx.world);
+  const currentId = save.currentAreaId;
   const regions = getAllRegions(ctx);
   const realms = ctx.world.realms ?? [];
 
