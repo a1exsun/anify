@@ -196,17 +196,17 @@ test('selecting generated media keeps the actual result as the immersive backgro
   await page.route('https://assets.test/**', (route) => route.fulfill(PICTURE));
   await page.goto('/adventure');
   await page.getByRole('button', { name: 'Set image as chat background' }).click();
-  const backgroundImage = page.locator('div[aria-hidden="true"][style*="background-image"]');
-  await expect(backgroundImage).toHaveCSS('background-image', `url("${imageUrl}")`);
+  const backgroundImage = page.locator('div[aria-hidden="true"] > img');
+  await expect(backgroundImage).toHaveAttribute('src', imageUrl);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(backgroundImage).toHaveCSS('background-image', `url("${imageUrl}")`);
+  await expect(backgroundImage).toHaveAttribute('src', imageUrl);
   // Let SWR's initial request deduplication expire before advancing its
   // independent refresh timer (fastForward fires overdue timers only once).
   await page.clock.runFor(2500);
   const renewedUrl = imageUrl.replace('signature=first', 'signature=renewed');
   shell.tasks[0] = shell.task(1, { url: renewedUrl });
   await page.clock.fastForward(10 * 60 * 1000 + 1000);
-  await expect(backgroundImage).toHaveCSS('background-image', `url("${renewedUrl}")`);
+  await expect(backgroundImage).toHaveAttribute('src', renewedUrl);
   await page.getByRole('button', { name: 'Return to chat' }).click();
   await page.getByRole('button', { name: 'Set video as chat background' }).click();
   await expect(page.locator('div[aria-hidden="true"] > video')).toHaveAttribute('src', videoUrl);
@@ -255,7 +255,7 @@ for (const narrative of ['门开了。', '']) {
     await page.getByRole('button', { name: 'Return to chat' }).click();
     await expect(page.getByTestId('adventure-chat-input')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Set image as chat background' })).toBeVisible();
-    await expect(page.locator('div[aria-hidden="true"][style*="background-image"]')).not.toHaveCSS('background-image', `url("${url}")`);
+    await expect(page.locator('div[aria-hidden="true"] > img')).not.toHaveAttribute('src', url);
   });
 }
 

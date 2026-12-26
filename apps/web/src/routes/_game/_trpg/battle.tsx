@@ -16,6 +16,7 @@ import { TwoByTwoActionGrid } from '@/components/TwoByTwoActionGrid';
 import { GlassProgressBar } from '@/components/ui/glass-card';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { ItemIcon } from '@/components/ui/ItemIcon';
+import { NameInitial, WorldIcon, WorldPicture } from '@/components/ui/WorldPicture';
 import { useEngineBattleSession } from '@/hooks/useEngineBattleSession';
 import { useCharacterChatSession } from '@/hooks/useCharacterChatSession';
 import { useSave } from '@/hooks/useSave';
@@ -1093,7 +1094,7 @@ function BattlePage() {
                         type="button"
                       >
                         <span className="flex items-center gap-2">
-                          <span className="text-lg">{skill.icon}</span>
+                          <span className="shrink-0 text-lg"><WorldIcon icon={skill.icon} className="size-7 object-contain" /></span>
                           <span>
                             <span className="block text-base font-medium">{skill.name}</span>
                             <span className="text-base text-white/50">
@@ -1188,18 +1189,13 @@ function BattlePage() {
                             : 'border border-emerald-300/55 bg-emerald-300/18'
                         }`}
                       >
-                        {activeDialogue.avatar ? (
-                          <img
-                            alt={activeDialogue.name ?? t('battle.portraitAltFallback')}
-                            className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
-                            style={{ transformOrigin: 'center top' }}
-                            src={activeDialogue.avatar}
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-lg font-semibold text-white/70">
-                            {(activeDialogue.name ?? t('battle.unknownName')).trim().charAt(0).toUpperCase() || '?'}
-                          </div>
-                        )}
+                        <WorldPicture
+                          alt={activeDialogue.name ?? t('battle.portraitAltFallback')}
+                          className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
+                          style={{ transformOrigin: 'center top' }}
+                          src={activeDialogue.avatar}
+                          fallback={<NameInitial name={activeDialogue.name ?? t('battle.unknownName')} className="text-lg" />}
+                        />
                       </div>
                       <div className="flex min-w-0 flex-1 flex-col">
                         <div className="shrink-0 truncate text-base font-semibold leading-6 text-amber-100/90 [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]" data-testid="battle-dialogue-name">

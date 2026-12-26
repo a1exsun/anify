@@ -7,6 +7,7 @@ import { useAppI18n } from "@/i18n/useAppI18n";
 import { useCharacterStore } from "@/stores/characterStore";
 
 import { GameOverlayPanel } from "./GameOverlayPanel";
+import { NameInitial, WorldPicture } from "./ui/WorldPicture";
 
 interface CharacterCardProps {
   character: CharacterInfo;
@@ -33,16 +34,15 @@ function CharacterCard({
       onClick={() => onSelect(character.id)}
     >
       {/* Half-body portrait */}
-      {character.portrait ? (
-        <img
-          src={character.portrait}
-          alt={character.name}
-          className="h-full w-full object-cover object-top transition-all duration-500 ease-out group-hover:scale-105 group-hover:brightness-110"
-          style={{
-            animation: "card-breathing 4s ease-in-out infinite",
-          }}
-        />
-      ) : null}
+      <WorldPicture
+        src={character.portrait}
+        alt={character.name}
+        className="h-full w-full object-cover object-top transition-all duration-500 ease-out group-hover:scale-105 group-hover:brightness-110"
+        style={{
+          animation: "card-breathing 4s ease-in-out infinite",
+        }}
+        fallback={<NameInitial name={character.name} className="text-5xl" />}
+      />
 
       {/* Selected checkmark */}
       {isSelected && (

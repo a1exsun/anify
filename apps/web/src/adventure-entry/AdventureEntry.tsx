@@ -6,6 +6,7 @@ import { useSave } from '@/hooks/useSave';
 import { getPaintingState } from '@/lib/remote-save-v2';
 import { allowOpening, paintingActions } from './painting';
 import { GameOverlayPanel } from '@/components/GameOverlayPanel';
+import { WorldPicture } from '@/components/ui/WorldPicture';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { resolveAssetUrl } from '@/lib/resolveAssetUrl';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from './styles';
@@ -148,9 +149,7 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
               <legend className="mb-3 text-lg font-semibold">{t('adventureEntry.worlds')}</legend>
               {worlds.map((item) => (
                 <Choice key={item.id} checked={item.id === worldId} group="world" id={item.id} onSelect={() => setWorldId(item.id)}>
-                  {item.coverImage && (
-                    <img alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" loading="lazy" src={resolveAssetUrl(item.coverImage)} />
-                  )}
+                  <WorldPicture alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" loading="lazy" src={resolveAssetUrl(item.coverImage)} />
                   <ChoiceText description={item.description} name={item.name} />
                 </Choice>
               ))}

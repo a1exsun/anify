@@ -15,6 +15,7 @@ import { TwoByTwoActionGrid } from "@/components/TwoByTwoActionGrid";
 import { PlayerAvatar } from "@/components/ui/PlayerAvatar";
 import { InlineMarkdownText } from "@/components/ui/InlineMarkdownText";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
+import { NameInitial, WorldIcon, WorldPicture } from "@/components/ui/WorldPicture";
 import { useWorld } from "@/contexts/WorldContext";
 import { useCharacterChatSession } from "@/hooks/useCharacterChatSession";
 import {
@@ -76,7 +77,6 @@ interface AdventureSearch {
   world?: string;
 }
 
-const FALLBACK_ENEMY_PORTRAIT = "/assets/characters/Cas-Oravita.webp";
 const GM_TAB_ID = "gm";
 const ALL_CHAT_TAB_ID = "all";
 type PartyChatTabId = string;
@@ -734,18 +734,13 @@ function AdventurePage() {
       name: member.name,
       icon: (
         <span className="relative block h-7 w-7 shrink-0 overflow-hidden rounded-full border border-white/20">
-          {member.avatar ? (
-            <img
-              alt={member.name}
-              className="absolute inset-0 h-full w-full object-cover object-top scale-[2.4]"
-              src={member.avatar}
-              style={{ transformOrigin: "center top" }}
-            />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center text-base font-semibold text-white/75">
-              {member.name.trim().charAt(0).toUpperCase() || "?"}
-            </span>
-          )}
+          <WorldPicture
+            alt={member.name}
+            className="absolute inset-0 h-full w-full object-cover object-top scale-[2.4]"
+            src={member.avatar}
+            style={{ transformOrigin: "center top" }}
+            fallback={<NameInitial name={member.name} className="text-white/75" />}
+          />
         </span>
       ),
     })));
@@ -814,11 +809,7 @@ function AdventurePage() {
     [currentWorld?.enemies, pendingBattleEnemyId],
   );
   const pendingEnemyPortrait = pendingEnemy
-    ? enemyPortraitLookup.get(pendingEnemy.id)
-      ?? enemyPortraitLookup.get(pendingEnemy.name.trim().toLowerCase())
-      ?? pendingEnemy.portrait
-      ?? FALLBACK_ENEMY_PORTRAIT
-    : FALLBACK_ENEMY_PORTRAIT;
+    && (enemyPortraitLookup.get(pendingEnemy.id) ?? enemyPortraitLookup.get(pendingEnemy.name.trim().toLowerCase()));
 
   const handleActiveRunAttachment = useCallback((unsentInput: string) => {
     setInputValue((draft) => draft || (immersiveTurnAction(unsentInput) ?? unsentInput));
@@ -948,24 +939,6 @@ function AdventurePage() {
     "space-y-2 rounded-[20px] border border-white/12 bg-black/12 px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
   const itemGainBubbleClass = `${adventureFeatureBubbleClass} border-amber-300/35 bg-[linear-gradient(180deg,rgba(251,191,36,0.24),rgba(120,53,15,0.76))]`;
   const battleEncounterBubbleClass = `${adventureFeatureBubbleClass} border-red-300/35 bg-[linear-gradient(180deg,rgba(248,113,113,0.3),rgba(127,29,29,0.76))]`;
-  const renderFeatureMedia = ({
-    asset,
-    fallback,
-    imageClassName,
-  }: {
-    asset: string | null;
-    fallback: ReactNode;
-    imageClassName: string;
-  }) => {
-    if (!asset) return fallback;
-    const isImageAsset = asset.startsWith("/") || asset.startsWith("http");
-
-    if (isImageAsset) {
-      return <img alt="" className={imageClassName} src={asset} />;
-    }
-
-    return <span className="flex items-center justify-center text-4xl leading-none">{asset}</span>;
-  };
   const renderAdventureMediaBubble = ({
     bubbleClass,
     media,
@@ -1142,14 +1115,12 @@ function AdventurePage() {
       return renderAdventureMediaBubble({
         bubbleClass: itemGainBubbleClass,
         media: (
-          <div className="grid h-full w-full place-items-center bg-[radial-gradient(circle_at_top,rgba(255,251,235,0.3),rgba(120,53,15,0.14))] p-3">
-            {renderFeatureMedia(
-              {
-                asset: itemGain.icon ?? null,
-                fallback: <Gift className="text-amber-100" size={40} strokeWidth={1.75} />,
-                imageClassName: "max-h-full max-w-full object-contain object-center",
-              },
-            )}
+          <div className="grid h-full w-full place-items-center bg-[radial-gradient(circle_at_top,rgba(255,251,235,0.3),rgba(120,53,15,0.14))] p-3 text-4xl leading-none">
+            <WorldIcon
+              icon={itemGain.icon}
+              fallback={<Gift className="text-amber-100" size={40} strokeWidth={1.75} />}
+              className="max-h-full max-w-full object-contain object-center"
+            />
           </div>
         ),
         eyebrow: t("adventure.page.itemReceivedLabel"),
@@ -1186,18 +1157,13 @@ function AdventurePage() {
             <div
               className={`relative h-12 w-12 overflow-hidden rounded-full border shadow-[0_8px_20px_rgba(0,0,0,0.28)] ${accentClass ?? "border-emerald-300/55 bg-emerald-300/18"}`}
             >
-              {avatarUrl ? (
-                <img
-                  alt={t("adventure.a11y.dialoguePortrait")}
-                  className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
-                  src={avatarUrl}
-                  style={{ transformOrigin: "center top" }}
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-base font-semibold text-white/70">
-                  {speakerName?.trim().charAt(0).toUpperCase() || "?"}
-                </div>
-              )}
+              <WorldPicture
+                alt={t("adventure.a11y.dialoguePortrait")}
+                className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
+                src={avatarUrl}
+                style={{ transformOrigin: "center top" }}
+                fallback={<NameInitial name={speakerName} />}
+              />
             </div>
             {speakerName ? (
               <p className="mt-1 text-center text-base leading-4 text-white/75">{speakerName}</p>
@@ -1356,10 +1322,11 @@ function AdventurePage() {
                       bubbleClass: battleEncounterBubbleClass,
                       media: (
                         <div className="relative h-full w-full bg-black/30">
-                          <img
+                          <WorldPicture
                             alt={pendingEnemy?.name ?? pendingBattleEnemyId}
                             className="h-full w-full object-cover object-top"
                             src={pendingEnemyPortrait}
+                            fallback={<NameInitial name={pendingEnemy?.name ?? pendingBattleEnemyId} className="aspect-[3/4] h-auto text-5xl" />}
                           />
                           <div className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,rgba(15,23,42,0.78))] px-3 py-2">
                             <div className="flex items-center gap-2 text-base font-medium uppercase tracking-[0.2em] text-red-50/85">

@@ -5,6 +5,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 import { characterPortraitOptions, selectedCharacterPortrait } from '@/lib/characterPortraits';
 import { useOutfitStore } from '@/stores/outfitStore';
 import { GameOverlayPanel } from './GameOverlayPanel';
+import { NameInitial, WorldPicture } from './ui/WorldPicture';
 
 interface OutfitModalProps {
   characterId: string;
@@ -35,7 +36,7 @@ export function OutfitModal({ characterId, onClose }: OutfitModalProps) {
                 className={`relative overflow-hidden rounded-xl border bg-white/5 text-white transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-amber-300 ${selected?.id === option.id ? 'border-amber-300' : 'border-white/20'}`}
                 onClick={() => { setEquippedOutfit(characterId, option.id); onClose(); }}
               >
-                <img src={option.thumbnail} alt={option.name} className="aspect-[3/4] w-full object-contain" />
+                <WorldPicture src={option.thumbnail} alt={option.name} className="aspect-[3/4] w-full object-contain" fallback={<NameInitial name={option.name} className="aspect-[3/4] h-auto text-5xl" />} />
                 <span className="block px-2 py-3 text-base">{option.name}</span>
                 {selected?.id === option.id && <Check aria-hidden className="absolute right-2 top-2 size-5 text-amber-300" />}
               </button>

@@ -6,6 +6,7 @@ import { usePlayerAvatar } from "@/hooks/usePlayerAvatar";
 import { parseChatContent, type ChatSegment } from "@/lib/parseChatSegments";
 import { InlineMarkdownText } from "@/components/ui/InlineMarkdownText";
 import { PlayerAvatar } from "@/components/ui/PlayerAvatar";
+import { NameInitial, WorldPicture } from "@/components/ui/WorldPicture";
 
 export interface ChatBubbleMessage {
   id: string;
@@ -54,8 +55,6 @@ export function ChatBubble({ message }: ChatBubbleProps) {
   const isPlayer = message.sender === "player";
   const isSystemMessage = message.sender === "system";
   const isErrorMessage = message.sender === "system" && message.systemType === "error";
-  const npcAvatarUrl = senderCharacter?.portrait ?? null;
-  const npcAvatarInitial = senderDisplayName.trim().charAt(0).toUpperCase() || "?";
   const isStreaming = message.status === "streaming";
   const segments = isPlayer || isSystemMessage ? [] : parseChatContent(message.content, isStreaming);
   const isTypingPlaceholder = !isPlayer && !isSystemMessage && isStreaming && segments.length === 0;
@@ -87,18 +86,13 @@ export function ChatBubble({ message }: ChatBubbleProps) {
       <div className="flex w-full items-end gap-3">
         <div className="w-14 shrink-0">
           <div className="relative h-12 w-12 overflow-hidden rounded-full border border-white/20 bg-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.28)]">
-            {npcAvatarUrl ? (
-              <img
-                alt={senderDisplayName}
-                className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
-                src={npcAvatarUrl}
-                style={{ transformOrigin: "center top" }}
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-base font-semibold text-white/70">
-                {npcAvatarInitial}
-              </div>
-            )}
+            <WorldPicture
+              alt={senderDisplayName}
+              className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
+              src={senderCharacter?.portrait}
+              style={{ transformOrigin: "center top" }}
+              fallback={<NameInitial name={senderDisplayName} />}
+            />
           </div>
           {message.speakerName && (
             <p className="mt-1 text-center text-base leading-4 text-white/75">{senderDisplayName}</p>
@@ -125,18 +119,13 @@ export function ChatBubble({ message }: ChatBubbleProps) {
       <div className="flex w-full items-end gap-3">
         <div className="w-14 shrink-0">
           <div className="relative h-12 w-12 overflow-hidden rounded-full border border-white/20 bg-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.28)]">
-            {npcAvatarUrl ? (
-              <img
-                alt={senderDisplayName}
-                className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
-                src={npcAvatarUrl}
-                style={{ transformOrigin: "center top" }}
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-base font-semibold text-white/70">
-                {npcAvatarInitial}
-              </div>
-            )}
+            <WorldPicture
+              alt={senderDisplayName}
+              className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
+              src={senderCharacter?.portrait}
+              style={{ transformOrigin: "center top" }}
+              fallback={<NameInitial name={senderDisplayName} />}
+            />
           </div>
           {message.speakerName && (
             <p className="mt-1 text-center text-base leading-4 text-white/75">{senderDisplayName}</p>

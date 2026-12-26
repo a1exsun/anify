@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createCompanion, enterWorld, loopbackOnly, openEntry, openRoute, openWorlds, switchUser } from './fixtures/adventureEntry';
 import { AdventureBackend } from './fixtures/adventureEntryMock';
 import { EngineFixture } from './fixtures/engineFixture';
+import { PICTURE } from './fixtures/page';
 
 // Runs the real Web against the Engine of this repository. Codex Shell is simulated, and Engine's own fixture stands in for the media renderer.
 test.use(loopbackOnly);
@@ -138,6 +139,7 @@ test('an icon of the world reaches the backpack as a picture, also when the GM c
   await engine.tool(A, 'anify_apply_gm_resolution', { operation_id, resolution: { type: 'adventure', narrative: 'Found.', choices: ['One', 'Two', 'Three'],
     items: [{ itemId: 'potion', quantity: 1 }, { itemId: 'old-flask', quantity: 1, name: 'Old Flask', icon }] } }, adventure!.gmThreadId!);
 
+  await page.route(`**${icon}`, (route) => route.fulfill(PICTURE));
   for (const [tab, name] of [['consumable', 'Potion'], ['other', 'Old Flask']]) {
     await page.goto(`/me?cat=inventory&tab=${tab}`);
     await expect(page.getByText(name, { exact: true })).toBeVisible();
@@ -280,7 +282,7 @@ test('the adventure page of one account shows nothing of another after a switch'
   await engine.completeMedia(A, 'video');
   await page.goto('/adventure');
   await page.getByRole('button', { name: 'Set image as chat background' }).click();
-  const shown = () => page.evaluate((uid) => [...document.querySelectorAll('img, video, [style*="background-image"]')]
+  const shown = () => page.evaluate((uid) => [...document.querySelectorAll('img, video')]
     .filter((element) => element.outerHTML.includes(`uid=${uid}`)).length, A);
   await expect.poll(shown).toBeGreaterThan(0);
   await switchUser(page, B);

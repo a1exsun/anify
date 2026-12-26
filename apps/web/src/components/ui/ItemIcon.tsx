@@ -1,7 +1,8 @@
+import { WorldIcon } from '@/components/ui/WorldPicture';
 import { cn } from '@/lib/utils';
 
 interface ItemIconProps {
-  icon: string;
+  icon: string | undefined;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
@@ -25,19 +26,14 @@ const TEXT_SIZES = {
 } as const;
 
 export function ItemIcon({ icon, size = 'md', className }: ItemIconProps) {
-  const isUrl = icon.startsWith('http') || icon.startsWith('/');
-
   return (
     <div className={cn(
       SIZES[size],
+      TEXT_SIZES[size],
       'rounded-lg bg-black/30 flex items-center justify-center border border-white/10 shrink-0',
       className,
     )}>
-      {isUrl ? (
-        <img src={icon} alt="" className={cn(IMG_SIZES[size], 'object-contain')} />
-      ) : (
-        <span className={TEXT_SIZES[size]}>{icon}</span>
-      )}
+      <WorldIcon icon={icon} fallback="🧩" className={cn(IMG_SIZES[size], 'object-contain')} />
     </div>
   );
 }

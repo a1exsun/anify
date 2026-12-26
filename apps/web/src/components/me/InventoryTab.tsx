@@ -106,7 +106,7 @@ export function InventoryTab({ subTab }: InventoryTabProps) {
       )}
       {items.map((entry, index) => (
         <GlassCard key={`${entry.itemId}-${index}`} data-testid={`inventory-item-${entry.itemId}`} size="sm" className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <ItemIcon icon={entry.icon ?? '🧩'} />
+          <ItemIcon icon={entry.icon} />
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <p className={cn('text-base font-medium truncate', 'text-white')}>

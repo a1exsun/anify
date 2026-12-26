@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { clickEnemy } from './fixtures/battle';
 import { installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
-import { commandsOf, runsOf } from './fixtures/page';
+import { commandsOf, PICTURE, runsOf } from './fixtures/page';
 import { servePagedMessages, watchPlace } from './fixtures/pagedMessages';
 import { createBaseSave, createBattleSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
@@ -165,6 +165,7 @@ test('an item picture from the storage of Anify is drawn as a picture, not as it
   const save = createTownSave();
   save.inventory = [{ ...save.inventory[0]!, icon }];
   await installGameApiMock(page, { initialSave: save });
+  await page.route(`**${icon}`, (route) => route.fulfill(PICTURE));
   await page.goto('/me?cat=inventory&tab=equipment');
   await expect(page.locator(`img[src="${icon}"]`)).toHaveCount(1);
   await expect(page.getByText(icon)).toHaveCount(0);

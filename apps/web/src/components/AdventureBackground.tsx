@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { useMemo } from "react";
 import { useLocation } from "@tanstack/react-router";
 
+import { WorldPicture } from "@/components/ui/WorldPicture";
 import { useWorld } from "@/contexts/WorldContext";
 import { displayMediaUrl } from "@/lib/adventure-media-display";
 
@@ -28,7 +29,7 @@ export function AdventureBackground({
   const resolvedImageUrl = useMemo(() => {
     if (overrideUrl) return displayMediaUrl(overrideUrl);
     if (!currentWorld || !areaIdFromSearch) return DEFAULT_BACKGROUND;
-    return currentWorld.areas.find((area) => area.id === areaIdFromSearch)?.backgroundUrl ?? DEFAULT_BACKGROUND;
+    return currentWorld.areas.find((area) => area.id === areaIdFromSearch)?.backgroundUrl || DEFAULT_BACKGROUND;
   }, [currentWorld, areaIdFromSearch, overrideUrl]);
 
   const containerBaseStyle: CSSProperties = {
@@ -71,14 +72,14 @@ export function AdventureBackground({
   return (
     <div
       aria-hidden="true"
-      style={{
-        ...containerBaseStyle,
-        backgroundColor: "#000",
-        backgroundImage: `url("${resolvedImageUrl}")`,
-        backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
-        backgroundSize: "cover",
-      }}
-    />
+      style={{ ...containerBaseStyle, backgroundColor: "#000" }}
+    >
+      <WorldPicture
+        alt=""
+        className="h-full w-full object-cover"
+        src={resolvedImageUrl}
+        fallback={<img alt="" className="h-full w-full object-cover" src={DEFAULT_BACKGROUND} />}
+      />
+    </div>
   );
 }

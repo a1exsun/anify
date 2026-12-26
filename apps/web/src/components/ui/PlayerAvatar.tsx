@@ -1,5 +1,6 @@
 import { User } from 'lucide-react';
-import { useEffect, useState } from 'react';
+
+import { WorldPicture } from './WorldPicture';
 
 interface PlayerAvatarProps {
   src: string | null | undefined;
@@ -21,32 +22,22 @@ const iconSizeMap = {
 } as const;
 
 export function PlayerAvatar({ src, alt = 'Avatar', size = 'md', className = '' }: PlayerAvatarProps) {
-  const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    setHasError(false);
-  }, [src]);
-
-  const showImage = Boolean(src) && !hasError;
-
   return (
     <div
       className={`shrink-0 overflow-hidden rounded-full border border-white/20 bg-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.28)] ${sizeMap[size]} ${className}`}
     >
-      {showImage ? (
-        // Uploaded avatars allow CORS but send no resource policy, so an isolated page needs a CORS request.
-        <img
-          alt={alt}
-          crossOrigin="anonymous"
-          className="h-full w-full object-cover"
-          src={src ?? undefined}
-          onError={() => setHasError(true)}
-        />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center text-white/55">
-          <User aria-hidden="true" className={iconSizeMap[size]} strokeWidth={1.8} />
-        </div>
-      )}
+      {/* Uploaded avatars allow CORS but send no resource policy, so an isolated page needs a CORS request. */}
+      <WorldPicture
+        alt={alt}
+        crossOrigin="anonymous"
+        className="h-full w-full object-cover"
+        src={src}
+        fallback={(
+          <div className="flex h-full w-full items-center justify-center text-white/55">
+            <User aria-hidden="true" className={iconSizeMap[size]} strokeWidth={1.8} />
+          </div>
+        )}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 import type { Location } from '@/hooks/useLocations';
 import type { Realm, Region } from '@/types/world-metadata';
 import { NoviceBranchFixedMap } from '@/components/map/NoviceBranchFixedMap';
+import { WorldIcon } from '@/components/ui/WorldPicture';
 
 interface RegionMapViewProps {
   realms: Realm[];
@@ -244,7 +245,7 @@ export function RegionMapView({
                           }}
                         >
                           <div className="flex items-start gap-2.5 sm:gap-3">
-                            <span className="mt-0.5 shrink-0 text-base sm:text-lg">{realm.icon}</span>
+                            <span className="mt-0.5 shrink-0 text-base sm:text-lg"><WorldIcon icon={realm.icon} className="size-6 object-contain" /></span>
                             <div className="min-w-0 flex-1">
                               <div className="text-base font-semibold leading-tight text-white/95">
                                 {realm.name}

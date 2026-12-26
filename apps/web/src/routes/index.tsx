@@ -7,6 +7,7 @@ import { OutfitModal } from "@/components/OutfitModal";
 import { CharacterChatTranscript } from "@/components/CharacterChatTranscript";
 import { ChatPanelLayout } from "@/components/ChatPanelLayout";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
+import { WorldPicture } from "@/components/ui/WorldPicture";
 import { useChatMode } from "@/contexts/ChatModeContext";
 import { useGameData } from "@/contexts/GameDataContext";
 import { useCurrentWorld } from "@/contexts/WorldContext";
@@ -134,10 +135,9 @@ function Dashboard() {
   const characterName = displayedCharacter?.name ?? t("home.unselectedCharacter");
   const portraitOptions = characterPortraitOptions(displayedCharacter, currentWorld?.outfits ?? [], t("overlay.outfit.defaultName"));
   const portrait = selectedCharacterPortrait(portraitOptions, equippedOutfitId);
-  const characterPortrait = portrait?.imageUrl ?? null;
   const poster = (
     <div className="character-wrapper">
-      {characterPortrait && <img alt={t("home.characterImageAlt")} src={characterPortrait} />}
+      <WorldPicture alt={t("home.characterImageAlt")} src={portrait?.imageUrl} />
     </div>
   );
   const affection = displayedCharacter ? currentWorld?.characterAffection[displayedCharacter.id] : undefined;
