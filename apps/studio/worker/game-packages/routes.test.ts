@@ -5,7 +5,10 @@ import app, { GamePlayerEntrypoint, GameTicketEntrypoint } from '../index.ts'
 import gameOrigin, { type GameOriginEnv } from './origin.ts'
 
 vi.mock('cloudflare:workers', () => import('../../tests/fixtures/cloudflare-workers.ts'))
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 const STUDIO = 'https://studio.test'
 const GAMES = 'https://play.games-test.example'
@@ -485,8 +488,9 @@ it.each([
   expect(f.bucket.put).not.toHaveBeenCalled()
 })
 
-it('serves package files with a policy bound to the ticket folder', async () => {
+it('serves package files with a policy bound to the ticket folder and logs no ticket', async () => {
   const f = fixture()
+  const logs = (['debug', 'error', 'info', 'log', 'warn'] as const).map((method) => vi.spyOn(console, method))
   const game = await f.publishGame()
   const entry = await game.launch()
   const folder = entry.slice(0, -'index.html'.length)
@@ -498,21 +502,22 @@ it('serves package files with a policy bound to the ticket folder', async () => 
   ]) {
     const response = await f.open(folder + file)
     expect(response.status).toBe(200)
-    expect(response.headers.get('Content-Type')).toBe(type)
-    expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff')
-    expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
-    expect(response.headers.get('Cache-Control')).toBe('no-store')
-    expect(response.headers.get('Permissions-Policy')).toContain('camera=()')
-    expect(response.headers.get('Permissions-Policy')).toContain('cross-origin-isolated=()')
-    expect(response.headers.get('Cross-Origin-Resource-Policy')).toBe('cross-origin')
-    expect(response.headers.get('Cross-Origin-Embedder-Policy')).toBe(
-      file === 'index.html' ? 'require-corp' : null
-    )
-    expect(response.headers.has('Set-Cookie')).toBe(false)
-    expect(response.headers.has('Access-Control-Allow-Origin')).toBe(false)
-    expect(response.headers.get('Content-Security-Policy')).toBe(
-      `sandbox allow-scripts; default-src 'none'; script-src ${folder}; style-src ${folder}; img-src ${folder}; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${WEB}`
-    )
+    const all: Record<string, string> = {}
+    response.headers.forEach((value, name) => { all[name] = value })
+    const { 'permissions-policy': denied, 'content-length': _length, ...headers } = all
+    expect(denied).toContain('camera=()')
+    expect(denied).toContain('cross-origin-isolated=()')
+    // Exact, so that an added cookie, CORS or caching header fails here too.
+    expect(headers).toEqual({
+      'content-type': type,
+      'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer',
+      'x-content-type-options': 'nosniff',
+      'x-dns-prefetch-control': 'off',
+      'cross-origin-resource-policy': 'cross-origin',
+      ...(file === 'index.html' && { 'cross-origin-embedder-policy': 'require-corp' }),
+      'content-security-policy': `sandbox allow-scripts; default-src 'none'; script-src ${folder}; style-src ${folder}; img-src ${folder}; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${WEB}`,
+    })
   }
   const head = await f.open(entry, { method: 'HEAD' })
   expect([head.status, await head.text()]).toEqual([200, ''])
@@ -520,6 +525,7 @@ it('serves package files with a policy bound to the ticket folder', async () => 
     const response = await f.open(entry, {}, { GAME_PLAYER_ANCESTORS: ancestors })
     expect(response.headers.get('Content-Security-Policy')).toMatch(/frame-ancestors 'none'$/)
   }
+  for (const log of logs) expect(log).not.toHaveBeenCalled()
 })
 
 it('refuses every request that is not an exact, current ticket', async () => {

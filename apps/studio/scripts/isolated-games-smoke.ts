@@ -1,29 +1,11 @@
-// End-to-end check against real workerd, real HTTP and a real browser, all local.
-//   node scripts/isolated-games-smoke.ts http
-//   node scripts/isolated-games-smoke.ts browser
-//   node scripts/isolated-games-smoke.ts limits
-// The parts use different ports and storage, so they can run side by side.
+// End-to-end check of the games against real workerd and real HTTP, all local.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { createSocket } from 'node:dgram'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import { buildZip, minimalGame, type ZipEntry } from '../tests/fixtures/game-zip.ts'
 import { startIsolatedGames } from './isolated-games.ts'
 
-const part = process.argv[2]
-const index = ['http', 'browser', 'limits'].indexOf(part)
-if (index < 0) throw new Error('Choose a part: http, browser or limits')
-const STUDIO_PORT = 8800 + index * 10
-const WEB_PORT = STUDIO_PORT + 2
-const AUTHOR_PORT = STUDIO_PORT + 3
-const web = `http://localhost:${WEB_PORT}`
-const author = `http://localhost:${AUTHOR_PORT}`
-const services = await startIsolatedGames({ port: STUDIO_PORT, web, studio: author })
+const web = 'http://localhost:8802'
+const services = await startIsolatedGames({ port: 8800, web })
 const { api, games, engine, tokens } = services
 for (const fact of services.evidence) console.log(`isolated: ${fact}`)
 
@@ -81,8 +63,7 @@ const publishGame = async (entries: ZipEntry[]) => {
 const status = async (url: string, init?: RequestInit) => (await fetch(url, init)).status
 
 try {
-  if (part === 'http') await httpChecks()
-  else await browserChecks()
+  await httpChecks()
   console.log(`${passed} steps passed`)
 } finally {
   services.stop()
@@ -243,200 +224,4 @@ async function httpChecks() {
     await services.setGrant('a', true)
     assert.equal((await release('a', point.pointId)).status, 204)
   })
-
-}
-
-async function browserChecks() {
-  const chrome = [
-    process.env.CHROME_PATH,
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  ].find((path) => path && existsSync(path))
-  assert.ok(chrome, 'Set CHROME_PATH to a Chrome or Chromium binary')
-
-  const probe = (name: string) =>
-    readFileSync(new URL(`../tests/isolated-games/probe/${name}`, import.meta.url))
-  const tile = minimalGame().find((entry) => entry.name === 'images/tile.png')!.data!
-  const hostile: ZipEntry[] = [
-    {
-      name: 'manifest.json',
-      data: '{"schemaVersion":1,"id":"probe","version":"1.0.0","title":"Probe","entry":"index.html"}',
-    },
-    { name: 'index.html', data: probe('index.html') },
-    { name: 'probe.css', data: probe('probe.css') },
-    { name: 'probe.js', data: probe('probe.js') },
-    { name: 'images/tile.png', data: tile },
-  ]
-  const hostilePoint = await publishGame(hostile)
-  const minimal = await publishGame(minimalGame())
-
-  // Everything a game manages to send anywhere arrives at one of these two sinks.
-  let hits: string[] = []
-  const sink = createServer((request, response) => {
-    hits.push(request.url!)
-    response.setHeader('Access-Control-Allow-Origin', '*').end('')
-  })
-  sink.on('upgrade', (request, socket) => {
-    hits.push(request.url!)
-    socket.destroy()
-  })
-  await new Promise<void>((resolve) => sink.listen(0, '127.0.0.1', resolve))
-  const http = `http://localhost:${(sink.address() as AddressInfo).port}`
-  const udp = createSocket('udp4', () => hits.push('/stun'))
-  await new Promise<void>((resolve) => udp.bind(0, '127.0.0.1', resolve))
-  const stun = `127.0.0.1:${udp.address().port}`
-
-  type Page = { entry: string; sandbox: boolean; policy?: string; probe: object; click?: boolean }
-  type Report = {
-    ready: boolean
-    origin?: string
-    results?: Record<string, string> & { violations: string[] }
-    exited?: boolean
-  }
-  let page: Page
-  let done: (report: Report) => void
-  const hostPage = () => `<!doctype html><title>host</title><iframe id="game"></iframe><script>
-    const page = ${JSON.stringify(page)}
-    const frame = document.getElementById('game')
-    if (page.sandbox) frame.setAttribute('sandbox', 'allow-scripts')
-    frame.allow = ''; frame.referrerPolicy = 'no-referrer'
-    const report = { ready: false }
-    const send = () => fetch('/report', { method: 'POST', body: JSON.stringify(report) })
-    const timer = setTimeout(send, page.probe.http ? 45000 : 2500)
-    addEventListener('message', (event) => {
-      if (event.source !== frame.contentWindow || event.data?.type !== 'anify.game.ready') return
-      report.ready = true; report.origin = event.origin
-      const [port] = event.ports
-      port.onmessage = ({ data }) => {
-        if (data.type === 'probe') { report.results = data.results; clearTimeout(timer); if (page.probe.closing) frame.remove(); setTimeout(send, 1500) }
-        if (data.type === 'anify.game.exit') { report.exited = true; clearTimeout(timer); send() }
-      }
-      port.postMessage({ type: 'anify.game.start', v: 1, probe: page.probe })
-    })
-    frame.src = page.entry
-  </script>`
-  const host = (port: number) => {
-    const server = createServer((request, response) => {
-      if (request.url === '/report') {
-        let body = ''
-        request.on('data', (chunk) => (body += chunk))
-        request.on('end', () => done(JSON.parse(body)))
-        return response.end()
-      }
-      if (request.url!.startsWith('/open/')) {
-        // Control group: the same hostile files without any isolation.
-        const file = request.url!.slice('/open/'.length)
-        const entry = hostile.find((item) => item.name === file)
-        const type = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png' }
-        response.setHeader('Content-Type', type[file.split('.').pop() as 'js'] ?? 'text/plain')
-        return response.end(entry?.data)
-      }
-      response.setHeader('Content-Type', 'text/html')
-      if (page.policy) response.setHeader('Content-Security-Policy', page.policy)
-      response.end(request.url === '/' ? hostPage() : '')
-    })
-    return new Promise<typeof server>((resolve) =>
-      server.listen(port, '127.0.0.1', () => resolve(server))
-    )
-  }
-  const servers = [await host(WEB_PORT), await host(AUTHOR_PORT)]
-  const profile = mkdtempSync(join(tmpdir(), 'anify-isolated-chrome-'))
-  const visit = async (origin: string, next: Page): Promise<Report> => {
-    page = next
-    hits = []
-    const reported = new Promise<Report>((resolve, reject) => {
-      done = resolve
-      setTimeout(() => reject(new Error('The browser did not report')), 60_000).unref()
-    })
-    const browser = spawn(
-      chrome,
-      [
-        '--headless=new',
-        `--user-data-dir=${profile}`,
-        '--no-first-run',
-        '--disable-background-networking',
-        '--disable-component-update',
-        '--disable-sync',
-        '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
-        `${origin}/`,
-      ],
-      { stdio: 'ignore' }
-    )
-    try {
-      return await reported
-    } finally {
-      await new Promise((resolve) => {
-        browser.once('exit', resolve)
-        browser.kill()
-      })
-    }
-  }
-
-  try {
-    const sibling = (await launch(minimal))!.replace('index.html', 'images/tile.png')
-    const limits = { http, stun, sibling }
-    // WebRTC is the known exception: see docs/game-packages.md.
-    const leaks = () => hits.filter((url) => url !== '/stun')
-    if (part === 'browser') await step('the browser isolates a hostile game', async () => {
-      const report = await visit(web, {
-        entry: (await launch(hostilePoint))!,
-        sandbox: true,
-        policy: `frame-src ${games}`,
-        probe: limits,
-      })
-      const output = JSON.stringify({ ...report, reached: hits }, null, 2)
-      console.log(output.replace(/\/player\/[^/]+\/[^/]+/g, '/player/<ticket>/<hash>'))
-      assert.equal(report.origin, 'null')
-      const { origin, referrer, violations, ...results } = report.results!
-      assert.deepEqual([origin, referrer], ['null', '(empty)'])
-      assert.ok(results['own image'].startsWith('no exception'))
-      assert.ok(results['own style'].startsWith('no exception'))
-      // sendBeacon answers true when queued, so only arrivals and violations count.
-      assert.ok(violations.includes(`connect-src ${http}/beacon`))
-      assert.deepEqual(leaks(), [])
-    })
-    if (part === 'browser') await step('closing the game sends nothing either', async () => {
-      const report = await visit(web, {
-        entry: (await launch(hostilePoint))!,
-        sandbox: true,
-        policy: `frame-src ${games}`,
-        probe: { ...limits, closing: true },
-      })
-      assert.ok(report.results)
-      assert.deepEqual(leaks(), [])
-    })
-    if (part === 'limits') await step('without the host frame-src policy a game can navigate itself away', async () => {
-      await visit(web, { entry: (await launch(hostilePoint))!, sandbox: true, probe: limits })
-      console.log(`reached without host policy: ${hits.join(', ')}`)
-      assert.deepEqual(leaks(), ['/navigate'])
-    })
-    if (part === 'limits') await step('the control group without isolation reaches the sinks', async () => {
-      await visit(web, { entry: `${web}/open/index.html`, sandbox: false, probe: limits })
-      console.log(`control reached: ${[...new Set(hits)].join(', ')}`)
-      for (const url of [
-        ...['/fetch', '/xhr', '/ws', '/es', '/beacon', '/image.png', '/script.js', '/style.css'],
-        ...['/prefetch', '/frame', '/form?', '/closing-beacon', '/closing-call'],
-      ]) {
-        assert.ok(hits.includes(url), `${url} should be reachable without isolation`)
-      }
-    })
-    if (part === 'browser') await step('player and author tickets open only on their own host', async () => {
-      const player = (await launch(minimal))!
-      const preview = ((await (await act('a', 'launch', minimal.pointId)).json()) as {
-        entryUrl: string
-      }).entryUrl
-      const opens = async (origin: string, entry: string) =>
-        (await visit(origin, { entry, sandbox: true, probe: {} })).ready
-      assert.equal(await opens(web, player), true)
-      assert.equal(await opens(author, preview), true)
-      assert.equal(await opens(web, preview), false)
-      assert.equal(await opens(author, player), false)
-    })
-  } finally {
-    for (const server of [...servers, sink]) {
-      server.closeAllConnections()
-      server.close()
-    }
-    udp.close()
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
-  }
 }

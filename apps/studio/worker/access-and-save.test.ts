@@ -121,6 +121,12 @@ it('keeps an item stackable once it was saved so, but only in its own world', as
   }
   expect((await f.save('owner', 'draft', 1, item('draft', true))).status).toBe(200)
   expect((await f.save('owner', 'draft', 2, item('draft', false))).status).toBe(400)
+  // Leaving the item out of a revision does not make the world forget it.
+  expect((await f.save('owner', 'draft', 2, createEmptyWorldSource('draft', 'draft'))).status).toBe(200)
+  expect((await f.save('owner', 'draft', 3, item('draft', false))).status).toBe(400)
+  // The database refuses it too, for whoever writes past the Worker.
+  expect(() => f.db.prepare("INSERT INTO world_revisions(world_id,revision,source_json,created_by) VALUES ('draft',4,?,'owner')").run(JSON.stringify(item('draft', false)))).toThrow('cannot be disabled')
+  expect((await f.save('owner', 'draft', 3, item('draft', true))).status).toBe(200)
   expect((await f.save('owner', 'anthromyth', 1, item('anthromyth', false))).status).toBe(200)
 })
 

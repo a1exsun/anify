@@ -128,7 +128,7 @@ Only Preview has the bindings for games. Without this configuration the author A
 `.github/workflows/deploy-studio.yml` builds the page and deploys both Workers when `preview` is pushed. Studio goes first, because the game Worker binds its `GameTicketEntrypoint`. It relies on this:
 
 - Its token cannot query D1, so an operator applies migrations with `db:migrate:preview` before the push.
-- `GAME_URL_SECRET` is a Worker secret set by hand. It must be the same on `anify-games-preview` and `anify-studio-preview`.
+- `GAME_URL_SECRET` is a Worker secret set by hand. It must be the same on `anify-games-preview` and `anify-studio-preview`. A deployment fails while either lacks it.
 - The private bucket `anify-game-packages-preview` exists.
 - `VITE_GAME_ORIGIN` must match the workers.dev subdomain of the account.
 
@@ -164,17 +164,9 @@ It needs macOS. Studio is `http://localhost:8790`, the game origin is `http://12
 
 `startIsolatedGames()` from the same file does this inside another test. Its `setGrant('a' | 'b', active)` grants and revokes publishing. Set `WRANGLER_REGISTRY_PATH` to the returned `registry` to bind another local Worker to `isolated-games-studio`.
 
-### Response headers without a package
-
-```bash
-node scripts/game-origin-headers.ts
-```
-
-This runs the real game origin in workerd and compares every response header with a written-out expectation. It starts no browser and uploads nothing: a page without scripts and its records go straight into new local storage. Tickets are issued by the production code with a key made for the run, and the check confirms that no Worker logs one and none is written to disk.
-
 ## Measured browser limits
 
-Measured on 17 December 2026 with Chrome 159 on macOS, using `scripts/isolated-games-smoke.ts`: a hostile package tried to reach HTTP, WebSocket and UDP receivers on loopback. Results count what arrived at a receiver. A control page without isolation reached the HTTP and WebSocket receivers.
+Measured on 17 December 2026 with Chrome 159 on macOS, with a script that has since been removed: a hostile package tried to reach HTTP, WebSocket and UDP receivers on loopback. Results count what arrived at a receiver. A control page without isolation reached the HTTP and WebSocket receivers.
 
 | Attempt | Result |
 | --- | --- |
@@ -189,5 +181,3 @@ Measured on 17 December 2026 with Chrome 159 on macOS, using `scripts/isolated-g
 Adding the CSP3 directive `webrtc 'block'` changed nothing in this Chrome, so it is not sent. A malicious publisher could use WebRTC to send data out. This is one reason to grant publishing only to trusted authors.
 
 Not covered: Safari, Firefox and mobile browsers; WebRTC to addresses outside loopback; a game that uses excessive CPU or memory; Studio's own `frame-src` policy with a game in a browser; and a deployed environment.
-
-Do not run the parts `browser` and `limits` until the browser itself is limited to the test ports: they start a Chrome that the operating system does not confine. The `http` part starts no browser.

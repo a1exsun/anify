@@ -10,8 +10,7 @@ const config: KnipConfig = {
   ],
   // `cloudflare:workers` is built into the Workers runtime.
   ignoreDependencies: ['cloudflare'],
-  // These come with macOS, which the scripts need. CI runs on Linux, where the last one is missing.
-  ignoreBinaries: ['ps', 'lsof'],
+  // Comes with macOS, which the scripts need. CI runs on Linux, where it is missing.
   ignoreUnresolved: ['/usr/bin/sandbox-exec'],
 };
 
