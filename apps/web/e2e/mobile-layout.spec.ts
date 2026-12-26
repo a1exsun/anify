@@ -172,7 +172,7 @@ test.describe('mobile layout launch checks', () => {
     await expect(page).toHaveURL(/\/$/u);
   });
 
-  test('the music button never covers the dock, the battle input or the end of a page', async ({ page }) => {
+  test('the music button never covers the dock, the battle input or the end of a page', { tag: '@own-size' }, async ({ page }) => {
     const musicButton = page.getByTestId('background-music-button');
     const dock = page.getByTestId('bottom-nav-root');
     const pageContent = page.locator('.dock-page-room');
@@ -211,7 +211,7 @@ test.describe('mobile layout launch checks', () => {
     }
   });
 
-  test('the music button covers no text of a page without the dock, wherever it is scrolled to', async ({ page }) => {
+  test('the music button covers no text of a page without the dock, wherever it is scrolled to', { tag: '@own-size' }, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     for (const path of ['/subscription-plans', '/top-up-tokens']) {
       await page.goto(path);
@@ -238,7 +238,7 @@ test.describe('mobile layout launch checks', () => {
   });
 
   for (const [width, height, party] of [[320, 568, false], [320, 568, true], [390, 844, true]] as const) {
-    test(`a finished turn with a check shows the start of its story (${width}x${height}${party ? ', with a companion' : ''})`, async ({ page }) => {
+    test(`a finished turn with a check shows the start of its story (${width}x${height}${party ? ', with a companion' : ''})`, { tag: '@own-size' }, async ({ page }) => {
       await page.setViewportSize({ width, height });
       const story = Array.from({ length: 12 }, (_, index) => `Forest path ${index + 1}. The lantern lights the way.`).join('\n\n');
       const check = { tier: 'failure', title: 'Perception (awareness)', description: '8 vs DC 12, so the check is a failure.' };

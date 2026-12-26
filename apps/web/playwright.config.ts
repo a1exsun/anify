@@ -95,7 +95,8 @@ const onDevServer = {
       use: { ...devices['Desktop Chrome'] },
     },
     { name: 'iphone', ...mobile, use: { ...devices['iPhone 15'], viewport: { width: 390, height: 844 } } },
-    { name: 'compact', ...mobile, use: { ...devices['Pixel 7'], viewport: { width: 320, height: 568 } } },
+    // The tests with sizes of their own would only repeat what they do on `pixel`, the same phone.
+    { name: 'compact', ...mobile, grepInvert: /@own-size/, use: { ...devices['Pixel 7'], viewport: { width: 320, height: 568 } } },
     { name: 'pixel', ...mobile, use: { ...devices['Pixel 7'] } },
   ],
 };
