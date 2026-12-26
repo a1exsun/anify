@@ -64,6 +64,21 @@ export class FirebaseRefreshError extends Error {
   }
 }
 
+/** Whom the player is asked about. The name is what the program wrote about itself, and only a valid request gets one. */
+export async function describeAnifyClient(
+  request: Request,
+  oauth: Pick<OAuthHelpers, "parseAuthRequest" | "lookupClient">,
+): Promise<Response> {
+  try {
+    const { clientId } = await oauth.parseAuthRequest(request);
+    const client = await oauth.lookupClient(clientId);
+    if (!client) throw new Error("Unknown client.");
+    return json({ name: (client.clientName?.trim() || clientId).slice(0, 80) }, 200, noStoreHeaders());
+  } catch (error) {
+    return oauthError("invalid_request", error instanceof Error ? error.message : "Invalid authorization request.", 400);
+  }
+}
+
 export async function completeAnifyAuthorization(
   request: Request,
   oauth: OAuthCompletion,

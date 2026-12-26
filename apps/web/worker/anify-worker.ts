@@ -12,6 +12,7 @@ import {
   MCP_SCOPE,
   FirebaseRefreshError,
   completeAnifyAuthorization,
+  describeAnifyClient,
   parseAnifyOAuthProps,
   proxyEngineMcp,
   refreshFirebaseSession,
@@ -56,6 +57,9 @@ class AnifyDefaultHandler extends WorkerEntrypoint<OAuthEnv> {
       || url.pathname === "/health"
     ) {
       return proxyEngineRequest(request, this.env.ANIFY_ENGINE);
+    }
+    if (url.pathname === "/oauth/authorize/client") {
+      return describeAnifyClient(request, this.env.OAUTH_PROVIDER);
     }
     if (url.pathname === "/oauth/authorize/complete") {
       return completeAnifyAuthorization(request, this.env.OAUTH_PROVIDER, this.env.FIREBASE_API_KEY);

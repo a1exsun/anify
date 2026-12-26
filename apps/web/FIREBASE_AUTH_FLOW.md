@@ -8,7 +8,7 @@ Anify 只用线上 Firebase Auth 作为身份源。Engine 在非生产环境另�
 2. 前端在发起 API 请求前获取 Firebase ID token。
 3. `apps/engine` 和 `apps/codex-shell` 的 Worker 各自校验 token，提取 Firebase UID。
 4. 两个服务端都按 UID 选择 Durable Object：Engine 存游戏状态，codex-shell 存聊天会话。
-5. 直接安装的 Codex 插件通过 Web Worker OAuth 获取不透明 Anify token；Web Worker 在服务端管理对应的 Firebase 会话并向 Engine 转发当前 Firebase ID token。
+5. 直接安装的 Codex 插件通过 Web Worker OAuth 获取不透明 Anify token，每次都要玩家在 `/authorize` 看过谁在申请、能做什么、发到哪里，再点“允许”；Web Worker 在服务端管理对应的 Firebase 会话并向 Engine 转发当前 Firebase ID token。
 
 ## 用自己的 Firebase 项目
 

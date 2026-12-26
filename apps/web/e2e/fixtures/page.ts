@@ -36,7 +36,7 @@ export function deletesOf(page: Page): string[] {
 }
 
 /** Replaces the Firebase client of the development server with one that has this account, or none. */
-export async function useFirebaseUser(page: Page, user: { emailVerified: boolean } | null): Promise<void> {
+export async function useFirebaseUser(page: Page, user: { email?: string; emailVerified: boolean } | null): Promise<void> {
   await page.route((url) => url.pathname === '/src/firebase.ts', (route) => route.fulfill({ contentType: 'text/javascript', body: `
     const user = ${user ? `{ uid: 'synthetic', refreshToken: 'synthetic', getIdToken: async () => 'synthetic', ...${JSON.stringify(user)} }` : 'null'};
     export const auth = { currentUser: user, authStateReady: async () => {}, onAuthStateChanged: (next) => { queueMicrotask(() => next(user)); return () => {}; }, onIdTokenChanged: () => () => {} };

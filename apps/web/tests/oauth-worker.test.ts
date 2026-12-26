@@ -56,6 +56,16 @@ test('an MCP client signs in, calls Engine as the player and gets a fresh Fireba
     ['https://web.test/authorize', 'https://web.test/token', 'https://web.test/oauth/register', ['anify:adventure'], ['S256']]);
 
   const client = await (await ask('/oauth/register', json({ client_name: 'test', redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' }))).json() as { client_id: string };
+  const describe = async (query: Record<string, string>) => {
+    const answer = await ask(`/oauth/authorize/client?${new URLSearchParams({ response_type: 'code', client_id: client.client_id, redirect_uri: CALLBACK, code_challenge: challenge, code_challenge_method: 'S256', ...query })}`, {});
+    const { name, error } = await answer.json() as { name?: string; error?: string };
+    return [answer.status, name ?? error];
+  };
+  assert.deepEqual(await describe({}), [200, 'test']);
+  const wrongs: Record<string, string>[] = [{ client_id: 'other' }, { client_id: '' }, { redirect_uri: 'http://127.0.0.1:19433/other' }, { code_challenge_method: 'plain' }];
+  for (const wrong of wrongs) {
+    assert.deepEqual(await describe(wrong), [400, 'invalid_request'], JSON.stringify(wrong));
+  }
   const authorize = (method: string) => ask(`/oauth/authorize/complete?${new URLSearchParams({
     response_type: 'code', client_id: client.client_id, redirect_uri: CALLBACK, scope: 'anify:adventure', state: 's', code_challenge: method === 'plain' ? verifier : challenge, code_challenge_method: method,
   })}`, json({ refreshToken: 'browser-refresh' }, { authorization: 'Bearer browser-id' }));

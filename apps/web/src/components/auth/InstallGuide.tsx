@@ -43,10 +43,10 @@ const MENU_STEPS = {
   macSafari: [[File, "fileMenu"], [SquarePlus, "addToDock"], [Download, "add"]],
 } as const satisfies Partial<Record<InstallTarget, readonly (readonly [LucideIcon, string])[]>>;
 
-function GuideButtonFace({ children }: { children: ReactNode }) {
+export function GuideButtonFace({ children, quiet }: { children: ReactNode; quiet?: boolean }) {
   return (
     <LiquidGlass
-      backgroundColor="rgba(232, 204, 166, 0.35)"
+      backgroundColor={quiet ? "rgba(8, 10, 14, 0.34)" : "rgba(232, 204, 166, 0.35)"}
       blurAmount={14}
       className="auth-page__liquid-surface"
       cornerRadius={18}

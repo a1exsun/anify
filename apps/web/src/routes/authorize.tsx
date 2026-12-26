@@ -1,7 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { onAuthStateChanged, type User as FirebaseUser } from "firebase/auth";
+import { BookOpen, CalendarClock, ImagePlus, Swords } from "lucide-react";
 import * as React from "react";
 
+import { AuthPageShell } from "@/components/auth/AuthPageShell";
+import { GuideButtonFace } from "@/components/auth/InstallGuide";
 import { auth } from "@/firebase";
 import { useAppI18n } from "@/i18n/useAppI18n";
 import {
@@ -9,10 +12,12 @@ import {
   isAllowedOAuthRedirectUri,
 } from "../../server/anify-oauth";
 
-type AuthorizeFailure = "emailUnverified" | "unavailable" | "failed";
+type AuthorizeFailure = "emailUnverified" | "invalid" | "unavailable" | "failed";
 
 /** What to tell the player for the error codes of the authorization endpoint. */
-const FAILURES: Record<string, AuthorizeFailure> = { access_denied: "emailUnverified", temporarily_unavailable: "unavailable" };
+const FAILURES: Record<string, AuthorizeFailure> = {
+  access_denied: "emailUnverified", invalid_request: "invalid", temporarily_unavailable: "unavailable",
+};
 
 class AuthorizeError extends Error {
   readonly failure: AuthorizeFailure;
@@ -23,7 +28,10 @@ class AuthorizeError extends Error {
   }
 }
 
-type AuthorizeStatus = "checking" | "login-required" | "authorizing" | "failed";
+type AuthorizeState =
+  | { status: "checking" | "login-required" | "authorizing" }
+  | { status: "consent"; clientName: string; user: FirebaseUser }
+  | { status: "failed"; failure: AuthorizeFailure };
 
 type AuthorizeSearch = {
   clientId?: string;
@@ -53,9 +61,7 @@ export const Route = createFileRoute("/authorize")({
 function AuthorizePage() {
   const { t, language } = useAppI18n();
   const search = Route.useSearch();
-  const [status, setStatus] = React.useState<AuthorizeStatus>("checking");
-  const [message, setMessage] = React.useState(() => t("authorize.checking"));
-  const didAuthorizeRef = React.useRef(false);
+  const [state, setState] = React.useState<AuthorizeState>({ status: "checking" });
   const returnPath = buildOAuthReturnPath({
     client_id: search.clientId,
     code_challenge: search.codeChallenge,
@@ -68,146 +74,147 @@ function AuthorizePage() {
   });
   const redirectUri = search.redirectUri?.trim() ?? "";
   const canAuthorize = Boolean(
+    // Another site must not lay this page under a button of its own.
+    window.top === window &&
     search.responseType === "code" &&
     redirectUri.length > 0 &&
     isAllowedOAuthRedirectUri(redirectUri) &&
     search.clientId?.trim(),
   );
 
-  React.useEffect(() => {
-    didAuthorizeRef.current = false;
+  const fail = React.useCallback((error: unknown) => {
+    console.error("[authorize]", error);
+    setState({ status: "failed", failure: error instanceof AuthorizeError ? error.failure : "failed" });
+  }, []);
 
+  React.useEffect(() => {
     if (!canAuthorize) {
-      setStatus("failed");
-      setMessage(t("authorize.invalid"));
+      setState({ status: "failed", failure: "invalid" });
       return;
     }
 
+    let current: FirebaseUser | null = null;
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+      current = user;
       if (!user) {
-        setStatus("login-required");
-        setMessage(t("authorize.loginRequired"));
+        setState({ status: "login-required" });
         return;
       }
-
-      if (didAuthorizeRef.current) {
+      if (!user.emailVerified) {
+        setState({ status: "failed", failure: "emailUnverified" });
         return;
       }
-      didAuthorizeRef.current = true;
-      setStatus("authorizing");
-      setMessage(t("authorize.authorizing"));
-      void completeAuthorization(user).catch((error: unknown) => {
-        didAuthorizeRef.current = false;
-        setStatus("failed");
-        console.error("[authorize]", error);
-        setMessage(t(`authorize.error.${error instanceof AuthorizeError ? error.failure : "failed"}`));
-      });
+      setState({ status: "checking" });
+      loadClientName().then(
+        (clientName) => { if (current === user) setState({ status: "consent", clientName, user }); },
+        (error: unknown) => { if (current === user) fail(error); },
+      );
     });
 
-    return () => unsubscribe();
-  }, [canAuthorize, t]);
+    return () => {
+      current = null;
+      unsubscribe();
+    };
+  }, [canAuthorize, fail]);
+
+  const allow = (user: FirebaseUser) => {
+    setState({ status: "authorizing" });
+    completeAuthorization(user).catch(fail);
+  };
 
   return (
-    <main lang={language} style={pageStyle}>
-      <section style={panelStyle}>
-        <p style={eyebrowStyle}>Anify OAuth</p>
-        <h1 style={titleStyle}>{t("authorize.title")}</h1>
-        <p aria-live="polite" style={messageStyle}>{message}</p>
-        {status === "login-required" ? (
-          <Link search={{ oauthCallback: returnPath }} style={buttonStyle} to="/login">
-            {t("authorize.signIn")}
+    <div lang={language}>
+      <AuthPageShell cardEyebrow={t("authorize.title")}>
+        {state.status === "consent" ? (
+          <>
+            <p className="auth-page__card-description [overflow-wrap:anywhere]">
+              {t("authorize.request", { name: state.clientName, email: state.user.email })}
+            </p>
+            <ul className="auth-page__guide-steps">
+              {([[BookOpen, "read"], [Swords, "play"], [ImagePlus, "media"], [CalendarClock, "duration"]] as const).map(([Icon, key]) => (
+                <li key={key}>
+                  <span className="auth-page__guide-icon"><Icon aria-hidden="true" size={20} /></span>
+                  {t(`authorize.access.${key}`)}
+                </li>
+              ))}
+            </ul>
+            <p className="auth-page__card-description [overflow-wrap:anywhere]">
+              {t("authorize.destination")}
+              <br />
+              <strong>{addressOf(redirectUri)}</strong>
+            </p>
+            <p className="auth-page__card-description">{t("authorize.warning")}</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                className="auth-page__liquid-button-shell"
+                onClick={() => window.location.assign(refusalUrl(redirectUri, search.state))}
+                type="button"
+              >
+                <GuideButtonFace quiet>{t("authorize.cancel")}</GuideButtonFace>
+              </button>
+              <button className="auth-page__liquid-button-shell" onClick={() => allow(state.user)} type="button">
+                <GuideButtonFace>{t("authorize.allow")}</GuideButtonFace>
+              </button>
+            </div>
+          </>
+        ) : (
+          <p aria-live="polite" className="auth-page__card-description">
+            {state.status === "failed" ? t(`authorize.error.${state.failure}`)
+              : state.status === "login-required" ? t("authorize.loginRequired")
+              : t(`authorize.${state.status}`)}
+          </p>
+        )}
+        {state.status === "login-required" ? (
+          <Link className="auth-page__liquid-button-shell" search={{ oauthCallback: returnPath }} to="/login">
+            <GuideButtonFace>{t("authorize.signIn")}</GuideButtonFace>
           </Link>
         ) : null}
-        {status === "failed" ? (
-          <p style={hintStyle}>{t("authorize.restart")}</p>
+        {state.status === "failed" ? (
+          <p className="auth-page__card-description">{t("authorize.restart")}</p>
         ) : null}
-      </section>
-    </main>
+      </AuthPageShell>
+    </div>
   );
 }
 
-async function completeAuthorization(user: FirebaseUser): Promise<void> {
-  if (!user.emailVerified) {
-    throw new AuthorizeError("emailUnverified", "Email verification is required before authorizing Codex.");
-  }
-  const idToken = await user.getIdToken(true);
-  const endpoint = new URL("/oauth/authorize/complete", window.location.origin);
+function addressOf(redirectUri: string): string {
+  const { origin, pathname } = new URL(redirectUri);
+  return origin + pathname;
+}
+
+/** Tells the waiting program that the player said no. */
+function refusalUrl(redirectUri: string, state: string | undefined): string {
+  const url = new URL(redirectUri);
+  url.searchParams.set("error", "access_denied");
+  if (state) url.searchParams.set("state", state);
+  return url.toString();
+}
+
+async function requestAuthorization(path: string, key: string, init?: RequestInit): Promise<string> {
+  const endpoint = new URL(path, window.location.origin);
   endpoint.search = window.location.search;
-  const response = await fetch(endpoint, {
+  const response = await fetch(endpoint, init);
+  const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
+  const value = payload?.[key];
+  if (!response.ok || typeof value !== "string") {
+    throw new AuthorizeError(
+      FAILURES[String(payload?.error)] ?? "failed",
+      typeof payload?.error_description === "string" ? payload.error_description : `${path} answered ${response.status}.`,
+    );
+  }
+  return value;
+}
+
+const loadClientName = () => requestAuthorization("/oauth/authorize/client", "name");
+
+async function completeAuthorization(user: FirebaseUser): Promise<void> {
+  const idToken = await user.getIdToken(true);
+  window.location.assign(await requestAuthorization("/oauth/authorize/complete", "redirectTo", {
     method: "POST",
     headers: {
       authorization: `Bearer ${idToken}`,
       "content-type": "application/json",
     },
     body: JSON.stringify({ refreshToken: user.refreshToken }),
-  });
-  const payload = await response.json().catch(() => null) as {
-    error?: unknown;
-    error_description?: unknown;
-    redirectTo?: unknown;
-  } | null;
-  if (!response.ok || typeof payload?.redirectTo !== "string") {
-    throw new AuthorizeError(
-      FAILURES[String(payload?.error)] ?? "failed",
-      typeof payload?.error_description === "string"
-        ? payload.error_description
-        : "Failed to authorize Codex with Anify.",
-    );
-  }
-  window.location.assign(payload.redirectTo);
+  }));
 }
-
-const pageStyle: React.CSSProperties = {
-  alignItems: "center",
-  background: "#0b1016",
-  color: "#f6f3ee",
-  display: "flex",
-  minHeight: "100vh",
-  justifyContent: "center",
-  padding: "24px",
-};
-
-const panelStyle: React.CSSProperties = {
-  background: "rgba(255, 255, 255, 0.08)",
-  border: "1px solid rgba(255, 255, 255, 0.14)",
-  borderRadius: 8,
-  maxWidth: 420,
-  padding: 24,
-  width: "100%",
-};
-
-const eyebrowStyle: React.CSSProperties = {
-  color: "#98f5d0",
-  fontSize: "var(--text-base)",
-  margin: "0 0 8px",
-};
-
-const titleStyle: React.CSSProperties = {
-  fontSize: 28,
-  lineHeight: 1.1,
-  margin: "0 0 12px",
-};
-
-const messageStyle: React.CSSProperties = {
-  color: "#d8d4cb",
-  fontSize: "var(--text-base)",
-  lineHeight: 1.5,
-  margin: "0 0 20px",
-};
-
-const buttonStyle: React.CSSProperties = {
-  background: "#f6f3ee",
-  borderRadius: 6,
-  color: "#111820",
-  display: "inline-flex",
-  fontWeight: 700,
-  padding: "10px 14px",
-  textDecoration: "none",
-};
-
-const hintStyle: React.CSSProperties = {
-  color: "#a8b2bd",
-  fontSize: "var(--text-base)",
-  lineHeight: 1.45,
-  margin: 0,
-};

@@ -63,10 +63,10 @@ test('a card of the contacts shows the whole name of a character on a screen 320
 const AUTHORIZE = `/authorize?${new URLSearchParams({ response_type: 'code', client_id: 'client', redirect_uri: 'http://127.0.0.1:1/callback' })}`;
 
 for (const [locale, stored, title, message, action] of [
-  ['zh-CN', null, '授权 Codex', '请先登录 Anify。', '去登录'],
-  ['zh-CN', 'en', 'Authorize Codex', 'Sign in to Anify to continue.', 'Sign in to continue'],
-  ['en-US', 'zh', '授权 Codex', '请先登录 Anify。', '去登录'],
-  ['fr-FR', null, 'Authorize Codex', 'Sign in to Anify to continue.', 'Sign in to continue'],
+  ['zh-CN', null, '授权访问 Anify', '请先登录 Anify。', '去登录'],
+  ['zh-CN', 'en', 'Allow access to Anify', 'Sign in to Anify to continue.', 'Sign in to continue'],
+  ['en-US', 'zh', '授权访问 Anify', '请先登录 Anify。', '去登录'],
+  ['fr-FR', null, 'Allow access to Anify', 'Sign in to Anify to continue.', 'Sign in to continue'],
 ] as const) {
   test.describe(`a ${locale} browser with ${stored ?? 'no'} stored language`, () => {
     test.use({ locale });
@@ -78,28 +78,77 @@ for (const [locale, stored, title, message, action] of [
       await expect(page.getByText(message, { exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: action, exact: true })).toBeVisible();
       await page.goto('/authorize');
-      await expect(page.getByText(title === '授权 Codex' ? '请回到 Codex，重新发起 Anify 授权。' : 'Return to Codex and start a fresh Anify authorization request.', { exact: true })).toBeVisible();
+      await expect(page.getByText(title === '授权访问 Anify' ? '请回到 Codex，重新发起 Anify 授权。' : 'Return to Codex and start a fresh Anify authorization request.', { exact: true })).toBeVisible();
     });
   });
 }
 
 for (const [name, emailVerified, status, answer, message] of [
-  ['an unverified email', false, 0, {}, '请先验证邮箱，再授权 Codex。'],
-  ['an email the server finds unverified', true, 403, { error: 'access_denied', error_description: 'Email verification is required.' }, '请先验证邮箱，再授权 Codex。'],
+  ['an unverified email', false, 0, {}, '请先验证邮箱，再授权。'],
+  ['an email the server finds unverified', true, 403, { error: 'access_denied', error_description: 'Email verification is required.' }, '请先验证邮箱，再授权。'],
   ['a busy sign-in service', true, 503, { error: 'temporarily_unavailable', error_description: 'Firebase token refresh is temporarily unavailable.' }, '登录服务繁忙，请稍后再试。'],
-  ['any other refusal', true, 400, { error: 'invalid_grant', error_description: 'Firebase refresh token is invalid.' }, '授权 Codex 使用 Anify 失败。'],
+  ['any other refusal', true, 400, { error: 'invalid_grant', error_description: 'Firebase refresh token is invalid.' }, '授权失败。'],
 ] as const) {
   test(`the authorization of the Codex plugin explains ${name} in Chinese`, async ({ page }) => {
     await storeLanguage(page, 'zh');
     await useFirebaseUser(page, { emailVerified });
     const sent: string[] = [];
     await page.route('**/oauth/authorize/complete*', (route) => { sent.push(route.request().method()); return route.fulfill({ status, json: answer }); });
+    await page.route('**/oauth/authorize/client*', (route) => route.fulfill({ json: { name: 'Codex' } }));
     await page.goto(AUTHORIZE);
+    if (emailVerified) await page.getByRole('button', { name: '允许', exact: true }).click();
     await expect(page.getByText(message, { exact: true })).toBeVisible();
     await expect(page.getByText('请回到 Codex，重新发起 Anify 授权。', { exact: true })).toBeVisible();
     expect(sent).toEqual(emailVerified ? ['POST'] : []);
   });
 }
+
+for (const [language, allow, cancel, read] of [
+  ['en', 'Allow', 'Cancel', 'Read your save, adventures and character memories'], ['zh', '允许', '取消', '读取你的存档、冒险和角色记忆'],
+] as const) {
+  test(`a program gets access only after the player has read who asks for what and allows it, in ${language}`, async ({ page }, testInfo) => {
+    const name = `Codex <b>${'x'.repeat(74)}`;
+    const callback = 'http://127.0.0.1:1/callback';
+    const address = `/authorize?${new URLSearchParams({ response_type: 'code', client_id: 'client', redirect_uri: callback, state: 's&1' })}`;
+    await page.setViewportSize({ width: 320, height: 568 });
+    await storeLanguage(page, language);
+    await useFirebaseUser(page, { email: 'a.player.with.a.long.address@example.test', emailVerified: true });
+    await page.route('**/oauth/authorize/client*', (route) => route.fulfill({ json: { name } }));
+    let granted = 0;
+    await page.route('**/oauth/authorize/complete*', (route) => { granted += 1; return route.fulfill({ json: { redirectTo: `${callback}?code=synthetic` } }); });
+    await page.route(`${callback}*`, (route) => route.fulfill({ contentType: 'text/html', body: 'done' }));
+
+    await page.goto(address);
+    for (const text of [name, 'a.player.with.a.long.address@example.test', read, callback]) await expect(page.getByText(text)).toBeVisible();
+    for (const button of [allow, cancel]) {
+      const locator = page.getByRole('button', { name: button, exact: true });
+      await locator.scrollIntoViewIfNeeded();
+      const box = (await locator.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await testInfo.attach('consent', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(granted).toBe(0);
+    await page.getByRole('button', { name: cancel, exact: true }).click();
+    await expect(page).toHaveURL(`${callback}?error=access_denied&state=s%261`);
+    expect(granted).toBe(0);
+
+    await page.goto(address);
+    await page.getByRole('button', { name: allow, exact: true }).click();
+    await expect(page).toHaveURL(`${callback}?code=synthetic`);
+    expect(granted).toBe(1);
+  });
+}
+
+test('the authorization page asks nothing inside a page of another site', async ({ page }) => {
+  await useFirebaseUser(page, { emailVerified: true });
+  await page.route('**/frame', (route) => route.fulfill({ contentType: 'text/html', body: `<iframe src="${AUTHORIZE.replaceAll('&', '&amp;')}"></iframe>` }));
+  await page.goto('/frame');
+  const frame = page.frameLocator('iframe');
+  await expect(frame.getByText('This Anify authorization request is invalid.')).toBeVisible();
+  await expect(frame.getByRole('button', { name: 'Allow' })).toHaveCount(0);
+});
 
 for (const [language, title, hide, show, reload] of [['en', 'Something went wrong', 'Hide Error', 'Show Error', 'Reload'], ['zh', '出错了', '隐藏错误', '显示错误', '重新加载']] as const) {
   test(`a page that crashes says so in ${language}`, async ({ page }) => {

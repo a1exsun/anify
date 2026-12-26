@@ -33,7 +33,7 @@ export function AuthPageShell({
         >
           <section className="auth-page__card">
             <div className="auth-page__card-header">
-              {cardEyebrow ? <p className="auth-page__card-eyebrow">{cardEyebrow}</p> : null}
+              {cardEyebrow ? <p aria-level={1} className="auth-page__card-eyebrow" role="heading">{cardEyebrow}</p> : null}
               {cardDescription ? <p className="auth-page__card-description">{cardDescription}</p> : null}
             </div>
 

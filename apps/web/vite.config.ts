@@ -14,6 +14,7 @@ const WORKER_DEV_PROXY_PATHS = new Set([
   "/.well-known/oauth-authorization-server",
   "/.well-known/oauth-protected-resource/mcp",
   "/mcp",
+  "/oauth/authorize/client",
   "/oauth/authorize/complete",
   "/oauth/register",
   "/token",
