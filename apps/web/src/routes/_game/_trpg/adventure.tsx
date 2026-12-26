@@ -767,14 +767,15 @@ function AdventurePage() {
   }, [resolvedAdventureAreaId]);
 
   useEffect(() => {
-    if (!resolvedAdventureAreaId || !effectiveWorldId) return;
+    // A running battle has already sent the player to its page; a second change of page would undo that.
+    if (canonicalBattle || !resolvedAdventureAreaId || !effectiveWorldId) return;
     if (areaId === resolvedAdventureAreaId && worldId === effectiveWorldId) return;
     navigate({
       to: "/adventure",
       search: { area: resolvedAdventureAreaId, world: effectiveWorldId },
       replace: true,
     });
-  }, [areaId, effectiveWorldId, navigate, resolvedAdventureAreaId, worldId]);
+  }, [areaId, canonicalBattle, effectiveWorldId, navigate, resolvedAdventureAreaId, worldId]);
 
   useEffect(() => {
     if (
@@ -783,11 +784,12 @@ function AdventurePage() {
       || !currentWorld
       || currentWorldId !== effectiveWorldId
       || resolvedAdventureAreaId
+      || canonicalBattle
       || save.companion
       || ended
     ) return;
     navigate({ to: "/explore", replace: true });
-  }, [canonicalSaveReady, currentWorld, currentWorldId, effectiveWorldId, ended, navigate, resolvedAdventureAreaId, save]);
+  }, [canonicalBattle, canonicalSaveReady, currentWorld, currentWorldId, effectiveWorldId, ended, navigate, resolvedAdventureAreaId, save]);
 
   const enemyPortraitLookup = useMemo(() => {
     const lookup = new Map<string, string>();
