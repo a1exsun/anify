@@ -24,7 +24,7 @@ cd tests/fixtures/minimal-game && zip -qr /tmp/minimal-game.zip .
 - `manifest.json` and `index.html` sit at the ZIP root. `version` has three numbers without leading zeros.
 - Exactly one classic JavaScript file, loaded by one `<script src>`. CSS, PNG, WebP and JPEG are allowed. Nothing else is.
 - No inline script or style, `crossorigin`, modules, `eval`, network access or browser storage.
-- Limits: 10 MiB compressed, 32 MiB extracted, 8 MiB per file, 256 files. `index.html` may be 256 KiB.
+- Limits: 10 MiB compressed, 32 MiB extracted, 8 MiB per file, 256 files. `index.html` may be 256 KiB and `manifest.json` 16 KiB.
 - Load every file at the start. A file that is first requested after the ticket ends will fail.
 
 The ZIP reader refuses path traversal, links, duplicates, case collisions, encryption, ZIP64, archive comments, hidden or overlapping data, and any mismatch between local and central metadata. It inflates in bounded chunks, counts the real output, and stops at the first byte past the declared size.
@@ -160,7 +160,7 @@ node scripts/isolated-games.ts
 
 Build or start Studio with `VITE_GAME_ORIGIN=http://127.0.0.1:8790` to play from it.
 
-It needs macOS and Node 24.2 or later. Studio is `http://localhost:8790`, the game origin is `http://127.0.0.1:8790`, and an Engine stand-in is `http://localhost:8791`. All data is deleted on exit. Before the first write it checks that the configuration has no remote resource, and that the operating system refuses a direct outbound connection from the started processes. This is not strict loopback isolation: the rule allows every local port, so another program on this machine, such as a proxy, stays reachable. There are two synthetic accounts. Their tokens are written to a private file and never printed. Any other token gets 401, and Firebase is never contacted.
+It needs macOS. Studio is `http://localhost:8790`, the game origin is `http://127.0.0.1:8790`, and an Engine stand-in is `http://localhost:8791`. All data is deleted on exit. Before the first write it checks that the configuration has no remote resource, and that the operating system refuses a direct outbound connection from the started processes. This is not strict loopback isolation: the rule allows every local port, so another program on this machine, such as a proxy, stays reachable. There are two synthetic accounts. Their tokens are written to a private file and never printed. Any other token gets 401, and Firebase is never contacted.
 
 `startIsolatedGames()` from the same file does this inside another test. Its `setGrant('a' | 'b', active)` grants and revokes publishing. Set `WRANGLER_REGISTRY_PATH` to the returned `registry` to bind another local Worker to `isolated-games-studio`.
 
@@ -174,7 +174,7 @@ This runs the real game origin in workerd and compares every response header wit
 
 ## Measured browser limits
 
-Measured on 17 December 2026 with Chrome 159.0.8154.107 on macOS, using `scripts/isolated-games-smoke.ts`. A hostile package, obfuscated to pass the upload scan, tried to reach HTTP, WebSocket and UDP receivers on loopback. Results count what arrived at a receiver, because `sendBeacon` returning `true` only means that the request was queued. A control page without isolation reached the HTTP and WebSocket receivers in the same way.
+Measured on 17 December 2026 with Chrome 159 on macOS, using `scripts/isolated-games-smoke.ts`: a hostile package tried to reach HTTP, WebSocket and UDP receivers on loopback. Results count what arrived at a receiver. A control page without isolation reached the HTTP and WebSocket receivers.
 
 | Attempt | Result |
 | --- | --- |
@@ -186,18 +186,8 @@ Measured on 17 December 2026 with Chrome 159.0.8154.107 on macOS, using `scripts
 | Navigating its own frame away | Blocked only when the host page sends `frame-src` |
 | **WebRTC** | **Not blocked: STUN packets arrived at the UDP receiver** |
 
-CSP3 defines a `webrtc` directive, but adding `webrtc 'block'` changed nothing in this Chrome, so it is not sent. A malicious publisher could use WebRTC to send data out. This is one reason to grant publishing only to trusted authors.
+Adding the CSP3 directive `webrtc 'block'` changed nothing in this Chrome, so it is not sent. A malicious publisher could use WebRTC to send data out. This is one reason to grant publishing only to trusted authors.
 
-Cross-origin isolation was measured separately with Chromium 153.0.8010.12 and its own sandbox on, using static probe files and the real header function, without a package or a ticket. The host page was isolated, while the game frame had an opaque origin and was not, even with `allow="cross-origin-isolated"`. Its script, stylesheet and image loaded. A wrong host, an author page on the Web host and a player page on the Studio host were refused. A plain page with the Studio policy loaded the author page.
+Not covered: Safari, Firefox and mobile browsers; WebRTC to addresses outside loopback; a game that uses excessive CPU or memory; Studio's own `frame-src` policy with a game in a browser; and a deployed environment.
 
-The `frame-src` result was measured on a test host page that sent the policy as a response header. Studio's own policy has only been checked in the built files and in response headers, not with a game in a browser.
-
-Not covered: Safari, Firefox and mobile browsers; WebRTC to addresses outside loopback; a game that uses excessive CPU or memory; and a deployed environment.
-
-How far the test itself was confined:
-
-- The receivers listened on `127.0.0.1`, and the hostile package was only given those addresses.
-- The local services could not open a TCP connection to a public address; the operating system answered `EPERM`. Local ports stayed open to them.
-- Chrome was not confined by the operating system. Name resolution was limited to `localhost`, but the system proxy setting was not overridden, so this is no proof that the browser had no route out.
-
-Browser runs with packages (`browser` and `limits`) are on hold until the browser itself is limited to the test ports. The `http` part starts no browser.
+Do not run the parts `browser` and `limits` until the browser itself is limited to the test ports: they start a Chrome that the operating system does not confine. The `http` part starts no browser.

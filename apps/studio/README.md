@@ -18,7 +18,7 @@ flowchart LR
 - KV is the Engine runtime source.
 - Owners and editors can publish any world they can access. Engine discovers published worlds by paging through the `worlds:` KV prefix; Studio never writes a shared `worlds:index`.
 - Published content is public; drafts stay visible only to the owner and editors. `available: true` lists the world for adventures and lets players enter it. `available: false` hides it from that list and blocks entry, but does not make it private or undo publication. Changes take effect on the next publication.
-- Publication requires a playable entry: new saves must start in an unlocked town connected in both directions to an unlocked adventure area.
+- Publication requires a playable entry: new saves must start in an unlocked town connected in both directions to an unlocked adventure area. Every enemy needs health above zero and no negative reward, and Campaign 0 needs the enemy `corrupted-forest-wolf` for its last battle.
 - Drafts can be deleted. The default world, published worlds, and worlds with a pending publication cannot.
 - Every world maintains exactly two structurally aligned locales: `zh` and `en`.
 - R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields; it does not upload or mutate R2.
@@ -29,7 +29,7 @@ flowchart LR
 | ---------------------- | ------------------------------ | ------------------------ | --------------------- |
 | Local Studio + Preview | `anify-studio-content-preview` | Preview Engine namespace | Shared `anify` bucket |
 
-Local development intentionally uses the remote Preview D1 and KV bindings.
+Local Studio reaches them only through the deployed Preview API.
 
 ## Local development
 
@@ -84,16 +84,16 @@ Publication uses one `WorldPublisher` Durable Object per world. It serializes re
 ## Verification
 
 ```bash
-node --run test
-node --run lint
-node --run build
+node --run verify      # lint, format, unused code, build and unit tests; needs the six Firebase values
+./node_modules/.bin/playwright install chromium    # once
+node --run test:e2e    # browser tests
 node scripts/isolated-games-smoke.ts http
 E2E_BASE_URL=https://studio.preview.anify.ai node --run e2e:cloud
 ```
 
 `isolated-games-smoke.ts` runs only on macOS, because it uses the macOS sandbox to block outbound traffic.
 
-`content:verify-publication:preview` is a controlled live verification command. It requires the temporary `STUDIO_E2E_AUTH_TOKEN` Preview Worker secret and matching local environment value. The script:
+`content:verify-publication:preview` is a controlled live verification command. It requires a temporary token, set as the Preview Worker secret `ANIFY_E2E_AUTH_TOKEN` and locally as `STUDIO_E2E_AUTH_TOKEN`. The script:
 
 1. saves a unique test marker in all supported Engine metadata dimensions plus campaigns and documents for both locales;
 2. publishes the revision and verifies the exact Preview KV bundle and Engine responses;
@@ -122,22 +122,13 @@ After changing the publication format, regenerate it with
 ## Admin test-save editing
 
 Studio has a platform `admin` role, independent of world `owner` / `editor` membership.
-Migration `0005_admin_access.sql` defaults every existing and new Studio user to
-`member`; it grants no permissions automatically. Admins use **Administration →
+Every Studio user starts as `member`. Admins use **Administration →
 Test player saves** (`/player-saves`) to load and replace a designated test
 account's save. The ordinary Web save page is read-only.
 
-The Engine exposes `GET` / `PUT /api/v1/admin/players/:uid/save`. Studio forwards
-requests through its `ANIFY_ENGINE` service binding with the caller's Firebase
-bearer. Engine verifies the bearer and consults Studio's private `AdminAccess`
-entrypoint through `STUDIO_ADMIN_ACCESS` on every request. Both an admin role
-and an entry in `admin_test_players` are required, including on retries. Role
-lookups are not cached, and unavailable authorization fails closed. Preview E2E
-auth tokens cannot use the admin interface. This feature is enabled only for
-preview (and local Engine development using preview Studio authorization).
+Studio forwards requests to [Engine's test-save API](../engine/README.md#admin-test-save-api) with the caller's Firebase
+bearer. Both an admin role and an entry in `admin_test_players` are required.
 
-Deployment order: apply Studio's D1 migrations, deploy Studio (including
-`AdminAccess`), then deploy Engine with its service binding and the Web update.
 Do not grant access until the actor and target test UIDs have been explicitly
 confirmed. The first admin and test account list are provisioned by a trusted
 operator in preview D1, never by a signup flow or a world owner:
@@ -154,10 +145,4 @@ Apply reviewed SQL through `wrangler d1 execute CONTENT_DB --env preview --remot
 delete the specific `admin_test_players` row. There is no public role-granting
 endpoint. Do not designate real player accounts as test accounts.
 
-A save read returns `{ initialized, record, version }`. Replacement requires
-`{ record, expectedVersion }` plus `Idempotency-Key`. Reuse the same key and body
-when retrying an uncertain request. The record UID must match the selected
-account; derived projection fields are not stored. A stale version returns 409
-and requires a reload. Successful replacement clears the pending Engine turn,
-while keeping character memories and existing operation receipts. Stop active
-gameplay before editing; the editor does not cancel Shell generation.
+Stop active gameplay before editing; the editor does not cancel Shell generation.

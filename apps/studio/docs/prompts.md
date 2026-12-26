@@ -12,8 +12,7 @@ The registry and publication logic live in `apps/engine`. Skill paths and templa
 variables for required runtime slots are checked on publication. A stale draft is
 rejected with a conflict instead of overwriting another administrator's work.
 
-Use only explicitly authorized Preview administrators and test data. The standard
-Preview deployment uses the existing Engine service binding.
+Use only explicitly authorized Preview administrators and test data.
 
 Deployment credentials are scoped to Worker deployment. Apply pending schema
 migrations with `node --run db:migrate:preview` using an operator credential before
