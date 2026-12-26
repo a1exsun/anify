@@ -69,7 +69,7 @@ before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_STORAGE_EMULATOR_HOST, "start with node --run test");
 
   for (const [path, data] of Object.entries({
-    "billing/config": { plans: { flat: plan("price_flat"), free: plan(null), metered: plan("price_metered", "price_overage") } },
+    "billing/config": { plans: { flat: plan("price_flat"), free: plan(null), minimal: { priceId: "price_flat" }, metered: plan("price_metered", "price_overage") } },
     "customers/alice": { stripeId: "cus_alice" },
     "customers/alice/checkout_sessions/existing": session("flat", [flat]),
     "customers/alice/subscriptions/sub": { status: "active" },
@@ -92,6 +92,7 @@ test("a checkout session buys exactly the configured prices of its tier", async 
 
   assert.equal(await create("flat", session("flat", [flat])), true);
   assert.equal(await create("metered", session("metered", [metered, overage])), true);
+  assert.equal(await create("minimal", session("minimal", [flat])), true);
 
   const { success_url: _, ...withoutSuccessUrl } = session("flat", [flat]);
 
@@ -99,6 +100,7 @@ test("a checkout session buys exactly the configured prices of its tier", async 
     "another price": session("flat", [{ price: "price_metered", quantity: 1 }]),
     "another quantity": session("flat", [{ price: "price_flat", quantity: 2 }]),
     "extra line": session("flat", [flat, overage]),
+    "overage line of a plan without one": session("minimal", [flat, overage]),
     "missing overage line": session("metered", [metered]),
     "no lines": session("flat", []),
     "free tier": session("free", [{ price: null, quantity: 1 }]),

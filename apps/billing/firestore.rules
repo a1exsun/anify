@@ -21,8 +21,8 @@ service cloud.firestore {
         && data.cancel_url is string
         && data.metadata.keys().hasOnly(['tier'])
         && plan.priceId is string
-        && data.line_items == (plan.overageMeteredPriceId is string
-          ? [base, {'price': plan.overageMeteredPriceId}]
+        && data.line_items == (plan.get('overageMeteredPriceId', null) is string
+          ? [base, {'price': plan.get('overageMeteredPriceId', null)}]
           : [base]);
     }
 

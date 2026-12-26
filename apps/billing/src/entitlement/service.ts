@@ -200,7 +200,13 @@ export async function redeemMonthlyCardCode(userId: string, code: string): Promi
     const periodStart = latestPeriodEnd && latestPeriodEnd > now ? latestPeriodEnd : now;
     const periodEnd = addMonthlyCardDuration(periodStart);
     const periodRef = periodsCollection.doc();
-    const quotaTokens = normalizePositiveInteger(codeDoc.quotaTokens, DEFAULT_MONTHLY_CARD_QUOTA_TOKENS);
+    const quotaTokens = codeDoc.quotaTokens ?? DEFAULT_MONTHLY_CARD_QUOTA_TOKENS;
+
+    if (!Number.isSafeInteger(quotaTokens) || quotaTokens <= 0) {
+      // A mistake of the operator: the code stays unused until the document is repaired.
+      throw new Error(`redemptionCodes/${codeId} has a quotaTokens that is not a positive integer.`);
+    }
+
     const periodDoc: EntitlementPeriodDocument = {
       createdAt: nowTs,
       periodEnd: Timestamp.fromDate(periodEnd),
@@ -237,10 +243,6 @@ export async function redeemMonthlyCardCode(userId: string, code: string): Promi
 
     return { codeId, entitlement, period };
   });
-}
-
-function normalizePositiveInteger(value: null | number | undefined, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
 }
 
 function parsePositiveIntegerEnv(name: string, fallback: number): number {

@@ -147,3 +147,18 @@ test("a card starts at once beside the free tier and the next one follows it", a
 
   assert.equal(second.period.periodStart, first.period.periodEnd);
 });
+
+test("a code with a wrong quota is refused and works after its repair", async () => {
+  const uid = await newUser();
+  const code = await card();
+  const ref = db.doc(`redemptionCodes/${buildRedemptionCodeId(code)}`);
+
+  for (const quotaTokens of ["100", 0, -5, 1.5, 1e300]) {
+    await ref.set({ quotaTokens });
+    await assert.rejects(redeemMonthlyCardCode(uid, code), /not a positive integer/u);
+    assert.deepEqual((await ref.get()).data(), { quotaTokens });
+  }
+
+  await ref.set({ quotaTokens: 100 });
+  assert.equal((await redeemMonthlyCardCode(uid, code)).period.quotaTokens, 100);
+});

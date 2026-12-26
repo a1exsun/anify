@@ -18,7 +18,7 @@ Both run in `us-central1` on Node 22.
 `/account/*` needs `Authorization: Bearer <Firebase ID token>`.
 
 A redemption code is a document `redemptionCodes/{id}`, where the ID is the SHA-256 of the code in upper case without spaces,
-in hexadecimal. Its field `quotaTokens` is optional and defaults to 1,000,000. A card lasts 30 days and starts when it is redeemed, or
+in hexadecimal. Its field `quotaTokens` is optional and defaults to 1,000,000. A code whose value is not a positive integer is refused and stays unused. A card lasts 30 days and starts when it is redeemed, or
 after the last card or paid period the user has. It runs beside the free tier. The start does not move later: when a subscription renews, the
 new paid period runs at the same time as a card that was scheduled after the previous one.
 

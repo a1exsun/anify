@@ -174,7 +174,7 @@ The document is keyed by tier id. The code reads only these fields and never har
   bakes it into `tokensPerPeriod` (placeholders: 1x = 1,000,000; free = 20% of one 1x period).
 - `priceId: null` marks the free tier. The Firestore rules refuse to check it out.
 - `previousPriceIds` is an optional list of earlier monthly prices of the tier. See [Changing a price](#changing-a-price).
-- `overageMeteredPriceId` is optional. When it is set, the web adds it as a second Checkout line
+- `overageMeteredPriceId` is optional: null and a missing field mean the same. When it is set, the web adds it as a second Checkout line
   item, and the rules require exactly that line.
 - Prices shown to users come from `title` and `description`. The web never formats amounts.
 
