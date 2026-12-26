@@ -101,6 +101,8 @@ test('home chat reads back to its first message, stays there when a reply arrive
   expect(reads.slice(3)).toEqual(['character:anify-lynn@end', 'character:anify-lynn@70', 'character:anify-lynn@20']);
 
   // The player sees what they say, goes back up, and the reply leaves them there.
+  // A reply can change the save, so it is read again.
+  const saveRead = page.waitForRequest('**/api/v1/player/save', { timeout: 15_000 });
   await page.getByRole('textbox').fill('Good night.');
   await page.getByRole('textbox').press('Enter');
   await expect(page.getByText('Good night.', { exact: true })).toBeInViewport();
@@ -108,6 +110,7 @@ test('home chat reads back to its first message, stays there when a reply arrive
   await expect(page.getByText('Lynn 1.', { exact: true })).toBeInViewport();
   const stayed = await watchPlace(page, 'Lynn 1.');
   await expect(page.getByRole('textbox')).toBeEnabled();
+  await saveRead;
   await page.waitForTimeout(300);
   expect(await stayed()).toBeLessThan(2);
   await expectFrom('Lynn', 1);

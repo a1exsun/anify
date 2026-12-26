@@ -248,7 +248,6 @@ function BattlePage() {
   const allyPortraitSpacing = useMemo(() => getBattleAllySpacing(viewportWidth), [viewportWidth]);
   const lastAllyMessage = allyConversation.messages.at(-1);
   const allyFailure = lastAllyMessage?.systemType === 'error' ? lastAllyMessage.content : null;
-  const allyDialoguePendingRef = useRef(false);
   const damageFeedbackDelayTimeoutRef = useRef<number | null>(null);
   const damageVignetteTimeoutRef = useRef<number | null>(null);
   const previousDialogueRosterKeyRef = useRef<string | null>(null);
@@ -631,9 +630,6 @@ function BattlePage() {
   const handleBattleDialogueSend = useCallback(() => {
     const trimmedInput = battleInput.trim();
     if (!trimmedInput || !focusedAllyPortraitId) return;
-    if (allyConversation.streaming || allyDialoguePendingRef.current) return;
-
-    allyDialoguePendingRef.current = true;
     void allyConversation.sendMessage(trimmedInput, {
       onAccepted: () => {
         setBattleInput((current) => current === trimmedInput ? '' : current);
@@ -641,10 +637,8 @@ function BattlePage() {
       onAttached: () => {
         setBattleInput((current) => current || trimmedInput);
       },
-    }).finally(() => {
-      allyDialoguePendingRef.current = false;
     });
-  }, [allyConversation.sendMessage, allyConversation.streaming, battleInput, focusedAllyPortraitId]);
+  }, [allyConversation.sendMessage, battleInput, focusedAllyPortraitId]);
 
   const startEnemyPortraitFocus = useCallback((portrait: BattlePortrait) => {
     const requestId = `battle-focus-${portrait.id}-${Date.now()}`;

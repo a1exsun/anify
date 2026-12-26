@@ -43,6 +43,18 @@ test('a new player starts Campaign 0 from the painting and lands on its committe
   expect(runs[0].key).toMatch(/^adventure-/u);
 });
 
+test('a prologue that another device has already played further is not opened from its start', async ({ page }) => {
+  await installGameApiMock(page, {
+    initialSave: createBaseSave({ currentAreaId: 'town' }),
+    prologue: createAdventureSession({ campaignZero: true, gmThreadId: null, turnCount: 3 }),
+  });
+  await openPainting(page);
+  await page.getByTestId('adventure-entry-prologue').click();
+  await expect(page.getByTestId('adventure-refusal-notice')).toBeVisible();
+  await expect(page.getByTestId('adventure-entry-continue')).toBeVisible();
+  await expect(page).toHaveURL(/\/explore$/u);
+});
+
 test('Campaign 0 immersive turns reach the GM as plain actions', async ({ page }) => {
   await installGameApiMock(page, { initialSave: campaignZeroSave(0) });
   const runs = runsOf(page);

@@ -481,6 +481,11 @@ test('a turn that is being sent when the account changes ends without an error f
 test('a closed or unreadable world still lets the player return to reality but not enter again', async ({ page }) => {
   await enterSky(page);
   await expect(page.getByTestId('adventure-destination')).toBeVisible();
+  // Between adventures Engine has no story for this companion, so an item has nobody to tell of its use.
+  await openRoute(page, '/me?cat=inventory&tab=consumable');
+  await expect(page.getByTestId('inventory-use-healing-potion')).toBeDisabled();
+  await openRoute(page, '/adventure');
+  await expect(page.getByTestId('adventure-destination')).toBeVisible();
 
   backend.worlds = [];
   backend.unreadableWorlds.add('sky');

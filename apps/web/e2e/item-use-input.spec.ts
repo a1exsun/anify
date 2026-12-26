@@ -81,6 +81,10 @@ test('attaching an existing run does not use the item or present its reply as th
   await expect(page.getByTestId('inventory-quantity-healing-potion')).toContainText('2');
   await expect(page.getByTestId('inventory-tab').getByRole('status')).toHaveCount(0);
   expect(attempts).toBe(1);
+  // What the page still shows after a failed read may no longer be true, so nothing is used from it.
+  await page.route('**/api/v1/player/save', route => route.fulfill({ status: 500, json: { error: 'read_failed' } }));
+  await page.evaluate(async (module) => (await import(module)).mutateSave(undefined, true), '/src/hooks/useSave.ts');
+  await expect(page.getByTestId('inventory-use-healing-potion')).toBeDisabled();
 });
 
 test('while an earlier reply is still running, typed words stay in the input and a choice does not end up there', async ({ page }) => {

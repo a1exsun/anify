@@ -148,7 +148,6 @@ export function useAdventureEntry(): AdventureEntryState {
       if (streaming) throw new AdventureEntryError('turnRunning');
       const { active } = await readCompanions();
       if (active?.worldId === worldId && active.companionId === companionId) return;
-      if (active) throw new AdventureEntryError('leaveFirst');
       await post('/v1/player/adventure/enter', { worldId, companionId, language }, key, signal);
     }, () => synchronize((active, save) => (
       active?.worldId === worldId && active.companionId === companionId
