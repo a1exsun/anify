@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
-import { deletesOf, storeLanguage, useFirebaseUser } from './fixtures/page';
+import { deletesOf, storeSettings, useFirebaseUser } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
 
 test.use({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, launchOptions: { args: ['--mute-audio'] } });
@@ -97,11 +97,15 @@ for (const [locale, stored, title] of [
     test.use({ locale });
 
     test('opens the login in its language and keeps it after a reload', async ({ page }) => {
-      if (stored) await storeLanguage(page, stored);
+      // What the last account left in the browser: its language stays, its debug mode does not.
+      await storeSettings(page, { debugMode: true, ...(stored && { display: { language: stored } }) });
       await useFirebaseUser(page, null);
-      await page.goto('/login');
+      await page.route((url) => url.pathname === '/src/lib/e2e-mode.ts', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const isE2EMode = () => false;' }));
+      await page.goto('/');
       const submit = page.locator('form button[type=submit]');
       await expect(submit).toHaveText(new RegExp(title, 'iu'));
+      await expect(page).toHaveURL(/\/login$/u);
+      await expect(page.getByTestId('debug-mode-badge')).toHaveCount(0);
       await page.reload();
       await expect(submit).toHaveText(new RegExp(title, 'iu'));
     });
