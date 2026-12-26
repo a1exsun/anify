@@ -12,6 +12,8 @@ export async function checkEngine({ baseUrl, token, versionTag }: Target): Promi
       method,
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      // Without a limit one lost answer would use up the time of all retries.
+      signal: AbortSignal.timeout(10_000),
     });
     const text = await response.text();
     assert.equal(response.status, status, `${method} ${path} answered ${response.status}: ${text.slice(0, 300)}`);

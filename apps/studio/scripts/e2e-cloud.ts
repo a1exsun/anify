@@ -12,8 +12,11 @@ const baseUrl = setting('E2E_BASE_URL')
 const versionTag = setting('E2E_VERSION_TAG')
 const gameOrigin = setting('VITE_GAME_ORIGIN')
 
+// Without a limit one lost answer would use up the time of all retries.
+const get = (url: string | URL) => fetch(url, { signal: AbortSignal.timeout(10_000) })
+
 async function page(path: string) {
-  const response = await fetch(new URL(path, baseUrl))
+  const response = await get(new URL(path, baseUrl))
   assert.equal(response.status, 200, `${path} answered ${response.status}`)
   return response
 }
@@ -34,7 +37,7 @@ async function checkStudio() {
   assert.match((await page(script)).headers.get('Content-Type') ?? '', /javascript/)
 
   // Without a ticket it refuses everything, but only this Worker does so with a policy.
-  const games = await fetch(gameOrigin)
+  const games = await get(gameOrigin)
   assert.equal(games.status, 404, `the game origin answered ${games.status}`)
   assert.match(games.headers.get('Content-Security-Policy') ?? '', /^sandbox allow-scripts; default-src 'none'/)
 }
