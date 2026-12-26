@@ -5,7 +5,6 @@ import type { CoreSaveData } from '@/types/engine';
 import type { SavePlayerStats } from '@/types/save';
 import { api } from '@/lib/api';
 import { getCurrentAuthUser, subscribeAuthState, type CurrentAuthUser } from '@/lib/auth/current-user';
-import { normalizeEngineSave } from '@/lib/save-cache';
 import {
   parseRemoteSaveEnvelope,
   setRemoteSaveRecord,
@@ -91,7 +90,7 @@ async function fetchSave(expectedUid: string): Promise<CoreSaveData | null> {
     throw new Error('Engine save owner does not match the authenticated Firebase user.');
   }
   setRemoteSaveRecord(envelope.record, envelope);
-  return envelope.record ? normalizeEngineSave(envelope.record.game) : null;
+  return envelope.record?.game ?? null;
 }
 
 /**
@@ -140,8 +139,4 @@ export async function reloadSave(): Promise<CoreSaveData | null> {
   if (getCurrentAuthUser()?.uid !== uid) throw new Error('Discarded a response for a previous authenticated user.');
   await mutateSave(save, false);
   return save;
-}
-
-export function setCachedSave(save: CoreSaveData | null) {
-  void mutateSave(normalizeEngineSave(save), false);
 }

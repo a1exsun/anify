@@ -11,7 +11,7 @@ import { showRefusal } from '@/adventure-entry/refusal-notice';
 import { reloadActiveSlot } from '@/adventure-entry/sync';
 import { getActiveAdventure, getRemoteSaveSignal, setRemoteSaveRecord, type RemoteSaveRecordV2 } from '@/lib/remote-save-v2';
 import type { ActionResult, CoreSaveData } from '@/types/engine';
-import { setCachedSave } from './useSave';
+import { mutateSave } from './useSave';
 
 function applyCanonicalActionResult(result: ActionResult, expectedUid: string): ActionResult {
   const record = result.data?.record as RemoteSaveRecordV2 | undefined;
@@ -26,7 +26,7 @@ function applyCanonicalActionResult(result: ActionResult, expectedUid: string): 
     throw new Error('Engine action response is missing the canonical save.');
   }
   setRemoteSaveRecord(record);
-  setCachedSave(save as CoreSaveData);
+  void mutateSave(save as CoreSaveData);
   return result;
 }
 
