@@ -15,6 +15,30 @@ const GAMES = 'https://play.games-test.example'
 const WEB = 'https://web.test'
 const LAUNCH_ID = '3f0c8f7e-3d54-4c9e-8a53-0d1f6f3f6a11'
 
+// Written out here, so that a feature that leaves the list in origin.ts fails.
+const DENIED =
+  'accelerometer ambient-light-sensor attribution-reporting bluetooth browsing-topics camera clipboard-read clipboard-write cross-origin-isolated display-capture encrypted-media fullscreen gamepad geolocation gyroscope hid identity-credentials-get idle-detection local-fonts local-network-access magnetometer microphone midi otp-credentials payment picture-in-picture publickey-credentials-create publickey-credentials-get screen-wake-lock serial storage-access usb web-share window-management xr-spatial-tracking'
+    .split(' ')
+    .map((feature) => `${feature}=()`)
+    .join(', ')
+const policy = (own: string, ancestors: string) =>
+  `sandbox allow-scripts; default-src 'none'; script-src ${own}; style-src ${own}; img-src ${own}; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${ancestors}`
+/** Exact, so that an added cookie, CORS or caching header fails here too. */
+function expectHeaders(response: Response, expected: Record<string, string>) {
+  const headers: Record<string, string> = {}
+  response.headers.forEach((value, name) => { headers[name] = value })
+  delete headers['content-length']
+  expect(headers).toEqual({
+    'cache-control': 'no-store',
+    'permissions-policy': DENIED,
+    'referrer-policy': 'no-referrer',
+    'x-content-type-options': 'nosniff',
+    'x-dns-prefetch-control': 'off',
+    ...expected,
+  })
+}
+const spyOnLogs = () => (['debug', 'error', 'info', 'log', 'warn'] as const).map((method) => vi.spyOn(console, method))
+
 /** alice holds a publisher grant, bob only creates, player owns no world and cannot upload. */
 function fixture(overrides: Record<string, unknown> = {}) {
   const { db, prepare } = contentDb('alice', 'bob', 'player')
@@ -490,7 +514,7 @@ it.each([
 
 it('serves package files with a policy bound to the ticket folder and logs no ticket', async () => {
   const f = fixture()
-  const logs = (['debug', 'error', 'info', 'log', 'warn'] as const).map((method) => vi.spyOn(console, method))
+  const logs = spyOnLogs()
   const game = await f.publishGame()
   const entry = await game.launch()
   const folder = entry.slice(0, -'index.html'.length)
@@ -502,21 +526,11 @@ it('serves package files with a policy bound to the ticket folder and logs no ti
   ]) {
     const response = await f.open(folder + file)
     expect(response.status).toBe(200)
-    const all: Record<string, string> = {}
-    response.headers.forEach((value, name) => { all[name] = value })
-    const { 'permissions-policy': denied, 'content-length': _length, ...headers } = all
-    expect(denied).toContain('camera=()')
-    expect(denied).toContain('cross-origin-isolated=()')
-    // Exact, so that an added cookie, CORS or caching header fails here too.
-    expect(headers).toEqual({
+    expectHeaders(response, {
       'content-type': type,
-      'cache-control': 'no-store',
-      'referrer-policy': 'no-referrer',
-      'x-content-type-options': 'nosniff',
-      'x-dns-prefetch-control': 'off',
+      'content-security-policy': policy(folder, WEB),
       'cross-origin-resource-policy': 'cross-origin',
       ...(file === 'index.html' && { 'cross-origin-embedder-policy': 'require-corp' }),
-      'content-security-policy': `sandbox allow-scripts; default-src 'none'; script-src ${folder}; style-src ${folder}; img-src ${folder}; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${WEB}`,
     })
   }
   const head = await f.open(entry, { method: 'HEAD' })
@@ -528,8 +542,11 @@ it('serves package files with a policy bound to the ticket folder and logs no ti
   for (const log of logs) expect(log).not.toHaveBeenCalled()
 })
 
-it('refuses every request that is not an exact, current ticket', async () => {
+it('refuses every request that is not an exact, current ticket and logs none', async () => {
   const f = fixture()
+  const logs = spyOnLogs()
+  const expectRefused = (response: Response, extra = {}) =>
+    expectHeaders(response, { 'content-security-policy': policy("'none'", "'none'"), 'cross-origin-resource-policy': 'same-origin', ...extra })
   const game = await f.publishGame()
   const other = await f.publishGame({ id: 'other-game' })
   const entry = await game.launch()
@@ -556,15 +573,17 @@ it('refuses every request that is not an exact, current ticket', async () => {
   ]) {
     const response = await f.open(url)
     expect([url, response.status]).toEqual([url, 404])
-    expect(response.headers.get('Content-Security-Policy')).toContain("default-src 'none'")
-    expect(response.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin')
+    expectRefused(response)
   }
   for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS']) {
-    expect((await f.open(entry, { method })).status).toBe(405)
+    const response = await f.open(entry, { method })
+    expect(response.status).toBe(405)
+    expectRefused(response, { allow: 'GET, HEAD' })
   }
   expect((await f.open(entry, {}, { GAME_URL_SECRET: 'x'.repeat(32) })).status).toBe(404)
   const down = { isCurrent: () => Promise.reject(new Error('down')) }
   expect((await f.open(entry, {}, { GAME_TICKETS: down })).status).toBe(503)
   vi.useFakeTimers({ now: Date.now() + 60 * 60 * 1000 })
   expect((await f.open(entry)).status).toBe(404)
+  for (const log of logs) expect(log).not.toHaveBeenCalled()
 })
