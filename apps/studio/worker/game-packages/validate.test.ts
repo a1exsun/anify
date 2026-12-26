@@ -167,10 +167,12 @@ describe('archive attacks', () => {
   })
 
   it('never crashes on a damaged archive and never takes changed files from it', async () => {
+    // One small entry of each kind, because every byte costs three reads.
     const pack = { extra: extra(0x5455), attributes: 0 }
     const archive = buildZip([
-      ...minimalGame().map((entry, index) => ({ ...entry, ...pack, descriptor: index % 2 === 0 })),
-      { name: 'stored.png', data: 'stored', method: 0 },
+      { name: 'a.html', data: 'deflated', ...pack },
+      { name: 'b/c.js', data: 'streamed', ...pack, descriptor: true },
+      { name: 'd.png', data: 'stored', method: 0 },
       { name: 'folder/' },
     ])
     const original = await readZip(archive.slice())
