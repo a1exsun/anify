@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { clickEnemy } from './fixtures/battle';
-import { installGameApiMock, openPainting } from './fixtures/gameApiMock';
+import { installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
 
 test('a Chinese creation, equipment, intro, combat and return survive reload', async ({ page }) => {
@@ -9,8 +9,9 @@ test('a Chinese creation, equipment, intro, combat and return survive reload', a
   page.setDefaultNavigationTimeout(30000);
   const checkTitle = '调查检定';
   const codexOutput = `林间小径再次展开。\n[SYSTEM_MESSAGE: ${JSON.stringify({ tier: 'success_with_cost', title: checkTitle, description: '15 vs DC 12 — success.' })}]\n[CHOICES: ["Advance","Observe","Wait"]]`;
-  await installGameApiMock(page, { codexOutput, initialSave: createBaseSave({ currentAreaId: 'town' }), initialized: false,
-    prologue: createAdventureSession({ campaignZero: true, gmThreadId: null }) });
+  await installGameApiMock(page, { codexOutput, initialSave: createBaseSave({ currentAreaId: 'town' }), initialized: false, codexEventsDelayMs: 300,
+    // Engine commits the opening when the prologue starts, and there is no GM thread yet.
+    prologue: createAdventureSession({ campaignZero: true, gmThreadId: null, choices: ['Wake the night clerk', 'Slip past the grille', 'Copy the mismatch'] }) });
   await page.route('**/prologue/*.webp', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#234"/></svg>' }));
   const requests: Array<{ path: string; body: Record<string, unknown>; key?: string }> = [];
   page.on('request', request => {
@@ -32,7 +33,9 @@ test('a Chinese creation, equipment, intro, combat and return survive reload', a
   await page.goto('/me?cat=character&tab=equipment');
   await page.getByTestId('equipment-equip-iron-sword').click();
   await expect(page.getByTestId('equipment-slot-weapon')).toContainText('Iron Sword');
-  await page.goto('/me?cat=inventory&tab=consumable');
+  await page.goto('/me?cat=inventory&tab=equipment');
+  await expect(page.getByTestId('inventory-item-iron-sword')).toBeVisible();
+  await page.getByTestId('me-subtab-inventory-consumable').click();
   await page.getByTestId('inventory-use-healing-potion').click();
   await expect(page.getByTestId('inventory-quantity-healing-potion')).toHaveText('×1');
 
@@ -43,7 +46,12 @@ test('a Chinese creation, equipment, intro, combat and return survive reload', a
     await expect(page.getByText(`${i} / 9`, { exact: true })).toBeVisible();
     await page.mouse.click(640, 300);
   }
-  await expect(page.getByTestId('adventure-choice-0')).toBeVisible();
+  await expect(page).toHaveURL(/\/adventure\?area=forest&world=e2e-world$/u);
+  await expect(page.getByText(openingNarrative)).toBeVisible();
+  await expect(page.getByTestId('adventure-choice-0')).toHaveText('Wake the night clerk');
+  await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
+  const storyRuns = requests.filter(r => r.path === '/api/codex/v1/runs' && !String(r.body.input).startsWith('使用道具：'));
+  expect(storyRuns.map(r => [r.body.input, r.key])).toEqual([['@anify-GM', expect.stringMatching(/^adventure-/u)]]);
   await page.getByRole('textbox').fill('inspect_tracks');
   await page.getByRole('textbox').press('Enter');
   await expect(page.getByText(checkTitle, { exact: true })).toBeVisible();
