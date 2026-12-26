@@ -127,11 +127,9 @@ export async function getCodexRun(runId: string, signal?: AbortSignal): Promise<
   return expectJson<CodexRunRecord>(await authorizedFetch(`/v1/runs/${encodeURIComponent(runId)}`, { signal }));
 }
 
+/** Shell may refuse this, because a run can end before the request arrives. */
 export async function cancelCodexRun(runId: string): Promise<void> {
-  const response = await authorizedFetch(`/v1/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" });
-  if (!response.ok && response.status !== 404) {
-    throw new CodexShellError(await readError(response), response.status);
-  }
+  await authorizedFetch(`/v1/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" });
 }
 
 export async function deleteCodexUserData(): Promise<void> {

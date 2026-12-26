@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCodexConversation } from '@/hooks/useCodexConversation';
 import { useAppI18n } from '@/i18n/useAppI18n';
@@ -19,9 +19,6 @@ function useMediaSubmission(sessionId: string | null, kind: MediaKind, refresh: 
   const scope = `${user?.uid ?? ''}:${sessionId ?? ''}`;
   const [attempt, setAttempt] = useState<{ scope: string; startedAt: number | null; error: string | null } | null>(null);
   const thread = useMemo(() => ({ id: `gm:media:${sessionId}:${kind}` }), [sessionId, kind]);
-  const checks = useRef<number[]>([]);
-  // Checks still due belong to this page and session only.
-  useEffect(() => () => checks.current.splice(0).forEach((timer) => window.clearTimeout(timer)), [scope]);
   const conversation = useCodexConversation({
     plugins: MEDIA_PLUGINS,
     thread,
@@ -29,15 +26,15 @@ function useMediaSubmission(sessionId: string | null, kind: MediaKind, refresh: 
     onRunCompleted: () => {
       refresh();
       // The engine enqueues while the run streams, so the task can land a moment
-      // after the run completes; check briefly until the card exists.
-      checks.current.push(...[1000, 3000, 6000].map((delay) => window.setTimeout(refresh, delay)));
+      // after the run completes; check briefly until the card exists. A page that was left reads nothing.
+      for (const delay of [1000, 3000, 6000]) window.setTimeout(refresh, delay);
     },
   });
   const currentAttempt = attempt?.scope === scope ? attempt : null;
   const submitting = conversation.streaming || currentAttempt?.startedAt != null;
 
   async function submit() {
-    if (!user || !sessionId || submitting || conversation.historyLoading) return;
+    if (!user || !sessionId) return;
     const request = { scope, startedAt: Date.now(), error: null };
     setAttempt(request);
     let error: string | null = null;
@@ -75,19 +72,14 @@ function useMediaSubmission(sessionId: string | null, kind: MediaKind, refresh: 
   }
 
   function clearError(): void {
-    setAttempt((current) => (current?.scope === scope ? { ...current, error: null } : current));
-  }
-
-  /** Drop the local "submitting" latch, e.g. after the player cancelled the turn. */
-  function finishAttempt(): void {
-    setAttempt((current) => (current?.scope === scope ? { ...current, startedAt: null } : current));
+    // A running attempt has no error yet and ends by itself.
+    setAttempt((current) => (current?.startedAt == null ? null : current));
   }
 
   return {
     submit,
     cancelRun,
     clearError,
-    finishAttempt,
     submitting,
     recovering: conversation.recovering,
     startedAt: currentAttempt?.startedAt ?? null,
@@ -121,10 +113,6 @@ export function useAdventureMedia(
       // Stop the model turn that is still rendering this card, then the task.
       await (task?.kind === 'video' ? video : image).cancelRun();
       await api.request(`/v1/adventure-media/${taskId}/cancel`, { method: 'POST' });
-      // The runtime stops answering the cancelled run, so its stream may end
-      // without a terminal event; clear the latch instead of waiting on it.
-      image.finishAttempt();
-      video.finishAttempt();
       refresh();
     } catch {
       // The card keeps its state; the global error banner already explains the failure.

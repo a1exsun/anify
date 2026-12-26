@@ -171,6 +171,65 @@ test('an image the GM made shows at once, even when the next tool starts in the 
   await expect(page.getByRole('button', { name: 'Set image as chat background' })).toBeVisible();
 });
 
+test('a cancelled picture or video leaves no failure behind, whether or not its conversation answers', async ({ page }) => {
+  const shell = mediaShell();
+  await shell.install(page);
+  await page.goto('/adventure');
+  const session = shell.save.adventure!.sessionId;
+  const cancels: string[] = [];
+  let ends = false;
+  await page.route(/\/cancel$/u, async (route) => {
+    const path = new URL(route.request().url()).pathname.split('/').at(-2)!;
+    cancels.push(path);
+    const run = shell.active;
+    if (path === run?.runId) {
+      run.cancelled = true;
+      if (ends) {
+        const told = page.waitForResponse(`**/runs/${path}`);
+        run.finish();
+        await told;
+      }
+    } else {
+      const task = shell.tasks.find(({ task_id }) => task_id === path)!;
+      Object.assign(task, { status: 'failed', error: 'Generation cancelled.' });
+    }
+    await route.fulfill({ json: {} });
+  });
+  const submit = async (button: string) => {
+    await page.getByTestId('adventure-quick-actions-toggle').click();
+    await page.getByTestId(button).click();
+  };
+  const cancel = (kind: string) => page.getByTestId(`adventure-media-cancel-${kind}`).click();
+  const failed = page.getByTestId('adventure-media-failed');
+
+  // Another page submits the same picture first.
+  await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
+  const other = shell.start(`gm:media:${session}:image`, '$anify-adventure-image');
+  await submit('adventure-summary-button');
+  await expect.poll(() => shell.posts.map(({ status }) => status)).toEqual([409]);
+  shell.tasks.push(shell.task(1, { status: 'running' }));
+  other.finish();
+  const refused = page.getByText('The previous submission is still running.');
+  await expect(refused).toBeVisible();
+  await cancel('image');
+  await expect(failed).toHaveCount(1);
+  await expect(refused).toHaveCount(0);
+  expect(cancels).toEqual([shell.tasks[0].task_id]);
+
+  shell.hold = true;
+  for (const [count, answers] of [[2, false], [3, true]] as const) {
+    ends = answers;
+    shell.tasks.push(shell.task(count, { kind: 'video', status: 'queued' }));
+    await submit('adventure-video-button');
+    await cancel('video');
+    await expect(failed).toHaveCount(count);
+    await expect(page.getByRole('alert')).toHaveCount(count);
+    await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
+    expect(cancels.slice(-2)).toEqual([`run-${count}`, shell.tasks[count - 1].task_id]);
+    shell.active?.finish();
+  }
+});
+
 test('media request errors are visible and leave the controls usable', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBaseSave() });
   await page.route('**/api/codex/v1/runs', (route) => route.fulfill({ status: 503, json: { error: 'Media runtime unavailable' } }));
