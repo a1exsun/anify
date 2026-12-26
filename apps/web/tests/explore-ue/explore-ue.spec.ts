@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 
 import { expect, test as base, type Page } from '@playwright/test';
 
+import { createCompanion, enterWorld, openRoute, switchUser } from '../../e2e/fixtures/adventureEntry.ts';
 import { AdventureBackend } from '../../e2e/fixtures/adventureEntryMock.ts';
 import { e2eWorld } from '../../e2e/fixtures/world.ts';
 
@@ -13,7 +14,7 @@ interface Scene {
 }
 
 const test = base.extend<{ backend: AdventureBackend; scene: Scene }>({
-  backend: async ({ context }, use, testInfo) => {
+  backend: [async ({ context }, use, testInfo) => {
     const { sceneOrigin, sceneGameOrigin: gameOrigin } = testInfo.config.metadata as Record<string, string>;
     const backend = new AdventureBackend();
     await backend.install(context);
@@ -28,7 +29,7 @@ const test = base.extend<{ backend: AdventureBackend; scene: Scene }>({
     }));
     await use(backend);
     backend.assertIsolated();
-  },
+  }, { auto: true }],
   scene: [async ({ request }, use, testInfo) => {
     const url = `${(testInfo.config.metadata as Record<string, string>).sceneOrigin}/control`;
     const control: Scene['control'] = async (data) => (await request.post(url, { data })).json();
@@ -39,6 +40,7 @@ const test = base.extend<{ backend: AdventureBackend; scene: Scene }>({
 
 const ue = (page: Page) => page.getByTestId('explore-ue');
 const ueFrame = (page: Page) => page.frameLocator('[data-testid="explore-ue"] iframe');
+const send = (page: Page, message: object) => ueFrame(page).locator('body').evaluate((_, value) => (window as unknown as { send: (message: unknown) => void }).send(value), message);
 const received = (page: Page) => ueFrame(page).locator('body').evaluate(() => (window as unknown as { received: unknown[] }).received);
 
 async function explore(page: Page) {
@@ -47,13 +49,7 @@ async function explore(page: Page) {
   await expect(ueFrame(page).getByRole('button', { name: 'Art adventure' })).toBeVisible();
 }
 
-/** Client-side navigation, as the dock does it: the React document stays the same. */
-async function navigate(page: Page, path: string) {
-  await page.evaluate((to) => { history.pushState(null, '', to); }, path);
-}
-
-test('isolates the page and gives the scene display points only', async ({ page, backend, scene }, testInfo) => {
-  void backend;
+test('isolates the page and gives the scene display points only', async ({ page, scene }, testInfo) => {
   await explore(page);
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   await expect(ueFrame(page).locator('#isolated')).toHaveText('true');
@@ -70,8 +66,7 @@ test('isolates the page and gives the scene display points only', async ({ page,
   await page.screenshot({ path: testInfo.outputPath('explore.png') });
 });
 
-test('pauses the same scene while the selector is open and resumes it on cancel', async ({ page, backend, scene }, testInfo) => {
-  void backend;
+test('pauses the same scene while the selector is open and resumes it on cancel', async ({ page, scene }, testInfo) => {
   await explore(page);
   const { opened } = await scene.control();
   await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
@@ -86,8 +81,7 @@ test('pauses the same scene while the selector is open and resumes it on cancel'
   expect(await scene.control()).toEqual({ alive: 1, opened });
 });
 
-test('pauses the scene behind a game panel', async ({ page, backend }) => {
-  void backend;
+test('pauses the scene behind a game panel', async ({ page }) => {
   await explore(page);
   await page.getByRole('button', { name: /^(Character|角色)$/ }).click();
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
@@ -95,11 +89,8 @@ test('pauses the scene behind a game panel', async ({ page, backend }) => {
 
 async function enter(page: Page) {
   await page.getByTestId(WORLDS).click();
-  await page.getByRole('textbox').nth(0).fill('Mira');
-  await page.getByRole('textbox').nth(1).fill('Calm.');
-  await page.getByTestId('adventure-entry-create-submit').click();
-  await page.getByTestId('adventure-entry-world-sky').click();
-  await page.getByTestId('adventure-entry-enter').click();
+  await createCompanion(page, 'Mira');
+  await enterWorld(page, 'sky');
 }
 
 async function enterSky(page: Page) {
@@ -107,8 +98,7 @@ async function enterSky(page: Page) {
   await expect(page).toHaveURL(/\/adventure/);
 }
 
-test('the map has the places of the world of the save when the apartment is the first page', async ({ page, backend }) => {
-  void backend;
+test('the map has the places of the world of the save when the apartment is the first page', async ({ page }) => {
   await page.route('**/api/v1/worlds/*/metadata*', async (route) => {
     const id = /worlds\/([^/]+)\/metadata/.exec(route.request().url())![1];
     const world = structuredClone(e2eWorld);
@@ -127,8 +117,7 @@ test('the map has the places of the world of the save when the apartment is the 
   await expect(map).toContainText('Realm of sky');
 });
 
-test('unloads on entry and lets the painting resume the active save', async ({ page, backend, scene }) => {
-  void backend;
+test('unloads on entry and lets the painting resume the active save', async ({ page, scene }) => {
   await explore(page);
   await enterSky(page);
   await expect(page.locator('iframe')).toHaveCount(0);
@@ -146,8 +135,7 @@ test('unloads on entry and lets the painting resume the active save', async ({ p
   await expect.poll(() => scene.control()).toEqual({ alive: 1, opened: opened + 2 });
 });
 
-test('entering a world does not load the scene a second time', async ({ page, backend, scene }) => {
-  void backend;
+test('entering a world does not load the scene a second time', async ({ page, scene }) => {
   await explore(page);
   const { opened } = await scene.control();
   await enterSky(page);
@@ -155,8 +143,7 @@ test('entering a world does not load the scene a second time', async ({ page, ba
   expect((await scene.control()).opened).toBe(opened);
 });
 
-test('an entry that fails after its save arrived brings the scene back', async ({ page, backend, scene }) => {
-  void backend;
+test('an entry that fails after its save arrived brings the scene back', async ({ page, scene }) => {
   await explore(page);
   const { opened } = await scene.control();
   // The list still names no active adventure, so the save that arrives with it does not fit.
@@ -178,50 +165,47 @@ test('a legacy save with no matching scene still opens the apartment', async ({ 
   await expect(page.getByTestId(WORLDS)).toBeVisible();
 });
 
-test('replaces the scene on an account switch and keeps anchors per player', async ({ page, backend, scene }) => {
-  void backend;
+test('replaces the scene on an account switch and keeps anchors per player', async ({ page, scene }) => {
   await explore(page);
-  await ueFrame(page).locator('body').evaluate(() => (window as unknown as { send: (message: unknown) => void }).send({ type: 'anify.scene.anchor', anchorId: 'balcony' }));
+  await send(page, { type: 'anify.scene.anchor', anchorId: 'balcony' });
   const { opened } = await scene.control();
   const anchor = async () => ((await received(page))[0] as { anchorId: string | null } | undefined)?.anchorId;
-  await navigate(page, '/settings');
+  await openRoute(page, '/settings');
   await expect(page.locator('iframe')).toHaveCount(0);
-  await navigate(page, '/explore');
+  await openRoute(page, '/explore');
   await expect(ue(page)).toHaveAttribute('data-state', 'playable');
   expect(await anchor()).toBe('balcony');
 
-  await page.evaluate(() => (window as unknown as { __switchUser: (id: string) => void }).__switchUser('player-b'));
+  await switchUser(page, 'player-b');
   await expect.poll(async () => (await scene.control()).opened).toBe(opened + 2);
   await expect(ue(page)).toHaveAttribute('data-state', 'playable');
   expect(await anchor()).toBe(null);
   await expect.poll(async () => (await scene.control()).alive).toBe(1);
 });
 
-test('leaves nothing behind after twelve entries, including exits while loading', async ({ page, backend, scene }) => {
-  void backend;
+test('leaves nothing behind after twelve entries, including exits while loading', async ({ page, scene }) => {
   await explore(page);
   await page.evaluate(() => { (window as { sameDocument?: boolean }).sameDocument = true; });
   const { opened } = await scene.control();
   for (let round = 0; round < 12; round += 1) {
-    await navigate(page, '/settings');
+    await openRoute(page, '/settings');
     await expect(page.locator('iframe')).toHaveCount(0);
     await scene.control({ behavior: round % 3 === 0 ? 'loading' : 'normal' });
-    await navigate(page, '/explore');
+    await openRoute(page, '/explore');
     await expect(ue(page)).toHaveAttribute('data-state', round % 3 === 0 ? 'loading' : 'playable');
     await expect(page.locator('iframe')).toHaveCount(1);
     // The frame is there before it asks for its page, and leaving that early would load nothing.
     await expect.poll(async () => (await scene.control()).opened).toBe(opened + round + 1);
   }
-  await navigate(page, '/settings');
+  await openRoute(page, '/settings');
   await expect.poll(async () => (await scene.control()).alive).toBe(0);
   expect((await scene.control()).opened).toBe(opened + 12);
   expect(await page.evaluate(() => (window as { sameDocument?: boolean }).sameDocument)).toBe(true);
 });
 
-test('offers a retry after a lost GPU and returns home when asked', async ({ page, backend, scene }) => {
-  void backend;
+test('offers a retry after a lost GPU and returns home when asked', async ({ page, scene }) => {
   await explore(page);
-  const lose = () => ueFrame(page).locator('body').evaluate(() => (window as unknown as { send: (message: unknown) => void }).send({ type: 'anify.scene.failed', code: 'gpu-lost' }));
+  const lose = () => send(page, { type: 'anify.scene.failed', code: 'gpu-lost' });
   await lose();
   const card = page.getByTestId('explore-ue-failed');
   await expect(card).toHaveAttribute('data-code', 'gpu-lost');
@@ -236,8 +220,7 @@ test('offers a retry after a lost GPU and returns home when asked', async ({ pag
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('explains unsupported devices without loading another renderer', async ({ page, backend, scene }) => {
-  void backend;
+test('explains unsupported devices without loading another renderer', async ({ page, scene }) => {
   await scene.control({ behavior: 'unsupported' });
   await page.goto('/explore');
   await expect(page.locator('#app-viewport-root canvas')).toHaveCount(0);
@@ -245,8 +228,7 @@ test('explains unsupported devices without loading another renderer', async ({ p
   await expect(page.getByTestId('explore-ue-failed')).toContainText('WebGPU');
 });
 
-test('runs a game page with the Studio headers inside the isolated page without isolating the game', async ({ page, backend }) => {
-  void backend;
+test('runs a game page with the Studio headers inside the isolated page without isolating the game', async ({ page }) => {
   await explore(page);
   await ueFrame(page).getByRole('button', { name: '无包测试页' }).click();
   await expect(ueFrame(page).locator('#log')).toHaveText(/pause$/);
@@ -261,8 +243,7 @@ test('runs a game page with the Studio headers inside the isolated page without 
 // Every size is there from the start: when it changed before the page opened, full Chromium sometimes sent no click into the game at all.
 for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 }, { width: 393, height: 852 }]) test.describe(`${viewport.width}x${viewport.height}`, () => {
   test.use({ viewport });
-  test('gives a game the whole area below the host bar', async ({ page, backend }, testInfo) => {
-    void backend;
+  test('gives a game the whole area below the host bar', async ({ page }, testInfo) => {
     await explore(page);
     await page.getByTestId(`explore-point-${GAME}`).click();
     await page.getByRole('alertdialog').getByRole('button').first().click();
@@ -311,8 +292,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 
 // The last size is a phone held sideways with the browser's own bars on screen.
 for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 }, { width: 393, height: 852 }, { width: 852, height: 306 }]) test.describe(`${viewport.width}x${viewport.height}`, () => {
   test.use({ viewport });
-  test('keeps every entry of the scene page reachable', async ({ page, backend }, testInfo) => {
-    void backend;
+  test('keeps every entry of the scene page reachable', async ({ page }, testInfo) => {
     await explore(page);
     const entries = page.locator('[data-testid^="explore-point-"]');
     await expect(entries).toHaveCount(2);
@@ -327,16 +307,15 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 
   });
 });
 
-test('loads the login page as a separate document without isolation', async ({ page, backend, scene }) => {
-  void backend;
+test('loads the login page as a separate document without isolation', async ({ page, scene }) => {
   await explore(page);
-  await navigate(page, '/login?recover=%22true%22');
+  await openRoute(page, '/login?recover=%22true%22');
   await page.waitForFunction(() => !crossOriginIsolated);
   await expect(page).toHaveURL(/\/login\?recover=%22true%22$/);
   await expect.poll(async () => (await scene.control()).alive).toBe(0);
   // The new document exists before the app in it listens to navigation.
   await expect(page.locator('input[type="email"]')).toBeVisible();
-  await navigate(page, '/explore');
+  await openRoute(page, '/explore');
   await page.waitForFunction(() => crossOriginIsolated);
   await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
 });

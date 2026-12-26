@@ -1,6 +1,7 @@
 import { expect, test as base, type Page } from '@playwright/test';
 
 import { installGameApiMock } from '../../e2e/fixtures/gameApiMock.ts';
+import { storeLanguage } from '../../e2e/fixtures/page.ts';
 import { createBaseSave } from '../../e2e/fixtures/save.ts';
 
 const POINT = `explore-point-game:${'a'.repeat(32)}`;
@@ -30,10 +31,8 @@ const test = base.extend<{ backend: Backend; language: 'zh' | 'en'; token: strin
     await installGameApiMock(page, { initialSave: createBaseSave({ language, currentAreaId: 'town', visitedAreas: ['town', 'forest'] }) });
     const { gatewayOrigin } = testInfo.config.metadata as Record<string, string>;
     await page.route('**/api/game-points{,/launch}', (route) => route.continue({ url: route.request().url().replace(/^http:..[^/]+/, gatewayOrigin) }));
-    await page.addInitScript((value) => {
-      if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} });
-      localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: value } }, version: 0 }));
-    }, language);
+    await page.addInitScript(() => { if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} }); });
+    await storeLanguage(page, language);
     await use(page);
     expect(external.filter((url) => /googleapis\.com\/v1|identitytoolkit|securetoken|anify\.ai|workers\.dev/.test(url))).toEqual([]);
   },

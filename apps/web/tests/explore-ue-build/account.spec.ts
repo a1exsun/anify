@@ -2,39 +2,10 @@ import { expect, test, type BrowserContext, type Page, type Request } from '@pla
 
 import { createRemoteRecord, installGameApiMock } from '../../e2e/fixtures/gameApiMock.ts';
 import { createBaseSave } from '../../e2e/fixtures/save.ts';
+import { claimsOf, idToken, installAccounts } from './accounts.ts';
 
-const segment = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
-const idToken = (uid: string, lifetime = 3600) => {
-  const now = Math.floor(Date.now() / 1000);
-  return `${segment({ alg: 'none' })}.${segment({ sub: uid, user_id: uid, iat: now, exp: now + lifetime })}.synthetic`;
-};
-const claimsOf = (token: string) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) as { sub: string; exp: number };
 const uidOf = (token: string) => claimsOf(token).sub;
 const bearer = (request: Request) => request.headers().authorization.slice('Bearer '.length);
-
-/** Synthetic accounts named by the local part of their email. The Firebase SDK and its session are the real ones. */
-async function installAccounts(context: BrowserContext) {
-  await context.addInitScript(() => {
-    for (const uid of ['player-a', 'player-b']) localStorage.setItem(`anify.intro-completed:${uid}`, '1');
-  });
-  await context.route('https://identitytoolkit.googleapis.com/**', (route) => {
-    const { pathname } = new URL(route.request().url());
-    const body = route.request().postDataJSON() as { email?: string; password?: string; idToken?: string };
-    if (pathname.endsWith(':signInWithPassword') && body.password !== 'synthetic') {
-      return route.fulfill({ status: 400, json: { error: { code: 400, message: /^[A-Z_]+$/.test(body.password!) ? body.password : 'INVALID_LOGIN_CREDENTIALS' } } });
-    }
-    if (/:(signInWithPassword|signUp)$/.test(pathname)) {
-      const uid = body.email!.split('@')[0];
-      return route.fulfill({ json: { localId: uid, email: body.email, idToken: idToken(uid), refreshToken: 'synthetic-refresh', expiresIn: '3600' } });
-    }
-    if (pathname.endsWith(':lookup')) {
-      const uid = uidOf(body.idToken!);
-      return route.fulfill({ json: { users: [{ localId: uid, email: `${uid}@example.test`, emailVerified: uid !== 'unverified', providerUserInfo: [] }] } });
-    }
-    if (pathname.endsWith(':sendOobCode')) return route.fulfill({ json: { email: 'unverified@example.test' } });
-    return route.abort();
-  });
-}
 
 async function openPage(context: BrowserContext, path: string): Promise<Page> {
   const page = await context.newPage();
@@ -68,6 +39,9 @@ async function signIn(page: Page, email: string) {
 test.beforeEach(async ({ context, request }) => {
   expect((await request.post('/__build', { data: 'new' })).ok()).toBe(true);
   await installAccounts(context);
+  await context.addInitScript(() => {
+    for (const uid of ['player-a', 'player-b']) localStorage.setItem(`anify.intro-completed:${uid}`, '1');
+  });
 });
 
 test('an unverified email is explained, the form keeps its input and nobody is signed in', async ({ context }) => {
@@ -155,8 +129,7 @@ test('a monthly card code is redeemed once for the signed-in player, and a used 
   const page = await openPage(context, '/login');
   await signIn(page, 'player-a@example.test');
   const redeemed: unknown[] = [];
-  let answer!: () => void;
-  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
   await page.route('**/api/account/billing/redeem-code', async (route) => {
     redeemed.push([uidOf(bearer(route.request())), route.request().postDataJSON()]);
     if (redeemed.length > 1) return route.fulfill({ status: 409, json: { code: 'code-used' } });

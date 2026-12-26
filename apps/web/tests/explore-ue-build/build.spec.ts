@@ -4,43 +4,25 @@ import { devices, expect, test, type Page } from '@playwright/test';
 
 import { installGameApiMock } from '../../e2e/fixtures/gameApiMock.ts';
 import { createBaseSave } from '../../e2e/fixtures/save.ts';
+import { installAccounts } from './accounts.ts';
 
 const GAME = `game:${'a'.repeat(32)}`;
-const UID = 'e2e-user';
-const segment = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
-const idToken = () => {
-  const now = Math.floor(Date.now() / 1000);
-  return `${segment({ alg: 'none' })}.${segment({ sub: UID, user_id: UID, iat: now, exp: now + 3600 })}.synthetic`;
-};
-
-interface Identity { lookups: number; urls: string[] }
-
-/** Answers the Firebase REST calls of one synthetic player. The SDK, its stores and its checks are the real ones. */
-async function installIdentity(page: Page, gameOrigin: string): Promise<Identity> {
-  const identity: Identity = { lookups: 0, urls: [] };
-  page.context().on('request', (request) => identity.urls.push(request.url()));
+/** A town save, one game to play and the synthetic accounts. Returns the address of every request. */
+async function installPlayer(page: Page, gameOrigin: string): Promise<string[]> {
+  const urls: string[] = [];
+  page.context().on('request', (request) => urls.push(request.url()));
+  await installAccounts(page.context());
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'] }) });
-  await page.route('https://identitytoolkit.googleapis.com/**', (route) => {
-    const { pathname } = new URL(route.request().url());
-    if (pathname.endsWith(':signInWithPassword')) {
-      return route.fulfill({ json: { localId: UID, email: 'player@example.test', idToken: idToken(), refreshToken: 'synthetic-refresh', expiresIn: '3600', registered: true } });
-    }
-    if (pathname.endsWith(':lookup')) {
-      identity.lookups += 1;
-      return route.fulfill({ json: { users: [{ localId: UID, email: 'player@example.test', emailVerified: true, providerUserInfo: [] }] } });
-    }
-    return route.abort();
-  });
   await page.route('**/api/game-points', (route) => route.fulfill({ json: { points: [{ pointId: GAME, kind: 'game', title: '无包测试页' }] } }));
   await page.route('**/api/game-points/launch', (route) => route.fulfill({
     json: { entryUrl: `${gameOrigin}/player/${'a'.repeat(32)}.00000000-0000-4000-8000-000000000000.1.1999999999.${'S'.repeat(43)}/${'c'.repeat(64)}/index.html` },
   }));
-  return identity;
+  return urls;
 }
 
 /** Where a scene is configured, signing in ends with a page load of its own, and home only appears after it. */
 async function signIn(page: Page) {
-  await page.locator('input[name="email"]').fill('player@example.test');
+  await page.locator('input[name="email"]').fill('e2e-user@example.test');
   await page.locator('input[name="password"]').fill('synthetic');
   await page.locator('input[name="password"]').press('Enter');
   await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
@@ -55,7 +37,7 @@ for (const [device, options] of Object.entries({ desktop: {}, iPhone: { userAgen
   test.describe(device, () => {
     test.use(options);
     test('signs in on a separate page and verifies the session again in the isolated one', async ({ page }, testInfo) => {
-      const identity = await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
+      const urls = await installPlayer(page, testInfo.config.metadata.sceneGameOrigin as string);
       await useBuild(page, 'new');
       await page.goto('/explore');
       await expect(page).toHaveURL(/\/login$/);
@@ -63,14 +45,14 @@ for (const [device, options] of Object.entries({ desktop: {}, iPhone: { userAgen
       await signIn(page);
       await page.waitForFunction(() => crossOriginIsolated);
       // The first lookup belongs to the sign-in, the second to the restored session of the new document.
-      await expect.poll(() => identity.lookups).toBeGreaterThanOrEqual(2);
+      await expect.poll(() => urls.filter((url) => url.includes(':lookup')).length).toBeGreaterThanOrEqual(2);
       const documentUrl = page.url();
       await navigate(page, '/explore');
       await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
       expect(documentUrl).not.toMatch(/token|#/);
-      expect(identity.urls.filter((url) => /synthetic|eyJ/.test(url))).toEqual([]);
+      expect(urls.filter((url) => /synthetic|eyJ/.test(url))).toEqual([]);
       // An isolated page must not even try to load the sign-in frame.
-      const afterSignIn = identity.urls.slice(identity.urls.lastIndexOf(documentUrl));
+      const afterSignIn = urls.slice(urls.lastIndexOf(documentUrl));
       expect(afterSignIn.filter((url) => /firebaseapp\.com|apis\.google\.com/.test(url))).toEqual([]);
       expect(await page.evaluate(() => [...document.querySelectorAll('iframe')].map(({ src }) => new URL(src).pathname))).toEqual(['/index.html']);
     });
@@ -78,7 +60,7 @@ for (const [device, options] of Object.entries({ desktop: {}, iPhone: { userAgen
 }
 
 test('an installed service worker moves to the isolated page and leaves the login page alone', async ({ page }, testInfo) => {
-  await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
+  await installPlayer(page, testInfo.config.metadata.sceneGameOrigin as string);
   await useBuild(page, 'old');
   await page.goto('/login');
   await signIn(page);
@@ -112,7 +94,7 @@ async function release(page: Page) {
 
 test('a new version waits for the page where a message is being typed and sent, not for the other tab', async ({ page, context }, testInfo) => {
   const gameOrigin = testInfo.config.metadata.sceneGameOrigin as string;
-  await installIdentity(page, gameOrigin);
+  await installPlayer(page, gameOrigin);
   await useBuild(page, 'old');
   await page.goto('/login');
   await signIn(page);
@@ -122,7 +104,7 @@ test('a new version waits for the page where a message is being typed and sent, 
   await input.fill('half a sen');
 
   const other = await context.newPage();
-  await installIdentity(other, gameOrigin);
+  await installPlayer(other, gameOrigin);
   await other.goto('/');
   await expect(other.locator('#anify-chat-message')).toBeVisible();
   // Only the new version isolates its pages.
@@ -132,8 +114,7 @@ test('a new version waits for the page where a message is being typed and sent, 
   expect(await isolated(page)).toBe(false);
 
   // The field keeps the message, locked, until Shell has accepted it.
-  let deliver = () => {};
-  const delivery = new Promise<void>((resolve) => { deliver = resolve; });
+  const { promise: delivery, resolve: deliver } = Promise.withResolvers<void>();
   const sent: string[] = [];
   await page.route('**/api/codex/v1/runs', async (route) => {
     sent.push(route.request().postDataJSON().input);
@@ -154,7 +135,7 @@ test('a new version waits for the page where a message is being typed and sent, 
 });
 
 test('a new version waits for a typed password', async ({ page }, testInfo) => {
-  await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
+  await installPlayer(page, testInfo.config.metadata.sceneGameOrigin as string);
   await useBuild(page, 'old');
   await page.goto('/login');
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -173,7 +154,7 @@ test('a new version waits for a typed password', async ({ page }, testInfo) => {
 
 // A test of its own, because a browser that had the new version may still open the settings with it.
 test('a new version waits for a new name that is not saved yet', async ({ page }, testInfo) => {
-  await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
+  await installPlayer(page, testInfo.config.metadata.sceneGameOrigin as string);
   await useBuild(page, 'old');
   await page.goto('/login');
   await signIn(page);
@@ -221,7 +202,7 @@ test.describe('393x852', () => {
   const viewport = { width: 393, height: 852 };
   test.use({ viewport });
   test('the built styles give a game its whole area', async ({ page }, testInfo) => {
-    await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
+    await installPlayer(page, testInfo.config.metadata.sceneGameOrigin as string);
     await useBuild(page, 'new');
     await page.goto('/login');
     await signIn(page);
