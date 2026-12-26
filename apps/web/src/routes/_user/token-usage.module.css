@@ -100,7 +100,8 @@
 
 .table th {
   text-align: left;
-  background: var(--billing-surface-muted);
+  /* The muted surface as a solid color, because the rows scroll below the header. */
+  background: #191e1d;
   position: sticky;
   top: 0;
   color: var(--billing-text-muted);
