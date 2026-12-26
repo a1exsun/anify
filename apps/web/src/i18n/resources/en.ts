@@ -634,7 +634,6 @@ export const en = {
       summary: '{{name}} x{{quantity}}',
     },
     narrative: {
-      gmNarrating: 'The GM is narrating...',
     },
     input: {
       sendAria: 'Send message',

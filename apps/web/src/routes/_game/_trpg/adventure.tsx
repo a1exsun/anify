@@ -68,11 +68,30 @@ import { useAdventureViewStore } from "@/stores/adventureViewStore";
 import { useMediaBookmarks } from "@/hooks/useMediaBookmarks";
 import type { Enemy } from "@/types/world-metadata";
 import { ChoiceButtons } from "./adventure/-ChoiceButtons";
-import type { NarrativeMessage } from "./adventure/-NarrativeFlow";
 
 interface AdventureSearch {
   area?: string;
   world?: string;
+}
+
+interface NarrativeMessage {
+  id: string;
+  text: string;
+  type: "narrative" | "system" | "error" | "user" | "item_gain" | "choice";
+  /** The conversation message of a choice; a retry gets a new one although it takes the same place. */
+  inputId?: string;
+  systemResult?: {
+    tier: "critical_success" | "success_with_cost" | "failure" | "damage";
+    title: string;
+    description: string;
+  };
+  itemGain?: {
+    itemId?: string;
+    name: string;
+    quantity: number;
+    description?: string;
+    icon?: string;
+  };
 }
 
 const GM_TAB_ID = "gm";

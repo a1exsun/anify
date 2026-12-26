@@ -634,7 +634,6 @@ export const zh = {
       summary: '{{name}} x{{quantity}}',
     },
     narrative: {
-      gmNarrating: 'GM 正在叙述...',
     },
     input: {
       sendAria: '发送消息',
