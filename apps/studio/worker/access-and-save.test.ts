@@ -119,15 +119,18 @@ it('adds a person who has signed in once, by email in any case and as often as a
   expect((await f.request('outsider', '/worlds/anthromyth/members')).status).toBe(404)
 })
 
-it('keeps an item stackable once it was saved so, but only in its own world', async () => {
+it('keeps an item stackable once it was saved so, in both languages and only in its own world', async () => {
   const f = fixture()
-  const item = (id: string, stackable: boolean) => {
+  const item = (id: string, stackable?: boolean) => {
     const source = createEmptyWorldSource(id, id)
-    for (const locale of ['zh', 'en'] as const) source.locales[locale].metadata.items = [{ id: 'potion', stackable }]
+    for (const locale of ['zh', 'en'] as const) source.locales[locale].metadata.items = [{ id: 'potion', ...(stackable === undefined ? {} : { stackable }) }]
     return source
   }
+  const half = item('draft', true)
+  half.locales.en.metadata.items = [{ id: 'potion' }]
+  expect((await f.save('owner', 'draft', 1, half)).status).toBe(400)
   expect((await f.save('owner', 'draft', 1, item('draft', true))).status).toBe(200)
-  expect((await f.save('owner', 'draft', 2, item('draft', false))).status).toBe(400)
+  for (const stackable of [false, undefined]) expect((await f.save('owner', 'draft', 2, item('draft', stackable))).status).toBe(400)
   // Leaving the item out of a revision does not make the world forget it.
   expect((await f.save('owner', 'draft', 2, createEmptyWorldSource('draft', 'draft'))).status).toBe(200)
   expect((await f.save('owner', 'draft', 3, item('draft', false))).status).toBe(400)
