@@ -214,7 +214,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
   }, [selection, settleBattleAction]);
 
   const selectAction = useCallback((action: BattleActionId, targetId?: string) => {
-    if (!battle || requestPending) return;
+    if (!battle) return;
     if (action === 'attack') {
       if (targetId) {
         void settleBattleAction(`battle.attack ${targetId}`);
@@ -229,10 +229,10 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
       skillId: null,
       itemId: null,
     });
-  }, [battle, requestPending, settleBattleAction]);
+  }, [battle, settleBattleAction]);
 
   const selectSkill = useCallback((skillId: string, targetId?: string) => {
-    if (!battle || requestPending) return;
+    if (!battle) return;
     const option = skillOptions[skillId];
     if (!option?.available) return;
 
@@ -246,10 +246,10 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     }
 
     void settleBattleAction(`battle.skill ${skillId}`);
-  }, [battle, requestPending, settleBattleAction, skillOptions]);
+  }, [battle, settleBattleAction, skillOptions]);
 
   const selectItem = useCallback((itemId: string, targetId?: string) => {
-    if (!battle || requestPending) return;
+    if (!battle) return;
     const option = itemOptions[itemId];
     if (!option?.available) return;
 
@@ -263,14 +263,14 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
     }
 
     void settleBattleAction(`battle.item ${itemId}`);
-  }, [battle, itemOptions, requestPending, settleBattleAction]);
+  }, [battle, itemOptions, settleBattleAction]);
 
   /** Resolves with whether the player is still in the battle after trying. */
   const flee = useCallback(async () => {
-    if (!battle || requestPending) return false;
+    if (!battle) return false;
     const result = await settleBattleAction('battle.flee');
     return result.success && !!(result.data?.save as CoreSaveData | undefined)?.battleState;
-  }, [battle, requestPending, settleBattleAction]);
+  }, [battle, settleBattleAction]);
 
   const resetSession = useCallback(() => {
     setSelection(createEmptySelection());

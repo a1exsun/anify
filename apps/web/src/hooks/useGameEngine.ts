@@ -47,7 +47,7 @@ export function useGameEngine() {
   const queueTailRef = useRef<Promise<void>>(Promise.resolve());
 
   const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
-    const run = queueTailRef.current.then(task, task);
+    const run = queueTailRef.current.then(task);
     queueTailRef.current = run.then(() => undefined, () => undefined);
     return run;
   }, []);
