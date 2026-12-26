@@ -206,7 +206,7 @@ export type InternalRunRequest = {
   codexThreadId: string | null;
   input: string;
   nsfwEnabled: boolean;
-  debug?: boolean;
+  debug: boolean;
   pluginContext: PluginContext;
   thread: ShellThread;
   anifyAuth: AnifyAuthContext;

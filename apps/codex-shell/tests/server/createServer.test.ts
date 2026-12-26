@@ -73,7 +73,7 @@ describe("createServer internal API", () => {
       ["thread.codexThreadId", 42],
       ["input", ""],
       ["nsfwEnabled", undefined, null, "true", 1],
-      ["debug", null, "true", 1],
+      ["debug", undefined, null, "true", 1],
       ["pluginContext", null],
       ["pluginContext.key", "", "anify-lynn"],
       ["pluginContext.plugins", [], [""]],
@@ -296,6 +296,7 @@ function internalRunPayload() {
     codexThreadId: null,
     input: "hello",
     nsfwEnabled: false,
+    debug: false,
     pluginContext: pluginContext(),
     thread: {
       uid: "u1",

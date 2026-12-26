@@ -10,9 +10,7 @@ describe("CodexShellCore resource API", () => {
     expect((await harness.send(body, "user-1", "mode-retry")).status).toBe(202);
     expect(harness.registry.getRun("run-1")?.[mode]).toBe(value ?? false);
     expect((await harness.send(body, "user-1", "mode-retry")).status).toBe(202);
-    expect(harness.container.runPayloads()).toMatchObject([{ input: "hello", nsfwEnabled: mode === "nsfwEnabled" && value === true }]);
-    // The container of a new release also gets requests from a Worker that does not know the field yet.
-    expect((harness.container.runPayloads()[0] as { debug?: boolean }).debug).toBe(mode === "debug" && value ? true : undefined);
+    expect(harness.container.runPayloads()).toMatchObject([{ input: "hello", nsfwEnabled: false, debug: false, [mode]: value ?? false }]);
     expect(harness.registry.listMessages("user-1", "gm:anify-gm:default", 10).messages[0]?.content).toBe("hello");
     const changed = await harness.core.fetch(jsonRequest("/v1/runs", {
       ...body, [mode]: !(value ?? false),

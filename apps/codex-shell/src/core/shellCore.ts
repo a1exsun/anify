@@ -304,7 +304,7 @@ export class CodexShellCore {
       codexThreadId: run.codexThreadId,
       input: run.input,
       nsfwEnabled: run.nsfwEnabled,
-      ...(run.debug ? { debug: true } : {}),
+      debug: run.debug,
       pluginContext: run.pluginContext,
       thread: run.thread,
       anifyAuth: authContextForRun(run),
