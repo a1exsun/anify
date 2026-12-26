@@ -66,6 +66,15 @@ test('no command moves a player directly', async () => {
   assert.deepEqual((await state(env)).save, before.save);
 });
 
+test('a command that no table of commands lists is refused, also when every object has a function of that name', async () => {
+  const env = createEnv();
+  await createSave(env);
+  for (const command of ['battle.start', 'map.toString']) {
+    const refused = await player(env, 'POST', 'action', { command, active: null });
+    assert.deepEqual([refused.status, refused.body.refusal], [409, { code: 'invalidCommand' }], command);
+  }
+});
+
 test('concurrent mutations retry their compare-and-swap without losing data, and a repeated one is stored once', async () => {
   const env = createEnv();
   const remember = (operation_id: string, memory: string) => tool(env, 'anify_memory_remember', { operation_id, character: 'Lynn', memory, source: 'test' });
