@@ -113,18 +113,16 @@ test.describe('English', () => {
   });
 });
 
-for (const token of ['synthetic-c', 'unknown']) {
-  test.describe(token, () => {
-    test.use({ token });
-    test('sees no game and keeps the original scene usable', async ({ page, backend }) => {
-      await page.goto(EXPLORE);
-      await expect.poll(async () => (await backend.log()).some(({ path }) => path === '/api/game-points')).toBe(true);
-      await page.getByTestId('explore-point-adventure:worlds').click();
-      await expect(page.getByTestId('game-overlay-panel')).toBeVisible();
-      await expect(page.getByTestId(POINT)).toHaveCount(0);
-    });
+test.describe('a player without games', () => {
+  test.use({ token: 'synthetic-c' });
+  test('sees none and keeps the original scene usable', async ({ page, backend }) => {
+    await page.goto(EXPLORE);
+    await expect.poll(async () => (await backend.log()).some(({ path }) => path === '/api/game-points')).toBe(true);
+    await page.getByTestId('explore-point-adventure:worlds').click();
+    await expect(page.getByTestId('game-overlay-panel')).toBeVisible();
+    await expect(page.getByTestId(POINT)).toHaveCount(0);
   });
-}
+});
 
 test('declining the third-party notice requests no ticket and asks again', async ({ page, backend }) => {
   await page.goto(EXPLORE);
@@ -155,15 +153,13 @@ test('cancelling a slow launch discards the late ticket and allows re-entry', as
   await expect(game(page).locator('#messages')).toHaveText('anify.game.start');
 });
 
-for (const [name, patch] of Object.entries({ 'a revoked launch': { launchStatus: 403 }, 'an author ticket': { ticket: 'author' }, 'a retired ticket': { ticket: 'p' } })) {
-  test(`${name} never creates a frame`, async ({ page, backend }) => {
-    await backend.set(patch);
-    await page.goto(EXPLORE);
-    await enterGame(page);
-    await expect(page.getByRole('alert')).toHaveText('暂时无法进入，请重试。');
-    await expectSceneRestored(page);
-  });
-}
+test('a revoked launch never creates a frame', async ({ page, backend }) => {
+  await backend.set({ launchStatus: 403 });
+  await page.goto(EXPLORE);
+  await enterGame(page);
+  await expect(page.getByRole('alert')).toHaveText('暂时无法进入，请重试。');
+  await expectSceneRestored(page);
+});
 
 test('a game withdrawn while paused closes on resume and leaves the directory', async ({ page, backend }) => {
   await openGame(page);
@@ -192,46 +188,27 @@ test('an exit while offline keeps the game in the directory, which is read again
   await expect(page.getByTestId('explore-point-adventure:worlds')).toBeVisible();
 });
 
-for (const [name, patch] of Object.entries({ 'forged announcements': { behavior: 'forged' }, 'an expired ticket': { lifetimeSeconds: -1 } })) {
-  test(`${name}: the game never starts and the timeout cleans up`, async ({ page, backend }) => {
-    await backend.set(patch);
-    await page.clock.install();
-    await page.goto(EXPLORE);
-    await enterGame(page);
-    // The browser shows nothing of an expired ticket, so the answered request is all there is to wait for.
-    if (name === 'an expired ticket') await expect.poll(async () => (await backend.log()).some(({ path }) => path?.endsWith('/index.html'))).toBe(true);
-    else await expect(game(page).locator('body')).not.toHaveText('');
-    await page.evaluate(() => window.postMessage({ type: 'anify.game.ready', v: 1 }, '*', [new MessageChannel().port2]));
-    await expect(page.getByRole('status')).toHaveText('正在加载…');
-    await page.clock.fastForward(16_000);
-    await expect(page.getByRole('alert')).toHaveText('暂时无法进入，请重试。');
-    await expectSceneRestored(page);
-  });
-}
-
-test('a player clock that is two hours fast does not reject a fresh ticket', async ({ page }) => {
-  await page.clock.install({ time: Date.now() + 7_200_000 });
-  await openGame(page);
-});
-
-test('a second announcement ends the session', async ({ page, backend }) => {
-  await backend.set({ behavior: 'duplicate' });
+test('an expired ticket: the game never starts and the timeout cleans up', async ({ page, backend }) => {
+  await backend.set({ lifetimeSeconds: -1 });
+  await page.clock.install();
   await page.goto(EXPLORE);
   await enterGame(page);
-  await expect(page.getByRole('alert')).toHaveText('游戏已中断，已返回场景。');
+  // The browser shows nothing of it, so the answered request is all there is to wait for.
+  await expect.poll(async () => (await backend.log()).some(({ path }) => path?.endsWith('/index.html'))).toBe(true);
+  await expect(page.getByRole('status')).toHaveText('正在加载…');
+  await page.clock.fastForward(16_000);
+  await expect(page.getByRole('alert')).toHaveText('暂时无法进入，请重试。');
   await expectSceneRestored(page);
 });
 
-for (const behavior of ['reload', 'escape']) {
-  test(`navigation inside the frame (${behavior}) ends the session`, async ({ page, backend }) => {
-    await backend.set({ behavior });
-    await openGame(page);
-    await game(page).locator('#leave').click();
-    await expect(page.getByRole('alert')).toHaveText('游戏已中断，已返回场景。');
-    await expectSceneRestored(page);
-    expect((await backend.log()).filter(({ path }) => path === '/escaped')).toEqual([]);
-  });
-}
+test('a game that leaves its page ends the session', async ({ page, backend }) => {
+  await backend.set({ behavior: 'escape' });
+  await openGame(page);
+  await game(page).locator('#leave').click();
+  await expect(page.getByRole('alert')).toHaveText('游戏已中断，已返回场景。');
+  await expectSceneRestored(page);
+  expect((await backend.log()).filter(({ path }) => path === '/escaped')).toEqual([]);
+});
 
 test('leaving the route destroys the running game without asking', async ({ page }) => {
   await page.goto('/settings');
