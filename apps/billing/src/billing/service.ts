@@ -1,0 +1,288 @@
+// Applies verified Stripe webhook events to entitlement periods and token wallets.
+// Each Stripe event id is recorded in `stripeWebhookEvents` in the same transaction as its
+// effects, so a replayed or retried event is a no-op.
+
+import { type DocumentReference, Timestamp, type Transaction } from "firebase-admin/firestore";
+import * as logger from "firebase-functions/logger";
+import type Stripe from "stripe";
+
+import { addMonthlyCardDuration } from "../entitlement/service.ts";
+import type { EntitlementPeriodDocument, EntitlementRevokeReason } from "../entitlement/types.ts";
+import { db } from "../firebaseAdmin.ts";
+
+import {
+  type BillingConfigDocument,
+  findPlanByTier,
+  FREE_TIER,
+  FREE_TIER_PERIOD_ID,
+  resolveInvoiceGrant,
+  revokeUnusedQuota,
+} from "./policy.ts";
+
+const BILLING_CONFIG_DOC = "billing/config";
+const STRIPE_CUSTOMERS_COLLECTION = "customers";
+const STRIPE_EVENTS_COLLECTION = "stripeWebhookEvents";
+
+export interface StripeEventOutcome {
+  action: "granted" | "ignored" | "revoked";
+  detail: string;
+  periodIds: string[];
+  userId: null | string;
+}
+
+export interface StripeEventResult {
+  duplicate: boolean;
+  outcome: StripeEventOutcome;
+}
+
+/**
+ * @param refundedInvoiceIds for `charge.refunded`: the paid invoices of the refunded charge,
+ * resolved through the Stripe API by the caller (no network calls inside the transaction).
+ */
+export async function applyStripeEvent(
+  event: Stripe.Event,
+  refundedInvoiceIds: string[] = [],
+  now: Date = new Date(),
+): Promise<StripeEventResult> {
+  const eventRef = db.collection(STRIPE_EVENTS_COLLECTION).doc(event.id);
+
+  return await db.runTransaction(async (tx) => {
+    const recorded = await tx.get(eventRef);
+
+    if (recorded.exists) {
+      return { duplicate: true, outcome: recorded.get("outcome") as StripeEventOutcome };
+    }
+
+    const outcome = await applyInTransaction(tx, event, refundedInvoiceIds, now);
+
+    tx.create(eventRef, {
+      livemode: event.livemode,
+      outcome,
+      processedAt: Timestamp.fromDate(now),
+      stripeCreatedAt: Timestamp.fromMillis(event.created * 1000),
+      type: event.type,
+    });
+
+    return { duplicate: false, outcome };
+  });
+}
+
+/** Grants the free tier's base quota once per uid; safe to call repeatedly. */
+export async function grantFreeTier(userId: string, now: Date = new Date()): Promise<boolean> {
+  const periodRef = userPeriodRef(userId, FREE_TIER_PERIOD_ID);
+
+  return await db.runTransaction(async (tx) => {
+    const [configSnap, periodSnap] = await Promise.all([tx.get(db.doc(BILLING_CONFIG_DOC)), tx.get(periodRef)]);
+    const free = findPlanByTier(configSnap.data() as BillingConfigDocument | undefined, FREE_TIER);
+
+    if (periodSnap.exists) {
+      return false;
+    }
+
+    if (!free) {
+      logger.error("[billing] billing/config has no valid free plan; free tier not granted", { userId });
+
+      return false;
+    }
+
+    const nowTs = Timestamp.fromDate(now);
+
+    tx.create(periodRef, {
+      createdAt: nowTs,
+      periodEnd: Timestamp.fromDate(addMonthlyCardDuration(now)),
+      periodStart: nowTs,
+      quotaTokens: free.quotaTokens,
+      source: "free_tier",
+      tier: FREE_TIER,
+      updatedAt: nowTs,
+      usedTokens: 0,
+      userId,
+    } satisfies EntitlementPeriodDocument);
+
+    return true;
+  });
+}
+
+export function stripePeriodId(invoiceId: string): string {
+  return `stripe_${invoiceId}`;
+}
+
+async function applyInTransaction(
+  tx: Transaction,
+  event: Stripe.Event,
+  refundedInvoiceIds: string[],
+  now: Date,
+): Promise<StripeEventOutcome> {
+  if (event.type === "charge.refunded") {
+    return await revokeRefundedInvoices(tx, event.data.object, refundedInvoiceIds, now);
+  }
+
+  if (event.type === "customer.subscription.deleted") {
+    return await revokeDeletedSubscription(tx, event.data.object, now);
+  }
+
+  if (event.type === "invoice.paid") {
+    return await grantPaidInvoice(tx, event.data.object, now);
+  }
+
+  return ignored(null, `unhandled event type ${event.type}`);
+}
+
+async function findUserId(tx: Transaction, customer: null | string | { id: string }): Promise<string> {
+  const customerId = typeof customer === "string" ? customer : customer?.id;
+
+  if (!customerId) {
+    throw new Error("Stripe object has no customer.");
+  }
+
+  const snapshot = await tx.get(
+    db.collection(STRIPE_CUSTOMERS_COLLECTION).where("stripeId", "==", customerId).limit(1),
+  );
+
+  const customerDoc = snapshot.docs[0];
+
+  if (!customerDoc) {
+    // Throw so Stripe retries: the extension writes customers/{uid} before checkout, so a miss is a real fault.
+    throw new Error(`No Firebase user is linked to Stripe customer ${customerId}.`);
+  }
+
+  return customerDoc.id;
+}
+
+async function grantPaidInvoice(tx: Transaction, invoice: Stripe.Invoice, now: Date): Promise<StripeEventOutcome> {
+  const configSnap = await tx.get(db.doc(BILLING_CONFIG_DOC));
+  const grant = resolveInvoiceGrant(invoice, configSnap.data() as BillingConfigDocument | undefined);
+
+  if ("ignored" in grant) {
+    if (grant.unpriced) {
+      logger.error("[billing] Paid invoice has no price configured in billing/config", { invoice: invoice.id });
+    }
+
+    return ignored(null, grant.ignored);
+  }
+
+  const userId = await findUserId(tx, invoice.customer);
+  const periodRef = userPeriodRef(userId, stripePeriodId(grant.invoiceId));
+
+  if ((await tx.get(periodRef)).exists) {
+    // Either already granted, or a refund arrived first and left a revoked tombstone.
+    return ignored(userId, `period ${periodRef.id} already exists`);
+  }
+
+  const { quotaTokens, tier } = grant.plan;
+  const nowTs = Timestamp.fromDate(now);
+
+  tx.create(periodRef, {
+    createdAt: nowTs,
+    periodEnd: Timestamp.fromDate(grant.periodEnd),
+    periodStart: Timestamp.fromDate(grant.periodStart),
+    quotaTokens,
+    source: "stripe_invoice",
+    stripeInvoiceId: grant.invoiceId,
+    stripeSubscriptionId: grant.subscriptionId,
+    tier,
+    updatedAt: nowTs,
+    usedTokens: 0,
+    userId,
+  } satisfies EntitlementPeriodDocument);
+
+  return { action: "granted", detail: `granted ${quotaTokens} tokens (${tier})`, periodIds: [periodRef.id], userId };
+}
+
+function ignored(userId: null | string, detail: string): StripeEventOutcome {
+  return { action: "ignored", detail, periodIds: [], userId };
+}
+
+async function revokeDeletedSubscription(
+  tx: Transaction,
+  subscription: Stripe.Subscription,
+  now: Date,
+): Promise<StripeEventOutcome> {
+  const userId = await findUserId(tx, subscription.customer);
+  const activePeriods = await tx.get(userPeriodsCollection(userId).where("periodEnd", ">", Timestamp.fromDate(now)));
+  const targets = activePeriods.docs
+    .filter((doc) => doc.get("stripeSubscriptionId") === subscription.id && !doc.get("revokedAt"))
+    .map((doc) => ({ data: doc.data() as EntitlementPeriodDocument, ref: doc.ref }));
+
+  if (targets.length === 0) {
+    return ignored(userId, `subscription ${subscription.id} has no active period`);
+  }
+
+  return writeRevocations(tx, userId, targets, "subscription_deleted", now);
+}
+
+async function revokeRefundedInvoices(
+  tx: Transaction,
+  charge: Stripe.Charge,
+  invoiceIds: string[],
+  now: Date,
+): Promise<StripeEventOutcome> {
+  if (invoiceIds.length === 0) {
+    return ignored(null, `charge ${charge.id} is not an invoice payment`);
+  }
+
+  const userId = await findUserId(tx, charge.customer);
+  const refs = invoiceIds.map((invoiceId) => userPeriodRef(userId, stripePeriodId(invoiceId)));
+  const snaps = await Promise.all(refs.map(async (ref) => await tx.get(ref)));
+  const targets = snaps
+    .filter((snap) => snap.exists && !snap.get("revokedAt"))
+    .map((snap) => ({ data: snap.data() as EntitlementPeriodDocument, ref: snap.ref }));
+  const missing = snaps.filter((snap) => !snap.exists);
+  const outcome =
+    targets.length > 0 ?
+      writeRevocations(tx, userId, targets, "refund", now)
+    : { action: "revoked" as const, detail: "no granted period to revoke", periodIds: [], userId };
+  const nowTs = Timestamp.fromDate(now);
+
+  // Refund seen before (or without) its invoice.paid grant: leave a revoked tombstone so a late grant is skipped.
+  for (const snap of missing) {
+    tx.create(snap.ref, {
+      createdAt: nowTs,
+      periodEnd: nowTs,
+      periodStart: nowTs,
+      quotaTokens: 0,
+      revokedAt: nowTs,
+      revokedReason: "refund",
+      revokedTokens: 0,
+      source: "stripe_invoice",
+      stripeInvoiceId: snap.id.replace(/^stripe_/u, ""),
+      updatedAt: nowTs,
+      usedTokens: 0,
+      userId,
+    } satisfies EntitlementPeriodDocument);
+  }
+
+  return { ...outcome, periodIds: [...outcome.periodIds, ...missing.map((snap) => snap.id)] };
+}
+
+function userPeriodRef(userId: string, periodId: string): DocumentReference {
+  return userPeriodsCollection(userId).doc(periodId);
+}
+
+function userPeriodsCollection(userId: string) {
+  return db.collection("users").doc(userId).collection("entitlementPeriods");
+}
+
+function writeRevocations(
+  tx: Transaction,
+  userId: string,
+  targets: Array<{ data: EntitlementPeriodDocument; ref: DocumentReference }>,
+  reason: EntitlementRevokeReason,
+  now: Date,
+): StripeEventOutcome {
+  let revokedTokens = 0;
+
+  for (const target of targets) {
+    const update = revokeUnusedQuota(target.data, reason, now);
+
+    revokedTokens += update.revokedTokens ?? 0;
+    tx.update(target.ref, update);
+  }
+
+  return {
+    action: "revoked",
+    detail: `revoked ${revokedTokens} unused tokens (${reason})`,
+    periodIds: targets.map((target) => target.ref.id),
+    userId,
+  };
+}

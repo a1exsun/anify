@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // A checkout session must buy exactly the tier's monthly price plus, when configured, its
+    // metered overage price, both read from billing/config. The free tier (priceId null) is denied.
+    function validCheckoutSession(data) {
+      let plan = get(/databases/$(database)/documents/billing/config).data.plans[data.metadata.tier];
+      let base = {'price': plan.priceId, 'quantity': 1};
+      return data.keys().hasOnly(['line_items', 'metadata', 'mode', 'success_url', 'cancel_url'])
+        && data.keys().hasAll(['line_items', 'metadata', 'mode', 'success_url', 'cancel_url'])
+        && data.mode == 'subscription'
+        && data.success_url is string
+        && data.cancel_url is string
+        && data.metadata.keys().hasOnly(['tier'])
+        && plan.priceId is string
+        && data.line_items == (plan.overageMeteredPriceId is string
+          ? [base, {'price': plan.overageMeteredPriceId}]
+          : [base]);
+    }
+
+    // Stripe Extension-owned customer and subscription documents.
+    match /customers/{uid} {
+      allow read: if isOwner(uid);
+
+      match /checkout_sessions/{id} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && validCheckoutSession(request.resource.data);
+        allow update, delete: if false;
+      }
+
+      match /subscriptions/{id} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+    }
+
+    // Tier catalog (price ids, copy, quota). Operators write it; signed-in clients only read.
+    match /billing/config {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // Stripe webhook idempotency ledger; Functions only.
+    match /stripeWebhookEvents/{eventId} {
+      allow read, write: if false;
+    }
+
+    // Token, entitlement, and redemption data is server-owned.
+    match /tokenWallets/{id} {
+      allow read, write: if false;
+    }
+
+    match /tokenUsageEvents/{id} {
+      allow read, write: if false;
+    }
+
+    match /redemptionCodes/{id} {
+      allow read, write: if false;
+    }
+
+    match /users/{uid}/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

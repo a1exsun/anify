@@ -1,0 +1,59 @@
+import { grantFreeTier } from "../billing/service.ts";
+import { getEntitlementSummary } from "../entitlement/service.ts";
+import type { EntitlementSummary } from "../entitlement/types.ts";
+import { db } from "../firebaseAdmin.ts";
+
+import type { TokenUsageEvent, TokenUsageSummary, TokenWallet } from "./types.ts";
+import { createTokenWallet } from "./wallet.ts";
+
+const EVENTS_COLLECTION = "tokenUsageEvents";
+const WALLETS_COLLECTION = "tokenWallets";
+
+export async function getOrCreateWallet(userId: string): Promise<TokenWallet> {
+  const walletRef = db.collection(WALLETS_COLLECTION).doc(userId);
+  const snapshot = await walletRef.get();
+
+  if (snapshot.exists) {
+    return snapshot.data() as TokenWallet;
+  }
+
+  const wallet = createTokenWallet(userId);
+
+  await walletRef.set(wallet);
+  // A user's first wallet is when Firebase first sees them: grant the free tier once (idempotent per uid).
+  await grantFreeTier(userId);
+
+  return wallet;
+}
+
+export async function getUsageSummary(userId: string): Promise<TokenUsageSummary> {
+  const wallet = await getOrCreateWallet(userId);
+  const entitlement = await getEntitlementSummary(userId, wallet.topupBalanceTokens);
+
+  return walletWithEntitlement(wallet, entitlement);
+}
+
+export async function listUsageEvents(
+  userId: string,
+  limit: number,
+  offset: number,
+): Promise<{ items: TokenUsageEvent[]; total: number }> {
+  const snapshot = await db
+    .collection(EVENTS_COLLECTION)
+    .where("userId", "==", userId)
+    .orderBy("createdAt", "desc")
+    .get();
+  const allEvents = snapshot.docs.map((doc) => doc.data() as TokenUsageEvent);
+
+  return {
+    items: allEvents.slice(offset, offset + limit),
+    total: allEvents.length,
+  };
+}
+
+function walletWithEntitlement(wallet: TokenWallet, entitlement: EntitlementSummary): TokenUsageSummary {
+  return {
+    ...wallet,
+    entitlement,
+  };
+}

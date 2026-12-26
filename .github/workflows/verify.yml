@@ -25,8 +25,8 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      # The services and studio jobs install and check these four.
-      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '!anify-engine' --filter '!anify-codex-shell' --filter '!anify-studio' --filter '!anify-ue'
+      # The services and studio jobs install and check these five.
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '!anify-engine' --filter '!anify-codex-shell' --filter '!anify-studio' --filter '!anify-ue' --filter '!anify-billing'
       - run: node --run hygiene
       - run: node --run check
       - run: node --run test
@@ -93,7 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [engine, codex-shell, ue]
+        app: [engine, codex-shell, ue, billing]
     defaults:
       run:
         working-directory: apps/${{ matrix.app }}
@@ -105,10 +105,19 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      # The Firebase emulators of the billing tests need a newer Java than the runner's default.
+      - if: matrix.app == 'billing'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 25
       # The debug mode and shutdown tests of codex-shell also start Engine.
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-${{ matrix.app }} ${{ matrix.app == 'codex-shell' && '--filter anify-engine' || '' }}
       - run: node --run check
       - run: node --run test
+      # Builds, installs and loads the folder that the deployment uploads.
+      - if: matrix.app == 'billing'
+        run: node --run release
 
   studio:
     runs-on: ubuntu-24.04

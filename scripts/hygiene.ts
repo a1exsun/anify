@@ -16,7 +16,7 @@ const content: [string, RegExp][] = [
   ['local path', /((?<![\w.-])\/(Users|home)\/|[A-Z]:[\\/]{1,2}Users[\\/]{1,2}|\/Volumes\/)\w/],
   ['private address', /(?<![\d.])(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d+\.\d+(?![\d.])|\.ts\.net\b/],
 ]
-const fileType = /(^|\/)(LICENSE[^/]*|Dockerfile|commit-msg|pre-push|\.(docker|git|prettier)ignore|\.gitattributes|\.lfsconfig|\.node-version|\.prettierrc)$|\.(ts|tsx|js|css|html|svg|py|sh|sql|json|jsonc|yml|yaml|md|txt|png|jpg|webp|mp4|sb|h|cpp|cs|ini|uproject|uasset|umap|blend|npy|mid|mei)$/
+const fileType = /(^|\/)(LICENSE[^/]*|Dockerfile|commit-msg|pre-push|\.(docker|git|prettier)ignore|\.gitattributes|\.lfsconfig|\.node-version|\.prettierrc)$|\.(ts|tsx|js|css|html|svg|py|sh|sql|json|jsonc|rules|yml|yaml|md|txt|png|jpg|webp|mp4|sb|h|cpp|cs|ini|uproject|uasset|umap|blend|npy|mid|mei)$/
 const maxBytes = 2_000_000
 // The look-behind starts one search per word, or a large file without spaces would take minutes.
 const email = /(?<![\w.+-])[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,}\b/gi

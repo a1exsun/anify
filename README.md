@@ -49,6 +49,7 @@ node --run dev    # http://localhost:5173
 - `apps/web`：产品，`games/riichi` 是其中的立直麻将小游戏
 - `apps/engine`：游戏规则、存档和内容接口，跑在 Cloudflare Workers
 - `apps/codex-shell`：运行 Codex 对话的 Worker 和容器
+- `apps/billing`：账户用量、月卡兑换和订阅计费，跑在 Firebase Functions，见它的 [README](apps/billing/README.md)
 - `apps/studio`：编辑和发布世界内容的创作后台，见它的 [README](apps/studio/README.md)
 - `apps/ue`：Unreal Engine 的公寓场景和人物框架，以及把网页包提供给探索页的 Worker，见它的 [README](apps/ue/README.md)
 - `tools/e2e-overlay`：UE 场景的调试面板，只用于开发
@@ -64,6 +65,7 @@ node --run hygiene && node --run check && node --run test
 (cd apps/engine && node --run check && node --run test)
 (cd apps/codex-shell && node --run check && node --run test)
 (cd apps/ue && node --run check && node --run test)
+(cd apps/billing && node --run check && node --run test && node --run release)   # 需要 Java 25
 (cd apps/studio && node --run verify)    # 6 个变量也要写进 apps/studio/.env.local
 (cd apps/studio && node --run test:e2e)  # Studio 的浏览器测试
 ```

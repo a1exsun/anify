@@ -1,0 +1,31 @@
+{
+  "name": "anify-billing",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "main": "lib/index.js",
+  "files": [
+    "lib"
+  ],
+  "scripts": {
+    "check": "tsc",
+    "release": "node scripts/release.ts",
+    "test": "firebase emulators:exec --only firestore --project demo-anify-billing \"node --test --test-concurrency=1 '**/*.test.ts'\""
+  },
+  "dependencies": {
+    "@google-cloud/functions-framework": "5.0.5",
+    "cors": "2.8.5",
+    "express": "5.2.1",
+    "firebase-admin": "12.7.0",
+    "firebase-functions": "6.6.0",
+    "stripe": "23.2.0"
+  },
+  "devDependencies": {
+    "@types/cors": "2.8.19",
+    "@types/express": "5.0.6",
+    "@types/node": "catalog:",
+    "firebase-tools": "16.0.1",
+    "typescript": "7.1.2"
+  }
+}
