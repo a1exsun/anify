@@ -10,6 +10,23 @@ Anify 只用线上 Firebase Auth 作为身份源。Engine 在非生产环境另�
 4. 两个服务端都按 UID 选择 Durable Object：Engine 存游戏状态，codex-shell 存聊天会话。
 5. 直接安装的 Codex 插件通过 Web Worker OAuth 获取不透明 Anify token；Web Worker 在服务端管理对应的 Firebase 会话并向 Engine 转发当前 Firebase ID token。
 
+## 用自己的 Firebase 项目
+
+在 Firebase 控制台的 Authentication 里设置：
+
+- **登录方式**：启用邮箱密码。Web 和 Studio 的登录页还固定显示 Google 和 Apple 按钮，没启用的那个点了会报错，不影响其他方式。代码不用匿名、手机号和邮件链接登录。
+- **授权域名**：填浏览器打开 Web 和 Studio 时用的域名，不带协议和端口；本地开发用 `localhost`。Google 和 Apple 登录的弹窗、找回密码邮件里的返回地址都要求域名在这个列表里。Engine 和 codex-shell 只校验 token，不用填。
+- **邮件模板的操作链接**：保留默认的 Firebase 页面，不要改成 Web 的 `/login`。这个链接由各种邮件共用，而 `/login?oobCode=…` 只会重设密码，不会验证邮箱，改了以后新注册的邮箱账号就无法登录。
+
+代码发出两种邮件：
+
+| 邮件 | 何时发出 | 处理完后返回 |
+| --- | --- | --- |
+| 验证邮箱 | 邮箱密码注册后。验证之前不能登录 | 不带返回地址 |
+| 重设密码 | 在登录页找回密码时 | Web 的 `/login`，Studio 的 `/sign-in`，域名是发出请求的那个页面 |
+
+`VITE_FIREBASE_AUTH_DOMAIN` 填 `<项目 ID>.firebaseapp.com`，登录弹窗从这里打开。Web 设了 `VITE_GAME_ORIGINS` 时，页面只允许嵌入列出的网站，还要把 `scripts/game-host-vite.ts` 里的 `FIREBASE_AUTH_ORIGIN` 改成这个域名；Studio 直接读变量，不用改。
+
 ## Web 端流程
 
 ### 认证状态
