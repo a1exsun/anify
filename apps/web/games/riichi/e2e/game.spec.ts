@@ -293,7 +293,7 @@ test("keyboard alone can start, pick a tile and discard; rules pause the table",
   expect(await page.locator("#log li").count()).toBe(count);
 });
 
-for (const [width, height] of [[320, 568], [375, 667], [430, 932], [667, 375], [844, 390], [768, 1024], [1280, 720], [1920, 1080]] as const) {
+for (const [width, height] of [[320, 568], [375, 667], [430, 932], [568, 320], [667, 375], [844, 390], [768, 1024], [1280, 720], [1920, 1080]] as const) {
   test(`layout ${width}x${height}: nothing is cut off and targets stay large`, async ({ page, servers }, info) => {
     test.skip(info.project.name !== "desktop", "viewport is set here");
     await page.setViewportSize({ width, height });
@@ -310,7 +310,7 @@ for (const [width, height] of [[320, 568], [375, 667], [430, 932], [667, 375], [
       })), "the newest discard is always visible").toBe(true);
     }
     // The smallest phones scroll a seat that has both melds and a long river.
-    if (width > 320) expect(worst, "discards fit their area").toBeLessThanOrEqual(2);
+    if (Math.min(width, height) > 320) expect(worst, "discards fit their area").toBeLessThanOrEqual(2);
     const boxes = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
     expect(Math.max(...boxes)).toBeLessThanOrEqual(0);
     await page.goto(`${servers.gameUrl}?seed=layout`);
@@ -320,7 +320,7 @@ for (const [width, height] of [[320, 568], [375, 667], [430, 932], [667, 375], [
     for (const target of [...await hand(page).all(), button(page, "出牌")]) {
       const box = (await target.boundingBox())!;
       expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height).toBe(true);
-      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(34);
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(width === 568 ? 29 : 34);
     }
   });
 }

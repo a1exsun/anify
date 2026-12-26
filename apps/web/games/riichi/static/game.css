@@ -211,7 +211,8 @@ thead { color: var(--muted); font-size: 14px; }
   [role="log"] { height: 20px; font-size: 12px; line-height: 20px; }
   .actions button { min-height: 40px; }
   .hand-row { grid-column: 1 / -1; gap: 10px; }
-  .hand { --tw: clamp(34px, 5.5vw, 48px); padding-top: 8px; }
+  /* 156px: everything in the row besides the 14 tiles. */
+  .hand { --tw: min(5.5vw, (100vw - 156px) / 14, 48px); padding-top: 8px; }
   .hand button[aria-pressed="true"] { transform: translateY(-7px); }
   #discard { min-height: 48px; min-width: 76px; }
   #replay .console > * { grid-column: 1 / -1; }
