@@ -257,11 +257,25 @@ it('cleans up failed uploads and never deletes a committed version', async () =>
 
 it('lets one of two racing uploads win and removes the files of the other', async () => {
   const f = fixture()
+  // Holds the files of both uploads until both are on their way, so that neither sees the other in time.
+  const write = f.bucket.put.getMockImplementation()!
+  const meet = () => {
+    let waiting = 8
+    let release!: () => void
+    const both = new Promise<void>((resolve) => { release = resolve })
+    f.bucket.put.mockImplementation(async (key, value) => {
+      if (--waiting === 0) release()
+      await both
+      await write(key, value)
+    })
+  }
+  meet()
   const archives = [buildZip(minimalGame()), buildZip(minimalGame({ 'game.css': 'a{}' }))]
   const statuses = await Promise.all(archives.map(async (zip) => (await f.upload('alice', zip)).status))
   expect(statuses.sort()).toEqual([201, 409])
   expect([f.objects.size, f.rows()]).toEqual([4, 1])
   const same = buildZip(minimalGame({}, { version: '2.0.0' }))
+  meet()
   const twins = await Promise.all([f.upload('alice', same), f.upload('alice', same)])
   expect(twins.map((response) => response.status).sort()).toEqual([200, 201])
   expect(await twins[0].json()).toEqual(await twins[1].json())
