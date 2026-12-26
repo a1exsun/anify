@@ -249,14 +249,9 @@ test('prologue steps 4 to 6 each paint the door behind the story', async () => {
     await turn();
     await openActions();
     await page.getByTestId('adventure-immersive-mode-toggle').click();
-    const painting = page.locator(`[style*="immersive-${door}.png"]`);
+    const painting = page.locator(`img[src*="immersive-${door}.png"]`);
     await expect(painting).toBeVisible();
-    expect(await painting.evaluate(async (element) => {
-      const image = new Image();
-      image.src = /url\("(.+?)"\)/.exec(getComputedStyle(element).backgroundImage)![1]!;
-      await image.decode();
-      return image.naturalWidth;
-    })).toBeGreaterThan(0);
+    await expect.poll(() => painting.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     await page.getByTestId('adventure-quick-actions-toggle').click();
     await canChoose();
   }
