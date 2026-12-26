@@ -103,7 +103,6 @@ export interface AdventureSession {
 }
 
 export type EngineStateNode =
-  | 'idle'
   | 'town'
   | 'adventure.ready'
   | 'adventure.await_choice'

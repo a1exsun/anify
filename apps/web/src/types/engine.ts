@@ -80,7 +80,6 @@ export interface AdventureCompanion {
 }
 
 type EngineStateNode =
-  | 'idle'
   | 'town'
   | 'adventure.ready'
   | 'adventure.await_choice'
