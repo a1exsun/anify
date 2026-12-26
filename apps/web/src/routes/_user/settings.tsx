@@ -44,7 +44,6 @@ type SettingSectionId =
   | 'account'
   | 'display'
   | 'audio'
-  | 'notifications'
   | 'developer'
   | 'about';
 
@@ -90,12 +89,10 @@ function SettingsPage() {
   const {
     display,
     audio,
-    notifications,
     game,
     debugMode,
     updateDisplay,
     updateAudio,
-    updateNotifications,
     updateGame,
     setDebugMode,
     resetSettings,
@@ -342,7 +339,6 @@ function SettingsPage() {
     { id: 'account', title: t('settings.sections.account'), icon: '👤' },
     { id: 'display', title: t('settings.sections.display'), icon: '🖥️' },
     { id: 'audio', title: t('settings.sections.audio'), icon: '🔊' },
-    { id: 'notifications', title: t('settings.sections.notifications'), icon: '🔔' },
     { id: 'developer', title: t('settings.sections.developer'), icon: '🛠️' },
     { id: 'about', title: t('settings.sections.about'), icon: 'ℹ️' },
   ];
@@ -716,32 +712,6 @@ function SettingsPage() {
             </SettingsGroup>
 
           </div>
-        );
-
-      case 'notifications':
-        return (
-          <SettingsGroup title={t('settings.notifications.group')} icon="🔔">
-            <SettingsToggle
-              label={t('settings.notifications.push')}
-              description={t('settings.notifications.pushDesc')}
-              value={notifications.pushEnabled}
-              onChange={(value) => updateNotifications({ pushEnabled: value })}
-            />
-            <SettingsToggle
-              label={t('settings.notifications.email')}
-              description={t('settings.notifications.emailDesc')}
-              value={notifications.emailEnabled}
-              onChange={(value) => updateNotifications({ emailEnabled: value })}
-            />
-            <SettingsToggle
-              label={t('settings.notifications.questReminders')}
-              description={t('settings.notifications.questRemindersDesc')}
-              value={notifications.questReminders}
-              onChange={(value) =>
-                updateNotifications({ questReminders: value })
-              }
-            />
-          </SettingsGroup>
         );
 
       case 'developer':

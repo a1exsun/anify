@@ -186,7 +186,6 @@ export const en = {
       account: 'Account',
       display: 'Display',
       audio: 'Audio',
-      notifications: 'Notifications',
       developer: 'Developer',
       about: 'About',
     },
@@ -215,15 +214,6 @@ export const en = {
       bgm: 'Music',
       masterVolume: 'Master volume',
       music: 'Music volume',
-    },
-    notifications: {
-      group: 'Notification preferences',
-      push: 'Push notifications',
-      pushDesc: 'Receive push notifications on your device',
-      email: 'Email notifications',
-      emailDesc: 'Receive important updates via email',
-      questReminders: 'Quest reminders',
-      questRemindersDesc: 'Get notified about quest updates and deadlines',
     },
     account: {
       profileTitle: 'Account profile',

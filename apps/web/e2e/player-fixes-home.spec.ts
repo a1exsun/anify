@@ -28,12 +28,10 @@ test('a switch keeps its size beside a long description', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await installGameApiMock(page);
   await page.goto('/settings');
-  for (const section of [/Notifications/u, /Developer/u]) {
-    await page.getByRole('button', { name: section }).tap();
-    const switches = page.getByRole('button', { name: /^Toggle /u });
-    await expect(switches.first()).toBeVisible();
-    for (const control of await switches.all()) expect(await control.evaluate((element) => (element as HTMLElement).offsetWidth)).toBe(48);
-  }
+  await page.getByRole('button', { name: /Developer/u }).tap();
+  const switches = page.getByRole('button', { name: /^Toggle /u });
+  await expect(switches.first()).toBeVisible();
+  for (const control of await switches.all()) expect(await control.evaluate((element) => (element as HTMLElement).offsetWidth)).toBe(48);
 });
 
 test('the language that is already chosen does nothing when it is pressed', async ({ page }) => {

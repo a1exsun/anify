@@ -186,7 +186,6 @@ export const zh = {
       account: '账户',
       display: '显示',
       audio: '音频',
-      notifications: '通知',
       developer: '开发',
       about: '关于',
     },
@@ -215,15 +214,6 @@ export const zh = {
       bgm: '背景音乐',
       masterVolume: '主音量',
       music: '音乐音量',
-    },
-    notifications: {
-      group: '通知偏好',
-      push: '推送通知',
-      pushDesc: '在你的设备上接收推送通知',
-      email: '邮件通知',
-      emailDesc: '通过邮件接收重要更新',
-      questReminders: '任务提醒',
-      questRemindersDesc: '获取任务更新和截止提醒',
     },
     account: {
       profileTitle: '账户资料',

@@ -17,12 +17,6 @@ interface AudioSettings {
   musicVolume: number;
 }
 
-interface NotificationSettings {
-  pushEnabled: boolean;
-  emailEnabled: boolean;
-  questReminders: boolean;
-}
-
 interface GameSettings {
   nsfwEnabled: boolean;
 }
@@ -30,7 +24,6 @@ interface GameSettings {
 interface SettingsState {
   display: DisplaySettings;
   audio: AudioSettings;
-  notifications: NotificationSettings;
   game: GameSettings;
   /** Runs ask for fixed replies instead of a model. */
   debugMode: boolean;
@@ -41,7 +34,6 @@ interface SettingsState {
 interface SettingsActions {
   updateDisplay: (settings: Partial<DisplaySettings>) => void;
   updateAudio: (settings: Partial<AudioSettings>) => void;
-  updateNotifications: (settings: Partial<NotificationSettings>) => void;
   updateGame: (settings: Partial<GameSettings>) => void;
   setDebugMode: (debugMode: boolean) => void;
   resetSettings: () => void;
@@ -59,11 +51,6 @@ const defaultSettings: SettingsState = {
     masterVolume: 80,
     musicEnabled: true,
     musicVolume: 70,
-  },
-  notifications: {
-    pushEnabled: true,
-    emailEnabled: true,
-    questReminders: true,
   },
   game: {
     nsfwEnabled: false,
@@ -85,11 +72,6 @@ export const useSettingsStore = create<SettingsStore>()(
       updateAudio: (settings) =>
         set((state) => ({
           audio: { ...state.audio, ...settings },
-        })),
-
-      updateNotifications: (settings) =>
-        set((state) => ({
-          notifications: { ...state.notifications, ...settings },
         })),
 
       updateGame: (settings) =>
