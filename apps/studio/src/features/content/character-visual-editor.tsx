@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -12,7 +11,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
+import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import {
   addCharacterPair,
@@ -185,7 +184,6 @@ function CharacterDetails({
   onSelect: (id: string) => void
 }) {
   const portrait = stringValue(zhCharacter, 'portrait')
-  const portraitPreviewUrl = resolveAnifyAssetUrl(portrait)
   const questIds = stringListValue(zhCharacter, 'quests')
 
   const changeShared = (patch: CharacterSharedPatch) => {
@@ -298,41 +296,14 @@ function CharacterDetails({
                 changeShared({ live2d: optionalString(value) })
               }
             />
-            <Field
-              label='Portrait URL or Anify Assets path'
-              className='md:col-span-2 xl:col-span-3'
-            >
-              <Input
-                placeholder='anthromyth/img/charactor/Lynn-Tale.png'
-                value={portrait}
-                onChange={(event) =>
-                  changeShared({
-                    portrait: optionalString(event.target.value),
-                  })
-                }
-                onBlur={() => {
-                  const normalizedPortrait = normalizeAnifyAssetUrl(portrait)
-                  if (normalizedPortrait !== portrait) {
-                    changeShared({
-                      portrait: optionalString(normalizedPortrait),
-                    })
-                  }
-                }}
-              />
-            </Field>
-            <div className='flex min-h-20 items-center justify-center rounded-md border bg-muted/30 p-2'>
-              {portraitPreviewUrl ? (
-                <img
-                  src={portraitPreviewUrl}
-                  alt='Character portrait preview'
-                  className='max-h-20 max-w-full object-contain'
-                />
-              ) : (
-                <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-                  <ImageIcon className='size-4' /> No portrait preview
-                </div>
-              )}
-            </div>
+            <AssetField
+              label='Portrait'
+              value={portrait}
+              previewAlt='Character portrait preview'
+              onChange={(portrait) =>
+                changeShared({ portrait: optionalString(portrait) })
+              }
+            />
           </div>
         </CardContent>
       </Card>

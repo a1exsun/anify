@@ -12,7 +12,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
+import { AssetInput } from './asset-field'
+import { resolveAnifyAssetUrl } from './asset-url'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import {
   campaignZeroOf,
@@ -134,24 +135,14 @@ export function WorldVisualEditor({
               </Select>
             </Field>
 
-            <Field label='Cover image' className='md:col-span-2'>
-              <Input
-                value={coverImage}
-                placeholder='assets/worlds/cover.webp or https://…'
-                onChange={(event) =>
-                  changeShared({
-                    coverImage: optionalString(event.target.value),
-                  })
-                }
-                onBlur={(event) =>
-                  changeShared({
-                    coverImage: optionalString(
-                      normalizeAnifyAssetUrl(event.target.value)
-                    ),
-                  })
-                }
-              />
-            </Field>
+            <AssetInput
+              label='Cover image'
+              value={coverImage}
+              className='md:col-span-2'
+              onChange={(value) =>
+                changeShared({ coverImage: optionalString(value) })
+              }
+            />
             <Field label='Default character' className='md:col-span-2'>
               <Input
                 list='world-character-ids'

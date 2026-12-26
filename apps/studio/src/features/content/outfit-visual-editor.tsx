@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -11,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
+import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput } from './draft-input'
 import {
@@ -154,56 +153,6 @@ function OutfitDetails({
     onChange(deleteOutfitPair(collection, zhOutfit.id))
   }
 
-  const imageField = (
-    label: string,
-    key: 'thumbnail' | 'portrait',
-    value: string
-  ) => {
-    const previewUrl = resolveAnifyAssetUrl(value)
-    return (
-      <>
-        <Field label={label} className='md:col-span-2 xl:col-span-3'>
-          <Input
-            value={value}
-            placeholder='anthromyth/img/character/example.png'
-            onChange={(event) =>
-              changeShared({
-                [key]:
-                  key === 'portrait'
-                    ? optionalString(event.target.value)
-                    : event.target.value,
-              })
-            }
-            onBlur={() => {
-              const normalized = normalizeAnifyAssetUrl(value)
-              if (normalized !== value) {
-                changeShared({
-                  [key]:
-                    key === 'portrait'
-                      ? optionalString(normalized)
-                      : normalized,
-                })
-              }
-            }}
-          />
-        </Field>
-        <div className='flex min-h-20 items-center justify-center rounded-md border bg-muted/30 p-2'>
-          {previewUrl ? (
-            <img
-              src={previewUrl}
-              alt={`${key} preview`}
-              className='max-h-20 max-w-full object-contain'
-            />
-          ) : (
-            <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-              <ImageIcon className='size-4' /> No preview
-            </div>
-          )}
-        </div>
-      </>
-    )
-  }
-
   return (
     <div className='min-w-0 space-y-4'>
       <BilingualRequirement />
@@ -281,22 +230,26 @@ function OutfitDetails({
                 </SelectContent>
               </Select>
             </Field>
-            {imageField(
-              'Thumbnail URL or Anify Assets path',
-              'thumbnail',
-              thumbnail
-            )}
+            <AssetField
+              label='Thumbnail'
+              value={thumbnail}
+              previewAlt='Thumbnail preview'
+              onChange={(thumbnail) => changeShared({ thumbnail })}
+            />
             <Live2dAssetField
               value={stringValue(zhOutfit, 'live2d')}
               onChange={(value) =>
                 changeShared({ live2d: optionalString(value) })
               }
             />
-            {imageField(
-              'Portrait URL or Anify Assets path',
-              'portrait',
-              portrait
-            )}
+            <AssetField
+              label='Portrait'
+              value={portrait}
+              previewAlt='Portrait preview'
+              onChange={(portrait) =>
+                changeShared({ portrait: optionalString(portrait) })
+              }
+            />
           </div>
         </CardContent>
       </Card>

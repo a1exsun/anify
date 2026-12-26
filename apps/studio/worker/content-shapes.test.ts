@@ -9,6 +9,15 @@ const invalid: Record<string, (locale: WorldLocaleSource) => void> = {
   characterAttributes: l => { l.metadata.characters = [{ id: 'actor', attributes: [] }] },
   characterAttributeValue: l => { l.metadata.characters = [{ id: 'actor', attributes: { strength: '10' } }] },
   characterRig: l => { l.metadata.characters = [{ id: 'actor', live2d: '/model.png' }] },
+  characterPortrait: l => { l.metadata.characters = [{ id: 'actor', portrait: 'anthromyth/lynn.png' }] },
+  areaBackground: l => { l.metadata.areas = [{ id: 'area', backgroundUrl: 'forest.png' }] },
+  outfitThumbnail: l => { l.metadata.outfits = [{ id: 'outfit', thumbnail: '//outfit.png' }] },
+  enemyPortrait: l => { l.metadata.enemies = [{ id: 'enemy', portrait: 'wolf.png' }] },
+  itemIcon: l => { l.metadata.items = [{ id: 'item', icon: 'items/potion.png' }] },
+  equipmentIcon: l => { l.metadata.equipment = [{ id: 'sword', icon: 'sword.png' }] },
+  abilityIcon: l => { l.metadata.grimoire = [{ id: 'spell', icon: 'fire.webp' }] },
+  realmIcon: l => { l.metadata.realms = [{ id: 'realm', icon: 'realm/icon.svg' }] },
+  worldCover: l => { l.metadata.world = { ...l.metadata.world as object, coverImage: 'covers/a.webp' } },
   outfitRig: l => { l.metadata.outfits = [{ id: 'outfit', live2d: 49 }] },
   characterRole: l => { l.metadata.characters = [{ id: 'actor', role: 'invalid' }] },
   outfitRarity: l => { l.metadata.outfits = [{ id: 'outfit', rarity: 'invalid' }] },
@@ -45,11 +54,20 @@ it.each(Object.entries(invalid))('rejects malformed %s in drafts even when both 
   expect(() => validateWorldSource(worldSource(mutate))).toThrow()
 })
 
+it('accepts the pictures of the main world, which the website itself serves', () => {
+  const source = worldSource(({ metadata }) => {
+    metadata.world = { ...metadata.world as object, coverImage: '/worlds/anthromyth/cover.png' }
+    metadata.characters = ['a', 'b', 'c'].map(id => ({ id, portrait: '/Character_sample.png' }))
+  })
+  expect(() => validateWorldSource(source)).not.toThrow()
+})
+
 it('preserves valid supplied fields and unknown sections without coercion, defaults or stripping', () => {
   const source = worldSource(({ metadata }) => {
     metadata.areas = [{ id: 'area', unlocked: false, mapX: -1.25, backgroundUrl: null, realmId: 'future-realm' }]
-    metadata.characters = [{ id: 'actor', attributes: { custom: 1.5 }, live2d: 'anthromyth/lyra/rig.json' }]
+    metadata.characters = [{ id: 'actor', attributes: { custom: 1.5 }, live2d: '/r2/anthromyth/lyra/rig.json', portrait: 'https://example.test/lyra.png' }]
     metadata.grimoire = [{ id: 'spell', playerLearnable: false, action: { target: 'self', conditions: [{ type: 'in_field' }], effects: [{ type: 'resource_delta', resource: 'mp', amount: -5 }], cooldownTurns: 0 } }]
+    metadata.items = [{ id: 'letter', icon: '📜' }, { id: 'coin', icon: '/r2/coin.png' }]
     metadata.dialogues = { greeting: { id: 'greeting', nodes: [] } }
     metadata.shop = [{ id: 'old-shop-entry' }]
   })

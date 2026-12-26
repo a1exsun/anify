@@ -3,6 +3,10 @@ import { createEmptyWorldSource } from '../worker/content-contract.ts'
 import { answer, nameField, open, questionOf, test, textField } from './studio.ts'
 
 const updated = 'This world has been updated.'
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64'
+)
 const focusWindow = (page: Page) =>
   page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
 
@@ -387,6 +391,69 @@ test('switching Campaign 0 off asks before its written opening is lost', async (
   await answer(page, 'Delete and switch off')
   await expect(campaignZero).not.toBeChecked()
   await expect(opening).toHaveCount(0)
+})
+
+test('a picture is shown from the website, and a short path gets a hint while it is typed', async ({ page }) => {
+  // The website hands on the header of Engine for a file under /r2/. Nothing else may be asked for.
+  const files: Record<string, { contentType: string; body: Buffer | string }> = {
+    '/r2/worlds/letter.png': { contentType: 'image/png', body: PIXEL },
+    '/worlds/anthromyth/cover.png': { contentType: 'image/png', body: PIXEL },
+    '/r2/lyra/body.png': { contentType: 'image/png', body: PIXEL },
+    '/r2/lyra/rig.json': {
+      contentType: 'application/json',
+      body: '{"schema":2,"canvasWidth":10,"canvasHeight":20,"parts":[{"src":"body.png"}]}',
+    },
+  }
+  await page.route('https://preview.anify.ai/**', (route) => {
+    const { pathname } = new URL(route.request().url())
+    const file = files[pathname]
+    return file
+      ? route.fulfill({ ...file, headers: pathname.startsWith('/r2/') ? { 'access-control-allow-origin': '*' } : {} })
+      : route.fulfill({ status: 404 })
+  })
+  await open(page, '/worlds')
+  for (const [section, add, label, alt] of [
+    ['metadata:areas', 'Location', 'Background', 'Area background preview'],
+    ['metadata:characters', 'Character', 'Portrait', 'Character portrait preview'],
+    ['metadata:enemies', 'Enemy', 'Portrait', 'Enemy portrait preview'],
+    ['metadata:items', 'Item', 'Icon', 'Item icon preview'],
+    ['metadata:equipment', 'Equipment', 'Icon', 'Equipment icon preview'],
+    ['metadata:grimoire', 'Ability', 'Icon', 'Ability icon preview'],
+    ['metadata:realms', 'Realm', 'Icon', 'Realm icon preview'],
+    ['metadata:outfits', 'Outfit', 'Thumbnail', 'Thumbnail preview'],
+    ['metadata:outfits', 'Outfit', 'Portrait', 'Portrait preview'],
+    ['metadata:world', '', 'Cover image', 'World cover preview'],
+  ]) {
+    await page.goto(`/content?dimension=${section}`)
+    if (add) await page.getByRole('button', { name: `Add ${add}` }).click()
+    const input = page.getByLabel(label, { exact: true })
+    const picture = page.getByRole('img', { name: alt })
+    const hint = page.getByText('请填写以单个 / 开头的路径')
+    await input.pressSequentially('worlds/letter.png')
+    await expect(hint, section).toBeVisible()
+    await expect(hint).toContainText('Enter a path that starts with a single /')
+    await expect(input).toBeFocused()
+    await expect(picture).toHaveCount(0)
+    for (const path of ['/r2/worlds/letter.png', '/worlds/anthromyth/cover.png']) {
+      await input.fill(path)
+      await expect(hint).toHaveCount(0)
+      await expect(picture).toHaveAttribute('src', `https://preview.anify.ai${path}`)
+      await expect
+        .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth), { message: section })
+        .toBe(1)
+    }
+    // Nothing was saved, so the browser asks before the next section opens.
+    page.once('dialog', (dialog) => void dialog.accept())
+  }
+
+  await page.goto('/content?dimension=metadata:outfits')
+  await page.getByRole('button', { name: 'Add Outfit' }).click()
+  const rig = page.getByLabel('Live2D rig (.json)')
+  await rig.fill('lyra/rig.json')
+  await expect(page.getByText('请填写以单个 / 开头的路径')).toBeVisible()
+  await rig.fill('/r2/lyra/rig.json')
+  await page.getByRole('button', { name: 'Check rig' }).click()
+  await expect(page.getByText('Schema 2 · 10 × 20 · 1 parts')).toBeVisible()
 })
 
 test('a disabled save button says why next to it', async ({ page }) => {

@@ -1,12 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
+import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
 import {
@@ -299,7 +298,6 @@ function RealmDetails({
   onSelect: (id: string) => void
 }) {
   const realmIds = collection.zh.map((realm) => realm.id)
-  const iconPreview = resolveAnifyAssetUrl(zhRealm.icon)
   const changeShared = (patch: RealmSharedPatch) =>
     onChange(updateRealmPair(collection, zhRealm.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: RealmLocalizedPatch) =>
@@ -374,37 +372,14 @@ function RealmDetails({
               checked={zhRealm.accessible}
               onChange={(accessible) => changeShared({ accessible })}
             />
-            <Field
-              label='Icon or image URL/path'
-              className='md:col-span-2 xl:col-span-3'
-            >
-              <Input
-                value={zhRealm.icon}
-                placeholder='🌐 or anthromyth/img/.../icon.png'
-                onChange={(event) => changeShared({ icon: event.target.value })}
-                onBlur={() => {
-                  const normalized = normalizeAnifyAssetUrl(zhRealm.icon)
-                  if (normalized !== zhRealm.icon) {
-                    changeShared({ icon: normalized })
-                  }
-                }}
-              />
-            </Field>
-            <div className='flex min-h-20 items-center justify-center rounded-md border bg-muted/30 p-2'>
-              {iconPreview ? (
-                <img
-                  src={iconPreview}
-                  alt='Realm icon preview'
-                  className='max-h-20 max-w-full object-contain'
-                />
-              ) : zhRealm.icon ? (
-                <span className='text-4xl'>{zhRealm.icon}</span>
-              ) : (
-                <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-                  <ImageIcon className='size-4' /> No icon preview
-                </div>
-              )}
-            </div>
+            <AssetField
+              label='Icon'
+              value={zhRealm.icon}
+              kind='icon'
+              placeholder='🌐, /r2/… or https://…'
+              previewAlt='Realm icon preview'
+              onChange={(icon) => changeShared({ icon })}
+            />
             <ReferenceField
               label='Default area ID'
               value={zhRealm.defaultAreaId ?? ''}

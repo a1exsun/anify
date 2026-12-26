@@ -1,58 +1,24 @@
-export const ANIFY_ASSET_CDN_BASE_URL =
-  'https://cdn.jsdelivr.net/gh/oiy-ai/anify-assets@dev'
+export const ASSET_HINT =
+  '请填写以单个 / 开头的路径（如 /r2/…），或以 https:// 开头的完整地址。Enter a path that starts with a single / (such as /r2/…) or a complete address that starts with https://.'
 
-const IMAGE_FILE_PATTERN = /\.(?:avif|gif|jpe?g|png|svg|webp)(?:[?#].*)?$/i
+/** A picture, an icon that may also be an emoji or a word, or the JSON file of a Live2D figure. */
+export type AssetKind = 'image' | 'icon' | 'rig'
 
-function encodeAssetPath(path: string): string {
-  const [pathname, suffix = ''] = path.split(/(?=[?#])/, 2)
-  const encodedPath = pathname
-    .split('/')
-    .map((segment) => encodeURIComponent(segment))
-    .join('/')
-  return `${encodedPath}${suffix}`
+/** The address that shows this file in Studio. A path belongs to the website, which also serves /r2/. */
+export function resolveAnifyAssetUrl(input: string): string | null {
+  const value = input.trim()
+  if (/^\/(?!\/)[^\\\p{Cc}]+$/u.test(value))
+    return `https://preview.anify.ai${value}`
+  return /^https?:\/\/[^\s/]/i.test(value) ? value : null
 }
 
-type AssetKind = 'image' | 'rig'
-
-const RIG_FILE_PATTERN = /\.json(?:[?#].*)?$/i
-const URI_SCHEME_PATTERN = /^[a-z][a-z\d+.-]*:/i
-const HTTPS_URL_PATTERN = /^https?:\/\//i
-
-export function resolveAnifyAssetUrl(
-  input: string,
-  kind: AssetKind = 'image'
-): string | null {
+export function isWrongAsset(input: string, kind: AssetKind): boolean {
   const value = input.trim()
-  if (!value) return null
-  if (kind === 'rig') {
-    if (
-      !RIG_FILE_PATTERN.test(value) ||
-      /[\s\\]/.test(value) ||
-      value.startsWith('//')
-    )
-      return null
-    if (URI_SCHEME_PATTERN.test(value) && !HTTPS_URL_PATTERN.test(value))
-      return null
-  }
-  if (value.startsWith('/r2/')) return `https://api.preview.anify.ai${value}`
-  if (HTTPS_URL_PATTERN.test(value) || value.startsWith('/')) return value
-  if (kind === 'image' && !IMAGE_FILE_PATTERN.test(value)) return null
-
-  const normalizedPath = value.replace(/^(?:\.\/)+/, '')
-  if (
-    !normalizedPath ||
-    normalizedPath.split('/').some((segment) => segment === '..')
+  if (!value) return false
+  if (resolveAnifyAssetUrl(value))
+    return kind === 'rig' && !/^\S+\.json(?:[?#]\S*)?$/i.test(value)
+  return (
+    kind !== 'icon' ||
+    /[/\\]|\.(?:avif|gif|jpe?g|png|svg|webp)(?:[?#]|$)/i.test(value)
   )
-    return null
-
-  return `${ANIFY_ASSET_CDN_BASE_URL}/${encodeAssetPath(normalizedPath)}`
-}
-
-export function normalizeAnifyAssetUrl(
-  input: string,
-  kind: AssetKind = 'image'
-): string {
-  const value = input.trim()
-  if (value.startsWith('/r2/')) return value
-  return resolveAnifyAssetUrl(value, kind) ?? value
 }

@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ImageIcon, Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
+import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
 import {
@@ -155,7 +155,6 @@ function AbilityDetails({
   enAbility: AbilityRecord
   onSelect: (id: string) => void
 }) {
-  const preview = resolveAnifyAssetUrl(zhAbility.icon)
   const changeShared = (patch: AbilitySharedPatch) =>
     onChange(updateAbilityPair(collection, zhAbility.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: AbilityLocalizedPatch) =>
@@ -226,35 +225,14 @@ function AbilityDetails({
                 onChange={(element) => changeShared({ element })}
               />
             </Field>
-            <Field
-              label='Icon or image URL/path'
-              className='md:col-span-2 xl:col-span-3'
-            >
-              <Input
-                value={zhAbility.icon}
-                placeholder='🔥 or anthromyth/img/.../icon.png'
-                onChange={(event) => changeShared({ icon: event.target.value })}
-                onBlur={() => {
-                  const normalized = normalizeAnifyAssetUrl(zhAbility.icon)
-                  if (normalized !== zhAbility.icon) {
-                    changeShared({ icon: normalized })
-                  }
-                }}
-              />
-            </Field>
-            <div className='flex min-h-20 items-center justify-center rounded-md border bg-muted/30 p-2'>
-              {preview ? (
-                <img
-                  src={preview}
-                  alt='Ability icon preview'
-                  className='max-h-20 max-w-full object-contain'
-                />
-              ) : zhAbility.icon ? (
-                <span className='text-4xl'>{zhAbility.icon}</span>
-              ) : (
-                <ImageIcon className='size-5 text-muted-foreground' />
-              )}
-            </div>
+            <AssetField
+              label='Icon'
+              value={zhAbility.icon}
+              kind='icon'
+              placeholder='🔥, /r2/… or https://…'
+              previewAlt='Ability icon preview'
+              onChange={(icon) => changeShared({ icon })}
+            />
           </div>
         </CardContent>
       </Card>

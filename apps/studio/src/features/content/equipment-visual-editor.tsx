@@ -1,9 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ImageIcon, Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -12,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
+import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
 import {
@@ -164,7 +163,6 @@ function EquipmentDetails({
   onSelect: (id: string) => void
 }) {
   const icon = stringValue(zhEquipment, 'icon')
-  const iconPreviewUrl = resolveAnifyAssetUrl(icon)
   const stats = zhEquipment.stats
   const usedStatNames = new Set(stats.map((stat) => stat.name))
   const nextStatName = EQUIPMENT_STAT_NAMES.find(
@@ -279,33 +277,14 @@ function EquipmentDetails({
                 </SelectContent>
               </Select>
             </Field>
-            <Field
-              label='Icon URL or Anify Assets path'
-              className='md:col-span-2 xl:col-span-3'
-            >
-              <Input
-                placeholder='anthromyth/img/equipments/普通长剑.png'
-                value={icon}
-                onChange={(event) => changeShared({ icon: event.target.value })}
-                onBlur={() => {
-                  const normalizedIcon = normalizeAnifyAssetUrl(icon)
-                  if (normalizedIcon !== icon) {
-                    changeShared({ icon: normalizedIcon })
-                  }
-                }}
-              />
-            </Field>
-            <div className='flex min-h-20 items-center justify-center rounded-md border bg-muted/30 p-2'>
-              {iconPreviewUrl ? (
-                <img
-                  src={iconPreviewUrl}
-                  alt='Equipment icon preview'
-                  className='max-h-16 max-w-full object-contain'
-                />
-              ) : (
-                <ImageIcon className='size-4 text-muted-foreground' />
-              )}
-            </div>
+            <AssetField
+              label='Icon'
+              value={icon}
+              kind='icon'
+              placeholder='⚔️, /r2/… or https://…'
+              previewAlt='Equipment icon preview'
+              onChange={(icon) => changeShared({ icon })}
+            />
             <Field label='Required level'>
               <NumberInput
                 min={EQUIPMENT_LEVEL_RANGE.min}

@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from 'react'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
+import { ASSET_HINT, isWrongAsset, resolveAnifyAssetUrl } from './asset-url'
 
 export function Live2dAssetField({
   value,
@@ -14,7 +15,8 @@ export function Live2dAssetField({
   const id = useId()
   const [request, setRequest] = useState<{ url: string }>()
   const [status, setStatus] = useState('')
-  const previewUrl = resolveAnifyAssetUrl(value, 'rig')
+  const wrong = isWrongAsset(value, 'rig')
+  const previewUrl = wrong ? null : resolveAnifyAssetUrl(value)
 
   useEffect(() => {
     if (!request || request.url !== previewUrl) return
@@ -81,20 +83,20 @@ export function Live2dAssetField({
 
   return (
     <div className='space-y-2 md:col-span-2'>
-      <Label htmlFor={id}>Live2D rig URL or Anify Assets path</Label>
+      <Label htmlFor={id}>Live2D rig (.json)</Label>
       <div className='flex gap-2'>
         <Input
           id={id}
           value={value}
-          placeholder='anthromyth/live2d/lyra/rig.json'
+          placeholder='/r2/…/rig.json or https://…'
+          aria-invalid={wrong || undefined}
           onChange={(event) => {
             setRequest(undefined)
             setStatus('')
             onChange(event.target.value)
           }}
           onBlur={() => {
-            const normalized = normalizeAnifyAssetUrl(value, 'rig')
-            if (normalized !== value) onChange(normalized)
+            if (value !== value.trim()) onChange(value.trim())
           }}
         />
         <Button
@@ -110,10 +112,14 @@ export function Live2dAssetField({
           Check rig
         </Button>
       </div>
-      <p role='status' className='text-xs text-muted-foreground'>
-        {value.trim() && !previewUrl
-          ? 'Enter a .json URL or asset path.'
-          : status}
+      <p
+        role='status'
+        className={cn(
+          'text-xs text-muted-foreground',
+          wrong && 'text-destructive'
+        )}
+      >
+        {wrong ? `${ASSET_HINT} (.json)` : status}
       </p>
     </div>
   )

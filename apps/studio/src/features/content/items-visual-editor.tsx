@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -12,7 +11,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
+import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
 import {
@@ -81,7 +80,6 @@ export function ItemsVisualEditor({
   }
 
   const icon = zhItem ? stringValue(zhItem, 'icon') : ''
-  const iconPreviewUrl = resolveAnifyAssetUrl(icon)
   const stackable = zhItem?.stackable === true
 
   if (!zhItem || !enItem) {
@@ -218,33 +216,15 @@ export function ItemsVisualEditor({
                 </SelectContent>
               </Select>
             </Field>
-            <Field
-              label='Icon URL or Anify Assets path'
+            <AssetField
+              label='Icon'
+              value={icon}
+              kind='icon'
+              placeholder='📜, /r2/… or https://…'
               className='md:col-span-2'
-            >
-              <Input
-                placeholder='anthromyth/img/items/初级治疗药水.png'
-                value={icon}
-                onChange={(event) => changeShared({ icon: event.target.value })}
-                onBlur={() => {
-                  const normalizedIcon = normalizeAnifyAssetUrl(icon)
-                  if (normalizedIcon !== icon) {
-                    changeShared({ icon: normalizedIcon })
-                  }
-                }}
-              />
-            </Field>
-            <div className='flex min-h-20 items-center justify-center rounded-md border bg-muted/30 p-2'>
-              {iconPreviewUrl ? (
-                <img
-                  src={iconPreviewUrl}
-                  alt='Item icon preview'
-                  className='max-h-16 max-w-full object-contain'
-                />
-              ) : (
-                <ImageIcon className='size-4 text-muted-foreground' />
-              )}
-            </div>
+              previewAlt='Item icon preview'
+              onChange={(icon) => changeShared({ icon })}
+            />
             <Field label='Max stack (fixed)'>
               <Input type='number' value={stackable ? 100 : 1} disabled />
             </Field>

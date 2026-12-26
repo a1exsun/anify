@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ImageIcon, Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
+import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
 import {
@@ -179,7 +179,6 @@ function EnemyDetails({
   onSelect: (id: string) => void
 }) {
   const portrait = stringValue(zhEnemy, 'portrait')
-  const previewUrl = resolveAnifyAssetUrl(portrait)
   const changeShared = (patch: EnemySharedPatch) =>
     onChange(updateEnemyPair(collection, zhEnemy.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: EnemyLocalizedPatch) =>
@@ -253,39 +252,14 @@ function EnemyDetails({
                 }
               />
             </div>
-            <Field
-              label='Portrait URL or Anify Assets path'
-              className='md:col-span-2 xl:col-span-3'
-            >
-              <Input
-                value={portrait}
-                placeholder='anthromyth/img/enemy/corrupted-forest-wolf/1.png'
-                onChange={(event) =>
-                  changeShared({
-                    portrait: optionalString(event.target.value),
-                  })
-                }
-                onBlur={() => {
-                  const normalized = normalizeAnifyAssetUrl(portrait)
-                  if (normalized !== portrait) {
-                    changeShared({ portrait: optionalString(normalized) })
-                  }
-                }}
-              />
-            </Field>
-            <div className='flex min-h-20 items-center justify-center rounded-md border bg-muted/30 p-2'>
-              {previewUrl ? (
-                <img
-                  src={previewUrl}
-                  alt='Enemy portrait preview'
-                  className='max-h-20 max-w-full object-contain'
-                />
-              ) : (
-                <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-                  <ImageIcon className='size-4' /> No portrait preview
-                </div>
-              )}
-            </div>
+            <AssetField
+              label='Portrait'
+              value={portrait}
+              previewAlt='Enemy portrait preview'
+              onChange={(portrait) =>
+                changeShared({ portrait: optionalString(portrait) })
+              }
+            />
           </div>
         </CardContent>
       </Card>

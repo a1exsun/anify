@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -25,7 +24,7 @@ import {
   type AreaRecord,
   type AreaSharedPatch,
 } from './area-editor-model'
-import { normalizeAnifyAssetUrl, resolveAnifyAssetUrl } from './asset-url'
+import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
 import {
@@ -188,7 +187,6 @@ function AreaDetails({
   onSelect: (id: string) => void
 }) {
   const backgroundUrl = stringValue(zhArea, 'backgroundUrl')
-  const backgroundPreviewUrl = resolveAnifyAssetUrl(backgroundUrl)
   const changeShared = (patch: AreaSharedPatch) =>
     onChange(updateAreaPair(collection, zhArea.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: AreaLocalizedPatch) =>
@@ -338,39 +336,14 @@ function AreaDetails({
                   </p>
                 )}
             </Field>
-            <Field
-              label='Background URL or Anify Assets path'
-              className='md:col-span-2 xl:col-span-3'
-            >
-              <Input
-                value={backgroundUrl}
-                placeholder='anthromyth/img/background/example.png'
-                onChange={(event) =>
-                  changeShared({
-                    backgroundUrl: optionalString(event.target.value),
-                  })
-                }
-                onBlur={() => {
-                  const normalized = normalizeAnifyAssetUrl(backgroundUrl)
-                  if (normalized !== backgroundUrl) {
-                    changeShared({ backgroundUrl: optionalString(normalized) })
-                  }
-                }}
-              />
-            </Field>
-            <div className='flex min-h-20 items-center justify-center rounded-md border bg-muted/30 p-2'>
-              {backgroundPreviewUrl ? (
-                <img
-                  src={backgroundPreviewUrl}
-                  alt='Area background preview'
-                  className='max-h-20 max-w-full object-contain'
-                />
-              ) : (
-                <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-                  <ImageIcon className='size-4' /> No background preview
-                </div>
-              )}
-            </div>
+            <AssetField
+              label='Background'
+              value={backgroundUrl}
+              previewAlt='Area background preview'
+              onChange={(backgroundUrl) =>
+                changeShared({ backgroundUrl: optionalString(backgroundUrl) })
+              }
+            />
             {[
               ['Shop item IDs (towns only)', 'shopItemIds'],
               ['Connected area IDs', 'connectedAreas'],
