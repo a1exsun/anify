@@ -75,3 +75,41 @@ test('a D20 card precedes streamed narration and remains first after completion 
   await page.reload();
   await expectCheckBeforeNarration();
 });
+
+test('a battle in the story reads the save once, however many pieces the next reply has', async ({ page }) => {
+  const battle = '[BATTLE: {"enemyId":"training-wolf"}]';
+  const pieces = Array.from({ length: 15 }, (_, index) => `Step ${index + 1}. `);
+  // The same enemy comes back.
+  const output = `${pieces.join('')}\n${battle}`;
+  const initialSave = createBaseSave();
+  initialSave.adventure!.choices = [];
+  await installGameApiMock(page, { initialSave, codexOutput: output });
+  await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { nextCursor: null, messages: [
+    { id: 'fight', runId: 'fight', role: 'assistant', content: `The Training Wolf lunges.\n${battle}` },
+  ] } }));
+  const { promise: rest, resolve: release } = Promise.withResolvers<void>();
+  await streamRun(page, async (send) => {
+    send('run.started', {});
+    for (const delta of pieces) {
+      send('message.delta', { delta });
+      await page.waitForTimeout(50);
+    }
+    await rest;
+    send('message.completed', { text: output });
+    send('run.completed', { status: 'completed' });
+  });
+  let reads = 0;
+  page.on('request', (request) => { if (request.method() === 'GET' && request.url().endsWith('/api/v1/player/save')) reads++; });
+  await page.goto('/adventure?world=e2e-world&area=forest');
+  await expect(page.getByTestId('adventure-choice-0')).toHaveText('Go on');
+  // The page and the battle each read it.
+  await expect.poll(() => reads).toBe(2);
+  await page.getByTestId('adventure-choice-0').click();
+  await expect(page.getByText('Step 15.', { exact: false })).toBeVisible();
+  expect(reads).toBe(2);
+  release();
+  // The end of the turn and the new battle each read it.
+  await expect.poll(() => reads).toBe(4);
+  await expect(page.getByTestId('adventure-choice-0')).toHaveText('Go on');
+  expect(reads).toBe(4);
+});

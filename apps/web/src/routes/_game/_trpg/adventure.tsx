@@ -201,14 +201,14 @@ function buildGmDisplayMessages(
 }
 
 
-function latestCompletedGmMarkers(conversation: CodexConversationMessage[]): CodexOutputMarker[] {
+function latestCompletedGmMarkers(conversation: CodexConversationMessage[]): { replyId?: string; markers: CodexOutputMarker[] } {
   for (let index = conversation.length - 1; index >= 0; index--) {
     const message = conversation[index];
     if (message.role === 'assistant' && message.status === 'final') {
-      return parseCodexOutput(message.content).markers;
+      return { replyId: message.id, markers: parseCodexOutput(message.content).markers };
     }
   }
-  return [];
+  return { markers: [] };
 }
 
 function buildPartyDisplayMessages(
@@ -424,7 +424,7 @@ function AdventurePage() {
     () => [...messages].reverse().find((message) => message.type === 'narrative'),
     [messages],
   );
-  const gmMarkers = useMemo(
+  const { replyId, markers: gmMarkers } = useMemo(
     () => latestCompletedGmMarkers(gmConversation.messages),
     [gmConversation.messages],
   );
@@ -432,6 +432,7 @@ function AdventurePage() {
     return save?.adventure?.phase === "active" ? save.adventure.choices : [];
   }, [save?.adventure]);
   const battleMarker = gmMarkers.find((entry) => entry.type === "BATTLE");
+  const battleReplyId = battleMarker && replyId;
   const canonicalBattle = save?.battleState ?? null;
   // A turn that starts a battle has no choices of its own, so after the battle the player needs a way on.
   const battleIsOver = !!battleMarker && !canonicalBattle
@@ -546,8 +547,9 @@ function AdventurePage() {
 
   useEffect(() => {
     // After a reload, the turn that starts the battle can end just after the save was read.
-    if (battleMarker) void refreshCanonicalSave();
-  }, [battleMarker, refreshCanonicalSave]);
+    // Once per reply: the marker is parsed anew with every piece of the next one, and the same enemy may come back.
+    if (battleReplyId) void refreshCanonicalSave();
+  }, [battleReplyId, refreshCanonicalSave]);
 
   useEffect(() => {
     if (!canonicalBattle) return;
