@@ -1,7 +1,8 @@
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { AdventureBackend } from './fixtures/adventureEntryMock';
 import { EngineFixture } from './fixtures/engineFixture';
+import { holdFade } from './fixtures/fade';
 
 // Both messages over a running adventure of reality, with a real Engine list. Every press and scroll is a pointer at a coordinate.
 test.use({
@@ -19,27 +20,23 @@ const TEXT = {
   zh: { explanation: '这个图片或视频的收藏状态已在其他页面或设备上改变，现在显示的是实际状态。', error: '请求失败', closeError: '关闭错误提示' },
 } as const;
 type Language = keyof typeof TEXT;
+type Point = { x: number; y: number };
 
 let engine: EngineFixture;
 let backend: AdventureBackend;
-let served: BrowserContext;
 
-async function start(context: BrowserContext) {
+test.beforeEach(async ({ context }) => {
   engine = await EngineFixture.start();
   backend = new AdventureBackend(engine);
-  served = context;
   await backend.install(context, A);
-}
+});
 
-async function stop() {
+test.afterEach(async ({ context }) => {
   backend?.assertIsolated();
   // The page keeps reading its save and media, and those requests still need the Engine.
-  await backend?.uninstall(served);
+  await backend?.uninstall(context);
   await engine?.stop();
-}
-
-test.beforeEach(({ context }) => start(context));
-test.afterEach(stop);
+});
 
 const listed = async () => ((await engine.request(A, 'GET', `/api/v1${LIST}`, null)).json as { items: Array<{ taskId: string }> }).items.map(({ taskId }) => taskId);
 const posts = () => backend.requests.filter(({ method }) => method === 'POST').map(({ path, body }) => `${path} ${String(body?.input ?? body?.saved ?? '')}`.trim());
@@ -142,44 +139,27 @@ for (const language of ['en', 'zh'] as const) for (const action of ['save', 'Thr
   });
 }
 
+/** Closes `notice` with the first press and makes the second one `pause` ms into its fade of 600 ms. */
+const pressTwice = async (page: Page, notice: Locator, first: Point, second: Point, pause: number) => {
+  const fade = await holdFade(notice, pause);
+  await page.mouse.click(first.x, first.y);
+  await fade.evaluate(async ({ held }) => { await held; });
+  await page.mouse.click(second.x, second.y);
+  await fade.evaluate(async ({ held }) => (await held).play());
+};
+
 // Two quick presses, each where a close button was before the first one. Nothing of the page may answer.
 for (const [first, second, pause] of [
   ['explanation', 'error', 300], ['explanation', 'explanation', 0], ['explanation', 'explanation', 300], ['error', 'error', 300],
 ] as const) {
-  test(`320x568 en: pressing close of the ${first} and then of the ${second} ${pause}ms later does only that`, async ({ page: firstPage, browser }) => {
-    let page = firstPage;
-    const press = async () => {
-      const on = await showBoth(page, 'en', SMALL);
-      const places = { explanation: await middle(on.closeExplanation), error: await middle(on.closeError) };
-      const before = posts();
-      const url = page.url();
-      const clicks = await page.evaluateHandle(() => {
-        const times: number[] = [];
-        window.addEventListener('click', ({ timeStamp }) => times.push(timeStamp), true);
-        return times;
-      });
-      await page.mouse.click(places[first].x, places[first].y);
-      await page.waitForTimeout(pause);
-      await page.mouse.click(places[second].x, places[second].y);
-      const times = await clicks.jsonValue();
-      expect(times, 'both presses reach the page').toHaveLength(2);
-      return { on, before, url, gap: Math.round(times[1] - times[0]) };
-    };
-    // A closed message keeps its place for 0.6s. A second press after that tests something else, so it starts over from nothing.
-    let pressed = await press();
-    const gaps = [pressed.gap];
-    while (pressed.gap > 600 && gaps.length < 3) {
-      await stop();
-      await page.close();
-      page = await (await browser.newContext()).newPage();
-      await start(page.context());
-      pressed = await press();
-      gaps.push(pressed.gap);
-    }
-    expect(pressed.gap, `机器太慢，未能在 0.6 秒内点第二下；三次实测间隔（毫秒）：${gaps.join('、')}`).toBeLessThanOrEqual(600);
-    const { on, before, url } = pressed;
-    // A message closed by the second press needs 0.6s to leave, and only then can it be told from one that stays.
-    await page.waitForTimeout(800);
+  test(`320x568 en: pressing close of the ${first} and then of the ${second} ${pause}ms later does only that`, async ({ page }) => {
+    const on = await showBoth(page, 'en', SMALL);
+    const places = { explanation: await middle(on.closeExplanation), error: await middle(on.closeError) };
+    const before = posts();
+    const url = page.url();
+    await pressTwice(page, on[first], places[first], places[second], pause);
+    // A closed message is inert until it has left, and only then can it be told from one that stays.
+    await expect(page.locator('.notice-column [inert]')).toHaveCount(0);
     const open = { explanation: await on.explanation.count(), error: await on.error.count() };
     expect(open, 'the other message is only closed by its own button').toEqual({
       explanation: [first, second].includes('explanation') ? 0 : 1, error: [first, second].includes('error') ? 0 : 1,
@@ -218,11 +198,9 @@ for (const [language, size] of [['en', SMALL], ['zh', SMALL], ['en', DESKTOP]] a
     await expect(on.explanation).toContainText(language === 'en' ? 'Your last action did not take effect' : '刚才的操作没有生效');
     await expect.poll(async () => (await on.explanation.boundingBox())!.y).toBe(upper.y);
 
-    for (const button of [on.closeError, on.closeExplanation]) {
+    for (const [notice, button] of [[on.error, on.closeError], [on.explanation, on.closeExplanation]]) {
       const at = await middle(button);
-      await page.mouse.click(at.x, at.y);
-      await page.waitForTimeout(200);
-      await page.mouse.click(at.x, at.y);
+      await pressTwice(page, notice, at, at, 200);
       await expect(button).toHaveCount(0);
     }
     await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
