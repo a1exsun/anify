@@ -30,7 +30,7 @@ export function gameWorld(content: Partial<WorldMetadata> = {}): WorldMetadata {
 /** Pass the storage of an earlier engine to continue its save. */
 export async function createEngine(world = gameWorld(), { storage = new MemoryStateStorage(), language = 'en' as 'en' | 'zh' } = {}): Promise<GameEngine> {
   const engine = new GameEngine({ loadWorld: async () => structuredClone(world) }, storage);
-  assert.equal((await engine.loadWorld(world.world.id, language)).success, true);
+  await engine.loadWorld(world.world.id, language);
   return engine;
 }
 

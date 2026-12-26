@@ -1,11 +1,5 @@
 import type { SavePlayerStats } from '../types/save.ts';
 
-type NumericRange = {
-  min: number;
-  max: number;
-  step: number;
-};
-
 const canonicalStats = ['ATK', 'DEF', 'HP', 'MP', 'SPD', 'CRIT', 'EVA', 'RES'] as const;
 
 export const numericStandards = {
@@ -21,14 +15,6 @@ export const numericStandards = {
     gold: 500,
     gem: 10,
   } satisfies SavePlayerStats,
-  equipment: {
-    canonicalStats: [...canonicalStats],
-    statValue: {
-      min: 0,
-      max: 999,
-      step: 1,
-    } satisfies NumericRange,
-  },
   formulas: {
     playerAttackBase: 12,
     playerAttackPerLevel: 4,
@@ -57,32 +43,9 @@ export const numericStandards = {
   },
   ranges: {
     player: {
-      level: { min: 1, max: 100, step: 1 } satisfies NumericRange,
-      exp: { min: 0, max: 999999, step: 1 } satisfies NumericRange,
-      hp: { min: 1, max: 99999, step: 1 } satisfies NumericRange,
-      mp: { min: 0, max: 99999, step: 1 } satisfies NumericRange,
-      sp: { min: 0, max: 99999, step: 1 } satisfies NumericRange,
-      gold: { min: 0, max: 9999999, step: 1 } satisfies NumericRange,
-      gem: { min: 0, max: 999999, step: 1 } satisfies NumericRange,
-    },
-    enemy: {
-      level: { min: 1, max: 100, step: 1 } satisfies NumericRange,
-      health: { min: 1, max: 99999, step: 1 } satisfies NumericRange,
-      experience: { min: 0, max: 999999, step: 1 } satisfies NumericRange,
-      gold: { min: 0, max: 999999, step: 1 } satisfies NumericRange,
-    },
-    quest: {
-      level: { min: 1, max: 100, step: 1 } satisfies NumericRange,
-      rewardAmount: { min: 1, max: 999999, step: 1 } satisfies NumericRange,
-    },
-    item: {
-      price: { min: 1, max: 999999, step: 1 } satisfies NumericRange,
-    },
-    action: {
-      damage: { min: 1, max: 9999, step: 1 } satisfies NumericRange,
-      heal: { min: 1, max: 9999, step: 1 } satisfies NumericRange,
-      manaCost: { min: 0, max: 999, step: 1 } satisfies NumericRange,
-      cooldownTurns: { min: 0, max: 99, step: 1 } satisfies NumericRange,
+      level: { min: 1, max: 100 },
+      exp: { min: 0, max: 999999 },
+      gold: { min: 0, max: 9999999 },
     },
   },
 } as const;
@@ -91,10 +54,6 @@ type NormalizedEquipmentStatName = (typeof canonicalStats)[number];
 
 export function normalizeEquipmentStatName(name: string): NormalizedEquipmentStatName | null {
   return canonicalStats.find((stat) => stat === name) ?? null;
-}
-
-export function isWithinRange(value: number, range: NumericRange): boolean {
-  return Number.isFinite(value) && value >= range.min && value <= range.max;
 }
 
 export function levelFromExp(exp: number): number {

@@ -11,7 +11,6 @@ import { listMediaBookmarks, setMediaBookmark } from '../../media-bookmarks.ts';
 import {
   dispatchCanonicalGameAction,
   initializeCanonicalGame,
-  loadCanonicalWorld,
   REALITY_WORLD_ID,
   startCanonicalAdventure,
 } from '../../game-runtime.ts';
@@ -206,59 +205,6 @@ app.post('/action', async (c) => {
           ...result.data,
           record: projectPlayerRecord(record),
           save: projectPlayerGame(record.game),
-        },
-      };
-    },
-  });
-  if (!response.success) return c.json(response, 409);
-  return c.json(response);
-});
-
-app.post('/world', async (c) => {
-  const body = await c.req.json<{ worldId?: string; language?: 'en' | 'zh'; active?: unknown }>().catch(() => null);
-  if (!body) return c.json({ error: 'invalid_json_body' }, 400);
-  const expectedActive = parseActive(body.active);
-  if (expectedActive === undefined) return c.json({ error: 'invalid_active' }, 400);
-  const worldId = body.worldId?.trim() ?? '';
-  if (!worldId) return c.json({ error: 'missing_world_id' }, 400);
-
-  const operationId = requestIdempotencyKey(c.req.header('Idempotency-Key'));
-  if (!operationId) return c.json({ error: 'invalid_idempotency_key' }, 400);
-  const response = await runOperationStage({
-    namespace: c.env.USER_STATE,
-    uid: c.var.auth.uid,
-    operationId,
-    stage: 'browser-world-load',
-    arguments: body,
-    expectedActive,
-    execute: async (state) => {
-      const record = state.save;
-      if (!record) {
-        return {
-          success: false,
-          message: 'Canonical save is not initialized.',
-          stateChanged: false,
-          data: { errorCode: 'E_SAVE_NOT_INITIALIZED' },
-        };
-      }
-      if (record.game.worldId !== worldId) {
-        throw new StateConflict('world_switch_requires_enter', 'Another world never replaces an existing save.');
-      }
-      if (!await new KvDataProvider(c.env.WORLD_DATA).findEnterableWorld(worldId)) throw new NotAvailable('world_not_available');
-      const result = await loadCanonicalWorld({
-        worldData: c.env.WORLD_DATA,
-        record,
-        language: body.language === 'en' ? 'en' : 'zh',
-      });
-      state.save = record;
-      return {
-        ...result,
-        data: {
-          ...result.data,
-          record: projectPlayerRecord(record),
-          save: projectPlayerGame(record.game),
-          sessionState: 'resumed',
-          worldLoaded: worldId,
         },
       };
     },

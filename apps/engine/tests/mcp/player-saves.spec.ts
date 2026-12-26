@@ -51,18 +51,12 @@ test('player mutations refuse malformed requests, a missing key and a missing sa
   const env = createEnv();
   for (const [path, body, error] of [
     ['save', '{', 'invalid_json_body'], ['action', '{', 'invalid_json_body'], ['action', {}, 'missing_command'],
-    ['world', '{', 'invalid_json_body'], ['world', {}, 'missing_world_id'],
   ] as const) assert.deepEqual(await player(env, 'POST', path, body), { status: 400, body: { error } }, path);
-  const loadWorld = { worldId: 'anthromyth', language: 'en' };
-  for (const [path, body] of [['action', { command: 'inventory.show' }], ['world', loadWorld]] as const) {
-    assert.deepEqual(await player(env, 'POST', path, body, ''), { status: 400, body: { error: 'invalid_idempotency_key' } });
-    const refused = await player(env, 'POST', path, body);
-    assert.deepEqual([refused.status, refused.body.data.errorCode], [409, 'E_SAVE_NOT_INITIALIZED']);
-  }
+  const command = { command: 'inventory.show' };
+  assert.deepEqual(await player(env, 'POST', 'action', command, ''), { status: 400, body: { error: 'invalid_idempotency_key' } });
+  const refused = await player(env, 'POST', 'action', command);
+  assert.deepEqual([refused.status, refused.body.data.errorCode], [409, 'E_SAVE_NOT_INITIALIZED']);
   assert.match((await refusal(env, 'anify_start_adventure', { operation_id: 'no-save', session_intent: 'new' })).message, /Canonical save is not initialized/);
-  await createSave(env);
-  const { status, body } = await player(env, 'POST', 'world', loadWorld);
-  assert.deepEqual([status, body.success, body.data.worldLoaded, body.data.save.language], [200, true, 'anthromyth', 'en']);
 });
 
 test('no command moves a player directly', async () => {
@@ -156,11 +150,9 @@ test('a reality save created in another world before the restriction stays playa
 
   assert.equal((await player(env, 'GET', 'save')).body.record.game.worldId, 'legacy-world');
   assert.deepEqual(await post('save', { name: 'New', worldId: 'anthromyth' }), { status: 409, body: { error: 'save_already_initialized' } });
-  assert.deepEqual(await post('world', { worldId: 'anthromyth', language: 'en' }), { status: 409, body: { error: 'world_switch_requires_enter' } });
   await assert.rejects(tool(env, 'anify_save_initialize', { operation_id: 'force', name: 'X', profession: 'X', gender: 'X', world_id: 'legacy-world', force: true }), /Reality exists only/);
   assert.deepEqual(await stored(), JSON.parse(JSON.stringify(legacy)));
 
-  assert.equal((await post('world', { worldId: 'legacy-world', language: 'en' })).status, 200);
   assert.equal((await post('action', { command: 'inventory.drop potion 1' })).status, 200);
   const played = await stored();
   assert.equal(played!.game.inventory[0]!.quantity, 4);

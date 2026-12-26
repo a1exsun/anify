@@ -61,12 +61,12 @@ async function hydrateEngine(
   worldId: string,
   language: SaveLanguage,
   companion?: PlayerCompanion,
-): Promise<{ engine: GameEngine; storage: MemoryStateStorage; loadResult: ActionResult }> {
+): Promise<{ engine: GameEngine; storage: MemoryStateStorage }> {
   const storage = new MemoryStateStorage(game);
   const engine = new GameEngine(provider, storage);
-  const loadResult = await engine.loadWorld(worldId, language, companion, worldId === REALITY_WORLD_ID && !companion);
+  await engine.loadWorld(worldId, language, companion, worldId === REALITY_WORLD_ID && !companion);
   if (game?.companion) assertFitsWorld(game, engine.getWorld()!);
-  return { engine, storage, loadResult };
+  return { engine, storage };
 }
 
 function loadedGame(storage: MemoryStateStorage): CoreSaveData {
@@ -155,23 +155,6 @@ export async function startCanonicalAdventure(input: {
   recordCampaignZeroOpening(input.record);
   input.record.updated_at = new Date().toISOString();
   return result;
-}
-
-/** Reload the save's own world; another world never replaces an existing save. */
-export async function loadCanonicalWorld(input: {
-  worldData: KVNamespace;
-  record: CanonicalSaveRecord;
-  language: SaveLanguage;
-}): Promise<ActionResult> {
-  const { storage, loadResult } = await hydrateEngine(
-    new KvDataProvider(input.worldData),
-    input.record.game,
-    input.record.game.worldId,
-    input.language,
-  );
-  input.record.game = loadedGame(storage);
-  input.record.updated_at = new Date().toISOString();
-  return loadResult;
 }
 
 export async function applyCanonicalGmResolution(input: {

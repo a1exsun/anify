@@ -11,7 +11,6 @@ import { applyRewards, completeDynamicQuest, evaluateCondition } from './quest-e
 import { resolveWorldDefaultAreaId } from './app/world/resolveWorldDefaultArea.ts';
 import { applyEngineEvent } from './state-machine.ts';
 import type { AdventureResolution } from './types.ts';
-import { validateNumericWorldContent } from './balance/validate-numeric-content.ts';
 
 function cloneCanonicalSave(input: CoreSaveData): CoreSaveData {
   if (
@@ -39,7 +38,7 @@ export class GameEngine {
   }
 
   /** `companion` joins only a save created by this call; an existing save keeps its own. */
-  async loadWorld(worldId: string, language: SaveLanguage, companion?: PlayerCompanion, deferPrologue = false): Promise<ActionResult> {
+  async loadWorld(worldId: string, language: SaveLanguage, companion?: PlayerCompanion, deferPrologue = false): Promise<void> {
     const existing = this.stateStorage.load();
     const loadedWorld = await this.dataProvider.loadWorld(worldId, language);
     const loadedCampaigns = await this.dataProvider.loadCampaigns?.(worldId, language) ?? [];
@@ -47,9 +46,6 @@ export class GameEngine {
       ...loadedWorld,
       campaigns: loadedCampaigns.length > 0 ? loadedCampaigns : undefined,
     };
-    const numericValidation = validateNumericWorldContent(this.world);
-    const numericErrors = numericValidation.issues.filter((issue) => issue.severity === 'error').length;
-    const numericWarnings = numericValidation.issues.filter((issue) => issue.severity === 'warning').length;
     this.campaigns = loadedCampaigns;
 
     // Try loading existing save
@@ -67,14 +63,7 @@ export class GameEngine {
         this.stateStorage.save(this.save);
       }
 
-      return {
-        success: true,
-        message: `World "${this.world.world.name}" loaded. Resumed save (last saved: ${existing.lastSaved}).${numericErrors || numericWarnings ? ` Numeric validation: ${numericErrors} error(s), ${numericWarnings} warning(s).` : ''}`,
-        stateChanged: false,
-        data: {
-          numericValidationIssues: numericValidation.issues,
-        },
-      };
+      return;
     }
 
     // Reality waits in the origin town until the player chooses the painting.
@@ -101,14 +90,6 @@ export class GameEngine {
       const started = this.startAdventure(campaignZero.areaId);
       if (!started.success) throw new Error(`Campaign 0 cannot start: ${started.message}`);
     }
-    return {
-      success: true,
-      message: `World "${this.world.world.name}" loaded. New game started at ${this.save.currentAreaId}.${numericErrors || numericWarnings ? ` Numeric validation: ${numericErrors} error(s), ${numericWarnings} warning(s).` : ''}`,
-      stateChanged: true,
-      data: {
-        numericValidationIssues: numericValidation.issues,
-      },
-    };
   }
 
   getWorld(): WorldMetadata | null {

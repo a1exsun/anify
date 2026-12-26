@@ -106,7 +106,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     const mo = await companion('A', 'Secret Mo', 'Only the owner may read this.');
     const slot = { worldId: 'world-one', companionId: mo.id };
     assert.equal((await enter('A', slot)).status, 200);
-    for (const path of ['/api/v1/worlds?language=zh', '/api/v1/worlds/world-one', '/api/v1/worlds/world-one/metadata']) {
+    for (const path of ['/api/v1/worlds?language=zh', '/api/v1/worlds/world-one/metadata']) {
       assert.doesNotMatch(await (await engine.request('B', 'GET', path)).text(), /Secret Mo|companion-|Only the owner/);
     }
     assert.equal((await leave('A', slot)).status, 200);
@@ -138,8 +138,6 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     for (const stale of [undefined, null, two]) await rejected('A', 409, 'active_slot_mismatch', () => drop(stale));
     await rejected('A', 400, 'invalid_active', () => call('A', 'POST', '/action', { command: 'inventory.drop potion 1', active: { worldId: 'world-one' } }));
     await rejected('A', 409, 'active_slot_mismatch', () => call('A', 'POST', '/save', { name: 'Overwrite', worldId: 'anthromyth' }));
-    await rejected('A', 409, 'active_slot_mismatch', () => call('A', 'POST', '/world', { worldId: 'anthromyth', language: 'en' }));
-    await rejected('A', 409, 'world_switch_requires_enter', () => call('A', 'POST', '/world', { worldId: 'anthromyth', language: 'en', active: one }));
     await rejected('A', 409, 'adventure_active', () => enter('A', two));
     await rejected('A', 409, 'adventure_mismatch', () => leave('A', two));
 
@@ -149,7 +147,6 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     await rejected('A', 409, 'active_slot_mismatch', () => drop(one, 'one-drop'));
     await rejected('A', 409, 'slot_changed', () => drop(null, 'one-drop'));
     await rejected('A', 409, 'slot_changed', () => enter('A', one, 'stale-enter'));
-    await rejected('A', 409, 'world_switch_requires_enter', () => call('A', 'POST', '/world', { worldId: 'world-one', language: 'en' }));
     assert.equal((await enter('A', two)).status, 200);
     await rejected('A', 409, 'slot_changed', () => leave('A', one, 'stale-leave'));
     assert.equal((await leave('A', two)).status, 200);
@@ -539,7 +536,6 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     await engine.unpublish(key);
     const drop = () => call('A', 'POST', '/action', { command: 'inventory.drop potion 1', active: slot }, 'vanished-drop');
     await rejected('A', 404, 'world_not_available', drop);
-    await rejected('A', 404, 'world_not_available', () => call('A', 'POST', '/world', { worldId: 'vanishing', language: 'en', active: slot }));
     await assert.rejects(engine.tool('A', 'anify_apply_gm_resolution', turn(checked.operation_id), { thread }), /Published world not found/);
     assert.deepEqual(await engine.save('A'), progress);
     assert.equal((await leave('A', slot)).status, 200);
@@ -587,7 +583,6 @@ test('the painting preserves a bound reality adventure through companion play an
   assert.equal((await post('save', { name: 'Mira' })).status, 200);
   assert.equal((await get()).prologue, 'available');
   assert.equal((await engine.request('C', 'POST', '/api/v1/player/prologue', { active: null }, { authorization: '' })).status, 401);
-  assert.equal((await post('world', { worldId: 'anthromyth' })).status, 200);
   assert.equal((await get()).record.game.adventure, null);
   const opened = await Promise.all([paint(), paint(), post('prologue', { active: null })]);
   for (const response of opened) assert.equal(response.status, 200);
