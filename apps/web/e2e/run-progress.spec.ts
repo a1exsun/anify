@@ -53,6 +53,7 @@ for (const terminal of ['completed', 'failed', 'lost'] as const) {
     await page.screenshot({ path: test.info().outputPath('progress.png') });
     finish.resolve();
     await expect(status).toHaveCount(0);
+    await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
     if (terminal !== 'completed') await expect(page.getByText(terminal === 'failed' ? /AI response timed out/ : /opens before you\.\s+The request did not complete successfully/)).toBeVisible();
   });
 }

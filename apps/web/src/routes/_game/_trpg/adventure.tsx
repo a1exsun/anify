@@ -321,8 +321,8 @@ function AdventurePage() {
   const [adventureOpeningFailure, setAdventureOpeningFailure] = useState<AdventureOpeningFailure | null>(null);
   const [adventureOpeningRetryVersion, setAdventureOpeningRetryVersion] = useState(0);
   const [selectedMediaTaskId, setSelectedMediaTaskId] = useState<string | null>(null);
-  // Hide the choices of a turn Shell accepted until Engine commits the next turn.
-  const [dismissedChoicesMarkerId, setDismissedChoicesMarkerId] = useState<string | null>(null);
+  // Hides the choices of a turn that Shell accepted until it ends and Engine has given the next ones.
+  const [turnAccepted, setTurnAccepted] = useState(false);
   // Track the user's chosen option text, persists across rounds.
   const pendingAdventureOpeningRef = useRef<AdventureOpeningAttempt | null>(null);
   const attemptedAdventureOpeningScopeRef = useRef<string | null>(null);
@@ -352,7 +352,6 @@ function AdventurePage() {
     const openingFailureMessage = run.error?.trim() || (run.status === "completed"
       ? t("adventure.page.openingNotCommitted")
       : run.status === "cancelled" ? "RUN_CANCELLED" : "RUN_EXECUTION_FAILED");
-    setDismissedChoicesMarkerId(null);
     if (!attempt && refreshedRecord?.game.adventure && adventureAwaitsGmRun(refreshedRecord.game.adventure)) {
       attempt = {
         kind: "opening",
@@ -467,17 +466,6 @@ function AdventurePage() {
   const activeAdventureChoices = useMemo(() => {
     return save?.adventure?.phase === "active" ? save.adventure.choices : [];
   }, [save?.adventure]);
-  // A new turn can offer the same choices; its buttons must still become usable.
-  const currentChoicesKey = useMemo(() => {
-    return JSON.stringify([save?.adventure?.sessionId, save?.adventure?.turnCount, activeAdventureChoices]);
-  }, [save?.adventure?.sessionId, save?.adventure?.turnCount, activeAdventureChoices]);
-  // Clear dismissal when the committed turn changes, even if its choice text repeats.
-  useEffect(() => {
-    if (!dismissedChoicesMarkerId) return;
-    if (dismissedChoicesMarkerId !== currentChoicesKey) {
-      setDismissedChoicesMarkerId(null);
-    }
-  }, [dismissedChoicesMarkerId, currentChoicesKey]);
   const battleMarker = gmMarkers.find((entry) => entry.type === "BATTLE");
   const canonicalBattle = save?.battleState ?? null;
   // A turn that starts a battle has no choices of its own, so after the battle the player needs a way on.
@@ -485,7 +473,7 @@ function AdventurePage() {
     && save?.adventure?.phase === "active" && activeAdventureChoices.length === 0;
   const offeredChoices = battleIsOver ? [t("adventure.page.goOn")] : activeAdventureChoices;
   // Hide the choices belonging to the submitted turn, and those of an opening the player has not seen yet.
-  const visibleAdventureChoices = awaitsOpening || dismissedChoicesMarkerId === currentChoicesKey
+  const visibleAdventureChoices = awaitsOpening || turnAccepted
     ? []
     : offeredChoices;
   const pendingBattleEnemyId = canonicalBattle
@@ -770,11 +758,11 @@ function AdventurePage() {
       ? gmConversation.sendMessage(immersiveModeEnabled && !save?.adventure?.campaignZero && !isAdventureMediaInvocation(text) ? immersiveTurnInput(text) : text, {
           // Only an accepted turn uses up its choices; a refused or attached one sent nothing.
           onAccepted: () => {
-            if (!isAdventureMediaInvocation(text)) setDismissedChoicesMarkerId(currentChoicesKey);
+            if (!isAdventureMediaInvocation(text)) setTurnAccepted(true);
             sendOptions?.onAccepted?.();
           },
           onAttached: handleActiveRunAttachment,
-        })
+        }).finally(() => setTurnAccepted(false))
       : isTeamChatTab
         ? groupConversation.sendMessage(text, {
             onAccepted: sendOptions?.onAccepted,
@@ -786,7 +774,6 @@ function AdventurePage() {
           });
     void request?.catch(reportSendError);
   }, [
-    currentChoicesKey,
     gmConversation.sendMessage,
     immersiveModeEnabled,
     save?.adventure?.campaignZero,
