@@ -92,7 +92,7 @@ test('a player in a published town without Gaussian metadata sees public fields 
 
 test('only the verified identity selects the player state', async () => {
   const { list, launch, states, reads } = fixture();
-  states.get('account-b')!.pending = { kind: 'resolution' };
+  states.get('account-b')!.save!.game.currentAreaId = 'forest';
   assert.equal((await launch(tokenA)).status, 200);
   assert.deepEqual([...new Set(reads)], ['account-a']);
   assert.deepEqual(await launch(tokenB), refused(409, 'not_exploring'));
@@ -131,7 +131,7 @@ test('a paused reality adventure permits games without changing its session or r
   assert.equal((await launch()).status, 200);
   assert.deepEqual(state, before);
   for (const change of [
-    (s: Snapshot) => { s.pending = {}; },
+    (s: Snapshot) => { s.pending = { check_result: { adventure_session_id: 'old' } }; },
     (s: Snapshot) => { s.active = { worldId: 'other' }; },
     (s: Snapshot) => { s.save!.game.battleState = {} as never; },
     (s: Snapshot) => { s.save!.game.adventure!.returnTownAreaId = 'gone'; },
@@ -152,7 +152,6 @@ test('a paused reality adventure permits games without changing its session or r
 test('invalid reality states are refused', async () => {
   const cases: Record<string, (state: Snapshot) => void> = {
     'no save': (state) => { state.save = null; },
-    'pending turn': (state) => { state.pending = { kind: 'resolution' }; },
     'missing pending': (state) => { delete (state as Partial<Snapshot>).pending; },
     'activity': (state) => { state.active = { worldId: 'painted-world' }; },
     'activity chosen but not opened': (state) => { state.active = 'world-2'; },
@@ -216,9 +215,8 @@ test('a state change during either Studio call withholds the result', async () =
   assert.deepEqual(await launch(), refused(409, 'state_changed'));
   assert.equal(launches.length, 0);
   studio.listPublished = listPublished;
-  studio.launchPublished = async (input) => { state.version += 1; state.pending = {}; return launchPublished(input); };
+  studio.launchPublished = async (input) => { state.version += 1; return launchPublished(input); };
   assert.deepEqual(await launch(), refused(409, 'state_changed'));
-  state.pending = null;
   studio.launchPublished = async (input) => { state.active = 'world-2'; return launchPublished(input); };
   assert.deepEqual(await launch(), refused(409, 'state_changed'));
   state.active = null;

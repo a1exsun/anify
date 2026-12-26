@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 
+import type { PendingTurn } from '../../worker/operation-store.ts';
 import {
   allowAdmin, CHECK, commit, createEnv, createSave, openAdventure, PASSAGE, player, refusal, refuseCommit, replaceSave, resume,
   scene, start, state, tool, UID, WOLF,
@@ -277,4 +278,91 @@ test('the die decides what a fight or a rest gives or takes, and a natural 20 or
     const { player: was } = record.game;
     assert.deepEqual({ exp: now.exp - was.exp, gold: now.gold - was.gold, hp: now.hp - was.hp, mp: now.mp - was.mp }, gained, `${action}: ${outcome}`);
   }
+});
+
+/** Gives the player a potion, a sword and two potions that did not fit; then a check waits for its commit. */
+async function rollBeforeCommand(t: TestContext, die = 20) {
+  const env = createEnv();
+  const record = await openAdventure(env);
+  Object.assign(record.game, {
+    inventory: [{ itemId: 'return-scroll', quantity: 100 }, { itemId: 'healing-potion', quantity: 1 }, { itemId: 'iron-sword', name: 'Iron Sword', quantity: 1, kind: 'equipment', slot: 'weapon' }],
+    pendingInventory: [{ itemId: 'healing-potion', name: 'Healing Potion', quantity: 2, kind: 'consumable' }],
+  });
+  allowAdmin(env);
+  assert.equal((await replaceSave(env, record)).status, 200);
+  const random = t.mock.method(Math, 'random', () => (die - 1) / 20);
+  const check = await tool(env, 'roll_check', { ...CHECK, action: 'Attack the wolf', dc: 12 });
+  random.mock.restore();
+  const command = async (text: string) => {
+    const { status, body } = await player(env, 'POST', 'action', { command: text });
+    assert.deepEqual([status, body.success], [200, true], `${text}: ${body.message}`);
+  };
+  return { env, check, command, was: record.game.player };
+}
+const amount = (save: { game: { inventory: { itemId: string; quantity: number }[] } }, id: string) => save.game.inventory.find(({ itemId }) => itemId === id)?.quantity ?? 0;
+
+test('a checked turn commits once to the save as the player has changed it since the roll', async (t) => {
+  const potion = 'healing-potion';
+  for (const [change, die, holds] of [
+    ['inventory.drop healing-potion 1', 20, (save) => amount(save, potion) === 0],
+    ['inventory.drop healing-potion 1', 2, (save) => amount(save, potion) === 0],
+    ['character.equip iron-sword', 20, (save) => save.game.equippedItems.includes('iron-sword')],
+    ['inventory.claim', 20, (save) => amount(save, potion) === 3 && !save.game.pendingInventory?.length],
+    ['companion chat', 20, () => true],
+  ] as [string, number, (save: any) => boolean][]) {
+    const { env, check, command, was } = await rollBeforeCommand(t, die);
+    if (change === 'companion chat') await tool(env, 'anify_memory_remember', { operation_id: 'chat', character: 'Lynn', memory: 'Mira likes tea.' });
+    else await command(change);
+    const changed = (await state(env)).save!;
+    assert.ok(holds(changed), change);
+
+    const recovered = await tool(env, 'roll_check', CHECK);
+    assert.deepEqual([recovered.status, recovered.check_id], ['recovered', check.check_id]);
+    const battle = { choices: [], battle: { enemyId: WOLF } };
+    const committed = await commit(env, check.operation_id, battle);
+    assert.deepEqual(await commit(env, check.operation_id, battle), committed, 'a repeat returns the first result');
+    const { save, pending } = await state(env);
+    assert.deepEqual([save, pending, save!.turn_log.length], [committed.save, null, 2]);
+    assert.ok(holds(save), `${change} is kept`);
+    assert.deepEqual([save!.game.inventory, save!.game.equippedItems], [changed.game.inventory, changed.game.equippedItems]);
+    const now = save!.game.player;
+    assert.deepEqual([now.exp - was.exp, now.gold - was.gold, now.hp - was.hp], die === 20 ? [25, 20, 0] : [0, 0, -10], change);
+  }
+});
+
+/** The stored turn as an earlier Engine left it, which only the storage itself can bring back. */
+async function storeOldTurn(env: Env, turn: PendingTurn) {
+  const { version } = await state(env);
+  const old = { ...turn, resolution: { ...turn.resolution, revision: turn.check_result.revision } };
+  assert.equal(JSON.parse(await env.USER_STATE.getByName(UID).commitStageJson(JSON.stringify({
+    expected_version: version, operation_id: 'old-engine', stage: 'test', input_json: '{}', result_json: '{}', pending_json: JSON.stringify(old), memory_updates: [],
+  }))).status, 'committed');
+}
+
+test('a checked turn ends with its adventure, so the player can go on to a companion at once', async (t) => {
+  for (const old of [false, true]) {
+    const { env, check, command } = await rollBeforeCommand(t);
+    const turn = (await state(env)).pending!;
+    await command('adventure.return');
+    if (old) await storeOldTurn(env, turn);
+    assert.equal((await player(env, 'GET', 'save')).body.pending, false);
+    assert.deepEqual(await tool(env, 'anify_pending_turn_get'), { pending: false, turn: null });
+    await refuseCommit(env, check.operation_id);
+    const { companion } = (await player(env, 'POST', 'companions', { name: 'Mo', description: 'Quiet.' })).body;
+    const slot = { worldId: 'anthromyth', companionId: companion.id };
+    const entered = await player(env, 'POST', 'adventure/enter', { ...slot, language: 'en' });
+    assert.equal(entered.status, 200, JSON.stringify(entered.body));
+    assert.equal((await player(env, 'POST', 'adventure/leave', slot)).status, 200);
+    assert.equal(JSON.parse(await env.USER_STATE.getByName(UID).getSnapshotJson()).pending, null, 'the ended turn is also gone from the storage');
+  }
+});
+
+test('a save that an earlier Engine locked after a command between roll and commit plays on', async (t) => {
+  const { env, check, command } = await rollBeforeCommand(t);
+  const turn = (await state(env)).pending!;
+  await command('inventory.drop healing-potion 1');
+  await storeOldTurn(env, turn);
+  assert.equal((await tool(env, 'roll_check', CHECK, 'next-run')).status, 'recovered');
+  const { save } = await commit(env, check.operation_id, { choices: [], battle: { enemyId: WOLF } }, 'next-run');
+  assert.deepEqual([amount(save, 'healing-potion'), save.turn_log.length, (await state(env)).pending], [0, 2, null]);
 });

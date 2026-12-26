@@ -245,11 +245,6 @@ function validateQuestOffers(ctx: GameContext, save: CoreSaveData, offers: Quest
 }
 
 function validateGmResolution(ctx: GameContext, save: CoreSaveData, resolution: AdventureResolution): string | null {
-  const expectedRevision = save.resumeCheckpoint?.revision ?? 0;
-  if (resolution.revision !== expectedRevision) {
-    return `Resolution revision mismatch. Expected ${expectedRevision}, received ${resolution.revision}.`;
-  }
-
   if (!save.adventure || save.battleState) {
     return `Adventure resolution requires an active adventure without a battle, received ${deriveStateNode(save)}.`;
   }

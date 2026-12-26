@@ -100,9 +100,7 @@ export async function generateAdventureMedia(
   let illustration: MediaInput['illustration'];
   if (Object.hasOwn(args, 'operation_id')) {
     const operationId = requireOperationId(args, trustedOperationId);
-    if (!pending || pending.operation_id !== operationId
-      || pending.check_result.adventure_session_id !== values.adventure_session_id
-      || pending.check_result.revision !== save.game.resumeCheckpoint.revision) {
+    if (pending?.operation_id !== operationId) {
       throw new Error('An immersive illustration requires the current resolved D20 turn before its narrative commit.');
     }
     illustration = { operation_id: operationId, turn_number: save.game.adventure.turnCount + 1 };

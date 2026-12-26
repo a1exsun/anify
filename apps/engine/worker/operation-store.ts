@@ -161,6 +161,14 @@ export function beginOperationId(trustedOperationId: string | null): string {
   return crypto.randomUUID();
 }
 
+/**
+ * A checked turn waits for its commit only while its own adventure runs, and ends with it. Player commands may change
+ * the save meanwhile: the commit applies the check to the save as it is then.
+ */
+function openTurn(save: CanonicalSaveRecord | null, pending: PendingTurn | null): PendingTurn | null {
+  return pending && pending.check_result.adventure_session_id !== save?.game.adventure?.sessionId ? null : pending;
+}
+
 export async function readUserState(
   namespace: UserStateNamespace,
   uid: string,
@@ -169,7 +177,7 @@ export async function readUserState(
   return withUserStateStub(namespace, uid, async (stub) => {
     const snapshot = JSON.parse(await stub.getSnapshotJson()) as UserStateSnapshot;
     await assertBoundHere(stub, bindings);
-    return snapshot;
+    return { ...snapshot, pending: openTurn(snapshot.save, snapshot.pending) };
   });
 }
 
@@ -251,7 +259,7 @@ export async function runOperationStage<T>(input: {
         active: snapshot.active,
         worldRevision: snapshot.worldRevision,
         save: snapshot.save,
-        pending: snapshot.pending,
+        pending: openTurn(snapshot.save, snapshot.pending),
         opening: () => openingOf(stub, input.operationId),
         getCharacterMemories: async <U>(character: string): Promise<U[]> => {
           const updated = memoryUpdates.get(character);
@@ -277,7 +285,8 @@ export async function runOperationStage<T>(input: {
       if (input.shouldCommit && !input.shouldCommit(result)) return result;
       const resultJson = JSON.stringify(result);
       const saveJson = JSON.stringify(state.save);
-      const pendingJson = JSON.stringify(state.pending);
+      const pending = openTurn(state.save, state.pending);
+      const pendingJson = JSON.stringify(pending);
       const committed = JSON.parse(await stub.commitStageJson(JSON.stringify({
         expected_version: snapshot.version,
         operation_id: input.operationId,
@@ -285,7 +294,7 @@ export async function runOperationStage<T>(input: {
         input_json: inputJson,
         result_json: resultJson,
         ...(saveJson !== originalSaveJson ? { save_json: state.save === null ? null : saveJson } : {}),
-        ...(pendingJson !== originalPendingJson ? { pending_json: state.pending === null ? null : pendingJson } : {}),
+        ...(pendingJson !== originalPendingJson ? { pending_json: pending === null ? null : pendingJson } : {}),
         memory_updates: [...memoryUpdates].map(([character, records]) => ({
           character,
           records_json: JSON.stringify(records),

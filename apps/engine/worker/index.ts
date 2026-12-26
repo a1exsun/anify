@@ -1221,10 +1221,6 @@ async function applyGmResolution(
             },
           });
         }
-        if (pending.check_result.adventure_session_id !== save.game.adventure.sessionId
-          || pending.resolution.revision !== revision) {
-          throw new Error('Canonical adventure changed after the check; the pending turn cannot be applied to a different session or revision.');
-        }
         if (campaignStep && !deliversCampaignZeroStep(save.game.adventure, campaignStep, {
           items, gold, questOffers, showcase, battle: startsBattle, adventureEnd: endsAdventure,
         })) {
@@ -1271,7 +1267,6 @@ async function applyGmResolution(
       const resolution = {
         ...resolutionInput,
         type: 'adventure',
-        revision,
         ruleDelta: engineRuleDelta,
         narrative,
         choices,
@@ -1538,7 +1533,7 @@ async function rollCheck(
         operation_id: operationId,
         action,
         check_result: result,
-        resolution: { type: 'adventure', revision, narrative: '', choices: [], ruleDelta: buildRuleDeltas(actionKind, outcome) },
+        resolution: { type: 'adventure', narrative: '', choices: [], ruleDelta: buildRuleDeltas(actionKind, outcome) },
         turn_context: { action, action_kind: actionKind, outcome, check: result },
       };
       const party = partyContext(save);

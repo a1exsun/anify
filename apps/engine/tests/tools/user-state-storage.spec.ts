@@ -22,11 +22,12 @@ test('the save, the pending turn and character memories are kept apart', async (
   const namespace = userStateNamespace();
   const run = runner(namespace);
   const save = savedGame('unchanged');
+  const pending = { kind: 'resolution', operation_id: 'prepare', check_result: { adventure_session_id: 'session-unchanged' } } as never;
   await run('create', async (state) => { state.save = save; return {}; });
-  await run('prepare', async (state) => { state.pending = { kind: 'resolution', operation_id: 'prepare' } as never; return {}; });
+  await run('prepare', async (state) => { state.pending = pending; return {}; });
   await run('memory', async (state) => { state.setCharacterMemories('Lynn', [{ memory: 'An important promise.' }]); return {}; });
   let state = await readUserState(namespace, 'user');
-  assert.deepEqual([state.save, state.pending], [save, { kind: 'resolution', operation_id: 'prepare' }]);
+  assert.deepEqual([state.save, state.pending], [save, pending]);
   await run('clear', async (context) => { context.pending = null; return {}; });
   state = await readUserState(namespace, 'user');
   assert.deepEqual([state.save, state.pending], [save, null]);

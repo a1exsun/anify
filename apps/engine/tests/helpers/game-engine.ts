@@ -34,11 +34,10 @@ export async function createEngine(world = gameWorld(), { storage = new MemorySt
   return engine;
 }
 
-/** Commit a GM turn at the current revision of the save. */
+/** Commit a GM turn. */
 export function resolveTurn(engine: GameEngine, resolution: Partial<AdventureResolution> = {}) {
   return engine.applyGmResolution({
-    type: 'adventure', revision: engine.getSave()!.resumeCheckpoint.revision,
-    narrative: 'The story moves on.', choices: ['A', 'B', 'C'], ...resolution,
+    type: 'adventure', narrative: 'The story moves on.', choices: ['A', 'B', 'C'], ...resolution,
   });
 }
 

@@ -148,7 +148,6 @@ export type CampaignZeroShowcaseStep = 'illustration' | 'video' | 'image';
 
 export interface AdventureResolution {
   type: 'adventure';
-  revision: number;
   narrative: string;
   choices: string[];
   ruleDelta?: AdventureRuleDelta;
