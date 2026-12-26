@@ -6,6 +6,7 @@ function edited(mutate: (metadata: JsonObject, areas: JsonObject[]) => void, wor
   const source = playableWorldSource(worldId, TIDE_HARBOR)
   for (const locale of ['zh', 'en'] as const) {
     const metadata = source.locales[locale].metadata
+    metadata.regions = [] // Its realm is what these tests replace.
     mutate(metadata, metadata.areas as JsonObject[])
   }
   return source
