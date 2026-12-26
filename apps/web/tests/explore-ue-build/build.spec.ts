@@ -152,7 +152,7 @@ test('a new version waits for the page where a message is being typed and sent, 
   expect(sent).toEqual(['half a sentence']);
 });
 
-test('a new version waits for a typed password and for a new name that is not saved yet', async ({ page }, testInfo) => {
+test('a new version waits for a typed password', async ({ page }, testInfo) => {
   await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
   await useBuild(page, 'old');
   await page.goto('/login');
@@ -168,12 +168,15 @@ test('a new version waits for a typed password and for a new name that is not sa
   await expect(marked).toHaveCount(1);
   await password.fill('');
   await expect(marked).toHaveCount(0);
+});
 
+// A test of its own, because a browser that had the new version may still open the settings with it.
+test('a new version waits for a new name that is not saved yet', async ({ page }, testInfo) => {
+  await installIdentity(page, testInfo.config.metadata.sceneGameOrigin as string);
   await useBuild(page, 'old');
   await page.goto('/login');
   await signIn(page);
-  await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
-  await page.waitForFunction(() => !crossOriginIsolated);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Unnamed user' }).click();
   const name = page.locator('input[maxlength="20"]');
