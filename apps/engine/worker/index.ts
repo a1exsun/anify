@@ -9,7 +9,7 @@ import { resolveWorldDefaultAreaId } from '../src/app/world/resolveWorldDefaultA
 import type { AdventureResolution, AdventureRuleDelta, CampaignZeroShowcaseStep } from '../src/types.ts';
 import { CAMPAIGN_ZERO_SHOWCASE, campaignZeroStep, deliversCampaignZeroStep } from '../src/app/adventure/campaign-zero-showcase.ts';
 import type { WorldMetadata } from '../src/types/world-metadata.ts';
-import { bearerToken, resolveAuthPayloadFromToken, type AuthPayload } from './auth.ts';
+import { bearerToken, EMAIL_NOT_VERIFIED, resolveAuthPayloadFromToken, type AuthPayload } from './auth.ts';
 import { isFirebaseFunctionsApiPath, proxyFirebaseFunctionsRequest } from './firebase-api.ts';
 import {
   applyCanonicalGmResolution,
@@ -186,7 +186,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   if (request.method === 'GET' && url.pathname === '/api/v1/adventure-media') {
     let user: AuthPayload;
     try { user = await resolveAuthPayloadFromToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
-    catch { return unauthorized('Missing or invalid access token', env); }
+    catch (error) { return authRefused(error, env); }
     const sessionId = url.searchParams.get('adventure_session_id') ?? '';
     const limitText = url.searchParams.get('limit') ?? '40';
     const limit = Number(limitText);
@@ -245,7 +245,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     }
     let user: AuthPayload;
     try { user = await resolveAuthPayloadFromToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
-    catch { return unauthorized('Missing or invalid access token', env); }
+    catch (error) { return authRefused(error, env); }
     try { return withCors(json(await adventureMediaStatus({ task_id: mediaPath[1] }, user.uid, env, url.origin), 200, { 'Cache-Control': 'private, no-store' }), request, env); }
     catch { return withCors(json({ error: 'Media task not found.' }, 404), request, env); }
   }
@@ -257,7 +257,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     }
     let user: AuthPayload;
     try { user = await resolveAuthPayloadFromToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
-    catch { return unauthorized('Missing or invalid access token', env); }
+    catch (error) { return authRefused(error, env); }
     const job = await env.ADVENTURE_MEDIA.getByName(user.uid).cancel(mediaCancelPath[1]);
     if (!job) return withCors(json({ error: 'Media task not found.' }, 404), request, env);
     return withCors(
@@ -375,8 +375,8 @@ async function handleMcp(request: Request, env: Env): Promise<Response> {
   let user: AuthPayload;
   try {
     user = await resolveAuthPayloadFromToken(token, env);
-  } catch {
-    return unauthorized('Missing or invalid access token', env);
+  } catch (error) {
+    return authRefused(error, env);
   }
 
   if (request.method !== 'POST') {
@@ -2093,6 +2093,12 @@ async function readOptionalJson<T>(request: Request): Promise<T | null> {
     return null;
   }
   return JSON.parse(text) as T;
+}
+
+function authRefused(error: unknown, env: Env): Response {
+  return error instanceof Error && error.message === EMAIL_NOT_VERIFIED
+    ? json({ error: EMAIL_NOT_VERIFIED }, 403, noStoreHeaders(env))
+    : unauthorized('Missing or invalid access token', env);
 }
 
 function unauthorized(description: string, env: Env): Response {

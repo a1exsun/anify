@@ -50,6 +50,7 @@ export const en = {
       networkShort: 'Network error',
       server: 'The server is temporarily unavailable.',
       client: 'The request did not complete successfully.',
+      emailNotVerified: 'Please verify your email, then sign in again.',
       unknown: 'A request failed.',
     },
   },

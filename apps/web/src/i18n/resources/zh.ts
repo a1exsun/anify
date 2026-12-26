@@ -50,6 +50,7 @@ export const zh = {
       networkShort: '网络异常',
       server: '服务器暂时不可用。',
       client: '请求没有成功。',
+      emailNotVerified: '请先验证邮箱，再重新登录。',
       unknown: '请求失败。',
     },
   },

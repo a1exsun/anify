@@ -55,6 +55,7 @@ const headers = {
 
 - Worker 从 `Authorization` 头读取 token。
 - 服务端使用 Firebase/Google JWKS 验证 JWT 签名、issuer 和 audience。
+- 邮箱没有验证的 token 一律拒绝：Engine 和 codex-shell 都返回 403 和 `EMAIL_NOT_VERIFIED`，网页显示“请先验证邮箱，再重新登录”。
 - 校验通过后提取 `payload.sub` 作为 Firebase UID。
 - 换 Firebase 项目时，`apps/engine/wrangler.jsonc` 和 `apps/codex-shell/wrangler.jsonc` 里每一处 `FIREBASE_PROJECT_ID` 也要换成新的项目编号，否则服务端拒绝登录。
 

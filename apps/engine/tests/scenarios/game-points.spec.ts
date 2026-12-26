@@ -100,6 +100,21 @@ test('only the verified identity selects the player state', async () => {
   assert.deepEqual(await launch(tokenB), refused(409, 'not_exploring'));
 });
 
+test('every door of Engine tells a player without a verified email to verify it first, before any state is read', async () => {
+  const { env, reads, launches } = fixture();
+  const Authorization = `Bearer ${await identity.token('account-a', { emailVerified: false })}`;
+  const task = '/api/v1/adventure-media/00000000-0000-4000-8000-000000000000';
+  Object.assign(env, { ADVENTURE_MEDIA: {}, ANIFY_MEDIA_SIGNING_KEY: 's'.repeat(32) });
+  for (const [method, path] of [
+    ['GET', '/api/game-points'], ['POST', '/api/game-points/launch'], ['GET', '/api/v1/player/save'], ['POST', '/api/v1/player/action'],
+    ['GET', '/api/v1/adventure-media?adventure_session_id=a'], ['GET', task], ['POST', `${task}/cancel`], ['POST', '/mcp'],
+  ]) {
+    const response = await requestWorker(workerHandler, path, { method, headers: { Authorization } }, env);
+    assert.deepEqual([response.status, await response.json()], [403, { error: 'EMAIL_NOT_VERIFIED' }], path);
+  }
+  assert.deepEqual([reads, launches], [[], []]);
+});
+
 test('missing, forged, foreign, expired, nameless and synthetic identities never reach player state or Studio', async () => {
   const { env, list, launch, launches, reads } = fixture();
   const { privateKey } = await generateKeyPair('RS256');

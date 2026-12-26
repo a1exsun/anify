@@ -1,4 +1,5 @@
 import i18n from "@/i18n";
+import { EMAIL_NOT_VERIFIED } from "@/lib/api-error";
 import { getAuthToken } from "@/lib/auth/current-user";
 import { fetchFromServer } from "@/lib/fetchFromServer";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -38,6 +39,7 @@ export class CodexShellError extends Error {
     super(i18n.t(status === 429
       ? "adventureEntry.error.shellBusy"
       : status === 413 ? "chatSystem.inputTooLong"
+      : shellMessage === EMAIL_NOT_VERIFIED ? "common.globalApiError.emailNotVerified"
       : status >= 500 ? "common.globalApiError.server" : "common.globalApiError.client"), { cause: shellMessage });
     this.name = "CodexShellError";
     this.status = status;

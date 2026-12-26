@@ -13,6 +13,9 @@ export interface AuthPayload {
   emailVerified: boolean;
 }
 
+/** Anybody can register the address of somebody else. Web shows its own text for this code. */
+export const EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED';
+
 type AuthEnv = { Bindings: Env; Variables: { auth: AuthPayload } };
 type AuthVerifier = (token: string, projectId: string) => Promise<AuthPayload>;
 
@@ -70,7 +73,9 @@ export async function resolveAuthPayloadFromToken(
   if (!isE2EAuthEnabled(env) && env.ANIFY_E2E_AUTH_TOKEN && token === env.ANIFY_E2E_AUTH_TOKEN) {
     throw new Error('E2E auth is disabled');
   }
-  return verifier(token, env.FIREBASE_PROJECT_ID);
+  const user = await verifier(token, env.FIREBASE_PROJECT_ID);
+  if (!user.emailVerified) throw new Error(EMAIL_NOT_VERIFIED);
+  return user;
 }
 
 export function bearerToken(value: string | null | undefined): string | null {
@@ -94,7 +99,7 @@ export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
     c.set('auth', auth);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Invalid token';
-    return c.json({ error: message }, 401);
+    return c.json({ error: message }, message === EMAIL_NOT_VERIFIED ? 403 : 401);
   }
 
   await next();

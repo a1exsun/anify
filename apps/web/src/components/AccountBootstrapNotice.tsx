@@ -6,6 +6,8 @@ function getCategoryMessage(
   t: ReturnType<typeof useAppI18n>["t"],
 ) {
   switch (category) {
+    case "email-not-verified":
+      return t("common.globalApiError.emailNotVerified");
     case "offline":
       return t("common.accountBootstrap.categories.offline");
     case "service-unavailable":

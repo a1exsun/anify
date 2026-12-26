@@ -37,6 +37,7 @@ export async function verifyFirebaseJwtWithKey(
     });
     return { ...firebaseUserFromPayload(result.payload), firebaseIdToken: token };
   } catch (error) {
+    if (error instanceof AuthError) throw error;
     throw new AuthError(error instanceof Error ? error.message : "Invalid Firebase token.", 401);
   }
 }
@@ -48,6 +49,10 @@ function firebaseUserFromPayload(payload: JWTPayload): FirebaseUser {
   }
   if (!Number.isSafeInteger(payload.exp) || (payload.exp ?? 0) <= 0) {
     throw new AuthError("Firebase token is missing exp.", 401);
+  }
+  // Anybody can register the address of somebody else. Web shows its own text for this code.
+  if (payload.email_verified !== true) {
+    throw new AuthError("EMAIL_NOT_VERIFIED", 403);
   }
   return {
     uid,

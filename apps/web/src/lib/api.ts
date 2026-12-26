@@ -1,7 +1,8 @@
+import i18n from '@/i18n';
 import { getCurrentAuthUser } from '@/lib/auth/current-user';
 import { getApiBaseUrl } from '@/lib/server-url';
 import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
-import { ApiRequestError, describeApiError, parseApiErrorPayload } from '@/lib/api-error';
+import { ApiRequestError, EMAIL_NOT_VERIFIED, describeApiError, parseApiErrorPayload } from '@/lib/api-error';
 import { fetchFromServer } from '@/lib/fetchFromServer';
 
 interface ApiOptions extends RequestInit {
@@ -57,7 +58,8 @@ const request = async (endpoint: string, options: ApiOptions = {}) => {
 
         if (!response.ok) {
             const errorBody = parseApiErrorPayload(await response.text().catch(() => ''));
-            const detail = describeApiError(errorBody, response.status);
+            const reason = describeApiError(errorBody, response.status);
+            const detail = reason === EMAIL_NOT_VERIFIED ? i18n.t('common.globalApiError.emailNotVerified') : reason;
             if (!suppressGlobalError) {
                 useGlobalRequestErrorStore.getState().report({
                     detail,

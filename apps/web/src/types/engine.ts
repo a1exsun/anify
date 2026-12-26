@@ -195,6 +195,7 @@ export interface ActionResult {
 // ============================================================================
 
 export type BootstrapErrorCategory =
+  | 'email-not-verified'
   | 'offline'
   | 'service-unavailable'
   | 'timeout'

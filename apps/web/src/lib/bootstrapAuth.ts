@@ -1,7 +1,7 @@
 import type {
   BootstrapErrorCategory,
 } from '@/types/engine';
-import { ServerUnreachableError } from '@/lib/api-error';
+import { ApiRequestError, EMAIL_NOT_VERIFIED, ServerUnreachableError, describeApiError } from '@/lib/api-error';
 import { AccountError } from '@/lib/account/errors';
 
 export function classifyBootstrapError(error: unknown): BootstrapErrorCategory {
@@ -26,6 +26,10 @@ export function classifyBootstrapError(error: unknown): BootstrapErrorCategory {
 
   if (error instanceof ServerUnreachableError) {
     return 'service-unavailable';
+  }
+
+  if (error instanceof ApiRequestError && describeApiError(error.payload, error.status) === EMAIL_NOT_VERIFIED) {
+    return 'email-not-verified';
   }
 
   const message = String(error instanceof Error ? error.message : error).toLowerCase();

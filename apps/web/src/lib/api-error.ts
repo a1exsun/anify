@@ -1,5 +1,8 @@
 const MAX_ERROR_DETAIL_LENGTH = 240;
 
+/** Engine and Shell answer a sign-in without a verified email with this code. */
+export const EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED';
+
 export class ApiRequestError extends Error {
   readonly payload: unknown;
   readonly status: number;

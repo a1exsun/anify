@@ -33,4 +33,5 @@ test('enabled E2E auth leaves every other token to the Firebase verification', a
     return player;
   });
   assert.deepEqual(auth, player);
+  await assert.rejects(resolveAuthPayloadFromToken('firebase-token', enabled, async () => ({ ...player, emailVerified: false })), { message: 'EMAIL_NOT_VERIFIED' });
 });

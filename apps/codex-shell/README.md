@@ -224,7 +224,7 @@ All `/v1/*` routes and `/ready` require:
 Authorization: Bearer <Firebase ID token>
 ```
 
-Missing or invalid authentication returns `401` with the Anify login action and never starts Codex. The verified request token is passed to Engine MCP as `ANIFY_ENGINE_BEARER_TOKEN`; local Codex OAuth state is stripped from the container environment.
+Missing or invalid authentication returns `401` with the Anify login action and never starts Codex. A user whose email is not verified gets `403` with `EMAIL_NOT_VERIFIED`. The verified request token is passed to Engine MCP as `ANIFY_ENGINE_BEARER_TOKEN`; local Codex OAuth state is stripped from the container environment.
 
 The bearer is retained only in the owning Durable Object while a queued/running turn needs it and
 is cleared on every terminal state. It never enters Queue or R2. Each Engine MCP call also receives

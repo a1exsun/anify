@@ -128,3 +128,20 @@ test('manual retry after a pre-commit failure equips once and survives reload', 
   await expect(slot).toContainText('Iron Sword');
   expect(attempts).toBe(2);
 });
+
+for (const [language, text] of [['en', 'Please verify your email, then sign in again.'], ['zh', '请先验证邮箱，再重新登录。']]) {
+  test(`a player without a verified email is told to verify it, in ${language}`, async ({ page }) => {
+    const unverified = { status: 403, json: { error: 'EMAIL_NOT_VERIFIED' } };
+    await storeLanguage(page, language);
+    await installGameApiMock(page, { initialSave: createBaseSave({ language: language as 'en' | 'zh' }) });
+    await page.route('**/api/codex/v1/runs', (route) => route.fulfill(unverified));
+    await page.goto('/adventure');
+    await page.getByTestId('adventure-choice-0').click();
+    await expect(page.getByText(text).first()).toBeVisible();
+
+    await page.route('**/api/v1/**', (route) => route.fulfill(unverified));
+    await page.goto('/settings');
+    await expect(page.getByText(text).first()).toBeVisible();
+    await expect(page.getByText('EMAIL_NOT_VERIFIED')).toHaveCount(0);
+  });
+}
