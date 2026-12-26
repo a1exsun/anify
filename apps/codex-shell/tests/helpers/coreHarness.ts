@@ -2,7 +2,6 @@ import type { ThreadEvent } from "@openai/codex-sdk";
 import { createHash } from "node:crypto";
 import { vi } from "vitest";
 import { CodexShellCore, type ShellCoreConfig } from "../../src/core/shellCore.js";
-import { PLUGINS } from "../../src/shared/pluginContext.js";
 import type { QueuedRunMessage } from "../../src/shared/types.js";
 import { createRegistry } from "./registry.js";
 
@@ -13,7 +12,7 @@ class FakeContainer {
   runEvents: ThreadEvent[] = defaultRunEvents();
   runResponseStatus = 200;
   runRawBody: string | null = null;
-  readyResponse = Response.json({ ok: true, availablePlugins: PLUGINS });
+  readyResponse = Response.json({ ok: true });
   private readonly handlers = new Map<string, RouteHandler>();
 
   setHandler(path: string, handler: RouteHandler): void {

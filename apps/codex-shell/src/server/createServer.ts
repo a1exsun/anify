@@ -2,7 +2,6 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { anifyLoginRequiredPayload } from "../shared/anifyAuth.js";
-import type { PluginContext } from "../shared/pluginContext.js";
 import type { FailedTurnEvent, InternalRunRequest } from "../shared/types.js";
 import {
   CodexRunError,
@@ -10,11 +9,6 @@ import {
   CodexRunner,
 } from "./codexRunner.js";
 import type { ServerConfig } from "./config.js";
-import {
-  inspectPluginState,
-  type PluginRuntimeState,
-  resolvePluginContext,
-} from "./pluginBootstrap.js";
 import {
   exportHeaders,
   nodeReadable,
@@ -24,15 +18,9 @@ import {
 } from "./sessionSnapshots.js";
 import { TurnDrain } from "./turnDrain.js";
 
-type PluginRuntimePort = {
-  inspectPluginState(): PluginRuntimeState;
-  resolvePluginContext(plugins: unknown): PluginContext;
-};
-
 export type CreateServerOptions = {
   config: ServerConfig;
   runner?: CodexRunner;
-  pluginRuntime?: PluginRuntimePort;
   snapshots?: SessionSnapshotService;
   turns?: TurnDrain;
   reportRunFailure?: (entry: RunFailureLogEntry) => void;
@@ -61,7 +49,6 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
   });
 
   const runner = options.runner ?? new CodexRunner({ config: options.config });
-  const pluginRuntime = options.pluginRuntime ?? defaultPluginRuntime;
   const snapshots = options.snapshots ?? new SessionSnapshotService(
     options.config.codexHome,
     options.config.snapshotMaxBytes,
@@ -82,16 +69,7 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
 
   app.get("/internal/ready", async (_request, reply) => turns.stopping
     ? refuseStopping(reply)
-    : { ok: true, ...pluginRuntime.inspectPluginState() });
-
-  // Only for the previous Worker, which an active player keeps for up to an hour after a release.
-  app.post<{ Body: { plugins?: unknown } }>("/internal/plugin-context", async (request, reply) => {
-    try {
-      return pluginRuntime.resolvePluginContext(request.body?.plugins);
-    } catch (error) {
-      await reply.code(400).send({ error: error instanceof Error ? error.message : "Invalid plugins." });
-    }
-  });
+    : { ok: true });
 
   app.post<{ Body: InternalRunRequest }>("/internal/run-stream", async (request, reply) => {
     const validationError = validateRunRequest(request.body, options.config.runTimeoutMs);
@@ -194,8 +172,6 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
 
   return app;
 }
-
-const defaultPluginRuntime: PluginRuntimePort = { inspectPluginState, resolvePluginContext };
 
 export function constantTimeTokenMatches(expected: string, supplied: string | string[] | undefined): boolean {
   const candidate = typeof supplied === "string" ? supplied : "";

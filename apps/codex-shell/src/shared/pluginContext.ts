@@ -4,17 +4,15 @@ export type PluginContext = {
   skills: string[];
 };
 
-/** The plugins of marketplace.json, for the Worker, which has no copy of that file. */
+/**
+ * The plugins of marketplace.json, for the Worker, which has no copy of that file.
+ * @internal Exported only for the test that compares both.
+ */
 export const PLUGINS = ["anify-gm", "anify-lynn", "anify-thera", "anify-lyra"];
 
-export function createPluginContext(rawPlugins: unknown, availablePluginIds: string[]): PluginContext {
+export function createPluginContext(rawPlugins: unknown): PluginContext {
   if (!Array.isArray(rawPlugins) || rawPlugins.length === 0) {
     throw new Error("plugins must be a non-empty array.");
-  }
-
-  const available = unique(availablePluginIds.map((plugin) => plugin.trim()).filter(Boolean));
-  if (available.length === 0) {
-    throw new Error("No Anify plugins are available in the shell marketplace.");
   }
 
   const requested = new Set<string>();
@@ -23,8 +21,8 @@ export function createPluginContext(rawPlugins: unknown, availablePluginIds: str
       throw new Error("plugins must contain non-empty strings.");
     }
     const pluginId = normalizePluginId(raw);
-    if (!available.includes(pluginId)) {
-      throw new Error(`Unknown plugin '${raw}'. Available plugins: ${available.join(", ")}.`);
+    if (!PLUGINS.includes(pluginId)) {
+      throw new Error(`Unknown plugin '${raw}'. Available plugins: ${PLUGINS.join(", ")}.`);
     }
     requested.add(pluginId);
   }
@@ -62,8 +60,4 @@ function comparePluginIds(left: string, right: string): number {
 function skillsForPlugin(pluginId: string): string[] {
   const slug = pluginId.slice("anify-".length);
   return [`${pluginId}:anify-character-chat`, `${pluginId}:anify-${slug}-persona`];
-}
-
-function unique(values: string[]): string[] {
-  return [...new Set(values)];
 }

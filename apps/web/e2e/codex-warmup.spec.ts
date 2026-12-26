@@ -32,7 +32,7 @@ test('also warms on routes outside the main authenticated layout', async ({ page
   let requests = 0;
   await page.route('**/api/codex/ready', route => {
     requests += 1;
-    return route.fulfill({ json: { ok: true, availablePlugins: ['anify-gm'] } });
+    return route.fulfill({ json: { ok: true } });
   });
   await page.goto('/authorize');
   await expect.poll(() => requests).toBe(1);

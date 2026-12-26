@@ -65,7 +65,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     const { archive, ...thread } = threads.get(threadId) ?? { codexThreadId: null, sessionSnapshot: null };
     if (archive) await snapshots.restoreSession(Readable.from([archive]), thread.sessionSnapshot);
     const uid = engine.uids[account];
-    const pluginContext = createPluginContext(plugins, PLUGINS);
+    const pluginContext = createPluginContext(plugins);
     const seen = { text: "", commentary: [] as string[], updates: 0, error: undefined as string | undefined };
     for await (const event of runner.run({
       uid, anifyAuth: { uid, firebaseIdToken: engine.tokens[account] }, runId: `run-${runs += 1}`, codexThreadId: thread.codexThreadId,

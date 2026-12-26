@@ -122,7 +122,7 @@ interface InstallGameApiMockOptions {
 
 export async function installGameApiMock(page: Page, options: InstallGameApiMockOptions = {}): Promise<void> {
   const world = options.world ?? e2eWorld;
-  await page.route('**/api/codex/ready', route => json(route, { ok: true, availablePlugins: ['anify-gm'] }));
+  await page.route('**/api/codex/ready', route => json(route, { ok: true }));
   const currentSave = structuredClone(options.initialSave ?? createBaseSave());
   let worldReset = options.initialized === false;
   let prologueStarted = false;

@@ -1,6 +1,6 @@
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { anifyLoginRequiredPayload } from "../shared/anifyAuth.js";
-import { createPluginContext, PLUGINS, type PluginContext } from "../shared/pluginContext.js";
+import { createPluginContext, type PluginContext } from "../shared/pluginContext.js";
 import { formatSseEvent, sseHeaders } from "../shared/sse.js";
 import { progressForSdkEvent } from "../shared/runProgress.js";
 import type {
@@ -123,14 +123,12 @@ export class CodexShellCore {
       if (request.method === "GET" && url.pathname === "/ready") {
         await this.options.auth.verify(request.headers.get("authorization"), config.firebaseProjectId);
         const ready = await this.internalFetch("http://container/internal/ready");
+        // The container library counts the request as open until its answer is read, and then the container never sleeps.
+        await ready.text();
         if (!ready.ok) {
           return json({ error: "Shell container is unavailable.", code: "SHELL_NOT_READY" }, 503);
         }
-        const payload = await ready.json() as { ok?: unknown; availablePlugins?: unknown };
-        const availablePlugins = Array.isArray(payload.availablePlugins)
-          ? payload.availablePlugins.filter((plugin): plugin is string => typeof plugin === "string")
-          : [];
-        return json({ ok: payload.ok === true, availablePlugins });
+        return json({ ok: true });
       }
 
       if (!url.pathname.startsWith("/v1/")) {
@@ -1113,7 +1111,7 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
 
 function sanitizePlugins(plugins: string[]): PluginContext {
   try {
-    return createPluginContext(plugins, PLUGINS);
+    return createPluginContext(plugins);
   } catch (error) {
     throw new HttpError(error instanceof Error ? error.message : "Invalid plugins.", 400);
   }

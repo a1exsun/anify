@@ -49,8 +49,7 @@ describe("createServer internal API", () => {
     const { app, post, run } = start({ runner: fakeRunner(async function* () { yield THREAD_STARTED; yield TURN_COMPLETED; }) });
 
     const ready = await app.inject({ method: "GET", url: "/internal/ready", headers: AUTH });
-    expect(ready.json()).toEqual({ ok: true, availablePlugins: ["anify-gm", "anify-lynn"] });
-    expect((await post("plugin-context", { plugins: ["anify-gm"] })).json()).toEqual(pluginContext());
+    expect(ready.json()).toEqual({ ok: true });
 
     const streamed = await run();
     expect(streamed.statusCode).toBe(200);
@@ -95,15 +94,11 @@ describe("createServer internal API", () => {
     }
   });
 
-  it("maps plugin and snapshot adapter failures to stable internal API errors", async () => {
+  it("maps snapshot adapter failures to stable internal API errors", async () => {
     const snapshotBytes = Buffer.from("compressed");
     const descriptor = snapshotDescriptor(snapshotBytes.byteLength);
     let restored: { descriptor: SnapshotRestoreDescriptor; bytes: Buffer } | undefined;
     const { post } = start({
-      pluginRuntime: {
-        inspectPluginState: () => ({ availablePlugins: [] }),
-        resolvePluginContext: () => { throw new Error("Unsupported plugin selection."); },
-      },
       snapshots: {
         async exportSession(codexThreadId: string) {
           if (codexThreadId !== descriptor.codexThreadId) throw new SnapshotError("SNAPSHOT_ROLLOUT_NOT_FOUND");
@@ -114,8 +109,6 @@ describe("createServer internal API", () => {
         },
       } as SessionSnapshotService,
     });
-
-    expect((await post("plugin-context", { plugins: ["unknown"] })).statusCode).toBe(400);
 
     const invalidExport = await post("sessions/export", {});
     expect(invalidExport.statusCode).toBe(400);
@@ -278,10 +271,6 @@ function start(options: Partial<CreateServerOptions> = {}) {
   const app = createServer({
     config: serverConfig(),
     runner: fakeRunner(async function* () {}),
-    pluginRuntime: {
-      inspectPluginState: () => ({ availablePlugins: ["anify-gm", "anify-lynn"] }),
-      resolvePluginContext: pluginContext,
-    },
     reportRunFailure: (entry) => failureLogs.push(entry),
     ...options,
   });

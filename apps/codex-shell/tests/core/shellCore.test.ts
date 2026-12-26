@@ -256,11 +256,12 @@ describe("CodexShellCore resource API", () => {
 
   it("creates a run, persists display-only events, and completes its logical thread", async () => {
     const harness = createCoreHarness();
+    const answer = Response.json({ ok: true });
+    harness.container.setHandler("/internal/ready", () => answer);
     const ready = await harness.core.fetch(authedGet("/ready"));
-    await expect(ready.json()).resolves.toEqual({
-      ok: true,
-      availablePlugins: ["anify-gm", "anify-lynn", "anify-thera", "anify-lyra"],
-    });
+    await expect(ready.json()).resolves.toEqual({ ok: true });
+    expect(answer.bodyUsed).toBe(true);
+    harness.container.resetHandler("/internal/ready");
     const response = await harness.send(runBody("hello"));
 
     expect(response.status).toBe(202);

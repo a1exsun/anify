@@ -367,7 +367,7 @@ export class AdventureBackend {
   private codex(
     player: Player, method: string, path: string, query: URLSearchParams, body: Record<string, unknown>,
   ): [number, unknown] {
-    if (path === '/codex/ready') return [200, { ok: true, availablePlugins: ['anify-gm'] }];
+    if (path === '/codex/ready') return [200, { ok: true }];
     if (path === '/codex/v1/messages') {
       return [200, { messages: this.threads.get(query.get('threadId')!) ?? [], nextCursor: null }];
     }
