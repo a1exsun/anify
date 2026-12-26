@@ -9,6 +9,7 @@ import { zh } from '../src/i18n/resources/zh.ts';
 import { ApiRequestError } from '../src/lib/api-error.ts';
 import { getActiveAdventure, getRemoteSaveSignal, setRemoteSaveRecord, type RemoteSaveRecordV2 } from '../src/lib/remote-save-v2.ts';
 import { useMapStore } from '../src/stores/mapStore.ts';
+import { memoryStorage } from './memoryStorage.ts';
 
 function gateWithKeys() {
   let next = 0;
@@ -179,18 +180,14 @@ function record(uid: string, worldId: string, companionId?: string): RemoteSaveR
 }
 
 test('map position and opening keys never cross an account, world or companion', () => {
-  const session = new Map<string, string>();
+  const session = memoryStorage();
   const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
-  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
-    get length() { return session.size; },
-    key: (index: number) => [...session.keys()][index] ?? null,
-    removeItem: (key: string) => session.delete(key),
-  } });
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: session });
   const dirty = () => {
     useMapStore.setState({ currentLocationId: 'forest' });
-    session.set('anify.adventure-run:start:w:forest', 'stale');
+    session.setItem('anify.adventure-run:start:w:forest', 'stale');
   };
-  const isClean = () => useMapStore.getState().currentLocationId === null && session.size === 0;
+  const isClean = () => useMapStore.getState().currentLocationId === null && session.length === 0;
 
   try {
     setRemoteSaveRecord(record('a', 'home'));

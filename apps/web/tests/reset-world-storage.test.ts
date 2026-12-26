@@ -5,38 +5,10 @@ import {
   clearAdventureSessionCache,
   clearPersistedWorldState,
 } from '../src/lib/reset-world-storage.ts';
-
-type MockStorage = Storage & {
-  data: Map<string, string>;
-};
-
-function createStorage(): MockStorage {
-  const data = new Map<string, string>();
-  return {
-    data,
-    getItem(key: string): string | null {
-      return data.has(key) ? data.get(key) ?? null : null;
-    },
-    setItem(key: string, value: string): void {
-      data.set(key, String(value));
-    },
-    removeItem(key: string): void {
-      data.delete(key);
-    },
-    clear(): void {
-      data.clear();
-    },
-    key(index: number): string | null {
-      return [...data.keys()][index] ?? null;
-    },
-    get length(): number {
-      return data.size;
-    },
-  } as MockStorage;
-}
+import { memoryStorage } from './memoryStorage.ts';
 
 test('clearPersistedWorldState removes only world persistence keys', () => {
-  const storage = createStorage();
+  const storage = memoryStorage();
   storage.setItem('anify-active-character', 'hero');
   storage.setItem('anify.adventure-run:start:anthromyth:forest', 'stale');
   storage.setItem('unrelated', 'keep');
@@ -49,7 +21,7 @@ test('clearPersistedWorldState removes only world persistence keys', () => {
 });
 
 test('clearAdventureSessionCache removes only Codex adventure run guard keys', () => {
-  const storage = createStorage();
+  const storage = memoryStorage();
   storage.setItem('anify.adventure-run:start:anthromyth:forest', 'pending-run');
   storage.setItem('anify.adventure-run-failure:start:anthromyth:cave', 'failed');
   storage.setItem('anify-active-character', 'hero');

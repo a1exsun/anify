@@ -26,18 +26,7 @@ import {
   isCodexActiveRunConflict,
   isRetryableCodexShellStatus,
 } from "../src/lib/codex-shell/types.ts";
-
-function createMemoryStorage(): Storage {
-  const values = new Map<string, string>();
-  return {
-    get length() { return values.size; },
-    clear: () => values.clear(),
-    getItem: (key) => values.get(key) ?? null,
-    key: (index) => [...values.keys()][index] ?? null,
-    removeItem: (key) => { values.delete(key); },
-    setItem: (key, value) => { values.set(key, value); },
-  };
-}
+import { memoryStorage } from "./memoryStorage.ts";
 
 test("SSE parser preserves ids, named events, and multiline data", () => {
   assert.deepEqual(
@@ -290,7 +279,7 @@ test("failed adventure starts block automatic replay until explicit retry rotate
   assert.equal(adventureRunRequiresExplicitRetry("failed"), true);
   assert.equal(adventureRunRequiresExplicitRetry("cancelled"), true);
   assert.equal(adventureRunRequiresExplicitRetry("completed"), false);
-  const storage = createMemoryStorage();
+  const storage = memoryStorage();
   const attempt = { kind: "start", scope: "start:anthromyth:forest:lynn+lyra" } as const;
   const ids = ["first", "retry"];
   const createId = () => ids.shift() ?? "unexpected";
@@ -312,7 +301,7 @@ test("failed adventure starts block automatic replay until explicit retry rotate
 });
 
 test("a failed start follows the canonical session scope and blocks automatic opening replay", () => {
-  const storage = createMemoryStorage();
+  const storage = memoryStorage();
   const startScope = "start:anthromyth:forest:lynn_tale+lyra_oravia";
   const openingScope = "opening:session-1";
   setAdventureOpeningFailure(storage, { scope: startScope, message: "Shell interrupted." });

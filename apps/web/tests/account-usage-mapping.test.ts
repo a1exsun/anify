@@ -3,39 +3,26 @@ import test from 'node:test';
 
 import { mapSummaryToPlanInfo, type TokenSummaryResponse } from '../src/lib/account/usage-mapper.ts';
 
-function baseSummary(overrides: Partial<TokenSummaryResponse> = {}): TokenSummaryResponse {
-  return {
-    entitlement: {
-      activePeriod: null,
-      monthlyQuotaTokens: 0,
-      monthlyRemainingTokens: 0,
-      monthlyUsedTokens: 0,
-      nextEntitlementStart: null,
-      periods: [],
-      topupRemainingTokens: 0,
-      userId: 'user-1',
-    },
-    lifetimeUsedTokens: 0,
-    lifetimeUsedUsd: 0,
-    remainingUsd: null,
+const summary = (entitlement: Partial<TokenSummaryResponse['entitlement']>): TokenSummaryResponse => ({
+  entitlement: {
+    activePeriod: null,
+    monthlyQuotaTokens: 0,
+    monthlyRemainingTokens: 0,
+    monthlyUsedTokens: 0,
+    nextEntitlementStart: null,
+    periods: [],
+    topupRemainingTokens: 0,
     userId: 'user-1',
-    ...overrides,
-  };
-}
+    ...entitlement,
+  },
+  lifetimeUsedTokens: 0,
+  lifetimeUsedUsd: 0,
+  remainingUsd: null,
+  userId: 'user-1',
+});
 
 test('usage mapping treats an account without a current entitlement as pay as you go', () => {
-  const plan = mapSummaryToPlanInfo(baseSummary({
-    entitlement: {
-      activePeriod: null,
-      monthlyQuotaTokens: 0,
-      monthlyRemainingTokens: 0,
-      monthlyUsedTokens: 0,
-      nextEntitlementStart: null,
-      periods: [],
-      topupRemainingTokens: 25,
-      userId: 'user-1',
-    },
-  }));
+  const plan = mapSummaryToPlanInfo(summary({ topupRemainingTokens: 25 }));
 
   assert.equal(plan.type, 'payg');
   assert.equal(plan.quotaTokens, undefined);
@@ -44,26 +31,19 @@ test('usage mapping treats an account without a current entitlement as pay as yo
 });
 
 test('usage mapping keeps exhausted current monthly card quota and usage totals', () => {
-  const plan = mapSummaryToPlanInfo(baseSummary({
-    entitlement: {
-      activePeriod: {
-        periodEnd: '2026-05-01T00:00:00.000Z',
-        periodId: 'period-1',
-        periodStart: '2026-04-01T00:00:00.000Z',
-        quotaTokens: 100,
-        remainingTokens: 0,
-        source: 'redemption_code',
-        status: 'exhausted',
-        usedTokens: 100,
-      },
-      monthlyQuotaTokens: 100,
-      monthlyRemainingTokens: 0,
-      monthlyUsedTokens: 100,
-      nextEntitlementStart: null,
-      periods: [],
-      topupRemainingTokens: 0,
-      userId: 'user-1',
+  const plan = mapSummaryToPlanInfo(summary({
+    activePeriod: {
+      periodEnd: '2026-05-01T00:00:00.000Z',
+      periodId: 'period-1',
+      periodStart: '2026-04-01T00:00:00.000Z',
+      quotaTokens: 100,
+      remainingTokens: 0,
+      source: 'redemption_code',
+      status: 'exhausted',
+      usedTokens: 100,
     },
+    monthlyQuotaTokens: 100,
+    monthlyUsedTokens: 100,
   }));
 
   assert.equal(plan.type, 'subscription');

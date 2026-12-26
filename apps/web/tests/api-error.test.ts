@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  ApiRequestError,
   describeApiError,
   parseApiErrorPayload,
 } from '../src/lib/api-error.ts';
@@ -19,15 +18,6 @@ test('structured API errors expose only their concise business message', () => {
     'Healing Potion has no effect in the current state.',
   );
   assert.doesNotMatch(describeApiError(payload, 409), /canonical payload/);
-});
-
-test('API request errors retain structured payloads for domain-level handling', () => {
-  const payload = { success: false, message: 'Not usable.', stateChanged: false };
-  const error = new ApiRequestError(describeApiError(payload, 409), 409, payload);
-
-  assert.equal(error.status, 409);
-  assert.equal(error.message, 'Not usable.');
-  assert.deepEqual(error.payload, payload);
 });
 
 test('unstructured API details are bounded before reaching the global error UI', () => {

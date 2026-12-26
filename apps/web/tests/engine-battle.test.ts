@@ -1,202 +1,34 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { e2eWorld } from '../e2e/fixtures/world.ts';
 import type { ActionResult } from '../src/types/engine.ts';
-import type { WorldMetadata } from '../src/types/world-metadata.ts';
 import {
   deriveBattleFeedback,
   parseBattleShowData,
   shouldDisableBattleActionGrid,
 } from '../src/lib/engine-battle.ts';
 
-function createWorld(): WorldMetadata {
-  return {
-    defaultAreaId: 'fog-bridge',
-    characterAffection: {},
-    world: {
-      id: 'engine-world',
-      name: 'Engine World',
-      description: 'Battle engine test world',
-      version: '1.0.0',
-      type: 'sandbox',
-      available: true,
-    },
-    areas: [
-      {
-        id: 'fog-bridge',
-        name: 'Fog Bridge',
-        type: 'adventure',
-        mapX: 0,
-        mapY: 0,
-        icon: '⚔️',
-        dangerLevel: 2,
-        connectedAreas: [],
-        unlocked: true,
-      },
-    ],
-    characters: [],
-    equipment: [],
-    items: [
-      {
-        id: 'battle-tonic',
-        name: 'Battle Tonic',
-        type: 'consumable',
-        rarity: 'common',
-        icon: '🧪',
-        description: 'Recover HP.',
-        stackable: true,
-        maxStack: 99,
-        price: 2,
-        useAction: {
-          target: 'none',
-          conditions: [{ type: 'in_battle' }],
-          effects: [{ type: 'heal', amount: 20 }],
-        },
-      },
-    ],
-    quests: [],
-    enemies: [
-      {
-        id: 'forest-wisp',
-        name: 'Forest Wisp',
-        description: 'A drifting spirit.',
-        level: 3,
-        health: 55,
-        attributes: {
-          strength: 7,
-          agility: 6,
-          intelligence: 4,
-          perception: 5,
-          charisma: 1,
-        },
-        abilities: [],
-        drops: [],
-        experience: 7,
-        gold: 4,
-      },
-    ],
-    grimoire: [
-      {
-        id: 'ember-wave',
-        name: 'Ember Wave',
-        description: 'Hit all enemies.',
-        icon: '🔥',
-        type: 'active',
-        element: 'fire',
-        playerLearnable: true,
-        action: {
-          target: 'enemy_all',
-          conditions: [{ type: 'in_battle' }],
-          effects: [{ type: 'damage', amount: 18, damageType: 'magical' }],
-        },
-      },
-    ],
-  };
-}
+const option = (id: string, fields = {}) => ({ id, name: 'Forged Name', target: 'enemy_single', available: true, errorCode: null, failureReason: null, ...fields });
 
-test('parseBattleShowData maps engine options to battle UI lists', () => {
-  const world = createWorld();
-  const result: ActionResult = {
-    success: true,
-    message: 'Battle options',
-    stateChanged: false,
-    data: {
-      skills: [
-        {
-          id: 'ember-wave',
-          name: 'Forged Skill Name',
-          target: 'enemy_all',
-          available: true,
-          errorCode: null,
-          failureReason: null,
-        },
-      ],
-      items: [
-        {
-          id: 'battle-tonic',
-          name: 'Forged Item Name',
-          target: 'none',
-          available: true,
-          errorCode: null,
-          failureReason: null,
-          quantity: 2,
-        },
-      ],
-    },
-  };
-
-  const parsed = parseBattleShowData(result, world);
-
-  assert.equal(parsed.skills[0]?.icon, '🔥');
-  assert.equal(parsed.skills[0]?.name, 'Ember Wave');
-  assert.equal(parsed.skills[0]?.target, 'enemy_all');
-  assert.equal(parsed.items[0]?.icon, '🧪');
-  assert.equal(parsed.items[0]?.name, 'Battle Tonic');
-  assert.equal(parsed.items[0]?.quantity, 2);
-  assert.equal(parsed.skillOptions['ember-wave']?.available, true);
+test('the options of a battle take name and icon from the world, and a skill the world does not know is dropped', () => {
+  const result: ActionResult = { success: true, message: 'Battle options', stateChanged: false, data: {
+    skills: [option('basic-strike'), option('moonlight-dance')],
+    items: [option('healing-potion', { target: 'none', quantity: 2 })],
+  } };
+  const { skills, items, skillOptions } = parseBattleShowData(result, e2eWorld);
+  assert.deepEqual(skills.map(({ id, name, icon, target }) => [id, name, icon, target]), [['basic-strike', 'Basic Strike', '⚔️', 'enemy_single']]);
+  assert.deepEqual(items.map(({ name, icon, quantity }) => [name, icon, quantity]), [['Healing Potion', '🧪', 2]]);
+  assert.deepEqual(Object.keys(skillOptions), ['basic-strike']);
+  assert.equal(skillOptions['basic-strike']!.available, true);
 });
 
-test('parseBattleShowData drops skill options without canonical grimoire actions', () => {
-  const world = createWorld();
-
-  const result: ActionResult = {
-    success: true,
-    message: 'Battle options',
-    stateChanged: false,
-    data: {
-      skills: [
-        {
-          id: 'ember-wave',
-          name: 'Ember Wave',
-          target: 'enemy_all',
-          available: true,
-          errorCode: null,
-          failureReason: null,
-        },
-        {
-          id: 'moonlight-dance',
-          name: 'Moonlight Dance',
-          target: 'none',
-          available: true,
-          errorCode: null,
-          failureReason: null,
-        },
-      ],
-      items: [],
-    },
-  };
-
-  const parsed = parseBattleShowData(result, world);
-
-  assert.deepEqual(parsed.skills.map((skill) => skill.id), ['ember-wave']);
-  assert.equal(parsed.skillOptions['ember-wave']?.available, true);
-  assert.equal(parsed.skillOptions['moonlight-dance'], undefined);
-});
-
-test('shouldDisableBattleActionGrid keeps actions enabled while refreshing cached options', () => {
-  assert.equal(
-    shouldDisableBattleActionGrid({
-      phase: 'active',
-      enemyResponseDelayActive: false,
-      requestPending: false,
-      optionsLoading: true,
-      hasCachedOptions: true,
-    }),
-    false,
-  );
-});
-
-test('shouldDisableBattleActionGrid blocks actions during initial option load without cached options', () => {
-  assert.equal(
-    shouldDisableBattleActionGrid({
-      phase: 'active',
-      enemyResponseDelayActive: false,
-      requestPending: false,
-      optionsLoading: true,
-      hasCachedOptions: false,
-    }),
-    true,
-  );
+test('loading the options closes the actions only while there are none from before', () => {
+  for (const hasCachedOptions of [true, false]) {
+    assert.equal(shouldDisableBattleActionGrid({
+      phase: 'active', enemyResponseDelayActive: false, requestPending: false, optionsLoading: true, hasCachedOptions,
+    }), !hasCachedOptions);
+  }
 });
 
 test('battle feedback uses actor IDs and structured damage independently of prose', () => {

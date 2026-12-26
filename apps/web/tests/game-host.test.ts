@@ -35,12 +35,6 @@ async function until(predicate: () => boolean) {
   assert.ok(predicate(), 'condition was not reached');
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
-  return { promise, resolve };
-}
-
 /** Lets the dispatch reach its next wait, accepting the third-party notice when it is shown. */
 async function advance() {
   await settle();
@@ -224,7 +218,7 @@ test('access lost while the notice is open launches nothing', async (t) => {
 
 test('an identity or scene that expires during launch discards the authorization', async (t) => {
   let authorized = true;
-  const launch = deferred<unknown>();
+  const launch = Promise.withResolvers<unknown>();
   install(t, createAdapter({ isAuthorized: () => authorized, launchGame: () => launch.promise }));
   const opening = dispatchPoint(RIICHI.pointId);
   await advance();
@@ -235,7 +229,7 @@ test('an identity or scene that expires during launch discards the authorization
 });
 
 test('late authorizations and exits from a cancelled session never reach the next one', async (t) => {
-  const launches = [deferred<unknown>(), deferred<unknown>()];
+  const launches = [Promise.withResolvers<unknown>(), Promise.withResolvers<unknown>()];
   const signals: AbortSignal[] = [];
   install(t, createAdapter({ launchGame: (_pointId, signal) => launches[signals.push(signal) - 1].promise }));
 
@@ -275,9 +269,9 @@ test('replacing or removing the adapter closes the running session', async (t) =
 
 test('ending an exploration at any stage closes it, and its late results never touch the next one', async (t) => {
   for (const stage of ['directory', 'notice', 'launch', 'running', 'resume check']) {
-    const directory = deferred<unknown>();
-    const launch = deferred<unknown>();
-    const check = deferred<unknown>();
+    const directory = Promise.withResolvers<unknown>();
+    const launch = Promise.withResolvers<unknown>();
+    const check = Promise.withResolvers<unknown>();
     let listed = 0;
     const end = install(t, createAdapter({
       uid: `stage ${stage}`,
@@ -325,16 +319,8 @@ test('ending an exploration at any stage closes it, and its late results never t
 });
 
 test('closing the adventure entry only folds its own instance and keeps the exploration', async (t) => {
-  const adapter: GameHostAdapter = {
-    uid: 'player-b',
-    AdventureEntry: () => null,
-    gameOrigins: [],
-    isAuthorized: () => true,
-    launchGame: async () => undefined,
-    listGames: async () => ({ points: [] }),
-    suspendInput: () => () => undefined,
-  };
-  t.after(installGameHostAdapter(adapter));
+  const adapter = createAdapter({ AdventureEntry: () => null });
+  install(t, adapter);
   await dispatchPoint('adventure:worlds');
   const firstId = hostStore.getState().activity!.id;
   closeActivity(firstId);
@@ -397,7 +383,7 @@ test('resuming closes a withdrawn or forbidden game but tolerates an unreachable
   }
 
   const stale = await start();
-  const late = deferred<unknown>();
+  const late = Promise.withResolvers<unknown>();
   listGames = () => late.promise;
   const check = reverifyGame(stale);
   closeActivity(stale);
