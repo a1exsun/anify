@@ -287,6 +287,8 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
       const headers = new Headers();
       object.writeHttpMetadata(headers);
       headers.set('Cache-Control', 'public, max-age=31536000');
+      // Studio reads Live2D files from another host. Nothing here is private or depends on the caller.
+      headers.set('Access-Control-Allow-Origin', '*');
       headers.set('Accept-Ranges', 'bytes');
       if (!headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/octet-stream');

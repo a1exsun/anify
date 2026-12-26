@@ -44,6 +44,7 @@ test('the public R2 gateway serves whole files and byte ranges by their exact na
   const full = await send(env, `/r2/${video}`, { token: null });
   assert.deepEqual([full.status, full.headers.get('accept-ranges'), full.headers.get('content-range'), full.headers.get('content-type'), await full.text()],
     [200, 'bytes', null, 'application/octet-stream', video]);
+  assert.equal(full.headers.get('access-control-allow-origin'), '*', 'Studio reads these files from another host');
   for (const name of ['hall with space.png', '场景.png', 'literal%20name.png']) {
     assert.equal(await (await send(env, `/r2/gs/${encodeURIComponent(name)}`)).text(), `gs/${name}`);
   }

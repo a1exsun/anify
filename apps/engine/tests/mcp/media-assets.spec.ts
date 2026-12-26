@@ -196,7 +196,7 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
     refused(await read(`${engine.url.origin}/r2/${key}`), 'private file through the public gateway');
     const fixed = await read(`${engine.url.origin}/r2/intro/gen-1.mp4`);
     assert.equal(fixed.status, 200);
-    for (const name of ['cross-origin-resource-policy', 'access-control-allow-origin']) assert.equal(fixed.headers.get(name), null, name);
+    assert.deepEqual(['cross-origin-resource-policy', 'access-control-allow-origin'].map((name) => fixed.headers.get(name)), [null, '*']);
     const status = await engine.request('A', 'GET', `/api/v1/adventure-media/${video.taskId}`);
     assert.deepEqual([status.status, status.headers.get('cross-origin-resource-policy')], [200, null]);
 
