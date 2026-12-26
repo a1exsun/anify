@@ -113,13 +113,12 @@ test('the map has the places of the world of the save when the apartment is the 
   await expect(map).toContainText('Realm of sky');
 });
 
-test('unloads on entry and lets the painting resume the active save', async ({ page, scene }) => {
+test('unloads on entry without loading a second time, and lets the painting resume the active save', async ({ page, scene }) => {
   await explore(page);
+  const { opened } = await scene.control();
   await enterSky(page);
   await expect(page.locator('iframe')).toHaveCount(0);
-  await expect.poll(async () => (await scene.control()).alive).toBe(0);
-
-  const { opened } = await scene.control();
+  await expect.poll(() => scene.control()).toEqual({ alive: 0, opened });
   await explore(page);
   await page.getByTestId(WORLDS).click();
   await page.getByTestId('adventure-entry-continue').click();
@@ -129,14 +128,6 @@ test('unloads on entry and lets the painting resume the active save', async ({ p
   await expect(page).toHaveURL(/\/explore$/);
   await expect(ue(page)).toHaveAttribute('data-state', 'playable');
   await expect.poll(() => scene.control()).toEqual({ alive: 1, opened: opened + 2 });
-});
-
-test('entering a world does not load the scene a second time', async ({ page, scene }) => {
-  await explore(page);
-  const { opened } = await scene.control();
-  await enterSky(page);
-  await expect.poll(async () => (await scene.control()).alive).toBe(0);
-  expect((await scene.control()).opened).toBe(opened);
 });
 
 test('an entry that fails after its save arrived brings the scene back', async ({ page, scene }) => {
