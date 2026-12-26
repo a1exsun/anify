@@ -1,113 +1,9 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { createRemoteRecord, installGameApiMock, openingNarrative } from './fixtures/gameApiMock';
-import { createBaseSave } from './fixtures/save';
-import type { CreateCodexRunRequest } from '../src/lib/codex-shell/types';
+import { storeLanguage } from './fixtures/page';
+import { createAdventureSession, createBaseSave } from './fixtures/save';
+import { refuseCapacity, Shell } from './fixtures/shell';
 
-interface Run {
-  runId: string;
-  threadId: string;
-  input: string;
-  text: string;
-  done: boolean;
-  finished: Promise<void>;
-  finish: () => void;
-}
-
-/** Codex Shell as shipped, with CODEX_SHELL_MAX_CONCURRENCY=1: a busy thread answers 409, any other thread 429. */
-class Shell {
-  readonly save = createBaseSave();
-  readonly posts: Array<{ input: string; thread?: string; key: string; status: number }> = [];
-  readonly tasks: Array<Record<string, unknown>> = [];
-  /** Answers the next submission instead of the Shell. */
-  refuse: ((route: Route) => Promise<void>) | null = null;
-  /** Delays the answer to "is this run still active?". */
-  lookup: Promise<void> = Promise.resolve();
-  private readonly runs: Run[] = [];
-
-  constructor() {
-    this.save.adventure!.choices = ['Advance', 'Observe', 'Wait'];
-  }
-
-  get inputs() {
-    return this.posts.map(({ input }) => input);
-  }
-
-  get active() {
-    return this.runs.find(({ done }) => !done);
-  }
-
-  /** Start a run, as another page or device does. */
-  start(threadId: string, input: string): Run {
-    let finish!: () => void;
-    const finished = new Promise<void>((resolve) => { finish = resolve; });
-    const run: Run = { runId: `run-${this.runs.length + 1}`, threadId, input, text: 'The path opens.', done: false, finished, finish: () => {
-      const kind = /^\$anify-adventure-(image|video)$/u.exec(input)?.[1];
-      // A media run only submits a task, which then renders in Engine; a GM run commits the next turn.
-      if (kind) {
-        run.text = '';
-        this.tasks.push({ task_id: `ce5002e5-cda2-4aed-ad63-00000000000${this.runs.length}`, kind, status: 'running', summary: `A ${kind}.`,
-          prompt: 'A clearing.', error: null, url: null, adventure_session_id: this.save.adventure!.sessionId, created_at: Date.now(), updated_at: Date.now() });
-      } else if (threadId === this.save.adventure!.gmThreadId) {
-        this.save.adventure!.turnCount++;
-        this.save.adventure!.choices = ['Cross the bridge', 'Turn back'];
-      }
-      run.done = true;
-      finish();
-    } };
-    this.runs.push(run);
-    return run;
-  }
-
-  async install(page: Page): Promise<void> {
-    await installGameApiMock(page, { initialSave: this.save });
-    await page.route('**/api/v1/player/save', (route) => route.fulfill({ json: { initialized: true, record: createRemoteRecord(this.save) } }));
-    await page.route('**/api/v1/adventure-media?**', (route) => route.fulfill({ json: { tasks: this.tasks } }));
-    await page.route('**/api/codex/v1/messages?**', (route) => {
-      const threadId = new URL(route.request().url()).searchParams.get('threadId');
-      const messages = this.runs.filter((run) => run.threadId === threadId).flatMap(({ runId, input, done, text }) => [
-        { id: `${runId}:u`, runId, role: 'user', content: input },
-        ...(done ? [{ id: `${runId}:a`, runId, role: 'assistant', content: text }] : []),
-      ]);
-      const opening = threadId === this.save.adventure!.gmThreadId ? [{ id: 'opening', role: 'assistant', content: openingNarrative }] : [];
-      return route.fulfill({ json: { messages: [...opening, ...messages], nextCursor: null } });
-    });
-    await page.route('**/api/codex/v1/runs', async (route) => {
-      const { input, thread } = route.request().postDataJSON() as CreateCodexRunRequest;
-      const post = { input, thread: thread?.id, key: route.request().headers()['idempotency-key'], status: 200 };
-      this.posts.push(post);
-      const { refuse, active } = this;
-      if (refuse) {
-        this.refuse = null;
-        post.status = 429;
-        return refuse(route);
-      }
-      if (active) {
-        post.status = active.threadId === thread?.id ? 409 : 429;
-        return route.fulfill({ status: post.status, json: post.status === 409
-          ? { error: 'A run is already active for this thread.', code: 'THREAD_RUN_ACTIVE', runId: active.runId, status: 'running', thread: { id: active.threadId } }
-          : { error: 'Codex shell is at per-user concurrency capacity.', code: 'RUN_CAPACITY_REACHED' } });
-      }
-      const run = this.start(thread!.id!, input);
-      return route.fulfill({ status: 202, json: { runId: run.runId, status: 'queued', thread: { id: run.threadId } } });
-    });
-    await page.route(/\/api\/codex\/v1\/runs\/run-\d+(?:\/events)?$/u, async (route) => {
-      const [, runId, events] = /runs\/(run-\d+)(\/events)?$/u.exec(new URL(route.request().url()).pathname)!;
-      const run = this.runs.find((item) => item.runId === runId)!;
-      if (!events) {
-        await this.lookup;
-        return route.fulfill({ json: { runId, status: run.done ? 'completed' : 'running', finalResponse: run.text, thread: { id: run.threadId } } }).catch(() => undefined);
-      }
-      await run.finished;
-      return route.fulfill({ contentType: 'text/event-stream', body:
-        `id: 1\nevent: run.completed\ndata: ${JSON.stringify({ runId, text: run.text })}\n\n` }).catch(() => undefined);
-    });
-  }
-}
-
-const capacity = (route: Route) => route.fulfill({
-  status: 429, json: { error: 'Codex shell is at per-user concurrency capacity.', code: 'RUN_CAPACITY_REACHED' },
-});
 const button = { image: 'adventure-summary-button', video: 'adventure-video-button' } as const;
 const choices = (page: Page) => page.getByTestId(/^adventure-choice-\d$/u);
 const input = (page: Page) => page.getByTestId('adventure-chat-input').getByRole('textbox');
@@ -115,7 +11,8 @@ const notice = (page: Page) => page.getByTestId('adventure-refusal-notice');
 let shell: Shell;
 
 test.beforeEach(async ({ page }) => {
-  shell = new Shell();
+  shell = new Shell(createBaseSave({ adventure: createAdventureSession({ choices: ['Advance', 'Observe', 'Wait'] }) }));
+  shell.hold = true;
   await shell.install(page);
 });
 
@@ -139,15 +36,15 @@ test('a GM choice waits for a running image submission, but not for the render b
   await expect(choices(page)).toHaveText(['Cross the bridge', 'Turn back']);
   await expect(choices(page).first()).toBeEnabled();
   expect(shell.posts.map(({ input, thread, status }) => [input, thread, status])).toEqual([
-    ['$anify-adventure-image', `gm:media:${shell.save.adventure!.sessionId}:image`, 200],
-    ['Advance', shell.save.adventure!.gmThreadId, 200],
+    ['$anify-adventure-image', { id: `gm:media:${shell.save.adventure!.sessionId}:image` }, 200],
+    ['Advance', { id: shell.save.adventure!.gmThreadId }, 200],
   ]);
 });
 
 test('a GM choice stays closed from the first paint while a running video submission is recovered', async ({ page }) => {
   const run = shell.start(`gm:media:${shell.save.adventure!.sessionId}:video`, '$anify-adventure-video');
-  let answer!: () => void;
-  shell.lookup = new Promise((resolve) => { answer = resolve; });
+  const { promise, resolve: answer } = Promise.withResolvers<void>();
+  shell.lookup = promise;
   // Records every moment a choice could have been clicked, including between two recovery requests.
   await page.addInitScript(() => {
     const open = ((window as unknown as { openChoices: string[] }).openChoices = []) as string[];
@@ -208,11 +105,11 @@ test('an unexpected 429 explains itself and keeps the choice and typed text with
 
 test('a refused image submission and scroll explain the 429 in Chinese', async ({ page }) => {
   shell.save.language = 'zh';
-  await page.addInitScript(() => localStorage.setItem('anify-settings', JSON.stringify({ state: { display: { language: 'zh' } }, version: 0 })));
+  await storeLanguage(page, 'zh');
   await page.goto('/adventure');
   const explained = page.getByRole('alert').filter({ hasText: '另一条回复、图片或视频还在进行' });
   for (const [index, action] of [button.image, 'adventure-return'].entries()) {
-    shell.refuse = capacity;
+    shell.refuse = refuseCapacity;
     await page.getByTestId('adventure-quick-actions-toggle').click();
     await page.getByTestId(action).click();
     await expect(explained).toHaveCount(index + 1);
