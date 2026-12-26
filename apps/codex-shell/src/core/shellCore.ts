@@ -1,6 +1,6 @@
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { anifyLoginRequiredPayload } from "../shared/anifyAuth.js";
-import type { PluginContext } from "../shared/pluginContext.js";
+import { createPluginContext, PLUGINS, type PluginContext } from "../shared/pluginContext.js";
 import { formatSseEvent, sseHeaders } from "../shared/sse.js";
 import { progressForSdkEvent } from "../shared/runProgress.js";
 import type {
@@ -412,7 +412,7 @@ export class CodexShellCore {
         code: "USER_DATA_PURGE_IN_PROGRESS",
       }, 409);
     }
-    const pluginContext = await this.resolvePluginContext(body.plugins);
+    const pluginContext = sanitizePlugins(body.plugins);
     const threadSelection = sanitizeThreadSelection(body.thread);
     const nsfwEnabled = body.nsfwEnabled ?? false;
     const debug = body.debug ?? false;
@@ -605,24 +605,6 @@ export class CodexShellCore {
       createdAt: now,
       updatedAt: now,
     };
-  }
-
-  private async resolvePluginContext(plugins: unknown): Promise<PluginContext> {
-    const response = await this.internalFetch("http://container/internal/plugin-context", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ plugins }),
-    });
-    if (response.ok) {
-      return await response.json() as PluginContext;
-    }
-    if (response.status === 400) {
-      const payload = await response.json().catch(() => null) as { error?: unknown } | null;
-      if (typeof payload?.error === "string") {
-        throw new HttpError(payload.error, 400);
-      }
-    }
-    throw new HttpError("Plugin context resolution failed.", 503);
   }
 
   private async handleCancelRun(runId: string, user: FirebaseUser): Promise<Response> {
@@ -1113,6 +1095,14 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
     }
   }
   return request;
+}
+
+function sanitizePlugins(plugins: string[]): PluginContext {
+  try {
+    return createPluginContext(plugins, PLUGINS);
+  } catch (error) {
+    throw new HttpError(error instanceof Error ? error.message : "Invalid plugins.", 400);
+  }
 }
 
 function sanitizeIdempotencyKey(value: string | null): string {

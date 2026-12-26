@@ -248,6 +248,9 @@ anify-lyra
 anify-thera
 ```
 
+The Worker checks them against `PLUGINS` in `src/shared/pluginContext.ts` and accepts a message without asking the
+container, so a container that is being replaced refuses nobody. A new plugin goes there and into `marketplace.json`.
+
 The Shell normalizes plugin order with `anify-gm` first and character ids alphabetically.
 
 - Character-only contexts use the fixed thread `character:<plugin-key>` and cannot request `mode:new` or a different id.

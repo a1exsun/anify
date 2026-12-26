@@ -127,6 +127,7 @@ describe("CodexShellCore resource API", () => {
     for (const [response, reason] of [
       [await post({ authorization: "Bearer user-1" }), "Idempotency-Key"],
       [await harness.send(runBody("hello", ["GM"])), "Invalid plugin"],
+      [await harness.send(runBody("hello", ["anify-unknown"])), "Unknown plugin"],
       [await harness.send({ ...runBody("hello"), options: { model: "x" } }), "options"],
     ] as const) {
       expect(response.status).toBe(400);

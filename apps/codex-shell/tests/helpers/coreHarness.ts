@@ -2,7 +2,7 @@ import type { ThreadEvent } from "@openai/codex-sdk";
 import { createHash } from "node:crypto";
 import { vi } from "vitest";
 import { CodexShellCore, type ShellCoreConfig } from "../../src/core/shellCore.js";
-import { createPluginContext } from "../../src/shared/pluginContext.js";
+import { PLUGINS } from "../../src/shared/pluginContext.js";
 import type { QueuedRunMessage } from "../../src/shared/types.js";
 import { createRegistry } from "./registry.js";
 
@@ -13,7 +13,7 @@ class FakeContainer {
   runEvents: ThreadEvent[] = defaultRunEvents();
   runResponseStatus = 200;
   runRawBody: string | null = null;
-  readyResponse = Response.json({ ok: true, availablePlugins: availablePlugins() });
+  readyResponse = Response.json({ ok: true, availablePlugins: PLUGINS });
   private readonly handlers = new Map<string, RouteHandler>();
 
   setHandler(path: string, handler: RouteHandler): void {
@@ -54,14 +54,6 @@ class FakeContainer {
     const handler = this.handlers.get(path);
     if (handler) return handler(input, init);
     if (path === "/internal/ready") return this.readyResponse.clone();
-    if (path === "/internal/plugin-context") {
-      try {
-        const body = JSON.parse(String(init?.body ?? "{}"));
-        return Response.json(createPluginContext(body.plugins, availablePlugins()));
-      } catch (error) {
-        return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 });
-      }
-    }
     if (path === "/internal/run-stream") {
       return new Response(this.runRawBody ?? `${this.runEvents.map((event) => JSON.stringify(event)).join("\n")}\n`, {
         status: this.runResponseStatus,
@@ -255,10 +247,6 @@ export function createCoreHarness({ assertModelProvider = () => undefined, ...ov
       return response;
     },
   };
-}
-
-function availablePlugins(): string[] {
-  return ["anify-gm", "anify-lynn", "anify-thera", "anify-lyra"];
 }
 
 export function runBody(input: string, plugins: string[] = ["anify-gm"]) {

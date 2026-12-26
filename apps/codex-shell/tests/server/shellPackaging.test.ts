@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { PLUGINS } from "../../src/shared/pluginContext.js";
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 
 describe("Shell packaging", () => {
   it("lists plugins that the image contains and that log in with each request", () => {
-    for (const { name, source, policy } of readJson("marketplace/.agents/plugins/marketplace.json").plugins) {
+    const { plugins } = readJson("marketplace/.agents/plugins/marketplace.json");
+    expect(plugins.map(({ name }: { name: string }) => name)).toEqual(PLUGINS);
+    for (const { name, source, policy } of plugins) {
       expect(readJson(`${source.path}/.codex-plugin/plugin.json`).name).toBe(name);
       expect(policy.authentication).toBe("ON_USE");
     }

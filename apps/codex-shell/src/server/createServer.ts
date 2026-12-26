@@ -83,6 +83,7 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
     ...pluginRuntime.inspectPluginState(),
   }));
 
+  // Only for the previous Worker, which an active player keeps for up to an hour after a release.
   app.post<{ Body: { plugins?: unknown } }>("/internal/plugin-context", async (request, reply) => {
     try {
       return pluginRuntime.resolvePluginContext(request.body?.plugins);

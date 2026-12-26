@@ -4,6 +4,9 @@ export type PluginContext = {
   skills: string[];
 };
 
+/** The plugins of marketplace.json, for the Worker, which has no copy of that file. */
+export const PLUGINS = ["anify-gm", "anify-lynn", "anify-thera", "anify-lyra"];
+
 export function createPluginContext(rawPlugins: unknown, availablePluginIds: string[]): PluginContext {
   if (!Array.isArray(rawPlugins) || rawPlugins.length === 0) {
     throw new Error("plugins must be a non-empty array.");
