@@ -26,3 +26,24 @@ test('a script that is not in this release is missing instead of being the app p
   assert.equal(await (await ask('/assets/new-1.js', {}, { ASSETS: script })).text(), 'code');
   assert.equal((await ask('/landing', {}, { ASSETS: page })).status, 200);
 });
+
+test('each path reaches its own service, and a similar path reaches the app', async () => {
+  for (const [path, name, received] of [
+    ['/api/v1/x', 'ANIFY_ENGINE', '/api/v1/x'], ['/r2/a.png', 'ANIFY_ENGINE', '/r2/a.png'], ['/health', 'ANIFY_ENGINE', '/health'],
+    ['/api/codexfoo', 'ANIFY_ENGINE', '/api/codexfoo'], ['/api/codex/../v1/x', 'ANIFY_ENGINE', '/api/v1/x'],
+    ['/api/codex/v1/runs', 'CODEX_SHELL', '/v1/runs'], ['/api/codex', 'CODEX_SHELL', '/'],
+    ['/apix', 'ASSETS', '/apix'], ['/r2x', 'ASSETS', '/r2x'], ['/authorize', 'ASSETS', '/authorize'],
+  ]) assert.deepEqual(await (await ask(path)).json(), { name, path: received }, path);
+});
+
+test('another origin can read every answer of Codex Shell, also a refusal', async () => {
+  const preflight = await ask('/api/codex/v1/runs', { method: 'OPTIONS' }, { CODEX_SHELL: () => { throw new Error('A preflight must not reach Codex Shell.'); } });
+  assert.equal(preflight.status, 204);
+  assert.match(preflight.headers.get('access-control-allow-headers')!, /authorization, content-type, idempotency-key/);
+  for (const type of ['text/html', 'text/event-stream']) {
+    const refused = await ask('/api/codex/v1/runs', {}, { CODEX_SHELL: () => new Response('x', { status: 503, headers: { 'content-type': type, 'retry-after': '5' } }) });
+    assert.deepEqual([refused.status, refused.headers.get('access-control-allow-origin'), refused.headers.get('retry-after')], [503, '*', '5']);
+  }
+  const own = await ask('/api/codex/x', {}, { CODEX_SHELL: () => new Response('x', { headers: { 'access-control-allow-origin': 'https://a.test' } }) });
+  assert.equal(own.headers.get('access-control-allow-origin'), 'https://a.test');
+});
