@@ -707,11 +707,6 @@ void AAnifyApartmentPlayerController::ApplySettingsToWorld(const FAnifyApartment
 	}
 }
 
-int32 AAnifyApartmentPlayerController::PhoneScenePercent(int32 Index)
-{
-	return PhonePresets[Index].ScenePercent;
-}
-
 void AAnifyApartmentPlayerController::ApplySolacePreset(int32 Index) const
 {
 	if (!bSolaceDisplay || Index < 0 || Index >= int32(UE_ARRAY_COUNT(PhonePresets))) return;

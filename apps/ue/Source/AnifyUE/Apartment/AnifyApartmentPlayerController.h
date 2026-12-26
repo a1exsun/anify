@@ -49,7 +49,6 @@ public:
 	bool IsInputBlocked() const { return bSettingsMenuOpen || bGameMenuOpen || bScenePaused; }
 	bool IsCursorFreeMode() const { return bAltCursorMode; }
 	void ApplySolacePreset(int32 Index) const;
-	static int32 PhoneScenePercent(int32 Index);
 	bool IsHUDVisible() const { return bHUDVisible; }
 
 	// Actions invoked by input or Slate UI

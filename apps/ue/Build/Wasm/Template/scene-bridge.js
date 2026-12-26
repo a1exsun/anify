@@ -1,5 +1,5 @@
 // Embedded play. wasm-gate.js loads this only inside a frame. The contract, version 1, is
-// src/explore-ue/bridge.ts in anify-web: this page hands its parent one port, and everything else uses it.
+// src/explore-ue/bridge.ts in apps/web: this page hands its parent one port, and everything else uses it.
 const POINT_ID = {adventure: /^adventure:worlds$/, game: /^game:[0-9a-f]{32}$/};
 const ANCHOR_ID = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 const MAX_POINTS = 64;

@@ -14,44 +14,6 @@
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
-#if defined(__EMSCRIPTEN__)
-#include "Containers/Ticker.h"
-#include <atomic>
-#include <emscripten/emscripten.h>
-
-namespace AnifySolaceDisplay
-{
-	// The measurement previews a preset without persisting it.
-	static void Measure(TWeakObjectPtr<AAnifyApartmentPlayerController> Owner)
-	{
-		static std::atomic<int32> Request{0};
-		const int32 Original = Owner->GetSettings().GraphicsQuality;
-		const int32 Cap = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))->GetInt();
-		const bool bOpened = MAIN_THREAD_EM_ASM_INT({
-			if (document.getElementById('solace-meter')) return 0;
-			const address = $2;
-			window.solaceMeasure($0, $1, [$3, $4, $5], value => {
-				Atomics.store(new Int32Array(HEAP8.buffer, address, 1), 0, value);
-			});
-			return 1;
-		}, Original, Cap, double(UPTRINT(&Request)),
-			Owner->PhoneScenePercent(0), Owner->PhoneScenePercent(1), Owner->PhoneScenePercent(2));
-		if (!bOpened) return;
-
-		FTSTicker::GetCoreTicker().AddTicker(TEXT("SolacePresetTest"), 0.f, [Owner](float)
-		{
-			const int32 Value = Request.exchange(0);
-			if (!Owner.IsValid()) return false;
-			if (Value != 0)
-			{
-				Owner->ApplySolacePreset(Value < 0 ? Owner->GetSettings().GraphicsQuality : Value - 1);
-			}
-			return Value != -2;
-		});
-	}
-}
-#endif
-
 namespace AnifyMenuStyle
 {
 	static const FLinearColor Backdrop(0.02f, 0.03f, 0.05f, 0.72f);
@@ -71,7 +33,6 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 	RefreshFromController();
 #if defined(__EMSCRIPTEN__)
 	const TCHAR* AutoRate = TEXT("自动");
-	const bool bMeasure = MAIN_THREAD_EM_ASM_INT({ return typeof window.solaceMeasure === 'function'; });
 #else
 	const TCHAR* AutoRate = TEXT("不限");
 #endif
@@ -417,31 +378,6 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0, 0, 4, 0))
 						[ BuildQuickAction(TEXT("回到起点"), AnifyMenuStyle::ButtonIdle, &AAnifyApartmentPlayerController::ResetPlayerPosition) ]
-#if defined(__EMSCRIPTEN__)
-						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(4, 0))
-						[
-							SNew(SButton)
-							.Visibility(bMeasure ? EVisibility::Visible : EVisibility::Collapsed)
-							.ButtonColorAndOpacity(AnifyMenuStyle::ButtonActive)
-							.ContentPadding(FMargin(10, 8))
-							.HAlign(HAlign_Center)
-							.OnClicked_Lambda([this]()
-							{
-								if (OwnerPC.IsValid())
-								{
-									OwnerPC->SetSettingsMenuOpen(false);
-									AnifySolaceDisplay::Measure(OwnerPC);
-								}
-								return FReply::Handled();
-							})
-							[
-								SNew(STextBlock)
-								.Text(FText::FromString(TEXT("性能自测")))
-								.Font(FCoreStyle::GetDefaultFontStyle("Bold", 10))
-								.ColorAndOpacity(AnifyMenuStyle::TextPrimary)
-							]
-						]
-#endif
 						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(4, 0))
 						[ BuildQuickAction(TEXT("恢复默认"), AnifyMenuStyle::ButtonIdle, &AAnifyApartmentPlayerController::ResetSettingsToDefault) ]
 						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(4, 0, 0, 0))
