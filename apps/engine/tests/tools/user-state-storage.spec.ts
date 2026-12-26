@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { readUserState, runOperationStage, type UserStateNamespace, type UserStateStageContext } from '../../worker/operation-store.ts';
 import { userStateNamespace, userStateObject } from '../helpers/user-state-fixture.ts';
@@ -102,27 +101,17 @@ test('slot keys cannot collide through separators inside world or companion IDs'
   }
 });
 
-test('a database written before companion adventures opens unchanged as the reality save', () => {
-  const db = new DatabaseSync(':memory:');
-  const save = savedGame('legacy');
-  db.exec(`
-    CREATE TABLE user_state (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), version INTEGER NOT NULL, save_json TEXT, pending_json TEXT);
-    CREATE TABLE operation_receipts (operation_id TEXT NOT NULL, stage TEXT NOT NULL, input_json TEXT NOT NULL, result_json TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (operation_id, stage));
-    CREATE TABLE character_memories (character TEXT PRIMARY KEY, records_json TEXT NOT NULL);
-    INSERT INTO operation_receipts VALUES ('old-op', 'game-action', '{}', '{"old":true}', 1);
-    INSERT INTO character_memories VALUES ('Lynn', '[{"memory":"old"}]');
-  `);
-  db.prepare('INSERT INTO user_state VALUES (1, 41, ?, NULL)').run(JSON.stringify(save));
-  const { object } = userStateObject(db);
-  assert.deepEqual(JSON.parse(object.getSnapshotJson()), { version: 41, active: null, worldRevision: null, save, pending: null });
-  assert.equal(object.getCharacterMemories('Lynn'), '[{"memory":"old"}]');
-  assert.equal(object.isBoundElsewhere('["op:old-op"]'), false);
-  object.commitStageJson(JSON.stringify({ expected_version: 41, operation_id: 'enter', stage: 'switch', input_json: '{}', result_json: '{}',
-    memory_updates: [], media_bookmark: { taskId: 'task', sourceSessionId: 'session-legacy', kind: 'image', saved: true },
-    switch_to: { slot: SLOT, world_revision: 1, save_json: JSON.stringify(savedGame('one')) } }));
+test('operations, memories and bookmarks stay with their save, and clearing the account empties every table', () => {
+  const { db, object } = userStateObject();
+  const commit = (input: object) => assert.equal(JSON.parse(object.commitStageJson(JSON.stringify({ stage: 'test', input_json: '{}', result_json: '{}', memory_updates: [], ...input }))).status, 'committed');
+  const save = savedGame('reality');
+  commit({ expected_version: 0, operation_id: 'play', save_json: JSON.stringify(save), bindings: ['op:play'], memory_updates: [{ character: 'Lynn', records_json: '[{"memory":"reality"}]' }] });
+  assert.equal(object.isBoundElsewhere('["op:play"]'), false);
+  commit({ expected_version: 1, operation_id: 'enter', media_bookmark: { taskId: 'task', sourceSessionId: 'session-reality', kind: 'image', saved: true },
+    switch_to: { slot: SLOT, world_revision: 1, save_json: JSON.stringify(savedGame('one')) } });
   assert.deepEqual(JSON.parse(object.getMediaBookmarksJson()), { active: SLOT, bookmarks: [] }, 'the bookmark stays with the save it was made in');
   assert.equal(object.getCharacterMemories('Lynn'), '[]');
-  assert.equal(object.isBoundElsewhere('["op:old-op"]'), true, 'an old receipt cannot replay into an adventure');
+  assert.equal(object.isBoundElsewhere('["op:play"]'), true, 'a receipt of reality cannot replay into an adventure');
   assert.equal((db.prepare('SELECT save_json FROM user_state').get() as { save_json: string }).save_json, JSON.stringify(save));
   object.clearUserData();
   for (const table of ['companions', 'adventure_slots', 'slot_memories', 'slot_bindings', 'media_bookmarks', 'operation_receipts', 'character_memories']) {

@@ -168,11 +168,7 @@ export class UserStateDO extends DurableObject {
     const active = this.activeKey();
     return (JSON.parse(bindingsJson) as string[]).some((key) => {
       const bound = this.ctx.storage.sql.exec<{ slot: string }>('SELECT slot FROM slot_bindings WHERE key = ?', key).toArray()[0];
-      if (bound) return bound.slot !== active;
-      // Receipts written before companion adventures existed belong to reality.
-      return active !== REALITY && key.startsWith('op:') && this.ctx.storage.sql.exec(
-        'SELECT 1 AS found FROM operation_receipts WHERE operation_id = ? LIMIT 1', key.slice(3),
-      ).toArray().length > 0;
+      return bound !== undefined && bound.slot !== active;
     });
   }
 
