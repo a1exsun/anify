@@ -38,6 +38,8 @@ it('resolves the starting area in the same order as Engine', () => {
   })
   expect(() => validatePublishedWorldSource(withIsland([realm('a', 'island', false), realm('b', null), realm('c', 'town')]))).not.toThrow()
   expect(() => validatePublishedWorldSource(withIsland([realm('a', 'town'), realm('world', 'island', false)]))).toThrow(/areas\.island: new games start here/)
+  // Without a realm that names an area, new games start in the first town, wherever it stands in the list.
+  expect(() => validatePublishedWorldSource(edited((metadata, areas) => { metadata.realms = []; areas.reverse() }))).not.toThrow()
 })
 
 it('rejects IDs Engine cannot parse from the KV key and availability that differs by language', () => {

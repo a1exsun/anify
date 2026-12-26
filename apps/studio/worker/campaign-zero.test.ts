@@ -64,6 +64,11 @@ describe('Campaign 0 world configuration', () => {
     const cases: Array<[(metadata: JsonObject) => void, RegExp]> = [
       [(metadata) => { (area(metadata, 'chaos-space').connectedAreas as string[]).push('plaza') }, /origin town must connect only to the Campaign 0 area/],
       [(metadata) => { area(metadata, 'chaos-space').shopItemIds = ['potion']; metadata.items = [{ id: 'potion', name: 'Potion', description: 'Potion', type: 'consumable', rarity: 'common', icon: '', stackable: true, maxStack: 10, price: 1 }] }, /must not sell items/],
+      [(metadata) => { area(metadata, 'chaos-space').unlocked = false }, /originAreaId must reference an unlocked town/],
+      [(metadata) => { area(metadata, 'chaos-space').type = 'adventure' }, /originAreaId must reference an unlocked town/],
+      [(metadata) => { area(metadata, 'sancuria').connectedAreas = ['plaza'] }, /in both directions/],
+      [(metadata) => { area(metadata, 'sancuria').unlocked = false }, /areaId must reference an unlocked adventure area/],
+      [(metadata) => { area(metadata, 'plaza').type = 'adventure' }, /exactly one other unlocked town/],
       [(metadata) => { area(metadata, 'sancuria').type = 'town' }, /areaId must reference an unlocked adventure area/],
       [(metadata) => { area(metadata, 'plaza').unlocked = false }, /exactly one other unlocked town/],
       [(metadata) => { campaignZero(metadata).areaId = 'missing' }, /campaignZero\.areaId references unknown ID missing/],

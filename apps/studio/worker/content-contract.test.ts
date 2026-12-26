@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { completeReferenceFixture, worldSource } from '../tests/fixtures/content.ts'
-import { validatePublishedWorldSource, validateWorldSource, type JsonObject, type JsonValue } from './content-contract.ts'
+import { validatePublishedWorldSource, validateWorldSource, type JsonObject, type JsonValue, type WorldLocaleSource } from './content-contract.ts'
 
 const publish = (change: Parameters<typeof worldSource>[0]) => () =>
   validatePublishedWorldSource(completeReferenceFixture(worldSource(change)))
@@ -82,4 +82,21 @@ it.each<[string, JsonObject[], JsonObject[]]>([
     else source.locales[locale].metadata[dimension] = entries
   }
   expect(() => validateWorldSource(source)).toThrow(/shared field/)
+})
+
+const kit = (enabled: boolean, ...grants: JsonObject[]) => ({ metadata }: WorldLocaleSource) => { metadata.starterKit = { enabled, grants } }
+it.each<[string, (data: WorldLocaleSource, locale: string) => void, RegExp]>([
+  ['an enabled starter kit without items', kit(true), /must not be empty/],
+  ['a starter kit that names no item', kit(true, { itemId: ' ', quantity: 1 }), /itemId must be/],
+  ['a starter kit with half an item', kit(true, { itemId: 'potion', quantity: 1.5 }), /quantity must be/],
+  ['a starter kit with one item twice', kit(true, { itemId: 'potion', quantity: 1 }, { itemId: 'potion', quantity: 2 }), /duplicate itemIds/],
+  ['a starter kit that depends on the language', (data, locale) => kit(true, { itemId: 'potion', quantity: locale === 'zh' ? 1 : 2 })(data), /starterKit must be identical/],
+  ['documents in one language only', (data, locale) => { if (locale === 'zh') data.documents.guide = {} }, /documents must have identical keys/],
+  ['the ID of another world', ({ metadata }) => { (metadata.world as JsonObject).id = 'other' }, /world\.id must equal test/],
+  ['a world without a name', ({ metadata }) => { (metadata.world as JsonObject).name = ' ' }, /name must be a non-empty string/],
+  ['more content than one revision can hold', ({ documents }) => { documents.guide = 'x'.repeat(450_000) }, /maximum is 900000/],
+])('refuses drafts with %s', (_, change, message) => {
+  const source = worldSource()
+  for (const locale of ['zh', 'en'] as const) change(source.locales[locale], locale)
+  expect(() => validateWorldSource(source)).toThrow(message)
 })
