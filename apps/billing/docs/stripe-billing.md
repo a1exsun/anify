@@ -203,8 +203,14 @@ All of these rules live in `src/billing/policy.ts`.
 7. **Overage:** not metered. The Firebase backend has no token consumption pipeline to hook into,
    so the overage price is only attached at Checkout for later use.
 
-Edge cases the code handles:
+### Event ordering and grant selection
 
+- Deletion writes a permanent `stripeDeletedSubscriptions/{subscriptionId}` marker in the same
+  transaction as revocation, even without an existing grant. Late invoices for that subscription
+  cannot grant quota. Scheduling cancellation alone writes no marker.
+- Summaries prefer usable non-free grants over free quota, keeping chronological order within
+  each group and preserving all period boundaries and balances. Exhausted totals remain visible
+  when no usable grant remains.
 - If a refund arrives before its `invoice.paid`, the code writes a revoked placeholder period, so
   the late grant is skipped.
 - If an invoice price is not in `billing/config`, the event is recorded as ignored and an error is

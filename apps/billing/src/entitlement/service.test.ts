@@ -70,3 +70,47 @@ test("buildEntitlementSummary keeps exhausted current monthly period totals", ()
   assert.equal(summary.monthlyRemainingTokens, 0);
   assert.equal(summary.monthlyUsedTokens, 100);
 });
+
+test("usable paid periods outrank free without replacing remaining or scheduled entitlements", () => {
+  const now = new Date("2026-04-15");
+  const ts = (day: number) => Timestamp.fromDate(new Date(Date.UTC(2026, 3, day)));
+
+  function period(source: EntitlementPeriodDocument["source"], start: number, end: number, usedTokens = 0) {
+    return {
+      data: {
+        createdAt: ts(start),
+        periodEnd: ts(end),
+        periodStart: ts(start),
+        quotaTokens: 100,
+        source,
+        updatedAt: ts(start),
+        usedTokens,
+        userId: "user",
+      },
+      id: source,
+    };
+  }
+  const free = period("free_tier", 1, 30, 10);
+  const paid = period("stripe_invoice", 5, 20, 30);
+  const next = period("redemption_code", 30, 60);
+  const revoked = period("stripe_invoice", 22, 22);
+
+  assert.equal(deriveEntitlementStatus({ ...revoked.data, revokedAt: ts(14) }, now), "expired");
+  const summary = buildEntitlementSummary("user", [next, paid, free], now, 7);
+
+  assert.equal(summary.activePeriod?.source, "stripe_invoice");
+  assert.equal(summary.monthlyRemainingTokens, 70);
+  assert.equal(summary.topupRemainingTokens, 7);
+  assert.equal(summary.nextEntitlementStart, ts(30).toDate().toISOString());
+  assert.deepEqual(
+    summary.periods.map((p) => p.remainingTokens),
+    [90, 70, 100],
+  );
+  assert.equal(buildEntitlementSummary("user", [free, paid], ts(20).toDate(), 0).monthlyRemainingTokens, 90);
+  const exhausted = period("stripe_invoice", 5, 20, 100);
+
+  assert.equal(buildEntitlementSummary("user", [free, exhausted], now, 0).activePeriod?.source, "free_tier");
+  const redeemed = period("redemption_code", 3, 20);
+
+  assert.equal(buildEntitlementSummary("user", [free, redeemed], now, 0).activePeriod?.source, "redemption_code");
+});

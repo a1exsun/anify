@@ -28,7 +28,6 @@ interface PeriodWithId {
   id: string;
 }
 
-
 export class EntitlementHttpError extends Error {
   public readonly code: RedemptionErrorCode;
   public readonly status: number;
@@ -66,7 +65,12 @@ export function buildEntitlementSummary(
 
       return leftStart - rightStart;
     });
-  const activePeriod = summaries.find((period) => isCurrentMonthlyPeriodStatus(period.status)) ?? null;
+  // Choose a usable non-free grant first without changing the timeline or consuming another grant.
+  const activePeriod =
+    summaries.find((period) => period.status === "active" && period.source !== "free_tier") ??
+    summaries.find((period) => period.status === "active") ??
+    summaries.find((period) => period.status === "exhausted") ??
+    null;
   const nextScheduledPeriod = summaries.find((period) => period.status === "scheduled") ?? null;
 
   return {
@@ -94,6 +98,10 @@ export function buildRedemptionCodeId(code: string): string {
 export function deriveEntitlementStatus(period: EntitlementPeriodDocument, now: Date): EntitlementStatus {
   const periodStart = period.periodStart.toDate();
   const periodEnd = period.periodEnd.toDate();
+
+  if (period.revokedAt) {
+    return "expired";
+  }
 
   if (now < periodStart) {
     return "scheduled";
@@ -224,10 +232,6 @@ export async function redeemMonthlyCardCode(userId: string, code: string): Promi
 
     return { codeId, entitlement, period };
   });
-}
-
-function isCurrentMonthlyPeriodStatus(status: EntitlementStatus): boolean {
-  return status === "active" || status === "exhausted";
 }
 
 function normalizePositiveInteger(value: null | number | undefined, fallback: number): number {

@@ -21,6 +21,7 @@ import {
 
 const BILLING_CONFIG_DOC = "billing/config";
 const STRIPE_CUSTOMERS_COLLECTION = "customers";
+const deletedSubscriptions = db.collection("stripeDeletedSubscriptions");
 const STRIPE_EVENTS_COLLECTION = "stripeWebhookEvents";
 
 export interface StripeEventOutcome {
@@ -161,6 +162,10 @@ async function grantPaidInvoice(tx: Transaction, invoice: Stripe.Invoice, now: D
     return ignored(null, grant.ignored);
   }
 
+  if ((await tx.get(deletedSubscriptions.doc(grant.subscriptionId))).exists) {
+    return ignored(null, `subscription ${grant.subscriptionId} was deleted`);
+  }
+
   const userId = await findUserId(tx, invoice.customer);
   const periodRef = userPeriodRef(userId, stripePeriodId(grant.invoiceId));
 
@@ -203,6 +208,9 @@ async function revokeDeletedSubscription(
   const targets = activePeriods.docs
     .filter((doc) => doc.get("stripeSubscriptionId") === subscription.id && !doc.get("revokedAt"))
     .map((doc) => ({ data: doc.data() as EntitlementPeriodDocument, ref: doc.ref }));
+
+  // Persist the terminal state even when the first invoice has not arrived yet.
+  tx.set(deletedSubscriptions.doc(subscription.id), { userId });
 
   if (targets.length === 0) {
     return ignored(userId, `subscription ${subscription.id} has no active period`);
