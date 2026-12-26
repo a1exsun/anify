@@ -6,7 +6,7 @@ import Stripe from "stripe";
 
 import { db } from "../firebaseAdmin.ts";
 
-import { grantFreeTier } from "./service.ts";
+import { applyStripeEvent, grantFreeTier } from "./service.ts";
 import { handleStripeWebhook } from "./stripe-webhook.ts";
 
 const CONFIG = { apiKey: "rk_test_unused", webhookSecret: "whsec_test" };
@@ -134,4 +134,81 @@ test("signed retries, scheduled cancellation and deletion preserve unrelated gra
   assert.equal((await periods.doc("free_signup").get()).get("quotaTokens"), 10);
   assert.equal((await periods.doc("stripe_other").get()).get("quotaTokens"), 100);
   assert.equal(await deliver("invoice.paid", invoice(sub, "later")), "ignored");
+});
+
+function refund(uid: string, amountRefunded: number) {
+  return {
+    amount: 1000,
+    amount_refunded: amountRefunded,
+    currency: "usd",
+    customer: `cus_${uid}`,
+    id: `ch_${uid}`,
+    refunded: amountRefunded === 1000,
+  };
+}
+
+function refundEvent(uid: string, amountRefunded: number) {
+  return {
+    created: Math.floor(Date.now() / 1000),
+    data: { object: refund(uid, amountRefunded) },
+    id: `evt_${randomUUID()}`,
+    livemode: false,
+    type: "charge.refunded",
+  } as Stripe.ChargeRefundedEvent;
+}
+
+test("signed partial refund before invoice queues review once without blocking payment", async () => {
+  const { deliver, invoice, periods, uid } = await fixture();
+  const partial = refund(uid, 200);
+
+  assert.equal(await deliver("charge.refunded", partial, "partial"), "manual_review");
+  await deliver("charge.refunded", partial, "partial", true);
+  const record = await db.collection("stripeWebhookEvents").doc(`evt_${uid}partial`).get();
+
+  assert.equal(record.get("outcome.chargeId"), partial.id);
+  assert.equal((await periods.get()).empty, true);
+  assert.equal(await deliver("invoice.paid", invoice(`sub_${uid}`, "paid")), "granted");
+  assert.equal((await periods.doc("stripe_paid").get()).get("quotaTokens"), 100);
+});
+
+test("partial refunds leave balances intact and cumulative full refund revokes once", async () => {
+  const { deliver, invoice, periods, uid } = await fixture();
+
+  await deliver("invoice.paid", invoice(`sub_${uid}`, "paid"));
+  const ref = periods.doc("stripe_paid");
+
+  await ref.update({ usedTokens: 15 });
+  const before = await ref.get();
+  const wallet = db.collection("tokenWallets").doc(uid);
+
+  await wallet.set({ topupBalanceTokens: 42 });
+
+  for (const amount of [200, 700]) {
+    const result = await applyStripeEvent(refundEvent(uid, amount), ["paid"]);
+
+    assert.equal(result.outcome.action, "manual_review");
+    assert.deepEqual((await ref.get()).data(), before.data());
+  }
+
+  const full = refundEvent(uid, 1000);
+
+  assert.equal((await applyStripeEvent(full, ["paid"])).outcome.action, "revoked");
+  const after = await ref.get();
+
+  assert.equal(after.get("quotaTokens"), 15);
+  assert.equal(after.get("revokedTokens"), 85);
+  assert.equal((await applyStripeEvent(full, ["paid"])).duplicate, true);
+  await applyStripeEvent(refundEvent(uid, 1000), ["paid"]);
+  await applyStripeEvent(refundEvent(uid, 400), ["paid"]);
+  assert.deepEqual((await ref.get()).updateTime, after.updateTime);
+  assert.equal((await wallet.get()).get("topupBalanceTokens"), 42);
+});
+
+test("full refund before invoice still blocks a grant after a late partial refund", async () => {
+  const { deliver, invoice, periods, uid } = await fixture();
+
+  await applyStripeEvent(refundEvent(uid, 1000), ["late"]);
+  await applyStripeEvent(refundEvent(uid, 500), ["late"]);
+  assert.equal(await deliver("invoice.paid", invoice(`sub_${uid}`, "late")), "ignored");
+  assert.equal((await periods.doc("stripe_late").get()).get("quotaTokens"), 0);
 });

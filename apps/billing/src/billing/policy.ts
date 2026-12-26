@@ -4,7 +4,7 @@
 //    descriptive; the operator bakes it into tokensPerPeriod, code never multiplies.
 // 2. Each paid subscription invoice (first + renewals) grants one period spanning the Stripe
 //    billing period; quota resets each cycle, no rollover, redemption-code periods are untouched.
-// 3. Any refund of a paid invoice, full OR PARTIAL, revokes all unused quota of its period now.
+// 3. Full refunds revoke unused quota. Partial refunds are recorded for manual review only.
 //    Used tokens are never clawed back.
 // 4. customer.subscription.deleted revokes the unused quota of the current Stripe period;
 //    cancel_at_period_end needs nothing because the period has already ended when it fires.

@@ -102,7 +102,7 @@ Register it as a **separate** Stripe webhook endpoint with:
 - **Events:**
   - `invoice.paid`: grants the period for the first and every renewal invoice.
   - `customer.subscription.deleted`: revokes unused quota when a subscription ends early.
-  - `charge.refunded`: revokes unused quota after a refund. **This event is not in the
+  - `charge.refunded`: revokes unused quota after a full refund and flags partial refunds for review. **This event is not in the
     extension's list of four. It is required for refund clawback.** Neither the extension nor
     any of the four events reports a refund. A refund issued from the Dashboard changes neither
     the subscription nor the invoice status, so without `charge.refunded` a refunded customer
@@ -186,10 +186,10 @@ All of these rules live in `src/billing/policy.ts`.
 2. **Grant:** every paid subscription invoice (the first one and each renewal) grants one
    period covering the Stripe billing period. The quota resets each cycle and nothing rolls over.
    Redemption-code periods are never shifted or merged.
-3. **Refund:** any refund of a paid invoice revokes **all** unused quota of that period
-   immediately: `quotaTokens := usedTokens`, and the period ends now. **This includes a partial
-   refund: refunding $1 of a $30 invoice still revokes the whole remaining quota.** No
-   proportional math is done. Used tokens are never clawed back.
+3. **Refund:** partial refunds require individual review. They do not change any balance,
+   revoke a period, or block an invoice grant. Once the charge is fully refunded
+   (`charge.refunded` event with `data.object.refunded == true`, including cumulative refunds),
+   revoke all unused quota of the linked invoice period once. Used tokens are never clawed back.
 4. **Cancel:** `customer.subscription.deleted` revokes the unused quota of the current Stripe
    period. With `cancel_at_period_end`, the quota is kept until the period ends, because the
    deletion fires only at the end.
@@ -203,6 +203,16 @@ All of these rules live in `src/billing/policy.ts`.
 7. **Overage:** not metered. The Firebase backend has no token consumption pipeline to hook into,
    so the overage price is only attached at Checkout for later use.
 
+### Reviewing partial refunds
+
+In the server-only `stripeWebhookEvents` collection, filter for `outcome.action == "manual_review"`.
+Each document ID identifies a Stripe event. Use `outcome.chargeId` to group events and check the
+current charge and refund history before acting. Partial refunds skip invoice lookup, so
+`outcome.userId` is null. Replays of the same event reuse its record. Distinct partial events
+can arrive after a full refund. The ledger records the original decision, not the current balance
+or review completion. If already fully refunded, do not deduct again. Track the manual decision
+against the event ID separately.
+
 ### Event ordering and grant selection
 
 - Deletion writes a permanent `stripeDeletedSubscriptions/{subscriptionId}` marker in the same
@@ -211,7 +221,7 @@ All of these rules live in `src/billing/policy.ts`.
 - Summaries prefer usable non-free grants over free quota, keeping chronological order within
   each group and preserving all period boundaries and balances. Exhausted totals remain visible
   when no usable grant remains.
-- If a refund arrives before its `invoice.paid`, the code writes a revoked placeholder period, so
+- If a full refund arrives before its `invoice.paid`, the code writes a revoked placeholder period, so
   the late grant is skipped.
 - If an invoice price is not in `billing/config`, the event is recorded as ignored and an error is
   logged.
@@ -236,5 +246,5 @@ All of these rules live in `src/billing/policy.ts`.
 3. Check `users/{uid}/entitlementPeriods/stripe_{invoiceId}` (tier `quotaTokens`, Stripe period)
    and `stripeWebhookEvents/{eventId}`.
 4. Replay: `stripe events resend evt_…` must answer `{"duplicate": true}` and grant nothing.
-5. Cancel or refund, then check `quotaTokens == usedTokens`, `revokedReason`, and `periodEnd` set
+5. Cancel or fully refund, then check `quotaTokens == usedTokens`, `revokedReason`, and `periodEnd` set
    to the revocation time.

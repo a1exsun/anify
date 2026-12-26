@@ -43,8 +43,12 @@ export async function handleStripeWebhook(
     return;
   }
 
-  const refundedInvoiceIds =
-    event.type === "charge.refunded" ? await listPaidInvoiceIds(stripe, event.data.object) : [];
+  let refundedInvoiceIds: string[] = [];
+
+  if (event.type === "charge.refunded" && event.data.object.refunded) {
+    refundedInvoiceIds = await listPaidInvoiceIds(stripe, event.data.object);
+  }
+
   const result = await applyStripeEvent(event, refundedInvoiceIds);
 
   logger.info("[stripeWebhook] Processed event", { id: event.id, type: event.type, ...result });

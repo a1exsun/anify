@@ -25,7 +25,8 @@ const deletedSubscriptions = db.collection("stripeDeletedSubscriptions");
 const STRIPE_EVENTS_COLLECTION = "stripeWebhookEvents";
 
 export interface StripeEventOutcome {
-  action: "granted" | "ignored" | "revoked";
+  action: "granted" | "ignored" | "manual_review" | "revoked";
+  chargeId?: string;
   detail: string;
   periodIds: string[];
   userId: null | string;
@@ -115,7 +116,20 @@ async function applyInTransaction(
   now: Date,
 ): Promise<StripeEventOutcome> {
   if (event.type === "charge.refunded") {
-    return await revokeRefundedInvoices(tx, event.data.object, refundedInvoiceIds, now);
+    const charge = event.data.object;
+
+    // Stripe sets refunded only when the cumulative refund covers the whole charge.
+    if (!charge.refunded) {
+      return {
+        action: "manual_review",
+        chargeId: charge.id,
+        detail: "partial refund requires manual review",
+        periodIds: [],
+        userId: null,
+      };
+    }
+
+    return await revokeRefundedInvoices(tx, charge, refundedInvoiceIds, now);
   }
 
   if (event.type === "customer.subscription.deleted") {
