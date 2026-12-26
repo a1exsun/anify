@@ -329,17 +329,14 @@ app.post('/api/worlds/:worldId/publish', async (c) => {
   } catch {
     body = {}
   }
-  if (
-    body.expectedRevision !== undefined &&
-    body.expectedRevision !== access.world.current_revision
-  ) {
+  if (body.expectedRevision !== access.world.current_revision) {
     return c.json({ error: 'The requested revision is no longer current' }, 409)
   }
 
   return c.env.WORLD_PUBLISHER.getByName(worldId).publish(
     worldId,
     uid,
-    body.expectedRevision as number | undefined
+    access.world.current_revision
   )
 })
 

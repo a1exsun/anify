@@ -29,7 +29,7 @@ export class WorldPublisher extends DurableObject<Env> {
   async publish(
     worldId: string,
     uid: string,
-    expectedRevision?: number
+    expectedRevision: number
   ): Promise<Response> {
     return this.serial(async () => {
       try {
@@ -44,10 +44,7 @@ export class WorldPublisher extends DurableObject<Env> {
           .first<{ current_revision: number }>()
         if (!world)
           return Response.json({ error: 'World not found' }, { status: 404 })
-        if (
-          expectedRevision !== undefined &&
-          expectedRevision !== world.current_revision
-        ) {
+        if (expectedRevision !== world.current_revision) {
           return Response.json(
             { error: 'The requested revision is no longer current' },
             { status: 409 }
