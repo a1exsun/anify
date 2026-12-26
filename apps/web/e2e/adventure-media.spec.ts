@@ -248,7 +248,7 @@ test('media request errors are visible and leave the controls usable', async ({ 
   await page.getByTestId('adventure-quick-actions-toggle').click();
   await expect(button).toBeEnabled();
   await button.click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Media runtime unavailable' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'The server is temporarily unavailable.' })).toBeVisible();
   await expect(button).toBeEnabled();
   await expect(page.getByTestId('adventure-media-wait-image')).toHaveCount(0);
   await expect(page.getByTestId(/^adventure-media-pending-(image|video)$/u)).toHaveCount(0);

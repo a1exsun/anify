@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import i18n from "@/i18n";
 import {
-  CodexShellError,
   createCodexRun,
   getCodexMessages,
   getCodexRun,
@@ -181,11 +179,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       setEarlier({ ...NO_EARLIER, cursor: page.nextCursor ?? null });
     } catch (error) {
       if (controller.signal.aborted) return;
-      // What Shell writes about a refused read is not for players.
-      const reason = error instanceof CodexShellError
-        ? i18n.t(error.status >= 500 ? "common.globalApiError.server" : "common.globalApiError.client")
-        : error instanceof Error ? error.message : String(error);
-      setEarlier({ cursor, loading: false, error: reason });
+      setEarlier({ cursor, loading: false, error: error instanceof Error ? error.message : String(error) });
     } finally {
       if (earlierRequestRef.current === controller) earlierRequestRef.current = null;
     }
@@ -425,10 +419,6 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       }
       // An answer that arrives after the player moved on says nothing about the conversation shown now.
       if (controller.signal.aborted) throw new DOMException("Conversation context changed.", "AbortError");
-      // Shell refused before starting anything; its own message is not written for players.
-      if (error instanceof CodexShellError && error.status === 429) {
-        throw new CodexShellError(i18n.t("adventureEntry.error.shellBusy"), error.status);
-      }
       throw error;
     }
     if (

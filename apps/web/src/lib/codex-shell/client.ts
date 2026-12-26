@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { getAuthToken } from "@/lib/auth/current-user";
 import { fetchFromServer } from "@/lib/fetchFromServer";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -32,11 +33,11 @@ const CODEX_STREAM_EVENT_TYPES = new Set<string>([
 export class CodexShellError extends Error {
   readonly status: number;
 
-  constructor(
-    message: string,
-    status: number,
-  ) {
-    super(message);
+  /** What Shell writes about a refusal is not for players, so it is only the cause. */
+  constructor(shellMessage: string, status: number) {
+    super(i18n.t(status === 429
+      ? "adventureEntry.error.shellBusy"
+      : status >= 500 ? "common.globalApiError.server" : "common.globalApiError.client"), { cause: shellMessage });
     this.name = "CodexShellError";
     this.status = status;
   }
@@ -235,8 +236,7 @@ export async function subscribeToCodexRun(
       await waitForRetry(attempt, signal);
       attempt += 1;
     } catch (error) {
-      const errMsg = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-      console.error("[codex-shell] poll error", { runId, error: errMsg, attempt });
+      console.error("[codex-shell] poll error", { runId, error, attempt });
       if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
       if (error instanceof CodexShellError && !isRetryableCodexShellStatus(error.status)) {
         // Run was lost (e.g. Durable Object restart). Synthesize a run.failed event so
@@ -254,8 +254,7 @@ export async function subscribeToCodexRun(
       try {
         record = await getCodexRun(runId, signal);
       } catch (lookupError) {
-        const lookupMsg = lookupError instanceof Error ? `${lookupError.name}: ${lookupError.message}` : String(lookupError);
-        console.error("[codex-shell] getCodexRun lookup error", { runId, error: lookupMsg });
+        console.error("[codex-shell] getCodexRun lookup error", { runId, error: lookupError });
         if (
           lookupError instanceof CodexShellError
           && !isRetryableCodexShellStatus(lookupError.status)
@@ -264,8 +263,8 @@ export async function subscribeToCodexRun(
           onEvent({
             type: "run.failed",
             runId,
-            text: `codex-shell lost the run record: ${lookupMsg}`,
-            error: lookupMsg,
+            text: lookupError.message,
+            error: lookupError.message,
             id: "synthesized",
           });
           throw lookupError;

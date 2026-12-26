@@ -1,0 +1,77 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import type { CreateCodexRunRequest } from '../src/lib/codex-shell/types';
+import { installGameApiMock } from './fixtures/gameApiMock';
+import { createBaseSave } from './fixtures/save';
+
+type Place = 'home' | 'team' | 'story' | 'picture';
+interface Shell {
+  /** Refuses the next turns with this status and answer. */
+  refusal?: [number, Record<string, unknown>];
+  /** How an accepted turn ends. */
+  end: { status: 'completed' | 'failed' | 'cancelled'; error?: string };
+  /** Refuses to tell how a turn ended. */
+  lookup?: number;
+}
+
+const words = '我们从桥上走';
+const input = (page: Page) => page.getByRole('textbox');
+
+/** Shell keeps what the player wrote for every accepted turn, and a reply only for a completed one. */
+async function open(page: Page, place: Place, shell: Shell) {
+  await page.addInitScript(() => {
+    localStorage.setItem('anify-settings', JSON.stringify({ version: 0, state: { display: { language: 'zh' } } }));
+    localStorage.setItem('anify-home-chat-mode', 'text');
+  });
+  await installGameApiMock(page, { initialSave: createBaseSave({ language: 'zh' }) });
+  const runs: Array<{ runId: string; threadId: string; input: string; end: Shell['end'] }> = [];
+  await page.route('**/api/v1/adventure-media?**', route => route.fulfill({ json: { tasks: [] } }));
+  await page.route('**/api/codex/v1/messages?**', route => {
+    const threadId = new URL(route.request().url()).searchParams.get('threadId');
+    return route.fulfill({ json: { nextCursor: null, messages: runs.filter(run => run.threadId === threadId).flatMap(({ runId, input, end }) => [
+      { id: `${runId}:u`, runId, threadId, role: 'user', content: input },
+      ...(end.status === 'completed' ? [{ id: `${runId}:a`, runId, threadId, role: 'assistant', content: 'Lynn: 好。' }] : []),
+    ]) } });
+  });
+  await page.route('**/api/codex/v1/runs', route => {
+    if (shell.refusal) return route.fulfill({ status: shell.refusal[0], json: shell.refusal[1] });
+    const body = route.request().postDataJSON() as CreateCodexRunRequest;
+    const run = { runId: `turn-${runs.length + 1}`, threadId: body.thread?.id ?? `character:${body.plugins.join('+')}`, input: body.input, end: shell.end };
+    runs.push(run);
+    return route.fulfill({ status: 202, json: { runId: run.runId, status: 'queued', thread: { id: run.threadId } } });
+  });
+  await page.route(/\/v1\/runs\/turn-\d+(?:\/events)?$/u, route => {
+    const [, runId, events] = /(turn-\d+)(\/events)?$/u.exec(route.request().url())!;
+    const { end } = runs.find(run => run.runId === runId)!;
+    const text = end.status === 'completed' ? 'Lynn: 好。' : undefined;
+    if (events) {
+      return route.fulfill({ contentType: 'text/event-stream', body: `id: 1\nevent: run.${end.status}\ndata: ${JSON.stringify({ runId, ...end, text })}\n\n` });
+    }
+    if (shell.lookup) return route.fulfill({ status: shell.lookup, json: { error: 'The registry is asleep.' } });
+    return route.fulfill({ json: { runId, ...end, finalResponse: text ?? null } });
+  });
+  await page.goto(place === 'home' ? '/' : '/adventure');
+  await show(page, place);
+}
+
+async function show(page: Page, place: Place) {
+  if (place === 'team') await page.getByText('队伍聊天', { exact: true }).locator('..').click();
+}
+
+async function send(page: Page, place: Place) {
+  if (place === 'picture') {
+    await page.getByTestId('adventure-quick-actions-toggle').click();
+    return page.getByTestId('adventure-summary-button').click();
+  }
+  await input(page).fill(words);
+  await input(page).press('Enter');
+}
+
+for (const place of ['home', 'team', 'story', 'picture'] as const) {
+  test(`${place}: a refused turn is explained in the language of the player, never in the words of Shell`, async ({ page }) => {
+    await open(page, place, { refusal: [503, { error: 'Run could not be queued.', code: 'RUN_ENQUEUE_FAILED' }], end: { status: 'completed' } });
+    await send(page, place);
+    await expect(page.getByText('服务器暂时不可用。').first()).toBeVisible();
+    await expect(page.getByText('could not be queued')).toHaveCount(0);
+  });
+}
