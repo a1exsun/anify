@@ -66,7 +66,7 @@ function fixture() {
         `https://studio.internal/player-save-access?actorUid=${actor}&playerUid=${player}`
       )
     )
-  return { db, prepare, engine, request, check }
+  return { db, env, prepare, engine, request, check }
 }
 
 const save = '/api/admin/players/test-player/save'
@@ -116,6 +116,19 @@ it('reads fresh admin and target grants on each binding call and fails on databa
   expect((await f.check('admin')).status).toBe(403)
   f.prepare.mockImplementation(() => { throw new Error('storage unavailable') })
   await expect(f.check('admin')).rejects.toThrow()
+})
+
+it('answers the Engine only in preview, and only the one question with both people named', async () => {
+  const { env } = fixture()
+  const ask = async (path: string, method = 'GET', vars = {}) =>
+    (await new AdminAccess({} as ExecutionContext, { ...env, ...vars }).fetch(new Request(`https://studio.internal${path}`, { method }))).status
+  const question = '/player-save-access?actorUid=admin&playerUid=test-player'
+  expect(await ask(question)).toBe(204)
+  expect(await ask(question, 'GET', { ENVIRONMENT: 'production' })).toBe(404)
+  expect(await ask(question, 'POST')).toBe(404)
+  expect(await ask(question.replace('player-save-access', 'other'))).toBe(404)
+  expect(await ask('/player-save-access?actorUid=admin')).toBe(400)
+  expect(await ask('/player-save-access?playerUid=test-player')).toBe(400)
 })
 
 it.each([
