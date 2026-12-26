@@ -61,13 +61,11 @@ jobs:
       fail-fast: false
       matrix:
         tests:
-          - --project=chromium --grep-invert @waiting --shard=1/5
-          - --project=chromium --grep-invert @waiting --shard=2/5
-          - --project=chromium --grep-invert @waiting --shard=3/5
-          - --project=chromium --grep-invert @waiting --shard=4/5
-          - --project=chromium --grep-invert @waiting --shard=5/5
-          # The tests that sit through real waiting times would make one shard twice as long as the others.
-          - --project=chromium --grep @waiting
+          - --project=chromium --shard=1/5
+          - --project=chromium --shard=2/5
+          - --project=chromium --shard=3/5
+          - --project=chromium --shard=4/5
+          - --project=chromium --shard=5/5
           # The page around the UE scene and the mini-game frame.
           - --project=scene
           # The layout on an iPhone, a small phone and an Android phone.

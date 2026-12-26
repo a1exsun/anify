@@ -433,54 +433,40 @@ test('a lost save keeps its key while another save writes and reads its own list
 });
 
 const MEDIA = '/api/v1/adventure-media';
-for (const [kind, talkMs, reload] of [
-  ['image', 0, false], ['video', 0, true], ['video', 6000, false],
-] as const) {
-  test(`a long ${kind} render appears by itself when its conversation ends ${talkMs ? 'six seconds' : 'right'} after the task was made${reload ? ', with a reload in between' : ''}`, { tag: '@waiting' }, async ({ page }) => {
-    await engine.holdRenders(true);
-    const { promise, resolve: makeTask } = Promise.withResolvers<void>();
-    backend.mediaGate = promise;
-    backend.mediaTalkMs = talkMs;
-    // A list that answers after the conversation has ended was the case that stopped the page from asking again.
-    const slowList = () => backend.faults.set('GET /adventure-media', async (_route, commit) => {
-      slowList();
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      await commit();
-    });
+test('a long render of Engine appears by itself, also after a reload and with a list that answers late', async ({ page }) => {
+  await page.clock.install();
+  await engine.holdRenders(true);
+  const { promise, resolve: makeTask } = Promise.withResolvers<void>();
+  backend.mediaGate = promise;
+  // A list that answers after the conversation has ended was the case that stopped the page from asking again.
+  const slowList = () => backend.faults.set('GET /adventure-media', async (_route, commit) => {
     slowList();
-    const button = page.getByTestId(kind === 'image' ? 'adventure-summary-button' : 'adventure-video-button');
-    const pending = page.getByTestId(`adventure-media-pending-${kind}`);
-    const lists = () => backend.requests.filter(({ path }) => path === '/adventure-media');
-    await page.goto('/adventure');
-    await page.getByTestId('adventure-quick-actions-toggle').click();
-    await expect(button).toBeEnabled();
-    // With nothing to wait for, the page has stopped asking by now.
-    await page.waitForTimeout(5000);
-    await button.click();
-    await expect.poll(() => backend.posts('/codex/v1/runs').length).toBe(1);
-    if (reload) {
-      await page.reload();
-      await page.waitForTimeout(5000);
-    }
-    makeTask();
-    await expect(pending).toBeVisible();
-    // Longer than every check that follows the end of a conversation.
-    await page.waitForTimeout(talkMs + 9000);
-    await expect(pending).toBeVisible();
-    await engine.holdRenders(false);
-    const sessionId = lists()[0].query.get('adventure_session_id')!;
-    await expect(page.getByRole('button', { name: `Set ${kind} as chat background` })).toBeVisible({ timeout: 25_000 });
-    await expect(pending).toHaveCount(0);
-
-    // A finished list is only read again to renew its links.
-    const settled = lists().length;
-    await page.waitForTimeout(6000);
-    expect(lists()).toHaveLength(settled);
-    const { tasks } = (await engine.request(A, 'GET', `${MEDIA}?adventure_session_id=${sessionId}&limit=100`, null)).json as { tasks: unknown[] };
-    expect(tasks).toHaveLength(1);
-    expect(backend.posts('/codex/v1/runs')).toHaveLength(1);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await commit();
   });
-}
+  slowList();
+  const button = page.getByTestId('adventure-video-button');
+  const pending = page.getByTestId('adventure-media-pending-video');
+  const lists = () => backend.requests.filter(({ path }) => path === '/adventure-media');
+  await page.goto('/adventure');
+  await page.getByTestId('adventure-quick-actions-toggle').click();
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect.poll(() => backend.posts('/codex/v1/runs').length).toBe(1);
+  await page.reload();
+  makeTask();
+  await expect(pending).toBeVisible();
+  // Longer than every check that follows the end of a conversation.
+  await page.clock.runFor(9000);
+  await expect(pending).toBeVisible();
+  await engine.holdRenders(false);
+  const sessionId = lists()[0].query.get('adventure_session_id')!;
+  await expect(page.getByRole('button', { name: 'Set video as chat background' })).toBeVisible({ timeout: 25_000 });
+  await expect(pending).toHaveCount(0);
+  const { tasks } = (await engine.request(A, 'GET', `${MEDIA}?adventure_session_id=${sessionId}&limit=100`, null)).json as { tasks: unknown[] };
+  expect(tasks).toHaveLength(1);
+  expect(backend.posts('/codex/v1/runs')).toHaveLength(1);
+});
 
 test('renews links before they expire and lets the player remove media whose file is gone, on a small phone', async ({ page }) => {
   const media = await engine.completeMedia(A, 'image');

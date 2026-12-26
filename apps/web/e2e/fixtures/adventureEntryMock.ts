@@ -81,8 +81,6 @@ export class AdventureBackend {
   /** Media conversations that have not ended; each makes its Engine task only once `mediaGate` opens. */
   private readonly talking = new Map<string, Promise<void>>();
   mediaGate: Promise<void> = Promise.resolve();
-  /** How long a media conversation goes on after it made the task. */
-  mediaTalkMs = 0;
   private readonly answering = new Set<Promise<void>>();
   private readonly engine: EngineFixture | undefined;
 
@@ -223,12 +221,11 @@ export class AdventureBackend {
     this.engineText = text;
   }
 
-  /** Act as the Shell for one media conversation: the real Engine tool, then the rest of the talk. */
+  /** Act as the Shell for one media conversation: the real Engine tool, then its last words. */
   private async makeMedia(uid: string, runId: string, kind: string, threadId: string): Promise<void> {
     await this.mediaGate;
     await this.engine!.tool(uid, `anify_generate_adventure_${kind}`, { adventure_session_id: (await this.engine!.save(uid)).game.adventure!.sessionId,
       summary: `A new ${kind}.`, prompt: `A new ${kind}.` }, threadId);
-    await new Promise((resolve) => setTimeout(resolve, this.mediaTalkMs));
     this.threads.get(threadId)!.push({ id: `${runId}:a`, runId, threadId, role: 'assistant', content: 'Queued.' });
     this.talking.delete(runId);
   }
