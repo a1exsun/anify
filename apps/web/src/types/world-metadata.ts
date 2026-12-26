@@ -242,11 +242,6 @@ type ActionEffect =
     amount: number;
   }
   | {
-    type: 'revive';
-    amount: number;
-    mode?: 'flat' | 'percent_max';
-  }
-  | {
     type: 'set_flag';
     flag: string;
     value: boolean;
