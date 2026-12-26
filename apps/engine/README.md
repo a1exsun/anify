@@ -117,7 +117,7 @@ Set each one with `node_modules/.bin/wrangler secret put <name> --env preview`. 
 Engine serves the bucket behind `GS_ASSETS` under `/r2/`: the background music, the prologue, the gallery video, the pictures
 of Campaign 0 and the pictures of the published world. [public-files.json](public-files.json) lists all of them with their size,
 SHA-256 and content type. The files themselves are not in this repository, and its licence does not cover
-them. [ASSETS.md](../web/ASSETS.md) names who holds the rights; do not reuse any of them without permission.
+them. All rights are reserved; do not reuse any of them without permission.
 
 ```sh
 node --run public-files -- check https://preview.anify.ai   # downloads every file and compares it
