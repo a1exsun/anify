@@ -30,31 +30,9 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-// Request gyroscope permission (needed for iOS 13+)
-async function requestGyroPermission() {
-  if (typeof DeviceOrientationEvent !== "undefined") {
-    const DeviceOrientation = DeviceOrientationEvent as any;
-
-    if (typeof DeviceOrientation.requestPermission === "function") {
-      try {
-        const permission = await DeviceOrientation.requestPermission();
-
-        if (permission === "granted") {
-          window.dispatchEvent(new CustomEvent("gyro-permission-granted"));
-        }
-      } catch (error) {
-        console.error("Gyro permission error:", error);
-      }
-    } else {
-      // Non-iOS or older browsers don't need permission
-      window.dispatchEvent(new CustomEvent("gyro-permission-granted"));
-    }
-  }
-}
-
 function Dashboard() {
   const { t } = useAppI18n();
-  const { isChatMode, setChatMode, chatMode } = useChatMode();
+  const { setChatMode, chatMode } = useChatMode();
   const { mode } = Route.useSearch();
   const isMobileLaunchDevice = isMobileDevice();
   const [showContacts, setShowContacts] = useState(false);
@@ -78,10 +56,8 @@ function Dashboard() {
     if (processedModeRef.current === mode) return;
 
     if (mode === "voice" && chatMode !== "voice") {
-      requestGyroPermission().then(() => {
-        setChatMode("voice");
-        processedModeRef.current = mode;
-      });
+      setChatMode("voice");
+      processedModeRef.current = mode;
     } else if (mode === "chat" && chatMode !== "text") {
       setChatMode("text");
       processedModeRef.current = mode;
@@ -95,10 +71,7 @@ function Dashboard() {
     setChatMode("text");
   };
 
-  const enterVoiceMode = async () => {
-    if (!isChatMode) {
-      await requestGyroPermission();
-    }
+  const enterVoiceMode = () => {
     setChatMode("voice");
   };
 
