@@ -26,7 +26,7 @@ test('English of the prologue fits a screen 320 pixels wide', async ({ page }) =
   await page.setViewportSize({ width: 320, height: 568 });
   await installGameApiMock(page, {
     codexOutput: `The forest trail opens again.\n[SYSTEM_MESSAGE: ${JSON.stringify({ tier: 'success_with_cost', title: 'Wisdom (Perception)', description: '15 vs DC 12 — success.' })}]\n[CHOICES: ["Advance","Observe","Wait"]]`,
-    initialSave: createBaseSave({ currentAreaId: 'town' }), introCompleted: false,
+    initialSave: createBaseSave({ currentAreaId: 'town' }),
     prologue: createAdventureSession({ campaignZero: true, gmThreadId: null }),
   });
   await page.route('**/prologue/*.webp', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"/>' }));

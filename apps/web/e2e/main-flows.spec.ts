@@ -161,7 +161,7 @@ test('a reply that arrives before the page hears of the scroll up leaves the pla
 test('the intro address leads to the apartment unless the prologue has just started', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await installGameApiMock(page, { initialSave: createBaseSave({ adventure: null, pendingAdventureOriginAreaId: 'town' }), introCompleted: false });
+  await installGameApiMock(page, { initialSave: createBaseSave({ adventure: null, pendingAdventureOriginAreaId: 'town' }) });
   // A scene that does not answer leaves an error document in its frame.
   await page.route(/^http:\/\/localhost:\d+\/index\.html$/u, (route) => route.abort());
 
@@ -484,7 +484,7 @@ test('reset world deletes Shell data before Engine state, and the new character 
 
 for (const path of ['/', '/intro', '/explore', '/adventure', '/battle', '/me', '/gallery']) {
   test(`a player without a character is led from ${path} to its creation`, async ({ page }) => {
-    await installGameApiMock(page, { initialized: false, introCompleted: false });
+    await installGameApiMock(page, { initialized: false });
     await page.goto(path);
     await expect(page).toHaveURL(/\/landing$/u);
     await expect(page.getByRole('button', { name: /English/u })).toBeVisible();

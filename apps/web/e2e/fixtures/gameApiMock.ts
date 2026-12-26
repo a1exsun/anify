@@ -109,7 +109,6 @@ function handleDispatch(command: string, save: CoreSaveData): ActionResult {
 interface InstallGameApiMockOptions {
   world?: typeof e2eWorld;
   initialSave?: CoreSaveData;
-  introCompleted?: boolean;
   initialized?: boolean;
   /** The Campaign 0 session Engine commits when the player starts the prologue; without it none is offered. */
   prologue?: AdventureSession;
@@ -134,18 +133,6 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
     ?? 'The training path continues.\n[CHOICES: ["Advance","Observe","Wait"]]';
   let codexOutput = defaultCodexOutput;
   let latestOutput: string | undefined;
-
-  await page.addInitScript((introCompleted) => {
-    // This also runs in frames, and an error document in one has no storage.
-    if (window !== window.top) return;
-    if (window.localStorage.getItem('anify.e2e-intro-seeded')) return;
-    window.localStorage.setItem('anify.e2e-intro-seeded', '1');
-    if (introCompleted) {
-      window.localStorage.setItem('anify.intro-completed:e2e-user', '1');
-    } else {
-      window.localStorage.removeItem('anify.intro-completed:e2e-user');
-    }
-  }, options.introCompleted ?? true);
 
   await page.route((url) => routePath(url) === '/api/v1/worlds', (route) => {
     return json(route, [world.world]);

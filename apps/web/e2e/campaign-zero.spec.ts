@@ -11,7 +11,7 @@ const campaignZeroSave = (showcase: number) => createBaseSave({
 test('a new player starts Campaign 0 from the painting and lands on its committed opening', async ({ page }) => {
   // Engine commits the opening when the prologue starts, and there is no GM thread yet.
   await installGameApiMock(page, {
-    initialSave: createBaseSave({ currentAreaId: 'town' }), initialized: false, introCompleted: false, codexEventsDelayMs: 300,
+    initialSave: createBaseSave({ currentAreaId: 'town' }), initialized: false, codexEventsDelayMs: 300,
     prologue: createAdventureSession({ campaignZero: true, gmThreadId: null, choices: campaignZeroChoices }),
   });
   await page.route('**/prologue/*.webp', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#234"/></svg>' }));

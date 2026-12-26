@@ -14,5 +14,4 @@ src/lib/auth/current-user.ts | Auth user adapter bridges Firebase auth and dev-o
 src/lib/e2e-mode.ts | Dev-only E2E mode helper reads browser-local test flag for Playwright instrumentation.
 src/lib/player-avatar.ts | Player avatar helpers use Firebase Storage and browser image APIs.
 src/lib/resetWorldClientState.ts | World reset utility clears persisted localStorage keys for world-specific state.
-src/lib/resetWorldFlow.ts | Reset world onboarding flow stores onboarding and intro-completion state in browser storage.
 src/lib/account/billing.ts | Billing adapter reads the plan catalog and talks to the Stripe extension through Firestore.

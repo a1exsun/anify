@@ -127,9 +127,6 @@ export class AdventureBackend {
   async install(context: BrowserContext, uid = 'player-a'): Promise<void> {
     await context.addInitScript((initialUid) => {
       if (!localStorage.getItem('test.uid')) localStorage.setItem('test.uid', initialUid);
-      for (const id of ['player-a', 'player-b', 'fixture-user-a', 'fixture-user-b']) {
-        localStorage.setItem(`anify.intro-completed:${id}`, '1');
-      }
     }, uid);
     // Local Vite modules skip the handler, which keeps page loads fast; everything else must pass through it.
     const isLocalModule = (url: URL) => url.hostname === '127.0.0.1'

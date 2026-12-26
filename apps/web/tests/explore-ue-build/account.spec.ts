@@ -39,9 +39,6 @@ async function signIn(page: Page, email: string) {
 test.beforeEach(async ({ context, request }) => {
   expect((await request.post('/__build', { data: 'new' })).ok()).toBe(true);
   await installAccounts(context);
-  await context.addInitScript(() => {
-    for (const uid of ['player-a', 'player-b']) localStorage.setItem(`anify.intro-completed:${uid}`, '1');
-  });
 });
 
 test('an unverified email is explained, the form keeps its input and nobody is signed in', async ({ context }) => {

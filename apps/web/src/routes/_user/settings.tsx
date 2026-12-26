@@ -30,7 +30,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { createIdempotencyKey } from '@/lib/idempotency';
 import { resetWorldClientState } from '@/lib/resetWorldClientState';
-import { clearIntroCompleted, markResetWorldOnboardingPending } from '@/lib/resetWorldFlow';
+import { markResetWorldOnboardingPending } from '@/lib/resetWorldFlow';
 import { mutateSave } from '@/hooks/useSave';
 import { deleteCodexUserData } from '@/lib/codex-shell/client';
 import { setRemoteSaveRecord } from '@/lib/remote-save-v2';
@@ -216,7 +216,6 @@ function SettingsPage() {
       updateGame({ nsfwEnabled: nextNsfwEnabled });
       resetWorldClientState({ clearMessages });
       markResetWorldOnboardingPending();
-      clearIntroCompleted(accountUser.uid);
       window.location.assign('/landing');
     } catch (error) {
       console.error('[Settings] Failed to reset world:', error);

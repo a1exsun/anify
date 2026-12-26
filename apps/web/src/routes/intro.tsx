@@ -6,7 +6,6 @@ import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { canShowOpening, clearOpening } from '@/adventure-entry/painting';
 import { useSave } from "@/hooks/useSave";
 import { getCurrentAccountSession } from "@/lib/account";
-import { markIntroCompleted } from "@/lib/resetWorldFlow";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 const MIN_VIEWPORT_COVERAGE_RATIO = 0.75;
@@ -121,7 +120,6 @@ function IntroPage() {
     if (activeIndex >= INTRO_IMAGE_URLS.length - 1) {
       const accountUid = getCurrentAccountSession()?.uid;
       if (!accountUid || !save?.adventure?.campaignZero || save.battleState || save.companion) return;
-      markIntroCompleted(accountUid);
       navigate({ to: "/adventure", search: { area: save.adventure.areaId, world: save.worldId } });
       return;
     }

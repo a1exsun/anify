@@ -9,7 +9,7 @@ test('a Chinese creation, equipment, intro, combat and return survive reload', a
   page.setDefaultNavigationTimeout(30000);
   const checkTitle = '调查检定';
   const codexOutput = `林间小径再次展开。\n[SYSTEM_MESSAGE: ${JSON.stringify({ tier: 'success_with_cost', title: checkTitle, description: '15 vs DC 12 — success.' })}]\n[CHOICES: ["Advance","Observe","Wait"]]`;
-  await installGameApiMock(page, { codexOutput, initialSave: createBaseSave({ currentAreaId: 'town' }), initialized: false, introCompleted: false,
+  await installGameApiMock(page, { codexOutput, initialSave: createBaseSave({ currentAreaId: 'town' }), initialized: false,
     prologue: createAdventureSession({ campaignZero: true, gmThreadId: null }) });
   await page.route('**/prologue/*.webp', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#234"/></svg>' }));
   const requests: Array<{ path: string; body: Record<string, unknown>; key?: string }> = [];
