@@ -1,7 +1,6 @@
 const WORLD_PERSISTED_STORAGE_KEYS = [
   'anify-active-character',
   'anify-equipped-outfit',
-  'anify-active-scene',
 ] as const;
 
 const ADVENTURE_SESSION_PREFIXES = [
