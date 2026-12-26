@@ -8,6 +8,8 @@ scene=bpy.context.scene
 scene.unit_settings.system='METRIC'
 bpy.context.preferences.filepaths.save_version=0
 specs={}
+root=Path(__file__).resolve().parents[1]
+pigments=json.loads((root/'studio/pigments.json').read_text())
 def linear(x):
     return x/12.92 if x<.04045 else ((x+.055)/1.055)**2.4
 def material(name,rgb=(1,1,1),rough=.6,metal=0,texture=None,dual=False,glow=None):
@@ -24,8 +26,9 @@ def material(name,rgb=(1,1,1),rough=.6,metal=0,texture=None,dual=False,glow=None
     if texture:
         t=m.node_tree.nodes.new("ShaderNodeTexImage")
         t.location=(-490,315)
-        t.image=bpy.data.images.load(str(texture.resolve()),check_existing=True)
-        t.image.pack()
+        # The canonical picture. Studio folders and Models/<Asset> have the same depth, so the relative path holds in both.
+        picture=root/pigments.get(texture.resolve().relative_to(root).as_posix(),texture)
+        t.image=bpy.data.images.load(str(picture),check_existing=True)
         m.node_tree.links.new(t.outputs[0],b.inputs['Base Color'])
         s['tex']=texture.stem.removeprefix('T_Solace')
     if glow:
