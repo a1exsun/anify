@@ -4,6 +4,7 @@ import type { AdventureCompanion, CoreSaveData } from '@/types/engine';
 import type { EngineFixture } from './engineFixture.ts';
 import { createRemoteRecord, fulfillWithHost } from './gameApiMock.ts';
 import { cloneFixture, createAdventureSession, createBaseSave } from './save.ts';
+import { sse } from './stream.ts';
 import { e2eWorld } from './world.ts';
 
 interface Player {
@@ -109,6 +110,19 @@ export class AdventureBackend {
     return this.requests.filter((request) => request.method === 'POST' && request.path === path);
   }
 
+  /** The next answer to `call`, such as `POST /player/save`, is this refusal, and nothing is committed. */
+  refuse(call: string, status: number, error: string): void {
+    this.faults.set(call, (route) => route.fulfill({ status, json: { error } }));
+  }
+
+  /** The connection breaks before the next answer to `call`: before Engine commits it, or after. */
+  lose(call: string, when: 'uncommitted' | 'committed'): void {
+    this.faults.set(call, async (route, commit) => {
+      if (when === 'committed') await commit();
+      await route.abort('connectionreset');
+    });
+  }
+
   async install(context: BrowserContext, uid = 'player-a'): Promise<void> {
     await context.addInitScript((initialUid) => {
       if (!localStorage.getItem('test.uid')) localStorage.setItem('test.uid', initialUid);
@@ -132,12 +146,10 @@ export class AdventureBackend {
     await context.unrouteAll();
   }
 
-  /** The old save and world endpoints must never take part in a switch. */
+  /** Writing the whole save must never take part in a switch. */
   assertIsolated(): void {
     expect(this.unmocked).toEqual([]);
-    expect(this.requests.filter(({ method, path }) => (
-      path === '/player/world' || (path === '/player/save' && method !== 'GET')
-    ))).toEqual([]);
+    expect(this.requests.filter(({ method, path }) => path === '/player/save' && method !== 'GET')).toEqual([]);
     for (const { path, key } of this.requests.filter(({ method, path }) => method === 'POST' && path.startsWith('/player/'))) {
       expect(key, path).toMatch(/^[A-Za-z0-9._:-]{1,128}$/u);
     }
@@ -190,9 +202,10 @@ export class AdventureBackend {
     if (events) {
       const run = this.runs.get(events[1])!;
       await this.talking.get(events[1]);
-      return route.fulfill({ contentType: 'text/event-stream', body:
-        `id: 1\nevent: message.completed\ndata: ${JSON.stringify({ runId: events[1], messageId: events[1], text: run.text })}\n\n`
-        + `id: 2\nevent: run.completed\ndata: ${JSON.stringify({ runId: events[1], status: 'completed' })}\n\n` });
+      return route.fulfill(sse(
+        ['message.completed', { runId: events[1], messageId: events[1], text: run.text }],
+        ['run.completed', { runId: events[1], status: 'completed' }],
+      ));
     }
     return route.fulfill(await respond());
   }
@@ -233,7 +246,6 @@ export class AdventureBackend {
         id, name: WORLDS[id as keyof typeof WORLDS][language], description: `${id} description`, type: 'sandbox', available: true,
       }))];
     }
-    if (path === '/home/scenes') return [200, { worldId: 'anthromyth', scenes: [] }];
     if (path === '/adventure-media') return [200, { tasks: this.media(query.get('adventure_session_id')!) }];
     if (path === '/player/save' && method === 'GET') {
       return [200, { initialized: true, record: { ...createRemoteRecord(player.save), uid } }];

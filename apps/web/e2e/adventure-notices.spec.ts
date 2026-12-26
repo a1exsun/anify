@@ -1,15 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { loopbackOnly } from './fixtures/adventureEntry';
 import { AdventureBackend } from './fixtures/adventureEntryMock';
 import { EngineFixture } from './fixtures/engineFixture';
 import { holdFade } from './fixtures/fade';
 import { storeSettings } from './fixtures/page';
 
 // Both messages over a running adventure of reality, with a real Engine list. Every press and scroll is a pointer at a coordinate.
-test.use({
-  serviceWorkers: 'block',
-  launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] },
-});
+test.use(loopbackOnly);
 
 const A = 'fixture-user-a';
 const LIST = '/player/media-bookmarks';
@@ -192,7 +190,7 @@ for (const [language, size] of [['en', SMALL], ['zh', SMALL], ['en', DESKTOP]] a
 
     // The Shell refuses the choice; the reason must not stay above the window.
     const { x, y } = await middle(page.getByRole('button', { name: 'Two', exact: true }));
-    backend.faults.set(`POST ${RUNS}`, (route) => route.fulfill({ status: 429, json: { error: 'active_run_limit' } }));
+    backend.refuse(`POST ${RUNS}`, 429, 'active_run_limit');
     await page.mouse.click(x, y);
     await expect(on.explanation).toContainText(language === 'en' ? 'Your last action did not take effect' : '刚才的操作没有生效');
     await expect.poll(async () => (await on.explanation.boundingBox())!.y).toBe(upper.y);

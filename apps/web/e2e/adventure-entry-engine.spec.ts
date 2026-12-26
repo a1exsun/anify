@@ -1,13 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { createCompanion, enterWorld, loopbackOnly, openEntry, openRoute, openWorlds, switchUser } from './fixtures/adventureEntry';
 import { AdventureBackend } from './fixtures/adventureEntryMock';
 import { EngineFixture } from './fixtures/engineFixture';
 
 // Runs the real Web against the Engine of this repository. Codex Shell is simulated, and Engine's own fixture stands in for the media renderer.
-test.use({
-  serviceWorkers: 'block',
-  launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] },
-});
+test.use(loopbackOnly);
 
 const A = 'fixture-user-a';
 const B = 'fixture-user-b';
@@ -27,22 +25,12 @@ test.afterEach(async ({ context }) => {
   await engine?.stop();
 });
 
-// The seeded reality has a running adventure, so its page opens first and the selector is reached from home.
-async function openEntry(page: Page) {
-  await page.getByTestId('host-open').click();
-  await expect(page.getByTestId('adventure-entry')).toHaveAttribute('aria-busy', 'false');
-}
-
-async function createCompanion(page: Page, name: string) {
-  await page.getByRole('textbox').nth(0).fill(name);
-  await page.getByRole('textbox').nth(1).fill(`${name} is calm.`);
-  await page.getByTestId('adventure-entry-create-submit').click();
-  await expect(page.getByTestId('adventure-entry-create')).toHaveCount(0);
-}
-
-async function enterWorld(page: Page, world: string) {
-  await page.getByTestId(`adventure-entry-world-${world}`).click();
-  await page.getByTestId('adventure-entry-enter').click();
+/** The seeded reality has a running adventure, so its page opens first and the selector is reached from another page. */
+async function enterWithMira(page: Page, world: string) {
+  await page.goto('/settings');
+  await openEntry(page);
+  await createCompanion(page, 'Mira');
+  await enterWorld(page, world);
 }
 
 test('plays a companion adventure in its own save and returns to an unchanged reality', async ({ page, browser, baseURL }) => {
@@ -84,8 +72,7 @@ test('plays a companion adventure in its own save and returns to an unchanged re
   expect(await engine.save(B)).toEqual(engine.original.B);
   await other.close();
 
-  await page.getByTestId('adventure-quick-actions-toggle').click();
-  await page.getByTestId('adventure-worlds').click();
+  await openWorlds(page);
   await page.getByTestId('adventure-entry-leave').click();
   await expect(page).toHaveURL(/world=anthromyth/u);
   await expect(page.getByTestId('adventure-companion')).toHaveCount(0);
@@ -93,10 +80,7 @@ test('plays a companion adventure in its own save and returns to an unchanged re
 });
 
 test('starts Campaign 0 on its reserved thread and refuses writes for a slot another device switched away from', async ({ page }) => {
-  await page.goto('/settings');
-  await openEntry(page);
-  await createCompanion(page, 'Mira');
-  await enterWorld(page, 'world-two');
+  await enterWithMira(page, 'world-two');
   await expect(page.getByText('Mira opens world-two.')).toBeVisible();
   // The turn has to settle first, because its own read of the save would already notice the other device.
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
@@ -110,8 +94,7 @@ test('starts Campaign 0 on its reserved thread and refuses writes for a slot ano
   expect((await act('leave', 'world-two')).status).toBe(200);
   expect((await act('enter', 'world-one')).status).toBe(200);
 
-  await page.getByTestId('adventure-quick-actions-toggle').click();
-  await page.getByTestId('adventure-worlds').click();
+  await openWorlds(page);
   await expect(page.getByTestId('adventure-entry-active')).toContainText('World world-one');
   await page.getByTestId('adventure-entry-leave').click();
   await expect(page.getByTestId('adventure-destination')).toContainText('You and Mira are in Town.');
@@ -128,7 +111,7 @@ test('starts Campaign 0 on its reserved thread and refuses writes for a slot ano
   expect(await engine.save(A)).toEqual(engine.original.A);
 
   // The selector still offers entry while another device enters first, so Engine refuses with 409.
-  await page.evaluate(() => window.history.pushState({}, '', '/settings'));
+  await openRoute(page, '/settings');
   await openEntry(page);
   await page.getByTestId('adventure-entry-world-world-two').click();
   await page.getByTestId(`adventure-entry-companion-${companionId}`).click();
@@ -164,10 +147,7 @@ test('an icon of the world reaches the backpack as a picture, also when the GM c
 });
 
 test('a closed or moved world keeps the save, explains the conflict and lets the player return', async ({ page }) => {
-  await page.goto('/settings');
-  await openEntry(page);
-  await createCompanion(page, 'Mira');
-  await enterWorld(page, 'world-one');
+  await enterWithMira(page, 'world-one');
   await expect(page.getByTestId('adventure-destination-wilds')).toBeVisible();
   const stored = (await engine.save(A)).game;
 
@@ -197,7 +177,6 @@ const listed = async (uid: string) => {
   const { active, items } = (await engine.request(uid, 'GET', BOOKMARKS, null)).json as { active: unknown; items: Array<{ taskId: string }> };
   return { active, taskIds: items.map(({ taskId }) => taskId) };
 };
-const openPage = (page: Page, path: string) => page.evaluate((to) => window.history.pushState({}, '', to), path);
 const loaded = (page: Page, taskId: string) => page.getByTestId(`cg-${taskId}`).locator('img')
   .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0);
 
@@ -217,12 +196,12 @@ test('keeps real finished media per save and account through reloads, sessions a
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
-  await openPage(page, '/memories');
+  await openRoute(page, '/memories');
   await expect(page.getByTestId(`memory-${real.taskId}`)).toContainText('A synthetic image.');
   await page.getByTestId(`memory-${real.taskId}`).getByRole('button', { name: 'A synthetic image.' }).click();
   await expect(page.getByTestId('memory-detail').locator('img')).toBeVisible();
   await page.getByTestId('game-overlay-panel').getByRole('button', { name: 'Close' }).click();
-  await openPage(page, '/cg');
+  await openRoute(page, '/cg');
   await expect.poll(() => loaded(page, real.taskId)).toBe(true);
   await page.getByTestId(`cg-${real.taskId}`).click();
   await expect(page.getByTestId('cg-lightbox').locator('img')).toBeVisible();
@@ -234,12 +213,12 @@ test('keeps real finished media per save and account through reloads, sessions a
   await page.getByTestId('cg-lightbox').getByRole('button', { name: 'Close' }).click();
 
   // A companion adventure starts with its own empty list.
-  await openPage(page, '/settings');
+  await openRoute(page, '/settings');
   await openEntry(page);
   await createCompanion(page, 'Mira');
   await enterWorld(page, 'world-one');
   await expect(page.getByTestId('adventure-destination')).toBeVisible();
-  await openPage(page, '/memories');
+  await openRoute(page, '/memories');
   await expect(page.getByTestId('memory-empty')).toBeVisible();
   await expect(page.getByTestId(`memory-${real.taskId}`)).toHaveCount(0);
 
@@ -257,7 +236,7 @@ test('keeps real finished media per save and account through reloads, sessions a
   expect(backend.posts('/player/media-bookmarks').slice(-2).map(({ body }) => [body!.active, body!.sourceSessionId])).toEqual([
     [older.active, older.sourceSessionId], [older.active, newer.sourceSessionId],
   ]);
-  await openPage(page, '/memories');
+  await openRoute(page, '/memories');
   await expect(page.getByTestId('memory-count')).toHaveText('Saved: 2');
 
   // The other account sees nothing and cannot use this task.
@@ -291,7 +270,7 @@ test('keeps real finished media per save and account through reloads, sessions a
   expect(await listed(A)).toEqual({ active: older.active, taskIds: [newer.taskId] });
 
   // Switching accounts in place shows the next account's list at once.
-  await page.evaluate((uid) => (window as unknown as { __switchUser: (uid: string) => void }).__switchUser(uid), B);
+  await switchUser(page, B);
   await expect(page.getByTestId(`memory-${newer.taskId}`)).toHaveCount(0);
   await expect(page.getByTestId('memory-empty')).toBeVisible();
 });
@@ -304,7 +283,7 @@ test('the adventure page of one account shows nothing of another after a switch'
   const shown = () => page.evaluate((uid) => [...document.querySelectorAll('img, video, [style*="background-image"]')]
     .filter((element) => element.outerHTML.includes(`uid=${uid}`)).length, A);
   await expect.poll(shown).toBeGreaterThan(0);
-  await page.evaluate((uid) => (window as unknown as { __switchUser: (uid: string) => void }).__switchUser(uid), B);
+  await switchUser(page, B);
   await expect.poll(shown).toBe(0);
 });
 
@@ -343,13 +322,13 @@ test('a save whose answer was lost is retried with its key, but saving again aft
     active: null, sourceSessionId: media.sourceSessionId, taskId: media.taskId, saved,
   }, key);
   // Engine commits, but the answer never reaches the page.
-  const loseAnswer = () => backend.faults.set('POST /player/media-bookmarks', async (route, commit) => { await commit(); await route.abort('connectionreset'); });
-  const failRead = () => backend.faults.set('GET /player/media-bookmarks', (route) => route.fulfill({ status: 500, json: { error: 'list_failed' } }));
+  const loseAnswer = () => backend.lose('POST /player/media-bookmarks', 'committed');
+  const failRead = () => backend.refuse('GET /player/media-bookmarks', 500, 'list_failed');
   const readAgain = async () => {
     const read = page.waitForResponse((response) => response.url().endsWith(BOOKMARKS) && response.request().method() === 'GET');
-    await openPage(page, '/memories');
+    await openRoute(page, '/memories');
     await (await read).finished();
-    await openPage(page, '/adventure');
+    await openRoute(page, '/adventure');
   };
   await page.goto('/adventure');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -418,7 +397,7 @@ test('a lost save keeps its key while another save writes and reads its own list
     else await commit();
   });
   failRealityReads();
-  backend.faults.set('POST /player/media-bookmarks', async (route, commit) => { await commit(); await route.abort('connectionreset'); });
+  backend.lose('POST /player/media-bookmarks', 'committed');
   await toggle.click();
   await expect(page.getByText('Request failed')).toBeVisible();
   await expect(toggle).toBeEnabled();
@@ -427,7 +406,7 @@ test('a lost save keeps its key while another save writes and reads its own list
     active: null, sourceSessionId: media.sourceSessionId, taskId: media.taskId, saved: false,
   }, 'other-device-remove')).status).toBe(200);
 
-  await openPage(page, '/settings');
+  await openRoute(page, '/settings');
   await openEntry(page);
   await page.getByTestId(`adventure-entry-companion-${companionId}`).click();
   await enterWorld(page, 'world-one');
@@ -436,8 +415,7 @@ test('a lost save keeps its key while another save writes and reads its own list
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   expect(await listed(A)).toEqual({ active, taskIds: [other.taskId] });
 
-  await page.getByTestId('adventure-quick-actions-toggle').click();
-  await page.getByTestId('adventure-worlds').click();
+  await openWorlds(page);
   await page.getByTestId('adventure-entry-leave').click();
   await expect(page).toHaveURL(/world=anthromyth/u);
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -458,8 +436,8 @@ for (const [kind, talkMs, reload] of [
 ] as const) {
   test(`a long ${kind} render appears by itself when its conversation ends ${talkMs ? 'six seconds' : 'right'} after the task was made${reload ? ', with a reload in between' : ''}`, { tag: '@waiting' }, async ({ page }) => {
     await engine.holdRenders(true);
-    let makeTask!: () => void;
-    backend.mediaGate = new Promise<void>((resolve) => { makeTask = resolve; });
+    const { promise, resolve: makeTask } = Promise.withResolvers<void>();
+    backend.mediaGate = promise;
     backend.mediaTalkMs = talkMs;
     // A list that answers after the conversation has ended was the case that stopped the page from asking again.
     const slowList = () => backend.faults.set('GET /adventure-media', async (_route, commit) => {
@@ -525,10 +503,10 @@ test('renews links before they expire and lets the player remove media whose fil
 
   // Opening another page reads the list again but keeps the link that is still valid.
   await new Promise((resolve) => setTimeout(resolve, 1100));
-  await openPage(page, '/memories');
+  await openRoute(page, '/memories');
   await page.clock.runFor(2500);
   const reread = page.waitForResponse((response) => response.url().endsWith('/player/media-bookmarks'));
-  await openPage(page, '/cg');
+  await openRoute(page, '/cg');
   await (await reread).finished();
   await expect.poll(() => loaded(page, media.taskId)).toBe(true);
   expect(await image.getAttribute('src') === first).toBe(true);
