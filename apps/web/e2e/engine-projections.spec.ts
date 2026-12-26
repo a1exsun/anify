@@ -19,7 +19,6 @@ test('home renders Engine status values even when they differ from metadata and 
       characterAffection: { lynn: { level: 42, progress: 37 }, lyra: { level: 42, progress: 37 } },
     },
   }));
-  await page.route('**/api/v1/home/scenes?*', (route) => route.fulfill({ json: { scenes: [] } }));
 
   await page.goto('/');
   await expect(page.locator('.home-container .lucide-heart + span')).toHaveText('42');

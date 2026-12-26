@@ -2,21 +2,13 @@ import { expect, type Page, type Route } from '@playwright/test';
 import type { ActionResult, AdventureSession, CoreSaveData } from '@/types/engine';
 
 import { e2eUser } from './auth.ts';
+import { sse } from './stream.ts';
 import { e2eWorld } from './world.ts';
 import { cloneFixture, createAdventureSession, createBaseSave, createBattleSave } from './save.ts';
 
 export const openingNarrative = 'Lyra points out fresh tracks near the practice clearing.';
 
-type JsonValue = Record<string, unknown> | unknown[];
-type GameState = Omit<CoreSaveData, 'characterStats' | 'questStatuses' | 'inventorySlotLimit' | 'mediaUnlocked'>;
-
-function json(route: Route, body: JsonValue | CoreSaveData | ActionResult): Promise<void> {
-  return route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify(body),
-  });
-}
+const json = (route: Route, body: object) => route.fulfill({ json: body });
 
 /** Serve the app with the host that stands in for the 3D apartment and mounts its painting. */
 export async function fulfillWithHost(route: Route): Promise<void> {
@@ -40,60 +32,22 @@ function routePath(url: URL): string {
 function ok(message: string, save: CoreSaveData, data: Record<string, unknown> = {}): ActionResult {
   // Like Engine, both the save and the record carry freshly derived projection fields.
   const record = createRemoteRecord(save);
-  return {
-    success: true,
-    message,
-    stateChanged: true,
-    data: {
-      save: record.game,
-      record,
-      ...data,
-    },
-  };
-}
-
-function createE2ECharacterStats(save: GameState): CoreSaveData['characterStats'] {
-  return {
-    nextLevelExperience: 100,
-    levelProgress: 0,
-    effectiveMaxHp: save.player.maxHp,
-    effectiveMaxMp: save.player.maxMp,
-    attack: 13,
-    defense: 7,
-    speed: 10,
-    criticalChance: 0.05,
-    evasionChance: 0.03,
-    resistance: 0,
-  };
+  return { success: true, message, stateChanged: true, data: { save: record.game, record, ...data } };
 }
 
 // Mirrors Engine: Campaign 0 unlocks the video memory after four showcase steps and the album after five.
-function createE2EMediaUnlocked(save: GameState): CoreSaveData['mediaUnlocked'] {
-  const adventure = save.adventure;
+function mediaUnlocked({ adventure }: CoreSaveData): CoreSaveData['mediaUnlocked'] {
   const unlocked = (steps: number) => !!adventure && (!adventure.campaignZero || adventure.showcase >= steps);
   return { image: unlocked(5), video: unlocked(4) };
 }
 
-export function createRemoteRecord(save: GameState): Record<string, unknown> {
-  const game = {
-    ...cloneFixture(save),
-    characterStats: createE2ECharacterStats(save),
-    questStatuses: {},
-    inventorySlotLimit: 100,
-    mediaUnlocked: createE2EMediaUnlocked(save),
-  };
+export function createRemoteRecord(save: CoreSaveData): Record<string, unknown> {
   return {
     schema_version: 'anify-save-v2',
     uid: e2eUser.uid,
     slot: 'GM',
-    profile: {
-      isInitialized: true,
-      name: 'E2E Player',
-      profession: '',
-      gender: '',
-      other: '',
-    },
-    game,
+    profile: { isInitialized: true, name: 'E2E Player', profession: '', gender: '', other: '' },
+    game: { ...cloneFixture(save), mediaUnlocked: mediaUnlocked(save) },
     gm_memory: [],
     party_memory: [],
     turn_log: [],
@@ -102,166 +56,49 @@ export function createRemoteRecord(save: GameState): Record<string, unknown> {
   };
 }
 
-function findInventoryEntry(save: CoreSaveData, itemId: string) {
-  return save.inventory.find((entry) => entry.itemId === itemId);
+function takeOne(save: CoreSaveData, itemId: string): void {
+  const entry = save.inventory.find((candidate) => candidate.itemId === itemId);
+  if (entry) entry.quantity -= 1;
+  save.inventory = save.inventory.filter(({ quantity }) => quantity > 0);
 }
 
-function decrementInventory(save: CoreSaveData, itemId: string, quantity: number): void {
-  const entry = findInventoryEntry(save, itemId);
-  if (!entry) {
-    return;
-  }
-
-  entry.quantity -= quantity;
-  if (entry.quantity <= 0) {
-    save.inventory = save.inventory.filter((candidate) => candidate.itemId !== itemId);
-  }
-}
-
-function addHealingPotion(save: CoreSaveData, quantity: number): void {
-  const entry = findInventoryEntry(save, 'healing-potion');
-  if (entry) {
-    entry.quantity += quantity;
-    return;
-  }
-
-  save.inventory.push({
-    itemId: 'healing-potion',
-    name: 'Healing Potion',
-    description: 'Restores a small amount of health.',
-    kind: 'consumable',
-    quantity,
-    icon: '🧪',
-    rarity: 'common',
-  });
-}
-
-function createBattleShowData(currentSave: CoreSaveData): Record<string, unknown> {
-  const consumableQuantity = findInventoryEntry(currentSave, 'healing-potion')?.quantity ?? 0;
+function battleOptions(save: CoreSaveData): Record<string, unknown> {
+  const quantity = save.inventory.find(({ itemId }) => itemId === 'healing-potion')?.quantity ?? 0;
+  const usable = { available: true, errorCode: null, failureReason: null };
   return {
-    skills: [
-      {
-        id: 'basic-strike',
-        name: 'Basic Strike',
-        target: 'enemy_single',
-        available: true,
-        errorCode: null,
-        failureReason: null,
-      },
-    ],
-    items: [
-      {
-        id: 'healing-potion',
-        name: 'Healing Potion',
-        target: 'self',
-        available: consumableQuantity > 0,
-        errorCode: consumableQuantity > 0 ? null : 'NO_ITEM',
-        failureReason: consumableQuantity > 0 ? null : 'No potion available.',
-        quantity: consumableQuantity,
-      },
-    ],
+    skills: [{ id: 'basic-strike', name: 'Basic Strike', target: 'enemy_single', ...usable }],
+    items: [{ id: 'healing-potion', name: 'Healing Potion', target: 'self', quantity,
+      ...(quantity > 0 ? usable : { available: false, errorCode: 'NO_ITEM', failureReason: 'No potion available.' }) }],
   };
 }
 
-export function handleDispatch(command: string, currentSave: CoreSaveData): ActionResult {
-  const [verb, firstArg, secondArg] = command.trim().split(/\s+/);
-
-  switch (verb) {
-    case 'character.equip':
-      if (firstArg === 'iron-sword' && !currentSave.equippedItems?.includes('iron-sword')) {
-        currentSave.equippedItems = [...(currentSave.equippedItems ?? []), 'iron-sword'];
-      }
-      return ok('Equipped iron-sword.', currentSave);
-
-    case 'character.unequip':
-      if (firstArg === 'iron-sword') {
-        currentSave.equippedItems = (currentSave.equippedItems ?? []).filter((itemId) => itemId !== 'iron-sword');
-      }
-      return ok('Unequipped iron-sword.', currentSave);
+/** What Engine does for the commands that the tests let through. It changes `save`. */
+function handleDispatch(command: string, save: CoreSaveData): ActionResult {
+  switch (command) {
+    case 'character.equip iron-sword':
+      save.equippedItems = ['iron-sword'];
+      return ok('Equipped iron-sword.', save);
 
     case 'battle.show':
-      return ok('Battle options loaded.', currentSave, createBattleShowData(currentSave));
+      return ok('Battle options loaded.', save, battleOptions(save));
 
-    case 'battle.attack':
-    case 'battle.skill': {
-      if (currentSave.battleState) {
-        const enemyId = verb === 'battle.attack' ? firstArg : secondArg;
-        const defeatedEnemy = currentSave.battleState.enemies.find((enemy) => enemy.id === (enemyId ?? 'training-wolf'))
-          ?? currentSave.battleState.enemies[0];
-        currentSave.battleState.log = [
-          ...currentSave.battleState.log,
-          `E2E Player attacks ${defeatedEnemy?.name ?? 'Training Wolf'} for decisive damage.`,
-          `${defeatedEnemy?.name ?? 'Training Wolf'} is defeated.`,
-        ];
-        currentSave.battleState = null;
-        currentSave.adventure = currentSave.adventure
-          ? {
-              ...currentSave.adventure,
-              areaId: 'forest',
-            }
-          : currentSave.adventure;
-        currentSave.resumeCheckpoint = {
-          ...currentSave.resumeCheckpoint,
-          stateNode: 'adventure.await_choice',
-        };
-      }
-      return ok('Training Wolf defeated.', currentSave, { battleEvents: [] });
-    }
+    case 'battle.attack training-wolf':
+      save.battleState = null;
+      save.resumeCheckpoint = { ...save.resumeCheckpoint, stateNode: 'adventure.await_choice' };
+      return ok('Training Wolf defeated.', save, { battleEvents: [] });
 
-    case 'explore.enter':
-      currentSave.pendingAdventureOriginAreaId = currentSave.currentAreaId ?? 'town';
-      currentSave.currentAreaId = firstArg ?? 'forest';
-      currentSave.resumeCheckpoint = {
-        ...currentSave.resumeCheckpoint,
-        stateNode: 'adventure.ready',
-        areaId: currentSave.currentAreaId,
-      };
-      if (firstArg && !currentSave.visitedAreas.includes(firstArg)) {
-        currentSave.visitedAreas = [...currentSave.visitedAreas, firstArg];
-      }
-      return ok(`Entered ${firstArg ?? 'forest'}.`, currentSave);
-
-    case 'explore.buy': {
-      const quantity = Number(secondArg ?? '1');
-      const safeQuantity = Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
-      currentSave.player = {
-        ...currentSave.player,
-        gold: Math.max(0, currentSave.player.gold - 10 * safeQuantity),
-      };
-      if (firstArg === 'healing-potion') {
-        addHealingPotion(currentSave, safeQuantity);
-      }
-      return ok(`Bought ${firstArg ?? 'item'}.`, currentSave);
-    }
-
-    case 'inventory.use':
-      if (firstArg === 'healing-potion') {
-        decrementInventory(currentSave, 'healing-potion', 1);
-        currentSave.player = {
-          ...currentSave.player,
-          hp: Math.min(currentSave.player.maxHp, currentSave.player.hp + 20),
-        };
-      }
-      return ok(`Used ${firstArg ?? 'item'}.`, currentSave);
+    case 'inventory.use healing-potion':
+      takeOne(save, 'healing-potion');
+      return ok('Used healing-potion.', save);
 
     case 'adventure.return': {
-      const town = currentSave.adventure?.returnTownAreaId;
-      if (!town || currentSave.battleState) return { success: false, message: 'Cannot return now.', stateChanged: false };
-      if (!currentSave.inventory.some(entry => entry.itemId === 'return-scroll' && entry.quantity > 0)) {
+      if (!save.inventory.some(({ itemId }) => itemId === 'return-scroll')) {
         return { success: false, message: 'No Return Scroll is available.', stateChanged: false };
       }
-      decrementInventory(currentSave, 'return-scroll', 1);
-      currentSave.currentAreaId = town;
-      currentSave.adventure = null;
-      currentSave.pendingAdventureOriginAreaId = null;
-      currentSave.resumeCheckpoint = { ...currentSave.resumeCheckpoint, stateNode: 'town', areaId: town };
-      return ok('Returned to town.', currentSave);
-    }
-
-    case 'inventory.drop': {
-      const quantity = Number(secondArg ?? '1');
-      decrementInventory(currentSave, firstArg ?? '', Number.isFinite(quantity) && quantity > 0 ? quantity : 1);
-      return ok(`Dropped ${firstArg ?? 'item'}.`, currentSave);
+      takeOne(save, 'return-scroll');
+      const town = save.adventure!.returnTownAreaId;
+      Object.assign(save, { currentAreaId: town, adventure: null, resumeCheckpoint: { ...save.resumeCheckpoint, stateNode: 'town', areaId: town } });
+      return ok('Returned to town.', save);
     }
 
     default:
@@ -286,9 +123,8 @@ interface InstallGameApiMockOptions {
 export async function installGameApiMock(page: Page, options: InstallGameApiMockOptions = {}): Promise<void> {
   const world = options.world ?? e2eWorld;
   await page.route('**/api/codex/ready', route => json(route, { ok: true, availablePlugins: ['anify-gm'] }));
-  let currentSave = cloneFixture(options.initialSave ?? createBaseSave());
+  const currentSave = cloneFixture(options.initialSave ?? createBaseSave());
   let worldReset = options.initialized === false;
-  let sessionCount = 0;
   let prologueStarted = false;
   const envelope = () => (worldReset
     ? { initialized: false, record: null }
@@ -312,20 +148,10 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
   }, options.introCompleted ?? true);
 
   await page.route((url) => routePath(url) === '/api/v1/worlds', (route) => {
-    return json(route, [cloneFixture(world.world)]);
+    return json(route, [world.world]);
   });
-  await page.route((url) => routePath(url) === '/api/v1/worlds/anthromyth', (route) => {
-    return json(route, { data: cloneFixture(world.world) });
-  });
-  await page.route((url) => routePath(url) === '/api/v1/worlds/anthromyth/metadata', (route) => {
-    return json(route, cloneFixture(world));
-  });
-  await page.route((url) => routePath(url) === '/api/v1/worlds/e2e-world', (route) => {
-    return json(route, { data: cloneFixture(world.world) });
-  });
-  await page.route((url) => routePath(url) === '/api/v1/worlds/e2e-world/metadata', (route) => {
-    return json(route, cloneFixture(world));
-  });
+  await page.route((url) => /^\/api\/v1\/worlds\/[^/]+$/u.test(routePath(url)), (route) => json(route, { data: world.world }));
+  await page.route((url) => /^\/api\/v1\/worlds\/[^/]+\/metadata$/u.test(routePath(url)), (route) => json(route, world));
   await page.route('**/api/v1/player/save', (route) => {
     if (route.request().method() === 'DELETE') {
       worldReset = true;
@@ -347,95 +173,39 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
     return json(route, envelope());
   });
   await page.route('**/api/v1/player/companions', (route) => json(route, { companions: [], active: null }));
-  await page.route('**/api/v1/player/world', (route) => {
-    return json(route, ok('Loaded E2E world.', currentSave, {
-      world: cloneFixture(world),
-      sessionState: 'resumed',
-      worldLoaded: 'e2e-world',
-    }));
-  });
   await page.route('**/api/v1/player/media-bookmarks', (route) => json(route, { active: null, items: [] }));
   await page.route('**/api/v1/player/action', (route) => {
     const body = route.request().postDataJSON() as { command?: string };
-    const result = handleDispatch(body.command ?? '', currentSave);
-    const nextSave = result.data?.save;
-    if (nextSave && typeof nextSave === 'object') currentSave = cloneFixture(nextSave as CoreSaveData);
-    return json(route, result);
+    return json(route, handleDispatch(body.command ?? '', currentSave));
   });
 
   await page.route((url) => routePath(url) === '/api/codex/v1/messages', (route) => {
     const threadId = new URL(route.request().url()).searchParams.get('threadId');
+    const message = (id: string, role: string, content: string) => ({ id, runId: `run-${id}`, threadId, role, content, createdAt: new Date(0).toISOString() });
     if (threadId === 'character:anify-lynn') {
-      return json(route, {
-        messages: [
-          {
-            id: 'e2e-character-user',
-            runId: 'e2e-character-run',
-            threadId,
-            role: 'user',
-            content: '今天适合去哪里冒险？',
-            createdAt: new Date(0).toISOString(),
-          },
-          {
-            id: 'e2e-character-assistant',
-            runId: 'e2e-character-run',
-            threadId,
-            role: 'assistant',
-            content: '折光森林的雾已经散了，我们可以沿着溪流出发。',
-            createdAt: new Date(1_000).toISOString(),
-          },
-        ],
-        nextCursor: null,
-      });
+      return json(route, { nextCursor: null, messages: [
+        message('e2e-character-user', 'user', '今天适合去哪里冒险？'),
+        message('e2e-character-assistant', 'assistant', '折光森林的雾已经散了，我们可以沿着溪流出发。'),
+      ] });
     }
     const choices = currentSave.adventure?.choices ?? [];
-    return json(route, {
-      messages: [{
-        id: 'e2e-gm-message',
-        runId: 'e2e-run',
-        threadId: 'gm:e2e-adventure',
-        role: 'assistant',
-        content: latestOutput ?? `${openingNarrative}\n[CHOICES: ${JSON.stringify(choices)}]`,
-        createdAt: new Date(0).toISOString(),
-      }],
-      nextCursor: null,
-    });
+    return json(route, { nextCursor: null, messages: [
+      message('e2e-gm-message', 'assistant', latestOutput ?? `${openingNarrative}\n[CHOICES: ${JSON.stringify(choices)}]`),
+    ] });
   });
-  await page.route((url) => routePath(url) === '/api/codex/v1/threads', (route) => {
-    return json(route, {
-      threads: [
-        {
-          id: 'character:anify-lynn',
-          kind: 'character',
-          activeRunId: null,
-          activeRunStatus: null,
-        },
-        {
-          id: 'gm:e2e-adventure',
-          kind: 'gm',
-          activeRunId: null,
-          activeRunStatus: null,
-        },
-      ],
-    });
-  });
-  await page.route((url) => routePath(url) === '/api/codex/v1/user-data', (route) => {
-    return json(route, { cleared: true });
-  });
-  await page.route((url) => routePath(url) === '/api/codex/v1/runs', (route) => {
+  await page.route('**/api/codex/v1/threads', (route) => json(route, { threads: [['character:anify-lynn', 'character'], ['gm:e2e-adventure', 'gm']]
+    .map(([id, kind]) => ({ id, kind, activeRunId: null, activeRunStatus: null })) }));
+  await page.route('**/api/codex/v1/user-data', (route) => json(route, { cleared: true }));
+  await page.route('**/api/codex/v1/runs', (route) => {
     const body = route.request().postDataJSON() as { input?: string; plugins?: string[] };
     if (options.commitOpeningBeforeFailure && currentSave.adventure) {
-      currentSave.adventure = {
-        ...currentSave.adventure,
-        phase: 'active', turnCount: 1,
-        choices: ['Advance', 'Observe', 'Wait'],
-      };
+      Object.assign(currentSave.adventure, { phase: 'active', turnCount: 1, choices: ['Advance', 'Observe', 'Wait'] });
     }
     const isOpening = !currentSave.adventure && !!currentSave.pendingAdventureOriginAreaId;
     if (isOpening && options.commitNewAdventure !== false) {
       const marker = defaultCodexOutput.split('\n').find(line => line.startsWith('[CHOICES: '));
       const choices = marker ? JSON.parse(marker.slice('[CHOICES: '.length, -1)) as string[] : [];
-      currentSave.adventure = createAdventureSession({ choices, sessionId: `e2e-session-${++sessionCount}`, areaId: currentSave.currentAreaId!, returnTownAreaId: currentSave.pendingAdventureOriginAreaId! });
+      currentSave.adventure = createAdventureSession({ choices, sessionId: 'e2e-session-1', areaId: currentSave.currentAreaId!, returnTownAreaId: currentSave.pendingAdventureOriginAreaId! });
       currentSave.pendingAdventureOriginAreaId = null;
       currentSave.resumeCheckpoint = { ...currentSave.resumeCheckpoint, stateNode: 'adventure.await_choice' };
     }
@@ -443,8 +213,6 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
     if (itemInput) {
       const { itemId } = JSON.parse(itemInput[1]) as { itemId: string };
       const result = handleDispatch(itemId === 'return-scroll' ? 'adventure.return' : `inventory.use ${itemId}`, currentSave);
-      const nextSave = result.data?.save;
-      if (nextSave) currentSave = cloneFixture(nextSave as CoreSaveData);
       codexOutput = result.message + (result.success && itemId === 'return-scroll'
         ? '\n[ADVENTURE_END: {"outcome":"retreat","flagsSet":[]}]' : '');
     } else if (body.input === '@anify-GM' && currentSave.adventure?.campaignZero && !currentSave.adventure.gmThreadId) {
@@ -469,31 +237,17 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
       thread: { id: 'gm:e2e-adventure', kind: 'gm' },
     });
   });
+  const failure = options.commitOpeningBeforeFailure && { status: 'failed', error: 'RUN_TIMEOUT', finalResponse: null };
   await page.route('**/api/codex/v1/runs/e2e-run/events', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, options.codexEventsDelayMs ?? 0));
-    if (options.commitOpeningBeforeFailure) {
-      return route.fulfill({ status: 200, contentType: 'text/event-stream', body:
-        `id: 1\nevent: run.failed\ndata: ${JSON.stringify({ version: 1, runId: 'e2e-run', status: 'failed', error: 'RUN_TIMEOUT' })}\n\n`,
-      });
-    }
-    return route.fulfill({
-      status: 200,
-      contentType: 'text/event-stream',
-      body: [
-        `id: 1\nevent: run.started\ndata: ${JSON.stringify({ version: 1, runId: 'e2e-run' })}\n`,
-        `id: 2\nevent: message.completed\ndata: ${JSON.stringify({ version: 1, runId: 'e2e-run', messageId: 'e2e-message', text: codexOutput })}\n`,
-        `id: 3\nevent: run.completed\ndata: ${JSON.stringify({ version: 1, runId: 'e2e-run', status: 'completed' })}\n`,
-      ].join('\n'),
-    });
+    return route.fulfill(failure ? sse(['run.failed', failure]) : sse(
+      ['run.started', {}],
+      ['message.completed', { messageId: 'e2e-message', text: codexOutput }],
+      ['run.completed', { status: 'completed' }],
+    ));
   });
   await page.route('**/api/codex/v1/runs/e2e-run', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, options.codexRunDelayMs ?? 0));
-    return json(route, {
-      runId: 'e2e-run',
-      status: options.commitOpeningBeforeFailure ? 'failed' : 'completed',
-      error: options.commitOpeningBeforeFailure ? 'RUN_TIMEOUT' : null,
-      finalResponse: options.commitOpeningBeforeFailure ? null : codexOutput,
-      thread: { id: 'gm:e2e-adventure', kind: 'gm' },
-    });
+    return json(route, { runId: 'e2e-run', thread: { id: 'gm:e2e-adventure', kind: 'gm' }, ...(failure || { status: 'completed', error: null, finalResponse: codexOutput }) });
   });
 }

@@ -16,7 +16,6 @@ async function expectGlow(page: Page, act: () => Promise<void>) {
 test.beforeEach(async ({ page }) => {
   await page.clock.install();
   await installGameApiMock(page);
-  await page.route('**/api/v1/home/scenes?*', route => route.fulfill({ json: { scenes: [] } }));
 });
 
 test('native buttons and keyboard activation share feedback without changing tab actions or hit targets', async ({ page }) => {
