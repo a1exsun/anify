@@ -122,7 +122,6 @@ export class CodexShellCore {
       if (request.method === "GET" && url.pathname === "/ready") {
         await this.options.auth.verify(request.headers.get("authorization"), config.firebaseProjectId);
         const ready = await this.internalFetch("http://container/internal/ready");
-        // The container library counts the request as open until its answer is read, and then the container never sleeps.
         await ready.text();
         if (!ready.ok) {
           return json({ error: "Shell container is unavailable.", code: "SHELL_NOT_READY" }, 503);
@@ -551,12 +550,7 @@ export class CodexShellCore {
           this.broadcast(event);
         }
         cancellation.controller?.abort();
-        containerCancellations.push(
-          this.internalFetch(
-            `http://container/internal/runs/${encodeURIComponent(cancellation.runId)}/cancel`,
-            { method: "POST" },
-          ).catch(() => undefined),
-        );
+        containerCancellations.push(this.cancelInContainer(cancellation.runId));
         this.closeSubscribers(cancellation.runId);
       }
 
@@ -635,9 +629,7 @@ export class CodexShellCore {
     const controller = this.runControllers.get(runId);
     controller?.abort();
     if (controller) {
-      await this.internalFetch(`http://container/internal/runs/${encodeURIComponent(runId)}/cancel`, {
-        method: "POST",
-      }).catch(() => undefined);
+      await this.cancelInContainer(runId);
     }
     if (result.events.length > 0) {
       this.closeSubscribers(runId);
@@ -863,10 +855,21 @@ export class CodexShellCore {
     await this.options.snapshots.delete(objectKey).catch(() => undefined);
   }
 
-  private internalFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  private async cancelInContainer(runId: string): Promise<void> {
+    await this.internalFetch(`http://container/internal/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" })
+      .then((response) => response.text())
+      .catch(() => undefined);
+  }
+
+  /**
+   * Read every answer to its end: the container library counts a request as open until then, and the container
+   * does not sleep meanwhile. A refusal is read here, because callers look only at its status.
+   */
+  private async internalFetch(input: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers);
     headers.set(INTERNAL_TOKEN_HEADER, this.options.internalToken);
-    return this.options.container.fetch(input, { ...init, headers });
+    const response = await this.options.container.fetch(input, { ...init, headers });
+    return response.ok ? response : new Response(await response.text(), response);
   }
 
   private broadcast(event: StoredRunEvent): void {

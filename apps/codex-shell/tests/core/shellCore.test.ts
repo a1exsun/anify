@@ -355,7 +355,7 @@ describe("CodexShellCore resource API", () => {
     expect(duplicate.status).toBe(409);
     await expect(duplicate.json()).resolves.toMatchObject({ code: "THREAD_RUN_ACTIVE", runId: "run-2" });
     expect(otherContext.status).toBe(202);
-    expect(harness.container.countCalls("/internal/run-stream")).toBe(2);
+    await vi.waitFor(() => expect(harness.container.countCalls("/internal/run-stream")).toBe(2));
 
     const otherRun = await otherContext.json() as { runId: string };
     await harness.core.fetch(jsonRequest("/v1/runs/run-2/cancel", {}, "user-1", "cancel-1"));
@@ -585,6 +585,29 @@ describe("CodexShellCore resource API", () => {
     harness.container.resetHandler("/internal/ready");
     await harness.core.executeQueuedRun("run-1");
     expect(harness.registry.getRun("run-1")?.status).toBe("completed");
+  });
+
+  it("reads the answer to a cancellation and to a refused run, because the container does not sleep before that", async () => {
+    const harness = createCoreHarness();
+    const answers: Response[] = [];
+    const answer = (status: number) => () => {
+      const response = Response.json({}, { status });
+      answers.push(response);
+      return response;
+    };
+    harness.container.openRunStream();
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
+    await vi.waitFor(() => expect(harness.container.countCalls("/internal/run-stream")).toBe(1));
+    harness.container.setHandler("/internal/runs/run-1/cancel", answer(202));
+    await harness.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}));
+    await harness.drain();
+
+    const errors = captureErrors();
+    harness.container.setHandler("/internal/run-stream", answer(503));
+    await harness.send(runBody("again"));
+    errors();
+    expect(harness.registry.getRun("run-2")).toMatchObject({ status: "failed", error: "RUN_EXECUTION_FAILED" });
+    expect(answers.map(({ status, bodyUsed }) => [status, bodyUsed])).toEqual([[202, true], [503, true]]);
   });
 
   it("no-ops duplicate Queue deliveries and interrupts a stale running record", async () => {
