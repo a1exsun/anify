@@ -4,13 +4,6 @@
   "version": "0.0.0",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
-  "browserslist": [
-    "iOS >= 14",
-    "Android >= 80",
-    "Chrome >= 80",
-    "Safari >= 14",
-    "Firefox >= 78"
-  ],
   "scripts": {
     "dev": "vite",
     "cf-typegen": "wrangler types --env preview --env-file /dev/null --include-runtime=false --strict-vars=false",
@@ -62,8 +55,6 @@
     "@types/three": "0.182.0",
     "@vitejs/plugin-react-swc": "4.3.3",
     "knip": "catalog:",
-    "postcss": "8.5.35",
-    "postcss-preset-env": "10.6.1",
     "sharp": "0.35.6",
     "tailwindcss": "4.1.18",
     "typescript": "5.9.3",
