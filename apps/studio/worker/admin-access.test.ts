@@ -118,6 +118,14 @@ it('reads fresh admin and target grants on each binding call and fails on databa
   await expect(f.check('admin')).rejects.toThrow()
 })
 
+it('has no admin pages outside preview, not even for an admin', async () => {
+  const f = fixture()
+  f.env.ENVIRONMENT = 'production'
+  expect((await f.request('admin', '/api/admin/test-players')).status).toBe(404)
+  expect((await f.request('admin', save, 'PUT', {})).status).toBe(404)
+  expect(f.engine).not.toHaveBeenCalled()
+})
+
 it('answers the Engine only in preview, and only the one question with both people named', async () => {
   const { env } = fixture()
   const ask = async (path: string, method = 'GET', vars = {}) =>
@@ -170,6 +178,9 @@ it('lets an admin promote another editor of their world without changing the wor
   }
   expect((await f.request('editor', '/api/admin/test-players')).status).toBe(403)
 
+  // An editor of another world is not theirs to promote.
+  f.db.exec("INSERT INTO worlds(id,owner_uid,display_name) VALUES ('other','owner','Other'); INSERT INTO world_members(world_id,user_uid,role) VALUES ('other','member','editor')")
+  expect((await f.request('admin', '/api/admin/worlds/world/members/member/promote', 'POST')).status).toBe(404)
   expect((await f.request('admin', promote, 'POST')).status).toBe(204)
   expect((await f.request('admin', promote, 'POST')).status).toBe(204)
   expect(await (await f.request('editor', '/api/session')).json()).toEqual({ uid: 'editor', role: 'admin' })
