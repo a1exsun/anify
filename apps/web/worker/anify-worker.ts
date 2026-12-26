@@ -63,7 +63,13 @@ class AnifyDefaultHandler extends WorkerEntrypoint<OAuthEnv> {
     if (url.pathname === "/mcp") {
       return unauthenticatedMcpResponse(request);
     }
-    return this.env.ASSETS.fetch(request);
+    const response = await this.env.ASSETS.fetch(request);
+    // A missing file is answered with the app page. The service worker would keep that page as the script for good.
+    if (url.pathname.startsWith("/assets/") && response.headers.get("content-type")?.includes("text/html")) {
+      await response.body?.cancel();
+      return new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    return response;
   }
 }
 
