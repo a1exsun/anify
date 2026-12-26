@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createRemoteRecord, installGameApiMock } from './fixtures/gameApiMock';
+import { PICTURE } from './fixtures/page';
 import { servePagedMessages, watchPlace } from './fixtures/pagedMessages';
 import { createBaseSave } from './fixtures/save';
 
@@ -207,9 +208,7 @@ test('reload and return from immersive mode restore the latest turn after asynch
       { id: 'opening', role: 'assistant', content: narrative },
     ], nextCursor: null } });
   });
-  await page.route('https://assets.test/scene.png', route => route.fulfill({
-    contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ioAAAAASUVORK5CYII=', 'base64'),
-  }));
+  await page.route('https://assets.test/scene.png', route => route.fulfill(PICTURE));
   await page.route('**/api/v1/adventure-media?**', async route => {
     await new Promise(resolve => setTimeout(resolve, 300));
     await route.fulfill({ json: { tasks: [{

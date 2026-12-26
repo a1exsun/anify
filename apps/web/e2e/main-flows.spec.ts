@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { clickEnemy } from './fixtures/battle';
 import { installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
+import { commandsOf, runsOf } from './fixtures/page';
 import { servePagedMessages, watchPlace } from './fixtures/pagedMessages';
 import { createBaseSave, createBattleSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
@@ -14,7 +15,7 @@ test('home chat waits for character metadata before accepting a message', async 
   const worldReady = new Promise<void>((resolve) => { releaseWorld = resolve; });
   await page.route((url) => /^\/api\/v1\/worlds\/[^/]+\/metadata$/u.test(url.pathname), async (route) => {
     await worldReady;
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(e2eWorld) });
+    await route.fulfill({ json: e2eWorld });
   });
   try {
     await page.goto('/?mode=chat');
@@ -201,10 +202,7 @@ test('every line of a story starts at the same edge', async ({ page }) => {
 test('adventure dock returns home and preserves the adventure for resuming', async ({ page }) => {
   const initialSave = createBaseSave();
   await installGameApiMock(page, { initialSave });
-  const commands: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/player/action') commands.push(request.postDataJSON().command);
-  });
+  const commands = commandsOf(page);
   await page.goto('/adventure?world=e2e-world&area=forest');
   await expect(page.getByTestId('adventure-choice-0')).toHaveText(initialSave.adventure!.choices[0]);
 
@@ -232,10 +230,6 @@ for (const { name, initialSave } of [
 ]) {
   test(`home navigation keeps settings accessible during ${name}`, async ({ page }) => {
     await installGameApiMock(page, { initialSave });
-    // Route coverage does not need the Gaussian background assets.
-    await page.route('**/api/v1/home/scenes?*', (route) => route.fulfill({
-      status: 200, contentType: 'application/json', body: JSON.stringify({ scenes: [] }),
-    }));
     await page.goto('/');
     await page.getByTestId('bottom-nav-root').locator('a[href="/settings"]').click();
     await expect(page.getByRole('button', { name: 'Developer' })).toBeVisible();
@@ -278,13 +272,8 @@ test('battle route leads back to the adventure when no battle is active', async 
 test('an empty GM history keeps committed choices without synthesizing narrative or restarting', async ({ page }) => {
   const initialSave = createBaseSave();
   await installGameApiMock(page, { initialSave });
-  await page.route('**/api/codex/v1/messages**', (route) => route.fulfill({
-    status: 200, contentType: 'application/json', body: JSON.stringify({ messages: [], nextCursor: null }),
-  }));
-  const starts: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/codex/v1/runs') starts.push(request.url());
-  });
+  await page.route('**/api/codex/v1/messages**', (route) => route.fulfill({ json: { messages: [], nextCursor: null } }));
+  const starts = runsOf(page);
   await page.goto('/adventure?world=e2e-world&area=forest');
   await expect(page.getByTestId('adventure-history-loading')).toHaveCount(0);
   await expect(page.getByTestId('adventure-message')).toHaveCount(0);
@@ -314,7 +303,6 @@ test('new GM thread keeps its first delayed stream after Shell assigns the threa
     ...initialSave.resumeCheckpoint,
     stateNode: 'adventure.ready',
   };
-
 
   await installGameApiMock(page, {
     initialSave,
@@ -351,10 +339,7 @@ test('inventory changes tabs and uses a consumable item', async ({ page }) => {
 
 test('using a Return Scroll submits one GM input and consumes one scroll', async ({ page }) => {
   await installGameApiMock(page);
-  const commands: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/player/action') commands.push(request.postDataJSON().command);
-  });
+  const commands = commandsOf(page);
   await page.goto('/adventure?world=e2e-world&area=forest');
   await page.getByTestId('game-top-nav-root').locator('svg.lucide-backpack').click();
   await page.getByTestId('inventory-panel-subtab-consumable').click();
