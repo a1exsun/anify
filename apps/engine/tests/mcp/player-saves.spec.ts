@@ -6,7 +6,7 @@ import { initializeCanonicalGame } from '../../worker/game-runtime.ts';
 import { runOperationStage } from '../../worker/operation-store.ts';
 import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
 import {
-  allowAdmin, CHECK, commit, createEnv, createSave, MemoryKV, openAdventure, PASSAGE, player, refusal, replaceSave,
+  allowAdmin, anthromyth, CHECK, commit, createEnv, createSave, MemoryKV, openAdventure, PASSAGE, player, refusal, replaceSave,
   start, state, tool, UID, WOLF,
 } from '../helpers/engine-env.ts';
 import { promptValues } from '../helpers/prompt-fixture.ts';
@@ -202,4 +202,20 @@ test('a world storage failure inside an adventure is an error, not a closed worl
   assert.deepEqual(await post('action', action), { status: 404, body: { error: 'world_not_available' } });
   assert.deepEqual(await state(env), before, 'neither the save, the pending turn nor the version changes');
   assert.deepEqual(await post('adventure/leave', slot), { status: 200, body: { active: null } });
+});
+
+test('a world that is closed takes no new save, and a forced restart keeps the old one', async () => {
+  const world = anthromyth();
+  world.world.available = false;
+  const closed = createEnv({ world });
+  assert.deepEqual(await player(closed, 'POST', 'save', { name: 'Mira' }), { status: 404, body: { error: 'world_not_available' } });
+  assert.equal((await state(closed)).save, null);
+
+  const env = createEnv();
+  await openAdventure(env);
+  const before = await state(env);
+  env.WORLD_DATA = closed.WORLD_DATA;
+  const restart = { operation_id: 'restart', name: 'New', profession: 'Ranger', gender: 'Female', force: true };
+  assert.match((await refusal(env, 'anify_save_initialize', restart)).message, /World is not available/);
+  assert.deepEqual(await state(env), before);
 });
