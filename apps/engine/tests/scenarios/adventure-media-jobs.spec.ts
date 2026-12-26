@@ -240,3 +240,33 @@ test('fixed media never calls the render service: illustrations complete at once
   assert.equal((await mediaResult(completed, 'uid', 'https://api.anify.test', signingKey)).url, 'https://api.anify.test/r2/intro/gen-1.mp4');
   assert.equal((await mediaResult(door, 'uid', 'https://api.anify.test', signingKey)).url, 'https://api.anify.test/r2/intro/immersive-1.png');
 });
+
+test('trouble at the render service costs no finished picture: busy answers are retried, a running task is not submitted again, and a late cancel changes nothing', async () => {
+  const submitted: string[] = [];
+  let ready = false, finished = false, view = 502;
+  const f = fixture(async (url, init) => {
+    const { pathname } = new URL(String(url));
+    if (pathname.endsWith('/anify/runtime')) return ready ? Response.json(runtime) : Response.json({ error: 'starting' }, { status: 503 });
+    if (pathname.endsWith('/prompt')) {
+      const { prompt_id } = JSON.parse(String(init?.body));
+      submitted.push(prompt_id);
+      return Response.json({ prompt_id });
+    }
+    if (pathname.includes('/history/')) return Response.json(finished ? { [submitted[0]!]: {
+      status: { status_str: 'success' }, outputs: { '9': { images: [{ filename: 'scene.png', subfolder: '', type: 'output' }] } },
+    } } : {});
+    return view === 200 ? new Response(png) : new Response('bad gateway', { status: view });
+  });
+  const { task_id } = await f.jobs.enqueue('image', input);
+  const tick = async () => { await f.jobs.alarm(); return f.jobs.get(task_id)!.status; };
+  assert.equal(await tick(), 'queued');
+  ready = true;
+  assert.deepEqual([await tick(), await tick(), submitted], ['running', 'running', [task_id]]);
+  finished = true;
+  assert.deepEqual([await tick(), f.assets.size], ['running', 0], 'the error page is not stored as the picture');
+  view = 200;
+  assert.equal(await tick(), 'completed');
+  const done = f.jobs.get(task_id)!;
+  assert.deepEqual(f.assets.get(done.asset_key!), png);
+  assert.deepEqual([await f.jobs.cancel(task_id), f.jobs.get(task_id)], [done, done]);
+});
