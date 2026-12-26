@@ -46,7 +46,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .card h2 { font-size: 26px; line-height: 1.25; text-wrap: balance; }
 .card > .buttons { position: sticky; bottom: -24px; margin-bottom: -24px; padding: 10px 0 14px; background: var(--ink); }
 .card h3 { font-size: 17px; }
-.note { color: var(--muted); font-size: 14px; }
+.note { color: var(--muted); font-size: 14px; text-wrap: pretty; }
 #start, #waiting { text-align: center; justify-items: center; }
 #begin { min-width: 200px; min-height: 52px; font-size: 19px; }
 .start-tiles { --tw: 46px; display: flex; gap: 5px; }
