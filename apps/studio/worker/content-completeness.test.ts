@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { completeReferenceFixture, worldSource } from '../tests/fixtures/content.ts'
-import { ContentValidationError, validateWorldSource, validatePublishedWorldSource, type JsonObject, type JsonValue } from './content-contract.ts'
+import { ContentValidationError, validateWorldSource, validatePublishedWorldSource, type JsonObject, type JsonValue, type WorldSourceSnapshot } from './content-contract.ts'
 
 // One record of each kind, each with all the fields that publication needs.
 const complete = () => completeReferenceFixture(worldSource(({ metadata, campaigns }) => {
@@ -13,16 +13,38 @@ const complete = () => completeReferenceFixture(worldSource(({ metadata, campaig
   campaigns.push({ id: 'campaign', presetCharacters: [{ name: 'Guide', summary: 'Guide' }], tasks: [{ id: 'task', locationAreaId: 'entity' }] })
 }))
 
+/** The same with the optional parts that Engine carries out: actions, drops, rewards, conditions and Campaign 0. */
+function detailed() {
+  const source = complete()
+  for (const locale of ['zh', 'en'] as const) {
+    const first = (dimension: string) => (source.locales[locale].metadata[dimension] as JsonObject[])[0]
+    const action = {
+      target: 'enemy_single', cooldownTurns: 1,
+      conditions: [{ type: 'in_battle' }, { type: 'stat_compare', stat: 'hp', operator: '>=', value: 1 }, { type: 'flag_required', flag: 'key', expected: true }, { type: 'resource_enough', resource: 'mp', amount: 1 }],
+      effects: [{ type: 'damage', amount: 1, damageType: 'physical', includeAttackScaling: true }, { type: 'heal', amount: 1, resource: 'hp' }, { type: 'resource_delta', resource: 'sp', amount: 1 }, { type: 'set_flag', flag: 'key', value: true }],
+    }
+    Object.assign(first('items'), { price: 1, useAction: structuredClone(action) })
+    Object.assign(first('grimoire'), { learnLevel: 1, maxLevel: 1, action })
+    Object.assign(first('enemies'), { drops: [{ itemId: 'entity', chance: 1 }] })
+    Object.assign(first('characters'), { location: 'entity', quests: ['entity'] })
+    Object.assign(first('quests'), {
+      giver: 'entity', location: 'entity', nextQuest: 'entity', prerequisites: ['entity'],
+      rewards: [{ type: 'item', id: 'entity', amount: 1 }], completionConditions: [{ type: 'item_acquired', target: 'entity', operator: '>=', value: 1, count: 1 }],
+    })
+    ;(source.locales[locale].metadata.world as JsonObject).campaignZero = { originAreaId: 'entity', areaId: 'entity', opening: { narrative: 'Dark', choices: ['a', 'b', 'c'] } }
+  }
+  return source
+}
+
 type Path = Array<string | number>
 function paths(value: JsonValue, path: Path = []): Path[] {
   if (value === null || typeof value !== 'object') return [path]
   return [path, ...Object.entries(value).flatMap(([key, child]) => paths(child, [...path, key]))]
 }
-const all = paths(complete().locales.zh as unknown as JsonValue).filter((path) => path.length)
+const places = (source: WorldSourceSnapshot) => paths(source.locales.zh as unknown as JsonValue).filter((path) => path.length)
 
 /** Changes the same place in both languages. */
-function change(path: Path, edit: (parent: JsonObject, key: string) => void) {
-  const source = complete()
+function change(source: WorldSourceSnapshot, path: Path, edit: (parent: JsonObject, key: string) => void) {
   for (const locale of ['zh', 'en'] as const) {
     const parent = path.slice(0, -1).reduce((node, key) => (node as JsonObject)[key], source.locales[locale] as unknown as JsonValue)
     edit(parent as JsonObject, String(path.at(-1)))
@@ -32,9 +54,9 @@ function change(path: Path, edit: (parent: JsonObject, key: string) => void) {
 
 it('needs every field of every record for publication, but keeps incomplete drafts', () => {
   expect(() => validatePublishedWorldSource(complete())).not.toThrow()
-  const fields = all.filter((path) => !/^\d+$/.test(String(path.at(-1))))
+  const fields = places(complete()).filter((path) => !/^\d+$/.test(String(path.at(-1))))
   const accepted = fields.filter((path) => {
-    const source = change(path, (parent, key) => { delete parent[key] })
+    const source = change(complete(), path, (parent, key) => { delete parent[key] })
     // The first levels hold the records themselves, and a draft cannot do without those or their IDs.
     if (path.length > 3 && path[1] !== 'starterKit' && path.at(-1) !== 'id') expect(() => validateWorldSource(source), path.join('.')).not.toThrow()
     try { validatePublishedWorldSource(source); return true } catch (error) { return !(error instanceof ContentValidationError) }
@@ -43,8 +65,9 @@ it('needs every field of every record for publication, but keeps incomplete draf
 })
 
 it('refuses a value of the wrong kind anywhere, also in drafts', () => {
-  const accepted = all.filter((path) => {
-    const source = change(path, (parent, key) => { parent[key] = typeof parent[key] === 'string' || parent[key] === null ? 7 : 'wrong' })
+  expect(() => validateWorldSource(detailed())).not.toThrow()
+  const accepted = places(detailed()).filter((path) => {
+    const source = change(detailed(), path, (parent, key) => { parent[key] = typeof parent[key] === 'string' || parent[key] === null ? 7 : 'wrong' })
     try { validateWorldSource(source); return true } catch (error) { return !(error instanceof ContentValidationError) }
   })
   expect(accepted).toEqual([])
