@@ -23,14 +23,16 @@ Shell downloads the latest bundle, materializes native `.agents/skills` under an
 immutable hash directory, sets the run cwd, and explicitly attaches discovered skills.
 Old local directories do not select old releases and are not an authoring source.
 
-`prompts/initial-documents.json` and migration 0006 are frozen migration/test inputs,
-not editable runtime defaults. The tests also read `prompts/updates/`. The live text is
-only in Studio: author every change there, on top of the latest draft, and never
-overwrite it from either source.
-`node --run db:migrate:preview` creates the registry with that first seed as its head, but
+The live text is only in Studio: author every change there, on top of the latest draft.
+`prompts/documents.json` is a copy of the published documents, for the tests and for a new
+environment. Never overwrite a running environment from it. After a publication, replace
+it with the `documents` of `admin/state` while no newer draft is saved, except `host.adult`:
+this repo is public, so that text stays a placeholder here. The `promptHash` of the file
+therefore never equals the published one; compare the other documents one by one.
+`node --run db:migrate:preview` creates the registry with an old seed as its head, but
 does not upload the release it names, and the seed no longer passes validation. In a new
-environment, an administrator therefore saves the documents of an existing environment
-as the draft and publishes them; until then prompt reads fail.
+environment, an administrator therefore saves `prompts/documents.json` as the draft, with the real
+text of `host.adult`, and publishes it; until then prompt reads fail.
 Run the migration with an operator credential before deploying. The
 Engine deploy credential needs Worker deployment access, not D1 administration.
 Preview smoke tests verify the published registry after deployment. Studio migration 0005

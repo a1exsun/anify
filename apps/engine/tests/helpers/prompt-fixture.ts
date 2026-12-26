@@ -1,25 +1,19 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import initialDocuments from '../../prompts/initial-documents.json' with { type: 'json' };
+import currentDocuments from '../../prompts/documents.json' with { type: 'json' };
 import { promptHash, validatePromptDocuments } from '../../worker/prompt-contract.ts';
 
-const update = (file: string) => readFileSync(new URL(`../../prompts/updates/${file}`, import.meta.url), 'utf8');
-const currentDocuments = [
-  ...initialDocuments.map(document => ['gm-adventure', 'adventure-image'].includes(document.id) ? { ...document, content: update(`${document.id}.md`) } : document),
-  { id: 'campaign-zero', title: 'campaign-zero', category: 'gm', content: update('campaign-zero.md'), filePath: 'skills/anify-campaign-zero/SKILL.md', variables: [] },
-  { id: 'engine.protocol.028', title: 'engine.protocol.028', category: 'engine', content: update('engine.protocol.028.md'), filePath: null, variables: [] },
-];
 export const promptDocuments = validatePromptDocuments(currentDocuments, true);
-const initialPromptHash = await promptHash(promptDocuments);
-export const promptValues = { [`prompts:release:${initialPromptHash}`]: JSON.stringify(promptDocuments) };
+const promptsHash = await promptHash(promptDocuments);
+export const promptValues = { [`prompts:release:${promptsHash}`]: JSON.stringify(promptDocuments) };
 
 export function promptDatabaseFixture() {
   const sql = new DatabaseSync(':memory:');
   sql.exec("CREATE TABLE users (uid TEXT PRIMARY KEY, role TEXT); INSERT INTO users VALUES ('e2e-user','admin');");
   sql.exec(readFileSync(new URL('../../migrations/0006_prompt_registry.sql', import.meta.url), 'utf8'));
-  // The historical D1 migration is immutable; tests publish the current authored bundle.
+  // The historical D1 migration is immutable; tests publish the current documents.
   sql.prepare('UPDATE prompt_registry SET draft_json = ?, published_hash = ? WHERE id = 1')
-    .run(JSON.stringify(promptDocuments), initialPromptHash);
+    .run(JSON.stringify(promptDocuments), promptsHash);
   sql.prepare('UPDATE prompt_revisions SET source_json = ? WHERE revision = 1')
     .run(JSON.stringify(promptDocuments));
   function prepare(query: string) {

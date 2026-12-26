@@ -1,1 +1,0 @@
-Campaign 0 needs at least one Anify feature in every player-turn commit. Add the current step's feature from the Campaign 0 skill (items, gold, questOffers, showcase, battle or adventureEnd) to this resolution, keep the narration consistent with it, and commit again with the same operation_id. Do not roll another check.
