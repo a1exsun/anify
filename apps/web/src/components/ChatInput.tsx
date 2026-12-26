@@ -66,7 +66,8 @@ export function ChatInput({
           name="message"
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            // 229 is the code of a key that the input method takes, such as the Enter that ends the spelling of a Chinese word.
+            if (e.key === "Enter" && !e.shiftKey && e.keyCode !== 229) {
               e.preventDefault();
               handleSend();
             }

@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
-import { storeSettings } from './fixtures/page';
+import { runsOf, storeSettings } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
 import { Shell, type ShellRun } from './fixtures/shell';
 
@@ -51,6 +51,16 @@ for (const place of ['home', 'team', 'story'] as const) {
     await expect(input(page)).toHaveValue(words);
   });
 }
+
+test('Enter that ends the spelling of a word does not send the unfinished text', async ({ page }) => {
+  const runs = runsOf(page);
+  await open(page, 'home', answers);
+  await input(page).fill("wo'men");
+  await input(page).dispatchEvent('keydown', { key: 'Enter', keyCode: 229 });
+  await send(page, 'home');
+  await expect(page.getByText(/好。$/u)).toBeVisible();
+  expect(runs.map((run) => run.input)).toEqual([words]);
+});
 
 for (const place of ['home', 'story'] as const) {
   test(`${place}: a cancelled turn is called cancelled, also after a reload`, async ({ page }) => {
