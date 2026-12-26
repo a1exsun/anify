@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  CHECK, commit, createEnv, createSave, openAdventure, PASSAGE, player, refusal, refuseCommit, resume, scene, start,
-  state, tool, UID, WOLF,
+  allowAdmin, CHECK, commit, createEnv, createSave, openAdventure, PASSAGE, player, refusal, refuseCommit, replaceSave, resume,
+  scene, start, state, tool, UID, WOLF,
 } from '../helpers/engine-env.ts';
 
 test('a Shell run binds the adventure it starts or resumes to its GM thread, and no other thread takes it over', async () => {
@@ -121,6 +121,10 @@ test('a quest offer needs known goals and rewards, is accepted from the browser 
     [{ id: 'crystal diversion' }, /id must be lowercase-hyphenated/],
     [{ rewards: [{ type: 'item', id: 'invented-amulet', amount: 1 }] }, /reward item "invented-amulet" is not in the world item catalog/],
     [{ completionConditions: [{ type: 'enemy_defeated', target: 'invented-beast' }] }, /unknown enemy "invented-beast"/],
+    // Accepted, these would take gold away, stop every later turn, or pay at once.
+    [{ rewards: [{ type: 'gold', amount: -100 }] }, /amount must be a positive integer/],
+    [{ rewards: [{ type: 'exp', amount: -1 }] }, /amount must be a positive integer/],
+    [{ completionConditions: [{ type: 'enemy_defeated', target: WOLF, count: 0 }] }, /count must be a positive integer/],
   ] as const) assert.match((await refuseCommit(env, operation_id, { questOffers: [{ ...quest, ...change }] })).message, message);
   assert.deepEqual((await state(env)).save!.game.pendingQuestOffers, []);
 
@@ -237,5 +241,40 @@ test('a commit without its check is refused with the arguments of the missing ch
     assert.deepEqual(await state(env), before);
     const check = await tool(env, 'roll_check', { ...CHECK, ...error.next_step.arguments }, run);
     assert.equal((await commit(env, check.operation_id, offer, run)).save.game.pendingQuestOffers.length, 1);
+  }
+});
+
+test('no check is rolled during a battle, because the turn it opens could never be committed', async () => {
+  const env = createEnv();
+  await openAdventure(env);
+  const { operation_id } = await tool(env, 'roll_check', { ...CHECK, action: 'Attack the wolf' });
+  await commit(env, operation_id, { choices: [], battle: { enemyId: WOLF } });
+  const before = await state(env);
+  assert.match((await refusal(env, 'roll_check', CHECK)).message, /battle actions during an active battle/);
+  assert.deepEqual(await state(env), before);
+});
+
+test('the die decides what a fight or a rest gives or takes, and a natural 20 or 1 outweighs every modifier', async (t) => {
+  const battle = { choices: [], battle: { enemyId: WOLF } };
+  for (const [die, action, dc, modifier, outcome, gained] of [
+    [20, 'Attack the wolf', 40, 0, 'critical_success', { exp: 25, gold: 20, hp: 0, mp: 0 }],
+    [11, 'Attack the wolf', 10, 0, 'success', { exp: 10, gold: 8, hp: 0, mp: 0 }],
+    [11, 'Attack the wolf', 12, 0, 'failure', { exp: 0, gold: 0, hp: -10, mp: 0 }],
+    [1, 'Attack the wolf', 1, 20, 'critical_failure', { exp: 0, gold: 0, hp: -10, mp: 0 }],
+    [20, 'Rest by the fire', 10, 0, 'critical_success', { exp: 0, gold: 0, hp: 30, mp: 10 }],
+    [11, 'Rest by the fire', 12, 0, 'failure', { exp: 0, gold: 0, hp: 15, mp: 0 }],
+  ] as const) {
+    const env = createEnv();
+    const record = await openAdventure(env);
+    Object.assign(record.game.player, { hp: 40, mp: 5 });
+    allowAdmin(env);
+    assert.equal((await replaceSave(env, record)).status, 200);
+    const random = t.mock.method(Math, 'random', () => (die - 1) / 20);
+    const check = await tool(env, 'roll_check', { ...CHECK, action, dc, modifier });
+    random.mock.restore();
+    assert.deepEqual([check.kept_roll, check.outcome], [die, outcome]);
+    const { player: now } = (await commit(env, check.operation_id, action.startsWith('Attack') ? battle : {})).save.game;
+    const { player: was } = record.game;
+    assert.deepEqual({ exp: now.exp - was.exp, gold: now.gold - was.gold, hp: now.hp - was.hp, mp: now.mp - was.mp }, gained, `${action}: ${outcome}`);
   }
 });
