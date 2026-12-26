@@ -213,10 +213,15 @@ All of these rules live in `src/billing/policy.ts`.
 7. **Overage:** not metered. The Firebase backend has no token consumption pipeline to hook into,
    so the overage price is only attached at Checkout for later use.
 
-### Reviewing partial refunds
+### Manual reviews
+
+Three cases change no quota and need a person: a partial refund, an invoice that is paid after its subscription was deleted, and
+a full refund to a customer without a linked user. Each is recorded as `manual_review` and logged once at the level `ERROR` with the text
+`Event needs a manual review`. Set up an alert for errors of `stripeBillingWebhook` in Google Cloud Logging, which also covers
+the events that Stripe retries.
 
 In the server-only `stripeWebhookEvents` collection, filter for `outcome.action == "manual_review"`.
-Each document ID identifies a Stripe event. Use `outcome.chargeId` to group events and check the
+Each document ID identifies a Stripe event, and `outcome.detail` names the case. Use `outcome.chargeId` to group refund events and check the
 current charge and refund history before acting. Partial refunds skip invoice lookup, so
 `outcome.userId` is null. Replays of the same event reuse its record. Distinct partial events
 can arrive after a full refund. The ledger records the original decision, not the current balance
@@ -227,7 +232,7 @@ against the event ID separately.
 
 - Deletion writes a permanent `stripeDeletedSubscriptions/{subscriptionId}` marker in the same
   transaction as revocation, even without an existing grant. Late invoices for that subscription
-  cannot grant quota. Scheduling cancellation alone writes no marker.
+  cannot grant quota and are recorded for a [manual review](#manual-reviews). Scheduling cancellation alone writes no marker.
 - Summaries prefer usable non-free grants over free quota, keeping chronological order within
   each group and preserving all period boundaries and balances. Exhausted totals remain visible
   when no usable grant remains.

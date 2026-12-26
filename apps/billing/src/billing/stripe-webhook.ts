@@ -61,7 +61,12 @@ export async function handleStripeWebhook(
     throw error;
   });
 
-  logger.info("[stripeWebhook] Processed event", { id: event.id, type: event.type, ...result });
+  if (result.outcome.action === "manual_review" && !result.duplicate) {
+    logger.error("[stripeWebhook] Event needs a manual review", { id: event.id, type: event.type, ...result });
+  } else {
+    logger.info("[stripeWebhook] Processed event", { id: event.id, type: event.type, ...result });
+  }
+
   res.status(200).json({ duplicate: result.duplicate, received: true });
 }
 

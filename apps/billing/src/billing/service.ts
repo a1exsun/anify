@@ -184,15 +184,20 @@ async function grantPaidInvoice(tx: Transaction, invoice: Stripe.Invoice, now: D
     throw new Error(`Invoice ${grant.invoiceId} is paid, but no Firebase user is linked to its customer.`);
   }
 
-  if ((await tx.get(deletedSubscriptions.doc(grant.subscriptionId))).exists) {
-    return ignored(null, `subscription ${grant.subscriptionId} was deleted`);
-  }
-
   const periodRef = userPeriodRef(userId, stripePeriodId(grant.invoiceId));
 
   if ((await tx.get(periodRef)).exists) {
     // Either already granted, or a refund arrived first and left a revoked tombstone.
     return ignored(userId, `period ${periodRef.id} already exists`);
+  }
+
+  if ((await tx.get(deletedSubscriptions.doc(grant.subscriptionId))).exists) {
+    return {
+      action: "manual_review",
+      detail: `invoice ${grant.invoiceId} was paid after subscription ${grant.subscriptionId} was deleted`,
+      periodIds: [],
+      userId,
+    };
   }
 
   const { quotaTokens, tier } = grant.plan;

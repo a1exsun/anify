@@ -116,7 +116,7 @@ test("signed deletion before payment prevents late grants only for that subscrip
 
   assert.equal(await deliver("customer.subscription.deleted", { id: sub }, "delete"), "ignored");
   await deliver("customer.subscription.deleted", { id: sub }, "delete", true);
-  assert.equal(await deliver("invoice.paid", invoice(sub, "late")), "ignored");
+  assert.equal(await deliver("invoice.paid", invoice(sub, "late")), "manual_review");
   assert.equal((await periods.doc("stripe_late").get()).exists, false);
   assert.equal(await deliver("invoice.paid", invoice(`${sub}_new`, "new")), "granted");
   assert.equal((await periods.doc("stripe_new").get()).get("quotaTokens"), 100);
@@ -142,7 +142,8 @@ test("signed retries, scheduled cancellation and deletion preserve unrelated gra
   assert.equal((await ref.get()).get("quotaTokens"), 15);
   assert.equal((await periods.doc("free_signup").get()).get("quotaTokens"), 10);
   assert.equal((await periods.doc("stripe_other").get()).get("quotaTokens"), 100);
-  assert.equal(await deliver("invoice.paid", invoice(sub, "later")), "ignored");
+  assert.equal(await deliver("invoice.paid", paid), "ignored");
+  assert.equal(await deliver("invoice.paid", invoice(sub, "later")), "manual_review");
 });
 
 function refund(uid: string, amountRefunded: number) {
@@ -166,12 +167,18 @@ function refundEvent(uid: string, amountRefunded: number) {
   } as Stripe.ChargeRefundedEvent;
 }
 
-test("signed partial refund before invoice queues review once without blocking payment", async () => {
+test("signed partial refund before invoice queues review once without blocking payment", async (t) => {
   const { deliver, invoice, periods, uid } = await fixture();
   const partial = refund(uid, 200);
+  const log = t.mock.method(process.stderr, "write", () => true);
 
   assert.equal(await deliver("charge.refunded", partial, "partial"), "manual_review");
   await deliver("charge.refunded", partial, "partial", true);
+  const errors = log.mock.calls.map((call) => String(call.arguments[0])).filter((entry) => entry.includes('"severity":"ERROR"'));
+
+  log.mock.restore();
+  assert.equal(errors.length, 1);
+  assert.match(errors[0] ?? "", /needs a manual review/u);
   const record = await db.collection("stripeWebhookEvents").doc(`evt_${uid}partial`).get();
 
   assert.equal(record.get("outcome.chargeId"), partial.id);
