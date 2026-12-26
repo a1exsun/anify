@@ -110,6 +110,7 @@ export class CodexShellCore {
 
   constructor(private readonly options: ShellCoreOptions) {
     this.registry = options.registry;
+    this.registry.failAbandonedRuns(new Date().toISOString());
   }
 
   async fetch(request: Request): Promise<Response> {

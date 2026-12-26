@@ -563,6 +563,33 @@ describe("CodexShellCore resource API", () => {
     expect(stale.container.countCalls("/internal/run-stream")).toBe(0);
   });
 
+  it("ends the running turn that a restart left behind, even when its message is already acknowledged", async () => {
+    const before = createCoreHarness({ maxConcurrency: 1 });
+    const stream = before.container.openRunStream();
+    await before.core.fetch(jsonRequest("/v1/runs", runBody("hello", ["anify-lynn"])));
+    await stream.started;
+    await before.core.executeQueuedRun("run-1");
+    expect(before.registry.getRun("run-1")?.status).toBe("running");
+
+    const after = createCoreHarness({ maxConcurrency: 1 }, before.registry);
+    expect(await (await after.core.fetch(authedGet("/v1/runs/run-1/events"))).text()).toContain("event: run.failed");
+    expect(after.registry.getRun("run-1")).toMatchObject({ status: "failed", error: "RUN_INTERRUPTED", engineBearerToken: null });
+    expect((await after.send({ ...runBody("again"), thread: { mode: "new" } })).status).toBe(202);
+    stream.close();
+    await before.drain();
+  });
+
+  it("leaves a queued turn to its message after a restart, unless its token has expired", () => {
+    const { registry } = createCoreHarness();
+    const waiting = baseRun({ engineBearerExpiresAt: Math.floor(Date.now() / 1000) + 600 });
+    const expired = baseRun({ runId: "run-2", idempotencyKey: "expired", engineBearerExpiresAt: Math.floor(Date.now() / 1000) - 1 });
+    for (const run of [waiting, expired]) registry.createQueuedRun(run, { ...userMessage(run), id: `user:${run.runId}` });
+    createCoreHarness({}, registry);
+    expect(registry.getRun("run-1")).toMatchObject({ status: "queued", engineBearerToken: "firebase-token" });
+    expect(registry.getRun("run-2")).toMatchObject({ status: "failed", error: "RUN_INTERRUPTED" });
+    expect(registry.getEventsAfter("run-2", 0).map(({ event }) => event.type)).toEqual(["run.failed"]);
+  });
+
   it("terminalizes exhausted queued and stale-running deliveries without killing a live controller", async () => {
     const queued = createCoreHarness();
     const queuedRun = baseRun();

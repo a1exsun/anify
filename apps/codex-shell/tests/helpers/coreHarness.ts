@@ -176,8 +176,7 @@ function fakeR2Object(
   } as R2Object;
 }
 
-export function createCoreHarness({ assertModelProvider = () => undefined, ...overrides }: Partial<ShellCoreConfig> & { assertModelProvider?: () => void } = {}) {
-  const registry = createRegistry();
+export function createCoreHarness({ assertModelProvider = () => undefined, ...overrides }: Partial<ShellCoreConfig> & { assertModelProvider?: () => void } = {}, registry = createRegistry()) {
   const container = new FakeContainer();
   const snapshots = new FakeSnapshotBucket();
   const pending: Promise<void>[] = [];

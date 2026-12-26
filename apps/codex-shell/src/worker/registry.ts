@@ -363,6 +363,16 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
     });
   }
 
+  /** For a new instance, in which no run can be going on. A queued run with an expired token could not start any more. */
+  failAbandonedRuns(startedAt: string): void {
+    for (const { run_id } of this.sql.exec(
+      "SELECT run_id FROM runs WHERE status = 'running' OR (status = 'queued' AND engine_bearer_expires_at < ?)",
+      Date.parse(startedAt) / 1000,
+    ).toArray()) {
+      this.failRun(String(run_id), "RUN_INTERRUPTED", startedAt);
+    }
+  }
+
   completeRun(input: CompleteRunInput): CompletionMutationResult {
     return this.storage.transactionSync(() => {
       const run = this.getRun(input.runId);

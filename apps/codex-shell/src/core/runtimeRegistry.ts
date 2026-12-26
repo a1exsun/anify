@@ -59,6 +59,7 @@ export interface RuntimeRegistry {
   ): RunClaimResult;
   cancelRun(runId: string, completedAt: string): TerminalMutationResult | null;
   failRun(runId: string, errorCode: string, completedAt: string): TerminalMutationResult | null;
+  failAbandonedRuns(startedAt: string): void;
   completeRun(input: CompleteRunInput): CompletionMutationResult;
   getRun(runId: string): StoredRunRecord | null;
   appendEvent(runId: string, event: PublicRunEvent): StoredRunEvent;

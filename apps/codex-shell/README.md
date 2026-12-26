@@ -49,7 +49,9 @@ detach work with `waitUntil`. Duplicate deliveries are safe no-ops, while a `run
 no live controller is terminated as `RUN_INTERRUPTED` instead of being executed twice. So is a run whose
 container stream ends before `turn.completed` or `turn.failed`. Exhausted primary
 deliveries move to the environment's DLQ; its consumer calls the owning shard's typed terminalizer
-and records `RUN_QUEUE_EXHAUSTED` unless that exact run still has a live controller.
+and records `RUN_QUEUE_EXHAUSTED` unless that exact run still has a live controller. A new instance of the Durable
+Object first terminates every `running` record as `RUN_INTERRUPTED`, because its message may already be acknowledged,
+and every queued one whose token has expired.
 
 Codex rollout files are runtime state, not business state. After a successful turn the canonical
 rollout is validated, streamed to the environment's R2 bucket, and its pointer is committed atomically
