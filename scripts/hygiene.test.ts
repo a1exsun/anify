@@ -8,20 +8,22 @@ test('leaks are found without printing the value', () => {
     'private key': ['-----BEGIN', 'PRIVATE KEY-----'].join(' '),
     'access key': 'AI' + 'za' + 'x'.repeat(35),
     'signed token': ['eyJ' + 'a'.repeat(12), 'eyJ' + 'b'.repeat(12), 'c'].join('.'),
+    'secret value': 'API_TOKEN=' + 'aB3-dE6_'.repeat(5),
+    'private address': ['192', '168', '1', '20'].join('.'),
     'email address': ['someone', 'mail.com'].join('@'),
     'local path': ['', 'Users', 'someone', 'file'].join('/'),
   }
   for (const [label, sample] of Object.entries(samples)) {
-    assert.deepEqual(inspect('file', Buffer.from(`x ${sample} y`)), [`file: ${label}`])
+    assert.deepEqual(inspect('file.md', Buffer.from(`x ${sample} y`)), [`file.md: ${label}`])
     assert.deepEqual(inspect('image.png', Buffer.from(`\0 ${sample} \0`)), [`image.png: ${label}`])
   }
   const home = ['', 'home', 'someone'].join('/')
-  for (const text of [home, `file://${home}`]) assert.deepEqual(inspect('file', Buffer.from(text)), ['file: local path'], text)
+  for (const text of [home, `file://${home}`]) assert.deepEqual(inspect('file.md', Buffer.from(text)), ['file.md: local path'], text)
 })
 
 test('placeholders, versions and routes are not leaks', () => {
-  for (const text of ['you@example.com', 'player@example.test', 'e2e@anify.local', '@types/node@24.19.5', 'apps/home/src', '/api/v1/home/scenes', "'/home/scenes'"]) {
-    assert.deepEqual(inspect('file', Buffer.from(text)), [], text)
+  for (const text of ['10.0.0 and 1.10.2.3.4', 'token = "internal-test-token-0123456789abcdef"', 'const token = readTokenFromTheRequest', 'you@example.com', 'player@example.test', 'e2e@anify.local', '@types/node@24.19.5', 'apps/home/src', '/api/v1/home/scenes', "'/home/scenes'"]) {
+    assert.deepEqual(inspect('file.md', Buffer.from(text)), [], text)
   }
   assert.deepEqual(inspect('image.png', Buffer.from(`\0 ${['q', 'Zx.cn'].join('@')} \0`)), [], 'chance bytes of a compressed image')
 })
@@ -36,9 +38,21 @@ test('an allowed text is allowed only in its own file, and nothing else is there
   const path = 'apps/codex-shell/Dockerfile'
   assert.deepEqual(inspect(path, Buffer.from(`ENV HOME=${home}`)), [])
   assert.deepEqual(inspect(path, Buffer.from(`${home} ${['', 'home', 'someone'].join('/')}`)), [`${path}: local path`])
-  assert.deepEqual(inspect('apps/web/file', Buffer.from(home)), ['apps/web/file: local path'])
+  assert.deepEqual(inspect('apps/web/file.ts', Buffer.from(home)), ['apps/web/file.ts: local path'])
 })
 
 test('private file names are refused', () => {
   for (const name of ['.env', 'apps/web/.env.preview', '.dev.vars', '.npmrc', 'server.pem']) assert.deepEqual(inspect(name, Buffer.from('')), [`${name}: private file name`])
+})
+
+test('large files and types that have no place here are refused, but a file in LFS counts as its pointer', () => {
+  for (const name of ['.DS_Store', 'backup.sqlite', 'export.zip', 'debug.log', 'notes']) assert.deepEqual(inspect(name, Buffer.from('')), [`${name}: file type`])
+  assert.deepEqual(inspect('a.png', Buffer.alloc(2_000_001)), ['a.png: large file'])
+  assert.deepEqual(inspect('a.uasset', Buffer.alloc(2_000_001), 130), [])
+})
+
+test('a file without spaces is scanned once and not once per character', () => {
+  const start = performance.now()
+  assert.deepEqual(inspect('a.json', Buffer.alloc(200_000, 'x')), [])
+  assert.ok(performance.now() - start < 1_000)
 })
