@@ -73,6 +73,7 @@ beforeAll(async () => {
   const env = await worker().getEnv()
   db = env.CONTENT_DB
   kv = env.WORLD_DATA
+  await db.prepare("INSERT INTO users (uid, email, role) VALUES ('owner', 'owner@test.invalid', 'admin')").run()
 }, 60_000)
 afterAll(() => server.close())
 
@@ -120,7 +121,12 @@ it('rejects outsiders, stale revisions and unplayable drafts without writing KV'
   expect((await api('owner', `/worlds/${id}/source`, 'PUT', { baseRevision: 3, source: playableWorldSource(id, TIDE_HARBOR) })).status).toBe(200)
   expect((await api('owner', `/worlds/${id}/members`, 'POST', { email: 'outsider@test.invalid' })).status).toBe(201)
   expect((await api('outsider', `/worlds/${id}`, 'DELETE')).status).toBe(403)
+  // An editor may write the world, but only an admin may give it to the players.
+  expect((await publish('outsider', id, 4)).status).toBe(403)
+  expect(await published(id)).toBeNull()
+  await db.prepare("UPDATE users SET role = 'admin' WHERE uid = 'outsider'").run()
   expect((await publish('outsider', id, 4)).status).toBe(200)
+  await db.prepare("UPDATE users SET role = 'member' WHERE uid = 'outsider'").run()
 })
 
 it('recovers a half-finished publication after eviction and blocks deletion meanwhile', async () => {

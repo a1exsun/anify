@@ -17,6 +17,7 @@ import { ProfileDropdown } from '@/components/profile-dropdown'
 import { QueryError } from '@/components/query-error'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
+import { useStudioSession } from '@/features/admin/session'
 import type { World } from '@/features/worlds/data/schema'
 import {
   validateAllBilingualDimensions,
@@ -482,6 +483,7 @@ function DimensionWorkspace({
   }
   const saveMutation = useSaveWorldSourceMutation(response.source.worldId)
   const publishMutation = usePublishWorldMutation(response.source.worldId)
+  const role = useStudioSession().data?.role
   const { requestConfirmation, confirmationDialog } = useConfirmDialog()
 
   const save = async () => {
@@ -650,14 +652,16 @@ function DimensionWorkspace({
           <Save className='me-2 size-4' />
           {saveMutation.isPending ? 'Saving…' : 'Save draft'}
         </Button>
-        <Button
-          disabled={publishDisabled}
-          title={editorBlockingMessage ?? publishBlockingMessage ?? undefined}
-          onClick={publish}
-        >
-          <CloudUpload className='me-2 size-4' />
-          {publishMutation.isPending ? 'Publishing…' : 'Publish to Engine'}
-        </Button>
+        {role === 'admin' && (
+          <Button
+            disabled={publishDisabled}
+            title={editorBlockingMessage ?? publishBlockingMessage ?? undefined}
+            onClick={publish}
+          >
+            <CloudUpload className='me-2 size-4' />
+            {publishMutation.isPending ? 'Publishing…' : 'Publish to Engine'}
+          </Button>
+        )}
       </div>
       {/* Always two lines high and as wide as the buttons, so that the form stays in place while the writer types. */}
       <p className='min-h-8 w-0 min-w-full text-xs text-muted-foreground'>
@@ -685,6 +689,12 @@ function DimensionWorkspace({
       )}
 
       {confirmationDialog}
+      {role === 'member' && (
+        <p className='text-xs text-muted-foreground'>
+          Only a Studio admin can publish. When this world is ready, add an
+          admin as a collaborator and ask them to publish it.
+        </p>
+      )}
       {publishBlockingMessage && (
         <p className='text-xs text-muted-foreground'>
           Not ready to publish: {publishBlockingMessage.split('\n')[0]}

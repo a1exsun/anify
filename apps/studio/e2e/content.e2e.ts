@@ -77,6 +77,20 @@ test('a newer revision waits for the writer and replaces the page only without u
   await expect(nameField(page)).toHaveValue('Second r4')
 })
 
+test('only an admin sees the publish button, and everybody else reads who can publish', async ({ page, backend }) => {
+  await open(page, '/content?dimension=metadata:world')
+  const publish = page.getByRole('button', { name: 'Publish to Engine' })
+  const note = page.getByText('Only a Studio admin can publish.')
+  await expect(note).toBeVisible()
+  await expect(publish).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeVisible()
+
+  backend.role = 'admin'
+  await page.reload()
+  await expect(publish).toBeVisible()
+  await expect(note).toHaveCount(0)
+})
+
 test('a new quest lists the required fields apart from the suggestions', async ({ page }) => {
   await open(page, '/content?dimension=metadata:quests')
   await page.getByRole('button', { name: 'Add Quest' }).click()

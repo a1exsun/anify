@@ -323,6 +323,9 @@ app.post('/api/worlds/:worldId/publish', async (c) => {
   const { uid } = c.get('auth')
   const access = await accessFor(c.env.CONTENT_DB, worldId, uid)
   if (!access) return c.json({ error: 'World not found' }, 404)
+  // Every player sees a published world, and its texts reach the GM of whoever enters it.
+  if (!(await isStudioAdmin(c.env.CONTENT_DB, uid)))
+    return c.json({ error: 'Only a Studio admin can publish a world' }, 403)
   let body: { expectedRevision?: unknown } = {}
   try {
     body = await c.req.json<{ expectedRevision?: unknown }>()

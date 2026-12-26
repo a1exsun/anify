@@ -27,7 +27,8 @@ function fixture() {
   } as unknown as Env)
   const save = (uid: string, id: string, baseRevision: number, source: unknown) =>
     request(uid, `/worlds/${id}/source`, 'PUT', { baseRevision, source })
-  return { db, request, save, publish, batch }
+  const admin = (uid: string) => db.prepare("UPDATE users SET role='admin' WHERE uid=?").run(uid)
+  return { db, request, save, publish, batch, admin }
 }
 
 it('rejects unauthenticated requests and hides unrelated worlds from authenticated outsiders', async () => {
@@ -41,13 +42,16 @@ it('rejects unauthenticated requests and hides unrelated worlds from authenticat
   expect(f.batch).not.toHaveBeenCalled()
 })
 
-it('allows editor reads, saves and publication but reserves membership and deletion for owners', async () => {
+it('allows editor reads and saves, but reserves membership and deletion for owners and publication for admins', async () => {
   const f = fixture()
   expect((await f.request('editor', '/worlds/draft/source')).status).toBe(200)
   expect((await f.save('editor', 'draft', 1, createEmptyWorldSource('draft', 'Edited'))).status).toBe(200)
   for (const [path, method] of [['/worlds/draft', 'DELETE'], ['/worlds/draft/members', 'POST'], ['/worlds/draft/members/owner', 'DELETE']]) {
     expect((await f.request('editor', path, method, method === 'POST' ? { email: 'outsider@test.invalid' } : undefined)).status).toBe(403)
   }
+  for (const uid of ['owner', 'editor']) expect((await f.request(uid, '/worlds/anthromyth/publish', 'POST', { expectedRevision: 1 })).status).toBe(403)
+  expect(f.publish).not.toHaveBeenCalled()
+  f.admin('editor')
   expect((await f.request('editor', '/worlds/anthromyth/publish', 'POST', { expectedRevision: 1 })).status).toBe(200)
   expect(f.publish).toHaveBeenCalledWith('anthromyth', 'editor', 1)
   expect((await f.request('editor', '/worlds/draft/publish', 'POST', { expectedRevision: 2 })).status).toBe(200)
@@ -62,6 +66,7 @@ it('allows editor reads, saves and publication but reserves membership and delet
 
 it('rejects stale saves and publishes without overwriting the winning draft or calling publisher', async () => {
   const f = fixture()
+  f.admin('owner')
   const source = createEmptyWorldSource('anthromyth', 'Winner')
   expect((await f.save('owner', 'anthromyth', 1, source)).status).toBe(200)
   expect((await f.save('editor', 'anthromyth', 1, createEmptyWorldSource('anthromyth', 'Stale'))).status).toBe(409)

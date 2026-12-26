@@ -16,7 +16,7 @@ flowchart LR
 - Every save creates an immutable D1 revision. Saving does not change Engine runtime content.
 - Publishing validates the current revision and writes one complete bundle to `worlds:<worldId>:published`.
 - KV is the Engine runtime source.
-- Owners and editors can publish any world they can access. Engine discovers published worlds by paging through the `worlds:` KV prefix; Studio never writes a shared `worlds:index`.
+- Only a Studio [admin](#admin-test-save-editing) can publish, and only a world they own or edit, so the owner adds one as an editor. A published world reaches every player, and its texts reach the GM. Engine discovers published worlds by paging through the `worlds:` KV prefix; Studio never writes a shared `worlds:index`.
 - Published content is public; drafts stay visible only to the owner and editors. `available: true` lists the world for adventures and lets players enter it. `available: false` hides it from that list and blocks entry, but does not make it private or undo publication. Changes take effect on the next publication.
 - Publication requires a playable entry: new saves must start in an unlocked town connected in both directions to an unlocked adventure area. Every enemy needs health above zero and no negative reward, and Campaign 0 needs the enemy `corrupted-forest-wolf` for its last battle.
 - Drafts can be deleted. The default world, published worlds, and worlds with a pending publication cannot.
@@ -150,7 +150,7 @@ because Studio does not publish a revision twice. An old revision in which an it
    node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --file restore.sql
    ```
 
-3. Publish the world and the prompts in Studio. `/api/v1/worlds/<world-id>/metadata` of the website then shows the world.
+3. Publish the world and the prompts in Studio as an [admin](#admin-test-save-editing). `/api/v1/worlds/<world-id>/metadata` of the website then shows the world.
 
 ### Damaged database
 
