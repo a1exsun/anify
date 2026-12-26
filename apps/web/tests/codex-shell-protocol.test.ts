@@ -27,7 +27,6 @@ test("SSE parser preserves ids, named events, and multiline data", () => {
       id: "7",
       event: "message.completed",
       data: "{\"text\":\"one\"}\ntail",
-      retry: undefined,
     },
   );
 });

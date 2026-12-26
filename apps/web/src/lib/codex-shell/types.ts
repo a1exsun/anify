@@ -124,5 +124,4 @@ export interface CodexSseFrame {
   id?: string;
   event?: string;
   data: string;
-  retry?: number;
 }

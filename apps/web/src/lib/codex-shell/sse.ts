@@ -13,7 +13,6 @@ export function parseSseFrame(rawFrame: string): CodexSseFrame | null {
   const data: string[] = [];
   let id: string | undefined;
   let event: string | undefined;
-  let retry: number | undefined;
 
   for (const rawLine of rawFrame.split(/\r?\n/u)) {
     if (!rawLine || rawLine.startsWith(":")) continue;
@@ -25,53 +24,22 @@ export function parseSseFrame(rawFrame: string): CodexSseFrame | null {
     if (field === "data") data.push(value);
     if (field === "event") event = value;
     if (field === "id" && !value.includes("\0")) id = value;
-    if (field === "retry" && /^\d+$/u.test(value)) retry = Number(value);
   }
 
   if (data.length === 0) return null;
-  return { id, event, data: data.join("\n"), retry };
+  return { id, event, data: data.join("\n") };
 }
 
 export async function* decodeSseStream(
   stream: ReadableStream<Uint8Array>,
 ): AsyncGenerator<CodexSseFrame> {
   const reader = stream.getReader();
-
-  // Peek at first chunk to detect gzip
-  const { value: firstChunk, done } = await reader.read();
-  if (done) {
-    reader.releaseLock();
-    return;
-  }
-
-  const isGzipped = firstChunk.length >= 2 && firstChunk[0] === 0x1f && firstChunk[1] === 0x8b;
-
-  // Build a stream that replays the first chunk then continues reading
-  const baseStream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(firstChunk);
-    },
-    async pull(controller) {
-      const { done, value } = await reader.read();
-      if (done) {
-        controller.close();
-      } else {
-        controller.enqueue(value);
-      }
-    },
-  });
-
-  const actualStream = isGzipped
-    ? baseStream.pipeThrough(new DecompressionStream("gzip") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>)
-    : baseStream;
-
-  const actualReader = actualStream.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
 
   try {
     while (true) {
-      const { done, value } = await actualReader.read();
+      const { done, value } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
 
@@ -85,7 +53,6 @@ export async function* decodeSseStream(
       }
     }
   } finally {
-    actualReader.releaseLock();
     reader.releaseLock();
   }
 
