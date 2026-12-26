@@ -2,7 +2,6 @@ import type {
   CompleteRunInput,
   CompletionMutationResult,
   RunClaimResult,
-  RuntimeRegistry,
   TerminalMutationResult,
 } from "../core/runtimeRegistry.js";
 import type {
@@ -31,19 +30,15 @@ type TransactionalStorage = {
 const SCHEMA_VERSION = 6;
 const INTERNAL_TOKEN_KEY = "internal_control_token";
 
-export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
-  private initialized = false;
+export class DurableObjectRuntimeRegistry {
   private readonly sql: SqlStorage;
 
   constructor(private readonly storage: TransactionalStorage) {
     this.sql = storage.sql;
+    this.ensureSchema();
   }
 
-  ensureSchema(): void {
-    if (this.initialized) {
-      return;
-    }
-
+  private ensureSchema(): void {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS shell_schema (
         version INTEGER PRIMARY KEY,
@@ -157,7 +152,6 @@ export class DurableObjectRuntimeRegistry implements RuntimeRegistry {
         new Date().toISOString(),
       );
     }
-    this.initialized = true;
   }
 
   getOrCreateInternalToken(randomToken: () => string): string {

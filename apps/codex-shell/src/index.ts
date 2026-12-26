@@ -29,7 +29,6 @@ export class CodexShell extends Container<WorkerEnv> {
   constructor(ctx: DurableObjectState<Record<string, never>>, env: WorkerEnv) {
     super(ctx, env);
     const registry = new DurableObjectRuntimeRegistry(ctx.storage);
-    registry.ensureSchema();
     const internalToken = registry.getOrCreateInternalToken(randomControlToken);
     this.envVars = collectContainerEnv(env, internalToken);
     this.allowedHosts = allowedContainerHosts(env);

@@ -23,7 +23,7 @@ import type {
   ThreadSelection,
 } from "../shared/types.js";
 import { toPublicPluginContext, toPublicRunRecord, toPublicShellThread } from "../shared/types.js";
-import type { RuntimeRegistry } from "./runtimeRegistry.js";
+import type { DurableObjectRuntimeRegistry } from "../worker/registry.js";
 
 export type ShellCoreConfig = {
   firebaseProjectId: string;
@@ -49,7 +49,7 @@ type ShellCoreQueue = {
 type ShellCoreSnapshotBucket = Pick<R2Bucket, "head" | "get" | "put" | "delete">;
 
 export type ShellCoreOptions = {
-  registry: RuntimeRegistry;
+  registry: DurableObjectRuntimeRegistry;
   getConfig: () => ShellCoreConfig;
   /** Throws when no model is configured. Debug runs do not need one. */
   assertModelProvider: () => void;
@@ -101,7 +101,7 @@ const SNAPSHOT_FORMAT_VERSION = 1;
 const READY_TIMEOUT_MS = 30_000;
 
 export class CodexShellCore {
-  private readonly registry: RuntimeRegistry;
+  private readonly registry: DurableObjectRuntimeRegistry;
   private readonly subscribers = new Map<string, Set<Subscriber>>();
   private readonly runControllers = new Map<string, AbortController>();
   private readonly exportedRuns = new Set<string>();
@@ -117,7 +117,6 @@ export class CodexShellCore {
 
   async fetch(request: Request): Promise<Response> {
     try {
-      this.registry.ensureSchema();
       const url = new URL(request.url);
       const config = this.options.getConfig();
       if (request.method === "GET" && url.pathname === "/ready") {

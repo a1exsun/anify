@@ -1,10 +1,6 @@
 import type { Usage } from "@openai/codex-sdk";
 import type {
-  MessagePage,
-  PublicRunEvent,
   SessionSnapshotPointer,
-  ShellThread,
-  StoredMessage,
   StoredRunEvent,
   StoredRunRecord,
 } from "../shared/types.js";
@@ -37,32 +33,3 @@ export type CompleteRunInput = {
   assistantMessages: Array<{ id: string; text: string }>;
   completedAt: string;
 };
-
-export interface RuntimeRegistry {
-  ensureSchema(): void;
-  getOrCreateInternalToken(randomToken: () => string): string;
-  getThread(uid: string, threadId: string): ShellThread | null;
-  listThreads(uid: string): ShellThread[];
-  countActiveRuns(): number;
-  listActiveRuns(uid: string): StoredRunRecord[];
-  listUserSnapshotObjectKeys(uid: string): string[];
-  purgeUserData(uid: string): void;
-  getActiveRunForThread(uid: string, threadId: string): StoredRunRecord | null;
-  getActiveNewRunForPluginContext(uid: string, pluginKey: string): StoredRunRecord | null;
-  getRunByIdempotencyKey(uid: string, idempotencyKey: string): StoredRunRecord | null;
-  createQueuedRun(record: StoredRunRecord, userMessage: Omit<StoredMessage, "sequence">): void;
-  claimQueuedRun(
-    runId: string,
-    hasInMemoryController: boolean,
-    startedAt: string,
-    minimumBearerExpiresAt: number,
-  ): RunClaimResult;
-  cancelRun(runId: string, completedAt: string): TerminalMutationResult | null;
-  failRun(runId: string, errorCode: string, completedAt: string): TerminalMutationResult | null;
-  failAbandonedRuns(startedAt: string): void;
-  completeRun(input: CompleteRunInput): CompletionMutationResult;
-  getRun(runId: string): StoredRunRecord | null;
-  appendEvent(runId: string, event: PublicRunEvent): StoredRunEvent;
-  getEventsAfter(runId: string, seq: number): StoredRunEvent[];
-  listMessages(uid: string, threadId: string, limit: number, beforeSequence?: number): MessagePage;
-}

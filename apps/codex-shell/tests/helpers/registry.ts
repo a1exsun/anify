@@ -26,9 +26,7 @@ export function createRegistry(database = new DatabaseSync(":memory:")): Durable
       }
     },
   };
-  const registry = new DurableObjectRuntimeRegistry(storage);
-  registry.ensureSchema();
-  return registry;
+  return new DurableObjectRuntimeRegistry(storage);
 }
 
 export function baseRun(overrides: Partial<StoredRunRecord> = {}): StoredRunRecord {
