@@ -198,7 +198,7 @@ deploy the changed apps at the same time, in no fixed order.
 
 Preview is limited to 10 basic Containers (0.25 vCPU, 1 GiB memory). Each user has one active run at a time and
 each Queue batch contains one message. Web sends one authenticated `/api/codex/ready` warmup request on page load once
-login resolves, without starting an AI run. Active Containers and Queue operations are the main cost
+login resolves, without starting an AI run; a container silent for 30 seconds gets it a 503. Active Containers and Queue operations are the main cost
 drivers. Confirm that the Containers and Queues quotas of the Cloudflare account admit these ceilings before
 deploying; lower `max_instances` and the Queue's `max_concurrency` together if they do not.
 

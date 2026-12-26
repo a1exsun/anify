@@ -585,6 +585,33 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.getRun("run-1")?.status).toBe("completed");
   });
 
+  it.each(["never answers", "stops in the middle of its answer"])("ends the warm-up when the container %s, because the container does not sleep before that", async (state) => {
+    // AbortSignal.timeout does not follow fake timers.
+    const late = new AbortController();
+    const limit = vi.spyOn(AbortSignal, "timeout").mockReturnValue(late.signal);
+    const harness = createCoreHarness();
+    const asked = Promise.withResolvers<void>();
+    let open = true;
+    harness.container.setHandler("/internal/ready", (_input, init) => new Promise((resolve, reject) => {
+      const end = (fail: (reason: unknown) => void) => init?.signal?.addEventListener("abort", () => {
+        open = false;
+        fail(init.signal?.reason);
+      });
+      if (state === "never answers") end(reject);
+      else resolve(new Response(new ReadableStream({ start: (body) => end((reason) => body.error(reason)) })));
+      asked.resolve();
+    }));
+    const warmUp = harness.core.fetch(authedGet("/ready"));
+    await asked.promise;
+    expect(limit).toHaveBeenCalledExactlyOnceWith(30_000);
+    limit.mockRestore();
+    late.abort(new DOMException("too late", "TimeoutError"));
+    const response = await warmUp;
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({ code: "SHELL_NOT_READY" });
+    expect(open).toBe(false);
+  });
+
   it("reads the answer to a cancellation and to a refused run, because the container does not sleep before that", async () => {
     const harness = createCoreHarness();
     const answers: Response[] = [];

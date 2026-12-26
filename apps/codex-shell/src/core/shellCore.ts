@@ -121,9 +121,8 @@ export class CodexShellCore {
       const config = this.options.getConfig();
       if (request.method === "GET" && url.pathname === "/ready") {
         await this.options.auth.verify(request.headers.get("authorization"), config.firebaseProjectId);
-        const ready = await this.internalFetch("http://container/internal/ready");
-        await ready.text();
-        if (!ready.ok) {
+        const ready = await this.askContainerReady().catch(() => null);
+        if (!ready?.ok) {
           return json({ error: "Shell container is unavailable.", code: "SHELL_NOT_READY" }, 503);
         }
         return json({ ok: true });
@@ -245,11 +244,16 @@ export class CodexShellCore {
 
   /** Comes before the claim: a run that is still queued can be delivered again when the container is stopping or not there yet. */
   private async assertContainerReady(runId: string): Promise<void> {
-    const response = await this.internalFetch("http://container/internal/ready", { signal: AbortSignal.timeout(READY_TIMEOUT_MS) });
-    const answer = await response.text();
-    if (response.ok) return;
-    console.warn(JSON.stringify({ code: "RUN_CONTAINER_NOT_READY", runId, status: response.status, reason: answer.slice(0, 100) }));
+    const { ok, status, answer } = await this.askContainerReady();
+    if (ok) return;
+    console.warn(JSON.stringify({ code: "RUN_CONTAINER_NOT_READY", runId, status, reason: answer.slice(0, 100) }));
     throw new Error("Shell container is not ready.");
+  }
+
+  /** Reads the whole answer within the time limit, because the container does not sleep while a request is open. */
+  private async askContainerReady(): Promise<{ ok: boolean; status: number; answer: string }> {
+    const response = await this.internalFetch("http://container/internal/ready", { signal: AbortSignal.timeout(READY_TIMEOUT_MS) });
+    return { ok: response.ok, status: response.status, answer: await response.text() };
   }
 
   async interruptActiveRuns(): Promise<void> {
