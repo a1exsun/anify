@@ -124,6 +124,12 @@ it('keeps an item stackable once it was saved so, but only in its own world', as
   expect((await f.save('owner', 'anthromyth', 1, item('anthromyth', false))).status).toBe(200)
 })
 
+it('refuses to save the content of one world into another', async () => {
+  const f = fixture()
+  expect((await f.save('owner', 'draft', 1, createEmptyWorldSource('anthromyth', 'Copy'))).status).toBe(400)
+  expect((await f.save('owner', 'draft', 1, null)).status).toBe(400)
+})
+
 it('reports storage outages as server errors rather than claiming a conflicting edit', async () => {
   const f = fixture()
   f.batch.mockRejectedValueOnce(new Error('database unavailable'))
