@@ -53,6 +53,68 @@ test('204 opens the apartment, renewal uses a fresh token and rejection ends the
   stop();
 });
 
+test('a missing answer ends only the first session, and a running apartment asks again after a minute', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const reject = async () => { throw new TypeError(); };
+  const hang = () => new Promise<never>(() => {});
+  const answer = async () => new Response(null, { status: 204 });
+  const token = async () => 'fixture';
+  for (const [reason, getIdToken, request] of [['network', token, reject], ['token', reject, answer], ['timeout', token, hang], ['timeout', hang, answer]] as const) {
+    for (const running of [false, true]) {
+      let uid = 'a';
+      let broken = !running;
+      let sent: AbortSignal | null | undefined;
+      const events: string[] = [];
+      const stop = startApartmentSession(page, apartment, 'a', () => ({ uid, getIdToken: () => (broken ? getIdToken : token)() }),
+        () => events.push('ready'), (code) => events.push(code), (_, init) => { sent = init?.signal; return (broken ? request : answer)(); });
+      await flush();
+      if (running) {
+        broken = true;
+        t.mock.timers.tick(600000);
+        await flush();
+      }
+      if (reason === 'timeout') t.mock.timers.tick(30000);
+      assert.deepEqual(events, [running ? 'ready' : reason]);
+      if (!running) continue;
+      if (request === hang) assert.ok(sent?.aborted);
+      broken = false;
+      t.mock.timers.tick(59999);
+      await flush();
+      assert.deepEqual(events, ['ready']);
+      t.mock.timers.tick(1);
+      await flush();
+      assert.deepEqual(events, ['ready', 'ready']);
+      // The next renewal is the usual one again. Another player ends it, also when no answer comes.
+      broken = true;
+      t.mock.timers.tick(599999);
+      await flush();
+      uid = 'b';
+      t.mock.timers.tick(1);
+      await flush();
+      assert.deepEqual(events, ['ready', 'ready', 'identity']);
+      stop();
+    }
+  }
+});
+
+test('a player who leaves during a renewal ends the apartment at once, with and without an answer', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const [answered, reason] of [[true, 'identity'], [false, 'network']] as const) {
+    let uid = 'a';
+    const events: string[] = [];
+    startApartmentSession(page, apartment, 'a', () => ({ uid, getIdToken: async () => 'fixture' }),
+      () => events.push('ready'), (code) => events.push(code), async () => {
+        if (events.length > 0) uid = 'b';
+        if (uid === 'b' && !answered) throw new TypeError();
+        return new Response(null, { status: 204 });
+      });
+    await flush();
+    t.mock.timers.tick(600000);
+    await flush();
+    assert.deepEqual(events, ['ready', reason]);
+  }
+});
+
 test('leaving or switching accounts while Firebase resolves prevents the POST', async () => {
   for (const leave of [true, false]) {
     let uid = 'a';
