@@ -314,6 +314,7 @@ test('reusing a completed task ends submission without a new creation timestamp 
   }] } }));
   const mediaThreadId = `gm:media:${save.adventure!.sessionId}:image`;
   let calls = 0;
+  const talks: Array<() => void> = [];
   const requests: Array<{ thread: { id?: string; mode?: string } }> = [];
   await page.route('**/api/codex/v1/runs', (route) => {
     calls++;
@@ -324,7 +325,7 @@ test('reusing a completed task ends submission without a new creation timestamp 
     const runId = new URL(route.request().url()).pathname.split('/')[5];
     const text = `[ADVENTURE_MEDIA: ${JSON.stringify(task)}]`;
     if (route.request().url().endsWith('/events')) {
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await new Promise<void>((resolve) => { talks.push(resolve); });
       await route.fulfill({ contentType: 'text/event-stream', body: `id: 1\nevent: run.completed\ndata: ${JSON.stringify({ runId, text })}\n\n` });
     } else {
       await route.fulfill({ json: { runId, status: 'completed', finalResponse: text, thread: { id: mediaThreadId } } });
@@ -338,6 +339,8 @@ test('reusing a completed task ends submission without a new creation timestamp 
     await button.click();
     await expect(button).toBeDisabled();
     await expect(page.getByTestId('adventure-media-wait-image')).toBeVisible();
+    await expect.poll(() => talks.length).toBe(i + 1);
+    talks[i]();
     await expect(button).toBeEnabled();
     await expect(page.getByTestId('adventure-media-wait-image')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Set image as chat background' })).toHaveCount(1);
