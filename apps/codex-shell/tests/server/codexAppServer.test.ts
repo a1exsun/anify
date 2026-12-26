@@ -111,3 +111,17 @@ it("streams native Codex text before completion, resumes the thread, and cancels
     await rm(home, { recursive: true, force: true, maxRetries: 5 });
   }
 }, 50_000);
+
+it("fails at once when Codex refuses to begin the turn", async () => {
+  const home = await createCodexHome("anify-native-refusal-");
+  const client = new CodexAppServer({ env: { PATH: process.env.PATH ?? "", HOME: home, CODEX_HOME: home }, skillInputs: [] });
+  const events: ThreadEvent[] = [];
+  try {
+    // Codex refuses `turn/start` because it cannot read this effort.
+    const { events: stream } = await client.startThread({ modelReasoningEffort: {} as "high" }).runStreamed("hello", { signal: AbortSignal.timeout(10_000) });
+    await expect((async () => { for await (const event of stream) events.push(event); })()).rejects.toThrow("Invalid request");
+    expect(events.map((event) => event.type)).toEqual(["thread.started"]);
+  } finally {
+    await rm(home, { recursive: true, force: true, maxRetries: 5 });
+  }
+}, 20_000);
