@@ -147,41 +147,22 @@ describe("DurableObjectRuntimeRegistry schema", () => {
     database.close();
   });
 
-  it.each([4, 5])("upgrades schema version %s without losing queued runs, messages, or idempotency", (version) => {
+  it.each(["older", "newer"])("starts empty from an %s schema version and keeps the internal token", (age) => {
     const database = new DatabaseSync(":memory:");
     const first = createRegistry(database);
-    const oldFingerprint = { input: "hello", pluginKey: "anify-gm", thread: null, ...(version === 5 ? { nsfwEnabled: false } : {}) };
-    const run = baseRun({ idempotencyFingerprint: JSON.stringify(oldFingerprint) });
-    first.createQueuedRun(run, userMessage(run));
-    database.exec("ALTER TABLE runs DROP COLUMN debug");
-    if (version === 4) database.exec("ALTER TABLE runs DROP COLUMN nsfw_enabled");
-    database.prepare("UPDATE shell_schema SET version = ?").run(version);
+    const token = first.getOrCreateInternalToken(() => "t".repeat(32));
+    first.createQueuedRun(baseRun(), userMessage(baseRun()));
+    database.exec("ALTER TABLE runs RENAME COLUMN debug TO other");
+    database.exec(`UPDATE shell_schema SET version = version ${age === "older" ? "- 1" : "+ 1"}`);
 
-    const upgraded = createRegistry(database);
-    expect(upgraded.getRun("run-1")).toMatchObject({
-      status: "queued", nsfwEnabled: false, debug: false,
-      idempotencyFingerprint: JSON.stringify({ ...oldFingerprint, nsfwEnabled: false, debug: false }),
-    });
-    expect(upgraded.listMessages("user-1", "gm:anify-gm:default", 10).messages[0]?.content).toBe("hello");
-    expect(createRegistry(database).getRun("run-1")).toEqual(upgraded.getRun("run-1"));
-    database.close();
-  });
+    const reset = createRegistry(database);
+    expect(reset.getRun("run-1")).toBeNull();
+    expect(reset.listThreads("user-1")).toEqual([]);
+    expect(reset.listMessages("user-1", "gm:anify-gm:default", 10).messages).toEqual([]);
+    expect(reset.getOrCreateInternalToken(() => "n".repeat(32))).toBe(token);
 
-  it.each([3, 7])("rejects schema version %s without deleting existing data", (version) => {
-    const database = new DatabaseSync(":memory:");
-    database.exec(`
-      CREATE TABLE shell_schema (
-        version INTEGER PRIMARY KEY,
-        applied_at TEXT NOT NULL
-      );
-      CREATE TABLE preserved_data (value TEXT NOT NULL);
-      INSERT INTO preserved_data(value) VALUES ('keep-me');
-    `);
-    database.prepare("INSERT INTO shell_schema(version, applied_at) VALUES (?, ?)")
-      .run(version, "2026-01-01T00:00:00.000Z");
-
-    expect(() => createRegistry(database)).toThrow(`Unsupported Shell schema version ${version}.`);
-    expect(database.prepare("SELECT value FROM preserved_data").get()).toEqual({ value: "keep-me" });
+    reset.createQueuedRun(baseRun(), userMessage(baseRun()));
+    expect(createRegistry(database).getRun("run-1")).toMatchObject({ status: "queued" });
     database.close();
   });
 });

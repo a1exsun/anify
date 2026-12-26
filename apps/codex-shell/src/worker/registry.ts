@@ -38,6 +38,7 @@ export class DurableObjectRuntimeRegistry {
     this.ensureSchema();
   }
 
+  /** A database of another version starts empty, so a schema change needs only a new version number. */
   private ensureSchema(): void {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS shell_schema (
@@ -48,8 +49,17 @@ export class DurableObjectRuntimeRegistry {
     const version = Number(
       this.sql.exec("SELECT MAX(version) AS version FROM shell_schema").toArray()[0]?.version ?? 0,
     );
-    if (![0, 4, 5, SCHEMA_VERSION].includes(version)) {
-      throw new Error(`Unsupported Shell schema version ${version}.`);
+    if (version !== SCHEMA_VERSION) {
+      this.storage.transactionSync(() => {
+        // shell_internal stays, because a container that still runs accepts only the token it was started with.
+        for (const table of ["threads", "runs", "run_events", "messages"]) this.sql.exec(`DROP TABLE IF EXISTS ${table}`);
+        this.sql.exec("DELETE FROM shell_schema");
+        this.sql.exec(
+          "INSERT INTO shell_schema(version, applied_at) VALUES (?, ?)",
+          SCHEMA_VERSION,
+          new Date().toISOString(),
+        );
+      });
     }
 
     this.sql.exec(`
@@ -131,27 +141,6 @@ export class DurableObjectRuntimeRegistry {
       CREATE INDEX IF NOT EXISTS idx_messages_uid_thread_sequence
       ON messages(uid, thread_id, sequence DESC)
     `);
-    if (version === 4 || version === 5) {
-      this.storage.transactionSync(() => {
-        if (version === 4) {
-          this.sql.exec("ALTER TABLE runs ADD COLUMN nsfw_enabled INTEGER NOT NULL DEFAULT 0 CHECK (nsfw_enabled IN (0, 1))");
-          this.sql.exec(
-            "UPDATE runs SET idempotency_fingerprint = json_set(idempotency_fingerprint, '$.nsfwEnabled', json('false'))",
-          );
-        }
-        this.sql.exec("ALTER TABLE runs ADD COLUMN debug INTEGER NOT NULL DEFAULT 0 CHECK (debug IN (0, 1))");
-        this.sql.exec(
-          "UPDATE runs SET idempotency_fingerprint = json_set(idempotency_fingerprint, '$.debug', json('false'))",
-        );
-        this.sql.exec("INSERT INTO shell_schema(version, applied_at) VALUES (?, ?)", SCHEMA_VERSION, new Date().toISOString());
-      });
-    } else if (version === 0) {
-      this.sql.exec(
-        "INSERT INTO shell_schema(version, applied_at) VALUES (?, ?)",
-        SCHEMA_VERSION,
-        new Date().toISOString(),
-      );
-    }
   }
 
   getOrCreateInternalToken(randomToken: () => string): string {
