@@ -58,16 +58,19 @@ node --run dev    # http://localhost:5173
 ```sh
 git config core.hooksPath .githooks
 node --run hygiene && node --run check && node --run test
-(cd apps/web && node --run ci:guard)
+(cd apps/web && node --run ci:guard)     # 需要上面的 6 个 Firebase 变量
 (cd apps/web && node --run test:e2e && node --run test:e2e:build)     # 首次先运行 ./node_modules/.bin/playwright install chromium webkit
+(cd apps/web/games/riichi && node --run build && node --run test:e2e)
 (cd apps/engine && node --run check && node --run test)
 (cd apps/codex-shell && node --run check && node --run test)
 (cd apps/ue && node --run check && node --run test)
-(cd apps/studio && node --run verify)    # 需要上面的 6 个 Firebase 变量
+(cd apps/studio && node --run verify)    # 6 个变量也要写进 apps/studio/.env.local
 (cd apps/studio && node --run test:e2e)  # Studio 的浏览器测试
 ```
 
-提交信息用英文 Conventional Commits。标题共 80 到 200 个字符，冒号后的首字母大写，并写清为什么改。不合规则的提交会被 `.githooks` 拦下。例如：
+远程只有 `dev` 和 `preview` 两个分支，`dev` 与 `preview` 相同或领先于它。外部贡献先 fork，再向 `dev` 提 Pull Request。
+
+提交信息用英文 Conventional Commits。标题共 80 到 200 个字符，冒号后的首字母大写，并写清为什么改。运行过上面第一条命令并装好依赖后，不合规则的提交会被 `.githooks` 拦下；Verify 不检查提交信息。例如：
 
 ```text
 fix(web): Correct a typo on the login page, because the text there named a button that does not exist
@@ -75,7 +78,7 @@ fix(web): Correct a typo on the login page, because the text there named a butto
 
 上面的检查由 [verify.yml](.github/workflows/verify.yml) 在 Pull Request 和推送到 `dev` 时跑一次，部署不再重跑。`dev` 上较新的推送会取消还没跑完的上一次；要发布被取消的提交，先在 Actions 里重跑它的 Verify。
 
-发布时先等 `dev` 上这个提交的 Verify 通过，再把 `preview` 快进到同一个提交。没有通过的 Verify，部署会在开头失败并写明原因。推送到 `preview` 分支会由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)、[deploy-studio.yml](.github/workflows/deploy-studio.yml) 和 [deploy-ue.yml](.github/workflows/deploy-ue.yml) 发布预览，发布完成后 [acceptance.yml](.github/workflows/acceptance.yml) 用验收账号在预览上走一遍。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布，同样要求这个提交的 Verify 已经通过。
+发布时先等 `dev` 上这个提交的 Verify 通过，再把 `preview` 快进到同一个提交。没有通过的 Verify，部署会在开头失败并写明原因。推送到 `preview` 后，只有文件有改动的应用会重新部署，各应用同时开始，由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)、[deploy-studio.yml](.github/workflows/deploy-studio.yml) 和 [deploy-ue.yml](.github/workflows/deploy-ue.yml) 完成。全部成功后 [acceptance.yml](.github/workflows/acceptance.yml) 用验收账号在预览上走一遍。全新环境的第一次部署有先后顺序，见 [codex-shell](apps/codex-shell/README.md#first-deployment)。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布，同样要求这个提交的 Verify 已经通过。
 
 fork 只会用到 Verify。推送 `preview` 需要维护者的密钥，在 fork 里会失败，不会部署到任何地方。
 
