@@ -516,15 +516,14 @@ export async function buildPublishedBundle(
   revision: number,
   publishedAt: string
 ): Promise<{ bundle: PublishedWorldBundle; serialized: string }> {
-  const validated = validatePublishedWorldSource(source, source.worldId)
-  const sourceHash = await sha256(JSON.stringify(validated))
+  const sourceHash = await sha256(JSON.stringify(source))
   const bundle: PublishedWorldBundle = {
     schemaVersion: CONTENT_SCHEMA_VERSION,
-    worldId: validated.worldId,
+    worldId: source.worldId,
     revision,
     publishedAt,
     sourceHash,
-    locales: validated.locales,
+    locales: source.locales,
   }
   return { bundle, serialized: JSON.stringify(bundle) }
 }

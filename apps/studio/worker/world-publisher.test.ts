@@ -33,6 +33,8 @@ function fixture() {
       db.prepare("INSERT INTO world_revisions(world_id,revision,source_json,created_by) VALUES ('world',2,?,'owner')").run(JSON.stringify(source))
       db.exec("UPDATE worlds SET current_revision=2 WHERE id='world'")
     },
+    /** Leaves a revision with content that the rules of today refuse. */
+    outdate: (revision: number) => db.prepare("UPDATE world_revisions SET source_json=json_set(source_json,'$.locales.zh.metadata.areas',json('[]')) WHERE revision=?").run(revision),
     state: () => ({
       published: db.prepare("SELECT published_revision FROM worlds WHERE id='world'").get()!.published_revision,
       jobs: db.prepare('SELECT status FROM world_publications ORDER BY revision').all().map(({ status }) => status),
@@ -90,6 +92,18 @@ it('retries a KV failure before allowing the next revision to publish', async ()
   expect((await f.restart().publish('world', 'owner', 2)).status).toBe(200)
   expect(f.put.mock.calls.map(([, value]) => JSON.parse(value).revision)).toEqual([1, 1, 2])
   expect(f.state()).toEqual({ published: 2, jobs: ['published', 'published'], kv: 2, pending: false })
+})
+
+it('finishes a recorded publication even when a newer rule refuses its content', async () => {
+  const f = fixture()
+  f.put.mockRejectedValueOnce(new Error('KV unavailable'))
+  expect((await f.publisher.publish('world', 'owner', 1)).status).toBe(503)
+  f.advance()
+  f.outdate(1)
+  expect((await f.restart().publish('world', 'owner', 2)).status).toBe(200)
+  expect(f.state()).toEqual({ published: 2, jobs: ['published', 'published'], kv: 2, pending: false })
+  f.outdate(2)
+  expect((await f.publisher.publish('world', 'owner', 2)).status).toBe(400)
 })
 
 it('keeps retrying after prolonged outages and rejects obsolete requested revisions', async () => {

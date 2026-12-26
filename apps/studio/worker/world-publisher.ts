@@ -3,7 +3,8 @@ import {
   ContentValidationError,
   buildPublishedBundle,
   publishedWorldKey,
-  validateWorldSource,
+  validatePublishedWorldSource,
+  type WorldSourceSnapshot,
 } from './content-contract.ts'
 
 type PendingPublication = {
@@ -60,7 +61,7 @@ export class WorldPublisher extends DurableObject<Env> {
           publishedAt: new Date().toISOString(),
         }
         // Validate before recording a job that would otherwise retry forever.
-        await this.bundleFor(pending)
+        validatePublishedWorldSource(await this.sourceOf(pending), worldId)
         await this.ctx.storage.transaction(async (storage) => {
           await storage.put('pending', pending)
           await storage.setAlarm(Date.now() + 60_000)
@@ -128,24 +129,25 @@ export class WorldPublisher extends DurableObject<Env> {
     })
   }
 
-  private async bundleFor(pending: PendingPublication) {
+  private async sourceOf(pending: PendingPublication) {
     const row = await this.env.CONTENT_DB.prepare(
       'SELECT source_json FROM world_revisions WHERE world_id = ?1 AND revision = ?2'
     )
       .bind(pending.worldId, pending.revision)
       .first<{ source_json: string }>()
     if (!row) throw new Error('Publication revision not found')
-    return buildPublishedBundle(
-      validateWorldSource(JSON.parse(row.source_json), pending.worldId),
-      pending.revision,
-      pending.publishedAt
-    )
+    return JSON.parse(row.source_json) as WorldSourceSnapshot
   }
 
   private async recover() {
     const pending = await this.ctx.storage.get<PendingPublication>('pending')
     if (!pending) return null
-    const { bundle, serialized } = await this.bundleFor(pending)
+    // It was valid when it was recorded. Checking it again would block the world for good if a rule was added since.
+    const { bundle, serialized } = await buildPublishedBundle(
+      await this.sourceOf(pending),
+      pending.revision,
+      pending.publishedAt
+    )
     const key = publishedWorldKey(pending.worldId)
     const bundleBytes = new TextEncoder().encode(serialized).byteLength
     const result = {
