@@ -153,7 +153,7 @@ export interface ActionResult {
 }
 
 // ============================================================================
-// Bootstrap Auth (from runtime/bootstrapAuthAndPlayerState.ts)
+// Account start
 // ============================================================================
 
 export type BootstrapErrorCategory =

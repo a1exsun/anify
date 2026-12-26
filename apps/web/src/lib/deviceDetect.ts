@@ -1,6 +1,6 @@
 /**
  * Detect whether the current device is mobile.
- * Uses touch capability + viewport width (same heuristic as MobileControls).
+ * Uses touch capability + viewport width.
  */
 export function isMobileDevice(): boolean {
   const hasTouch =

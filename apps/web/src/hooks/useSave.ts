@@ -1,4 +1,3 @@
-// src/hooks/useSave.ts — SWR-based save data hook replacing useSaveStore
 import { useSyncExternalStore } from 'react';
 import useSWR, { mutate as globalMutate } from 'swr';
 import type { CoreSaveData } from '@/types/engine';
@@ -93,7 +92,7 @@ async function fetchSave(expectedUid: string): Promise<CoreSaveData | null> {
 }
 
 /**
- * SWR-based save data hook. Drop-in replacement for useSaveStore selectors.
+ * The save of the signed-in player, shared through SWR.
  * Usage: const { save } = useSave();
  *        const player = save?.player ?? DEFAULT_PLAYER;
  */
