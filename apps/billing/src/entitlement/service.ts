@@ -184,6 +184,11 @@ export async function redeemMonthlyCardCode(userId: string, code: string): Promi
       id: doc.id,
     }));
     const latestPeriodEnd = activePeriods.reduce<Date | null>((latest, period) => {
+      // A card runs beside the free tier, or a new user could not use it for a month.
+      if (period.data.source === "free_tier") {
+        return latest;
+      }
+
       const periodEnd = period.data.periodEnd.toDate();
 
       if (latest === null || periodEnd > latest) {

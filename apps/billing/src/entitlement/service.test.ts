@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import test from "node:test";
 
 import { Timestamp } from "firebase-admin/firestore";
+
+import { db } from "../firebaseAdmin.ts";
+import { getOrCreateWallet } from "../token/service.ts";
 
 import {
   addMonthlyCardDuration,
@@ -9,6 +13,7 @@ import {
   buildRedemptionCodeId,
   deriveEntitlementStatus,
   normalizeRedemptionCode,
+  redeemMonthlyCardCode,
 } from "./service.ts";
 import type { EntitlementPeriodDocument } from "./types.ts";
 
@@ -113,4 +118,32 @@ test("usable paid periods outrank free without replacing remaining or scheduled 
   const redeemed = period("redemption_code", 3, 20);
 
   assert.equal(buildEntitlementSummary("user", [free, redeemed], now, 0).activePeriod?.source, "redemption_code");
+});
+
+async function newUser() {
+  await db.doc("billing/config").set({ plans: { free: { priceId: null, tokensPerPeriod: 10 } } });
+  const uid = randomUUID();
+
+  await getOrCreateWallet(uid);
+
+  return uid;
+}
+
+async function card(data: object = {}) {
+  const code = randomUUID();
+
+  await db.doc(`redemptionCodes/${buildRedemptionCodeId(code)}`).set(data);
+
+  return code;
+}
+
+test("a card starts at once beside the free tier and the next one follows it", async () => {
+  const uid = await newUser();
+  const first = await redeemMonthlyCardCode(uid, await card({ quotaTokens: 5000 }));
+
+  assert.equal(first.period.status, "active");
+  assert.equal(first.entitlement.monthlyRemainingTokens, 5000);
+  const second = await redeemMonthlyCardCode(uid, await card());
+
+  assert.equal(second.period.periodStart, first.period.periodEnd);
 });
