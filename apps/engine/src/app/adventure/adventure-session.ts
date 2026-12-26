@@ -120,8 +120,9 @@ export function startAdventureSession(
     choices: campaignZero ? [...campaignZero.opening.choices] : [],
   };
   save.adventure = adventure;
-  delete save.pendingGmThreadId;
-  if (campaignZero && !gmThreadId) save.pendingGmThreadId = newGmThreadId();
+  // Web continues an adventure that has no thread yet on the reserved one, and a companion adventure accepts no other.
+  if (gmThreadId || !(campaignZero || save.companion)) delete save.pendingGmThreadId;
+  else save.pendingGmThreadId ??= newGmThreadId();
   if (campaignZero) {
     appendNarrativeTranscript(save.narrative, {
       channel: 'adventure',

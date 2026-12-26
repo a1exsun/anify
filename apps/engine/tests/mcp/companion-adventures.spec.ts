@@ -241,6 +241,25 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.deepEqual(await engine.save('A'), reality.A);
   });
 
+  test('Web continues a companion adventure that native Codex started, on the thread Engine reserved', async () => {
+    const mo = await companion('A');
+    const one = { worldId: 'world-one', companionId: mo.id };
+    assert.equal((await enter('A', one)).status, 200);
+    await ok('A', 'POST', '/action', { command: 'explore.enter wilds', active: one });
+    const thread = (await engine.save('A')).game.pendingGmThreadId;
+    await engine.tool('A', 'anify_start_adventure', { operation_id: 'native-start', session_intent: 'new', area_id: 'wilds' });
+    await engine.tool('A', 'anify_apply_gm_resolution', turn('native-start', 'The gate opens.'));
+    const native = await engine.save('A');
+    assert.deepEqual([native.game.adventure.gmThreadId, native.game.pendingGmThreadId], [null, thread]);
+    await assert.rejects(engine.tool('A', 'anify_start_adventure', { operation_id: 'web-foreign', session_intent: 'resume' }, { thread: 'gm:unreserved' }), /reserved/);
+    await engine.tool('A', 'anify_start_adventure', { operation_id: 'web-resume', session_intent: 'resume' }, { thread });
+    const checked = await check('A', { thread });
+    await engine.tool('A', 'anify_apply_gm_resolution', turn(checked.operation_id), { thread });
+    const { game } = await engine.save('A');
+    assert.deepEqual([game.adventure.gmThreadId, game.adventure.turnCount, Object.hasOwn(game, 'pendingGmThreadId')], [thread, 2, false]);
+    assert.equal((await leave('A', one)).status, 200);
+  });
+
   test('the GM plays with the player and companion only, and no turn crosses saves', async () => {
     const mo = await companion('A');
     const one = { worldId: 'world-one', companionId: mo.id };

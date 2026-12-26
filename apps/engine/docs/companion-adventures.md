@@ -82,7 +82,7 @@ A player keeps finished images and videos per save at `/api/v1/player/media-book
 
 A run can outlive the save it was started for. Engine binds operation IDs, GM threads and adventure sessions to their save and refuses both reads and writes from any other.
 
-To cover a run whose first call arrives late, `explore.enter` and an unbound Campaign 0 write `save.game.pendingGmThreadId`. Web must start that run with `thread: { id: pendingGmThreadId }` instead of `mode: "new"`. A companion adventure accepts no other Shell thread.
+To cover a run whose first call arrives late, `explore.enter` and an unbound Campaign 0 write `save.game.pendingGmThreadId`. A companion adventure that a client without a thread starts, such as native Codex, keeps it until a Shell run binds it. Web must start that run with `thread: { id: pendingGmThreadId }` instead of `mode: "new"`. A companion adventure accepts no other Shell thread.
 
 `save.game.companion` holds the companion and `adventure.partyCharacterIds` contains only its ID; the world's initial party does not join. MCP results add `party` with both identities, and Engine appends them to image and video prompts. World metadata never contains companions, and MCP traces redact them.
 
