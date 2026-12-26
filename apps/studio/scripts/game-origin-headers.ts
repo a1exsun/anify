@@ -106,7 +106,10 @@ const env = {
   WRANGLER_SEND_METRICS: 'false',
   // Request logs would put tickets on disk.
   WRANGLER_WRITE_LOGS: 'false',
-  WRANGLER_LOG: 'error',
+  // Shows everything that a Worker logs, so that the last step can see it.
+  WRANGLER_LOG: 'log',
+  // Wrangler's own trace view would store every request address, whatever the Worker logs.
+  X_LOCAL_OBSERVABILITY: 'false',
 } as unknown as NodeJS.ProcessEnv
 const sandboxed = (args: string[]) => ['-p', NETWORK_POLICY, process.execPath, ...args]
 const run = (args: string[]) =>
@@ -344,7 +347,7 @@ try {
       { cwd: state, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] }
     )
     for (const stream of [child.stdout!, child.stderr!]) {
-      stream.on('data', (chunk) => (output = (output + chunk).slice(-8192)))
+      stream.on('data', (chunk) => (output += chunk))
     }
     children.push(child)
   }
@@ -427,7 +430,7 @@ try {
     await checkRefused(author.url)
   })
 
-  await step('no ticket was written to disk', async () => {
+  await step('no ticket was logged or written to disk', async () => {
     const signatures = issued.map((url) => url.split('/')[4].slice(-43))
     assert.equal(signatures.length, 2)
     const stored = readdirSync(state, { recursive: true })
@@ -438,13 +441,20 @@ try {
       const content = readFileSync(path)
       assert.ok(!signatures.some((signature) => content.includes(signature)), path)
     }
-    assert.ok(!signatures.some((signature) => output.includes(signature)), 'in the service output')
+    // Wrangler prints one line of its own for each request. All other lines come from the Workers.
+    const lines = output.split('\n')
+    const logged = lines.filter((line) => !line.startsWith('[wrangler:info] '))
+    assert.ok(logged.length < lines.length, 'the output of the services was not seen')
+    assert.ok(
+      !logged.some((line) => signatures.some((signature) => line.includes(signature))),
+      'a Worker logged a ticket'
+    )
   })
   console.log(`${passed} steps passed, ${checkSockets()} sockets, all on loopback`)
 } catch (error) {
   const text = error instanceof Error ? (error.stack ?? error.message) : String(error)
   console.error(mask(text))
-  if (output) console.error(mask(output))
+  if (output) console.error(mask(output).slice(-8192))
   process.exitCode = 1
 } finally {
   stop()

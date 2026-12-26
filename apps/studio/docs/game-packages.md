@@ -170,7 +170,7 @@ It needs macOS. Studio is `http://localhost:8790`, the game origin is `http://12
 node scripts/game-origin-headers.ts
 ```
 
-This runs the real game origin in workerd and compares every response header with a written-out expectation. It starts no browser and uploads nothing: a page without scripts and its records go straight into new local storage. Tickets are issued by the production code with a key made for the run, and the check confirms that none was written to disk.
+This runs the real game origin in workerd and compares every response header with a written-out expectation. It starts no browser and uploads nothing: a page without scripts and its records go straight into new local storage. Tickets are issued by the production code with a key made for the run, and the check confirms that no Worker logs one and none is written to disk.
 
 ## Measured browser limits
 
