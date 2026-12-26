@@ -198,6 +198,8 @@ test('a bookmark still being saved when the player leaves is cancelled and never
   const cancelled = page.waitForEvent('requestfailed', (request) => request.url().includes(BOOKMARKS));
   await leaveFromAdventure(page);
   await cancelled;
+  await expect(page).toHaveURL(/\/explore$/u);
+  await expect(page.getByTestId('global-request-error')).toHaveCount(0);
   release();
   await openRoute(page, '/cg');
   await expect(page.getByTestId('memory-count')).toHaveText('Saved: 0');
