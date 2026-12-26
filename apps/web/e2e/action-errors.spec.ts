@@ -89,15 +89,23 @@ for (const status of [401, 409, 500]) {
   });
 }
 
-test('action transport failure remains visible', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: town() });
-  await page.route('**/api/v1/player/action', route => route.abort('failed'));
-  await page.goto(EQUIPMENT);
-  await page.getByTestId('equipment-equip-iron-sword').click();
-  const error = page.getByTestId('global-request-error');
-  await expect(error).toContainText('The app could not reach the server.');
-  await expect(error).not.toContainText(/Failed to fetch|\/player\/action/u);
-});
+for (const lost of ['command', 'renewal of the sign-in'] as const) {
+  test(`a ${lost} that cannot reach the server says so in the words of the game`, async ({ page }) => {
+    await installGameApiMock(page, { initialSave: town() });
+    await page.route('**/api/v1/player/action', route => route.abort('failed'));
+    await page.goto(EQUIPMENT);
+    const equip = page.getByTestId('equipment-equip-iron-sword');
+    await expect(equip).toBeVisible();
+    if (lost !== 'command') await page.evaluate(async (module) => {
+      const { e2eUser } = await import(module) as typeof import('@/lib/auth/current-user');
+      e2eUser.getIdToken = () => Promise.reject(Object.assign(new Error('Firebase: Error (auth/network-request-failed).'), { code: 'auth/network-request-failed' }));
+    }, '/src/lib/auth/current-user.ts');
+    await equip.click();
+    const error = page.getByTestId('global-request-error');
+    await expect(error).toContainText('The app could not reach the server.');
+    await expect(error).not.toContainText(/Failed to fetch|Firebase|\/player\/action/u);
+  });
+}
 
 test('rejected action cannot replace the save with another owner', async ({ page }) => {
   const save = town();

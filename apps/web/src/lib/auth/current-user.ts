@@ -3,6 +3,7 @@ import type { User as FirebaseUser } from 'firebase/auth';
 import { auth } from '@/firebase';
 import { isE2EMode } from '@/lib/e2e-mode';
 import { hasMinimumTokenValidity } from '@/lib/auth/token-validity';
+import { readIdToken } from '@/lib/fetchFromServer';
 
 export interface AppAuthUser {
   uid: string;
@@ -81,9 +82,9 @@ async function getUserAuthToken(
   user: CurrentAuthUser,
   minimumValidityMs: number | undefined,
 ): Promise<string> {
-  const token = await user.getIdToken();
+  const token = await readIdToken(user);
   if (!minimumValidityMs || hasMinimumTokenValidity(token, minimumValidityMs)) {
     return token;
   }
-  return user.getIdToken(true);
+  return readIdToken(user, true);
 }

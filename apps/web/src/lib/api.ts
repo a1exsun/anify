@@ -3,7 +3,7 @@ import { getCurrentAuthUser } from '@/lib/auth/current-user';
 import { getApiBaseUrl } from '@/lib/server-url';
 import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
 import { ApiRequestError, EMAIL_NOT_VERIFIED, describeApiError, parseApiErrorPayload } from '@/lib/api-error';
-import { fetchFromServer } from '@/lib/fetchFromServer';
+import { fetchFromServer, readIdToken } from '@/lib/fetchFromServer';
 
 interface ApiOptions extends RequestInit {
     headers?: Record<string, string>;
@@ -18,16 +18,12 @@ const request = async (endpoint: string, options: ApiOptions = {}) => {
         // Snapshot the current user once so auth headers stay consistent
         // during startup races around auth hydration.
         const user = getCurrentAuthUser();
-        const token = user ? await user.getIdToken() : null;
 
         const headers: Record<string, string> = {
             'Content-Type': 'application/json',
             ...options.headers,
         };
 
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
         if (idempotencyKey) {
             headers['Idempotency-Key'] = idempotencyKey;
         }
@@ -37,6 +33,7 @@ const request = async (endpoint: string, options: ApiOptions = {}) => {
 
         let response: Response;
         try {
+            if (user) headers['Authorization'] = `Bearer ${await readIdToken(user)}`;
             response = await fetchFromServer(`${cleanBase}${cleanEndpoint}`, {
                 ...requestOptions,
                 headers,
