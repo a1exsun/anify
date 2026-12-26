@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { holdFade } from './fixtures/fade';
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { createBaseSave } from './fixtures/save';
 
@@ -23,15 +24,12 @@ for (const { kind, id } of [
     await expect(notice).toBeVisible();
 
     // A server can answer at any moment, so also in the one in which the fade ends.
-    await app.evaluate(async ({ show, close }, testId) => {
+    // Well into the fade of 600 ms, as an animation that has only just begun ends in another way.
+    await app.evaluate(async ({ show, close }, fade) => {
       close();
-      const fading = document.querySelector(`[data-testid="${testId}"]`)!.closest('.notice-column > *')!;
-      // Well into the fade of 600 ms, as an animation that has only just begun ends in another way.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      if (!fading.getAnimations().length) throw new Error('The notice is not fading.');
-      for (const animation of fading.getAnimations()) animation.finish();
+      (await fade.held).finish();
       show();
-    }, id);
+    }, await holdFade(notice, 100));
     await page.waitForTimeout(300);
     await expect(notice).toBeVisible();
     await app.evaluate(({ close }) => close());
