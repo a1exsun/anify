@@ -139,9 +139,5 @@ def render(layer,name,size,quality):
 def finish(tag='Harbour',size=1024,quality=5):
     bpy.context.view_layer.update()
     print('Source geometry',len(scene.objects),'objects',sum(len(o.data.loop_triangles) for o in scene.objects if o.type=='MESH'),'triangles',flush=True)
-    far.hide_render=near.hide_render=False
-    scene.cycles.samples=quality;scene.render.resolution_x=scene.render.resolution_y=size
-    scene.render.filepath='//'+tag
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/(tag+'.blend')),compress=True)
     render(far,tag+'Far',size,quality);render(near,tag+'Near',size,quality)
 

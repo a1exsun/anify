@@ -262,7 +262,7 @@ def map_receivers(ob):
 
 def window_sun(tree, chart, normal):
     """Visibility of the harbour sun through actual glazing, slats, curtains and furniture."""
-    # Harbour.blend, Daylight's local +Z in source space, pointing toward the sun.
+    # The sun of the painted harbour view (studio/harbour/quay.py), in source space, pointing toward it.
     direction = Vector((-.626439, .387796, .676157)).normalized()
     incidence = direction.dot(Vector(normal))
     if incidence <= 0:

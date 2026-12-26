@@ -59,6 +59,5 @@ light((.13,.033,.116),(0,-.287,0),.43,.052,(.63,.89,.97))
 light((-.153,-.108,.023),(0,-.187,.013),.14,.035)
 scene.cycles.transmission_bounces=10
 scene.cycles.max_bounces=13
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'TumblerStage.blend'),compress=True)
 photo(out/'tub.png',(.086,1.83,.42),(0,-.02,-.005),res=(656,656),samples=128,ortho=.374,bounces=12)
 

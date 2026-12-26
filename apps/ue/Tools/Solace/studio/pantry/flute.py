@@ -75,6 +75,5 @@ scene.cycles.transmission_bounces=6
 scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium High Contrast'
 scene.view_settings.exposure=.5
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'ReedStage.blend'),compress=True)
 photo(out/'frost.png',(0,1.46,0),(0,0,0),res=(832,904),samples=24,ortho=1.02)
 
