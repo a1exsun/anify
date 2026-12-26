@@ -63,6 +63,7 @@ import {
   EmptyRow,
 } from './entity-collection-layout'
 import { useDeleteEntries } from './use-delete-entries'
+import { useSelectedRows } from './use-selected-rows'
 
 type Props = {
   collection: CampaignCollection
@@ -83,7 +84,7 @@ export function CampaignVisualEditor({
   )
   const [selectedId, setSelectedId] = useState('')
   const [query, setQuery] = useState('')
-  const [selectedRows, setSelectedRows] = useState<string[]>([])
+  const [selectedRows, setSelectedRows] = useSelectedRows(ids)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [sort, setSort] = useState<{
@@ -154,7 +155,6 @@ export function CampaignVisualEditor({
   const removeFromList = ({ id }: CampaignRecord, title: string) =>
     confirmDelete(`"${title}"`, [id], () => {
       onChange(deleteCampaignPair(collection, id))
-      setSelectedRows((current) => current.filter((entry) => entry !== id))
     })
 
   const removeSelected = () => {
@@ -164,7 +164,6 @@ export function CampaignVisualEditor({
         collection
       )
     )
-    setSelectedRows([])
   }
 
   if (zh && en) {

@@ -78,6 +78,7 @@ import {
   type QuestValidationIssue,
 } from './quest-editor-model'
 import { useDeleteEntries } from './use-delete-entries'
+import { useSelectedRows } from './use-selected-rows'
 
 type QuestVisualEditorProps = {
   collection: QuestCollection
@@ -185,7 +186,7 @@ export function QuestVisualEditor({
   const [selectedId, setSelectedId] = useState('')
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('all')
-  const [selectedRows, setSelectedRows] = useState<string[]>([])
+  const [selectedRows, setSelectedRows] = useSelectedRows(ids)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [sort, setSort] = useState<{
@@ -268,7 +269,6 @@ export function QuestVisualEditor({
   const removeQuest = (id: string, name: string) =>
     confirmDelete(`"${name}"`, [id], () => {
       onChange(deleteQuestPair(collection, id))
-      setSelectedRows((current) => current.filter((entry) => entry !== id))
     })
 
   const removeSelected = () => {
@@ -278,7 +278,6 @@ export function QuestVisualEditor({
         collection
       )
     )
-    setSelectedRows([])
   }
 
   const toggleSort = (key: 'name' | 'category' | 'level') => {

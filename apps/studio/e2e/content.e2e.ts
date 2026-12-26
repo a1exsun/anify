@@ -319,7 +319,6 @@ test('deleting entries is confirmed first, with the places that use them', async
     await expect(question.getByRole('listitem')).toHaveCount(usedIn ? 1 : 0)
     await answer(page, 'Cancel')
     await expect(row).toBeVisible()
-    await select.click()
 
     if (usedIn) await fromList()
     else await fromForm()
@@ -331,6 +330,37 @@ test('deleting entries is confirmed first, with the places that use them', async
     await deleteSelected()
     await answer(page, 'Delete')
     await expect(page.getByText(/^No .* yet\./)).toBeVisible()
+    // Nothing was saved, so the browser asks before the next section opens.
+    page.once('dialog', (dialog) => void dialog.accept())
+  }
+})
+
+test('an entry deleted in its form is no longer selected, also when its ID is used again', async ({ page }) => {
+  await open(page, '/worlds')
+  for (const [section, name] of [
+    ['metadata:quests', 'quest'],
+    ['campaigns', 'campaign'],
+  ]) {
+    await page.goto(`/content?dimension=${section}`)
+    const select = (id: string) =>
+      page.getByRole('checkbox', { name: `Select ${name} ${id}`, exact: true })
+    const add = async () => {
+      await page.getByRole('button', { name: /^Add/ }).click()
+      await page.getByRole('button', { name: /^Back to/ }).click()
+    }
+    await add()
+    await add()
+    await select(`new-${name}`).click()
+    await select(`new-${name}-2`).click()
+    await expect(page.getByRole('button', { name: 'Delete 2' })).toBeVisible()
+
+    await page.getByRole('button', { name: `new-${name}`, exact: true }).click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await answer(page, 'Delete')
+    await expect(page.getByRole('button', { name: 'Delete 1' })).toBeVisible()
+    await add()
+    await expect(select(`new-${name}`)).not.toBeChecked()
+    await expect(page.getByRole('button', { name: 'Delete 1' })).toBeVisible()
     // Nothing was saved, so the browser asks before the next section opens.
     page.once('dialog', (dialog) => void dialog.accept())
   }
