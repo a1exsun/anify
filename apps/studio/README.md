@@ -21,7 +21,7 @@ flowchart LR
 - Publication requires a playable entry: new saves must start in an unlocked town connected in both directions to an unlocked adventure area. Every enemy needs health above zero and no negative reward, and Campaign 0 needs the enemy `corrupted-forest-wolf` for its last battle.
 - Drafts can be deleted. The default world, published worlds, and worlds with a pending publication cannot.
 - Every world maintains exactly two structurally aligned locales: `zh` and `en`.
-- R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields; it does not upload or mutate R2.
+- R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields; it does not upload or mutate R2. [Public files](../engine/README.md#public-files) tells how they get there.
 
 ## Environments
 
@@ -80,6 +80,90 @@ The Preview deployment serves both the Studio SPA and its API:
 - Health: `https://studio.preview.anify.ai/health`
 
 Publication uses one `WorldPublisher` Durable Object per world. It serializes requests, checks the requested revision again inside the coordinator, and persists a small journal before writing KV. The journal references the immutable D1 source revision. If an external write fails, the publication stays pending and an alarm retries every minute; later publications first recover that entry. A matching KV bundle avoids a repeated write, and an already committed D1 publication avoids replaying KV after a lost acknowledgement. Only the final D1 batch marks the publication published. KV propagation to readers remains eventually consistent.
+
+## Backup and recovery
+
+Everything a creator writes is in one D1 database, bound here as `CONTENT_DB` and in Engine as `PROMPT_DB`:
+
+| Content | Every saved version                                         | What players get                |
+| ------- | ----------------------------------------------------------- | ------------------------------- |
+| Worlds  | `world_revisions`, one complete bilingual JSON per revision | KV `worlds:<worldId>:published` |
+| Prompts | `prompt_revisions`                                          | KV `prompts:release:<hash>`     |
+
+Publishing writes the KV value again from D1, so a backup of D1 is enough. Pictures and music are separate, see
+[Public files](../engine/README.md#public-files).
+
+The commands run in `apps/studio` with a Wrangler login that can reach the database and with the IDs filled in as above.
+They were rehearsed on a local copy of the Preview data, with `--local` in place of `--remote`: Engine then served the same
+world and the same prompts as Preview.
+
+### Back up
+
+Both commands only read. They save the draft and the published revision of every world and of the prompts:
+
+```bash
+node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --json --command "SELECT w.id, w.owner_uid, w.display_name, r.revision, r.source_json FROM worlds w JOIN world_revisions r ON r.world_id = w.id AND r.revision IN (w.current_revision, w.published_revision)" > worlds.json
+node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --json --command "SELECT revision, source_json FROM prompt_revisions WHERE revision IN (SELECT revision FROM prompt_registry UNION SELECT published_revision FROM prompt_registry)" > prompts.json
+```
+
+Keep the files out of every public place: they hold unpublished drafts, the real `host.adult` prompt and user IDs.
+`wrangler d1 export` is no replacement. It writes one statement per row, and D1 refuses a statement above 100,000 bytes,
+which every full world exceeds.
+
+### Go back to an older version
+
+Prompts: open Administration → Prompts, choose the revision under Revision history, save it and publish.
+
+Worlds: Studio does not show old revisions, but D1 keeps them all. List them:
+
+```bash
+node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --command "SELECT revision, created_at FROM world_revisions WHERE world_id = '<world-id>' ORDER BY revision DESC LIMIT 20"
+```
+
+Put the world and the wanted revision into this file. It saves the old content as the newest draft and deletes nothing:
+
+```sql
+INSERT INTO world_revisions (world_id, revision, source_json, created_by)
+SELECT w.id, w.current_revision + 1, r.source_json, w.owner_uid FROM worlds w
+JOIN world_revisions r ON r.world_id = w.id AND r.revision = <old-revision> WHERE w.id = '<world-id>';
+UPDATE worlds SET current_revision = current_revision + 1, updated_at = CURRENT_TIMESTAMP WHERE id = '<world-id>';
+```
+
+```bash
+node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --file back.sql
+```
+
+Then reload Studio, look at the draft and publish it. The same steps with the current revision bring back a lost KV value,
+because Studio does not publish a revision twice. An old revision in which an item was not yet stackable is refused.
+
+### Restore from a backup
+
+1. If the database is new, apply the migrations here and in `apps/engine` with `node --run db:migrate:preview`, and let the
+   owner of the world sign in to Studio once. An administrator also needs [the role](#admin-test-save-editing).
+2. Write the backup back. Each file becomes the newest draft, and nothing that is there is deleted. Create the file again
+   before a second try, and run it once only:
+
+   ```bash
+   node scripts/restore-sql.ts worlds.json <world-id> <revision> > restore.sql
+   node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --file restore.sql
+   node scripts/restore-sql.ts prompts.json prompts <revision> > restore.sql
+   node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --file restore.sql
+   ```
+
+3. Publish the world and the prompts in Studio. `/api/v1/worlds/<world-id>/metadata` of the website then shows the world.
+
+### Damaged database
+
+D1 can also return to a point in time, up to 30 days back, or 7 on the free plan. This exists only on Cloudflare, so it was
+**not** rehearsed. It overwrites the whole database in place, including accounts, uploaded games and prompts, but not KV, so
+publish the worlds and prompts again afterwards. Read
+[Cloudflare's guide](https://developers.cloudflare.com/d1/reference/time-travel/) and make a backup first. The first command
+only shows the bookmark of that time, the second restores it and prints the bookmark that undoes it:
+
+```bash
+node_modules/.bin/wrangler d1 time-travel info CONTENT_DB --env preview --timestamp <time, such as 2026-12-26T03:00:00Z>
+node_modules/.bin/wrangler d1 time-travel restore CONTENT_DB --env preview --bookmark <bookmark>
+```
 
 ## Verification
 
