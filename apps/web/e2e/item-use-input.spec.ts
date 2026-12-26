@@ -82,3 +82,20 @@ test('attaching an existing run does not use the item or present its reply as th
   await expect(page.getByTestId('inventory-tab').getByRole('status')).toHaveCount(0);
   expect(attempts).toBe(1);
 });
+
+test('while an earlier reply is still running, typed words stay in the input and a choice does not end up there', async ({ page }) => {
+  await installGameApiMock(page);
+  const runs = runsOf(page);
+  await page.route('**/api/codex/v1/runs', route => route.fulfill({ status: 409, json: { code: 'THREAD_RUN_ACTIVE', runId: 'e2e-run', thread: { id: 'gm:e2e-adventure' } } }));
+  await page.goto('/adventure');
+  const input = page.getByRole('textbox');
+  await page.getByTestId('adventure-choice-0').click();
+  await expect(page.getByText(/this input was not sent/u)).toBeVisible();
+  await expect(input).toBeEnabled();
+  await expect(input).toHaveValue('');
+  await input.fill('I wait.');
+  await input.press('Enter');
+  await expect.poll(() => runs.length).toBe(2);
+  await expect(input).toBeEnabled();
+  await expect(input).toHaveValue('I wait.');
+});

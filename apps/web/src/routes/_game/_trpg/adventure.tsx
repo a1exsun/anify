@@ -677,8 +677,7 @@ function AdventurePage() {
   const pendingEnemyPortrait = pendingEnemy
     && (enemyPortraitLookup.get(pendingEnemy.id) ?? enemyPortraitLookup.get(pendingEnemy.name.trim().toLowerCase()));
 
-  const handleActiveRunAttachment = useCallback((unsentInput: string) => {
-    setInputValue((draft) => draft || (immersiveTurnAction(unsentInput) ?? unsentInput));
+  const handleActiveRunAttachment = useCallback(() => {
     reportGlobalRequestError(new Error(t("chatSystem.activeRunAttached")), {
       endpoint: "/api/codex/v1/runs",
       status: 409,
@@ -717,7 +716,6 @@ function AdventurePage() {
           })
         : sendPrivateChatMessage(text, {
             onAccepted: sendOptions?.onAccepted,
-            onAttached: handleActiveRunAttachment,
           });
     void request?.catch(reportSendError);
   }, [
