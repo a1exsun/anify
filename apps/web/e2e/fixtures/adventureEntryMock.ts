@@ -81,6 +81,7 @@ export class AdventureBackend {
   mediaGate: Promise<void> = Promise.resolve();
   /** How long a media conversation goes on after it made the task. */
   mediaTalkMs = 0;
+  private readonly answering = new Set<Promise<void>>();
   private readonly engine: EngineFixture | undefined;
 
   /** With an Engine fixture, every Engine path goes to that loopback process; only Shell and media stay simulated. */
@@ -118,7 +119,17 @@ export class AdventureBackend {
     // Local Vite modules skip the handler, which keeps page loads fast; everything else must pass through it.
     const isLocalModule = (url: URL) => url.hostname === '127.0.0.1'
       && /^\/(?:src|node_modules|@|e2e|public)/u.test(url.pathname) && url.pathname !== AUTH_MODULE;
-    await context.route((url) => !isLocalModule(url), (route) => this.handle(route));
+    await context.route((url) => !isLocalModule(url), (route) => {
+      const answer: Promise<void> = this.handle(route).finally(() => this.answering.delete(answer));
+      this.answering.add(answer);
+      return answer;
+    });
+  }
+
+  /** Answer every open request, then stop. `unrouteAll` alone lets go of the rest as soon as the first one is answered. */
+  async uninstall(context: BrowserContext): Promise<void> {
+    while (this.answering.size) await Promise.allSettled(this.answering);
+    await context.unrouteAll();
   }
 
   /** The old save and world endpoints must never take part in a switch. */

@@ -23,7 +23,7 @@ test.beforeEach(async ({ context }) => {
 test.afterEach(async ({ context }) => {
   backend?.assertIsolated();
   // The page keeps reading its save and media, and those requests still need the Engine.
-  await context.unrouteAll({ behavior: 'wait' });
+  await backend?.uninstall(context);
   await engine?.stop();
 });
 

@@ -34,7 +34,7 @@ async function start(context: BrowserContext) {
 async function stop() {
   backend?.assertIsolated();
   // The page keeps reading its save and media, and those requests still need the Engine.
-  await served?.unrouteAll({ behavior: 'wait' });
+  await backend?.uninstall(served);
   await engine?.stop();
 }
 
