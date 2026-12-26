@@ -603,7 +603,19 @@ def build():
     assert levels.save_current_level()
 
 
+def import_surfaces():
+    """The plain, marble and tile paints of surfaces.py."""
+    for name in ("T_Default_D", "T_Marble_D", "T_WallTile_D"):
+        task = u.AssetImportTask()
+        task.filename = os.path.join(ROOT, "Intermediate", "Solace", "Surfaces", name + ".png")
+        task.destination_path = "/Game/Apartment/Textures"
+        task.automated = task.replace_existing = task.save = True
+        tools.import_asset_tasks([task])
+        assert task.get_editor_property("imported_object_paths"), task.filename
+
+
 if __name__ == "__main__":
+    import_surfaces()
     skyline = {"Distant": import_texture("Far", clamp=True), "Nearby": import_texture("Near", clamp=True)}
     east_skyline = {"Distant": import_texture("S9Hills", clamp=True), "Nearby": import_texture("S9Depot", clamp=True)}
     finishes_textures = {

@@ -300,5 +300,5 @@ def run():
     sys.path.insert(0,str(root))
     import market,sunlight
     scene['Projection']='O=(15,4.925,1.6) relative, east +X, u increases towards +Y after encode. R=32 m.'
-    finish('Depot',*map(int,sys.argv[sys.argv.index('--')+1:]))
+    finish('Depot')
 run()

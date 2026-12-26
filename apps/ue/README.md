@@ -109,7 +109,7 @@ openssl rand -base64 32 | node_modules/.bin/wrangler secret put SESSION_KEY --co
 | 功能 | 键盘鼠标 | 手柄 | 触屏 |
 | --- | --- | --- | --- |
 | 移动 | `W A S D` / 方向键 | 左摇杆 | 左下虚拟摇杆 |
-| 旋转视角 | 鼠标移动 | 右摇杆 | 拖动场景空白处 |
+| 旋转视角 | 鼠标移动 | 右摇杆 | 右下虚拟摇杆 |
 | 冲刺 | `Left Shift` / 鼠标右键 | `RB` / 按下左摇杆 (`L3`) | 按住「冲刺」 |
 | 切换走 / 跑 | `Left Ctrl` / `Caps Lock` | 十字键 `左` | 点按「走／跑」 |
 | 蹲伏 | `C` | 按下右摇杆 (`R3`) | 点按「蹲伏」 |
@@ -117,4 +117,4 @@ openssl rand -base64 32 | node_modules/.bin/wrangler secret put SESSION_KEY --co
 | 自由指针（按住） | `Left Alt` | — | — |
 | 打开设置与控制菜单 | `Esc` / `Tab` | `Menu / Start`（右功能键） | 「设置」 |
 
-触屏可同时移动、转视角并按住动作按钮。Slate 按触点分发手势，键鼠和手柄由 Enhanced Input 映射，三种设备经同一个公寓控制器操作角色与镜头。镜头拖动复用现有的灵敏度和反转设置。
+触屏可同时移动、转视角并按住动作按钮。Slate 按触点分发手势，键鼠和手柄由 Enhanced Input 映射，三种设备经同一个公寓控制器操作角色与镜头。视角摇杆沿用现有的灵敏度和反转设置。

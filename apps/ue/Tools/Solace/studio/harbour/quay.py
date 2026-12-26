@@ -136,7 +136,7 @@ def render(layer,name,size,quality):
     scene.render.resolution_x=scene.render.resolution_y=size
     scene.render.filepath=str(out/(name+'.png'))
     bpy.ops.render.render(write_still=True)
-def finish(tag='Harbour',size=1024,quality=5):
+def finish(tag,size=2048,quality=8):
     bpy.context.view_layer.update()
     print('Source geometry',len(scene.objects),'objects',sum(len(o.data.loop_triangles) for o in scene.objects if o.type=='MESH'),'triangles',flush=True)
     render(far,tag+'Far',size,quality);render(near,tag+'Near',size,quality)
