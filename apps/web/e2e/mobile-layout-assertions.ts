@@ -37,3 +37,16 @@ export async function expectNoLocatorOverlap(first: Locator, second: Locator, la
 
   expect(overlapsHorizontally && overlapsVertically, `${label} should not overlap`).toBe(false);
 }
+
+/**
+ * A tap on the middle of the element reaches it. A trial click checks the same, but first waits for two frames to see
+ * whether the element rests, and those can stay away for seconds in WebKit without a window.
+ */
+export async function expectOnTop(locator: Locator, label: string): Promise<void> {
+  await expect(locator, `${label} is visible`).toBeVisible();
+  await expect.poll(() => locator.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+    return element.contains(hit) ? 'the element' : hit?.outerHTML.slice(0, 200) ?? 'nothing';
+  }), `${label}: what a tap reaches`).toBe('the element');
+}

@@ -4,6 +4,7 @@ import {
   expectLocatorInViewport,
   expectNoHorizontalOverflow,
   expectNoLocatorOverlap,
+  expectOnTop,
 } from './mobile-layout-assertions';
 import { clickEnemy } from './fixtures/battle';
 import { installGameApiMock } from './fixtures/gameApiMock';
@@ -185,7 +186,7 @@ test.describe('mobile layout launch checks', () => {
         for (const safeBottom of ['0px', '34px']) {
           await page.evaluate((inset) => document.documentElement.style.setProperty('--mobile-safe-bottom', inset), safeBottom);
           const label = `${path} at ${width}px with ${safeBottom} below`;
-          await dock.locator('a[href="/"]').click({ trial: true, timeout: 10_000 });
+          await expectOnTop(dock.locator('a[href="/"]'), `${label}: home link`);
           await expectNoLocatorOverlap(dock.locator(':scope > div'), musicButton, `${label}: dock`);
           await expectLocatorInViewport(musicButton, `${label}: music button`);
           if (width < 640) {
