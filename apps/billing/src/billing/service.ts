@@ -3,7 +3,6 @@
 // effects, so a replayed or retried event is a no-op.
 
 import { type DocumentReference, Timestamp, type Transaction } from "firebase-admin/firestore";
-import * as logger from "firebase-functions/logger";
 import type Stripe from "stripe";
 
 import { addMonthlyCardDuration } from "../entitlement/service.ts";
@@ -83,9 +82,7 @@ export async function grantFreeTier(userId: string, now: Date = new Date()): Pro
     }
 
     if (!free) {
-      logger.error("[billing] billing/config has no valid free plan; free tier not granted", { userId });
-
-      return false;
+      throw new Error("billing/config has no valid free plan.");
     }
 
     const nowTs = Timestamp.fromDate(now);

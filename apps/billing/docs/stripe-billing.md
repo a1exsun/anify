@@ -206,7 +206,8 @@ All of these rules live in `src/billing/policy.ts`.
    subscription is active.
 6. **Free tier:** one period of the free plan's `tokensPerPeriod` (30 days), granted once per uid
    when its token wallet is first created (usage summary or first redemption). It never goes
-   through Checkout. Users who already have a wallet do not get it. Monthly free
+   through Checkout. Users who already have a wallet do not get it. Without a valid free plan in
+   `billing/config`, the request fails and creates no wallet, so the next one tries again. Monthly free
    renewal is not built.
 7. **Overage:** not metered. The Firebase backend has no token consumption pipeline to hook into,
    so the overage price is only attached at Checkout for later use.

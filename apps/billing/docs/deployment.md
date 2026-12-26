@@ -25,7 +25,7 @@ CLI, which this folder installs as `node_modules/.bin/firebase`. Your own accoun
    ```
 
 3. Write the document `billing/config` in Firestore, as in the [sample](stripe-billing.md#billingconfig-sample-with-placeholders).
-   Without it, new accounts get no free tier.
+   Its plan `free` is required: without it, the account requests of new users fail until it exists.
 4. Deploy once from your machine. This first deployment enables the Google APIs, makes the functions public and lets them read the secrets.
 
    ```sh

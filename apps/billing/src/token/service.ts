@@ -17,13 +17,24 @@ export async function getOrCreateWallet(userId: string): Promise<TokenWallet> {
     return snapshot.data() as TokenWallet;
   }
 
-  const wallet = createTokenWallet(userId);
-
-  await walletRef.set(wallet);
-  // A user's first wallet is when Firebase first sees them: grant the free tier once (idempotent per uid).
+  // A user's first wallet is when Firebase first sees them. The grant is idempotent and comes first: a user who has a wallet
+  // never gets here again, so a failure in between must leave no wallet.
   await grantFreeTier(userId);
 
-  return wallet;
+  return await db.runTransaction(async (tx) => {
+    // Another first request may have created the wallet in the meantime.
+    const current = await tx.get(walletRef);
+
+    if (current.exists) {
+      return current.data() as TokenWallet;
+    }
+
+    const wallet = createTokenWallet(userId);
+
+    tx.create(walletRef, wallet);
+
+    return wallet;
+  });
 }
 
 export async function getUsageSummary(userId: string): Promise<TokenUsageSummary> {
