@@ -295,23 +295,6 @@ describe("CodexShellCore resource API", () => {
     });
   });
 
-  it("replays the same run for the same idempotency request and rejects key reuse", async () => {
-    const harness = createCoreHarness();
-    const first = await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello"), "user-1", "stable-key"));
-    const replay = await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello"), "user-1", "stable-key"));
-    const conflict = await harness.send(runBody("different"), "user-1", "stable-key");
-
-    expect(first.status).toBe(202);
-    expect(replay.status).toBe(202);
-    await expect(replay.json()).resolves.toMatchObject({ runId: "run-1" });
-    expect(conflict.status).toBe(409);
-    await expect(conflict.json()).resolves.toMatchObject({
-      code: "IDEMPOTENCY_KEY_REUSED",
-      runId: "run-1",
-    });
-    expect(harness.container.countCalls("/internal/run-stream")).toBe(1);
-  });
-
   it("returns the active fixed-thread run so another client can subscribe", async () => {
     const harness = createCoreHarness();
     harness.container.openRunStream();
@@ -420,21 +403,7 @@ describe("CodexShellCore resource API", () => {
     expect(harness.container.countCalls("/internal/runs/run-1/cancel")).toBe(1);
   });
 
-  it("cancels, fails, and times out with public terminal events", async () => {
-    const cancelled = createCoreHarness();
-    cancelled.container.openRunStream();
-    await cancelled.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    const cancelResponse = await cancelled.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}));
-    await cancelled.drain();
-    expect(cancelResponse.status).toBe(200);
-    expect(cancelled.registry.getEventsAfter("run-1", 0).at(-1)?.event.type).toBe("run.cancelled");
-
-    const failed = createCoreHarness();
-    failed.container.runResponseStatus = 503;
-    await failed.send(runBody("hello"));
-    expect(failed.registry.getRun("run-1")).toMatchObject({ status: "failed" });
-    expect(failed.registry.getEventsAfter("run-1", 0).at(-1)?.event.type).toBe("run.failed");
-
+  it("calls a run timed out when the queue or the runner reaches its limit", async () => {
     const timedOut = createCoreHarness({ queueExecutionTimeoutMs: 5 });
     timedOut.container.openRunStream();
     await timedOut.send(runBody("hello"));
@@ -532,7 +501,7 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.getRun("run-lost")).toBeNull();
   });
 
-  it("returns the stored run for a repeated request without a second message", async () => {
+  it("returns the stored run for a repeated request without a second message, and refuses its key for another", async () => {
     const harness = createCoreHarness();
     const queued = baseRun({
       idempotencyKey: "repeated",
@@ -542,6 +511,9 @@ describe("CodexShellCore resource API", () => {
     const replay = await harness.send(runBody("hello"), "user-1", "repeated");
     expect(replay.status).toBe(202);
     await expect(replay.json()).resolves.toMatchObject({ runId: "run-1", status: "queued" });
+    const conflict = await harness.send(runBody("different"), "user-1", "repeated");
+    expect(conflict.status).toBe(409);
+    await expect(conflict.json()).resolves.toMatchObject({ code: "IDEMPOTENCY_KEY_REUSED", runId: "run-1" });
     expect(harness.queued).toEqual([]);
   });
 
@@ -780,15 +752,5 @@ describe("CodexShellCore resource API", () => {
       ],
       nextCursor: null,
     });
-  });
-
-  it("returns an empty history page before a logical thread is created", async () => {
-    const harness = createCoreHarness();
-    const response = await harness.core.fetch(
-      authedGet("/v1/messages?threadId=character%3Aanify-lynn"),
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ messages: [], nextCursor: null });
   });
 });

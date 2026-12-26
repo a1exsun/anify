@@ -87,32 +87,6 @@ describe("CodexShellCore public SSE", () => {
     });
   });
 
-  it("limits one active run to eight SSE subscribers", async () => {
-    const harness = createCoreHarness();
-    harness.container.openRunStream();
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
-    await vi.waitFor(() => expect(harness.registry.getRun("run-1")?.status).toBe("running"));
-    const controllers = Array.from({ length: 9 }, () => new AbortController());
-    const responses: Response[] = [];
-    for (let index = 0; index < 8; index += 1) {
-      responses.push(await harness.core.fetch(new Request("http://shell.test/v1/runs/run-1/events", {
-        headers: { authorization: "Bearer user-1" },
-        signal: controllers[index]?.signal,
-      })));
-    }
-    const rejected = await harness.core.fetch(new Request("http://shell.test/v1/runs/run-1/events", {
-      headers: { authorization: "Bearer user-1" },
-      signal: controllers[8]?.signal,
-    }));
-
-    expect(responses.every((response) => response.status === 200)).toBe(true);
-    expect(rejected.status).toBe(429);
-    await expect(rejected.json()).resolves.toMatchObject({ code: "SSE_SUBSCRIBER_LIMIT" });
-    controllers.forEach((controller) => controller.abort());
-    await harness.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}));
-    await harness.drain();
-  });
-
   type Harness = ReturnType<typeof createCoreHarness>;
   const live = async (harness: Harness) => {
     const stream = harness.container.openRunStream();
@@ -143,17 +117,18 @@ describe("CodexShellCore public SSE", () => {
     await harness.drain();
   });
 
-  it("gives a player who left room to follow the run again", async () => {
+  it("lets eight pages follow one run, and gives a page that left room to another", async () => {
     const harness = createCoreHarness();
     await live(harness);
-    const follow = async (signal?: AbortSignal) => (await harness.core.fetch(new Request("http://shell.test/v1/runs/run-1/events", {
+    const follow = (signal?: AbortSignal) => harness.core.fetch(new Request("http://shell.test/v1/runs/run-1/events", {
       headers: { authorization: "Bearer user-1" }, signal,
-    }))).status;
+    }));
     const pages = Array.from({ length: 8 }, () => new AbortController());
-    for (const page of pages) expect(await follow(page.signal)).toBe(200);
-    expect(await follow()).toBe(429);
+    for (const page of pages) expect((await follow(page.signal)).status).toBe(200);
+    const refused = await follow();
+    expect([refused.status, await refused.json()]).toMatchObject([429, { code: "SSE_SUBSCRIBER_LIMIT" }]);
     pages[0]!.abort();
-    expect(await follow()).toBe(200);
+    expect((await follow()).status).toBe(200);
     await cancel(harness);
     await harness.drain();
   });
@@ -203,28 +178,6 @@ describe("CodexShellCore public SSE", () => {
     expect(text.match(/^event: message\.delta$/gmu)).toHaveLength(3000);
     expect([...text.matchAll(/^id: (\d+)$/gmu)].map(([, id]) => Number(id))).toEqual(harness.registry.getEventsAfter("run-1", 0).map(({ seq }) => seq));
     expect(text).toContain("event: run.completed");
-  });
-
-  it("streams long agent messages without publishing reasoning item updates", async () => {
-    const harness = createCoreHarness();
-    const text = "x".repeat(2055);
-    harness.container.runEvents = [
-      { type: "thread.started", thread_id: "thread-event-cap" },
-      { type: "item.updated", item: { id: "private", type: "reasoning", text: "private reasoning" } },
-      ...Array.from({ length: text.length }, (_, index) => agentEvent("item.updated", text.slice(0, index + 1))),
-      agentEvent("item.completed", text),
-      completedTurn(),
-    ];
-
-    await harness.send(runBody("hello"));
-
-    expect(harness.registry.getRun("run-1")).toMatchObject({ status: "completed", finalResponse: text });
-    const events = harness.registry.getEventsAfter("run-1", 0);
-    const deltas = events.filter((event) => event.event.type === "message.delta");
-    expect(deltas).toHaveLength(text.length);
-    expect(deltas.map((event) => event.event.type === "message.delta" ? event.event.data.delta : "").join("")).toBe(text);
-    expect(JSON.stringify(events)).not.toContain("private reasoning");
-    expect(events.at(-1)?.event.type).toBe("run.completed");
   });
 
   it("fails with RUN_OUTPUT_LIMIT when the final assistant message exceeds 256 KiB", async () => {

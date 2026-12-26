@@ -31,6 +31,7 @@ it("persists progress for replay while keeping private data and progress out of 
   };
   harness.container.runEvents = [
     { type: "turn.started" },
+    { type: "item.completed", item: { id: "private", type: "reasoning", text: "private reasoning" } },
     { type: "item.started", item },
     { type: "item.completed", item: { ...item, status: "completed", result: { content: [], structured_content: "private-save" } } },
     ...defaultRunEvents(),
@@ -40,11 +41,12 @@ it("persists progress for replay while keeping private data and progress out of 
   const progress = events.filter(event => event.event.type === "run.progress");
   expect(progress.map(event => event.event.data)).toEqual([
     { version: 1, runId: "run-1", progress: { phase: "thinking", state: "in_progress" } },
+    { version: 1, runId: "run-1", progress: { phase: "thinking", state: "completed" } },
     { version: 1, runId: "run-1", progress: { phase: "tool", state: "in_progress", tool: "anify_save_get" } },
     { version: 1, runId: "run-1", progress: { phase: "tool", state: "completed", tool: "anify_save_get" } },
     { version: 1, runId: "run-1", progress: { phase: "finishing", state: "in_progress" } },
   ]);
-  const response = await harness.core.fetch(authedGet("/v1/runs/run-1/events", "user-1", { "last-event-id": String(progress[0]!.seq) }));
+  const response = await harness.core.fetch(authedGet("/v1/runs/run-1/events", "user-1", { "last-event-id": String(progress[1]!.seq) }));
   const replay = await response.text();
   expect(replay).toContain('"tool":"anify_save_get"');
   expect(replay).not.toContain('"phase":"thinking"');

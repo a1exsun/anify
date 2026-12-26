@@ -9,6 +9,9 @@ import { SessionSnapshotService } from "../../src/server/sessionSnapshots.js";
 import { createPluginContext } from "../../src/shared/pluginContext.js";
 import { createCodexHome } from "../helpers/codexHome.js";
 
+// The pauses between the pieces of a fixed reply are for people who watch it.
+vi.mock("node:timers/promises", async (original) => ({ ...await original<object>(), setTimeout: async () => {} }));
+
 const ENGINE = new URL("../../../engine/tests/helpers", import.meta.url).pathname;
 const PLUGINS = ["anify-gm", "anify-lynn", "anify-lyra", "anify-thera"];
 type Account = "A" | "C";

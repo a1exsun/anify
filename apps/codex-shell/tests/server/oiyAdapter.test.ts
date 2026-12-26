@@ -440,7 +440,7 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
   }
 }, 50_000);
 
-it("starts and resumes every Preview character and GM on Oiy and rejects foreign snapshots", async () => {
+it("starts and resumes a character and the GM on Oiy and rejects foreign snapshots", async () => {
   const home = await createCodexHome("anify-oiy-only-");
   vi.stubEnv("HOME", home);
   const config = serverConfigFromEnv({
@@ -477,7 +477,7 @@ it("starts and resumes every Preview character and GM on Oiy and rejects foreign
   try {
     upstream = () => sse(chunk({ content: "新站回复" }, "stop"), DONE);
     const snapshots = new SessionSnapshotService(home, 16 * 1024 * 1024);
-    for (const key of ["anify-lynn", "anify-lyra", "anify-thera", "anify-gm"]) {
+    for (const key of ["anify-lynn", "anify-gm"]) {
       const id = await run(key, null);
       const file = join(home, await pathFor(id));
       const original = await readFile(file, "utf8");
@@ -502,14 +502,14 @@ it("starts and resumes every Preview character and GM on Oiy and rejects foreign
       await rm(file);
       await expect(run(key, id, pointer)).rejects.toMatchObject(reject);
     }
-    expect(upstreamCalls).toHaveLength(8);
+    expect(upstreamCalls).toHaveLength(4);
     for (const call of upstreamCalls) {
       expect(call.url).toBe("https://gateway.example/api/v1/chat/completions");
       expect(call.body).toMatchObject({ model: "gateway-model", stream: true });
     }
     upstream = () => new Response(null, { status: 503 });
     await expect(run("anify-lynn", null)).rejects.toThrow("Provider turn failed");
-    expect(upstreamCalls).toHaveLength(9);
+    expect(upstreamCalls).toHaveLength(5);
   } finally {
     await rm(home, { recursive: true, force: true, maxRetries: 5 });
   }

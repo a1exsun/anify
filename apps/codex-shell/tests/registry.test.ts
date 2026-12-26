@@ -128,26 +128,7 @@ describe("DurableObjectRuntimeRegistry", () => {
 });
 
 describe("DurableObjectRuntimeRegistry schema", () => {
-  it("preserves current-schema records when a new registry instance starts", () => {
-    const database = new DatabaseSync(":memory:");
-    const first = createRegistry(database);
-    first.createQueuedRun(baseRun({ nsfwEnabled: true, debug: true }), userMessage(baseRun()));
-
-    const restarted = createRegistry(database);
-
-    expect(restarted.getRun("run-1")).toMatchObject({
-      uid: "user-1",
-      status: "queued",
-      nsfwEnabled: true,
-      debug: true,
-    });
-    expect(restarted.listMessages("user-1", "gm:anify-gm:default", 10).messages).toMatchObject([
-      { role: "user", content: "hello" },
-    ]);
-    database.close();
-  });
-
-  it.each(["older", "newer"])("starts empty from an %s schema version and keeps the internal token", (age) => {
+  it.each(["older", "newer"])("starts empty from an %s schema version, keeps the internal token, and keeps its own records after that", (age) => {
     const database = new DatabaseSync(":memory:");
     const first = createRegistry(database);
     const token = first.getOrCreateInternalToken(() => "t".repeat(32));
@@ -162,7 +143,9 @@ describe("DurableObjectRuntimeRegistry schema", () => {
     expect(reset.getOrCreateInternalToken(() => "n".repeat(32))).toBe(token);
 
     reset.createQueuedRun(baseRun(), userMessage(baseRun()));
-    expect(createRegistry(database).getRun("run-1")).toMatchObject({ status: "queued" });
+    const restarted = createRegistry(database);
+    expect(restarted.getRun("run-1")).toMatchObject({ uid: "user-1", status: "queued" });
+    expect(restarted.listMessages("user-1", "gm:anify-gm:default", 10).messages).toHaveLength(1);
     database.close();
   });
 });
