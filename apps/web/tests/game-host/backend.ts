@@ -10,7 +10,7 @@ const engineHost = `127.0.0.1:${port}`;
 const gameOrigin = `http://localhost:${port}`;
 const DIGEST = 'c'.repeat(64);
 
-const defaults = { behavior: 'normal', launchDelayMs: 0, launchStatus: 200, lifetimeSeconds: 3600, ticket: 'player', token: 'synthetic-b', upload: 'a'.repeat(32) as string | null };
+const defaults = { behavior: 'normal', launchStatus: 200, lifetimeSeconds: 3600, ticket: 'player', token: 'synthetic-b', upload: 'a'.repeat(32) as string | null };
 let state = { ...defaults };
 let tickets = new Map<string, number>();
 let log: { host?: string; path?: string; cookie?: string; authorization?: string; referer?: string }[] = [];
@@ -89,8 +89,7 @@ const server = createServer(async (request, response) => {
   }
   if (request.method === 'POST' && path === '/api/game-points/launch') {
     const { pointId } = await readBody(request);
-    const { launchDelayMs, launchStatus, lifetimeSeconds, ticket } = state;
-    if (launchDelayMs) await new Promise((resolve) => setTimeout(resolve, launchDelayMs));
+    const { launchStatus, lifetimeSeconds, ticket } = state;
     if (!upload || pointId !== `game:${upload}`) return json(404, { error: 'Not found' });
     if (launchStatus !== 200) return json(launchStatus, { error: 'Denied' });
     const expiry = Math.floor(Date.now() / 1000) + lifetimeSeconds;

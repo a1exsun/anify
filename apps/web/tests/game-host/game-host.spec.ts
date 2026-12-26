@@ -142,15 +142,17 @@ test('declining the third-party notice requests no ticket and asks again', async
   await expect(game(page).locator('#messages')).toHaveText('anify.game.start');
 });
 
-test('cancelling a slow launch discards the late ticket and allows re-entry', async ({ page, backend }) => {
-  await backend.set({ launchDelayMs: 800 });
+test('cancelling a slow launch discards the late ticket and allows re-entry', async ({ page }) => {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('**/api/game-points/launch', async (route) => { await answered; await route.fallback(); }, { times: 1 });
   await page.goto(EXPLORE);
   await enterGame(page);
   await page.getByRole('button', { name: '退出游戏' }).click();
   await expectSceneRestored(page);
-  await backend.set({ launchDelayMs: 0 });
   await page.getByTestId(POINT).click();
   await expect(game(page).locator('#messages')).toHaveText('anify.game.start');
+  answer();
   await page.waitForTimeout(1000);
   await expect(page.locator('[data-testid="game-host"] iframe')).toHaveCount(1);
   await expect(game(page).locator('#messages')).toHaveText('anify.game.start');
@@ -248,16 +250,15 @@ test('the isolated page allows the game and apartment but excludes the sign-in f
   const otherOrigin = testInfo.config.metadata.engineOrigin as string;
   await page.route('https://anify-oiy-ai.firebaseapp.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'auth' }));
   await page.goto(EXPLORE);
-  const blocked = await page.evaluate(async (other) => {
-    const violations: string[] = [];
-    document.addEventListener('securitypolicyviolation', (event) => violations.push(event.blockedURI));
+  const violations = await page.evaluateHandle((other) => {
+    const origins: string[] = [];
+    document.addEventListener('securitypolicyviolation', (event) => origins.push(new URL(event.blockedURI).origin));
     for (const src of ['https://anify-oiy-ai.firebaseapp.com/__/auth/iframe', `${other}/`, `${location.origin}/`]) {
       document.body.append(Object.assign(document.createElement('iframe'), { src }));
     }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    return violations.map((uri) => new URL(uri).origin);
+    return origins;
   }, otherOrigin);
-  expect(new Set(blocked)).toEqual(new Set([new URL(page.url()).origin, otherOrigin, 'https://anify-oiy-ai.firebaseapp.com']));
+  await expect.poll(async () => new Set(await violations.jsonValue())).toEqual(new Set([new URL(page.url()).origin, otherOrigin, 'https://anify-oiy-ai.firebaseapp.com']));
 });
 
 test('the test gateway forwards two exact routes and never rewrites another identity', async ({ playwright, backend }, testInfo) => {
