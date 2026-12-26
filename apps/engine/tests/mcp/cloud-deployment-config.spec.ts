@@ -9,7 +9,7 @@ import { promptValues } from '../helpers/prompt-fixture.ts';
 
 type DeploymentConfig = {
   migrations: unknown;
-  env: { preview: { migrations: unknown; workers_dev: boolean } };
+  env: { preview: { migrations: unknown; workers_dev: boolean; vars: Record<string, string> } };
 };
 
 const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8')) as DeploymentConfig;
@@ -55,6 +55,11 @@ for (const [fault, change, message] of [
     await assert.rejects(checkDeployment(t, change as unknown as Partial<Env>).done, message);
   });
 }
+
+// While two versions answer, the old one could name the synthetic player and the new one delete the save of a person.
+test('the test sign-in of Preview belongs to the synthetic player', () => {
+  assert.equal(config.env.preview.vars.ANIFY_E2E_AUTH_UID, 'e2e-user');
+});
 
 test('the check of a deployment never touches the save of a person', async (t) => {
   const env = createEnv();
