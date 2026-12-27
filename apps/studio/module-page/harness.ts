@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test as base, type BrowserContext, type Frame, type Page } from '@playwright/test'
 import { createTestHarness } from 'wrangler'
 import { GALLERY } from '../shared/gallery.ts'
 import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
@@ -104,6 +104,12 @@ export async function open(page: Page, { link }: Draft) {
 }
 
 
+/** Lets a page go on that another one has replaced. */
+export async function goOn(page: Page | Frame) {
+  await page.getByRole('button', { name: 'Continue here' }).click()
+  await expect(page.getByRole('status')).toHaveText('Connected, waiting for the AI')
+}
+
 /** Another page with the same draft, which gets the runs until it leaves. */
 export async function openNewer(context: BrowserContext, draft: Draft) {
   const page = await context.newPage()
@@ -118,7 +124,7 @@ export async function openNewer(context: BrowserContext, draft: Draft) {
   })
   await open(page, draft)
   return async function leave() {
-    // Studio has answered the goodbye then, and sends the next run to the older page.
+    // Studio has answered the goodbye then.
     await page.evaluate(() => new Promise((resolve) => {
       const { socket } = window as unknown as { socket: WebSocket }
       socket.onclose = resolve

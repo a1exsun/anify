@@ -10,6 +10,7 @@ const TEXTS = {
   changed: ['已更新', 'Updated'],
   wrong: ['AI 写错了一处，正在改', 'The AI made a mistake and is fixing it'],
   offline: ['断开，正在重连', 'Disconnected, connecting again'],
+  elsewhere: ['已在另一个页面打开，这里不再更新', 'Open on another page now, so this one stands still'],
 }
 
 /** Opens the game with this draft. */
@@ -18,6 +19,8 @@ const { address: inChat } = visit.dataset
 /** Where the draft is, with its key. A page inside a chat has no address of its own, so chat.ts brings it. */
 export const address = inChat ?? location.origin + location.pathname
 const status = document.querySelector<HTMLElement>('#status')!
+/** Shown while another page has the draft. */
+const back = document.querySelector<HTMLButtonElement>('#back')!
 const say = (name: keyof typeof TEXTS) => (status.textContent = TEXTS[name][chinese ? 0 : 1])
 
 interface Page {
@@ -104,6 +107,7 @@ export function start({ restore, scope, finish }: Page): () => Promise<void> {
       setTimeout(() => mine === attempt && connect(), 1000)
     }
     socket?.close()
+    socket = undefined
     try {
       // Another page may have changed the draft meanwhile.
       await inTurn(read)
@@ -114,7 +118,16 @@ export function start({ restore, scope, finish }: Page): () => Promise<void> {
     const next = new WebSocket(`${address.replace(/^http/, 'ws')}/socket`)
     socket = next
     next.onclose = again
-    next.onmessage = ({ data }) => inTurn(() => work(JSON.parse(data)))
+    next.onmessage = ({ data }) => inTurn(async () => {
+      const message = JSON.parse(data)
+      if (!message.replaced) return work(message)
+      // Only the last page gets the runs. One that connected again itself is no other page.
+      if (next !== socket) return
+      attempt += 1
+      next.close()
+      back.hidden = false
+      say('elsewhere')
+    })
     next.onopen = () => {
       say('waiting')
       if (unsent) next.send(unsent)
@@ -124,8 +137,14 @@ export function start({ restore, scope, finish }: Page): () => Promise<void> {
 
   // A phone cuts the connection of a page in the background, often without telling the page.
   addEventListener('visibilitychange', () => {
-    if (!document.hidden) connect()
+    if (!document.hidden && back.hidden) connect()
   })
+  back.textContent = chinese ? '在这里继续' : 'Continue here'
+  back.onclick = () => {
+    back.hidden = true
+    say('connecting')
+    connect()
+  }
   document.querySelector('#note')!.textContent = chinese
     ? `${inChat ? '聊天里的' : '这个'}链接能改内容。给朋友看请复制“${visit.textContent}”的链接`
     : `Anyone with ${inChat ? 'the link in the chat' : 'this link'} can change everything. To show friends, copy the link of “${visit.textContent}”.`

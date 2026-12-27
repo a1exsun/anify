@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { publicationIssues } from '@anify/module-contract/publish-world'
-import { draftTest, open, openNewer, type Draft } from './harness.ts'
+import { draftTest, goOn, open, openNewer, type Draft } from './harness.ts'
 
 const test = draftTest('world')
 
@@ -72,6 +72,7 @@ test('an older page takes over what a newer one changed, also before it adds a p
   // Now the newer one is behind, and then the older one again.
   expect((await draft.run(`world.locales.en.metadata.world.name += '!'; await look('pictures/photo-1.jpg')`)).error).toBeUndefined()
   await leave()
+  await goOn(page)
   expect((await draft.run('return world.locales.en.metadata.world.name')).value).toBe('Newer Town!')
   expect(Object.keys((await (await get(draft, 'draft')).json()).pictures)).toEqual(['pictures/photo-1.jpg'])
 })

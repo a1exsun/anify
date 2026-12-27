@@ -225,7 +225,7 @@ export class ModuleDraft extends DurableObject<Env> {
         await new Promise((resolve) => setTimeout(resolve, 250))
         phone = this.phones().at(-1)
       }
-      if (!phone) return failed(`Nobody has the ${kind} open. Ask the user to open ${await this.link()} and to keep it on the screen, then call run again.`)
+      if (!phone) return failed(`Nobody has the ${kind} open. Ask the user to open ${await this.link()} and to keep it on the screen, then call run again. A page that says it is open somewhere else has a button to continue there.`)
       await this.ctx.storage.put('runs', runs + 1)
       const answer = await this.ask(phone, code)
       if (!answer) return failed(`The page did not answer within 40 seconds. Most likely it is not on the screen, where the phone pauses it: ask the user to bring it back. The code may still run then, so look at the ${kind} before you send it again. If that does not help, the page may be stuck in an endless loop: ask the user to reload it. The ${kind} is then as it was after the last run that ended.`)
@@ -249,6 +249,8 @@ export class ModuleDraft extends DurableObject<Env> {
     if (!(await this.kind())) return new Response(null, { status: 404 })
     const [page, phone] = Object.values(new WebSocketPair())
     const last = this.phones().at(-1)?.deserializeAttachment() ?? 0
+    // They finish what they are doing, tell the user and close.
+    for (const older of this.phones()) older.send(JSON.stringify({ replaced: true }))
     this.ctx.acceptWebSocket(phone)
     phone.serializeAttachment(last + 1)
     return new Response(null, { status: 101, webSocket: page })

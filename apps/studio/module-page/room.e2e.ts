@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { checkRoom } from '@anify/module-contract/check'
 import { expect } from '@playwright/test'
-import { draftTest, open, openNewer, type Draft } from './harness.ts'
+import { draftTest, goOn, open, openNewer, type Draft } from './harness.ts'
 
 const test = draftTest('room')
 
@@ -256,11 +256,13 @@ test('a page that lost its connection, or comes back to the screen, connects aga
   await cut()
   expect((await running).value).toBe('late')
 
-  // Another page changed the draft meanwhile.
+  // Another page changed the draft meanwhile, and this one stands still until the user wants it back.
   const other = await context.newPage()
   await open(other, draft)
   await draft.run('scene.clear()')
   await other.close()
+  await goOn(page)
+  expect((await draft.run('return scene.children.length')).value).toBe(0)
   const before = await page.evaluate(() => (window as unknown as { opened: number }).opened)
   await page.evaluate(() => dispatchEvent(new Event('visibilitychange')))
   await expect.poll(() => page.evaluate(() => (window as unknown as { opened: number }).opened)).toBe(before + 1)
@@ -274,6 +276,7 @@ test('an older page takes over what a newer one changed', async ({ page, context
   const leave = await openNewer(context, draft)
   await draft.run(`scene.getObjectByName('bed').name = 'sofa'`)
   await leave()
+  await goOn(page)
   expect((await draft.run('return scene.children.map(({ name }) => name)')).value).toEqual(['floor', 'wall back', 'sofa'])
   expect(outline((await download(draft, 'room.glb'))!).tree).toContainEqual(['sofa', []])
 })

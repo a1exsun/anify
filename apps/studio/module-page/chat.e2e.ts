@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, type Frame, type Page } from '@playwright/test'
-import { draftTest, type Draft } from './harness.ts'
+import { draftTest, goOn, open, type Draft } from './harness.ts'
 
 /** Puts the page into a frame of its own and passes on every message. */
 const SANDBOX = `<!doctype html><style>body { margin: 0 } iframe { display: block; border: 0; width: 100%; height: 100vh }</style><script>
@@ -199,6 +199,31 @@ for (const kind of ['room', 'world'] as const) {
     const fixed = await chat(draft, { context: { containerDimensions: { width: 366, height: 300 } } })
     await expect(fixed.getByRole('status')).toHaveText('Connected, waiting for the AI')
     expect((await sent(page)).map(({ method }) => method)).not.toContain('ui/notifications/size-changed')
+  })
+
+  test('only the page that was opened last goes on, also after the phone was away, until the user wants the other one', async ({ context, draft, chat }) => {
+    const view = await chat(draft)
+    await expect(view.getByRole('status')).toHaveText('Connected, waiting for the AI')
+    const newer = await context.newPage()
+    // Both reach the server while a run is on its way, and its answer still arrives.
+    const running = draft.run('await new Promise((resolve) => setTimeout(resolve, 1500)); return "older"')
+    await expect(view.getByRole('status')).toHaveText('The AI is making a change')
+    await open(newer, draft)
+    expect((await running).value).toBe('older')
+    const elsewhere = 'Open on another page now, so this one stands still'
+    await expect(view.getByRole('status')).toHaveText(elsewhere)
+
+    // The phone wakes all pages at once, here the older one last.
+    for (const page of [newer, view]) await page.evaluate(() => void dispatchEvent(new Event('visibilitychange')))
+    const ranHere = (page: Page | Frame) => page.evaluate(() => (window as unknown as { ran?: string }).ran)
+    await expect(newer.getByRole('status')).toHaveText('Connected, waiting for the AI')
+    await draft.run('window.ran = "first"')
+    expect([await ranHere(view), await ranHere(newer)]).toEqual([undefined, 'first'])
+
+    await goOn(view)
+    await expect(newer.getByRole('status')).toHaveText(elsewhere)
+    await draft.run('window.ran = "second"')
+    expect([await ranHere(view), await ranHere(newer)]).toEqual(['second', 'first'])
   })
 
   test('only a draft of this Studio is shown, and one that is gone is named', async ({ draft, chat }) => {

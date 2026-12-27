@@ -94,7 +94,8 @@ async function page(draft: string, answer: (code: string, version: number) => un
   const socket = new WebSocket(`${ISOLATED.replace('http', 'ws')}/room/${keyOf(draft)}/socket`)
   const seen: string[] = []
   socket.onmessage = async ({ data }) => {
-    const { job, code, version } = JSON.parse(data)
+    const { job, code, version, replaced } = JSON.parse(data)
+    if (replaced) return seen.push('replaced')
     seen.push(code)
     const sent = await answer(code, version)
     if (sent) socket.send(typeof sent === 'string' ? sent : JSON.stringify({ job, logs: [], ms: 1, issues: [], pictures: [], ...sent }))
@@ -341,7 +342,7 @@ it('runs the code of the owner alone, on the page that came last', async () => {
       { type: 'image', data: '/9j/AAAA', mimeType: 'image/jpeg' },
     ],
   })
-  expect(first.seen).toEqual([])
+  expect(first.seen).toEqual(['replaced'])
   await second.close()
   expect(textOf(await call('owner', 'run', { draft, code: 'back' }))).toContain('"value":"back"')
   await first.close()
