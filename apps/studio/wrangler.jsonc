@@ -7,6 +7,8 @@
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
+    // One line for every request, with its address. That of a draft holds the key that changes it.
+    "logs": { "enabled": true, "invocation_logs": false },
   },
   "assets": {
     "directory": "./dist",
