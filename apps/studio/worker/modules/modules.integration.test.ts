@@ -8,7 +8,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { buildRoomPage } from '../../room-page/build.ts'
 import { firebaseToken, keySet, PROJECT } from '../../tests/fixtures/firebase.ts'
 import { startGitHub } from '../../tests/fixtures/github.ts'
-import type { ImpatientRoomDraft } from '../../tests/fixtures/isolated-worker.ts'
+import type { ImpatientModuleDraft } from '../../tests/fixtures/isolated-worker.ts'
 import type { ToolResult } from './tools.ts'
 
 vi.hoisted(() => {
@@ -32,8 +32,8 @@ const worker = (name: string, vars = {}) => ({
     d1_databases: [{ binding: 'CONTENT_DB', database_name: name, database_id: name, migrations_dir: 'migrations' }],
     kv_namespaces: [{ binding: 'WORLD_DATA', id: name }],
     r2_buckets: [{ binding: 'PUBLIC_FILES', bucket_name: name }],
-    durable_objects: { bindings: [{ name: 'ROOM_DRAFT', class_name: 'ImpatientRoomDraft' }, { name: 'ROOM_PUBLISHER', class_name: 'RoomPublisher' }] },
-    migrations: [{ tag: 'v1', new_sqlite_classes: ['ImpatientRoomDraft', 'RoomPublisher'] }],
+    durable_objects: { bindings: [{ name: 'MODULE_DRAFT', class_name: 'ImpatientModuleDraft' }, { name: 'MODULE_PUBLISHER', class_name: 'ModulePublisher' }] },
+    migrations: [{ tag: 'v1', new_sqlite_classes: ['ImpatientModuleDraft', 'ModulePublisher'] }],
   },
 })
 const server = createTestHarness({
@@ -45,7 +45,7 @@ let origin: URL
 let db: D1Database
 let kv: KVNamespace
 let files: R2Bucket
-let drafts: DurableObjectNamespace<ImpatientRoomDraft>
+let drafts: DurableObjectNamespace<ImpatientModuleDraft>
 
 const file = (name: string) => readFileSync(new URL(`../../../../rooms/pink-room/${name}`, import.meta.url))
 const pinkRoom = JSON.parse(file('room.json').toString())
@@ -96,7 +96,7 @@ beforeAll(async () => {
   db = env.CONTENT_DB
   kv = env.WORLD_DATA
   files = env.PUBLIC_FILES
-  drafts = env.ROOM_DRAFT
+  drafts = env.MODULE_DRAFT
   github.connect(new URL('/github', origin).href)
 }, 60_000)
 afterAll(async () => {
@@ -247,7 +247,7 @@ it('lets later runs wait for the one before, gives up on a silent page and ignor
 it('limits the runs of a draft and the drafts of an account, and forgets a draft after its time', async () => {
   const draft = await begin('busy')
   await save(draft)
-  const storage = await server.getWorker().getDurableObjectStorage('ROOM_DRAFT', { name: draft })
+  const storage = await server.getWorker().getDurableObjectStorage('MODULE_DRAFT', { name: draft })
   expect(Object.keys(storage).length).toBeGreaterThan(0)
   const others = []
   for (let count = 1; count < 20; count += 1) others.push(await begin('busy'))
@@ -262,7 +262,7 @@ it('limits the runs of a draft and the drafts of an account, and forgets a draft
   await drafts.getByName(draft).expire()
   expect((await read(draft, 'room.glb')).status).toBe(404)
   expect((await server.fetch(`/room/${draft}`)).status).toBe(404)
-  expect(await db.prepare('SELECT 1 FROM room_drafts WHERE id = ?').bind(draft).first()).toBeNull()
+  expect(await db.prepare('SELECT 1 FROM module_drafts WHERE id = ?').bind(draft).first()).toBeNull()
   expect((await call('busy', 'open')).isError).toBe(false)
 })
 
@@ -307,7 +307,7 @@ it('names the files of a room where no repository is set up', async () => {
     return textOf((await response.json() as { result: ToolResult }).result)
   }
   const { draft } = JSON.parse(await tool('open', {}))
-  const stub = (await alone.getEnv()).ROOM_DRAFT.getByName(draft)
+  const stub = (await alone.getEnv()).MODULE_DRAFT.getByName(draft)
   await stub.save(pinkRoom, new Uint8Array(pinkModel), new Uint8Array(file('preview.jpg')))
   const answer = await tool('submit', { draft, licence })
   for (const name of ['room.json', 'room.glb', 'preview.jpg']) expect(answer).toContain(`${STUDIO}/room/${draft}/${name}`)

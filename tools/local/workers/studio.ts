@@ -48,7 +48,7 @@ export const studioWorker = async (context: LocalContext, modules?: Modules['bin
   },
   kvNamespaces: { WORLD_DATA: 'local-worlds' },
   d1Databases: { CONTENT_DB: 'local-content' },
-  durableObjects: { WORLD_PUBLISHER: { className: 'WorldPublisher', useSQLite: true }, ROOM_DRAFT: { className: 'RoomDraft', useSQLite: true }, ROOM_PUBLISHER: { className: 'RoomPublisher', useSQLite: true } },
+  durableObjects: { WORLD_PUBLISHER: { className: 'WorldPublisher', useSQLite: true }, MODULE_DRAFT: { className: 'ModuleDraft', useSQLite: true }, MODULE_PUBLISHER: { className: 'ModulePublisher', useSQLite: true } },
   serviceBindings: {
     ANIFY_ENGINE: 'engine',
     // The Worker asks for nothing but the page of a room.

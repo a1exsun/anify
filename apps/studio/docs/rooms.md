@@ -9,7 +9,7 @@ format of `packages/module-contract`. The code that the AI writes runs on that p
 | `/room/<draft>` | The page on the phone, the files of the draft and the WebSocket on which `run` sends its code |
 | `POST /github` | The webhook of the GitHub App |
 
-A draft is one `RoomDraft` object. Its ID is the key: whoever has the link can look at the room, walk through it and be the phone.
+A draft is one `ModuleDraft` object. Its ID is the key: whoever has the link can look at the room, walk through it and be the phone.
 Only its owner can call `run` and `submit`. An account has at most 20 drafts, a draft at most 200 runs, and one that nobody changes
 for 30 days is deleted. Never write the link into a log or a pull request.
 
@@ -19,7 +19,7 @@ for 30 days is deleted. Never write the link into a log or a pull request.
 request to `dev`. Submitting again renews both. When the pull request is merged or closed, Studio removes the branch.
 [rooms.yml](../../../.github/workflows/rooms.yml) checks every pull request that touches `rooms/`.
 
-After each push to `dev`, the one `RoomPublisher` object compares `rooms/` on `dev` with the entries `rooms:*` in KV. It checks and
+After each push to `dev`, the one `ModulePublisher` object compares `rooms/` on `dev` with the entries `rooms:*` in KV. It checks and
 publishes what is new or changed and deletes what is gone. So a merged room reaches players within minutes, without a release, and
 **reverting the merge takes it down**. A room that only [`publish-room.ts`](../../engine/scripts/publish-room.ts) published is deleted too.
 A room that fails the check keeps its last version and gets a failed status at the commit. The check is that of the deployed Studio: a room

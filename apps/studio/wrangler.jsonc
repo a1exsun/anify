@@ -64,12 +64,12 @@
             "class_name": "WorldPublisher",
           },
           {
-            "name": "ROOM_DRAFT",
-            "class_name": "RoomDraft",
+            "name": "MODULE_DRAFT",
+            "class_name": "ModuleDraft",
           },
           {
-            "name": "ROOM_PUBLISHER",
-            "class_name": "RoomPublisher",
+            "name": "MODULE_PUBLISHER",
+            "class_name": "ModulePublisher",
           },
         ],
       },
@@ -81,8 +81,8 @@
       "new_sqlite_classes": ["WorldPublisher"],
     },
     {
-      "tag": "v2-rooms",
-      "new_sqlite_classes": ["RoomDraft", "RoomPublisher"],
+      "tag": "v2-modules",
+      "new_sqlite_classes": ["ModuleDraft", "ModulePublisher"],
     },
   ],
 }

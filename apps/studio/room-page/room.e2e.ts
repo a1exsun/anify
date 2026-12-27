@@ -46,8 +46,8 @@ const test = base.extend<{ draft: Draft }, { studio: URL }>({
             assets: { directory: assets, binding: 'ASSETS', run_worker_first: ['/mcp', '/room*'] },
             vars: { ENVIRONMENT: 'test', CORS_ORIGIN: '', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet },
             d1_databases: [{ binding: 'CONTENT_DB', database_name: 'rooms', database_id: 'rooms', migrations_dir: 'migrations' }],
-            durable_objects: { bindings: [{ name: 'ROOM_DRAFT', class_name: 'RoomDraft' }] },
-            migrations: [{ tag: 'v1', new_sqlite_classes: ['RoomDraft'] }],
+            durable_objects: { bindings: [{ name: 'MODULE_DRAFT', class_name: 'ModuleDraft' }] },
+            migrations: [{ tag: 'v1', new_sqlite_classes: ['ModuleDraft'] }],
           },
         }],
       })

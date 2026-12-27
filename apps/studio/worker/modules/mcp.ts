@@ -13,12 +13,12 @@ async function open(env: Env, uid: string, wanted: unknown): Promise<ToolResult>
   let draft = wanted
   if (draft === undefined) {
     const id = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replaceAll('+', '-').replaceAll('/', '_')
-    if (await env.ROOM_DRAFT.getByName(id).create(uid)) draft = id
-  } else if (!isDraftId(draft) || !(await env.ROOM_DRAFT.getByName(draft).isOwnedBy(uid))) {
+    if (await env.MODULE_DRAFT.getByName(id).create(uid)) draft = id
+  } else if (!isDraftId(draft) || !(await env.MODULE_DRAFT.getByName(draft).isOwnedBy(uid))) {
     return failed('There is no such draft in this account. Leave draft out to begin a new room.')
   }
   const { results } = await env.CONTENT_DB.prepare(
-    'SELECT id AS draft, name, updated_at AS changed FROM room_drafts WHERE owner_uid = ?1 AND id IS NOT ?2 ORDER BY updated_at DESC'
+    'SELECT id AS draft, name, updated_at AS changed FROM module_drafts WHERE owner_uid = ?1 AND id IS NOT ?2 ORDER BY updated_at DESC'
   ).bind(uid, draft ?? null).all()
   return isDraftId(draft)
     ? answered({ draft, link: draftLink(env, draft), otherDrafts: results })
@@ -31,7 +31,7 @@ async function call(env: Env, uid: string, name: unknown, { draft, code, licence
   if (!isDraftId(draft)) return failed('draft must be the ID that open returned.')
   if (name === 'submit') return submit(env, uid, draft, licence)
   if (typeof code !== 'string' || !code.trim()) return failed('code must be JavaScript.')
-  return env.ROOM_DRAFT.getByName(draft).run(uid, code)
+  return env.MODULE_DRAFT.getByName(draft).run(uid, code)
 }
 
 export const mcp = new Hono<StudioWorkerContext>()

@@ -35,7 +35,7 @@ function readAnswer(data: string | ArrayBuffer): Answer | undefined {
 export const draftLink = (env: Env, id: string) => `${env.STUDIO_ORIGIN}/room/${id}`
 
 /** One draft of a room, named by the secret part of its link. It keeps the files and passes code to the page that shows the room. */
-export class RoomDraft extends DurableObject<Env> {
+export class ModuleDraft extends DurableObject<Env> {
   protected patience = 40_000
   private tail: Promise<unknown> = Promise.resolve()
   private waiting?: { job: string; resolve: (answer: Answer | 'unreadable') => void }
@@ -46,8 +46,8 @@ export class RoomDraft extends DurableObject<Env> {
     // First, so that a draft without its row disappears too.
     await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
     const { meta } = await this.env.CONTENT_DB.prepare(
-      `INSERT INTO room_drafts (id, owner_uid)
-       SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM room_drafts WHERE owner_uid = ?2) < ?3`
+      `INSERT INTO module_drafts (id, kind, owner_uid)
+       SELECT ?1, 'room', ?2 WHERE (SELECT COUNT(*) FROM module_drafts WHERE owner_uid = ?2) < ?3`
     ).bind(this.ctx.id.name, uid, MAX_DRAFTS).run()
     if (!meta.changes) await this.ctx.storage.deleteAll()
     return meta.changes > 0
@@ -72,7 +72,7 @@ export class RoomDraft extends DurableObject<Env> {
       ...(cover && { cover }),
     })
     await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
-    await this.env.CONTENT_DB.prepare('UPDATE room_drafts SET name = ?2, updated_at = CURRENT_TIMESTAMP WHERE id = ?1')
+    await this.env.CONTENT_DB.prepare('UPDATE module_drafts SET name = ?2, updated_at = CURRENT_TIMESTAMP WHERE id = ?1')
       .bind(this.ctx.id.name, room.name.zh || room.name.en)
       .run()
     return true
@@ -141,7 +141,7 @@ export class RoomDraft extends DurableObject<Env> {
   async alarm(): Promise<void> {
     // Comes again when D1 fails for longer than the runtime retries. deleteAll also ends it.
     await this.ctx.storage.setAlarm(Date.now() + 60 * 60 * 1000)
-    await this.env.CONTENT_DB.prepare('DELETE FROM room_drafts WHERE id = ?1').bind(this.ctx.id.name).run()
+    await this.env.CONTENT_DB.prepare('DELETE FROM module_drafts WHERE id = ?1').bind(this.ctx.id.name).run()
     await this.ctx.storage.deleteAll()
   }
 

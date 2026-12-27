@@ -9,7 +9,7 @@ import { BRANCH, connectModules, isSigned, type ModulesEnv, type PullRequest } f
 type Modules = NonNullable<Awaited<ReturnType<typeof connectModules>>>
 
 /** Gives players exactly the rooms on dev of the repository. There is one instance. */
-export class RoomPublisher extends DurableObject<ModulesEnv> {
+export class ModulePublisher extends DurableObject<ModulesEnv> {
   /** The runtime runs one alarm at a time, and one that is set meanwhile afterwards. So no push is missed. */
   async request(): Promise<void> {
     await this.ctx.storage.setAlarm(Date.now())
@@ -100,7 +100,7 @@ pushes.post('/', bodyLimit({ maxSize: 25 * 1024 * 1024 }), async (c) => {
   if (!secret || !(await isSigned(secret, c.req.header('X-Hub-Signature-256'), body))) return c.json({ error: 'Not signed by GitHub' }, 401)
   const event = c.req.header('X-GitHub-Event')
   const { ref, action, pull_request } = JSON.parse(new TextDecoder().decode(body)) as { ref?: string; action?: string; pull_request: PullRequest }
-  if (event === 'push' && ref === `refs/heads/${BRANCH}`) await c.env.ROOM_PUBLISHER.getByName('rooms').request()
+  if (event === 'push' && ref === `refs/heads/${BRANCH}`) await c.env.MODULE_PUBLISHER.getByName('modules').request()
   if (event === 'pull_request' && action === 'closed') await (await connectModules(c.env))?.clean(pull_request)
   return c.body(null, 202)
 })

@@ -9,9 +9,9 @@ import {
 import { validateStackableItems } from './stackable-items.ts'
 import { isStudioAdmin } from './admin-access.ts'
 import { gameRoutes } from './game-packages/routes.ts'
-import { mcp } from './rooms/mcp.ts'
-import { phone } from './rooms/phone.ts'
-import { pushes } from './rooms/publisher.ts'
+import { mcp } from './modules/mcp.ts'
+import { phone } from './modules/phone.ts'
+import { pushes } from './modules/publisher.ts'
 
 type WorldRow = {
   id: string
@@ -455,8 +455,8 @@ app.onError((error, c) => {
 })
 
 export { WorldPublisher } from './world-publisher.ts'
-export { RoomDraft } from './rooms/draft.ts'
-export { RoomPublisher } from './rooms/publisher.ts'
+export { ModuleDraft } from './modules/draft.ts'
+export { ModulePublisher } from './modules/publisher.ts'
 export { AdminAccess } from './admin-access.ts'
 export { GamePlayerEntrypoint, GameTicketEntrypoint } from './game-packages/entrypoints.ts'
 
