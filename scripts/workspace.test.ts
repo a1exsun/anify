@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import test from 'node:test'
@@ -52,6 +53,11 @@ test('an app that uses a package of this repository is deployed with it', () => 
     const { name } = JSON.parse(read(`apps/${app}/package.json`)) as { name: string }
     assert.ok(workflow.includes(`--filter '${name}...'`), app)
   }
+})
+
+test('Engine and Web take only types from the world format, so that zod stays out of what they ship', () => {
+  const users = execFileSync('git', ['grep', '-l', '@anify/module-contract', '--', 'apps/engine/src', 'apps/engine/worker', 'apps/web/src', 'apps/web/server', 'apps/web/worker'], { cwd: root, encoding: 'utf8' }).trim().split('\n')
+  for (const path of users) for (const [statement] of read(path).matchAll(/^(?:import|export)\b[^'"]*['"]@anify\/module-contract/gm)) assert.match(statement, /^(import|export) type /, path)
 })
 
 test('the lock file holds only registry packages with integrity', () => {
