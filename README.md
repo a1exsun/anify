@@ -39,6 +39,14 @@ node --run dev    # 几秒后打开 http://localhost:5173
 
 创作台在 http://localhost:5174 ，用同一个账号登录。在那里发布的世界，马上能在本机的冒险里选到。
 
+电脑上的 AI 可以替你造房间。启动后把创作台的 MCP 地址加给它，以 Claude Code 为例：
+
+```sh
+claude mcp add --transport http anify-studio http://localhost:5174/mcp --header "Authorization: Bearer local"
+```
+
+`local` 代表上面的测试账号，只在本机有效。AI 会给你一个链接，在这台电脑的浏览器里打开并一直开着，房间就在那个页面里搭起来。
+
 公寓默认是写明“替代画面”的简单页面，可以从挂画进入绘画冒险，也能进房间再回来。自己用 Unreal Engine [打过网页包](apps/ue/README.md)后，重新运行这条命令就显示真的公寓。
 
 ## 目录

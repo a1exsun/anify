@@ -3,6 +3,7 @@
 import { rmSync } from 'node:fs';
 import { connect } from 'node:net';
 import { parseArgs } from 'node:util';
+import { LOCAL_TOKEN } from './auth.ts';
 import { createContext } from './context.ts';
 import { startLocal } from './local.ts';
 import { createStates, STATES } from './states.ts';
@@ -45,6 +46,7 @@ console.log(`
   打开      ${context.origins.web}${path}
   跳到状态  ${context.origins.web}/__local/go/battle，还有 ${STATES.map(({ id }) => id).filter((id) => id !== 'battle').join('、')}
   创作台    ${context.origins.studio}
+  造房间    ${context.origins.studio}/mcp，填到电脑上任何 AI 的 MCP 设置里，请求头是 Authorization: Bearer ${LOCAL_TOKEN}
   测试账号  ${context.account.email}  密码 ${context.account.password}
   邮件      不会真的发出，验证邮箱和重设密码的链接打印在这里
   数据      ${context.state}，加 --reset 清空

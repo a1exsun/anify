@@ -15,7 +15,7 @@ import { ueWorker } from './workers/ue.ts';
 
 export async function startLocal(context: LocalContext, print: (line: string) => void = console.log, pages = true) {
   const { origins, state } = context;
-  const signer = await createSigner();
+  const signer = await createSigner(context);
   const gateway = createGateway(signer.sign, context.account);
 
   async function startBackend() {

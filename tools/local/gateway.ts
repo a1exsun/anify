@@ -2,6 +2,7 @@
 // and everything else belongs to the login emulator, which cannot live under a path.
 
 import { createServer, request as send, type IncomingMessage, type RequestListener, type ServerResponse } from 'node:http';
+import type { Duplex } from 'node:stream';
 
 export type Backend = {
   /** Where each Worker listens. */
@@ -12,6 +13,7 @@ export type Backend = {
 /** What the page of a developer shows: each tool call of Codex, each started run and everything that failed. */
 type LocalEvent = { n: number; at: string; kind: 'tool' | 'run' | 'error'; name: string; ms: number; ok: boolean; detail: string };
 const KEPT_EVENTS = 500;
+const WORKER_PATH = /^\/(engine|shell|studio)(\/.*)$/;
 
 const keep = (stream: IncomingMessage) => {
   const chunks: Buffer[] = [];
@@ -76,8 +78,29 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
     request.pipe(upstream);
   }
 
+  /** A WebSocket: the page of a room draft. */
+  function connectSocket(request: IncomingMessage, socket: Duplex) {
+    socket.on('error', () => socket.destroy());
+    const [, worker, path] = WORKER_PATH.exec(request.url!) ?? [];
+    const target = backend?.workers[worker!];
+    if (!target) return socket.destroy();
+    const upstream = send(target, { path, headers: request.headers });
+    upstream.once('error', () => socket.destroy());
+    // Without an upgrade the Worker has refused.
+    upstream.once('response', (answer) => { answer.resume(); socket.end(`HTTP/1.1 ${answer.statusCode} ${answer.statusMessage}\r\nConnection: close\r\n\r\n`); });
+    upstream.once('upgrade', (answer, other, head) => {
+      const headers = Object.entries(answer.headers).map(([name, value]) => `${name}: ${value}\r\n`).join('');
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\n${headers}\r\n`);
+      socket.write(head);
+      other.on('error', () => socket.destroy()).once('close', () => socket.destroy());
+      socket.once('close', () => other.destroy());
+      other.pipe(socket).pipe(other);
+    });
+    upstream.end();
+  }
+
   const listen = (origin: string, listener: RequestListener) => new Promise<() => void>((resolve, reject) => {
-    const server = createServer(listener).once('error', reject);
+    const server = createServer(listener).on('upgrade', connectSocket).once('error', reject);
     server.listen(Number(new URL(origin).port), 'localhost', () => resolve(() => { server.close(); server.closeAllConnections(); }));
   });
 
@@ -87,7 +110,7 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
     /** Answers /__local/states and /__local/go. */
     serveStates(listener: RequestListener) { states = listener; },
     listen: (origin: string) => listen(origin, (request, response) => {
-      const [, worker, path] = /^\/(engine|shell|studio)(\/.*)$/.exec(request.url!) ?? [];
+      const [, worker, path] = WORKER_PATH.exec(request.url!) ?? [];
       if (worker) return void forward(request, response, worker, path!);
       if (request.url === '/__local/account') return json(response, 200, { email: account.email, password: account.password });
       if (states && /^\/__local\/(states|go)\b/.test(request.url!)) return states(request, response);

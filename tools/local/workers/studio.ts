@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { importWorldSql } from '../../../apps/studio/scripts/import-world.ts';
+import { runtimeService } from '../../../apps/engine/tests/helpers/local-engine.ts';
 import type { LocalContext } from '../context.ts';
 
 const studioRequire = createRequire(new URL('../../../apps/studio/package.json', import.meta.url));
@@ -37,11 +38,16 @@ export const studioWorker = async (context: LocalContext) => ({
     CORS_ORIGIN: context.origins.studio,
     GAME_ORIGIN: context.origins.games,
     GAME_URL_SECRET: context.secrets.games,
+    STUDIO_ORIGIN: context.origins.studio,
   },
   kvNamespaces: { WORLD_DATA: 'local-worlds' },
   d1Databases: { CONTENT_DB: 'local-content' },
-  durableObjects: { WORLD_PUBLISHER: { className: 'WorldPublisher', useSQLite: true } },
-  serviceBindings: { ANIFY_ENGINE: 'engine' },
+  durableObjects: { WORLD_PUBLISHER: { className: 'WorldPublisher', useSQLite: true }, ROOM_DRAFT: { className: 'RoomDraft', useSQLite: true } },
+  serviceBindings: {
+    ANIFY_ENGINE: 'engine',
+    // The Worker asks for nothing but the page of a room.
+    ASSETS: runtimeService(async () => new Response(readFileSync(join(context.root, 'apps/studio/public/room.html')))),
+  },
 });
 
 /** Listens on its own address, because it serves nothing under any other. */
@@ -88,7 +94,12 @@ export async function startStudioPage({ root, origins }: LocalContext) {
   const port = Number(new URL(origins.studio).port);
   const page = await createServer({
     root: app, configFile: join(app, 'vite.config.ts'), logLevel: 'warn', cacheDir: `node_modules/.cache/local-vite/${port}`,
-    server: { host: 'localhost', port, strictPort: true, forwardConsole: false, proxy: { '/api': `${origins.api}/studio` } },
+    server: {
+      host: 'localhost', port, strictPort: true, forwardConsole: false,
+      // The Worker answers for other origins itself: the page of a room has the origin null.
+      cors: false,
+      proxy: Object.fromEntries(['/api', '/mcp', '/room/'].map((path) => [path, { target: `${origins.api}/studio`, ws: true }])),
+    },
   });
   await page.listen();
   return () => page.close();

@@ -5,7 +5,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose';
 import type { LocalContext } from './context.ts';
 
 type Projects = Map<string, { users: Map<string, { validSince?: string }> }>;
@@ -13,17 +13,25 @@ const { createApp } = createRequire(import.meta.url)('firebase-tools/lib/emulato
   createApp(projectId: string, mode: 0, projects: Projects): Promise<(request: IncomingMessage, response: ServerResponse) => void>;
 };
 
+/** Stands for the test account in the settings of a program. */
+export const LOCAL_TOKEN = 'local';
+
 /** Signs again what the emulator leaves unsigned, because the Workers accept only signed tokens. */
-export async function createSigner() {
+export async function createSigner({ account, projectId }: Pick<LocalContext, 'account' | 'projectId'>) {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const header = { alg: 'RS256', kid: 'local' };
+  const signed = (claims: JWTPayload) => new SignJWT(claims).setProtectedHeader(header).sign(privateKey);
   return {
     jwk: { ...await exportJWK(publicKey), ...header, use: 'sig' },
     sign: async (authorization: string): Promise<string> => {
       const token = authorization.replace(/^Bearer\s+/iu, '');
+      // A program that builds rooms keeps one token, and those of the emulator end after an hour.
+      if (token === LOCAL_TOKEN) return `Bearer ${await signed({
+        iss: `https://securetoken.google.com/${projectId}`, aud: projectId, sub: account.uid, email: account.email, email_verified: true, exp: Math.floor(Date.now() / 1000) + 3600,
+      })}`;
       try {
         if (decodeProtectedHeader(token).alg !== 'none') return authorization;
-        return `Bearer ${await new SignJWT(decodeJwt(token)).setProtectedHeader(header).sign(privateKey)}`;
+        return `Bearer ${await signed(decodeJwt(token))}`;
       } catch {
         return authorization; // Not a token. The Worker refuses it.
       }

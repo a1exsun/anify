@@ -181,6 +181,44 @@ test('the gateway signs only tokens of the emulator, and Engine still refuses a 
   assert.deepEqual((await (await fetch(`${web}/__local/events?after=${next}`)).json() as { events: unknown[] }).events, []);
 });
 
+test('a program builds a room with the printed address and token, and its draft stands at the door of the apartment', async () => {
+  const mcp = await printed(/造房间\s+(\S+\/mcp)，/);
+  const authorization = await printed(/Authorization: (Bearer \S+)/);
+  const call = async (name: string, args: object) => {
+    const answer = await fetch(mcp, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: authorization },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    });
+    return (await answer.json() as { result: { content: { text: string }[] } }).result.content[0]!.text;
+  };
+  const { draft, link } = JSON.parse(await call('open', {})) as { draft: string; link: string };
+  assert.equal(link, `http://localhost:${PORT + 1}/room/${draft}`);
+  assert.match(await call('run', { draft, code: 'return 1' }), /Nobody has the room open/);
+
+  const phone = await browser.newPage();
+  await phone.goto(link);
+  // Code reaches the page, and the page answers.
+  await expect.poll(() => call('run', { draft, code: 'return 1' })).toMatch(/"ms":/);
+  const read = (file: string) => readFileSync(new URL(`../../rooms/pink-room/${file}`, import.meta.url));
+  const saved = await phone.evaluate(async ({ link, room, model }) => {
+    const form = new FormData();
+    form.set('room', room);
+    form.set('model', new Blob([Uint8Array.from(atob(model), (letter) => letter.charCodeAt(0))]));
+    return [origin, (await fetch(`${link}/draft`, { method: 'PUT', body: form })).status];
+  }, { link, room: read('room.json').toString(), model: read('room.glb').toString('base64') });
+  assert.deepEqual(saved, ['null', 204]);
+  await phone.close();
+
+  const page = await openLogin(`/explore?room=${draft}`);
+  await page.addInitScript(() => { if (!navigator.gpu) Object.defineProperty(navigator, 'gpu', { value: {} }); });
+  await submit(page, { 邮箱: 'player@anify.test', 密码: 'anify-local' });
+  await page.waitForURL(`${web}/explore?room=${draft}`);
+  const scene = page.frameLocator('[data-testid="explore-ue"] iframe');
+  await scene.getByRole('button', { name: '草稿：粉色房间' }).click({ timeout: 30_000 });
+  await expect(scene.getByRole('status')).toHaveText('在房间里');
+  await page.close();
+});
+
 test('a missing picture is an event, and the music that is not in the repository is none', () => {
   assert.deepEqual(describeExchange('GET', 'engine', '/r2/web/v1/music/home.mp3', 404, '', ''), []);
   assert.equal(describeExchange('GET', 'engine', '/r2/web/v1/worlds/potion.png', 404, '', 'Not found')[0]!.kind, 'error');
