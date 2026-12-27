@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto'
 /// <reference types="node" />
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer, type AddressInfo } from 'node:net'
@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { LocalContext } from '../../../tools/local/context.ts'
 import { gamesWorker, studioWorker } from '../../../tools/local/workers/studio.ts'
+import { isolatedOrigin } from '../shared/isolated-origin.ts'
+import isolated from './isolated.ts'
 
 // The two Workers of the local start, on real workerd and real HTTP.
 const { Miniflare, convertV4MiniflareOptions } = createRequire(createRequire(import.meta.url).resolve('wrangler/package.json'))('miniflare')
@@ -29,6 +31,11 @@ const context: LocalContext = {
   secrets: { media: '', session: '' },
   account: { uid: 'a', email: 'a@test.invalid', password: '' },
 }
+const DENIED = `
+  accelerometer ambient-light-sensor attribution-reporting bluetooth browsing-topics camera clipboard-read clipboard-write cross-origin-isolated
+  display-capture encrypted-media fullscreen gamepad geolocation gyroscope hid identity-credentials-get idle-detection local-fonts
+  local-network-access magnetometer microphone midi otp-credentials payment picture-in-picture publickey-credentials-create
+  publickey-credentials-get screen-wake-lock serial storage-access usb web-share window-management xr-spatial-tracking`
 let runtime: InstanceType<typeof Miniflare>
 let other: string
 type Game = { pointId: string; title: { zh: string; en: string }; entry: string }
@@ -66,11 +73,12 @@ it('opens every game in a sandbox that reaches its own folder alone and that onl
     expect(page.headers.get('Cache-Control')).toBe('no-cache')
     expect(page.headers.get('Cross-Origin-Embedder-Policy')).toBe('require-corp')
     expect(page.headers.get('Access-Control-Allow-Origin')).toBeNull()
-    const policy = page.headers.get('Content-Security-Policy')!
-    expect(policy).toMatch(/^sandbox allow-scripts; default-src 'none';/)
-    expect(policy).toContain(`script-src ${origin}${folder};`)
-    expect(policy).toContain("connect-src 'none'")
-    expect(policy.endsWith(`frame-ancestors ${web}`)).toBe(true)
+    const own = origin + folder
+    expect(page.headers.get('Content-Security-Policy')).toBe(
+      `sandbox allow-scripts; default-src 'none'; script-src ${own}; style-src ${own}; img-src ${own}; connect-src 'none'; worker-src 'none'; ` +
+      `frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${web}`
+    )
+    expect(page.headers.get('Permissions-Policy')).toBe(DENIED.trim().split(/\s+/).map((feature) => `${feature}=()`).join(', '))
     // Everything that the page names is there and may be kept.
     const named = [...(await page.text()).matchAll(/(?:src|href)="([^"]+)"/g)].map(([, name]) => name)
     expect(named).toContain('game.js')
@@ -96,4 +104,25 @@ it('serves nothing else, nothing under another address and nothing to write', as
   // Studio answers for drafts, and has none under this key.
   const draft = await fetch(`${origin}/room/${'-'.repeat(43)}`)
   expect([draft.status, await draft.text()]).toEqual([404, expect.stringContaining('This draft is gone')])
+})
+
+const GAMES = 'https://games.example'
+const WRONG = [undefined, '', '*', 'https://*.example.org', 'https://web.example.org/', 'https://web.example.org/x', 'http://web.example.org', 'https://user@web.example.org', 'https://web.example.org https://evil.test', 'javascript:alert(1)']
+
+it('takes only an exact origin on another site for the games', () => {
+  expect(isolatedOrigin(GAMES, ['https://web.example.org'])).toBe(GAMES)
+  for (const value of WRONG) expect(isolatedOrigin(value, ['https://studio.test']), value).toBeNull()
+  for (const other of ['https://web.games.example', GAMES, 'no address']) expect(isolatedOrigin(GAMES, [other]), other).toBeNull()
+})
+
+it('lets nobody frame a game when the address of Web is wrong or on its site, and answers 503 when Studio fails', async () => {
+  const ask = (path: string, WEB_ORIGIN?: string) => isolated.fetch(new Request(GAMES + path), {
+    GAME_ORIGIN: GAMES, WEB_ORIGIN, ASSETS: { fetch: async () => new Response('page') }, DRAFTS: { fetch: () => Promise.reject(new Error('down')) },
+  })
+  const ancestors = async (value?: string) => (await ask(`/a-game/${'0'.repeat(64)}/index.html`, value)).headers.get('Content-Security-Policy')!.split('; ').at(-1)
+  expect(await ancestors('https://web.example.org')).toBe('frame-ancestors https://web.example.org')
+  for (const value of [...WRONG.filter((wrong) => wrong !== 'http://web.example.org'), 'https://web.games.example', GAMES]) expect(await ancestors(value), value).toBe("frame-ancestors 'none'")
+
+  const failed = await ask(`/room/${'-'.repeat(43)}`)
+  expect([failed.status, failed.headers.get('Content-Security-Policy')]).toEqual([503, expect.stringMatching(/frame-ancestors 'none'$/)])
 })
