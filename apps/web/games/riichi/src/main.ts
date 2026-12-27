@@ -57,7 +57,6 @@ function updatePause() {
 // ---------- live match ----------
 
 function begin() {
-  sound.unlock();
   // ?seed= reproduces a match for testing; otherwise the wall is random and stays secret until the match ends.
   const seed = new URLSearchParams(location.search).get("seed") || undefined;
   match = new Match(pacer, { onEvent, onHand: renderConsole, onRoundEnd: showResult, onFinish: showFinal }, { seed, skipCalls: match?.human.skipCalls });
@@ -249,7 +248,7 @@ function wire(host: ReturnType<typeof connect>) {
   $("replay-round").addEventListener("change", () => { setPlaying(false); loadReplay(Number($<HTMLSelectElement>("replay-round").value)); });
   on("open-rules", () => { if (screen !== "rules") { beforeRules = screen; show("rules", "rules-title"); } });
   on("close-rules", () => show(beforeRules, "open-rules"));
-  on("sound", () => { sound.unlock(); $("sound").setAttribute("aria-pressed", String(sound.toggle())); });
+  on("sound", () => { $("sound").setAttribute("aria-pressed", String(sound.toggle())); });
   on("skip-calls", () => { const { human } = match; human.skipCalls = !human.skipCalls; $("skip-calls").setAttribute("aria-pressed", String(human.skipCalls)); });
   on("exit", () => host.requestExit());
   // Backs up `inert` on browsers that lack it.

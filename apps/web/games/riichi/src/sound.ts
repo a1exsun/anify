@@ -1,6 +1,6 @@
 // Synthesised sound effects; no audio files.
 let context: AudioContext | null = null;
-let enabled = true;
+let enabled = false;
 
 type Shape = { type?: OscillatorType; gain?: number; to?: number };
 
@@ -29,14 +29,15 @@ const EFFECTS = {
 };
 
 export default {
+  play(name: keyof typeof EFFECTS) { if (enabled && context && context.state === "running") EFFECTS[name](); },
+  pause(paused: boolean) { if (enabled && context) (paused ? context.suspend() : context.resume()).catch(() => {}); },
   /** Must run inside a user gesture. */
-  unlock() {
+  toggle() {
+    enabled = !enabled;
     const Context = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!context && Context) context = new Context();
-    if (context && context.state === "suspended") context.resume().catch(() => {});
+    if (context) (enabled ? context.resume() : context.suspend()).catch(() => {});
+    return enabled;
   },
-  play(name: keyof typeof EFFECTS) { if (enabled && context && context.state === "running") EFFECTS[name](); },
-  pause(paused: boolean) { if (context) (paused ? context.suspend() : context.resume()).catch(() => {}); },
-  toggle() { enabled = !enabled; return enabled; },
   close() { if (context) context.close().catch(() => {}); context = null; enabled = false; },
 };

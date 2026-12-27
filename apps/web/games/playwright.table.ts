@@ -12,7 +12,7 @@ export default {
   workers: 1,
   webServer: [web.webServer!].flat().map((server) => ({ ...server, cwd: `${import.meta.dirname}/..` })),
   projects: [
-    { name: "chromium", use: devices["Desktop Chrome"] },
+    { name: "chromium", use: { ...devices["Desktop Chrome"], launchOptions: { args: ["--mute-audio"] } } },
     { name: "webkit", use: devices["iPhone 15"] },
   ],
 };

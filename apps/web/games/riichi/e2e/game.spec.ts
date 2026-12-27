@@ -153,6 +153,27 @@ test("standalone: whole match, result, step and autoplay replay, restart", async
   await discard(page, page);
 });
 
+test("a match is silent until the player turns the sound on", async ({ page, servers }) => {
+  await page.addInitScript(() => {
+    const made: AudioContext[] = [];
+    Object.assign(window, { made });
+    window.AudioContext = class extends AudioContext { constructor() { super(); made.push(this); } };
+  });
+  const states = () => page.evaluate(() => (window as unknown as { made: AudioContext[] }).made.map(({ state }) => state));
+  await page.goto(`${servers.gameUrl}?seed=e2e-match`);
+  const sound = button(page, "声音");
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await button(page, "开始对局").click();
+  await untilMyTurn(page, page);
+  await discard(page, page);
+  expect(await states()).toEqual([]);
+  await sound.click();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(states).toEqual(["running"]);
+  await sound.click();
+  await expect.poll(states).toEqual(["suspended"]);
+});
+
 async function openHost(page: Page, servers: Servers, seed = "embedded") {
   await page.goto(`${servers.hostUrl}&seed=${seed}`);
   await expect.poll(() => page.evaluate(() => (window as unknown as Host).readyCount)).toBe(1);
