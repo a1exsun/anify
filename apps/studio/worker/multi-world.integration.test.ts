@@ -83,6 +83,13 @@ it('names every applied migration, which the check of a deployment compares with
   expect(migrations).toEqual(readdirSync(new URL('../migrations', import.meta.url)).sort())
 })
 
+it('gives the ID of the home world to the first world of an admin and to no other', async () => {
+  const create = async (uid: string) => (await api(uid, '/worlds', 'POST', { name: 'New' })).body.world
+  expect(await create('outsider')).toMatchObject({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), isDefault: false })
+  expect(await create('owner')).toMatchObject({ id: 'default-world', isDefault: true })
+  expect(await create('owner')).toMatchObject({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), isDefault: false })
+})
+
 it('publishes two worlds that never overwrite each other and keeps later drafts private', async () => {
   const [tide, star] = [await createWorld(TIDE_HARBOR), await createWorld(STAR_PEAK)]
   expect(await discover()).toEqual([])
@@ -149,12 +156,9 @@ it('recovers a half-finished publication after eviction and blocks deletion mean
 })
 
 it('deletes drafts but protects the default world and every published world', async () => {
-  await db.batch([
-    db.prepare("INSERT INTO worlds (id, owner_uid, display_name, current_revision) VALUES ('default-world', 'owner', 'Default', 1)"),
-    db.prepare("INSERT INTO world_revisions (world_id, revision, source_json, created_by) VALUES ('default-world', 1, ?1, 'owner')").bind(JSON.stringify(playableWorldSource('default-world', TIDE_HARBOR))),
-  ])
   expect((await api('owner', '/worlds/default-world', 'DELETE')).status).toBe(409)
-  expect((await publish('owner', 'default-world', 1)).status).toBe(200)
+  expect((await api('owner', '/worlds/default-world/source', 'PUT', { baseRevision: 1, source: playableWorldSource('default-world', TIDE_HARBOR) })).status).toBe(200)
+  expect((await publish('owner', 'default-world', 2)).status).toBe(200)
   expect((await listed('default-world')).isDefault).toBe(true)
 
   const draft = await createWorld(TIDE_HARBOR)

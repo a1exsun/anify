@@ -203,7 +203,11 @@ app.post('/api/worlds', async (c) => {
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   if (!name) return c.json({ error: 'World name is required' }, 400)
 
-  const worldId = crypto.randomUUID()
+  // The first world that an admin makes is the one players start in, so that a new installation needs no other setting.
+  const { CONTENT_DB: db, HOME_WORLD_ID: home } = c.env
+  const isHome = await isStudioAdmin(db, uid)
+    && !await db.prepare('SELECT 1 FROM worlds WHERE id = ?').bind(home).first()
+  const worldId = isHome ? home : crypto.randomUUID()
   const source = createEmptyWorldSource(worldId, name)
   await c.env.CONTENT_DB.batch([
     c.env.CONTENT_DB.prepare(

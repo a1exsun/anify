@@ -140,7 +140,9 @@ New players enter the world that `HOME_WORLD_ID` names in `apps/engine/wrangler.
 `apps/studio/wrangler.jsonc` and refuses to delete that world. Before step 3, set both to `lantern-bay`, the ID of the
 [example world](../worlds/lantern-bay.json) in this repository, and commit that, so that later deployments keep it. The
 example is a small world in Chinese and English: a town, two places for adventures and a prologue. Change it in Studio as you like.
-To start with another world, import its file instead and use its ID.
+To start with another world, import its file instead and use its ID. To start without any, leave out the import in step 2: the
+first world that an administrator creates in Studio gets the ID in `HOME_WORLD_ID`, and players can enter it once you publish it.
+Until then the website says that there is no world yet.
 
 1. Sign in to Studio once, and [make yourself an administrator](../apps/studio/README.md#admin-test-save-editing). Its `SELECT` also shows your `uid`.
 2. In `apps/studio`, import the world and the prompts of this repository as drafts. Replace `<your-uid>`:
