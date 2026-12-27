@@ -1,6 +1,5 @@
-import promptRoutes from './routes/v1/prompts.ts';
 import type { PromptBundle } from './prompt-contract.ts';
-import { promptRef, loadLatestPrompts, resolvePromptReferences } from './prompt-runtime.ts';
+import { promptRef, loadPrompts, resolvePromptReferences } from './prompt-runtime.ts';
 import { mediaResult, verifyMediaAsset } from './media-assets.ts';
 import type { MediaJob } from './media-model.ts';
 import { adventureMediaTools, generateAdventureMedia, adventureMediaStatus } from './adventure-media.ts';
@@ -320,11 +319,6 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     return withCors(await roomRoutes.fetch(request, env), request, env);
   }
 
-  if (url.pathname.startsWith('/api/v1/prompts/')) {
-    url.pathname = url.pathname.slice('/api/v1/prompts'.length);
-    return withCors(await promptRoutes.fetch(new Request(url, request), env), request, env);
-  }
-
   if (url.pathname.startsWith('/api/v1/admin/')) {
     url.pathname = url.pathname.slice('/api/v1/admin'.length);
     return withCors(await adminRoutes.fetch(new Request(url, request), env), request, env);
@@ -402,7 +396,7 @@ async function handleMcp(request: Request, env: Env): Promise<Response> {
 
   let prompts: PromptBundle | undefined;
   try {
-    if (message.method === 'tools/list' || message.method === 'tools/call') prompts = await loadLatestPrompts(env);
+    if (message.method === 'tools/list' || message.method === 'tools/call') prompts = await loadPrompts(env);
     const result = await handleJsonRpc(
       message,
       user,
@@ -508,7 +502,7 @@ async function handleJsonRpc(
       const ids = Array.isArray(args.ids) ? args.ids : [];
       const unknown = ids.filter(id => !prompts!.documents.some(d => d.id === id && d.filePath));
       if (!ids.length || unknown.length) throw new Error(`Unknown prompt ID ${unknown.map(id => JSON.stringify(id)).join(', ') || '(none given)'}.`);
-      result = { revision: prompts!.revision, documents: prompts!.documents.filter(d => ids.includes(d.id)) };
+      result = { documents: prompts!.documents.filter(d => ids.includes(d.id)) };
     } else if (name === 'anify_auth_status') {
       result = authStatus(user, env);
     } else if (name === 'anify_begin_operation') {
@@ -2182,7 +2176,6 @@ function isCorsPath(pathname: string): boolean {
     || pathname.startsWith('/api/v1/adventure-media/')
     || pathname === '/api/v1/worlds'
     || pathname === '/api/v1/rooms'
-    || pathname.startsWith('/api/v1/prompts/')
     || pathname.startsWith('/api/v1/worlds/')
     || pathname.startsWith('/api/v1/player/')
     || isGamePointPath(pathname)

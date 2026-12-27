@@ -26,7 +26,7 @@ test('leaks are found without printing the value', () => {
 
 test('host.adult may only be its placeholder', () => {
   const document = (content: string) => JSON.stringify([{ id: 'host.adult', title: 'host.adult', content }], null, 2)
-  const placeholder = 'Placeholder. The published text is maintained in Studio.'
+  const placeholder = 'Placeholder. The real text is only in the KV of an installation.'
   for (const wrap of [String, JSON.stringify]) {
     assert.deepEqual(inspect('a.json', Buffer.from(wrap(document(placeholder)))), [])
     for (const text of ['Another text.', `${placeholder} More.`]) assert.deepEqual(inspect('a.json', Buffer.from(wrap(document(text)))), ['a.json: text of host.adult'])

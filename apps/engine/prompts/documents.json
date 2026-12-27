@@ -389,7 +389,7 @@
     "id": "host.adult",
     "title": "host.adult",
     "category": "host",
-    "content": "Placeholder. The published text is maintained in Studio.",
+    "content": "Placeholder. The real text is only in the KV of an installation.",
     "filePath": null,
     "variables": []
   },

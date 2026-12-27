@@ -13,8 +13,8 @@ import hostPrompts from "../../engine/prompts/documents.json" with { type: "json
 import { SessionSnapshotService } from "../src/server/sessionSnapshots.js";
 import { serverConfig } from "./helpers/serverConfig.js";
 
-const ADULT_PLACEHOLDER = "Placeholder. The published text is maintained in Studio.";
-const loadPrompts = async (): Promise<RuntimePrompts> => ({ root: "/tmp/prompts", bundle: { revision: 1, hash: "0".repeat(64), documents: hostPrompts } });
+const ADULT_PLACEHOLDER = "Placeholder. The real text is only in the KV of an installation.";
+const loadPrompts = async (): Promise<RuntimePrompts> => ({ root: "/tmp/prompts", bundle: { hash: "0".repeat(64), documents: hostPrompts } });
 
 const PROVIDER = { modelProvider: "oiy", modelProviderName: "Oiy", modelProviderBaseUrl: "http://127.0.0.1:1/v1", modelProviderApiKey: "sk-test" };
 const config = serverConfig({ oiyAdapter: PROVIDER, modelGateway: { origin: "https://gateway.example", model: "gateway-model" } as never });
@@ -55,6 +55,15 @@ describe("CodexRunner", () => {
     expect(prompts[1]).toContain(ADULT_PLACEHOLDER);
     expect(prompts[2]).not.toContain(ADULT_PLACEHOLDER);
     expect(calls).toEqual(["start", "resume:existing-thread", "start"]);
+  });
+
+  it("runs without the adult instructions while the installation has no text for them", async () => {
+    const { bundle, root } = await loadPrompts();
+    const documents = bundle.documents.filter(({ id }) => id !== "host.adult");
+    const { prompts, send } = fakeCodex(async () => ({ root, bundle: { ...bundle, documents } }));
+    await send({ ...baseRequest(null), nsfwEnabled: true });
+    expect(prompts[0]).toMatch(/hello$/u);
+    expect(prompts[0]).not.toContain(ADULT_PLACEHOLDER);
   });
 
   it("supplies the current operation identity on every resumed turn", async () => {
@@ -170,7 +179,7 @@ describe("CodexRunner", () => {
 });
 
 /** A runner whose Codex answers at once and records what it was asked. */
-function fakeCodex() {
+function fakeCodex(load = loadPrompts) {
   const calls: string[] = [];
   const prompts: string[] = [];
   const threadOptions: unknown[] = [];
@@ -184,7 +193,7 @@ function fakeCodex() {
       },
     };
   };
-  const runner = new CodexRunner({ loadPrompts, config, client: {
+  const runner = new CodexRunner({ loadPrompts: load, config, client: {
     startThread: (options) => thread("start", options),
     resumeThread: (id, options) => thread(`resume:${id}`, options),
   } });

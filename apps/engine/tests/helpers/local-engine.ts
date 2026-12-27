@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { companionWorld, publishedWorld } from './companion-worlds.ts';
 import { engineClient, type Account } from './engine-client.ts';
-import { KEEP_FIRST_REVISION, promptValues, PUBLISH_PROMPTS } from './prompt-fixture.ts';
 
 // Both ship inside wrangler, which is the declared dependency.
 const wranglerRequire = createRequire(createRequire(import.meta.url).resolve('wrangler/package.json'));
@@ -29,13 +28,13 @@ const FIXED_ASSETS = ['intro/immersive-1.png', 'intro/immersive-2.png', 'intro/i
 /** Refuse to start, before anything is written, unless every binding is local to this process. */
 export function assertLocalOnly(options: Record<string, unknown>): void {
   const allowed = new Set(['cf', 'host', 'port', 'modules', 'script', 'compatibilityDate', 'compatibilityFlags', 'bindings',
-    'kvNamespaces', 'r2Buckets', 'd1Databases', 'durableObjects', 'resourcePersistencePath', 'outboundService']);
+    'kvNamespaces', 'r2Buckets', 'durableObjects', 'resourcePersistencePath', 'outboundService']);
   for (const key of Object.keys(options)) assert.ok(allowed.has(key), `Local fixture refuses the non-local option "${key}".`);
   assert.equal(options.cf, false, 'Miniflare must not fetch request metadata.');
   assert.equal(options.host, '127.0.0.1');
   assert.equal(typeof options.outboundService, 'function', 'Outbound requests must be intercepted.');
   assert.ok(String(options.resourcePersistencePath).startsWith(join(tmpdir(), 'anify-local-engine-')), 'Storage must be a new temporary directory.');
-  for (const kind of ['kvNamespaces', 'r2Buckets', 'd1Databases'] as const) {
+  for (const kind of ['kvNamespaces', 'r2Buckets'] as const) {
     for (const id of Object.values(options[kind] as Record<string, unknown>)) {
       assert.ok(typeof id === 'string' && id.startsWith('local-'), `Local fixture refuses the ${kind} binding ${JSON.stringify(id)}.`);
     }
@@ -80,7 +79,6 @@ export async function engineWorker(bindings: Record<string, string>, jwk: object
     },
     kvNamespaces: { WORLD_DATA: 'local-worlds' },
     r2Buckets: { GS_ASSETS: 'local-public', ANIFY_MEDIA_ASSETS: 'local-media' },
-    d1Databases: { PROMPT_DB: 'local-content' },
     durableObjects: {
       USER_STATE: { className: 'UserStateDO', useSQLite: true },
       ADVENTURE_MEDIA: { className: 'AdventureMedia', useSQLite: true },
@@ -110,15 +108,8 @@ export async function engineWorker(bindings: Record<string, string>, jwk: object
   };
 }
 
-/** The current prompts and the public files of the test prologue. Safe to repeat on storage that has them. */
+/** The public files of the test prologue. Safe to repeat on storage that has them. */
 export async function seedEngine(runtime: any, worker?: string): Promise<void> {
-  const db = await runtime.getD1Database('PROMPT_DB', worker);
-  if (!await db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'prompt_registry'").first()) {
-    await db.prepare(readFileSync(new URL('../../migrations/0006_prompt_registry.sql', import.meta.url), 'utf8')).run();
-  }
-  const [[key, documents]] = Object.entries(promptValues) as [[string, string]];
-  await (await runtime.getKVNamespace('WORLD_DATA', worker)).put(key, documents);
-  await db.batch([db.prepare(PUBLISH_PROMPTS).bind(documents, key.split(':').at(-1)), db.prepare(KEEP_FIRST_REVISION)]);
   const scenes = await runtime.getR2Bucket('GS_ASSETS', worker);
   for (const file of FIXED_ASSETS) {
     const video = file.endsWith('.mp4');

@@ -5,12 +5,11 @@ import { en } from '../../../web/src/i18n/resources/en.ts';
 import { zh } from '../../../web/src/i18n/resources/zh.ts';
 import { exampleWorld, publishedExampleWorld } from '../helpers/companion-worlds.ts';
 import { CHECK, commit, createEnv, createSave, MemoryKV, player, send, start, state, tool } from '../helpers/engine-env.ts';
-import { promptValues } from '../helpers/prompt-fixture.ts';
 
 test('the example world is played from its prologue through every battle and quest to its ending', async () => {
   const env = createEnv({
     world: exampleWorld.locales.en.metadata,
-    worldData: new MemoryKV({ ...promptValues, ...Object.fromEntries([publishedExampleWorld()]) }),
+    worldData: new MemoryKV(Object.fromEntries([publishedExampleWorld()])),
   });
   const home = await (await send(env, '/api/v1/worlds/home/metadata?language=zh')).json() as any;
   assert.deepEqual([home.isHome, home.world.id, home.world.name, home.defaultAreaId], [true, 'lantern-bay', '灯湾', 'lantern-harbor']);

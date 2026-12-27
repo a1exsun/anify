@@ -150,11 +150,12 @@ export class CodexRunner {
   private promptFor(request: InternalRunRequest, prompts: RuntimePrompts): string {
     const render = (id: string, variables: Record<string, string> = {}) => renderPrompt(prompts.bundle, id, variables);
     return [
-      render("host.revision", { revision: String(prompts.bundle.revision) }),
+      render("host.revision", { revision: prompts.bundle.hash.slice(0, 12) }),
       ...(explicitSkillName(request.input) ? [] : request.pluginContext.skills.map(skill => render("host.skill", { skill: skill.split(":").at(-1)! }))),
       render("host.turn", { plugins: request.pluginContext.plugins.join(", "), operationId: request.runId }),
       ...(request.pluginContext.plugins.includes("anify-gm") ? [render("host.gm", { threadId: request.thread.id })] : []),
-      ...(request.nsfwEnabled ? [render("host.adult")] : []),
+      // Engine leaves this text out where the installation has none.
+      ...(request.nsfwEnabled && prompts.bundle.documents.some(({ id }) => id === "host.adult") ? [render("host.adult")] : []),
       request.input,
     ].join("\n\n");
   }
@@ -166,7 +167,7 @@ export class CodexRunner {
     const options: CodexAppServerOptions = {
       env: codexEnvFromConfig(config, process.env),
       config: codexConfigForRun(config, request),
-      baseInstructions: renderPrompt(prompts.bundle, "host.base") + "\n" + renderPrompt(prompts.bundle, "host.revision", { revision: String(prompts.bundle.revision) }),
+      baseInstructions: renderPrompt(prompts.bundle, "host.base") + "\n" + renderPrompt(prompts.bundle, "host.revision", { revision: prompts.bundle.hash.slice(0, 12) }),
       skillInputs: selectedPromptSkills(prompts,
         explicitSkillName(request.input) ? [explicitSkillName(request.input)!] : [
           ...request.pluginContext.skills,

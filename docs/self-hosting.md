@@ -8,13 +8,13 @@ The [Codex plugins on npm](../apps/codex-shell/README.md#plugin-packages-on-npm)
 Players of your copy give their AI the address `https://<WEB_HOST>/mcp` instead.
 
 **How far this is tested.** On a developer's machine: the builds, `wrangler deploy --dry-run` for every Worker except Shell, the
-order of the database migrations, and the SQL for the first world and the prompts. Not tested: a complete installation in a new
+order of the database migrations, and the SQL for the first world. Not tested: a complete installation in a new
 Cloudflare account. Steps marked ⚠ have only been read in the documentation or source of the tools.
 
 ## What is not in this repository
 
 - The [public files](../apps/engine/README.md#public-files), among them the pictures of the official world. Its text is in `worlds/anthromyth`, but [you may not use it](../worlds/LICENSE). You start with the [example world](../worlds/lantern-bay/world.json) and bring your own pictures and music.
-- The real text of the prompt `host.adult`, which is a placeholder here.
+- The real text of the prompt `host.adult`. Without [your own](../apps/engine/docs/prompts.md#private-texts), the setting for adult content changes nothing. Everything else works.
 - The extension that makes ComfyUI accept [Engine's media tasks](../apps/engine/README.md#adventure-media-mcp-contract). Without it, generated pictures and videos fail. Everything else works.
 - Unreal Engine. Building the apartment scene needs [your own engine](../apps/ue/README.md). Without it the explore page says that the scene is unavailable.
 
@@ -49,7 +49,7 @@ And these as secrets of the environment `preview`, because Actions hides only se
 | Secret | Value |
 | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | The account, and a token that may deploy Workers |
-| `STUDIO_D1_DATABASE_ID`, `PROMPT_DB_ID` | ID of the D1 database, the same in both |
+| `STUDIO_D1_DATABASE_ID` | ID of the D1 database |
 | `STUDIO_KV_NAMESPACE_ID`, `WORLD_DATA_ID` | ID of the KV namespace for worlds, the same in both |
 | `OAUTH_KV_ID` | ID of the KV namespace for plugin sign-in |
 | `MODEL_GATEWAY_URL`, `MODEL_NAME` | Origin of the model gateway, and the model |
@@ -114,12 +114,7 @@ empty, which is enough for Studio to bind Engine. So Engine gets its secrets bef
 that, remove the line with `ANIFY_ENGINE` from Studio's filled configuration for this one deployment, and deploy Studio again after Engine.
 
 1. **Billing**: its [first setup](../apps/billing/docs/deployment.md#first-setup). Nothing else waits for it, but account pages fail until it is there.
-2. **Database**, Studio's tables first:
-
-   ```sh
-   (cd apps/studio && node --run db:migrate:preview)
-   (cd apps/engine && node --run db:migrate:preview)
-   ```
+2. **Database**: `node --run db:migrate:preview` in `apps/studio`.
 
 3. **Secrets of Engine**: `wrangler secret put <name> --env preview` in `apps/engine` for each of the [five](../apps/engine/README.md#worker-secrets).
    All must be set. Without ComfyUI, enter any text for its key and addresses.
@@ -142,32 +137,25 @@ that, remove the line with `ANIFY_ENGINE` from Studio's filled configuration for
 8. **Web**, after Shell, Engine and Studio, because it binds all three. In `apps/web`: `node_modules/.bin/vite build`, then
    `wrangler deploy --env preview --var "FIREBASE_API_KEY:$VITE_FIREBASE_API_KEY"`.
 
-### 4. First world and prompts
+### 4. First world
 
 New players enter the world that the variable `HOME_WORLD_ID` names, and Studio refuses to delete that world. With `lantern-bay`
 that is the [example world](../worlds/lantern-bay/world.json) in this repository, a small world in Chinese and English: a town, two
 places for adventures and a prologue. Change it in Studio as you like.
-To start with another world, put it into `worlds/<id>/` and use its ID. To start without any, leave out the world in the steps 2 and 4: the
+To start with another world, put it into `worlds/<id>/` and use its ID. To start without any, leave out the steps 2 and 3: the
 first world that an administrator creates in Studio gets the ID in `HOME_WORLD_ID`, and players can enter it once it is published.
 Until then the website says that there is no world yet.
 
 1. Sign in to Studio once, and [make yourself an administrator](../apps/studio/README.md#admin-test-save-editing). Its `SELECT` also shows your `uid`.
-2. In `apps/studio`, import the world and the prompts of this repository as drafts. Replace `<your-uid>`:
+2. In `apps/studio`, import the world as a draft. Replace `<your-uid>`:
 
    ```sh
    node scripts/import-world.ts ../../worlds/lantern-bay/world.json <your-uid> > import.sql
    wrangler d1 execute CONTENT_DB --env preview --remote --file import.sql
-
-   node -e '
-   const documents = require("node:fs").readFileSync("../engine/prompts/documents.json", "utf8");
-   console.log(JSON.stringify([{ results: [{ revision: 1, source_json: documents }] }]))' > prompts.json
-   node scripts/restore-sql.ts prompts.json prompts 1 > restore.sql
-   wrangler d1 execute CONTENT_DB --env preview --remote --file restore.sql
-   rm import.sql prompts.json restore.sql
+   rm import.sql
    ```
 
-3. In Studio, open Administration → Prompts, write your own `host.adult`, save and publish. Until then every prompt read fails.
-4. Publish the world, in `apps/engine`. `<ID>` is that of the KV namespace for worlds:
+3. Publish the world, in `apps/engine`. `<ID>` is that of the KV namespace for worlds:
 
    ```sh
    WORLD_DATA_ID=<ID> node --run publish-module -- ../../worlds/lantern-bay --write
@@ -205,6 +193,3 @@ Set the variables and secrets in GitHub. Then push to `dev`, wait for Verify, an
 with changed files are deployed, in no fixed order. If Shell's deployment fails because it needs an entrypoint of Engine that is not
 there yet, run its workflow again once Engine is deployed. The workflows cannot apply a database migration, and those of the other apps than
 Shell cannot apply a new Durable Object migration or change a route. Do that by hand as above, before the push.
-
-No workflow publishes a change of `apps/engine/prompts/documents.json`. Make the same change in Studio under Administration → Prompts and
-publish it there.

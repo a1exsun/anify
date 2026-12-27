@@ -5,8 +5,6 @@ import {
   ADMIN_TOKEN, allowAdmin, CHECK, createEnv, openAdventure, player, refuseCommit, replaceSave, saveEditor,
   send, state, TOKEN, tool, UID,
 } from '../helpers/engine-env.ts';
-import { promptDocuments } from '../helpers/prompt-fixture.ts';
-import { publishedPromptsResponse } from '../../worker/prompt-runtime.ts';
 
 test('admin access fails closed before reading or changing any save', async () => {
   const env = createEnv();
@@ -119,46 +117,4 @@ test('an admin edit of an active companion adventure cannot change whose adventu
   assert.equal((await state(env)).save!.game.player.gold, 77);
   assert.equal((await player(env, 'POST', 'adventure/leave', slot)).status, 200);
   assert.deepEqual((await state(env)).save, reality);
-});
-
-test('prompt edits stay drafts until one atomic publication, for admins with the current revision only', async () => {
-  const env = createEnv();
-  const request = async (path: string, method = 'GET', body?: unknown, token = ADMIN_TOKEN) => {
-    const response = await send(env, `/api/v1/prompts/${path}`, { method, body, token });
-    return { status: response.status, body: await response.json() as any };
-  };
-  // What Shell gets through its binding.
-  const latest = async (etag?: string) => {
-    const response = await publishedPromptsResponse(new Request('https://engine.internal/', { headers: etag ? { 'if-none-match': etag } : {} }), env);
-    return { status: response.status, etag: response.headers.get('etag')!, body: response.status === 200 ? await response.json() as any : null };
-  };
-  const save = async (expectedRevision: number, documents: unknown) => (await request('admin/state', 'PUT', { expectedRevision, documents })).status;
-  const publish = async (expectedRevision: number) => (await request('admin/publish', 'POST', { expectedRevision })).status;
-  const host = (documents: typeof promptDocuments) => documents.find(({ id }) => id === 'host.base')!;
-  assert.equal((await request('admin/state', 'GET', undefined, TOKEN)).status, 403);
-  assert.equal((await request('admin/state', 'GET', undefined, 'invalid')).status, 401);
-  for (const token of [TOKEN, ADMIN_TOKEN]) assert.equal((await send(env, '/api/v1/prompts/latest', { token })).status, 404);
-  const { body: draft } = await request('admin/state');
-  assert.equal(draft.revision, 1);
-  host(draft.documents).content = 'Updated host instructions.';
-  draft.documents.push({ id: 'gm.test', title: 'Test prompt', category: 'gm', content: 'Test', filePath: null, variables: [] });
-  assert.deepEqual([await save(1, draft.documents), await save(1, draft.documents)], [200, 409]);
-  const first = await latest();
-  assert.equal(first.body.revision, 1, 'saving a draft cannot change runtime prompts');
-  assert.deepEqual([await publish(1), await publish(2)], [409, 200]);
-  const second = await latest(first.etag);
-  assert.deepEqual([second.body.revision, host(second.body.documents).content], [2, 'Updated host instructions.']);
-  assert.equal((await latest(second.etag)).status, 304);
-  assert.equal((await tool(env, 'anify_prompt_get', { ids: ['gm-adventure'] })).revision, 2);
-  assert.notEqual(host((await request('admin/history/1')).body.documents).content, 'Updated host instructions.');
-  assert.deepEqual([(await request('admin/history')).status, (await request('admin/history/999')).status], [200, 404]);
-
-  // A malformed draft is not saved, and an incomplete one is not published.
-  assert.equal(await save(2, promptDocuments.map((document) => (document.id === 'host.turn' ? { ...document, content: '{{unknown}}' } : document))), 400);
-  assert.equal(await save(2, promptDocuments.filter(({ id }) => id !== 'host.base')), 200);
-  assert.equal(await publish(3), 400);
-  assert.equal((await latest()).body.revision, 2);
-  assert.deepEqual([await save(3, promptDocuments), await publish(4)], [200, 200]);
-  await env.PROMPT_DB!.prepare("UPDATE users SET role = 'member'").run();
-  assert.equal(await save(5, promptDocuments), 403);
 });

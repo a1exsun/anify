@@ -112,7 +112,7 @@ async function openShell(model: string, engineStatus = 200) {
   const token = "login-of-the-player";
   const requests: { tools: Tool[]; input: { type: string; tools?: Tool[] }[] }[] = [];
   const logins = new Set<string | undefined>();
-  const prompts = { revision: 1, documents: hostPrompts, hash: createHash("sha256").update(JSON.stringify(hostPrompts)).digest("hex") };
+  const prompts = { documents: hostPrompts, hash: createHash("sha256").update(JSON.stringify(hostPrompts)).digest("hex") };
   const server = createServer(async (request, response) => {
     let raw = "";
     for await (const part of request) raw += part.toString();

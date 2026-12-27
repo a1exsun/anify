@@ -451,7 +451,7 @@ it("starts and resumes a character and the GM on Oiy and rejects foreign snapsho
   });
   const runner = new CodexRunner({
     config: { ...config, oiyAdapter: adapter.provider },
-    loadPrompts: async () => ({ root: home, bundle: { revision: 1, hash: "0".repeat(64), documents: hostPrompts } }),
+    loadPrompts: async () => ({ root: home, bundle: { hash: "0".repeat(64), documents: hostPrompts } }),
   });
   const pathFor = async (id: string) => {
     for await (const path of glob(`sessions/**/*${id}.jsonl`, { cwd: home })) return path;

@@ -16,7 +16,6 @@
     "ENVIRONMENT": "development"
   },
   "services": [{ "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess" }],
-  "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "${PROMPT_DB_ID}", "migrations_dir": "migrations" }],
   "kv_namespaces": [
     {
       "binding": "WORLD_DATA",
@@ -66,7 +65,6 @@
         { "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess" },
         { "binding": "GAME_STUDIO", "service": "anify-studio-preview", "entrypoint": "GamePlayerEntrypoint" }
       ],
-      "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "${PROMPT_DB_ID}", "migrations_dir": "migrations" }],
       "kv_namespaces": [
         {
           "binding": "WORLD_DATA",

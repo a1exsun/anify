@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseCodexOutput } from '../../../web/src/lib/codex-shell/output.ts';
 import { screens } from '../../src/screens/index.ts';
+import documentsFile from '../../prompts/documents.json' with { type: 'json' };
 import { validatePromptDocuments, renderPrompt } from '../../worker/prompt-contract.ts';
-import { resolvePromptReferences } from '../../worker/prompt-runtime.ts';
-import { createEnv, tool } from '../helpers/engine-env.ts';
-import { promptDocuments } from '../helpers/prompt-fixture.ts';
+import { publishedPromptsResponse, resolvePromptReferences } from '../../worker/prompt-runtime.ts';
+import { createEnv, MemoryKV, refusal, send, tool } from '../helpers/engine-env.ts';
 
-// Studio owns the wording. These tests hold only what Engine and Web depend on, and mistakes GMs have made before.
+const promptDocuments = validatePromptDocuments(documentsFile);
+// These tests hold only what Engine and Web depend on, and mistakes GMs have made before.
 const text = (id: string) => {
   const document = promptDocuments.find((entry) => entry.id === id);
   assert.ok(document, id);
@@ -65,7 +66,7 @@ test('the prologue has its own short skill, which names what Engine sends and re
   assert.doesNotMatch(prologueSkill, /\p{Script=Han}/u, 'the story of a world is part of the world');
 });
 
-test('published prompt contracts enforce slots, identities, references, paths and variables', () => {
+test('prompt contracts enforce slots, identities, references, paths and variables', () => {
   for (const mutation of [
     (docs: typeof promptDocuments) => { docs.push(docs[0]); },
     (docs: typeof promptDocuments) => { docs[0].filePath = 'skills/../../secret.md'; },
@@ -77,12 +78,12 @@ test('published prompt contracts enforce slots, identities, references, paths an
     (docs: typeof promptDocuments) => { docs.find(d => d.id === 'gm-adventure')!.content = '---\nname: wrong\ndescription: Wrong\n---\nRules'; },
   ]) {
     const documents = structuredClone(promptDocuments); mutation(documents);
-    assert.throws(() => validatePromptDocuments(documents, true));
+    assert.throws(() => validatePromptDocuments(documents));
   }
   const documents = structuredClone(promptDocuments);
   documents.push({ id: 'gm.new-reference', title: 'New reference', category: 'gm', content: 'New rules', filePath: 'skills/anify-gm-adventure/references/new.md', variables: [] });
   documents.find(d => d.id === 'gm-adventure')!.content += '\nNew reference: `gm.new-reference`. [Site](https://example.com/a)';
-  assert.equal(validatePromptDocuments(documents, true).length, documents.length);
+  assert.equal(validatePromptDocuments(documents).length, documents.length);
   assert.throws(() => renderPrompt(documents, 'host.turn', { plugins: 'gm' }));
 });
 
@@ -100,7 +101,46 @@ test('players read the instruction files of the plugins, and every other prompt 
   for (const { id } of promptDocuments.filter(({ filePath }) => !filePath)) {
     await assert.rejects(tool(env, 'anify_prompt_get', { ids: ['installer', id] }), new RegExp(`Unknown prompt ID "${id}"\\.`, 'u'), id);
   }
-  const bundle = { revision: 1, hash: '', documents: promptDocuments };
+  const prompts = { hash: '', documents: promptDocuments };
   const words = { memory: '@anify-prompt:{"id":"host.base","variables":{}}' };
-  assert.deepEqual(resolvePromptReferences(words, bundle), words);
+  assert.deepEqual(resolvePromptReferences(words, prompts), words);
+});
+
+/** What Shell gets through its binding. */
+const bundle = async (env: Env, etag?: string) => {
+  const response = await publishedPromptsResponse(new Request('https://engine.internal/', { headers: etag ? { 'if-none-match': etag } : {} }), env);
+  return { status: response.status, etag: response.headers.get('etag')!, documents: response.status === 200 ? (await response.json() as any).documents as typeof promptDocuments : null };
+};
+const withPrivate = (value: string) => createEnv({ worldData: new MemoryKV({ 'prompts:private': value }) });
+
+test('Shell gets the documents of this repository without a placeholder, and nothing while it has them', async () => {
+  const env = createEnv();
+  const { etag, documents } = await bundle(env);
+  assert.deepEqual(documents, promptDocuments.filter(({ id }) => id !== 'host.adult'));
+  assert.equal((await bundle(env, etag)).status, 304);
+  for (const path of ['latest', 'admin/state']) assert.equal((await send(env, `/api/v1/prompts/${path}`)).status, 404);
+});
+
+test('a private text replaces its placeholder for Shell only, and never reaches a tool or a log', async (t) => {
+  const lines: unknown[] = [];
+  for (const method of ['log', 'info', 'warn', 'error'] as const) t.mock.method(console, method, (...line: unknown[]) => { lines.push(...line); });
+  const secret = 'PRIVATE-TEXT';
+  const env = withPrivate(JSON.stringify({ 'host.adult': secret }));
+  const { etag, documents } = await bundle(env);
+  assert.equal(documents!.find(({ id }) => id === 'host.adult')!.content, secret);
+  assert.equal((await bundle(createEnv(), etag)).status, 200, 'another text is another version');
+  assert.match((await refusal(env, 'anify_prompt_get', { ids: ['host.adult'] })).message, /Unknown prompt ID/);
+  // Neither the parser nor the check may quote the text. A document of the repository cannot be replaced.
+  for (const broken of [secret, `{"host.adult":"${secret}`, 'null', '', JSON.stringify({ 'host.adult': `{{${secret}}}` }), JSON.stringify({ 'host.adult': 1 }), JSON.stringify({ 'gm-adventure': secret })]) {
+    await assert.rejects(bundle(withPrivate(broken)), { message: 'The private prompts in WORLD_DATA are invalid.' }, broken);
+    assert.equal((await refusal(withPrivate(broken), 'anify_auth_status', {})).message, 'The private prompts in WORLD_DATA are invalid.');
+  }
+  assert.ok(lines.length > 0);
+  assert.doesNotMatch(JSON.stringify(lines), new RegExp(secret));
+});
+
+test('while the private texts cannot be read, no prompts are given instead', async () => {
+  const env = createEnv();
+  env.WORLD_DATA.get = (async () => { throw new Error('KV is unavailable.'); }) as never;
+  await assert.rejects(bundle(env), /KV is unavailable/);
 });

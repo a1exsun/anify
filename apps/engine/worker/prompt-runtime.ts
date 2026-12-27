@@ -1,32 +1,38 @@
-import { promptHash, renderPrompt, type PromptBundle } from './prompt-contract.ts';
+import repositoryDocuments from '../prompts/documents.json' with { type: 'json' };
+import { getKvText } from './kv-read.ts';
+import { promptHash, renderPrompt, validatePromptDocuments, type PromptBundle, type PromptDocument } from './prompt-contract.ts';
 
 const PREFIX = '@anify-prompt:';
 export function promptRef(id: string, variables: Record<string, string> = {}): string {
   return PREFIX + JSON.stringify({ id, variables });
 }
 
-export function promptDatabase(env: Env): D1Database {
-  if (!env.PROMPT_DB) throw new Error('Prompt database is not configured.');
-  return env.PROMPT_DB;
+// Cloudflare runs this when a version is uploaded, so a broken document stops the deployment.
+const DOCUMENTS = validatePromptDocuments(repositoryDocuments);
+const isPlaceholder = ({ content }: PromptDocument) => content.startsWith('Placeholder.');
+
+/** The documents of this repository. Without its private text, a placeholder is left out rather than sent to a model. */
+export async function loadPrompts(env: Env): Promise<PromptBundle> {
+  const secret = await getKvText(env.WORLD_DATA, 'prompts:private');
+  const documents = (secret === null ? DOCUMENTS : withPrivateTexts(secret)).filter((document) => !isPlaceholder(document));
+  return { hash: await promptHash(documents), documents };
 }
 
-export async function loadLatestPrompts(env: Env): Promise<PromptBundle> {
-  // Read the authority each request; no TTL can keep an old release active.
-  const head = await promptDatabase(env).withSession('first-primary').prepare(
-    'SELECT published_revision AS revision, published_hash AS hash FROM prompt_registry WHERE id = 1',
-  ).first<{ revision: number; hash: string }>();
-  if (!head?.hash) throw new Error('Prompts have not been published.');
-  const raw = await env.WORLD_DATA.get(`prompts:release:${head.hash}`);
-  if (!raw) throw new Error('Published prompts are not available yet.');
-  const documents = JSON.parse(raw) as PromptBundle['documents'];
-  if (await promptHash(documents) !== head.hash) throw new Error('Published prompt hash mismatch.');
-  return { ...head, documents };
+function withPrivateTexts(json: string): PromptDocument[] {
+  try {
+    const texts = new Map(Object.entries(JSON.parse(json) as Record<string, string>));
+    if ([...texts.keys()].some((id) => !DOCUMENTS.some((document) => document.id === id && isPlaceholder(document)))) throw new Error('Unknown ID.');
+    return validatePromptDocuments(DOCUMENTS.map((document) => texts.has(document.id) ? { ...document, content: texts.get(document.id) } : document));
+  } catch {
+    // The reason may quote the text, and callers log it.
+    throw new Error('The private prompts in WORLD_DATA are invalid.');
+  }
 }
 
 /** The whole bundle, or 304 while the caller has the current one. */
 export async function publishedPromptsResponse(request: Request, env: Env): Promise<Response> {
-  const bundle = await loadLatestPrompts(env);
-  const headers = { 'Cache-Control': 'private, no-store', ETag: `"${bundle.revision}-${bundle.hash}"` };
+  const bundle = await loadPrompts(env);
+  const headers = { 'Cache-Control': 'private, no-store', ETag: `"${bundle.hash}"` };
   if (request.headers.get('If-None-Match') === headers.ETag) return new Response(null, { status: 304, headers });
   return Response.json(bundle, { headers });
 }

@@ -4,7 +4,6 @@ import type { WorldMetadata } from '@anify/module-contract';
 import { parseCanonicalSaveReplacement } from '../../worker/canonical-save.ts';
 import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
 import { anthromyth, CHECK, createEnv, createSave, MemoryKV, PASSAGE, player, scene, state, tool, UID, WOLF } from '../helpers/engine-env.ts';
-import { promptValues } from '../helpers/prompt-fixture.ts';
 
 // Players do ordinary things in any order, in Web and in native Codex. Whatever they did, Web must still find a way on.
 const { enemies, equipment, items } = anthromyth();
@@ -31,7 +30,7 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
     t.mock.method(Math, 'random', random);
     for (const method of ['log', 'warn', 'error'] as const) t.mock.method(console, method, () => {});
     const pick = <T>(values: T[]) => values[Math.floor(random() * values.length)]!;
-    const env = createEnv({ worldData: new MemoryKV({ ...promptValues, ...Object.fromEntries(worlds.map((world) => publishedWorld(world))) }) });
+    const env = createEnv({ worldData: new MemoryKV(Object.fromEntries(worlds.map((world) => publishedWorld(world)))) });
     await createSave(env);
     const companionId = (await player(env, 'POST', 'companions', { name: 'Mo', description: 'Quiet.' })).body.companion.id;
     const now = async () => {

@@ -95,62 +95,55 @@ The Preview deployment serves both the Studio SPA and its API:
 
 ## Backup and recovery
 
-Everything a creator writes is in one D1 database, bound here as `CONTENT_DB` and in Engine as `PROMPT_DB`:
+Everything a creator writes is in one D1 database, bound as `CONTENT_DB`:
 
 | Content | Every saved version                                         | What players get                |
 | ------- | ----------------------------------------------------------- | ------------------------------- |
 | Worlds  | `world_revisions`, one complete bilingual JSON per revision | KV `worlds:<worldId>:published` |
-| Prompts | `prompt_revisions`                                          | KV `prompts:release:<hash>`     |
 
-The published worlds are also in `worlds/` of the repository. Prompts are written to KV again from D1. Pictures and music are separate, see
+The published worlds are also in `worlds/` of the repository. Pictures and music are separate, see
 [Public files](../engine/README.md#public-files).
 
 The commands run in `apps/studio` with a Wrangler login that can reach the database and with the IDs filled in as above.
 They were rehearsed on a local copy of the Preview data, with `--local` in place of `--remote`: Engine then served the same
-world and the same prompts as Preview.
+world as Preview.
 
 ### Back up
 
-Both commands only read. They save the draft of every world, and the draft and the published revision of the prompts:
+This only reads. It saves the draft of every world:
 
 ```bash
 node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --json --command "SELECT w.id, w.owner_uid, w.display_name, r.revision, r.source_json FROM worlds w JOIN world_revisions r ON r.world_id = w.id AND r.revision = w.current_revision" > worlds.json
-node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --json --command "SELECT revision, source_json FROM prompt_revisions WHERE revision IN (SELECT revision FROM prompt_registry UNION SELECT published_revision FROM prompt_registry)" > prompts.json
 ```
 
-Keep the files out of every public place: they hold unpublished drafts, the real `host.adult` prompt and user IDs.
+Keep the file out of every public place: it holds unpublished drafts and user IDs.
 `wrangler d1 export` is no replacement. It writes one statement per row, and D1 refuses a statement above 100,000 bytes,
 which every full world exceeds.
 
 ### Go back to an older version
 
-Prompts: open Administration → Prompts, choose the revision under Revision history, save it and publish.
-
-Worlds: open any section under World Content, choose the revision under Revision history and restore it. It becomes the newest draft, and nothing
+Open any section under World Content, choose the revision under Revision history and restore it. It becomes the newest draft, and nothing
 is deleted. Then look at it and submit the world. A lost KV value of a world comes back with the next push to `dev`. A revision in which an item was
 not yet stackable is refused while the newest draft has it stackable: delete the item and save first.
 
 ### Restore from a backup
 
-1. If the database is new, apply the migrations here and in `apps/engine` with `node --run db:migrate:preview`, and let the
+1. If the database is new, apply the migrations with `node --run db:migrate:preview`, and let the
    owner of the world sign in to Studio once. An administrator also needs [the role](#admin-test-save-editing).
-2. Write the backup back. Each file becomes the newest draft, and nothing that is there is deleted. Create the file again
+2. Write the backup back. It becomes the newest draft, and nothing that is there is deleted. Create the file again
    before a second try, and run it once only:
 
    ```bash
    node scripts/restore-sql.ts worlds.json <world-id> <revision> > restore.sql
    node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --file restore.sql
-   node scripts/restore-sql.ts prompts.json prompts <revision> > restore.sql
-   node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --file restore.sql
    ```
 
-3. Submit the world, and publish the prompts in Studio as an [admin](#admin-test-save-editing). `/api/v1/worlds/<world-id>/metadata` of the website then shows the world.
+3. Submit the world. `/api/v1/worlds/<world-id>/metadata` of the website then shows the world.
 
 ### Damaged database
 
 D1 can also return to a point in time, up to 30 days back, or 7 on the free plan. This exists only on Cloudflare, so it was
-**not** rehearsed. It overwrites the whole database in place, including accounts, uploaded games and prompts, but not KV, so
-publish the prompts again afterwards. Read
+**not** rehearsed. It overwrites the whole database in place, including accounts and uploaded games, but not KV. Read
 [Cloudflare's guide](https://developers.cloudflare.com/d1/reference/time-travel/) and make a backup first. The first command
 only shows the bookmark of that time, the second restores it and prints the bookmark that undoes it:
 

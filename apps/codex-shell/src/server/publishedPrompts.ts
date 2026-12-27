@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { PROMPTS_PATH } from "../shared/promptsPath.js";
 
 type PromptDocument = { id: string; title: string; category: string; content: string; filePath: string | null; variables: string[] };
-export type PromptBundle = { revision: number; hash: string; documents: PromptDocument[] };
+export type PromptBundle = { hash: string; documents: PromptDocument[] };
 export type RuntimePrompts = { bundle: PromptBundle; root: string };
 
 export function renderPrompt(bundle: PromptBundle, id: string, variables: Record<string, string> = {}): string {
@@ -22,7 +22,7 @@ export class PublishedPrompts {
 
   async load(signal: AbortSignal): Promise<RuntimePrompts> {
     const response = await fetch(new URL(`.${PROMPTS_PATH}`, this.engineMcpUrl), {
-      headers: this.cached ? { 'if-none-match': `"${this.cached.revision}-${this.cached.hash}"` } : {}, signal,
+      headers: this.cached ? { 'if-none-match': `"${this.cached.hash}"` } : {}, signal,
     });
     if (response.status !== 304) {
       if (!response.ok) throw new Error(`Published prompts unavailable (${response.status}).`);
@@ -31,7 +31,7 @@ export class PublishedPrompts {
       const text = await response.text();
       if (Buffer.byteLength(text) > 600_000) throw new Error('Prompt bundle is too large.');
       const bundle = JSON.parse(text) as PromptBundle;
-      if (!Number.isSafeInteger(bundle.revision) || !/^[a-f0-9]{64}$/.test(bundle.hash) || !Array.isArray(bundle.documents)) throw new Error('Invalid prompt bundle.');
+      if (!/^[a-f0-9]{64}$/.test(bundle.hash) || !Array.isArray(bundle.documents)) throw new Error('Invalid prompt bundle.');
       if (createHash('sha256').update(JSON.stringify(bundle.documents)).digest('hex') !== bundle.hash) throw new Error('Prompt bundle hash mismatch.');
       this.cached = bundle;
     }

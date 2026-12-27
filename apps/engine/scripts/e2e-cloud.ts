@@ -23,7 +23,7 @@ export async function checkEngine({ baseUrl, token, versionTag }: Target): Promi
 
   await call('GET', '/api/v1/worlds/home/metadata'); // WORLD_DATA
 
-  // Every tool call reads PROMPT_DB with its migrations and a published release.
+  // Every tool call reads the private prompts from WORLD_DATA.
   const status = await call('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'anify_auth_status', arguments: {} } });
   assert.ok(status.result, `the first tool call failed: ${JSON.stringify(status.error)}`);
   // The rest deletes and creates a save. Never do that with the account of a person.

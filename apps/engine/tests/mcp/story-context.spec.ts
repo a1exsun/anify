@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { companionWorld, exampleWorld, publishedExampleWorld, publishedWorld } from '../helpers/companion-worlds.ts';
 import { anthromyth, CHECK, commit, createEnv, createSave, MemoryKV, player, refusal, refuseCommit, replaceSave, allowAdmin, start, state, tool } from '../helpers/engine-env.ts';
-import { promptValues } from '../helpers/prompt-fixture.ts';
 import { storyContext } from '../../worker/story-context.ts';
 import { createDefaultStoryProgress } from '../../src/campaign-types.ts';
 
@@ -15,7 +14,7 @@ function exampleEnv() {
     locale.campaigns.push({ ...first, id: 'next-lamp', order: 2, prerequisiteCampaignIds: [first.id], tasks: [{ ...first.tasks[0], id: 'next-oil', completionFlagKey: 'next-oil-found' }] });
   }
   const other = publishedWorld({ ...companionWorld('elsewhere'), campaigns: world.locales.en.campaigns });
-  return createEnv({ world: exampleWorld.locales.en.metadata, worldData: new MemoryKV({ ...promptValues, [key]: JSON.stringify(world), ...Object.fromEntries([other]) }) });
+  return createEnv({ world: exampleWorld.locales.en.metadata, worldData: new MemoryKV({ [key]: JSON.stringify(world), ...Object.fromEntries([other]) }) });
 }
 const ids = (entries: { id: string }[]) => entries.map(({ id }) => id);
 

@@ -6,7 +6,6 @@ import {
   allowAdmin, anthromyth, CHECK, commit, createEnv, createSave, MemoryKV, openAdventure, PASSAGE, player, refusal, replaceSave,
   start, state, tool, UID, WOLF,
 } from '../helpers/engine-env.ts';
-import { promptValues } from '../helpers/prompt-fixture.ts';
 
 test('a player creates, reads and deletes one save, and deleting it removes everything about the player', async () => {
   const env = createEnv();
@@ -148,7 +147,7 @@ test('HTTP and MCP agree on post-acceptance kills, reward replay and origin retu
 
 /** A player with progress in reality and in a companion adventure; `active` is the save being played. */
 async function twoSaves(active: 'reality' | 'adventure') {
-  const env = createEnv({ worldData: new MemoryKV({ ...promptValues, ...Object.fromEntries(['anthromyth', 'world-one'].map((id) => publishedWorld(companionWorld(id)))) }) });
+  const env = createEnv({ worldData: new MemoryKV(Object.fromEntries(['anthromyth', 'world-one'].map((id) => publishedWorld(companionWorld(id))))) });
   const db = env.USER_STATE as unknown as { reload(): void };
   const post = async (path: string, body: unknown, key?: string) => {
     const answer = await player(env, 'POST', path, body, key);
@@ -239,7 +238,7 @@ test('an unreadable companion save puts the player back into an untouched realit
 });
 
 test('a world storage failure inside an adventure is an error, not a closed world, and writes nothing', async () => {
-  const worldData = new MemoryKV({ ...promptValues, ...Object.fromEntries(['anthromyth', 'world-one'].map((id) => publishedWorld(companionWorld(id)))) });
+  const worldData = new MemoryKV(Object.fromEntries(['anthromyth', 'world-one'].map((id) => publishedWorld(companionWorld(id)))));
   const read = worldData.get.bind(worldData);
   let failing = false;
   worldData.get = async (key) => {

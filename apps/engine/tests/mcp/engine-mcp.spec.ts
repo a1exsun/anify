@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import promptDocuments from '../../prompts/documents.json' with { type: 'json' };
 
 import { runOperationStage } from '../../worker/operation-store.ts';
 import { anthromyth, createEnv, MemoryKV, memoryR2, openAdventure, PASSAGE, refusal, send, state, tool, UID, WOLF } from '../helpers/engine-env.ts';
-import { promptDocuments, promptValues } from '../helpers/prompt-fixture.ts';
 
 test('health answers without a sign-in and names the service', async () => {
   const response = await send(createEnv(), '/health', { token: null });
@@ -93,7 +93,7 @@ test('the world routes list, describe and refuse worlds by their publication', a
   assert.deepEqual([body.world.id, body.defaultAreaId, body.characterAffection.lynn_tale], ['anthromyth', 'town-market-bakery', { level: 6, progress: 0 }]);
   assert.equal(body.characters[0].codexPluginId, 'anify-lynn');
   for (const path of ['/missing/metadata']) assert.deepEqual(await get(path), { status: 404, body: { error: 'World not found' } });
-  assert.deepEqual(await get('', createEnv({ worldData: new MemoryKV(promptValues) })), { status: 200, body: [] });
+  assert.deepEqual(await get('', createEnv({ worldData: new MemoryKV({}) })), { status: 200, body: [] });
 });
 
 test('anify_get_context finds items and equipment by name and otherwise leaves the catalog out', async () => {

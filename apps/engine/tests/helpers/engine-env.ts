@@ -3,7 +3,6 @@ import type { WorldMetadata } from '@anify/module-contract';
 import { handleRequest } from '../../worker/index.ts';
 import { readUserState } from '../../worker/operation-store.ts';
 import { isolateIdentity } from './game-points-fixture.ts';
-import { promptDatabaseFixture, promptValues } from './prompt-fixture.ts';
 import { userStateNamespace } from './user-state-fixture.ts';
 
 // The Worker in this process on memory storage, for tests that reach into its bindings. A real token verifier reads a local key.
@@ -104,8 +103,7 @@ export function createEnv({ world = anthromyth(), files, worldData }: { world?: 
     GS_ASSETS: files,
     ANIFY_MEDIA_SIGNING_KEY: 'test-only-signing-key-with-32-characters',
     ADVENTURE_MEDIA: memoryMediaNamespace(),
-    PROMPT_DB: promptDatabaseFixture(),
-    WORLD_DATA: worldData ?? new MemoryKV({ ...promptValues, 'worlds:anthromyth:published': JSON.stringify({ schemaVersion: 1, worldId: 'anthromyth', revision: 1, locales: { en: locale, zh: locale } }) }),
+    WORLD_DATA: worldData ?? new MemoryKV({ 'worlds:anthromyth:published': JSON.stringify({ schemaVersion: 1, worldId: 'anthromyth', revision: 1, locales: { en: locale, zh: locale } }) }),
     USER_STATE: userStateNamespace(),
     FIREBASE_PROJECT_ID: identity.projectId,
     CORS_ORIGIN: 'https://engine.test',

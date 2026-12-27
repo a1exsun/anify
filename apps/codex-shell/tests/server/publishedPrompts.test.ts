@@ -9,12 +9,12 @@ const homes: string[] = [];
 afterEach(async () => { vi.unstubAllGlobals(); await Promise.all(homes.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
 type PromptDocument = PromptBundle['documents'][number];
 const doc = (content: string): PromptDocument => ({ id: 'gm-adventure', title: 'GM', category: 'gm', variables: [], filePath: 'skills/anify-gm-adventure/SKILL.md', content: '---\nname: anify-gm-adventure\ndescription: Test\n---\n'+content });
-const bundle = (documents: PromptDocument[], revision = 1) => ({ revision, documents, hash: createHash('sha256').update(JSON.stringify(documents)).digest('hex') });
+const bundle = (documents: PromptDocument[]) => ({ documents, hash: createHash('sha256').update(JSON.stringify(documents)).digest('hex') });
 async function home() { const path = await mkdtemp(join(tmpdir(), 'anify-prompt-test-')); homes.push(path); return path; }
 
 describe('PublishedPrompts', () => {
   it('checks the authority on every run and replaces instructions without changing the conversation', async () => {
-    const fetcher = vi.fn().mockResolvedValueOnce(Response.json(bundle([doc('First')]))).mockResolvedValueOnce(new Response(null, { status: 304 })).mockResolvedValueOnce(Response.json(bundle([doc('Latest')], 2)));
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json(bundle([doc('First')]))).mockResolvedValueOnce(new Response(null, { status: 304 })).mockResolvedValueOnce(Response.json(bundle([doc('Latest')])));
     vi.stubGlobal('fetch', fetcher);
     const source = new PublishedPrompts('https://engine.test/mcp', await home());
     const signal = new AbortController().signal;
@@ -22,12 +22,11 @@ describe('PublishedPrompts', () => {
     const same = await source.load(signal);
     const latest = await source.load(signal);
     expect(same.root).toBe(first.root);
-    expect(latest.bundle.revision).toBe(2);
     const selected = selectedPromptSkills(latest, ['anify-gm:anify-gm-adventure'], ['anify-gm']);
     expect(await readFile(selected[0]!.path, 'utf8')).toContain('Latest');
     expect(await readFile(join(first.root, '.agents/skills/anify-gm-adventure/SKILL.md'), 'utf8')).toContain('First');
     expect(fetcher).toHaveBeenCalledTimes(3);
-    expect(fetcher.mock.calls[1]![1].headers['if-none-match']).toBe(`"${first.bundle.revision}-${first.bundle.hash}"`);
+    expect(fetcher.mock.calls[1]![1].headers['if-none-match']).toBe(`"${first.bundle.hash}"`);
   });
   it('never uses cached instructions when the authority fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(bundle([doc('Cached')]))).mockResolvedValueOnce(new Response(null, { status: 503 })));

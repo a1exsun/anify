@@ -1,4 +1,3 @@
-export class PromptValidationError extends Error {}
 export type PromptDocument = {
   id: string;
   title: string;
@@ -7,7 +6,7 @@ export type PromptDocument = {
   filePath: string | null;
   variables: string[];
 };
-export type PromptBundle = { revision: number; hash: string; documents: PromptDocument[] };
+export type PromptBundle = { hash: string; documents: PromptDocument[] };
 
 const REQUIRED_FILES: Record<string, string> = {
   "adventure-image": "skills/anify-adventure-image/SKILL.md",
@@ -26,7 +25,7 @@ const REQUIRED_FILES: Record<string, string> = {
   "persona.thera": "plugins/anify-thera/skills/anify-thera-persona/SKILL.md"
 };
 
-// Runtime slots are code contracts. Their wording is maintained in Studio.
+// Runtime slots are code contracts. Their wording is in prompts/documents.json.
 const REQUIRED_PROMPTS: Record<string, string[]> = {
   'host.base': [], 'host.adult': [], 'host.skill': ['skill'],
   'host.turn': ['plugins', 'operationId'], 'host.gm': ['threadId'], 'host.revision': ['revision'],
@@ -38,54 +37,52 @@ const REQUIRED_PROMPTS: Record<string, string[]> = {
   ...Object.fromEntries(['success', 'failure', 'critical_success', 'critical_failure'].map(key => [`engine.rule.${key}`, ['actionKind']])),
 };
 
-export function validatePromptDocuments(value: unknown, publishing = false): PromptDocument[] {
-  if (!Array.isArray(value) || value.length > 200) throw new PromptValidationError('Expected at most 200 prompt documents.');
-  if (new TextEncoder().encode(JSON.stringify(value)).byteLength > 512_000) throw new PromptValidationError('Prompt bundle is too large.');
+export function validatePromptDocuments(value: unknown): PromptDocument[] {
+  if (!Array.isArray(value) || value.length > 200) throw new Error('Expected at most 200 prompt documents.');
+  if (new TextEncoder().encode(JSON.stringify(value)).byteLength > 512_000) throw new Error('Prompt bundle is too large.');
   const ids = new Set<string>(), paths = new Set<string>(), runtimePaths = new Set<string>();
   const documents = value.map((item: unknown) => {
-    if (!item || typeof item !== 'object') throw new PromptValidationError('Invalid prompt document.');
+    if (!item || typeof item !== 'object') throw new Error('Invalid prompt document.');
     const d = item as Record<string, unknown>;
-    if (typeof d.id !== 'string' || !/^[a-z][a-z0-9._-]{0,99}$/.test(d.id) || ids.has(d.id)) throw new PromptValidationError('Invalid or duplicate prompt ID.');
+    if (typeof d.id !== 'string' || !/^[a-z][a-z0-9._-]{0,99}$/.test(d.id) || ids.has(d.id)) throw new Error('Invalid or duplicate prompt ID.');
     ids.add(d.id);
-    if (typeof d.title !== 'string' || !d.title.trim() || d.title.length > 160) throw new PromptValidationError(`${d.id}: title is required.`);
-    if (!['host', 'gm', 'character', 'media', 'engine'].includes(String(d.category))) throw new PromptValidationError(`${d.id}: invalid category.`);
-    if (typeof d.content !== 'string' || d.content.length > 64_000 || (publishing && !d.content.trim())) throw new PromptValidationError(`${d.id}: invalid content.`);
-    if (d.filePath !== null && (typeof d.filePath !== 'string' || !/^(?:skills|shared|plugins)\/[a-zA-Z0-9_./-]+\.md$/.test(d.filePath) || d.filePath.split('/').some(part => !part || part === '.' || part === '..') || paths.has(d.filePath))) throw new PromptValidationError(`${d.id}: invalid or duplicate file path.`);
+    if (typeof d.title !== 'string' || !d.title.trim() || d.title.length > 160) throw new Error(`${d.id}: title is required.`);
+    if (!['host', 'gm', 'character', 'media', 'engine'].includes(String(d.category))) throw new Error(`${d.id}: invalid category.`);
+    if (typeof d.content !== 'string' || d.content.length > 64_000 || !d.content.trim()) throw new Error(`${d.id}: invalid content.`);
+    if (d.filePath !== null && (typeof d.filePath !== 'string' || !/^(?:skills|shared|plugins)\/[a-zA-Z0-9_./-]+\.md$/.test(d.filePath) || d.filePath.split('/').some(part => !part || part === '.' || part === '..') || paths.has(d.filePath))) throw new Error(`${d.id}: invalid or duplicate file path.`);
     if (typeof d.filePath === 'string') {
       paths.add(d.filePath);
       const runtimePath = d.filePath.match(/(?:^|\/)skills\/(.+)$/)?.[1];
-      if (!runtimePath || runtimePaths.has(runtimePath)) throw new PromptValidationError(`${d.id}: invalid or duplicate runtime skill path.`);
+      if (!runtimePath || runtimePaths.has(runtimePath)) throw new Error(`${d.id}: invalid or duplicate runtime skill path.`);
       runtimePaths.add(runtimePath);
     }
-    if (publishing && Object.hasOwn(REQUIRED_FILES, d.id) && d.filePath !== REQUIRED_FILES[d.id]) throw new PromptValidationError(`${d.id}: runtime file path cannot be changed.`);
-    if (!Array.isArray(d.variables) || d.variables.some(v => typeof v !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]*$/.test(v)) || new Set(d.variables).size !== d.variables.length) throw new PromptValidationError(`${d.id}: invalid template variables.`);
+    if (Object.hasOwn(REQUIRED_FILES, d.id) && d.filePath !== REQUIRED_FILES[d.id]) throw new Error(`${d.id}: runtime file path cannot be changed.`);
+    if (!Array.isArray(d.variables) || d.variables.some(v => typeof v !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]*$/.test(v)) || new Set(d.variables).size !== d.variables.length) throw new Error(`${d.id}: invalid template variables.`);
     const variables = d.variables as string[];
-    for (const match of d.content.matchAll(/\{\{([^{}]+)\}\}/g)) if (!variables.includes(match[1])) throw new PromptValidationError(`${d.id}: unknown variable ${match[1]}.`);
-    if (publishing && Object.hasOwn(REQUIRED_PROMPTS, d.id) && JSON.stringify([...variables].sort()) !== JSON.stringify([...REQUIRED_PROMPTS[d.id]].sort())) throw new PromptValidationError(`${d.id}: runtime variables cannot be changed.`);
+    for (const match of d.content.matchAll(/\{\{([^{}]+)\}\}/g)) if (!variables.includes(match[1])) throw new Error(`${d.id}: unknown variable ${match[1]}.`);
+    if (Object.hasOwn(REQUIRED_PROMPTS, d.id) && JSON.stringify([...variables].sort()) !== JSON.stringify([...REQUIRED_PROMPTS[d.id]].sort())) throw new Error(`${d.id}: runtime variables cannot be changed.`);
     return { id: d.id, title: d.title.trim(), category: d.category as PromptDocument['category'], content: d.content, filePath: d.filePath as string | null, variables };
   });
-  if (publishing) {
-    for (const id of new Set([...Object.keys(REQUIRED_PROMPTS), ...Object.keys(REQUIRED_FILES)])) if (!ids.has(id)) throw new PromptValidationError(`Required prompt missing: ${id}`);
-    for (const d of documents) {
-      if (!d.filePath) continue;
-      if (d.filePath.endsWith('/SKILL.md') && !/^---\r?\nname: [a-z][a-z0-9-]*\r?\ndescription: [\s\S]+?\r?\n---/u.test(d.content)) throw new PromptValidationError(`${d.id}: invalid skill frontmatter.`);
-      if (d.filePath.endsWith('/SKILL.md')) {
-        const expectedName = d.filePath.split('/').at(-2);
-        if (!d.content.startsWith(`---\nname: ${expectedName}\n`)) throw new PromptValidationError(`${d.id}: skill name must match its directory.`);
-      }
-      // No reader can open files, so another document is named by the ID that anify_prompt_get takes.
-      const path = d.content.match(/\]\((?!https?:\/\/)[^)]*\)|[\w./-]*\/[\w-]+\.md\b/)?.[0];
-      if (path) throw new PromptValidationError(`${d.id}: name the document by its ID instead of ${path}.`);
+  for (const id of new Set([...Object.keys(REQUIRED_PROMPTS), ...Object.keys(REQUIRED_FILES)])) if (!ids.has(id)) throw new Error(`Required prompt missing: ${id}`);
+  for (const d of documents) {
+    if (!d.filePath) continue;
+    if (d.filePath.endsWith('/SKILL.md') && !/^---\r?\nname: [a-z][a-z0-9-]*\r?\ndescription: [\s\S]+?\r?\n---/u.test(d.content)) throw new Error(`${d.id}: invalid skill frontmatter.`);
+    if (d.filePath.endsWith('/SKILL.md')) {
+      const expectedName = d.filePath.split('/').at(-2);
+      if (!d.content.startsWith(`---\nname: ${expectedName}\n`)) throw new Error(`${d.id}: skill name must match its directory.`);
     }
+    // No reader can open files, so another document is named by the ID that anify_prompt_get takes.
+    const path = d.content.match(/\]\((?!https?:\/\/)[^)]*\)|[\w./-]*\/[\w-]+\.md\b/)?.[0];
+    if (path) throw new Error(`${d.id}: name the document by its ID instead of ${path}.`);
   }
   return documents.sort((a, b) => a.id.localeCompare(b.id));
 }
 
 export function renderPrompt(documents: PromptDocument[], id: string, variables: Record<string, string> = {}): string {
   const document = documents.find(d => d.id === id);
-  if (!document) throw new PromptValidationError(`Published prompt missing: ${id}`);
+  if (!document) throw new Error(`Prompt missing: ${id}`);
   return document.content.replace(/\{\{([^{}]+)\}\}/g, (_, key: string) => {
-    if (!document.variables.includes(key) || !Object.hasOwn(variables, key)) throw new PromptValidationError(`Missing variable ${id}.${key}`);
+    if (!document.variables.includes(key) || !Object.hasOwn(variables, key)) throw new Error(`Missing variable ${id}.${key}`);
     return variables[key];
   });
 }

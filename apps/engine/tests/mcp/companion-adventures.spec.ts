@@ -595,7 +595,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
 
   test('the fixture refuses any configuration that could reach shared storage', () => {
     const local = { cf: false, host: '127.0.0.1', outboundService() {}, resourcePersistencePath: engine.storage,
-      kvNamespaces: { WORLD_DATA: 'local-worlds' }, r2Buckets: {}, d1Databases: {}, durableObjects: { USER_STATE: { className: 'UserStateDO' } } };
+      kvNamespaces: { WORLD_DATA: 'local-worlds' }, r2Buckets: {}, durableObjects: { USER_STATE: { className: 'UserStateDO' } } };
     assertLocalOnly(local);
     for (const change of [
       { kvNamespaces: { WORLD_DATA: '0123456789abcdef0123456789abcdef' } },
