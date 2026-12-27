@@ -52,6 +52,32 @@ for (const field of ['health', 'experience', 'gold']) {
   })
 }
 
+test('refuses to publish two speakers with the same name or alias', () => {
+  const speakers = (second: JsonObject, first: JsonObject = {}) => publishWith(({ metadata }) => {
+    metadata.characters = [
+      { id: 'ann', codexPluginId: 'anify-ann', name: 'Ann', aliases: ['Annie', 'ann'], ...first },
+      { id: 'bea', codexPluginId: 'anify-bea', name: 'Bea', ...second },
+    ]
+  })
+  assert.equal(speakers({ aliases: ['Bee'] }), '')
+  for (const second of [{ name: 'ANN' }, { name: ' annie' }, { aliases: ['Ann'] }, { aliases: ['Bee', 'ANNIE'] }] as JsonObject[]) {
+    assert.match(speakers(second), /^metadata\.characters\["bea"\] shares the name "ann(ie)?" with "ann"/)
+  }
+  // Only characters with a plugin speak in a group chat.
+  assert.equal(speakers({ name: 'Ann', codexPluginId: undefined as never }), '')
+  assert.match(speakers({ aliases: ['Bee', 'Bee'] }), /aliases: contains duplicates/)
+
+  const source = completeReferenceFixture(worldSource(({ metadata }) => {
+    metadata.characters = [{ id: 'ann', codexPluginId: 'anify-ann', name: 'Ann' }, { id: 'bea', codexPluginId: 'anify-bea', name: 'Bea' }]
+  }))
+  const english = source.locales.en.metadata.characters as JsonObject[]
+  english[1]!.name = 'Ann'
+  assert.match(publish(source), /shares the name "ann"/)
+  english[1]!.name = 'Bea'
+  english[1]!.aliases = ['Bee']
+  assert.match(draft(source), /characters\["bea"\]\.aliases must be the same in both languages/)
+})
+
 test('permits declared translated text and different object-key order', () => {
   const source = worldSource()
   source.locales.zh.metadata.characters = [{ id: 'actor', name: '角色', description: '描述', personality: '安静', attributes: { strength: 7, agility: 8 } }]

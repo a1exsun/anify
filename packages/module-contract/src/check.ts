@@ -128,8 +128,8 @@ function blockedIds<T extends { id: string }>(entries: T[], prerequisites: (entr
   return blocked.length === entries.length ? [...ids] : blockedIds(blocked, prerequisites);
 }
 
-/** Whether the world can be played. Everything here is the same in both languages. */
-function ruleIssues({ worldId, locales: { zh: { metadata, campaigns } } }: World): string[] {
+/** Whether the world can be played. Everything here but the names is the same in both languages. */
+function ruleIssues({ worldId, locales: { zh: { metadata, campaigns }, en } }: World): string[] {
   const issues: string[] = [];
   const { world, areas, realms } = metadata;
   for (const { id, health, experience, gold } of metadata.enemies) {
@@ -137,6 +137,16 @@ function ruleIssues({ worldId, locales: { zh: { metadata, campaigns } } }: World
     if (health <= 0) issues.push(`metadata.enemies["${id}"].health must be above 0`);
     if (experience < 0) issues.push(`metadata.enemies["${id}"].experience must not be negative`);
     if (gold < 0) issues.push(`metadata.enemies["${id}"].gold must not be negative`);
+  }
+  // Web splits a group chat by the names of those who speak, so a name must belong to one of them.
+  const speakers = new Map<string, string>();
+  for (const [index, { id, codexPluginId, name, aliases = [] }] of metadata.characters.entries()) {
+    if (!codexPluginId) continue;
+    for (const spoken of new Set([name, en.metadata.characters[index]!.name, ...aliases].map((value) => value.trim().toLowerCase()))) {
+      const other = speakers.get(spoken);
+      if (other) issues.push(`metadata.characters["${id}"] shares the name "${spoken}" with "${other}", so nobody could tell who speaks`);
+      speakers.set(spoken, id);
+    }
   }
   const sold = new Set(areas.flatMap(({ shopItemIds }) => shopItemIds ?? []));
   for (const { id, price } of metadata.items) if (sold.has(id) && price === undefined) issues.push(`metadata.items["${id}"].price is required, because a shop sells it`);

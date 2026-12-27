@@ -160,6 +160,8 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         id: word,
         codexPluginId: text.optional(),
         name: translated,
+        /** Other names that this character goes by in a group chat, in any language. */
+        aliases: words.optional(),
         title: translated.optional(),
         description: translated,
         portrait: image.optional(),

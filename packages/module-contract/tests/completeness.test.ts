@@ -32,7 +32,7 @@ function detailed() {
       giver: 'entity', location: 'entity', nextQuest: 'entity', prerequisites: ['entity'],
       rewards: [{ type: 'item', id: 'entity', amount: 1 }], completionConditions: [{ type: 'item_acquired', target: 'entity', operator: '>=', value: 1, count: 1 }],
     })
-    Object.assign(first('characters'), { battle: { front: '/front.webp', back: '/back.webp' } })
+    Object.assign(first('characters'), { aliases: ['Guide'], battle: { front: '/front.webp', back: '/back.webp' } })
     Object.assign(first('realms'), { color: '#7fb8a4' })
     ;(source.locales[locale].metadata.world as JsonObject).prologue = {
       originAreaId: 'entity', areaId: 'entity', pictures: [{ image: '/a.webp', text: 'A' }], opening: { narrative: 'Dark', choices: ['a', 'b', 'c'] }, guide: 'Guide',

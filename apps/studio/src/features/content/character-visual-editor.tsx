@@ -427,7 +427,7 @@ function CharacterDetails({
           <Field label='Codex plugin ID'>
             <Input
               value={stringValue(zhCharacter, 'codexPluginId')}
-              placeholder='anify-lynn'
+              placeholder='anify-name'
               onChange={(event) =>
                 changeShared({
                   codexPluginId: optionalString(event.target.value),
