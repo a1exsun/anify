@@ -4,14 +4,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { importWorldSql } from '../../../apps/studio/scripts/import-world.ts';
-import { runtimeService } from '../../../apps/engine/tests/helpers/local-engine.ts';
 import type { LocalContext } from '../context.ts';
 import type { Modules } from '../modules.ts';
 
 const studioRequire = createRequire(new URL('../../../apps/studio/package.json', import.meta.url));
 const { createServer } = studioRequire('vite');
-// It ships esbuild, which is no dependency of its own here.
-const { build } = createRequire(studioRequire.resolve('wrangler/package.json'))('esbuild');
+// It ships both, which are no dependencies of their own here.
+const wranglerRequire = createRequire(studioRequire.resolve('wrangler/package.json'));
+const { build } = wranglerRequire('esbuild');
+const { Response: RuntimeResponse } = wranglerRequire('miniflare');
 
 async function worker({ root }: LocalContext, file: string) {
   const bundle = await build({
@@ -28,7 +29,7 @@ async function worker({ root }: LocalContext, file: string) {
   };
 }
 
-export const studioWorker = async (context: LocalContext, modules: Modules['bindings']) => ({
+export const studioWorker = async (context: LocalContext, modules?: Modules['bindings']) => ({
   ...await worker(context, 'index.ts'),
   name: 'studio',
   // The bucket of Engine with the public files.
@@ -50,7 +51,7 @@ export const studioWorker = async (context: LocalContext, modules: Modules['bind
   serviceBindings: {
     ANIFY_ENGINE: 'engine',
     // The Worker asks for nothing but the page of a room.
-    ASSETS: runtimeService(async () => new Response(readFileSync(join(context.root, 'apps/studio/public/room.html')))),
+    ASSETS: () => new RuntimeResponse(readFileSync(join(context.root, 'apps/studio/public/room.html'))),
   },
 });
 
