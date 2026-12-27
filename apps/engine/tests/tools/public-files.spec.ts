@@ -48,7 +48,7 @@ function workspace() {
 test('the list names every file with a type that a browser shows', () => {
   for (const [path, { type }] of Object.entries(listed)) assert.match(`${path} ${type}`, /\.(png image\/png|webp image\/webp|mp3 audio\/mpeg|mp4 video\/mp4)$/u);
   // The files that the code names. The others come from the published world.
-  for (const path of ['web/v1/music/explore-04.mp3', 'web/v1/gallery/dragon-flight.mp4', 'web/v1/prologue/9.webp', 'intro/immersive-3.png', 'intro/gen-1.mp4']) assert.ok(listed[path], path);
+  for (const path of ['web/v1/music/explore-04.mp3', 'web/v1/prologue/9.webp', 'intro/immersive-3.png', 'intro/gen-1.mp4']) assert.ok(listed[path], path);
 });
 
 test('check finds a missing file, a page in place of a picture and other content', async (t) => {

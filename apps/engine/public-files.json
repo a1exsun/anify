@@ -13,7 +13,6 @@
   "intro/immersive-1.png": { "size": 3334039, "sha256": "106771042770db200927d67e3a3108c94baa14e589ce86fcbc3a1c8e1da76633", "type": "image/png" },
   "intro/immersive-2.png": { "size": 3015984, "sha256": "108d4f48d9cfccfea84f3371e094e088057901eebe4680b04644834249952adf", "type": "image/png" },
   "intro/immersive-3.png": { "size": 1734479, "sha256": "194fdd78f1a4c71ecc1d3a083f7b15996a167edf1ef5ca71e6cf8aed625216fb", "type": "image/png" },
-  "web/v1/gallery/dragon-flight.mp4": { "size": 5188101, "sha256": "1c43294a9bbc079666928d2aa6476f2d874a6bb558dba71f3586bdee696c55e7", "type": "video/mp4" },
   "web/v1/music/explore-01.mp3": { "size": 6610315, "sha256": "e0c655725b6c288563f118d9dcda940d4e9ee4aea5767fa8f1d5c3e7036e455c", "type": "audio/mpeg" },
   "web/v1/music/explore-02.mp3": { "size": 5018611, "sha256": "eb041023aaf4aaaeb3633276668d6c0ea501e6cb8eebffe702c3b7fa29aa873d", "type": "audio/mpeg" },
   "web/v1/music/explore-03.mp3": { "size": 4874364, "sha256": "86560c63e7c0d4804d5a6b241d6273d1d62bdd0db5d34931e8da0893ca277e37", "type": "audio/mpeg" },
