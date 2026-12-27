@@ -11,7 +11,6 @@ import { toast } from 'sonner'
 import { StudioApiError } from './api/studio-api'
 import { FontProvider } from './context/font-provider'
 import { ThemeProvider } from './context/theme-provider'
-import { initSentry } from './lib/observability/sentry'
 // Generated Routes
 import { routeTree } from './routeTree.gen'
 // Styles
@@ -44,8 +43,6 @@ const queryClient = new QueryClient({
     },
   }),
 })
-
-initSentry()
 
 // Create a new router instance
 const router = createRouter({
