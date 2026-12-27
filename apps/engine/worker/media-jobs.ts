@@ -11,6 +11,7 @@ import {
 type Storage = Pick<DurableObjectStorage, 'sql' | 'setAlarm' | 'deleteAlarm'>;
 const MAX_MEDIA_BYTES = 32 * 1024 * 1024;
 const DEADLINE_MS = 30 * 60 * 1000;
+const MONTHLY_LIMIT = 1000;
 const MEDIA_CANCELLED_MESSAGE = 'Generation cancelled.';
 // Fixed memories mimic a short render; fixed illustrations appear at once.
 const FIXED_RENDER_MS = 3000;
@@ -39,11 +40,18 @@ export class MediaJobs {
     )`);
   }
 
-  private jobs(): MediaJob[] {
+  private pending(): MediaJob[] {
     return this.storage.sql
-      .exec<{ data: string }>('SELECT data FROM adventure_media_jobs')
+      .exec<{ data: string }>("SELECT data FROM adventure_media_jobs WHERE json_extract(data, '$.status') IN ('queued', 'running')")
       .toArray()
       .map((row) => JSON.parse(row.data));
+  }
+  private generatedInMonthOf(now: number): number {
+    const date = new Date(now);
+    return this.storage.sql.exec<{ count: number }>(
+      "SELECT count(*) AS count FROM adventure_media_jobs WHERE json_extract(data, '$.created_at') >= ? AND json_extract(data, '$.fixed_asset') IS NULL",
+      Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1),
+    ).toArray()[0]!.count;
   }
   get(id: string): MediaJob | null {
     const row = this.storage.sql
@@ -107,9 +115,7 @@ export class MediaJobs {
    * UI repairs the schedule and re-issues the wake, throttled on this instance.
    */
   async kick(): Promise<void> {
-    const pending = this.jobs().filter(
-      (job) => ['queued', 'running'].includes(job.status) && !job.fixed_asset,
-    );
+    const pending = this.pending().filter((job) => !job.fixed_asset);
     if (!pending.length) return;
     if (Date.now() - this.lastWakeAt < 8_000) return;
     this.lastWakeAt = Date.now();
@@ -149,15 +155,11 @@ export class MediaJobs {
         await this.storage.setAlarm(Date.now() + 1);
       return job;
     }
-    const jobs = this.jobs();
-    if (
-      jobs.filter((job) => ['queued', 'running'].includes(job.status)).length >=
-      4
-    )
+    if (this.pending().length >= 4)
       throw new Error('Wait for an existing media task to finish.');
-    if (jobs.length >= 1000)
-      throw new Error('Media task history limit reached.');
     const now = Date.now();
+    if (!input.fixed_asset && this.generatedInMonthOf(now) >= MONTHLY_LIMIT)
+      throw new Error(`This player has used all ${MONTHLY_LIMIT} pictures and videos of this calendar month. Generation works again on the first day of next month (UTC).`);
     const job: MediaJob = {
       ...input,
       task_id: crypto.randomUUID(),
@@ -205,9 +207,7 @@ export class MediaJobs {
     this.save(job);
   }
   async alarm(): Promise<void> {
-    const pending = this.jobs().filter((item) =>
-      ['queued', 'running'].includes(item.status),
-    );
+    const pending = this.pending();
     if (!pending.length) {
       await this.storage.deleteAlarm();
       return;

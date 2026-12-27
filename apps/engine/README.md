@@ -145,6 +145,8 @@ Status is `queued`, `running`, `completed` or `failed`. Read it with
 `anify_adventure_media_status({task_id})` or authenticated
 `GET /api/v1/adventure-media/:id`. Identical input in one adventure returns the
 existing task. Status queries never start another generation.
+A player can generate 1000 pictures and videos per calendar month (UTC). Beyond that, the tools refuse and say
+that generation works again on the first day of next month. Prepared Campaign 0 files do not count.
 
 Two service endpoints run the pinned image/video workflows in `deploy/comfyui/workflows`.
 The image model file name comes from `OIY_IMAGE_MODEL`, which the deployment workflow writes from a secret.

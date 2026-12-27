@@ -270,3 +270,24 @@ test('trouble at the render service costs no finished picture: busy answers are 
   assert.deepEqual(f.assets.get(done.asset_key!), png);
   assert.deepEqual([await f.jobs.cancel(task_id), f.jobs.get(task_id)], [done, done]);
 });
+
+test('a player generates 1000 pictures and videos per calendar month in UTC, and fixed media does not count', async (t) => {
+  const f = fixture();
+  let now = Date.UTC(2030, 0, 31, 23, 59);
+  t.mock.method(Date, 'now', () => now);
+  const job = await f.jobs.enqueue('image', input);
+  const add = (count: number, change: object) => {
+    for (let index = 0; index < count; index++) {
+      const id = crypto.randomUUID();
+      f.storage.sql.exec('INSERT INTO adventure_media_jobs(id,request_key,data) VALUES(?,?,?)', id, id, JSON.stringify({ ...job, task_id: id, status: 'completed', ...change }));
+    }
+  };
+  add(998, {});
+  add(5, { fixed_asset: 'intro/gen-1.mp4' });
+  await f.jobs.enqueue('video', input);
+  const next = { ...input, summary: 'One more.' };
+  await assert.rejects(f.jobs.enqueue('image', next), /all 1000 pictures and videos of this calendar month.*first day of next month \(UTC\)/);
+  assert.equal((await f.jobs.enqueue('video', { ...next, fixed_asset: 'intro/gen-1.mp4' })).status, 'running');
+  now = Date.UTC(2030, 1, 1);
+  assert.equal((await f.jobs.enqueue('image', next)).status, 'queued');
+});
