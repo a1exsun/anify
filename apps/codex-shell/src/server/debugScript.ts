@@ -1,9 +1,8 @@
 // The fixed replies of a debug run. They replace only the model: Codex, Engine and the save work as usual,
 // so every id, revision and die result comes from a tool result.
 
-import type { Cast } from "../shared/types.js";
-
-export type DebugTurn = { runId: string; input: string } & Cast;
+/** Written out, because the web checks its types with this file and has no Codex SDK, which the shared types import. */
+export type DebugTurn = { runId: string; input: string; gm: boolean; characters: string[] };
 export type DebugReply = { text?: string; call?: { name: string; arguments: object }; waitMs?: number; fail?: true };
 
 type Language = "zh" | "en";
