@@ -30,8 +30,6 @@ it('gives the worlds and drafts of an account to a new one with the same verifie
     INSERT INTO world_members (world_id, user_uid, role) VALUES ('theirs', 'owner', 'editor'), ('theirs', 'known', 'editor'), ('mine', 'known', 'editor');
     INSERT INTO module_drafts (id, kind, owner_uid) VALUES ('draft', 'room', 'owner');
     INSERT INTO module_owners (kind, module_id, owner_uid) VALUES ('room', 'pink', 'owner');
-    INSERT INTO game_publisher_grants (uid) VALUES ('owner');
-    INSERT INTO game_packages (upload_id, owner_uid, game_id, major, minor, patch, title, content_hash) VALUES ('${'0'.repeat(32)}', 'owner', 'g', 1, 0, 0, 'G', '${'0'.repeat(64)}');
   `)
   const visit = async (uid: string, claims: Parameters<typeof firebaseToken>[1]) => {
     const response = await app.request('https://studio.test/api/session', { headers: { Authorization: `Bearer ${await firebaseToken(uid, claims)}` } }, {
@@ -39,20 +37,19 @@ it('gives the worlds and drafts of an account to a new one with the same verifie
     } as unknown as Env)
     return [response.status, (await response.json() as { role?: string }).role]
   }
-  const owners = () => ['worlds', 'module_drafts', 'module_owners', 'game_packages'].map((table) => db.prepare(`SELECT owner_uid FROM ${table} ORDER BY rowid`).all().map(({ owner_uid }) => owner_uid).join())
+  const owners = () => ['worlds', 'module_drafts', 'module_owners'].map((table) => db.prepare(`SELECT owner_uid FROM ${table} ORDER BY rowid`).all().map(({ owner_uid }) => owner_uid).join())
   const email = 'Owner@test.invalid'
   expect(await visit('new', { email, email_verified: false })).toEqual([401, undefined])
-  expect(owners()).toEqual(['owner,friend', 'owner', 'owner', 'owner'])
+  expect(owners()).toEqual(['owner,friend', 'owner', 'owner'])
 
   // A page asks several things at once.
   expect(await Promise.all([visit('new', { email }), visit('new', { email })])).toEqual([[200, 'member'], [200, 'member']])
-  expect(owners()).toEqual(['new,friend', 'new', 'new', 'owner'])
+  expect(owners()).toEqual(['new,friend', 'new', 'new'])
   const members = () => db.prepare('SELECT world_id, user_uid FROM world_members ORDER BY 1, 2').all().map((row) => Object.values(row).join())
   expect(members()).toEqual(['mine,known', 'theirs,known', 'theirs,new'])
-  expect(db.prepare('SELECT uid FROM game_publisher_grants').all()).toEqual([{ uid: 'owner' }])
 
   // An account that is there already, and an editor of these worlds, takes the email over as well.
   expect(await visit('known', { email })).toEqual([200, 'member'])
-  expect(owners()).toEqual(['known,friend', 'known', 'known', 'owner'])
+  expect(owners()).toEqual(['known,friend', 'known', 'known'])
   expect(members()).toEqual(['theirs,known'])
 })

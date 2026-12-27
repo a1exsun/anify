@@ -25,7 +25,7 @@ async function saveUser(db: D1Database, { uid, email }: AuthUser): Promise<void>
     await save.run()
   } catch {
     // Most likely an earlier account has this email. The token proves that the email belongs to this one now, so it takes over.
-    // Everything else that failed does so again below. The admin role, uploaded games and the right to publish them stay behind.
+    // Everything else that failed does so again below. The admin role stays behind.
     const previous = await db
       .prepare('SELECT uid FROM users WHERE email = ?1 AND uid <> ?2')
       .bind(email, uid)

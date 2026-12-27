@@ -19,7 +19,7 @@ flowchart LR
 - **Restore published** saves what players get now as the newest draft, and **Revision history** any older revision.
 - An item that is stackable in the newest draft stays so in the next one. Deleting it frees its ID.
 - An editor can leave a world.
-- A new account with the verified email of an earlier one takes over its worlds, memberships, drafts and submitted modules with the first request. The admin role, uploaded games and the right to publish them stay with the earlier account.
+- A new account with the verified email of an earlier one takes over its worlds, memberships, drafts and submitted modules with the first request. The admin role stays with the earlier account.
 - KV is the Engine runtime source.
 - Only the owner can submit a world, because that puts it under [a public license](../../worlds/LICENSE). A maintainer reviews the pull request: a published world reaches every player, and its texts reach the GM. Engine discovers published worlds by paging through the `worlds:` KV prefix; Studio never writes a shared `worlds:index`.
 - Submitted content is public; drafts stay visible only to the owner and editors. `available: true` lists the world for adventures and lets players enter it. `available: false` hides it from that list and blocks entry, but does not make it private or undo publication. Changes take effect on the next publication.
