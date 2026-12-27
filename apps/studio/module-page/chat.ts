@@ -1,4 +1,5 @@
 // The page of a room or a world right inside a chat, by the specification 2026-01-26 of MCP Apps. The app around it tells which draft it shows.
+import { isGone } from './gone.ts'
 import room from './room.html?raw'
 import world from './world.html?raw'
 
@@ -66,7 +67,7 @@ async function begin(answer = '') {
     return say(chinese ? '没有打开草稿' : 'No draft was opened')
   }
   // A chat may be read again long after its draft.
-  if (await fetch(link, { method: 'HEAD' }).then(({ status }) => status === 404, () => false)) {
+  if (await isGone(link)) {
     return say(chinese ? '这份草稿已经不在了' : 'This draft is gone')
   }
   document.documentElement.innerHTML = kind === 'room' ? room : world

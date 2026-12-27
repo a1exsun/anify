@@ -1,4 +1,5 @@
 // What the pages of rooms and worlds have in common: they run the code of the AI that the Worker passes on, save the draft and connect again.
+import { isGone } from './gone.ts'
 import { run } from './run.ts'
 
 const MAX_PICTURES = 4
@@ -11,6 +12,7 @@ const TEXTS = {
   wrong: ['AI 写错了一处，正在改', 'The AI made a mistake and is fixing it'],
   offline: ['断开，正在重连', 'Disconnected, connecting again'],
   elsewhere: ['已在另一个页面打开，这里不再更新', 'Open on another page now, so this one stands still'],
+  gone: ['这份草稿已经不在了', 'This draft is gone'],
 }
 
 /** Opens the game with this draft. */
@@ -104,7 +106,12 @@ export function start({ restore, scope, finish }: Page): () => Promise<void> {
     const again = () => {
       if (mine !== attempt) return
       say('offline')
-      setTimeout(() => mine === attempt && connect(), 1000)
+      setTimeout(async () => {
+        const gone = await isGone(address)
+        if (mine !== attempt) return
+        if (gone) say('gone')
+        else connect()
+      }, 1000)
     }
     socket?.close()
     socket = undefined

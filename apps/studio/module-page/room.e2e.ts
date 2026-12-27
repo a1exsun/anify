@@ -270,6 +270,21 @@ test('a page that lost its connection, or comes back to the screen, connects aga
   expect((await draft.run('return scene.children.length')).value).toBe(0)
 })
 
+test('a page whose draft disappears says so and stops asking', async ({ page, draft }) => {
+  await open(page, draft)
+  let asked = 0
+  await page.route(`${draft.link}**`, (route) => {
+    asked += 1
+    return route.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' } })
+  })
+  await page.routeWebSocket(`${draft.link.replace('http', 'ws')}/socket`, (socket) => void socket.close())
+  await page.evaluate(() => dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByRole('status')).toHaveText('This draft is gone')
+  const before = asked
+  await page.waitForTimeout(2500)
+  expect(asked).toBe(before)
+})
+
 test('an older page takes over what a newer one changed', async ({ page, context, draft }) => {
   await open(page, draft)
   await draft.run(BUILD)

@@ -27,7 +27,7 @@ const policy = (link: string) => [
   "style-src 'unsafe-inline'",
   // three.js reads the pictures inside a model through blob: and data:, which lead nowhere else.
   `img-src blob: data: ${link}/`,
-  `connect-src blob: data: ${link}/ ${link.replace(/^http/, 'ws')}/`,
+  `connect-src blob: data: ${link} ${link}/ ${link.replace(/^http/, 'ws')}/`,
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ')

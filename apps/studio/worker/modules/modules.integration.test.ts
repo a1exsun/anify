@@ -234,7 +234,7 @@ it('opens the address of a draft, and no other, to every origin', async () => {
   expect(html.headers.get('Access-Control-Allow-Origin')).toBe('*')
   const policy = html.headers.get('Content-Security-Policy')!
   expect(policy).toMatch(/^sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; /)
-  expect(policy).toContain(`connect-src blob: data: ${ISOLATED}/room/${keyOf(draft)}/ ${ISOLATED.replace('http', 'ws')}/room/${keyOf(draft)}/;`)
+  expect(policy).toContain(`connect-src blob: data: ${ISOLATED}/room/${keyOf(draft)} ${ISOLATED}/room/${keyOf(draft)}/ ${ISOLATED.replace('http', 'ws')}/room/${keyOf(draft)}/;`)
   expect(policy).not.toMatch(/unsafe-eval|allow-same-origin/)
 
   await save(draft, { cover: file('preview.jpg') })
