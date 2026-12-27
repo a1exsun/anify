@@ -11,7 +11,7 @@ import { expectNoLocatorOverlap } from './mobile-layout-assertions';
 const PHONE = { width: 390, height: 844 };
 const handle = (page: Page) => page.getByTestId('dev-panel-open');
 const panel = (page: Page) => page.getByTestId('dev-panel');
-const prologue = () => createBaseSave({ language: 'zh', adventure: createAdventureSession({ campaignZero: true, showcase: 2, choices: ['前进', '观察', '等待'] }) });
+const prologue = () => createBaseSave({ language: 'zh', adventure: createAdventureSession({ campaignZero: true, turnCount: 3, choices: ['前进', '观察', '等待'] }) });
 
 test('a development server without the local gateway has no debug tools', async ({ page }) => {
   await installGameApiMock(page);

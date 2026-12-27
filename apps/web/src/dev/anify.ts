@@ -93,7 +93,7 @@ function createAnify({ states, current }: LocalStates) {
         area: game?.currentAreaId ?? null,
         phase: game?.resumeCheckpoint.stateNode ?? null,
         /** The finished steps of the prologue, null outside it. */
-        prologueStep: game?.adventure?.campaignZero ? game.adventure.showcase : null,
+        prologueStep: game?.adventure?.campaignZero ? game.adventure.turnCount - 1 : null,
         revision: game?.resumeCheckpoint.revision ?? null,
         /** Frames that the engine of the apartment has drawn in the last second, null without a scene. */
         fps: performance.now() - frames.at < FRAMES_TIMEOUT_MS ? frames.fps : null,
@@ -145,6 +145,8 @@ export function installAnify(local: LocalStates): Anify {
   const own = createAnify(local);
   const page = () => document.querySelector<HTMLIFrameElement>(`iframe[name="${PAGE_FRAME}"]`)?.contentWindow;
   Object.defineProperty(window, '__anify', {
+    // A hot reload of this module defines it again.
+    configurable: true,
     get() {
       try {
         const framed = page();
