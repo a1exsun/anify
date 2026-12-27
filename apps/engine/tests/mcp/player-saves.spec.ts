@@ -190,6 +190,18 @@ test('an unreadable reality save counts as none: the player starts anew and keep
   await post('action', { command: 'inventory.drop potion 1', active: slot });
 });
 
+test('a save is read only when its adventure says how far its prologue is, so one that began before that counts as none', async () => {
+  const adventure = { sessionId: 'old', phase: 'active', turnCount: 3, choices: ['One', 'Two', 'Three'] };
+  for (const [value, readable] of [
+    [null, true], [{ ...adventure, prologueStep: null }, true], [{ ...adventure, prologueStep: 0 }, true], [{ ...adventure, prologueStep: 7 }, true],
+    [{ ...adventure, campaignZero: true, showcase: 1 }, false], [{ ...adventure, prologueStep: -1 }, false], [{ ...adventure, prologueStep: 1.5 }, false], [{ ...adventure, prologueStep: '1' }, false],
+  ] as const) {
+    const { env, reopenWith } = await twoSaves('reality');
+    await reopenWith((save) => { save.game.adventure = value; });
+    assert.equal((await state(env)).save !== null, readable, JSON.stringify(value));
+  }
+});
+
 test('an unreadable reality save under a companion adventure leaves that adventure active', async () => {
   const { env, post, slot, reopenWith } = await twoSaves('reality');
   await reopenWith((save) => { save.game.version = 4; }, { switch_to: { slot, world_revision: 1 } });

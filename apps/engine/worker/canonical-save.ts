@@ -138,7 +138,15 @@ function isCoreSave(value: unknown): value is Record<string, unknown> {
     && isObject(value.storyProgress)
     && isObject(narrative)
     && value.battleState !== undefined
-    && value.adventure !== undefined;
+    && isAdventure(value.adventure);
+}
+
+/** Engine counts the steps of a prologue, so an adventure without its count cannot go on. */
+function isAdventure(value: unknown): boolean {
+  if (value === null) return true;
+  if (!isObject(value)) return false;
+  const step = value.prologueStep;
+  return step === null || (Number.isInteger(step) && (step as number) >= 0);
 }
 
 const PLAYER_STAT_KEYS = [
