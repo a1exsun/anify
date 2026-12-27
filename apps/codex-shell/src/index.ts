@@ -13,6 +13,7 @@ import {
   type WorkerEnv,
 } from "./worker/env.js";
 import { verifyFirebaseAuthorizationHeader } from "./worker/firebaseJwt.js";
+import { engineEgress } from "./worker/engineEgress.js";
 import { modelEgress } from "./worker/oiyEgress.js";
 import { DurableObjectRuntimeRegistry } from "./worker/registry.js";
 
@@ -72,8 +73,8 @@ export class CodexShell extends Container<WorkerEnv> {
 }
 
 // Assigned here because a static class field would bypass the Container setter that registers handlers.
-// It needs the environment while loading, so a malformed gateway setting stops the Worker from starting.
-CodexShell.outboundByHost = modelEgress(workerEnv);
+// It needs the environment while loading, so a malformed address of the gateway or of Engine stops the Worker from starting.
+CodexShell.outboundByHost = { ...engineEgress(workerEnv), ...modelEgress(workerEnv) };
 
 const app = new Hono<{ Bindings: WorkerEnv }>();
 

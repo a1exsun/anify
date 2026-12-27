@@ -94,6 +94,7 @@ container requests keep them awake, and the idle timer restarts after the last r
 overrides are capped at 840 seconds to stay below the Queue consumer's 15-minute limit.
 
 For a local Engine, `ANIFY_ENGINE_MCP_URL` is `http://host.docker.internal:18787/mcp`.
+The prompts still come from the deployed Preview Engine through the remote binding `ENGINE_PROMPTS`, so `node --run dev` needs a Wrangler login.
 
 Other checks:
 

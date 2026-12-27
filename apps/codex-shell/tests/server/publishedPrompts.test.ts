@@ -18,29 +18,28 @@ describe('PublishedPrompts', () => {
     vi.stubGlobal('fetch', fetcher);
     const source = new PublishedPrompts('https://engine.test/mcp', await home());
     const signal = new AbortController().signal;
-    const first = await source.load('user-one', signal);
-    const same = await source.load('user-two', signal);
-    const latest = await source.load('user-one', signal);
+    const first = await source.load(signal);
+    const same = await source.load(signal);
+    const latest = await source.load(signal);
     expect(same.root).toBe(first.root);
     expect(latest.bundle.revision).toBe(2);
     const selected = selectedPromptSkills(latest, ['anify-gm:anify-gm-adventure'], ['anify-gm']);
     expect(await readFile(selected[0]!.path, 'utf8')).toContain('Latest');
     expect(await readFile(join(first.root, '.agents/skills/anify-gm-adventure/SKILL.md'), 'utf8')).toContain('First');
     expect(fetcher).toHaveBeenCalledTimes(3);
-    expect(fetcher.mock.calls[1]![1].headers.authorization).toBe('Bearer user-two');
     expect(fetcher.mock.calls[1]![1].headers['if-none-match']).toBe(`"${first.bundle.revision}-${first.bundle.hash}"`);
   });
   it('never uses cached instructions when the authority fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(bundle([doc('Cached')]))).mockResolvedValueOnce(new Response(null, { status: 503 })));
     const source = new PublishedPrompts('https://engine.test/mcp', await home());
-    await source.load('token', new AbortController().signal);
-    await expect(source.load('token', new AbortController().signal)).rejects.toThrow('unavailable');
+    await source.load(new AbortController().signal);
+    await expect(source.load(new AbortController().signal)).rejects.toThrow('unavailable');
   });
   it('rejects corrupt bundles, path traversal and ambiguous selection', async () => {
     const source = new PublishedPrompts('https://engine.test/mcp', await home());
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ ...bundle([doc('Safe')]), hash: '0'.repeat(64) })).mockResolvedValueOnce(Response.json(bundle([{ ...doc('Bad'), filePath: 'skills/../../config.toml.md' }]))));
-    await expect(source.load('token', new AbortController().signal)).rejects.toThrow('hash mismatch');
-    await expect(source.load('token', new AbortController().signal)).rejects.toThrow('Invalid prompt file path');
+    await expect(source.load(new AbortController().signal)).rejects.toThrow('hash mismatch');
+    await expect(source.load(new AbortController().signal)).rejects.toThrow('Invalid prompt file path');
     expect(() => selectedPromptSkills({ root: '/tmp', bundle: bundle([doc('Safe')]) }, ['other:anify-gm-adventure'], ['anify-gm'])).toThrow('unavailable');
   });
   it('renders only declared template variables without evaluating inserted values', () => {
@@ -58,7 +57,7 @@ it('materializes shared character instructions and selects only the active perso
   ];
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => Response.json(bundle(documents))));
   const source = new PublishedPrompts('https://engine.test/mcp', await home());
-  const [first, second] = await Promise.all([source.load('one', new AbortController().signal), source.load('two', new AbortController().signal)]);
+  const [first, second] = await Promise.all([source.load(new AbortController().signal), source.load(new AbortController().signal)]);
   expect(first.root).toBe(second.root);
   const skills = selectedPromptSkills(first, ['anify-lynn:anify-character-chat', 'anify-lynn:anify-lynn-persona', 'anify-lyra:anify-character-chat'], ['anify-lynn', 'anify-lyra']);
   expect(skills).toHaveLength(2);

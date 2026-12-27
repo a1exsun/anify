@@ -11,7 +11,7 @@ export type { CodexClientPort } from "./codexAppServer.js";
 export type CodexRunnerOptions = {
   config: ServerConfig;
   client?: CodexClientPort;
-  loadPrompts?: (token: string, signal: AbortSignal) => Promise<RuntimePrompts>;
+  loadPrompts?: (signal: AbortSignal) => Promise<RuntimePrompts>;
 };
 
 export type CodexRunFailureCode =
@@ -73,7 +73,7 @@ function explicitSkillName(input: string): string | undefined {
 export class CodexRunner {
   private readonly config: ServerConfig;
   private readonly client: CodexClientPort | undefined;
-  private readonly loadPrompts: (token: string, signal: AbortSignal) => Promise<RuntimePrompts>;
+  private readonly loadPrompts: (signal: AbortSignal) => Promise<RuntimePrompts>;
 
   constructor(options: CodexRunnerOptions) {
     this.config = options.config;
@@ -100,7 +100,7 @@ export class CodexRunner {
     try {
       if (request.debug) debugModel = await startDebugModel(request, this.config.modelGateway?.model);
       const route = await this.routeFor(request, debugModel);
-      const prompts = await this.loadPrompts(request.anifyAuth.firebaseIdToken, controller.signal);
+      const prompts = await this.loadPrompts(controller.signal);
       const client = this.clientFor(request, prompts, route);
       const threadOptions = { ...this.threadOptions(route), workingDirectory: prompts.root };
       const thread = request.codexThreadId ? client.resumeThread(request.codexThreadId, threadOptions) : client.startThread(threadOptions);

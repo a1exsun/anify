@@ -117,7 +117,7 @@ function optionalPositiveInteger(value: unknown, fallback: number, name: string)
   return parsePositiveInteger(value, name);
 }
 
-function requiredEngineHost(value: unknown): string {
+export function requiredEngineHost(value: unknown): string {
   const name = "ANIFY_ENGINE_MCP_URL";
   const raw = requiredString(value, name);
   const url = new URL(raw);

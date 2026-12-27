@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { PROMPTS_PATH } from "../shared/promptsPath.js";
 
 type PromptDocument = { id: string; title: string; category: string; content: string; filePath: string | null; variables: string[] };
 export type PromptBundle = { revision: number; hash: string; documents: PromptDocument[] };
@@ -19,9 +20,9 @@ export class PublishedPrompts {
   private cached: PromptBundle | undefined;
   constructor(private readonly engineMcpUrl: string, private readonly codexHome: string) {}
 
-  async load(token: string, signal: AbortSignal): Promise<RuntimePrompts> {
-    const response = await fetch(new URL('/api/v1/prompts/latest', this.engineMcpUrl), {
-      headers: { authorization: `Bearer ${token}`, ...(this.cached ? { 'if-none-match': `"${this.cached.revision}-${this.cached.hash}"` } : {}) }, signal,
+  async load(signal: AbortSignal): Promise<RuntimePrompts> {
+    const response = await fetch(new URL(PROMPTS_PATH, this.engineMcpUrl), {
+      headers: this.cached ? { 'if-none-match': `"${this.cached.revision}-${this.cached.hash}"` } : {}, signal,
     });
     if (response.status !== 304) {
       if (!response.ok) throw new Error(`Published prompts unavailable (${response.status}).`);

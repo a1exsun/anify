@@ -30,8 +30,8 @@ it("adds only the Oiy key to the fixed request and streams the reply", async () 
   });
 });
 
-it("registers only the gateway and never forwards other hosts, paths, methods or models", async () => {
-  expect(Object.keys(CodexShell.outboundByHost!)).toEqual(["gateway.example"]);
+it("registers only Engine and the gateway and never forwards other hosts, paths, methods or models", async () => {
+  expect(Object.keys(CodexShell.outboundByHost!)).toEqual(["engine.example", "gateway.example"]);
   const upstream = vi.fn();
   vi.stubGlobal("fetch", upstream);
   for (const request of [

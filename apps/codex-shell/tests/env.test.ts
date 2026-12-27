@@ -151,6 +151,7 @@ describe("Preview deployment", () => {
     expect(preview).toMatchObject({ workers_dev: false, preview_urls: false });
     expect(preview.routes).toBeUndefined();
     expect(preview.vars.ANIFY_ENGINE_MCP_URL).toContain("preview");
+    expect(preview.services).toMatchObject([{ service: "anify-engine-mcp-preview", entrypoint: "PublishedPrompts" }]);
   });
 
   it("lets running turns finish and keeps the stored conversations", () => {

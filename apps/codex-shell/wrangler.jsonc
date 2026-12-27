@@ -26,6 +26,9 @@
         "ANIFY_CODEX_SHELL_MODEL": "${MODEL_NAME}",
         "ANIFY_CODEX_SHELL_REASONING": "high"
       },
+      "services": [
+        { "binding": "ENGINE_PROMPTS", "service": "anify-engine-mcp-preview", "entrypoint": "PublishedPrompts", "remote": true }
+      ],
       "containers": [
         {
           "class_name": "CodexShell",

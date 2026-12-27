@@ -62,7 +62,12 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
   const refused: string[] = [];
   const renders: Array<Record<string, any>> = [];
   const bundle = await build({
-    entryPoints: [new URL('../../worker/entrypoint.ts', import.meta.url).pathname],
+    // Shell runs here without its Worker, which answers this path through its binding to PublishedPrompts.
+    stdin: { resolveDir: new URL('../../worker', import.meta.url).pathname, loader: 'ts', contents: `
+      import engine, { PublishedPrompts } from './entrypoint.ts';
+      export * from './entrypoint.ts';
+      export default { fetch: (request, env, ctx) => new URL(request.url).pathname === '/api/v1/prompts/latest'
+        ? new PublishedPrompts(ctx, env).fetch(request) : engine.fetch(request, env, ctx) };` },
     bundle: true, write: false, format: 'esm', target: 'es2022', conditions: ['workerd', 'worker', 'browser'],
     external: ['cloudflare:*', 'node:*'], jsx: 'automatic', jsxImportSource: 'hono/jsx', logLevel: 'error',
   });

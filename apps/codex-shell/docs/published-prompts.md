@@ -1,7 +1,10 @@
 # Published prompt runtime
 
-Prompt wording is authored in Studio and served by Engine's authenticated
-`/api/v1/prompts/latest`. Every run checks the current published head, including
+Prompt wording is authored in Studio. Engine returns the published bundle only through its private
+entrypoint `PublishedPrompts`, which the Worker binds as `ENGINE_PROMPTS`. The Container asks for
+`/api/v1/prompts/latest` under the address of Engine, and the Worker answers that request through the
+binding (`src/worker/engineEgress.ts`). A run without the Worker, as in the tests, needs an Engine that answers this path
+itself, which only the fixture `apps/engine/tests/helpers/local-engine.ts` does. Every run checks the current published head, including
 resumed conversations. Conditional HTTP reads reuse only the identical current
 bundle. An unavailable authority or corrupt release fails the run; there is no
 bundled prompt fallback.
