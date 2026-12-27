@@ -8,8 +8,8 @@ import { createPlayer, type Player } from './player.ts';
 const FIRST_PORT = Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6200);
 export const ACCOUNT = ['player@anify.test', 'anify-local'] as const;
 
-/** Every worker of Playwright has a start of its own, with its own ports and data. */
-export const test = base.extend<{ untrusted: string[]; player: Player }, { origin: string }>({
+/** Every worker of Playwright has a start of its own, with its own ports and data. The states are made once for all of them. */
+export const test = base.extend<{ untrusted: string[]; player: Player; go: (state: string) => Promise<void> }, { origin: string }>({
   origin: [async ({}, use, { parallelIndex }) => {
     const port = String(FIRST_PORT + parallelIndex * 5);
     const main = fileURLToPath(new URL('../../../../tools/local/main.ts', import.meta.url));
@@ -60,6 +60,14 @@ export const test = base.extend<{ untrusted: string[]; player: Player }, { origi
   },
 
   player: ({ page }, use) => use(createPlayer(page)),
+
+  /** Opens the page of a state as the signed-in test account, in a browser that has never been here. */
+  go: ({ page }, use) => use(async (state) => {
+    // The first test that asks for a state may wait until it is made.
+    const opened = await page.goto(`/__local/go/${state}`, { timeout: 150_000 });
+    if (!opened!.ok()) throw new Error(`No state ${state}: ${await opened!.text()}`);
+    await page.waitForURL((url) => !url.searchParams.has('__state'));
+  }),
 });
 
 export { expect };
