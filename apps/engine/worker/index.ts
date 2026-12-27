@@ -2,10 +2,8 @@ import type { PromptBundle } from './prompt-contract.ts';
 import { promptRef, loadPrompts, resolvePromptReferences } from './prompt-runtime.ts';
 import { adventureMediaTools, generateAdventureMedia, adventureMediaStatus } from './adventure-media.ts';
 import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
-import { resolveWorldDefaultAreaId } from '../src/app/world/resolveWorldDefaultArea.ts';
 import type { AdventureResolution, AdventureRuleDelta } from '../src/types.ts';
 import { currentPrologueStep, type PrologueStep, prologueResolution, runningPrologue } from '../src/app/adventure/prologue.ts';
-import type { WorldMetadata } from '@anify/module-contract';
 import { bearerToken, resolveAuthPayloadFromToken, type AuthPayload } from './auth.ts';
 import { isFirebaseFunctionsApiPath, proxyFirebaseFunctionsRequest } from './firebase-api.ts';
 import { applyCanonicalGmResolution, dispatchCanonicalGameAction, initializeCanonicalGame, startCanonicalAdventure } from './game-runtime.ts';
@@ -27,7 +25,7 @@ import roomRoutes from './routes/v1/rooms.ts';
 import { stampTurnEntry, normalTurnEntry, openingTurnEntry, turnEntryErrors } from './turn-entry.ts';
 import { changedFields, type CanonicalSaveRecord } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
-import { CHARACTERS_NOTE, findCampaign, MAX_CHARACTER_TEXT, refuseOtherTasks, storyContext } from './story-context.ts';
+import { refuseOtherTasks, getContext } from './story-context.ts';
 import { calculatePlayerCharacterStats } from '../src/character-stats.ts';
 import { json, empty, corsHeaders, withCors, unauthorized, authRefused } from './http.ts';
 import { adventureMediaRoute, serveAsset } from './routes/media.ts';
@@ -849,33 +847,6 @@ async function loadPrologue(save: CanonicalSaveRecord | null, env: Env): Promise
   return prologue && { prologueStep: currentPrologueStep(prologue, save.game), prologueGuide: prologue.guide };
 }
 
-async function getContext(args: Record<string, unknown>, save: CanonicalSaveRecord | null, env: Env): Promise<ToolResult> {
-  const provider = new KvDataProvider(env.WORLD_DATA);
-  const worldId = stringArg(args.world_id, save?.game.worldId ?? env.HOME_WORLD_ID);
-  // The progress of the player says nothing about another world.
-  const game = save?.game.worldId === worldId ? save.game : null;
-  const language = languageArg(args.language ?? game?.language);
-  const world = await provider.loadWorld(worldId, language);
-  const campaignId = stringArg(args.campaign_id, '');
-  if (campaignId) return { world_id: worldId, language, campaign: findCampaign(world, game, campaignId) };
-  const areaId = stringArg(args.area_id, game?.currentAreaId ?? resolveWorldDefaultAreaId(world));
-  const area = world.areas.find((entry) => entry.id === areaId) ?? null;
-  const catalogQuery = stringArg(args.catalog_query, '').trim();
-
-  return {
-    world_id: worldId,
-    language,
-    world: projectWorld(world),
-    active_area: area ? { ...projectArea(area), encounterEnemyIds: area.encounterEnemyIds ?? [] } : null,
-    connected_areas: area ? projectConnectedAreas(world, area.connectedAreas ?? []) : [],
-    characters: hereFirst(world.characters, area).slice(0, 12).map(projectCharacter),
-    characters_note: CHARACTERS_NOTE,
-    quests: hereFirst(world.quests, area).slice(0, 12).map(projectQuest),
-    ...storyContext(world, area, game),
-    catalog_matches: catalogQuery ? searchCatalog(world, catalogQuery) : [],
-  };
-}
-
 async function initializeSave(
   args: Record<string, unknown>,
   user: AuthPayload,
@@ -1456,90 +1427,6 @@ async function rollCheck(
         ...(prologueStep ? { prologueStep } : {}), ...(party ? { party } : {}) };
     },
   });
-}
-
-function projectWorld(world: WorldMetadata): ToolResult {
-  return {
-    id: world.world.id,
-    name: world.world.name,
-    description: world.world.description ?? '',
-    defaultAreaId: resolveWorldDefaultAreaId(world),
-  };
-}
-
-function searchCatalog(world: WorldMetadata, query: string): ToolResult[] {
-  const terms = query.toLocaleLowerCase().split(/\s+/u).filter(Boolean);
-  return [
-    ...world.items.map((item) => ({ item, kind: 'item' as const })),
-    ...world.equipment.map((item) => ({ item, kind: 'equipment' as const })),
-  ]
-    .filter(({ item }) => {
-      const searchable = [item.id, item.name, item.description, item.type, item.rarity]
-        .join(' ')
-        .toLocaleLowerCase();
-      return terms.every((term) => searchable.includes(term));
-    })
-    .slice(0, 20)
-    .map(({ item, kind }) => ({
-      id: item.id,
-      name: item.name,
-      description: item.description,
-      type: item.type,
-      rarity: item.rarity,
-      kind,
-    }));
-}
-
-function projectArea(area: WorldMetadata['areas'][number]): ToolResult {
-  return {
-    id: area.id,
-    name: area.name,
-    type: area.type,
-    dangerLevel: area.dangerLevel ?? null,
-  };
-}
-
-function projectConnectedAreas(world: WorldMetadata, ids: string[]): ToolResult[] {
-  return ids
-    .map((id) => world.areas.find((area) => area.id === id))
-    .filter((area): area is WorldMetadata['areas'][number] => Boolean(area))
-    .map(projectArea);
-}
-
-/** Those of the current area first, because the context holds only the start of a long list. Otherwise in the order of the author. */
-function hereFirst<T extends { location?: string | null }>(entries: T[], area: WorldMetadata['areas'][number] | null): T[] {
-  const isHere = ({ location }: T) => area !== null && location === area.id;
-  return [...entries.filter(isHere), ...entries.filter((entry) => !isHere(entry))];
-}
-
-/** The author may write any length, and up to 12 characters are in every context. */
-function shortened(text = ''): string {
-  const letters = [...text];
-  return letters.length > MAX_CHARACTER_TEXT ? `${letters.slice(0, MAX_CHARACTER_TEXT).join('')}…` : text;
-}
-
-function projectCharacter(character: WorldMetadata['characters'][number]): ToolResult {
-  return {
-    id: character.id,
-    name: character.name,
-    title: character.title ?? '',
-    role: character.role ?? '',
-    location: character.location ?? '',
-    personality: character.personality ?? '',
-    description: shortened(character.description),
-    backstory: shortened(character.backstory),
-    greeting: shortened(character.greeting),
-  };
-}
-
-function projectQuest(quest: WorldMetadata['quests'][number]): ToolResult {
-  return {
-    id: quest.id,
-    name: quest.name,
-    description: quest.description ?? '',
-    category: quest.category ?? '',
-    objectives: quest.objectives?.map((objective) => objective.description ?? objective.type) ?? [],
-  };
 }
 
 function classifyAction(action: string): string {
