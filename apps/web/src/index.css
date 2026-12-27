@@ -433,6 +433,21 @@ body.bg-transparent {
 
 /* A panel keeps its height when the keyboard opens: the phone has already scrolled the page to the focused field, and
    a panel that shrinks after that moves the field out of sight. */
+/* A panel on the scene of the apartment, which has bright walls: the text needs 4.5:1, and the scene still shows through the glass. */
+.on-scene {
+  background-color: rgb(0 0 0 / 0.7) !important;
+
+  /* The border of the glass is blended with what is below, and would be gone on this dark. */
+  > span {
+    mix-blend-mode: normal !important;
+  }
+
+  /* Up to 58 percent white, which stays too faint on the cards of a panel. */
+  :is([class*="text-white/3"], [class*="text-white/4"], [class*="text-white/5"]) {
+    color: rgb(255 255 255 / 0.7);
+  }
+}
+
 .mobile-overlay-frame {
   max-height: calc(100dvh - var(--mobile-overlay-top) - var(--mobile-overlay-bottom));
 }

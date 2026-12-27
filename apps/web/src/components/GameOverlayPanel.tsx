@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "motion/react";
 
 import { useAppI18n } from "@/i18n/useAppI18n";
 
+import { useOnScene } from "./panels/useOnScene";
 import { LiquidGlass } from "./ui/liquid-glass";
 
 interface GameOverlayPanelProps {
@@ -55,6 +56,7 @@ export function GameOverlayPanel({
   widthClass = "w-[80vw] max-w-[600px]",
 }: GameOverlayPanelProps) {
   const [isVisible, setIsVisible] = useState(true);
+  const onScene = useOnScene();
 
   const handleClose = () => {
     setIsVisible(false);
@@ -113,7 +115,7 @@ export function GameOverlayPanel({
             <LiquidGlass
               backgroundColor="rgba(255, 255, 255, 0.14)"
               blurAmount={14}
-              className={glassClassName}
+              className={`${glassClassName} ${onScene}`}
               cornerRadius={24}
               fullWidth
               fullWidthContentLayout="stretch"

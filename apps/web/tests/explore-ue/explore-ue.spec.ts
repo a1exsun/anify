@@ -541,7 +541,10 @@ test('a menu of the scene and every panel take the list and the diagnostics butt
     ueFrame(page).getByRole('button', { name: 'Build a room of your own' }),
   ]) {
     await open.click();
-    await expect(page.getByTestId('game-overlay-panel').or(page.getByTestId('map-panel')).first()).toBeVisible();
+    const panel = page.getByTestId('game-overlay-panel').or(page.getByTestId('map-panel')).first();
+    await expect(panel).toBeVisible();
+    // Dark enough to read on a bright scene.
+    await expect(panel.locator('[data-ui-surface]').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.7)');
     await shown(0);
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await shown(1);

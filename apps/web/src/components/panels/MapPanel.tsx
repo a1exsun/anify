@@ -11,11 +11,13 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 
 import { LiquidGlass } from '../ui/liquid-glass';
 import { RegionMapView } from '../map/RegionMapView';
+import { useOnScene } from './useOnScene';
 
 export function MapPanel() {
   const { t } = useAppI18n();
   const { activePanel, closePanel } = usePanelStore();
   const isMapOpen = activePanel === 'map';
+  const onScene = useOnScene();
 
   const {
     zoomLevel,
@@ -71,7 +73,7 @@ export function MapPanel() {
         transition={{ duration: 0.2 }}
       >
         <LiquidGlass
-          className="h-full mobile-overlay-frame [&_.glass]:h-full [&_.glass>div]:h-full"
+          className={`h-full mobile-overlay-frame [&_.glass]:h-full [&_.glass>div]:h-full ${onScene}`}
           cornerRadius={20}
           fullWidth
           padding="6px"
