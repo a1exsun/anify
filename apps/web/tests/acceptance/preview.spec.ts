@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { createPlayer, path, type Player } from './player.ts';
+import { buildRoom, connectStudio, expectDoor, withoutKeys } from './room.ts';
 
 // Shows that the deployment and its settings work: every service answers, with a real account and the real scene. Whether the
 // game itself is right is the business of local.spec.ts, which plays all of it before a release.
@@ -54,6 +55,12 @@ test('debug mode is on before anything is sent, and a character answers', async 
   await player.menu('对话').click();
   await player.chat('你好，今天过得怎么样？');
   await player.menu('关闭').click();
+});
+
+// Before the apartment, whose service worker would answer in place of the stand-in for the scene.
+test('a program signs in, changes a room on the page of a phone and gets its photo, and the draft stands at the door', async ({ baseURL }) => {
+  const web = new URL(baseURL!).origin;
+  await withoutKeys(async () => expectDoor(page, web, await buildRoom(await connectStudio(page, web))));
 });
 
 test('the apartment opens, and its painting leads through the pictures of the opening into the adventure, which takes a step', async () => {

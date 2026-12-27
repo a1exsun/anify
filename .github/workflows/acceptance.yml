@@ -33,6 +33,10 @@ jobs:
       # The runner has no Chinese font, so a screenshot would show boxes instead of text.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk
 
+      # For the page of a draft, as on an iPhone. The rest runs in the Chrome of the runner.
+      - run: ./node_modules/.bin/playwright install --with-deps --only-shell webkit
+        working-directory: apps/web
+
       - name: Wait for the deployments of this commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,7 +54,9 @@ jobs:
           ACCEPTANCE_URL: https://${{ vars.WEB_HOST }}
           ACCEPTANCE_EMAIL: ${{ secrets.ACCEPTANCE_EMAIL }}
           ACCEPTANCE_PASSWORD: ${{ secrets.ACCEPTANCE_PASSWORD }}
-        run: xvfb-run -a node_modules/.bin/playwright test -c playwright.acceptance.config.ts
+        # The link of a draft holds its key, and Playwright writes the addresses it opens into errors. With this shell a failure still counts.
+        shell: bash
+        run: xvfb-run -a node_modules/.bin/playwright test -c playwright.acceptance.config.ts 2>&1 | sed -uE 's#/(room|world)/[A-Za-z0-9_-]{43}#/\1/***#g'
 
       # Only the screenshot: the page snapshot beside it is not masked.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
