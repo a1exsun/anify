@@ -119,7 +119,7 @@ Only Preview has the bindings for games. Without this configuration the author A
 | Studio | Migration `0006`, R2 binding `GAME_PACKAGES`, `GAME_ORIGIN`, secret `GAME_URL_SECRET` (32 characters or more) |
 | Game origin, `worker/game-packages/origin.ts` | `nodejs_compat`, the same three values, service binding `GAME_TICKETS` to `GameTicketEntrypoint`, `GAME_PLAYER_ANCESTORS`, `GAME_AUTHOR_ANCESTORS` |
 
-- The game origin must be on another registrable domain than Studio and Web. A subdomain of `anify.ai` shares cookies and is refused.
+- The game origin must be on another registrable domain than Studio and Web. A subdomain of theirs shares cookies and is refused.
 - Keep observability and request logs off for the game origin: its URLs are tickets and the keys of drafts.
 - The bucket must be private, with no public domain.
 

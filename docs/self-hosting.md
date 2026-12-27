@@ -1,8 +1,11 @@
 # Self-hosting
 
-How to run your own copy of Anify. No address, account or project of the official Preview is written in the code: every value that
+How to run your own copy of Anify. It contacts no address, account or project of the official one: every value that
 differs between two installations is a setting below. The names of Workers, buckets and queues stay as they are, because they
-only have to be unique inside your own Cloudflare account.
+only have to be unique inside your own Cloudflare account. That includes the bucket `oiy-ai-anify-media-preview`.
+
+The [Codex plugins on npm](../apps/codex-shell/README.md#plugin-packages-on-npm) belong to the official game and connect to `https://anify.ai/mcp`.
+Players of your copy give their AI the address `https://<WEB_HOST>/mcp` instead.
 
 **How far this is tested.** On a developer's machine: the builds, `wrangler deploy --dry-run` for every Worker except Shell, the
 order of the database migrations, and the SQL for the first world and the prompts. Not tested: a complete installation in a new
@@ -52,6 +55,7 @@ And these as secrets of the environment `preview`, because Actions hides only se
 | `MODEL_GATEWAY_URL`, `MODEL_NAME` | Origin of the model gateway, and the model |
 | `IMAGE_MODEL_NAME` | File name of the image model in ComfyUI. Any text without ComfyUI |
 | `E2E_AUTH_TOKEN` | A random value of 32 characters or more. The check after an Engine deployment signs in with it |
+| `VITE_SENTRY_DSN_WEB` | Optional. Where Web sends its error reports, a DSN of Sentry |
 | `ACCEPTANCE_EMAIL`, `ACCEPTANCE_PASSWORD` | Optional. A test account for `acceptance.yml`, which fails without it |
 
 Billing has [variables of its own](../apps/billing/docs/deployment.md#sign-in-of-the-workflow).
@@ -74,6 +78,7 @@ wrangler kv namespace create OAUTH_KV
 wrangler r2 bucket create anify                          # public files
 wrangler r2 bucket create oiy-ai-anify-media-preview     # generated pictures and videos
 wrangler r2 bucket create anify-game-packages-preview
+wrangler r2 bucket create anify-ue-preview               # only with an apartment scene
 wrangler r2 bucket create anify-codex-shell-preview-session-snapshots
 wrangler r2 bucket lifecycle add anify trials trials/ --expire-days 30    # pictures of worlds that were only tried out
 wrangler queues create anify-codex-shell-preview-runs
@@ -200,3 +205,6 @@ Set the variables and secrets in GitHub. Then push to `dev`, wait for Verify, an
 with changed files are deployed, in no fixed order. If Shell's deployment fails because it needs an entrypoint of Engine that is not
 there yet, run its workflow again once Engine is deployed. The workflows cannot apply a database migration, and those of the other apps than
 Shell cannot apply a new Durable Object migration or change a route. Do that by hand as above, before the push.
+
+No workflow publishes a change of `apps/engine/prompts/documents.json`. Make the same change in Studio under Administration → Prompts and
+publish it there.
