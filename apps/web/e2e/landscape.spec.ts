@@ -3,6 +3,7 @@ import { devices, expect, test, type Locator } from '@playwright/test';
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { createBaseSave, createBattleSave } from './fixtures/save';
 import { expectLocatorInViewport, expectNoLocatorOverlap } from './mobile-layout-assertions';
+import { answerSceneSession } from './fixtures/sceneSession.ts';
 
 const landscape = { width: 874, height: 402 };
 const portrait = { width: 402, height: 874 };
@@ -36,6 +37,7 @@ test('the notch of a phone on its side does not cover the music button of the ap
     Object.defineProperty(navigator, 'gpu', { value: {} });
   });
   await page.route(`${test.info().config.metadata.sceneOrigin}/**`, (route) => route.abort());
+  await answerSceneSession(page);
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
   await page.goto('/explore');
   const music = page.getByTestId('background-music-button');

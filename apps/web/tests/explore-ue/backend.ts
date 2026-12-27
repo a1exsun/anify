@@ -1,4 +1,5 @@
 // Synthetic UE page and game page on loopback. No engine, game package, account or real save is involved.
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
 const webOrigin = process.env.ANIFY_UE_WEB_ORIGIN!;
@@ -11,33 +12,9 @@ let state = { ...defaults };
 let alive = 0;
 let opened = 0;
 
-const PAGE = () => `<!doctype html><html lang="zh"><meta charset="utf-8"><title>scene</title>
-<body style="margin:0;background:#1e3a5f;color:#fff;font:16px system-ui">
-<div style="position:fixed;right:8px;top:40%;width:45%"><p id="isolated"></p><p id="log"></p><div id="points"></div></div>
-<script>
-const isolated = crossOriginIsolated && new SharedArrayBuffer(8).byteLength === 8;
-document.getElementById('isolated').textContent = String(isolated);
-void fetch('/alive'); // The server counts instances by this request, which only ends with the document.
-const channel = new MessageChannel();
-const received = [];
-window.send = (message) => channel.port1.postMessage({ v: 1, ...message });
-const behavior = ${JSON.stringify(state.behavior)};
-channel.port1.onmessage = ({ data }) => {
-  received.push(data);
-  document.getElementById('log').textContent = received.map(({ type }) => type.slice(12)).join(' ');
-  if (data.points) document.getElementById('points').replaceChildren(...data.points.map(({ pointId, title }) => {
-    const button = document.createElement('button');
-    button.textContent = title;
-    button.onclick = () => send({ type: 'anify.scene.activate', pointId });
-    return button;
-  }));
-  if (data.type !== 'anify.scene.start') return;
-  if (behavior === 'unsupported') send({ type: 'anify.scene.failed', code: 'unsupported' });
-  else if (behavior === 'normal') send({ type: 'anify.scene.playable' });
-};
-window.received = received;
-parent.postMessage({ type: 'anify.scene.ready', v: 1 }, ${JSON.stringify(webOrigin)}, [channel.port2]);
-</script></body></html>`;
+// The page that `node --run dev` shows without a web package. The server counts instances by /alive, which only ends with the document.
+const PAGE = readFileSync(new URL('../../../../tools/local/scene/index.html', import.meta.url), 'utf8');
+const page = () => PAGE.replace('<head>', `<head><script>window.behavior = ${JSON.stringify(state.behavior)}; void fetch('/alive');</script>`);
 
 const GAME_PAGE = `<!doctype html><html lang="zh"><meta charset="utf-8"><title>game</title><body style="background:#14532d;color:#fff">
 <p id="asset"></p><p id="isolated"></p><p id="played"></p><button id="play">出牌</button><div id="hand"></div><script src="bundle.js"></script></body></html>`;
@@ -71,8 +48,14 @@ createServer(async (request, response) => {
     response.setHeader('content-type', 'application/json');
     return void response.end(JSON.stringify({ alive, opened }));
   }
+  if (path === '/session') {
+    response.setHeader('Access-Control-Allow-Origin', webOrigin);
+    response.setHeader('Access-Control-Allow-Credentials', 'true');
+    response.setHeader('Access-Control-Allow-Headers', 'Authorization');
+    return void response.writeHead(204).end();
+  }
   // Everything else is an API call that no test answered.
-  if (path !== '/alive' && path !== '/index.html') return void response.writeHead(502).end();
+  if (path !== '/alive' && path !== '/index.html' && path !== '/scene-hosts.json') return void response.writeHead(502).end();
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   response.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
@@ -83,9 +66,10 @@ createServer(async (request, response) => {
     response.once('close', () => { alive -= 1; });
     return response.flushHeaders();
   }
+  if (path === '/scene-hosts.json') return void response.end(JSON.stringify({ origins: [webOrigin] }));
   opened += 1;
   response.setHeader('Content-Type', 'text/html');
-  response.end(PAGE());
+  response.end(page());
 }).listen(scenePort, 'localhost');
 
 // The headers of Studio commit 014cb5fa, worker/game-packages/origin.ts, for a page written for this test.

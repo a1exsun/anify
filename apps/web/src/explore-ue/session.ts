@@ -5,12 +5,6 @@ export function startApartmentSession(
   pageOrigin: string, webOrigin: string, url: string, uid: string, currentUser: () => User | null,
   ready: () => void, failed: (reason: string) => void, request = fetch,
 ) {
-  const scene = new URL(url);
-  // Only a local fixture may use HTTP, and it asks for no session.
-  if (scene.protocol === 'http:') {
-    ready();
-    return () => {};
-  }
   if (pageOrigin !== webOrigin) {
     failed('origin');
     return () => {};
@@ -46,7 +40,7 @@ export function startApartmentSession(
       if (signal.aborted) return;
       if (!token || currentUser()?.uid !== uid) return fail();
       stage = 'network';
-      const response = await request(scene.origin + '/session', {
+      const response = await request(new URL('/session', url).href, {
         method: 'POST', credentials: 'include', cache: 'no-store', redirect: 'error', signal,
         headers: { Authorization: `Bearer ${token}` },
       });

@@ -19,7 +19,7 @@ const appEnv = {
   VITE_FIREBASE_MESSAGING_SENDER_ID: 'placeholder',
   VITE_FIREBASE_PROJECT_ID: 'placeholder',
   VITE_FIREBASE_STORAGE_BUCKET: 'placeholder',
-  VITE_WEB_ORIGIN: 'https://web.test',
+  VITE_WEB_ORIGIN: baseURL,
   VITE_STUDIO_ORIGIN: 'https://studio.test',
   // The synthetic pictures and videos of Engine. The page may load from no other site.
   VITE_ADVENTURE_MEDIA_ORIGIN: 'https://assets.test',

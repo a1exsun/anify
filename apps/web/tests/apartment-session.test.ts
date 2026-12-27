@@ -6,18 +6,12 @@ const page = 'https://web.test';
 const apartment = 'https://scene.test/?sw=0';
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-test('only the page of the deployed Web can request a token, while a local fixture mounts directly', () => {
+test('only the page at the address of Web can request a token', () => {
   let reads = 0;
-  const user = () => { reads++; return null; };
-  for (const [parent, url, allowed, code] of [
-    ['https://other.test', apartment, false, 'origin'],
-    [page + '.example', apartment, false, 'origin'],
-    ['http://localhost:5173', 'http://127.0.0.1:8080/index.html', true, undefined],
-  ] as const) {
-    let mounted = false;
-    let failure: string | undefined;
-    startApartmentSession(parent, page, url, 'a', user, () => { mounted = true; }, (reason) => { failure = reason; })();
-    assert.deepEqual([mounted, failure], [allowed, code]);
+  for (const parent of ['https://other.test', page + '.example']) {
+    const events: string[] = [];
+    startApartmentSession(parent, page, apartment, 'a', () => { reads++; return null; }, () => events.push('ready'), (reason) => events.push(reason))();
+    assert.deepEqual(events, ['origin']);
   }
   assert.equal(reads, 0);
 });

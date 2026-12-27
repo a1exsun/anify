@@ -10,6 +10,7 @@ import { clickEnemy } from './fixtures/battle';
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { commandsOf } from './fixtures/page';
 import { createAdventureSession, createBaseSave, createBattleSave } from './fixtures/save';
+import { answerSceneSession } from './fixtures/sceneSession.ts';
 
 async function focusFirstTextInput(label: string, locator: Locator): Promise<void> {
   const textInput = locator.locator('input, textarea, [contenteditable="true"]').first();
@@ -54,6 +55,7 @@ async function openExplore(page: Page, webGpu: boolean): Promise<void> {
     headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'cross-origin' },
     body: "<script>const { port1, port2 } = new MessageChannel(); port1.start(); parent.postMessage({ type: 'anify.scene.ready', v: 1 }, '*', [port2]);</script>",
   }));
+  await answerSceneSession(page);
   await page.goto('/explore');
 }
 
