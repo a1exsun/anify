@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { WorldMetadata } from '../../../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 import { KvDataProvider } from '../../../src/adapters/server/KvDataProvider.ts';
 import { resolveEngineLanguage } from '../../../src/i18n.ts';
 import { projectWorld } from '../../world-projection.ts';

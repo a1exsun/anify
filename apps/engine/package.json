@@ -19,6 +19,7 @@
     "db:migrate:preview": "wrangler d1 migrations apply PROMPT_DB --env preview --remote"
   },
   "devDependencies": {
+    "@anify/module-contract": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
     "@types/node": "catalog:",
     "hono": "catalog:",

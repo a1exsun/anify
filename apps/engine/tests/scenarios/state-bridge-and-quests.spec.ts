@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { applyRewards } from '../../src/quest-engine.ts';
-import type { WorldMetadata } from '../../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 import { area, createEngine, gameWorld, MemoryStateStorage, resolveTurn } from '../helpers/game-engine.ts';
 
 const inRegion = { realmId: 'realm-alpha', regionId: 'region-central' };

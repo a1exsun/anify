@@ -6,7 +6,7 @@ import {
 } from '../src/character-stats.ts';
 import { adventureMediaUnlocked } from '../src/app/adventure/campaign-zero-showcase.ts';
 import type { CoreSaveData } from '../src/types.ts';
-import type { CompletionCondition } from '../src/types/world-metadata.ts';
+import type { CompletionCondition } from '@anify/module-contract';
 import type { CanonicalSaveRecord } from './canonical-save.ts';
 
 interface PlayerQuestConditionStatus extends CompletionCondition {

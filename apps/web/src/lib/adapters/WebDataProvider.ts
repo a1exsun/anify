@@ -1,12 +1,11 @@
-import type { WorldMetadata } from '@/types/world-metadata';
 import { api } from '@/lib/api';
 import i18n from '@/i18n';
 import { normalizeAppLanguage } from '@/i18n/types';
-import { expectWorldMetadataResponse } from '@/lib/worldApiResponse';
+import { expectWorldMetadataResponse, type LoadedWorld } from '@/lib/worldApiResponse';
 
-const cache = new Map<string, WorldMetadata>();
+const cache = new Map<string, LoadedWorld>();
 
-export async function loadWorldMetadata(worldId: string): Promise<WorldMetadata> {
+export async function loadWorldMetadata(worldId: string): Promise<LoadedWorld> {
   const language = normalizeAppLanguage(i18n.resolvedLanguage ?? i18n.language);
   const path = `/v1/worlds/${encodeURIComponent(worldId)}/metadata?language=${encodeURIComponent(language)}`;
   const cached = cache.get(path);

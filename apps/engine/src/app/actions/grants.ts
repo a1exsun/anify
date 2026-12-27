@@ -1,6 +1,6 @@
 import { allocateInventory } from './inventory.ts';
 import type { CoreSaveData } from '../../types.ts';
-import type { WorldMetadata } from '../../types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 import { levelFromExp, numericStandards } from '../../balance/numeric-standards.ts';
 import type {
   SaveEquipmentSlot,

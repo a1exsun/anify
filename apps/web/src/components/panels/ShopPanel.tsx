@@ -7,9 +7,9 @@ import { useDispatch } from '@/hooks/useDispatch';
 import { DEFAULT_PLAYER, useSave } from '@/hooks/useSave';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { cn } from '@/lib/utils';
-import type { Item, ItemRarity } from '@/types/world-metadata';
+import type { Item } from '@anify/module-contract';
 
-const RARITY_STYLES: Record<ItemRarity, string> = {
+const RARITY_STYLES: Record<Item['rarity'], string> = {
   common: 'border-gray-500/50 bg-gray-500/10',
   uncommon: 'border-emerald-500/50 bg-emerald-500/10',
   rare: 'border-blue-500/50 bg-blue-500/10',
@@ -24,7 +24,7 @@ export function ShopPanel() {
   const { save } = useSave();
   const area = currentWorld?.areas.find((candidate) => candidate.id === save?.currentAreaId);
   const listedIds = new Set(area?.type === 'town' && !save?.battleState ? area.shopItemIds ?? [] : []);
-  const items = (currentWorld?.items ?? []).filter((item) => listedIds.has(item.id) && Number.isSafeInteger(item.price) && item.price >= 0);
+  const items = (currentWorld?.items ?? []).filter((item): item is Item & { price: number } => listedIds.has(item.id) && item.price !== undefined);
   const gold = (save?.player ?? DEFAULT_PLAYER).gold;
   const [buyingItemId, setBuyingItemId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

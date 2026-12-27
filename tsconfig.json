@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["commitlint.config.ts", "scripts", "apps/web/games"]
+  "include": ["commitlint.config.ts", "scripts", "packages", "apps/web/games"]
 }

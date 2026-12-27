@@ -1,15 +1,12 @@
 import type { ActionResult, BattleState, CoreSaveData, BattleEvent } from '@/types/engine';
-import type {
-  ActionTargetType,
-  WorldMetadata,
-} from '@/types/world-metadata';
+import type { ActionRule, WorldMetadata } from '@anify/module-contract';
 
 import type { BattleCombatant, BattleItem, BattleSkill } from '@/lib/battle-view-model';
 
 export interface EngineBattleActionOption {
   id: string;
   name: string;
-  target: ActionTargetType;
+  target: ActionRule['target'];
   available: boolean;
   errorCode: string | null;
   failureReason: string | null;
@@ -47,7 +44,7 @@ function asObject(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
-function parseTargetType(value: unknown): ActionTargetType {
+function parseTargetType(value: unknown): ActionRule['target'] {
   return value === 'self' || value === 'enemy_single' || value === 'enemy_all' || value === 'none'
     ? value
     : 'none';

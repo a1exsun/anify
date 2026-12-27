@@ -1,4 +1,4 @@
-import type { ActionRule, ActionTargetType } from '@/types/world-metadata';
+import type { ActionRule } from '@anify/module-contract';
 
 type BattlePhase = 'active' | 'victory' | 'defeat' | 'empty';
 export type BattleActionId = 'attack' | 'skill' | 'item';
@@ -21,7 +21,7 @@ export interface BattleSkill {
   name: string;
   icon: string;
   description: string;
-  target: ActionTargetType;
+  target: ActionRule['target'];
   action: ActionRule | null;
 }
 
@@ -30,7 +30,7 @@ export interface BattleItem {
   name: string;
   icon: string;
   description: string;
-  target: ActionTargetType;
+  target: ActionRule['target'];
   quantity: number;
 }
 

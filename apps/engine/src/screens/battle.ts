@@ -4,7 +4,7 @@ import { inventoryQuantity, removeInventory } from '../app/actions/inventory.ts'
 import type { BattleEvent } from '../types.ts';
 import type { Screen } from './base.ts';
 import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
-import type { Ability } from '../types/world-metadata.ts';
+import type { Ability } from '@anify/module-contract';
 import { settleAdventure } from '../app/adventure/adventure-session.ts';
 import {
   playerAttack,

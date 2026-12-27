@@ -10,7 +10,7 @@ import {
 } from './canonical-save.ts';
 import { StateConflict } from './operation-store.ts';
 import { stampTurnEntry, openingTurnEntry } from './turn-entry.ts';
-import type { WorldMetadata } from '../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 
 class MemoryStateStorage implements StateStorage {
   private current: CoreSaveData | null;

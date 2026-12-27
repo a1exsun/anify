@@ -2,7 +2,7 @@
 
 import type { Screen } from './base.ts';
 import type { ActionResult, GameContext } from '../interfaces.ts';
-import type { Realm, Region } from '../types/world-metadata.ts';
+import type { Realm, Region } from '@anify/module-contract';
 
 export const mapScreen: Screen = {
   worlds: showWorlds,

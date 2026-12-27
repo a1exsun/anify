@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createDefaultSave } from '../../src/types.ts';
-import type { WorldMetadata } from '../../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 import { projectPlayerGame } from '../../worker/player-projection.ts';
 import { projectWorld } from '../../worker/world-projection.ts';
 

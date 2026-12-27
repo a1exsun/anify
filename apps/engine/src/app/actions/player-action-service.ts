@@ -1,11 +1,9 @@
 import type { GameContext } from '../../interfaces.ts';
 import type { BattleCombatant, BattleState, BattleEvent } from '../../types.ts';
 import type {
-  ActionCondition,
   ActionEffect,
   ActionRule,
-  ActionTargetType,
-} from '../../types/world-metadata.ts';
+} from '@anify/module-contract';
 import { byLanguage } from '../../i18n.ts';
 import { numericStandards } from '../../balance/numeric-standards.ts';
 import type { Refusal } from '../../refusal.ts';
@@ -32,7 +30,7 @@ interface AppliedActionEffect {
 }
 
 interface PlayerActionResolvedTargeting {
-  target: ActionTargetType;
+  target: ActionRule['target'];
   targetIds: string[];
 }
 
@@ -78,7 +76,7 @@ function resolveTargets(
   battle: BattleState | null,
   action: ActionRule,
   targetId: string | undefined,
-  conditions: ActionCondition[],
+  conditions: ActionRule['conditions'],
 ): ResolvedTargets | ValidationFailure {
   if (action.target === 'none' || action.target === 'self') {
     return { ids: [], enemies: [] };
@@ -133,7 +131,7 @@ function setPlayerResource(ctx: GameContext, battle: BattleState | null, resourc
 function evaluateCondition(
   ctx: GameContext,
   battle: BattleState | null,
-  condition: ActionCondition,
+  condition: ActionRule['conditions'][number],
   resolved: ResolvedTargets,
   cooldownKey: string | undefined,
 ): ValidationFailure | null {

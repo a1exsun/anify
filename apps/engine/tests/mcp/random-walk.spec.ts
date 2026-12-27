@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { WorldMetadata } from '../../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 import { parseCanonicalSaveReplacement } from '../../worker/canonical-save.ts';
 import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
 import { anthromyth, CHECK, createEnv, createSave, MemoryKV, PASSAGE, player, scene, state, tool, UID, WOLF } from '../helpers/engine-env.ts';

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { enemyTurn, playerAttack } from '../src/combat-engine.ts';
 import type { GameEngine } from '../src/engine.ts';
 import { grantItem, grantSkill } from '../src/app/actions/grants.ts';
-import type { WorldMetadata } from '../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 import { consumable, createEngine, gameWorld, MemoryStateStorage, resolveTurn, startBattle, withRandom } from './helpers/game-engine.ts';
 
 const attributes = { strength: 3, agility: 2, intelligence: 1, charisma: 1, perception: 1 };

@@ -4,7 +4,7 @@ import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent }
 import { useAppI18n } from '@/i18n/useAppI18n';
 
 import type { Location } from '@/hooks/useLocations';
-import type { Realm, Region } from '@/types/world-metadata';
+import type { Realm, Region } from '@anify/module-contract';
 import { NoviceBranchFixedMap } from '@/components/map/NoviceBranchFixedMap';
 import { WorldIcon } from '@/components/ui/WorldPicture';
 

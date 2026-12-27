@@ -1,35 +1,6 @@
-// src/campaign-types.ts — Story campaign metadata and persistent story progress
+// src/campaign-types.ts — Persistent story progress
 
-import type { WorldMetaQuestReward, CompletionCondition } from './types/world-metadata.ts';
-
-interface CampaignCharacterMeta {
-  id?: string;
-  name: string;
-  summary: string;
-  role?: string;
-}
-
-export interface CampaignTaskMeta {
-  id: string;
-  title: string;
-  objective: string;
-  locationAreaId: string;
-  completionFlagKey: string;
-  prerequisiteTaskIds?: string[];
-  gmGuidance?: string;
-}
-
-export interface CampaignMeta {
-  id: string;
-  title: string;
-  summary: string;
-  worldview: string;
-  presetStory: string;
-  presetCharacters: CampaignCharacterMeta[];
-  prerequisiteCampaignIds?: string[];
-  order?: number;
-  tasks: CampaignTaskMeta[];
-}
+import type { QuestReward, CompletionCondition } from '@anify/module-contract';
 
 export interface SaveStoryCampaignProgress {
   campaignId: string;
@@ -70,7 +41,7 @@ export interface DynamicQuest {
   location?: string;
   campaignId?: string;
   objectives: DynamicQuestObjective[];
-  rewards: WorldMetaQuestReward[];
+  rewards: QuestReward[];
   completionConditions: CompletionCondition[];
   createdAt: string;
   completedAt?: string;

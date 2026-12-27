@@ -1,5 +1,5 @@
 import type { AdventureCompanion } from '../types/engine.ts';
-import type { WorldSummary } from '../types/world-metadata.ts';
+import type { WorldSummary } from '@anify/module-contract';
 
 export interface CompanionsState {
   companions: AdventureCompanion[];

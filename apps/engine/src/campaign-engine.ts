@@ -1,11 +1,12 @@
 // src/campaign-engine.ts — Story campaign progression driven by save.storyProgress + GM flags
 
+import type { Campaign } from '@anify/module-contract';
 import type {
-  CampaignMeta,
-  CampaignTaskMeta,
   SaveStoryCampaignProgress,
   SaveStoryProgress,
 } from './campaign-types.ts';
+
+type CampaignTask = Campaign['tasks'][number];
 
 interface CampaignTickResult {
   completed: string[];
@@ -14,15 +15,15 @@ interface CampaignTickResult {
 }
 
 interface ActiveCampaignTaskContext {
-  campaign: CampaignMeta;
-  task: CampaignTaskMeta;
+  campaign: Campaign;
+  task: CampaignTask;
 }
 
-function getCampaignOrder(campaign: CampaignMeta): number {
+function getCampaignOrder(campaign: Campaign): number {
   return campaign.order ?? Number.MAX_SAFE_INTEGER;
 }
 
-function getSortedCampaigns(allCampaigns: CampaignMeta[]): CampaignMeta[] {
+function getSortedCampaigns(allCampaigns: Campaign[]): Campaign[] {
   return [...allCampaigns].sort((left, right) => getCampaignOrder(left) - getCampaignOrder(right));
 }
 
@@ -32,7 +33,7 @@ function arraysEqual(left: string[], right: string[]): boolean {
 
 function ensureCampaignProgress(
   progress: SaveStoryProgress,
-  campaign: CampaignMeta,
+  campaign: Campaign,
 ): SaveStoryCampaignProgress {
   progress.campaigns[campaign.id] ??= {
     campaignId: campaign.id,
@@ -43,28 +44,28 @@ function ensureCampaignProgress(
   return progress.campaigns[campaign.id]!;
 }
 
-function isCampaignUnlocked(campaign: CampaignMeta, progress: SaveStoryProgress): boolean {
+function isCampaignUnlocked(campaign: Campaign, progress: SaveStoryProgress): boolean {
   const prerequisites = campaign.prerequisiteCampaignIds ?? [];
   return prerequisites.every((campaignId) => progress.completedCampaignIds.includes(campaignId));
 }
 
 function isTaskCompleted(
-  task: CampaignTaskMeta,
+  task: CampaignTask,
   campaignProgress: SaveStoryCampaignProgress,
   flags: Record<string, boolean>,
 ): boolean {
   return campaignProgress.completedTaskIds.includes(task.id) || flags[task.completionFlagKey] === true;
 }
 
-function areTaskPrerequisitesMet(task: CampaignTaskMeta, campaignProgress: SaveStoryCampaignProgress): boolean {
+function areTaskPrerequisitesMet(task: CampaignTask, campaignProgress: SaveStoryCampaignProgress): boolean {
   const prerequisites = task.prerequisiteTaskIds ?? [];
   return prerequisites.every((taskId) => campaignProgress.completedTaskIds.includes(taskId));
 }
 
 function resolveCurrentTask(
-  campaign: CampaignMeta,
+  campaign: Campaign,
   campaignProgress: SaveStoryCampaignProgress,
-): CampaignTaskMeta | null {
+): CampaignTask | null {
   for (const task of campaign.tasks) {
     if (campaignProgress.completedTaskIds.includes(task.id)) continue;
     if (!areTaskPrerequisitesMet(task, campaignProgress)) continue;
@@ -75,7 +76,7 @@ function resolveCurrentTask(
 }
 
 function selectActiveCampaign(
-  campaigns: CampaignMeta[],
+  campaigns: Campaign[],
   progress: SaveStoryProgress,
 ): string | null {
   const currentActive = progress.activeCampaignId
@@ -100,7 +101,7 @@ function selectActiveCampaign(
 }
 
 export function tickCampaigns(
-  allCampaigns: CampaignMeta[],
+  allCampaigns: Campaign[],
   progress: SaveStoryProgress,
   flags: Record<string, boolean>,
 ): CampaignTickResult {
@@ -176,7 +177,7 @@ export function tickCampaigns(
 
 /** @internal Exported only for focused campaign tests. */
 export function getActiveCampaignTask(
-  campaigns: CampaignMeta[],
+  campaigns: Campaign[],
   progress: SaveStoryProgress,
 ): ActiveCampaignTaskContext | null {
   if (!progress.activeCampaignId) return null;
@@ -192,7 +193,7 @@ export function getActiveCampaignTask(
 }
 
 export function getActiveCampaignName(
-  allCampaigns: CampaignMeta[],
+  allCampaigns: Campaign[],
   progress: SaveStoryProgress,
 ): string | undefined {
   return getActiveCampaignTask(allCampaigns, progress)?.campaign.title;

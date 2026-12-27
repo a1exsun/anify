@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Check } from "lucide-react";
 
 import { useCharacters } from "@/hooks/useCharacters";
-import type { WorldMetaCharacter } from "@/types/world-metadata";
+import type { Character } from "@anify/module-contract";
 import { useAppI18n } from "@/i18n/useAppI18n";
 import { useCharacterStore } from "@/stores/characterStore";
 
@@ -10,7 +10,7 @@ import { GameOverlayPanel } from "./GameOverlayPanel";
 import { NameInitial, WorldPicture } from "./ui/WorldPicture";
 
 interface CharacterCardProps {
-  character: WorldMetaCharacter;
+  character: Character;
   isSelected: boolean;
   onSelect: (id: string) => void;
   cardRef?: React.RefObject<HTMLDivElement | null>;

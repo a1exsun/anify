@@ -1,5 +1,5 @@
 import type { CoreSaveData, SaveInventoryEntry } from '../../types.ts';
-import type { WorldMetadata } from '../../types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 
 export const INVENTORY_SLOT_LIMIT = 100;
 const ITEM_STACK_LIMIT = 100;

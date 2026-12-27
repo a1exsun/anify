@@ -1,12 +1,10 @@
 // src/contexts/WorldContext.tsx
 
 import * as React from 'react';
-import type {
-  WorldMetadata,
-  WorldMetaCharacter,
-} from '@/types/world-metadata';
+import type { Character } from '@anify/module-contract';
 import i18n from '@/i18n';
 import { loadWorldMetadata } from '@/lib/adapters/WebDataProvider';
+import type { LoadedWorld } from '@/lib/worldApiResponse';
 import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
 import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
 
@@ -20,7 +18,7 @@ export const HOME_WORLD = 'home';
 
 interface WorldContextState {
   // 当前加载的世界
-  currentWorld: WorldMetadata | null;
+  currentWorld: LoadedWorld | null;
   currentWorldId: string | null;
 
   // 加载状态
@@ -33,7 +31,7 @@ interface WorldContextActions {
   loadWorld: (worldId: string) => Promise<void>;
 
   // 便捷访问器
-  getCharacter: (characterId: string) => WorldMetaCharacter | undefined;
+  getCharacter: (characterId: string) => Character | undefined;
 }
 
 type WorldContextType = WorldContextState & WorldContextActions;

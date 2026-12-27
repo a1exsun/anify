@@ -1,6 +1,6 @@
+import { isWrongAsset } from '@anify/module-contract'
 import { expect, test, vi } from 'vitest'
 import { resolveAnifyAssetUrl } from './asset-preview'
-import { isWrongAsset } from './asset-url'
 
 vi.stubEnv('VITE_WEB_ORIGIN', 'https://web.test')
 

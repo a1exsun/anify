@@ -1,10 +1,18 @@
-import type { WorldMetadata } from '../types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
+
+/** A world with what Engine works out for it. */
+export interface LoadedWorld extends WorldMetadata {
+  /** The world every player starts in. */
+  isHome: boolean;
+  defaultAreaId: string;
+  characterAffection: Record<string, { level: number; progress: number }>;
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function expectWorldMetadataResponse(payload: unknown, endpoint: string): WorldMetadata {
+export function expectWorldMetadataResponse(payload: unknown, endpoint: string): LoadedWorld {
   if (!isObject(payload)) {
     throw new Error(`${endpoint} did not return a world object`);
   }
@@ -22,5 +30,5 @@ export function expectWorldMetadataResponse(payload: unknown, endpoint: string):
     })) {
     throw new Error(`${endpoint} did not return canonical character affection`);
   }
-  return payload as unknown as WorldMetadata;
+  return payload as unknown as LoadedWorld;
 }

@@ -1,10 +1,10 @@
 import { useEffect, useId, useState } from 'react'
+import { ASSET_HINT, isWrongAsset } from '@anify/module-contract'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { resolveAnifyAssetUrl } from './asset-preview'
-import { ASSET_HINT, isWrongAsset } from './asset-url'
 
 export function Live2dAssetField({
   value,

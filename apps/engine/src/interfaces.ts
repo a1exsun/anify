@@ -1,7 +1,7 @@
 import type { SaveLanguage } from './types/save.ts';
 // src/interfaces.ts — Core abstractions for the game engine
 
-import type { WorldMetadata } from './types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 import type { CoreSaveData, BattleEvent } from './types.ts';
 import type { Refusal } from './refusal.ts';
 

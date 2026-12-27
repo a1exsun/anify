@@ -1,6 +1,6 @@
 // Save data types, kept apart from apps/engine so that Web does not depend on it
 
-import type { WorldMetaQuestReward } from './world-metadata.ts';
+import type { QuestReward } from '@anify/module-contract';
 
 // ============================================================================
 // Story Campaign & Dynamic Quest Types (from campaign-types.ts)
@@ -27,7 +27,7 @@ interface DynamicQuest {
   description: string;
   category: 'main' | 'side';
   objectives: DynamicQuestObjective[];
-  rewards: WorldMetaQuestReward[];
+  rewards: QuestReward[];
   createdAt: string;
 }
 

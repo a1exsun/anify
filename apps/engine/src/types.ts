@@ -12,8 +12,8 @@ import type { NarrativeState } from './narrative-types.ts';
 import type {
   CompletionCondition,
   WorldMetadata,
-  WorldMetaQuestReward,
-} from './types/world-metadata.ts';
+  QuestReward,
+} from '@anify/module-contract';
 import { grantItem } from './app/actions/grants.ts';
 import { numericStandards } from './balance/numeric-standards.ts';
 
@@ -29,7 +29,7 @@ export interface QuestOfferPayload {
   location?: string;
   campaignId?: string;
   objectives?: Array<{ id: string; description: string } | string>;
-  rewards?: WorldMetaQuestReward[];
+  rewards?: QuestReward[];
   completionConditions: CompletionCondition[];
 }
 

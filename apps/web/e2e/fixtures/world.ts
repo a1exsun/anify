@@ -1,4 +1,4 @@
-import type { WorldMetadata } from '@/types/world-metadata';
+import type { LoadedWorld } from '@/lib/worldApiResponse';
 
 export const e2eWorld = {
   isHome: true as boolean,
@@ -116,6 +116,8 @@ export const e2eWorld = {
       },
     },
   ],
+  outfits: [],
+  starterKit: { enabled: false, grants: [] },
   equipment: [
     {
       id: 'iron-sword',
@@ -255,4 +257,4 @@ export const e2eWorld = {
       },
     },
   ],
-} satisfies WorldMetadata;
+} satisfies LoadedWorld;

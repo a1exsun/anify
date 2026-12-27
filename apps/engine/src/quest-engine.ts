@@ -1,8 +1,8 @@
 import { inventoryQuantity } from './app/actions/inventory.ts';
 // src/quest-engine.ts — Pure function quest evaluation + dynamic quest management
 
-import type { CompletionCondition, WorldMetaQuestReward } from './types/world-metadata.ts';
-import type { WorldMetadata } from './types/world-metadata.ts';
+import type { CompletionCondition, QuestReward } from '@anify/module-contract';
+import type { WorldMetadata } from '@anify/module-contract';
 import type { SavePlayerStats, SaveInventoryEntry, CoreSaveData } from './types.ts';
 import { updateAreaProgress } from './narrative-types.ts';
 import type { NarrativeState } from './narrative-types.ts';
@@ -77,7 +77,7 @@ export function isQuestCompletable(
  * Apply quest rewards to save data. Returns description of applied rewards.
  */
 export function applyRewards(
-  rewards: WorldMetaQuestReward[],
+  rewards: QuestReward[],
   save: CoreSaveData,
   world: WorldMetadata,
 ): string[] {

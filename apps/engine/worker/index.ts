@@ -8,7 +8,7 @@ import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
 import { resolveWorldDefaultAreaId } from '../src/app/world/resolveWorldDefaultArea.ts';
 import type { AdventureResolution, AdventureRuleDelta, CampaignZeroShowcaseStep } from '../src/types.ts';
 import { CAMPAIGN_ZERO_SHOWCASE, campaignZeroStep, deliversCampaignZeroStep } from '../src/app/adventure/campaign-zero-showcase.ts';
-import type { WorldMetadata } from '../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 import { bearerToken, EMAIL_NOT_VERIFIED, resolveAuthPayloadFromToken, type AuthPayload } from './auth.ts';
 import { isFirebaseFunctionsApiPath, proxyFirebaseFunctionsRequest } from './firebase-api.ts';
 import {

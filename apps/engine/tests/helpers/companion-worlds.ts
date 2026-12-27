@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { WorldMetadata } from '../../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 
 /** A small synthetic published world whose area and NPC IDs repeat across worlds, so any mix-up between saves is visible. */
 export function companionWorld(id: string, options: { campaignZero?: boolean } = {}): WorldMetadata {

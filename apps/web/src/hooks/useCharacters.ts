@@ -1,7 +1,7 @@
 import { useWorld } from '@/contexts/WorldContext';
-import type { WorldMetaCharacter } from '@/types/world-metadata';
+import type { Character } from '@anify/module-contract';
 
-const NO_CHARACTERS: WorldMetaCharacter[] = [];
+const NO_CHARACTERS: Character[] = [];
 
 export function useCharacters() {
   const { currentWorld, getCharacter } = useWorld();

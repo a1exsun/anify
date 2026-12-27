@@ -5,7 +5,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 import { cn } from '@/lib/utils';
 import { useSave } from '@/hooks/useSave';
 import { useCurrentWorld } from '@/contexts/WorldContext';
-import type { Ability } from '@/types/world-metadata';
+import type { Ability } from '@anify/module-contract';
 
 export function GrimoireTab() {
   const { t } = useAppI18n();

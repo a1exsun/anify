@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import { useWorld } from '@/contexts/WorldContext';
-import type { Area, Realm } from '@/types/world-metadata';
+import type { Area, Realm } from '@anify/module-contract';
 
 interface LocationInfo {
   id: string;
@@ -11,7 +11,7 @@ interface LocationInfo {
   connectedAreas: string[];
   mapX: number;
   mapY: number;
-  regionId?: string;
+  regionId?: string | null;
 }
 
 export interface Location extends LocationInfo {}

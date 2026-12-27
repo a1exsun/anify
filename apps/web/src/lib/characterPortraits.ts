@@ -1,4 +1,4 @@
-import type { WorldMetaCharacter, WorldMetaOutfit } from '../types/world-metadata.ts';
+import type { Character, Outfit } from '@anify/module-contract';
 
 export interface CharacterPortraitOption {
   id: string;
@@ -9,8 +9,8 @@ export interface CharacterPortraitOption {
 }
 
 export function characterPortraitOptions(
-  character: Pick<WorldMetaCharacter, 'id' | 'portrait' | 'live2d'> | null | undefined,
-  outfits: readonly WorldMetaOutfit[],
+  character: Pick<Character, 'id' | 'portrait' | 'live2d'> | null | undefined,
+  outfits: readonly Outfit[],
   defaultName: string,
 ): CharacterPortraitOption[] {
   if (!character) return [];

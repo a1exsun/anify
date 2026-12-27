@@ -17,7 +17,7 @@ import type {
   BattleSkill,
 } from '@/lib/battle-view-model';
 import type { CoreSaveData } from '@/types/engine';
-import type { WorldMetadata } from '@/types/world-metadata';
+import type { WorldMetadata } from '@anify/module-contract';
 import i18n from '@/i18n';
 
 interface UseEngineBattleSessionOptions {

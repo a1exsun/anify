@@ -1,6 +1,6 @@
 // src/combat-engine.ts — Turn-based combat resolution with equipment + skills
 
-import type { Enemy, Ability, WorldMetadata, ActionEffect } from './types/world-metadata.ts';
+import type { Enemy, Ability, WorldMetadata, ActionEffect } from '@anify/module-contract';
 import type { BattleState, BattleCombatant, CoreSaveData, BattleTurnResult } from './types.ts';
 import type { SaveLanguage } from './types/save.ts';
 import { byLanguage } from './i18n.ts';

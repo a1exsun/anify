@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type { WorldMetadata } from '../../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 import { handleRequest } from '../../worker/index.ts';
 import { readUserState } from '../../worker/operation-store.ts';
 import { isolateIdentity } from './game-points-fixture.ts';

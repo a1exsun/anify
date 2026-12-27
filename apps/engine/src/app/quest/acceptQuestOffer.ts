@@ -1,7 +1,7 @@
 import type {
   CompletionCondition,
-  WorldMetaQuestReward,
-} from '../../types/world-metadata.ts';
+  QuestReward,
+} from '@anify/module-contract';
 import type { CoreSaveData, QuestOfferPayload } from '../../types.ts';
 import type { DynamicQuest, DynamicQuestObjective } from '../../campaign-types.ts';
 import { registerDynamicQuest, activateDynamicQuest } from '../../quest-engine.ts';
@@ -27,7 +27,7 @@ export function acceptQuestOffer(options: AcceptQuestOfferOptions): AcceptQuestO
     return obj;
   });
 
-  const rewards: WorldMetaQuestReward[] = (offer.rewards ?? []).map((reward) => ({
+  const rewards: QuestReward[] = (offer.rewards ?? []).map((reward) => ({
     type: reward.type,
     id: reward.id,
     amount: reward.amount,

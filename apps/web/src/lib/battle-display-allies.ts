@@ -1,4 +1,4 @@
-import type { WorldMetaCharacter } from "@/types/world-metadata";
+import type { Character } from "@anify/module-contract";
 
 export interface BattleDisplayAlly {
   id: string;
@@ -21,7 +21,7 @@ const PLUGIN_PORTRAITS: Record<string, { front: string; back: string }> = {
 
 export function buildBattleDisplayAllies(
   partyCharacterIds: readonly string[],
-  characters: readonly WorldMetaCharacter[],
+  characters: readonly Character[],
 ): BattleDisplayAlly[] {
   const charactersById = new Map(characters.map((character) => [character.id, character]));
 

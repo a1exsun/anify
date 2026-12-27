@@ -1,6 +1,5 @@
 import type { DataProvider } from '../../interfaces.ts';
-import type { WorldMetadata, WorldSummary } from '../../types/world-metadata.ts';
-import type { CampaignMeta } from '../../campaign-types.ts';
+import type { WorldLocale, WorldMetadata, WorldSummary } from '@anify/module-contract';
 import type { SaveLanguage } from '../../types/save.ts';
 import { resolveWorldDefaultAreaId } from '../../app/world/resolveWorldDefaultArea.ts';
 import { getKvText } from '../../../worker/kv-read.ts';
@@ -9,7 +8,7 @@ interface PublishedWorld {
   schemaVersion: 1;
   worldId: string;
   revision: number;
-  locales: Record<SaveLanguage, { metadata: WorldMetadata; campaigns: CampaignMeta[] }>;
+  locales: Record<SaveLanguage, WorldLocale>;
 }
 
 const PUBLISHED_KEY = /^worlds:([^:]+):published$/u;

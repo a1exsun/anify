@@ -1,4 +1,4 @@
-import type { WorldMetadata } from '../../types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 
 export function resolveWorldDefaultAreaId(world: WorldMetadata): string {
   const realms = world.realms ?? [];

@@ -1,6 +1,6 @@
 import type { GameContext } from '../../interfaces.ts';
 import type { AdventureSession, CoreSaveData } from '../../types.ts';
-import type { WorldMetadata } from '../../types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 import { updateAreaProgress } from '../../narrative-types.ts';
 
 const RETURN_SCROLL_ITEM_ID = 'return-scroll';

@@ -1,4 +1,4 @@
-import type { Item } from '../types/world-metadata.ts';
+import type { Item } from '@anify/module-contract';
 import type { ActionResult, GameContext } from '../interfaces.ts';
 import { inventoryQuantity, removeInventory } from '../app/actions/inventory.ts';
 import { grantItem } from '../app/actions/grants.ts';

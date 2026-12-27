@@ -6,7 +6,7 @@ import { inventoryQuantity } from '../../src/app/actions/inventory.ts';
 import { inventoryScreen } from '../../src/screens/inventory.ts';
 import { buyItem, sellItem } from '../../src/screens/shop.ts';
 import { evaluateCondition } from '../../src/quest-engine.ts';
-import type { WorldMetadata } from '../../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 
 function fixture() {
   const world = {

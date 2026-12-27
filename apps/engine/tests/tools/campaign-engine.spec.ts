@@ -6,9 +6,10 @@ import {
   getActiveCampaignTask,
   tickCampaigns,
 } from '../../src/campaign-engine.ts';
-import { createDefaultStoryProgress, type CampaignMeta } from '../../src/campaign-types.ts';
+import type { Campaign } from '@anify/module-contract';
+import { createDefaultStoryProgress } from '../../src/campaign-types.ts';
 
-const campaigns: CampaignMeta[] = [
+const campaigns: Campaign[] = [
   {
     id: 'sequel',
     title: 'The Sequel',

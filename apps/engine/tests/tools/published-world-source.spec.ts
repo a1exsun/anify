@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { KvDataProvider } from '../../src/adapters/server/KvDataProvider.ts';
 import { resolveEngineLanguage } from '../../src/i18n.ts';
-import type { WorldMetadata } from '../../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 import { getKvText } from '../../worker/kv-read.ts';
 
 function createSourceWorld(): WorldMetadata {

@@ -1,0 +1,11 @@
+{
+  "name": "@anify/module-contract",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "exports": "./src/world.ts",
+  "dependencies": {
+    "zod": "catalog:"
+  }
+}

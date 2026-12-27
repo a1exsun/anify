@@ -4,8 +4,7 @@ import { inventoryQuantity } from './app/actions/inventory.ts';
 import type { DataProvider, StateStorage, ActionResult, GameContext } from './interfaces.ts';
 import type { CoreSaveData, PlayerCompanion, SaveLanguage } from './types.ts';
 import { createDefaultSave } from './types.ts';
-import type { WorldMetadata, WorldMetaQuest, WorldMetaQuestObjective } from './types/world-metadata.ts';
-import type { CampaignMeta } from './campaign-types.ts';
+import type { Campaign, Quest, WorldMetadata } from '@anify/module-contract';
 import { tickCampaigns, getActiveCampaignName } from './campaign-engine.ts';
 import { applyRewards, completeDynamicQuest, evaluateCondition } from './quest-engine.ts';
 import { resolveWorldDefaultAreaId } from './app/world/resolveWorldDefaultArea.ts';
@@ -17,7 +16,7 @@ export class GameEngine {
   private stateStorage: StateStorage;
   private world: WorldMetadata | null = null;
   private save: CoreSaveData | null = null;
-  private campaigns: CampaignMeta[] = [];
+  private campaigns: Campaign[] = [];
 
   constructor(dataProvider: DataProvider, stateStorage: StateStorage) {
     this.dataProvider = dataProvider;
@@ -145,7 +144,7 @@ export class GameEngine {
     return result;
   }
 
-  private isStaticQuestObjectiveCompleted(objective: WorldMetaQuestObjective, questId: string): boolean {
+  private isStaticQuestObjectiveCompleted(objective: Quest['objectives'][number], questId: string): boolean {
     if (!this.save) return false;
 
     switch (objective.type) {
@@ -170,7 +169,7 @@ export class GameEngine {
     }
   }
 
-  private isStaticQuestCompletable(quest: WorldMetaQuest): boolean {
+  private isStaticQuestCompletable(quest: Quest): boolean {
     if (!this.save) return false;
     const save = this.save;
 
@@ -184,7 +183,7 @@ export class GameEngine {
       && quest.objectives.every((objective) => this.isStaticQuestObjectiveCompleted(objective, quest.id));
   }
 
-  private areQuestPrerequisitesMet(quest: WorldMetaQuest, completed: Set<string>): boolean {
+  private areQuestPrerequisitesMet(quest: Quest, completed: Set<string>): boolean {
     const prerequisites = quest.prerequisites ?? [];
     return prerequisites.every((questId) => completed.has(questId));
   }

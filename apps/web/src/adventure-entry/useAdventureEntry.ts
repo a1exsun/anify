@@ -13,7 +13,7 @@ import { reloadSave } from '@/hooks/useSave';
 import { freshOpening } from './painting';
 import { getActiveAdventure, getPaintingState, getRemoteSaveRecord, getRemoteSaveSignal, parseRemoteSaveEnvelope } from '@/lib/remote-save-v2';
 import type { AdventureCompanion, CoreSaveData } from '@/types/engine';
-import type { WorldSummary } from '@/types/world-metadata';
+import type { WorldSummary } from '@anify/module-contract';
 import { AdventureEntryError, createMutationGate, type MutationStatus } from './mutation-gate';
 import { dismissRefusal, showRefusal } from './refusal-notice';
 import { errorCode } from './refusals';

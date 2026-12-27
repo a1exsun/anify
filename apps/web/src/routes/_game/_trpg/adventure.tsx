@@ -64,7 +64,7 @@ import { useMapStore } from "@/stores/mapStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useAdventureViewStore } from "@/stores/adventureViewStore";
 import { useMediaBookmarks } from "@/hooks/useMediaBookmarks";
-import type { Enemy } from "@/types/world-metadata";
+import type { Enemy } from "@anify/module-contract";
 import { ChoiceButtons } from "./adventure/-ChoiceButtons";
 
 interface AdventureSearch {

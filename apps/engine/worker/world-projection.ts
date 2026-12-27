@@ -1,5 +1,5 @@
 import { resolveWorldDefaultAreaId } from '../src/app/world/resolveWorldDefaultArea.ts';
-import type { WorldMetadata } from '../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 
 export type WorldProjection = WorldMetadata & {
   defaultAreaId: string;

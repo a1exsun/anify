@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { characterPortraitOptions, selectedCharacterPortrait } from '../src/lib/characterPortraits.ts';
-import type { WorldMetaOutfit } from '../src/types/world-metadata.ts';
+import type { Outfit } from '@anify/module-contract';
 
 const character = { id: 'lynn', portrait: '/original.png' };
-const outfit = (id: string, characterId: string, portrait: string): WorldMetaOutfit => ({
+const outfit = (id: string, characterId: string, portrait: string): Outfit => ({
   id, characterId, portrait, thumbnail: portrait, name: id, description: '', rarity: 'common',
 });
 

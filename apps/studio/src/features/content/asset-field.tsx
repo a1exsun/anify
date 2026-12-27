@@ -1,10 +1,14 @@
 import { useId, useState } from 'react'
+import {
+  ASSET_HINT,
+  isWrongAsset,
+  type AssetKind,
+} from '@anify/module-contract'
 import { ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { resolveAnifyAssetUrl } from './asset-preview'
-import { ASSET_HINT, isWrongAsset, type AssetKind } from './asset-url'
 
 type AssetInputProps = {
   label: string

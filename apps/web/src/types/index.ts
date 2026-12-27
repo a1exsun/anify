@@ -3,4 +3,3 @@
  */
 
 export * from './interaction';
-export * from './world-metadata';

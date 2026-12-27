@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { GameEngine } from '../../src/engine.ts';
 import type { StateStorage } from '../../src/interfaces.ts';
 import type { AdventureResolution, CoreSaveData } from '../../src/types.ts';
-import type { WorldMetadata } from '../../src/types/world-metadata.ts';
+import type { WorldMetadata } from '@anify/module-contract';
 
 export class MemoryStateStorage implements StateStorage {
   value: CoreSaveData | null = null;
