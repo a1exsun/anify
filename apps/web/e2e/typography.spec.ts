@@ -42,17 +42,12 @@ for (const [name, area, pages] of [
     ['/settings', 'h3'],
     ['/subscription-plans', 'h1'],
     ['/token-usage', 'p'],
-    ['/admin/save', 'textarea'],
-    ['/admin/threads', 'h1'],
     ['/login', 'input[type="email"]'],
     ['/register', 'input[type="email"]'],
   ]],
 ] as const) {
   test(`${name} renders no text below 16px`, async ({ page }) => {
     await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: area }) });
-    await page.route('**/api/codex/v1/threads', route => route.fulfill({ json: {
-      threads: [{ id: 'typography-thread', title: 'Typography check', updatedAt: new Date(0).toISOString() }],
-    } }));
     for (const [path, ready] of pages) await test.step(path, async () => {
       await page.goto(path);
       await expect(page.locator(ready).first()).toBeVisible();

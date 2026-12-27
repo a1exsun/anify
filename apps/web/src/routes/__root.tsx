@@ -107,7 +107,6 @@ const WORLD_DATA_PATHS = ["/", "/landing", "/intro", "/me", "/memories", "/cg", 
 const LIGHTWEIGHT_PUBLIC_PATHS = ["/authorize"] as const;
 const PUBLIC_PATHS = ["/authorize", "/login", "/register"] as const;
 const DRAFT_PATHS = ["/explore", "/landing"] as const;
-const ONBOARDING_OPTIONAL_PATHS = ["/admin"] as const;
 const THEME_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 /** After this the page shows in the language of the device; a save that still arrives changes it. */
 const SAVE_LANGUAGE_WAIT_MS = 3000;
@@ -163,7 +162,6 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   // Elsewhere `world` is the world of an adventure.
   const { room, world } = draftSearch(matchPath(location.pathname, DRAFT_PATHS) ? location.search : {});
   const isPublic = matchPath(location.pathname, PUBLIC_PATHS);
-  const isAdminRoute = matchPath(location.pathname, ONBOARDING_OPTIONAL_PATHS);
   const isSceneBackgroundRoute = matchPath(location.pathname, SCENE_BACKGROUND_PATHS);
   const isHomePage = location.pathname === "/";
   const showBackground = isSceneBackgroundRoute || isPublic;
@@ -286,10 +284,6 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
       return;
     }
 
-    if (isAuthenticated && matchPath(location.pathname, ONBOARDING_OPTIONAL_PATHS)) {
-      return;
-    }
-
     // Only run onboarding redirects when bootstrap is fully ready.
     if (isAuthenticated && bootstrapStatus === "ready") {
       const isOnLanding = location.pathname === "/landing";
@@ -359,7 +353,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
             </div>
           ) : (
             <div className="app-content">
-              {!isPublic && !isAdminRoute && <AccountBootstrapNotice />}
+              {!isPublic && <AccountBootstrapNotice />}
               <Outlet />
               <AnimatePresence>
                 {shouldShowAppDock && <AppDock key="app-dock" />}
@@ -375,7 +369,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
                   />
                 )}
               </AnimatePresence>
-              {!isAdminRoute && <BackgroundMusicPlayer />}
+              <BackgroundMusicPlayer />
             </div>
           )}
           {!isAuthPage && (

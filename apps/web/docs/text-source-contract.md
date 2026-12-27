@@ -37,7 +37,6 @@
 - `t('key', { message })` 中的动态插值部分
 - `console.log`、`data-testid`、技术常量、正则、路由 path 等非用户可见字符串
 - 刻意不翻译的全球统一专有名词（须在 key 注释中说明）
-- 只给管理员用的 `src/routes/admin/**`
 
 ### 3.3 A 类：禁止业务层使用 `useTranslation`
 

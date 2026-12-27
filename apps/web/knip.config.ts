@@ -5,8 +5,7 @@ const config: KnipConfig = {
   vite: false,
   entry: [
     'src/main.tsx!',
-    // The route generator loads every file in src/routes. That includes the /admin pages, which nothing links to:
-    // they are opened by address and stay.
+    // The route generator loads every file in src/routes.
     'src/routes/**/*.tsx!',
     // The shop has no way in yet. The owner decides whether it gets one, so the panel and what it uses stay.
     'src/components/panels/ShopPanel.tsx!',

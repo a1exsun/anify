@@ -10,14 +10,6 @@ export interface CodexThread {
   kind?: "character" | "gm";
 }
 
-export interface CodexThreadListItem extends CodexThread {
-  activeRunStatus: "queued" | "running" | null;
-}
-
-export interface CodexThreadList {
-  threads: CodexThreadListItem[];
-}
-
 export interface CreateCodexRunRequest {
   input: string;
   nsfwEnabled?: boolean;

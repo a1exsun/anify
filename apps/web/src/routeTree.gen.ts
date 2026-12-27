@@ -13,13 +13,10 @@ import { Route as MeRouteImport } from './routes/me'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as IntroRouteImport } from './routes/intro'
 import { Route as AuthorizeRouteImport } from './routes/authorize'
-import { Route as AdminRouteImport } from './routes/admin'
 import { Route as UserRouteImport } from './routes/_user'
 import { Route as GameRouteImport } from './routes/_game'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdminThreadsRouteImport } from './routes/admin/threads'
-import { Route as AdminSaveRouteImport } from './routes/admin/save'
 import { Route as UserTokenUsageRouteImport } from './routes/_user/token-usage'
 import { Route as UserSubscriptionPlansRouteImport } from './routes/_user/subscription-plans'
 import { Route as UserSettingsRouteImport } from './routes/_user/settings'
@@ -51,11 +48,6 @@ const AuthorizeRoute = AuthorizeRouteImport.update({
   path: '/authorize',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const UserRoute = UserRouteImport.update({
   id: '/_user',
   getParentRoute: () => rootRouteImport,
@@ -72,16 +64,6 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AdminThreadsRoute = AdminThreadsRouteImport.update({
-  id: '/threads',
-  path: '/threads',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSaveRoute = AdminSaveRouteImport.update({
-  id: '/save',
-  path: '/save',
-  getParentRoute: () => AdminRoute,
 } as any)
 const UserTokenUsageRoute = UserTokenUsageRouteImport.update({
   id: '/token-usage',
@@ -136,7 +118,6 @@ const GameTrpgAdventureRoute = GameTrpgAdventureRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRouteWithChildren
   '/authorize': typeof AuthorizeRoute
   '/intro': typeof IntroRoute
   '/landing': typeof LandingRoute
@@ -148,15 +129,12 @@ export interface FileRoutesByFullPath {
   '/settings': typeof UserSettingsRoute
   '/subscription-plans': typeof UserSubscriptionPlansRoute
   '/token-usage': typeof UserTokenUsageRoute
-  '/admin/save': typeof AdminSaveRoute
-  '/admin/threads': typeof AdminThreadsRoute
   '/adventure': typeof GameTrpgAdventureRoute
   '/battle': typeof GameTrpgBattleRoute
   '/explore': typeof GameTrpgExploreRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRouteWithChildren
   '/authorize': typeof AuthorizeRoute
   '/intro': typeof IntroRoute
   '/landing': typeof LandingRoute
@@ -168,8 +146,6 @@ export interface FileRoutesByTo {
   '/settings': typeof UserSettingsRoute
   '/subscription-plans': typeof UserSubscriptionPlansRoute
   '/token-usage': typeof UserTokenUsageRoute
-  '/admin/save': typeof AdminSaveRoute
-  '/admin/threads': typeof AdminThreadsRoute
   '/adventure': typeof GameTrpgAdventureRoute
   '/battle': typeof GameTrpgBattleRoute
   '/explore': typeof GameTrpgExploreRoute
@@ -180,7 +156,6 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteWithChildren
   '/_game': typeof GameRouteWithChildren
   '/_user': typeof UserRouteWithChildren
-  '/admin': typeof AdminRouteWithChildren
   '/authorize': typeof AuthorizeRoute
   '/intro': typeof IntroRoute
   '/landing': typeof LandingRoute
@@ -192,8 +167,6 @@ export interface FileRoutesById {
   '/_user/settings': typeof UserSettingsRoute
   '/_user/subscription-plans': typeof UserSubscriptionPlansRoute
   '/_user/token-usage': typeof UserTokenUsageRoute
-  '/admin/save': typeof AdminSaveRoute
-  '/admin/threads': typeof AdminThreadsRoute
   '/_game/_trpg/adventure': typeof GameTrpgAdventureRoute
   '/_game/_trpg/battle': typeof GameTrpgBattleRoute
   '/_game/_trpg/explore': typeof GameTrpgExploreRoute
@@ -202,7 +175,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/admin'
     | '/authorize'
     | '/intro'
     | '/landing'
@@ -214,15 +186,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/subscription-plans'
     | '/token-usage'
-    | '/admin/save'
-    | '/admin/threads'
     | '/adventure'
     | '/battle'
     | '/explore'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin'
     | '/authorize'
     | '/intro'
     | '/landing'
@@ -234,8 +203,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/subscription-plans'
     | '/token-usage'
-    | '/admin/save'
-    | '/admin/threads'
     | '/adventure'
     | '/battle'
     | '/explore'
@@ -245,7 +212,6 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/_game'
     | '/_user'
-    | '/admin'
     | '/authorize'
     | '/intro'
     | '/landing'
@@ -257,8 +223,6 @@ export interface FileRouteTypes {
     | '/_user/settings'
     | '/_user/subscription-plans'
     | '/_user/token-usage'
-    | '/admin/save'
-    | '/admin/threads'
     | '/_game/_trpg/adventure'
     | '/_game/_trpg/battle'
     | '/_game/_trpg/explore'
@@ -269,7 +233,6 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   GameRoute: typeof GameRouteWithChildren
   UserRoute: typeof UserRouteWithChildren
-  AdminRoute: typeof AdminRouteWithChildren
   AuthorizeRoute: typeof AuthorizeRoute
   IntroRoute: typeof IntroRoute
   LandingRoute: typeof LandingRoute
@@ -306,13 +269,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthorizeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_user': {
       id: '/_user'
       path: ''
@@ -340,20 +296,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/admin/threads': {
-      id: '/admin/threads'
-      path: '/threads'
-      fullPath: '/admin/threads'
-      preLoaderRoute: typeof AdminThreadsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/save': {
-      id: '/admin/save'
-      path: '/save'
-      fullPath: '/admin/save'
-      preLoaderRoute: typeof AdminSaveRouteImport
-      parentRoute: typeof AdminRoute
     }
     '/_user/token-usage': {
       id: '/_user/token-usage'
@@ -472,24 +414,11 @@ const UserRouteChildren: UserRouteChildren = {
 
 const UserRouteWithChildren = UserRoute._addFileChildren(UserRouteChildren)
 
-interface AdminRouteChildren {
-  AdminSaveRoute: typeof AdminSaveRoute
-  AdminThreadsRoute: typeof AdminThreadsRoute
-}
-
-const AdminRouteChildren: AdminRouteChildren = {
-  AdminSaveRoute: AdminSaveRoute,
-  AdminThreadsRoute: AdminThreadsRoute,
-}
-
-const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRouteWithChildren,
   GameRoute: GameRouteWithChildren,
   UserRoute: UserRouteWithChildren,
-  AdminRoute: AdminRouteWithChildren,
   AuthorizeRoute: AuthorizeRoute,
   IntroRoute: IntroRoute,
   LandingRoute: LandingRoute,

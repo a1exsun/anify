@@ -491,28 +491,6 @@ test('a save that cannot be read is explained on the home page, never taken for 
   await expect(page).toHaveURL(/\/$/u);
 });
 
-test('Web save inspector stays open during an adventure, is read-only and directs test editing to Studio', async ({ page }) => {
-  await installGameApiMock(page);
-  await page.goto('/admin/save');
-  const editor = page.getByRole('textbox', { name: '存档 JSON' });
-  await expect(editor).toHaveValue(/"schema_version": "anify-save-v3"/u);
-  await expect(editor).toHaveAttribute('readonly', '');
-  await expect(page.getByRole('button', { name: '保存修改' })).toHaveCount(0);
-  await expect(page).toHaveURL(/\/admin\/save$/u);
-  await expect(page.getByRole('link', { name: '前往 Studio' })).toHaveAttribute('href', 'https://studio.test/player-saves');
-});
-
-test('admin threads page shows selectable read-only codex-shell history', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createTownSave() });
-  await page.goto('/admin/threads');
-
-  await expect(page.getByRole('button', { name: /anify-lynn/u })).toBeVisible();
-  await expect(page.getByText('今天适合去哪里冒险？')).toBeVisible();
-  await expect(page.getByText('折光森林的雾已经散了，我们可以沿着溪流出发。')).toBeVisible();
-  await expect(page.getByRole('textbox')).toHaveCount(0);
-  await expect(page.getByText('只读', { exact: true })).toBeVisible();
-});
-
 for (const fixed of [false, true]) {
   test(`the volume sliders are ${fixed ? 'hidden where the device keeps its own volume' : 'shown where a page can set the volume'}`, async ({ page }) => {
     // An iPhone returns the new volume at once, takes it back in the next task and sends no event.

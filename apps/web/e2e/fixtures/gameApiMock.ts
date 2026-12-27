@@ -171,19 +171,11 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
   await page.route((url) => routePath(url) === '/api/codex/v1/messages', (route) => {
     const threadId = new URL(route.request().url()).searchParams.get('threadId');
     const message = (id: string, role: string, content: string) => ({ id, runId: `run-${id}`, threadId, role, content, createdAt: new Date(0).toISOString() });
-    if (threadId === 'character:anify-lynn') {
-      return json(route, { nextCursor: null, messages: [
-        message('e2e-character-user', 'user', '今天适合去哪里冒险？'),
-        message('e2e-character-assistant', 'assistant', '折光森林的雾已经散了，我们可以沿着溪流出发。'),
-      ] });
-    }
     const choices = currentSave.adventure?.choices ?? [];
     return json(route, { nextCursor: null, messages: [
       message('e2e-gm-message', 'assistant', latestOutput ?? `${openingNarrative}\n[CHOICES: ${JSON.stringify(choices)}]`),
     ] });
   });
-  await page.route('**/api/codex/v1/threads', (route) => json(route, { threads: [['character:anify-lynn', 'character'], ['gm:e2e-adventure', 'gm']]
-    .map(([id, kind]) => ({ id, kind, activeRunId: null, activeRunStatus: null })) }));
   await page.route('**/api/codex/v1/user-data', (route) => json(route, { cleared: true }));
   await page.route('**/api/codex/v1/runs', (route) => {
     const body = route.request().postDataJSON() as { input?: string; plugins?: string[] };

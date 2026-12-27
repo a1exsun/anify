@@ -11,7 +11,6 @@ import type {
   CodexRunRecord,
   CodexStreamEvent,
   CodexStreamEventType,
-  CodexThreadList,
   CreateCodexRunRequest,
   CreateCodexRunResponse,
 } from "./types";
@@ -151,10 +150,6 @@ export async function getCodexMessages(
   return expectJson<CodexMessageHistory>(await authorizedFetch(`/v1/messages?${query.toString()}`, {
     signal: options.signal,
   }));
-}
-
-export async function getCodexThreads(signal?: AbortSignal): Promise<CodexThreadList> {
-  return expectJson<CodexThreadList>(await authorizedFetch("/v1/threads", { signal }));
 }
 
 function parseStreamEvent(eventName: string | undefined, data: string, id?: string): CodexStreamEvent {
