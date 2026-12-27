@@ -17,7 +17,10 @@ let local: ChildProcess;
 let browser: Browser;
 
 function start(...args: string[]) {
-  const child = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url)), '--port', String(PORT), ...args]);
+  const child = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url)), '--port', String(PORT), ...args], {
+    // Always the stand-in page, because the browser of this test cannot draw a web package that was built here.
+    env: { ...process.env, ANIFY_LOCAL_SCENE: fileURLToPath(new URL('scene', import.meta.url)) },
+  });
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { output += chunk; });
   return child;
 }
@@ -95,6 +98,7 @@ test('the test account signs in, creates a save and sees the home page, also aft
   await page.addInitScript(() => { if (!navigator.gpu) Object.defineProperty(navigator, 'gpu', { value: {} }); });
   await page.goto(`${web}/explore`);
   await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable', { timeout: 30_000 });
+  await expect(page.frameLocator('[data-testid="explore-ue"] iframe').getByText('替代画面')).toBeVisible();
   await page.close();
 });
 

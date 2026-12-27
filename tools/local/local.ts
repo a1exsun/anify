@@ -21,7 +21,7 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
   async function startBackend() {
     const engine = await engineWorker(context, signer.jwk);
     const { close: closeShell, ...shell } = await shellWorker(context);
-    const workers = [engine, shell, await studioWorker(context), await gamesWorker(context), await ueWorker(context)].map((worker) => ({
+    const workers = [engine, shell, await studioWorker(context), await gamesWorker(context), await ueWorker(context, process.env.ANIFY_LOCAL_SCENE)].map((worker) => ({
       unsafeDirectSockets: [{ host: '127.0.0.1', port: 0 }],
       ...worker,
       outboundService: engine.outboundService,
