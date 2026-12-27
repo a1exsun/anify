@@ -140,7 +140,6 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
       areas: list(record({
         id: word,
         name: translated,
-        description: text.optional(),
         type: z.enum(['town', 'adventure']),
         ...position,
         icon: text,
