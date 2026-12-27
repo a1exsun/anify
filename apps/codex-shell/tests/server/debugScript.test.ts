@@ -18,11 +18,11 @@ const ADVENTURE = {
 const begin = ({ adventure = {}, ...game }: { adventure?: object | null } & Record<string, unknown> = {}) => ({
   operation_id: "run-1", initialized: true, pending: false, turn: null,
   save: {
-    schema_version: "anify-save-v2", uid: "user", slot: "GM", profile: { isInitialized: true, name: "测试", other: "" },
+    schema_version: "anify-save-v3", uid: "user", slot: "GM", profile: { isInitialized: true, name: "测试", other: "" },
     game: {
-      resumeCheckpoint: { revision: 7, stateNode: "adventure.await_choice", areaId: "wilds", updatedAt: "", lastCommandId: "gm:adventure" },
+      resumeCheckpoint: { revision: 7, stateNode: "adventure.await_choice" },
       currentAreaId: "wilds", adventure: adventure && { ...ADVENTURE, ...adventure }, version: 5, worldId: "anthromyth", language: "zh",
-      dynamicQuests: { quests: [], activeQuestIds: [], completedQuestIds: [], trackedQuestId: null }, battleState: null, ...game,
+      dynamicQuests: { quests: [], activeQuestIds: [], completedQuestIds: [] }, battleState: null, ...game,
     },
     turn_log: [{ turn: 1, narration: "上一幕。" }],
   },

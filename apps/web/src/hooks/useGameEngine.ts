@@ -15,7 +15,7 @@ import { mutateSave } from './useSave';
 function applyCanonicalActionResult(result: ActionResult, expectedUid: string): ActionResult {
   const record = result.data?.record as RemoteSaveRecordV2 | undefined;
   const save = result.data?.save;
-  if (record?.schema_version !== 'anify-save-v2' || record.uid !== expectedUid) {
+  if (record?.schema_version !== 'anify-save-v3' || record.uid !== expectedUid) {
     throw new Error('Engine action response contains an invalid save owner.');
   }
   if (!save || typeof save !== 'object') {

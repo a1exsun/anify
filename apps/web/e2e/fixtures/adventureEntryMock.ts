@@ -93,7 +93,7 @@ export class AdventureBackend {
     let player = this.players.get(uid);
     if (!player) {
       player = {
-        save: createBaseSave({ userId: uid, worldId: 'anthromyth', currentAreaId: 'town', adventure: null }),
+        save: createBaseSave({ worldId: 'anthromyth', currentAreaId: 'town', adventure: null }),
         reality: null,
         slots: new Map(),
         companions: [],
@@ -272,7 +272,7 @@ export class AdventureBackend {
       if (status === 200) player.receipts.set(key ?? '', { body: JSON.stringify(body), response });
       return [status, response];
     }
-    if (path.startsWith('/codex/')) return this.codex(player, method, path, query, body);
+    if (path.startsWith('/codex/')) return this.codex(uid, player, method, path, query, body);
     this.unmocked.push(`${method} ${path}`);
     return [501, { error: 'unmocked' }];
   }
@@ -329,7 +329,7 @@ export class AdventureBackend {
         return [200, { active: { worldId: body.worldId, companionId: companion.id } }];
       }
       player.save = createBaseSave({
-        userId: player.save.userId, worldId: body.worldId as string, currentAreaId: 'town', companion, adventure: null,
+        worldId: body.worldId as string, currentAreaId: 'town', companion, adventure: null,
         language: body.language as 'en' | 'zh',
       });
       return [200, { active: { worldId: body.worldId, companionId: companion.id } }];
@@ -361,7 +361,7 @@ export class AdventureBackend {
   }
 
   private codex(
-    player: Player, method: string, path: string, query: URLSearchParams, body: Record<string, unknown>,
+    uid: string, player: Player, method: string, path: string, query: URLSearchParams, body: Record<string, unknown>,
   ): [number, unknown] {
     if (path === '/codex/ready') return [200, { ok: true }];
     if (path === '/codex/v1/messages') {
@@ -374,7 +374,7 @@ export class AdventureBackend {
         const threadId = (body.thread as { id: string }).id;
         this.runs.set(runId, { text: 'Queued.', threadId });
         this.threads.set(threadId, [...(this.threads.get(threadId) ?? []), { id: `${runId}:u`, runId, threadId, role: 'user', content: body.input }]);
-        this.talking.set(runId, this.makeMedia(player.save.userId!, runId, kind, threadId));
+        this.talking.set(runId, this.makeMedia(uid, runId, kind, threadId));
         return [200, { runId, status: 'queued', thread: { id: threadId, kind: 'gm' } }];
       }
       if (this.engineText) return this.recordRun(runId, this.engineText, (body.thread as { id: string }).id, body.input);

@@ -33,7 +33,7 @@ import gamePointRoutes from './routes/game-points.ts';
 import playerRoutes from './routes/v1/player.ts';
 import adminRoutes from './routes/v1/admin.ts';
 import worldsRoutes from './routes/v1/worlds.ts';
-import { stampAndValidateTurnEntry, normalTurnEntry, openingTurnEntry } from './turn-entry.ts';
+import { stampTurnEntry, normalTurnEntry, openingTurnEntry, turnEntryErrors } from './turn-entry.ts';
 import { ENGINE_MCP_CONTRACT_VERSION } from './contract.ts';
 import type { CanonicalSaveRecord } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
@@ -1260,10 +1260,9 @@ async function applyGmResolution(
         turnEntryInput = normalTurnEntry(save, pending.turn_context, narrative, choices);
       }
 
-      const turnEntry = stampAndValidateTurnEntry(turnEntryInput);
-      if (!turnEntry._validation.valid) {
-        throw new Error(`Engine produced an invalid turn entry: ${turnEntry._validation.errors.join('; ')}`);
-      }
+      const turnEntry = stampTurnEntry(turnEntryInput);
+      const entryErrors = turnEntryErrors(turnEntry);
+      if (entryErrors.length) throw new Error(`Engine produced an invalid turn entry: ${entryErrors.join('; ')}`);
 
       let normalizedAdventureEnd: AdventureResolution['adventureEnd'];
       if (endsAdventure) {
@@ -1316,7 +1315,6 @@ async function applyGmResolution(
           revision: save.game.resumeCheckpoint.revision,
         } : null,
         result,
-        turn_entry_validation: turnEntry._validation,
         save,
       };
     },

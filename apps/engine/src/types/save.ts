@@ -39,16 +39,13 @@ interface SaveQuestState {
   enemyDefeats?: Record<string, Record<string, number>>;
   completedQuests: string[];     // quest IDs
   activeQuests: string[];        // quest IDs
-  trackedQuestId: string | null;
 }
 
 export type SaveLanguage = 'en' | 'zh';
 
 export interface SaveData {
   version: 5;
-  userId: string;
   worldId: string;
-  lastSaved: string;             // ISO timestamp
   player: SavePlayerStats;
   quests: SaveQuestState;
   inventory: SaveInventoryEntry[];

@@ -63,7 +63,7 @@ test('an opening only opens: it takes an object, brings no effects, and commits 
   assert.deepEqual(await state(env), before);
   const { save } = await tool(env, 'anify_apply_gm_resolution', { operation_id: 'opening', resolution: scene() });
   assert.deepEqual([save.game.adventure.phase, save.game.adventure.turnCount], ['active', 1]);
-  assert.deepEqual(save.turn_log.map((entry: any) => [entry.schema_version, entry.turn, entry._validation.valid]), [['anify-turn-entry-v1', 1, true]]);
+  assert.deepEqual(save.turn_log.map(({ turn }: any) => turn), [1]);
   assert.equal((await tool(env, 'anify_pending_turn_get')).pending, false);
 });
 
@@ -99,7 +99,7 @@ test('a complete turn commits its check, story, items and flags to the save, and
   await commit(env, check.operation_id, { flags: ['track-source-identified'], items: [torch] });
   const { save, pending } = await state(env);
   const entry = save!.turn_log[1] as any;
-  assert.deepEqual([save!.turn_log.length, entry.turn, entry._validation.valid, entry.check.action, pending], [2, 2, true, 'Inspect', null]);
+  assert.deepEqual([save!.turn_log.length, entry.turn, entry.check.action, pending], [2, 2, 'Inspect', null]);
   assert.deepEqual([entry.player_action.text, entry.player_action.custom, entry.player_action.choice], ['Inspect', false, 2]);
   assert.equal(save!.game.resumeCheckpoint.revision, opened.game.resumeCheckpoint.revision + 1);
   assert.deepEqual(save!.game.inventory.find(({ itemId }) => itemId === 'field-torch'), { ...torch, kind: 'other' });
@@ -222,7 +222,7 @@ test('a later Shell run finishes a pending fight only under its original operati
   const committed = await commit(env, 'original', battle, 'finalizer');
   const { game, turn_log } = committed.save;
   assert.deepEqual([game.resumeCheckpoint.stateNode, game.battleState.enemies[0].id], ['battle.await_action', WOLF]);
-  assert.deepEqual([turn_log.at(-1).options, turn_log.at(-1)._validation.valid], [[], true]);
+  assert.deepEqual(turn_log.at(-1).options, []);
   assert.equal((await tool(env, 'anify_begin_operation', {}, 'finalizer')).operation_id, 'original');
   assert.deepEqual(await commit(env, 'original', battle, 'finalizer'), committed);
 });

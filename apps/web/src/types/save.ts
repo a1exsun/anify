@@ -35,7 +35,6 @@ export interface SaveDynamicQuestState {
   quests: DynamicQuest[];
   activeQuestIds: string[];
   completedQuestIds: string[];
-  trackedQuestId: string | null;
 }
 
 // ============================================================================
@@ -97,14 +96,11 @@ export interface SavePlayerStats {
 interface SaveQuestState {
   completedQuests: string[];
   activeQuests: string[];
-  trackedQuestId: string | null;
 }
 
 export interface SaveData {
   version: 5;
-  userId: string;
   worldId: string;
-  lastSaved: string;
   player: SavePlayerStats;
   quests: SaveQuestState;
   inventory: SaveInventoryEntry[];

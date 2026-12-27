@@ -15,7 +15,7 @@ interface RemotePlayerProfileV2 {
 }
 
 export interface RemoteSaveRecordV2 {
-  schema_version: "anify-save-v2";
+  schema_version: "anify-save-v3";
   uid: string;
   profile: RemotePlayerProfileV2;
   game: CoreSaveData;

@@ -1,7 +1,7 @@
 import type { GameContext } from '../../interfaces.ts';
 import type { AdventureSession, CoreSaveData } from '../../types.ts';
 import type { WorldMetadata } from '../../types/world-metadata.ts';
-import { appendNarrativeTranscript, updateAreaProgress } from '../../narrative-types.ts';
+import { updateAreaProgress } from '../../narrative-types.ts';
 
 const RETURN_SCROLL_ITEM_ID = 'return-scroll';
 
@@ -123,14 +123,6 @@ export function startAdventureSession(
   // Web continues an adventure that has no thread yet on the reserved one, and a companion adventure accepts no other.
   if (gmThreadId || !(campaignZero || save.companion)) delete save.pendingGmThreadId;
   else save.pendingGmThreadId ??= newGmThreadId();
-  if (campaignZero) {
-    appendNarrativeTranscript(save.narrative, {
-      channel: 'adventure',
-      scopeType: 'area',
-      scopeId: target.id,
-      text: campaignZero.opening.narrative,
-    });
-  }
   updateAreaProgress(save.narrative, target.id, { entered: true, narrative: campaignZero?.opening.narrative });
   save.pendingAdventureOriginAreaId = null;
   save.currentAreaId = target.id;

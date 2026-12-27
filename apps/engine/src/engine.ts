@@ -116,7 +116,6 @@ export class GameEngine {
     this.syncStaticQuests();
     this.syncDynamicQuests();
     this.syncCampaignDrivenTasks();
-    this.save!.lastSaved = new Date().toISOString();
     this.stateStorage.save(this.save!);
     return result;
   }
@@ -141,7 +140,6 @@ export class GameEngine {
     const result = tickCampaigns(this.campaigns, this.save.storyProgress, this.save.flags);
     this.save.narrative.activeCampaignPhase = getActiveCampaignName(this.campaigns, this.save.storyProgress);
     if (result.completed.length > 0 || result.activated.length > 0 || result.completedTasks.length > 0) {
-      this.save.lastSaved = new Date().toISOString();
       this.stateStorage.save(this.save);
     }
     return result;
@@ -209,9 +207,6 @@ export class GameEngine {
         completed.add(quest.id);
         applyRewards(quest.rewards, this.save, this.world);
       }
-      if (saveQuests.trackedQuestId === quest.id) {
-        saveQuests.trackedQuestId = null;
-      }
       changed = true;
 
       if (quest.nextQuest) {
@@ -247,10 +242,6 @@ export class GameEngine {
     saveQuests.activeQuests = active;
     saveQuests.completedQuests = [...completed];
 
-    if (saveQuests.trackedQuestId && !saveQuests.activeQuests.includes(saveQuests.trackedQuestId)) {
-      saveQuests.trackedQuestId = null;
-    }
-
     return true;
   }
 
@@ -273,11 +264,6 @@ export class GameEngine {
         changed = true;
         break;
       }
-    }
-
-    if (dq.trackedQuestId && !dq.activeQuestIds.includes(dq.trackedQuestId)) {
-      dq.trackedQuestId = null;
-      changed = true;
     }
 
     if (changed && this.campaigns.length > 0) {

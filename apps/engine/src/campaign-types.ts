@@ -82,5 +82,4 @@ export interface SaveDynamicQuestState {
   quests: DynamicQuest[];
   activeQuestIds: string[];
   completedQuestIds: string[];
-  trackedQuestId: string | null;
 }

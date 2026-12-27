@@ -33,7 +33,6 @@ test('a new save starts inside Campaign 0 with its pre-authored opening committe
   assert.deepEqual(save.adventure?.choices, opening.choices);
   assert.equal(save.adventure?.gmThreadId, null);
   assert.equal(save.resumeCheckpoint.stateNode, 'adventure.await_choice');
-  assert.equal(save.narrative.transcript.at(-1)?.text, opening.narrative);
   assert.equal(save.narrative.adventureProgress.prologue?.lastNarrative, opening.narrative);
   assert.equal(save.narrative.adventureProgress.prologue?.timesEntered, 1);
   assert.equal(save.inventory.find((item) => item.itemId === 'return-scroll')?.quantity, 10);

@@ -6,7 +6,6 @@ import type {
   ResumeCheckpoint,
 } from '@/types/engine';
 
-import { e2eUser } from './auth.ts';
 import { e2eWorld } from './world.ts';
 
 const NOW = '2026-04-26T00:00:00.000Z';
@@ -41,8 +40,7 @@ export function createAdventureSession(overrides: Partial<AdventureSession> = {}
 
 function createResumeCheckpoint(adventure: AdventureSession | null, battleState: BattleState | null, areaId: string): ResumeCheckpoint {
   const area = e2eWorld.areas.find((candidate) => candidate.id === areaId);
-  return { revision: 1, stateNode: battleState ? 'battle.await_action' : adventure?.phase === 'active' ? 'adventure.await_choice' : area?.type === 'town' ? 'town' : 'adventure.ready',
-    areaId, updatedAt: NOW, lastCommandId: null };
+  return { revision: 1, stateNode: battleState ? 'battle.await_action' : adventure?.phase === 'active' ? 'adventure.await_choice' : area?.type === 'town' ? 'town' : 'adventure.ready' };
 }
 
 export function createBaseSave(overrides: Partial<CoreSaveData> = {}): CoreSaveData {
@@ -53,9 +51,7 @@ export function createBaseSave(overrides: Partial<CoreSaveData> = {}): CoreSaveD
 
   return {
     version: 5,
-    userId: e2eUser.uid,
     worldId: 'e2e-world',
-    lastSaved: NOW,
     language: 'en',
     player: {
       level: 1,
@@ -72,7 +68,6 @@ export function createBaseSave(overrides: Partial<CoreSaveData> = {}): CoreSaveD
     quests: {
       completedQuests: [],
       activeQuests: [],
-      trackedQuestId: null,
     },
     inventorySlotLimit: 100,
     characterStats: { nextLevelExperience: 100, levelProgress: 0, effectiveMaxHp: 40, effectiveMaxMp: 12, attack: 13, defense: 7, speed: 10, criticalChance: 0.05, evasionChance: 0.03, resistance: 0 },
@@ -122,7 +117,6 @@ export function createBaseSave(overrides: Partial<CoreSaveData> = {}): CoreSaveD
       quests: [],
       activeQuestIds: [],
       completedQuestIds: [],
-      trackedQuestId: null,
     },
     storyProgress: {
       activeCampaignId: null,
@@ -131,7 +125,6 @@ export function createBaseSave(overrides: Partial<CoreSaveData> = {}): CoreSaveD
       campaigns: {},
     },
     pendingQuestOffers: [],
-    statusEffects: [],
     ...overrides,
   };
 }

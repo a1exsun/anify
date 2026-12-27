@@ -89,9 +89,6 @@ type EngineStateNode =
 export interface ResumeCheckpoint {
   revision: number;
   stateNode: EngineStateNode;
-  areaId: string | null;
-  updatedAt: string;
-  lastCommandId?: string | null;
 }
 
 export interface CoreSaveData extends SaveData {
@@ -115,7 +112,6 @@ export interface CoreSaveData extends SaveData {
   mediaUnlocked: Record<'image' | 'video', boolean>;
   storyProgress: SaveStoryProgress;
   pendingQuestOffers?: QuestOfferPayload[];
-  statusEffects?: string[];
 }
 
 interface PlayerCharacterStats {

@@ -453,7 +453,7 @@ test('Web save inspector stays open during an adventure, is read-only and direct
   await installGameApiMock(page);
   await page.goto('/admin/save');
   const editor = page.getByRole('textbox', { name: '存档 JSON' });
-  await expect(editor).toHaveValue(/"schema_version": "anify-save-v2"/u);
+  await expect(editor).toHaveValue(/"schema_version": "anify-save-v3"/u);
   await expect(editor).toHaveAttribute('readonly', '');
   await expect(page.getByRole('button', { name: '保存修改' })).toHaveCount(0);
   await expect(page).toHaveURL(/\/admin\/save$/u);

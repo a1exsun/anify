@@ -111,9 +111,6 @@ export type EngineStateNode =
 interface ResumeCheckpoint {
   revision: number;
   stateNode: EngineStateNode;
-  areaId: string | null;
-  updatedAt: string;
-  lastCommandId?: string | null;
 }
 
 interface GmRelationChange {
@@ -191,7 +188,6 @@ export interface CoreSaveData extends SaveData {
   dynamicQuests: SaveDynamicQuestState;
   storyProgress: SaveStoryProgress;
   pendingQuestOffers: QuestOfferPayload[];
-  statusEffects?: string[];
 }
 
 type StartupContractWorld = Pick<WorldMetadata, 'starterKit' | 'equipment' | 'items'>;
@@ -212,13 +208,10 @@ export function createDefaultSave(
   language: 'en' | 'zh',
   world?: StartupContractWorld,
 ): CoreSaveData {
-  const now = new Date().toISOString();
   const defaults = numericStandards.playerDefaults;
   const save: CoreSaveData = {
     version: 5,
-    userId: 'player',
     worldId,
-    lastSaved: now,
     language,
     player: {
       ...defaults,
@@ -226,31 +219,20 @@ export function createDefaultSave(
     quests: {
       completedQuests: [],
       activeQuests: [],
-      trackedQuestId: null,
     },
     dynamicQuests: {
       quests: [],
       activeQuestIds: [],
       completedQuestIds: [],
-      trackedQuestId: null,
     },
     storyProgress: createDefaultStoryProgress(),
     pendingQuestOffers: [],
-    statusEffects: [],
     inventory: [],
     visitedAreas: [defaultAreaId],
     flags: {},
     narrative: {
-      version: 2,
-      userId: 'player',
-      worldId,
-      lastUpdated: now,
       characterRelations: {},
       adventureProgress: {},
-      narrativeFlags: {},
-      transcript: [],
-      areaSummaries: {},
-      characterSummaries: {},
     },
     currentAreaId: defaultAreaId,
     pendingAdventureOriginAreaId: null,
@@ -259,9 +241,6 @@ export function createDefaultSave(
     resumeCheckpoint: {
       revision: 0,
       stateNode: 'town',
-      areaId: defaultAreaId,
-      updatedAt: now,
-      lastCommandId: 'bootstrap',
     },
     battleState: null,
     adventure: null,

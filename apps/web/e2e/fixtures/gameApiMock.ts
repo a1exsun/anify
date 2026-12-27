@@ -43,7 +43,7 @@ function mediaUnlocked({ adventure }: CoreSaveData): CoreSaveData['mediaUnlocked
 
 export function createRemoteRecord(save: CoreSaveData): Record<string, unknown> {
   return {
-    schema_version: 'anify-save-v2',
+    schema_version: 'anify-save-v3',
     uid: e2eUser.uid,
     slot: 'GM',
     profile: { isInitialized: true, name: 'E2E Player', profession: '', gender: '', other: '' },
@@ -95,7 +95,7 @@ function handleDispatch(command: string, save: CoreSaveData): ActionResult {
       }
       takeOne(save, 'return-scroll');
       const town = save.adventure!.returnTownAreaId;
-      Object.assign(save, { currentAreaId: town, adventure: null, resumeCheckpoint: { ...save.resumeCheckpoint, stateNode: 'town', areaId: town } });
+      Object.assign(save, { currentAreaId: town, adventure: null, resumeCheckpoint: { ...save.resumeCheckpoint, stateNode: 'town' } });
       return ok('Returned to town.', save);
     }
 
@@ -154,7 +154,7 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
     prologueStarted = true;
     currentSave.adventure = structuredClone(options.prologue!);
     currentSave.currentAreaId = currentSave.adventure.areaId;
-    currentSave.resumeCheckpoint = { ...currentSave.resumeCheckpoint, stateNode: 'adventure.await_choice', areaId: currentSave.adventure.areaId };
+    currentSave.resumeCheckpoint = { ...currentSave.resumeCheckpoint, stateNode: 'adventure.await_choice' };
     return json(route, envelope());
   });
   await page.route('**/api/v1/player/companions', (route) => json(route, { companions: [], active: null }));

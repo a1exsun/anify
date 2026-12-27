@@ -1,21 +1,11 @@
 import type { CanonicalSaveRecord } from './canonical-save.ts';
 
-const TURN_ENTRY_SCHEMA_VERSION = 'anify-turn-entry-v1' as const;
-
-interface TurnEntryValidation {
-  schema: typeof TURN_ENTRY_SCHEMA_VERSION;
-  valid: boolean;
-  errors: string[];
-}
-
 export type StoredTurnEntry = Record<string, unknown> & {
   timestamp: string;
-  _validation: TurnEntryValidation;
 };
 
 const ROOT_FIELDS = new Set([
-  'schema_version', 'turn', 'timestamp', 'narration', 'options', 'player_action',
-  'check', 'character_reaction', 'consequence',
+  'turn', 'timestamp', 'narration', 'options', 'player_action', 'check',
 ]);
 const PLAYER_ACTION_FIELDS = new Set(['text', 'custom', 'choice', 'intent']);
 const CHECK_FIELDS = new Set([
@@ -31,13 +21,10 @@ export function openingTurnEntry(
   choices: string[],
 ): Record<string, unknown> {
   return {
-    schema_version: TURN_ENTRY_SCHEMA_VERSION,
     turn: nextTurnNumber(save),
     narration: narrative,
     options: choices,
     player_action: { text: 'Adventure opening', custom: true, intent: 'opening' },
-    character_reaction: 'The party enters the opening scene.',
-    consequence: 'The opening scene establishes the party\'s first decision.',
   };
 }
 
@@ -58,7 +45,6 @@ export function normalTurnEntry(
   const selectedChoiceIndex = previousChoices.findIndex((choice) => choice === context.action);
   const check = context.check;
   return {
-    schema_version: TURN_ENTRY_SCHEMA_VERSION,
     turn: nextTurnNumber(save),
     narration: narrative,
     options: choices,
@@ -82,8 +68,6 @@ export function normalTurnEntry(
       margin: check.margin,
       outcome: check.outcome,
     },
-    character_reaction: 'Party reactions are included in the committed narration.',
-    consequence: `The ${context.action_kind} check resulted in ${context.outcome}.`,
   };
 }
 
@@ -96,15 +80,14 @@ function nextTurnNumber(
     : 1;
 }
 
-export function stampAndValidateTurnEntry(input: Record<string, unknown>): StoredTurnEntry {
-  const entry = { ...input, timestamp: new Date().toISOString() };
-  return { ...entry, _validation: validateTurnEntry(entry) };
+export function stampTurnEntry(input: Record<string, unknown>): StoredTurnEntry {
+  return { ...input, timestamp: new Date().toISOString() };
 }
 
-function validateTurnEntry(entry: Record<string, unknown>): TurnEntryValidation {
+/** What is wrong with a turn entry; empty when it may be saved. */
+export function turnEntryErrors(entry: StoredTurnEntry): string[] {
   const errors: string[] = [];
   rejectExtraFields(entry, ROOT_FIELDS, '', errors);
-  expect(entry.schema_version === TURN_ENTRY_SCHEMA_VERSION, 'schema_version must be anify-turn-entry-v1', errors);
   expect(Number.isInteger(entry.turn) && Number(entry.turn) > 0, 'turn must be a positive integer', errors);
   expect(isDateTime(entry.timestamp), 'timestamp must be an ISO date-time string', errors);
   expect(isNonEmptyString(entry.narration), 'narration must be a non-empty string', errors);
@@ -117,9 +100,7 @@ function validateTurnEntry(entry: Record<string, unknown>): TurnEntryValidation 
   );
   validatePlayerAction(entry.player_action, errors);
   if (entry.check !== undefined) validateCheck(entry.check, errors);
-  expect(isNonEmptyString(entry.character_reaction), 'character_reaction must be a non-empty string', errors);
-  expect(isNonEmptyString(entry.consequence), 'consequence must be a non-empty string', errors);
-  return { schema: TURN_ENTRY_SCHEMA_VERSION, valid: errors.length === 0, errors };
+  return errors;
 }
 
 function validatePlayerAction(value: unknown, errors: string[]): void {

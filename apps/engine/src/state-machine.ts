@@ -1,7 +1,7 @@
 import type { ActionResult, GameContext } from './interfaces.ts';
 import type { Refusal } from './refusal.ts';
 import { screens } from './screens/index.ts';
-import { appendNarrativeTranscript, updateAreaProgress, updateCharacterRelation } from './narrative-types.ts';
+import { updateAreaProgress, updateCharacterRelation } from './narrative-types.ts';
 import { numericStandards } from './balance/numeric-standards.ts';
 import { initBattle } from './combat-engine.ts';
 import { grantExperience, grantItem } from './app/actions/grants.ts';
@@ -59,13 +59,10 @@ function validateCommandForNode(save: CoreSaveData, parsed: { screenName: string
   return null;
 }
 
-function updateCheckpoint(save: CoreSaveData, commandId: string): void {
+function updateCheckpoint(save: CoreSaveData): void {
   save.resumeCheckpoint = {
     revision: save.resumeCheckpoint.revision + 1,
     stateNode: deriveStateNode(save),
-    areaId: save.currentAreaId,
-    updatedAt: new Date().toISOString(),
-    lastCommandId: commandId,
   };
 }
 
@@ -118,20 +115,12 @@ function applyAdventureRuleDelta(ctx: GameContext, save: CoreSaveData, delta: Ad
   if (itemError) return itemError;
   for (const flag of delta.flags) {
     save.flags[flag] = true;
-    save.narrative.narrativeFlags[flag] = 'true';
   }
   return null;
 }
 
 function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution: AdventureResolution): string | null {
   const narrativeText = resolution.narrative.trim();
-  const scopeId = save.adventure?.areaId ?? save.currentAreaId;
-  appendNarrativeTranscript(save.narrative, {
-    channel: 'adventure',
-    scopeType: 'area',
-    scopeId,
-    text: narrativeText,
-  });
   if (save.adventure) {
     if (resolution.ruleDelta) {
       const ruleDeltaError = applyAdventureRuleDelta(ctx, save, resolution.ruleDelta);
@@ -152,7 +141,6 @@ function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution
     if (resolution.flags?.length) {
       for (const flag of resolution.flags) {
         save.flags[flag] = true;
-        save.narrative.narrativeFlags[flag] = 'true';
       }
     }
     if (resolution.items?.length) {
@@ -175,7 +163,6 @@ function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution
       if (resolution.adventureEnd.flagsSet?.length) {
         for (const flag of resolution.adventureEnd.flagsSet) {
           save.flags[flag] = true;
-          save.narrative.narrativeFlags[flag] = resolution.adventureEnd.reason;
         }
       }
       const settlement = settleAdventure(
@@ -325,7 +312,7 @@ export function applyEngineEvent(
 
     const result = screen[parsed.action]!(workingContext, parsed.args);
     if (result.stateChanged) {
-      updateCheckpoint(workingSave, `command:${event.command}`);
+      updateCheckpoint(workingSave);
     }
     return { result, nextSave: workingSave };
   }
@@ -338,7 +325,7 @@ export function applyEngineEvent(
         nextSave: workingSave,
       };
     }
-    updateCheckpoint(workingSave, 'adventure:start');
+    updateCheckpoint(workingSave);
     return {
       result: {
         success: true,
@@ -375,7 +362,7 @@ export function applyEngineEvent(
       nextSave: workingSave,
     };
   }
-  updateCheckpoint(workingSave, 'gm:adventure');
+  updateCheckpoint(workingSave);
   return {
     result: {
       success: true,

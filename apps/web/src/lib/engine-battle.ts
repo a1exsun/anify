@@ -149,7 +149,6 @@ function mapPlayerCombatant(
     maxMp: save.player.maxMp,
     spd: player.speed,
     isEnemy: false,
-    status: save.statusEffects ?? [],
   };
 }
 

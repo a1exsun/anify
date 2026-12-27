@@ -48,7 +48,7 @@ test('a new reality save waits in town until the player opens the painting, whic
   const { adventure, currentAreaId, resumeCheckpoint } = save!.game;
   assert.deepEqual([currentAreaId, resumeCheckpoint.stateNode], [PASSAGE, 'adventure.await_choice']);
   assert.deepEqual([adventure!.campaignZero, adventure!.phase, adventure!.returnTownAreaId, adventure!.choices], [true, 'active', 'chaos-space', OPENING.choices]);
-  assert.deepEqual(save!.turn_log.map((entry: any) => [entry.turn, entry.narration, entry.options, entry._validation.valid]), [[1, OPENING.narrative, OPENING.choices, true]]);
+  assert.deepEqual(save!.turn_log.map((entry: any) => [entry.turn, entry.narration, entry.options]), [[1, OPENING.narrative, OPENING.choices]]);
 });
 
 async function assertOpeningRunWaits(env: Env, run: string, thread: string) {

@@ -80,7 +80,7 @@ test('a GM turn replaces the choices, which adventure.show lists without the nar
   const choices = ['Follow the scout', 'Inspect the road', 'Wait'];
   assert.equal(resolveTurn(engine, { narrative, choices }).success, true);
   assert.deepEqual([save.adventure!.phase, save.adventure!.turnCount, save.adventure!.choices], ['active', 1, choices]);
-  assert.equal(save.narrative.transcript.at(-1)?.text, narrative);
+  assert.equal(save.narrative.adventureProgress.road?.lastNarrative, narrative);
   const { message } = engine.dispatch('adventure.show');
   assert.match(message, /State: active[\s\S]*1\. Follow the scout/);
   assert.equal(message.includes(narrative), false);

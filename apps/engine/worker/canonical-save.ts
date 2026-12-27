@@ -10,7 +10,7 @@ export interface CanonicalPlayerProfile {
 }
 
 export interface CanonicalSaveRecord {
-  schema_version: 'anify-save-v2';
+  schema_version: 'anify-save-v3';
   uid: string;
   slot: 'GM';
   profile: CanonicalPlayerProfile;
@@ -58,7 +58,7 @@ export function parseCanonicalSaveReplacement(
 /** Whether this Engine can read a stored save. */
 export function isCanonicalSave(value: unknown): value is CanonicalSaveRecord {
   return isObject(value)
-    && value.schema_version === 'anify-save-v2'
+    && value.schema_version === 'anify-save-v3'
     && value.slot === 'GM'
     && isPlayerProfile(value.profile)
     && isCoreSave(value.game)
@@ -74,7 +74,7 @@ export function createCanonicalSaveRecord(input: {
 }): CanonicalSaveRecord {
   const now = new Date().toISOString();
   return {
-    schema_version: 'anify-save-v2',
+    schema_version: 'anify-save-v3',
     uid: input.uid,
     slot: 'GM',
     profile: {
@@ -107,10 +107,8 @@ function isCoreSave(value: unknown): value is Record<string, unknown> {
   const player = value.player;
   const narrative = value.narrative;
   return value.version === 5
-    && typeof value.userId === 'string'
     && typeof value.worldId === 'string'
     && value.worldId.length > 0
-    && isDateTime(value.lastSaved)
     && (value.language === 'en' || value.language === 'zh')
     && isObject(player)
     && PLAYER_STAT_KEYS.every((key) => typeof player[key] === 'number' && Number.isFinite(player[key]))
@@ -127,8 +125,6 @@ function isCoreSave(value: unknown): value is Record<string, unknown> {
     && Array.isArray(value.dynamicQuests.quests)
     && isObject(value.storyProgress)
     && isObject(narrative)
-    && narrative.version === 2
-    && narrative.worldId === value.worldId
     && value.battleState !== undefined
     && value.adventure !== undefined;
 }
