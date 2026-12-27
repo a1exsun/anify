@@ -18,7 +18,11 @@ export default defineConfig({
     timeout: 90_000,
     workers: 1,
   } : {
-    testMatch: 'local.spec.ts',
+    projects: [
+      { name: 'chromium', testMatch: /(local|create)\.spec\.ts/ },
+      // It has no switch that turns the sound off, so it never plays on the computer of a person.
+      ...(process.env.CI ? [{ name: 'webkit', testMatch: 'create.spec.ts', use: { browserName: 'webkit' as const, launchOptions: { args: [] } } }] : []),
+    ],
     // The first tests also wait until their states are made.
     timeout: 180_000,
     fullyParallel: true,
