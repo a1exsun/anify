@@ -546,7 +546,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
   });
 
   test('the fixture refuses any configuration that could reach shared storage', () => {
-    const local = { cf: false, host: '127.0.0.1', outboundService() {}, defaultPersistRoot: engine.storage,
+    const local = { cf: false, host: '127.0.0.1', outboundService() {}, resourcePersistencePath: engine.storage,
       kvNamespaces: { WORLD_DATA: 'local-worlds' }, r2Buckets: {}, d1Databases: {}, durableObjects: { USER_STATE: { className: 'UserStateDO' } } };
     assertLocalOnly(local);
     for (const change of [
@@ -554,7 +554,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
       { kvNamespaces: { WORLD_DATA: { id: 'local-worlds', remoteProxyConnectionString: 'https://example.invalid' } } },
       { durableObjects: { USER_STATE: { className: 'UserStateDO', scriptName: 'anify-engine-mcp-preview' } } },
       { serviceBindings: { USER_STATE: 'anify-engine-mcp-preview' } },
-      { outboundService: undefined }, { host: '0.0.0.0' }, { cf: true }, { defaultPersistRoot: '.wrangler/state' },
+      { outboundService: undefined }, { host: '0.0.0.0' }, { cf: true }, { resourcePersistencePath: '.wrangler/state' },
     ]) assert.throws(() => assertLocalOnly({ ...local, ...change }));
   });
 });

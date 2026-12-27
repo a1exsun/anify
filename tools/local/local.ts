@@ -22,7 +22,7 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
       outboundService: engine.outboundService,
     }));
     const runtime = new Miniflare(convertV4MiniflareOptions({
-      cf: false, host: '127.0.0.1', port: 0, log: new Log(LogLevel.WARN), defaultPersistRoot: join(state, 'workers'), workers,
+      cf: false, host: '127.0.0.1', port: 0, log: new Log(LogLevel.WARN), resourcePersistencePath: join(state, 'workers'), workers,
     }));
     await runtime.ready;
     await fillEngine(context, runtime);

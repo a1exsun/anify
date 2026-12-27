@@ -29,12 +29,12 @@ const FIXED_ASSETS = ['intro/immersive-1.png', 'intro/immersive-2.png', 'intro/i
 /** Refuse to start, before anything is written, unless every binding is local to this process. */
 export function assertLocalOnly(options: Record<string, unknown>): void {
   const allowed = new Set(['cf', 'host', 'port', 'modules', 'script', 'compatibilityDate', 'compatibilityFlags', 'bindings',
-    'kvNamespaces', 'r2Buckets', 'd1Databases', 'durableObjects', 'defaultPersistRoot', 'outboundService']);
+    'kvNamespaces', 'r2Buckets', 'd1Databases', 'durableObjects', 'resourcePersistencePath', 'outboundService']);
   for (const key of Object.keys(options)) assert.ok(allowed.has(key), `Local fixture refuses the non-local option "${key}".`);
   assert.equal(options.cf, false, 'Miniflare must not fetch request metadata.');
   assert.equal(options.host, '127.0.0.1');
   assert.equal(typeof options.outboundService, 'function', 'Outbound requests must be intercepted.');
-  assert.ok(String(options.defaultPersistRoot).startsWith(join(tmpdir(), 'anify-local-engine-')), 'Storage must be a new temporary directory.');
+  assert.ok(String(options.resourcePersistencePath).startsWith(join(tmpdir(), 'anify-local-engine-')), 'Storage must be a new temporary directory.');
   for (const kind of ['kvNamespaces', 'r2Buckets', 'd1Databases'] as const) {
     for (const id of Object.values(options[kind] as Record<string, unknown>)) {
       assert.ok(typeof id === 'string' && id.startsWith('local-'), `Local fixture refuses the ${kind} binding ${JSON.stringify(id)}.`);
@@ -147,7 +147,7 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
     cf: false,
     host: '127.0.0.1',
     port: options.port ?? 0,
-    defaultPersistRoot: storage,
+    resourcePersistencePath: storage,
     ...await engineWorker({
       FIREBASE_PROJECT_ID: PROJECT,
       CORS_ORIGIN: options.corsOrigin ?? 'http://127.0.0.1:5173',

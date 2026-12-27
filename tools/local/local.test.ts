@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
+import { readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
@@ -53,6 +54,15 @@ async function submit(page: Page, fields: Record<string, string>) {
   await page.locator('form button[type=submit]').click();
 }
 
+async function signIn(): Promise<string> {
+  const response = await fetch(`${api}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=local`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'player@anify.test', password: 'anify-local', returnSecureToken: true }),
+  });
+  return (await response.json() as { idToken: string }).idToken;
+}
+const playerSave = async () => (await fetch(`${api}/engine/api/v1/player/save`, { headers: { Authorization: `Bearer ${await signIn()}` } })).text();
+
 test('the test account signs in, creates a save and sees the home page, also after a restart', async () => {
   const page = await openLogin();
   await submit(page, { 邮箱: 'player@anify.test', 密码: 'anify-local' });
@@ -61,14 +71,18 @@ test('the test account signs in, creates a save and sees the home page, also aft
   await page.getByRole('button', { name: '确认', exact: true }).click();
   await page.getByRole('textbox').fill('旅人');
   await page.locator('form button[type=submit]').click();
-  await expect(page.locator('.home-container')).toBeVisible();
+  await expect(page.locator('#dock-explore')).toBeVisible();
 
+  const saved = await playerSave();
+  assert.match(saved, /旅人/);
   await stop();
+  assert.ok(readdirSync(new URL(`../../.local/${PORT}/workers/do`, import.meta.url)).length > 0, 'the save is a file in the folder of the data');
   output = '';
   local = start();
   await printed(/Ctrl\+C/);
+  assert.equal(await playerSave(), saved);
   await page.reload();
-  await expect(page.locator('.home-container')).toBeVisible();
+  await expect(page.locator('#dock-explore')).toBeVisible();
   await page.close();
 });
 
@@ -94,11 +108,7 @@ test('registering, confirming the address and resetting the password use the rea
 });
 
 test('the gateway signs only tokens of the emulator, and Engine still refuses a damaged one', async () => {
-  const response = await fetch(`${api}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=local`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'player@anify.test', password: 'anify-local', returnSecureToken: true }),
-  });
-  const { idToken } = await response.json() as { idToken: string };
+  const idToken = await signIn();
   const status = async (token: string) => (await fetch(`${api}/engine/api/v1/player/save`, { headers: { Authorization: `Bearer ${token}` } })).status;
   assert.equal(await status(idToken), 200);
   assert.equal(await status('damaged'), 401);

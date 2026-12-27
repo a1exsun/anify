@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import { decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { LocalContext } from './context.ts';
 
+type Projects = Map<string, { users: Map<string, { validSince?: string }> }>;
 const { createApp } = createRequire(import.meta.url)('firebase-tools/lib/emulator/auth/server.js') as {
-  createApp(projectId: string): Promise<(request: IncomingMessage, response: ServerResponse) => void>;
+  createApp(projectId: string, mode: 0, projects: Projects): Promise<(request: IncomingMessage, response: ServerResponse) => void>;
 };
 
 /** Signs again what the emulator leaves unsigned, because the Workers accept only signed tokens. */
@@ -32,7 +33,8 @@ export async function createSigner() {
 
 /** The emulator keeps its accounts in memory, so every change is also written to the folder of the data. */
 export async function startAuth({ state, origins, projectId, account }: LocalContext, print: (line: string) => void) {
-  const app = await createApp(projectId);
+  const projects: Projects = new Map();
+  const app = await createApp(projectId, 0, projects);
   const file = join(state, 'accounts.json');
   const call = async (path: string, body?: unknown) => {
     const response = await fetch(origins.api + path, {
@@ -68,8 +70,13 @@ export async function startAuth({ state, origins, projectId, account }: LocalCon
       app(request, response);
     },
     /** Call it when `handle` answers under the address of the gateway. */
-    load: () => call(`${accounts}:batchCreate`, existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {
-      users: [{ localId: account.uid, email: account.email, rawPassword: account.password, emailVerified: true }],
-    }),
+    async load() {
+      const { users } = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {
+        users: [{ localId: account.uid, email: account.email, rawPassword: account.password, emailVerified: true }],
+      };
+      await call(`${accounts}:batchCreate`, { users });
+      // An import ends every session from before it, which would sign the browser out at each start.
+      for (const { localId, validSince } of users) projects.get(projectId)!.users.get(localId)!.validSince = validSince;
+    },
   };
 }
