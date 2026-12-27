@@ -26,6 +26,9 @@ export async function buildGame(id: string): Promise<Map<string, Uint8Array>> {
     banner: { js: existsSync(notices) ? `/*! ${readFileSync(notices, 'utf8')}*/` : '' },
     tsconfigRaw: { compilerOptions: { strict: true } }, // keeps the bundle in strict mode
   });
+  if (/["'`](experimental-)?web(gl2?|gpu)["'`]|\bgpu\b/.test(script!.text)) {
+    throw new Error(`games/${id} uses WebGL or WebGPU. Only the scene draws in 3D: send the pieces to its table, as games/tic-tac-toe does, or draw the page with HTML, SVG or a 2D canvas.`);
+  }
   files.set('game.js', script!.contents);
   if (existsSync(join(folder, 'static/game.css'))) {
     const { outputFiles: [style] } = await build({ ...options, entryPoints: ['static/game.css'], target: ['chrome80', 'safari14', 'firefox78'] });

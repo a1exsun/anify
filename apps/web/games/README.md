@@ -23,7 +23,9 @@ node --run test
 - `package.json`，`name` 以 `@anify/game-` 开头，否则 CI 不装它的依赖；`title` 写中英两个名字：`"title": { "zh": "井字棋", "en": "Tic-tac-toe" }`。
 - `src/main.ts`，连同它引用的代码和 glb 模型打成一个 `game.js`。
 - `static/index.html`，用 `<script src="game.js">` 加载。有样式就放在 `static/game.css`。`static/` 里不能有别的文件，图用代码画或做进 glb 模型。不能写内联的脚本和样式。
+- 不能用 WebGL 和 WebGPU。3D 只由场景来画，走下面的桌上游戏；自己画界面就用 HTML、SVG 或 2D 画布。
 - 不符合上面几条时，构建会报错并说明是哪一条。
+- 竖屏能玩：在 390×844 的手机上打开时不能横向溢出。浏览器测试会打开这里的每个文件夹，中英文各一次，超出就不能合并。
 - `test/*.test.ts`，规则的测试。
 - 用到别人的代码时，把来源和许可全文写在 `THIRD-PARTY.txt`，构建时放在 `game.js` 开头。
 
