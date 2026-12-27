@@ -5,12 +5,11 @@ import { isRecord, join } from './issues.ts';
 import { readPicture } from './picture.ts';
 import { MODULE_ID, MODULE_ID_HINT } from './room.ts';
 import { storedFile } from './stored-file.ts';
+import { isDraftWorld, TRIAL } from './trial.ts';
 
 export const MAX_PICTURES = 60;
 export const MAX_PICTURE_BYTES = 200_000;
 export const MAX_PICTURE_SIDE = 1536;
-/** Worlds that somebody tries out before they are submitted. */
-export const TRIAL = 'draft-';
 
 /** The pictures of a world by their paths, such as pictures/cover.jpg. */
 export type Pictures = ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
@@ -44,7 +43,7 @@ export function publicationIssues(folder: string, world: unknown, pictures: Pict
   const issues = checkWorld(world, { publication: true });
   const id = isRecord(world) ? world.worldId : undefined;
   if (typeof id === 'string' && !MODULE_ID.test(id)) issues.push(`worldId: ${MODULE_ID_HINT}`);
-  if (typeof id === 'string' && id.startsWith(TRIAL)) issues.push(`worldId: must not start with ${TRIAL}`);
+  if (typeof id === 'string' && isDraftWorld(id)) issues.push(`worldId: must not start with ${TRIAL}`);
   if (id !== folder) issues.push(`worldId must be the name of its folder, ${folder}`);
   const places = used(world);
   for (const [path, place] of places) if (!pictures.has(path)) issues.push(`${place} names ${path}, which does not exist`);

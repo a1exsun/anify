@@ -1,5 +1,6 @@
 import type { DataProvider } from '../../interfaces.ts';
 import type { WorldLocale, WorldMetadata, WorldSummary } from '@anify/module-contract';
+import { isDraftWorld } from '@anify/module-contract/trial';
 import type { SaveLanguage } from '../../types/save.ts';
 import { resolveWorldDefaultAreaId } from '../../app/world/resolveWorldDefaultArea.ts';
 import { getKvText } from '../../../worker/kv-read.ts';
@@ -10,9 +11,6 @@ interface PublishedWorld {
   revision: number;
   locales: Record<SaveLanguage, WorldLocale>;
 }
-
-/** A world that is still being built. Studio publishes every change of it under an ID of its own, for its link only. */
-export const isDraftWorld = (worldId: string): boolean => worldId.startsWith('draft-');
 
 const PUBLISHED_KEY = /^worlds:([^:]+):published$/u;
 

@@ -1,9 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
+import { isDraftWorld } from '@anify/module-contract/trial';
 
 import { isCanonicalSave, type CanonicalSaveRecord } from './canonical-save.ts';
 import type { MediaKind } from './media-model.ts';
 import type { PendingTurn } from './operation-store.ts';
-import { isDraftWorld } from '../src/adapters/server/KvDataProvider.ts';
 import type { PlayerCompanion } from '../src/types.ts';
 
 /** One companion adventure save: a published world played with one of the player's own companions. */

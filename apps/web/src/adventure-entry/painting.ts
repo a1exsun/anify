@@ -1,7 +1,6 @@
-import type { CoreSaveData } from '../types/engine.ts';
+import { isDraftWorld } from '@anify/module-contract/trial';
 
-/** A world that is still being built. Engine gives every change of it an ID of its own. */
-export const isDraftWorld = (worldId: string) => worldId.startsWith('draft-');
+import type { CoreSaveData } from '../types/engine.ts';
 
 export interface PaintingState {
   prologue?: 'available' | 'resume' | 'completed' | 'unavailable';

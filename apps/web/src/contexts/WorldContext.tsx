@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import type { Character } from '@anify/module-contract';
-import { isDraftWorld } from '@/adventure-entry/painting';
+import { isDraftWorld } from '@anify/module-contract/trial';
 import { draftSearch } from '@/explore-ue/draft';
 import i18n from '@/i18n';
 import { loadWorldMetadata } from '@/lib/adapters/WebDataProvider';

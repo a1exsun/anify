@@ -4,6 +4,7 @@ import { basename, join } from 'node:path'
 import test from 'node:test'
 import { folderIssues, moduleIssues, modulePublication, written, type Files } from '../src/modules.ts'
 import { pictureIssues, publicationIssues } from '../src/publish-world.ts'
+import { isDraftWorld } from '../src/trial.ts'
 
 const folder = join(import.meta.dirname, '../../../worlds')
 const lanternBay = () => JSON.parse(readFileSync(join(folder, 'lantern-bay/world.json'), 'utf8')) as Record<string, any>
@@ -62,6 +63,7 @@ test('refuses a world whose ID is no name for its folder or belongs to a trial',
   assert.deepEqual(named('new-bay', 'other'), ['world.json: worldId must be the name of its folder, other'])
   assert.match(named('New_Bay').join(), /worldId: must be 2-40 lowercase/)
   assert.match(named('draft-x').join(), /worldId: must not start with draft-/)
+  assert.deepEqual(['draft-x', 'my-draft-x', 'draft'].map(isDraftWorld), [true, false, false])
 })
 
 test('refuses folders by their names and sizes before anything is read', () => {

@@ -10,7 +10,8 @@
     "./modules": "./src/modules.ts",
     "./publish-room": "./src/publish-room.ts",
     "./publish-world": "./src/publish-world.ts",
-    "./room": "./src/room.ts"
+    "./room": "./src/room.ts",
+    "./trial": "./src/trial.ts"
   },
   "dependencies": {
     "zod": "catalog:"

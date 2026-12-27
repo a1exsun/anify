@@ -1,5 +1,5 @@
 import { entryKey, folderIssues, moduleFolder, moduleIssues, modulePublication, type Files, type Kind } from '@anify/module-contract/modules'
-import { TRIAL } from '@anify/module-contract/publish-world'
+import { TRIAL } from '@anify/module-contract/trial'
 import { DurableObject } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'

@@ -1,3 +1,4 @@
+import { isDraftWorld } from '@anify/module-contract/trial';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -6,7 +7,7 @@ import { useWorld } from '@/contexts/WorldContext';
 import { draftSearch } from '@/explore-ue/draft';
 import { useSave } from '@/hooks/useSave';
 import { getPaintingState } from '@/lib/remote-save-v2';
-import { allowOpening, isDraftWorld, paintingActions } from './painting';
+import { allowOpening, paintingActions } from './painting';
 import { GameOverlayPanel } from '@/components/GameOverlayPanel';
 import { WorldPicture } from '@/components/ui/WorldPicture';
 import { useAppI18n } from '@/i18n/useAppI18n';

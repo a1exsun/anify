@@ -1,6 +1,7 @@
 // Companion adventures: each published world played with one of the player's own companions keeps its own save.
 
-import { isDraftWorld, KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
+import { isDraftWorld } from '@anify/module-contract/trial';
+import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
 import type { SaveLanguage } from '../src/types.ts';
 import type { CanonicalSaveRecord } from './canonical-save.ts';
 import { assertFitsWorld, initializeCanonicalGame } from './game-runtime.ts';
