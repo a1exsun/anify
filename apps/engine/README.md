@@ -12,8 +12,6 @@ Install the dependencies first, in this directory:
 corepack pnpm install --frozen-lockfile --ignore-scripts
 ```
 
-### Without Cloudflare access
-
 `node --run dev` in the [root of the repository](../../README.md#运行) runs this Engine together with Web and a login.
 
 For tests and direct API calls there is also an isolated fixture. It serves the real Worker on `http://127.0.0.1:18979` with synthetic
@@ -25,32 +23,7 @@ node --experimental-strip-types tests/helpers/local-engine.ts
 
 [Isolated local fixture](docs/companion-adventures.md#isolated-local-fixture) describes its accounts and options.
 
-### With preview data
-
-This is for maintainers only. Log in to a Cloudflare account that can reach the preview resources. If the login covers several
-accounts, also set `CLOUDFLARE_ACCOUNT_ID`.
-
-```sh
-node_modules/.bin/wrangler login
-node --run dev
-```
-
-`wrangler.jsonc` holds a `${…}` placeholder for every value that differs between installations. For local development, replace
-`${FIREBASE_PROJECT_ID}`, `${ENGINE_HOST}`, `${WORLD_DATA_ID}` and `${PROMPT_DB_ID}`, and do not commit them. A deployment
-fills in all of them, see [Self-hosting](../../docs/self-hosting.md#settings).
-
-The local server listens on port `18787`, with its inspector on `9231`. It runs local Engine code
-against preview world metadata, assets, and player state, through a remote service binding
-to the preview Engine's `UserStateBinding`. There is no local player-state fallback. Resetting the world through this local server resets
-the authenticated account's preview state.
-
-Media tasks also run in preview, through the remote `AdventureMediaBinding` service. Set
-`ANIFY_MEDIA_SIGNING_KEY` in the git-ignored `.dev.vars.local` to the same secret as preview.
-Links to completed media point to preview, and local development needs no API key for generation.
-
-`node --run dev` first checks that Preview's contract version matches local code. A mismatch
-stops startup: local gameplay uses the remote Preview DO, so deploy the matching Preview
-Engine before restarting local development after a protocol or storage-contract change.
+### Checks and deployment
 
 ```sh
 node --run check
@@ -62,14 +35,11 @@ A push to `preview` deploys through the workflow instead, which then runs `node 
 version answer, with its bindings, secrets and storage? The workflow cannot apply a new Durable Object migration; that
 needs `deploy:preview` by hand.
 
-Use local `anify-codex-shell` on `28787` with the same model settings as Preview,
-and Web on an available local Vite port. Firebase provides account authentication; gameplay
-and character memory remain in Engine. Regenerate binding types with `node --run cf-typegen`
-after changing Wrangler configuration.
+`wrangler.jsonc` holds a `${…}` placeholder for every value that differs between installations. The workflow fills them in, see
+[Self-hosting](../../docs/self-hosting.md#settings). Regenerate binding types with `node --run cf-typegen` after changing this file.
 
-For local E2E login, set `ANIFY_ENABLE_E2E_AUTH=1`, `ANIFY_E2E_AUTH_TOKEN=local-e2e-token` and
-`ANIFY_E2E_AUTH_UID=e2e-user` in `.dev.vars.local`. Preview reads the token only from its Worker secret.
-The check after a deployment of Engine uses the same player on Preview and deletes its save.
+Preview reads the token of the E2E player only from its Worker secret. The check after a deployment of Engine uses this
+player and deletes its save.
 
 ### GM commit recovery
 

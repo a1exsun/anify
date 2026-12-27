@@ -38,43 +38,6 @@
     { "tag": "v5-delete-comfyui", "new_sqlite_classes": ["UserStateDO", "AdventureMedia"] }
   ],
   "env": {
-    "local": {
-      "name": "anify-engine-local",
-      "vars": {
-        "FIREBASE_PROJECT_ID": "${FIREBASE_PROJECT_ID}",
-        "HOME_WORLD_ID": "anthromyth",
-        "CORS_ORIGIN": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174",
-        "ANIFY_MEDIA_ORIGIN": "https://${ENGINE_HOST}",
-        "ENVIRONMENT": "development"
-      },
-      "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "${PROMPT_DB_ID}", "migrations_dir": "migrations", "remote": true }],
-      "kv_namespaces": [
-        {
-          "binding": "WORLD_DATA",
-          "id": "${WORLD_DATA_ID}",
-          "remote": true
-        }
-      ],
-      "r2_buckets": [
-        {
-          "binding": "GS_ASSETS",
-          "bucket_name": "anify",
-          "remote": true
-        },
-        { "binding": "ANIFY_MEDIA_ASSETS", "bucket_name": "oiy-ai-anify-media-preview", "remote": true }
-      ],
-      "durable_objects": { "bindings": [] },
-      "services": [
-        { "binding": "ADVENTURE_MEDIA", "service": "anify-engine-mcp-preview", "entrypoint": "AdventureMediaBinding", "remote": true },
-        { "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess", "remote": true },
-        {
-          "binding": "USER_STATE",
-          "service": "anify-engine-mcp-preview",
-          "entrypoint": "UserStateBinding",
-          "remote": true
-        }
-      ]
-    },
     "preview": {
       "name": "anify-engine-mcp-preview",
       "workers_dev": true,
