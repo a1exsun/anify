@@ -1,14 +1,18 @@
 import { resolveWorldDefaultAreaId } from '../src/app/world/resolveWorldDefaultArea.ts';
-import type { WorldMetadata } from '@anify/module-contract';
+import type { Prologue, WorldMetadata } from '@anify/module-contract';
 
-export type WorldProjection = WorldMetadata & {
+export type WorldProjection = Omit<WorldMetadata, 'world'> & {
+  /** Only the pictures of the prologue. Its guide and steps would tell the player the whole story. */
+  world: Omit<WorldMetadata['world'], 'prologue'> & { prologue?: { pictures: NonNullable<Prologue['pictures']> } };
   defaultAreaId: string;
   characterAffection: Record<string, { level: number; progress: number }>;
 };
 
 export function projectWorld(world: WorldMetadata): WorldProjection {
+  const { prologue, ...shown } = world.world;
   return {
     ...world,
+    world: { ...shown, ...(prologue ? { prologue: { pictures: prologue.pictures ?? [] } } : {}) },
     defaultAreaId: resolveWorldDefaultAreaId(world),
     characterAffection: Object.fromEntries(world.characters.map((character) => [
       character.id,

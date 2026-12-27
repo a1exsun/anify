@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
+import { en } from '../../../web/src/i18n/resources/en.ts';
+import { zh } from '../../../web/src/i18n/resources/zh.ts';
 import { exampleWorld, publishedExampleWorld } from '../helpers/companion-worlds.ts';
 import { CHECK, commit, createEnv, createSave, MemoryKV, player, send, start, state, tool } from '../helpers/engine-env.ts';
 import { promptValues } from '../helpers/prompt-fixture.ts';
@@ -15,8 +18,7 @@ test('the example world is played from its prologue through every battle and que
   const game = async () => (await state(env)).save!.game;
   const act = async (command: string) => assert.equal((await player(env, 'POST', 'action', { command, active: null })).status, 200, command);
   const turn = async (resolution: object) => commit(env, (await tool(env, 'roll_check', CHECK)).operation_id, resolution);
-  const fight = async (enemyId: string) => {
-    await turn({ choices: [], battle: { enemyId } });
+  const win = async (enemyId: string) => {
     // A new player with the starter kit must survive every battle in the order of the story.
     for (let round = 0; (await game()).battleState; round += 1) {
       assert.ok(round < 40, enemyId);
@@ -31,16 +33,17 @@ test('the example world is played from its prologue through every battle and que
   assert.equal((await game()).currentAreaId, 'harbor-archive');
   const { body } = await player(env, 'POST', 'prologue', { active: null });
   assert.equal(body.prologue, 'resume');
-  for (let step = 1; step <= 3; step += 1) await turn({ gold: 10 });
-  for (const showcase of ['illustration', 'illustration', 'illustration', 'video', 'image']) {
-    const { operation_id } = await tool(env, 'roll_check', CHECK);
-    if (showcase === 'illustration') {
-      await tool(env, 'anify_generate_adventure_image', { operation_id, adventure_session_id: (await game()).adventure!.sessionId, summary: 'The door.', prompt: 'A door.' });
+  for (const { hint, effects } of exampleWorld.locales.zh.metadata.world.prologue!.steps) {
+    const { operation_id, prologueStep } = await tool(env, 'roll_check', CHECK);
+    assert.deepEqual([prologueStep.hint, prologueStep.effects], [hint, effects ?? {}]);
+    if (effects?.picture) {
+      await tool(env, 'anify_generate_adventure_image', { operation_id, adventure_session_id: (await game()).adventure!.sessionId, summary: 'The gate.', prompt: 'A gate.' });
     }
-    await commit(env, operation_id, { showcase });
+    await commit(env, operation_id);
+    if (effects?.quest) await act(`quest.offer-accept ${effects.quest.id}`);
+    if (effects?.battle) await win(effects.battle.enemyId);
   }
-  await fight('corrupted-forest-wolf');
-  await turn({ choices: [], adventureEnd: { reason: 'completed' } });
+  assert.deepEqual((await game()).dynamicQuests.completedQuestIds, ['cut-page']);
   assert.equal((await game()).currentAreaId, 'lantern-harbor');
 
   for (const [area, enemyId, flag] of [['salt-marsh', 'mudshell-crab', 'lamp-oil-found'], ['old-lighthouse', 'ember-wisp', 'lamp-lit']] as const) {
@@ -48,7 +51,8 @@ test('the example world is played from its prologue through every battle and que
     await act(`explore.enter ${area}`);
     await start(env, { operation_id: `open-${area}`, area_id: area });
     await commit(env, `open-${area}`);
-    await fight(enemyId);
+    await turn({ choices: [], battle: { enemyId } });
+    await win(enemyId);
     await turn({ choices: [], adventureEnd: { reason: 'completed', flagsSet: [flag] } });
     assert.equal((await game()).currentAreaId, 'lantern-harbor');
   }
@@ -57,4 +61,25 @@ test('the example world is played from its prologue through every battle and que
   assert.deepEqual(storyProgress.completedCampaignIds, ['dark-lamp']);
   assert.deepEqual(learnedSkills, ['lamp-flare']);
   for (const reward of ['boat-hook', 'keeper-ring']) assert.ok(inventory.some(({ itemId }) => itemId === reward), reward);
+});
+
+test('the prologue of the example world shows every effect and sends the player to buttons by their names', () => {
+  for (const [language, texts] of [['en', en], ['zh', zh]] as const) {
+    const { metadata } = exampleWorld.locales[language];
+    const { steps } = metadata.world.prologue!;
+    assert.deepEqual([...new Set(steps.flatMap(({ effects = {} }) => effects.memory ? [effects.memory.kind] : Object.keys(effects)))].sort(),
+      ['battle', 'end', 'flags', 'gold', 'image', 'items', 'picture', 'quest', 'video']);
+    const door = steps.findIndex(({ effects }) => effects?.picture);
+    const { enableImmersiveMode, disableImmersiveMode, video, image } = texts.adventure.page.quickActions;
+    const hint = (index: number) => steps[index]!.hint!.toLowerCase();
+    // The picture shows only in the immersive view, so the step before it leads there.
+    assert.ok(hint(door - 1).includes(enableImmersiveMode.toLowerCase()));
+    assert.ok(hint(door).includes(disableImmersiveMode.toLowerCase()));
+    for (const [kind, name] of [['video', video], ['image', image]] as const) {
+      assert.ok(hint(steps.findIndex(({ effects }) => effects?.memory?.kind === kind)).includes(name.toLowerCase()), name);
+    }
+    for (const file of JSON.stringify(metadata).matchAll(/"(\/(?!r2\/)[^"]+\.(?:svg|webp|mp4|png))"/gu)) {
+      assert.ok(existsSync(new URL(`../../../web/public${file[1]}`, import.meta.url)), file[1]);
+    }
+  }
 });

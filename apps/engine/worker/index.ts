@@ -6,8 +6,8 @@ import type { MediaJob } from './media-model.ts';
 import { adventureMediaTools, generateAdventureMedia, adventureMediaStatus } from './adventure-media.ts';
 import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
 import { resolveWorldDefaultAreaId } from '../src/app/world/resolveWorldDefaultArea.ts';
-import type { AdventureResolution, AdventureRuleDelta, CampaignZeroShowcaseStep } from '../src/types.ts';
-import { CAMPAIGN_ZERO_SHOWCASE, campaignZeroStep, deliversCampaignZeroStep } from '../src/app/adventure/campaign-zero-showcase.ts';
+import type { AdventureResolution, AdventureRuleDelta } from '../src/types.ts';
+import { currentPrologueStep, type PrologueStep, prologueResolution, runningPrologue } from '../src/app/adventure/prologue.ts';
 import type { WorldMetadata } from '@anify/module-contract';
 import { bearerToken, EMAIL_NOT_VERIFIED, resolveAuthPayloadFromToken, type AuthPayload } from './auth.ts';
 import { isFirebaseFunctionsApiPath, proxyFirebaseFunctionsRequest } from './firebase-api.ts';
@@ -805,7 +805,6 @@ function listTools(homeWorldId: string): ToolResult {
                   additionalProperties: false,
                 },
                 gold: { type: 'integer', minimum: 1, maximum: 999999 },
-                showcase: { type: 'string', enum: ['illustration', 'video', 'image'] },
               },
               required: ['type', 'narrative', 'choices'],
               additionalProperties: false,
@@ -914,8 +913,8 @@ async function startAdventure(
         if (forbiddenResumeFields.some((field) => args[field] !== undefined)) {
           throw new Error('Resume must not override the active adventure fields.');
         }
-        // The run that attaches Campaign 0 usually only presents its opening, but it carries the player's action if that run failed.
-        const presentsOpening = save.game.adventure.campaignZero && shellGmThreadId !== null
+        // The run that attaches the prologue usually only presents its opening, but it carries the player's action if that run failed.
+        const presentsOpening = save.game.adventure.prologueStep !== null && shellGmThreadId !== null
           && !save.game.adventure.gmThreadId && !state.pending;
         if (shellGmThreadId) {
           if (save.game.adventure.gmThreadId && save.game.adventure.gmThreadId !== shellGmThreadId) {
@@ -928,9 +927,11 @@ async function startAdventure(
           }
         }
         const { adventure, resumeCheckpoint } = save.game;
+        const prologue = await loadPrologue(save, env);
         return {
           resumed: true,
           ...(presentsOpening ? { awaiting_player: ATTACHED_OPENING } : {}),
+          ...(prologue ? { prologueGuide: prologue.prologueGuide } : {}),
           save_note: PARTIAL_SAVE,
           save: { game: { resumeCheckpoint, adventure } },
         };
@@ -964,11 +965,13 @@ async function startAdventure(
       state.save = save;
       const opened = save.game.adventure?.phase === 'active';
       const party = partyContext(save);
+      const prologue = await loadPrologue(save, env);
       return {
         started: true,
         operation_id: operationId,
         ...(opened ? { awaiting_player: AWAITING_PLAYER } : {}),
         ...(party ? { party } : {}),
+        ...(prologue ? { prologueGuide: prologue.prologueGuide } : {}),
         save_note: PARTIAL_SAVE,
         // Only Engine knows the opening it committed itself; the GM writes every other turn.
         save: { game: changedFields(before, save.game), ...(opened ? { turn_log: save.turn_log.slice(-1) } : {}) },
@@ -976,6 +979,16 @@ async function startAdventure(
       };
     },
   });
+}
+
+/**
+ * The step that the current player turn plays with the guide of its prologue, or null in any other adventure.
+ * The guide is long, so a run gets it only where a conversation can begin: on a start, a resume or a turn that another run left unfinished.
+ */
+async function loadPrologue(save: CanonicalSaveRecord | null, env: Env): Promise<{ prologueStep: PrologueStep; prologueGuide: string } | null> {
+  if (typeof save?.game.adventure?.prologueStep !== 'number') return null;
+  const prologue = runningPrologue(await new KvDataProvider(env.WORLD_DATA).loadWorld(save.game.worldId, save.game.language), save.game.adventure);
+  return prologue && { prologueStep: currentPrologueStep(prologue, save.game), prologueGuide: prologue.guide };
 }
 
 async function getContext(args: Record<string, unknown>, env: Env): Promise<ToolResult> {
@@ -1071,7 +1084,7 @@ async function beginOperation(
     execute: async (state) => ({
       operation_id: state.pending?.operation_id ?? operationId,
       initialized: state.save !== null,
-      ...projectPendingTurn(state.pending),
+      ...await projectPendingTurn(state, env),
       save: state.save,
     }),
   });
@@ -1096,10 +1109,10 @@ async function resolveTrustedOperationId(
 }
 
 async function getPendingTurn(user: AuthPayload, env: Env, bindings: string[]): Promise<ToolResult> {
-  return projectPendingTurn((await readUserState(env.USER_STATE, user.uid, bindings)).pending);
+  return projectPendingTurn(await readUserState(env.USER_STATE, user.uid, bindings), env);
 }
 
-function projectPendingTurn(pending: PendingTurn | null): ToolResult {
+async function projectPendingTurn({ pending, save }: { pending: PendingTurn | null; save: CanonicalSaveRecord | null }, env: Env): Promise<ToolResult> {
   if (pending === null) return { pending: false, turn: null };
   return {
     pending: true,
@@ -1111,6 +1124,7 @@ function projectPendingTurn(pending: PendingTurn | null): ToolResult {
       action_kind: pending.turn_context.action_kind,
       outcome: pending.turn_context.outcome,
       ruleAdvice: buildRuleAdvice(pending.turn_context.action_kind, pending.turn_context.outcome),
+      ...await loadPrologue(save, env),
     },
   };
 }
@@ -1167,7 +1181,10 @@ async function applyGmResolution(
       const revision = save.game.resumeCheckpoint.revision;
       const turnAreaId = save.game.adventure.areaId;
       const narrative = requiredString(resolutionInput.narrative, 'resolution.narrative');
-      const choices = Array.isArray(resolutionInput.choices)
+      const prologueStep = (await loadPrologue(save, env))?.prologueStep;
+      const stepEndsTurn = Boolean(prologueStep?.effects.battle || prologueStep?.effects.end);
+      // Such a step leaves nothing to choose, whatever the GM wrote.
+      const choices = stepEndsTurn ? [] : Array.isArray(resolutionInput.choices)
         ? resolutionInput.choices.map(String).map((value) => value.trim()).filter(Boolean)
         : [];
       const storyFlags = optionalStringArray(resolutionInput.flags, 'resolution.flags');
@@ -1176,10 +1193,6 @@ async function applyGmResolution(
       const gold = resolutionInput.gold === undefined
         ? undefined
         : integerArg(resolutionInput.gold, 'resolution.gold');
-      if (resolutionInput.showcase !== undefined && !CAMPAIGN_ZERO_SHOWCASE.includes(resolutionInput.showcase as CampaignZeroShowcaseStep)) {
-        throw new Error('resolution.showcase must be illustration, video or image.');
-      }
-      const showcase = resolutionInput.showcase as CampaignZeroShowcaseStep | undefined;
       const battle = objectParam(resolutionInput.battle);
       const adventureEnd = objectParam(resolutionInput.adventureEnd);
       const pending = state.pending;
@@ -1198,19 +1211,29 @@ async function applyGmResolution(
       }
       const startsBattle = Object.keys(battle).length > 0;
       const endsAdventure = Object.keys(adventureEnd).length > 0;
-      const campaignStep = campaignZeroStep(save.game.adventure);
-      // From step 4 on, the Campaign 0 step alone decides whether this turn is a battle.
       if (
         pending?.kind === 'resolution'
         && pending.turn_context.action_kind === 'combat'
         && !startsBattle
-        && (!campaignStep || campaignStep.step <= 3)
         // Without any enemy no battle can start, so the story must be able to end the turn.
         && (await new KvDataProvider(env.WORLD_DATA).loadWorld(save.game.worldId, save.game.language)).enemies?.length
       ) {
         throw new Error('Combat resolutions must start an Engine battle. Provide resolution.battle and no choices.');
       }
-      const endsTurn = startsBattle || endsAdventure;
+      if (prologueStep && pending?.operation_id === operationId && (items?.length || gold !== undefined || questOffers?.length || startsBattle || endsAdventure)) {
+        throw new GmResolutionRejected({
+          code: 'GM_PROLOGUE_EFFECTS',
+          message: `This is step ${prologueStep.step} of ${prologueStep.of} of the prologue, and Engine itself carries out its effects: ${JSON.stringify(prologueStep.effects)}. The GM cannot add items, gold, questOffers, battle or adventureEnd.`,
+          operation_id: operationId,
+          pending_kind: pending.kind,
+          next_step: {
+            tool: 'anify_apply_gm_resolution',
+            arguments: { operation_id: operationId, resolution: { type: 'adventure', narrative, choices } },
+            instruction: promptRef('engine.protocol.028'),
+          },
+        });
+      }
+      const endsTurn = startsBattle || endsAdventure || stepEndsTurn;
       if ((!endsTurn && choices.length !== 3) || (endsTurn && choices.length !== 0)) {
         throw new Error('Adventure resolution choices must contain exactly three entries, or zero for battle/end.');
       }
@@ -1248,24 +1271,9 @@ async function applyGmResolution(
             },
           });
         }
-        if (campaignStep && !deliversCampaignZeroStep(save.game.adventure, campaignStep, {
-          items, gold, questOffers, showcase, battle: startsBattle, adventureEnd: endsAdventure,
-        })) {
-          throw new GmResolutionRejected({
-            code: 'GM_FEATURE_REQUIRED',
-            message: `Campaign 0 is at step ${campaignStep.step} of 10, and this commit does not deliver it. Story: ${campaignStep.story} Commit: ${campaignStep.commit}`,
-            operation_id: operationId,
-            pending_kind: pending.kind,
-            next_step: {
-              tool: 'anify_apply_gm_resolution',
-              arguments: { operation_id: operationId, resolution: { type: 'adventure', narrative, choices } },
-              instruction: promptRef('engine.protocol.028'),
-            },
-          });
-        }
-        if (showcase === 'illustration'
+        if (prologueStep?.effects.picture
           && !await env.ADVENTURE_MEDIA?.getByName(user.uid).illustration(save.game.adventure.sessionId, operationId)) {
-          throw new Error('A Campaign 0 door scene needs its illustration first: call anify_generate_adventure_image with this operation_id, then commit again.');
+          throw new Error('This step of the prologue needs its illustration first: call anify_generate_adventure_image with this operation_id, then commit again.');
         }
         engineRuleDelta = pending.resolution.ruleDelta;
         turnEntryInput = normalTurnEntry(save, pending.turn_context, narrative, choices);
@@ -1296,15 +1304,15 @@ async function applyGmResolution(
         ruleDelta: engineRuleDelta,
         narrative,
         choices,
-        flags: storyFlags,
+        flags: [...prologueStep?.effects.flags ?? [], ...storyFlags ?? []],
         items,
         questOffers,
         gold,
-        showcase,
         battle: startsBattle
           ? { enemyId: requiredString(battle.enemyId, 'resolution.battle.enemyId') }
           : undefined,
         adventureEnd: normalizedAdventureEnd,
+        ...(prologueStep ? prologueResolution(prologueStep.effects) : {}),
       } as AdventureResolution;
       const seenRevision = pending ? pending.check_result.revision : await revisionAtStart(user, env, operationId);
       const before = structuredClone(save.game);
@@ -1505,7 +1513,7 @@ async function rollCheck(
           ...state.pending.check_result,
           actionKind: state.pending.turn_context.action_kind,
           ruleAdvice: buildRuleAdvice(state.pending.turn_context.action_kind, state.pending.turn_context.outcome),
-          ...(save?.game.adventure?.campaignZero ? { campaignZeroStep: campaignZeroStep(save.game.adventure) } : {}),
+          ...await loadPrologue(save, env),
           save,
         };
       }
@@ -1564,7 +1572,10 @@ async function rollCheck(
         outcome: classifyOutcome(kept, total, dc),
       };
       const { outcome } = result;
-      const actionKind = classifyAction(action);
+      const prologueStep = (await loadPrologue(save, env))?.prologueStep;
+      const kind = classifyAction(action);
+      // Only a step of the prologue starts its battles, whatever the player tries.
+      const actionKind = prologueStep && kind === 'combat' ? 'general' : kind;
       state.pending = {
         kind: 'resolution',
         operation_id: operationId,
@@ -1574,9 +1585,8 @@ async function rollCheck(
         turn_context: { action, action_kind: actionKind, outcome, check: result },
       };
       const party = partyContext(save);
-      const campaignStep = campaignZeroStep(save.game.adventure);
       return { ...result, status: 'resolved', actionKind, ruleAdvice: buildRuleAdvice(actionKind, outcome),
-        ...(campaignStep ? { campaignZeroStep: campaignStep } : {}), ...(party ? { party } : {}) };
+        ...(prologueStep ? { prologueStep } : {}), ...(party ? { party } : {}) };
     },
   });
 }

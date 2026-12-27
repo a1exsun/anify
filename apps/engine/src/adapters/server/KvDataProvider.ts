@@ -29,9 +29,9 @@ function isEnterable(metadata: WorldMetadata): boolean {
   if (world.available !== true) return false;
   if (![world.name, world.description, world.type].every((value) => typeof value === 'string') || !world.name.trim()) return false;
   if (![metadata.characters, metadata.equipment, metadata.items, metadata.quests].every(Array.isArray)) return false;
-  const start = areas.find((area) => area.id === (world.campaignZero?.originAreaId ?? resolveWorldDefaultAreaId(metadata)));
+  const start = areas.find((area) => area.id === (world.prologue?.originAreaId ?? resolveWorldDefaultAreaId(metadata)));
   return start?.type === 'town' && areas.some((area) => area.type === 'adventure' && area.unlocked
-    && (!world.campaignZero || area.id === world.campaignZero.areaId)
+    && (!world.prologue || area.id === world.prologue.areaId)
     && start.connectedAreas.includes(area.id) && area.connectedAreas.includes(start.id));
 }
 

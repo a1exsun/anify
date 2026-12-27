@@ -100,30 +100,29 @@ export function startAdventureSession(
     || initialParty.some((id) => typeof id !== 'string' || !world.characters.some((character) => character.id === id))) {
     return { success: false, message: 'World initial party must contain unique existing character IDs.' };
   }
-  const campaignZero = world.world.campaignZero?.originAreaId === origin.id ? world.world.campaignZero : null;
-  if (campaignZero && campaignZero.areaId !== target.id) {
-    return { success: false, message: `${origin.name} only leads into Campaign 0.` };
+  const prologue = world.world.prologue?.originAreaId === origin.id ? world.world.prologue : null;
+  if (prologue && prologue.areaId !== target.id) {
+    return { success: false, message: `${origin.name} only leads into the prologue.` };
   }
   const now = new Date().toISOString();
   const adventure: AdventureSession = {
     sessionId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     areaId: target.id,
     returnTownAreaId: origin.id,
-    // Campaign 0 starts with its pre-authored opening already committed.
-    phase: campaignZero ? 'active' : 'opening',
-    campaignZero: campaignZero !== null,
-    showcase: 0,
+    // The prologue starts with its written opening already committed.
+    phase: prologue ? 'active' : 'opening',
+    prologueStep: prologue ? 0 : null,
     partyCharacterIds: save.companion ? [save.companion.id] : [...initialParty],
     gmThreadId,
     startedAt: now,
-    turnCount: campaignZero ? 1 : 0,
-    choices: campaignZero ? [...campaignZero.opening.choices] : [],
+    turnCount: prologue ? 1 : 0,
+    choices: prologue ? [...prologue.opening.choices] : [],
   };
   save.adventure = adventure;
   // Web continues an adventure that has no thread yet on the reserved one, and a companion adventure accepts no other.
-  if (gmThreadId || !(campaignZero || save.companion)) delete save.pendingGmThreadId;
+  if (gmThreadId || !(prologue || save.companion)) delete save.pendingGmThreadId;
   else save.pendingGmThreadId ??= newGmThreadId();
-  updateAreaProgress(save.narrative, target.id, { entered: true, narrative: campaignZero?.opening.narrative });
+  updateAreaProgress(save.narrative, target.id, { entered: true, narrative: prologue?.opening.narrative });
   save.pendingAdventureOriginAreaId = null;
   save.currentAreaId = target.id;
   if (!save.visitedAreas.includes(target.id)) save.visitedAreas.push(target.id);
@@ -140,9 +139,9 @@ export function settleAdventure(
   const adventure = save.adventure;
   if (!adventure) return 'No active adventure exists.';
 
-  // The Campaign 0 origin receives deaths and Return Scrolls, never completed adventures.
+  // The origin of the prologue receives deaths and Return Scrolls, never completed adventures.
   const towns = connectedTowns(world, adventure)
-    .filter((town) => reason === 'death' || town!.id !== world.world.campaignZero?.originAreaId);
+    .filter((town) => reason === 'death' || town!.id !== world.world.prologue?.originAreaId);
   let destinationAreaId: string;
   if (reason === 'death') {
     if (requestedDestinationAreaId) return 'Death destination is always the adventure origin town.';

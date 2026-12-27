@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { adventureMediaUnlocked, nextShowcaseStep } from '../../src/app/adventure/campaign-zero-showcase.ts';
 
 export type Account = 'A' | 'B' | 'C';
 
@@ -29,12 +28,12 @@ export function engineClient(url: URL, tokens: Record<Account, string>) {
 
 /**
  * Finish one new media task in the account's active save through the ordinary GM tools, opening an adventure if none runs.
- * Campaign 0 plays its showcase up to the step that unlocks this kind, so it yields the fixed public file.
+ * A prologue is played up to the step that unlocks this kind, so it yields the fixed file.
  */
 export async function completeMedia(client: ReturnType<typeof engineClient>, account: Account, kind: 'image' | 'video') {
   const { request, tool, save } = client;
-  const resolve = (operation_id: string, showcase?: string) => tool(account, 'anify_apply_gm_resolution', { operation_id,
-    resolution: { type: 'adventure', narrative: 'A synthetic scene.', choices: ['One', 'Two', 'Three'], ...(showcase ? { showcase } : {}) } }, { thread });
+  const resolve = (operation_id: string) => tool(account, 'anify_apply_gm_resolution', { operation_id,
+    resolution: { type: 'adventure', narrative: 'A synthetic scene.', choices: ['One', 'Two', 'Three'] } }, { thread });
   const { active } = await (await request(account, 'GET', '/api/v1/player/companions')).json() as { active: unknown };
   const record = await save(account);
   assert.ok(record, `Account ${account} has no save yet.`);
@@ -53,12 +52,11 @@ export async function completeMedia(client: ReturnType<typeof engineClient>, acc
   if (game.adventure.phase === 'opening') await resolve(crypto.randomUUID());
   ({ game } = await save(account));
   const session = { adventure_session_id: game.adventure.sessionId as string };
-  while (!adventureMediaUnlocked(game.adventure, kind)) {
-    const { operation_id } = await tool(account, 'roll_check', { ...session, revision: game.resumeCheckpoint.revision,
+  while (!game.mediaUnlocked[kind]) {
+    const { operation_id, prologueStep } = await tool(account, 'roll_check', { ...session, revision: game.resumeCheckpoint.revision,
       action: 'Open the door', ability: 'INT', dc: 10, stakes: 'None.' }, { thread });
-    const step = nextShowcaseStep(game.adventure)!;
-    if (step === 'illustration') await tool(account, 'anify_generate_adventure_image', { ...session, operation_id, summary: 'A door.', prompt: 'A door.' }, { thread });
-    await resolve(operation_id, step);
+    if (prologueStep.effects.picture) await tool(account, 'anify_generate_adventure_image', { ...session, operation_id, summary: 'A door.', prompt: 'A door.' }, { thread });
+    await resolve(operation_id);
     ({ game } = await save(account));
   }
   const input = { ...session, summary: `A synthetic ${kind}.`, prompt: `Private prompt ${crypto.randomUUID()}.` };

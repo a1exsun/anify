@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test, { after, before, describe } from 'node:test';
 import { mediaResult, verifyMediaAsset } from '../../worker/media-assets.ts';
 import type { MediaJob } from '../../worker/media-model.ts';
+import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
 import { completeMedia } from '../helpers/engine-client.ts';
 import { startLocalEngine } from '../helpers/local-engine.ts';
 
@@ -218,6 +219,8 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
   });
 
   test('a debug request shows prepared media in an ordinary adventure without a render', async () => {
+    // The files come from the prologue of the world.
+    await engine.publish(...publishedWorld(companionWorld('anthromyth', { prologue: true })));
     const run = { thread: 'gm:reality-B', debug: true };
     const { adventure, resumeCheckpoint } = (await engine.save('B')).game;
     const media = { adventure_session_id: adventure.sessionId, summary: 'A debug scene.', prompt: 'A debug prompt.' };
@@ -225,8 +228,7 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
     const { operation_id } = await engine.tool('B', 'roll_check', { adventure_session_id: adventure.sessionId, revision: resumeCheckpoint.revision,
       action: 'Look around', ability: 'WIS', dc: 10, stakes: 'None.' }, run);
     const illustration = await engine.tool('B', 'anify_generate_adventure_image', { ...media, operation_id }, run);
-    assert.equal(illustration.status, 'completed');
-    assert.match(new URL(illustration.url).pathname, /^\/r2\/intro\/immersive-[123]\.png$/u);
+    assert.deepEqual([illustration.status, illustration.url], ['completed', '/r2/intro/immersive-1.png']);
     await Promise.all(['image', 'video'].map(async (kind) => {
       const { task_id } = await engine.tool('B', `anify_generate_adventure_${kind}`, media, run);
       let task: Record<string, any>;
@@ -234,7 +236,7 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
         await new Promise((done) => setTimeout(done, 200));
         task = await engine.tool('B', 'anify_adventure_media_status', { task_id });
       } while (task.status === 'running');
-      assert.equal(new URL(task.url).pathname, `/r2/intro/gen-1.${kind === 'image' ? 'png' : 'mp4'}`);
+      assert.equal(task.url, `/r2/intro/gen-1.${kind === 'image' ? 'png' : 'mp4'}`);
     }));
     assert.equal(engine.renders.length, renders);
   });

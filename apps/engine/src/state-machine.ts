@@ -6,7 +6,6 @@ import { numericStandards } from './balance/numeric-standards.ts';
 import { initBattle } from './combat-engine.ts';
 import { grantExperience, grantItem } from './app/actions/grants.ts';
 import { settleAdventure, startAdventureSession } from './app/adventure/adventure-session.ts';
-import { nextShowcaseStep } from './app/adventure/campaign-zero-showcase.ts';
 import type {
   AdventureResolution,
   AdventureRuleDelta,
@@ -135,7 +134,7 @@ function applyResolutionEffects(ctx: GameContext, save: CoreSaveData, resolution
     }
     save.adventure.choices = cloneJson(resolution.choices);
     save.adventure.turnCount += 1;
-    if (resolution.showcase) save.adventure.showcase += 1;
+    if (save.adventure.prologueStep !== null) save.adventure.prologueStep += 1;
     save.adventure.phase = 'active';
     updateAreaProgress(save.narrative, save.adventure.areaId, { narrative: narrativeText });
     if (resolution.flags?.length) {
@@ -247,15 +246,6 @@ function validateGmResolution(ctx: GameContext, save: CoreSaveData, resolution: 
   }
   if (resolution.battle && resolution.adventureEnd) {
     return 'Adventure resolution cannot start a battle and end the adventure in the same turn.';
-  }
-  if (resolution.showcase) {
-    if (!save.adventure.campaignZero) return 'Only Campaign 0 has showcase steps.';
-    const expected = nextShowcaseStep(save.adventure);
-    if (resolution.showcase !== expected) {
-      return expected
-        ? `Campaign 0 expects the showcase step "${expected}" next.`
-        : 'Campaign 0 has already completed every showcase step.';
-    }
   }
   if (resolution.questOffers?.length) {
     const questOfferError = validateQuestOffers(ctx, save, resolution.questOffers);

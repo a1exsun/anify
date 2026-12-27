@@ -65,7 +65,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
 
     assert.equal((await enter('A', two)).status, 200);
     const openingTwo = await engine.save('A');
-    assert.equal(openingTwo.game.adventure.campaignZero, true);
+    assert.equal(openingTwo.game.adventure.prologueStep, 0);
     assert.deepEqual(openingTwo.game.adventure.partyCharacterIds, [mo.id], 'the world NPC party never joins');
     await ok('A', 'POST', '/action', { command: 'inventory.drop potion 1', active: two });
     const progressTwo = await engine.save('A');
@@ -222,7 +222,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
 
     assert.equal((await enter('A', two)).status, 200);
     const lateTwo = (await engine.save('A')).game.pendingGmThreadId;
-    assert.ok(lateTwo, 'an unbound Campaign 0 reserves its thread too');
+    assert.ok(lateTwo, 'an unbound prologue reserves its thread too');
     await assertRunRefused('A', { thread: lateOne });
     await assertRunRefused('A', { thread: reality.A.game.adventure.gmThreadId });
     await assert.rejects(engine.tool('A', 'anify_start_adventure', { operation_id: 'foreign-2', session_intent: 'resume' }, { thread: 'gm:unreserved' }), /reserved/);
@@ -432,8 +432,8 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     const thread = (await engine.save('A')).game.pendingGmThreadId as string;
     await engine.tool('A', 'anify_start_adventure', { operation_id: 'example-opening', session_intent: 'resume' }, { thread });
     const { operation_id } = await check('A', { thread });
-    const played = turn(operation_id);
-    await engine.tool('A', 'anify_apply_gm_resolution', { ...played, resolution: { ...played.resolution, gold: 5 } }, { thread });
+    await engine.tool('A', 'anify_apply_gm_resolution', turn(operation_id), { thread });
+    assert.deepEqual((await engine.save('A')).game.pendingQuestOffers.map(({ id }: { id: string }) => id), ['cut-page'], 'Engine itself gives the quest of the first step');
     assert.equal((await engine.save('A')).game.adventure.turnCount, 2);
     assert.equal((await leave('A', slot)).status, 200);
     await engine.unpublish(key);
@@ -559,7 +559,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
 });
 
 test('the painting preserves a bound reality adventure through companion play and a restart', async (t) => {
-  const [key, value] = publishedWorld(companionWorld('anthromyth', { campaignZero: true }));
+  const [key, value] = publishedWorld(companionWorld('anthromyth', { prologue: true }));
   const engine = await startLocalEngine({ worlds: [{ key, value }] });
   t.after(async () => {
     await engine.dispose();
@@ -578,7 +578,7 @@ test('the painting preserves a bound reality adventure through companion play an
   for (const response of opened) assert.equal(response.status, 200);
   const initial = await get();
   assert.equal(initial.record.turn_log.length, 1);
-  assert.equal(initial.record.game.adventure.campaignZero, true);
+  assert.equal(initial.record.game.adventure.prologueStep, 0);
   const thread = initial.record.game.pendingGmThreadId;
   await engine.tool('C', 'anify_start_adventure', { operation_id: 'bind', session_intent: 'resume' }, { thread });
   const original = await get();
@@ -590,7 +590,7 @@ test('the painting preserves a bound reality adventure through companion play an
   assert.equal((await post('adventure/enter', { ...slot, language: 'en' })).status, 200);
   const other = await get();
   assert.equal(other.prologue, 'unavailable');
-  assert.equal(other.record.game.adventure.campaignZero, true);
+  assert.equal(other.record.game.adventure.prologueStep, 0);
   assert.equal((await paint()).status, 409);
   assert.deepEqual(await get(), other);
   // The run that should have presented this opening never reached Engine, so the player's own run attaches the thread.
@@ -599,8 +599,9 @@ test('the painting preserves a bound reality adventure through companion play an
   const { adventure, resumeCheckpoint } = (await engine.save('C')).game;
   const check = await engine.tool('C', 'roll_check', { adventure_session_id: adventure.sessionId, revision: resumeCheckpoint.revision,
     action: adventure.choices[0], ability: 'INT', dc: 10, stakes: 'None.' }, run);
+  await engine.tool('C', 'anify_generate_adventure_image', { adventure_session_id: adventure.sessionId, operation_id: check.operation_id, summary: 'A door.', prompt: 'A door.' }, run);
   await engine.tool('C', 'anify_apply_gm_resolution', { operation_id: check.operation_id,
-    resolution: { type: 'adventure', narrative: 'The choice is played.', choices: ['One', 'Two', 'Three'], gold: 5 } }, run);
+    resolution: { type: 'adventure', narrative: 'The choice is played.', choices: ['One', 'Two', 'Three'] } }, run);
   assert.equal((await engine.save('C')).turn_log.length, 2);
   assert.equal((await post('adventure/leave', slot)).status, 200);
   await engine.reload();

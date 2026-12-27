@@ -48,10 +48,10 @@ export class GameEngine {
     }
 
     // Reality waits in the origin town until the player chooses the painting.
-    const campaignZero = this.world.world.campaignZero;
+    const prologue = this.world.world.prologue;
     this.save = createDefaultSave(
       worldId,
-      campaignZero?.originAreaId ?? resolveWorldDefaultAreaId(this.world),
+      prologue?.originAreaId ?? resolveWorldDefaultAreaId(this.world),
       language,
       this.world,
     );
@@ -67,9 +67,9 @@ export class GameEngine {
     this.syncCampaignDrivenTasks();
 
     this.stateStorage.save(this.save);
-    if (campaignZero && !deferPrologue) {
-      const started = this.startAdventure(campaignZero.areaId);
-      if (!started.success) throw new Error(`Campaign 0 cannot start: ${started.message}`);
+    if (prologue && !deferPrologue) {
+      const started = this.startAdventure(prologue.areaId);
+      if (!started.success) throw new Error(`The prologue cannot start: ${started.message}`);
     }
   }
 

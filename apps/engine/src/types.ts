@@ -91,10 +91,8 @@ export interface AdventureSession {
   areaId: string;
   returnTownAreaId: string;
   phase: AdventurePhase;
-  /** Campaign 0 runs its fixed story and requires an Anify feature on every GM-committed turn. */
-  campaignZero: boolean;
-  /** Campaign 0 showcase steps the GM has committed so far, in CAMPAIGN_ZERO_SHOWCASE order. */
-  showcase: number;
+  /** How many steps of the prologue are done, or null in any other adventure. */
+  prologueStep: number | null;
   partyCharacterIds: string[];
   gmThreadId: string | null;
   startedAt: string;
@@ -139,9 +137,6 @@ export interface AdventureRuleDelta {
   flags: string[];
 }
 
-/** A Campaign 0 showcase step: a fixed door illustration, then the video and album memories. */
-export type CampaignZeroShowcaseStep = 'illustration' | 'video' | 'image';
-
 export interface AdventureResolution {
   type: 'adventure';
   narrative: string;
@@ -158,8 +153,6 @@ export interface AdventureResolution {
     flagsSet?: string[];
   } | null;
   gold?: number;
-  /** Campaign 0 only: the showcase step this turn completes. */
-  showcase?: CampaignZeroShowcaseStep;
 }
 
 export interface PlayerCompanion {

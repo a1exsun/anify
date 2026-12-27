@@ -7,7 +7,7 @@ export type MediaInput = {
   summary: string;
   prompt: string;
   illustration?: { operation_id: string; turn_number: number };
-  /** Public R2 key of fixed media that stands in for rendering, as Campaign 0 does. */
+  /** Path of a file on the website that stands in for a render, as the world names it. */
   fixed_asset?: string;
 };
 export type MediaJob = MediaInput & {

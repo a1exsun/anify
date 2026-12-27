@@ -221,12 +221,12 @@ test('fixed media never calls the render service: illustrations complete at once
   let now = 10_000;
   t.mock.method(Date, 'now', () => now);
   const jobs = new MediaJobs(f.storage, {});
-  const door = await jobs.enqueue('image', { ...input, illustration: { operation_id: 'door-1', turn_number: 2 }, fixed_asset: 'intro/immersive-1.png' });
+  const door = await jobs.enqueue('image', { ...input, illustration: { operation_id: 'door-1', turn_number: 2 }, fixed_asset: '/r2/intro/immersive-1.png' });
   assert.equal(door.status, 'completed');
   assert.equal((await jobs.illustration('session', 'door-1'))?.task_id, door.task_id);
   assert.equal(await jobs.illustration('session', 'door-2'), null);
   assert.equal(await jobs.illustration('other', 'door-1'), null);
-  const video = await jobs.enqueue('video', { ...input, fixed_asset: 'intro/gen-1.mp4' });
+  const video = await jobs.enqueue('video', { ...input, fixed_asset: '/r2/intro/gen-1.mp4' });
   assert.equal(video.status, 'running');
   now += 2_999;
   await jobs.alarm();
@@ -237,8 +237,8 @@ test('fixed media never calls the render service: illustrations complete at once
   const completed = jobs.get(video.task_id)!;
   assert.equal(completed.status, 'completed');
   assert.equal(completed.asset_key, null);
-  assert.equal((await mediaResult(completed, 'uid', 'https://api.anify.test', signingKey)).url, 'https://api.anify.test/r2/intro/gen-1.mp4');
-  assert.equal((await mediaResult(door, 'uid', 'https://api.anify.test', signingKey)).url, 'https://api.anify.test/r2/intro/immersive-1.png');
+  assert.equal((await mediaResult(completed, 'uid', 'https://api.anify.test', signingKey)).url, '/r2/intro/gen-1.mp4');
+  assert.equal((await mediaResult(door, 'uid', 'https://api.anify.test', signingKey)).url, '/r2/intro/immersive-1.png');
 });
 
 test('trouble at the render service costs no finished picture: busy answers are retried, a running task is not submitted again, and a late cancel changes nothing', async () => {
@@ -283,11 +283,11 @@ test('a player generates 1000 pictures and videos per calendar month in UTC, and
     }
   };
   add(998, {});
-  add(5, { fixed_asset: 'intro/gen-1.mp4' });
+  add(5, { fixed_asset: '/r2/intro/gen-1.mp4' });
   await f.jobs.enqueue('video', input);
   const next = { ...input, summary: 'One more.' };
   await assert.rejects(f.jobs.enqueue('image', next), /all 1000 pictures and videos of this calendar month.*first day of next month \(UTC\)/);
-  assert.equal((await f.jobs.enqueue('video', { ...next, fixed_asset: 'intro/gen-1.mp4' })).status, 'running');
+  assert.equal((await f.jobs.enqueue('video', { ...next, fixed_asset: '/r2/intro/gen-1.mp4' })).status, 'running');
   now = Date.UTC(2030, 1, 1);
   assert.equal((await f.jobs.enqueue('image', next)).status, 'queued');
 });

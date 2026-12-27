@@ -60,10 +60,10 @@ function loadedGame(storage: MemoryStateStorage): CoreSaveData {
   return game;
 }
 
-// Engine commits Campaign 0's pre-authored opening itself; log it like a GM-committed opening.
-function recordCampaignZeroOpening(record: CanonicalSaveRecord): void {
+// Engine commits the written opening of the prologue itself; log it like a GM-committed opening.
+function recordPrologueOpening(record: CanonicalSaveRecord): void {
   const adventure = record.game.adventure;
-  if (!adventure?.campaignZero) return;
+  if (!adventure || adventure.prologueStep === null) return;
   const narrative = record.game.narrative.adventureProgress[adventure.areaId]!.lastNarrative;
   record.turn_log = [
     ...record.turn_log,
@@ -91,7 +91,7 @@ export async function initializeCanonicalGame(input: {
     profile: input.profile,
     game: loadedGame(storage),
   });
-  recordCampaignZeroOpening(record);
+  recordPrologueOpening(record);
   return record;
 }
 
@@ -129,7 +129,7 @@ export async function startCanonicalAdventure(input: {
   if (!result.success) return result;
 
   input.record.game = loadedGame(storage);
-  recordCampaignZeroOpening(input.record);
+  recordPrologueOpening(input.record);
   input.record.updated_at = new Date().toISOString();
   return result;
 }

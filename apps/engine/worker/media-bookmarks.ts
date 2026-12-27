@@ -12,7 +12,8 @@ const MAX_READ_ATTEMPTS = 4;
 /** Whether a task finished and its file is still stored, checked in the bucket that serves it. */
 async function hasAsset(env: Env, job: MediaJob): Promise<boolean> {
   if (job.status !== 'completed') return false;
-  if (job.fixed_asset) return Boolean(await env.GS_ASSETS.head(job.fixed_asset));
+  // Any other path is a file of the website itself, which Engine cannot look up.
+  if (job.fixed_asset) return !job.fixed_asset.startsWith('/r2/') || Boolean(await env.GS_ASSETS.head(decodeURIComponent(job.fixed_asset.slice('/r2/'.length))));
   return job.asset_key !== null && Boolean(await env.ANIFY_MEDIA_ASSETS?.head(job.asset_key));
 }
 

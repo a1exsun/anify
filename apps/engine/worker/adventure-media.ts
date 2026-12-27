@@ -2,31 +2,10 @@ import { promptRef } from './prompt-runtime.ts';
 import { mediaResult } from './media-assets.ts';
 import type { MediaInput } from './media-model.ts';
 import { readUserState, requireOperationId } from './operation-store.ts';
-import { adventureMediaUnlocked, nextShowcaseStep } from '../src/app/adventure/campaign-zero-showcase.ts';
-import type { AdventureSession } from '../src/types.ts';
+import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
+import { debugAsset, prologueAsset, runningPrologue } from '../src/app/adventure/prologue.ts';
+import type { CoreSaveData } from '../src/types.ts';
 import { withPartyIdentity } from './party-context.ts';
-
-// Campaign 0 shows fixed media from the public R2 bucket instead of rendering it.
-const CAMPAIGN_ZERO_ILLUSTRATIONS = ['intro/immersive-1.png', 'intro/immersive-2.png', 'intro/immersive-3.png'];
-const CAMPAIGN_ZERO_MEMORIES = { image: 'intro/gen-1.png', video: 'intro/gen-1.mp4' } as const;
-
-function campaignZeroAsset(kind: 'image' | 'video', illustrated: boolean, adventure: AdventureSession): string {
-  if (illustrated) {
-    if (nextShowcaseStep(adventure) !== 'illustration') throw new Error('Campaign 0 illustrates only its three door scenes.');
-    return CAMPAIGN_ZERO_ILLUSTRATIONS[adventure.showcase];
-  }
-  if (!adventureMediaUnlocked(adventure, kind)) {
-    throw new Error(`Campaign 0 unlocks the ${kind === 'video' ? 'video' : 'album'} memory once the story guides the player to it.`);
-  }
-  return CAMPAIGN_ZERO_MEMORIES[kind];
-}
-
-/** A debug run shows the same prepared media in an ordinary adventure, so no render is paid for. */
-function debugAsset(kind: 'image' | 'video', illustrated: boolean, adventure: AdventureSession): string {
-  return illustrated
-    ? CAMPAIGN_ZERO_ILLUSTRATIONS[adventure.turnCount % CAMPAIGN_ZERO_ILLUSTRATIONS.length]
-    : CAMPAIGN_ZERO_MEMORIES[kind];
-}
 
 const inputProperties = {
   adventure_session_id: { type: 'string', minLength: 1, maxLength: 200 },
@@ -69,6 +48,15 @@ const generationTools = (['image', 'video'] as const).map((kind) => ({
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
 }));
 
+/** The prologue and debug runs show prepared files instead of rendering. */
+async function fixedAssetOf(game: CoreSaveData, kind: 'image' | 'video', illustrated: boolean, debug: boolean, env: Env): Promise<string | undefined> {
+  if (game.adventure!.prologueStep === null && !debug) return undefined;
+  const world = await new KvDataProvider(env.WORLD_DATA).loadWorld(game.worldId, game.language);
+  const prologue = runningPrologue(world, game.adventure);
+  if (prologue) return prologueAsset(prologue, world, game, kind, illustrated);
+  return debug ? debugAsset(world, kind, illustrated) : undefined;
+}
+
 export async function generateAdventureMedia(
   kind: 'image' | 'video',
   args: Record<string, unknown>,
@@ -106,9 +94,7 @@ export async function generateAdventureMedia(
     illustration = { operation_id: operationId, turn_number: save.game.adventure.turnCount + 1 };
   }
   if (!env.ANIFY_MEDIA_SIGNING_KEY || env.ANIFY_MEDIA_SIGNING_KEY.length < 32 || !env.ADVENTURE_MEDIA) throw new Error('Adventure media service is not configured.');
-  const adventure = save.game.adventure;
-  const pickAsset = adventure.campaignZero ? campaignZeroAsset : debug ? debugAsset : undefined;
-  const fixedAsset = pickAsset?.(kind, illustration !== undefined, adventure);
+  const fixedAsset = await fixedAssetOf(save.game, kind, illustration !== undefined, debug, env);
   const job = await env.ADVENTURE_MEDIA.getByName(uid).enqueue(kind, {
     ...values,
     prompt: withPartyIdentity(values.prompt, save),

@@ -4,7 +4,7 @@ A player creates private companions and enters any published world with one of t
 
 ## Apartment painting
 
-New reality saves start in the published origin town. Creation and reload leave Campaign 0 unopened. A companion save still starts its own world's authored opening when configured.
+New reality saves start in the published origin town. Creation and reload leave the prologue unopened. A companion save still starts its own world's authored opening when configured.
 
 With a save, `GET /api/v1/player/save` includes a boolean `pending` for a checked turn and a `prologue` status.
 
@@ -70,7 +70,7 @@ A tool that reads (`anify_begin_operation`, `anify_save_get`, a recovered or ref
 
 A player keeps finished images and videos per save at `/api/v1/player/media-bookmarks`. `UserStateDO` stores only the relation (save, task, source session, kind, time) in its own table. The task decides ownership, summary and link on every read; nothing is written to the save, the pending turn or character memories.
 
-`GET` returns `{ active, items: [{ taskId, sourceSessionId, createdAt, kind, summary, url }] }` for the active save, newest first, across all its adventure sessions. `active` is always present, `null` in reality. `createdAt` is ISO 8601. Generated media is signed again on each read and the link, the same for up to 15 minutes, expires after 15 to 30 minutes; Campaign 0 files use the public `/r2/` path. If the file is gone, `url` is `null`; if the task itself is gone, `summary` is also empty. Such an item can still be removed.
+`GET` returns `{ active, items: [{ taskId, sourceSessionId, createdAt, kind, summary, url }] }` for the active save, newest first, across all its adventure sessions. `active` is always present, `null` in reality. `createdAt` is ISO 8601. Generated media is signed again on each read and the link, the same for up to 15 minutes, expires after 15 to 30 minutes; the fixed files of a prologue keep the path that the world wrote. If the file is gone, `url` is `null`; if the task itself is gone, `summary` is also empty. Such an item can still be removed.
 
 `POST` takes an `Idempotency-Key` and exactly `{ active, sourceSessionId, taskId, saved }`, and answers `{ saved }`. Read the list again afterwards. A retry with the same key returns its original answer without writing, so `saved` describes that request, not the current state. Adding needs the running adventure session and a finished task with a stored file. Removing works for any session of the same save and never deletes the task.
 
@@ -89,7 +89,7 @@ A player keeps finished images and videos per save at `/api/v1/player/media-book
 
 A run can outlive the save it was started for. Engine binds operation IDs, GM threads and adventure sessions to their save and refuses both reads and writes from any other.
 
-To cover a run whose first call arrives late, `explore.enter` and an unbound Campaign 0 write `save.game.pendingGmThreadId`. A companion adventure that a client without a thread starts, such as native Codex, keeps it until a Shell run binds it. Web must start that run with `thread: { id: pendingGmThreadId }` instead of `mode: "new"`. A companion adventure accepts no other Shell thread.
+To cover a run whose first call arrives late, `explore.enter` and an unbound prologue write `save.game.pendingGmThreadId`. A companion adventure that a client without a thread starts, such as native Codex, keeps it until a Shell run binds it. Web must start that run with `thread: { id: pendingGmThreadId }` instead of `mode: "new"`. A companion adventure accepts no other Shell thread.
 
 `save.game.companion` holds the companion and `adventure.partyCharacterIds` contains only its ID; the world's initial party does not join. MCP results that carry the whole save, start an adventure or roll a check add `party` with both identities, and Engine appends them to image and video prompts. World metadata never contains companions.
 
@@ -109,4 +109,4 @@ Renders finish inside the fixture: it answers the media service with a sample fi
 node --experimental-strip-types tests/helpers/engine-client.ts <session.json> <A|B|C> <image|video>
 ```
 
-It opens an adventure if none is running and prints `{ active, sourceSessionId, taskId, kind, url }`. In `world-two`, a Campaign 0 world, it plays the showcase up to the unlocking step and returns the fixed file. The command accepts only a `127.0.0.1` session.
+It opens an adventure if none is running and prints `{ active, sourceSessionId, taskId, kind, url }`. In `world-two`, a world with a prologue, it plays the steps up to the unlocking step and returns the fixed file. The command accepts only a `127.0.0.1` session.

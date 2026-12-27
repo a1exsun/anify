@@ -25,7 +25,7 @@ export async function mediaResult(
 ) {
   let url: string | null = null;
   if (job.status === 'completed' && job.fixed_asset) {
-    url = new URL(`/r2/${job.fixed_asset}`, origin).href;
+    url = job.fixed_asset;
   } else if (job.status === 'completed' && job.asset_key) {
     const expires =
       (Math.floor(Date.now() / 1000 / WINDOW_SECONDS) + 2) * WINDOW_SECONDS;

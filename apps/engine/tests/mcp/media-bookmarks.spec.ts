@@ -70,10 +70,11 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
       await enter('A', slot);
       const { active, items } = await list('A');
       assert.deepEqual([active, items.map(({ taskId }: any) => taskId)], [slot, [kept[index]!.taskId]]);
-      const file = await fetch(items[0].url);
+      const file = await fetch(new URL(items[0].url, engine.url));
       assert.deepEqual([file.status, file.headers.get('content-type')], [200, slot.worldId === 'world-two' ? 'video/mp4' : 'image/png']);
-      assert.equal(new URL(items[0].url).pathname, slot.worldId === 'world-two' ? '/r2/intro/gen-1.mp4' : `/api/v1/adventure-media/${kept[index]!.taskId}/asset`);
-      if (slot.worldId === 'world-two') {
+      if (slot.worldId !== 'world-two') assert.equal(new URL(items[0].url).pathname, `/api/v1/adventure-media/${kept[index]!.taskId}/asset`);
+      else {
+        assert.equal(items[0].url, '/r2/intro/gen-1.mp4');
         await engine.loseAssets('GS_ASSETS', ['intro/gen-1.mp4']);
         assert.equal((await list('A')).items[0].url, null);
       }

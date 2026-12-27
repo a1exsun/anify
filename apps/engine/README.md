@@ -2,7 +2,7 @@
 
 Engine is the shared business server for the Codex plugins and Web GUI. Both MCP and Browser API
 calls use the same game runtime and transactional user-state store. World metadata lives in KV,
-fixed Campaign 0 media in R2, and player state in SQLite Durable Objects.
+fixed prologue media in R2, and player state in SQLite Durable Objects.
 
 ## Local development
 
@@ -85,8 +85,8 @@ Set each one with `node_modules/.bin/wrangler secret put <name> --env preview`. 
 
 ## Public files
 
-Engine serves the bucket behind `GS_ASSETS` under `/r2/`: the background music, the prologue, the pictures
-of Campaign 0 and the pictures of the published world. [public-files.json](public-files.json) lists all of them with their size,
+Engine serves the bucket behind `GS_ASSETS` under `/r2/`: the background music, the files of the official
+prologue and the pictures of the published world. [public-files.json](public-files.json) lists all of them with their size,
 SHA-256 and content type. The files themselves are not in this repository, and its licence does not cover
 them. All rights are reserved; do not reuse any of them without permission.
 
@@ -117,7 +117,7 @@ Status is `queued`, `running`, `completed` or `failed`. Read it with
 `GET /api/v1/adventure-media/:id`. Identical input in one adventure returns the
 existing task. Status queries never start another generation.
 A player can generate 1000 pictures and videos per calendar month (UTC). Beyond that, the tools refuse and say
-that generation works again on the first day of next month. Prepared Campaign 0 files do not count.
+that generation works again on the first day of next month. The prepared files of a prologue do not count.
 
 Two service endpoints run the pinned image/video workflows in `deploy/comfyui/workflows`.
 The image model file name comes from `OIY_IMAGE_MODEL`, which the deployment workflow writes from a secret.
@@ -127,7 +127,7 @@ history survives instance restarts, and a 30-minute deadline requests cancellati
 of only that task. Workflow errors and supplier responses are not echoed to users.
 
 A request with the header `x-anify-debug: 1`, which Codex Shell sends for debug runs, returns the
-prepared Campaign 0 files in any adventure and never contacts the endpoints. Campaign 0 keeps its own order.
+prepared files of the world in any adventure and never contacts the endpoints.
 
 Generated files go to the private R2 bucket behind
 `ANIFY_MEDIA_ASSETS`, never the public world-assets bucket. Results contain

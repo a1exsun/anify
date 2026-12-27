@@ -16,17 +16,123 @@
           "initialPartyCharacterIds": [
             "lyra"
           ],
-          "campaignZero": {
+          "prologue": {
             "originAreaId": "harbor-archive",
             "areaId": "tide-stacks",
+            "pictures": [
+              {
+                "image": "/worlds/lantern-bay/lighthouse.svg",
+                "text": "灯湾靠一座灯塔过活。三夜以前，灯熄了。"
+              },
+              {
+                "image": "/background.webp",
+                "text": "守灯会把告示贴满码头，却没有一张说清楚灯为什么会熄。你是替他们抄告示的人。"
+              }
+            ],
             "opening": {
-              "narrative": "潮水退到最低的时候，潮汐书库的下层才会露出来。你提着灯走在湿漉漉的书架之间，替守灯人抄录旧文书。\n\n今晚要抄的是一份边境指令。纸是新的，墨也是新的，最后一段却短得奇怪：句子停在半路，下面留着一道细细的刀痕。有人把结尾裁掉了。\n\n书架尽头传来脚步声，有人正朝你的灯光走来。",
+              "narrative": "潮水退到最低的时候，潮汐书库的下层才会露出来。你提着灯走在湿漉漉的书架之间，替守灯会抄录告示。\n\n今晚这一张讲的是灯塔。纸是新的，墨也是新的，最后一段却短得奇怪：句子停在半路，下面留着一道细细的刀痕。有人把结尾裁掉了。\n\n书架尽头传来脚步声，有人正朝你的灯光走来。",
               "choices": [
-                "把指令举到灯前，细看那道刀痕",
+                "把告示举到灯前，细看那道刀痕",
                 "在旁边的书架上找另一份抄本",
                 "放低灯光，等脚步声走近"
               ]
-            }
+            },
+            "guide": "玩家是替守灯会抄录告示的人。灯塔已经熄了三夜，雾正从盐沼爬上岸，雾里的东西怕光。\n\n地点：潮汐书库只在退潮时露出下层，涨潮就会重新沉下去。涨潮是催着玩家往前走的钟。\n\n人物：Lyra 是和玩家一起抄书的同伴，能从墨色看出纸的年纪，说话直接，关心人的时候也像在挑错。开场的脚步声就是她，第一步起她和玩家同行。奥多是守灯会长老，最后一步才远远出现，不说话。\n\n真相：运灯油的船在盐沼搁浅了，告示的结尾原本在求全镇的人去取油。奥多觉得灯是在自己手里熄的，不肯开口求人，就用自己的裁刀把结尾裁掉了。\n\n绝不能说破：是奥多裁的，以及船搁浅在盐沼。玩家可以猜，但没有人承认，也没有人证实。",
+            "steps": [
+              {
+                "story": "来的人是 Lyra。她手里也有一张告示，结尾同样被裁掉，刀痕一模一样。她要和玩家一起查清是谁动的刀。",
+                "hint": "（提示：点击上方工具栏的任务图标，接受「裁掉的一页」。）",
+                "effects": {
+                  "quest": {
+                    "id": "cut-page",
+                    "name": "裁掉的一页",
+                    "description": "查出告示的结尾是被什么人裁掉的。",
+                    "category": "main",
+                    "objectives": [
+                      {
+                        "id": "trace-the-cut",
+                        "description": "认出那道刀痕的来历"
+                      }
+                    ],
+                    "rewards": [
+                      {
+                        "type": "exp",
+                        "amount": 40
+                      },
+                      {
+                        "type": "gold",
+                        "amount": 20
+                      }
+                    ],
+                    "completionConditions": [
+                      {
+                        "type": "flag_set",
+                        "target": "cut-page-traced"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "story": "两人在最高一格没进过水的书架上找到一份干燥的抄本，里面夹着守灯会一直没发的工钱。抄本比告示多出半行字，墨迹洇开，只认得出「灯油」。这时脚下的水开始往回涨。",
+                "hint": "（提示：点击左下角的「快捷功能」，选择「开启沉浸模式」。）",
+                "effects": {
+                  "items": [
+                    {
+                      "itemId": "dry-copy",
+                      "quantity": 1,
+                      "name": "干燥的抄本",
+                      "description": "没有沾过水的告示抄本，比贴出来的多半行字，只认得出「灯油」两个字。"
+                    }
+                  ],
+                  "gold": 30
+                }
+              },
+              {
+                "story": "涨起的水把两人推到书库尽头的旧闸门前。冷光从门缝里透出来，照亮门上刻着的历代守灯人的刀印，其中一枚和告示上的刀痕完全吻合：动刀的人就在守灯会里。",
+                "hint": "（提示：点击左下角的 ✕ 关闭沉浸模式。）",
+                "effects": {
+                  "flags": [
+                    "cut-page-traced"
+                  ],
+                  "picture": "/worlds/lantern-bay/tide-gate.svg"
+                }
+              },
+              {
+                "story": "闸门后是通向海面的石阶。登上最高一级，海湾对岸的灯塔就在眼前。灯室是黑的，雾正贴着水面朝岸上漫。",
+                "hint": "（提示：在「快捷功能」中选择「生成视频回忆」，留下这一刻。）",
+                "effects": {
+                  "memory": {
+                    "kind": "video",
+                    "asset": "/worlds/lantern-bay/lighthouse.mp4"
+                  }
+                }
+              },
+              {
+                "story": "Lyra 把提灯举高，灯光照出一小片没有雾的水面，水上映着两个人的影子。她说，要是有人肯把话说完，灯也许就不会熄。",
+                "hint": "（提示：在「快捷功能」中选择「生成画册回忆」，留下这盏灯。）",
+                "effects": {
+                  "memory": {
+                    "kind": "image",
+                    "asset": "/worlds/lantern-bay/lantern.svg"
+                  }
+                }
+              },
+              {
+                "story": "雾里走出一头雾狼，皮毛像没干的墨。它朝提灯扑来，玩家和 Lyra 背靠石阶迎战。",
+                "effects": {
+                  "battle": {
+                    "enemyId": "corrupted-forest-wolf"
+                  }
+                }
+              },
+              {
+                "story": "雾狼散成一滩墨水，潮水在身后淹没了书库。两人沿着堤岸走回灯港镇。码头上的人都望着熄灭的灯塔，奥多站在最前面，数着归港的船。灯为什么会熄，还没有人说出口。",
+                "effects": {
+                  "end": true
+                }
+              }
+            ]
           }
         },
         "areas": [
@@ -733,17 +839,123 @@
           "initialPartyCharacterIds": [
             "lyra"
           ],
-          "campaignZero": {
+          "prologue": {
             "originAreaId": "harbor-archive",
             "areaId": "tide-stacks",
+            "pictures": [
+              {
+                "image": "/worlds/lantern-bay/lighthouse.svg",
+                "text": "Lantern Bay lives by one lighthouse. Three nights ago its light went out."
+              },
+              {
+                "image": "/background.webp",
+                "text": "The keepers have covered the docks with notices, and not one of them says why the light went out. You are the one who copies them."
+              }
+            ],
             "opening": {
-              "narrative": "The lower floor of the Tide Stacks only comes up at the lowest ebb. You walk between the wet shelves with a lamp, copying old papers for the lamp keepers.\n\nTonight it is a border decree. The paper is new and so is the ink, but the last passage is strangely short: the sentence stops halfway, above the thin mark of a knife. Someone has cut the ending off.\n\nFootsteps sound at the far end of the shelves. Somebody is walking toward your light.",
+              "narrative": "The lower floor of the Tide Stacks only comes up at the lowest ebb. You walk between the wet shelves with a lamp, copying notices for the lamp keepers.\n\nTonight's notice is about the lighthouse. The paper is new and so is the ink, but the last passage is strangely short: the sentence stops halfway, above the thin mark of a knife. Someone has cut the ending off.\n\nFootsteps sound at the far end of the shelves. Somebody is walking toward your light.",
               "choices": [
-                "Hold the decree to the lamp and study the mark of the knife",
+                "Hold the notice to the lamp and study the mark of the knife",
                 "Search the next shelf for another copy",
                 "Lower the lamp and wait for the footsteps"
               ]
-            }
+            },
+            "guide": "The player copies notices for the lamp keepers. The lighthouse has been out for three nights, fog is creeping up from the salt marsh, and what lives in it is afraid of light.\n\nPlace: the lower floor of the Tide Stacks is dry only at ebb and sinks again with the flood. The rising water is the clock that drives the player on.\n\nPeople: Lyra copies papers beside the player and can tell the age of a page from its ink. She is blunt, and even her care sounds like fault-finding. The footsteps of the opening are hers, and from the first step on she goes with the player. Odo, the elder of the keepers, appears only in the last step, far off and silent.\n\nThe truth: the ship with the lamp oil ran aground in the salt marsh, and the end of the notice asked the whole town to fetch the oil. Odo feels that the light died in his hands and would not beg for help, so he cut the ending off with his own knife.\n\nNever reveal: that Odo made the cut, and that the ship lies in the salt marsh. The player may guess, but nobody admits it and nobody confirms it.",
+            "steps": [
+              {
+                "story": "The footsteps are Lyra's. She holds a notice too, its ending cut off by the very same knife. She wants to find out with the player who did it.",
+                "hint": "(Tip: tap the Tasks icon in the top toolbar and accept \"The Cut Page\".)",
+                "effects": {
+                  "quest": {
+                    "id": "cut-page",
+                    "name": "The Cut Page",
+                    "description": "Find out who cut the ending off the notice.",
+                    "category": "main",
+                    "objectives": [
+                      {
+                        "id": "trace-the-cut",
+                        "description": "Recognize where the mark of the knife comes from"
+                      }
+                    ],
+                    "rewards": [
+                      {
+                        "type": "exp",
+                        "amount": 40
+                      },
+                      {
+                        "type": "gold",
+                        "amount": 20
+                      }
+                    ],
+                    "completionConditions": [
+                      {
+                        "type": "flag_set",
+                        "target": "cut-page-traced"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "story": "On the highest shelf, which the water never reached, the two find a dry copy with the wages that the keepers never paid out tucked inside. It holds half a line more than the notice, but the ink has run and only \"lamp oil\" can be read. Then the water at their feet begins to rise.",
+                "hint": "(Tip: open Quick actions at the bottom left and choose \"Enable immersive mode\".)",
+                "effects": {
+                  "items": [
+                    {
+                      "itemId": "dry-copy",
+                      "quantity": 1,
+                      "name": "Dry Copy",
+                      "description": "A copy of the notice that never got wet. It holds half a line more than the one on the docks, and only the words \"lamp oil\" can be read."
+                    }
+                  ],
+                  "gold": 30
+                }
+              },
+              {
+                "story": "The rising water drives the two to the old tide gate at the end of the stacks. Cold light falls through the gap between its doors and onto the knife marks that every keeper has carved there. One of them matches the cut in the notice exactly: whoever held the knife is a keeper.",
+                "hint": "(Tip: tap ✕ at the bottom left to disable immersive mode.)",
+                "effects": {
+                  "flags": [
+                    "cut-page-traced"
+                  ],
+                  "picture": "/worlds/lantern-bay/tide-gate.svg"
+                }
+              },
+              {
+                "story": "Behind the gate, stone steps climb to the sea. From the highest one the lighthouse stands across the bay, its lamp room black, while the fog crawls over the water toward the shore.",
+                "hint": "(Tip: choose \"Generate video memory\" in Quick actions to keep this moment.)",
+                "effects": {
+                  "memory": {
+                    "kind": "video",
+                    "asset": "/worlds/lantern-bay/lighthouse.mp4"
+                  }
+                }
+              },
+              {
+                "story": "Lyra lifts her lantern, and its light clears a small patch of water that mirrors the two of them. If somebody had finished that sentence, she says, the light might still be burning.",
+                "hint": "(Tip: choose \"Generate album memory\" in Quick actions to keep this light.)",
+                "effects": {
+                  "memory": {
+                    "kind": "image",
+                    "asset": "/worlds/lantern-bay/lantern.svg"
+                  }
+                }
+              },
+              {
+                "story": "A fog wolf steps out of the fog, its fur like wet ink. It leaps for the lantern, and the player and Lyra make their stand with their backs to the steps.",
+                "effects": {
+                  "battle": {
+                    "enemyId": "corrupted-forest-wolf"
+                  }
+                }
+              },
+              {
+                "story": "The fog wolf falls apart into a pool of ink while the flood closes over the stacks. The two follow the shore back to Lantern Harbor. Everyone on the docks is looking at the dark lighthouse, and Odo stands in front of them, counting the ships that come home. Nobody has said yet why the light went out.",
+                "effects": {
+                  "end": true
+                }
+              }
+            ]
           }
         },
         "areas": [

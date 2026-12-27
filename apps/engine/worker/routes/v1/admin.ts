@@ -35,7 +35,7 @@ app.use('/players/:uid/save', async (c, next) => {
 
 app.get('/players/:uid/save', async (c) => {
   const state = await readUserState(c.env.USER_STATE, c.req.param('uid'));
-  return c.json({ ...canonicalSaveEnvelope(state.save ? projectPlayerRecord(state.save) : null), version: state.version });
+  return c.json({ ...canonicalSaveEnvelope(state.save ? await projectPlayerRecord(state.save, c.env.WORLD_DATA) : null), version: state.version });
 });
 
 app.put('/players/:uid/save', async (c) => {
@@ -67,7 +67,7 @@ app.put('/players/:uid/save', async (c) => {
       record.updated_at = new Date().toISOString();
       // Build the projection before committing so malformed nested state cannot
       // persist when the response itself cannot be produced.
-      const projected = projectPlayerRecord(record);
+      const projected = await projectPlayerRecord(record, c.env.WORLD_DATA);
       state.save = record;
       state.pending = null;
       return { ...canonicalSaveEnvelope(projected), version: state.version + 1 };

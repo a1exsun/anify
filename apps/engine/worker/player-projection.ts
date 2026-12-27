@@ -4,9 +4,10 @@ import {
   calculatePlayerCharacterStats,
   type PlayerCharacterStats,
 } from '../src/character-stats.ts';
-import { adventureMediaUnlocked } from '../src/app/adventure/campaign-zero-showcase.ts';
+import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
+import { adventureMediaUnlocked } from '../src/app/adventure/prologue.ts';
 import type { CoreSaveData } from '../src/types.ts';
-import type { CompletionCondition } from '@anify/module-contract';
+import type { CompletionCondition, WorldMetadata } from '@anify/module-contract';
 import type { CanonicalSaveRecord } from './canonical-save.ts';
 
 interface PlayerQuestConditionStatus extends CompletionCondition {
@@ -18,11 +19,11 @@ interface PlayerQuestStatus {
   conditions: PlayerQuestConditionStatus[];
 }
 
-export type PlayerGameProjection = CoreSaveData & {
+type PlayerGameProjection = CoreSaveData & {
   inventorySlotLimit: number;
   characterStats: PlayerCharacterStats;
   questStatuses: Record<string, PlayerQuestStatus>;
-  /** Memories the player may generate in the current adventure; Campaign 0 unlocks them along its showcase. */
+  /** Memories the player may generate in the current adventure; the prologue unlocks them step by step. */
   mediaUnlocked: Record<'image' | 'video', boolean>;
 };
 
@@ -30,7 +31,8 @@ export type PlayerRecordProjection = Omit<CanonicalSaveRecord, 'game'> & {
   game: PlayerGameProjection;
 };
 
-export function projectPlayerGame(game: CoreSaveData): PlayerGameProjection {
+/** @internal Exported only for focused projection tests. */
+export function projectPlayerGame(game: CoreSaveData, world?: WorldMetadata): PlayerGameProjection {
   const characterStats = calculatePlayerCharacterStats(game);
   const questStatuses = Object.fromEntries(game.dynamicQuests.quests.map((quest) => [
     quest.id,
@@ -59,12 +61,16 @@ export function projectPlayerGame(game: CoreSaveData): PlayerGameProjection {
 
   const adventure = game.adventure;
   const mediaUnlocked = {
-    image: !!adventure && adventureMediaUnlocked(adventure, 'image'),
-    video: !!adventure && adventureMediaUnlocked(adventure, 'video'),
+    image: !!adventure && adventureMediaUnlocked(world, adventure, 'image'),
+    video: !!adventure && adventureMediaUnlocked(world, adventure, 'video'),
   };
   return { ...game, inventorySlotLimit: INVENTORY_SLOT_LIMIT, characterStats, questStatuses, mediaUnlocked };
 }
 
-export function projectPlayerRecord(record: CanonicalSaveRecord): PlayerRecordProjection {
-  return { ...record, game: projectPlayerGame(record.game) };
+export async function projectPlayerRecord(record: CanonicalSaveRecord, worldData: KVNamespace): Promise<PlayerRecordProjection> {
+  const { adventure, worldId, language } = record.game;
+  // Only a prologue needs its world. While that cannot be read, its memories stay locked and the save stays readable.
+  const world = adventure && adventure.prologueStep !== null
+    ? await new KvDataProvider(worldData).loadWorld(worldId, language).catch(() => undefined) : undefined;
+  return { ...record, game: projectPlayerGame(record.game, world) };
 }

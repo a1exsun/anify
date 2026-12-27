@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1600">
+  <defs>
+    <linearGradient id="night" x2="0" y2="1"><stop stop-color="#101a2a"/><stop offset="1" stop-color="#2a3f4b"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#fff0c4"/><stop offset=".3" stop-color="#f3b861" stop-opacity=".7"/><stop offset="1" stop-color="#f3b861" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path fill="url(#night)" d="M0 0h900v1600H0z"/>
+  <path fill="#9fb0b5" opacity=".28" d="M0 520q230-80 460-10t440-30v360q-220 60-440 0T0 860z"/>
+  <path fill="#1b3440" d="M0 1010q220-26 450 0t450 0v590H0z"/>
+  <circle cx="450" cy="640" r="430" fill="url(#light)"/>
+  <ellipse cx="450" cy="1250" rx="230" ry="300" fill="url(#light)" opacity=".6"/>
+  <g fill="#17212a">
+    <path d="M250 1010q-6-190 60-230 66 40 60 230z"/><circle cx="310" cy="740" r="46"/>
+    <path d="M530 1010q-6-170 60-210 66 40 60 210z"/><circle cx="590" cy="760" r="42"/>
+    <path d="M560 850L446 610l22-10 122 220z"/>
+    <path d="M412 600h76v14h-76zM418 710h64v14h-64zM422 614h8v96h-8zM470 614h8v96h-8z"/>
+  </g>
+  <path fill="#fff6dc" d="M450 632q26 32 0 66-26-34 0-66z"/>
+  <path fill="none" stroke="#17212a" stroke-width="7" d="M420 600q30-46 60 0"/>
+  <g fill="#0f1a22" opacity=".55"><path d="M250 1030q-6 150 60 180 66-30 60-180zM530 1030q-6 130 60 160 66-30 60-160z"/></g>
+</svg>

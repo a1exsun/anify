@@ -13,6 +13,7 @@ const worlds: WorldMetadata[] = [
   { ...anthromyth(), starterKit: { enabled: true, grants: [...grants, { itemId: 'healing-potion', quantity: 5 }] } },
   { ...companionWorld('world-one'), enemies, equipment, items, starterKit: { enabled: true, grants } },
   companionWorld('world-calm'), // It has no enemies.
+  { ...companionWorld('world-tale', { prologue: true }), enemies, equipment, items, starterKit: { enabled: true, grants } },
 ];
 const ROUNDS = 12;
 
@@ -46,12 +47,25 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const thread = game.adventure?.gmThreadId ?? game.pendingGmThreadId ?? (game.companion ? undefined : 'gm:reality');
       if (web) assert.ok(thread, 'Web has no GM thread for this companion adventure');
       const call = (name: string, args: object) => tool(env, name, { ...args }, web ? operation_id : undefined, web ? thread : undefined);
-      if (!game.adventure) await call('anify_start_adventure', { operation_id, session_intent: 'new', area_id: areaId });
-      else if (web && !game.adventure.gmThreadId) await call('anify_start_adventure', { operation_id, session_intent: 'resume' });
+      if (!game.adventure) {
+        const { awaiting_player } = await call('anify_start_adventure', { operation_id, session_intent: 'new', area_id: areaId });
+        if (awaiting_player) return; // The prologue opened, which is all this run may do.
+      } else if (web && !game.adventure.gmThreadId) await call('anify_start_adventure', { operation_id, session_intent: 'resume' });
       ({ game } = await now());
       if (game.adventure!.phase === 'opening') return call('anify_apply_gm_resolution', { operation_id, resolution: scene() });
       const check = await call('roll_check', { ...CHECK, action });
+      const { prologueStep, sessionId } = game.adventure!;
+      assert.equal(check.prologueStep?.step ?? null, prologueStep === null ? null : prologueStep + 1);
       if (stop) return;
+      if (check.prologueStep) {
+        if (check.prologueStep.effects.picture) {
+          await call('anify_generate_adventure_image', { adventure_session_id: sessionId, operation_id: check.operation_id, summary: 'A door.', prompt: 'A door.' });
+        }
+        await call('anify_apply_gm_resolution', { operation_id: check.operation_id, resolution: scene(ending) });
+        const { adventure } = (await now()).game;
+        assert.equal(adventure?.prologueStep, check.prologueStep.effects.end ? undefined : prologueStep! + 1, 'one turn is one step');
+        return;
+      }
       const fights = check.actionKind === 'combat' && game.worldId !== 'world-calm';
       await call('anify_apply_gm_resolution', { operation_id: check.operation_id,
         resolution: scene(fights ? { choices: [], battle: { enemyId: WOLF } } : ending) });
@@ -64,7 +78,7 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       reward: () => run(true, 'Search the hall', { ending: { gold: 5, items: [{ itemId: pick(['healing-potion', 'iron-sword']), quantity: 1 }] } }),
       end: () => run(true, 'Search the hall', { ending: { choices: [], adventureEnd: { reason: 'death' } } }),
       enter: async () => command(`explore.enter ${(await now()).areaId}`),
-      join: () => player(env, 'POST', 'adventure/enter', { worldId: pick(['world-one', 'world-calm']), companionId, language: 'en' }),
+      join: () => player(env, 'POST', 'adventure/enter', { worldId: pick(['world-one', 'world-calm', 'world-tale']), companionId, language: 'en' }),
       leave: async () => player(env, 'POST', 'adventure/leave', (await now()).active ?? {}),
       drop: async () => command(`inventory.drop ${pick((await now()).game.inventory)?.itemId ?? 'potion'} 1`),
       equip: () => command(`character.${pick(['equip', 'unequip'])} iron-sword`),

@@ -23,7 +23,7 @@ const MEDIA_ORIGIN = 'https://media.fixture.invalid';
 // C starts without a save, for first-time setup.
 const ACCOUNTS: Record<Account, string> = { A: 'fixture-user-a', B: 'fixture-user-b', C: 'fixture-user-c' };
 const SAMPLES = { png: readFileSync(new URL('sample.png', import.meta.url)), mp4: readFileSync(new URL('sample.mp4', import.meta.url)) };
-// The public files Campaign 0 shows instead of rendering.
+// The public files that the prologue of a test world shows instead of rendering.
 const FIXED_ASSETS = ['intro/immersive-1.png', 'intro/immersive-2.png', 'intro/immersive-3.png', 'intro/gen-1.png', 'intro/gen-1.mp4'];
 
 /** Refuse to start, before anything is written, unless every binding is local to this process. */
@@ -110,7 +110,7 @@ export async function engineWorker(bindings: Record<string, string>, jwk: object
   };
 }
 
-/** The current prompts and the public files of Campaign 0. Safe to repeat on storage that has them. */
+/** The current prompts and the public files of the test prologue. Safe to repeat on storage that has them. */
 export async function seedEngine(runtime: any, worker?: string): Promise<void> {
   const db = await runtime.getD1Database('PROMPT_DB', worker);
   if (!await db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'prompt_registry'").first()) {
@@ -169,7 +169,7 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
     const worlds = [
       publishedWorld(companionWorld('anthromyth')),
       publishedWorld(companionWorld('world-one')),
-      publishedWorld(companionWorld('world-two', { campaignZero: true })),
+      publishedWorld(companionWorld('world-two', { prologue: true })),
       ...(options.worlds ?? []).map(({ key, value }) => [key, value] as const),
     ];
     for (const [key, value] of worlds) await publish(key, value);

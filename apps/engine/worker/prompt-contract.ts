@@ -12,7 +12,7 @@ export type PromptBundle = { revision: number; hash: string; documents: PromptDo
 const REQUIRED_FILES: Record<string, string> = {
   "adventure-image": "skills/anify-adventure-image/SKILL.md",
   "adventure-video": "skills/anify-adventure-video/SKILL.md",
-  "campaign-zero": "skills/anify-campaign-zero/SKILL.md",
+  "prologue": "skills/anify-prologue/SKILL.md",
   "character.chat": "shared/anify-character/skills/anify-character-chat/SKILL.md",
   "gm-adventure": "skills/anify-gm-adventure/SKILL.md",
   "gm.reference.authentication": "skills/anify-gm-adventure/references/authentication.md",
@@ -30,7 +30,7 @@ const REQUIRED_FILES: Record<string, string> = {
 const REQUIRED_PROMPTS: Record<string, string[]> = {
   'host.base': [], 'host.adult': [], 'host.skill': ['skill'],
   'host.turn': ['plugins', 'operationId'], 'host.gm': ['threadId'], 'host.revision': ['revision'],
-  'gm-adventure': [], 'campaign-zero': [], 'character.chat': [], 'adventure-image': [], 'adventure-video': [],
+  'gm-adventure': [], 'prologue': [], 'character.chat': [], 'adventure-image': [], 'adventure-video': [],
   'persona.lynn': [], 'persona.lyra': [], 'persona.thera': [], 'installer': [],
   'engine.prompts.tool': [],
   ...Object.fromEntries(Array.from({ length: 28 }, (_, i) => [`engine.protocol.${String(i + 1).padStart(3, '0')}`, []])),

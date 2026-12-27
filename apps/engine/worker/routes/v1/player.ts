@@ -21,7 +21,7 @@ import {
   runOperationStage,
   StateConflict,
 } from '../../operation-store.ts';
-import { projectPlayerGame, projectPlayerRecord } from '../../player-projection.ts';
+import { projectPlayerRecord } from '../../player-projection.ts';
 import type { AdventureSlot, UserStateSnapshot } from '../../user-state-do.ts';
 
 type PlayerEnv = { Bindings: Env; Variables: { auth: AuthPayload } };
@@ -56,7 +56,7 @@ async function painting(state: UserStateSnapshot, uid: string, provider: KvDataP
   if (state.pending !== null || game.adventure !== null || game.battleState !== null
     || game.pendingAdventureOriginAreaId !== null || game.resumeCheckpoint.stateNode !== 'town') return 'unavailable';
   const published = await provider.findEnterableWorld(homeWorldId, game.language);
-  const intro = published?.world.world.campaignZero;
+  const intro = published?.world.world.prologue;
   if (!intro) return 'unavailable';
   if (game.narrative.adventureProgress[intro.areaId]?.completed) return 'completed';
   return game.currentAreaId === intro.originAreaId ? 'available' : 'unavailable';
@@ -68,7 +68,7 @@ async function currentSave(c: PlayerContext) {
   if (!state.save) return c.json(canonicalSaveEnvelope(null));
   // A publication outage must not hide the player's existing save.
   const prologue = await painting(state, c.var.auth.uid, new KvDataProvider(c.env.WORLD_DATA), c.env.HOME_WORLD_ID).catch(() => 'unavailable');
-  return c.json({ ...canonicalSaveEnvelope(projectPlayerRecord(state.save)), pending: state.pending !== null, prologue });
+  return c.json({ ...canonicalSaveEnvelope(await projectPlayerRecord(state.save, c.env.WORLD_DATA)), pending: state.pending !== null, prologue });
 }
 
 app.post('/prologue', async (c) => {
@@ -89,9 +89,9 @@ app.post('/prologue', async (c) => {
       // Reuse the same cached publication for the gate and the transition.
       const world = await provider.loadWorld(c.env.HOME_WORLD_ID, state.save.game.language);
       const result = await startCanonicalAdventure({
-        provider, record: state.save, areaId: world.world.campaignZero!.areaId, gmThreadId: null,
+        provider, record: state.save, areaId: world.world.prologue!.areaId, gmThreadId: null,
       });
-      if (!result.success || !state.save.game.adventure?.campaignZero) {
+      if (!result.success || state.save.game.adventure?.prologueStep !== 0) {
         throw new StateConflict('prologue_unavailable', 'The prologue could not start.');
       }
       return true;
@@ -155,7 +155,7 @@ app.post('/save', async (c) => {
       state.save = record;
       state.pending = null;
       const prologue = await painting(state, c.var.auth.uid, provider, c.env.HOME_WORLD_ID);
-      return { ...canonicalSaveEnvelope(projectPlayerRecord(record)), pending: false, prologue };
+      return { ...canonicalSaveEnvelope(await projectPlayerRecord(record, c.env.WORLD_DATA)), pending: false, prologue };
     },
   });
   return c.json(envelope);
@@ -199,14 +199,8 @@ app.post('/action', async (c) => {
         command,
       });
       state.save = record;
-      return {
-        ...result,
-        data: {
-          ...result.data,
-          record: projectPlayerRecord(record),
-          save: projectPlayerGame(record.game),
-        },
-      };
+      const projected = await projectPlayerRecord(record, c.env.WORLD_DATA);
+      return { ...result, data: { ...result.data, record: projected, save: projected.game } };
     },
   });
   if (!response.success) return c.json(response, 409);

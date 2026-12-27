@@ -1,6 +1,6 @@
 # Immersive adventure illustrations
 
-The Web view sends a per-request `ANIFY_IMMERSIVE_TURN` envelope around a GM action. It does not persist the preference in the gameplay save. Entering the view alone does not create a turn or render. Campaign 0 never sends the envelope; its door turns submit fixed illustrations through the same tool (see `campaign-zero.md`).
+The Web view sends a per-request `ANIFY_IMMERSIVE_TURN` envelope around a GM action. It does not persist the preference in the gameplay save. Entering the view alone does not create a turn or render. The prologue never sends the envelope; its steps with a picture submit fixed illustrations through the same tool (see `prologue.md`).
 
 Order: `roll_check` → commentary check card (unless secret) → `anify_generate_adventure_image` with `operation_id` → compose and commit the next narrative → final narrative. Deterministic commands, read-only requests and one-time openings do not get a D20 check. Image submission returns a durable task receipt immediately. Rendering and the GM run proceed independently.
 

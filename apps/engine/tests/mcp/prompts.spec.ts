@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { en } from '../../../web/src/i18n/resources/en.ts';
-import { zh } from '../../../web/src/i18n/resources/zh.ts';
 import { parseCodexOutput } from '../../../web/src/lib/codex-shell/output.ts';
 import { screens } from '../../src/screens/index.ts';
 import { validatePromptDocuments, renderPrompt } from '../../worker/prompt-contract.ts';
@@ -16,7 +14,7 @@ const text = (id: string) => {
   return document.content;
 };
 const gmSkill = text('gm-adventure');
-const campaignZero = text('campaign-zero');
+const prologueSkill = text('prologue');
 const section = (content: string, from: string, to: string) => {
   const [start, end] = [content.indexOf(from), content.indexOf(to)];
   assert.ok(start >= 0 && end > start, from);
@@ -54,24 +52,17 @@ test('immersive turns submit the next-scene illustration after the persisted che
   assert.match(text('adventure-image'), /Never pass `operation_id`, not even the current run's id/, 'which would turn an album memory into an illustration');
 });
 
-test('Campaign 0 has its own skill, which keeps the steps and features that Engine enforces', () => {
-  const routing = section(gmSkill, '## Campaign 0', '## Immersive next-scene illustrations');
-  assert.match(routing, /\(\.\.\/anify-campaign-zero\/SKILL\.md\)/);
+test('the prologue has its own short skill, which names what Engine sends and refuses and holds no story', () => {
+  const routing = section(gmSkill, '## Prologue', '## Immersive next-scene illustrations');
+  assert.match(routing, /\(\.\.\/anify-prologue\/SKILL\.md\)/);
   assert.match(routing, /never author or commit another opening/);
-  assert.deepEqual(campaignZero.match(/^### Steps? [\d–]+/gmu), ['### Steps 1–3', '### Steps 4–6', '### Step 7', '### Step 8', '### Step 9', '### Step 10']);
-  for (const feature of ['original-oracle-decree-copy', '`"gold": 120`', '`"showcase": "illustration"`', '`"showcase": "video"`', '`"showcase": "image"`', '"enemyId": "corrupted-forest-wolf"', '"flagsSet": ["campaign-zero-falling-star", "campaign-zero-oracle-doubt-traced"]']) {
-    assert.ok(campaignZero.includes(feature), feature);
-  }
-  // The quest of step 1 completes on a flag that step 7 sets.
-  assert.match(section(campaignZero, '### Steps 1–3', '### Steps 4–6'), /"completionConditions": \[\{ "type": "flag_set", "target": "campaign-zero-oracle-doubt-traced" \}\]/);
-  assert.match(section(campaignZero, '### Step 7', '### Step 8'), /`"flags": \["campaign-zero-oracle-doubt-traced"\]`/);
-  assert.match(campaignZero, /never commit a `death` ending/);
-  // The hints send the player to these buttons of Web, so both must have the same names.
-  for (const { enableImmersiveMode, disableImmersiveMode, video, image } of [zh, en].map((texts) => texts.adventure.page.quickActions)) {
-    for (const control of [enableImmersiveMode, disableImmersiveMode, video, image]) {
-      assert.ok(campaignZero.toLowerCase().includes(control.toLowerCase()), control);
-    }
-  }
+  assert.match(gmSkill, /`save\.game\.adventure\.prologueStep` is a number/);
+  assert.ok(prologueSkill.length <= 4000, String(prologueSkill.length));
+  for (const field of ['prologueGuide', 'prologueStep', 'effects.picture', 'effects.items', 'effects.battle', 'effects.end', 'effects.flags']) assert.ok(prologueSkill.includes(field), field);
+  assert.match(prologueSkill, /Never add `items`, `gold`, `questOffers`, `battle` or `adventureEnd`/);
+  assert.match(prologueSkill, /word for word/);
+  assert.match(prologueSkill, /never narrate or commit them yourself/, 'a defeat belongs to Engine');
+  assert.doesNotMatch(prologueSkill, /\p{Script=Han}/u, 'the story of a world is part of the world');
 });
 
 test('published prompt contracts enforce slots, identities, references, paths and variables', () => {

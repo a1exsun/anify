@@ -5,6 +5,7 @@ import { createDefaultSave } from '../../src/types.ts';
 import type { WorldMetadata } from '@anify/module-contract';
 import { projectPlayerGame } from '../../worker/player-projection.ts';
 import { projectWorld } from '../../worker/world-projection.ts';
+import { companionWorld } from '../helpers/companion-worlds.ts';
 
 test('player save projection derives dynamic quest completion without mutating canonical state', () => {
   const save = createDefaultSave('anthromyth', 'meadow-desolate-courtyard', 'en');
@@ -101,12 +102,14 @@ test('player projection exposes the memories the current adventure unlocks', () 
   const save = createDefaultSave('anthromyth', 'meadow-desolate-courtyard', 'en');
   assert.deepEqual(projectPlayerGame(save).mediaUnlocked, { image: false, video: false });
   save.adventure = {
-    sessionId: 'session', areaId: 'meadow', returnTownAreaId: 'town', phase: 'active', campaignZero: false, showcase: 0,
+    sessionId: 'session', areaId: 'meadow', returnTownAreaId: 'town', phase: 'active', prologueStep: null,
     partyCharacterIds: [], gmThreadId: null, startedAt: '2026-10-11T00:00:00.000Z', turnCount: 1, choices: [],
   };
   assert.deepEqual(projectPlayerGame(save).mediaUnlocked, { image: true, video: true });
-  save.adventure = { ...save.adventure, campaignZero: true, showcase: 4 };
-  assert.deepEqual(projectPlayerGame(save).mediaUnlocked, { image: false, video: true });
+  const world = companionWorld('anthromyth', { prologue: true });
+  save.adventure.prologueStep = 2;
+  assert.deepEqual(projectPlayerGame(save, world).mediaUnlocked, { image: false, video: true });
+  assert.deepEqual(projectPlayerGame(save).mediaUnlocked, { image: false, video: false }, 'while the world cannot be read');
 });
 
 function createWorld(): WorldMetadata {
@@ -141,6 +144,14 @@ test('world projection uses the canonical default resolver without changing publ
   assert.equal(projectWorld(world).defaultAreaId, 'town');
   world.areas = [];
   assert.throws(() => projectWorld(world), /has no areas configured/);
+});
+
+test('a player reads the pictures of a prologue, never its guide or steps', () => {
+  const world = companionWorld('anthromyth', { prologue: true });
+  assert.deepEqual(projectWorld(world).world.prologue, { pictures: [] });
+  world.world.prologue!.pictures = [{ image: '/one.svg', text: 'One.' }];
+  assert.deepEqual(projectWorld(world).world, { ...world.world, prologue: { pictures: [{ image: '/one.svg', text: 'One.' }] } });
+  assert.equal('prologue' in projectWorld(createWorld()).world, false);
 });
 
 test('Engine owns the existing base-favorability display rules including decile boundaries', () => {

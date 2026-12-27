@@ -2,20 +2,27 @@ import { readFileSync } from 'node:fs';
 import type { WorldMetadata } from '@anify/module-contract';
 
 /** A small synthetic published world whose area and NPC IDs repeat across worlds, so any mix-up between saves is visible. */
-export function companionWorld(id: string, options: { campaignZero?: boolean } = {}): WorldMetadata {
+export function companionWorld(id: string, options: { prologue?: boolean } = {}): WorldMetadata {
   const area = { mapX: 0, mapY: 0, icon: '', unlocked: true };
   return {
     world: {
       id, name: `World ${id}`, description: `Synthetic world ${id}.`, version: '1.0.0', type: 'campaign', available: true,
       initialPartyCharacterIds: ['lynn_tale'],
-      ...(options.campaignZero ? { campaignZero: { originAreaId: 'origin', areaId: 'wilds', opening: {
-        narrative: `The pre-authored opening of ${id}.`, choices: ['Look', 'Listen', 'Wait'],
-      } } } : {}),
+      ...(options.prologue ? { prologue: {
+        originAreaId: 'origin', areaId: 'wilds', guide: `The guide of ${id}.`,
+        opening: { narrative: `The pre-authored opening of ${id}.`, choices: ['Look', 'Listen', 'Wait'] },
+        steps: [
+          { story: 'A door.', effects: { picture: '/r2/intro/immersive-1.png' } },
+          { story: 'A film.', effects: { memory: { kind: 'video', asset: '/r2/intro/gen-1.mp4' } } },
+          { story: 'A picture.', effects: { memory: { kind: 'image', asset: '/r2/intro/gen-1.png' } } },
+          { story: 'The end.', effects: { end: true } },
+        ],
+      } } : {}),
     },
     areas: [
       { ...area, id: 'town', name: 'Town', type: 'town', dangerLevel: 0, connectedAreas: ['wilds'], shopItemIds: ['potion'] },
-      { ...area, id: 'wilds', name: 'Wilds', type: 'adventure', dangerLevel: 1, connectedAreas: options.campaignZero ? ['town', 'origin'] : ['town'] },
-      ...(options.campaignZero ? [{ ...area, id: 'origin', name: 'Origin', type: 'town' as const, dangerLevel: 0, connectedAreas: ['wilds'] }] : []),
+      { ...area, id: 'wilds', name: 'Wilds', type: 'adventure', dangerLevel: 1, connectedAreas: options.prologue ? ['town', 'origin'] : ['town'] },
+      ...(options.prologue ? [{ ...area, id: 'origin', name: 'Origin', type: 'town' as const, dangerLevel: 0, connectedAreas: ['wilds'] }] : []),
     ],
     characters: [{
       id: 'lynn_tale', name: 'Lynn', description: 'An NPC of the world.', role: 'companion', baseFavorability: 0,
