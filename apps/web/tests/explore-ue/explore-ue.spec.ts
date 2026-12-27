@@ -55,8 +55,8 @@ test('isolates the page and gives the scene display points only', async ({ page,
   const points = [{ pointId: GAME, kind: 'game', title: '无包测试页' }, { pointId: 'adventure:worlds', kind: 'adventure', title: 'Art adventure' }, { pointId: 'room:new', kind: 'room', title: 'Build a room of your own' }];
   // The list comes with the start message, or right after it when the scene was faster.
   const start = { type: 'anify.scene.start', v: 1, points, anchorId: null };
-  const insets = { type: 'anify.scene.insets', v: 1, top: 0 };
-  expect([[start, insets], [{ ...start, points: [] }, insets, { type: 'anify.scene.points', v: 1, points }]]).toContainEqual(await received(page));
+  const after = [{ type: 'anify.scene.insets', v: 1, top: 0 }, { type: 'anify.scene.language', v: 1, language: 'en' }];
+  expect([[start, ...after], [{ ...start, points: [] }, ...after, { type: 'anify.scene.points', v: 1, points }]]).toContainEqual(await received(page));
   const frame = page.locator('iframe');
   await expect(frame).toHaveCount(1);
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-pointer-lock');
@@ -71,11 +71,11 @@ test('pauses the same scene while the selector or a game panel is open and resum
   await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
   await expect(page.getByTestId('adventure-entry')).toBeVisible();
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
-  await expect(ueFrame(page).locator('#log')).toHaveText(/^start insets( points)? pause$/);
+  await expect(ueFrame(page).locator('#log')).toHaveText(/^start insets language( points)? pause$/);
   await page.getByRole('button', { name: /^(Close|关闭)$/ }).click();
   await expect(page.getByTestId('adventure-entry')).toHaveCount(0);
   await expect(ue(page)).toHaveAttribute('data-paused', 'false');
-  await expect(ueFrame(page).locator('#log')).toHaveText(/^start insets( points)? pause resume points$/);
+  await expect(ueFrame(page).locator('#log')).toHaveText(/^start insets language( points)? pause resume points$/);
   expect(await scene.control()).toEqual({ alive: 1, opened });
   await page.getByRole('button', { name: /^(Character|角色)$/ }).click();
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
@@ -169,6 +169,8 @@ for (const [language, title, copy, copied, close, prompt] of [
   const scene = ueFrame(page);
   await expect(scene.locator('#points button').last()).toHaveText(title);
   await expect(scene.locator('#points button')).toHaveCount(4);
+  // The language of the save can come after the start.
+  expect((await received(page) as { language?: string }[]).findLast((message) => message.language)?.language).toBe(language);
   await scene.getByRole('button', { name: title }).click();
   const panel = page.getByTestId('game-overlay-panel');
   await expect(panel.getByText(title, { exact: true })).toBeVisible();

@@ -1,3 +1,5 @@
+import type { AppLanguage } from '../i18n/types.ts';
+
 import { isSceneReady, MAX_SCENE_POINTS, parseSceneMessage, SCENE_BRIDGE_VERSION, type HostToScene, type SceneFailure, type ScenePoint, type SceneProgress, type SceneRoom } from './bridge.ts';
 
 export type SceneError = SceneFailure | 'timeout' | 'first-frame-timeout' | 'navigation' | 'protocol' | 'disconnected';
@@ -24,6 +26,7 @@ export interface SceneConnection {
   setPoints: (points: ScenePoint[]) => void;
   setPaused: (paused: boolean) => void;
   setInsetTop: (top: number) => void;
+  setLanguage: (language: AppLanguage) => void;
   /** Hands the model over, so the caller cannot use it afterwards. */
   openRoom: (room: Omit<SceneRoom, 'type' | 'v'>) => void;
   dispose: () => void;
@@ -36,6 +39,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
   let points: ScenePoint[] = [];
   let paused = false;
   let insetTop = 0;
+  let language: AppLanguage = 'en';
   let loads = 0;
   let disposed = false;
   let messages = 0;
@@ -108,6 +112,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
     options.onConnected?.();
     send({ type: 'anify.scene.start', v: SCENE_BRIDGE_VERSION, points, anchorId });
     send({ type: 'anify.scene.insets', v: SCENE_BRIDGE_VERSION, top: insetTop });
+    send({ type: 'anify.scene.language', v: SCENE_BRIDGE_VERSION, language });
     if (paused) send({ type: 'anify.scene.pause', v: SCENE_BRIDGE_VERSION });
   };
 
@@ -132,6 +137,11 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
       if (insetTop === next) return;
       insetTop = next;
       send({ type: 'anify.scene.insets', v: SCENE_BRIDGE_VERSION, top: next });
+    },
+    setLanguage: (next) => {
+      if (language === next) return;
+      language = next;
+      send({ type: 'anify.scene.language', v: SCENE_BRIDGE_VERSION, language });
     },
     openRoom: (room) => send({ type: 'anify.scene.room', v: SCENE_BRIDGE_VERSION, ...room }, room.model ? [room.model] : []),
     dispose,

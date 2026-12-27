@@ -1,5 +1,7 @@
 import type { Room } from '@anify/module-contract/room';
 
+import type { AppLanguage } from '../i18n/types.ts';
+
 /**
  * Contract between the explore page and one embedded UE page. UE receives display points only: no identity, token or save.
  *
@@ -31,6 +33,8 @@ export type HostToScene =
   | { type: 'anify.scene.resume'; v: 1 }
   /** CSS pixels at the top of the frame that the status bar covers, 0 without one. Sent after `start` and when it changes. */
   | { type: 'anify.scene.insets'; v: 1; top: number }
+  /** The language of the scene's own texts. Sent after `start` and when the player changes it. */
+  | { type: 'anify.scene.language'; v: 1; language: AppLanguage }
   | SceneRoom;
 
 /** The answer to `activate` with a room. `model` is its glb, or null when the download failed. The scene trusts none of its bytes. */

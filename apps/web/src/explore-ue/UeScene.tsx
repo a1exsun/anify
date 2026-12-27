@@ -120,6 +120,7 @@ export function UeScene({ adapter, url, draftId, draftWorldId, games, paused, on
   }, [adapter, draftWorldId]);
 
   useLayoutEffect(() => connectionRef.current?.setPaused(suspended), [suspended]);
+  useLayoutEffect(() => connectionRef.current?.setLanguage(language), [language]);
 
   useEffect(() => {
     if (suspended || !points || !isCurrentAdapter(adapter)) return;
