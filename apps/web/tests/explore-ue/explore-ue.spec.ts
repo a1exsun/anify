@@ -151,8 +151,12 @@ test('opens a room inside the scene without a pause and leads back to the painti
   await expect(scene.getByRole('status')).toHaveText('在房间里');
   waiting.attic({ status: 200, body: Buffer.from([9]) });
   await press('回公寓');
+  // A room still on its way does not follow the player to another place.
+  await press('Attic');
+  await requested('attic');
   await press('Art adventure');
   await expect(page.getByTestId('adventure-entry')).toBeVisible();
+  waiting.attic({ status: 200, body: Buffer.from([9]) });
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
   expect(await rooms(page)).toEqual([['room:pink', null], ['room:pink', 7]]);
 });

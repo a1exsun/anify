@@ -54,6 +54,7 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
   const table = useTable();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const connectionRef = useRef<SceneConnection | null>(null);
+  const downloadRef = useRef<AbortController>(null);
   const onFailRef = useRef(onFail);
   const doorsRef = useRef(doors);
   useEffect(() => {
@@ -64,11 +65,10 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
   // Listening before paint guarantees that a cached page cannot announce itself unheard.
   useLayoutEffect(() => {
     const anchorKey = adapter.uid;
-    let download: AbortController | undefined;
     // The player walks on meanwhile. Only the room that was chosen last arrives, and only in this scene.
     const openRoom = async (pointId: string, room: PublishedRoom) => {
-      download?.abort();
-      const { signal } = download = new AbortController();
+      downloadRef.current?.abort();
+      const { signal } = downloadRef.current = new AbortController();
       const model = await fetchFromServer(room.model, { signal: AbortSignal.any([signal, AbortSignal.timeout(ROOM_TIMEOUT_MS)]) })
         .then((response) => response.ok ? response.arrayBuffer() : null).catch(() => null);
       if (signal.aborted || !isCurrentAdapter(adapter)) return;
@@ -86,11 +86,9 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
         if (!isCurrentAdapter(adapter)) return;
         const door = doorsRef.current.find((candidate) => candidate.pointId === pointId);
         if (door) return void openRoom(pointId, door.room);
-        if (pointId === BUILD_ROOM_POINT) {
-          // A room that is still on its way must not open behind the panel.
-          download?.abort();
-          return usePanelStore.getState().openPanel('buildRoom');
-        }
+        // A room that is still on its way must not open behind the panel or the game.
+        downloadRef.current?.abort();
+        if (pointId === BUILD_ROOM_POINT) return usePanelStore.getState().openPanel('buildRoom');
         // UE must stop at once, not when the overlay appears after a request.
         connection.setPaused(true);
         setDispatching(true);
@@ -108,7 +106,7 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
     return () => {
       window.removeEventListener('resize', syncInset);
       connectionRef.current = null;
-      download?.abort();
+      downloadRef.current?.abort();
       connection.dispose();
     };
   }, [adapter, url, onProgress, onConnected, onPlayable]);
@@ -127,7 +125,12 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
 
   const seated = table !== undefined;
   // After the layout effect above has let the scene go on. Every show makes a new table object, but its callbacks stay good.
-  useEffect(() => (seated ? connectionRef.current?.openTable(table) : undefined), [seated]);
+  useEffect(() => {
+    if (!seated) return;
+    // The list of the page opens a game too, and then the scene has not said so.
+    downloadRef.current?.abort();
+    return connectionRef.current?.openTable(table);
+  }, [seated]);
 
   const show = table?.ready ? table.show : undefined;
   useEffect(() => {

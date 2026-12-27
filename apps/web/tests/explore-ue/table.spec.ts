@@ -168,6 +168,26 @@ test.describe('the small example', () => {
     expect(await received(page, 'leave')).toBe(1);
   });
 
+  test('a room still on its way does not arrive at the table, also when the list of the page opens the game', async ({ page }) => {
+    const room = { schemaVersion: 1, id: 'attic', name: { zh: '阁楼', en: 'Attic' }, description: { zh: '', en: '' }, author: 'Test', spawn: { position: [0, 0, 1], yaw: 0 }, model: '/r2/modules/rooms/attic.glb', preview: '/r2/modules/rooms/attic.jpg' };
+    await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [room] } }));
+    let answer: (() => void) | undefined;
+    await page.route('**/r2/modules/rooms/attic.glb', async (route) => {
+      await new Promise<void>((resolve) => { answer = resolve; });
+      await route.fulfill({ body: Buffer.from([7]) }).catch(() => undefined);
+    });
+    await page.goto('/explore');
+    await ue(page).getByRole('button', { name: 'Attic' }).click();
+    await expect.poll(() => answer !== undefined).toBe(true);
+    await page.getByTestId(`explore-point-game:${ID}`).click();
+    await page.getByRole('alertdialog').getByRole('button').first().click();
+    await expect(ue(page).locator('#table button')).toHaveCount(9);
+    answer!();
+    await ue(page).locator('#table button').first().click();
+    await expect(ue(page).locator('#table button')).toHaveCount(7);
+    expect(await received(page, 'room')).toBe(0);
+  });
+
   test('a scene that cannot build the table gives the apartment back', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { behavior: string }).behavior = 'no-table'; });
     await page.goto('/explore');
