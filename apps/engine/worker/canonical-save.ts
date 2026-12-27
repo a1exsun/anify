@@ -89,6 +89,8 @@ export function createCanonicalSaveRecord(input: {
   };
 }
 
+export const PARTIAL_SAVE = 'save lists only the fields this call changed, null for a removed one. Every other field of the last save you read still holds.';
+
 /** The fields that the GM has to renew after a call, also of the stats that Engine calculates and sends with a whole save. */
 export function changedFields(before: CoreSaveData, after: CoreSaveData): Record<string, unknown> {
   const withStats = (game: CoreSaveData) => ({ ...game, characterStats: calculatePlayerCharacterStats(game) });

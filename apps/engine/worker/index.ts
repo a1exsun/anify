@@ -6,12 +6,11 @@ import type { AdventureResolution, AdventureRuleDelta } from '../src/types.ts';
 import { currentPrologueStep, type PrologueStep, prologueResolution, runningPrologue } from '../src/app/adventure/prologue.ts';
 import { bearerToken, resolveAuthPayloadFromToken, type AuthPayload } from './auth.ts';
 import { isFirebaseFunctionsApiPath, proxyFirebaseFunctionsRequest } from './firebase-api.ts';
-import { applyCanonicalGmResolution, dispatchCanonicalGameAction, initializeCanonicalGame, startCanonicalAdventure } from './game-runtime.ts';
+import { applyCanonicalGmResolution, startCanonicalAdventure } from './game-runtime.ts';
 import {
   beginOperationId,
   openingOf,
   OperationIdMismatch,
-  readUserCharacterMemories,
   readUserState,
   withUserStateStub,
   requireOperationId,
@@ -23,7 +22,7 @@ import adminRoutes from './routes/v1/admin.ts';
 import worldsRoutes from './routes/v1/worlds.ts';
 import roomRoutes from './routes/v1/rooms.ts';
 import { stampTurnEntry, normalTurnEntry, openingTurnEntry, turnEntryErrors } from './turn-entry.ts';
-import { changedFields, type CanonicalSaveRecord } from './canonical-save.ts';
+import { changedFields, type CanonicalSaveRecord, PARTIAL_SAVE } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
 import { refuseOtherTasks, getContext } from './story-context.ts';
 import { calculatePlayerCharacterStats } from '../src/character-stats.ts';
@@ -35,12 +34,20 @@ import {
   objectParam,
   stringArg,
   requiredString,
-  languageArg,
   integerArg,
   optionalStringArray,
   optionalItemGrants,
   optionalQuestOffers,
 } from './tool-args.ts';
+import {
+  initializeSave,
+  getSave,
+  gameAction,
+  MAX_MEMORY_LENGTH,
+  MAX_MEMORY_SOURCE_LENGTH,
+  rememberCharacterMemory,
+  searchCharacterMemory,
+} from './save-tools.ts';
 
 const MCP_PATH = '/mcp';
 const GM_THREAD_ID_PATTERN = /^gm:[A-Za-z0-9:._+-]{1,157}$/u;
@@ -79,7 +86,6 @@ class GmResolutionRejected extends Error {
 
 const AWAITING_PLAYER = 'The opening is saved and the player has not acted yet. Reply now with the saved narration and choices, then stop.';
 const ATTACHED_OPENING = 'The opening is saved. If the player has not acted yet, reply now with the saved narration and choices, then stop. Only a message with the player\'s own action is played as a turn.';
-const PARTIAL_SAVE = 'save lists only the fields this call changed, null for a removed one. Every other field of the last save you read still holds.';
 const OPENING_FIELDS = ['type', 'narrative', 'choices'];
 
 function awaitingPlayer(operationId: string, opening: 'opened' | 'attached' = 'opened'): GmResolutionRejected {
@@ -122,37 +128,6 @@ type RollCheckInput = {
   ability?: unknown;
   stakes?: unknown;
   secret?: unknown;
-};
-
-type SaveInitializeInput = {
-  name?: unknown;
-  profession?: unknown;
-  gender?: unknown;
-  other?: unknown;
-  world_id?: unknown;
-  language?: unknown;
-  force?: unknown;
-};
-
-type CharacterMemoryInput = {
-  character?: unknown;
-  memory?: unknown;
-  source?: unknown;
-  query?: unknown;
-  limit?: unknown;
-};
-
-// 500 records of this length still fit in one 2 MB row.
-const MAX_MEMORY_LENGTH = 1000;
-
-const MAX_MEMORY_SOURCE_LENGTH = 100;
-
-type CharacterMemoryRecord = {
-  id: string;
-  character: string;
-  memory: string;
-  source: string;
-  created_at: string;
 };
 
 const worker = {
@@ -847,59 +822,6 @@ async function loadPrologue(save: CanonicalSaveRecord | null, env: Env): Promise
   return prologue && { prologueStep: currentPrologueStep(prologue, save.game), prologueGuide: prologue.guide };
 }
 
-async function initializeSave(
-  args: Record<string, unknown>,
-  user: AuthPayload,
-  env: Env,
-  trustedOperationId: string | null,
-  bindings: string[],
-): Promise<ToolResult> {
-  const operationId = requireOperationId(args, trustedOperationId);
-  const input = args as SaveInitializeInput;
-  return runOperationStage({
-    namespace: env.USER_STATE,
-    uid: user.uid,
-    operationId,
-    stage: 'save-initialize',
-    arguments: args,
-    bindings,
-    execute: async (state) => {
-      if (state.active) throw new Error('A companion adventure is active; its save cannot be initialized. Leave the adventure first.');
-      // force authorizes replacing reality's progress, never moving reality to another world.
-      if (input.world_id !== undefined && input.world_id !== env.HOME_WORLD_ID) {
-        throw new Error(`Reality exists only in ${env.HOME_WORLD_ID}. Other worlds are entered with a companion from the game client.`);
-      }
-      const existing = state.save;
-      if (existing && input.force !== true) {
-        throw new Error('Canonical save already exists. Pass force=true only after explicit user confirmation.');
-      }
-      const provider = new KvDataProvider(env.WORLD_DATA);
-      if (!await provider.findEnterableWorld(env.HOME_WORLD_ID)) throw new Error(`World is not available: ${env.HOME_WORLD_ID}`);
-      const record = await initializeCanonicalGame({
-        provider,
-        uid: user.uid,
-        worldId: env.HOME_WORLD_ID,
-        language: languageArg(input.language),
-        profile: {
-          name: requiredString(input.name, 'name'),
-          profession: requiredString(input.profession, 'profession'),
-          gender: requiredString(input.gender, 'gender'),
-          other: stringArg(input.other, 'None provided.'),
-        },
-      });
-      state.save = record;
-      state.pending = null;
-      state.clearMediaBookmarks();
-      return { initialized: true, save: record };
-    },
-  });
-}
-
-async function getSave(user: AuthPayload, env: Env, bindings: string[]): Promise<ToolResult> {
-  const save = (await readUserState(env.USER_STATE, user.uid, bindings)).save;
-  return save ? { initialized: true, save } : { initialized: false, save: null };
-}
-
 async function beginOperation(
   user: AuthPayload,
   env: Env,
@@ -1192,93 +1114,6 @@ async function revisionAtStart(user: AuthPayload, env: Env, operationId: string)
   return (JSON.parse(result_json) as { save: CanonicalSaveRecord }).save.game.resumeCheckpoint.revision;
 }
 
-async function gameAction(
-  args: Record<string, unknown>,
-  user: AuthPayload,
-  env: Env,
-  trustedOperationId: string | null,
-  bindings: string[],
-): Promise<ToolResult> {
-  const operationId = requireOperationId(args, trustedOperationId);
-  const command = requiredString(args.command, 'command');
-  return runOperationStage({
-    namespace: env.USER_STATE,
-    uid: user.uid,
-    operationId,
-    stage: 'game-action',
-    arguments: args,
-    bindings,
-    execute: async (state) => {
-      const save = state.save;
-      if (!save) throw new Error('Canonical save is not initialized.');
-      const before = structuredClone(save.game);
-      const result = await dispatchCanonicalGameAction({
-        worldData: env.WORLD_DATA,
-        record: save,
-        command,
-      });
-      if (!result.success) throw new Error(result.message);
-      state.save = save;
-      return { operation_id: operationId, result, save_note: PARTIAL_SAVE, save: { game: changedFields(before, save.game) } };
-    },
-  });
-}
-
-async function rememberCharacterMemory(
-  args: Record<string, unknown>,
-  user: AuthPayload,
-  env: Env,
-  trustedOperationId: string | null,
-  bindings: string[],
-): Promise<ToolResult> {
-  const operationId = requireOperationId(args, trustedOperationId);
-  const input = args as CharacterMemoryInput;
-  const character = requiredSafeName(input.character, 'character');
-  const memory = requiredString(input.memory, 'memory');
-  const source = stringArg(input.source, 'codex');
-  if (memory.length > MAX_MEMORY_LENGTH || source.length > MAX_MEMORY_SOURCE_LENGTH) {
-    throw new Error(`Not stored: memory holds at most ${MAX_MEMORY_LENGTH} characters and source at most ${MAX_MEMORY_SOURCE_LENGTH}. Shorten it and store it again.`);
-  }
-  return runOperationStage({
-    namespace: env.USER_STATE,
-    uid: user.uid,
-    operationId,
-    stage: `memory-remember-${character}`,
-    arguments: args,
-    bindings,
-    execute: async (state) => {
-      const records = await state.getCharacterMemories<CharacterMemoryRecord>(character);
-      const record: CharacterMemoryRecord = {
-        id: crypto.randomUUID(),
-        character,
-        memory,
-        source,
-        created_at: new Date().toISOString(),
-      };
-      state.setCharacterMemories(character, [...records, record].slice(-500));
-      return { stored: true, operation_id: operationId, character, memory: record };
-    },
-  });
-}
-
-async function searchCharacterMemory(
-  args: Record<string, unknown>,
-  user: AuthPayload,
-  env: Env,
-  bindings: string[],
-): Promise<ToolResult> {
-  const input = args as CharacterMemoryInput;
-  const character = requiredSafeName(input.character, 'character');
-  const query = stringArg(input.query, '');
-  const limit = memoryLimit(input.limit);
-  const records = await readUserCharacterMemories<CharacterMemoryRecord>(env.USER_STATE, user.uid, character, bindings);
-  return {
-    character,
-    query,
-    memories: rankCharacterMemories(records, query).slice(0, limit),
-  };
-}
-
 async function rollCheck(
   args: Record<string, unknown>,
   user: AuthPayload,
@@ -1569,24 +1404,6 @@ function jsonRpcError(id: unknown, code: number, message: string): ToolResult {
   return { jsonrpc: '2.0', id, error: { code, message } };
 }
 
-function requiredSafeName(value: unknown, name: string): string {
-  const cleaned = requiredString(value, name);
-  if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(cleaned)) {
-    throw new Error(`${name} must be a simple Anify identifier.`);
-  }
-  return cleaned;
-}
-
-function memoryLimit(value: unknown): number {
-  if (value === undefined) {
-    return 8;
-  }
-  if (!Number.isInteger(value)) {
-    throw new Error('limit must be an integer.');
-  }
-  return Math.min(Math.max(value as number, 1), 20);
-}
-
 function rollD20(): number {
   return Math.floor(Math.random() * 20) + 1;
 }
@@ -1595,20 +1412,6 @@ function classifyOutcome(keptRoll: number, total: number, dc: number): string {
   if (keptRoll === 20) return 'critical_success';
   if (keptRoll === 1) return 'critical_failure';
   return total >= dc ? 'success' : 'failure';
-}
-
-function rankCharacterMemories(records: CharacterMemoryRecord[], query: string): CharacterMemoryRecord[] {
-  const terms = query.toLowerCase().split(/\s+/u).filter(Boolean);
-  return [...records]
-    .map((record) => ({
-      record,
-      score: terms.length === 0
-        ? 0
-        : terms.filter((term) => record.memory.toLowerCase().includes(term)).length,
-    }))
-    .filter((entry) => terms.length === 0 || entry.score > 0)
-    .sort((a, b) => b.score - a.score || b.record.created_at.localeCompare(a.record.created_at))
-    .map((entry) => entry.record);
 }
 
 async function readOptionalJson<T>(request: Request): Promise<T | null> {
