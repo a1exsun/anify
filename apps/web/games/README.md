@@ -1,6 +1,6 @@
 # 小游戏
 
-每个文件夹是一个独立的包，构建后得到一个 ZIP，在 Studio 上传后出现在公寓里。
+每个文件夹是一个游戏。加一个小游戏，就是在这里加一个文件夹并向 `dev` 提 Pull Request。合并并发布后，它自动出现在公寓的游戏柜里，不用上传，也不用登记。
 
 | 文件夹 | 内容 |
 | --- | --- |
@@ -8,18 +8,30 @@
 | `riichi-3d` | 同一套规则，在公寓的桌子上玩 |
 | `tic-tac-toe` | 在桌子上玩的最小示例，对手是电脑 |
 | `stage.ts` | 桌上游戏共用的消息和方块模型 |
+| `build.ts` | 构建所有游戏和它们的清单 `games.json`，发布和本机启动都用它 |
 
 ```sh
 cd apps/web/games/tic-tac-toe
 node --run test
-node --run build     # dist/tic-tac-toe-1.0.0.zip
 ```
+
+在仓库根目录运行 `node --run dev`，游戏柜里就有这些游戏。改了代码，退出再打开那个游戏就是新的。
+
+## 每个游戏要有的
+
+- 文件夹名只用小写字母、数字和 `-`，以字母开头。游戏的编号由它算出，上线后不要改名。
+- `package.json`，其中 `title` 写中英两个名字：`"title": { "zh": "井字棋", "en": "Tic-tac-toe" }`。
+- `src/main.ts`，连同它引用的代码和 glb 模型打成一个 `game.js`。
+- `static/index.html`，用 `<script src="game.js">` 加载。有样式就放在 `static/game.css`。不能写内联的脚本和样式。
+- `test/*.test.ts`，规则的测试。
+
+游戏在单独的网址和沙盒里运行，只能加载自己的文件，用不了 cookie、存储和网络。它向网页发 `anify.game.ready` 并附上一个消息端口，此后的消息见[说明](../src/game-host/README.md#protocol-v1)。沙盒拦不住 WebRTC，所以审核时要看它往外发什么。第三方代码和素材要写进[清单](../../../docs/provenance.md)。
 
 ## 做一个桌上游戏
 
 适合坐下来玩的牌、棋和骰子。规则写在自己的包里，场景只负责摆放、移动和点选，所以不用改 UE，也不用重新打包场景。
 
-1. 复制 `tic-tac-toe`，改 `package.json` 的名字和 `static/manifest.json` 的 `id`、`title`，在仓库根目录运行 `corepack pnpm install`。
+1. 复制 `tic-tac-toe`，改 `package.json` 的 `name` 和 `title`，在仓库根目录运行 `corepack pnpm install`。
 2. `onStart` 里调用一次 `table.stage`：一个 glb 模型和 0 到 3 个对手的名字，依次坐在右、对面、左；只有一个对手时坐在对面。`onStart` 收到网站的语言，`zh` 或 `en`，玩家看到的每句话都要有这两种。模型里名为 `place` 的根节点是桌子和周围，其余每个根节点是一种棋子，节点名就是 `piece`。可以用 `model()` 拼方块，也可以像 `riichi-3d/model` 那样用 Blender 做。模型的数据都放在这一个文件里：不能写外部地址，不能有动画，贴图只用底色和发光两种。
 3. 每次有变化就调用 `table.show`，写出整张桌子现在的样子。`id` 不变的棋子会移过去，新的出现，没写的消失。单位是米和度，桌面中心是原点，玩家坐在 +z。
 4. 玩家点了 `touch: true` 的棋子会收到 `onPick`，点了按钮会收到 `onChoose`。提示、按钮、结算表和离开前的确认由网页统一画，触屏、鼠标、键盘和手柄都能用，游戏不用管。
@@ -31,4 +43,3 @@ node --run build     # dist/tic-tac-toe-1.0.0.zip
 ## 还没有的
 
 - 桌上游戏没有声音。`riichi-3d` 没有牌谱回放，网页版有。
-- Studio 的预览打不开桌上游戏。

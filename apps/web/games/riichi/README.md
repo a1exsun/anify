@@ -1,6 +1,6 @@
 # 立直麻将（games/riichi）
 
-一人对三名电脑的四人日式立直麻将，完整东风战。在公寓桌子上玩的版本是 [`riichi-3d`](../riichi-3d)，规则、电脑和提示都用这里的源码。独立的包，不属于仓库根部的构建，产物是可直接打开、也可嵌入沙箱 iframe 的静态 ZIP。
+一人对三名电脑的四人日式立直麻将，完整东风战。在公寓桌子上玩的版本是 [`riichi-3d`](../riichi-3d)，规则、电脑和提示都用这里的源码。构建出来的是静态文件，可直接打开，也可嵌入沙箱 iframe。
 
 ## 命令
 
@@ -8,11 +8,10 @@
 
 ```sh
 node --run test      # 规则、牌谱、多局自动对局
-node --run build     # dist/package/ 与 dist/riichi-1.0.1.zip，打印 SHA256
-node --run test:e2e  # 要先运行 build；从 ZIP 内的字节提供页面，截图写入 evidence/
+node --run test:e2e  # 自己构建；截图写入 evidence/
 ```
 
-浏览器测试需要本仓 Playwright 版本对应的 Chromium。ZIP 不压缩、时间戳固定，同一份源码得到相同字节。
+浏览器测试需要本仓 Playwright 版本对应的 Chromium。
 
 ## 结构
 

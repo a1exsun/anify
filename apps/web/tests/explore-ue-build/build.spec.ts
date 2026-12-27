@@ -8,15 +8,11 @@ import { installAccounts } from './accounts.ts';
 
 const GAME = `game:${'a'.repeat(32)}`;
 /** A town save, one game to play and the synthetic accounts. Returns the address of every request. */
-async function installPlayer(page: Page, gameOrigin: string): Promise<string[]> {
+async function installPlayer(page: Page): Promise<string[]> {
   const urls: string[] = [];
   page.context().on('request', (request) => urls.push(request.url()));
   await installAccounts(page.context());
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'] }) });
-  await page.route('**/api/game-points', (route) => route.fulfill({ json: { points: [{ pointId: GAME, kind: 'game', title: '无包测试页' }] } }));
-  await page.route('**/api/game-points/launch', (route) => route.fulfill({
-    json: { entryUrl: `${gameOrigin}/player/${'a'.repeat(32)}.00000000-0000-4000-8000-000000000000.1.1999999999.${'S'.repeat(43)}/${'c'.repeat(64)}/index.html` },
-  }));
   return urls;
 }
 
@@ -49,8 +45,8 @@ for (const build of ['old', 'new'] as const) {
 for (const [device, options] of Object.entries({ desktop: {}, iPhone: { userAgent: devices['iPhone 15'].userAgent } })) {
   test.describe(device, () => {
     test.use(options);
-    test('signs in on a separate page and verifies the session again in the isolated one', async ({ page }, testInfo) => {
-      const urls = await installPlayer(page, testInfo.config.metadata.sceneGameOrigin as string);
+    test('signs in on a separate page and verifies the session again in the isolated one', async ({ page }) => {
+      const urls = await installPlayer(page);
       await useBuild(page, 'new');
       await page.goto('/explore');
       await expect(page).toHaveURL(/\/login$/);
@@ -72,8 +68,8 @@ for (const [device, options] of Object.entries({ desktop: {}, iPhone: { userAgen
   });
 }
 
-test('an installed service worker moves to the isolated page and leaves the login page alone', async ({ page }, testInfo) => {
-  await installPlayer(page, testInfo.config.metadata.sceneGameOrigin as string);
+test('an installed service worker moves to the isolated page and leaves the login page alone', async ({ page }) => {
+  await installPlayer(page);
   await useBuild(page, 'old');
   await page.goto('/login');
   await signIn(page);
@@ -105,9 +101,8 @@ async function release(page: Page) {
   await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
 }
 
-test('a new version waits for the page where a message is being typed and sent, not for the other tab', async ({ page, context }, testInfo) => {
-  const gameOrigin = testInfo.config.metadata.sceneGameOrigin as string;
-  await installPlayer(page, gameOrigin);
+test('a new version waits for the page where a message is being typed and sent, not for the other tab', async ({ page, context }) => {
+  await installPlayer(page);
   await useBuild(page, 'old');
   await page.goto('/login');
   await signIn(page);
@@ -117,7 +112,7 @@ test('a new version waits for the page where a message is being typed and sent, 
   await input.fill('half a sen');
 
   const other = await context.newPage();
-  await installPlayer(other, gameOrigin);
+  await installPlayer(other);
   await other.goto('/');
   await expect(other.locator('#anify-chat-message')).toBeVisible();
   // Only the new version isolates its pages.
@@ -147,8 +142,8 @@ test('a new version waits for the page where a message is being typed and sent, 
   expect(sent).toEqual(['half a sentence']);
 });
 
-test('a new version waits for a typed password', async ({ page }, testInfo) => {
-  await installPlayer(page, testInfo.config.metadata.sceneGameOrigin as string);
+test('a new version waits for a typed password', async ({ page }) => {
+  await installPlayer(page);
   await useBuild(page, 'old');
   await page.goto('/login');
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -166,8 +161,8 @@ test('a new version waits for a typed password', async ({ page }, testInfo) => {
 });
 
 // A test of its own, because a browser that had the new version may still open the settings with it.
-test('a new version waits for a new name that is not saved yet', async ({ page }, testInfo) => {
-  await installPlayer(page, testInfo.config.metadata.sceneGameOrigin as string);
+test('a new version waits for a new name that is not saved yet', async ({ page }) => {
+  await installPlayer(page);
   await useBuild(page, 'old');
   await page.goto('/login');
   await signIn(page);
@@ -214,15 +209,14 @@ test('the scripts keep the copyright comment of GSAP', () => {
 test.describe('393x852', () => {
   const viewport = { width: 393, height: 852 };
   test.use({ viewport });
-  test('the built styles give a game its whole area', async ({ page }, testInfo) => {
-    await installPlayer(page, testInfo.config.metadata.sceneGameOrigin as string);
+  test('the built styles give a game its whole area', async ({ page }) => {
+    await installPlayer(page);
     await useBuild(page, 'new');
     await page.goto('/login');
     await signIn(page);
     await page.goto('/explore');
     await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
     await page.getByTestId(`explore-point-${GAME}`).click();
-    await page.getByRole('alertdialog').getByRole('button').first().click();
     const game = page.frameLocator('[data-testid="game-host"] iframe');
     await expect(page.getByTestId('game-host').getByRole('status')).toHaveCount(0);
     for (const name of ['1', '出牌', '14', '出牌']) {

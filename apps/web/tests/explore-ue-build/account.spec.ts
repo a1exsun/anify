@@ -162,7 +162,7 @@ for (const kind of ['room', 'world']) test(`a new player who opens the link of a
   await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { configurable: true, value: {} }));
   const page = await openPage(context, '/login');
   await installGameApiMock(page, { initialized: false });
-  await page.route('**/api/game-points', (route) => route.fulfill({ json: { points: [] } }));
+  await page.route('**/games.json', (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { games: [] } }));
   await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [] } }));
   const draft = `https://studio.test/room/${DRAFT}`;
   await page.route(`${draft}/room.json`, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: {

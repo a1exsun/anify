@@ -5,10 +5,9 @@ const port = Number(process.env.ANIFY_E2E_PORT ?? 5175);
 const baseURL = `http://127.0.0.1:${port}`;
 // Synthetic pages of the scene and of games, 1000 ports apart so that runs on neighbouring ports do not meet. Another hostname makes them another site for the browser.
 const sceneOrigin = `http://localhost:${port + 1000}`;
-const sceneGameOrigin = `http://localhost:${port + 2000}`;
-const gameOrigin = `http://localhost:${port + 3000}`;
-const engineOrigin = `http://127.0.0.1:${port + 3000}`;
-const gatewayOrigin = `http://127.0.0.1:${port + 4000}`;
+const gameOrigin = `http://localhost:${port + 2000}`;
+// The tests control the server of the games through the other name.
+const gameControl = `http://127.0.0.1:${port + 2000}/control`;
 const buildDir = './node_modules/.cache/e2e-build';
 
 const appEnv = {
@@ -23,13 +22,18 @@ const appEnv = {
   VITE_STUDIO_ORIGIN: 'https://studio.test',
   // The synthetic pictures and videos of Engine. The page may load from no other site.
   VITE_ADVENTURE_MEDIA_ORIGIN: 'https://assets.test',
-  VITE_GAME_ORIGINS: `${sceneGameOrigin},${gameOrigin}`,
+  VITE_GAME_ORIGIN: gameOrigin,
   VITE_UE_SCENE_URL: `${sceneOrigin}/index.html`,
 };
 const sceneServer = {
   command: 'node tests/explore-ue/backend.ts',
-  env: { ANIFY_UE_SCENE_PORT: String(port + 1000), ANIFY_UE_SCENE_GAME_PORT: String(port + 2000), ANIFY_UE_WEB_ORIGIN: baseURL },
+  env: { ANIFY_UE_SCENE_PORT: String(port + 1000), ANIFY_UE_WEB_ORIGIN: baseURL },
   url: `${sceneOrigin}/control`,
+};
+const gameServer = {
+  command: 'node tests/game-host/backend.ts',
+  env: { ANIFY_GAME_PORT: String(port + 2000), ANIFY_GAME_WEB_ORIGIN: baseURL },
+  url: gameControl,
 };
 const mobile = { testDir: './e2e', testMatch: /mobile-layout\.spec\.ts/ };
 
@@ -37,6 +41,7 @@ const mobile = { testDir: './e2e', testMatch: /mobile-layout\.spec\.ts/ };
 const onBuild = {
   webServer: [
     sceneServer,
+    gameServer,
     {
       // A build without a scene comes first in the life of an installed app. Verify has already made one.
       command: `${process.env.ANIFY_E2E_PLAIN_BUILD ? '' : `VITE_UE_SCENE_URL= ./node_modules/.bin/vite build --outDir ${buildDir}/old && `}./node_modules/.bin/vite build --outDir ${buildDir}/new && exec node tests/explore-ue-build/server.ts`,
@@ -65,11 +70,7 @@ const onBuild = {
 const onDevServer = {
   webServer: [
     sceneServer,
-    {
-      command: 'node tests/game-host/backend.ts',
-      env: { ANIFY_GAME_BACKEND_PORT: String(port + 3000), ANIFY_GAME_GATEWAY_PORT: String(port + 4000), ANIFY_GAME_WEB_ORIGIN: baseURL },
-      url: `${engineOrigin}/control`,
-    },
+    gameServer,
     {
       command: `./node_modules/.bin/vite --host 127.0.0.1 --port ${port} --strictPort`,
       env: {
@@ -92,7 +93,7 @@ const onDevServer = {
       name: 'scene',
       testDir: './tests',
       testMatch: /(explore-ue|game-host)\/[^/]+\.spec\.ts/,
-      // The synthetic scene and Engine keep one state for everybody.
+      // The synthetic scene and games keep one state for everybody.
       workers: 1,
       use: { ...devices['Desktop Chrome'] },
     },
@@ -119,7 +120,7 @@ export default defineConfig({
   ],
   // Playwright empties this folder at the start, so parallel runs need their own.
   outputDir: `test-results/${port}`,
-  metadata: { sceneOrigin, sceneGameOrigin, gameOrigin, engineOrigin, gatewayOrigin },
+  metadata: { sceneOrigin, gameOrigin, gameControl },
   use: {
     baseURL,
     trace: 'retain-on-failure',

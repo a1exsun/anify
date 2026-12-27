@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
+import { readdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
@@ -42,6 +43,33 @@ async function play(method: string, path: string, body?: unknown) {
   return answer.body;
 }
 const listed = async () => (await engine('GET', 'worlds')).body.map(({ id }: { id: string }) => id);
+
+// First, because the games are open only while the player is on no adventure.
+test('every game in the folder can be opened from the apartment', async () => {
+  const folders = readdirSync(new URL('../../apps/web/games/', import.meta.url), { withFileTypes: true }).filter((entry) => entry.isDirectory()).length;
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.addInitScript(() => { if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} }); });
+  await page.goto(`http://localhost:${PORT}/login`);
+  await page.locator('input[name="email"]').fill(account.email);
+  await page.locator('input[name="password"]').fill(account.password);
+  await page.locator('input[name="password"]').press('Enter');
+  // Vite makes every page on its first request.
+  await expect(page).not.toHaveURL(/login/, { timeout: 30_000 });
+  await page.goto(`http://localhost:${PORT}/explore`);
+  const games = page.locator('nav [data-point-kind="game"]');
+  await expect(games).toHaveCount(folders, { timeout: 30_000 });
+  const host = page.getByTestId('game-host');
+  for (const game of await games.all()) {
+    await game.click();
+    // The words of loading leave once the game has answered from its sandbox and its table stands.
+    await expect(host).toBeVisible();
+    await expect(host.getByText(/^(Loading|Setting up)/)).toHaveCount(0);
+    await host.getByRole('button', { name: /^(Exit game|Leave)$/ }).first().click();
+    await page.getByRole('button', { name: 'Confirm exit' }).click();
+    await expect(host).toHaveCount(0);
+  }
+  await page.close();
+});
 
 test('a world that is written, submitted and merged in Studio can be played at once', async () => {
   const page = await browser.newPage();
@@ -151,24 +179,4 @@ test('a world that a program writes on the phone is tried out, merged with its p
   await maintain('revert/moss-town');
   await expect.poll(listed).not.toContain('moss-town');
   await phone.close();
-});
-
-test('every game of the repository is listed and runs in its sandbox on the page of Web', async () => {
-  const site = `http://127.0.0.1:${PORT + 4}`;
-  const { games } = await (await fetch(`${site}/games.json`)).json() as { games: { entry: string }[] };
-  assert.ok(games.length > 0);
-  const page = await browser.newPage();
-  await page.goto(`http://localhost:${PORT}/login`);
-  for (const { entry } of games) {
-    const message = await page.evaluate((url) => new Promise((resolve) => {
-      const frame = document.createElement('iframe');
-      frame.setAttribute('sandbox', 'allow-scripts');
-      addEventListener('message', ({ source, origin, data, ports }) => { if (source === frame.contentWindow) resolve([origin, data, ports.length]); });
-      setTimeout(() => resolve('no message'), 10_000);
-      frame.src = url;
-      document.body.append(frame);
-    }), site + entry);
-    assert.deepEqual(message, ['null', { type: 'anify.game.ready', v: 1 }, 1], entry);
-  }
-  await page.close();
 });

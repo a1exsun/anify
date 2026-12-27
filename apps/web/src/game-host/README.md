@@ -21,8 +21,6 @@ await dispatchPoint(pointId); // resolves on start, rejects with GameHostError
 - A list that was read once stays when a later read fails, for example offline, and SWR reads it again when the network returns. Only an answer, or lost access, removes a game.
 - The adapter is a plain object (`GameHostAdapter`), so tests and other shells can inject their own.
 
-- The first entry to each `pointId` asks the player to accept a third-party notice before any launch request or frame exists. The answer is kept in memory per player. Callers and tests must expect this `alertdialog`.
-
 ## Scenes that send point IDs
 
 A scene such as UE owns its own loading and teardown, and only forwards a stable `pointId`. Bind its messages to the exploration they came from, so that a delayed message cannot open something in the next one:
@@ -36,19 +34,21 @@ useEffect(() => {
 }, [adapter]);
 ```
 
-When the exploration ends, set the adapter to `null` before tearing the scene down. This closes the notice, a running launch, the port and the frame, and late results are dropped.
+When the exploration ends, set the adapter to `null` before tearing the scene down. This closes the port and the frame, and late results are dropped.
 
 `frame-src` has a single source, `scripts/game-host-vite.ts`. Add any other framed origin there, because a second policy would only narrow the first.
 
-## Server contract
+## List of games
 
-The client uses the existing same-origin `/api` route to Engine with the signed-in player's bearer.
+The [isolated site](../../../studio/README.md#isolated-site) at `VITE_GAME_ORIGIN` serves every folder of `apps/web/games`. `GET /games.json` there needs no sign-in and returns
 
-- `GET /api/game-points` returns `{ points: [{ pointId: "game:<uploadId>", kind: "game", title }] }`.
-- `POST /api/game-points/launch` takes `{ pointId }` and returns `{ entryUrl }`.
-- `entryUrl` must be exactly `<origin>/player/<uploadId>.<launchId>.<epoch>.<expiry>.<signature>/<sha256>/index.html`, where the origin is listed in `VITE_GAME_ORIGINS` and `uploadId` matches the point. The game origin enforces expiry; the browser clock is never consulted.
+```json
+{ "games": [{ "pointId": "game:<32 hex digits>", "title": { "zh": "…", "en": "…" }, "entry": "/<folder>/<sha256>/index.html" }] }
+```
 
-An empty `VITE_GAME_ORIGINS` disables games: nothing is requested, shown or launched. A configured value also adds those origins and Firebase sign-in as `frame-src` to the policy in `index.html`.
+The host reads it when an exploration begins, after every overlay and at each start of a game, because `entry` changes with every version. It accepts only pages of that form on the same origin, and lists no game while the player is on an adventure.
+
+An empty `VITE_GAME_ORIGIN` disables games. A configured one is also added with Firebase sign-in as `frame-src` to the policy in `index.html`.
 
 ## Protocol v1
 
@@ -70,8 +70,6 @@ node --run test:e2e -- --project=scene game-host
 node --run test:e2e -- --project=scene --project=scene-webkit table # a whole match at the table
 ```
 
-The browser suite runs the Web app and a synthetic Engine on `127.0.0.1` and the game on `localhost`, so the game is another site for the browser.
+The browser suite runs the Web app on `127.0.0.1` and a synthetic game on `localhost`, so the game is another site for the browser.
 
-On macOS, prefix the browser command with `sandbox-exec -f tests/game-host/loopback.sb` to confine the browser and servers to loopback. A content policy and the frame sandbox do not stop WebRTC, so this is required before running an uploaded package, and only packages from trusted publishers may be run.
-
-To run the Web app against another local Engine, start `tests/game-host/gateway.ts` with `ANIFY_GAME_ENGINE_ORIGIN`, `ANIFY_GAME_GATEWAY_PORT` and `ANIFY_GAME_PLAYER_TOKEN`, then start Vite with `VITE_E2E=1`, `VITE_DEV_PROXY_TARGET` set to the gateway and `VITE_GAME_ORIGINS` set to the game origin. The token stays in the gateway process.
+On macOS, prefix the browser command with `sandbox-exec -f tests/game-host/loopback.sb` to confine the browser and servers to loopback. A content policy and the frame sandbox do not stop WebRTC, so do this before running a game that nobody has reviewed yet.

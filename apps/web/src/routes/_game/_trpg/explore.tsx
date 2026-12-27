@@ -89,7 +89,7 @@ function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forw
     setOverlayOpen(true);
     return () => setOverlayOpen(false);
   }, []);
-  // Keep the port alive when a pending turn settles. Recheck the save at launch, including after consent.
+  // Keep the port alive when a pending turn settles. Recheck the save at launch.
   const adapter = useMemo(() => createGameHostAdapter({
     uid, suspendInput, AdventureEntry,
     canPlay: () => {

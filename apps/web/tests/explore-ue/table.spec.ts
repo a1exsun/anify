@@ -1,17 +1,14 @@
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-
 import { expect, test as base, type Page } from '@playwright/test';
 
 import { AdventureBackend } from '../../e2e/fixtures/adventureEntryMock.ts';
 import { storeLanguage } from '../../e2e/fixtures/page.ts';
+import { buildGame } from '../../games/build.ts';
 import { model } from '../../games/stage.ts';
 
-// The real page and the real packages of the games. Only the scene is the stand-in.
-const GAMES = new URL('../../games/', import.meta.url);
+// The real page and the real files of the games. Only the scene is the stand-in.
 const ID = 'a'.repeat(32);
 const SMALL = model({ place: [{ size: [1, 0.1, 1], color: '#204030' }], tile: [{ size: [0.1, 0.1, 0.1], color: '#ffffff' }] });
-const folder = `/player/${ID}.00000000-0000-4000-8000-000000000000.1.1999999999.${'S'.repeat(43)}/${'c'.repeat(64)}/`;
+const folder = `/a-game/${'c'.repeat(64)}/`;
 
 // The same short match every time. Only the clock of the game runs faster, and not so fast that its messages count as a flood.
 // It goes into the file of the game, because an init script does not reach a sandboxed frame in WebKit.
@@ -25,7 +22,7 @@ const test = base.extend<{ game: string; script: string | undefined; language: '
   script: [undefined, { option: true }],
   language: ['zh', { option: true }],
   warnings: [async ({ context, page, game, script, language }, use, testInfo) => {
-    const { sceneOrigin, sceneGameOrigin: gameOrigin } = testInfo.config.metadata as Record<string, string>;
+    const { sceneOrigin, gameOrigin } = testInfo.config.metadata as Record<string, string>;
     const backend = new AdventureBackend();
     backend.player('player-a').save.language = language;
     await backend.install(context);
@@ -33,8 +30,9 @@ const test = base.extend<{ game: string; script: string | undefined; language: '
     await context.route((url) => url.hostname === '127.0.0.1' && !/\.\w+$|^\/(api|r2|@)/.test(url.pathname), (route) => (
       route.request().isNavigationRequest() ? route.continue() : route.fallback()
     ));
-    await context.route('**/api/game-points', (route) => route.fulfill({ json: { points: [{ pointId: `game:${ID}`, kind: 'game', title: '桌上的游戏' }] } }));
-    await context.route('**/api/game-points/launch', (route) => route.fulfill({ json: { entryUrl: `${gameOrigin}${folder}index.html` } }));
+    const games = [{ pointId: `game:${ID}`, title: { zh: '桌上的游戏', en: 'Game at the table' }, entry: `${folder}index.html` }];
+    await context.route(`${gameOrigin}/games.json`, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { games } }));
+    const files = await buildGame(game);
     // The files and headers as the game origin of Studio sends them.
     await context.route(`${gameOrigin}${folder}*`, (route) => {
       const file = route.request().url().split('/').at(-1)!;
@@ -44,7 +42,7 @@ const test = base.extend<{ game: string; script: string | undefined; language: '
           'content-type': file === 'index.html' ? 'text/html' : 'text/javascript',
           'cross-origin-embedder-policy': 'require-corp', 'cross-origin-resource-policy': 'cross-origin',
         },
-        body: file === 'game.js' ? script ?? FAST + readFileSync(new URL(`${game}/dist/package/${file}`, GAMES), 'utf8') : readFileSync(new URL(`${game}/dist/package/${file}`, GAMES)),
+        body: file === 'game.js' ? script ?? FAST + Buffer.from(files.get(file)!) : Buffer.from(files.get(file)!),
       });
     });
     await page.addInitScript(() => { if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} }); });
@@ -56,10 +54,6 @@ const test = base.extend<{ game: string; script: string | undefined; language: '
   }, { auto: true }],
 });
 
-test.beforeAll(() => {
-  for (const game of ['riichi-3d', 'tic-tac-toe']) execFileSync(process.execPath, ['--run', 'build'], { cwd: new URL(game, GAMES) });
-});
-
 const ue = (page: Page) => page.frameLocator('[data-testid="explore-ue"] iframe');
 const button = (page: Page, name: string | RegExp) => page.getByTestId('game-host').getByRole('button', { name });
 const received = (page: Page, type: string) => ue(page).locator('body').evaluate((_, name) => (
@@ -68,8 +62,7 @@ const received = (page: Page, type: string) => ue(page).locator('body').evaluate
 async function sitDown(page: Page) {
   await page.goto('/explore');
   await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
-  await ue(page).getByRole('button', { name: '桌上的游戏' }).click();
-  await page.getByRole('alertdialog').getByRole('button').first().click();
+  await ue(page).getByRole('button', { name: /^(桌上的游戏|Game at the table)$/ }).click();
   await expect(page.getByTestId('game-host')).toHaveAttribute('role', 'region');
 }
 
@@ -266,7 +259,6 @@ test.describe('the small example', () => {
     await ue(page).getByRole('button', { name: 'Attic' }).click();
     await expect.poll(() => answer !== undefined).toBe(true);
     await page.getByTestId(`explore-point-game:${ID}`).click();
-    await page.getByRole('alertdialog').getByRole('button').first().click();
     await expect(ue(page).locator('#table button')).toHaveCount(9);
     answer!();
     await ue(page).locator('#table button').first().click();
@@ -278,8 +270,7 @@ test.describe('the small example', () => {
     await page.addInitScript(() => { (window as unknown as { behavior: string }).behavior = 'no-table'; });
     await page.goto('/explore');
     await ue(page).locator('body').evaluate(() => { (window as unknown as { behavior: string }).behavior = 'no-table'; });
-    await ue(page).getByRole('button', { name: '桌上的游戏' }).click();
-    await page.getByRole('alertdialog').getByRole('button').first().click();
+    await ue(page).getByRole('button', { name: /^(桌上的游戏|Game at the table)$/ }).click();
     await expect(page.getByRole('alert')).toContainText('interrupted');
     await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-paused', 'false');
   });
@@ -291,8 +282,7 @@ test.describe('a game that breaks the contract', () => {
     parent.postMessage({ type: 'anify.game.ready', v: 1 }, '*', [port2]);` });
   test('ends, and tells its author why', async ({ page, warnings }) => {
     await page.goto('/explore');
-    await ue(page).getByRole('button', { name: '桌上的游戏' }).click();
-    await page.getByRole('alertdialog').getByRole('button').first().click();
+    await ue(page).getByRole('button', { name: /^(桌上的游戏|Game at the table)$/ }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     expect(await received(page, 'stage')).toBe(0);
     expect(warnings.join()).toContain('model is not a glb');
@@ -342,8 +332,7 @@ test.describe('a model that names files elsewhere', () => {
     const asked: string[] = [];
     page.on('request', (request) => { if (request.url().includes('elsewhere')) asked.push(request.url()); });
     await page.goto('/explore');
-    await ue(page).getByRole('button', { name: '桌上的游戏' }).click();
-    await page.getByRole('alertdialog').getByRole('button').first().click();
+    await ue(page).getByRole('button', { name: /^(桌上的游戏|Game at the table)$/ }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     expect(asked).toEqual([]);
     expect(await received(page, 'stage')).toBe(0);

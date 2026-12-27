@@ -19,7 +19,6 @@ const config: KnipConfig = {
     // Started or served by path from the specs and the Playwright configs.
     'e2e/fixtures/adventure-entry-host.tsx',
     'tests/{explore-ue,game-host}/backend.ts',
-    'tests/game-host/gateway.ts',
     'tests/explore-ue-build/server.ts',
   ],
   project: ['{src,server,worker}/**/*.{ts,tsx}!', '{scripts,tests,e2e}/**/*.{ts,tsx}', '*.config.ts'],

@@ -1,22 +1,11 @@
-// Test-only: serves the files of the built ZIP from one origin and a simulated host page from another.
+// Test-only: serves the built files from one origin and a simulated host page from another.
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import { buildGame } from "../../build.ts";
 
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json" };
-
-function unzipStored(file: string) {
-  const data = fs.readFileSync(file);
-  const files = new Map<string, Buffer>();
-  for (let at = 0; data.readUInt32LE(at) === 0x04034b50;) {
-    const size = data.readUInt32LE(at + 18), name = data.readUInt16LE(at + 26), extra = data.readUInt16LE(at + 28);
-    const body = at + 30 + name + extra;
-    files.set(data.toString("utf8", at + 30, at + 30 + name), data.subarray(body, body + size));
-    at = body + size;
-  }
-  return files;
-}
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 
 const listen = (handler: http.RequestListener) => new Promise<http.Server>((resolve) => {
   const server = http.createServer(handler).listen(0, "127.0.0.1", () => resolve(server));
@@ -25,7 +14,7 @@ const listen = (handler: http.RequestListener) => new Promise<http.Server>((reso
 const port = (server: http.Server) => (server.address() as AddressInfo).port;
 
 export async function serve() {
-  const files = unzipStored(path.join(import.meta.dirname, "../dist/riichi-1.0.1.zip"));
+  const files = await buildGame("riichi");
   const game = await listen((req, res) => {
     const name = new URL(req.url!, "http://x").pathname.slice(1) || "index.html";
     const origin = `http://${req.headers.host}`, body = files.get(name);

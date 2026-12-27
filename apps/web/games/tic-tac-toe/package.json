@@ -1,11 +1,11 @@
 {
   "name": "@anify/game-tic-tac-toe",
   "version": "1.0.0",
+  "title": { "zh": "井字棋", "en": "Tic-tac-toe" },
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
-    "build": "node ../riichi/scripts/build.ts",
     "test": "node --test 'test/*.test.ts'"
   }
 }

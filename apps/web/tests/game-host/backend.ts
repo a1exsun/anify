@@ -1,101 +1,80 @@
-// Synthetic player Engine (127.0.0.1) and isolated game origin (localhost) on one loopback port. No real data or identity.
-import { randomUUID } from 'node:crypto';
-import { createServer, type IncomingMessage } from 'node:http';
+// Synthetic isolated game origin (localhost) with one game. The same port on 127.0.0.1 is another site, where the tests control it.
+import { createServer } from 'node:http';
 
-import { createGameGateway } from './gateway.ts';
-
-const port = Number(process.env.ANIFY_GAME_BACKEND_PORT);
+const port = Number(process.env.ANIFY_GAME_PORT);
 const webOrigin = process.env.ANIFY_GAME_WEB_ORIGIN;
-const engineHost = `127.0.0.1:${port}`;
 const gameOrigin = `http://localhost:${port}`;
-const DIGEST = 'c'.repeat(64);
+const control = `127.0.0.1:${port}`;
+const FOLDER = `/test-game/${'c'.repeat(64)}/`;
+const GAMES = [{ pointId: `game:${'a'.repeat(32)}`, title: { zh: '测试游戏', en: 'Test game' }, entry: `${FOLDER}index.html` }];
 
-const defaults = { behavior: 'normal', launchStatus: 200, lifetimeSeconds: 3600, token: 'synthetic-b', upload: 'a'.repeat(32) as string | null };
+const defaults = { escape: false, listed: true, missing: false };
 let state = { ...defaults };
-let tickets = new Map<string, number>();
 let log: { host?: string; path?: string; cookie?: string; authorization?: string; referer?: string }[] = [];
 
-const READY = `parent.postMessage({ type: 'anify.game.ready', v: 1 }, '*', [channel.port2]);`;
-const BEHAVIORS: Record<string, string> = {
-  normal: READY,
-  escape: `${READY} document.getElementById('leave').onclick = () => { location.href = 'http://${engineHost}/escaped'; };`,
-};
-const bundle = () => `
-const channel = new MessageChannel();
+const PAGE = `<!doctype html><html lang="zh"><meta charset="utf-8"><title>game</title><body style="background:#14532d;color:#fff">
+<p id="asset"></p><p id="isolated"></p><p id="messages"></p><p id="blocked"></p><p id="reachable"></p><p id="played"></p>
+<button id="exit">child exit</button><button id="leave">leave</button><button id="play">出牌</button><div id="hand"></div><script src="game.js"></script></body></html>`;
+const script = () => `
 const note = (id, value) => { document.getElementById(id).textContent += value + ' '; };
+note('asset', 'loaded');
+note('isolated', crossOriginIsolated);
+for (const [name, probe] of Object.entries({
+  parent: () => parent.document, cookie: () => document.cookie, storage: () => localStorage,
+})) { try { probe(); note('reachable', name); } catch { note('blocked', name); } }
+
+const style = (element, value) => { for (const [key, item] of Object.entries(value)) element.style[key] = item; };
+style(document.body, { margin: '0' });
+let selected = null;
+const play = document.getElementById('play');
+style(play, { position: 'fixed', right: '0', bottom: '64px', height: '44px', width: '72px' });
+play.onclick = () => { if (selected) note('played', selected); selected = null; };
+const hand = document.getElementById('hand');
+style(hand, { position: 'fixed', left: '0', right: '0', bottom: '0', height: '60px', display: 'flex' });
+for (let tile = 1; tile <= 14; tile += 1) {
+  const button = document.createElement('button');
+  button.textContent = String(tile);
+  style(button, { flex: '1', minWidth: '0', padding: '0' });
+  button.onclick = () => { selected = tile; };
+  hand.append(button);
+}
+
+const channel = new MessageChannel();
 channel.port1.onmessage = ({ data }) => note('messages', data.type);
 document.getElementById('exit').onclick = () => {
   channel.port1.postMessage({ type: 'anify.game.exit', v: 1 });
   channel.port1.postMessage({ type: 'anify.game.exit', v: 1 });
 };
-for (const [name, probe] of Object.entries({
-  parent: () => parent.document, cookie: () => document.cookie, storage: () => localStorage,
-})) { try { probe(); note('reachable', name); } catch { note('blocked', name); } }
-${BEHAVIORS[state.behavior]}`;
-const PAGE = `<!doctype html><html lang="zh"><meta charset="utf-8"><title>game</title><body style="background:#14532d;color:#fff">
-<p id="messages"></p><p id="blocked"></p><p id="reachable"></p><button id="exit">child exit</button><button id="leave">leave</button>
-<script src="bundle.js"></script></body></html>`;
+parent.postMessage({ type: 'anify.game.ready', v: 1 }, '*', [channel.port2]);
+${state.escape ? `document.getElementById('leave').onclick = () => { location.href = 'http://${control}/escaped'; };` : ''}`;
 
-async function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
-  let body = '';
-  for await (const chunk of request) body += chunk;
-  return JSON.parse(body || '{}') as Record<string, unknown>;
-}
-
-const server = createServer(async (request, response) => {
+createServer(async (request, response) => {
   const { host, cookie, authorization, referer } = request.headers;
   const path = request.url ?? '/';
-  const json = (status: number, body: unknown) => {
-    response.writeHead(status, { 'cache-control': 'no-store', 'content-type': 'application/json' });
-    response.end(JSON.stringify(body));
-  };
-  if (host === engineHost && path === '/control') {
-    // Only Node fixtures control the backend; browsers always send fetch metadata.
-    if (request.headers['sec-fetch-mode']) return json(403, { error: 'Not available to browsers' });
-    if (request.method === 'GET') return json(200, log);
-    const { reset, ...patch } = await readBody(request);
-    if (reset) {
-      state = { ...defaults };
-      tickets = new Map();
-      log = [];
+  // Only the tests control it; browsers always send fetch metadata.
+  if (host === control && path === '/control' && !request.headers['sec-fetch-mode']) {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    if (body) {
+      const { reset, ...patch } = JSON.parse(body) as Partial<typeof defaults> & { reset?: boolean };
+      if (reset) log = [];
+      state = { ...(reset ? defaults : state), ...patch };
     }
-    state = { ...state, ...patch };
-    return json(200, state);
+    return void response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(log));
   }
   log.push({ host, path, cookie, authorization, referer });
-
-  if (host === new URL(gameOrigin).host) {
-    const match = /^(\/player\/[^/]+\/[0-9a-f]{64})\/(index\.html|bundle\.js)$/.exec(path);
-    if (!match || (tickets.get(match[1]) ?? 0) <= Date.now() / 1000) return json(404, { error: 'Not found' });
-    response.writeHead(200, {
-      'cache-control': 'no-store',
-      'cross-origin-embedder-policy': 'require-corp',
-      'cross-origin-resource-policy': 'cross-origin',
-      'content-security-policy': `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; frame-ancestors ${webOrigin}`,
-      'content-type': match[2] === 'index.html' ? 'text/html' : 'text/javascript',
-    });
-    return void response.end(match[2] === 'index.html' ? PAGE : bundle());
+  if (host !== control && path === '/games.json') {
+    return void response.writeHead(200, { 'access-control-allow-origin': '*', 'cache-control': 'no-cache', 'content-type': 'application/json', 'cross-origin-resource-policy': 'cross-origin' })
+      .end(JSON.stringify({ games: state.listed ? GAMES : [] }));
   }
-
-  const account = { 'Bearer synthetic-b': 'b', 'Bearer synthetic-c': 'c' }[authorization ?? ''];
-  if (!path.startsWith('/api/game-points')) return json(404, { error: 'Not found' });
-  if (!account) return json(401, { error: 'Unknown identity' });
-  const upload = account === 'b' ? state.upload : null;
-  if (request.method === 'GET' && path === '/api/game-points') {
-    return json(200, { points: upload ? [{ pointId: `game:${upload}`, kind: 'game', title: '立直麻将' }] : [] });
-  }
-  if (request.method === 'POST' && path === '/api/game-points/launch') {
-    const { pointId } = await readBody(request);
-    const { launchStatus, lifetimeSeconds } = state;
-    if (!upload || pointId !== `game:${upload}`) return json(404, { error: 'Not found' });
-    if (launchStatus !== 200) return json(launchStatus, { error: 'Denied' });
-    const expiry = Math.floor(Date.now() / 1000) + lifetimeSeconds;
-    const prefix = `/player/${upload}.${randomUUID()}.1.${expiry}.${'S'.repeat(43)}/${DIGEST}`;
-    tickets.set(prefix, expiry);
-    return json(200, { entryUrl: `${gameOrigin}${prefix}/index.html` });
-  }
-  return json(404, { error: 'Not found' });
-});
-server.listen(port, '127.0.0.1');
-createGameGateway({ engineOrigin: `http://${engineHost}`, playerToken: () => state.token })
-  .listen(Number(process.env.ANIFY_GAME_GATEWAY_PORT), '127.0.0.1');
+  const html = path === `${FOLDER}index.html`;
+  if (host === control || state.missing || !(html || path === `${FOLDER}game.js`)) return void response.writeHead(404, { 'cross-origin-resource-policy': 'same-origin' }).end();
+  // The headers of apps/studio/worker/isolated.ts.
+  response.writeHead(200, {
+    'cache-control': 'no-store',
+    'content-security-policy': `sandbox allow-scripts; default-src 'none'; script-src ${gameOrigin}${FOLDER}; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${webOrigin}`,
+    'content-type': html ? 'text/html' : 'text/javascript',
+    'cross-origin-resource-policy': 'cross-origin',
+    ...(html && { 'cross-origin-embedder-policy': 'require-corp' }),
+  }).end(html ? PAGE : script());
+}).listen(port, '127.0.0.1');

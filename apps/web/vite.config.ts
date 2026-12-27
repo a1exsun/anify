@@ -215,14 +215,14 @@ export default defineConfig(({ command, mode }) => {
   return {
     cacheDir: process.env.ANIFY_VITE_CACHE_DIR,
     plugins: [
-      // Only the frame policy lists UE. The game host keeps trusting VITE_GAME_ORIGINS alone.
+      // Only the frame policy lists UE. The game host keeps trusting VITE_GAME_ORIGIN alone.
       pagePolicyPlugin({
-        frameOrigins: [env.VITE_GAME_ORIGINS, localGateway, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(","),
+        frameOrigins: [env.VITE_GAME_ORIGIN, localGateway, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(","),
         authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
         mediaOrigin: env.VITE_ADVENTURE_MEDIA_ORIGIN,
         avatarBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
       }),
-      isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, env.VITE_GAME_ORIGINS),
+      isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, env.VITE_GAME_ORIGIN),
       ...(webWorkerProxyTarget ? [workerDevProxyPlugin(webWorkerProxyTarget)] : []),
       // The Firebase packages ship no license text. The one of TypeScript is the Apache License that they are under.
       noticesPlugin(["THIRD_PARTY_NOTICES.md", "src/components/ui/THIRD_PARTY_LICENSES.md", "node_modules/tailwindcss/LICENSE", "node_modules/typescript/LICENSE.txt"]),

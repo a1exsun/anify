@@ -5,9 +5,9 @@ import { useStore } from 'zustand';
 import type { AppLanguage } from '@/i18n/types';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import { GameHostError } from './contract.ts';
+import { GameHostError, type Game } from './contract.ts';
 import { connectGame, type GameConnection } from './handshake.ts';
-import { acceptNotice, closeActivity, hostStore, installGameHostAdapter, isCurrentAdapter, markStarted, reverifyGame, updateTable, type GameHostAdapter, type HostTable, type TableKey } from './runtime.ts';
+import { closeActivity, hostStore, installGameHostAdapter, isCurrentAdapter, markStarted, updateTable, type GameHostAdapter, type HostTable, type TableKey } from './runtime.ts';
 import type { Show, Stage, StageChoice } from './stage.ts';
 import { MARKED, TableControls } from './TableControls.tsx';
 
@@ -30,22 +30,19 @@ export function GameHost({ adapter }: GameHostProps) {
 
   useLayoutEffect(() => (adapter ? installGameHostAdapter(adapter) : undefined), [adapter]);
 
-  if (activity?.point) {
+  if (activity?.game || activity?.AdventureEntry) {
     const close = () => closeActivity(activity.id);
-    const { AdventureEntry } = activity;
+    const { AdventureEntry, game } = activity;
     return createPortal(
-      activity.point.kind === 'game' ? (
+      game ? (
         <GameOverlay
           key={activity.id}
           activityId={activity.id}
           adapter={adapter}
-          awaitingConsent={activity.awaitingConsent === true}
-          entryUrl={activity.entryUrl}
+          game={game}
           onExit={close}
-          pointId={activity.point.pointId}
           started={activity.started}
           table={activity.table}
-          title={activity.point.title}
         />
       ) : AdventureEntry && <SceneSuspension key={activity.id} adapter={adapter}><AdventureEntry onClose={close} /></SceneSuspension>,
       document.body,
@@ -95,17 +92,15 @@ function SceneSuspension({ adapter, atTable = false, children }: { adapter: Game
 interface GameOverlayProps {
   activityId: number;
   adapter: GameHostAdapter | null;
-  awaitingConsent: boolean;
-  entryUrl?: string;
+  game: Game;
   onExit: () => void;
-  pointId: string;
   started: boolean;
   table?: HostTable;
-  title: string;
 }
 
-function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, pointId, started, table, title }: GameOverlayProps) {
+function GameOverlay({ activityId, adapter, game: { entryUrl, pointId, title: titles }, onExit, started, table }: GameOverlayProps) {
   const { language, t } = useAppI18n();
+  const title = titles[language];
   const [confirming, setConfirming] = useState(false);
   const connectionRef = useRef<GameConnection | null>(null);
   const exitRef = useRef<HTMLButtonElement>(null);
@@ -121,18 +116,7 @@ function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, p
     connectionRef.current?.setPaused(confirming || building);
   }, [building, confirming, seated, started]);
 
-  useEffect(() => {
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') void reverifyGame(activityId);
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [activityId]);
-
-  const resume = () => {
-    setConfirming(false);
-    void reverifyGame(activityId);
-  };
+  const resume = () => setConfirming(false);
 
   // The scene keeps the focus at the table and passes its keys on. A mark belongs to one row of buttons, and is gone with it.
   const buttons = confirming ? LEAVE : table?.ready ? table.show?.choices ?? [] : [];
@@ -179,7 +163,7 @@ function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, p
       data-testid="game-host"
       role={seated ? 'region' : 'dialog'}
     >
-      <div className="flex min-h-0 flex-1 flex-col" inert={confirming || awaitingConsent}>
+      <div className="flex min-h-0 flex-1 flex-col" inert={confirming}>
         {!seated && <div
           className="flex shrink-0 items-center justify-between gap-3 pb-2"
           style={{
@@ -190,11 +174,9 @@ function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, p
         >
           <div className="min-w-0">
             <div className="truncate text-base font-semibold">{title}</div>
-            {entryUrl && (
-              <div className="truncate text-base text-white/70" data-testid="game-host-source">
-                {t('gameHost.source', { origin: new URL(entryUrl).origin })}
-              </div>
-            )}
+            <div className="truncate text-base text-white/70" data-testid="game-host-source">
+              {t('gameHost.source', { origin: new URL(entryUrl).origin })}
+            </div>
           </div>
           <button
             ref={exitRef}
@@ -207,19 +189,17 @@ function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, p
         </div>}
         {/* A game at the table runs on unseen. It stays inside the window, because WebKit runs the timers of a frame outside it once a second. */}
         <div className={seated ? 'absolute left-0 top-0 size-px opacity-0' : 'relative min-h-0 flex-1'} inert={seated}>
-          {entryUrl && (
-            <GameFrame
-              language={language}
-              activityId={activityId}
-              connectionRef={connectionRef}
-              entryUrl={entryUrl}
-              frameRef={frameRef}
-              onExitRequest={() => setConfirming(true)}
-              onShow={(show) => updateTable(activityId, { show })}
-              onStage={openTable}
-              title={t('gameHost.frameTitle', { title })}
-            />
-          )}
+          <GameFrame
+            language={language}
+            activityId={activityId}
+            connectionRef={connectionRef}
+            entryUrl={entryUrl}
+            frameRef={frameRef}
+            onExitRequest={() => setConfirming(true)}
+            onShow={(show) => updateTable(activityId, { show })}
+            onStage={openTable}
+            title={t('gameHost.frameTitle', { title })}
+          />
           {!started && (
             <div className="absolute inset-0 flex items-center justify-center bg-black text-base text-white/70" role="status">
               {t('gameHost.loading')}
@@ -228,16 +208,6 @@ function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, p
         </div>
         {table && <TableControls marked={marked} onChoose={(id) => connectionRef.current?.choose(id)} onLeave={() => setConfirming(true)} table={table} title={title} />}
       </div>
-      {awaitingConsent && (
-        <HostDialog
-          body={t('gameHost.noticeBody')}
-          cancelLabel={t('common.cancel')}
-          confirmLabel={t('gameHost.noticeContinue')}
-          onCancel={onExit}
-          onConfirm={() => acceptNotice(activityId)}
-          title={title}
-        />
-      )}
       {confirming && (
         <HostDialog
           body={t('gameHost.confirmBody')}

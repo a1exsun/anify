@@ -102,7 +102,7 @@ async function startWeb({ root, origins }: LocalContext) {
       ...process.env,
       VITE_STUDIO_ORIGIN: origins.studio,
       VITE_ADVENTURE_MEDIA_ORIGIN: origins.web,
-      VITE_GAME_ORIGINS: origins.games,
+      VITE_GAME_ORIGIN: origins.games,
       VITE_UE_SCENE_URL: `${origins.ue}/`,
       VITE_DEV_PROXY_TARGET: `${origins.api}/engine`,
       VITE_CODEX_SHELL_PROXY_TARGET: `${origins.api}/shell`,

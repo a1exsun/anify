@@ -59,7 +59,7 @@ The others are optional. Set them in the shell or in `apps/web/.env.local`:
 | `VITE_DEV_PROXY_TARGET` | Address of Engine for `node --run dev` and `node --run preview` | They stop and name it. A build does not need it |
 | `VITE_CODEX_SHELL_PROXY_TARGET` | Address of codex-shell for the same two | They stop and name it. A build does not need it |
 | `VITE_WEB_WORKER_PROXY_TARGET` | Web Worker that answers `/mcp` and its sign-in for `node --run dev` | `/mcp` and its sign-in are not available |
-| `VITE_GAME_ORIGINS` | Origins that may serve mini-games, separated by commas | No mini-games |
+| `VITE_GAME_ORIGIN` | Origin of the isolated site, which serves `games.json` and the [mini-games](games/README.md) | No mini-games |
 | `VITE_UE_SCENE_URL` | Address of the apartment scene | The explore page says that the scene is unavailable |
 | `VITE_SENTRY_DSN` | Error reports to Sentry | No reports |
 | `VITE_ENVIRONMENT` | Environment named in the reports | The Vite mode, such as `development` |

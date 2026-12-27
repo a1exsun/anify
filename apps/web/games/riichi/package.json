@@ -1,14 +1,14 @@
 {
   "name": "@anify/game-riichi",
   "version": "1.0.1",
+  "title": { "zh": "立直麻将", "en": "Riichi Mahjong" },
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.ts",
     "test": "node --test 'test/*.test.ts'",
     "test:e2e": "playwright test",
-    "verify": "node --run test && node --run build && node --run test:e2e"
+    "verify": "node --run test && node --run test:e2e"
   },
   "dependencies": {
     "@kobalab/majiang-core": "1.4.1"

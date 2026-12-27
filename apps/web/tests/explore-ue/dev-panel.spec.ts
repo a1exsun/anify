@@ -11,7 +11,7 @@ test('beside the debug panel a player gets from the login page into an isolated 
   await installAccounts(context);
   await installLocalGateway(page, { account: { email: 'e2e-user@example.test', password: 'synthetic' } });
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
-  await page.route('**/api/game-points', (route) => route.fulfill({ json: { points: [] } }));
+  await page.route('**/games.json', (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { games: [] } }));
 
   await page.goto('/me');
   const app = page.frameLocator('iframe[name="anify-page"]');

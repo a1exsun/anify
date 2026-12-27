@@ -72,7 +72,7 @@ node --run hygiene && node --run check && node --run test
 (cd tools/local && node --run check && node --run test)     # 首次先运行 ./node_modules/.bin/playwright install chromium webkit
 (cd apps/web && node --run ci:guard)     # 需要 apps/web/README.md 里的 9 个变量，填任意值即可
 (cd apps/web && node --run test:e2e && node --run test:e2e:build)     # 首次先运行 ./node_modules/.bin/playwright install chromium webkit
-(cd apps/web/games/riichi && node --run build && node --run test:e2e)
+(cd apps/web/games/riichi && node --run test:e2e)
 (cd apps/engine && node --run check && node --run test)
 (cd apps/codex-shell && node --run check && node --run test)
 (cd apps/ue && node --run check && node --run test)

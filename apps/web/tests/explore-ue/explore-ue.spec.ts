@@ -14,7 +14,7 @@ interface Scene {
 
 const test = base.extend<{ backend: AdventureBackend; scene: Scene }>({
   backend: [async ({ context }, use, testInfo) => {
-    const { sceneOrigin, sceneGameOrigin: gameOrigin } = testInfo.config.metadata as Record<string, string>;
+    const { sceneOrigin, gameOrigin } = testInfo.config.metadata as Record<string, string>;
     const backend = new AdventureBackend();
     await backend.install(context);
     // Later routes win: keep the real app document with its headers, and let the two synthetic origins answer.
@@ -22,10 +22,6 @@ const test = base.extend<{ backend: AdventureBackend; scene: Scene }>({
     await context.route((url) => url.hostname === '127.0.0.1' && !/\.\w+$|^\/(api|r2|@)/.test(url.pathname), (route) => (
       route.request().isNavigationRequest() ? route.continue() : route.fallback()
     ));
-    await context.route('**/api/game-points', (route) => route.fulfill({ json: { points: [{ pointId: GAME, kind: 'game', title: '无包测试页' }] } }));
-    await context.route('**/api/game-points/launch', (route) => route.fulfill({
-      json: { entryUrl: `${gameOrigin}/player/${'a'.repeat(32)}.00000000-0000-4000-8000-000000000000.1.1999999999.${'S'.repeat(43)}/${'c'.repeat(64)}/index.html` },
-    }));
     await use(backend);
     backend.assertIsolated();
   }, { auto: true }],
@@ -52,7 +48,7 @@ test('isolates the page and gives the scene display points only', async ({ page,
   await explore(page);
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   await expect(ueFrame(page).locator('#isolated')).toHaveText('true');
-  const points = [{ pointId: GAME, kind: 'game', title: '无包测试页' }, { pointId: 'adventure:worlds', kind: 'adventure', title: 'Art adventure' }, { pointId: 'room:new', kind: 'room', title: 'Build a room of your own' }];
+  const points = [{ pointId: GAME, kind: 'game', title: 'Test game' }, { pointId: 'adventure:worlds', kind: 'adventure', title: 'Art adventure' }, { pointId: 'room:new', kind: 'room', title: 'Build a room of your own' }];
   // The list comes with the start message, or right after it when the scene was faster.
   const start = { type: 'anify.scene.start', v: 1, points, anchorId: null };
   const after = [{ type: 'anify.scene.insets', v: 1, top: 0 }, { type: 'anify.scene.language', v: 1, language: 'en' }];
@@ -367,9 +363,8 @@ test('explains unsupported devices without loading another renderer', async ({ p
 
 test('runs a game page with the Studio headers inside the isolated page without isolating the game', async ({ page }) => {
   await explore(page);
-  await ueFrame(page).getByRole('button', { name: '无包测试页' }).click();
+  await ueFrame(page).getByRole('button', { name: 'Test game' }).click();
   await expect(ueFrame(page).locator('#log')).toHaveText(/pause$/);
-  await page.getByRole('alertdialog').getByRole('button').first().click();
   const game = page.frameLocator('[data-testid="game-host"] iframe');
   await expect(game.locator('#asset')).toHaveText('loaded');
   await expect(game.locator('#isolated')).toHaveText('false');
@@ -383,7 +378,6 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 
   test('gives a game the whole area below the host bar', async ({ page }) => {
     await explore(page);
     await page.getByTestId(`explore-point-${GAME}`).click();
-    await page.getByRole('alertdialog').getByRole('button').first().click();
     const game = page.frameLocator('[data-testid="game-host"] iframe');
     // The game runs before the host takes away its loading screen, which would take the clicks below.
     await expect(page.getByTestId('game-host').getByRole('status')).toHaveCount(0);

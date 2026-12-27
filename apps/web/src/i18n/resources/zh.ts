@@ -762,8 +762,6 @@ export const zh = {
   },
   gameHost: {
     adventure: '绘画冒险',
-    noticeBody: '第三方游戏可能联网，请勿输入私密信息',
-    noticeContinue: '继续进入',
     source: '来源：{{origin}}',
     directory: '探索活动',
     exit: '退出游戏',

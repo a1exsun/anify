@@ -762,8 +762,6 @@ export const en = {
   },
   gameHost: {
     adventure: 'Art adventure',
-    noticeBody: 'Third-party games may connect to the internet. Do not enter private information.',
-    noticeContinue: 'Continue',
     source: 'Source: {{origin}}',
     directory: 'Explore activities',
     exit: 'Exit game',

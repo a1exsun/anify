@@ -1,7 +1,7 @@
-import { api } from '@/lib/api';
 import { getCurrentAuthUser } from '@/lib/auth/current-user';
+import { fetchFromServer } from '@/lib/fetchFromServer';
 
-import { parseGameOrigins } from './contract.ts';
+import { parseGameOrigins, parseGames } from './contract.ts';
 import type { GameHostAdapter } from './runtime.ts';
 
 interface CreateGameHostAdapterOptions {
@@ -11,8 +11,7 @@ interface CreateGameHostAdapterOptions {
   AdventureEntry?: GameHostAdapter['AdventureEntry'];
 }
 
-const gameOrigins = parseGameOrigins(import.meta.env.VITE_GAME_ORIGINS, window.location.origin);
-const requestOptions = { cache: 'no-store', redirect: 'error', suppressGlobalError: true } as const;
+const [gameOrigin] = parseGameOrigins(import.meta.env.VITE_GAME_ORIGIN, window.location.origin);
 
 /** Create a new adapter for every exploration, identity or scene change; GameHost revokes the previous one. */
 export function createGameHostAdapter({ uid, suspendInput, AdventureEntry, canPlay = () => true }: CreateGameHostAdapterOptions): GameHostAdapter {
@@ -20,17 +19,13 @@ export function createGameHostAdapter({ uid, suspendInput, AdventureEntry, canPl
     uid,
     suspendInput,
     AdventureEntry,
-    gameOrigins,
     isAuthorized: () => getCurrentAuthUser()?.uid === uid,
-    // Without an isolated game origin nothing could be opened, so the directory is not requested.
-    listGames: async (signal) => canPlay() && gameOrigins.length
-      ? api.request('/game-points', { ...requestOptions, signal })
-      : { points: [] },
-    launchGame: (pointId, signal) => !canPlay() ? Promise.reject(new Error('Game unavailable')) : api.request('/game-points/launch', {
-      ...requestOptions,
-      method: 'POST',
-      body: JSON.stringify({ pointId }),
-      signal,
-    }),
+    listGames: async (signal) => {
+      // Without an isolated game origin nothing could be opened, so the list is not requested.
+      if (!gameOrigin || !canPlay()) return [];
+      const response = await fetchFromServer(`${gameOrigin}/games.json`, { cache: 'no-cache', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal });
+      if (!response.ok) throw new Error(`The list of games answered ${response.status}.`);
+      return parseGames(await response.json(), gameOrigin);
+    },
   };
 }

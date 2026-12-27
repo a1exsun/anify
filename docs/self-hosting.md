@@ -95,7 +95,7 @@ Write the variables and the IDs above into a file outside the repository, as `ex
 export VITE_FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID VITE_FIREBASE_AUTH_DOMAIN=$FIREBASE_PROJECT_ID.firebaseapp.com
 export VITE_WEB_ORIGIN=https://$WEB_HOST VITE_STUDIO_ORIGIN=https://$STUDIO_HOST VITE_STUDIO_API_URL=https://$STUDIO_HOST
 export VITE_ADVENTURE_MEDIA_ORIGIN=https://$ENGINE_HOST VITE_ENVIRONMENT=preview
-export VITE_GAME_ORIGINS=https://anify-games-preview.$WORKERS_SUBDOMAIN.workers.dev
+export VITE_GAME_ORIGIN=https://anify-games-preview.$WORKERS_SUBDOMAIN.workers.dev
 export MODULES_REPO=   # <owner>/<name> of your fork, which takes submitted rooms
 export VITE_UE_SCENE_URL=   # with a scene: https://$UE_HOST/
 ```
