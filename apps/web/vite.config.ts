@@ -202,10 +202,12 @@ export default defineConfig(({ command, mode }) => {
     ...["VITE_WEB_ORIGIN", "VITE_STUDIO_ORIGIN", "VITE_ADVENTURE_MEDIA_ORIGIN"]
       .filter((name) => !URL.canParse(settings[name]) || new URL(settings[name]).origin !== settings[name]),
   ];
-  if (missing.length > 0) throw new Error(`Missing or invalid variables: ${missing.join(", ")}. README.md explains them.`);
   const env = loadEnv(process.env.NODE_ENV ?? "development", import.meta.dirname, "");
-  const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost:18787";
-  const codexShellProxyTarget = env.VITE_CODEX_SHELL_PROXY_TARGET?.trim() || "http://127.0.0.1:28787";
+  // Only a server forwards requests. `node --run dev` of the repository gives it these addresses.
+  if (command === "serve") missing.push(...["VITE_DEV_PROXY_TARGET", "VITE_CODEX_SHELL_PROXY_TARGET"].filter((name) => !URL.canParse(env[name])));
+  if (missing.length > 0) throw new Error(`Missing or invalid variables: ${missing.join(", ")}. README.md explains them.`);
+  const engineProxyTarget = env.VITE_DEV_PROXY_TARGET;
+  const codexShellProxyTarget = env.VITE_CODEX_SHELL_PROXY_TARGET;
   // The gateway of `node --run dev` of the repository. No build knows it.
   const localGateway = command === "serve" ? env.VITE_AUTH_EMULATOR : undefined;
   const webWorkerProxyTarget = env.VITE_WEB_WORKER_PROXY_TARGET?.trim();

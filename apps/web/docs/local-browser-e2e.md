@@ -29,10 +29,6 @@ node --run test:e2e:build
 
 Before pushing, also run `node --run ci:guard`: unit tests, type checks, build and boundary check.
 
-## Engine and codex-shell integration
-
-The checked-in browser suite stays deterministic. Before release, run Engine and codex-shell locally and follow `docs/real-backend-e2e.md` to verify the authenticated save and SSE contracts.
-
 ## Covered Flows
 
 The Playwright suite in `e2e/main-flows.spec.ts` covers:
