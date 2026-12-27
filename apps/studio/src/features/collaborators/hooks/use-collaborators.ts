@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { worldsKeys } from '@/features/worlds/hooks/use-worlds'
 import { collaboratorsApi } from '../api'
 
 const collaboratorsKeys = {
@@ -40,6 +41,20 @@ export function useRemoveCollaboratorMutation() {
         queryKey: collaboratorsKeys.byWorld(variables.worldId),
       })
       toast.success('Editor removed')
+    },
+    onError: (error) => toast.error(error.message),
+  })
+}
+
+/** Removes the user from a world of somebody else. */
+export function useLeaveWorldMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ worldId, userId }: { worldId: string; userId: string }) =>
+      collaboratorsApi.remove(worldId, userId),
+    onSuccess: () => {
+      toast.success('已退出这个世界。You left the world.')
+      return queryClient.invalidateQueries({ queryKey: worldsKeys.all })
     },
     onError: (error) => toast.error(error.message),
   })

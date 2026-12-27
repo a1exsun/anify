@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Trash2, UserPlus } from 'lucide-react'
+import { LogOut, Trash2, UserPlus } from 'lucide-react'
 import { useWorld } from '@/context/world-context'
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
 import { Badge } from '@/components/ui/badge'
@@ -15,6 +15,7 @@ import { useStudioSession } from '@/features/admin/session'
 import {
   useAddCollaboratorMutation,
   useCollaboratorsQuery,
+  useLeaveWorldMutation,
   useRemoveCollaboratorMutation,
   usePromoteCollaboratorMutation,
 } from './hooks/use-collaborators'
@@ -25,6 +26,7 @@ export function Collaborators() {
   const collaborators = useCollaboratorsQuery(activeWorldId || '')
   const add = useAddCollaboratorMutation()
   const remove = useRemoveCollaboratorMutation()
+  const leave = useLeaveWorldMutation()
   const session = useStudioSession()
   const promote = usePromoteCollaboratorMutation()
   const { requestConfirmation, confirmationDialog } = useConfirmDialog()
@@ -72,7 +74,7 @@ export function Collaborators() {
         )}
         {activeWorldId && !canManage && (
           <p className='text-sm text-muted-foreground'>
-            Only the world owner can add or remove editors.
+            Only the world owner can add or remove other editors.
           </p>
         )}
 
@@ -93,7 +95,7 @@ export function Collaborators() {
               ' Add someone by the email address they use to sign in to Studio.'}
           </p>
         )}
-        <div className='grid gap-3'>
+        <div className='grid grid-cols-1 gap-3'>
           {collaborators.data?.map((member) => (
             <Card key={member.userId}>
               <CardContent className='flex items-center gap-4 py-4'>
@@ -126,6 +128,29 @@ export function Collaborators() {
                       }
                     >
                       Make admin
+                    </Button>
+                  )}
+                {activeWorld?.role === 'editor' &&
+                  member.userId === session.data?.uid && (
+                    <Button
+                      variant='outline'
+                      disabled={leave.isPending}
+                      onClick={() =>
+                        requestConfirmation({
+                          title: `退出 ${activeWorld.name}？Leave ${activeWorld.name}?`,
+                          desc: '你将不能再编辑这个世界，要由拥有者重新添加。You will no longer be able to edit this world, until its owner adds you again.',
+                          confirmText: '退出 Leave',
+                          destructive: true,
+                          onConfirm: () =>
+                            leave.mutate({
+                              worldId: activeWorld.id,
+                              userId: member.userId,
+                            }),
+                        })
+                      }
+                    >
+                      <LogOut className='me-2 size-4' />
+                      退出 Leave
                     </Button>
                   )}
                 {canManage && activeWorldId && (

@@ -11,6 +11,7 @@ class Backend {
   role: 'admin' | 'member' = 'member'
   repository = true
   worlds = ['First', 'Second']
+  worldRole: 'editor' | 'owner' = 'owner'
   members = [
     {
       userId: 'editor',
@@ -37,7 +38,7 @@ class Backend {
       id: name,
       name,
       ownerUid: 'owner',
-      role: 'owner',
+      role: this.worldRole,
       currentRevision: this.revision,
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',

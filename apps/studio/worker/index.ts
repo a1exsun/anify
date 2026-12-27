@@ -433,9 +433,11 @@ app.post('/api/worlds/:worldId/members', async (c) => {
 
 app.delete('/api/worlds/:worldId/members/:userId', async (c) => {
   const worldId = c.req.param('worldId')
-  const access = await accessFor(c.env.CONTENT_DB, worldId, c.get('auth').uid)
+  const { uid } = c.get('auth')
+  const access = await accessFor(c.env.CONTENT_DB, worldId, uid)
   if (!access) return c.json({ error: 'World not found' }, 404)
-  if (access.role !== 'owner')
+  // An editor may leave.
+  if (access.role !== 'owner' && c.req.param('userId') !== uid)
     return c.json({ error: 'Owner access required' }, 403)
   await c.env.CONTENT_DB.prepare(
     'DELETE FROM world_members WHERE world_id = ?1 AND user_uid = ?2'

@@ -155,6 +155,16 @@ it('keeps an item stackable once it was saved so, in both languages and only in 
   expect((await f.save('owner', 'anthromyth', 1, item('anthromyth', false))).status).toBe(200)
 })
 
+it('lets an editor leave a world, but not remove another editor', async () => {
+  const f = fixture()
+  expect((await f.request('owner', '/worlds/draft/members', 'POST', { email: 'outsider@test.invalid' })).status).toBe(201)
+  expect((await f.request('editor', '/worlds/draft/members/outsider', 'DELETE')).status).toBe(403)
+  expect((await f.request('editor', '/worlds/draft/members/editor', 'DELETE')).status).toBe(204)
+  expect((await f.request('editor', '/worlds/draft/source')).status).toBe(404)
+  expect((await f.request('outsider', '/worlds/draft/source')).status).toBe(200)
+  expect((await f.request('editor', '/worlds/anthromyth/source')).status).toBe(200)
+})
+
 it('refuses to save the content of one world into another', async () => {
   const f = fixture()
   expect((await f.save('owner', 'draft', 1, createEmptyWorldSource('anthromyth', 'Copy'))).status).toBe(400)

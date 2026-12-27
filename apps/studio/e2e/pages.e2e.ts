@@ -55,6 +55,21 @@ test('deleting a world, removing an editor and making an admin are confirmed fir
   await expect.poll(() => backend.writes).toContain(`DELETE ${member}`)
 })
 
+test('an editor leaves a world and gets the next one', async ({ page, backend }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  backend.worldRole = 'editor'
+  backend.members.push({ ...backend.members[0], userId: 'owner', email: 'me@example.test' })
+  await open(page, '/collaborators')
+  await expect(page.getByText('Editors for First')).toBeVisible()
+  await expect(page.getByRole('button', { name: '退出 Leave' })).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: '退出 Leave' }).click()
+  await expect(questionOf(page)).toContainText('Leave First?')
+  backend.worlds = ['Second']
+  await answer(page, '退出 Leave')
+  await expect(page.getByText('Editors for Second')).toBeVisible()
+  expect(backend.writes).toEqual(['DELETE /api/worlds/First/members/owner'])
+})
+
 test('every page keeps the menu button and account menu on a phone', async ({ page, backend }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   backend.role = 'admin'
