@@ -4,11 +4,11 @@ import type { Room } from '@anify/module-contract/room'
 import { DurableObject } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { connectModules, isSigned, type ModulesEnv } from './github.ts'
+import { BRANCH, connectModules, isSigned, type ModulesEnv, type PullRequest } from './github.ts'
 
 type Modules = NonNullable<Awaited<ReturnType<typeof connectModules>>>
 
-/** Gives players exactly the rooms on main of the repository of the modules. There is one instance. */
+/** Gives players exactly the rooms on dev of the repository. There is one instance. */
 export class RoomPublisher extends DurableObject<ModulesEnv> {
   /** The runtime runs one alarm at a time, and one that is set meanwhile afterwards. So no push is missed. */
   async request(): Promise<void> {
@@ -26,9 +26,8 @@ export class RoomPublisher extends DurableObject<ModulesEnv> {
   }
 
   private async publish(modules: Modules): Promise<void> {
-    const commit = await modules.main()
-    const folder = (await modules.folder(commit)).find(({ path, type }) => path === 'rooms' && type === 'tree')
-    const rooms = new Map((folder ? await modules.folder(folder.sha) : []).filter(({ type }) => type === 'tree').map(({ path, sha }) => [path, sha]))
+    const commit = await modules.head(BRANCH)
+    const rooms = await modules.rooms(commit)
     // KV may answer with what it held a minute ago, so what was done here counts as well.
     const done = (await this.ctx.storage.get<Map<string, string>>('done')) ?? new Map<string, string>()
     const listed = await this.listed()
@@ -91,7 +90,7 @@ export class RoomPublisher extends DurableObject<ModulesEnv> {
   }
 }
 
-/** Where GitHub tells of every push. */
+/** Where GitHub tells of every push and of every change of a pull request. */
 export const pushes = new Hono<{ Bindings: ModulesEnv }>()
 
 // GitHub sends at most 25 MB.
@@ -99,8 +98,9 @@ pushes.post('/', bodyLimit({ maxSize: 25 * 1024 * 1024 }), async (c) => {
   const secret = c.env.GITHUB_WEBHOOK_SECRET
   const body = await c.req.arrayBuffer()
   if (!secret || !(await isSigned(secret, c.req.header('X-Hub-Signature-256'), body))) return c.json({ error: 'Not signed by GitHub' }, 401)
-  if (c.req.header('X-GitHub-Event') === 'push' && JSON.parse(new TextDecoder().decode(body)).ref === 'refs/heads/main') {
-    await c.env.ROOM_PUBLISHER.getByName('main').request()
-  }
+  const event = c.req.header('X-GitHub-Event')
+  const { ref, action, pull_request } = JSON.parse(new TextDecoder().decode(body)) as { ref?: string; action?: string; pull_request: PullRequest }
+  if (event === 'push' && ref === `refs/heads/${BRANCH}`) await c.env.ROOM_PUBLISHER.getByName('rooms').request()
+  if (event === 'pull_request' && action === 'closed') await (await connectModules(c.env))?.clean(pull_request)
   return c.body(null, 202)
 })

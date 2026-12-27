@@ -22,7 +22,7 @@ Cloudflare account. Steps marked ⚠ have only been read in the documentation or
 - **Firebase** on the Blaze plan. [Sign-in](../apps/web/FIREBASE_AUTH_FLOW.md#用自己的-firebase-项目) and
   [Billing](../apps/billing/docs/deployment.md) describe its setup.
 - **A model gateway** with an HTTPS address that offers [streaming Chat Completions](../apps/codex-shell/README.md#model-gateway), and its key.
-- **GitHub**, for the later deployments. Docker, for the first one of Shell.
+- **GitHub**, for the later deployments, and for rooms that players submit to your fork with [a GitHub App](../apps/studio/docs/rooms.md#submitted-rooms). Docker, for the first one of Shell.
 
 ## Settings
 
@@ -39,7 +39,6 @@ all others belong to the environment `preview`. Hosts have no `https://` and no 
 | `UE_HOST` | Host of the apartment scene, in the same zone as Web. Leave it out if you have no scene |
 | `WORKERS_SUBDOMAIN` | The part before `.workers.dev` in the addresses of your account |
 | `HOME_WORLD_ID` | ID of the world that new players enter. `lantern-bay` is the [example world](../worlds/lantern-bay.json) |
-| `MODULES_REPO` | `<owner>/<name>` of the repository for [submitted rooms](../apps/studio/docs/rooms.md#the-repository-of-the-modules). Leave it out if you have none |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_STORAGE_BUCKET` | From the settings of your Firebase web app |
 
 And these as secrets of the environment `preview`, because Actions hides only secrets in its public logs:
@@ -92,7 +91,7 @@ export VITE_FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID VITE_FIREBASE_AUTH_DOMAIN=$
 export VITE_WEB_ORIGIN=https://$WEB_HOST VITE_STUDIO_ORIGIN=https://$STUDIO_HOST VITE_STUDIO_API_URL=https://$STUDIO_HOST
 export VITE_ADVENTURE_MEDIA_ORIGIN=https://$ENGINE_HOST VITE_ENVIRONMENT=preview
 export VITE_GAME_ORIGIN=https://anify-games-preview.$WORKERS_SUBDOMAIN.workers.dev VITE_GAME_ORIGINS=$VITE_GAME_ORIGIN
-export MODULES_REPO=${MODULES_REPO:-none}
+export MODULES_REPO=   # <owner>/<name> of your fork, which takes submitted rooms
 export VITE_UE_SCENE_URL=   # with a scene: https://$UE_HOST/
 ```
 
@@ -163,6 +162,11 @@ Until then the website says that there is no world yet.
 
 3. In Studio, open Administration → Prompts, write your own `host.adult`, save and publish. Until then every prompt read fails.
 4. Open the world in Studio and publish it.
+
+### 5. Submitted rooms
+
+Players can build rooms without this, but not submit them. [Set up the GitHub App](../apps/studio/docs/rooms.md#submitted-rooms) of your
+fork. ⚠ First protect `dev` and `preview` from it as described there, because the App can write to the repository.
 
 ## Check it
 

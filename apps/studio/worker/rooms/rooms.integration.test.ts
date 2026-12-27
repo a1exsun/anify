@@ -15,7 +15,7 @@ vi.hoisted(() => {
 })
 
 const STUDIO = 'https://studio.test'
-const REPO = 'somebody/modules'
+const REPO = 'somebody/anify'
 const github = await startGitHub({ repo: REPO, secret: 'webhook-test' })
 const worker = (name: string, vars = {}) => ({
   config: {
@@ -34,7 +34,7 @@ const worker = (name: string, vars = {}) => ({
 })
 const server = createTestHarness({
   root: new URL('../..', import.meta.url).pathname,
-  // The second one has no repository for modules.
+  // The second one has no repository for rooms.
   workers: [worker('rooms', { GITHUB_APP_ID: github.app.id, GITHUB_APP_KEY: github.app.key, GITHUB_WEBHOOK_SECRET: 'webhook-test' }), worker('alone')],
 })
 let origin: URL
@@ -308,25 +308,26 @@ it('names the files of a room where no repository is set up', async () => {
   expect((await alone.fetch('/github', { method: 'POST', body: '{}' })).status).toBe(401)
 })
 
-it('opens one pull request for a room, renews it, and gives players the room while it is on main', async () => {
+it('opens one pull request for a room, renews it, and gives players the room while it is on dev', async () => {
   const draft = await finished('author', 'blue-room', { description: { zh: '蓝色', en: 'Blue\n@everyone closes #1' } })
   const { pullRequest } = JSON.parse(textOf(await submit('author', draft)))
   expect(github.pulls).toHaveLength(1)
   const [pull] = github.pulls
-  expect(pull).toMatchObject({ html_url: pullRequest, title: pinkRoom.name.en, base: { ref: 'main' }, head: { ref: 'room/blue-room' } })
+  expect(pull).toMatchObject({ html_url: pullRequest, title: pinkRoom.name.en, base: { ref: 'dev' }, head: { ref: 'module/rooms/blue-room' } })
   for (const text of [pinkRoom.name.zh, '蓝色', `Author: ${pinkRoom.author}`, `/rooms/blue-room/preview.jpg`, 'CC BY 4.0']) expect(pull.body).toContain(text)
   expect(pull.body).toContain('\n    @everyone closes #1')
-  const { message } = github.commitOf('room/blue-room')
+  const { message } = github.commitOf('module/rooms/blue-room')
+  expect(message).toMatch(/^feat\(rooms\): Add the room blue-room, because .{20,}$/)
   for (const secret of [draft, 'author@test.invalid', STUDIO]) expect(`${pull.body}${pull.title}${message}`).not.toContain(secret)
-  const branch = github.read('room/blue-room')
+  const branch = github.read('module/rooms/blue-room')
   expect([...branch.keys()]).toEqual(['README.md', 'rooms/blue-room/room.json', 'rooms/blue-room/room.glb', 'rooms/blue-room/preview.jpg'])
   expect(branch.get('rooms/blue-room/room.glb')!.equals(pinkModel)).toBe(true)
 
   await save(draft, { room: { ...pinkRoom, id: 'blue-room', name: { zh: '蓝', en: 'Bluer' } } })
   expect(JSON.parse(textOf(await submit('author', draft))).pullRequest).toBe(pullRequest)
   expect(github.pulls.map(({ title }) => title)).toEqual(['Bluer'])
-  // One commit on top of main, also after the second time.
-  expect(github.commitOf('room/blue-room').parents).toEqual([github.commitOf('main').sha])
+  // One commit on top of dev, also after the second time.
+  expect(github.commitOf('module/rooms/blue-room').parents).toEqual([github.commitOf('dev').sha])
   expect(textOf(await submit('thief', await finished('thief', 'blue-room')))).toContain('belongs to another room')
 
   expect(await listed()).toEqual([])
@@ -343,6 +344,17 @@ it('opens one pull request for a room, renews it, and gives players the room whi
   expect(Buffer.from(await stored.arrayBuffer()).equals(pinkModel)).toBe(true)
 
   expect(textOf(await submit('author', draft))).toContain('already in the game')
+  // The merge also removed the branch. A change of the room on dev is a new pull request, and its commit says so.
+  expect([...github.refs.keys()]).toEqual(['dev'])
+  await save(draft, { room: { ...pinkRoom, id: 'blue-room' } })
+  expect((await submit('author', draft)).isError).toBe(false)
+  expect(github.pulls).toHaveLength(2)
+  const update = github.commitOf('module/rooms/blue-room').message
+  expect(update).toMatch(/^feat\(rooms\): Update the room blue-room, because /)
+  // commitlint.config.ts, for the shortest and the longest ID.
+  for (const text of [message, update]) for (const length of [2, 40]) expect(Math.abs(text.length - 'blue-room'.length + length - 140)).toBeLessThanOrEqual(60)
+  await github.closePull(2)
+
   expect(await github.revert('blue-room')).toBe(202)
   await eventually(async () => expect(await listed()).toEqual([]))
   // Back again with the same content as before.
@@ -366,14 +378,41 @@ it('lets an account have three open pull requests', async () => {
   github.pulls.forEach((pull) => { pull.state = 'closed' })
 })
 
-it('believes only what GitHub signed about main', async () => {
+it('believes only what GitHub signed about dev', async () => {
   const before = github.requests.length
-  expect(await github.deliver({ key: 'wrong' })).toBe(401)
-  expect((await server.fetch('/github', { method: 'POST', body: '{"ref":"refs/heads/main"}', headers: { 'X-GitHub-Event': 'push' } })).status).toBe(401)
-  expect(await github.deliver({ ref: 'refs/heads/room/blue-room' })).toBe(202)
-  expect(await github.deliver({ event: 'ping' })).toBe(202)
+  expect(await github.deliver('push', { ref: 'refs/heads/dev' }, 'wrong')).toBe(401)
+  expect((await server.fetch('/github', { method: 'POST', body: '{"ref":"refs/heads/dev"}', headers: { 'X-GitHub-Event': 'push' } })).status).toBe(401)
+  for (const ref of ['refs/heads/main', 'refs/heads/preview', 'refs/heads/module/rooms/blue-room', 'refs/tags/dev']) expect(await github.deliver('push', { ref })).toBe(202)
+  expect(await github.deliver('ping', {})).toBe(202)
+  expect(await github.deliver('pull_request', { action: 'opened', pull_request: github.pulls[0] })).toBe(202)
   await new Promise((resolve) => setTimeout(resolve, 200))
   expect(github.requests.slice(before)).toEqual([])
+})
+
+it('removes the branch of a closed pull request, and no other', async () => {
+  const draft = await finished('tidy', 'tidy-room')
+  await submit('tidy', draft)
+  const pull = structuredClone(github.pulls.at(-1)!)
+  const { ref, sha } = pull.head
+  github.refs.set('feature/x', sha)
+  github.refs.set('module/games/a#b', sha)
+  const closed = (head: object) => github.deliver('pull_request', { action: 'closed', pull_request: { ...pull, head: { ...pull.head, ...head } } })
+  const before = [...github.refs.keys()]
+  expect(await closed({ repo: { full_name: 'stranger/anify' } })).toBe(202)
+  // The fork is gone.
+  expect(await closed({ repo: null })).toBe(202)
+  expect(await closed({ ref: 'feature/x' })).toBe(202)
+  expect(await closed({ ref: 'dev', sha: github.refs.get('dev') })).toBe(202)
+  // Submitted again since then.
+  expect(await closed({ sha: '0'.repeat(40) })).toBe(202)
+  expect([...github.refs.keys()]).toEqual(before)
+
+  expect(await github.closePull(pull.number)).toBe(202)
+  expect(github.refs.has(ref)).toBe(false)
+  expect(await closed({})).toBe(202)
+  expect(await closed({ ref: 'module/games/a#b' })).toBe(202)
+  expect([...github.refs.keys()]).toEqual(before.filter((name) => name !== ref && name !== 'module/games/a#b'))
+  github.refs.delete('feature/x')
 })
 
 it('looks once more when a push arrives during its work, one time after the other', async () => {
@@ -383,7 +422,7 @@ it('looks once more when a push arrives during its work, one time after the othe
   let reached = () => {}
   const working = new Promise<void>((resolve) => { reached = resolve })
   github.hooks.before = async (path) => {
-    if (path.endsWith('/git/ref/heads/main')) reads += 1
+    if (path.endsWith('/git/ref/heads/dev')) reads += 1
     // By now the first run knows which rooms there are.
     if (path.includes('/git/blobs/') && reads === 1) {
       reached()
@@ -402,7 +441,7 @@ it('looks once more when a push arrives during its work, one time after the othe
   github.hooks.before = async () => {}
 })
 
-it('skips a wrong room, says so at the commit, and removes every room that is not on main', async () => {
+it('skips a wrong room, says so at the commit, and removes every room that is not on dev', async () => {
   await kv.put('rooms:by-hand', '{}')
   expect(textOf(await submit('calm', await finished('calm', 'by-hand')))).toContain('belongs to another room')
   const before = await kv.get('rooms:first')
@@ -416,7 +455,7 @@ it('skips a wrong room, says so at the commit, and removes every room that is no
   await eventually(async () => expect(github.statuses).toHaveLength(3))
   expect(await listed()).toEqual(['first', 'fourth', 'second', 'third'])
   expect(await kv.get('rooms:first')).toBe(before)
-  const commit = github.commitOf('main').sha
+  const commit = github.commitOf('dev').sha
   expect(github.statuses).toEqual([
     { commit, state: 'failure', context: 'rooms/first', description: expect.stringContaining('id must be the name of its folder') },
     { commit, state: 'failure', context: 'rooms/Wrong', description: expect.stringContaining('room.json: id') },

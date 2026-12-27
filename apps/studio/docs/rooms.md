@@ -7,32 +7,38 @@ format of `packages/module-contract`. The code that the AI writes runs on that p
 | --- | --- |
 | `POST /mcp` | The tools `open`, `run` and `submit`, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp` |
 | `/room/<draft>` | The page on the phone, the files of the draft and the WebSocket on which `run` sends its code |
-| `POST /github` | The webhook of the repository of the modules |
+| `POST /github` | The webhook of the GitHub App |
 
 A draft is one `RoomDraft` object. Its ID is the key: whoever has the link can look at the room, walk through it and be the phone.
 Only its owner can call `run` and `submit`. An account has at most 20 drafts, a draft at most 200 runs, and one that nobody changes
 for 30 days is deleted. Never write the link into a log or a pull request.
 
-## The repository of the modules
+## Submitted rooms
 
-`submit` opens a pull request in a public repository that holds nothing but content. When somebody merges it, the one `RoomPublisher`
-object compares `rooms/` on `main` with the entries `rooms:*` in KV. It checks and publishes what is new or changed and deletes what is
-gone, so **reverting the merge takes a room down**. It also deletes a room that only
-[`publish-room.ts`](../../engine/scripts/publish-room.ts) published. A room that fails the check keeps its last version and gets a
-failed status at the commit.
+`submit` puts the three files into `rooms/<id>/` of this repository, in one commit on the branch `module/rooms/<id>`, and opens a pull
+request to `dev`. Submitting again renews both. When the pull request is merged or closed, Studio removes the branch.
+[rooms.yml](../../../.github/workflows/rooms.yml) checks every pull request that touches `rooms/`.
 
-Without this setup everything but `submit` works, and `submit` names the files to download.
+After each push to `dev`, the one `RoomPublisher` object compares `rooms/` on `dev` with the entries `rooms:*` in KV. It checks and
+publishes what is new or changed and deletes what is gone. So a merged room reaches players within minutes, without a release, and
+**reverting the merge takes it down**. A room that only [`publish-room.ts`](../../engine/scripts/publish-room.ts) published is deleted too.
+A room that fails the check keeps its last version and gets a failed status at the commit. The check is that of the deployed Studio: a room
+that needs a newer one is published with the first push to `dev` after the release.
 
-1. Create the repository with a branch `main`, put the licence CC BY 4.0 into it, and copy [modules-check.yml](modules-check.yml) to
-   `.github/workflows/check.yml`. Require that check and a review for `main`. The check reads the framework from the repository
-   `anify` of the same owner.
-2. Create a GitHub App with the repository permissions Contents, Pull requests and Commit statuses, each read and write. Set the webhook to
-   `https://<STUDIO_HOST>/github` with a random secret, and subscribe to Push. Install it in this repository only.
-3. Set the variable `MODULES_REPO` to `<owner>/<name>`, and deploy Studio.
-4. Set the secrets in `apps/studio`. Web Crypto reads only PKCS #8, so convert the key that GitHub gives:
+Without the App everything but `submit` works, and `submit` names the files to download. A fork receives the rooms of its own Studio.
+
+1. **Protect the branches first**, because the App may write to the whole repository. Under Settings → Rules, add a ruleset for `dev` and
+   `preview` with Restrict updates, Restrict deletions and Block force pushes. Put the maintainers on its bypass list, and never the App.
+   Requiring a pull request is not enough, because the App could merge its own. Do not require Verify for pull requests: it does not run for one that changes only `rooms/`, which would wait for it forever.
+2. Create a GitHub App with these repository permissions, each read and write: Contents, Pull requests, Commit statuses. Set the webhook
+   to `https://<STUDIO_HOST>/github` with a random secret, and subscribe to the events Push and Pull request. Install it in this
+   repository only.
+3. Set the secrets in `apps/studio`. Web Crypto reads only PKCS #8, so convert the key that GitHub gives:
 
    ```sh
    wrangler secret put GITHUB_APP_ID --env preview
    openssl pkcs8 -topk8 -nocrypt -in downloaded.pem | wrangler secret put GITHUB_APP_KEY --env preview
    wrangler secret put GITHUB_WEBHOOK_SECRET --env preview
    ```
+
+The deployment sets `MODULES_REPO` to the repository it runs in.

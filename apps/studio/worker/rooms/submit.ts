@@ -6,7 +6,7 @@ import { answered, failed, LICENCE, type ToolResult } from './tools.ts'
 
 const MAX_OPEN = 3
 
-/** Offers a draft to the repository of the modules. Players get the room when somebody merges it. */
+/** Offers a draft to the repository. Players get the room when somebody merges it. */
 export async function submit(env: ModulesEnv, uid: string, draft: string, licence: unknown): Promise<ToolResult> {
   if (licence !== LICENCE) return failed(`Tell the user that the room, its texts and the author's name become public under CC BY 4.0. If they agree, call submit with licence "${LICENCE}".`)
   const stub = env.ROOM_DRAFT.getByName(draft)
@@ -22,7 +22,7 @@ export async function submit(env: ModulesEnv, uid: string, draft: string, licenc
   const modules = await connectModules(env)
   if (!modules) {
     const files = ROOM_FILES.map((name) => `${draftLink(env, draft)}/${name}`)
-    return failed(`This deployment has no repository for modules, so nothing was submitted. The room is fine. The user can download its files here:\n${files.join('\n')}`)
+    return failed(`This deployment has no repository for rooms, so nothing was submitted. The room is fine. The user can download its files here:\n${files.join('\n')}`)
   }
 
   const ownerOf = () => env.CONTENT_DB.prepare('SELECT owner_uid FROM room_owners WHERE room_id = ?1').bind(room.id).first<string>('owner_uid')

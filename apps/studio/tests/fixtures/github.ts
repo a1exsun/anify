@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { exportPKCS8, generateKeyPair, jwtVerify } from 'jose'
 
 type Files = Map<string, string>
-type Pull = { number: number; title: string; body: string; head: { ref: string; repo: { full_name: string } }; base: { ref: string }; html_url: string; state: string }
+type Pull = { number: number; title: string; body: string; head: { ref: string; sha: string; repo: { full_name: string } }; base: { ref: string }; html_url: string; state: string }
 type Status = { commit: string; state: string; context: string; description: string }
 
 const sha1 = (...parts: Array<string | Uint8Array>) => parts.reduce((hash, part) => hash.update(part), createHash('sha1')).digest('hex')
@@ -52,17 +52,23 @@ export async function startGitHub({ repo, secret, port = 0 }: { repo: string; se
     for (const [path, inside] of folders) entries.push({ path, type: 'tree', mode: '040000', sha: addTree(inside) })
     return entries
   }
-  refs.set('main', addCommit(addTree(new Map([['README.md', addBlob(Buffer.from('Modules'))]])), [], 'Begin'))
+  refs.set('dev', addCommit(addTree(new Map([['README.md', addBlob(Buffer.from('Framework'))]])), [], 'Begin'))
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function answer(method: string, path: string, query: URLSearchParams, body: any): unknown {
     const [, name, last] = /^(.*?)(?:\/([^/]+))?$/.exec(path)!
     if (path === '/installation') return { id: 7 }
-    if (path === '/git/ref/heads/main') return { object: { sha: refs.get('main') } }
+    if (path.startsWith('/git/ref/heads/')) {
+      const sha = refs.get(decodeURIComponent(path.slice('/git/ref/heads/'.length)))
+      return sha && { object: { sha } }
+    }
     if (path.startsWith('/git/refs/heads/')) {
-      const branch = path.slice('/git/refs/heads/'.length)
+      const branch = decodeURIComponent(path.slice('/git/refs/heads/'.length))
       if (!refs.has(branch)) return undefined
+      if (method === 'DELETE') return refs.delete(branch)
       refs.set(branch, body.sha)
+      // An open pull request follows its branch.
+      for (const { head, state } of pulls) if (state === 'open' && head.ref === branch) head.sha = body.sha
       return {}
     }
     if (path === '/git/refs') return refs.set(body.ref.slice('refs/heads/'.length), body.sha) && {}
@@ -77,7 +83,7 @@ export async function startGitHub({ repo, secret, port = 0 }: { repo: string; se
       return pulls.filter(({ state }) => state === query.get('state')).slice((Number(query.get('page')) - 1) * size).slice(0, size)
     }
     if (path === '/pulls') {
-      const pull = { number: pulls.length + 1, title: body.title, body: body.body, head: { ref: body.head, repo: { full_name: repo } }, base: { ref: body.base }, html_url: `https://github.test/${repo}/pull/${pulls.length + 1}`, state: 'open' }
+      const pull = { number: pulls.length + 1, title: body.title, body: body.body, head: { ref: body.head, sha: refs.get(body.head)!, repo: { full_name: repo } }, base: { ref: body.base }, html_url: `https://github.test/${repo}/pull/${pulls.length + 1}`, state: 'open' }
       return pulls.push(pull) && pull
     }
     if (name === '/pulls') return Object.assign(pulls[Number(last) - 1], body)
@@ -110,37 +116,45 @@ export async function startGitHub({ repo, secret, port = 0 }: { repo: string; se
   await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
-  /** Tells Studio of a push, as GitHub does. */
-  async function deliver({ event = 'push', ref = 'refs/heads/main', key = secret } = {}) {
-    const body = JSON.stringify({ ref, repository: { full_name: repo } })
+  /** Tells Studio of something, as GitHub does. */
+  async function deliver(event: string, payload: object, key = secret) {
+    const body = JSON.stringify(payload)
     const signature = `sha256=${createHmac('sha256', key).update(body).digest('hex')}`
     return (await fetch(webhook, { method: 'POST', body, headers: { 'X-GitHub-Event': event, 'X-Hub-Signature-256': signature } })).status
   }
-  /** Changes files on main, or removes those that are null. */
+  /** Changes files on dev, or removes those that are null. */
   async function push(changes: Record<string, Uint8Array | null>, message = 'Change') {
-    const files = new Map(filesOf('main'))
+    const files = new Map(filesOf('dev'))
     for (const [path, bytes] of Object.entries(changes)) {
       if (bytes) files.set(path, addBlob(Buffer.from(bytes)))
       else files.delete(path)
     }
-    refs.set('main', addCommit(addTree(files), [refs.get('main')!], message))
-    return deliver()
+    refs.set('dev', addCommit(addTree(files), [refs.get('dev')!], message))
+    return deliver('push', { ref: 'refs/heads/dev' })
+  }
+
+  /** Closes a pull request without merging it. */
+  function closePull(number: number) {
+    const pull = pulls[number - 1]
+    pull.state = 'closed'
+    return deliver('pull_request', { action: 'closed', pull_request: pull })
   }
 
   return {
-    origin, app, pulls, statuses, hooks, requests, deliver, push,
-    /** Where to tell of pushes. */
+    origin, app, pulls, statuses, hooks, requests, deliver, push, refs, closePull,
+    /** Where to tell of what happens. */
     connect(url: string) { webhook = url },
     read: (branch: string) => new Map([...filesOf(branch)].map(([path, sha]) => [path, blobs.get(sha)!])),
     commitOf: (branch: string) => ({ sha: refs.get(branch)!, ...commits.get(refs.get(branch)!)! }),
-    merge(number: number) {
+    async merge(number: number) {
       const { head } = pulls[number - 1]
-      pulls[number - 1].state = 'closed'
-      const folder = `rooms/${head.ref.slice('room/'.length)}/`
-      return push(Object.fromEntries([...filesOf(head.ref)].filter(([path]) => path.startsWith(folder)).map(([path, sha]) => [path, blobs.get(sha)!])), `Merge ${head.ref}`)
+      const folder = `${head.ref.slice('module/'.length)}/`
+      const status = await push(Object.fromEntries([...filesOf(head.ref)].filter(([path]) => path.startsWith(folder)).map(([path, sha]) => [path, blobs.get(sha)!])), `Merge ${head.ref}`)
+      await closePull(number)
+      return status
     },
-    /** Takes a room out of main again. */
-    revert: (id: string) => push(Object.fromEntries([...filesOf('main').keys()].filter((path) => path.startsWith(`rooms/${id}/`)).map((path) => [path, null]))),
+    /** Takes a room out of dev again. */
+    revert: (id: string) => push(Object.fromEntries([...filesOf('dev').keys()].filter((path) => path.startsWith(`rooms/${id}/`)).map((path) => [path, null]))),
     close: () => { server.close(); server.closeAllConnections() },
   }
 }

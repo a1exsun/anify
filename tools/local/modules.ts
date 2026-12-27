@@ -1,10 +1,10 @@
-// The repository of the modules and its GitHub, inside this process. It holds the rooms that players get, so a merge adds one
+// The repository on GitHub, inside this process. Its branch dev holds the rooms that players get, so a merge adds one
 // and a revert takes it down, as on the real one. Pull requests last until the next start; what was merged stays.
 import { startGitHub } from '../../apps/studio/tests/fixtures/github.ts';
 import { roomKey } from '../../packages/module-contract/src/publish-room.ts';
 import type { PublishedRoom } from '../../packages/module-contract/src/room.ts';
 
-const repo = 'anify/modules';
+const repo = 'local/anify';
 const secret = 'local';
 
 export async function startModules() {
@@ -28,7 +28,7 @@ export async function startModules() {
     },
     /** What a maintainer does on GitHub. False when there is nothing to do it to. */
     async change(action: string, name: string): Promise<boolean> {
-      if (action === 'merge' ? github.pulls[Number(name) - 1]?.state !== 'open' : !github.read('main').has(`rooms/${name}/room.json`)) return false;
+      if (action === 'merge' ? github.pulls[Number(name) - 1]?.state !== 'open' : !github.read('dev').has(`rooms/${name}/room.json`)) return false;
       await (action === 'merge' ? github.merge(Number(name)) : github.revert(name));
       return true;
     },
