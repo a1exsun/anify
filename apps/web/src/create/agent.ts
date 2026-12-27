@@ -6,7 +6,7 @@ import type { Message, Model } from './model.ts';
 export interface AgentTool {
   description: string;
   parameters: JSONSchema7;
-  run: (input: any, signal?: AbortSignal) => Promise<{ text: string; image?: { mediaType: string; base64: string } }>;
+  run: (input: any, signal?: AbortSignal) => Promise<{ text: string; pictures?: { mediaType: string; base64: string }[] }>;
 }
 
 export type AgentEvent =
@@ -130,10 +130,10 @@ async function useTool(tool: AgentTool | undefined, input: unknown, signal: Abor
   try {
     if (!tool) throw new Error('There is no such tool.');
     if (input === undefined) throw new Error('The input is no complete JSON. Send a shorter one.');
-    const { text, image } = await tool.run(input, signal);
+    const { text, pictures = [] } = await tool.run(input, signal);
     return { type: 'content' as const, value: [
       { type: 'text' as const, text },
-      ...image ? [{ type: 'file' as const, mediaType: image.mediaType, data: { type: 'data' as const, data: image.base64 } }] : [],
+      ...pictures.map(({ mediaType, base64 }) => ({ type: 'file' as const, mediaType, data: { type: 'data' as const, data: base64 } })),
     ] };
   } catch (error) {
     return { type: 'error-text' as const, value: error instanceof Error ? error.message : String(error) };

@@ -29,7 +29,7 @@ async function play(connection: Connection, messages: Message[], { tool, signal,
   const run: AgentTool = {
     description: 'Runs code in the room.',
     parameters: { type: 'object', properties: { note: { type: 'string' }, code: { type: 'string' } }, required: ['note', 'code'] },
-    run: tool ?? (async () => ({ text: 'No issues.', image: { mediaType: 'image/png', base64: PICTURE } })),
+    run: tool ?? (async () => ({ text: 'No issues.', pictures: [{ mediaType: 'image/png', base64: PICTURE }] })),
   };
   for await (const event of runAgent({ model: await connect(connection), instructions: 'Build a room.', messages, tools: { run }, signal })) {
     events.push(event);
@@ -38,6 +38,13 @@ async function play(connection: Connection, messages: Message[], { tool, signal,
   const steps = events.filter((event) => event.type === 'step');
   return { events, steps, text: events.flatMap((event) => event.type === 'text' ? [event.text] : []).join(''), messages: steps.at(-1)?.messages ?? messages, last: events.at(-1)! };
 }
+
+test('every picture of one run reaches the model', async () => {
+  for (const format of FORMATS) {
+    const { text } = await play(service(format), [say('做一间粉色的卧室')], { tool: async () => ({ text: 'No issues.', pictures: [1, 2, 3, 4].map(() => ({ mediaType: 'image/png', base64: PICTURE })) }) });
+    assert.match(text, /一共看了 16 张照片/, format);
+  }
+});
 
 describe('with the fixed replies', { concurrency: true }, () => {
   for (const format of FORMATS) {
