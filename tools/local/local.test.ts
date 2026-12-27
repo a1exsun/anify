@@ -94,6 +94,12 @@ test('the test account signs in, creates a save and sees the home page, also aft
   await page.reload();
   await expect(page.locator('#dock-explore')).toBeVisible();
 
+  const outside: string[] = [];
+  page.on('request', (request) => { if (/^(http|ws)/u.test(request.url()) && new URL(request.url()).hostname !== 'localhost') outside.push(request.url()); });
+  await page.goto(`${web}/subscription-plans`);
+  await expect(page.getByText('暂无可用套餐。')).toBeVisible();
+  assert.deepEqual(outside, []);
+
   // The page only asks whether the browser has WebGPU, and the stand-in page draws nothing with it.
   await page.addInitScript(() => { if (!navigator.gpu) Object.defineProperty(navigator, 'gpu', { value: {} }); });
   await page.goto(`${web}/explore`);

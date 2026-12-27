@@ -21,6 +21,8 @@ import {
 } from './billing-plans';
 
 const firestore = getFirestore(auth.app);
+// `node --run dev` of the repository has no Firestore, and so no plans. A build drops this.
+const withoutFirestore = import.meta.env.DEV && Boolean(import.meta.env.VITE_AUTH_EMULATOR);
 
 export interface ActiveSubscription {
   cancelAtPeriodEnd: boolean;
@@ -36,6 +38,7 @@ interface SubscriptionDocument {
 }
 
 export async function loadBillingPlans(): Promise<BillingPlan[]> {
+  if (withoutFirestore) return [];
   const snapshot = await getDoc(doc(firestore, 'billing', 'config'));
 
   return listBillingPlans(snapshot.data() as BillingConfig | undefined);
@@ -71,6 +74,7 @@ export function observeActiveSubscription(
   onChange: (subscription: ActiveSubscription | null) => void,
   onError: (error: Error) => void,
 ): () => void {
+  if (withoutFirestore) return () => {};
   const activeSubscriptions = query(
     collection(firestore, 'customers', uid, 'subscriptions'),
     where('status', 'in', ['trialing', 'active', 'past_due']),
