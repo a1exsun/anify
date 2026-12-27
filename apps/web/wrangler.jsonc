@@ -22,6 +22,10 @@
           "id": "${OAUTH_KV_ID}"
         }
       ],
+      // A plugin registers once when it is installed. The limit counts for each network and Cloudflare location.
+      "ratelimits": [
+        { "name": "OAUTH_REGISTRATION_LIMIT", "namespace_id": "21830217", "simple": { "limit": 20, "period": 60 } }
+      ],
       "services": [
         {
           "binding": "CODEX_SHELL",

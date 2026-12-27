@@ -12,21 +12,25 @@ registerHooks({
     : next(specifier, context)),
 });
 const { default: worker } = await import(new URL('../worker/anify-worker.ts', import.meta.url).href);
+const runtime = 'cloudflare:workers';
+const { env: workerEnv } = await import(runtime) as { env: Record<string, unknown> };
 
 const CALLBACK = 'http://127.0.0.1:19433/callback';
 const verifier = 'v'.repeat(43);
 const challenge = createHash('sha256').update(verifier).digest('base64url');
 const user = (change = {}) => Response.json({ users: [{ localId: 'user-1', email: 'player@example.test', emailVerified: true, ...change }] });
 
-/** A KV namespace that keeps its values in memory and forgets expiry. */
+/** A KV namespace that keeps its values in memory and only notes their expiry. */
 function memory() {
   const values = new Map<string, string>();
+  const lifetimes = new Map<string, number | undefined>();
   return {
+    lifetimes,
     get: async (key: string, options?: { type?: string }) => {
       const value = values.get(key);
       return value === undefined ? null : options?.type === 'json' ? JSON.parse(value) : value;
     },
-    put: async (key: string, value: string) => void values.set(key, value),
+    put: async (key: string, value: string, options?: { expirationTtl?: number }) => { values.set(key, value); lifetimes.set(key, options?.expirationTtl); },
     delete: async (key: string) => void values.delete(key),
     list: async ({ prefix = '' } = {}) => ({ keys: [...values.keys()].filter((name) => name.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
   };
@@ -45,6 +49,7 @@ test('an MCP client signs in, calls Engine as the player and gets a fresh Fireba
   const asked: Record<string, string>[] = [];
   const engine = { fetch: async (request: Request) => { asked.push(Object.fromEntries(request.headers)); return new Response('data: {}', { status: 202, headers: { 'content-type': 'text/event-stream' } }); } };
   const env = { OAUTH_KV: memory(), ANIFY_ENGINE: engine };
+  Object.assign(workerEnv, { OAUTH_KV: env.OAUTH_KV, OAUTH_REGISTRATION_LIMIT: { limit: async () => ({ success: true }) } });
   const ask = (path: string, init: RequestInit) => worker.fetch(new Request(`https://web.test${path}`, init), env, { waitUntil() {} }) as Promise<Response>;
   const json = (body: object, headers = {}) => ({ method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...headers } });
   const token = (fields: Record<string, string>) => ask('/token', { method: 'POST', body: new URLSearchParams({ client_id: client.client_id, ...fields }) });
@@ -96,6 +101,22 @@ test('an MCP client signs in, calls Engine as the player and gets a fresh Fireba
   }
   // Firebase replaces the token each time, and only the newest one is sure to work.
   assert.deepEqual(refreshedWith, ['refresh-2', 'refresh-3', 'refresh-3', 'refresh-3']);
+});
+
+test('too many registrations from one network are refused with a reason and are not stored', async () => {
+  const keys: string[] = [];
+  const OAUTH_KV = memory();
+  let success = true;
+  Object.assign(workerEnv, { OAUTH_REGISTRATION_LIMIT: { limit: async ({ key }: { key: string }) => { keys.push(key); return { success }; } } });
+  const signUp = (ip: string) => worker.fetch(new Request('https://web.test/oauth/register', {
+    method: 'POST', headers: { 'cf-connecting-ip': ip }, body: JSON.stringify({ redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' }),
+  }), { OAUTH_KV }, {}) as Promise<Response>;
+  for (const ip of ['192.0.2.1', '192.0.2.2', '2001:db8:1:2:3:4:5:6', '2001:db8:1:2::9', '2001:db8:1:3::9']) assert.equal((await signUp(ip)).status, 201);
+  assert.deepEqual(keys.map((key) => keys.indexOf(key)), [0, 1, 2, 2, 4]);
+  success = false;
+  const refused = await signUp('192.0.2.1');
+  assert.deepEqual([refused.status, await refused.json()], [429, { error: 'temporarily_unavailable', error_description: 'Too many registrations from this network. Try again in a minute.' }]);
+  assert.equal(OAUTH_KV.lifetimes.size, 5);
 });
 
 test('an authorization is refused for another player, an unverified email, another scope and a callback elsewhere', async () => {

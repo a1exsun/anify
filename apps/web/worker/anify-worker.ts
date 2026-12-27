@@ -1,5 +1,7 @@
 import OAuthProvider, {
   OAuthError,
+  type ClientRegistrationCallbackOptions,
+  type ClientRegistrationCallbackResult,
   type OAuthHelpers,
   type TokenExchangeCallbackOptions,
   type TokenExchangeCallbackResult,
@@ -77,6 +79,19 @@ class AnifyDefaultHandler extends WorkerEntrypoint<OAuthEnv> {
   }
 }
 
+async function limitClientRegistration(
+  { request }: ClientRegistrationCallbackOptions,
+): Promise<ClientRegistrationCallbackResult | undefined> {
+  // One customer holds a whole /64 of IPv6 addresses, so only its four groups count. An IPv4 address stays as it is.
+  const network = [...(request.headers.get("cf-connecting-ip") ?? "").split("::")[0].split(":"), "", "", ""].slice(0, 4).join(":");
+  const { success } = await env.OAUTH_REGISTRATION_LIMIT.limit({ key: network });
+  return success ? undefined : {
+    code: "temporarily_unavailable",
+    description: "Too many registrations from this network. Try again in a minute.",
+    status: 429,
+  };
+}
+
 async function handleTokenExchange(
   options: TokenExchangeCallbackOptions,
 ): Promise<TokenExchangeCallbackResult | undefined> {
@@ -122,6 +137,7 @@ export default new OAuthProvider<OAuthEnv>({
   authorizeEndpoint: "/authorize",
   tokenEndpoint: "/token",
   clientRegistrationEndpoint: "/oauth/register",
+  clientRegistrationCallback: limitClientRegistration,
   scopesSupported: [MCP_SCOPE],
   allowPlainPKCE: false,
   accessTokenTTL: MCP_ACCESS_TOKEN_TTL_SECONDS,
