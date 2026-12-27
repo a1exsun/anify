@@ -71,7 +71,12 @@ Raw Codex SDK events stay inside the Shell. Reasoning, tool calls, MCP arguments
 
 ## Local development
 
-Local startup needs a running Docker engine, because `wrangler dev` builds the container image from
+`node --run dev` in the repository root starts the Shell with everything else, without an account or Docker.
+`tools/local/workers/shell.ts` runs `src/index.ts` as it is and replaces only the container library: the server of the
+container runs as a process of this machine, with its own Codex home. There is no model, so only debug runs work, and any
+other message is answered with a hint to turn on debug mode. `tests/server/localShell.test.ts` covers it.
+
+The Worker with its real container is needed only for real replies and for changes of the image. This needs a running Docker engine, because `wrangler dev` builds the container image from
 `Dockerfile`. The checks and tests do not need Docker.
 
 `wrangler.jsonc` holds a `${…}` placeholder for every value that differs between installations. Set `FIREBASE_PROJECT_ID`,
