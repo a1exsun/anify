@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { crc32, deflateSync } from 'node:zlib'
 import { expect } from '@playwright/test'
 import { publicationIssues } from '@anify/module-contract/publish-world'
 import { sampleWorld } from '../../../packages/module-contract/tests/sample.ts'
-import { draftTest, goOn, open, openNewer, type Draft } from './harness.ts'
+import { draftTest, frameIn, goOn, open, openNewer, type Draft } from './harness.ts'
 
 const test = draftTest('world')
 
@@ -16,6 +17,19 @@ for (const [language, name] of [['zh', '潮镇'], ['en', 'Tide Town']]) {
   for (const place of [...metadata.areas, ...metadata.regions]) if (place.realmId) place.realmId = 'tide-town'
 }
 `
+/** A black PNG of 8001 by 8001 pixels in a few kilobytes, just above the limit. */
+const hugePng = (() => {
+  const chunk = (name: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(name), data])
+    const [length, sum] = [Buffer.alloc(4), Buffer.alloc(4)]
+    length.writeUInt32BE(data.length)
+    sum.writeUInt32BE(crc32(body))
+    return Buffer.concat([length, body, sum])
+  }
+  // One bit for each pixel, and a byte before each line.
+  const header = Buffer.from([0, 0, 0x1f, 0x41, 0, 0, 0x1f, 0x41, 1, 0, 0, 0, 0])
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.alloc(8001 * 1002))), chunk('IEND', Buffer.alloc(0))])
+})()
 const get = async ({ link }: Draft, path: string) => fetch(`${link}/${path}`)
 const cover = (path: string) => `for (const { metadata } of Object.values(world.locales)) metadata.world.coverImage = ${path}`
 
@@ -139,6 +153,69 @@ test('pictures from a canvas, an SVG and three.js are seen, saved and published'
   const again = await draft.run(`await look('pictures/sun.jpg'); await picture('sun', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>'); await look('pictures/sun.jpg')`)
   expect(again.issues).toEqual([])
   expect(again.pictures[0].equals(again.pictures[1])).toBe(false)
+})
+
+test('Web shows the world in a frame, adds the photos of the player and learns when it can be tried out', async ({ page, context, draft }) => {
+  const web = await frameIn(page, draft)
+  expect(await web.run(`${COPY} world.author = ''; return origin`)).toMatchObject({ type: 'anify.draft.result', value: 'null', issues: [], trial: true })
+  expect((await web.heard())[0]).toMatchObject({ type: 'anify.draft.ready', version: 0, issues: expect.arrayContaining([expect.stringContaining('name: must not be empty')]), trial: false })
+  const { worldId } = await (await get(draft, 'trial')).json()
+  expect(worldId).toBe(`draft-${draft.id}-1`)
+
+  // Nothing but the world, in all of the frame, and it scrolls.
+  const frame = page.frameLocator('iframe')
+  await expect(frame.locator('footer')).toBeHidden()
+  const size = await frame.locator('html').evaluate((root) => {
+    scrollTo(0, root.scrollHeight)
+    return { width: root.scrollWidth, scrolled: scrollY, end: innerHeight - document.querySelector('main')!.lastElementChild!.getBoundingClientRect().bottom }
+  })
+  expect(size.width).toBe(390)
+  expect(size.scrolled).toBeGreaterThan(400)
+  expect(size.end).toBeLessThan(60)
+
+  const photo = `await (async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 3000, height: 2000 })
+    Object.assign(canvas.getContext('2d'), { fillStyle: 'red' }).fillRect(0, 0, 3000, 2000)
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+  })()`
+  const added = await web.photos(`[${photo}, new File([${photo}], 'IMG 1.PNG', { type: 'image/png' })]`)
+  expect(added).toMatchObject({ type: 'anify.draft.added', origin: 'null', paths: ['pictures/photo-1.jpg', 'pictures/photo-2.jpg'], trial: false })
+  expect(added.error).toBeUndefined()
+  expect(added.issues).toEqual([1, 2].map((number) => `pictures/photo-${number}.jpg: is not used in world.json; use it or remove it`))
+  expect((await get(draft, 'trial')).status).toBe(404)
+  expect((await get(draft, 'pictures/photo-1.jpg')).headers.get('Content-Type')).toBe('image/jpeg')
+
+  // All or nothing. A file that says how large it is needs no reading.
+  const refused = async (files: string) => {
+    const { error, paths } = await web.photos(files)
+    expect(paths).toBeUndefined()
+    return error
+  }
+  expect(await refused(`Array.from({ length: 11 }, () => new Blob(['x']))`)).toBe('too_many')
+  expect(await refused(`[new Blob([new Uint8Array(30_000_001)], { type: 'image/jpeg' })]`)).toBe('too_large')
+  expect(await refused(`[new Blob([Uint8Array.from(atob('${hugePng.toString('base64')}'), (letter) => letter.charCodeAt(0))], { type: 'image/png' })]`)).toBe('too_large')
+  expect(await refused(`[${photo}, new Blob(['no picture'], { type: 'image/png' })]`)).toBe('unreadable')
+  for (const files of [`[new Blob(['<svg xmlns="http://www.w3.org/2000/svg"/>'], { type: 'image/svg+xml' })]`, `'photo'`, `['photo']`]) expect(await refused(files), files).toBe('unreadable')
+  expect(Object.keys((await (await get(draft, 'draft')).json()).pictures)).toHaveLength(2)
+
+  // Another page is faster, so this one takes over its change first.
+  const other = await context.newPage()
+  await open(other, draft)
+  await draft.run(`world.locales.en.metadata.world.name = 'Newer Town'; await picture('photo-3', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>')`)
+  await other.close()
+  expect(await web.photos(`[${photo}]`)).toMatchObject({ paths: ['pictures/photo-4.jpg'] })
+  expect((await web.run('return world.locales.en.metadata.world.name')).value).toBe('Newer Town')
+
+  await page.route('**/draft', (route) => route.abort())
+  expect(await refused(`[${photo}]`)).toBe('not_saved')
+  await page.unroute('**/draft')
+  const used = await web.run(`for (const number of [2, 3, 4]) await picture('photo-' + number, null); ${cover("'pictures/photo-1.jpg'")}`)
+  expect(used).toMatchObject({ issues: [], trial: true })
+  expect((await (await get(draft, 'trial')).json()).coverImage).toMatch(/^\/r2\/trials\/worlds\//)
+
+  const full = await web.run(`for (let at = 0; at < 59; at += 1) await picture('many-' + at, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>')`)
+  expect(full.issues.at(-1)).toMatch(/^… and \d+ more$/)
+  expect(await refused(`[${photo}]`)).toBe('full')
 })
 
 test('mistakes are told, also those that nobody waited for', async ({ page, draft }) => {

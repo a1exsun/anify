@@ -1,6 +1,9 @@
 // Turns whatever the AI draws and the user picks into a small JPEG file.
 import { MAX_PICTURE_BYTES, MAX_PICTURE_SIDE } from '@anify/module-contract/publish-world'
 
+/** Enough for the largest photo of an iPhone. The memory of a phone ends not far above. */
+const MAX_PIXELS = 64_000_000
+
 type Drawable = HTMLCanvasElement | OffscreenCanvas | HTMLImageElement | ImageBitmap
 export type Source = Drawable | Blob | string
 
@@ -35,17 +38,17 @@ function sized(text: string): Blob {
 async function decode(blob: Blob): Promise<HTMLImageElement> {
   const image = new Image()
   // Files are read as data, because a canvas that shows an SVG from a blob: address cannot be read in every browser.
-  image.src = await new Promise<string>((resolve, reject) => {
+  const data = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result as string)
     reader.onerror = () => reject(reader.error)
     reader.readAsDataURL(blob)
   })
-  try {
-    await image.decode()
-  } catch {
-    throw new Error('This browser cannot read the picture')
-  }
+  const unreadable = new Error('This browser cannot read the picture')
+  // The size is known before the pixels take their memory.
+  await new Promise((resolve, reject) => Object.assign(image, { onload: resolve, onerror: () => reject(unreadable), src: data }))
+  if (image.naturalWidth * image.naturalHeight > MAX_PIXELS) throw new RangeError(`The picture has more than ${MAX_PIXELS} pixels`)
+  await image.decode().catch(() => Promise.reject(unreadable))
   return image
 }
 

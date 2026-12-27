@@ -842,7 +842,7 @@ async function made(uid: string, room?: object) {
 it('gives a player their own drafts in the game, and the key to nobody else', async () => {
   expect((await onStudio('/api/drafts')).status).toBe(401)
   expect(await ask('player-1')).toEqual({ status: 200, body: { drafts: [] } })
-  expect(await ask('player-1', '', 'POST', { kind: 'world' })).toEqual({ status: 400, body: { error: 'kind' } })
+  expect(await ask('player-1', '', 'POST', { kind: 'planet' })).toEqual({ status: 400, body: { error: 'kind' } })
   const { status, body: draft } = await ask('player-1', '', 'POST', { kind: 'room' })
   keys.set(draft.id, draft.link.split('/').pop())
   const { link, guide, ...listed } = draft
@@ -929,6 +929,36 @@ it('submits a room with the name that the player gives, and says what became of 
   expect(await send(draft)).toEqual({ status: 429, body: { error: 'busy' } })
   // What was submitted stays when the draft goes.
   expect((await ask('creator', `/${draft}`, 'DELETE')).status).toBe(204)
+})
+
+it('takes a world from a player like a room, and writes the name of its author into it', async () => {
+  const { status, body: draft } = await ask('teller', '', 'POST', { kind: 'world' })
+  keys.set(draft.id, draft.link.split('/').pop())
+  expect([status, draft.kind, draft.preview]).toEqual([201, 'world', null])
+  expect(draft.link).toMatch(new RegExp(`^${ISOLATED}/world/[\\w-]{43}$`))
+  expect(draft.guide).toContain('leave author empty')
+  expect((await ask('teller', `/${draft.id}`)).body).toEqual(draft)
+
+  const send = (author = 'Lin') => ask('teller', `/${draft.id}/submit`, 'POST', { licence, author })
+  expect(await send()).toEqual({ status: 422, body: { error: 'issues', issues: [expect.stringContaining('still empty')] } })
+  const world = (id: string, author: string) => {
+    const changed = { ...structuredClone(testBay), worldId: id, author }
+    for (const { metadata } of Object.values(changed.locales)) metadata.world.id = id
+    return changed
+  }
+  await saveWorld(draft.id, { world: world('told-bay', '') })
+  // Its trial needs no author, whom only the submission names.
+  expect((await readWorld(draft.id, 'trial')).status).toBe(200)
+  expect(await send('x'.repeat(81))).toEqual({ status: 400, body: { error: 'author' } })
+  // The AI of an MCP has nobody else to give the name.
+  expect(textOf(await call('teller', 'submit', { draft: draft.id, licence }))).toContain('author: must not be empty')
+  const { body } = await send(' Lin ')
+  const pull = github.pulls.at(-1)!
+  expect(body).toEqual({ state: 'submitted', pullRequest: pull.html_url })
+  expect(pull.body).toContain('Author: Lin')
+  expect(JSON.parse(github.read('module/worlds/told-bay').get('worlds/told-bay/world.json')!.toString())).toEqual(world('told-bay', 'Lin'))
+  await github.merge(github.pulls.length)
+  await eventually(async () => expect(await kv.get('worlds:told-bay:published', 'json')).toMatchObject({ author: 'Lin' }))
 })
 
 it('says to a player when three rooms wait already, and where nothing can be made or submitted', async () => {

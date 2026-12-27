@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { checkRoom } from '@anify/module-contract/check'
-import { expect, type Page } from '@playwright/test'
-import { WEB_ORIGIN } from '../tests/fixtures/two-origins.ts'
-import { draftTest, goOn, open, openNewer, type Draft } from './harness.ts'
+import { expect } from '@playwright/test'
+import { draftTest, frameIn, goOn, open, openNewer, type Draft } from './harness.ts'
 
 const test = draftTest('room')
 
@@ -311,44 +310,15 @@ test('the page is small, speaks Chinese and reaches nothing but its draft', asyn
   await page.close()
 })
 
-type FromFrame = { type: string; id?: string; version?: number; value?: unknown; error?: string; issues: string[]; pictures?: string[] }
-
-/** A page of another site, by default that of Web, with the draft in a frame as Web shows it. */
-async function frameIn(page: Page, draft: Draft, site = WEB_ORIGIN) {
-  // Chromium takes the answer of a test for one from the internet, which may not lead to this machine.
-  if (page.context().browser()!.browserType().name() === 'chromium') await page.context().grantPermissions(['local-network-access'])
-  await page.route(`${site}/**`, (route) => route.fulfill({
-    contentType: 'text/html',
-    headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
-    body: `<!doctype html><style>body { margin: 0 }</style><script>
-      const heard = []
-      addEventListener('message', ({ source, origin, data }) => { if (source === document.querySelector('iframe').contentWindow) heard.push({ origin, ...data }) })
-    </script><iframe src="${draft.link}" sandbox="allow-scripts" style="width: 390px; height: 400px; border: 0"></iframe>`,
-  }))
-  await page.goto(`${site}/create`)
-  const heard = () => page.evaluate('heard') as Promise<FromFrame[]>
-  let count = 0
-  return {
-    heard,
-    async run(code: string): Promise<FromFrame> {
-      const id = `run-${(count += 1)}`
-      await page.evaluate((message) => document.querySelector('iframe')!.contentWindow!.postMessage(message, '*'), { type: 'anify.draft.run', id, code })
-      let result: FromFrame | undefined
-      await expect.poll(async () => (result = (await heard()).find((message) => message.id === id)), { timeout: 30_000 }).toBeTruthy()
-      return result!
-    },
-  }
-}
-
 test('Web shows the draft in a frame and runs the code there', async ({ page, context, draft }) => {
   const sockets: string[] = []
   page.on('websocket', (socket) => sockets.push(socket.url()))
   const web = await frameIn(page, draft)
   // Sent before the page is ready, it waits for its turn.
   const built = await web.run(`${BUILD} room.author = ''; look(); return origin`)
-  expect(built).toMatchObject({ type: 'anify.draft.result', origin: 'null', value: 'null', issues: [expect.stringContaining('preview.jpg is missing')] })
+  expect(built).toMatchObject({ type: 'anify.draft.result', origin: 'null', value: 'null', issues: [expect.stringContaining('preview.jpg is missing')], trial: true })
   expect(built.pictures).toEqual([expect.stringMatching(/^\/9j\//)])
-  expect((await web.heard())[0]).toMatchObject({ type: 'anify.draft.ready', version: 0, issues: expect.arrayContaining([expect.stringContaining('room.json: name')]) })
+  expect((await web.heard())[0]).toMatchObject({ type: 'anify.draft.ready', version: 0, issues: expect.arrayContaining([expect.stringContaining('room.json: name')]), trial: false })
   expect((await web.run('look({ cover: true })')).issues).toEqual([])
   expect((await web.run('sofa')).error).toMatch(/^line 1: ReferenceError/)
 

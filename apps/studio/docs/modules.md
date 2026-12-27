@@ -9,7 +9,7 @@ else. Worlds can also be written in the editor of Studio.
 | `POST /mcp` of Studio | The tools `open`, `run` and `submit` and the page for chats, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp`, and the door of the apartment explains to players how to connect their AI |
 | `/room/<key>`, `/world/<key>` of the isolated origin | The page on the phone, the files of the draft, saving, and the WebSocket on which `run` sends its code. Studio answers 404 here |
 | `/room/<id>/…`, `/world/<id>/trial` of Studio | Only what a trial in the game reads. The trial of a world publishes the draft to try it out and names it, or answers 404 while it has issues |
-| `/api/drafts` of Studio | The drafts of a player for the page in the game, with a Firebase token: list, begin a room, open, submit and delete. Web passes on `/api/studio/drafts` and nothing else of Studio. A refusal is a code in `error`, listed in `worker/modules/drafts.ts` and `submit.ts` |
+| `/api/drafts` of Studio | The drafts of a player for the page in the game, with a Firebase token: list, begin a room or a world, open, submit and delete. Web passes on `/api/studio/drafts` and nothing else of Studio. A refusal is a code in `error`, listed in `worker/modules/drafts.ts` and `submit.ts` |
 | `POST /github` of Studio | The webhook of the GitHub App |
 
 The isolated origin is the [site](../README.md#isolated-site) that also serves the games, `GAME_ORIGIN`, so code that an AI wrote never runs on the site where people
@@ -39,16 +39,18 @@ A world is tried out as a world of its own: Studio stores the version without is
 disappears after 30 days. Every version has another ID, so neither a cache nor a save of the last one gets in the way. Its new pictures go into
 the bucket under `trials/`, which a rule of the bucket empties after 30 days too ([self-hosting](../../../docs/self-hosting.md#1-resources)).
 
-In the game, Web shows a room in a frame with `sandbox="allow-scripts"` and runs the code itself. Both sides check who sent a message:
+In the game, Web shows a room or a world in a frame with `sandbox="allow-scripts"` and runs the code itself. Both sides check who sent a message:
 
 | Message | From | Meaning |
 | --- | --- | --- |
 | `{ type: 'anify.draft.run', id, code }` | Web | Run this code after those before it |
-| `{ type: 'anify.draft.ready', version, issues }` | The page | It has read the draft, at first and after another page changed it |
-| `{ type: 'anify.draft.result', id, value, error, logs, ms, issues, pictures }` | The page | What `run` answers. If another page changed the draft meanwhile, `error` says that nothing was kept |
+| `{ type: 'anify.draft.photos', id, files }` | Web | Add these photos of the player to the world: at most 10 as `Blob`, each at most 30 MB and 64 megapixels |
+| `{ type: 'anify.draft.ready', version, issues, trial }` | The page | It has read the draft, at first and after another page changed it |
+| `{ type: 'anify.draft.result', id, value, error, logs, ms, issues, pictures, trial }` | The page | What `run` answers. If another page changed the draft meanwhile, `error` says that nothing was kept |
+| `{ type: 'anify.draft.added', id, paths or error, issues, trial }` | The page | All photos were made smaller and saved under `paths`, or none, and `error` is `too_many`, `too_large`, `unreadable`, `full` (60 pictures in the world) or `not_saved` |
 
-The code of an AI can send these two as well, so Web trusts nothing in them. Here `issues` name a missing `preview.jpg` but no missing author, whom the
-player names when submitting.
+The code of an AI can send the answers as well, so Web trusts nothing in them. `trial` says whether the draft can be tried out now: a room once it is saved, a world
+while it has no issues. Here `issues` name a missing `preview.jpg` but no missing author, whom the player names when submitting.
 
 ## Submitted modules
 

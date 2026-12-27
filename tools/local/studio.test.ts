@@ -6,7 +6,7 @@ import { writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
-import { chromium, expect, type Browser } from '@playwright/test';
+import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { sampleWorld } from '../../packages/module-contract/tests/sample.ts';
 import { homeWorld } from './context.ts';
 import { RUNS } from './room-script.ts';
@@ -92,27 +92,44 @@ test('every game in the folder can be opened from the apartment', { skip }, asyn
   await page.close();
 });
 
-test('a player builds a room in a frame of Web, submits it and finds it at the door after the merge', { skip }, async () => {
-  const drafts = async (path = '', method = 'GET', body?: object) => {
-    const answer = await fetch(`http://localhost:${PORT}/api/studio/drafts${path}`, { method, headers: { Authorization: 'Bearer local' }, body: body && JSON.stringify(body) });
-    return { status: answer.status, body: await answer.json() as any };
+/** What the page of Web asks Studio about the drafts of its player. */
+const drafts = async (path = '', method = 'GET', body?: object) => {
+  const answer = await fetch(`http://localhost:${PORT}/api/studio/drafts${path}`, { method, headers: { Authorization: 'Bearer local' }, body: body && JSON.stringify(body) });
+  return { status: answer.status, body: await answer.json() as any };
+};
+/** Shows a draft in a frame of the page, as Web does. `ask` sends a message and gives its answer. */
+async function framed(page: Page, link: string) {
+  await page.evaluate((link) => {
+    const frame = Object.assign(document.createElement('iframe'), { src: link });
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.style.cssText = 'position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 99999';
+    const heard: any[] = [];
+    addEventListener('message', ({ source, data }) => { if (source === frame.contentWindow) heard.push(data); });
+    Object.assign(window, { frame, heard });
+    document.body.append(frame);
+  }, link);
+  const answer = async (matches: object) => {
+    let found: any;
+    await expect.poll(async () => found = (await page.evaluate('heard') as object[]).find((message) => Object.entries(matches).every(([key, value]) => (message as any)[key] === value)), { timeout: 30_000 }).toBeTruthy();
+    return found;
   };
+  await answer({ type: 'anify.draft.ready' });
+  let count = 0;
+  return async (type: 'run' | 'photos', content: string) => {
+    const id = String(count += 1);
+    await page.evaluate(`(async () => frame.contentWindow.postMessage({ type: 'anify.draft.${type}', id: '${id}', ...${content} }, '*'))()`);
+    return answer({ id });
+  };
+}
+
+test('a player builds a room in a frame of Web, submits it and finds it at the door after the merge', { skip }, async () => {
   const { status, body: { id, link } } = await drafts('', 'POST', { kind: 'room' });
   assert.equal(status, 201);
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   // The real page of Web, whose headers decide what a frame may show.
   await page.goto(`http://localhost:${PORT}/login`);
-  const run = (code: string) => page.evaluate(async ({ link, code }) => {
-    const frame = Object.assign(document.createElement('iframe'), { src: link });
-    frame.setAttribute('sandbox', 'allow-scripts');
-    const heard = (type: string) => new Promise<any>((resolve) => addEventListener('message', ({ source, data }) => { if (source === frame.contentWindow && data.type === type) resolve(data); }));
-    const [ready, result] = [heard('anify.draft.ready'), heard('anify.draft.result')];
-    document.body.append(frame);
-    await ready;
-    frame.contentWindow!.postMessage({ type: 'anify.draft.run', id: '1', code }, '*');
-    return result;
-  }, { link, code });
-  const { error, issues } = await run(`
+  const ask = await framed(page, link);
+  const { error, issues } = await ask('run', JSON.stringify({ code: `
     const add = (name, size, ...at) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color: 'pink' }))
       mesh.name = name
@@ -122,7 +139,7 @@ test('a player builds a room in a frame of Web, submits it and finds it at the d
     add('floor', [4, 0.1, 4], 0, -0.05, 0)
     add('wall', [4, 2.8, 0.1], 0, 1.4, -2)
     Object.assign(room, { id: 'players-room', name: { zh: '玩家的房间', en: 'Room of a player' }, description: { zh: '测试', en: 'Test' } })
-    look({ from: [2, 2, 4], to: [0, 1, 0], cover: true })`);
+    look({ from: [2, 2, 4], to: [0, 1, 0], cover: true })` }));
   assert.deepEqual([error, issues], [undefined, []]);
   await page.close();
 
@@ -131,6 +148,53 @@ test('a player builds a room in a frame of Web, submits it and finds it at the d
   await maintain(`merge/${submitted.pullRequest.split('/').pop()}`);
   await expect.poll(async () => (await engine('GET', 'rooms')).body.rooms.map(({ id, author }: { id: string; author: string }) => `${id} by ${author}`), { timeout: 15_000 }).toContain('players-room by Lin');
   assert.equal((await drafts()).body.drafts.find((draft: { id: string }) => draft.id === id).state, 'live');
+});
+
+test('a player tells a world in a frame of Web, adds a photo, tries it out and submits it', { skip }, async () => {
+  const { status, body: { id, link } } = await drafts('', 'POST', { kind: 'world' });
+  assert.equal(status, 201);
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+  await page.addInitScript(() => { if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} }); });
+  await page.goto(`http://localhost:${PORT}/login`);
+  const ask = await framed(page, link);
+  const told = await ask('run', JSON.stringify({ code: `
+    Object.assign(world, ${JSON.stringify({ ...sampleWorld(), author: '' })})
+    world.worldId = 'fern-town'
+    for (const [language, name] of [['zh', '蕨镇'], ['en', 'Fern Town']]) {
+      const { metadata } = world.locales[language]
+      Object.assign(metadata.world, { id: 'fern-town', name })
+      for (const realm of metadata.realms) realm.id = 'fern-town'
+      for (const place of [...metadata.areas, ...metadata.regions]) if (place.realmId) place.realmId = 'fern-town'
+    }` }));
+  assert.deepEqual([told.error, told.issues, told.trial], [undefined, [], true]);
+  const added = await ask('photos', "{ files: [await (await fetch('/background.webp')).blob()] }");
+  assert.deepEqual([added.error, added.paths, added.trial], [undefined, ['pictures/photo-1.jpg'], false]);
+  assert.equal((await fetch(`${studio}/world/${id}/trial`)).status, 404);
+  const used = await ask('run', JSON.stringify({ code: "for (const { metadata } of Object.values(world.locales)) metadata.world.coverImage = 'pictures/photo-1.jpg'" }));
+  assert.deepEqual([used.error, used.issues, used.trial], [undefined, [], true]);
+  if (process.env.ANIFY_STATES_SCREENSHOTS) await page.screenshot({ path: `${process.env.ANIFY_STATES_SCREENSHOTS}/world-in-web.png` });
+
+  // The link that tries it out leads over the sign-in to the adventures, where the draft comes first.
+  await page.goto(`http://localhost:${PORT}/explore?world=${id}`);
+  await page.locator('input[name="email"]').fill(account.email);
+  await page.locator('input[name="password"]').fill(account.password);
+  await page.locator('input[name="password"]').press('Enter');
+  await expect(page.getByTestId(`adventure-entry-world-draft-${id}-3`)).toContainText(/蕨镇|Fern Town/, { timeout: 30_000 });
+  const trial = await (await fetch(`${studio}/world/${id}/trial`)).json() as { worldId: string };
+  const active = { worldId: trial.worldId, companionId };
+  await play('POST', 'adventure/enter', { ...active, language: 'zh' });
+  await play('POST', 'adventure/leave', active);
+
+  const { body: submitted } = await drafts(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author: 'Lin' });
+  assert.equal(submitted.state, 'submitted');
+  await maintain(`merge/${submitted.pullRequest.split('/').pop()}`);
+  await expect.poll(async () => (await engine('GET', 'worlds')).body.map(({ id, author }: { id: string; author: string }) => `${id} by ${author}`), { timeout: 15_000 }).toContain('fern-town by Lin');
+  // The list of adventures that players see.
+  await page.reload();
+  await expect(page.getByTestId('adventure-entry-world-fern-town')).toContainText(/蕨镇|Fern Town/, { timeout: 30_000 });
+  await maintain('revert/fern-town');
+  await expect.poll(listed).not.toContain('fern-town');
+  await page.close();
 });
 
 test('a world that is written, submitted and merged in Studio can be played at once', { skip }, async () => {

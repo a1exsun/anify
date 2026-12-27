@@ -37,6 +37,8 @@ interface Page {
   finish: (error?: string) => Promise<string[]>
   /** The same about the draft as it is, without a run. Only a page that Web can show needs it. */
   check?: () => Promise<string[]>
+  /** Takes the photos that the player chose in Web. */
+  photos?: (files: unknown) => Promise<{ paths: string[] } | { error: string }>
 }
 
 let pictures: string[] = []
@@ -83,7 +85,7 @@ export function inTurn(task: () => Promise<void>): Promise<void> {
 }
 
 /** Returns what brings back the draft once more. Call it only in turn. */
-export function start({ restore, scope, finish, check }: Page): () => Promise<void> {
+export function start({ restore, scope, finish, check, photos }: Page): () => Promise<void> {
   const read = async () => {
     version = await restore()
   }
@@ -114,7 +116,8 @@ export function start({ restore, scope, finish, check }: Page): () => Promise<vo
 
   /** Takes the code from the page of Web around this one, instead of from a WebSocket. */
   function serveWeb(check: () => Promise<string[]>) {
-    const tell = (message: object) => parent.postMessage(message, WEB)
+    // The page shows the button that tries the draft out only while that works.
+    const tell = (message: object) => parent.postMessage({ ...message, trial: !visit.hidden }, WEB)
     const ready = async () => {
       await read()
       const issues = await check()
@@ -127,7 +130,11 @@ export function start({ restore, scope, finish, check }: Page): () => Promise<vo
       })
     }
     addEventListener('message', ({ source, origin, data }) => {
-      if (source !== parent || origin !== WEB || data?.type !== 'anify.draft.run') return
+      if (source !== parent || origin !== WEB) return
+      if (data?.type === 'anify.draft.photos' && photos) {
+        void inTurn(async () => tell({ type: 'anify.draft.added', id: data.id, ...await photos(data.files), issues: await check() }))
+      }
+      if (data?.type !== 'anify.draft.run') return
       void inTurn(async () => {
         stale = false
         const result = await perform(String(data.code))

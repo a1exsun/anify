@@ -133,3 +133,41 @@ export async function openNewer(context: BrowserContext, draft: Draft) {
     await page.close()
   }
 }
+
+type FromFrame = { type: string; id?: string; version?: number; value?: unknown; error?: string; issues: string[]; pictures?: string[]; trial?: boolean; paths?: string[] }
+
+/** A page of another site, by default that of Web, with the draft in a frame as Web shows it. */
+export async function frameIn(page: Page, draft: Draft, site = WEB_ORIGIN) {
+  // Chromium takes the answer of a test for one from the internet, which may not lead to this machine.
+  if (page.context().browser()!.browserType().name() === 'chromium') await page.context().grantPermissions(['local-network-access'])
+  await page.route(`${site}/**`, (route) => route.fulfill({
+    contentType: 'text/html',
+    headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
+    body: `<!doctype html><style>body { margin: 0 }</style><script>
+      const heard = []
+      addEventListener('message', ({ source, origin, data }) => { if (source === document.querySelector('iframe').contentWindow) heard.push({ origin, ...data }) })
+    </script><iframe src="${draft.link}" sandbox="allow-scripts" style="width: 390px; height: 400px; border: 0"></iframe>`,
+  }))
+  await page.goto(`${site}/create`)
+  const heard = () => page.evaluate('heard') as Promise<FromFrame[]>
+  let count = 0
+  const answer = async (id: string) => {
+    let result: FromFrame | undefined
+    await expect.poll(async () => (result = (await heard()).find((message) => message.id === id)), { timeout: 30_000 }).toBeTruthy()
+    return result!
+  }
+  return {
+    heard,
+    async run(code: string): Promise<FromFrame> {
+      const id = `run-${(count += 1)}`
+      await page.evaluate((message) => document.querySelector('iframe')!.contentWindow!.postMessage(message, '*'), { type: 'anify.draft.run', id, code })
+      return answer(id)
+    },
+    /** Sends what `files`, an expression in the page of Web, makes. */
+    async photos(files: string): Promise<FromFrame> {
+      const id = `photos-${(count += 1)}`
+      await page.evaluate(`(async () => { const files = ${files}; document.querySelector('iframe').contentWindow.postMessage({ type: 'anify.draft.photos', id: '${id}', files }, '*') })()`)
+      return answer(id)
+    },
+  }
+}

@@ -1,7 +1,7 @@
 // The page of a world on the phone of the user.
 import { publishedWorld } from '@anify/module-contract'
 import { createEmptyWorldSource, type WorldSource } from '@anify/module-contract/check'
-import { pictureIssues, publicationIssues } from '@anify/module-contract/publish-world'
+import { MAX_PICTURES, pictureIssues, publicationIssues } from '@anify/module-contract/publish-world'
 import { signed } from '@anify/module-contract/room'
 import { z } from 'zod'
 import { GALLERY } from '../shared/gallery.ts'
@@ -11,6 +11,8 @@ import { base64, bytesOf, jpeg, type Source } from './pictures.ts'
 import { show } from './view.ts'
 
 const MAX_ISSUES = 40
+/** That the player may choose at once, and how large each file may be. */
+const [MAX_PHOTOS, MAX_PHOTO_BYTES] = [10, 30_000_000]
 /** The finished world of this repository, which an installation may have replaced by its own worlds. */
 const [example] = Object.values(import.meta.glob<WorldSource>('../../../worlds/lantern-bay/world.json', { eager: true, import: 'default' }))
 const format = z.toJSONSchema(publishedWorld.shape.locales.shape.zh, { unrepresentable: 'any' })
@@ -69,6 +71,7 @@ const issuesOf = (source: WorldSource) => [
   ...publicationIssues(source.worldId, signed(source), pictures),
   ...[...unknownPictures(source)].map((path) => `world.json: names ${path}, which is not in the gallery`),
 ]
+const shortened = (issues: string[]) => (issues.length > MAX_ISSUES ? [...issues.slice(0, MAX_ISSUES), `… and ${issues.length - MAX_ISSUES} more`] : issues)
 
 /** Offers the trial, or says how much is missing until then. */
 function tell(count: number) {
@@ -99,7 +102,7 @@ async function keep(): Promise<string[]> {
   } catch (error) {
     issues.push(`The page could not show the world: ${error}`)
   }
-  return issues.length > MAX_ISSUES ? [...issues.slice(0, MAX_ISSUES), `… and ${issues.length - MAX_ISSUES} more`] : issues
+  return shortened(issues)
 }
 
 /** What the code started, because it may forget to wait for it. */
@@ -146,33 +149,46 @@ choose.textContent = chinese ? '我有权使用，选照片' : 'I have the right
 add.onclick = () => dialog.showModal()
 cancel.onclick = () => dialog.close()
 choose.onclick = () => choice.click()
-/** False when the photos could not be saved. */
-async function addPhotos(files: File[]): Promise<boolean> {
-  const added: string[] = []
+/** All of them or none, with the paths they got or a word for the reason. Call it only in turn. */
+async function addPhotos(files: unknown): Promise<{ paths: string[] } | { error: 'too_many' | 'too_large' | 'unreadable' | 'full' | 'not_saved' }> {
+  if (!Array.isArray(files) || !files.every((file) => file instanceof Blob && file.type !== 'image/svg+xml')) return { error: 'unreadable' }
+  if (files.length > MAX_PHOTOS) return { error: 'too_many' }
+  if (files.some(({ size }) => size > MAX_PHOTO_BYTES)) return { error: 'too_large' }
+  if (pictures.size + files.length > MAX_PICTURES) return { error: 'full' }
+  const photos: Uint8Array<ArrayBuffer>[] = []
   try {
-    for (const file of files) {
+    // One after the other, because each takes much memory until it is small.
+    for (const file of files) photos.push(await bytesOf(await jpeg(file)))
+  } catch (error) {
+    return { error: error instanceof RangeError ? 'too_large' : 'unreadable' }
+  }
+  for (const again of [true, false]) {
+    if (pictures.size + photos.length > MAX_PICTURES) return { error: 'full' }
+    const paths = photos.map((bytes) => {
       let number = 1
       while (pictures.has(`pictures/photo-${number}.jpg`)) number += 1
-      added.push(await picture(`photo-${number}`, file))
-    }
-  } finally {
+      const path = `pictures/photo-${number}.jpg`
+      put(path, bytes)
+      return path
+    })
     await keep()
+    if (paths.every((path) => path in versions)) return { paths }
+    for (const path of paths) put(path)
+    // Most likely another page changed the draft meanwhile.
+    if (again) await refresh().catch(() => undefined)
   }
-  return added.every((path) => path in versions)
+  return { error: 'not_saved' }
 }
 choice.onchange = () => {
   const files = [...(choice.files ?? [])]
   choice.value = ''
   dialog.close()
   void inTurn(async () => {
-    if (await addPhotos(files)) return
-    // Most likely another page changed the draft meanwhile.
-    await refresh()
-    if (!(await addPhotos(files))) throw new Error('The photos were not saved')
-  }).then(
-    () => (add.textContent = chinese ? `已加 ${files.length} 张，告诉 AI 用在哪` : `Added ${files.length}, tell the AI where to use them`),
-    () => (add.textContent = chinese ? '照片没加上，再试一次或换一张' : 'A photo could not be added, try again or choose another')
-  )
+    const added = await addPhotos(files)
+    if ('paths' in added) add.textContent = chinese ? `已加 ${files.length} 张，告诉 AI 用在哪` : `Added ${files.length}, tell the AI where to use them`
+    else if (added.error === 'too_many') add.textContent = chinese ? `一次最多加 ${MAX_PHOTOS} 张` : `At most ${MAX_PHOTOS} photos at once`
+    else add.textContent = chinese ? '照片没加上，再试一次或换一张' : 'A photo could not be added, try again or choose another'
+  })
 }
 
 visit.textContent = chinese ? '试玩' : 'Try it'
@@ -191,4 +207,10 @@ const refresh = start({
     const failed = (await Promise.allSettled(started)).flatMap((result) => (result.status === 'rejected' ? [String(result.reason)] : []))
     return [...failed.filter((reason) => !error?.includes(reason)), ...await keep()]
   },
+  check: async () => {
+    const issues = issuesOf(world)
+    tell(issues.length)
+    return shortened(issues)
+  },
+  photos: addPhotos,
 })

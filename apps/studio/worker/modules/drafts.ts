@@ -5,7 +5,7 @@ import type { StudioWorkerContext } from '../auth.ts'
 import { separateOrigin } from '../../shared/isolated-origin.ts'
 import { beginDraft } from './draft.ts'
 import { submit } from './submit.ts'
-import { GUIDES, LICENCE, record } from './tools.ts'
+import { GUIDES, isKind, LICENCE, record } from './tools.ts'
 
 type Row = { id: string; kind: 'room' | 'world'; name: string; changedAt: string; hasCover: number; state: string; pullRequest: string | null }
 
@@ -35,9 +35,10 @@ drafts.get('/', async (c) => {
 
 drafts.post('/', async (c) => {
   const { uid } = c.get('auth')
-  if (record(await c.req.json().catch(() => null)).kind !== 'room') return c.json({ error: 'kind' }, 400)
+  const { kind } = record(await c.req.json().catch(() => null))
+  if (!isKind(kind)) return c.json({ error: 'kind' }, 400)
   if (!separateOrigin(c.env)) return c.json({ error: 'off' }, 503)
-  const id = await beginDraft(c.env, uid, 'room')
+  const id = await beginDraft(c.env, uid, kind)
   return id ? c.json(await opened(c.env, (await own(c.env, uid, id))!), 201) : c.json({ error: 'too_many_drafts' }, 409)
 })
 
