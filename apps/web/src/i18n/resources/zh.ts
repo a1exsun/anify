@@ -481,6 +481,8 @@ export const zh = {
   },
   chat: {
     placeholder: '说点什么...',
+    muteMic: '关闭麦克风',
+    unmuteMic: '打开麦克风',
     voiceDevTitle: '功能开发中',
     voiceDevMessage: '语音通话功能正在开发中，敬请期待！',
     bubble: {

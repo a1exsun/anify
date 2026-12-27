@@ -46,6 +46,16 @@ for (const height of [874, 568]) {
   });
 }
 
+test('a screen reader hears what the waveform and the microphone of a voice call do', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+  await page.goto('/?mode=voice');
+  const input = page.getByTestId('chat-input-root');
+  await input.getByRole('button', { name: 'Mute microphone', exact: true }).tap();
+  await expect(input.getByRole('button', { name: 'Unmute microphone', exact: true })).toBeVisible();
+  await input.getByRole('button', { name: 'Voice Call', exact: true }).tap();
+  await expect(page.getByTestId('game-overlay-panel')).toContainText('Feature in Development');
+});
+
 test('the cross of a panel and of the map can be tapped 44 pixels wide and high', async ({ page }) => {
   await installGameApiMock(page);
   const tappable = (cross: Locator) => cross.evaluate((element) => {

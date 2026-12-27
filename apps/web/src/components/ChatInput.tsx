@@ -108,25 +108,21 @@ export function ChatInput({
 
   const voiceInput = (
     <div className={cn("flex w-full items-center gap-3", className)}>
-      <LiquidGlass
-        className="flex-1"
-        fullWidth
-        padding="12px 16px"
-        onClick={() => setShowVoiceDevNotice(true)}
-      >
-        <AudioLines size={24} strokeWidth={2} />
-      </LiquidGlass>
+      <button aria-label={t("home.menu.voiceCall")} className="flex-1" onClick={() => setShowVoiceDevNotice(true)} type="button">
+        <LiquidGlass fullWidth padding="12px 16px">
+          <AudioLines size={24} strokeWidth={2} />
+        </LiquidGlass>
+      </button>
 
-      <LiquidGlass
-        onClick={() => setIsMicMuted(!isMicMuted)}
-        backgroundColor={isMicMuted ? "rgba(239, 68, 68, 0.3)" : undefined}
-      >
-        {isMicMuted ? (
-          <MicOff size={24} strokeWidth={2} className="text-red-400" />
-        ) : (
-          <Mic size={24} strokeWidth={2} />
-        )}
-      </LiquidGlass>
+      <button aria-label={t(isMicMuted ? "chat.unmuteMic" : "chat.muteMic")} onClick={() => setIsMicMuted(!isMicMuted)} type="button">
+        <LiquidGlass backgroundColor={isMicMuted ? "rgba(239, 68, 68, 0.3)" : undefined}>
+          {isMicMuted ? (
+            <MicOff size={24} strokeWidth={2} className="text-red-400" />
+          ) : (
+            <Mic size={24} strokeWidth={2} />
+          )}
+        </LiquidGlass>
+      </button>
     </div>
   );
 

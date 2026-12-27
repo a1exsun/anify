@@ -481,6 +481,8 @@ export const en = {
   },
   chat: {
     placeholder: 'Say something...',
+    muteMic: 'Mute microphone',
+    unmuteMic: 'Unmute microphone',
     voiceDevTitle: 'Feature in Development',
     voiceDevMessage: 'Voice call is under development. Stay tuned!',
     bubble: {
