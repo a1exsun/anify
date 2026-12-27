@@ -16,3 +16,11 @@ CREATE TABLE module_owners (
   owner_uid TEXT NOT NULL REFERENCES users(uid) ON DELETE RESTRICT,
   PRIMARY KEY (kind, module_id)
 );
+
+-- How often an account submitted in the hour that began with `since`, in seconds, and until when its running one keeps others away.
+CREATE TABLE module_submits (
+  owner_uid TEXT PRIMARY KEY REFERENCES users(uid) ON DELETE CASCADE,
+  since INTEGER NOT NULL DEFAULT (unixepoch()),
+  count INTEGER NOT NULL DEFAULT 1,
+  busy_until INTEGER NOT NULL DEFAULT (unixepoch() + 300)
+);

@@ -486,6 +486,27 @@ it('lets an account have three open pull requests', async () => {
   github.pulls.forEach((pull) => { pull.state = 'closed' })
 })
 
+it('lets an account submit one thing at a time and ten in an hour, and forgets one that never ended', async () => {
+  const [first, second] = [await finished('hasty', 'hasty-one'), await finished('hasty', 'hasty-two')]
+  const both = await Promise.all([submit('hasty', first), submit('hasty', second)])
+  expect(both.map(({ isError }) => isError).sort()).toEqual([false, true])
+  const set = (values: string) => db.prepare(`UPDATE module_submits SET ${values} WHERE owner_uid = 'hasty'`).run()
+  const allowed = async () => {
+    const before = github.requests.length
+    const { isError } = await submit('hasty', first)
+    // What is refused costs GitHub nothing.
+    expect(github.requests.length > before).toBe(!isError)
+    return !isError
+  }
+  await set('busy_until = unixepoch() + 60')
+  expect(await allowed()).toBe(false)
+  await set('busy_until = unixepoch() - 1, count = 9')
+  expect([await allowed(), await allowed()]).toEqual([true, false])
+  await set('since = since - 3600')
+  expect([await allowed(), await allowed()]).toEqual([true, true])
+  github.pulls.forEach((pull) => { pull.state = 'closed' })
+})
+
 it('believes only what GitHub signed about dev', async () => {
   const before = github.requests.length
   expect(await github.deliver('push', { ref: 'refs/heads/dev' }, 'wrong')).toBe(401)

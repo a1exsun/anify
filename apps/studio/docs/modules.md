@@ -31,7 +31,7 @@ the bucket under `trials/`, which a rule of the bucket empties after 30 days too
 `submit` puts the files of a draft into `rooms/<id>/` or `worlds/<id>/` of this repository, in one commit on the branch `module/rooms/<id>` or
 `module/worlds/<id>`, and opens a pull request to `dev`. **Submit to repository** in the editor does the same with a world of the editor, and only its
 owner can. Submitting again renews both, and removes the pictures that a world no longer uses. When the pull request is merged or closed, Studio
-removes the branch. An account has at most three open pull requests.
+removes the branch. An account has at most three open pull requests, submits one thing at a time and at most ten in an hour.
 [modules.yml](../../../.github/workflows/modules.yml) checks every pull request that touches `rooms/` or `worlds/`.
 
 After each push to `dev`, the one `ModulePublisher` object compares `rooms/` and `worlds/` on `dev` with the entries `rooms:*` and

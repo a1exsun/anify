@@ -4,6 +4,8 @@ import { BRANCH, connectModules, type Module, type ModulesEnv } from './github.t
 import { answered, failed, LICENCE, type ToolResult } from './tools.ts'
 
 const MAX_OPEN = 3
+/** Every one takes about a dozen requests of the 5000 that GitHub allows all accounts together in an hour. */
+const MAX_PER_HOUR = 10
 
 /** Offers a draft to the repository. Players get it when somebody merges it. */
 export async function submit(env: ModulesEnv, uid: string, draft: string, licence: unknown): Promise<ToolResult> {
@@ -35,6 +37,22 @@ const taken = (kind: Kind, id: string) => ({ refused: `The id ${id} belongs to a
 
 /** Opens a pull request for a checked module, or renews the open one. The ID of a draft is free text, so it may belong to somebody else: `isOwn` says that it cannot. Its address is null when dev has exactly this module, and all is null where no repository is set up. */
 export async function offer(env: ModulesEnv, uid: string, module: Module, isOwn = false): Promise<{ refused: string } | { pullRequest: string | null } | null> {
+  if (!env.GITHUB_APP_ID) return null
+  const { meta } = await env.CONTENT_DB.prepare(
+    `INSERT INTO module_submits (owner_uid) VALUES (?1) ON CONFLICT DO UPDATE SET
+       count = IIF(since > unixepoch() - 3600, count + 1, 1), since = IIF(since > unixepoch() - 3600, since, unixepoch()), busy_until = excluded.busy_until
+     WHERE busy_until <= unixepoch() AND (count < ?2 OR since <= unixepoch() - 3600)`
+  ).bind(uid, MAX_PER_HOUR).run()
+  if (!meta.changes) return { refused: `This account is submitting something right now, or did so ${MAX_PER_HOUR} times within an hour. Try again later.` }
+  try {
+    return await propose(env, uid, module, isOwn)
+  } finally {
+    await env.CONTENT_DB.prepare('UPDATE module_submits SET busy_until = 0 WHERE owner_uid = ?1').bind(uid).run()
+  }
+}
+
+/** One at a time for each account, or its pull requests could not be counted. */
+async function propose(env: ModulesEnv, uid: string, module: Module, isOwn: boolean): ReturnType<typeof offer> {
   const { kind, id } = module
   const modules = await connectModules(env)
   if (!modules) return null
