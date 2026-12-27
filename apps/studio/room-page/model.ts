@@ -20,6 +20,8 @@ export function prepare(scene: THREE.Group): string[] {
   const seen = new Set<THREE.Material>()
   scene.traverse((object) => {
     if (object instanceof THREE.Sprite || (object instanceof THREE.Light && !(object instanceof THREE.PointLight))) wrong.push(object)
+    // The scene ignores the reach in the file.
+    if (object instanceof THREE.PointLight) object.distance = THREE.MathUtils.clamp(Math.sqrt(object.intensity / 0.01), 2, 8)
     // Only the lamp of the scene casts shadows.
     object.castShadow = object.receiveShadow = object instanceof THREE.Mesh
     if (!(object instanceof THREE.Mesh)) return

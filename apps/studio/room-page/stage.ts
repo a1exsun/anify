@@ -1,13 +1,12 @@
 // What the phone draws: the room of the AI in a light like that of the scene, which is no part of the room.
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
-/** As SceneRoom.cpp of the scene lights every room. */
+/** As the scene lights every room: SceneRoom.cpp for the lamp, room.py for the share. */
 const LIGHT = {
-  exposure: 1,
-  /** What comes from everywhere. */
-  sky: 0.45,
+  exposure: 0.6,
+  /** The share of its own colour that everything shows without a lamp. It is 0.45 in the scene, whose film curve makes dark parts brighter than the one of three.js. */
+  ambient: 0.66,
   /** A wide lamp in the middle under the ceiling, in candelas, degrees and metres. */
   ceiling: { candelas: 22, cone: 80, core: 20, reach: 9, highest: 2.8, gap: 0.12 },
 }
@@ -23,13 +22,15 @@ document.body.prepend(renderer.domElement)
 
 const world = new THREE.Scene()
 world.background = new THREE.Color('#e9e4ea')
-world.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
-world.environmentIntensity = LIGHT.sky
+// Three divides the light by π on the way to the eye.
+world.add(new THREE.AmbientLight('#fff', LIGHT.ambient * Math.PI))
 const { candelas, cone, core, reach, highest, gap } = LIGHT.ceiling
 const lamp = new THREE.SpotLight('#fff', candelas, reach, THREE.MathUtils.degToRad(cone), 1 - core / cone)
 lamp.castShadow = true
 lamp.shadow.mapSize.set(2048, 2048)
-lamp.shadow.normalBias = 0.02
+lamp.shadow.normalBias = 0.05
+// Soft, because the lamp is wide.
+lamp.shadow.radius = 5
 world.add(lamp, lamp.target)
 
 const eye = new THREE.PerspectiveCamera(60, 1, 0.05, 100)
