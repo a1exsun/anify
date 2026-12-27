@@ -41,8 +41,8 @@ const ueFrame = (page: Page) => page.frameLocator('[data-testid="explore-ue"] if
 const send = (page: Page, message: object) => ueFrame(page).locator('body').evaluate((_, value) => (window as unknown as { send: (message: unknown) => void }).send(value), message);
 const received = (page: Page) => ueFrame(page).locator('body').evaluate(() => (window as unknown as { received: unknown[] }).received);
 
-async function explore(page: Page) {
-  await page.goto('/explore');
+async function explore(page: Page, search = '') {
+  await page.goto(`/explore${search}`);
   await expect(ue(page)).toHaveAttribute('data-state', 'playable');
   await expect(ueFrame(page).getByRole('button', { name: 'Art adventure' })).toBeVisible();
 }
@@ -153,6 +153,38 @@ test('opens a room inside the scene without a pause and leads back to the painti
   await expect(page.getByTestId('adventure-entry')).toBeVisible();
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
   expect(await rooms(page)).toEqual([['room:pink', null], ['room:pink', 7]]);
+});
+
+const DRAFT = 'Ab-_'.repeat(8);
+
+test('the link of a draft puts its room first at the door, beside the published room with the same ID', async ({ page }) => {
+  await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [roomOf('pink', '粉色房间', 'Pink room')] } }));
+  await page.route('**/r2/modules/rooms/pink.glb', (route) => route.fulfill({ body: Buffer.from([7]) }));
+  const draft = `https://studio.test/room/${DRAFT}`;
+  const headers = { 'access-control-allow-origin': '*' };
+  await page.route(`${draft}/room.json`, (route) => route.fulfill({ headers, json: { ...roomOf('pink', '粉色房间', 'Pink room'), model: `${draft}/room.glb`, preview: `${draft}/preview.jpg` } }));
+  await page.route(`${draft}/room.glb`, (route) => route.fulfill({ headers, body: Buffer.from([9]) }));
+  await explore(page, `?room=${DRAFT}`);
+  const scene = ueFrame(page);
+  await expect(scene.getByRole('button', { name: /Pink room/ })).toHaveText(['Draft: Pink room', 'Pink room']);
+  for (const name of ['Draft: Pink room', 'Pink room']) {
+    await scene.getByRole('button', { name, exact: true }).click();
+    await expect(scene.getByRole('status')).toHaveText('在房间里');
+    await scene.getByRole('button', { name: '回公寓' }).click();
+  }
+  expect(await rooms(page)).toEqual([['room:draft:pink', 9], ['room:pink', 7]]);
+});
+
+test('the apartment opens as usual for a draft that Studio does not have, and asks nothing for a wrong link', async ({ page }) => {
+  await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [roomOf('pink', '粉色房间', 'Pink room')] } }));
+  const asked: string[] = [];
+  await page.route('https://studio.test/**', (route) => { asked.push(new URL(route.request().url()).pathname); return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, json: { error: 'Not found' } }); });
+  for (const room of [DRAFT, `${DRAFT}x`, '../'.repeat(11).slice(0, 32)]) {
+    await explore(page, `?room=${encodeURIComponent(room)}`);
+    await expect(ueFrame(page).getByRole('button', { name: /Pink room/ })).toHaveText(['Pink room']);
+  }
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(asked).toEqual([`/room/${DRAFT}/room.json`]);
 });
 
 for (const [name, leave] of [

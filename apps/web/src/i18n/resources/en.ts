@@ -712,6 +712,7 @@ export const en = {
     } satisfies Record<Refusal['code'], string>,
   },
   exploreUe: {
+    draft: 'Draft: {{name}}',
     phase: { loading: 'Preparing resources', engine: 'Starting engine', level: 'Loading apartment', ready: 'Preparing display', click: 'Click to start', lifted: 'Checking frame and controls' },
     forward: 'Retry with forward rendering', underMinute: 'Less than a minute remaining (estimated)', minutes: 'About {{minutes}} min remaining', unknownTime: 'Estimate unavailable',
     stage: { save: 'Reading save', session: 'Checking apartment access', connecting: 'Connecting to the apartment', firstFrame: 'Connected, waiting for the first frame', playable: 'Engine reported ready' },

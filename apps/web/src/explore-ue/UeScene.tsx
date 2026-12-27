@@ -1,5 +1,5 @@
 import type { PublishedRoom } from '@anify/module-contract/room';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 
 import { dispatchPoint, isCurrentAdapter, useVisiblePoints, type GameHostAdapter } from '@/game-host';
@@ -14,12 +14,13 @@ import { connectScene, type SceneConnection, type SceneError } from './connect.t
 const lastAnchors = new Map<string, string>();
 const ROOM_TIMEOUT_MS = 60_000;
 const NO_ROOMS: { rooms: PublishedRoom[] } = { rooms: [] };
-const pointIdOf = (room: PublishedRoom) => `room:${room.id}`;
 
 interface UeSceneProps {
   /** One adapter is one exploration. Give this component a new `key` together with a new adapter. */
   adapter: GameHostAdapter;
   url: string;
+  /** A room that is still being built in Studio. Its door comes first. */
+  draftId?: string;
   games: boolean;
   /** True while anything in React covers the scene. */
   paused: boolean;
@@ -30,7 +31,7 @@ interface UeSceneProps {
 }
 
 /** The only UE instance of the page. Mount it after GameHost; unmounting it ends UE. */
-export function UeScene({ adapter, url, games, paused, onFail, onProgress, onConnected, onPlayable }: UeSceneProps) {
+export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgress, onConnected, onPlayable }: UeSceneProps) {
   const { t, language } = useAppI18n();
   const [playable, setPlayable] = useState(false);
   const [dispatching, setDispatching] = useState(false);
@@ -39,13 +40,23 @@ export function UeScene({ adapter, url, games, paused, onFail, onProgress, onCon
   // Without an answer the door has no sign, and SWR asks again.
   const { data: { rooms } = NO_ROOMS } = useSWR(['rooms', adapter], () =>
     api.request('/v1/rooms', { cache: 'no-store', suppressGlobalError: true }) as Promise<{ rooms: PublishedRoom[] }>, { revalidateOnFocus: false });
+  // A draft that Studio does not have is no reason to stop anybody at the door.
+  const { data: draft } = useSWR(draftId && ['draft', draftId, adapter], async () => {
+    const response = await fetchFromServer(`${import.meta.env.VITE_STUDIO_ORIGIN}/room/${draftId}/room.json`, { cache: 'no-store' });
+    return response.ok ? await response.json() as PublishedRoom : null;
+  });
+  const doors = useMemo(() => [
+    // A draft may have the ID of a published room that it is to replace.
+    ...(draft ? [{ pointId: `room:draft:${draft.id}`, title: t('exploreUe.draft', { name: draft.name[language] }), room: draft }] : []),
+    ...rooms.map((room) => ({ pointId: `room:${room.id}`, title: room.name[language], room })),
+  ], [draft, rooms, language, t]);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const connectionRef = useRef<SceneConnection | null>(null);
   const onFailRef = useRef(onFail);
-  const roomsRef = useRef(rooms);
+  const doorsRef = useRef(doors);
   useEffect(() => {
     onFailRef.current = onFail;
-    roomsRef.current = rooms;
+    doorsRef.current = doors;
   });
 
   // Listening before paint guarantees that a cached page cannot announce itself unheard.
@@ -53,13 +64,13 @@ export function UeScene({ adapter, url, games, paused, onFail, onProgress, onCon
     const anchorKey = adapter.uid;
     let download: AbortController | undefined;
     // The player walks on meanwhile. Only the room that was chosen last arrives, and only in this scene.
-    const openRoom = async (room: PublishedRoom) => {
+    const openRoom = async (pointId: string, room: PublishedRoom) => {
       download?.abort();
       const { signal } = download = new AbortController();
       const model = await fetchFromServer(room.model, { signal: AbortSignal.any([signal, AbortSignal.timeout(ROOM_TIMEOUT_MS)]) })
         .then((response) => response.ok ? response.arrayBuffer() : null).catch(() => null);
       if (signal.aborted || !isCurrentAdapter(adapter)) return;
-      connection.openRoom({ pointId: pointIdOf(room), spawn: room.spawn, noCollision: room.noCollision ?? [], model });
+      connection.openRoom({ pointId, spawn: room.spawn, noCollision: room.noCollision ?? [], model });
     };
     const connection = connectScene({
       frame: frameRef.current!,
@@ -71,8 +82,8 @@ export function UeScene({ adapter, url, games, paused, onFail, onProgress, onCon
       onPlayable: () => { setPlayable(true); onPlayable(); },
       onActivate: (pointId) => {
         if (!isCurrentAdapter(adapter)) return;
-        const room = roomsRef.current.find((candidate) => pointIdOf(candidate) === pointId);
-        if (room) return void openRoom(room);
+        const door = doorsRef.current.find((candidate) => candidate.pointId === pointId);
+        if (door) return void openRoom(pointId, door.room);
         // UE must stop at once, not when the overlay appears after a request.
         connection.setPaused(true);
         setDispatching(true);
@@ -94,8 +105,8 @@ export function UeScene({ adapter, url, games, paused, onFail, onProgress, onCon
 
   useEffect(() => {
     if (suspended || !points || !isCurrentAdapter(adapter)) return;
-    connectionRef.current?.setPoints([...points, ...rooms.map((room) => ({ pointId: pointIdOf(room), kind: 'room' as const, title: room.name[language] }))]);
-  }, [adapter, points, rooms, language, suspended]);
+    connectionRef.current?.setPoints([...points, ...doors.map(({ pointId, title }) => ({ pointId, title, kind: 'room' as const }))]);
+  }, [adapter, points, doors, suspended]);
 
   useEffect(() => {
     // Leave the focus alone when a closed overlay has already returned it to a control.
