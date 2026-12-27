@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react-swc'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { noticesPlugin } from '../../scripts/notices-vite.ts'
-import { framePolicy } from './src/frame-policy.ts'
+import { framePolicy, headersFile } from './src/frame-policy.ts'
 
 /**
  * Limits what Studio may embed before any frame exists. The meta tag travels with
@@ -24,7 +24,7 @@ function framePolicyPlugin(policy: string): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: '_headers',
-        source: `/*\n  Content-Security-Policy: ${policy}\n`,
+        source: headersFile(policy),
       })
     },
   }

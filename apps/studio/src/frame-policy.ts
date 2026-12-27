@@ -39,6 +39,10 @@ export function framePolicy(config: FrameConfig): string {
   ].join(' ')
 }
 
+/** The `_headers` file. It also forbids every site to embed Studio, which browsers ignore in a meta tag. */
+export const headersFile = (policy: string) =>
+  `/*\n  Content-Security-Policy: ${policy}; frame-ancestors 'none'\n`
+
 /** Accepts only an author ticket on the configured game site. */
 export function isPreviewUrl(url: unknown, game: string): url is string {
   return (

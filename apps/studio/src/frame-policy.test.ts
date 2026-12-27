@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { framePolicy, gameOrigin, isPreviewUrl } from './frame-policy'
+import {
+  framePolicy,
+  gameOrigin,
+  headersFile,
+  isPreviewUrl,
+} from './frame-policy'
 
 const GAME = 'https://games.example'
 const production = {
@@ -14,6 +19,12 @@ it('allows only sign-in until a game site is configured', () => {
   for (const VITE_GAME_ORIGIN of [undefined, '', ' ']) {
     expect(gameOrigin({ ...production, VITE_GAME_ORIGIN })).toBeNull()
   }
+})
+
+it('lets no site embed Studio', () => {
+  expect(headersFile(framePolicy(production))).toMatch(
+    /^\/\*\n {2}Content-Security-Policy: frame-src .+; frame-ancestors 'none'\n$/
+  )
 })
 
 it('adds exactly the configured game site', () => {
