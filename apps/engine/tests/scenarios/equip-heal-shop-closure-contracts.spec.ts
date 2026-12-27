@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { grantExperience, grantItem } from '../../src/app/actions/grants.ts';
 import { initBattle } from '../../src/combat-engine.ts';
-import { area, consumable, createEngine as startEngine, gameWorld } from '../helpers/game-engine.ts';
+import { area, consumable, createEngine as startEngine, gameWorld, withRandom } from '../helpers/game-engine.ts';
 
 const weapon = (id: string) => ({ id, name: id, type: 'weapon', rarity: 'common', icon: 'sword', level: 1, stats: [{ name: 'ATK', value: 3 }], description: '' }) as const;
 
@@ -107,6 +107,21 @@ test('the health and mana of equipment can be filled and used, and go with it', 
   assert.match(engine.dispatch('battle.show').message, /HP 140\/140  MP 95\/95/);
   assert.equal(engine.dispatch('character.unequip robe').success, true);
   assert.match(engine.dispatch('battle.show').message, /HP 110\/110  MP 55\/55/, 'also in a battle');
+});
+
+test('a new level from a won battle fills the health, and a win without one keeps what the battle left', async () => {
+  for (const [experience, expected] of [[70, [2, 110, 55]], [0, [1, 40, 10]]] as const) {
+    const engine = await createEngine();
+    const save = engine.getSave()!;
+    const crab = { id: 'crab', name: 'Crab', description: '', level: 1, health: 1, experience, gold: 0, drops: [], abilities: [],
+      attributes: { perception: 1, agility: 1, strength: 1, intelligence: 1, charisma: 1 } };
+    engine.getWorld()!.enemies = [crab];
+    Object.assign(save.player, { hp: 40, mp: 10 });
+    save.battleState = initBattle(crab, save, 'town');
+    assert.equal(withRandom(0.5, () => engine.dispatch('battle.attack')).success, true);
+    assert.equal(save.battleState, null);
+    assert.deepEqual([save.player.level, save.player.hp, save.player.mp], expected);
+  }
 });
 
 test('consumables without a canonical action fail without being consumed', async () => {

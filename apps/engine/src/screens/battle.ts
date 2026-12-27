@@ -56,9 +56,10 @@ function handleVictory(
   const { world, save } = ctx;
   const battle = save.battleState!;
   const enemies = world.enemies ?? [];
+  // Before the rewards, because a new level fills the health.
+  save.player.hp = battle.playerCombatant.hp;
   const rewardLog = calculateRewards(battle, enemies, save, world);
   allLog.push('', byLanguage(save.language, { en: 'Victory!', zh: '战斗胜利！' }), ...rewardLog);
-  save.player.hp = battle.playerCombatant.hp;
   save.battleState = null;
   return {
     success: true,
