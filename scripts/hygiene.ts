@@ -42,8 +42,6 @@ const allowed: Record<string, RegExp> = {
   'apps/engine/tests/mcp/engine-mcp.spec.ts': /sk-super[-]secret-provider-key/g,
   // Part of a copyright line that has to stay as it is.
   'apps/studio/THIRD_PARTY_NOTICES.md': /thekashey@gmail\.com/g,
-  // Refused media addresses.
-  'apps/web/tests/adventure-media-display.test.ts': /192\.168\.\d+\.\d+/g,
   // Part of a copyright line that has to stay as it is.
   'apps/web/src/components/ui/THIRD_PARTY_LICENSES.md': /team@latofonts\.com/g,
   'packages/firebase-auth/index.ts': googleSigner,

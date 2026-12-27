@@ -1,7 +1,6 @@
 import { ImageOff } from 'lucide-react';
 
 import { useAppI18n } from '@/i18n/useAppI18n';
-import { displayMediaUrl } from '@/lib/adventure-media-display';
 import type { MediaBookmark } from '@/lib/media-bookmarks';
 import { resolveAssetUrl } from '@/lib/resolveAssetUrl';
 
@@ -22,7 +21,7 @@ export function MemoryMedia({ memory, className }: { memory: MediaBookmark; clas
       </span>
     );
   }
-  const src = resolveAssetUrl(displayMediaUrl(memory.url));
+  const src = resolveAssetUrl(memory.url);
   return memory.kind === 'video'
     ? <video aria-label={title} autoPlay className={className} loop muted playsInline src={src} />
     : <img alt={title} className={className} src={src} />;

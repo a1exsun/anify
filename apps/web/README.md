@@ -17,7 +17,7 @@ These nine are required. For a check or a test any value will do, such as the on
 | --- | --- |
 | `VITE_WEB_ORIGIN` | Address of the deployed Web, the only page that may open the deployed apartment scene |
 | `VITE_STUDIO_ORIGIN` | Studio, for the link on the save page |
-| `VITE_ADVENTURE_MEDIA_ORIGIN` | Engine origin that links pictures and videos (its `ANIFY_MEDIA_ORIGIN`). The page may load them only from there, and the intro files load through its own `/r2` |
+| `VITE_ADVENTURE_MEDIA_ORIGIN` | Engine origin that links pictures and videos (its `ANIFY_MEDIA_ORIGIN`). Apart from the files of a world, which are paths of Web itself, the page may load them only from there |
 
 The others are optional. Set them in the shell or in `apps/web/.env.local`:
 

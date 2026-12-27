@@ -4,7 +4,6 @@ import { useLocation } from "@tanstack/react-router";
 
 import { WorldPicture } from "@/components/ui/WorldPicture";
 import { useWorld } from "@/contexts/WorldContext";
-import { displayMediaUrl } from "@/lib/adventure-media-display";
 
 const DEFAULT_BACKGROUND = "/background.webp";
 
@@ -27,7 +26,7 @@ export function AdventureBackground({
 
   // useMemo must be called before any early returns to maintain consistent hook order
   const resolvedImageUrl = useMemo(() => {
-    if (overrideUrl) return displayMediaUrl(overrideUrl);
+    if (overrideUrl) return overrideUrl;
     if (!currentWorld || !areaIdFromSearch) return DEFAULT_BACKGROUND;
     return currentWorld.areas.find((area) => area.id === areaIdFromSearch)?.backgroundUrl || DEFAULT_BACKGROUND;
   }, [currentWorld, areaIdFromSearch, overrideUrl]);

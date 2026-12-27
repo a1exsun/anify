@@ -16,8 +16,8 @@ export type AdventureMediaResult = {
 
 export function isMediaAssetUrl(url: string): boolean {
   // Loopback http is the local engine's own signed asset route in development;
-  // deployed builds only ever produce https or same-origin /r2/ URLs.
-  return /^https:\/\/[^\s]+$/u.test(url) || /^\/r2\/[^\s]+$/u.test(url)
+  // deployed builds only ever produce https URLs, or the path of a file that the world names.
+  return /^https:\/\/[^\s]+$/u.test(url) || /^\/(?!\/)[^\\\p{Cc}]+$/u.test(url)
     || /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//u.test(url);
 }
 

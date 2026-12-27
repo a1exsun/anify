@@ -3,7 +3,6 @@ import { BookmarkPlus, Check, Loader2 } from 'lucide-react';
 import { InlineMarkdownText } from '@/components/ui/InlineMarkdownText';
 import { MediaElapsedTime } from './MediaElapsedTime';
 import { useAppI18n } from '@/i18n/useAppI18n';
-import { displayMediaUrl } from '@/lib/adventure-media-display';
 import { isPendingMediaTask, type AdventureMediaTask } from '@/lib/adventure-media-list';
 import { cn } from '@/lib/utils';
 
@@ -53,8 +52,8 @@ export function AdventureMediaCard({ task, onSelect, onToggleSaved, saved, savin
             aria-label={t(task.kind === 'image' ? 'adventure.media.setImageBackground' : 'adventure.media.setVideoBackground')}
           >
             {task.kind === 'image'
-              ? <img loading="lazy" src={displayMediaUrl(task.url)} alt="" className="h-full w-full object-cover" />
-              : <CardVideo src={displayMediaUrl(task.url)} />}
+              ? <img loading="lazy" src={task.url} alt="" className="h-full w-full object-cover" />
+              : <CardVideo src={task.url} />}
           </button>
         )}
         {task.status === 'failed' && (

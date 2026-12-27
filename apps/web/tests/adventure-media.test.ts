@@ -67,7 +67,7 @@ test('Markdown emphasis cannot hide a valid media receipt or bypass its payload 
 test('media results distinguish pending tasks from completed assets and reject unsafe URLs', () => {
   assert.equal(isAdventureMediaResult(mock), true);
   for (const kind of ['image', 'video']) {
-    for (const url of ['https://assets.example/scene.mp4', '/r2/generated/scene.png']) {
+    for (const url of ['https://assets.example/scene.mp4', '/r2/generated/scene.png', '/worlds/lantern-bay/door.svg']) {
       assert.equal(isAdventureMediaResult({ ...mock, kind, status: 'completed', url }), true);
     }
   }
