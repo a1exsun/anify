@@ -1,5 +1,5 @@
-/** Kind, width and height from the header of a picture, or nothing when it is none of these. */
-export function readPicture(bytes: Uint8Array): { kind: 'PNG' | 'JPEG' | 'WebP'; size: [number, number] } | undefined {
+/** Kind, width and height from the header of a picture, or nothing when it is none of these. Of a WebP also whether it can be transparent. */
+export function readPicture(bytes: Uint8Array): { kind: 'PNG' | 'JPEG' | 'WebP'; size: [number, number]; alpha?: boolean } | undefined {
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   try {
     if (data.getUint32(0) === 0x89504e47 && data.getUint32(4) === 0x0d0a1a0a) return { kind: 'PNG', size: [data.getUint32(16), data.getUint32(20)] };
@@ -18,11 +18,11 @@ export function readPicture(bytes: Uint8Array): { kind: 'PNG' | 'JPEG' | 'WebP';
 
 /** By the name of the first chunk: lossy, lossless or extended. */
 function webpSize(data: DataView): ReturnType<typeof readPicture> {
-  const sized = (width: number, height: number) => ({ kind: 'WebP' as const, size: [width, height] as [number, number] });
+  const sized = (width: number, height: number, alpha: boolean) => ({ kind: 'WebP' as const, size: [width, height] as [number, number], alpha });
   const chunk = data.getUint32(12);
-  if (chunk === 0x56503820) return sized(data.getUint16(26, true) & 0x3fff, data.getUint16(28, true) & 0x3fff);
-  if (chunk === 0x5650384c) return sized((data.getUint32(21, true) & 0x3fff) + 1, (data.getUint32(21, true) >> 14 & 0x3fff) + 1);
+  if (chunk === 0x56503820) return sized(data.getUint16(26, true) & 0x3fff, data.getUint16(28, true) & 0x3fff, false);
+  if (chunk === 0x5650384c) return sized((data.getUint32(21, true) & 0x3fff) + 1, (data.getUint32(21, true) >> 14 & 0x3fff) + 1, (data.getUint8(24) & 0x10) !== 0);
   // Three bytes each.
-  if (chunk === 0x56503858) return sized((data.getUint32(24, true) & 0xffffff) + 1, (data.getUint32(26, true) >>> 8) + 1);
+  if (chunk === 0x56503858) return sized((data.getUint32(24, true) & 0xffffff) + 1, (data.getUint32(26, true) >>> 8) + 1, (data.getUint8(20) & 0x10) !== 0);
   return undefined;
 }

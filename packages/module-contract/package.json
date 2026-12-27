@@ -6,9 +6,12 @@
   "type": "module",
   "exports": {
     ".": "./src/world.ts",
+    "./character": "./src/character.ts",
+    "./character-limits": "./src/character-limits.ts",
     "./check": "./src/check.ts",
     "./email": "./src/email.ts",
     "./modules": "./src/modules.ts",
+    "./publish-character": "./src/publish-character.ts",
     "./publish-room": "./src/publish-room.ts",
     "./publish-world": "./src/publish-world.ts",
     "./room": "./src/room.ts",

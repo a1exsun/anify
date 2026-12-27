@@ -1,14 +1,14 @@
 // The format of a room: room.json, beside its model room.glb and its picture preview.jpg.
 import { z } from 'zod';
 
-/** The ID of a room or a world, which is also the name of its folder. */
+/** The ID of a room, a world or a character, which is also the name of its folder. */
 export const MODULE_ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
 export const MODULE_ID_HINT = 'must be 2-40 lowercase letters, digits or hyphens, and not start with a hyphen';
 
-const text = (length: number) => z.string().max(length, `must have at most ${length} characters`);
-const word = (length: number) => text(length).refine((value) => value.trim() !== '', 'must not be empty');
+export const text = (length: number) => z.string().max(length, `must have at most ${length} characters`);
+export const word = (length: number) => text(length).refine((value) => value.trim() !== '', 'must not be empty');
 const [NAME, DESCRIPTION] = [80, 500];
-/** Who made a room or a world, whom the licence CC BY 4.0 wants named. */
+/** Who made a module, whom the licence CC BY 4.0 wants named. */
 export const author = word(NAME);
 /** The same in a draft, where it may still be empty. */
 export const draftAuthor = text(NAME);

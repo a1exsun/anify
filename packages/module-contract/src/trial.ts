@@ -1,4 +1,4 @@
-/** The ID of a world that is still being built begins with it. Studio publishes every change of it under an ID of its own, for its link only. */
+/** The ID of a world or a character that is still being built begins with it. Studio publishes every change under an ID of its own, for its link only. */
 export const TRIAL = 'draft-';
 
-export const isDraftWorld = (worldId: string): boolean => worldId.startsWith(TRIAL);
+export const isDraftWorld = (id: string): boolean => id.startsWith(TRIAL);

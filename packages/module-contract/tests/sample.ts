@@ -1,6 +1,7 @@
+import type { Character } from '../src/character.ts'
 import type { WorldSource } from '../src/check.ts'
 
-// A room and a world for the tests of every package, so that no test needs a folder of rooms/ or worlds/.
+// A room, a world and a character for the tests of every package, so that no test needs a folder of rooms/ or worlds/.
 
 export const LIGHTS = 'KHR_lights_punctual'
 /** The parts of a small room without an issue. */
@@ -48,6 +49,26 @@ export function sampleRoom() {
   const { room, ...model } = roomParts()
   return { 'room.json': Buffer.from(JSON.stringify(room)), 'room.glb': pack(model), 'preview.jpg': jpeg(8, 8) }
 }
+
+/** The header of a WebP, which says by one bit whether the picture can be transparent. */
+export function webp(width: number, height: number, alpha = true): Buffer {
+  const bytes = Buffer.alloc(30)
+  bytes.write('RIFF\x16\0\0\0WEBPVP8X\x0a\0\0\0', 'latin1')
+  bytes[20] = alpha ? 0x10 : 0
+  bytes.writeUIntLE(width - 1, 24, 3)
+  bytes.writeUIntLE(height - 1, 27, 3)
+  return bytes
+}
+
+export const testCharacter = () => ({
+  schemaVersion: 1 as const, id: 'test-friend', author: 'Anify', age: 30, name: { zh: '守灯人', en: 'Keeper' }, title: { zh: '灯塔的主人', en: 'Master of the lighthouse' },
+  description: { zh: '守着一座旧灯塔。', en: 'Keeps an old lighthouse.' }, greeting: { zh: '进来，外面冷。', en: 'Come in, it is cold.' },
+  persona: 'You are the keeper of an old lighthouse. You speak in short sentences.',
+  face: { x: 0.4, y: 0.05, width: 0.2, height: 0.15 }, figure: { x: 0.1, y: 0, width: 0.8, height: 1 },
+}) satisfies Character
+
+/** The two files of the folder characters/test-friend. */
+export const sampleCharacter = () => ({ 'character.json': Buffer.from(JSON.stringify(testCharacter())), 'portrait.webp': webp(600, 900) })
 
 type LocaleData = Record<'metadata', Record<string, any>> & { campaigns: any[]; documents: Record<string, string> }
 /** The world of the folder worlds/test-bay: a town between two places for adventures, with a short prologue and one campaign. */
