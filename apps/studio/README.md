@@ -177,7 +177,7 @@ node_modules/.bin/wrangler d1 time-travel restore CONTENT_DB --env preview --boo
 
 ```bash
 node --run verify      # lint, format, unused code, build and unit tests
-./node_modules/.bin/playwright install chromium    # once
+./node_modules/.bin/playwright install chromium webkit    # once
 node --run test:e2e    # browser tests
 ```
 

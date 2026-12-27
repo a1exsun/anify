@@ -45,9 +45,9 @@ node --run dev    # 几秒后打开 http://localhost:5173
 claude mcp add --transport http anify-studio http://localhost:5174/mcp --header "Authorization: Bearer local"
 ```
 
-`local` 代表上面的测试账号，只在本机有效。AI 会给你一个链接，在这台电脑的浏览器里打开并一直开着，房间就在那个页面里搭起来。
+`local` 代表上面的测试账号，只在本机有效。AI 会给你一个链接，在这台电脑的浏览器里打开并一直开着，房间就在那个页面里搭起来，可以拖动转着看，底部写着 AI 正在做什么。第一次改动存好后，页面上出现“进公寓试玩”，点开就能从公寓的门走进这份草稿。
 
-提交房间时，本机有一个替身代替 GitHub，不会真的开 PR，它给出的 PR 地址也打不开。看地址末尾的编号，打开 http://localhost:5173/__local/merge/1 就合并 1 号 PR，房间随后出现在公寓的门上。打开 `/__local/revert/<房间编号>` 就撤回。合并过的房间会留在这套数据里，没合并的 PR 停止后就没有了。
+部署后，提交房间就是向这个仓库的 `dev` 提 PR。本机有一个替身代替 GitHub，不会真的开 PR，它给出的 PR 地址也打不开。看地址末尾的编号，打开 http://localhost:5173/__local/merge/1 就合并 1 号 PR，房间随后出现在公寓的门上。打开 `/__local/revert/<房间编号>` 就撤回。合并过的房间会留在这套数据里，没合并的 PR 停止后就没有了。
 
 公寓默认是写明“替代画面”的简单页面，可以从挂画进入绘画冒险，也能进房间再回来。自己用 Unreal Engine [打过网页包](apps/ue/README.md)后，重新运行这条命令就显示真的公寓。
 
@@ -68,7 +68,7 @@ claude mcp add --transport http anify-studio http://localhost:5174/mcp --header 
 ```sh
 git config core.hooksPath .githooks
 node --run hygiene && node --run check && node --run test
-(cd tools/local && node --run check && node --run test)     # 首次先运行 ./node_modules/.bin/playwright install chromium
+(cd tools/local && node --run check && node --run test)     # 首次先运行 ./node_modules/.bin/playwright install chromium webkit
 (cd apps/web && node --run ci:guard)     # 需要 apps/web/README.md 里的 9 个变量，填任意值即可
 (cd apps/web && node --run test:e2e && node --run test:e2e:build)     # 首次先运行 ./node_modules/.bin/playwright install chromium webkit
 (cd apps/web/games/riichi && node --run build && node --run test:e2e)

@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { buildRoomPage } from '../../../apps/studio/room-page/build.ts';
 import { importWorldSql } from '../../../apps/studio/scripts/import-world.ts';
 import type { LocalContext } from '../context.ts';
 import type { Modules } from '../modules.ts';
@@ -51,7 +52,7 @@ export const studioWorker = async (context: LocalContext, modules?: Modules['bin
   serviceBindings: {
     ANIFY_ENGINE: 'engine',
     // The Worker asks for nothing but the page of a room.
-    ASSETS: () => new RuntimeResponse(readFileSync(join(context.root, 'apps/studio/public/room.html'))),
+    ASSETS: async () => new RuntimeResponse((await buildRoomPage('development')).html),
   },
 });
 

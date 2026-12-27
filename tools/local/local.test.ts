@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
-import { chromium, expect, type Browser, type Page } from '@playwright/test';
+import { chromium, expect, webkit, type Browser, type Page } from '@playwright/test';
 import { withDescendants } from '../../apps/codex-shell/tests/helpers/serverProcess.ts';
 import { describeExchange } from './gateway.ts';
 
@@ -195,11 +195,16 @@ test('a program reaches the page of a room with the printed address and token', 
   assert.equal(link, `http://localhost:${PORT + 1}/room/${draft}`);
   assert.match(await call('run', { draft, code: 'return 1' }), /Nobody has the room open/);
 
-  const phone = await browser.newPage();
-  await phone.goto(link);
-  // Code reaches the page, and the page answers.
-  await expect.poll(() => call('run', { draft, code: 'return 1' })).toMatch(/"ms":/);
-  await phone.close();
+  // The engines of Android and of the iPhone. The tests of Studio look at the page more closely.
+  for (const engine of [chromium, webkit]) {
+    const phone = await engine.launch({ args: engine === chromium ? ['--mute-audio'] : [] });
+    const page = await phone.newPage({ locale: 'zh-CN' });
+    await page.goto(link);
+    await expect(page.getByRole('status')).toHaveText('已连接，等 AI 动手');
+    const run = await call('run', { draft, code: `scene.name = '${engine.name()}'; look(); return scene.name` });
+    assert.equal(JSON.parse(run).value, engine.name(), run);
+    await phone.close();
+  }
 });
 
 test('a missing picture is an event, and the music that is not in the repository is none', () => {
