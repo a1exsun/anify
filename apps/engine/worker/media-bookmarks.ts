@@ -12,8 +12,12 @@ const MAX_READ_ATTEMPTS = 4;
 /** Whether a task finished and its file is still stored, checked in the bucket that serves it. */
 async function hasAsset(env: Env, job: MediaJob): Promise<boolean> {
   if (job.status !== 'completed') return false;
-  // Any other path is a file of the website itself, which Engine cannot look up.
-  if (job.fixed_asset) return !job.fixed_asset.startsWith('/r2/') || Boolean(await env.GS_ASSETS.head(decodeURIComponent(job.fixed_asset.slice('/r2/'.length))));
+  if (job.fixed_asset) {
+    // A path without its first slash is from before worlds named these files, and no page can open it.
+    if (!job.fixed_asset.startsWith('/')) return false;
+    // Any path outside /r2/ is a file of the website itself, which Engine cannot look up.
+    return !job.fixed_asset.startsWith('/r2/') || Boolean(await env.GS_ASSETS.head(decodeURIComponent(job.fixed_asset.slice('/r2/'.length))));
+  }
   return job.asset_key !== null && Boolean(await env.ANIFY_MEDIA_ASSETS?.head(job.asset_key));
 }
 

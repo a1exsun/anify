@@ -81,8 +81,8 @@ test('a list that waited on media answers for the save active when it returns', 
   assert.deepEqual(await f.list(), { active: null, items: [] });
 });
 
-test('a relation whose task is gone, unfinished or from another session stays listed without a link and can be removed', async () => {
-  for (const change of [null, { status: 'failed' as const }, { asset_key: null }, { adventure_session_id: 'session-2' }]) {
+test('a relation whose task is gone, unfinished, from another session or without a readable path stays listed without a link and can be removed', async () => {
+  for (const change of [null, { status: 'failed' as const }, { asset_key: null }, { fixed_asset: 'intro/gen-1.png' }, { adventure_session_id: 'session-2' }]) {
     const jobs = [job];
     const f = await fixture(jobs);
     await f.set(true);
