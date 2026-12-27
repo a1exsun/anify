@@ -1,5 +1,5 @@
 // Moves the web package between this machine and R2. release.json names the package that the host serves.
-// node host/release.ts pack | manifest | upload | verify
+// node host/release.ts pack | manifest | upload | verify | check
 import { execFile, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -17,6 +17,8 @@ const root = join(import.meta.dirname, '..')
 const stage = join(root, 'Saved/WebExport/Wasm')
 const record = join(import.meta.dirname, 'release.json')
 const bucket = 'anify-ue-preview'
+/** What the package is made of, and the Git hashes of it that release.json keeps. */
+const sources = ['AnifyUE.uproject', 'Build', 'Config', 'Content', 'Source']
 const run = promisify(execFile)
 const wrangler = (...args: string[]) => run(join(root, 'node_modules/.bin/wrangler'), args, { cwd: tmpdir(), maxBuffer: 1 << 26 })
 
@@ -75,6 +77,24 @@ export async function inParallel(paths: string[], work: (path: string) => Promis
   try { await Promise.all(strands) } finally { await Promise.allSettled(strands) }
 }
 
+const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+const sourceHashes = () => Object.fromEntries(sources.map((path) => [path, git('rev-parse', `HEAD:./${path}`)]))
+
+async function writeRecord() {
+  const changed = git('status', '--porcelain', '--', ...sources)
+  if (changed) throw new Error(`release.json names the committed sources of the package, but these are not committed:\n${changed}\nCommit them and run manifest again, or pack again if they changed since the last pack.`)
+  const { version, files } = await manifest(stage)
+  await writeFile(record, `${JSON.stringify({ version, sources: sourceHashes(), files }, null, 2)}\n`)
+}
+
+/** Fails when the sources have changed since the package was made, because players would not get the change. */
+function check({ version, sources: packed }: { version: string; sources?: Record<string, string> }) {
+  const now = sourceHashes()
+  const changed = sources.filter((path) => now[path] !== packed?.[path])
+  if (changed.length) throw new Error(`Scene package ${version} is older than ${changed.map((path) => `apps/ue/${path}`).join(', ')}. Run \`node --run release\` in apps/ue on a machine with the engine and commit the new release.json.`)
+  console.log(`${version} was made from these sources.`)
+}
+
 async function pack() {
   const { UE_ROOT, WASM_EMSDK_ROOT } = process.env
   if (!UE_ROOT || !WASM_EMSDK_ROOT) throw new Error('Set UE_ROOT and WASM_EMSDK_ROOT first, see README.md')
@@ -120,8 +140,9 @@ if (import.meta.main) {
   const step = process.argv[2]
   const read = async () => JSON.parse(await readFile(record, 'utf8')) as Release
   if (step === 'pack') await pack()
-  else if (step === 'manifest') await writeFile(record, `${JSON.stringify(await manifest(stage), null, 2)}\n`)
+  else if (step === 'manifest') await writeRecord()
   else if (step === 'upload') await upload(await read())
   else if (step === 'verify') await verify(await read())
-  else throw new Error('Usage: node host/release.ts pack | manifest | upload | verify')
+  else if (step === 'check') check(await read())
+  else throw new Error('Usage: node host/release.ts pack | manifest | upload | verify | check')
 }

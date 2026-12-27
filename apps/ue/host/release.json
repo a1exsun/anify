@@ -1,5 +1,12 @@
 {
   "version": "afa04cfc2dbe",
+  "sources": {
+    "AnifyUE.uproject": "a660efcf0b0d7f6ec2aef58bcd4bea8c0cfb881f",
+    "Build": "5f654e362185ada55f8fec08a7338b4a42908b2a",
+    "Config": "838cb0b2edf443e0761e0796517a6044eab5ff54",
+    "Content": "0c8dc142a2bae2591b74ec0a16cce1c118645539",
+    "Source": "fef17780494088e44c3a7f58bb52b07f3c61b939"
+  },
   "files": {
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.js": {
       "size": 258793,

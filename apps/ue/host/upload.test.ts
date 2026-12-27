@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,7 +16,7 @@ cpSync(...(step === 'put' ? [file, kept] : [kept, file]))
 if (slow) rmSync(busy)
 `
 
-test('an upload is read back, and a missing, cut or changed file or another package is refused', (t) => {
+test('a package names its committed sources, and an upload is read back and refused when a file is missing, cut or changed', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'anify-ue-upload-'))
   t.after(() => rmSync(root, { recursive: true }))
   const stage = join(root, 'Saved/WebExport/Wasm')
@@ -33,7 +33,26 @@ test('an upload is read back, and a missing, cut or changed file or another pack
     return `${status} ${stdout}${stderr}`
   }
 
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@test.invalid', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: root })
+  const commit = () => { git('add', ...sources); git('commit', '-qm', 'x') }
+  const sources = ['AnifyUE.uproject', 'Build', 'Config', 'Content', 'Source']
+  for (const path of sources.slice(1)) mkdirSync(join(root, path))
+  for (const path of ['AnifyUE.uproject', 'Build/page.js', 'Config/a.ini', 'Content/a.uasset', 'Source/a.cpp']) writeFileSync(join(root, path), 'a')
+  git('init', '-q')
+  commit()
+
+  writeFileSync(join(root, 'Source/a.cpp'), 'b')
+  assert.match(step('manifest'), /^1 [\s\S]*not committed:\nM Source\/a\.cpp/)
+  commit()
+  writeFileSync(join(root, 'Content/new.uasset'), 'a')
+  assert.match(step('manifest'), /^1 [\s\S]*\?\? Content\/new\.uasset/)
+  commit()
   assert.match(step('manifest'), /^0 /)
+  assert.match(step('check'), /^0 /)
+  writeFileSync(join(root, 'Config/a.ini'), 'b')
+  commit()
+  assert.match(step('check'), /^1 [\s\S]*is older than apps\/ue\/Config\. Run/)
+  git('reset', '-q', '--hard', 'HEAD^')
   assert.match(step('upload'), /^0 [0-9a-f]{12}: 2 files in R2 match\./)
   const bucket = join(root, 'bucket/anify-ue-preview')
   const kept = join(bucket, readdirSync(bucket)[0]!, 'Paks/a.pak')

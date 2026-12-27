@@ -2,12 +2,18 @@ name: Deploy UE
 
 # The web package is built on a developer's machine, because the engine does not fit on a GitHub runner. The upload command there
 # also reads every file back from R2 and compares it with apps/ue/host/release.json. This workflow only publishes the Worker.
-# To roll back, restore an earlier release.json, run `node host/release.ts verify` in apps/ue on that machine, and publish again.
+# To roll back, restore an earlier release.json with its sources, as apps/ue/README.md shows, and publish again.
 on:
   push:
     branches: [preview]
     paths:
       - apps/ue/host/**
+      # A change of these needs a new package, which the check below asks for.
+      - apps/ue/AnifyUE.uproject
+      - apps/ue/Build/**
+      - apps/ue/Config/**
+      - apps/ue/Content/**
+      - apps/ue/Source/**
   workflow_dispatch:
 
 concurrency:
@@ -38,6 +44,9 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+
+      - name: Check that the package was made from these sources
+        run: node host/release.ts check
 
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-ue
