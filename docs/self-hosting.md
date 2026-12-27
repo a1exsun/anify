@@ -10,7 +10,7 @@ Cloudflare account. Steps marked ⚠ have only been read in the documentation or
 
 ## What is not in this repository
 
-- The official world and the [public files](../apps/engine/README.md#public-files). You start with the [example world](../worlds/lantern-bay/world.json) and bring your own pictures and music.
+- The [public files](../apps/engine/README.md#public-files), among them the pictures of the official world. Its text is in `worlds/anthromyth`, but [you may not use it](../worlds/LICENSE). You start with the [example world](../worlds/lantern-bay/world.json) and bring your own pictures and music.
 - The real text of the prompt `host.adult`, which is a placeholder here.
 - The extension that makes ComfyUI accept [Engine's media tasks](../apps/engine/README.md#adventure-media-mcp-contract). Without it, generated pictures and videos fail. Everything else works.
 - Unreal Engine. Building the apartment scene needs [your own engine](../apps/ue/README.md). Without it the explore page says that the scene is unavailable.

@@ -97,4 +97,4 @@ fork 默认只会用到 Verify。推送 `preview` 需要先设好自己的变量
 
 ## 许可
 
-原创代码采用 [MITNC-1.0](LICENSE)。它是源码可用许可，不是 OSI 认可的开源许可，被排除的主体以正文为准。图片素材、UE 资产和生成它们的家具脚本保留所有权利，不在授权范围内，见[素材版权](docs/provenance.md)。`rooms/` 里的房间和 `worlds/` 里的世界是例外，采用 CC BY 4.0，见[房间](rooms/LICENSE)和[世界](worlds/LICENSE)的许可，房间的作者写在各自的 `room.json` 里。第三方代码保留各自的许可，见[清单](docs/provenance.md)。
+原创代码采用 [MITNC-1.0](LICENSE)。它是源码可用许可，不是 OSI 认可的开源许可，被排除的主体以正文为准。图片素材、UE 资产和生成它们的家具脚本保留所有权利，不在授权范围内，见[素材版权](docs/provenance.md)。`rooms/` 里的房间和 `worlds/` 里的世界是例外，采用 CC BY 4.0，见[房间](rooms/LICENSE)和[世界](worlds/LICENSE)的许可，房间的作者写在各自的 `room.json` 里。正式世界 `worlds/anthromyth` 不在此列，它的文字和引用的图片保留所有权利。第三方代码保留各自的许可，见[清单](docs/provenance.md)。

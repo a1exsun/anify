@@ -5,4 +5,7 @@ This covers the file world.json and the folder pictures of every world. The lice
 Files of the website that a world names by a path starting with / are not part of it and keep their own license.
 Whoever shares a world names it, links to its folder in this repository and to the license, and says what was changed.
 
-Exceptions, each with its own terms: none.
+Exceptions, each with its own terms:
+
+- anthromyth: all rights reserved. Neither CC BY 4.0 nor the license in the root of this repository (MITNC-1.0) applies to its text.
+  The same holds for the pictures that it names, which are not in this repository.
