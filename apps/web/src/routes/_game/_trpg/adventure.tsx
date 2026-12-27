@@ -1161,7 +1161,7 @@ function AdventurePage() {
                           <p className="text-base leading-5 text-red-50/80">{pendingEnemy.description}</p>
                           <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-base text-red-50/75">
                             <span>{t("adventure.page.stat.atk")} {pendingEnemy.attributes.strength}</span>
-                            <span>{t("adventure.page.stat.def")} {pendingEnemy.attributes.endurance}</span>
+                            <span>{t("adventure.page.stat.def")} {pendingEnemy.attributes.agility}</span>
                             <span>{t("adventure.page.stat.agi")} {pendingEnemy.attributes.agility}</span>
                           </div>
                         </>

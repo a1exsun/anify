@@ -22,3 +22,17 @@ test('a battle outside an adventure area opens instead of the map', async ({ pag
   await expect(page.getByTestId('battle-enemy-status')).toContainText('Training Wolf');
   await expect(page).toHaveURL(/\/battle/u);
 });
+
+test('the story shows the enemy with the defense of the battle until the page of the battle is there', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBattleSave() });
+  await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { nextCursor: null, messages: [
+    { id: 'fight', runId: 'fight', role: 'assistant', content: 'The Training Wolf lunges.\n[BATTLE: {"enemyId":"training-wolf"}]' },
+  ] } }));
+  const { promise: shown, resolve: release } = Promise.withResolvers<void>();
+  await page.route(/\/battle\.tsx\?/, async (route) => { await shown; await route.fallback(); });
+  await page.goto('/adventure?world=e2e-world&area=forest');
+  // The wolf has an agility of 5, which Engine also counts as its defense.
+  for (const stat of ['HP 24', 'ATK 4', 'DEF 5', 'AGI 5']) await expect(page.getByText(stat, { exact: true })).toBeVisible();
+  release();
+  await expect(page).toHaveURL(/\/battle/u);
+});
