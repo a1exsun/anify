@@ -49,9 +49,10 @@ test('a rejected unequip tells the player why in Chinese, by the name of the ite
   await expect(page.getByText('“Iron Sword”没有装备着，可能已在其他页面或设备上卸下。')).toBeVisible();
 });
 
-test('a drop cannot be sent twice before its answer, and a rejected one tells the player why', async ({ page }) => {
+test('a drop cannot be sent twice before its answer, and a rejected drop or claim of waiting items tells the player why', async ({ page }) => {
   const answer = Promise.withResolvers<void>();
-  await refuse(page, { code: 'notInInventory', itemId: 'healing-potion' });
+  const save = { ...town(), pendingInventory: [town().inventory[0]!] };
+  await refuse(page, { code: 'notInInventory', itemId: 'healing-potion' }, save);
   await page.route('**/api/v1/player/action', async route => { await answer.promise; await route.fallback(); });
   await page.goto('/me?cat=inventory&tab=consumable');
   const drop = page.getByTestId('inventory-drop-healing-potion');
@@ -60,12 +61,8 @@ test('a drop cannot be sent twice before its answer, and a rejected one tells th
   answer.resolve();
   await expect(page.getByText('“Healing Potion” is no longer in your inventory.')).toBeVisible();
   await expect(drop).toBeEnabled();
-});
 
-test('a rejected claim of waiting items tells the player why', async ({ page }) => {
-  const save = town();
-  await refuse(page, { code: 'inventoryFull' }, { ...save, pendingInventory: [save.inventory[0]!] });
-  await page.goto('/me?cat=inventory&tab=consumable');
+  await refuse(page, { code: 'inventoryFull' }, save);
   await page.getByTestId('inventory-claim').click();
   await expect(page.getByText('Your inventory is full. Make some room before claiming.')).toBeVisible();
 });
@@ -101,16 +98,18 @@ test('a rejected battle command tells the player why', async ({ page }) => {
   await expect(hint).toHaveCount(0);
 });
 
-for (const status of [401, 409, 500]) {
-  test(`unexpected HTTP ${status} remains a global error`, async ({ page }) => {
-    await installGameApiMock(page, { initialSave: town() });
-    await page.route('**/api/v1/player/action', route => route.fulfill({ status, json: { error: 'Unexpected failure' } }));
-    await page.goto(EQUIPMENT);
+test('an unexpected HTTP status remains a global error', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: town() });
+  let status = 0;
+  await page.route('**/api/v1/player/action', route => route.fulfill({ status, json: { error: 'Unexpected failure' } }));
+  await page.goto(EQUIPMENT);
+  for (status of [401, 409, 500]) {
     await page.getByTestId('equipment-equip-iron-sword').click();
     await expect(page.getByText(`HTTP ${status}`, { exact: true })).toBeVisible();
     await expect(page.getByTestId('equipment-slot-weapon')).not.toContainText('Iron Sword');
-  });
-}
+    await page.getByRole('button', { name: 'Dismiss request error' }).click();
+  }
+});
 
 for (const lost of ['command', 'renewal of the sign-in'] as const) {
   test(`a ${lost} that cannot reach the server says so in the words of the game`, async ({ page }) => {
@@ -162,13 +161,17 @@ test('the late answer of an action does not bring back the save of the account t
     ['/src/lib/remote-save-v2.ts', { ...createRemoteRecord(town()), uid: 'next-player' }] as const);
   await cancelled;
   release();
+  // Longer than the answer takes.
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(async (module) => (await import(module)).getRemoteSaveRecord().uid, '/src/lib/remote-save-v2.ts')).toBe('next-player');
+  await expect(page.getByTestId('equipment-slot-weapon')).not.toContainText('Iron Sword');
   await expect(page.getByTestId('global-request-error')).toHaveCount(0);
 });
 
 test('manual retry after a pre-commit failure equips once and survives reload', async ({ page }) => {
   await installGameApiMock(page, { initialSave: town() });
-  let attempts = 0;
-  await page.route('**/api/v1/player/action', route => (++attempts === 1 ? route.fulfill({ status: 503, json: { error: 'Temporarily unavailable' } }) : route.fallback()));
+  const keys: Array<string | undefined> = [];
+  await page.route('**/api/v1/player/action', route => (keys.push(route.request().headers()['idempotency-key']) === 1 ? route.fulfill({ status: 503, json: { error: 'Temporarily unavailable' } }) : route.fallback()));
   await page.goto(EQUIPMENT);
   const slot = page.getByTestId('equipment-slot-weapon');
   await page.getByTestId('equipment-equip-iron-sword').click();
@@ -179,7 +182,7 @@ test('manual retry after a pre-commit failure equips once and survives reload', 
   await expect(slot).toContainText('Iron Sword');
   await page.reload();
   await expect(slot).toContainText('Iron Sword');
-  expect(attempts).toBe(2);
+  expect(keys).toEqual([expect.any(String), expect.any(String)]);
 });
 
 for (const [language, text] of [['en', 'Please verify your email, then sign in again.'], ['zh', '请先验证邮箱，再重新登录。']]) {
