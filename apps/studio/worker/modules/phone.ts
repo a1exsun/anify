@@ -1,5 +1,6 @@
 // What the page on the phone and a trial read and write. The ID in the address is the key, and the page has the origin null.
 import { MAX_MODEL_BYTES, previewIssues } from '@anify/module-contract/check'
+import type { Kind } from '@anify/module-contract/modules'
 import { MAX_PICTURE_BYTES, MAX_PICTURES as MAX_WORLD_PICTURES, pictureIssues } from '@anify/module-contract/publish-world'
 import { draftRoom } from '@anify/module-contract/room'
 import { Hono } from 'hono'
@@ -8,7 +9,7 @@ import { cors } from 'hono/cors'
 import { z } from 'zod'
 import { GALLERY } from '../../shared/gallery.ts'
 import { draftLink } from './draft.ts'
-import { record, type DraftKind } from './tools.ts'
+import { record } from './tools.ts'
 
 const MAX_ROOM_LENGTH = 64 * 1024
 const MAX_WORLD_BYTES = 900_000
@@ -47,7 +48,7 @@ async function readDraft(form: FormData) {
 }
 
 /** What the drafts of both kinds have in common. */
-function pages(kind: DraftKind) {
+function pages(kind: Kind) {
   const app = new Hono<{ Bindings: Env & { ASSETS: Fetcher } }>()
 
   app.get(`${DRAFT}/socket`, (c) =>
@@ -78,7 +79,7 @@ rooms.get(`${DRAFT}/:file{room\\.json|room\\.glb|preview\\.jpg}`, async (c) => {
   const { draft, file } = c.req.param()
   const saved = await c.env.MODULE_DRAFT.getByName(draft).read()
   if (!saved) return c.json({ error: 'Not found' }, 404)
-  const link = draftLink(c.env, draft)
+  const link = draftLink(c.env, draft, 'room')
   if (file === 'room.json') return c.json({ ...saved.room, model: `${link}/room.glb`, preview: `${link}/preview.jpg` })
   if (file === 'room.glb') return c.body(saved.model, 200, { 'Content-Type': 'model/gltf-binary' })
   return saved.cover ? c.body(saved.cover, 200, { 'Content-Type': 'image/jpeg' }) : c.json({ error: 'Not found' }, 404)

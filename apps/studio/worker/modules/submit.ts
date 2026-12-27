@@ -6,17 +6,15 @@ import { answered, failed, LICENCE, type ToolResult } from './tools.ts'
 
 const MAX_OPEN = 3
 
-/** Offers a draft to the repository. Players get the room when somebody merges it. */
+/** Offers a draft to the repository. Players get it when somebody merges it. */
 export async function submit(env: ModulesEnv, uid: string, draft: string, licence: unknown): Promise<ToolResult> {
-  if (licence !== LICENCE) return failed(`Tell the user that the room, its texts and the author's name become public under CC BY 4.0. If they agree, call submit with licence "${LICENCE}".`)
+  if (licence !== LICENCE) return failed(`Tell the user that everything in the draft becomes public under CC BY 4.0, also the name of the author. If they agree, call submit with licence "${LICENCE}".`)
   const stub = env.MODULE_DRAFT.getByName(draft)
   if (!(await stub.isOwnedBy(uid))) return failed('There is no such draft in this account. Call open.')
-  const saved = await stub.read()
-  if (!saved) return failed('This draft is still empty. Build the room with run first.')
-  const { room, model, cover } = saved
-  if (!cover) return failed('preview.jpg is missing. Take a photo of the room with look({ from, to, cover: true }) first.')
-  const module: Module = { kind: 'room', id: room.id, files: new Map([['room.json', written(room)], ['room.glb', model], ['preview.jpg', cover]]) }
+  const module = await stub.files()
+  if (!module) return failed('This draft is still empty. Fill it with run first.')
   const { kind, id, files } = module
+  if (kind === 'room' && !files.has('preview.jpg')) return failed('preview.jpg is missing. Take a photo of the room with look({ from, to, cover: true }) first.')
   const issues = moduleIssues(kind, id, files)
   if (issues.length > 0) return failed(`The ${kind} cannot be submitted yet:\n${issues.join('\n')}`)
 
@@ -24,7 +22,7 @@ export async function submit(env: ModulesEnv, uid: string, draft: string, licenc
   const isForeign = async () => await ownerOf(env, kind, id) === null && await env.WORLD_DATA.get(entryKey(kind, id)) !== null
   const result = await isForeign() ? taken(kind, id) : await offer(env, uid, module)
   if (!result) {
-    const links = [...files.keys()].map((name) => `${draftLink(env, draft)}/${name}`)
+    const links = [...files.keys()].map((name) => `${draftLink(env, draft, kind)}/${name}`)
     return failed(`This deployment has no repository for modules, so nothing was submitted. The ${kind} is fine. The user can download its files here:\n${links.join('\n')}`)
   }
   if ('refused' in result) return failed(result.refused)

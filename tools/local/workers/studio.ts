@@ -48,7 +48,7 @@ export const studioWorker = async (context: LocalContext, modules?: Modules['bin
   },
   kvNamespaces: { WORLD_DATA: 'local-worlds' },
   d1Databases: { CONTENT_DB: 'local-content' },
-  durableObjects: { WORLD_PUBLISHER: { className: 'WorldPublisher', useSQLite: true }, MODULE_DRAFT: { className: 'ModuleDraft', useSQLite: true }, MODULE_PUBLISHER: { className: 'ModulePublisher', useSQLite: true } },
+  durableObjects: { MODULE_DRAFT: { className: 'ModuleDraft', useSQLite: true }, MODULE_PUBLISHER: { className: 'ModulePublisher', useSQLite: true } },
   serviceBindings: {
     ANIFY_ENGINE: 'engine',
     // The Worker asks for nothing but the pages of drafts and the gallery.
@@ -75,7 +75,7 @@ export const gamesWorker = async (context: LocalContext) => ({
   unsafeDirectSockets: [{ host: '127.0.0.1', port: Number(new URL(context.origins.games).port) }],
 });
 
-/** Creates the missing tables, lets the test account publish worlds and games and edit its own save, and gives it the home world to edit, unless it starts empty. */
+/** Creates the missing tables, lets the test account submit worlds, publish games and edit its own save, and gives it the home world to edit, unless it starts empty. */
 export async function fillStudio({ root, account, homeWorldId, empty }: LocalContext, runtime: any) {
   const db = await runtime.getD1Database('CONTENT_DB', 'studio');
   await db.prepare('CREATE TABLE IF NOT EXISTS d1_migrations (name TEXT PRIMARY KEY)').run();

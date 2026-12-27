@@ -292,7 +292,7 @@ it('submits only what is complete, of the owner and agreed to', async () => {
     expect([result.isError, textOf(result)]).toEqual([true, expect.stringContaining(reason)])
   }
   await refused('other', { draft, licence }, 'no such draft')
-  await refused('writer', { draft }, 'become public under CC BY 4.0')
+  await refused('writer', { draft }, 'becomes public under CC BY 4.0')
   await refused('writer', { draft: await begin('writer'), licence }, 'still empty')
   const bare = await begin('writer')
   await save(bare)

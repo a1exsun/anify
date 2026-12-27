@@ -1,11 +1,11 @@
 import type { WorldLocale, WorldMetadata } from '@anify/module-contract'
 import type { WorldSource } from '@anify/module-contract/check'
-import { written } from '@anify/module-contract/modules'
+import { written, type Kind } from '@anify/module-contract/modules'
 import { publication, publicationIssues, TRIAL, type Pictures } from '@anify/module-contract/publish-world'
 import type { DraftRoom } from '@anify/module-contract/room'
 import { DurableObject } from 'cloudflare:workers'
 import { z } from 'zod'
-import { MAX_PICTURES, type DraftKind, type ToolResult, failed } from './tools.ts'
+import { MAX_PICTURES, type ToolResult, failed } from './tools.ts'
 import { trialWorld } from './trial.ts'
 
 const MAX_DRAFTS = 20
@@ -37,7 +37,7 @@ function readAnswer(data: string | ArrayBuffer): Answer | undefined {
   }
 }
 
-export const draftLink = (env: Env, id: string, kind: DraftKind = 'room') => `${env.STUDIO_ORIGIN}/${kind}/${id}`
+export const draftLink = (env: Env, id: string, kind: Kind) => `${env.STUDIO_ORIGIN}/${kind}/${id}`
 
 /** What Web shows of a world before the player enters it to try it out. */
 export type Trial = Pick<WorldMetadata['world'], 'coverImage'> & { worldId: string } & Record<'name' | 'description', Record<'zh' | 'en', string>>
@@ -53,7 +53,7 @@ export class ModuleDraft extends DurableObject<Env> {
   private waiting?: { job: string; resolve: (answer: Answer | 'unreadable') => void }
 
   /** False when the account has too many drafts. */
-  async create(uid: string, kind: DraftKind): Promise<boolean> {
+  async create(uid: string, kind: Kind): Promise<boolean> {
     await this.ctx.storage.put({ owner: uid, kind })
     // First, so that a draft without its row disappears too.
     await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
@@ -66,8 +66,8 @@ export class ModuleDraft extends DurableObject<Env> {
   }
 
   /** Nothing when there is no such draft. */
-  kind(): Promise<DraftKind | undefined> {
-    return this.ctx.storage.get<DraftKind>('kind')
+  kind(): Promise<Kind | undefined> {
+    return this.ctx.storage.get<Kind>('kind')
   }
 
   async isOwnedBy(uid: string): Promise<boolean> {
@@ -119,7 +119,7 @@ export class ModuleDraft extends DurableObject<Env> {
   }
 
   /** The files as they are in the repository. A room may still lack its preview.jpg. Nothing when the draft is empty. */
-  async files(): Promise<{ kind: DraftKind; id: string; files: Map<string, Uint8Array<ArrayBuffer>> } | null> {
+  async files(): Promise<{ kind: Kind; id: string; files: Map<string, Uint8Array<ArrayBuffer>> } | null> {
     if ((await this.kind()) === 'room') {
       const saved = await this.read()
       if (!saved) return null

@@ -56,16 +56,17 @@ Firebase authenticates users. The API verifies Firebase ID tokens, records the a
 
 Creators can upload small static games as ZIP files. They run on an isolated origin. See [docs/game-packages.md](docs/game-packages.md) for the package format, the Engine binding, the configuration and the known browser limits.
 
-## Rooms
+## Rooms and worlds
 
-Users build rooms for the apartment with their own AI, on their phone. [docs/modules.md](docs/modules.md) describes the addresses, the drafts and how finished rooms become pull requests to this repository.
+Users build rooms for the apartment and worlds for adventures with their own AI, on their phone. [docs/modules.md](docs/modules.md) describes the addresses, the drafts and how finished ones become pull requests to this repository.
 
 ### The page on the phone
 
-`/room/<draft>` shows a room on the phone of its author while their AI changes it. The build makes it from `module-page/` as the single file
-`dist/room.html`, which the Worker serves in a sandbox of its own origin. The code of the AI runs only there. After every run the page saves the
-room as a model through the draft's address, and gives the AI the photos, the line of a mistake and what `checkRoom` finds. `LIGHT` in
-`module-page/stage.ts` follows the light of a room in the UE scene; change both together.
+`/room/<draft>` and `/world/<draft>` show a draft on the phone of its author while their AI changes it. The build makes each from `module-page/` as a
+single file, `dist/room.html` and `dist/world.html`, which the Worker serves in a sandbox of its own origin. The code of the AI runs only there.
+`live.ts` runs it, connects again and answers; `room.ts` and `world.ts` say what the code can use, save the draft after every run and tell the AI what
+`submit` would refuse. `LIGHT` in `stage.ts` follows the light of a room in the UE scene; change both together. `fight.ts` uses the battle
+rules of `apps/engine/src`. `shared/gallery.ts` lists the pictures of the website that a world may use; the build copies them from `apps/web/public`.
 
 ```bash
 node --run test:e2e -- --project 'page-*'    # in WebKit and Chromium, against the real Worker

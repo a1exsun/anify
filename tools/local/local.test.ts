@@ -182,7 +182,7 @@ test('the gateway signs only tokens of the emulator, and Engine still refuses a 
 });
 
 test('a program reaches the page of a room with the printed address and token', async () => {
-  const mcp = await printed(/造房间\s+(\S+\/mcp)，/);
+  const mcp = await printed(/创作模组\s+(\S+\/mcp)，/);
   const authorization = await printed(/Authorization: (Bearer \S+)/);
   const call = async (name: string, args: object) => {
     const answer = await fetch(mcp, {
@@ -191,7 +191,7 @@ test('a program reaches the page of a room with the printed address and token', 
     });
     return (await answer.json() as { result: { content: { text: string }[] } }).result.content[0]!.text;
   };
-  const { draft, link } = JSON.parse(await call('open', {})) as { draft: string; link: string };
+  const { draft, link } = JSON.parse(await call('open', { kind: 'room' })) as { draft: string; link: string };
   assert.equal(link, `http://localhost:${PORT + 1}/room/${draft}`);
   assert.match(await call('run', { draft, code: 'return 1' }), /Nobody has the room open/);
 
@@ -229,7 +229,7 @@ test('a port in use is named', async () => {
   assert.match(error, new RegExp(`${PORT + 21}（Studio）`));
 });
 
-test('without the example world the page says that there is none, until the first one is made in Studio and published', async () => {
+test('without the example world the page says that there is none, until the first one is made in Studio and merged', async () => {
   await stop();
   output = '';
   local = start('--empty', '--reset');
@@ -244,12 +244,14 @@ test('without the example world the page says that there is none, until the firs
       method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await signIn()}` }, body: JSON.stringify(body),
     });
     assert.ok(answer.ok, await answer.clone().text());
-    return answer.json() as Promise<{ world: { id: string } }>;
+    return answer.json() as Promise<{ world: { id: string }; pullRequest: string }>;
   };
   const { world } = await studio('POST', '', { name: '第一个世界' });
   const source = JSON.parse(readFileSync(new URL(`../../worlds/${world.id}/world.json`, import.meta.url), 'utf8'));
   await studio('PUT', `/${world.id}/source`, { baseRevision: 1, source });
-  await studio('POST', `/${world.id}/publish`, { expectedRevision: 2 });
+  const { pullRequest } = await studio('POST', `/${world.id}/submit`, { expectedRevision: 2, licence: 'CC-BY-4.0' });
+  assert.equal((await fetch(`${web}/__local/merge/${pullRequest.split('/').at(-1)}`)).status, 200);
+  await expect.poll(async () => (await (await fetch(`${api}/engine/api/v1/worlds`)).json()).length).toBe(1);
   await page.reload();
   await page.getByRole('button', { name: /中文/ }).click();
   await expect(page.getByRole('button', { name: '确认', exact: true })).toBeEnabled();

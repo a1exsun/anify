@@ -1,3 +1,4 @@
+import type { Kind } from '@anify/module-contract/modules'
 import { MAX_PICTURES as MAX_WORLD_PICTURES } from '@anify/module-contract/publish-world'
 
 /** That the AI gets to see in one run. */
@@ -15,8 +16,7 @@ export type ToolResult = {
 export const failed = (text: string): ToolResult => ({ isError: true, content: [{ type: 'text', text }] })
 export const answered = (value: unknown): ToolResult => ({ isError: false, content: [{ type: 'text', text: JSON.stringify(value) }] })
 
-export type DraftKind = 'room' | 'world'
-export const isKind = (value: unknown): value is DraftKind => value === 'room' || value === 'world'
+export const isKind = (value: unknown): value is Kind => value === 'room' || value === 'world'
 
 /** What the AI learns when it connects. */
 export const INSTRUCTIONS = `Build a room or a whole world for Anify together with the user, live on the page they have open on their phone. A room is a place in 3D that players walk around in. A world is an adventure with a map, people, enemies and quests, which a game master tells to each player. Speak the language of the user.
@@ -53,7 +53,7 @@ A prologue is optional: a first adventure in fixed steps. The example has one.
 Fill in one part per run: the idea and the map first, then the people, the enemies and items, the quests, the pictures. Generate both languages in one go, from a list with the texts of both. The user sees each change at once and can add photos of their own, which appear in issues as unused pictures; look at them and find them a place. The user can try the world in the game as soon as there are no issues. Limits: 900 KB of text, 200 KB for each picture.`
 
 /** How to build one of each kind, which open returns. */
-export const GUIDES: Record<DraftKind, string> = { room: ROOM, world: WORLD }
+export const GUIDES: Record<Kind, string> = { room: ROOM, world: WORLD }
 
 const draft = { type: 'string', description: 'The ID that open returned.' }
 

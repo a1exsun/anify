@@ -46,8 +46,8 @@ console.log(`
   打开      ${context.origins.web}${path}
   跳到状态  ${context.origins.web}/__local/go/battle，还有 ${STATES.map(({ id }) => id).filter((id) => id !== 'battle').join('、')}
   创作台    ${context.origins.studio}
-  造房间    ${context.origins.studio}/mcp，填到电脑上任何 AI 的 MCP 设置里，请求头是 Authorization: Bearer ${LOCAL_TOKEN}
-  合并房间  ${context.origins.web}/__local/merge/1，1 换成提交后得到的 PR 编号；撤回是 /__local/revert/房间编号
+  创作模组  ${context.origins.studio}/mcp，填到电脑上任何 AI 的 MCP 设置里，请求头是 Authorization: Bearer ${LOCAL_TOKEN}
+  合并模组  ${context.origins.web}/__local/merge/1，1 换成提交后得到的 PR 编号；撤回是 /__local/revert/房间或世界的编号
   测试账号  ${context.account.email}  密码 ${context.account.password}
   邮件      不会真的发出，验证邮箱和重设密码的链接打印在这里
   数据      ${context.state}，加 --reset 清空

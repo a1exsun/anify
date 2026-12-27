@@ -1,23 +1,31 @@
 # Rooms and worlds
 
-The AI of a user builds a room live on the user's phone. The room is only data: `room.json`, `room.glb` and `preview.jpg`, in the
-format of `packages/module-contract`. The code that the AI writes runs on that phone and nowhere else. Worlds are written in the editor of Studio.
+The AI of a user builds a room or a world live on the user's phone. Both are only data in the format of `packages/module-contract`: a room is
+`room.json`, `room.glb` and `preview.jpg`, a world is `world.json` and its `pictures/`. The code that the AI writes runs on that phone and nowhere
+else. Worlds can also be written in the editor of Studio.
 
 | Address of Studio | For |
 | --- | --- |
 | `POST /mcp` | The tools `open`, `run` and `submit`, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp` |
-| `/room/<draft>` | The page on the phone, the files of the draft and the WebSocket on which `run` sends its code |
+| `/room/<draft>`, `/world/<draft>` | The page on the phone, the files of the draft and the WebSocket on which `run` sends its code |
+| `/world/<draft>/trial` | Publishes the draft of a world to try it out and names it, or 404 while it has issues |
 | `POST /github` | The webhook of the GitHub App |
 
-A draft is one `ModuleDraft` object. Its ID is the key: whoever has the link can look at the room, walk through it and be the phone.
+A draft is one `ModuleDraft` object. Its ID is the key: whoever has the link can look at the draft, try it out and be the phone.
 Only its owner can call `run` and `submit`. An account has at most 20 drafts, a draft at most 200 runs, and one that nobody changes
 for 30 days is deleted. Never write the link into a log or a pull request.
 
+`open` begins a room or a world and returns the guide for this kind, so the instructions of the server stay short.
+
+A world is tried out as a world of its own: Studio stores the version without issues under `worlds:draft-<draft>-<version>:published`, where it
+disappears after 30 days. Every version has another ID, so neither a cache nor a save of the last one gets in the way. Its pictures go into the
+bucket under the names that they keep when the world is published. Nobody deletes those of trials that were never submitted.
+
 ## Submitted modules
 
-`submit` puts the files of a room into `rooms/<id>/` of this repository, in one commit on the branch `module/rooms/<id>`, and opens a pull
-request to `dev`. **Submit to repository** in the editor does the same with a world, `worlds/<id>/` and `module/worlds/<id>`, and only its owner
-can. Submitting again renews both, and removes the pictures that a world no longer uses. When the pull request is merged or closed, Studio
+`submit` puts the files of a draft into `rooms/<id>/` or `worlds/<id>/` of this repository, in one commit on the branch `module/rooms/<id>` or
+`module/worlds/<id>`, and opens a pull request to `dev`. **Submit to repository** in the editor does the same with a world of the editor, and only its
+owner can. Submitting again renews both, and removes the pictures that a world no longer uses. When the pull request is merged or closed, Studio
 removes the branch. An account has at most three open pull requests.
 [modules.yml](../../../.github/workflows/modules.yml) checks every pull request that touches `rooms/` or `worlds/`.
 

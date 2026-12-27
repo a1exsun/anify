@@ -1,26 +1,49 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { test } from 'node:test';
-import { chromium, expect } from '@playwright/test';
+import { after, before, test } from 'node:test';
+import { chromium, expect, type Browser } from '@playwright/test';
 
 const PORT = Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6110) + 30;
 const studio = `http://localhost:${PORT + 1}`;
 const api = `http://localhost:${PORT + 2}`;
 const account = { email: 'player@anify.test', password: 'anify-local' };
 
-test('a world that is written and published in Studio can be played at once', async (t) => {
-  const local = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url)), '--port', String(PORT), '--reset'], { stdio: ['ignore', 'pipe', 'inherit'] });
-  t.after(async () => {
-    local.kill('SIGINT');
-    if (local.exitCode === null) await once(local, 'exit');
-  });
-  for await (const line of createInterface(local.stdout)) if (line.includes('Ctrl+C')) break;
-  const browser = await chromium.launch({ args: ['--mute-audio'] });
-  t.after(() => browser.close());
+let local: ChildProcess;
+let browser: Browser;
+let companionId: string;
+before(async () => {
+  local = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url)), '--port', String(PORT), '--reset'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  for await (const line of createInterface(local.stdout!)) if (line.includes('Ctrl+C')) break;
+  browser = await chromium.launch({ args: ['--mute-audio'] });
+  await play('POST', 'save', { name: 'Tester', language: 'en' });
+  companionId = (await play('POST', 'companions', { name: 'Friend', description: 'Comes along.' })).companion.id;
+});
+after(async () => {
+  await browser?.close();
+  local.kill('SIGINT');
+  if (local.exitCode === null) await once(local, 'exit');
+});
 
+/** Merges a pull request, or takes a world down, as a maintainer does. */
+const maintain = async (path: string) => assert.equal((await fetch(`http://localhost:${PORT}/__local/${path}`)).status, 200, path);
+async function engine(method: string, path: string, body?: unknown) {
+  const response = await fetch(`${api}/engine/api/v1/${path}`, {
+    method, body: JSON.stringify(body),
+    headers: { Authorization: 'Bearer local', 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+  });
+  return { status: response.status, body: await response.json() as any };
+}
+async function play(method: string, path: string, body?: unknown) {
+  const answer = await engine(method, `player/${path}`, body);
+  assert.equal(answer.status, 200, `${path}: ${JSON.stringify(answer.body)}`);
+  return answer.body;
+}
+const listed = async () => (await engine('GET', 'worlds')).body.map(({ id }: { id: string }) => id);
+
+test('a world that is written, submitted and merged in Studio can be played at once', async () => {
   const page = await browser.newPage();
   await page.goto(`${studio}/sign-in`);
   await page.getByLabel('Email').fill(account.email);
@@ -57,26 +80,75 @@ test('a world that is written and published in Studio can be played at once', as
     await form.locator('input').first().fill(id);
     await save();
   }
-  await page.getByRole('button', { name: 'Publish to Engine' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();
-  await expect(page.getByText('Revision 4 published')).toBeVisible();
+  await page.getByRole('button', { name: 'Submit to repository' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Agree and submit' }).click();
+  await maintain(`merge/${(await page.getByRole('link', { name: /\/pull\/\d+$/ }).textContent())!.split('/').at(-1)}`);
+  await expect.poll(listed).toContain(worldId);
+  await page.close();
 
-  const { idToken } = await (await fetch(`${api}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=local`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...account, returnSecureToken: true }),
-  })).json() as { idToken: string };
-  const engine = async (method: string, path: string, body?: unknown) => {
-    const response = await fetch(`${api}/engine/api/v1/player/${path}`, {
-      method, body: JSON.stringify(body),
-      headers: { Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-    });
-    assert.equal(response.status, 200, `${path}: ${await response.clone().text()}`);
-    return response.json() as Promise<any>;
-  };
-  await engine('POST', 'save', { name: 'Tester', language: 'en' });
-  const { companion } = await engine('POST', 'companions', { name: 'Friend', description: 'Comes along.' });
-  const active = { worldId, companionId: companion.id };
-  await engine('POST', 'adventure/enter', { ...active, language: 'en' });
-  await engine('POST', 'action', { active, command: 'explore.enter woods' });
-  const { game } = (await engine('GET', 'save')).record;
+  const active = { worldId, companionId };
+  await play('POST', 'adventure/enter', { ...active, language: 'en' });
+  await play('POST', 'action', { active, command: 'explore.enter woods' });
+  const { game } = (await play('GET', 'save')).record;
   assert.deepEqual([game.worldId, game.currentAreaId], [worldId, 'woods']);
+  await play('POST', 'adventure/leave', active);
+});
+
+test('a world that a program writes on the phone is tried out, merged with its picture and taken down again', async () => {
+  const call = async (name: string, args: object) => {
+    const response = await fetch(`${studio}/mcp`, {
+      method: 'POST', headers: { Authorization: 'Bearer local', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    });
+    const { result } = await response.json() as { result: { isError: boolean; content: { text: string }[] } };
+    assert.equal(result.isError, false, result.content[0]!.text);
+    return { ...JSON.parse(result.content[0]!.text), pictures: result.content.length - 1 };
+  };
+  const { draft, link, guide } = await call('open', { kind: 'world' });
+  assert.match(guide, /format/);
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+  await phone.goto(link);
+  await expect(phone.getByRole('status')).toHaveText('已连接，等 AI 动手');
+
+  const begun = await call('run', { draft, code: `
+    Object.assign(world, example)
+    world.worldId = 'moss-town'
+    for (const [language, name] of [['zh', '苔镇'], ['en', 'Moss Town']]) {
+      const { metadata } = world.locales[language]
+      Object.assign(metadata.world, { id: 'moss-town', name, coverImage: 'pictures/cover.jpg' })
+      for (const realm of metadata.realms) realm.id = 'moss-town'
+      for (const place of [...metadata.areas, ...metadata.regions]) if (place.realmId) place.realmId = 'moss-town'
+    }
+    return fight(world.locales.en.metadata.enemies[0].id, { level: 1 })` });
+  assert.deepEqual(begun.issues, ['world.json: locales.zh.metadata.world.coverImage names pictures/cover.jpg, which does not exist']);
+  assert.equal(begun.value.wins + begun.value.losses + begun.value.unfinished, 200);
+  await expect(phone.getByRole('link', { name: '试玩' })).toBeHidden();
+  assert.equal((await fetch(`${link}/trial`)).status, 404);
+
+  const finished = await call('run', { draft, code: `
+    await picture('cover', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><rect width="800" height="450" fill="#476b4a"/><circle cx="600" cy="120" r="50" fill="#ffe9a8"/><path d="M0 330q200-120 400-20t400-40v180H0z" fill="#2b4531"/></svg>')
+    await look('pictures/cover.jpg', '/assets/characters/odo.webp')` });
+  assert.deepEqual([finished.error, finished.issues, finished.pictures], [undefined, [], 2]);
+  await expect(phone.getByRole('link', { name: '试玩' })).toHaveAttribute('href', `http://localhost:${PORT}/explore?world=${draft}`);
+  await expect.poll(() => phone.locator('#cover').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1024);
+  if (process.env.ANIFY_STATES_SCREENSHOTS) await phone.screenshot({ path: `${process.env.ANIFY_STATES_SCREENSHOTS}/world-page.png` });
+
+  // The trial, as Web asks for it.
+  const trial = await (await fetch(`${link}/trial`)).json() as { worldId: string; name: { zh: string }; coverImage: string };
+  assert.deepEqual([trial.worldId, trial.name.zh], [`draft-${draft}-2`, '苔镇']);
+  const cover = await fetch(`${api}/engine${trial.coverImage}`);
+  assert.deepEqual([cover.status, cover.headers.get('content-type')], [200, 'image/jpeg']);
+  const active = { worldId: trial.worldId, companionId };
+  await play('POST', 'adventure/enter', { ...active, language: 'zh' });
+  assert.equal((await play('GET', 'save')).record.game.worldId, trial.worldId);
+  await play('POST', 'adventure/leave', active);
+
+  const { pullRequest } = await call('submit', { draft, licence: 'CC-BY-4.0' });
+  assert.ok(!(await listed()).includes('moss-town'));
+  await maintain(`merge/${pullRequest.split('/').at(-1)}`);
+  await expect.poll(listed).toContain('moss-town');
+  await play('POST', 'adventure/enter', { worldId: 'moss-town', companionId, language: 'zh' });
+  await maintain('revert/moss-town');
+  await expect.poll(listed).not.toContain('moss-town');
+  await phone.close();
 });
