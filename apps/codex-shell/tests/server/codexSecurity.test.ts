@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { cp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import hostPrompts from "../../../engine/prompts/documents.json" with { type: "json" };
 import { CODEX_RUNTIME_FEATURES, CodexRunner } from "../../src/server/codexRunner.js";
@@ -35,66 +35,30 @@ describe("Codex execution security", () => {
     }
   });
 
-  // Codex offers a model it knows more tools than one it does not know, so both are checked.
+  // Codex offers a model it knows more tools than one it does not know, and those of Engine only through a search.
   it.each([
     ["an-unknown-model", { type: "namespace", name: "mcp__anify", tools: ["look"] }],
     ["gpt-5.5", { type: "tool_search" }],
   ])("offers %s the tools of Engine and nothing for commands, files, images, the web or agents", async (model, engineTools) => {
-    const home = await createCodexHome("anify-tools-");
-    vi.stubEnv("HOME", home);
-    const token = "login-of-the-player";
-    let offered: { type: string; name?: string; tools?: { name: string }[] }[] = [];
-    const logins = new Set<string | undefined>();
-    let asked = "";
-    const prompts = { revision: 1, documents: hostPrompts, hash: createHash("sha256").update(JSON.stringify(hostPrompts)).digest("hex") };
-    // Serves both the model and Engine.
-    const server = createServer(async (request, response) => {
-      let raw = "";
-      for await (const part of request) raw += part.toString();
-      if (request.url === "/responses") {
-        offered = JSON.parse(raw).tools;
-        asked = raw;
-        response.writeHead(200, { "content-type": "text/event-stream" });
-        for (const type of ["response.created", "response.completed"]) response.write(`event: ${type}\ndata: ${JSON.stringify({ type, response: { id: "r", usage: null } })}\n\n`);
-        response.end();
-        return;
-      }
-      if (request.url === PROMPTS_PATH) { response.end(JSON.stringify(prompts)); return; }
-      logins.add(request.headers.authorization);
-      if (request.method !== "POST") { response.writeHead(405).end(); return; }
-      const { id, method, params } = JSON.parse(raw);
-      if (id === undefined) { response.writeHead(202).end(); return; }
-      const result = method === "initialize" ? { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "engine", version: "1" } }
-        : { tools: [{ name: "look", inputSchema: { type: "object", properties: {} } }] };
-      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, result }));
-    });
-    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-    const { port } = server.address() as { port: number };
-    const url = `http://127.0.0.1:${port}`;
-    const runner = new CodexRunner({ config: serverConfig({ codexHome: home, engineMcpUrl: `${url}/mcp`, modelGateway: { origin: url, model } as never,
-        oiyAdapter: { modelProvider: "oiy", modelProviderName: "Oiy", modelProviderBaseUrl: url, modelProviderApiKey: "test" } }) });
+    const { home, token, requests, logins, run, close } = await openShell(model);
     try {
-      const events = [];
-      for await (const event of runner.run({
-        uid: "u", anifyAuth: { uid: "u", firebaseIdToken: token }, runId: "run-1", codexThreadId: null, input: "hello", nsfwEnabled: false, debug: false, runTimeoutMs: 20_000,
-        pluginContext: createPluginContext(["anify-gm", "anify-lynn"]),
-        thread: { uid: "u", id: "gm:tools", kind: "gm", pluginKey: "anify-gm", codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
-      })) events.push(event.type);
-      expect(events.at(-1)).toBe("turn.completed");
+      await installPlugins(home);
+      expect((await run()).at(-1)).toMatchObject({ type: "turn.completed" });
       const builtIn = ["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource", "update_plan", "request_user_input"];
-      expect(offered.map(({ type, name, tools }) => ({ type, ...(name ? { name } : {}), ...(tools ? { tools: tools.map((tool) => tool.name) } : {}) })))
-        .toEqual([...builtIn.map((name) => ({ type: "function", name })), engineTools]);
+      expect(names(requests[0]!.tools)).toEqual([...builtIn.map((name) => ({ type: "function", name })), engineTools]);
+      if (engineTools.type === "tool_search") {
+        const found = requests[1]!.input.filter(({ type }) => type === "tool_search_output");
+        expect(found.map(({ tools }) => names(tools))).toEqual([[{ type: "namespace", name: "mcp__anify", tools: ["look"] }]]);
+      }
       // The model reads the other documents by ID, but has these two from the start.
       for (const id of ["gm-adventure", "persona.lynn"]) {
-        expect(asked).toContain(JSON.stringify(hostPrompts.find((document) => document.id === id)!.content).slice(1, -1));
+        expect(JSON.stringify(requests[0])).toContain(JSON.stringify(hostPrompts.find((document) => document.id === id)!.content).slice(1, -1));
       }
       // The login reaches Engine and stays out of everything Codex writes down.
       expect([...logins]).toEqual([`Bearer ${token}`]);
       expect(spawnSync("grep", ["-rl", token, home], { encoding: "utf8" }).stdout).toBe("");
     } finally {
-      server.closeAllConnections();
-      await new Promise<void>((done) => server.close(() => done()));
-      await rm(home, { recursive: true, force: true, maxRetries: 5 });
+      await close();
     }
   }, 30_000);
 
@@ -110,3 +74,80 @@ describe("Codex execution security", () => {
     expect(docker).toContain("USER codex");
   });
 });
+
+type Tool = { type: string; name?: string; tools?: Tool[] };
+const names = (tools: Tool[] = []): object[] => tools.map(({ type, name, tools: nested }) =>
+  ({ type, ...(name ? { name } : {}), ...(nested ? { tools: nested.map((tool) => tool.name) } : {}) }));
+
+/** Installs the plugins as the image does, because they could bring tools too. */
+async function installPlugins(home: string) {
+  const root = join(home, "marketplace");
+  const plugin = join(root, "plugins/anify-codex");
+  await cp("marketplace/.agents", join(root, ".agents"), { recursive: true });
+  await cp("plugins/anify-codex", plugin, { recursive: true });
+  for (const name of ["anify-lynn", "anify-lyra", "anify-thera"]) {
+    await cp(join(plugin, "shared/anify-character/skills"), join(plugin, "plugins", name, "skills"), { recursive: true });
+  }
+  execFileSync(process.execPath, ["scripts/bootstrap-codex-plugin.ts"], {
+    env: { PATH: `${resolve("node_modules/.bin")}:${process.env.PATH}`, HOME: home, ANIFY_CODEX_HOME: home, ANIFY_MARKETPLACE_ROOT: root },
+  });
+}
+
+/** A runner with the real Codex. One local server plays both the model, which searches for tools of every kind, and Engine. */
+async function openShell(model: string, engineStatus = 200) {
+  const home = await createCodexHome("anify-tools-");
+  vi.stubEnv("HOME", home);
+  const token = "login-of-the-player";
+  const requests: { tools: Tool[]; input: { type: string; tools?: Tool[] }[] }[] = [];
+  const logins = new Set<string | undefined>();
+  const prompts = { revision: 1, documents: hostPrompts, hash: createHash("sha256").update(JSON.stringify(hostPrompts)).digest("hex") };
+  const server = createServer(async (request, response) => {
+    let raw = "";
+    for await (const part of request) raw += part.toString();
+    if (request.url === "/responses") {
+      requests.push(JSON.parse(raw));
+      const send = (type: string, rest: object) => response.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...rest })}\n\n`);
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      send("response.created", { response: { id: "r" } });
+      if (requests.length === 1 && requests[0]!.tools.some(({ type }) => type === "tool_search")) {
+        send("response.output_item.done", { item: {
+          type: "tool_search_call", call_id: "search", execution: "client", status: "completed",
+          arguments: { query: "look run shell command read write file patch image web search agent spawn goal", limit: 50 },
+        } });
+      }
+      send("response.completed", { response: { id: "r", usage: null } });
+      response.end();
+      return;
+    }
+    if (request.url === PROMPTS_PATH) { response.end(JSON.stringify(prompts)); return; }
+    logins.add(request.headers.authorization);
+    if (engineStatus !== 200) { response.writeHead(engineStatus).end(); return; }
+    if (request.method !== "POST") { response.writeHead(405).end(); return; }
+    const { id, method, params } = JSON.parse(raw);
+    if (id === undefined) { response.writeHead(202).end(); return; }
+    const result = method === "initialize" ? { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "engine", version: "1" } }
+      : { tools: [{ name: "look", description: "Look around", inputSchema: { type: "object", properties: {} } }] };
+    response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, result }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const runner = new CodexRunner({ config: serverConfig({ codexHome: home, engineMcpUrl: `${url}/mcp`, modelGateway: { origin: url, model } as never,
+    oiyAdapter: { modelProvider: "oiy", modelProviderName: "Oiy", modelProviderBaseUrl: url, modelProviderApiKey: "test" } }) });
+  return {
+    home, token, requests, logins,
+    async run() {
+      const events: object[] = [];
+      for await (const event of runner.run({
+        uid: "u", anifyAuth: { uid: "u", firebaseIdToken: token }, runId: "run-1", codexThreadId: null, input: "hello", nsfwEnabled: false, debug: false, runTimeoutMs: 20_000,
+        pluginContext: createPluginContext(["anify-gm", "anify-lynn"]),
+        thread: { uid: "u", id: "gm:tools", kind: "gm", pluginKey: "anify-gm", codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
+      })) events.push(event);
+      return events;
+    },
+    async close() {
+      server.closeAllConnections();
+      await new Promise<void>((done) => server.close(() => done()));
+      await rm(home, { recursive: true, force: true, maxRetries: 5 });
+    },
+  };
+}
