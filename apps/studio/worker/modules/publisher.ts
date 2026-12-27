@@ -10,6 +10,9 @@ type Modules = NonNullable<Awaited<ReturnType<typeof connectModules>>>
 /** What players get of a module: the version of its folder in Git, which is missing when it was published otherwise, how often it was published, and the last commit with a version that was refused. */
 type Published = { tree?: string; revision?: number; refused?: string }
 
+/** Before the key of a module: the names of all its files in the bucket. */
+const FILES = 'files:'
+
 /** Gives players exactly the rooms and worlds on dev of the repository. There is one instance. */
 export class ModulePublisher extends DurableObject<ModulesEnv> {
   /** The runtime runs one alarm at a time, and one that is set meanwhile afterwards. So no push is missed. */
@@ -63,6 +66,8 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
       })
     }
 
+    await attempt(() => this.clean((key) => wanted.has(key) || key === home))
+
     const refused: Array<[key: string, folder: string, issue: string]> = []
     const update = async (key: string, { kind, id, sha }: { kind: Kind; id: string; sha: string }) => {
       const [last, shown] = [done.get(key), listed.get(key)]
@@ -77,6 +82,9 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
       for (const { key: name, bytes, type, sha256 } of stored) {
         await this.env.PUBLIC_FILES.put(name, bytes, { httpMetadata: { contentType: type }, sha256 })
       }
+      // Every version, because the files of the last ones are still in the bucket.
+      const kept = (await this.ctx.storage.get<string[]>(FILES + key)) ?? []
+      await this.ctx.storage.put(FILES + key, [...new Set([...kept, ...stored.map((file) => file.key)])])
       await this.ctx.storage.put('done', done.set(key, published))
       await this.env.WORLD_DATA.put(entry.key, entry.value, { metadata: published })
     }
@@ -91,17 +99,33 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
     if (failures.length > 0) throw new AggregateError(failures, failures.join('\n'))
   }
 
-  /** What players get now, by its key. Worlds that somebody tries out are none of this. */
-  private async listed(): Promise<Map<string, Published>> {
+  /** Deletes the files of the modules that were taken down, but for those that something else uses too. */
+  private async clean(isUp: (key: string) => boolean): Promise<void> {
+    const records = [...await this.ctx.storage.list<string[]>({ prefix: FILES })].map(([name, files]) => ({ name, files, up: isUp(name.slice(FILES.length)) }))
+    const down = records.filter(({ up }) => !up)
+    if (down.length === 0) return
+    const used = new Set(records.flatMap(({ up, files }) => (up ? files : [])))
+    // Worlds that somebody tries out, and what was published otherwise, have no record.
+    for (const key of [...(await this.listed(true)).keys()].filter((key) => !records.some(({ name }) => name === FILES + key))) {
+      for (const [, file] of (await this.env.WORLD_DATA.get(key) ?? '').matchAll(/"\/r2\/(modules\/[^"]+)"/g)) used.add(file)
+    }
+    const unused = [...new Set(down.flatMap(({ files }) => files))].filter((file) => !used.has(file))
+    // R2 takes no more at once.
+    for (let at = 0; at < unused.length; at += 1000) await this.env.PUBLIC_FILES.delete(unused.slice(at, at + 1000))
+    for (const { name } of down) await this.ctx.storage.delete(name)
+  }
+
+  /** What players get now, by its key. Worlds that somebody tries out are none of this, unless `trials` asks for them. */
+  private async listed(trials = false): Promise<Map<string, Published>> {
     const found = new Map<string, Published>()
     for (const kind of ['room', 'world'] as const) {
       const [prefix, end] = entryKey(kind, '*').split('*')
-      const trials = kind === 'world' ? prefix + TRIAL : undefined
+      const hidden = kind === 'world' && !trials ? prefix + TRIAL : undefined
       let cursor: string | undefined
       do {
         const page: KVNamespaceListResult<Published> = await this.env.WORLD_DATA.list({ prefix, cursor })
         for (const { name, metadata } of page.keys) {
-          if (name.endsWith(end) && !(trials && name.startsWith(trials))) found.set(name, metadata ?? {})
+          if (name.endsWith(end) && !(hidden && name.startsWith(hidden))) found.set(name, metadata ?? {})
         }
         cursor = page.list_complete ? undefined : page.cursor
       } while (cursor)

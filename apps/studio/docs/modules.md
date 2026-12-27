@@ -37,7 +37,7 @@ removes the branch. An account has at most three open pull requests, submits one
 After each push to `dev`, the one `ModulePublisher` object compares `rooms/` and `worlds/` on `dev` with the entries `rooms:*` and
 `worlds:*:published` in KV. It checks and publishes what is new or changed and deletes what is gone. It looks again
 every ten minutes, because GitHub does not repeat a lost message. So a merged module reaches players within minutes, without a release, and
-**reverting the merge takes it down**. A module that only
+**reverting the merge takes it down**: also its files, unless another module or a trial uses the same. A module that only
 [`publish-module.ts`](../../engine/scripts/publish-module.ts) published is deleted too. Two kinds of worlds are never deleted: that of
 `HOME_WORLD_ID`, whose absence from `worlds/` is only logged as an error, and those whose ID starts with `draft-`, which somebody tries out.
 A module that fails the check keeps its last version and gets a failed status at the commit. The check is that of the deployed Studio: a module

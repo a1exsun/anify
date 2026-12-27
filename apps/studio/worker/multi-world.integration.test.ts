@@ -210,6 +210,41 @@ it('takes down what left dev, but never the home world or a trial, and keeps the
   expect(await discover()).toEqual(expect.arrayContaining(['default-world', 'draft-abc-1']))
 })
 
+it('deletes the pictures of a world that was taken down, unless another world or a trial uses them', async () => {
+  const pictures = [1, 2, 3, 4].map((byte) => Buffer.concat([cover, Buffer.from([byte])]))
+  const addressOf = (bytes: Buffer) => `modules/worlds/${createHash('sha256').update(bytes).digest('hex')}.jpg`
+  const [old, shared, tried, own] = pictures.map(addressOf)
+  const id = await createWorld(TIDE_HARBOR)
+  /** The harbour with these pictures, the first as its cover and the others on its areas. */
+  const world = (name: string, ...used: Buffer[]) => {
+    const source = playableWorldSource(name, TIDE_HARBOR)
+    for (const { metadata } of Object.values(source.locales)) {
+      (metadata.world as JsonObject).coverImage = 'pictures/0.jpg'
+      used.slice(1).forEach((_, at) => { (metadata.areas as JsonObject[])[at].backgroundUrl = `pictures/${at + 1}.jpg` })
+    }
+    return { [`worlds/${name}/world.json`]: Buffer.from(JSON.stringify(source)), ...Object.fromEntries(used.map((bytes, at) => [`worlds/${name}/pictures/${at}.jpg`, bytes])) }
+  }
+  const kept = async () => (await Promise.all([old, shared, tried, own].map((key) => files.head(key)))).map(Boolean)
+  await github.push({ ...world(id, pictures[0]), ...world('neighbour', pictures[1]) })
+  await eventually(async () => expect((await published(id))?.revision).toBe(1))
+  await github.push({ ...world(id, pictures[1], pictures[2]), [`worlds/${id}/pictures/0.jpg`]: pictures[1] })
+  await eventually(async () => expect((await published(id))?.revision).toBe(2))
+  await github.push({ ...world(id, pictures[3], pictures[2]) })
+  await eventually(async () => expect((await published(id))?.revision).toBe(3))
+  const { source } = (await api('owner', `/worlds/${id}/published`)).body
+  await kv.put('worlds:draft-shared-1:published', JSON.stringify({ cover: `/r2/${tried}` }))
+  expect(await kept()).toEqual([true, true, true, true])
+
+  await github.revert(id, 'worlds')
+  await eventually(async () => expect(await kept()).toEqual([false, true, true, false]))
+  // The editor still names them.
+  expect((await api('owner', `/worlds/${id}/source`, 'PUT', { baseRevision: 2, source })).status).toBe(200)
+  expect(await submit('owner', id, 3)).toMatchObject({ status: 400, body: { issues: [expect.stringMatching(/coverImage names pictures\/\w{16}\.jpg, which does not exist/)] } })
+  await kv.delete('worlds:draft-shared-1:published')
+  await github.revert('neighbour', 'worlds')
+  await eventually(async () => expect(await kept()).toEqual([false, false, true, false]))
+})
+
 it('does not delete the home world', async () => {
   expect((await api('owner', '/worlds/default-world', 'DELETE')).status).toBe(409)
 })

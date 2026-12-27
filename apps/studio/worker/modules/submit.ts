@@ -1,5 +1,6 @@
 import type { WorldSource } from '@anify/module-contract/check'
 import { entryKey, moduleFolder, moduleIssues, written, type Files, type Kind } from '@anify/module-contract/modules'
+import { MAX_PICTURES } from '@anify/module-contract/publish-world'
 import { BRANCH, connectModules, type Module, type ModulesEnv } from './github.ts'
 import { answered, failed, LICENCE, type ToolResult } from './tools.ts'
 
@@ -79,11 +80,13 @@ async function propose(env: ModulesEnv, uid: string, module: Module, isOwn: bool
 export async function worldFiles(env: Env, source: WorldSource): Promise<Files> {
   const pictures = new Map<string, Uint8Array<ArrayBuffer>>()
   const paths = new Map<string, string>()
-  for (const address of new Set(JSON.stringify(source).match(/(?<=")\/r2\/modules\/worlds\/[0-9a-f]{64}\.(?:jpg|webp)(?=")/g))) {
-    const stored = await env.PUBLIC_FILES.get(address.slice('/r2/'.length))
-    if (!stored) continue
+  // More are refused anyway.
+  for (const address of [...new Set(JSON.stringify(source).match(/(?<=")\/r2\/modules\/worlds\/[0-9a-f]{64}\.(?:jpg|webp)(?=")/g))].slice(0, MAX_PICTURES + 1)) {
     const [, name, ending] = /(\w{16})\w*\.(\w+)$/.exec(address)!
     paths.set(address, `pictures/${name}.${ending}`)
+    const stored = await env.PUBLIC_FILES.get(address.slice('/r2/'.length))
+    // It went when the world was taken down. The check names the missing picture.
+    if (!stored) continue
     pictures.set(paths.get(address)!, new Uint8Array(await stored.arrayBuffer()))
   }
   const world: unknown = JSON.parse(JSON.stringify(source), (_, value: unknown) => (typeof value === 'string' ? paths.get(value) ?? value : value))
