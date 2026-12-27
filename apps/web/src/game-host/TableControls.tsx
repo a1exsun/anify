@@ -47,7 +47,7 @@ export function TableControls({ table, title, onChoose, onLeave }: {
   return (
     <>
       <div
-        className="absolute inset-x-0 top-0 flex items-start justify-between gap-3"
+        className="absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3"
         style={{ paddingLeft: 'var(--mobile-control-side)', paddingRight: 'var(--mobile-action-side)', paddingTop: 'var(--mobile-overlay-top)' }}
       >
         <p className={`${PLATE} min-w-0 whitespace-pre-line px-3 py-2 leading-5 [overflow-wrap:anywhere] empty:hidden`} data-testid="table-status" role="status">

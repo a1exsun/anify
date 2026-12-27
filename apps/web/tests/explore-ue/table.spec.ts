@@ -84,6 +84,9 @@ test('plays a whole match of riichi at the table and returns to the apartment', 
   await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-paused', 'false');
   await expect(page.getByTestId('table-panel')).toContainText('一局东风');
   await page.screenshot({ path: testInfo.outputPath('welcome.png') });
+  // The way out stays within reach over a panel.
+  await button(page, '离开').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '继续游戏' }).click();
   await button(page, '规则').click();
   await expect(page.getByTestId('table-panel')).toContainText('再点一次就打出');
   await button(page, '关闭规则').click();
@@ -99,6 +102,7 @@ test('plays a whole match of riichi at the table and returns to the apartment', 
   await page.mouse.click(tile.x + tile.width / 2, tile.y + tile.height / 2);
   await expect(ue(page).locator('#table button.hand[aria-pressed=true]')).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath('table.png') });
+  expect(await page.locator('[data-testid="explore-ue"] iframe').boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
   for (const box of await Promise.all((await page.getByTestId('game-host').getByRole('button').all()).map((each) => each.boundingBox()))) {
     expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
     expect(box!.x + box!.width).toBeLessThanOrEqual(390);

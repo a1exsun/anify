@@ -139,10 +139,11 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
     if (playable && !suspended && document.activeElement === document.body) frameRef.current?.focus();
   }, [playable, suspended, show]);
 
+  // On an iPhone the page also lies under the bars of Safari, where nobody could touch the hand at the bottom of the table.
   return (
     <div
       aria-busy={!playable}
-      className="absolute inset-0 bg-black"
+      className={`${seated ? 'fixed' : 'absolute'} inset-0 bg-black`}
       data-paused={suspended}
       data-state={playable ? 'playable' : 'loading'}
       data-testid="explore-ue"
