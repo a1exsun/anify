@@ -70,19 +70,27 @@ async function readParts(event, scene, path, range) {
     if (previous) previous.push(part);
     else runs.push(previous = [part]);
   }
-  for (const run of runs) {
+  const start = run => {
     const parts = download(event, scene, path, run);
     for (const [sha256] of run) {
       const part = parts.then(done => done.get(sha256));
       part.catch(() => coming.delete(sha256));
       coming.set(sha256, part);
     }
-  }
+  };
+  runs.forEach(start);
   const body = new Uint8Array(to - from);
   try {
-    await Promise.all(wanted.map(async ([sha256, start]) => {
-      const part = await (coming.get(sha256) ?? scene.cache.match(keyOf(sha256)).then(async hit => new Uint8Array(await hit.arrayBuffer())));
-      body.set(part.subarray(Math.max(0, from - start), to - start), Math.max(0, start - from));
+    await Promise.all(wanted.map(async part => {
+      const [sha256, at] = part;
+      const hit = coming.has(sha256) ? undefined : await scene.cache.match(keyOf(sha256));
+      if (!hit && !coming.has(sha256)) {
+        // The browser made room and dropped it.
+        scene.stored.delete(sha256);
+        start([part]);
+      }
+      const bytes = hit ? new Uint8Array(await hit.arrayBuffer()) : await coming.get(sha256);
+      body.set(bytes.subarray(Math.max(0, from - at), to - at), Math.max(0, at - from));
     }));
   } catch (failure) {
     if (failure instanceof Response) return failure.clone();

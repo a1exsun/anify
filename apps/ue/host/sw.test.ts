@@ -49,7 +49,7 @@ function browser() {
     const list = { 'a.pak': { size: pak.length, parts: cut(pak) }, 'a.wasm': { size: wasm.length, sha256: sha256(wasm) } }
     Object.assign(host, { files: { 'a.pak': pak, 'a.wasm': wasm, 'parts.json': Buffer.from(JSON.stringify(list)) }, tag: sha256(wasm), asked: [] })
   }
-  return { host, cache, storage, read, release, names: () => Array.from(store.keys(), (url) => url.split('/').pop()).sort() }
+  return { host, store, cache, storage, read, release, names: () => Array.from(store.keys(), (url) => url.split('/').pop()).sort() }
 }
 
 const pak = randomBytes(3 << 20)
@@ -103,6 +103,20 @@ test('nothing is kept that the host refused or that differs from the list, and p
   assert.deepEqual(names(), [])
   host.files['a.pak'] = pak
   assert.ok((await read('a.pak', '0-9'))!.body.equals(pak.subarray(0, 10)), 'a failed part is asked for again')
+})
+
+test('a part that the browser dropped is downloaded again, once for two reads', async () => {
+  const { host, store, read, release, names } = browser()
+  release(pak, wasm)
+  await read('a.pak')
+  const all = names()
+  const [, second] = cut(pak)
+  store.delete(`https://scene.test/parts/${second![0]}`)
+  host.asked = []
+  const both = await Promise.all([read('a.pak'), read('a.pak')])
+  assert.ok(both.every((answer) => answer!.body.equals(pak)))
+  assert.deepEqual(host.asked, [`bytes=${second![1]}-${second![1] + second![2] - 1}`])
+  assert.deepEqual(names(), all)
 })
 
 test('a browser without room or without storage still plays', async () => {
