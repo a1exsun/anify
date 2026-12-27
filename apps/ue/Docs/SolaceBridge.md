@@ -47,7 +47,7 @@
 
 | 方向 | 消息 | 内容 |
 | --- | --- | --- |
-| 宿主 → 场景 | `stage` | `pointId`（必须是列表里的 `game:`）、`model`（ArrayBuffer）、`seats`：0 到 3 个 `{name}`，顺序是右、对面、左 |
+| 宿主 → 场景 | `stage` | `pointId`（必须是列表里的 `game:`）、`model`（ArrayBuffer）、`seats`：0 到 3 个 `{name}`，顺序是右、对面、左；只有一个时坐对面 |
 | 宿主 → 场景 | `show` | `ms`、`objects`、`seats`：整桌现在的样子，不是差别 |
 | 宿主 → 场景 | `leave` | 收走桌子，玩家仍在原来的地方 |
 | 场景 → 宿主 | `staged` | `ok`：桌子摆好了，或者模型不能用、点位不在列表里 |

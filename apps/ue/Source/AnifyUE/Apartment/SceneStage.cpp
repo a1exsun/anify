@@ -129,7 +129,7 @@ void ASceneStage::Build(FRoomGlb& Source, UMaterialInterface* Master, const TArr
 	for (int32 i = 0; i < FMath::Min(SeatNames.Num(), int32(UE_ARRAY_COUNT(Sides))); ++i)
 	{
 		Seats.Add({SeatNames[i]});
-		const FVector Side(Sides[i], 0);
+		const FVector Side(Sides[SeatNames.Num() == 1 ? 1 : i], 0); // a single opponent sits opposite
 		auto* Opponent = GetWorld()->SpawnActorDeferred<AAnifyApartmentCharacter>(AAnifyApartmentCharacter::StaticClass(),
 			FTransform((-Side).Rotation(), GetActorLocation() + Side * SeatDistance), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		Opponent->SetActorEnableCollision(false);

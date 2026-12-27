@@ -186,6 +186,7 @@ bool FStageTest::RunTest(const FString& Parameters)
 	PC->ShowStage(Show);
 	const TArray<FStageObject>& Objects = Stage->GetObjects();
 	TestTrue(TEXT("The view and the input belong to the table"), PC->GetViewTarget() == Stage && PC->IsInputBlocked());
+	TestTrue(TEXT("A single opponent sits opposite"), FMath::IsNearlyEqual(Stage->GetNeck(0).X, .5, .02));
 	TestTrue(TEXT("The seat speaks"), Stage->GetSeats()[0].Name == TEXT("阿澄") && Stage->GetSeats()[0].Say == TEXT("s"));
 	// x stays, z becomes Y, y becomes Z. A quarter turn about y takes the piece's right side away from the player.
 	TestTrue(TEXT("The piece lies where the game says"), Objects[0].Now.GetLocation().Equals(FVector(10, 20, 0), .01) &&
