@@ -154,15 +154,9 @@ The policy covers the whole Studio page. A game can therefore still move its own
 
 ## Local environment
 
-```bash
-node scripts/isolated-games.ts
-```
+The [local start](../README.md#local-development) also runs the game origin, on `127.0.0.1` while every page is on `localhost`, so that games are on another site as when deployed. Its test account may publish games.
 
-Build or start Studio with `VITE_GAME_ORIGIN=http://127.0.0.1:8790` to play from it.
-
-It needs macOS. Studio is `http://localhost:8790`, the game origin is `http://127.0.0.1:8790`, and an Engine stand-in is `http://localhost:8791`. All data is deleted on exit. Before the first write it checks that the configuration has no remote resource, and that the operating system refuses a direct outbound connection from the started processes. This is not strict loopback isolation: the rule allows every local port, so another program on this machine, such as a proxy, stays reachable. There are two synthetic accounts. Their tokens are written to a private file and never printed. Any other token gets 401, and Firebase is never contacted.
-
-`startIsolatedGames()` from the same file does this inside another test. Its `setGrant('a' | 'b', active)` grants and revokes publishing. Set `WRANGLER_REGISTRY_PATH` to the returned `registry` to bind another local Worker to `isolated-games-studio`.
+`worker/game-packages/isolation.integration.test.ts` checks the isolation on the same two Workers with real HTTP, and fails if one of them tries to reach the network. It is part of `node --run test`.
 
 ## Measured browser limits
 

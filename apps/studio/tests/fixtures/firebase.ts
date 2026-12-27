@@ -5,7 +5,7 @@ const { publicKey, privateKey } = await generateKeyPair('RS256')
 /** What Google would publish for the tokens below. Give it to `serveKeys` in the process that runs the Worker. */
 export const keySet = { keys: [{ ...(await exportJWK(publicKey)), alg: 'RS256', kid: 'test' }] }
 
-export const PROJECT = 'studio-test'
+export const PROJECT = 'demo-anify'
 
 /** A Firebase token as the real sign-in issues it, but signed with a key of this test run. */
 export const firebaseToken = (
