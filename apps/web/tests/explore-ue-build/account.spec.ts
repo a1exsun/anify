@@ -54,7 +54,7 @@ test('the verification email is sent again on request, asking too often is expla
   await expect(page).toHaveURL(/\/login$/);
   const mail = page.waitForRequest(/:sendOobCode/);
   await resend.click();
-  expect((await mail).postDataJSON()).toMatchObject({ requestType: 'VERIFY_EMAIL', idToken: expect.any(String) });
+  expect((await mail).postDataJSON()).toMatchObject({ requestType: 'VERIFY_EMAIL', idToken: expect.any(String), continueUrl: `${new URL(page.url()).origin}/login` });
   await expect(page.getByText('sent to unverified@example.test')).toBeVisible();
 
   await context.route('**/accounts:sendOobCode?**', (route) => route.fulfill({ status: 400, json: { error: { code: 400, message: 'TOO_MANY_ATTEMPTS_TRY_LATER' } } }));
@@ -90,7 +90,7 @@ test('registration sends the verification email and signs nobody in', async ({ c
   const page = await openPage(context, '/register');
   const mail = page.waitForRequest(/:sendOobCode/);
   await submit(page, 'unverified@example.test');
-  expect((await mail).postDataJSON()).toMatchObject({ requestType: 'VERIFY_EMAIL', idToken: expect.any(String) });
+  expect((await mail).postDataJSON()).toMatchObject({ requestType: 'VERIFY_EMAIL', idToken: expect.any(String), continueUrl: `${new URL(page.url()).origin}/login` });
   await expect(page.getByText('sent to unverified@example.test')).toBeVisible();
   await page.goto('/settings');
   await expect(page).toHaveURL(/\/login$/);
@@ -173,11 +173,21 @@ test('a new player who opens the link of a room draft finds the room at the door
   await page.goto(`/explore?room=${DRAFT}`);
   await page.getByRole('link', { name: 'Create one' }).click();
   await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible();
+  const mails: string[] = [];
+  page.on('request', (request) => { if (request.url().includes(':sendOobCode')) mails.push((request.postDataJSON() as { continueUrl: string }).continueUrl); });
   await submit(page, 'unverified@example.test');
   await page.getByRole('button', { name: 'I have verified it' }).click();
   await page.reload();
-  await context.route('**/accounts:lookup?**', (route) => route.fulfill({ json: { users: [{ localId: 'unverified', email: 'unverified@example.test', emailVerified: true, providerUserInfo: [] }] } }));
   await page.getByRole('link', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await submit(page, 'unverified@example.test');
+  await page.getByRole('button', { name: 'Resend verification email' }).click();
+  await expect(page.getByText('sent to unverified@example.test')).toBeVisible();
+  const loginUrl = `${new URL(page.url()).origin}/login?oauthCallback=${encodeURIComponent(`/explore?room=${DRAFT}`)}`;
+  expect(mails).toEqual([loginUrl, loginUrl]);
+
+  await context.route('**/accounts:lookup?**', (route) => route.fulfill({ json: { users: [{ localId: 'unverified', email: 'unverified@example.test', emailVerified: true, providerUserInfo: [] }] } }));
+  await page.goto(mails[0]);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await submit(page, 'unverified@example.test');
   await expect(page).toHaveURL(/\/landing/);

@@ -15,14 +15,14 @@
 在 Firebase 控制台的 Authentication 里设置：
 
 - **登录方式**：启用邮箱密码。Web 和 Studio 的登录页还固定显示 Google 和 Apple 按钮，没启用的那个点了会报错，不影响其他方式。代码不用匿名、手机号和邮件链接登录。
-- **授权域名**：填浏览器打开 Web 和 Studio 时用的域名，不带协议和端口；本地开发用 `localhost`。Google 和 Apple 登录的弹窗、找回密码邮件里的返回地址都要求域名在这个列表里。Engine 和 codex-shell 只校验 token，不用填。
+- **授权域名**：填浏览器打开 Web 和 Studio 时用的域名，不带协议和端口；本地开发用 `localhost`。Google 和 Apple 登录的弹窗、两种邮件里的返回地址都要求域名在这个列表里。Engine 和 codex-shell 只校验 token，不用填。漏填时两种邮件都发不出去，新账号也就无法验证邮箱。
 - **邮件模板的操作链接**：保留默认的 Firebase 页面，不要改成 Web 的 `/login`。这个链接由各种邮件共用，而 `/login?oobCode=…` 只会重设密码，不会验证邮箱，改了以后新注册的邮箱账号就无法登录。
 
 代码发出两种邮件：
 
 | 邮件 | 何时发出 | 处理完后返回 |
 | --- | --- | --- |
-| 验证邮箱 | 邮箱密码注册后。验证之前不能登录 | 不带返回地址 |
+| 验证邮箱 | 邮箱密码注册后。验证之前不能登录 | Web 的 `/login`，打开过房间草稿或授权页的人登录后接着回到那里 |
 | 重设密码 | 在登录页找回密码时 | Web 的 `/login`，Studio 的 `/sign-in`，域名是发出请求的那个页面 |
 
 `VITE_FIREBASE_AUTH_DOMAIN` 填 `<项目 ID>.firebaseapp.com`，登录弹窗从这里打开。部署时由变量 `FIREBASE_PROJECT_ID` 得出，不用另填。页面只从 `VITE_FIREBASE_STORAGE_BUCKET` 这个存储桶和 Google 账号加载头像。

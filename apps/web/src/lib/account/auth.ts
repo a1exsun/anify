@@ -21,11 +21,11 @@ const AUTH_ERROR_MAPPINGS: Record<string, string> = {
   'auth/weak-password': 'weak-password',
 };
 
-export async function registerWithPassword(email: string, password: string): Promise<void> {
+export async function registerWithPassword(email: string, password: string, continueUrl: string): Promise<void> {
   try {
     const credential = await createUserWithEmailAndPassword(auth, email.trim(), password.trim());
     try {
-      await sendEmailVerification(credential.user);
+      await sendEmailVerification(credential.user, { url: continueUrl });
     } finally {
       await signOut(auth);
     }

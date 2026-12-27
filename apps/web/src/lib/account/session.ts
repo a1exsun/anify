@@ -104,7 +104,7 @@ export async function loginWithPassword(email: string, password: string): Promis
 }
 
 /** Sends the verification email again and signs out. Returns false when the email is verified by now; the player is then signed in. */
-export async function resendVerificationEmail(email: string, password: string): Promise<boolean> {
+export async function resendVerificationEmail(email: string, password: string, continueUrl: string): Promise<boolean> {
   const { user } = await signInWithEmailAndPassword(auth, email.trim(), password.trim());
 
   if (user.emailVerified) {
@@ -112,7 +112,7 @@ export async function resendVerificationEmail(email: string, password: string): 
   }
 
   try {
-    await sendEmailVerification(user);
+    await sendEmailVerification(user, { url: continueUrl });
   } finally {
     await signOut(auth).catch(() => undefined);
   }

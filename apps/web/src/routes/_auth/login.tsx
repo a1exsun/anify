@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import React, { type ChangeEvent, type FormEvent, type ReactNode } from "react";
 
 import { AuthLanguageSwitcher } from "@/components/auth/AuthLanguageSwitcher";
@@ -99,6 +99,9 @@ function Login() {
 
 export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProps) {
   const navigate = useNavigate();
+  const router = useRouter();
+  /** Where the page that confirms an email leads: the login, with the way back that this page has. */
+  const loginUrl = () => window.location.origin + router.buildLocation({ to: "/login", search: {} }).href;
   const { t } = useAppI18n();
   const loginEmailFieldId = React.useId();
   const loginPasswordFieldId = React.useId();
@@ -304,7 +307,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
 
     try {
       setPendingMethod("resend");
-      if (await resendVerificationEmail(loginForm.email, loginForm.password)) {
+      if (await resendVerificationEmail(loginForm.email, loginForm.password, loginUrl())) {
         setLoginSuccess(t("auth.register.success", { email: loginForm.email.trim() }));
       } else {
         completeSuccessfulLogin();
@@ -357,7 +360,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
 
     try {
       setIsRegisterSending(true);
-      await registerWithPassword(email, password);
+      await registerWithPassword(email, password, loginUrl());
       await navigate({ to: "/register", search: { guide: "verify" }, state: { registeredEmail: email } });
     } catch (error) {
       const code = getAccountErrorCode(error);
