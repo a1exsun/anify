@@ -158,14 +158,10 @@ test('opens a room inside the scene without a pause and leads back to the painti
   expect(await rooms(page)).toEqual([['room:pink', null], ['room:pink', 7]]);
 });
 
-for (const [language, title, copy, copied, close, prompt] of [
-  ['en', 'Build a room of your own', 'Copy', 'Copied', 'Close', 'Help me build a pink room in Anify.'],
-  ['zh', '做一间自己的房间', '复制', '已复制', '关闭', '帮我在 Anify 做一间粉色的房间。'],
-] as const) test(`the last entry at the door explains how to build a room in ${language}, without a room for the scene to wait for`, async ({ page, context, baseURL, backend }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.setViewportSize({ width: 390, height: 844 });
+for (const [language, title] of [['en', 'Build a room of your own'], ['zh', '做一间自己的房间']] as const) test(`the last entry at the door leads to the page for creating in ${language}, without a room for the scene to wait for`, async ({ page, backend }) => {
   backend.player('player-a').save.language = language;
   await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [roomOf('pink', '粉色房间', 'Pink room')] } }));
+  await page.route('**/api/studio/drafts', (route) => route.fulfill({ json: { drafts: [] } }));
   await page.goto('/explore');
   const scene = ueFrame(page);
   await expect(scene.locator('#points button').last()).toHaveText(title);
@@ -173,21 +169,9 @@ for (const [language, title, copy, copied, close, prompt] of [
   // The language of the save can come after the start.
   expect((await received(page) as { language?: string }[]).findLast((message) => message.language)?.language).toBe(language);
   await scene.getByRole('button', { name: title }).click();
-  const panel = page.getByTestId('game-overlay-panel');
-  await expect(panel.getByText(title, { exact: true })).toBeVisible();
-  await expect(ue(page)).toHaveAttribute('data-paused', 'true');
-  for (const [index, text] of [`${baseURL}/studio/mcp`, prompt].entries()) {
-    await expect(panel.getByText(text, { exact: true })).toBeVisible();
-    await panel.getByRole('button', { name: copy, exact: true }).first().click();
-    await expect(panel.getByRole('button', { name: copied, exact: true })).toHaveCount(index + 1);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
-  }
-  await expect(panel.getByRole('link')).toHaveAttribute('href', 'https://claude.ai/customize/connectors');
-  expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
-  await panel.getByRole('button', { name: close, exact: true }).click();
-  await expect(ue(page)).toHaveAttribute('data-paused', 'false');
-  await expect(scene.getByRole('status')).toHaveText('');
-  expect(await rooms(page)).toEqual([]);
+  await expect(page).toHaveURL(/\/create$/);
+  await expect(page.getByRole('heading', { name: language === 'en' ? 'My works' : '我的作品' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('the door lists every one of a hundred rooms and opens the last', async ({ page }) => {
@@ -536,11 +520,8 @@ test('a menu of the scene and every panel take the list and the diagnostics butt
   await expect(ue(page)).toHaveAttribute('data-paused', 'false');
   await shown(1);
   const dock = page.getByTestId('game-top-nav-root');
-  for (const open of [
-    ...['Character', 'Inventory', 'Shop', 'Quests', 'Map'].map((name) => dock.getByRole('button', { name })),
-    ueFrame(page).getByRole('button', { name: 'Build a room of your own' }),
-  ]) {
-    await open.click();
+  for (const name of ['Character', 'Inventory', 'Shop', 'Quests', 'Map']) {
+    await dock.getByRole('button', { name }).click();
     const panel = page.getByTestId('game-overlay-panel').or(page.getByTestId('map-panel')).first();
     await expect(panel).toBeVisible();
     // Dark enough to read on a bright scene.

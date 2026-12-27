@@ -1,4 +1,5 @@
 import type { PublishedRoom } from '@anify/module-contract/room';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 
@@ -6,7 +7,6 @@ import { dispatchPoint, isCurrentAdapter, useTable, useVisiblePoints, type GameH
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { fetchFromServer } from '@/lib/fetchFromServer';
-import { usePanelStore } from '@/stores/panelStore';
 
 import { BUILD_ROOM_POINT, type SceneProgress } from './bridge.ts';
 import { connectScene, type SceneConnection, type SceneError } from './connect.ts';
@@ -37,6 +37,7 @@ interface UeSceneProps {
 /** The only UE instance of the page. Mount it after GameHost; unmounting it ends UE. */
 export function UeScene({ adapter, url, draftId, games, paused, menuOpen, onMenu, onFail, onProgress, onConnected, onPlayable }: UeSceneProps) {
   const { t, language } = useAppI18n();
+  const navigate = useNavigate();
   const [playable, setPlayable] = useState(false);
   const [dispatching, setDispatching] = useState(false);
   const suspended = paused || dispatching;
@@ -89,9 +90,9 @@ export function UeScene({ adapter, url, draftId, games, paused, menuOpen, onMenu
         if (!isCurrentAdapter(adapter)) return;
         const door = doorsRef.current.find((candidate) => candidate.pointId === pointId);
         if (door) return void openRoom(pointId, door.room);
-        // A room that is still on its way must not open behind the panel or the game.
+        // A room that is still on its way must not open behind the game.
         downloadRef.current?.abort();
-        if (pointId === BUILD_ROOM_POINT) return usePanelStore.getState().openPanel('buildRoom');
+        if (pointId === BUILD_ROOM_POINT) return void navigate({ to: '/create' });
         // UE must stop at once, not when the overlay appears after a request.
         connection.setPaused(true);
         setDispatching(true);
@@ -113,7 +114,7 @@ export function UeScene({ adapter, url, draftId, games, paused, menuOpen, onMenu
       downloadRef.current?.abort();
       connection.dispose();
     };
-  }, [adapter, url, onProgress, onConnected, onPlayable, onMenu]);
+  }, [adapter, url, onProgress, onConnected, onPlayable, onMenu, navigate]);
 
   useLayoutEffect(() => connectionRef.current?.setPaused(suspended), [suspended]);
   useLayoutEffect(() => connectionRef.current?.setLanguage(language), [language]);
@@ -123,7 +124,7 @@ export function UeScene({ adapter, url, draftId, games, paused, menuOpen, onMenu
     connectionRef.current?.setPoints([
       ...points,
       ...doors.map(({ pointId, title }) => ({ pointId, title, kind: 'room' as const })),
-      ...(import.meta.env.VITE_STUDIO_ORIGIN ? [{ pointId: BUILD_ROOM_POINT, title: t('exploreUe.buildRoom.title'), kind: 'room' as const }] : []),
+      ...(import.meta.env.VITE_STUDIO_ORIGIN ? [{ pointId: BUILD_ROOM_POINT, title: t('exploreUe.buildRoom'), kind: 'room' as const }] : []),
     ]);
   }, [adapter, points, doors, suspended, t]);
 
