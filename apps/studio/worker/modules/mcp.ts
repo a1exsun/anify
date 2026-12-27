@@ -5,7 +5,7 @@ import { authMiddleware, type StudioWorkerContext } from '../auth.ts'
 import { separateOrigin } from '../game-packages/tickets.ts'
 import { draftId, newKey } from './draft.ts'
 import { submit } from './submit.ts'
-import { answered, failed, GUIDES, INSTRUCTIONS, isKind, record, TOOLS, type ToolResult } from './tools.ts'
+import { answered, CHAT_PAGE, failed, GUIDES, INSTRUCTIONS, isKind, record, TOOLS, type ToolResult } from './tools.ts'
 
 const isDraftId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{32}$/.test(value)
 
@@ -38,7 +38,19 @@ async function call(env: Env, uid: string, name: unknown, { draft, kind, code, l
   return env.MODULE_DRAFT.getByName(draft).run(uid, code)
 }
 
-export const mcp = new Hono<StudioWorkerContext>()
+/** The page for the chat. The app that shows it lets it reach only what is declared here, which must be the address in the link of a draft. */
+async function chatPage(env: Env & { ASSETS: Fetcher }, url: string) {
+  const origin = separateOrigin(env)
+  if (!origin) return null
+  const page = await (await env.ASSETS.fetch(new URL('/chat', url))).text()
+  return {
+    ...CHAT_PAGE,
+    text: page.replace('<html>', `<html data-studio="${origin}">`),
+    _meta: { ui: { csp: { connectDomains: [origin, origin.replace(/^http/, 'ws')], resourceDomains: [origin] }, prefersBorder: true } },
+  }
+}
+
+export const mcp = new Hono<StudioWorkerContext & { Bindings: { ASSETS: Fetcher } }>()
 
 mcp.post('/', authMiddleware, bodyLimit({ maxSize: 1024 * 1024 }), async (c) => {
   const message = record(await c.req.json().catch(() => null))
@@ -47,12 +59,17 @@ mcp.post('/', authMiddleware, bodyLimit({ maxSize: 1024 * 1024 }), async (c) => 
   if (typeof method !== 'string') return answer({ error: { code: -32600, message: 'This is no JSON-RPC request.' } })
   if (id === undefined) return c.body(null, 202)
   if (method === 'initialize') {
-    return answer({ result: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'anify-studio', version: '1.0.0' }, instructions: INSTRUCTIONS } })
+    return answer({ result: { protocolVersion: '2025-06-18', capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'anify-studio', version: '1.0.0' }, instructions: INSTRUCTIONS } })
   }
   if (method === 'ping') return answer({ result: {} })
   if (method === 'tools/list') return answer({ result: { tools: TOOLS } })
-  if (method !== 'tools/call') return answer({ error: { code: -32601, message: `method not found: ${method}` } })
+  if (method === 'resources/list') return answer({ result: { resources: [CHAT_PAGE] } })
   const params = record(message.params)
+  if (method === 'resources/read') {
+    const page = params.uri === CHAT_PAGE.uri && (await chatPage(c.env, c.req.url))
+    return answer(page ? { result: { contents: [page] } } : { error: { code: -32002, message: 'Resource not found' } })
+  }
+  if (method !== 'tools/call') return answer({ error: { code: -32601, message: `method not found: ${method}` } })
   try {
     const result = await call(c.env, c.get('auth').uid, params.name, record(params.arguments))
     return answer(result ? { result } : { error: { code: -32602, message: `unknown tool: ${params.name}` } })

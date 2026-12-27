@@ -106,6 +106,7 @@ async function page(draft: string, answer: (code: string, version: number) => un
 beforeAll(async () => {
   writeFileSync(join(assets, 'room.html'), (await buildPage('room', 'test')).html)
   writeFileSync(join(assets, 'world.html'), '<title>World</title>')
+  writeFileSync(join(assets, 'chat.html'), '<!doctype html>\n<html><title>Chat</title></html>')
   mkdirSync(join(assets, 'gallery'))
   writeFileSync(join(assets, 'gallery/background.webp'), 'background')
   ;({ studio: STUDIO, isolated: ISOLATED } = await listenAsTwoOrigins(server, {
@@ -137,6 +138,16 @@ it('introduces itself to an MCP client and refuses everybody without a token', a
   expect(result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'anify-studio' }, instructions: expect.stringContaining('CC BY 4.0') })
   expect((await rpc('a', 'tools/list')).result.tools.map(({ name }: { name: string }) => name)).toEqual(['open', 'run', 'submit'])
   expect((await rpc('a', 'tools/call', { name: 'other' })).error?.code).toBe(-32602)
+  const uri = 'ui://anify/live.html'
+  const about = { uri, mimeType: 'text/html;profile=mcp-app' }
+  expect((await rpc('a', 'tools/list')).result.tools.map(({ _meta }: { _meta?: object }) => _meta)).toEqual([{ ui: { resourceUri: uri } }, undefined, undefined])
+  expect((await rpc('a', 'resources/list')).result.resources).toEqual([expect.objectContaining(about)])
+  expect((await rpc('a', 'resources/read', { uri })).result.contents).toEqual([expect.objectContaining({
+    ...about,
+    text: `<!doctype html>\n<html data-studio="${ISOLATED}"><title>Chat</title></html>`,
+    _meta: { ui: { csp: { connectDomains: [ISOLATED, ISOLATED.replace('http', 'ws')], resourceDomains: [ISOLATED] }, prefersBorder: true } },
+  })])
+  expect((await rpc('a', 'resources/read', { uri: 'ui://anify/other.html' })).error?.code).toBe(-32002)
   expect((await rpc('a', 'other')).error?.code).toBe(-32601)
   expect((await onStudio('/mcp', { method: 'POST', body: '{}' })).status).toBe(401)
   expect((await onStudio('/mcp')).status).toBe(405)

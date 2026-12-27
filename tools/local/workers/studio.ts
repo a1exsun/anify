@@ -51,10 +51,10 @@ export const studioWorker = async (context: LocalContext, modules?: Modules['bin
   durableObjects: { MODULE_DRAFT: { className: 'ModuleDraft', useSQLite: true }, MODULE_PUBLISHER: { className: 'ModulePublisher', useSQLite: true } },
   serviceBindings: {
     ANIFY_ENGINE: 'engine',
-    // The Worker asks for nothing but the pages of drafts and the gallery.
+    // The Worker asks for nothing but the pages of drafts, the one for chats and the gallery.
     ASSETS: async ({ url }: Request) => {
       const { pathname } = new URL(url);
-      if (pathname === '/room' || pathname === '/world') return new RuntimeResponse((await buildPage(pathname.slice(1) as 'room' | 'world', 'development')).html);
+      if (pathname === '/room' || pathname === '/world' || pathname === '/chat') return new RuntimeResponse((await buildPage(pathname.slice(1) as 'room' | 'world' | 'chat', 'development')).html);
       const type = pathname.endsWith('.svg') ? 'image/svg+xml' : 'image/webp';
       return new RuntimeResponse(galleryFile(pathname.slice('/gallery'.length)), { headers: { 'Content-Type': type } });
     },

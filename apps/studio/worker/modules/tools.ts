@@ -7,6 +7,9 @@ export const LICENCE = 'CC-BY-4.0'
 
 export const record = (value: unknown) => (value !== null && typeof value === 'object' ? value : {}) as Record<string, unknown>
 
+/** The page that apps show in the chat under a call of open. */
+export const CHAT_PAGE = { uri: 'ui://anify/live.html', name: 'live', description: 'The room or the world, live while the AI changes it', mimeType: 'text/html;profile=mcp-app' }
+
 /** What an MCP tool answers. */
 export type ToolResult = {
   isError: boolean
@@ -19,9 +22,9 @@ export const answered = (value: unknown): ToolResult => ({ isError: false, conte
 export const isKind = (value: unknown): value is Kind => value === 'room' || value === 'world'
 
 /** What the AI learns when it connects. */
-export const INSTRUCTIONS = `Build a room or a whole world for Anify together with the user, live on the page they have open on their phone. A room is a place in 3D that players walk around in. A world is an adventure with a map, people, enemies and quests, which a game master tells to each player. Speak the language of the user.
+export const INSTRUCTIONS = `Build a room or a whole world for Anify together with the user, live on a page in this chat or on their phone. A room is a place in 3D that players walk around in. A world is an adventure with a map, people, enemies and quests, which a game master tells to each player. Speak the language of the user.
 
-1. Call open with the kind and read the guide it returns. Give the user the link, and ask them to open it and to keep it on the screen: in the background the page stands still. Whoever has this link can change the draft: to show it to friends, the user copies the link of the button that tries it out on that page.
+1. Call open with the kind and read the guide it returns. Some apps show the page right in the chat under this call. So begin with a small run: if it answers, the page is open and the user needs no link. If it says that nobody has the page open, give the user the link and ask them to open it. The page must stay on the screen: in the background it stands still. When it has moved out of sight in the chat, call open with the draft to show it again. Whoever has the link can change the draft: to show it to friends, the user copies the link of the button that tries it out on that page.
 2. Call run to change the draft. Work in small steps: change, look, change again. Stop when the user is happy.
 3. Before submit, tell the user that everything in the draft becomes public under CC BY 4.0, also the name of the author, and submit only after they agree. Never write an email address into a draft.
 
@@ -62,6 +65,7 @@ export const TOOLS = [
     name: 'open',
     description: 'Begin a new empty room or world, or continue a draft. Returns the draft, the link with which the user sees and changes it, the other drafts of the account and a guide to building one of this kind. Drafts disappear after 30 days without a change.',
     inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['room', 'world'], description: 'What to begin. Required without a draft.' }, draft: { type: 'string', description: 'A draft to continue. Leave it out to begin a new one.' } }, additionalProperties: false },
+    _meta: { ui: { resourceUri: CHAT_PAGE.uri } },
   },
   {
     name: 'run',

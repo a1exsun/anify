@@ -7,7 +7,7 @@ import { build, type Plugin, type Rolldown } from 'vite'
 export const galleryFile = (picture: string) => readFileSync(path.join(import.meta.dirname, '../../web/public', picture))
 
 /** The page of a kind as one file, because its sandbox may load nothing from Studio, and the licenses of what is in it. */
-export async function buildPage(kind: 'room' | 'world', mode: string) {
+export async function buildPage(kind: 'room' | 'world' | 'chat', mode: string) {
   const { output } = (await build({
     configFile: false,
     root: import.meta.dirname,
@@ -20,8 +20,10 @@ export async function buildPage(kind: 'room' | 'world', mode: string) {
       license: { fileName: 'licenses.txt' },
       target: 'safari16',
       rolldownOptions: {
+        // Vite's helper for import() holds it, in a branch that a page of one file never takes.
+        checks: { emptyImportMeta: false },
         input: path.join(import.meta.dirname, `${kind}.ts`),
-        output: { format: 'iife' },
+        output: { format: 'iife', codeSplitting: false },
       },
     },
   })) as Rolldown.RolldownOutput
@@ -36,7 +38,7 @@ export async function buildPage(kind: 'room' | 'world', mode: string) {
   }
 }
 
-/** Adds the pages to the build of Studio as room.html and world.html, where the Worker reads them, and the gallery. Place it after the plugin of the notices. */
+/** Adds the pages to the build of Studio as room.html, world.html and chat.html, where the Worker reads them, and the gallery. Place it after the plugin of the notices. */
 export function modulePagesPlugin(mode: string): Plugin {
   return {
     name: 'studio-module-pages',
@@ -45,7 +47,7 @@ export function modulePagesPlugin(mode: string): Plugin {
       async handler(_options, bundle) {
         const list = bundle['licenses.txt']
         if (list?.type !== 'asset') throw new Error('The build has no licenses.txt')
-        for (const kind of ['room', 'world'] as const) {
+        for (const kind of ['room', 'world', 'chat'] as const) {
           const { html, licenses } = await buildPage(kind, mode)
           this.emitFile({ type: 'asset', fileName: `${kind}.html`, source: html })
           list.source += `\n\n${licenses}`

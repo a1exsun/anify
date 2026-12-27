@@ -12,9 +12,11 @@ const TEXTS = {
   offline: ['断开，正在重连', 'Disconnected, connecting again'],
 }
 
-export const address = location.origin + location.pathname
 /** Opens the game with this draft. */
 export const visit = document.querySelector<HTMLAnchorElement>('#visit')!
+const { address: inChat } = visit.dataset
+/** Where the draft is, with its key. A page inside a chat has no address of its own, so chat.ts brings it. */
+export const address = inChat ?? location.origin + location.pathname
 const status = document.querySelector<HTMLElement>('#status')!
 const say = (name: keyof typeof TEXTS) => (status.textContent = TEXTS[name][chinese ? 0 : 1])
 
@@ -125,8 +127,8 @@ export function start({ restore, scope, finish }: Page): () => Promise<void> {
     if (!document.hidden) connect()
   })
   document.querySelector('#note')!.textContent = chinese
-    ? `这个链接能改内容。给朋友看请复制“${visit.textContent}”的链接`
-    : `Anyone with this link can change everything. To show friends, copy the link of “${visit.textContent}”.`
+    ? `${inChat ? '聊天里的' : '这个'}链接能改内容。给朋友看请复制“${visit.textContent}”的链接`
+    : `Anyone with ${inChat ? 'the link in the chat' : 'this link'} can change everything. To show friends, copy the link of “${visit.textContent}”.`
   document.documentElement.lang = chinese ? 'zh' : 'en'
   say('connecting')
   connect()

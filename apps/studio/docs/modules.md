@@ -6,7 +6,7 @@ else. Worlds can also be written in the editor of Studio.
 
 | Address | For |
 | --- | --- |
-| `POST /mcp` of Studio | The tools `open`, `run` and `submit`, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp`, and the door of the apartment explains to players how to connect their AI |
+| `POST /mcp` of Studio | The tools `open`, `run` and `submit` and the page for chats, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp`, and the door of the apartment explains to players how to connect their AI |
 | `/room/<key>`, `/world/<key>` of the isolated origin | The page on the phone, the files of the draft, saving, and the WebSocket on which `run` sends its code. Studio answers 404 here |
 | `/room/<id>/…`, `/world/<id>/trial` of Studio | Only what a trial in the game reads. The trial of a world publishes the draft to try it out and names it, or answers 404 while it has issues |
 | `POST /github` of Studio | The webhook of the GitHub App |
@@ -18,11 +18,17 @@ sign in. Its Worker passes the addresses with a key on to Studio through the bin
 A draft is one `ModuleDraft` object with two names. Whoever has the **key**, 43 characters, can change the draft and be the phone. The **ID**, 32
 characters of the SHA-256 of the key, only lets players try the draft out: the game, its saves, D1 and the tools know nothing else. The object
 keeps the key, so that `open` can give the link to the owner again. Only the owner can call `run` and `submit`. An account has at most 20 drafts,
-a draft at most 200 runs, and one that nobody changes for 30 days is deleted. Never write the key into a log or a pull request.
+a draft at most 200 runs, and one that nobody changes for 30 days is deleted. Never write the key into a log or a pull request; the Worker
+keeps no log of the requests themselves, because their addresses hold it.
 
 A draft has a version, which rises with every save. Several pages may show the same draft, but only the last one runs code. `run` sends it the version,
 so a page with an old one first reads the draft again, and Studio refuses to save over a version that the page has not seen. A run that waited
 more than 50 seconds for the ones before it is not executed, because its AI has most likely given up and sent it again.
+
+An app that supports [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) shows the draft right in the chat: `open` names the resource
+`ui://anify/live.html`, the same page for both kinds. It has no address of its own, so it takes the link from the answer of `open` and then uses
+the same files and the same WebSocket as the page on the phone. `chatPage` in `worker/modules/mcp.ts` writes the only address into it whose drafts it
+accepts, and declares the same one to the app, which blocks all others. In other apps `open` just gives the link.
 
 `open` begins a room or a world and returns the guide for this kind, so the instructions of the server stay short.
 

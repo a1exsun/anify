@@ -2,7 +2,7 @@ import type { KnipConfig } from 'knip';
 
 const config: KnipConfig = {
   entry: [
-    'module-page/{room,world}.ts',
+    'module-page/{room,world,chat}.ts',
     'module-page/*.e2e.ts',
     'scripts/*.ts',
     'tests/fixtures/isolated-worker.ts',

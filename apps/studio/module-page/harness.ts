@@ -6,6 +6,7 @@ import { expect, test as base, type BrowserContext, type Page } from '@playwrigh
 import { createTestHarness } from 'wrangler'
 import { GALLERY } from '../shared/gallery.ts'
 import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
+import { startGitHub } from '../tests/fixtures/github.ts'
 import { listenAsTwoOrigins } from '../tests/fixtures/two-origins.ts'
 import { buildPage, galleryFile } from './build.ts'
 
@@ -22,19 +23,22 @@ interface Result {
   pictures: Buffer[]
 }
 
-/** One draft in the real Worker. `run` is what an AI calls. */
+/** One draft in the real Worker. `run` is what an AI calls, and `ask` sends any request to the MCP and gives its result. */
 export interface Draft {
   id: string
   link: string
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ask: (method: string, params?: object) => Promise<any>
   run: (code: string) => Promise<Result>
 }
 
-export const draftTest = (kind: 'room' | 'world') => base.extend<{ draft: Draft }, { studio: string }>({
+export const draftTest = (kind: 'room' | 'world', ...pages: 'chat'[]) => base.extend<{ draft: Draft }, { studio: string }>({
   studio: [
     // eslint-disable-next-line no-empty-pattern
     async ({}, provide) => {
       const assets = mkdtempSync(path.join(tmpdir(), 'anify-module-page-'))
-      writeFileSync(path.join(assets, `${kind}.html`), (await buildPage(kind, 'test')).html)
+      for (const page of [kind, ...pages]) writeFileSync(path.join(assets, `${page}.html`), (await buildPage(page, 'test')).html)
+      const github = await startGitHub({ repo: 'somebody/anify', secret: 'webhook-test' })
       for (const { path: picture } of kind === 'world' ? GALLERY : []) {
         const file = path.join(assets, 'gallery', picture)
         mkdirSync(path.dirname(file), { recursive: true })
@@ -50,7 +54,7 @@ export const draftTest = (kind: 'room' | 'world') => base.extend<{ draft: Draft 
             compatibility_date: '2026-07-16',
             compatibility_flags: ['nodejs_compat'],
             assets: { directory: assets, binding: 'ASSETS', run_worker_first: ['/mcp', '/room*', '/world', '/world.html', '/world/*'] },
-            vars: { ENVIRONMENT: 'test', CORS_ORIGIN: 'http://localhost', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet },
+            vars: { ENVIRONMENT: 'test', CORS_ORIGIN: 'http://localhost', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet, GITHUB_API: github.origin, MODULES_REPO: 'somebody/anify', GITHUB_APP_ID: github.app.id, GITHUB_APP_KEY: github.app.key, GITHUB_WEBHOOK_SECRET: 'webhook-test' },
             d1_databases: [{ binding: 'CONTENT_DB', database_name: 'modules', database_id: 'modules', migrations_dir: 'migrations' }],
             kv_namespaces: [{ binding: 'WORLD_DATA', id: 'modules' }],
             r2_buckets: [{ binding: 'PUBLIC_FILES', bucket_name: 'modules' }],
@@ -62,26 +66,29 @@ export const draftTest = (kind: 'room' | 'world') => base.extend<{ draft: Draft 
       await server.getWorker().applyD1Migrations('CONTENT_DB')
       await provide(studio)
       await server.close()
+      github.close()
       rmSync(assets, { recursive: true })
     },
     { scope: 'worker', timeout: 60_000 },
   ],
   draft: async ({ studio }, provide, { testId }) => {
     const token = await firebaseToken(testId)
-    const call = async (name: string, args: object) => {
+    const ask = async (method: string, params: object = {}) => {
       const response = await fetch(`${studio}/mcp`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
       })
-      const { result } = (await response.json()) as { result: { content: { text: string; data: string }[] } }
-      return result.content
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return ((await response.json()) as { result: any }).result
     }
+    const call = async (name: string, args: object) => (await ask('tools/call', { name, arguments: args })).content as { text: string; data: string }[]
     const [{ text }] = await call('open', { kind })
     const { draft, link } = JSON.parse(text)
     await provide({
       id: draft,
       link,
+      ask,
       async run(code) {
         const [{ text }, ...pictures] = await call('run', { draft, code })
         expect(text).toMatch(/^\{/)
