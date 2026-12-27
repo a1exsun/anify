@@ -50,7 +50,6 @@
         "HOME_WORLD_ID": "${HOME_WORLD_ID}",
         "CORS_ORIGIN": "https://anify-web-preview.${WORKERS_SUBDOMAIN}.workers.dev,https://${WEB_HOST}",
         "ENVIRONMENT": "preview",
-        "GAME_ORIGIN": "https://anify-games-preview.${WORKERS_SUBDOMAIN}.workers.dev",
         "ANIFY_MEDIA_ORIGIN": "https://${ENGINE_HOST}",
         "OIY_IMAGE_MODEL": "${IMAGE_MODEL_NAME}",
         "ANIFY_ENABLE_E2E_AUTH": "1",
@@ -62,8 +61,7 @@
       },
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "services": [
-        { "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess" },
-        { "binding": "GAME_STUDIO", "service": "anify-studio-preview", "entrypoint": "GamePlayerEntrypoint" }
+        { "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess" }
       ],
       "kv_namespaces": [
         {

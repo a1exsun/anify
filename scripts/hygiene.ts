@@ -34,7 +34,7 @@ const allowed: Record<string, RegExp> = {
   'apps/codex-shell/src/worker/env.ts': containerHome,
   'apps/codex-shell/tests/env.test.ts': /\/home\/codex\b|password@host\.docker\.internal/g,
   'apps/codex-shell/tests/worker-runtime/workerRuntime.test.ts': /Bearer header\.\w+\.signature/g,
-  'apps/engine/tests/helpers/game-points-fixture.ts': googleSigner,
+  'apps/engine/tests/helpers/identity-fixture.ts': googleSigner,
   'apps/engine/tests/helpers/local-engine.ts': googleSigner,
   'apps/engine/tests/mcp/engine-mcp.spec.ts': /sk-super[-]secret-provider-key/g,
   // Part of a copyright line that has to stay as it is.

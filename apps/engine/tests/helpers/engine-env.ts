@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { WorldMetadata } from '@anify/module-contract';
 import { handleRequest } from '../../worker/index.ts';
 import { readUserState } from '../../worker/operation-store.ts';
-import { isolateIdentity } from './game-points-fixture.ts';
+import { isolateIdentity } from './identity-fixture.ts';
 import { userStateNamespace } from './user-state-fixture.ts';
 
 // The Worker in this process on memory storage, for tests that reach into its bindings. A real token verifier reads a local key.

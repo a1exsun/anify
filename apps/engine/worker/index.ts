@@ -27,7 +27,6 @@ import {
   runOperationStage,
   type PendingTurn,
 } from './operation-store.ts';
-import gamePointRoutes from './routes/game-points.ts';
 import playerRoutes from './routes/v1/player.ts';
 import adminRoutes from './routes/v1/admin.ts';
 import worldsRoutes from './routes/v1/worlds.ts';
@@ -326,10 +325,6 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
 
   if (url.pathname.startsWith('/api/v1/player/')) {
     return withCors(await handlePlayerRoute(request, env), request, env);
-  }
-
-  if (isGamePointPath(url.pathname)) {
-    return withCors(await gamePointRoutes.fetch(request, env), request, env);
   }
 
   if (isFirebaseFunctionsApiPath(url.pathname)) {
@@ -2166,10 +2161,6 @@ function noStoreHeaders(env: Env): HeadersInit {
   };
 }
 
-function isGamePointPath(pathname: string): boolean {
-  return pathname === '/api/game-points' || pathname.startsWith('/api/game-points/');
-}
-
 function isCorsPath(pathname: string): boolean {
   return pathname === MCP_PATH
     || pathname === '/api/v1/adventure-media'
@@ -2178,6 +2169,5 @@ function isCorsPath(pathname: string): boolean {
     || pathname === '/api/v1/rooms'
     || pathname.startsWith('/api/v1/worlds/')
     || pathname.startsWith('/api/v1/player/')
-    || isGamePointPath(pathname)
     || isFirebaseFunctionsApiPath(pathname);
 }

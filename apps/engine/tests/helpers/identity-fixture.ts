@@ -1,6 +1,4 @@
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { createDefaultSave } from '../../src/types.ts';
-import { createCanonicalSaveRecord, type CanonicalSaveRecord } from '../../worker/canonical-save.ts';
 
 const PROJECT_ID = 'isolated-test';
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
@@ -24,25 +22,4 @@ export async function isolateIdentity() {
       .setIssuer(`https://securetoken.google.com/${PROJECT_ID}`).setAudience(PROJECT_ID)
       .setIssuedAt().setExpirationTime('10m').sign(privateKey);
   return { projectId: PROJECT_ID, blocked, token };
-}
-
-export function explorationSave(uid: string): CanonicalSaveRecord {
-  return createCanonicalSaveRecord({
-    uid,
-    profile: { name: uid, profession: '', gender: '', other: '' },
-    game: createDefaultSave('anthromyth', 'town', 'zh'),
-  });
-}
-
-/** The apartment needs only a published town. */
-export function explorationWorld(): string {
-  const metadata = {
-    world: { id: 'anthromyth' },
-    areas: [
-      { id: 'town', type: 'town' },
-      { id: 'forest', type: 'adventure', unlocked: true },
-    ],
-  };
-  const locale = { metadata, campaigns: [] };
-  return JSON.stringify({ schemaVersion: 1, worldId: 'anthromyth', revision: 1, locales: { en: locale, zh: locale } });
 }
