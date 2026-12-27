@@ -7,6 +7,7 @@ import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
 import { resolveWorldDefaultAreaId } from '../src/app/world/resolveWorldDefaultArea.ts';
 import type { CanonicalSaveRecord } from './canonical-save.ts';
 import { type ToolResult, stringArg, languageArg } from './tool-args.ts';
+import { countIn, searchWords } from './search-words.ts';
 import type { Area, Campaign, Enemy, WorldMetadata } from '@anify/module-contract';
 
 const LOCAL_ENEMIES = 8;
@@ -127,17 +128,17 @@ function projectWorld(world: WorldMetadata): ToolResult {
 }
 
 function searchCatalog(world: WorldMetadata, query: string): ToolResult[] {
-  const terms = query.toLocaleLowerCase().split(/\s+/u).filter(Boolean);
+  const { words, letters } = searchWords(query);
   return [
     ...world.items.map((item) => ({ item, kind: 'item' as const })),
     ...world.equipment.map((item) => ({ item, kind: 'equipment' as const })),
   ]
-    .filter(({ item }) => {
-      const searchable = [item.id, item.name, item.description, item.type, item.rarity]
-        .join(' ')
-        .toLocaleLowerCase();
-      return terms.every((term) => searchable.includes(term));
+    .map((entry) => {
+      const { id, name, description, type, rarity } = entry.item;
+      return { ...entry, text: [id, name, description, type, rarity].join(' ').toLowerCase() };
     })
+    .filter(({ text }) => countIn(text, words) === words.length)
+    .sort((a, b) => countIn(b.text, letters) - countIn(a.text, letters))
     .slice(0, 20)
     .map(({ item, kind }) => ({
       id: item.id,

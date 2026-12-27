@@ -86,6 +86,20 @@ test('concurrent mutations retry their compare-and-swap without losing data, and
   assert.ok((await search('silver compass')).includes('Mira carries a silver compass.'));
 });
 
+test('memories are found by the words of Chinese and English, the ones with most words first', async () => {
+  const env = createEnv();
+  const memories = ['玩家最喜欢的颜色是蓝色。', '我们去了北方的集市，我买了一把剑。', '玩家怕黑。', '玩家喜欢猫。', '玩家喜欢喝茶。', 'Mira likes the color blue.', 'Mira is afraid of the dark.'];
+  for (const [index, memory] of memories.entries()) await tool(env, 'anify_memory_remember', { operation_id: `memory-${index}`, character: 'Lynn', memory });
+  const found = async (query: string) => (await tool(env, 'anify_memory_search', { character: 'Lynn', query })).memories.map(({ memory }: { memory: string }) => memories.indexOf(memory));
+  assert.equal((await found('玩家喜欢的颜色'))[0], 0);
+  assert.equal((await found('喜欢猫'))[0], 3, 'the character next to a word orders what the word found');
+  assert.deepEqual((await found('玩家喜欢什么')).toSorted(), [0, 2, 3, 4], '的 and 我 bring in nothing');
+  for (const [query, only] of [['我怕黑吗', [2]], ['剑', [1]], ['颜色？', [0]], ['我的', []], ['下雨天', []], ['color', [5]], ['afraid of the dark', [6, 5]], ['dragon', []], ['！', []]] as const) {
+    assert.deepEqual(await found(query), only, query);
+  }
+  assert.equal((await found(' ')).length, memories.length);
+});
+
 // Exercise both real transports; only KV/DO persistence uses the existing in-memory fixture.
 test('HTTP and MCP agree on post-acceptance kills, reward replay and origin return', async (t) => {
   t.mock.method(Math, 'random', () => 0.5);

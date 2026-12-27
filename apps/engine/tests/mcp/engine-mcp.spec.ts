@@ -124,6 +124,23 @@ test('anify_get_context finds items and equipment by name and otherwise leaves t
   assert.deepEqual(await matches({}), []);
 });
 
+test('the catalog is searched by the words of Chinese and English, and every word must be there', async () => {
+  const world = anthromyth();
+  const [potion, sword] = [world.items.find(({ id }) => id === 'healing-potion')!, world.equipment[0]!];
+  world.items = [
+    { ...potion, id: 'fire-scroll', name: '火焰卷轴', description: '燃起大火。' },
+    { ...potion, id: 'potion', name: '治疗药水', description: '恢复生命的药水。' },
+  ];
+  world.equipment = [{ ...sword, id: 'iron-sword', name: '铁剑', description: 'A reliable iron blade.' }, { ...sword, id: 'fire-sword', name: '火焰剑', description: '发光的剑。' }];
+  const env = createEnv({ world });
+  const found = async (catalog_query: string) => (await tool(env, 'anify_get_context', { catalog_query })).catalog_matches.map(({ id }: { id: string }) => id);
+  for (const [query, ids] of [
+    ['治疗的药水', ['potion']], ['治疗药水', ['potion']], ['剑', ['iron-sword', 'fire-sword']], ['剑？', ['iron-sword', 'fire-sword']], ['铁剑', ['iron-sword']],
+    ['火焰剑', ['fire-sword', 'fire-scroll']], ['火焰 剑', ['fire-sword']], ['治疗卷轴', []], ['盾', []], ['的', ['potion', 'fire-sword']],
+    ['Iron sword', ['iron-sword']], ['iron-sword', ['iron-sword']], ['reliable blade', ['iron-sword']], ['iron shield', []], ['？！', []],
+  ] as const) assert.deepEqual(await found(query), ids, query);
+});
+
 test('anify_get_context names the enemies of the current area only, and none where nothing is met', async () => {
   const world = anthromyth();
   world.enemies!.push({ ...world.enemies![0]!, id: 'crab' });

@@ -4,6 +4,7 @@ import { dispatchCanonicalGameAction, initializeCanonicalGame } from './game-run
 import { readUserCharacterMemories, readUserState, requireOperationId, runOperationStage } from './operation-store.ts';
 import { changedFields, PARTIAL_SAVE } from './canonical-save.ts';
 import { type ToolResult, stringArg, requiredString, languageArg } from './tool-args.ts';
+import { countIn, searchWords } from './search-words.ts';
 
 type SaveInitializeInput = {
   name?: unknown;
@@ -195,15 +196,13 @@ function memoryLimit(value: unknown): number {
 }
 
 function rankCharacterMemories(records: CharacterMemoryRecord[], query: string): CharacterMemoryRecord[] {
-  const terms = query.toLowerCase().split(/\s+/u).filter(Boolean);
-  return [...records]
-    .map((record) => ({
-      record,
-      score: terms.length === 0
-        ? 0
-        : terms.filter((term) => record.memory.toLowerCase().includes(term)).length,
-    }))
-    .filter((entry) => terms.length === 0 || entry.score > 0)
-    .sort((a, b) => b.score - a.score || b.record.created_at.localeCompare(a.record.created_at))
+  const { words, letters } = searchWords(query);
+  return records
+    .map((record) => {
+      const memory = record.memory.toLowerCase();
+      return { record, score: countIn(memory, words), letters: countIn(memory, letters) };
+    })
+    .filter((entry) => words.length === 0 || entry.score > 0)
+    .sort((a, b) => b.score - a.score || b.letters - a.letters || b.record.created_at.localeCompare(a.record.created_at))
     .map((entry) => entry.record);
 }
