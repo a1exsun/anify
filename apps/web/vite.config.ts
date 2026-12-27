@@ -223,6 +223,7 @@ export default defineConfig(({ command, mode }) => {
         authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
         mediaOrigin: env.VITE_ADVENTURE_MEDIA_ORIGIN,
         avatarBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
+        studioOrigin: env.VITE_STUDIO_ORIGIN,
       }),
       isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, gameOrigin),
       ...(webWorkerProxyTarget ? [workerDevProxyPlugin(webWorkerProxyTarget)] : []),
