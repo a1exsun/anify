@@ -448,6 +448,13 @@ function AdventurePage() {
     sessionId: storyAdventure?.sessionId,
     latestInputId: messages[latestInputIndex]?.inputId,
   });
+  const newestMediaId = mediaBeforeChoice.get(undefined)?.at(-1)?.task_id;
+  const mediaRequestedRef = useRef(false);
+  useEffect(() => {
+    // The card stands below the story, so without this the player who asked for it sees nothing happen.
+    if (newestMediaId && mediaRequestedRef.current) viewportRef.current?.scrollTo({ top: viewportRef.current.scrollHeight });
+    mediaRequestedRef.current = false;
+  }, [newestMediaId, viewportRef]);
   const lastNarrativeMsg = useMemo(
     () => [...messages].reverse().find((message) => message.type === 'narrative'),
     [messages],
@@ -1217,6 +1224,7 @@ function AdventurePage() {
                         disabled={media[kind].disabled}
                         onClick={() => {
                           setShowQuickActions(false);
+                          mediaRequestedRef.current = true;
                           void media[kind].generate();
                         }}
                         className="flex min-h-14 shrink-0 cursor-pointer items-center gap-4 rounded-xl px-3 py-4 text-left text-base text-white/90 transition hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"

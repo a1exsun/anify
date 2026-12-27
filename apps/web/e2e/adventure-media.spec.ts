@@ -82,6 +82,27 @@ test('first media submissions never overlap in the Shell, use independent thread
   expect(shell.posts).toHaveLength(2);
 });
 
+test('the page moves to the picture that the player asked for, which stands below the story', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 });
+  const shell = mediaShell();
+  await shell.install(page);
+  await page.route('**/api/codex/v1/runs', (route) => {
+    shell.tasks.push(shell.task(1, { status: 'queued' }));
+    return route.fallback();
+  });
+  await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { messages: [{
+    id: 'story', runId: 'story', threadId: 'gm:e2e-adventure', role: 'assistant', createdAt: new Date(0).toISOString(),
+    content: 'The path goes on.\n\n'.repeat(20),
+  }], nextCursor: null } }));
+  await page.goto('/adventure');
+  await expect(page.getByText('The path goes on.').last()).toBeInViewport();
+  // The player reads the start again.
+  await page.getByTestId('adventure-history').evaluate((element) => { element.scrollTop = 0; });
+  await page.getByTestId('adventure-quick-actions-toggle').click();
+  await page.getByTestId('adventure-summary-button').click();
+  await expect(page.getByTestId('adventure-media-pending-image')).toBeInViewport({ ratio: 0.5 });
+});
+
 test('a task that lands after its conversation is polled until it ends, then only renewed, and never once the page is left', async ({ page }) => {
   await page.clock.install();
   const shell = mediaShell('Queued.');
