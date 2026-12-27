@@ -107,7 +107,8 @@ test('the label of a received item, the tabs of the inventory panel and the titl
 
   await page.getByRole('button', { name: 'Map' }).click();
   await onBothPhones(page, async () => {
-    expect(await lines(page.getByTestId('map-panel').getByText('Map: Six Realms'))).toBe(1);
+    const map = page.getByTestId('map-panel');
+    await expectNoLocatorOverlap(map.getByText('Map: E2E Training World'), map.getByRole('button', { name: 'Training Realm' }), 'the title of the map');
   });
 });
 

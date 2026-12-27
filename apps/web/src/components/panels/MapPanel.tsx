@@ -79,7 +79,7 @@ export function MapPanel() {
           <div className="relative h-full w-full overflow-hidden rounded-[14px]">
             {/* Floating title — centered between back and close buttons */}
             <div
-              className="absolute top-3 left-14 right-14 z-20 text-center text-base font-semibold"
+              className="absolute top-3 left-14 right-14 z-20 line-clamp-2 text-center text-base font-semibold"
               style={{
                 color: 'rgba(255, 255, 255, 0.95)',
                 textShadow: '0 1px 10px rgba(0, 0, 0, 0.4), 0 0 20px rgba(147, 197, 253, 0.3)',
