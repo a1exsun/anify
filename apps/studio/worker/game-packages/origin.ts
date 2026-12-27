@@ -1,6 +1,6 @@
-// The isolated game origin. Deploy it as its own Worker on a separate site from
-// Studio and Web. Its paths are short-lived tickets: never log them here, and keep
-// observability disabled for this Worker.
+// The isolated origin of games and of the drafts that can be changed. Deploy it as its
+// own Worker on a separate site from Studio and Web. Its paths are short-lived tickets
+// and the keys of drafts: never log them here, and keep observability disabled for this Worker.
 import { isolatedOrigin } from '../../shared/isolated-origin.ts'
 import { isSigningSecret, readTicket, type Audience, type TicketState } from './tickets.ts'
 import { extension, GAME_FILE_TYPES } from './validate.ts'
@@ -8,13 +8,16 @@ import { extension, GAME_FILE_TYPES } from './validate.ts'
 export type GameOriginEnv = {
   GAME_PACKAGES: R2Bucket
   /** Service binding to GameTicketEntrypoint of the Studio Worker. */
-  GAME_TICKETS: { isCurrent(ticket: TicketState): Promise<boolean> }
+  GAME_TICKETS: { isCurrent(ticket: TicketState): Promise<boolean>; fetch(request: Request): Promise<Response> }
   GAME_ORIGIN?: string
   GAME_URL_SECRET?: string
   /** Space separated exact origins: Web for players, Studio for author previews. */
   GAME_PLAYER_ANCESTORS?: string
   GAME_AUTHOR_ANCESTORS?: string
 }
+
+/** The page, the files and the WebSocket of a draft, under its key. Studio answers them. */
+const DRAFT = /^\/(?:room|world)\/[A-Za-z0-9_-]{43}(?:\/|$)/
 
 const DENIED_FEATURES = [
   'accelerometer',
@@ -118,10 +121,13 @@ const refuse = (status: number, headers?: Record<string, string>) =>
 
 export default {
   async fetch(request: Request, env: GameOriginEnv): Promise<Response> {
+    const url = new URL(request.url)
+    if (url.origin === env.GAME_ORIGIN && DRAFT.test(url.pathname)) {
+      return env.GAME_TICKETS.fetch(request).catch(() => refuse(503))
+    }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return refuse(405, { Allow: 'GET, HEAD' })
     }
-    const url = new URL(request.url)
     // Serving only the configured origin keeps an alias on a shared site inert.
     if (url.origin !== env.GAME_ORIGIN || url.search || !isSigningSecret(env.GAME_URL_SECRET)) {
       return refuse(404)

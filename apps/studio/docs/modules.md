@@ -4,12 +4,16 @@ The AI of a user builds a room or a world live on the user's phone. Both are onl
 `room.json`, `room.glb` and `preview.jpg`, a world is `world.json` and its `pictures/`. The code that the AI writes runs on that phone and nowhere
 else. Worlds can also be written in the editor of Studio.
 
-| Address of Studio | For |
+| Address | For |
 | --- | --- |
-| `POST /mcp` | The tools `open`, `run` and `submit`, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp` |
-| `/room/<key>`, `/world/<key>` | The page on the phone, the files of the draft and the WebSocket on which `run` sends its code |
-| `/room/<id>/…`, `/world/<id>/trial` | Only what a trial in the game reads. The trial of a world publishes the draft to try it out and names it, or answers 404 while it has issues |
-| `POST /github` | The webhook of the GitHub App |
+| `POST /mcp` of Studio | The tools `open`, `run` and `submit`, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp` |
+| `/room/<key>`, `/world/<key>` of the isolated origin | The page on the phone, the files of the draft, saving, and the WebSocket on which `run` sends its code. Studio answers 404 here |
+| `/room/<id>/…`, `/world/<id>/trial` of Studio | Only what a trial in the game reads. The trial of a world publishes the draft to try it out and names it, or answers 404 while it has issues |
+| `POST /github` of Studio | The webhook of the GitHub App |
+
+The isolated origin is the one of [games](game-packages.md#configuration), `GAME_ORIGIN`, so code that an AI wrote never runs on the site where people
+sign in. Its Worker passes the addresses with a key on to Studio through the binding it already has, and answers 404 to everything else. While
+`GAME_ORIGIN` is missing or on the site of Studio, the three tools say that rooms and worlds are off, and why.
 
 A draft is one `ModuleDraft` object with two names. Whoever has the **key**, 43 characters, can change the draft and be the phone. The **ID**, 32
 characters of the SHA-256 of the key, only lets players try the draft out: the game, its saves, D1 and the tools know nothing else. The object

@@ -580,8 +580,8 @@ it('refuses every request that is not an exact, current ticket and logs none', a
     expectRefused(response, { allow: 'GET, HEAD' })
   }
   expect((await f.open(entry, {}, { GAME_URL_SECRET: 'x'.repeat(32) })).status).toBe(404)
-  const down = { isCurrent: () => Promise.reject(new Error('down')) }
-  expect((await f.open(entry, {}, { GAME_TICKETS: down })).status).toBe(503)
+  const failing = () => Promise.reject(new Error('down'))
+  for (const url of [entry, `${GAMES}/room/${'k'.repeat(43)}`]) expect((await f.open(url, {}, { GAME_TICKETS: { isCurrent: failing, fetch: failing } })).status).toBe(503)
   vi.useFakeTimers({ now: Date.now() + 60 * 60 * 1000 })
   expect((await f.open(entry)).status).toBe(404)
   for (const log of logs) expect(log).not.toHaveBeenCalled()

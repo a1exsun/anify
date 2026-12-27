@@ -85,7 +85,7 @@ export class ModuleDraft extends DurableObject<Env> {
 
   /** The link that changes the draft. Only its owner may get it. */
   async link(): Promise<string> {
-    return `${this.env.STUDIO_ORIGIN}/${await this.kind()}/${await this.ctx.storage.get('key')}`
+    return `${this.env.GAME_ORIGIN}/${await this.kind()}/${await this.ctx.storage.get('key')}`
   }
 
   async isOwnedBy(uid: string): Promise<boolean> {

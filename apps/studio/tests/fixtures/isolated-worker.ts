@@ -1,7 +1,7 @@
 import app, { ModuleDraft, ModulePublisher } from '../../worker/index.ts'
 import { serveKeys } from './serve-keys.ts'
 
-export { ModuleDraft, ModulePublisher } from '../../worker/index.ts'
+export { GameTicketEntrypoint, ModuleDraft, ModulePublisher } from '../../worker/index.ts'
 
 /** Lets a test see when the publisher looks again, and not wait for it. */
 export class ObservedModulePublisher extends ModulePublisher {
@@ -23,7 +23,6 @@ export class ImpatientModuleDraft extends ModuleDraft {
 export default {
   fetch(request, env, ctx) {
     serveKeys(env.TEST_KEYS, env.GITHUB_API)
-    // A test that cannot know its address in advance leaves the variable out.
-    return app.fetch(request, { ...env, STUDIO_ORIGIN: env.STUDIO_ORIGIN ?? new URL(request.url).origin }, ctx)
+    return app.fetch(request, env, ctx)
   },
 } satisfies ExportedHandler<Env & { TEST_KEYS: unknown }>

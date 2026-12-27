@@ -29,10 +29,15 @@ export function isLaunchId(value: unknown): value is string {
   return typeof value === 'string' && new RegExp(`^${UUID}$`).test(value)
 }
 
+/** Where games and the drafts that can be changed are served, or null when it is missing or on the site of Studio. */
+export function separateOrigin(env: GameConfig & { CORS_ORIGIN: string }, requestUrl?: string) {
+  const studio = env.CORS_ORIGIN.split(',').map((item) => item.trim())
+  return isolatedOrigin(env.GAME_ORIGIN, requestUrl ? [...studio, requestUrl] : studio)
+}
+
 /** Everything needed to store and launch games, or null when anything is missing. */
 export function gameConfig(env: GameConfig & { CORS_ORIGIN: string }, requestUrl?: string) {
-  const studio = env.CORS_ORIGIN.split(',').map((item) => item.trim())
-  const origin = isolatedOrigin(env.GAME_ORIGIN, requestUrl ? [...studio, requestUrl] : studio)
+  const origin = separateOrigin(env, requestUrl)
   const { GAME_PACKAGES: bucket, GAME_URL_SECRET: secret } = env
   return bucket && origin && isSigningSecret(secret) ? { bucket, origin, secret } : null
 }

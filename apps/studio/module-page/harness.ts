@@ -6,6 +6,7 @@ import { expect, test as base, type BrowserContext, type Page } from '@playwrigh
 import { createTestHarness } from 'wrangler'
 import { GALLERY } from '../shared/gallery.ts'
 import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
+import { listenAsTwoOrigins } from '../tests/fixtures/two-origins.ts'
 import { buildPage, galleryFile } from './build.ts'
 
 process.env.WRANGLER_SEND_METRICS = 'false'
@@ -28,7 +29,7 @@ export interface Draft {
   run: (code: string) => Promise<Result>
 }
 
-export const draftTest = (kind: 'room' | 'world') => base.extend<{ draft: Draft }, { studio: URL }>({
+export const draftTest = (kind: 'room' | 'world') => base.extend<{ draft: Draft }, { studio: string }>({
   studio: [
     // eslint-disable-next-line no-empty-pattern
     async ({}, provide) => {
@@ -39,7 +40,8 @@ export const draftTest = (kind: 'room' | 'world') => base.extend<{ draft: Draft 
         mkdirSync(path.dirname(file), { recursive: true })
         writeFileSync(file, galleryFile(picture))
       }
-      const server = createTestHarness({
+      const server = createTestHarness()
+      const { studio } = await listenAsTwoOrigins(server, {
         root: path.dirname(import.meta.dirname),
         workers: [{
           config: {
@@ -48,7 +50,7 @@ export const draftTest = (kind: 'room' | 'world') => base.extend<{ draft: Draft 
             compatibility_date: '2026-07-16',
             compatibility_flags: ['nodejs_compat'],
             assets: { directory: assets, binding: 'ASSETS', run_worker_first: ['/mcp', '/room*', '/world', '/world.html', '/world/*'] },
-            vars: { ENVIRONMENT: 'test', CORS_ORIGIN: '', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet },
+            vars: { ENVIRONMENT: 'test', CORS_ORIGIN: 'http://localhost', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet },
             d1_databases: [{ binding: 'CONTENT_DB', database_name: 'modules', database_id: 'modules', migrations_dir: 'migrations' }],
             kv_namespaces: [{ binding: 'WORLD_DATA', id: 'modules' }],
             r2_buckets: [{ binding: 'PUBLIC_FILES', bucket_name: 'modules' }],
@@ -57,9 +59,8 @@ export const draftTest = (kind: 'room' | 'world') => base.extend<{ draft: Draft 
           },
         }],
       })
-      const { url } = await server.listen()
       await server.getWorker().applyD1Migrations('CONTENT_DB')
-      await provide(url)
+      await provide(studio)
       await server.close()
       rmSync(assets, { recursive: true })
     },
@@ -68,7 +69,7 @@ export const draftTest = (kind: 'room' | 'world') => base.extend<{ draft: Draft 
   draft: async ({ studio }, provide, { testId }) => {
     const token = await firebaseToken(testId)
     const call = async (name: string, args: object) => {
-      const response = await fetch(new URL('/mcp', studio), {
+      const response = await fetch(`${studio}/mcp`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
@@ -80,7 +81,7 @@ export const draftTest = (kind: 'room' | 'world') => base.extend<{ draft: Draft 
     const { draft, link } = JSON.parse(text)
     await provide({
       id: draft,
-      link: new URL(`/${kind}/${link.split('/').pop()}`, studio).href,
+      link,
       async run(code) {
         const [{ text }, ...pictures] = await call('run', { draft, code })
         expect(text).toMatch(/^\{/)

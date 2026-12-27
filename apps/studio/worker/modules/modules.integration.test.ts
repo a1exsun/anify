@@ -9,6 +9,7 @@ import { buildPage } from '../../module-page/build.ts'
 import { firebaseToken, keySet, PROJECT } from '../../tests/fixtures/firebase.ts'
 import { startGitHub } from '../../tests/fixtures/github.ts'
 import type { ImpatientModuleDraft, ObservedModulePublisher } from '../../tests/fixtures/isolated-worker.ts'
+import { listenAsTwoOrigins } from '../../tests/fixtures/two-origins.ts'
 import type { ToolResult } from './tools.ts'
 
 vi.hoisted(() => {
@@ -17,7 +18,6 @@ vi.hoisted(() => {
   process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = 'false'
 })
 
-const STUDIO = 'https://studio.test'
 const assets = mkdtempSync(join(tmpdir(), 'anify-module-page-'))
 const REPO = 'somebody/anify'
 const github = await startGitHub({ repo: REPO, secret: 'webhook-test' })
@@ -28,7 +28,7 @@ const worker = (name: string, vars = {}) => ({
     compatibility_date: '2026-07-16',
     compatibility_flags: ['nodejs_compat'],
     assets: { directory: assets, binding: 'ASSETS', not_found_handling: 'single-page-application' as const, run_worker_first: ['/mcp', '/room*', '/world', '/world.html', '/world/*', '/github'] },
-    vars: { ENVIRONMENT: 'test', CORS_ORIGIN: 'https://known.test', STUDIO_ORIGIN: STUDIO, FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet, GITHUB_API: github.origin, MODULES_REPO: REPO, ...vars },
+    vars: { ENVIRONMENT: 'test', CORS_ORIGIN: 'http://localhost', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet, GITHUB_API: github.origin, MODULES_REPO: REPO, ...vars },
     d1_databases: [{ binding: 'CONTENT_DB', database_name: name, database_id: name, migrations_dir: 'migrations' }],
     kv_namespaces: [{ binding: 'WORLD_DATA', id: name }],
     r2_buckets: [{ binding: 'PUBLIC_FILES', bucket_name: name }],
@@ -36,12 +36,12 @@ const worker = (name: string, vars = {}) => ({
     migrations: [{ tag: 'v1', new_sqlite_classes: ['ImpatientModuleDraft', 'ObservedModulePublisher'] }],
   },
 })
-const server = createTestHarness({
-  root: new URL('../..', import.meta.url).pathname,
-  // The second one has no repository for rooms.
-  workers: [worker('rooms', { GITHUB_APP_ID: github.app.id, GITHUB_APP_KEY: github.app.key, GITHUB_WEBHOOK_SECRET: 'webhook-test' }), worker('alone')],
-})
-let origin: URL
+const server = createTestHarness()
+/** Studio, and the isolated origin for whoever has the key of a draft. */
+let STUDIO: string
+let ISOLATED: string
+const onStudio = (path: string, init?: RequestInit) => fetch(`${STUDIO}${path}`, init)
+const onIsolated = (path: string, init?: RequestInit) => fetch(`${ISOLATED}${path}`, init)
 let db: D1Database
 let kv: KVNamespace
 let files: R2Bucket
@@ -53,7 +53,7 @@ const pinkRoom = JSON.parse(file('room.json').toString())
 const pinkModel = file('room.glb')
 
 async function rpc(uid: string, method: string, params: object = {}) {
-  const response = await server.fetch('/mcp', {
+  const response = await onStudio('/mcp', {
     method: 'POST',
     headers: { Authorization: `Bearer ${await firebaseToken(uid)}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
@@ -76,7 +76,7 @@ const begin = async (uid: string, kind = 'room') => opened(await call(uid, 'open
 
 /** The version of a draft, as a page reads it before a change. */
 async function versionOf(path: string): Promise<number> {
-  const response = await server.fetch(path)
+  const response = await onIsolated(path)
   return response.ok ? (await response.json() as { version: number }).version : 0
 }
 async function save(draft: string, { room = pinkRoom, model = pinkModel, cover, version }: { room?: unknown; model?: Uint8Array; cover?: Uint8Array; version?: number | string } = {}) {
@@ -85,13 +85,13 @@ async function save(draft: string, { room = pinkRoom, model = pinkModel, cover, 
   form.set('room', JSON.stringify(room))
   form.set('model', new Blob([new Uint8Array(model)]))
   if (cover) form.set('cover', new Blob([new Uint8Array(cover)]))
-  return fetch(new URL(`/room/${keyOf(draft)}/draft`, origin), { method: 'PUT', body: form, headers: { Origin: 'null' } })
+  return onIsolated(`/room/${keyOf(draft)}/draft`, { method: 'PUT', body: form, headers: { Origin: 'null' } })
 }
-const read = (draft: string, name: string) => server.fetch(`/room/${keyOf(draft)}/${name}`)
+const read = (draft: string, name: string) => onIsolated(`/room/${keyOf(draft)}/${name}`)
 
 /** A page that answers each run, or does not when `answer` gives nothing. */
 async function page(draft: string, answer: (code: string, version: number) => unknown = (code) => ({ value: code })) {
-  const socket = new WebSocket(new URL(`/room/${keyOf(draft)}/socket`, origin.href.replace('http', 'ws')))
+  const socket = new WebSocket(`${ISOLATED.replace('http', 'ws')}/room/${keyOf(draft)}/socket`)
   const seen: string[] = []
   socket.onmessage = async ({ data }) => {
     const { job, code, version } = JSON.parse(data)
@@ -108,7 +108,15 @@ beforeAll(async () => {
   writeFileSync(join(assets, 'world.html'), '<title>World</title>')
   mkdirSync(join(assets, 'gallery'))
   writeFileSync(join(assets, 'gallery/background.webp'), 'background')
-  origin = (await server.listen()).url
+  ;({ studio: STUDIO, isolated: ISOLATED } = await listenAsTwoOrigins(server, {
+    root: new URL('../..', import.meta.url).pathname,
+    // The second one has no repository for rooms, and the third one no origin for drafts.
+    workers: [
+      worker('rooms', { GITHUB_APP_ID: github.app.id, GITHUB_APP_KEY: github.app.key, GITHUB_WEBHOOK_SECRET: 'webhook-test' }),
+      worker('alone'),
+      worker('closed', { GAME_ORIGIN: 'http://localhost:1' }),
+    ],
+  }))
   await server.getWorker().applyD1Migrations('CONTENT_DB')
   const env = await server.getWorker().getEnv()
   db = env.CONTENT_DB
@@ -116,7 +124,7 @@ beforeAll(async () => {
   files = env.PUBLIC_FILES
   drafts = env.MODULE_DRAFT
   publisher = env.MODULE_PUBLISHER.getByName('modules')
-  github.connect(new URL('/github', origin).href)
+  github.connect(`${STUDIO}/github`)
 }, 60_000)
 afterAll(async () => {
   await server.close()
@@ -130,8 +138,8 @@ it('introduces itself to an MCP client and refuses everybody without a token', a
   expect((await rpc('a', 'tools/list')).result.tools.map(({ name }: { name: string }) => name)).toEqual(['open', 'run', 'submit'])
   expect((await rpc('a', 'tools/call', { name: 'other' })).error?.code).toBe(-32602)
   expect((await rpc('a', 'other')).error?.code).toBe(-32601)
-  expect((await server.fetch('/mcp', { method: 'POST', body: '{}' })).status).toBe(401)
-  expect((await server.fetch('/mcp')).status).toBe(405)
+  expect((await onStudio('/mcp', { method: 'POST', body: '{}' })).status).toBe(401)
+  expect((await onStudio('/mcp')).status).toBe(405)
 })
 
 it('keeps a model of 3 MB and gives it back, and replaces all files or none', async () => {
@@ -146,7 +154,7 @@ it('keeps a model of 3 MB and gives it back, and replaces all files or none', as
     cover: Buffer.from(await (await read(draft, 'preview.jpg')).arrayBuffer()),
   })
   const before = await kept()
-  expect(before.room).toEqual({ ...pinkRoom, version: 1, model: `${STUDIO}/room/${keyOf(draft)}/room.glb`, preview: `${STUDIO}/room/${keyOf(draft)}/preview.jpg` })
+  expect(before.room).toEqual({ ...pinkRoom, version: 1, model: `${ISOLATED}/room/${keyOf(draft)}/room.glb`, preview: `${ISOLATED}/room/${keyOf(draft)}/preview.jpg` })
   expect(before.model.equals(large)).toBe(true)
   expect(before.cover.equals(file('preview.jpg'))).toBe(true)
 
@@ -200,34 +208,69 @@ it('refuses to save over a version that the page has not seen, and tells the pag
 
 it('opens the address of a draft, and no other, to every origin', async () => {
   const draft = await begin('reader')
-  const html = await server.fetch(`/room/${keyOf(draft)}`, { headers: { Origin: 'null' } })
+  const html = await onIsolated(`/room/${keyOf(draft)}`, { headers: { Origin: 'null' } })
   expect(html.status).toBe(200)
   expect(await html.text()).toContain('<title>Anify Studio</title>')
   expect(html.headers.get('Access-Control-Allow-Origin')).toBe('*')
   const policy = html.headers.get('Content-Security-Policy')!
   expect(policy).toMatch(/^sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; /)
-  expect(policy).toContain(`connect-src blob: data: ${STUDIO}/room/${keyOf(draft)}/ wss://studio.test/room/${keyOf(draft)}/;`)
+  expect(policy).toContain(`connect-src blob: data: ${ISOLATED}/room/${keyOf(draft)}/ ${ISOLATED.replace('http', 'ws')}/room/${keyOf(draft)}/;`)
   expect(policy).not.toMatch(/unsafe-eval|allow-same-origin/)
 
   await save(draft, { cover: file('preview.jpg') })
   for (const name of ['room.json', 'room.glb', 'preview.jpg']) {
-    const { status, headers } = await server.fetch(`/room/${draft}/${name}`, { headers: { Origin: 'https://web.test' } })
+    const { status, headers } = await onStudio(`/room/${draft}/${name}`, { headers: { Origin: 'https://web.test' } })
     expect([status, headers.get('Access-Control-Allow-Origin'), headers.get('Cache-Control')], name).toEqual([200, '*', 'no-store'])
   }
 
-  const preflight = await server.fetch(`/room/${keyOf(draft)}/draft`, { method: 'OPTIONS', headers: { Origin: 'null', 'Access-Control-Request-Method': 'PUT' } })
+  const preflight = await onIsolated(`/room/${keyOf(draft)}/draft`, { method: 'OPTIONS', headers: { Origin: 'null', 'Access-Control-Request-Method': 'PUT' } })
   expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('*')
   expect(preflight.headers.get('Access-Control-Allow-Methods')).toContain('PUT')
   for (const path of ['/health', '/api/worlds', '/mcp']) {
-    expect((await server.fetch(path, { method: 'OPTIONS', headers: { Origin: 'null' } })).headers.get('Access-Control-Allow-Origin')).toBeNull()
+    expect((await onStudio(path, { method: 'OPTIONS', headers: { Origin: 'null' } })).headers.get('Access-Control-Allow-Origin')).toBeNull()
   }
 
   const unknown = 'x'.repeat(43)
   for (const path of ['/room', '/room.html', '/room/short', `/room/${unknown}`, `/room/${unknown}/room.json`, `/room/${unknown.slice(11)}/room.json`, `/room/${keyOf(draft)}/other`]) {
-    expect((await server.fetch(path, { redirect: 'manual' })).status, path).toBe(404)
+    expect((await onIsolated(path, { redirect: 'manual' })).status, path).toBe(404)
   }
   expect((await save(unknown)).status).toBe(404)
   await expect(page(unknown)).rejects.toBeDefined()
+})
+
+/** Nothing that shows or changes a whole draft answers here under these names. */
+async function expectClosed(origin: string, room: string, world: string) {
+  for (const path of [`/room/${room}`, `/room/${room}/`, `/world/${world}`, `/world/${world}/draft`, `/world/${world}/world.json`, `/world/${world}/site/background.webp`]) expect((await fetch(origin + path)).status, path).toBe(404)
+  for (const path of [`/room/${room}/draft`, `/world/${world}/draft`]) expect([404, 405], path).toContain((await fetch(origin + path, { method: 'PUT', body: 'x' })).status)
+  for (const path of [`/room/${room}/socket`, `/world/${world}/socket`]) {
+    await expect(new Promise((resolve, reject) => Object.assign(new WebSocket(origin.replace('http', 'ws') + path), { onopen: resolve, onerror: reject })), path).rejects.toBeDefined()
+  }
+}
+
+it('serves what can change a draft only on the isolated origin, and there nothing else', async () => {
+  const [room, world] = [await begin('mover'), await begin('mover', 'world')]
+  await save(room, { cover: file('preview.jpg') })
+  await saveWorld(world)
+  await expectClosed(STUDIO, keyOf(room), keyOf(world))
+  for (const path of [`/room/${keyOf(room)}/room.json`, `/room/${keyOf(room)}/room.glb`, `/world/${keyOf(world)}/trial`, `/room/%${keyOf(room).charCodeAt(0).toString(16)}${keyOf(room).slice(1)}/room.json`]) {
+    expect((await onStudio(path)).status, path).toBe(404)
+  }
+
+  await expectClosed(ISOLATED, room, world)
+  for (const path of ['/', '/health', '/mcp', '/api/worlds', '/github', '/gallery/background.webp', `/room/${room}/room.json`, `/world/${world}/trial`, `/room/${keyOf(room)}x/room.json`, `/x/room/${keyOf(room)}`]) {
+    const { status, headers } = await onIsolated(path)
+    expect([status, headers.get('Content-Security-Policy')], path).toEqual([404, expect.stringMatching(/^sandbox allow-scripts; default-src 'none'/)])
+  }
+})
+
+it('says why rooms and worlds are off where the isolated origin is missing or on the site of Studio', async () => {
+  await server.getWorker('closed').applyD1Migrations('CONTENT_DB')
+  const token = await firebaseToken('early')
+  for (const name of ['open', 'run', 'submit']) {
+    const response = await server.getWorker('closed').fetch('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { kind: 'room' } } }) })
+    const { result } = await response.json() as { result: ToolResult }
+    expect([result.isError, textOf(result)], name).toEqual([true, expect.stringContaining('GAME_ORIGIN')])
+  }
 })
 
 it('lets the ID of a draft only try it out, and gives the key to the owner alone', async () => {
@@ -236,23 +279,19 @@ it('lets the ID of a draft only try it out, and gives the key to the owner alone
   await saveWorld(world)
   expect([room, world].map((id) => [id.length, keyOf(id).length])).toEqual([[32, 43], [32, 43]])
 
-  const shown = await (await server.fetch(`/room/${room}/room.json`)).json() as Record<string, string>
+  const shown = await (await onStudio(`/room/${room}/room.json`)).json() as Record<string, string>
   expect([shown.model, shown.preview]).toEqual([`${STUDIO}/room/${room}/room.glb`, `${STUDIO}/room/${room}/preview.jpg`])
   for (const path of [`/room/${room}/room.glb`, `/room/${room}/preview.jpg`, `/world/${world}/trial`]) {
-    const response = await server.fetch(path)
+    const response = await onStudio(path)
     expect(response.status, path).toBe(200)
     expect(Buffer.from(await response.arrayBuffer()).includes(keyOf(room)), path).toBe(false)
   }
   // The page passes the ID on, and is itself only there for the key.
-  expect(await (await server.fetch(`/room/${keyOf(room)}`)).text()).toContain(`data-draft="${room}"`)
-  for (const path of [`/room/${room}`, `/world/${world}`, `/world/${world}/draft`, `/world/${world}/world.json`, `/world/${world}/site/background.webp`]) expect((await server.fetch(path)).status, path).toBe(404)
-  for (const path of [`/room/${room}/draft`, `/world/${world}/draft`]) expect((await server.fetch(path, { method: 'PUT', body: 'x' })).status, path).toBe(404)
-  for (const path of [`/room/${room}/socket`, `/world/${world}/socket`]) {
-    await expect(new Promise((resolve, reject) => Object.assign(new WebSocket(new URL(path, origin.href.replace('http', 'ws'))), { onopen: resolve, onerror: reject })), path).rejects.toBeDefined()
-  }
+  expect(await (await onIsolated(`/room/${keyOf(room)}`)).text()).toContain(`data-draft="${room}"`)
+  await expectClosed(STUDIO, room, world)
 
   // On another device the owner gets the same link again.
-  expect(JSON.parse(textOf(await call('sharer', 'open', { draft: room }))).link).toBe(`${STUDIO}/room/${keyOf(room)}`)
+  expect(JSON.parse(textOf(await call('sharer', 'open', { draft: room }))).link).toBe(`${ISOLATED}/room/${keyOf(room)}`)
   const list = textOf(await call('sharer', 'open', { draft: world }))
   expect(list).toContain(room)
   expect(list).not.toContain(keyOf(room))
@@ -263,7 +302,7 @@ it('runs the code of the owner alone, on the page that came last', async () => {
   const draft = await begin('owner')
   const nobody = await call('owner', 'run', { draft, code: 'return 1' })
   expect(nobody.isError).toBe(true)
-  expect(textOf(nobody)).toContain(`Ask the user to open ${STUDIO}/room/${keyOf(draft)}`)
+  expect(textOf(nobody)).toContain(`Ask the user to open ${ISOLATED}/room/${keyOf(draft)}`)
 
   const [first, second] = [await page(draft), await page(draft, () => ({ value: 7, logs: ['hi'], issues: ['room.glb: is empty'], pictures: ['/9j/AAAA'] }))]
   expect(textOf(await call('other', 'run', { draft, code: 'return 1' }))).toContain('no such draft')
@@ -339,13 +378,13 @@ it('limits the runs of a draft and the drafts of an account, and forgets a draft
   expect(full.isError).toBe(true)
   expect(textOf(full)).toContain('already has 20 drafts')
   const again = JSON.parse(textOf(await call('busy', 'open', { draft })))
-  expect(again).toMatchObject({ draft, link: `${STUDIO}/room/${keyOf(draft)}` })
+  expect(again).toMatchObject({ draft, link: `${ISOLATED}/room/${keyOf(draft)}` })
   expect(again.otherDrafts.map((other: { draft: string }) => other.draft).sort()).toEqual(others.sort())
   expect(JSON.parse(textOf(await call('busy', 'open', { draft: others[0] }))).otherDrafts).toContainEqual({ draft, kind: 'room', name: pinkRoom.name.zh, changed: expect.any(String) })
 
   await drafts.getByName(draft).expire()
   expect((await read(draft, 'room.glb')).status).toBe(404)
-  expect((await server.fetch(`/room/${keyOf(draft)}`)).status).toBe(404)
+  expect((await onIsolated(`/room/${keyOf(draft)}`)).status).toBe(404)
   expect(await db.prepare('SELECT 1 FROM module_drafts WHERE id = ?').bind(draft).first()).toBeNull()
   expect((await call('busy', 'open', { kind: 'room' })).isError).toBe(false)
 })
@@ -512,7 +551,7 @@ it('lets an account submit one thing at a time and ten in an hour, and forgets o
 it('believes only what GitHub signed about dev', async () => {
   const before = github.requests.length
   expect(await github.deliver('push', { ref: 'refs/heads/dev' }, 'wrong')).toBe(401)
-  expect((await server.fetch('/github', { method: 'POST', body: '{"ref":"refs/heads/dev"}', headers: { 'X-GitHub-Event': 'push' } })).status).toBe(401)
+  expect((await onStudio('/github', { method: 'POST', body: '{"ref":"refs/heads/dev"}', headers: { 'X-GitHub-Event': 'push' } })).status).toBe(401)
   for (const ref of ['refs/heads/main', 'refs/heads/preview', 'refs/heads/module/rooms/blue-room', 'refs/tags/dev']) expect(await github.deliver('push', { ref })).toBe(202)
   expect(await github.deliver('ping', {})).toBe(202)
   expect(await github.deliver('pull_request', { action: 'opened', pull_request: github.pulls[0] })).toBe(202)
@@ -636,9 +675,9 @@ async function saveWorld(draft: string, { world = lanternBay, pictures = [], fil
   form.set('world', typeof world === 'string' ? world : JSON.stringify(world))
   form.set('pictures', JSON.stringify(pictures))
   for (const [path, bytes] of Object.entries(files)) form.append('file', new Blob([new Uint8Array(bytes)]), path)
-  return fetch(new URL(`/world/${keyOf(draft)}/draft`, origin), { method: 'PUT', body: form, headers: { Origin: 'null' } })
+  return onIsolated(`/world/${keyOf(draft)}/draft`, { method: 'PUT', body: form, headers: { Origin: 'null' } })
 }
-const readWorld = (draft: string, name: string) => server.fetch(`/world/${keyOf(draft)}/${name}`)
+const readWorld = (draft: string, name: string) => onIsolated(`/world/${keyOf(draft)}/${name}`)
 /** Lantern Bay with one picture of its own as the cover. */
 const withCover = (path = 'pictures/cover.jpg') => {
   const world = structuredClone(lanternBay)
@@ -651,20 +690,20 @@ it('begins only a room or a world, each with its guide and its own address', asy
   expect((await call('worlds', 'open', { kind: 'planet' })).isError).toBe(true)
   const room = opened(await call('worlds', 'open', { kind: 'room' }))
   const world = opened(await call('worlds', 'open', { kind: 'world' }))
-  expect(room).toMatchObject({ kind: 'room', link: `${STUDIO}/room/${keyOf(room.draft)}`, guide: expect.stringContaining('PointLight') })
-  expect(world).toMatchObject({ kind: 'world', link: `${STUDIO}/world/${keyOf(world.draft)}`, guide: expect.stringContaining('fight(') })
+  expect(room).toMatchObject({ kind: 'room', link: `${ISOLATED}/room/${keyOf(room.draft)}`, guide: expect.stringContaining('PointLight') })
+  expect(world).toMatchObject({ kind: 'world', link: `${ISOLATED}/world/${keyOf(world.draft)}`, guide: expect.stringContaining('fight(') })
   expect(world.otherDrafts).toEqual([{ draft: room.draft, kind: 'room', name: '', changed: expect.any(String) }])
   // What a draft is does not change when somebody asks for something else.
   expect(JSON.parse(textOf(await call('worlds', 'open', { draft: world.draft, kind: 'room' }))).kind).toBe('world')
 
   for (const path of [`/world/${keyOf(room.draft)}`, `/room/${keyOf(world.draft)}`, '/world', '/world.html', '/world/short', `/world/${keyOf(world.draft)}/other`, `/world/${keyOf(world.draft)}/draft`, `/world/${keyOf(world.draft)}/trial`]) {
-    expect((await server.fetch(path, { redirect: 'manual' })).status, path).toBe(404)
+    expect((await onIsolated(path, { redirect: 'manual' })).status, path).toBe(404)
   }
   expect((await save(world.draft)).status).toBe(404)
   expect((await saveWorld(room.draft)).status).toBe(404)
-  const page = await server.fetch(`/world/${keyOf(world.draft)}`)
-  expect([page.status, page.headers.get('Content-Security-Policy')]).toEqual([200, expect.stringContaining(`img-src blob: data: ${STUDIO}/world/${keyOf(world.draft)}/;`)])
-  expect(textOf(await call('worlds', 'run', { draft: world.draft, code: 'return 1' }))).toContain(`Nobody has the world open. Ask the user to open ${STUDIO}/world/`)
+  const page = await onIsolated(`/world/${keyOf(world.draft)}`)
+  expect([page.status, page.headers.get('Content-Security-Policy')]).toEqual([200, expect.stringContaining(`img-src blob: data: ${ISOLATED}/world/${keyOf(world.draft)}/;`)])
+  expect(textOf(await call('worlds', 'run', { draft: world.draft, code: 'return 1' }))).toContain(`Nobody has the world open. Ask the user to open ${ISOLATED}/world/`)
 })
 
 it('keeps a world with its pictures, takes only those that are new, and stores all or nothing', async () => {

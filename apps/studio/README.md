@@ -62,8 +62,8 @@ Users build rooms for the apartment and worlds for adventures with their own AI,
 
 ### The page on the phone
 
-`/room/<key>` and `/world/<key>` show a draft on the phone of its author while their AI changes it. The build makes each from `module-page/` as a
-single file, `dist/room.html` and `dist/world.html`, which the Worker serves in a sandbox of its own origin. The code of the AI runs only there.
+`/room/<key>` and `/world/<key>` on the isolated origin of the games show a draft on the phone of its author while their AI changes it. The build
+makes each from `module-page/` as a single file, `dist/room.html` and `dist/world.html`, served in a sandbox. The code of the AI runs only there.
 `live.ts` runs it, connects again and answers; `room.ts` and `world.ts` say what the code can use, save the draft after every run and tell the AI what
 `submit` would refuse. `LIGHT` in `stage.ts` follows the light of a room in the UE scene; change both together. `fight.ts` uses the battle
 rules of `apps/engine/src`. `shared/gallery.ts` lists the pictures of the website that a world may use; the build copies them from `apps/web/public`.

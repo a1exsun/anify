@@ -12,7 +12,7 @@ import { validateStackableItems } from './stackable-items.ts'
 import { isStudioAdmin } from './admin-access.ts'
 import { gameRoutes } from './game-packages/routes.ts'
 import { mcp } from './modules/mcp.ts'
-import { rooms, worlds } from './modules/phone.ts'
+import { KEY, rooms, worlds } from './modules/phone.ts'
 import { pushes } from './modules/publisher.ts'
 import { offer, worldFiles } from './modules/submit.ts'
 import { LICENCE } from './modules/tools.ts'
@@ -42,6 +42,8 @@ function allowedOrigin(
 }
 
 // Before the rule below, because any origin may use these addresses.
+// Whoever has the key can change the draft and run code in its page, so that is only on the isolated origin.
+app.all(`/:kind{room|world}${KEY}/*`, (c) => c.json({ error: 'Not found' }, 404))
 app.route('/room', rooms)
 app.route('/world', worlds)
 

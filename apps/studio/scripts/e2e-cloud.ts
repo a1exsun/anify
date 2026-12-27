@@ -1,5 +1,5 @@
 // What only the deployed Studio can show: the new version answers with its page, all migrations are applied,
-// and the Worker of the games answers on its own site.
+// and the Worker of the games and drafts answers on its own site.
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 
@@ -40,6 +40,11 @@ async function checkStudio() {
   const games = await get(gameOrigin)
   assert.equal(games.status, 404, `the game origin answered ${games.status}`)
   assert.match(games.headers.get('Content-Security-Policy') ?? '', /^sandbox allow-scripts; default-src 'none'/)
+
+  // It asks Studio for the draft, which has none under this key.
+  const draft = await get(`${gameOrigin}/room/${'-'.repeat(43)}`)
+  assert.equal(draft.status, 404, `the page of a draft answered ${draft.status}`)
+  assert.match(await draft.text(), /This draft is gone/)
 }
 
 for (const deadline = Date.now() + 120_000; ; ) {

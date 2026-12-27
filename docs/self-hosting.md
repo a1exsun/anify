@@ -118,7 +118,7 @@ that, remove the line with `ANIFY_ENGINE` from Studio's filled configuration for
 
 3. **Secrets of Engine**: `wrangler secret put <name> --env preview` in `apps/engine` for each of the [five](../apps/engine/README.md#worker-secrets).
    All must be set. Without ComfyUI, enter any text for its key and addresses.
-4. **Studio, then the site of the games**, in `apps/studio`. `GAME_URL_SECRET` is one random value of 32 characters or more, the same in both:
+4. **Studio, then the site of the games and of the drafts of rooms and worlds**, in `apps/studio`. `GAME_URL_SECRET` is one random value of 32 characters or more, the same in both:
 
    ```sh
    wrangler secret put GAME_URL_SECRET --env preview
@@ -183,6 +183,7 @@ fork. ⚠ First protect `dev` and `preview` from it as described there, because 
 | `https://<ENGINE_HOST>/api/v1/worlds/home/metadata` | 200 after the world is published |
 | `https://<STUDIO_HOST>/health` | 200, with the names of all migrations |
 | `https://anify-games-preview.<WORKERS_SUBDOMAIN>.workers.dev` | 404, with a `Content-Security-Policy` header |
+| The same with `/room/` and 43 times the letter `x` | 404, with the text "This draft is gone." |
 | `https://<UE_HOST>/` | 401, if you have a scene |
 | `https://<WEB_HOST>/` | The login page. After you sign in, the home page answers a chat message |
 

@@ -192,7 +192,9 @@ test('a program reaches the page of a room with the printed address and token', 
     return (await answer.json() as { result: { content: { text: string }[] } }).result.content[0]!.text;
   };
   const { draft, link } = JSON.parse(await call('open', { kind: 'room' })) as { draft: string; link: string };
-  assert.match(link, new RegExp(`^http://localhost:${PORT + 1}/room/[\\w-]{43}$`));
+  // On the site of the games. Studio does not know the key.
+  assert.match(link, new RegExp(`^http://127\\.0\\.0\\.1:${PORT + 4}/room/[\\w-]{43}$`));
+  assert.equal((await fetch(`http://localhost:${PORT + 1}${new URL(link).pathname}`)).status, 404);
   assert.match(await call('run', { draft, code: 'return 1' }), /Nobody has the room open/);
 
   // The engines of Android and of the iPhone. The tests of Studio look at the page more closely.

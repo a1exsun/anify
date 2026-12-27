@@ -285,7 +285,7 @@ test('the page is small, speaks Chinese and reaches nothing but its draft', asyn
   expect(gzipSync(await (await fetch(draft.link)).text()).length).toBeLessThan(350 * 1024)
   const { value } = await draft.run(`
     const reaches = (address, options) => fetch(address, options).then(() => true, () => false)
-    return [origin, await reaches('${studio.origin}/health', { mode: 'no-cors' }), await reaches(location.href + '/room.json')]`)
+    return [origin, await reaches('${studio}/health', { mode: 'no-cors' }), await reaches(location.href + '/room.json')]`)
   expect(value).toEqual(['null', false, true])
   await page.close()
 })

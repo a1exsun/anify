@@ -104,9 +104,9 @@ export async function startStudioPage({ root, origins }: LocalContext) {
     root: app, configFile: join(app, 'vite.config.ts'), logLevel: 'warn', cacheDir: `node_modules/.cache/local-vite/${port}`,
     server: {
       host: 'localhost', port, strictPort: true, forwardConsole: false,
-      // The Worker answers for other origins itself: the page of a room has the origin null.
+      // The Worker answers for other origins itself: Web reads what a trial needs.
       cors: false,
-      proxy: Object.fromEntries(['/api', '/mcp', '/room/', '/world/'].map((path) => [path, { target: `${origins.api}/studio`, ws: true }])),
+      proxy: Object.fromEntries(['/api', '/mcp', '/room/', '/world/'].map((path) => [path, { target: `${origins.api}/studio` }])),
     },
   });
   await page.listen();

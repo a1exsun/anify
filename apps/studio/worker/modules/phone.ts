@@ -1,4 +1,5 @@
-// What the page on the phone and a trial read and write. The address holds the key of the draft, or for a trial only its ID. The page has the origin null.
+// What the page on the phone and a trial read and write. The address holds the key of the draft, which only the isolated origin serves, or for a trial
+// only its ID, which Studio serves. The page has the origin null.
 import { MAX_MODEL_BYTES, previewIssues } from '@anify/module-contract/check'
 import type { Kind } from '@anify/module-contract/modules'
 import { MAX_PICTURE_BYTES, MAX_PICTURES as MAX_WORLD_PICTURES, pictureIssues } from '@anify/module-contract/publish-world'
@@ -13,7 +14,7 @@ import { record } from './tools.ts'
 
 const MAX_ROOM_LENGTH = 64 * 1024
 const MAX_WORLD_BYTES = 900_000
-const KEY = '/:draft{[A-Za-z0-9_-]{43}}'
+export const KEY = '/:draft{[A-Za-z0-9_-]{43}}'
 const KEY_OR_ID = '/:draft{[A-Za-z0-9_-]{32}(?:[A-Za-z0-9_-]{11})?}'
 
 const byKey = async (env: Env, key: string) => env.MODULE_DRAFT.getByName(await draftId(key))
@@ -79,7 +80,7 @@ function pages(kind: Kind) {
     const page = await c.env.ASSETS.fetch(new URL(`/${kind}`, c.req.url))
     // The page leads to the trial with the ID and never passes on the key.
     const body = new HTMLRewriter().on('#visit', { async element(link) { link.setAttribute('data-draft', await draftId(key)) } }).transform(page).body
-    return new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': policy(`${c.env.STUDIO_ORIGIN}/${kind}/${key}`) } })
+    return new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': policy(`${c.env.GAME_ORIGIN}/${kind}/${key}`) } })
   })
   return app
 }
@@ -90,7 +91,7 @@ rooms.get(`${KEY_OR_ID}/:file{room\\.json|room\\.glb|preview\\.jpg}`, async (c) 
   const { draft, file } = c.req.param()
   const saved = await (await byKeyOrId(c.env, draft)).read()
   if (!saved) return c.json({ error: 'Not found' }, 404)
-  const link = `${c.env.STUDIO_ORIGIN}/room/${draft}`
+  const link = `${draft.length === 32 ? c.env.STUDIO_ORIGIN : c.env.GAME_ORIGIN}/room/${draft}`
   if (file === 'room.json') return c.json({ ...saved.room, version: saved.version, model: `${link}/room.glb`, preview: `${link}/preview.jpg` })
   if (file === 'room.glb') return c.body(saved.model, 200, { 'Content-Type': 'model/gltf-binary' })
   return saved.cover ? c.body(saved.cover, 200, { 'Content-Type': 'image/jpeg' }) : c.json({ error: 'Not found' }, 404)
@@ -188,3 +189,6 @@ worlds.put(`${KEY}/draft`, bodyLimit({
   if ('missing' in saved) return c.json({ issues: saved.missing.map((path) => `${path}: was never sent`) }, 400)
   return c.json(saved)
 })
+
+/** For the isolated origin alone. */
+export const drafts = new Hono().route('/room', rooms).route('/world', worlds)

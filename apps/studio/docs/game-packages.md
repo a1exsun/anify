@@ -111,7 +111,7 @@ A page that has already loaded keeps running in the player's browser until it is
 
 ## Configuration
 
-Only Preview has the bindings for games. Without this configuration the author API answers 503, the Engine binding throws and the game origin answers 404.
+Only Preview has the bindings for games. Without this configuration the author API answers 503, the Engine binding throws and the game origin answers 404. The game origin also serves the [drafts of rooms and worlds](modules.md), which need only `GAME_ORIGIN` and the binding.
 
 | Worker | Needs |
 | --- | --- |
@@ -120,19 +120,19 @@ Only Preview has the bindings for games. Without this configuration the author A
 | Game origin, `worker/game-packages/origin.ts` | `nodejs_compat`, the same three values, service binding `GAME_TICKETS` to `GameTicketEntrypoint`, `GAME_PLAYER_ANCESTORS`, `GAME_AUTHOR_ANCESTORS` |
 
 - The game origin must be on another registrable domain than Studio and Web. A subdomain of `anify.ai` shares cookies and is refused.
-- Keep observability and request logs off for the game origin: its URLs are tickets.
+- Keep observability and request logs off for the game origin: its URLs are tickets and the keys of drafts.
 - The bucket must be private, with no public domain.
 
 ### Preview
 
-`.github/workflows/deploy-studio.yml` builds the page and deploys both Workers when `preview` is pushed. Studio goes first, because the game Worker binds its `GameTicketEntrypoint`. It relies on this:
+`.github/workflows/deploy-studio.yml` builds the page and deploys both Workers when `preview` is pushed. Studio goes first, because the game Worker binds its `GameTicketEntrypoint`, which answers for tickets and drafts. It relies on this:
 
 - Its token cannot query D1, so an operator applies migrations with `db:migrate:preview` before the push.
 - `GAME_URL_SECRET` is a Worker secret set by hand. It must be the same on `anify-games-preview` and `anify-studio-preview`. A deployment fails while either lacks it.
 - The private bucket `anify-game-packages-preview` exists.
 - The variable `WORKERS_SUBDOMAIN` is the workers.dev subdomain of the account. The address of the games follows from it.
 
-Only Web (`WEB_HOST`) may frame player games and only Studio (`STUDIO_HOST`) may frame author games. To stop every running ticket at once, disable the game origin Worker.
+Only Web (`WEB_HOST`) may frame player games and only Studio (`STUDIO_HOST`) may frame author games. To stop every running ticket at once, disable the game origin Worker. That also closes the drafts of rooms and worlds.
 
 ### Studio page
 
