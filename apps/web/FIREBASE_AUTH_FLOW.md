@@ -2,7 +2,7 @@
 
 ## 概览
 
-Anify 只用线上 Firebase Auth 作为身份源。Engine 在非生产环境另外接受一个测试 token，见 [Engine README](../engine/README.md)。
+线上只用 Firebase Auth 作为身份源。仓库根目录的 `node --run dev` 改用 Firebase 官方的登录模拟器，网页和服务端的代码相同：模拟器签发的 token 没有签名，由本机网关 `tools/local/gateway.ts` 重新签名后再交给 Engine 和 codex-shell。Engine 在非生产环境另外接受一个测试 token，见 [Engine README](../engine/README.md)。
 
 1. 浏览器使用 Firebase Auth 维护登录态。
 2. 前端在发起 API 请求前获取 Firebase ID token。
@@ -63,7 +63,6 @@ const headers = {
 
 - 游戏状态、聊天会话和用户相关能力都绑定到同一个 UID。
 - Web、codex-shell 和直接安装的 Codex 插件最终都使用同一个 Firebase UID 和同一份 Engine 状态。
-- 本地 Web 开发复用 preview Worker 的 OAuth provider，不要求 Firebase Functions 或 Firestore emulator。
 
 ## Token 生命周期
 

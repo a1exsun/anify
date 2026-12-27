@@ -14,14 +14,15 @@ corepack pnpm install --frozen-lockfile --ignore-scripts
 
 ### Without Cloudflare access
 
-Run the isolated fixture. It serves the real Worker on `http://127.0.0.1:18979` with synthetic
+`node --run dev` in the [root of the repository](../../README.md#运行) runs this Engine together with Web and a login.
+
+For tests and direct API calls there is also an isolated fixture. It serves the real Worker on `http://127.0.0.1:18979` with synthetic
 accounts and temporary data, and needs no login, secret or resource ID:
 
 ```sh
 node --experimental-strip-types tests/helpers/local-engine.ts
 ```
 
-It is for tests and direct API calls. Web cannot use it, because the two sign in with different accounts and tokens.
 [Isolated local fixture](docs/companion-adventures.md#isolated-local-fixture) describes its accounts and options.
 
 ### With preview data

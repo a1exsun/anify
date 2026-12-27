@@ -3,13 +3,15 @@
 > The images in `public/` are not covered by the code license. All rights reserved, see [ASSETS.md](ASSETS.md).
 
 > Default test entrypoint: run `node --run test` inside `apps/web`. It runs the Node tests in `tests/*.test.ts`.
-> Release/deploy guardrails live in `node --run ci:guard`: a check for unused code + Web tests + a check that the binding types match `wrangler.jsonc` (`node --run cf-typegen` updates them) + typechecks of the app, the tests and the browser tests + build + boundary lint. The build needs the nine variables of the [root README](../../README.md#运行).
+> Release/deploy guardrails live in `node --run ci:guard`: a check for unused code + Web tests + a check that the binding types match `wrangler.jsonc` (`node --run cf-typegen` updates them) + typechecks of the app, the tests and the browser tests + build + boundary lint. The build needs the nine [variables](#variables) below.
 
 > Guides: [sign-in and tokens](FIREBASE_AUTH_FLOW.md), [browser tests](docs/local-browser-e2e.md), [mobile release checks](docs/mobile-launch-readiness.md), [where text comes from](docs/text-source-contract.md).
 
 ## Variables
 
-The six Firebase variables and these three addresses are required, also for `node --run dev`. An address has no path and no slash at its end:
+`node --run dev` in the [root of the repository](../../README.md#运行) sets all of them. This section is for builds, and for running Web alone in this directory.
+
+These nine are required. For a check or a test any value will do, such as the ones in [verify.yml](../../.github/workflows/verify.yml). The first six come from the configuration of a Firebase web app: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_PROJECT_ID` and `VITE_FIREBASE_STORAGE_BUCKET`. The other three are addresses, without a path or a slash at the end:
 
 | Variable | Purpose |
 | --- | --- |

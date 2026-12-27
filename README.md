@@ -14,38 +14,24 @@ nvm install "$(cat .node-version)"    # 已经是这个版本时跳过
 corepack pnpm install --frozen-lockfile --ignore-scripts
 ```
 
-新建 `apps/web/.env.local`，填入你自己的 Firebase Web 应用配置和三个网址，缺一个就无法启动。只看登录和注册页时，填任意值即可。要真的登录，先在你的 Firebase 项目里启用邮箱密码登录；注册后必须验证邮箱才能登录。
-
 ```sh
-VITE_FIREBASE_API_KEY=demo
-VITE_FIREBASE_APP_ID=demo
-VITE_FIREBASE_AUTH_DOMAIN=demo.firebaseapp.com
-VITE_FIREBASE_MESSAGING_SENDER_ID=demo
-VITE_FIREBASE_PROJECT_ID=demo
-VITE_FIREBASE_STORAGE_BUCKET=demo
-VITE_WEB_ORIGIN=https://web.example.com
-VITE_STUDIO_ORIGIN=https://studio.example.com
-VITE_ADVENTURE_MEDIA_ORIGIN=https://engine.example.com
+node --run dev    # 约 5 秒后打开 http://localhost:5173
 ```
 
-```sh
-node --run dev    # http://localhost:5173
-```
+一条命令在本机启动产品，不需要任何账号、密钥、Docker 或 Java，也不连接我们的线上服务。Ctrl+C 停止全部。
 
-登录后的内容需要 [Engine](apps/engine/README.md)（默认 `http://localhost:18787`）和 [codex-shell](apps/codex-shell/README.md)（默认 `http://127.0.0.1:28787`），两者连接 Preview 的数据，只有维护者的账号能用。它们也不接受你自己的 Firebase 项目签发的登录。
+用终端里打印的测试账号登录，或在页面上自己注册。登录页是真的，后面是 Firebase 官方的登录模拟器。它不发邮件：验证邮箱和重设密码的链接会打印在终端。
 
-没有维护者账号时可以：
+| 参数 | 作用 |
+| --- | --- |
+| `node --run dev -- --port 6100` | 换一整套端口，从这个数字起连续五个。每套端口有自己的数据，可以同时开几套 |
+| `node --run dev -- --reset` | 清空这套数据再启动 |
 
-- 打开 Web 和 [Studio](apps/studio/README.md) 的登录页
-- 构建并游玩[立直麻将](apps/web/games/riichi/README.md)
-- 启动[本机 Engine](apps/engine/README.md#without-cloudflare-access)，直接调用它的接口。Web 目前接不上它
-- 运行「提交」一节的全部检查和测试
+数据在 `.local/<端口>/`，不进 Git。
 
-以下内容需要维护者账号：
+手机不能通过 Wi-Fi 打开它：浏览器只对 HTTPS 和 localhost 提供聊天和公寓需要的功能。安卓手机可以用 USB 连接，运行 `adb reverse tcp:5173 tcp:5173`，5174 到 5177 同样，再在手机上打开同一个地址。小游戏的地址是 `127.0.0.1`，也包括在内。
 
-- 登录后的首页、冒险、战斗和公寓场景
-- Studio 登录后的内容
-- 连接 Preview 数据的 Engine 和 codex-shell，后者还需要 Docker
+目前接好了登录、存档和 Engine。聊天、公寓和 Studio 还在接入，打开时会提示服务不可用。
 
 ## 目录
 
@@ -55,6 +41,7 @@ node --run dev    # http://localhost:5173
 - `apps/billing`：账户用量、月卡兑换和订阅计费，跑在 Firebase Functions，见它的 [README](apps/billing/README.md)
 - `apps/studio`：编辑和发布世界内容的创作后台，见它的 [README](apps/studio/README.md)
 - `apps/ue`：Unreal Engine 的公寓场景和人物框架，以及把网页包提供给探索页的 Worker，见它的 [README](apps/ue/README.md)
+- `tools/local`：上面的一条命令，在一个进程里启动各个 Worker、登录和网页
 - `tools/e2e-overlay`：UE 场景的调试面板，只用于开发
 
 ## 提交
@@ -62,7 +49,8 @@ node --run dev    # http://localhost:5173
 ```sh
 git config core.hooksPath .githooks
 node --run hygiene && node --run check && node --run test
-(cd apps/web && node --run ci:guard)     # 需要上面的 9 个变量
+(cd tools/local && node --run check && node --run test)     # 首次先运行 ./node_modules/.bin/playwright install chromium
+(cd apps/web && node --run ci:guard)     # 需要 apps/web/README.md 里的 9 个变量，填任意值即可
 (cd apps/web && node --run test:e2e && node --run test:e2e:build)     # 首次先运行 ./node_modules/.bin/playwright install chromium webkit
 (cd apps/web/games/riichi && node --run build && node --run test:e2e)
 (cd apps/engine && node --run check && node --run test)
