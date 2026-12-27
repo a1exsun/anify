@@ -79,6 +79,47 @@ test('every game in the folder can be opened from the apartment', { skip }, asyn
   await page.close();
 });
 
+test('a player builds a room in a frame of Web, submits it and finds it at the door after the merge', { skip }, async () => {
+  const drafts = async (path = '', method = 'GET', body?: object) => {
+    const answer = await fetch(`http://localhost:${PORT}/api/studio/drafts${path}`, { method, headers: { Authorization: 'Bearer local' }, body: body && JSON.stringify(body) });
+    return { status: answer.status, body: await answer.json() as any };
+  };
+  const { status, body: { id, link } } = await drafts('', 'POST', { kind: 'room' });
+  assert.equal(status, 201);
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  // The real page of Web, whose headers decide what a frame may show.
+  await page.goto(`http://localhost:${PORT}/login`);
+  const run = (code: string) => page.evaluate(async ({ link, code }) => {
+    const frame = Object.assign(document.createElement('iframe'), { src: link });
+    frame.setAttribute('sandbox', 'allow-scripts');
+    const heard = (type: string) => new Promise<any>((resolve) => addEventListener('message', ({ source, data }) => { if (source === frame.contentWindow && data.type === type) resolve(data); }));
+    const [ready, result] = [heard('anify.draft.ready'), heard('anify.draft.result')];
+    document.body.append(frame);
+    await ready;
+    frame.contentWindow!.postMessage({ type: 'anify.draft.run', id: '1', code }, '*');
+    return result;
+  }, { link, code });
+  const { error, issues } = await run(`
+    const add = (name, size, ...at) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color: 'pink' }))
+      mesh.name = name
+      mesh.position.set(...at)
+      scene.add(mesh)
+    }
+    add('floor', [4, 0.1, 4], 0, -0.05, 0)
+    add('wall', [4, 2.8, 0.1], 0, 1.4, -2)
+    Object.assign(room, { id: 'players-room', name: { zh: '玩家的房间', en: 'Room of a player' }, description: { zh: '测试', en: 'Test' } })
+    look({ from: [2, 2, 4], to: [0, 1, 0], cover: true })`);
+  assert.deepEqual([error, issues], [undefined, []]);
+  await page.close();
+
+  const { body: submitted } = await drafts(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author: 'Lin' });
+  assert.equal(submitted.state, 'submitted');
+  await maintain(`merge/${submitted.pullRequest.split('/').pop()}`);
+  await expect.poll(async () => (await engine('GET', 'rooms')).body.rooms.map(({ id, author }: { id: string; author: string }) => `${id} by ${author}`), { timeout: 15_000 }).toContain('players-room by Lin');
+  assert.equal((await drafts()).body.drafts.find((draft: { id: string }) => draft.id === id).state, 'live');
+});
+
 test('a world that is written, submitted and merged in Studio can be played at once', { skip }, async () => {
   const page = await browser.newPage();
   await page.goto(`${studio}/sign-in`);

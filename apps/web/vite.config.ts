@@ -302,6 +302,11 @@ export default defineConfig(({ command, mode }) => {
           changeOrigin: true,
           rewrite: (url) => url.replace(/^\/api\/codex/u, "") || "/",
         },
+        "/api/studio/drafts": {
+          target: env.VITE_STUDIO_ORIGIN,
+          changeOrigin: true,
+          rewrite: (url) => url.replace("/api/studio/", "/api/"),
+        },
         "/api": {
           target: engineProxyTarget,
           changeOrigin: true,

@@ -14,7 +14,7 @@ type Answer = (request: Request) => Response;
 const named = (name: string): Answer => ({ url }) => Response.json({ name, path: new URL(url).pathname });
 const ask = (path: string, init: RequestInit = {}, answers: Record<string, Answer> = {}) => worker.fetch(
   new Request(`https://web.test${path}`, init),
-  Object.fromEntries([...['ANIFY_ENGINE', 'CODEX_SHELL', 'ASSETS'].map((name) => [name, { fetch: async (request: Request) => (answers[name] ?? named(name))(request) }]), ['OAUTH_KV', {}]]),
+  Object.fromEntries([...['ANIFY_ENGINE', 'ANIFY_STUDIO', 'CODEX_SHELL', 'ASSETS'].map((name) => [name, { fetch: async (request: Request) => (answers[name] ?? named(name))(request) }]), ['OAUTH_KV', {}]]),
   {},
 ) as Promise<Response>;
 
@@ -32,8 +32,21 @@ test('each path reaches its own service, and a similar path reaches the app', as
     ['/api/v1/x', 'ANIFY_ENGINE', '/api/v1/x'], ['/r2/a.png', 'ANIFY_ENGINE', '/r2/a.png'], ['/health', 'ANIFY_ENGINE', '/health'],
     ['/api/codexfoo', 'ANIFY_ENGINE', '/api/codexfoo'], ['/api/codex/../v1/x', 'ANIFY_ENGINE', '/api/v1/x'],
     ['/api/codex/v1/runs', 'CODEX_SHELL', '/v1/runs'], ['/api/codex', 'CODEX_SHELL', '/'],
+    ['/api/studio/drafts', 'ANIFY_STUDIO', '/api/drafts'], ['/api/studio/drafts/a/submit', 'ANIFY_STUDIO', '/api/drafts/a/submit'],
+    // The rest of Studio stays on its own address.
+    ['/api/studio/admin/test-players', 'ANIFY_ENGINE', '/api/studio/admin/test-players'], ['/api/studio/drafts/../worlds', 'ANIFY_ENGINE', '/api/studio/worlds'], ['/api/studio/drafts%2F..%2Fworlds', 'ANIFY_ENGINE', '/api/studio/drafts%2F..%2Fworlds'],
     ['/apix', 'ASSETS', '/apix'], ['/r2x', 'ASSETS', '/r2x'], ['/authorize', 'ASSETS', '/authorize'],
   ]) assert.deepEqual(await (await ask(path)).json(), { name, path: received }, path);
+});
+
+test('a draft reaches Studio with the method, the token and the body of the player', async () => {
+  const seen: unknown[] = [];
+  const answer = await ask('/api/studio/drafts/a/submit?x=1', { method: 'POST', body: '{"author":"a"}', headers: { authorization: 'Bearer t' } }, {
+    ANIFY_STUDIO: (request) => { seen.push(request); return Response.json({ error: 'issues' }, { status: 422 }); },
+  });
+  const [request] = seen as Request[];
+  assert.deepEqual([request.method, request.url, request.headers.get('authorization'), await request.text()], ['POST', 'https://web.test/api/drafts/a/submit?x=1', 'Bearer t', '{"author":"a"}']);
+  assert.deepEqual([answer.status, await answer.json()], [422, { error: 'issues' }]);
 });
 
 test('another origin can read every answer of Codex Shell, also a refusal', async () => {

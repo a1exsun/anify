@@ -64,6 +64,11 @@ class AnifyDefaultHandler extends WorkerEntrypoint<OAuthEnv> {
     if (url.pathname === "/api/codex" || url.pathname.startsWith("/api/codex/")) {
       return proxyCodexShellRequest(request, this.env.CODEX_SHELL);
     }
+    // Only what the page for creating needs, not the rest of Studio.
+    if (/^\/api\/studio\/drafts(?:\/|$)/u.test(url.pathname)) {
+      url.pathname = url.pathname.replace("/api/studio/", "/api/");
+      return this.env.ANIFY_STUDIO.fetch(new Request(url, request));
+    }
     if (
       url.pathname === "/api"
       || url.pathname.startsWith("/api/")
