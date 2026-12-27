@@ -23,5 +23,10 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter 'anify-engine...'
-      - run: node --run hygiene
-      - run: node scripts/check-modules.ts
+      # What strangers wrote stands in these logs, so nothing in them counts as a command.
+      - run: |
+          echo "::stop-commands::$(uuidgen)"
+          node --run hygiene
+      - run: |
+          echo "::stop-commands::$(uuidgen)"
+          node scripts/check-modules.ts

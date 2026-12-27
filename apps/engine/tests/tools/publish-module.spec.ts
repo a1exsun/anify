@@ -47,6 +47,10 @@ test('a checked room is stored under the names of its content, listed for player
   const { room, step, calls, kept, remove } = workspace();
   t.after(remove);
   assert.match(step([room]), /^0 .* can be published\. Add --write/u);
+  const before = readFileSync(join(room, 'room.json'));
+  writeFileSync(join(room, 'room.json'), JSON.stringify({ ...JSON.parse(before.toString()), 'a\n::notice::b\r::c': 1 }));
+  assert.match(step([room]), /^1 [\s\S]*\nroom\.json: a ::notice::b ::c is not part of the room format\n/u);
+  writeFileSync(join(room, 'room.json'), before);
   assert.match(step([room, '--write'], {}), /^1 [\s\S]*Set WORLD_DATA_ID/u);
   assert.deepEqual(calls(), []);
 

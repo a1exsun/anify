@@ -25,7 +25,8 @@ export async function readModule(folder: string) {
     return [relative(folder, path).replaceAll(sep, '/'), new Uint8Array(await readFile(path))] as const;
   })));
   const issues = moduleIssues(kind, id, files);
-  if (issues.length > 0) throw new Error(`${folder} cannot be published:\n${issues.join('\n')}`);
+  // A name from a stranger may hold a line break, and GitHub Actions takes some lines of a log for commands.
+  if (issues.length > 0) throw new Error([`${folder} cannot be published:`, ...issues].map((line) => line.replace(/\s+/g, ' ')).join('\n'));
   return { kind, id, files };
 }
 

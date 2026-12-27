@@ -84,7 +84,8 @@ export function inspect(path: string, bytes: Buffer, size = bytes.length): strin
     ...content.filter(([, pattern]) => pattern.test(text)).map(([label]) => label),
     // The lock file quotes deprecation notices of npm packages, which name their authors.
     ...(path !== 'pnpm-lock.yaml' && holdsEmail(text) ? ['email address'] : []),
-  ].map((label) => `${path}: ${label}`)
+    // A name with a line break could write a line of its own into the log, which GitHub Actions may take for a command.
+  ].map((label) => `${path.replace(/\s+/g, ' ')}: ${label}`)
 }
 
 function main() {
