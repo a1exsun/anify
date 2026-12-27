@@ -85,13 +85,15 @@ test('the test account signs in, creates a save and sees the home page, also aft
 
   const saved = await playerSave();
   assert.match(saved, /旅人/);
+  // An open page loads itself anew as soon as Vite is back, which would cut off the navigation of this test.
+  await page.goto('about:blank');
   await stop();
   assert.ok(readdirSync(new URL(`../../.local/${PORT}/workers/do`, import.meta.url)).length > 0, 'the save is a file in the folder of the data');
   output = '';
   local = start();
   await printed(/Ctrl\+C/);
   assert.equal(await playerSave(), saved);
-  await page.reload();
+  await page.goto(web);
   await expect(page.locator('#dock-explore')).toBeVisible();
 
   const outside: string[] = [];
