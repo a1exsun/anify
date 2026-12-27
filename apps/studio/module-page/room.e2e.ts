@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { checkRoom } from '@anify/module-contract/check'
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import { WEB_ORIGIN } from '../tests/fixtures/two-origins.ts'
 import { draftTest, goOn, open, openNewer, type Draft } from './harness.ts'
 
 const test = draftTest('room')
@@ -54,7 +55,7 @@ test('a room is built, changed and still there after a reload', async ({ page, d
   expect(built.error).toBeUndefined()
   expect(built.pictures).toHaveLength(1)
   await expect(page.getByRole('status')).toHaveText('Updated')
-  await expect(visit).toHaveAttribute('href', `https://web.test/explore?room=${draft.id}`)
+  await expect(visit).toHaveAttribute('href', `http://localhost:5999/explore?room=${draft.id}`)
 
   expect((await draft.run(`scene.getObjectByName('bed').position.x = -1; look({ from: [2.6, 2.5, 3.6], to: [0, 0.7, -0.6] })`)).pictures[0].equals(built.pictures[0])).toBe(false)
   const names = `return [scene.children.map(({ name }) => name), scene.getObjectByName('bed').position.x, room.author]`
@@ -308,4 +309,90 @@ test('the page is small, speaks Chinese and reaches nothing but its draft', asyn
     return [origin, await reaches('${studio}/health', { mode: 'no-cors' }), await reaches(location.href + '/room.json')]`)
   expect(value).toEqual(['null', false, true])
   await page.close()
+})
+
+type FromFrame = { type: string; id?: string; version?: number; value?: unknown; error?: string; issues: string[]; pictures?: string[] }
+
+/** A page of another site, by default that of Web, with the draft in a frame as Web shows it. */
+async function frameIn(page: Page, draft: Draft, site = WEB_ORIGIN) {
+  // Chromium takes the answer of a test for one from the internet, which may not lead to this machine.
+  if (page.context().browser()!.browserType().name() === 'chromium') await page.context().grantPermissions(['local-network-access'])
+  await page.route(`${site}/**`, (route) => route.fulfill({
+    contentType: 'text/html',
+    headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
+    body: `<!doctype html><style>body { margin: 0 }</style><script>
+      const heard = []
+      addEventListener('message', ({ source, origin, data }) => { if (source === document.querySelector('iframe').contentWindow) heard.push({ origin, ...data }) })
+    </script><iframe src="${draft.link}" sandbox="allow-scripts" style="width: 390px; height: 400px; border: 0"></iframe>`,
+  }))
+  await page.goto(`${site}/create`)
+  const heard = () => page.evaluate('heard') as Promise<FromFrame[]>
+  let count = 0
+  return {
+    heard,
+    async run(code: string): Promise<FromFrame> {
+      const id = `run-${(count += 1)}`
+      await page.evaluate((message) => document.querySelector('iframe')!.contentWindow!.postMessage(message, '*'), { type: 'anify.draft.run', id, code })
+      let result: FromFrame | undefined
+      await expect.poll(async () => (result = (await heard()).find((message) => message.id === id)), { timeout: 30_000 }).toBeTruthy()
+      return result!
+    },
+  }
+}
+
+test('Web shows the draft in a frame and runs the code there', async ({ page, context, draft }) => {
+  const sockets: string[] = []
+  page.on('websocket', (socket) => sockets.push(socket.url()))
+  const web = await frameIn(page, draft)
+  // Sent before the page is ready, it waits for its turn.
+  const built = await web.run(`${BUILD} room.author = ''; look(); return origin`)
+  expect(built).toMatchObject({ type: 'anify.draft.result', origin: 'null', value: 'null', issues: [expect.stringContaining('preview.jpg is missing')] })
+  expect(built.pictures).toEqual([expect.stringMatching(/^\/9j\//)])
+  expect((await web.heard())[0]).toMatchObject({ type: 'anify.draft.ready', version: 0, issues: expect.arrayContaining([expect.stringContaining('room.json: name')]) })
+  expect((await web.run('look({ cover: true })')).issues).toEqual([])
+  expect((await web.run('sofa')).error).toMatch(/^line 1: ReferenceError/)
+
+  // Nothing but the room, in all of the frame.
+  const frame = page.frameLocator('iframe')
+  await expect(frame.locator('footer')).toBeHidden()
+  await expect(frame.locator('canvas')).toHaveCSS('height', '400px')
+  await page.evaluate(() => (document.querySelector('iframe')!.style.height = '180px'))
+  await expect(frame.locator('canvas')).toHaveCSS('height', '180px')
+  expect(sockets).toEqual([])
+
+  // Another page is faster.
+  const other = await context.newPage()
+  await open(other, draft)
+  await draft.run(`scene.getObjectByName('bed').name = 'sofa'`)
+  await other.close()
+  const late = await web.run(`scene.clear(); look({ cover: true })`)
+  expect(late).toMatchObject({ error: expect.stringContaining('send the code again'), issues: [], pictures: [] })
+  expect((await web.heard()).at(-2)).toMatchObject({ type: 'anify.draft.ready', issues: [] })
+  expect((await web.run('return scene.children.map(({ name }) => name)')).value).toEqual(['floor', 'wall back', 'sofa'])
+
+  await page.reload()
+  await expect.poll(web.heard).toEqual([expect.objectContaining({ type: 'anify.draft.ready', issues: [] })])
+})
+
+test('no other site can frame the draft, and the page takes no message of another origin', async ({ page, draft }) => {
+  await open(page, draft)
+  await draft.run(BUILD)
+  const said: string[] = []
+  page.on('console', (message) => said.push(message.text()))
+  const refused = await frameIn(page, draft, 'http://localhost:5998')
+  await expect.poll(() => said.join()).toContain('frame-ancestors')
+  expect(await refused.heard()).toEqual([])
+
+  // Even without this policy it takes no code.
+  await page.route(draft.link, async (route) => {
+    const response = await route.fetch()
+    const headers = Object.fromEntries(Object.entries(response.headers()).filter(([name]) => name !== 'content-security-policy'))
+    await route.fulfill({ response, headers: { ...headers, 'content-security-policy': 'sandbox allow-scripts' } })
+  })
+  await page.reload()
+  await expect(page.frameLocator('iframe').locator('canvas')).toBeVisible()
+  await page.evaluate(() => document.querySelector('iframe')!.contentWindow!.postMessage({ type: 'anify.draft.run', id: 'x', code: 'scene.clear()' }, '*'))
+  await page.waitForTimeout(1000)
+  expect(await refused.heard()).toEqual([])
+  expect(outline((await download(draft, 'room.glb'))!).tree).toHaveLength(3)
 })

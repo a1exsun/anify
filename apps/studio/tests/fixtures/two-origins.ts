@@ -2,6 +2,9 @@ import type { createTestHarness, TestHarnessOptions } from 'wrangler'
 
 type Worker = Extract<TestHarnessOptions['workers'][number], { config: unknown }>
 
+/** Where the tests pretend that Web is. On this machine, because a browser keeps pages from elsewhere away from it. */
+export const WEB_ORIGIN = 'http://localhost:5999'
+
 /**
  * Starts Studio, and the Worker of the isolated origin beside it: `localhost` and `127.0.0.1` on the same port are two sites.
  * Both have to know their addresses, which are known only once the server listens.
@@ -15,7 +18,7 @@ export async function listenAsTwoOrigins(server: ReturnType<typeof createTestHar
       compatibility_date: studio.compatibility_date,
       compatibility_flags: ['nodejs_compat'],
       routes: ['127.0.0.1/*'],
-      vars: { GAME_ORIGIN },
+      vars: { GAME_ORIGIN, WEB_ORIGIN },
       services: [{ binding: 'DRAFTS', service: studio.name!, entrypoint: 'DraftEntrypoint' }],
     },
   })

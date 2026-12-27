@@ -163,7 +163,7 @@ for (const kind of ['room', 'world'] as const) {
 
     // The button leads out through the app, with the ID that changes nothing.
     await view.getByRole('link', { name: kind === 'room' ? 'Try it in the apartment' : 'Try it' }).click()
-    const url = `https://web.test/explore?${kind}=${draft.id}`
+    const url = `http://localhost:5999/explore?${kind}=${draft.id}`
     await expect.poll(async () => (await sent(page)).find(({ method }) => method === 'ui/open-link')?.params).toEqual({ url })
 
     await view.getByRole('button', { name: 'Full screen' }).click()
@@ -234,7 +234,7 @@ for (const kind of ['room', 'world'] as const) {
       await expect(view.getByRole('status')).toHaveText('Connected, waiting for the AI')
       await draft.run(ROOM)
       await view.getByRole('link', { name: 'Try it in the apartment' }).click()
-      await expect(view.locator('#note')).toHaveText(`Copy this into your browser: https://web.test/explore?room=${draft.id}`)
+      await expect(view.locator('#note')).toHaveText(`Copy this into your browser: http://localhost:5999/explore?room=${draft.id}`)
     }
   })
 

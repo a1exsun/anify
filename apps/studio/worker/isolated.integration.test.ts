@@ -123,6 +123,13 @@ it('lets nobody frame a game when the address of Web is wrong or on its site, an
   expect(await ancestors('https://web.example.org')).toBe('frame-ancestors https://web.example.org')
   for (const value of [...WRONG.filter((wrong) => wrong !== 'http://web.example.org'), 'https://web.games.example', GAMES]) expect(await ancestors(value), value).toBe("frame-ancestors 'none'")
 
+  for (const [value, expected] of [['https://web.example.org', 'https://web.example.org'], [undefined, "'none'"]]) {
+    const { headers } = await isolated.fetch(new Request(`${GAMES}/room/${'-'.repeat(43)}`), {
+      GAME_ORIGIN: GAMES, WEB_ORIGIN: value, ASSETS: { fetch: async () => new Response() }, DRAFTS: { fetch: async () => new Response('page', { headers: { 'Content-Security-Policy': 'sandbox' } }) },
+    })
+    expect([headers.get('Content-Security-Policy'), headers.get('Cross-Origin-Embedder-Policy')]).toEqual([`sandbox, frame-ancestors ${expected}`, 'require-corp'])
+  }
+
   const failed = await ask(`/room/${'-'.repeat(43)}`)
   expect([failed.status, failed.headers.get('Content-Security-Policy')]).toEqual([503, expect.stringMatching(/frame-ancestors 'none'$/)])
 })

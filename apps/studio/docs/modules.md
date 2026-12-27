@@ -38,6 +38,17 @@ A world is tried out as a world of its own: Studio stores the version without is
 disappears after 30 days. Every version has another ID, so neither a cache nor a save of the last one gets in the way. Its new pictures go into
 the bucket under `trials/`, which a rule of the bucket empties after 30 days too ([self-hosting](../../../docs/self-hosting.md#1-resources)).
 
+In the game, Web shows a room in a frame with `sandbox="allow-scripts"` and runs the code itself. Both sides check who sent a message:
+
+| Message | From | Meaning |
+| --- | --- | --- |
+| `{ type: 'anify.draft.run', id, code }` | Web | Run this code after those before it |
+| `{ type: 'anify.draft.ready', version, issues }` | The page | It has read the draft, at first and after another page changed it |
+| `{ type: 'anify.draft.result', id, value, error, logs, ms, issues, pictures }` | The page | What `run` answers. If another page changed the draft meanwhile, `error` says that nothing was kept |
+
+The code of an AI can send these two as well, so Web trusts nothing in them. Here `issues` name a missing `preview.jpg` but no missing author, whom the
+player names when submitting.
+
 ## Submitted modules
 
 `submit` puts the files of a draft into `rooms/<id>/` or `worlds/<id>/` of this repository, in one commit on the branch `module/rooms/<id>` or

@@ -9,7 +9,7 @@ type IsolatedEnv = {
   /** Service binding to DraftEntrypoint of the Studio Worker. */
   DRAFTS: { fetch(request: Request): Promise<Response> }
   GAME_ORIGIN?: string
-  /** The only site that may frame a game. */
+  /** The only site that may frame a game or a draft. */
   WEB_ORIGIN?: string
 }
 
@@ -104,6 +104,16 @@ function headersFor(env: IsolatedEnv, path: string, folder: string): Record<stri
   }
 }
 
+/** Lets Web, and nobody else, frame the page of a draft. Only a page has a policy, and a browser follows both. */
+function framedByWeb(env: IsolatedEnv, answer: Response): Response {
+  if (!answer.headers.has('Content-Security-Policy')) return answer
+  const page = new Response(answer.body, answer)
+  page.headers.append('Content-Security-Policy', `frame-ancestors ${frameAncestors(env)}`)
+  // Web is cross-origin isolated, like above.
+  page.headers.set('Cross-Origin-Embedder-Policy', 'require-corp')
+  return page
+}
+
 const refuse = (status: number, headers?: Record<string, string>) =>
   new Response(null, { status, headers: { ...securityHeaders(), ...headers } })
 
@@ -111,7 +121,7 @@ export default {
   async fetch(request: Request, env: IsolatedEnv): Promise<Response> {
     const { origin, pathname, search } = new URL(request.url)
     if (origin === env.GAME_ORIGIN && DRAFT.test(pathname)) {
-      return env.DRAFTS.fetch(request).catch(() => refuse(503))
+      return env.DRAFTS.fetch(request).then((answer) => framedByWeb(env, answer), () => refuse(503))
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return refuse(405, { Allow: 'GET, HEAD' })

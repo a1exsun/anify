@@ -60,7 +60,7 @@ Firebase authenticates users. The API verifies Firebase ID tokens, records the a
 
 - `games.json` lists every folder in `apps/web/games` with its ID, titles and address. `node --run games:build` writes it with the games into `dist-games`, and `node --run games:deploy:preview` also deploys them. An ID comes from the name of the folder and stays the same in every version. An address holds the hash of the files, so browsers keep the files of a version.
 - `GAME_ORIGIN` must be on another registrable domain than Studio and Web. A subdomain would share their cookies and is refused.
-- Only `WEB_ORIGIN` may show a game in a frame. The page of a game runs in a sandbox and may load its own script and style, and nothing else. This does not stop WebRTC, and a game can move its own frame to another site unless the page around it sends `frame-src`, as Web does. So review what a game sends before you merge it.
+- Only `WEB_ORIGIN` may show a game or a draft in a frame. The page of a game runs in a sandbox and may load its own script and style, and nothing else. This does not stop WebRTC, and a game can move its own frame to another site unless the page around it sends `frame-src`, as Web does. So review what a game sends before you merge it.
 - Keep its logs off, because the addresses of drafts hold their keys.
 
 ## Rooms and worlds
@@ -72,7 +72,7 @@ Users build rooms for the apartment and worlds for adventures with their own AI,
 `/room/<key>` and `/world/<key>` on the [isolated site](#isolated-site) show a draft on the phone of its author while their AI changes it. The build
 makes each from `module-page/` as a single file, `dist/room.html` and `dist/world.html`, served in a sandbox. `dist/chat.html` holds both for apps that
 show them in the chat, in a sandbox of the app: `chat.ts` talks to the app and starts the right one. The code of the AI runs only in these sandboxes.
-`live.ts` runs it, connects again and answers; `room.ts` and `world.ts` say what the code can use, save the draft after every run and tell the AI what
+`live.ts` runs it, connects again and answers, or in a frame of Web takes the code from there by `postMessage`, without a WebSocket and without the words below the room; `room.ts` and `world.ts` say what the code can use, save the draft after every run and tell the AI what
 `submit` would refuse. `LIGHT` in `stage.ts` follows the light of a room in the UE scene; change both together. `fight.ts` uses the battle
 rules of `apps/engine/src`. `shared/gallery.ts` lists the pictures of the website that a world may use; the build copies them from `apps/web/public`.
 

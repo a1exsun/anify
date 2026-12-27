@@ -35,7 +35,7 @@ test('a world grows from nothing, shows what is missing and can be tried out whe
   expect(copied.error).toBeUndefined()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tide Town')
   await expect(page.getByRole('heading', { name: 'Map' })).toBeVisible()
-  await expect(trial).toHaveAttribute('href', `https://web.test/explore?world=${draft.id}`)
+  await expect(trial).toHaveAttribute('href', `http://localhost:5999/explore?world=${draft.id}`)
   // The pictures of the website come through the draft.
   await expect.poll(() => page.locator('#cover').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1456)
 

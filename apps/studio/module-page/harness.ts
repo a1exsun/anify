@@ -7,13 +7,13 @@ import { createTestHarness } from 'wrangler'
 import { GALLERY } from '../shared/gallery.ts'
 import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
 import { startGitHub } from '../tests/fixtures/github.ts'
-import { listenAsTwoOrigins } from '../tests/fixtures/two-origins.ts'
+import { listenAsTwoOrigins, WEB_ORIGIN } from '../tests/fixtures/two-origins.ts'
 import { buildPage, galleryFile } from './build.ts'
 
 process.env.WRANGLER_SEND_METRICS = 'false'
 process.env.CLOUDFLARE_CF_FETCH_ENABLED = 'false'
 process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = 'false'
-process.env.VITE_WEB_ORIGIN = 'https://web.test'
+process.env.VITE_WEB_ORIGIN = WEB_ORIGIN
 
 interface Result {
   value?: unknown

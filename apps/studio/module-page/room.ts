@@ -1,7 +1,7 @@
 // The page of a room on the phone of the user.
 import { checkRoom, MAX_MODEL_BYTES } from '@anify/module-contract/check'
 import type { DraftRoom } from '@anify/module-contract/room'
-import { address, chinese, reserve, start, store, unsaved, visit } from './live.ts'
+import { address, chinese, inWeb, reserve, start, store, unsaved, visit } from './live.ts'
 import { around, emptyScene, load, prepare, save } from './model.ts'
 import { draw, photograph, show, type View } from './stage.ts'
 
@@ -16,13 +16,17 @@ let room: DraftRoom = {
 }
 /** Taken for the game, but not saved yet. */
 let cover: string | undefined
+let hasCover = false
 
 async function restore(): Promise<number> {
   const response = await fetch(`${address}/room.json`)
   if (response.status === 404) return 0
-  const { model, preview: _, version, ...saved } = await response.json()
+  const { model, preview, version, ...saved } = await response.json()
   scene = await load(await (await fetch(model)).arrayBuffer())
   room = saved
+  hasCover = preview !== null
+  // It showed what is gone now.
+  cover = undefined
   show(scene)
   visit.hidden = false
   return version
@@ -30,13 +34,23 @@ async function restore(): Promise<number> {
 
 const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0))
 
+/** The file of the room, and what submit would refuse. */
+async function examine() {
+  const model = await save(scene)
+  // In Web the player gives the name of the author with the submission.
+  const issues = checkRoom(JSON.parse(JSON.stringify({ ...room, ...(inWeb && { author: room.author || '-' }) })), model)
+  if (issues.length === 0) issues.push(...around(scene, room))
+  // Whoever submits in Web is no AI that could still take it.
+  if (inWeb && !cover && !hasCover) issues.push('preview.jpg is missing. Take a photo of the room with look({ from, to, cover: true })')
+  return { model, issues }
+}
+
 /** Saves the room and says what submit would refuse. */
 async function keep(): Promise<string[]> {
   const issues: string[] = []
   try {
-    const model = await save(scene)
-    issues.push(...checkRoom(JSON.parse(JSON.stringify(room)), model))
-    if (issues.length === 0) issues.push(...around(scene, room))
+    const { model, issues: found } = await examine()
+    issues.push(...found)
     if (model.length > MAX_MODEL_BYTES) {
       issues.push(unsaved('room.glb is too large'))
       return issues
@@ -46,6 +60,7 @@ async function keep(): Promise<string[]> {
     form.set('model', new Blob([model]))
     if (cover) form.set('cover', new Blob([bytesOf(cover)]))
     await store(form)
+    hasCover ||= cover !== undefined
     cover = undefined
     visit.hidden = false
   } catch (error) {
@@ -83,4 +98,5 @@ start({
     }
     return [...found, ...await keep()]
   },
+  check: async () => (await examine()).issues,
 })

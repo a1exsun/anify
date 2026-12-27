@@ -94,7 +94,7 @@ rooms.get(`${KEY_OR_ID}/:file{room\\.json|room\\.glb|preview\\.jpg}`, async (c) 
   const saved = await (await byKeyOrId(c.env, draft)).read()
   if (!saved) return c.json({ error: 'Not found' }, 404)
   const link = `${draft.length === 32 ? c.env.STUDIO_ORIGIN : c.env.GAME_ORIGIN}/room/${draft}`
-  if (file === 'room.json') return c.json({ ...saved.room, version: saved.version, model: `${link}/room.glb`, preview: `${link}/preview.jpg` })
+  if (file === 'room.json') return c.json({ ...saved.room, version: saved.version, model: `${link}/room.glb`, preview: saved.cover ? `${link}/preview.jpg` : null })
   if (file === 'room.glb') return c.body(saved.model, 200, { 'Content-Type': 'model/gltf-binary' })
   return saved.cover ? c.body(saved.cover, 200, { 'Content-Type': 'image/jpeg' }) : c.json({ error: 'Not found' }, 404)
 })

@@ -18,6 +18,9 @@ const TEXTS = {
 /** Opens the game with this draft. */
 export const visit = document.querySelector<HTMLAnchorElement>('#visit')!
 const { address: inChat } = visit.dataset
+const WEB = import.meta.env.VITE_WEB_ORIGIN
+/** Whether Web shows the draft in its own page and passes on the code itself. Nobody else may frame the page. */
+export const inWeb = !inChat && parent !== window
 /** Where the draft is, with its key. A page inside a chat has no address of its own, so chat.ts brings it. */
 export const address = inChat ?? location.origin + location.pathname
 const status = document.querySelector<HTMLElement>('#status')!
@@ -32,6 +35,8 @@ interface Page {
   scope: () => Record<string, unknown>
   /** Shows and saves what the code left behind, and says what submit would refuse. `error` is what ended the code early. */
   finish: (error?: string) => Promise<string[]>
+  /** The same about the draft as it is, without a run. Only a page that Web can show needs it. */
+  check?: () => Promise<string[]>
 }
 
 let pictures: string[] = []
@@ -47,10 +52,13 @@ export const unsaved = (reason: string) => `This state was not saved, and reload
 
 /** The version of the draft that this page shows. */
 let version = 0
+/** Another page changed the draft, so the last change here was refused. */
+let stale = false
 /** Sends the files of the draft, which Studio refuses when another page changed it meanwhile. Throws why they were not saved. */
 export async function store<Saved>(form: FormData): Promise<Saved> {
   form.set('version', String(version))
   const response = await fetch(`${address}/draft`, { method: 'PUT', body: form })
+  stale = response.status === 409
   if (!response.ok) throw new Error(await response.text())
   const saved = await response.json()
   version = saved.version
@@ -75,16 +83,23 @@ export function inTurn(task: () => Promise<void>): Promise<void> {
 }
 
 /** Returns what brings back the draft once more. Call it only in turn. */
-export function start({ restore, scope, finish }: Page): () => Promise<void> {
+export function start({ restore, scope, finish, check }: Page): () => Promise<void> {
   const read = async () => {
     version = await restore()
   }
 
-  async function work({ job, code, version: wanted }: { job: string; code: string; version: number }) {
+  async function perform(code: string) {
     say('working')
     // Lets the phone show that before the code keeps it busy.
     await new Promise((resolve) => setTimeout(resolve, 50))
     pictures = []
+    const result = await run(code, scope())
+    const issues = [...new Set(await finish(result.error))]
+    say(result.error ? 'wrong' : 'changed')
+    return { ...result, issues, pictures: pictures.filter(Boolean) }
+  }
+
+  async function work({ job, code, version: wanted }: { job: string; code: string; version: number }) {
     if (wanted !== version) {
       try {
         await read()
@@ -94,10 +109,43 @@ export function start({ restore, scope, finish }: Page): () => Promise<void> {
         return answer(JSON.stringify({ job, error: reason, logs: [], ms: 0, issues: [], pictures }))
       }
     }
-    const result = await run(code, scope())
-    const issues = [...new Set(await finish(result.error))]
-    answer(JSON.stringify({ job, ...result, issues, pictures: pictures.filter(Boolean) }))
-    say(result.error ? 'wrong' : 'changed')
+    answer(JSON.stringify({ job, ...await perform(code) }))
+  }
+
+  /** Takes the code from the page of Web around this one, instead of from a WebSocket. */
+  function serveWeb(check: () => Promise<string[]>) {
+    const tell = (message: object) => parent.postMessage(message, WEB)
+    const ready = async () => {
+      await read()
+      const issues = await check()
+      tell({ type: 'anify.draft.ready', version, issues })
+      return issues
+    }
+    const open = () => {
+      inTurn(async () => void await ready()).catch(async () => {
+        if (!(await isGone(address))) setTimeout(open, 1000)
+      })
+    }
+    addEventListener('message', ({ source, origin, data }) => {
+      if (source !== parent || origin !== WEB || data?.type !== 'anify.draft.run') return
+      void inTurn(async () => {
+        stale = false
+        const result = await perform(String(data.code))
+        if (stale) {
+          const issues = await ready().catch(() => (open(), []))
+          Object.assign(result, { error: 'Another page changed the draft meanwhile, so nothing of this run was kept. The draft is now as that page left it. Look at it and send the code again', issues, pictures: [] })
+        }
+        tell({ type: 'anify.draft.result', id: data.id, ...result })
+      })
+    })
+    document.querySelector('footer')!.hidden = true
+    open()
+  }
+
+  if (inWeb && check) {
+    document.documentElement.lang = chinese ? 'zh' : 'en'
+    serveWeb(check)
+    return read
   }
 
   let attempt = 0
