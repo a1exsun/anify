@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/world.ts",
-    "./check": "./src/check.ts"
+    "./check": "./src/check.ts",
+    "./room": "./src/room.ts"
   },
   "dependencies": {
     "zod": "catalog:"

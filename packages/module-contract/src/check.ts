@@ -1,6 +1,9 @@
 // Checks a world against the format in world.ts, which also says what is required, translated and a reference.
 import { z } from 'zod';
+import { explain, isRecord, join } from './issues.ts';
 import { draftWorld, publishedWorld, type FieldMeta } from './world.ts';
+
+export { checkRoom } from './check-room.ts';
 
 const MAX_SOURCE_BYTES = 900_000;
 
@@ -10,14 +13,6 @@ type LocaleSource = { metadata: JsonObject; campaigns: JsonValue[]; documents: J
 /** A world as Studio edits it. Only `checkWorld` says whether its content has the right form. */
 export interface WorldSource { schemaVersion: 1; worldId: string; locales: Record<'zh' | 'en', LocaleSource> }
 type World = z.infer<typeof publishedWorld>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
-
-/** Names an entry by its ID, in quotes because an ID of digits would otherwise look like a position. */
-function join(path: string, key: PropertyKey, value?: unknown): string {
-  if (typeof key !== 'number') return path ? `${path}.${String(key)}` : String(key);
-  return `${path}[${isRecord(value) && typeof value.id === 'string' && value.id.trim() ? JSON.stringify(value.id) : key}]`;
-}
 
 function shapeIssues(input: unknown, publication: boolean): string[] {
   const issues = (publication ? publishedWorld : draftWorld).safeParse(input).error?.issues ?? [];
@@ -31,15 +26,7 @@ function shapeIssues(input: unknown, publication: boolean): string[] {
     }
     return shapeIssues(known, false);
   }
-  return issues.flatMap((issue) => {
-    let [path, value] = ['', input];
-    for (const key of issue.path) {
-      value = (value as Record<PropertyKey, unknown> | undefined)?.[key];
-      path = join(path, key, value);
-    }
-    if (issue.code === 'unrecognized_keys') return issue.keys.map((key) => `${join(path, key)} is not part of the world format`);
-    return value === undefined ? `${path || 'source'} is required` : `${path || 'source'}: ${issue.message}`;
-  });
+  return explain(issues, input, 'world');
 }
 
 /** The schema without its optional and nullable layers. */

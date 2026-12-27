@@ -1,0 +1,277 @@
+// Checks a room: room.json against room.ts, and room.glb against what the scene can load and a phone can draw.
+import { z } from 'zod';
+import { explain } from './issues.ts';
+import { room as roomFormat, type Room } from './room.ts';
+
+const MAX_BYTES = 3 * 1024 * 1024;
+const MAX_TRIANGLES = 100_000;
+const MAX_MATERIALS = 25;
+const MAX_LIGHTS = 4;
+const MAX_IMAGE_SIDE = 2048;
+const MAX_PIXELS = 2048 * 2048;
+const LIGHTS = 'KHR_lights_punctual';
+/** How far the floor may be below the spawn, and above it because of rounding. */
+const [MAX_DROP, MAX_SINK] = [0.5, 0.1];
+
+const index = z.int().nonnegative();
+const count = z.int().positive();
+const numbers = (length: number) => z.array(z.number()).length(length).optional();
+const extensions = z.record(z.string(), z.unknown()).optional();
+const name = z.string().optional();
+const list = <T extends z.ZodType>(entry: T) => z.array(entry).default([]);
+const textureInfo = z.object({ extensions }).optional();
+
+/** The part of glTF that matters here. Fields that are not listed are ignored, as in the scene. */
+const gltf = z.object({
+  extensionsUsed: list(z.string()),
+  extensionsRequired: list(z.string()),
+  animations: list(z.unknown()),
+  skins: list(z.unknown()),
+  scene: index.default(0),
+  scenes: list(z.object({ nodes: list(index) })),
+  nodes: list(z.object({
+    name, extensions, mesh: index.optional(), children: list(index),
+    matrix: numbers(16), translation: numbers(3), rotation: numbers(4), scale: numbers(3),
+  })),
+  meshes: list(z.object({
+    primitives: z.array(z.object({
+      extensions, mode: index.default(4), material: index.optional(), indices: index.optional(), attributes: z.record(z.string(), index),
+    })).min(1),
+  })),
+  materials: list(z.object({
+    name, extensions, alphaMode: z.string().default('OPAQUE'), emissiveTexture: textureInfo,
+    pbrMetallicRoughness: z.object({ baseColorTexture: textureInfo }).optional(),
+  })),
+  textures: list(z.object({ extensions, source: index.optional() })),
+  images: list(z.object({ name, uri: z.unknown().optional(), bufferView: index.optional() })),
+  accessors: list(z.object({
+    bufferView: index.optional(), byteOffset: index.default(0), componentType: z.int(), count, type: z.string(), sparse: z.unknown().optional(),
+  })),
+  bufferViews: list(z.object({ extensions, buffer: index, byteOffset: index.default(0), byteLength: count, byteStride: count.optional() })),
+  buffers: list(z.object({ uri: z.unknown().optional() })),
+  extensions: z.object({ [LIGHTS]: z.object({ lights: list(z.object({ type: z.string() })) }).optional() }).optional(),
+});
+type Gltf = z.infer<typeof gltf>;
+type Point = [number, number, number];
+type Shape = { points: Point[]; indices: number[] };
+
+const called = (kind: string, at: number, entry?: { name?: string }) => `${kind}[${at}]${entry?.name ? ` "${entry.name}"` : ''}`;
+const viewOf = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+/** The JSON and the binary chunk, or nothing when this is no glTF 2.0 binary file. */
+function open(glb: Uint8Array): { json: unknown; binary: Uint8Array } | undefined {
+  const data = viewOf(glb);
+  try {
+    const end = 20 + data.getUint32(12, true);
+    const binary = glb.subarray(end + 8, end + 8 + data.getUint32(end, true));
+    if (data.getUint32(0, true) !== 0x46546c67 || data.getUint32(4, true) !== 2 || data.getUint32(16, true) !== 0x4e4f534a
+      || data.getUint32(end + 4, true) !== 0x004e4942 || binary.length !== data.getUint32(end, true)) return undefined;
+    return { json: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(glb.subarray(20, end))), binary };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Width and height from the header of a PNG or JPEG file. */
+function imageSize(bytes: Uint8Array): [number, number] | undefined {
+  const data = viewOf(bytes);
+  try {
+    if (data.getUint32(0) === 0x89504e47 && data.getUint32(4) === 0x0d0a1a0a) return [data.getUint32(16), data.getUint32(20)];
+    if (data.getUint16(0) !== 0xffd8) return undefined;
+    for (let at = 2; data.getUint8(at) === 0xff;) {
+      const marker = data.getUint8(at + 1);
+      if (marker === 0xff) { at += 1; continue; }
+      // The frame header, whose number says how the picture is compressed. C4, C8 and CC are other tables.
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return [data.getUint16(at + 7), data.getUint16(at + 5)];
+      at += 2 + data.getUint16(at + 2);
+    }
+  } catch { /* The file ends inside its header. */ }
+  return undefined;
+}
+
+function fileIssues(file: Gltf, binary: Uint8Array): string[] {
+  const issues: string[] = [];
+  const places = new Map<string, string[]>([...file.extensionsUsed, ...file.extensionsRequired].map((extension) => [extension, []]));
+  const use = (place: string, holder?: { extensions?: Record<string, unknown> }) => {
+    for (const extension of Object.keys(holder?.extensions ?? {})) places.set(extension, [...places.get(extension) ?? [], place]);
+  };
+  file.nodes.forEach((node, at) => use(called('nodes', at, node), node));
+  file.meshes.forEach(({ primitives }, at) => primitives.forEach((primitive) => use(called('meshes', at), primitive)));
+  file.materials.forEach((material, at) => {
+    for (const holder of [material, material.emissiveTexture, material.pbrMetallicRoughness?.baseColorTexture]) use(called('materials', at, material), holder);
+    if (material.alphaMode !== 'OPAQUE') issues.push(`${called('materials', at, material)} is transparent (alphaMode ${material.alphaMode}); only OPAQUE is allowed`);
+  });
+  file.textures.forEach((texture, at) => use(called('textures', at), texture));
+  file.bufferViews.forEach((view, at) => use(called('bufferViews', at), view));
+  places.delete(LIGHTS);
+  for (const [extension, users] of places) issues.push(`uses the extension ${extension}${users.length ? ` in ${[...new Set(users)].join(', ')}` : ''}; only ${LIGHTS} is allowed`);
+  if (file.animations.length) issues.push(`has ${file.animations.length} animations; none are allowed`);
+  if (file.skins.length) issues.push(`has ${file.skins.length} skins; none are allowed`);
+  if (file.materials.length > MAX_MATERIALS) issues.push(`has ${file.materials.length} materials; the maximum is ${MAX_MATERIALS}`);
+  if (file.buffers.length !== 1 || file.buffers[0]!.uri !== undefined) issues.push('must hold all its data in the one binary chunk, without other files');
+
+  let pixels = 0;
+  file.images.forEach((image, at) => {
+    const label = called('images', at, image);
+    const bytes = image.uri === undefined ? viewBytes(file, binary, image.bufferView) : undefined;
+    if (!bytes) return issues.push(`${label} must be stored inside room.glb`);
+    const size = imageSize(bytes);
+    if (!size) return issues.push(`${label} is not a PNG or JPEG picture`);
+    if (Math.max(...size) > MAX_IMAGE_SIDE || Math.min(...size) < 1) issues.push(`${label} is ${size.join('×')} pixels; each side must be 1 to ${MAX_IMAGE_SIDE}`);
+    pixels += size[0] * size[1];
+  });
+  if (pixels > MAX_PIXELS) issues.push(`has ${pixels} pixels in all its pictures; the maximum is ${MAX_PIXELS}, such as one of 2048×2048 or four of 1024×1024`);
+  return issues;
+}
+
+function viewBytes(file: Gltf, binary: Uint8Array, at?: number): Uint8Array | undefined {
+  const view = file.bufferViews[at ?? -1];
+  return view && view.buffer === 0 && view.byteOffset + view.byteLength <= binary.length
+    ? binary.subarray(view.byteOffset, view.byteOffset + view.byteLength) : undefined;
+}
+
+/** The numbers of an accessor, or nothing when it has another type or leaves the file. */
+function read(file: Gltf, binary: Uint8Array, at: number | undefined, type: 'VEC3' | 'VEC2' | 'SCALAR'): number[] | undefined {
+  const accessor = file.accessors[at ?? -1];
+  const bytes = viewBytes(file, binary, accessor?.bufferView);
+  const size = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }[accessor?.componentType ?? 0];
+  if (!accessor || !bytes || !size || accessor.type !== type || accessor.sparse !== undefined || (accessor.componentType === 5126) === (type === 'SCALAR')) return undefined;
+  const width = { VEC3: 3, VEC2: 2, SCALAR: 1 }[type];
+  const stride = file.bufferViews[accessor.bufferView!]!.byteStride ?? size * width;
+  if (stride < size * width || accessor.byteOffset + (accessor.count - 1) * stride + size * width > bytes.length) return undefined;
+  const data = viewOf(bytes);
+  const values: number[] = [];
+  for (let entry = 0; entry < accessor.count; entry += 1) {
+    for (let part = 0; part < width; part += 1) {
+      const place = accessor.byteOffset + entry * stride + part * size;
+      values.push(type !== 'SCALAR' ? data.getFloat32(place, true) : size === 1 ? data.getUint8(place) : size === 2 ? data.getUint16(place, true) : data.getUint32(place, true));
+    }
+  }
+  return values.every(Number.isFinite) ? values : undefined;
+}
+
+// shortcut: a hostile file can repeat one large mesh in thousands of nodes and make this slow; limit the vertices before strangers can upload rooms.
+/** The triangles of a mesh, or what is wrong with it. */
+function readMesh(file: Gltf, binary: Uint8Array, at: number): Shape[] | string {
+  const shapes: Shape[] = [];
+  for (const { mode, material, indices: indicesAt, attributes } of file.meshes[at]?.primitives ?? []) {
+    if (mode !== 4) return `is drawn with mode ${mode}; only triangles (4) are allowed`;
+    if (indicesAt === undefined) return 'has no indices';
+    if (attributes.NORMAL === undefined) return 'has no normals';
+    if (material !== undefined && !file.materials[material]) return `uses materials[${material}], which does not exist`;
+    const positions = read(file, binary, attributes.POSITION, 'VEC3');
+    const normals = read(file, binary, attributes.NORMAL, 'VEC3');
+    const indices = read(file, binary, indicesAt, 'SCALAR');
+    const uv = attributes.TEXCOORD_0 === undefined ? undefined : read(file, binary, attributes.TEXCOORD_0, 'VEC2');
+    if (!positions || !normals || !indices) return 'has damaged positions, normals or indices; the first two must be floats';
+    if (normals.length !== positions.length) return `has ${normals.length / 3} normals for ${positions.length / 3} positions`;
+    if (attributes.TEXCOORD_0 !== undefined && uv?.length !== positions.length / 3 * 2) return 'has damaged texture coordinates; they must be floats, one pair for each position';
+    if (indices.length % 3) return `has ${indices.length} indices, which is not a multiple of 3`;
+    const points = Array.from({ length: positions.length / 3 }, (_, point) => positions.slice(point * 3, point * 3 + 3) as Point);
+    const outside = indices.find((point) => point >= points.length);
+    if (outside !== undefined) return `has the index ${outside}, but only ${points.length} positions`;
+    shapes.push({ points, indices });
+  }
+  return shapes.length ? shapes : `uses meshes[${at}], which does not exist`;
+}
+
+/** Column by column, as glTF writes matrices. */
+const multiply = (a: number[], b: number[]) => Array.from({ length: 16 }, (_, at) =>
+  [0, 1, 2, 3].reduce((sum, step) => sum + a[step * 4 + at % 4]! * b[(at >> 2) * 4 + step]!, 0));
+const place = (m: number[], [x, y, z]: Point) => [0, 1, 2].map((row) => m[row]! * x + m[row + 4]! * y + m[row + 8]! * z + m[row + 12]!) as Point;
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+function localMatrix({ matrix, translation: [tx, ty, tz] = [0, 0, 0], rotation = [0, 0, 0, 1], scale: [sx, sy, sz] = [1, 1, 1] }: Gltf['nodes'][number]): number[] {
+  if (matrix) return matrix;
+  const [x, y, z, w] = rotation.map((part) => part / (Math.hypot(...rotation) || 1)) as [number, number, number, number];
+  return [
+    (1 - 2 * (y * y + z * z)) * sx!, 2 * (x * y + z * w) * sx!, 2 * (x * z - y * w) * sx!, 0,
+    2 * (x * y - z * w) * sy!, (1 - 2 * (x * x + z * z)) * sy!, 2 * (y * z + x * w) * sy!, 0,
+    2 * (x * z + y * w) * sz!, 2 * (y * z - x * w) * sz!, (1 - 2 * (x * x + y * y)) * sz!, 0,
+    tx!, ty!, tz!, 1,
+  ];
+}
+
+interface Placed { label: string; name: string; matrix: number[]; shapes: Shape[]; triangles: number }
+
+function placeNodes(file: Gltf, binary: Uint8Array): { issues: string[]; placed: Placed[] } {
+  const [issues, placed]: [string[], Placed[]] = [[], []];
+  const meshes = new Map<number, Shape[] | string>();
+  const seen = new Set<number>();
+  let lights = 0;
+  const waiting = (file.scenes[file.scene]?.nodes ?? []).map((at) => ({ at, parent: IDENTITY }));
+  for (let next = waiting.pop(); next; next = waiting.pop()) {
+    const node = file.nodes[next.at];
+    const label = called('nodes', next.at, node);
+    if (!node || seen.has(next.at)) { issues.push(node ? `${label} is in the scene more than once` : `${label} does not exist`); continue; }
+    seen.add(next.at);
+    const matrix = multiply(next.parent, localMatrix(node));
+    const [a, b, c, , d, e, f, , g, h, i] = matrix as [number, number, number, number, number, number, number, number, number, number, number];
+    if (!(Math.abs(a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e)) > 1e-12)) issues.push(`${label} is scaled to nothing`);
+    if (node.mesh !== undefined) {
+      if (!meshes.has(node.mesh)) meshes.set(node.mesh, readMesh(file, binary, node.mesh));
+      const shapes = meshes.get(node.mesh)!;
+      if (typeof shapes === 'string') issues.push(`${label} ${shapes}`);
+      else placed.push({ label, name: node.name ?? '', matrix, shapes, triangles: shapes.reduce((sum, { indices }) => sum + indices.length / 3, 0) });
+    }
+    const used = node.extensions?.[LIGHTS] as { light?: unknown } | undefined;
+    if (used) {
+      const type = file.extensions?.[LIGHTS]?.lights[Number(used.light)]?.type;
+      if (type === 'point') lights += 1;
+      else issues.push(type ? `${label} is a light of type ${type}; only point is allowed` : `${label} uses a light that does not exist`);
+    }
+    for (const at of node.children) waiting.push({ at, parent: matrix });
+  }
+  if (lights > MAX_LIGHTS) issues.push(`has ${lights} lights; the maximum is ${MAX_LIGHTS}`);
+  const triangles = placed.reduce((sum, node) => sum + node.triangles, 0);
+  if (triangles > MAX_TRIANGLES) {
+    const largest = placed.reduce((a, b) => b.triangles > a.triangles ? b : a);
+    issues.push(`has ${triangles} triangles; the maximum is ${MAX_TRIANGLES}, and the most are in ${largest.label} with ${largest.triangles}`);
+  }
+  if (!placed.length && !issues.length) issues.push('shows nothing');
+  return { issues, placed };
+}
+
+function spawnIssues({ spawn: { position: [x, y, z] }, noCollision = [] }: Room, placed: Placed[]): string[] {
+  const low: Point = [Infinity, Infinity, Infinity];
+  const high: Point = [-Infinity, -Infinity, -Infinity];
+  let floor = -Infinity;
+  for (const { name: node, matrix, shapes } of placed) {
+    const solid = !noCollision.some((prefix) => node.startsWith(prefix));
+    for (const { points, indices } of shapes) {
+      const corners = points.map((point) => place(matrix, point));
+      for (const corner of corners) for (const axis of [0, 1, 2] as const) {
+        low[axis] = Math.min(low[axis], corner[axis]);
+        high[axis] = Math.max(high[axis], corner[axis]);
+      }
+      for (let at = 0; solid && at < indices.length; at += 3) {
+        const [a, b, c] = [0, 1, 2].map((corner) => corners[indices[at + corner]!]!) as [Point, Point, Point];
+        // The shares of the three corners in the point of the triangle right below or above the spawn.
+        const area = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+        const first = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / area;
+        const second = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / area;
+        const height = first * a[1] + second * b[1] + (1 - first - second) * c[1];
+        if (first >= 0 && second >= 0 && first + second <= 1 && height <= y + MAX_SINK) floor = Math.max(floor, height);
+      }
+    }
+  }
+  const outside = ([['x', x, 0], ['y', y, 1], ['z', z, 2]] as const).filter(([, value, axis]) => value < low[axis] - MAX_SINK || value > high[axis] + MAX_SINK);
+  if (outside.length) return outside.map(([axis, value, at]) => `spawn.position: ${axis} is ${value}, outside the room, which reaches from ${low[at].toFixed(2)} to ${high[at].toFixed(2)}`);
+  if (floor === -Infinity) return ['spawn.position has nothing below it that a player can stand on'];
+  return y - floor > MAX_DROP ? [`spawn.position is ${(y - floor).toFixed(2)} m above the floor; the maximum is ${MAX_DROP} m`] : [];
+}
+
+/** What is wrong with a room, or nothing. Each sentence names the place and the limit, because an AI repairs the room with it. */
+export function checkRoom(source: unknown, glb: Uint8Array): string[] {
+  const { data: room, error } = roomFormat.safeParse(source);
+  const issues = explain(error?.issues ?? [], source, 'room').map((issue) => `room.json: ${issue}`);
+  const refuse = (found: string[]) => [...issues, ...found.map((issue) => `room.glb: ${issue}`)];
+  if (glb.length > MAX_BYTES) return refuse([`is ${glb.length} bytes; the maximum is ${MAX_BYTES}`]);
+  const opened = open(glb);
+  if (!opened) return refuse(['is not a glTF 2.0 binary file with one JSON and one binary chunk']);
+  const parsed = gltf.safeParse(opened.json);
+  if (!parsed.success) return refuse(explain(parsed.error.issues, opened.json, 'glTF'));
+  const { issues: nodeIssues, placed } = placeNodes(parsed.data, opened.binary);
+  const found = refuse([...fileIssues(parsed.data, opened.binary), ...nodeIssues]);
+  return found.length || !room ? found : spawnIssues(room, placed).map((issue) => `room.json: ${issue}`);
+}
