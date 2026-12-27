@@ -153,6 +153,23 @@ function destroyUploads() {
 }
 if (window.GPUDevice) destroyUploads();
 
+// Safari collects what a script has dropped only once that is about as large as everything it still holds, and here that counts the
+// memory of the engine. The engine's file worker (WasmIoWorker.cpp) kept 600 MB of read file pieces that way, and the page 8 MB more
+// each second. No call starts a collection, but a large new buffer counts like dropped memory, and unwritten it takes no room.
+function collectSooner() {
+  const drop = () => { try { new ArrayBuffer(2 ** 29); } catch { /* no address space left: collected as before */ } };
+  // Only while files come in and for ten seconds after: the worker drops nothing else.
+  const inWorker = `const read = fetch; let ticks = 0; fetch = (...args) => { ticks = 50; return read(...args); }; setInterval(() => { if (ticks) { ticks--; (${drop})(); } }, 200);`;
+  window.Worker = class extends Worker {
+    constructor(url, options) {
+      const own = options?.name === 'ue-io' && URL.createObjectURL(new Blob([`${inWorker} importScripts(${JSON.stringify(String(url))});`], {type: 'text/javascript'}));
+      super(own || url, options);
+    }
+  };
+  setInterval(drop, 5000);
+}
+if (/^Apple/.test(navigator.vendor)) collectSooner();
+
 // Our sw.js reports no byte counts. Without them the page would not wait for the last graphics pipelines when it runs.
 document.querySelector('meta[name="ue-pipeline-hold"]').content = 'always';
 
