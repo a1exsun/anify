@@ -1,4 +1,4 @@
-// node --run dev [-- --port 6100] [-- --reset] [-- --at battle]
+// node --run dev [-- --port 6100] [-- --reset] [-- --at battle] [-- --empty]
 
 import { rmSync } from 'node:fs';
 import { connect } from 'node:net';
@@ -7,9 +7,10 @@ import { createContext } from './context.ts';
 import { startLocal } from './local.ts';
 import { createStates, STATES } from './states.ts';
 
-const { values } = parseArgs({ options: { port: { type: 'string', default: '5173' }, reset: { type: 'boolean', default: false }, at: { type: 'string' } } });
+const { values } = parseArgs({ options: { port: { type: 'string', default: '5173' }, reset: { type: 'boolean', default: false }, at: { type: 'string' }, empty: { type: 'boolean', default: false } } });
 const port = Number(values.port);
 if (!Number.isInteger(port) || port < 1024 || port > 65_531) fail('--port 需要 1024 到 65531 之间的数字。');
+if (values.at && values.empty) fail('--at 需要示例世界，不能和 --empty 一起用。');
 if (values.at && !STATES.some(({ id }) => id === values.at)) fail(`--at 可以是：${STATES.map(({ id }) => id).join('、')}。`);
 
 function fail(message: string): never {
@@ -34,10 +35,11 @@ if (values.reset) {
 }
 
 console.log('正在启动……');
-const local = await startLocal(context);
+const local = await startLocal({ ...context, empty: values.empty });
 const states = createStates(context, local.restart);
 local.serveStates(states.handle);
-states.prepare();
+// The states are played in the example world.
+if (!values.empty) states.prepare();
 const path = values.at ? await states.jump(values.at) : '';
 console.log(`
   打开      ${context.origins.web}${path}

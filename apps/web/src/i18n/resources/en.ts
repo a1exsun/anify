@@ -19,6 +19,11 @@ export const en = {
       hide: 'Hide Error',
       reload: 'Reload',
     },
+    noWorld: {
+      title: 'There is no world yet',
+      body: 'Characters and adventures need a world. An administrator can make or import one in Studio. Once it is published, reload this page to begin.',
+      studio: 'Open Studio',
+    },
     notFound: {
       title: 'This page does not exist',
       home: 'Return home',

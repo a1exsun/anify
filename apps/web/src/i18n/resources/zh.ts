@@ -19,6 +19,11 @@ export const zh = {
       hide: '隐藏错误',
       reload: '重新加载',
     },
+    noWorld: {
+      title: '还没有世界',
+      body: '有了世界，才能创建角色和开始冒险。管理员可以在创作台做一个或导入一个，发布后刷新这个页面就能开始。',
+      studio: '打开创作台',
+    },
     notFound: {
       title: '这个页面不存在',
       home: '返回主页',

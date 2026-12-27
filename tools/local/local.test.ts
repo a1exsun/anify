@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
@@ -198,4 +198,30 @@ test('a port in use is named', async () => {
   other.close();
   assert.equal(code, 1);
   assert.match(error, new RegExp(`${PORT + 21}（Studio）`));
+});
+
+test('without the example world the page says that there is none, until the first one is made in Studio and published', async () => {
+  await stop();
+  output = '';
+  local = start('--empty', '--reset');
+  await printed(/Ctrl\+C/);
+  const page = await openLogin();
+  await submit(page, { 邮箱: 'player@anify.test', 密码: 'anify-local' });
+  await expect(page.getByTestId('no-world')).toContainText('还没有世界');
+
+  const studio = async (method: string, path: string, body: object) => {
+    const answer = await fetch(`${api}/studio/api/worlds${path}`, {
+      method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await signIn()}` }, body: JSON.stringify(body),
+    });
+    assert.ok(answer.ok, await answer.clone().text());
+    return answer.json() as Promise<{ world: { id: string } }>;
+  };
+  const { world } = await studio('POST', '', { name: '第一个世界' });
+  const source = JSON.parse(readFileSync(new URL(`../../worlds/${world.id}.json`, import.meta.url), 'utf8'));
+  await studio('PUT', `/${world.id}/source`, { baseRevision: 1, source });
+  await studio('POST', `/${world.id}/publish`, { expectedRevision: 2 });
+  await page.reload();
+  await page.getByRole('button', { name: /中文/ }).click();
+  await expect(page.getByRole('button', { name: '确认', exact: true })).toBeEnabled();
+  await page.close();
 });

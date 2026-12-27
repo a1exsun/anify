@@ -9,6 +9,7 @@ import { ChatInput } from "../components/ChatInput";
 import { CrashPage } from "../components/CrashPage";
 import { DebugBadge } from "../components/DebugBadge";
 import { NotFound } from "../components/NotFound";
+import { NoWorld } from "../components/NoWorld";
 import { GamePanel, MapPanel } from "../components/panels";
 import { ChatModeProvider, useChatMode } from "../contexts/ChatModeContext";
 import { GameDataProvider, useGameData } from "../contexts/GameDataContext";
@@ -101,7 +102,7 @@ function LightweightPublicLayout() {
 }
 
 const SCENE_BACKGROUND_PATHS = ["/", "/me", "/memories", "/cg", "/settings"] as const;
-const WORLD_DATA_PATHS = ["/", "/intro", "/me", "/memories", "/cg", "/explore", "/battle", "/adventure"] as const;
+const WORLD_DATA_PATHS = ["/", "/landing", "/intro", "/me", "/memories", "/cg", "/explore", "/battle", "/adventure"] as const;
 const LIGHTWEIGHT_PUBLIC_PATHS = ["/authorize"] as const;
 const PUBLIC_PATHS = ["/authorize", "/login", "/register"] as const;
 const ONBOARDING_OPTIONAL_PATHS = ["/admin"] as const;
@@ -141,7 +142,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   const [isAuthenticated, setIsAuthenticated] = React.useState<boolean | null>(initialSession ? true : null);
   const { chatMode, isChatMode } = useChatMode();
   const { chatStreaming, stopChat, chatReady, sendMessage } = useGameData();
-  const { currentWorld, loadWorld } = useWorld();
+  const { currentWorld, loadWorld, noWorld } = useWorld();
   const applyBootstrapRuntimeState = useAccountBootstrapStore((state) => state.applyRuntimeState);
   const bootstrapProfileInitialized = useAccountBootstrapStore((state) => state.profileInitialized);
   const bootstrapRetryToken = useAccountBootstrapStore((state) => state.retryToken);
@@ -262,13 +263,13 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
       return;
     }
 
-    if (currentWorld || defaultWorldLoadAttemptedRef.current === location.pathname) {
+    if (currentWorld || noWorld || defaultWorldLoadAttemptedRef.current === location.pathname) {
       return;
     }
 
     defaultWorldLoadAttemptedRef.current = location.pathname;
     void loadWorld(HOME_WORLD);
-  }, [currentWorld, isAuthenticated, isPublic, loadWorld, location.pathname, needsWorldData]);
+  }, [currentWorld, isAuthenticated, isPublic, loadWorld, location.pathname, needsWorldData, noWorld]);
 
   React.useEffect(() => {
     // If auth status is still loading, do nothing yet
@@ -341,7 +342,8 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "linear-gradient(#09091b55, #09091baa), url('/background.webp')" }} />
       )}
       {/* Content only renders after auth and the save resolve */}
-      {canRenderRouteContent && (
+      {canRenderRouteContent && needsWorldData && noWorld && <NoWorld />}
+      {canRenderRouteContent && !(needsWorldData && noWorld) && (
         <>
           {isExploreLike ? (
             <div

@@ -441,6 +441,28 @@ test('a player without a character is led from every page to its creation', asyn
   });
 });
 
+for (const initialized of [false, true]) {
+  test(`without a world ${initialized ? 'an old save' : 'a new player'} gets one clear page everywhere, and the game once there is a world`, async ({ page }) => {
+    await installGameApiMock(page, { initialized, initialSave: createTownSave() });
+    let missing = true;
+    await page.route('**/api/v1/worlds/home/metadata*', (route) => missing ? route.fulfill({ status: 404, json: { error: 'World not found' } }) : route.fallback());
+    for (const path of ['/', '/landing', '/explore', '/adventure', '/me']) {
+      await page.goto(path);
+      await expect(page.getByTestId('no-world')).toContainText('There is no world yet');
+      await expect(page.getByTestId('no-world').getByRole('link')).toHaveAttribute('href', 'https://studio.test');
+    }
+    const visited: string[] = [];
+    page.on('framenavigated', (frame) => visited.push(frame.url()));
+    await page.waitForTimeout(500);
+    expect(visited, 'the page stays where it is').toEqual([]);
+    await expect(page.getByTestId('global-request-error')).toHaveCount(0);
+    missing = false;
+    await page.goto('/');
+    await expect(initialized ? page.getByTestId('bottom-nav-root') : page.getByRole('button', { name: /English/u })).toBeVisible();
+    await expect(page.getByTestId('no-world')).toHaveCount(0);
+  });
+}
+
 test('a player with a character cannot create another one', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createTownSave() });
   await page.goto('/landing');

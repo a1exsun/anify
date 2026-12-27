@@ -58,8 +58,8 @@ export const gamesWorker = async (context: LocalContext) => ({
   unsafeDirectSockets: [{ host: '127.0.0.1', port: Number(new URL(context.origins.games).port) }],
 });
 
-/** Creates the missing tables, lets the test account publish worlds and games and edit its own save, and publishes the home world as its own. */
-export async function fillStudio({ root, account, homeWorldId }: LocalContext, runtime: any) {
+/** Creates the missing tables, lets the test account publish worlds and games and edit its own save, and publishes the home world as its own, unless it starts empty. */
+export async function fillStudio({ root, account, homeWorldId, empty }: LocalContext, runtime: any) {
   const db = await runtime.getD1Database('CONTENT_DB', 'studio');
   await db.prepare('CREATE TABLE IF NOT EXISTS d1_migrations (name TEXT PRIMARY KEY)').run();
   const applied = new Set((await db.prepare('SELECT name FROM d1_migrations').all()).results.map(({ name }: { name: string }) => name));
@@ -73,7 +73,7 @@ export async function fillStudio({ root, account, homeWorldId }: LocalContext, r
     db.prepare('INSERT OR IGNORE INTO game_publisher_grants (uid) VALUES (?)').bind(account.uid),
     db.prepare('INSERT OR IGNORE INTO admin_test_players (uid) VALUES (?)').bind(account.uid),
   ]);
-  if (await db.prepare('SELECT 1 FROM worlds WHERE id = ?').bind(homeWorldId).first()) return;
+  if (empty || await db.prepare('SELECT 1 FROM worlds WHERE id = ?').bind(homeWorldId).first()) return;
   const sql = importWorldSql(join(root, 'worlds', `${homeWorldId}.json`), account.uid);
   for (const line of sql.trim().split('\n')) await db.prepare(line).run();
   const publishers = await runtime.getDurableObjectNamespace('WORLD_PUBLISHER', 'studio');

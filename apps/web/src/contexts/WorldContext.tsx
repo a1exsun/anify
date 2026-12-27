@@ -5,6 +5,7 @@ import type { Character } from '@anify/module-contract';
 import i18n from '@/i18n';
 import { loadWorldMetadata } from '@/lib/adapters/WebDataProvider';
 import type { LoadedWorld } from '@/lib/worldApiResponse';
+import { ApiRequestError } from '@/lib/api-error';
 import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
 import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
 
@@ -20,6 +21,8 @@ interface WorldContextState {
   // 当前加载的世界
   currentWorld: LoadedWorld | null;
   currentWorldId: string | null;
+  /** Engine has no world for players to start in. */
+  noWorld: boolean;
 
   // 加载状态
   isLoading: boolean;
@@ -52,6 +55,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
   const [snapshot, setSnapshot] = React.useState<WorldContextState>({
     currentWorld: null,
     currentWorldId: null,
+    noWorld: false,
     isLoading: false,
     error: null,
   });
@@ -70,12 +74,17 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
         ...current,
         currentWorld,
         currentWorldId: currentWorld.world.id,
+        noWorld: false,
         isLoading: false,
       }));
       const { notice, dismiss } = useGlobalRequestErrorStore.getState();
       if (notice?.endpoint === WORLDS_ENDPOINT) dismiss();
     } catch (cause) {
       if (request !== latestRequestRef.current) return;
+      if (targetWorldId === HOME_WORLD && cause instanceof ApiRequestError && cause.status === 404) {
+        setSnapshot((current) => ({ ...current, noWorld: true, isLoading: false }));
+        return;
+      }
       const error = cause instanceof Error ? cause : new Error(String(cause));
       setSnapshot((current) => ({ ...current, error, isLoading: false }));
       // The page may have asked for another world by the time the player presses the button.
@@ -105,6 +114,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
       // State
       currentWorld: snapshot.currentWorld,
       currentWorldId: snapshot.currentWorldId,
+      noWorld: snapshot.noWorld,
       isLoading: snapshot.isLoading,
       error: snapshot.error,
 
@@ -115,6 +125,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
     [
       snapshot.currentWorld,
       snapshot.currentWorldId,
+      snapshot.noWorld,
       snapshot.isLoading,
       snapshot.error,
       loadWorld,
