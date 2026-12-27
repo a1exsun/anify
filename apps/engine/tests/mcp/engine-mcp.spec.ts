@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { ENGINE_MCP_CONTRACT_VERSION } from '../../worker/contract.ts';
 import { runOperationStage } from '../../worker/operation-store.ts';
-import { createEnv, MemoryKV, memoryR2, openAdventure, refusal, send, state, tool, UID } from '../helpers/engine-env.ts';
+import { anthromyth, createEnv, MemoryKV, memoryR2, openAdventure, PASSAGE, refusal, send, state, tool, UID, WOLF } from '../helpers/engine-env.ts';
 import { promptDocuments, promptValues } from '../helpers/prompt-fixture.ts';
 
 test('health exposes the exact MCP contract version, which a local Engine compares with Preview', async () => {
@@ -103,6 +103,15 @@ test('anify_get_context finds items and equipment by name and otherwise leaves t
   assert.deepEqual(await matches({ catalog_query: 'iron sword' }), [
     { id: 'iron-sword', name: 'Iron Sword', description: 'A reliable iron blade.', type: 'weapon', rarity: 'common', kind: 'equipment' }]);
   assert.deepEqual(await matches({}), []);
+});
+
+test('anify_get_context names the enemies of the current area only, and none where nothing is met', async () => {
+  const world = anthromyth();
+  world.enemies!.push({ ...world.enemies![0]!, id: 'crab' });
+  world.areas.push({ ...world.areas.find(({ id }) => id === PASSAGE)!, id: 'marsh', encounterEnemyIds: ['crab'] });
+  const env = createEnv({ world });
+  const met = async (area_id: string) => (await tool(env, 'anify_get_context', { area_id })).active_area.encounterEnemyIds;
+  assert.deepEqual([await met('marsh'), await met(PASSAGE), await met('town-market-bakery')], [['crab'], [WOLF], []]);
 });
 
 test('a failed tool call logs one diagnostic without its arguments', async (t) => {

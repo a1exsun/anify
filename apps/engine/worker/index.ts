@@ -991,7 +991,7 @@ async function getContext(args: Record<string, unknown>, env: Env): Promise<Tool
     world_id: worldId,
     language,
     world: projectWorld(world),
-    active_area: area ? projectArea(area) : null,
+    active_area: area ? { ...projectArea(area), encounterEnemyIds: area.encounterEnemyIds ?? [] } : null,
     connected_areas: area ? projectConnectedAreas(world, area.connectedAreas ?? []) : [],
     characters: world.characters.slice(0, 12).map(projectCharacter),
     quests: world.quests.slice(0, 12).map(projectQuest),
