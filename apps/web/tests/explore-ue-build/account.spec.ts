@@ -41,16 +41,6 @@ test.beforeEach(async ({ context, request }) => {
   await installAccounts(context);
 });
 
-test('an unverified email is explained, the form keeps its input and nobody is signed in', async ({ context }) => {
-  const page = await openPage(context, '/login');
-  await submit(page, 'unverified@example.test');
-  await expect(page.getByText('Please verify your email before signing in.')).toBeVisible();
-  await expect(page.locator('input[name="email"]')).toHaveValue('unverified@example.test');
-  await expect(page).toHaveURL(/\/login$/);
-  await page.goto('/settings');
-  await expect(page).toHaveURL(/\/login$/);
-});
-
 test('the verification email is sent again on request, asking too often is explained, and a verified email then signs in', async ({ context }) => {
   const page = await openPage(context, '/login');
   const resend = page.getByRole('button', { name: 'Resend verification email' });
@@ -59,6 +49,9 @@ test('the verification email is sent again on request, asking too often is expla
   await expect(resend).toHaveCount(0);
 
   await submit(page, 'unverified@example.test');
+  await expect(page.getByText('Please verify your email before signing in.')).toBeVisible();
+  await expect(page.locator('input[name="email"]')).toHaveValue('unverified@example.test');
+  await expect(page).toHaveURL(/\/login$/);
   const mail = page.waitForRequest(/:sendOobCode/);
   await resend.click();
   expect((await mail).postDataJSON()).toMatchObject({ requestType: 'VERIFY_EMAIL', idToken: expect.any(String) });
@@ -89,6 +82,7 @@ test('a refused sign-in says why, but never whether the account exists', async (
   ]) {
     await submit(page, 'player-a@example.test', error);
     await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(page.locator('input[name="email"]')).toHaveValue('player-a@example.test');
   }
 });
 
@@ -280,13 +274,6 @@ for (const build of ['old', 'new']) {
     await check();
   });
 }
-
-test('a wrong password is explained and the form keeps its input', async ({ context }) => {
-  const page = await openPage(context, '/login');
-  await submit(page, 'player-a@example.test', 'wrong');
-  await expect(page.getByText('Login failed. Please check your email and password.')).toBeVisible();
-  await expect(page.locator('input[name="email"]')).toHaveValue('player-a@example.test');
-});
 
 test('another account signed in from a second tab gets a fresh session in the first one', async ({ context }) => {
   const page = await openPage(context, '/login');

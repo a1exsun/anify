@@ -63,7 +63,7 @@ test('isolates the page and gives the scene display points only', async ({ page,
   await expect.poll(async () => (await scene.control()).alive).toBe(1);
 });
 
-test('pauses the same scene while the selector is open and resumes it on cancel', async ({ page, scene }) => {
+test('pauses the same scene while the selector or a game panel is open and resumes it on cancel', async ({ page, scene }) => {
   await explore(page);
   const { opened } = await scene.control();
   await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
@@ -75,10 +75,6 @@ test('pauses the same scene while the selector is open and resumes it on cancel'
   await expect(ue(page)).toHaveAttribute('data-paused', 'false');
   await expect(ueFrame(page).locator('#log')).toHaveText(/^start( points)? pause resume points$/);
   expect(await scene.control()).toEqual({ alive: 1, opened });
-});
-
-test('pauses the scene behind a game panel', async ({ page }) => {
-  await explore(page);
   await page.getByRole('button', { name: /^(Character|角色)$/ }).click();
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
 });
@@ -202,9 +198,9 @@ test('offers a retry after a lost GPU and returns home when asked', async ({ pag
 test('explains unsupported devices without loading another renderer', async ({ page, scene }) => {
   await scene.control({ behavior: 'unsupported' });
   await page.goto('/explore');
+  await expect(page.getByTestId('explore-ue-failed')).toContainText('WebGPU');
   await expect(page.locator('#app-viewport-root canvas')).toHaveCount(0);
   await expect(page.locator('iframe')).toHaveCount(0);
-  await expect(page.getByTestId('explore-ue-failed')).toContainText('WebGPU');
 });
 
 test('runs a game page with the Studio headers inside the isolated page without isolating the game', async ({ page }) => {
@@ -219,8 +215,8 @@ test('runs a game page with the Studio headers inside the isolated page without 
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
 });
 
-// Every size is there from the start: when it changed before the page opened, full Chromium sometimes sent no click into the game at all.
-for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 }, { width: 393, height: 852 }]) test.describe(`${viewport.width}x${viewport.height}`, () => {
+// The tests of the build have a phone held upright. Every size is there from the start: when it changed before the page opened, full Chromium sometimes sent no click into the game at all.
+for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 }]) test.describe(`${viewport.width}x${viewport.height}`, () => {
   test.use({ viewport });
   test('gives a game the whole area below the host bar', async ({ page }) => {
     await explore(page);
@@ -263,13 +259,13 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 
   });
 });
 
-// The last size is a phone held sideways with the browser's own bars on screen.
-for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 }, { width: 393, height: 852 }, { width: 852, height: 306 }]) test.describe(`${viewport.width}x${viewport.height}`, () => {
-  test.use({ viewport });
-  test('keeps every entry of the scene page reachable', async ({ page }) => {
-    await explore(page);
-    const entries = page.locator('[data-testid^="explore-point-"]');
-    await expect(entries).toHaveCount(2);
+test('keeps every entry of the scene page reachable', async ({ page }) => {
+  await explore(page);
+  const entries = page.locator('[data-testid^="explore-point-"]');
+  await expect(entries).toHaveCount(2);
+  // The last size is a phone held sideways with the browser's own bars on screen.
+  for (const [width, height] of [[1280, 720], [852, 393], [393, 852], [852, 306]] as const) await test.step(`${width}x${height}`, async () => {
+    await page.setViewportSize({ width, height });
     for (const entry of await entries.all()) await entry.click({ trial: true });
     const boxes = await Promise.all([...await entries.all(), page.getByTestId('background-music-button')].map(async (entry) => (await entry.boundingBox())!));
     for (const [index, a] of boxes.entries()) {

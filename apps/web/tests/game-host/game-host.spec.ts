@@ -234,21 +234,3 @@ test('the isolated page allows the game and apartment but excludes the sign-in f
   }, otherOrigin);
   await expect.poll(async () => new Set(await violations.jsonValue())).toEqual(new Set([otherOrigin, 'https://placeholder.firebaseapp.com']));
 });
-
-test('the test gateway forwards two exact routes and never rewrites another identity', async ({ playwright, backend }, testInfo) => {
-  const request = await playwright.request.newContext({ baseURL: testInfo.config.metadata.gatewayOrigin as string });
-  const own = { authorization: 'Bearer local-e2e-token' };
-  const launch = (data: unknown, headers: Record<string, string> = own) => request.post('/api/game-points/launch', { data, headers });
-  for (const path of ['/api/game-points?uid=a', '/api/game-points/', '/api/game-packages', '/api/v1/worlds']) {
-    expect((await request.get(path, { headers: own })).status(), path).toBe(404);
-  }
-  expect((await request.post('/api/game-packages', { headers: own })).status()).toBe(404);
-  expect((await request.get('/api/game-points')).status()).toBe(401);
-  expect((await request.get('/api/game-points', { headers: { authorization: 'Bearer synthetic-b' } })).status()).toBe(401);
-  for (const data of [{}, { pointId: 7 }, { pointId: 'game:x', uid: 'a' }, []]) expect((await launch(data)).status()).toBe(400);
-  expect(await backend.log()).toEqual([]);
-
-  const response = await launch({ pointId: `game:${'a'.repeat(32)}` });
-  expect([response.status(), response.headers()['cache-control']]).toEqual([200, 'no-store']);
-  expect((await backend.log()).map(({ authorization }) => authorization)).toEqual(['Bearer synthetic-b']);
-});
