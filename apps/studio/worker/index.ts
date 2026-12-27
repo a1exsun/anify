@@ -361,7 +361,7 @@ app.post('/api/worlds/:worldId/submit', async (c) => {
   const files = await worldFiles(c.env, JSON.parse(saved!.source_json) as WorldSource)
   const issues = moduleIssues('world', worldId, files)
   if (issues.length > 0) throw new ContentValidationError(issues)
-  const result = await offer(c.env, uid, { kind: 'world', id: worldId, files })
+  const result = await offer(c.env, uid, { kind: 'world', id: worldId, files }, true)
   if (!result) return c.json({ error: 'This Studio has no repository. Publish the world with the command publish-module.' }, 422)
   return 'refused' in result ? c.json({ error: result.refused }, 422) : c.json(result)
 })

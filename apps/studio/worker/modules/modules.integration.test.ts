@@ -523,6 +523,16 @@ it('removes the branch of a closed pull request, and no other', async () => {
   github.refs.delete('feature/x')
 })
 
+it('takes a room on dev without an owner for that of somebody else, also before it is published', async () => {
+  // This one never passes the check of the publisher.
+  await github.push(roomFiles('foreign', { id: 'foreign' }))
+  expect(textOf(await submit('thief', await finished('thief', 'foreign')))).toContain('belongs to another room')
+  expect(await db.prepare("SELECT 1 FROM module_owners WHERE module_id = 'foreign'").first()).toBeNull()
+  await eventually(async () => expect(github.statuses).toHaveLength(1))
+  await github.revert('foreign')
+  github.statuses.length = 0
+})
+
 it('looks once more when a push arrives during its work, one time after the other', async () => {
   let release = () => {}
   const held = new Promise<void>((resolve) => { release = resolve })

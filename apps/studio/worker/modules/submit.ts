@@ -1,6 +1,6 @@
 import type { WorldSource } from '@anify/module-contract/check'
 import { entryKey, moduleFolder, moduleIssues, written, type Files, type Kind } from '@anify/module-contract/modules'
-import { connectModules, type Module, type ModulesEnv } from './github.ts'
+import { BRANCH, connectModules, type Module, type ModulesEnv } from './github.ts'
 import { answered, failed, LICENCE, type ToolResult } from './tools.ts'
 
 const MAX_OPEN = 3
@@ -17,9 +17,7 @@ export async function submit(env: ModulesEnv, uid: string, draft: string, licenc
   const issues = moduleIssues(kind, id, files)
   if (issues.length > 0) return failed(`The ${kind} cannot be submitted yet:\n${issues.join('\n')}`)
 
-  // A published module without an owner did not come from here.
-  const isForeign = async () => await ownerOf(env, kind, id) === null && await env.WORLD_DATA.get(entryKey(kind, id)) !== null
-  const result = await isForeign() ? taken(kind, id) : await offer(env, uid, module)
+  const result = await offer(env, uid, module)
   if (!result) {
     const link = await stub.link()
     const links = [...files.keys()].map((name) => `${link}/${name}`)
@@ -35,13 +33,16 @@ const ownerOf = (env: Env, kind: Kind, id: string) =>
   env.CONTENT_DB.prepare('SELECT owner_uid FROM module_owners WHERE kind = ?1 AND module_id = ?2').bind(kind, id).first<string>('owner_uid')
 const taken = (kind: Kind, id: string) => ({ refused: `The id ${id} belongs to another ${kind}. Choose a different one, then submit again.` })
 
-/** Opens a pull request for a checked module, or renews the open one. Its address is null when dev has exactly this module, and all is null where no repository is set up. */
-export async function offer(env: ModulesEnv, uid: string, module: Module): Promise<{ refused: string } | { pullRequest: string | null } | null> {
+/** Opens a pull request for a checked module, or renews the open one. The ID of a draft is free text, so it may belong to somebody else: `isOwn` says that it cannot. Its address is null when dev has exactly this module, and all is null where no repository is set up. */
+export async function offer(env: ModulesEnv, uid: string, module: Module, isOwn = false): Promise<{ refused: string } | { pullRequest: string | null } | null> {
   const { kind, id } = module
   const modules = await connectModules(env)
   if (!modules) return null
   const owner = await ownerOf(env, kind, id)
   if (owner !== null && owner !== uid) return taken(kind, id)
+  // A published or merged module without an owner did not come from here.
+  const isForeign = async () => await env.WORLD_DATA.get(entryKey(kind, id)) !== null || (await modules.list(await modules.head(BRANCH), kind)).has(id)
+  if (owner === null && !isOwn && await isForeign()) return taken(kind, id)
 
   const pulls = await modules.pullRequests()
   const open = pulls.get(moduleFolder(kind, id))
