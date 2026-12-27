@@ -19,6 +19,7 @@ interface ConnectSceneOptions {
   onPlayable: () => void;
   onActivate: (pointId: string) => void;
   onAnchor: (anchorId: string) => void;
+  onMenu: (open: boolean) => void;
   /** Called at most once, after every listener, timer and the port are released. */
   onFail: (error: SceneError) => void;
 }
@@ -94,6 +95,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
         clearTimeout(timer);
         return options.onPlayable();
       case 'anify.scene.anchor': return options.onAnchor(message.anchorId);
+      case 'anify.scene.menu': return options.onMenu(message.open);
       case 'anify.scene.failed': return fail(message.code);
       case 'anify.scene.staged': return table?.onReady(message.ok);
       case 'anify.scene.pick': return paused ? undefined : table?.onPick(message.id);

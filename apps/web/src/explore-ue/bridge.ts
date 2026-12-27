@@ -80,6 +80,8 @@ export type SceneToHost =
   | { type: 'anify.scene.pick'; v: 1; id: string }
   /** A key or the gamepad for the buttons that the host draws. The focus stays in the scene. Also sent during a pause. */
   | { type: 'anify.scene.button'; v: 1; key: TableKey }
+  /** The settings or the menu of games and rooms opened, or both are closed. Sent when that changes, so a scene starts closed. */
+  | { type: 'anify.scene.menu'; v: 1; open: boolean }
   /** The player wants to leave the table. The host asks first, and then sends its own `leave`. */
   | { type: 'anify.scene.leave'; v: 1 }
   /** Terminal. UE must report this instead of reloading itself. */
@@ -110,7 +112,7 @@ export function parseSceneMessage(value: unknown): SceneToHost | null {
   }
   if (hasShape(value, 'anify.scene.playable') || hasShape(value, 'anify.scene.leave')
     || hasShape(value, 'anify.scene.activate', 'pointId') || hasShape(value, 'anify.scene.pick', 'id')
-    || hasShape(value, 'anify.scene.staged', 'ok', 'boolean')) return value as SceneToHost;
+    || hasShape(value, 'anify.scene.staged', 'ok', 'boolean') || hasShape(value, 'anify.scene.menu', 'open', 'boolean')) return value as SceneToHost;
   if (hasShape(value, 'anify.scene.anchor', 'anchorId') && ANCHOR_ID.test(value.anchorId as string)) return value as SceneToHost;
   if (hasShape(value, 'anify.scene.button', 'key') && KEYS.includes(value.key as string)) return value as SceneToHost;
   if (hasShape(value, 'anify.scene.failed', 'code') && FAILURES.includes(value.code as string)) return value as SceneToHost;

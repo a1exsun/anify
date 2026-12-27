@@ -22,6 +22,7 @@
   <strong>替代画面，不是真的公寓</strong>
   <p>Stand-in, not the real apartment. apps/ue/README.md</p>
   <p>共享内存 Shared memory: <span id="isolated"></span></p>
+  <button id="menu" aria-pressed="false">场景菜单 Scene menu</button>
   <div id="points"></div>
   <p id="place" role="status"></p>
   <button id="leave" hidden>回公寓</button>
@@ -35,13 +36,20 @@ const channel = new MessageChannel();
 document.getElementById('isolated').textContent = String(crossOriginIsolated && new SharedArrayBuffer(8).byteLength === 8);
 window.received = [];
 window.send = (message) => channel.port1.postMessage({ v: 1, ...message });
-const [points, place, leave, table] = ['points', 'place', 'leave', 'table'].map((id) => document.getElementById(id));
+const [points, place, leave, table, menu] = ['points', 'place', 'leave', 'table', 'menu'].map((id) => document.getElementById(id));
 function enter(room) {
   points.hidden = Boolean(room);
   leave.hidden = !room;
   place.textContent = room ? '在房间里' : '';
   send({ type: 'anify.scene.anchor', anchorId: room ?? 'solace:rooms' });
 }
+// Stands for the settings and the menu of games and rooms. A pause, a table and a room close it.
+function setMenu(open) {
+  if (menu.ariaPressed === String(open)) return;
+  menu.ariaPressed = String(open);
+  send({ type: 'anify.scene.menu', open });
+}
+menu.onclick = () => setMenu(menu.ariaPressed === 'false');
 // The table of a game from above, 1.3 metres wide, and the hand in the lowest quarter as in the scene.
 let seats, focused, onButtons = false;
 const pieces = () => [...table.querySelectorAll('button')];
@@ -103,6 +111,7 @@ leave.onclick = () => enter(null);
 channel.port1.onmessage = ({ data }) => {
   received.push(data);
   document.getElementById('log').textContent = received.map(({ type }) => type.slice(12)).join(' ');
+  if (['pause', 'stage', 'room'].includes(data.type.slice(12))) setMenu(false);
   if (data.type === 'anify.scene.room') {
     if (data.model?.byteLength) enter(data.pointId);
     else place.textContent = '门打不开，请再试一次';

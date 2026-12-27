@@ -25,6 +25,9 @@ interface UeSceneProps {
   games: boolean;
   /** True while anything in React covers the scene. */
   paused: boolean;
+  /** What the scene last said with `onMenu`. */
+  menuOpen: boolean;
+  onMenu: (open: boolean) => void;
   onProgress: (progress: SceneProgress) => void;
   onConnected: () => void;
   onPlayable: () => void;
@@ -32,7 +35,7 @@ interface UeSceneProps {
 }
 
 /** The only UE instance of the page. Mount it after GameHost; unmounting it ends UE. */
-export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgress, onConnected, onPlayable }: UeSceneProps) {
+export function UeScene({ adapter, url, draftId, games, paused, menuOpen, onMenu, onFail, onProgress, onConnected, onPlayable }: UeSceneProps) {
   const { t, language } = useAppI18n();
   const [playable, setPlayable] = useState(false);
   const [dispatching, setDispatching] = useState(false);
@@ -96,6 +99,7 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
         dispatchPoint(pointId).catch(() => undefined).finally(() => setDispatching(false));
       },
       onAnchor: (anchorId) => lastAnchors.set(anchorKey, anchorId),
+      onMenu,
       onFail: (error) => onFailRef.current(error),
     });
     connectionRef.current = connection;
@@ -109,7 +113,7 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
       downloadRef.current?.abort();
       connection.dispose();
     };
-  }, [adapter, url, onProgress, onConnected, onPlayable]);
+  }, [adapter, url, onProgress, onConnected, onPlayable, onMenu]);
 
   useLayoutEffect(() => connectionRef.current?.setPaused(suspended), [suspended]);
   useLayoutEffect(() => connectionRef.current?.setLanguage(language), [language]);
@@ -138,9 +142,9 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
   }, [show]);
 
   useEffect(() => {
-    // Leave the focus alone when a closed overlay has already returned it to a control.
+    // Leave the focus alone when a closed overlay has already returned it to a control. A menu of the scene removes the button that had it.
     if (playable && !suspended && document.activeElement === document.body) frameRef.current?.focus();
-  }, [playable, suspended, show]);
+  }, [playable, suspended, show, menuOpen]);
 
   // On an iPhone the page also lies under the bars of Safari, where nobody could touch the hand at the bottom of the table.
   return (

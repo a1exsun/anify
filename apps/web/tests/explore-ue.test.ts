@@ -23,6 +23,7 @@ function setup(anchorId: string | null = null, played?: () => void) {
     onPlayable: () => { events.push('playable'); played?.(); },
     onActivate: (pointId) => events.push(`activate ${pointId}`),
     onAnchor: (id) => events.push(`anchor ${id}`),
+    onMenu: (open) => events.push(`menu ${open}`),
     onFail: (error) => failures.push(error),
   });
   const channels: MessageChannel[] = [];
@@ -229,6 +230,7 @@ test('ignores scene messages with extra keys or unknown values', () => {
     null, 'anify.scene.playable', { type: 'anify.scene.playable', v: 1, uid: 'x' }, { type: 'anify.scene.activate', v: 1 },
     { type: 'anify.scene.activate', v: 1, pointId: 1 }, { type: 'anify.scene.anchor', v: 1, anchorId: '../x' },
     { type: 'anify.scene.failed', v: 1, code: 'other' }, { type: 'anify.scene.unknown', v: 1 },
+    { type: 'anify.scene.menu', v: 1 }, { type: 'anify.scene.menu', v: 1, open: 'true' }, { type: 'anify.scene.menu', v: 1, open: true, menu: 'settings' },
   ]) assert.equal(parseSceneMessage(value), null);
 });
 

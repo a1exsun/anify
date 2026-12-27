@@ -475,6 +475,38 @@ for (const language of ['zh', 'en'] as const) test(`shows whole names in the lis
   });
 });
 
+test('a menu of the scene takes the list and the diagnostics button away, and the focus with them', async ({ page }) => {
+  await explore(page);
+  const list = page.locator('[data-testid^="explore-point-"]');
+  const diagnostics = page.getByRole('button', { name: 'Scene diagnostics' });
+  const menu = ueFrame(page).getByRole('button', { name: 'Scene menu' });
+  const focused = () => page.evaluate(() => document.activeElement?.tagName);
+  const shown = async (count: number) => {
+    await expect(list).toHaveCount(count * 2);
+    await expect(diagnostics).toHaveCount(count);
+  };
+  await shown(1);
+  // A gamepad opens the menu while a button of the page has the focus.
+  for (const button of [list.first(), diagnostics]) {
+    await button.focus();
+    await send(page, { type: 'anify.scene.menu', open: true });
+    await shown(0);
+    await expect.poll(focused).toBe('IFRAME');
+    await send(page, { type: 'anify.scene.menu', open: false });
+    await shown(1);
+    expect(await focused()).toBe('IFRAME');
+  }
+  await menu.click();
+  await shown(0);
+  // The painting opens over the page and pauses the scene, which closes its menu.
+  await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
+  await expect(ue(page)).toHaveAttribute('data-paused', 'true');
+  await expect(menu).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: /^(Close|关闭)$/ }).click();
+  await expect(ue(page)).toHaveAttribute('data-paused', 'false');
+  await shown(1);
+});
+
 test.describe('in Safari on an iPhone', () => {
   // The size inside the page of an app on the home screen, measured on a phone of 402x874.
   test.use({ userAgent: devices['iPhone 15'].userAgent, viewport: { width: 402, height: 812 }, hasTouch: true });
