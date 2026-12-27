@@ -503,7 +503,7 @@ test('the look of a table is copied part by part, and one wrong part refuses it 
     [{ objects: [{ ...object, piece: 'place' }] }, /piece/], [{ objects: [{ ...object, at: [0, Infinity, 0] }] }, /at/], [{ objects: [{ ...object, at: [0, 0] }] }, /at/],
     [{ objects: [{ ...object, turn: ['0', 0, 0] }] }, /turn/], [{ objects: [{ ...object, scale: 5 }] }, /scale/], [{ objects: [object, object] }, /twice/], [{ objects: [held, { ...held, id: 'c' }] }, /twice/],
     [{ objects: [{ ...held, hand: 14 }] }, /hand/], [{ objects: [{ ...held, hand: 0.5 }] }, /hand/], [{ seats: [{}, {}] }, /^seats/], [{ seats: [{ note: 'n'.repeat(41) }] }, /note/],
-    [{ seats: [{ say: 1 }] }, /say/], [{ status: 's'.repeat(81) }, /^status/], [{ choices: Array.from({ length: 9 }, (_, id) => ({ id: String(id), label: 'x' })) }, /^choices/],
+    [{ seats: [{ say: 1 }] }, /say/], [{ status: 's'.repeat(161) }, /^status/], [{ choices: Array.from({ length: 9 }, (_, id) => ({ id: String(id), label: 'x' })) }, /^choices/],
     [{ choices: [choice, choice] }, /twice/], [{ choices: [{ ...choice, label: ' ' }] }, /label/], [{ choices: [{ ...choice, pieces: 'tile' }] }, /pieces/], [{ choices: [{ ...choice, pieces: ['none'] }] }, /pieces/],
     [{ panel: null }, /panel/], [{ panel: { title: '' } }, /title/], [{ panel: { title: 'x', text: 't'.repeat(4001) } }, /text/], [{ panel: { title: 'x', table: ['row'] } }, /table/],
   ];

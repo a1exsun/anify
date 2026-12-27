@@ -16,7 +16,7 @@ const stage = {
 const accept = (show: Show) => assert.deepEqual(parseShow({ type: "anify.game.show", v: 1, ...show }, stage), JSON.parse(JSON.stringify(show)));
 
 /** Plays a whole match without waiting. The player takes every win and call when `eager`, and discards what was drawn. */
-function play(seed: string, eager: boolean) {
+function play(seed: string, eager: boolean, waits?: string[]) {
   const shows = new Shows(), seen: Show[] = [];
   let next: (() => void) | undefined, finished = false;
   const keep = (show: Show) => { accept(show); seen.push(show); };
@@ -26,6 +26,7 @@ function play(seed: string, eager: boolean) {
     onRoundEnd: () => { keep(shows.table(match, { panel: roundPanel(match), choices: [] })); match.nextRound(); },
     onFinish: () => { keep(shows.table(match, { panel: finalPanel(match), choices: [] })); finished = true; },
   }, { seed });
+  if (waits) Object.defineProperties(match.human, { hulepai: { get: () => waits }, furiten: { value: true } });
   match.play();
   while (!finished) {
     if (next) {
@@ -110,6 +111,16 @@ test("in English no word of a match is left in Chinese, and every text fits the 
   assert.doesNotMatch(texts, /[\u4e00-\u9fff，。：、「」【】]/);
   accept(shows.empty(welcome(), []));
   accept(shows.empty(rulesPanel(), []));
+});
+
+test("the longest hint, with thirteen waits, fits the page in both languages", (t) => {
+  t.after(() => setLanguage("zh"));
+  const waits = ["m1", "m9", "p1", "p9", "s1", "s9", "z1", "z2", "z3", "z4", "z5", "z6", "z7"];
+  for (const language of ["zh", "en"] as const) {
+    setLanguage(language);
+    const longest = Math.max(...play("b", false, waits).map(({ status }) => status.length));
+    if (language === "en") assert.ok(longest > 80, String(longest));
+  }
 });
 
 test("the panels before the first hand fit the page", () => {

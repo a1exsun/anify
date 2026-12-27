@@ -174,7 +174,7 @@ export function parseShow(message: unknown, stage: Pick<Stage, 'seats'> & { piec
       ...(seat.note !== undefined && { note: text(seat.note, 40, `${what}.note`) }),
       ...(seat.say !== undefined && { say: text(seat.say, 60, `${what}.say`) }),
     })),
-    status: text(message.status, 80, 'status'),
+    status: text(message.status, 160, 'status'),
     choices,
     ...(panel && {
       panel: {
