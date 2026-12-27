@@ -120,6 +120,20 @@ test('operations, memories and bookmarks stay with their save, and clearing the 
   assert.equal(JSON.parse(object.getSnapshotJson()).active, null);
 });
 
+test('a save keeps memories of at most 100 characters, and those can still get more', () => {
+  const { object } = userStateObject();
+  const remember = (character: string) => object.commitStageJson(JSON.stringify({ expected_version: JSON.parse(object.getSnapshotJson()).version, operation_id: crypto.randomUUID(),
+    stage: 'test', input_json: '{}', result_json: '{}', memory_updates: [{ character, records_json: `["${character}"]` }] }));
+  for (const slot of [null, SLOT]) {
+    if (slot) object.commitStageJson(JSON.stringify({ expected_version: JSON.parse(object.getSnapshotJson()).version, operation_id: 'enter', stage: 'test', input_json: '{}',
+      result_json: '{}', memory_updates: [], switch_to: { slot, world_revision: 1, save_json: JSON.stringify(savedGame('one')) } }));
+    for (let index = 0; index < 100; index++) remember(`npc-${index}`);
+    assert.throws(() => remember('one-more'), /already holds memories of 100 characters/u);
+    assert.equal(object.getCharacterMemories('one-more'), '[]');
+    assert.equal(JSON.parse(remember('npc-0')).status, 'committed');
+  }
+});
+
 test('remote state targets are acquired before use and disposed after success or failure', async () => {
   for (const fail of [false, true]) {
     const events: string[] = [];

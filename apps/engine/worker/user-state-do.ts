@@ -78,6 +78,7 @@ const MAX_RECEIPTS = 5_000;
 // Outlives receipts, so a retained receipt never loses the save it belongs to.
 const MAX_BINDINGS = 20_000;
 const REALITY = '';
+const MAX_REMEMBERED_CHARACTERS = 100;
 
 // JSON keeps the pair collision-free whatever characters a world ID contains.
 function slotKey(slot: AdventureSlot | null): string {
@@ -316,6 +317,13 @@ export class UserStateDO extends DurableObject {
         }
       }
       for (const update of input.memory_updates) {
+        const { others } = (active === REALITY
+          ? this.ctx.storage.sql.exec<{ others: number }>('SELECT COUNT(*) AS others FROM character_memories WHERE character <> ?', update.character)
+          : this.ctx.storage.sql.exec<{ others: number }>('SELECT COUNT(*) AS others FROM slot_memories WHERE slot = ? AND character <> ?', active, update.character)
+        ).one();
+        if (others >= MAX_REMEMBERED_CHARACTERS) {
+          throw new Error(`Not stored: this save already holds memories of ${MAX_REMEMBERED_CHARACTERS} characters, which is the limit. Use one of those characters.`);
+        }
         if (active === REALITY) {
           this.ctx.storage.sql.exec(
             `INSERT INTO character_memories (character, records_json)

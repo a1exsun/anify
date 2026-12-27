@@ -52,7 +52,7 @@ All routes are under `/api/v1/player` and need a Firebase bearer. Writes need an
 
 `readUserState` returns `{ version, active, worldRevision, save, pending }`. `active === null` is the only test for reality: an entered adventure is active before its first opening, while `save.game.adventure` is still null. `version` is account-wide and increases with every commit, including switches.
 
-The reality save stays in its original `user_state` row and is not written during an adventure. Each adventure keeps its save, pending turn, published revision and character memories. Relations, inventory and the turn log are part of the save. `DELETE /save` removes everything, including companions and adventures.
+The reality save stays in its original `user_state` row and is not written during an adventure. Each adventure keeps its save, pending turn, published revision and character memories. A save keeps the memories of at most 100 characters: the last 500 of each, with at most 1000 characters of text in one. Engine refuses a longer memory or another character and says why. Relations, inventory and the turn log are part of the save. `DELETE /save` removes everything, including companions and adventures.
 
 When the database of an account opens, Engine permanently deletes every stored save that `isCanonicalSave` does not accept, together with its pending turn, memories, bookmarks and receipts, and logs `UNREADABLE_SAVE_DROPPED`. The player starts that save anew and keeps the others. So a stricter check there deletes saves.
 

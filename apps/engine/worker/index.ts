@@ -141,6 +141,10 @@ type CharacterMemoryInput = {
   limit?: unknown;
 };
 
+// 500 records of this length still fit in one 2 MB row.
+const MAX_MEMORY_LENGTH = 1000;
+const MAX_MEMORY_SOURCE_LENGTH = 100;
+
 type CharacterMemoryRecord = {
   id: string;
   character: string;
@@ -833,8 +837,8 @@ function listTools(): ToolResult {
           properties: {
             operation_id: { type: 'string' },
             character: { type: 'string' },
-            memory: { type: 'string' },
-            source: { type: 'string' },
+            memory: { maxLength: MAX_MEMORY_LENGTH, type: 'string' },
+            source: { maxLength: MAX_MEMORY_SOURCE_LENGTH, type: 'string' },
           },
           required: ['operation_id', 'character', 'memory'],
           additionalProperties: false,
@@ -1387,6 +1391,9 @@ async function rememberCharacterMemory(
   const character = requiredSafeName(input.character, 'character');
   const memory = requiredString(input.memory, 'memory');
   const source = stringArg(input.source, 'codex');
+  if (memory.length > MAX_MEMORY_LENGTH || source.length > MAX_MEMORY_SOURCE_LENGTH) {
+    throw new Error(`Not stored: memory holds at most ${MAX_MEMORY_LENGTH} characters and source at most ${MAX_MEMORY_SOURCE_LENGTH}. Shorten it and store it again.`);
+  }
   return runOperationStage({
     namespace: env.USER_STATE,
     uid: user.uid,

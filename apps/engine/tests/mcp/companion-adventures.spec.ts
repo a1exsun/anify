@@ -358,6 +358,10 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
       assert.equal((await leave('A', slot)).status, 200);
     }
     assert.deepEqual(await recall(), inReality);
+    const long = (length: number) => engine.tool('A', 'anify_memory_remember', { operation_id: `long-${length}`, character: 'lynn_tale', memory: '记'.repeat(length) });
+    await assert.rejects(long(1001), /memory holds at most 1000 characters/);
+    assert.deepEqual(await recall(), inReality);
+    await long(1000);
   });
 
   test('closing or republishing a world never traps the player or replaces saved progress', async () => {
