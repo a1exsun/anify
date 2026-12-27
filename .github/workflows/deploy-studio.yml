@@ -5,6 +5,7 @@ on:
     branches: [preview]
     paths:
       - apps/studio/**
+      - packages/**
       - pnpm-lock.yaml
   workflow_dispatch:
 
@@ -48,7 +49,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install dependencies
-        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-studio
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter 'anify-studio...'
 
       # The IDs are secrets rather than variables, because Actions masks only secrets in public logs.
       - name: Write the deployment settings

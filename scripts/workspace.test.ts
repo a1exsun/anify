@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
@@ -39,6 +39,18 @@ test('the services and Studio pin exact versions too', () => {
   for (const path of ['apps/engine/package.json', 'apps/codex-shell/package.json', 'apps/studio/package.json', 'apps/ue/package.json', 'apps/billing/package.json', 'tools/local/package.json', 'packages/module-contract/package.json']) {
     const { dependencies, devDependencies } = JSON.parse(read(path)) as Partial<Record<'dependencies' | 'devDependencies', Record<string, string>>>
     for (const [name, version] of external(dependencies, devDependencies)) assert.match(pinned(name, version), /^\d+\.\d+\.\d+$/, `${path} ${name}`)
+  }
+})
+
+test('an app that uses a package of this repository is deployed with it', () => {
+  const users = readdirSync(`${root}/apps`).filter((app) => existsSync(`${root}/apps/${app}/package.json`) && /"workspace:\*"/.test(read(`apps/${app}/package.json`)))
+  assert.ok(users.includes('engine') && users.includes('studio') && users.includes('web'))
+  for (const app of users) {
+    const workflow = read(`.github/workflows/deploy-${app}.yml`)
+    assert.match(workflow, /^ {6}- packages\/\*\*$/m, app)
+    // The dots also install what the package itself depends on.
+    const { name } = JSON.parse(read(`apps/${app}/package.json`)) as { name: string }
+    assert.ok(workflow.includes(`--filter '${name}...'`), app)
   }
 })
 

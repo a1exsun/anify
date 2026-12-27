@@ -5,6 +5,7 @@ on:
     branches: [preview]
     paths:
       - apps/web/**
+      - packages/**
       - pnpm-lock.yaml
   workflow_dispatch:
 
@@ -66,7 +67,7 @@ jobs:
           node ../../scripts/fill-config.ts wrangler.jsonc
 
       - name: Install dependencies
-        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '@anify/web'
+        run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '@anify/web...'
 
       - name: Build
         run: ./node_modules/.bin/vite build
