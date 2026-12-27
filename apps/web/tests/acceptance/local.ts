@@ -1,0 +1,65 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { test as base, expect } from '@playwright/test';
+
+import { createPlayer, type Player } from './player.ts';
+
+const FIRST_PORT = Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6200);
+export const ACCOUNT = ['player@anify.test', 'anify-local'] as const;
+
+/** Every worker of Playwright has a start of its own, with its own ports and data. */
+export const test = base.extend<{ untrusted: string[]; player: Player }, { origin: string }>({
+  origin: [async ({}, use, { parallelIndex }) => {
+    const port = String(FIRST_PORT + parallelIndex * 5);
+    const main = fileURLToPath(new URL('../../../../tools/local/main.ts', import.meta.url));
+    const local = spawn(process.execPath, [main, '--port', port, '--reset'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '';
+    for (const stream of [local.stdout, local.stderr]) stream.on('data', (chunk) => { output += chunk; });
+    while (!output.includes('Ctrl+C')) {
+      if (local.exitCode !== null) throw new Error(output);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    await use(`http://localhost:${port}`);
+    local.kill('SIGINT');
+    if (local.exitCode === null) await once(local, 'exit');
+  }, { scope: 'worker', timeout: 60_000 }],
+
+  baseURL: ({ origin }, use) => use(origin),
+
+  /** Requests that left this machine or asked for more than a fixed reply. Whatever is in here fails the test. */
+  untrusted: async ({}, use) => {
+    const untrusted: string[] = [];
+    await use(untrusted);
+    expect(untrusted, 'requests that this test may not send').toEqual([]);
+  },
+
+  page: async ({ page, origin, untrusted }, use, testInfo) => {
+    const noteOutside = (address: string) => {
+      const { protocol, hostname, host } = new URL(address);
+      if (/^(http|ws)s?:$/.test(protocol) && !['localhost', '127.0.0.1'].includes(hostname)) untrusted.push(`outside: ${host}`);
+    };
+    page.context().on('request', (request) => {
+      noteOutside(request.url());
+      if (request.method() !== 'POST' || !new URL(request.url()).pathname.endsWith('/v1/runs')) return;
+      const run = request.postDataJSON();
+      if (run?.debug !== true) untrusted.push(`no fixed reply: ${run?.input}`);
+    });
+    page.on('websocket', (socket) => noteOutside(socket.url()));
+
+    await use(page);
+
+    if (testInfo.status !== testInfo.expectedStatus || untrusted.length > 0) {
+      const read = async (what: string) => (await fetch(`${origin}/__local/${what}`)).json();
+      const { current } = await read('states');
+      const { events } = await read('events?after=0');
+      const lines = events.slice(-20).map((event: Record<string, unknown>) => [event.at, event.ok ? 'ok' : 'FAILED', event.kind, event.name, event.detail].join(' '));
+      await testInfo.attach('state and last events', { body: [`State: ${current}`, `Page: ${page.url()}`, ...lines].join('\n'), contentType: 'text/plain' });
+      await page.screenshot({ path: testInfo.outputPath('failure.png') });
+    }
+  },
+
+  player: ({ page }, use) => use(createPlayer(page)),
+});
+
+export { expect };
