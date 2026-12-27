@@ -49,6 +49,30 @@ for (const [name, portrait] of [['no portrait', ''], ['a portrait that does not 
   });
 }
 
+test('an enemy without a picture shows a figure where no ally hides it', async ({ page }) => {
+  for (const [size, dx, dy] of [[{ width: 390, height: 844 }, 0, -68], [viewport, 100, 0]] as const) {
+    await page.setViewportSize(size);
+    await openBattle(page, '', ['lynn']);
+    const status = page.getByTestId('battle-enemy-status');
+    await expect(status).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
+    const { x, y, width, height } = (await status.boundingBox())!;
+    const [left, top] = [x + width / 2 + dx, y + height / 2 + dy];
+    // Its body is dark violet, and nothing else on this page is.
+    await expect.poll(async () => {
+      const shot = await page.screenshot({ clip: { x: left, y: top, width: 1, height: 1 } });
+      return page.evaluate(async (data) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const context = new OffscreenCanvas(1, 1).getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+        return blue! > red! && red! > green! && blue! < 130;
+      }, shot.toString('base64'));
+    }).toBe(true);
+    await page.mouse.click(left, top);
+    await expect(focused(page)).toHaveCount(1);
+  }
+});
+
 // One ally stands right in front of the enemy, two stand beside it.
 for (const party of [['lynn'], ['lynn', 'lyra']]) {
   test(`an enemy behind ${party.length} allies can be hit anywhere on its name and below it`, async ({ page }) => {

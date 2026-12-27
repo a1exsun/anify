@@ -6,55 +6,6 @@ import { SentryErrorBoundary } from "@/lib/observability/sentry";
 import * as THREE from "three";
 import { shaderMaterial } from "@react-three/drei";
 
-// 荧光发光点着色器材质
-const GlowPointMaterial = shaderMaterial(
-  {
-    uTime: 0,
-    uColor: new THREE.Color("#ffffff"),
-    uOpacity: 1.0,
-    uGlowIntensity: 1.0,
-  },
-  // 顶点着色器
-  /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  // 片段着色器
-  /* glsl */ `
-    uniform float uTime;
-    uniform vec3 uColor;
-    uniform float uOpacity;
-    uniform float uGlowIntensity;
-    varying vec2 vUv;
-
-    void main() {
-      // 计算到中心的距离
-      vec2 center = vec2(0.5);
-      float dist = distance(vUv, center) * 2.0;
-
-      // 创建柔和的发光效果
-      float glow = 1.0 - smoothstep(0.0, 1.0, dist);
-
-      // 添加脉冲动画
-      float pulse = 0.8 + 0.2 * sin(uTime * 3.0);
-
-      // 核心更亮，边缘渐变
-      float core = pow(glow, 2.0) * pulse;
-      float outer = pow(glow, 0.5) * 0.5;
-
-      float finalGlow = (core + outer) * uGlowIntensity;
-
-      // 边缘完全透明
-      if (dist > 1.0) discard;
-
-      gl_FragColor = vec4(uColor * (1.0 + core * 2.0), finalGlow * uOpacity);
-    }
-  `,
-);
-
 // 荧光光圈着色器材质（用于图片底部）
 const GlowRingMaterial = shaderMaterial(
   {
@@ -169,7 +120,7 @@ const PortraitImpactMaterial = shaderMaterial(
   `,
 );
 
-extend({ GlowPointMaterial, GlowRingMaterial, PortraitImpactMaterial });
+extend({ GlowRingMaterial, PortraitImpactMaterial });
 
 import type { BattlePortrait } from "./types";
 
@@ -177,8 +128,39 @@ import type { BattlePortrait } from "./types";
 const MAX_FACING_ANGLE = 45;
 /** 敌人可点范围在屏幕上的最小边长（像素） */
 const MIN_HIT_AREA_PX = 44;
-/** 代替立绘的荧光光点的边长 */
-const GLOW_SIZE = 0.6;
+/** 盟友头顶的视线在敌人所在距离上的高度，和战斗开始、镜头靠近敌人时到敌人的距离 */
+const ABOVE_ALLIES = 1.38;
+const FAR_DISTANCE = 9.8;
+const NEAR_DISTANCE = 5;
+/** 名字和血条的高度（像素） */
+const STATUS_HEIGHT_PX = 44;
+/** 屏幕比这矮时，盟友头顶和工具栏之间放不下占位形象，改放在名字右边这么远处（像素） */
+const SHORT_SCREEN_PX = 740;
+const BESIDE_NAME_PX = 100;
+
+/** 没有图片的敌人的占位形象：一个有角、眼睛发光的影子 */
+let placeholderTexture: THREE.Texture | undefined;
+function getPlaceholderTexture(): THREE.Texture {
+  if (placeholderTexture) return placeholderTexture;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const context = canvas.getContext("2d")!;
+  const body = new Path2D("M58 20 Q66 58 90 62 Q128 46 166 62 Q190 58 198 20 Q222 62 200 98 Q232 142 226 236 L198 212 L176 238 L152 212 L128 240 L104 212 L80 238 L58 212 L30 236 Q24 142 56 98 Q34 62 58 20 Z");
+  const shade = context.createLinearGradient(0, 20, 0, 240);
+  shade.addColorStop(0, "#4c3b78");
+  shade.addColorStop(1, "#17112b");
+  context.fillStyle = shade;
+  context.fill(body);
+  context.lineJoin = "round";
+  context.lineWidth = 7;
+  context.strokeStyle = "#fecdd3";
+  context.stroke(body);
+  context.fillStyle = "#fb7185";
+  context.fill(new Path2D("M78 104 L116 122 Q98 142 82 128 Z M178 104 L140 122 Q158 142 174 128 Z"));
+  placeholderTexture = new THREE.CanvasTexture(canvas);
+  placeholderTexture.colorSpace = THREE.SRGBColorSpace;
+  return placeholderTexture;
+}
 
 interface SinglePortraitProps {
   allyPortraits: BattlePortrait[];
@@ -198,8 +180,9 @@ function hasImageUrl(imageUrl?: string): imageUrl is string {
   return typeof imageUrl === "string" && imageUrl.trim().length > 0;
 }
 
-/** 立绘（仅绕 Y 轴旋转，始终面向相机）；没有图片时用荧光光点代替 */
-function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: SinglePortraitProps & { texture?: THREE.Texture }) {
+/** 立绘（仅绕 Y 轴旋转，始终面向相机）；没有图片时用占位形象代替 */
+function Portrait({ allyPortraits, groundY, onSelect, portrait, texture: picture }: SinglePortraitProps & { texture?: THREE.Texture }) {
+  const texture = picture ?? getPlaceholderTexture();
   const { t } = useAppI18n();
   const groupRef = useRef<THREE.Group>(null);
   const ringMaterialRef = useRef<THREE.ShaderMaterial>(null);
@@ -211,7 +194,7 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
   const dimensions = useMemo(() => {
     const scale = portrait.imageScale;
     const baseHeight = 1 * scale;
-    const img = texture?.image as { width?: number; height?: number } | undefined;
+    const img = texture.image as { width?: number; height?: number } | undefined;
     const aspectRatio = img?.width && img?.height ? img.width / img.height : 1;
     // 光圈的平面尺寸（需要足够大以容纳发光效果）
     const ringSize = 0.5 * scale;
@@ -227,12 +210,13 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
   const hpPercent = status ? getBarPercent(status.hp.current, status.hp.max) : 0;
   const mpPercent = status ? getBarPercent(status.mp.current, status.mp.max) : 0;
   const stateBadgeLabel = status?.stateIcon ?? "•";
-  const statusAvatarUrl = texture && hasImageUrl(status?.avatarUrl) ? status.avatarUrl : undefined;
+  const statusAvatarUrl = picture && hasImageUrl(status?.avatarUrl) ? status.avatarUrl : undefined;
   const baseStatusPanelYOffset = 0.8;
   const statusDistanceCompensation = 0.04;
   const statusHtmlRef = useRef<THREE.Group>(null);
   const hitAreaRef = useRef<THREE.Mesh>(null);
-  const glowMaterialRef = useRef<THREE.ShaderMaterial>(null);
+  // 正前方有盟友时，占位形象先避开他，镜头越过盟友靠近后回到原位
+  const shiftRef = useRef({ x: 0, y: 0 });
   const isAllyPortrait = portrait.side === "ally";
   const avatarAccentColor = isAllyPortrait ? "rgba(110, 231, 183, 0.56)" : "rgba(252, 165, 165, 0.56)";
   const avatarBackground = isAllyPortrait ? "rgba(110, 231, 183, 0.18)" : "rgba(252, 165, 165, 0.18)";
@@ -281,9 +265,6 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
     if (ringMaterialRef.current) {
       ringMaterialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
     }
-    if (glowMaterialRef.current) {
-      glowMaterialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
-    }
 
     // 计算从相机到光点的向量
     toPoint.current.set(
@@ -320,17 +301,27 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
         extraOffset = Math.max(0, dist - nearestAllyDistance) * statusDistanceCompensation;
       }
 
-      const statusY = baseStatusPanelYOffset + extraOffset;
+      const fov = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov);
+      const pixel = 2 * dist * Math.tan(fov / 2) / size.height;
+      const blocked = !picture && allyPortraits.some((ally) => ally !== portrait && Math.abs(ally.position[0]) < 0.1);
+      const away = blocked ? THREE.MathUtils.clamp((dist - NEAR_DISTANCE) / (FAR_DISTANCE - NEAR_DISTANCE), 0, 1) : 0;
+      const beside = size.height < SHORT_SCREEN_PX;
+      const above = beside ? 0 : away;
+      const nameHeight = STATUS_HEIGHT_PX * pixel;
+      const statusY = THREE.MathUtils.lerp(baseStatusPanelYOffset + extraOffset, ABOVE_ALLIES + nameHeight / 2, above);
       statusHtmlRef.current.position.y = statusY;
+      const shift = shiftRef.current;
+      shift.x = beside ? away * BESIDE_NAME_PX * pixel : 0;
+      shift.y = beside ? away * statusY : above * (ABOVE_ALLIES + nameHeight + dimensions.height / 2);
 
       if (hitAreaRef.current) {
-        // 向上盖住整个名字，因为正前方的盟友会挡住敌人的下半身。
-        const fov = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov);
-        const minSize = MIN_HIT_AREA_PX * 2 * dist * Math.tan(fov / 2) / size.height;
-        const bottom = portraitHitArea.yOffset - portraitHitArea.height / 2;
-        const height = statusY + minSize / 2 - bottom;
+        // 向上盖住整个名字，因为正前方的盟友会挡住敌人的下半身。占位形象避开盟友时也盖住它。
+        const minSize = MIN_HIT_AREA_PX * pixel;
+        const bottom = THREE.MathUtils.lerp(portraitHitArea.yOffset - portraitHitArea.height / 2, ABOVE_ALLIES, above);
+        const height = Math.max(statusY + minSize / 2, shift.y + portraitHitArea.height / 2) - bottom;
+        hitAreaRef.current.position.x = shift.x / 2;
         hitAreaRef.current.position.y = bottom + height / 2;
-        hitAreaRef.current.scale.set(Math.max(1, minSize / portraitHitArea.width), height / portraitHitArea.height, 1);
+        hitAreaRef.current.scale.set(Math.max(1, minSize / portraitHitArea.width) + shift.x / portraitHitArea.width, height / portraitHitArea.height, 1);
       }
     }
   });
@@ -424,7 +415,7 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
       });
     }
 
-    meshRef.current.position.set(offsetX, offsetY, offsetZ);
+    meshRef.current.position.set(shiftRef.current.x + offsetX, shiftRef.current.y + offsetY, offsetZ);
     meshRef.current.scale.set(1, 1, 1);
     meshRef.current.rotation.z = 0;
 
@@ -462,37 +453,18 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
         renderOrder={999}
         raycast={() => null}
       >
-        {texture ? (
-          <>
-            <planeGeometry args={[dimensions.width, dimensions.height]} />
-            <meshBasicMaterial
-              ref={portraitMaterialRef}
-              map={texture}
-              transparent
-              alphaTest={0.5}
-              side={THREE.DoubleSide}
-              depthTest={false}
-              toneMapped={false}
-              opacity={1}
-              color={isFacing ? "#ffffff" : "#888888"}
-            />
-          </>
-        ) : (
-          <>
-            <planeGeometry args={[GLOW_SIZE, GLOW_SIZE]} />
-            {/* @ts-expect-error - GlowPointMaterial is extended */}
-            <glowPointMaterial
-              ref={glowMaterialRef}
-              uColor={isFacing ? activePortraitColor : inactivePortraitColor}
-              uGlowIntensity={isFacing ? 1.5 : 0.8}
-              transparent
-              depthTest={false}
-              depthWrite={false}
-              side={THREE.DoubleSide}
-              blending={THREE.AdditiveBlending}
-            />
-          </>
-        )}
+        <planeGeometry args={[dimensions.width, dimensions.height]} />
+        <meshBasicMaterial
+          ref={portraitMaterialRef}
+          map={texture}
+          transparent
+          alphaTest={0.5}
+          side={THREE.DoubleSide}
+          depthTest={false}
+          toneMapped={false}
+          opacity={1}
+          color={isFacing ? "#ffffff" : "#888888"}
+        />
         <mesh
           position={[0, 0, 0.012]}
           renderOrder={1000}
