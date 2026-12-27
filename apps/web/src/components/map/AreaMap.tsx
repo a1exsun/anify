@@ -46,7 +46,7 @@ export function AreaMap({ locations, currentLocationId }: Props) {
 
   return (
     <div className="pointer-events-none absolute inset-0 px-3 pb-5 pt-14">
-      <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_17rem] sm:grid-rows-1 sm:gap-3">
+      <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[17rem_minmax(0,1fr)] sm:grid-rows-1 sm:gap-3">
         <div className="grid min-h-0 min-w-0 place-items-center [container-type:size]">
           <div
             aria-label={t('panel.map.areaGraph')}
@@ -117,7 +117,7 @@ export function AreaMap({ locations, currentLocationId }: Props) {
 
         <aside
           aria-label={t('panel.map.adventureLegend')}
-          className="pointer-events-auto max-h-[34vh] min-h-0 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-2 backdrop-blur-sm sm:max-h-none"
+          className="pointer-events-auto max-h-[34vh] min-h-0 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-2 backdrop-blur-sm sm:order-first sm:max-h-none"
         >
           <div className="mb-2 px-1 text-base font-semibold uppercase tracking-[0.12em] text-white/65">
             {t('panel.map.adventureLegend')}

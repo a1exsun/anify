@@ -5,6 +5,7 @@ import { commandsOf, PICTURE, runsOf } from './fixtures/page';
 import { servePagedMessages, watchPlace } from './fixtures/pagedMessages';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
+import { expectNoLocatorOverlap } from './mobile-layout-assertions';
 
 const createTownSave = (overrides: Parameters<typeof createBaseSave>[0] = {}) => createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'], ...overrides });
 
@@ -328,6 +329,8 @@ test('the map opens from the dock, shows the places of the realm and closes agai
   const places = map.getByRole('group', { name: 'Area graph' }).locator('[data-area-id]');
   await expect(places).toHaveText(['Training Town', '1', 'Training Gate', '2']);
   await expect(map.getByRole('listitem')).toHaveText(['1Practice Forest', '2Training Grove']);
+  const list = map.getByRole('complementary', { name: 'Adventure areas' });
+  for (const name of ['Zoom in map', 'Zoom out map', 'Go back']) await expectNoLocatorOverlap(map.getByRole('button', { name }), list, `${name} and list`);
   await page.getByTestId('map-panel-close').click();
   await expect(page.getByTestId('map-panel')).toHaveCount(0);
   await expect(page.getByTestId('adventure-page')).toBeVisible();
