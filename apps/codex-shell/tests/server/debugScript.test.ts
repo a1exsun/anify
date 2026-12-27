@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { en } from "../../../web/src/i18n/resources/en.js";
-import { zh } from "../../../web/src/i18n/resources/zh.js";
 import { debugReply, type DebugReply } from "../../src/server/debugScript.js";
 
 /** A tool result as Codex hands it to the model. */
@@ -12,7 +10,7 @@ const cutOutput = (value: unknown, keep: number) => {
 };
 
 const ADVENTURE = {
-  sessionId: "session-1", areaId: "wilds", returnTownAreaId: "town", phase: "active", campaignZero: false, showcase: 0,
+  sessionId: "session-1", areaId: "wilds", returnTownAreaId: "town", phase: "active", prologueStep: null,
   partyCharacterIds: ["lynn_tale"], gmThreadId: "gm:thread", startedAt: "2026-01-01T00:00:00.000Z", turnCount: 1, choices: ["甲", "乙", "丙"],
 };
 const begin = ({ adventure = {}, ...game }: { adventure?: object | null } & Record<string, unknown> = {}) => ({
@@ -43,10 +41,10 @@ function play(input: string, results: string[], plugins = ["anify-gm"]) {
 }
 const COMMIT = "anify_apply_gm_resolution";
 const turn = (input: string, game: Parameters<typeof begin>[0] = {}) => play(input, [output(begin(game)), output(rolled()), output(committed)]);
-const step = (number: number, extra: object = {}, language = "zh") => {
-  const check = output(rolled({ campaignZeroStep: { step: number, story: "", commit: "" }, ...extra }));
-  const picture = number >= 4 && number <= 6 ? [output(media("image"))] : [];
-  return play("任意输入", [output(begin({ adventure: { campaignZero: true, turnCount: number }, language })), check, ...picture, output(committed)]);
+const step = (effects: { picture?: string } & Record<string, unknown> = {}, hint?: string) => {
+  const check = output(rolled({ prologueStep: { step: 2, of: 5, story: "门开了。", hint, effects } }));
+  const picture = effects.picture ? [output(media("image"))] : [];
+  return play("战斗", [output(begin({ adventure: { prologueStep: 1, turnCount: 2 } })), check, ...picture, output(committed)]);
 };
 
 describe("home chat", () => {
@@ -60,33 +58,29 @@ describe("home chat", () => {
 });
 
 describe("prologue", () => {
-  it.each([["zh", zh], ["en", en]])("sends the player to buttons by the names Web gives them in %s", (language, texts) => {
-    const { enableImmersiveMode, disableImmersiveMode, video, image } = texts.adventure.page.quickActions;
-    for (const [number, button] of [[3, enableImmersiveMode], [6, disableImmersiveMode], [7, video], [8, image]] as const) {
-      expect(step(number, {}, language).last.text.toLowerCase()).toContain(button.toLowerCase());
-    }
+  const flags = ["seen"];
+  it.each([
+    ["nothing", {}, "[CHOICES: "],
+    ["a quest, gold and a memory", { quest: { id: "page" }, gold: 5, memory: { kind: "video", asset: "/film.mp4" } }, "[CHOICES: "],
+    ["items", { items: [{ itemId: "copy", quantity: 2, name: "抄本", description: "" }] }, '[ITEM_GIVE: {"itemId":"copy","quantity":2}]\n\n[CHOICES: '],
+    ["a picture", { picture: "/door.svg", flags }, "[CHOICES: "],
+    ["a battle", { battle: { enemyId: "crab" } }, '[BATTLE: {"enemyId":"crab"}]'],
+    ["the end", { end: true, flags }, '[ADVENTURE_END: {"outcome":"success","flagsSet":["seen"]}]'],
+  ])("tells the step of any world whatever the player says, and leaves %s to Engine", (_, effects, shown) => {
+    const { args, last, steps, names } = step(effects, "（提示：往前走。）");
+    const ends = "battle" in effects || "end" in effects;
+    expect(args("roll_check")).toMatchObject({ adventure_session_id: "session-1", revision: 7 });
+    expect(args(COMMIT)).toEqual({ operation_id: "run-1", resolution: {
+      type: "adventure", narrative: "调试回复：门开了。\n\n（提示：往前走。）", choices: ends ? [] : ["小心地继续", "大胆地继续", "和同伴商量"],
+    } });
+    expect(last.text).toContain(`[SYSTEM_MESSAGE: {"tier":"success_with_cost","title":"感知（察觉）","description":"15 对 DC 12 — 成功。"}]\n\n调试回复：门开了。\n\n（提示：往前走。）\n\n${shown}`);
+    expect(last.text!.includes("[CHOICES: ")).toBe(!ends);
+    expect(names.includes("anify_generate_adventure_image")).toBe("picture" in effects);
+    if ("picture" in effects) expect(steps[2]).toMatchObject({ text: expect.stringMatching(/^\[SYSTEM_MESSAGE: .*\]$/u), call: { arguments: { operation_id: "run-1" } } });
   });
 
-  it.each([
-    [1, { questOffers: [expect.objectContaining({ id: "campaign-zero-oracle-doubt" })] }, "[CHOICES: "],
-    [2, { items: [expect.objectContaining({ itemId: "original-oracle-decree-copy", quantity: 1 })] }, '[ITEM_GIVE: {"itemId":"original-oracle-decree-copy","quantity":1}]'],
-    [3, { gold: 120 }, "开启沉浸模式"],
-    [4, { showcase: "illustration" }, "[CHOICES: "],
-    [5, { showcase: "illustration" }, "[CHOICES: "],
-    [6, { showcase: "illustration" }, "关闭沉浸模式"],
-    [7, { showcase: "video", flags: ["campaign-zero-oracle-doubt-traced"] }, "生成视频回忆"],
-    [8, { showcase: "image" }, "生成画册回忆"],
-    [9, { battle: { enemyId: "corrupted-forest-wolf" }, choices: [] }, '[BATTLE: {"enemyId":"corrupted-forest-wolf"}]'],
-    [10, { adventureEnd: { reason: "completed", flagsSet: ["campaign-zero-falling-star", "campaign-zero-oracle-doubt-traced"] }, choices: [] }, '[ADVENTURE_END: {"outcome":"success"'],
-  ])("delivers step %i whatever the player says", (number, resolution, shown) => {
-    const { args, last, steps, names } = step(number);
-    expect(args("roll_check")).toMatchObject({ adventure_session_id: "session-1", revision: 7 });
-    expect(args(COMMIT)).toMatchObject({ operation_id: "run-1", resolution: { type: "adventure", ...resolution } });
-    expect(last.text).toMatch(/^\[SYSTEM_MESSAGE: \{"tier":"success_with_cost","title":"感知（察觉）","description":"15 对 DC 12 — 成功。"\}\]\n\n调试回复：/u);
-    expect(last.text).toContain(shown);
-    const door = number >= 4 && number <= 6;
-    expect(names.includes("anify_generate_adventure_image")).toBe(door);
-    if (door) expect(steps[2]).toMatchObject({ text: expect.stringMatching(/^\[SYSTEM_MESSAGE: .*\]$/u), call: { arguments: { operation_id: "run-1" } } });
+  it("needs no hint", () => {
+    expect(step().args(COMMIT).resolution.narrative).toBe("调试回复：门开了。");
   });
 
   it.each([
@@ -101,13 +95,6 @@ describe("prologue", () => {
     };
     expect(card("zh")).toBe(`15 对 DC 12 — ${zh}。`);
     expect(card("en")).toBe(`15 vs DC 12 — ${en}.`);
-  });
-
-  it("earns gold when Engine already knows the quest of step 1", () => {
-    const { args } = play("继续", [output(begin({ adventure: { campaignZero: true } })), output(rolled({ campaignZeroStep: { step: 1 } })),
-      refusal("Quest offer already exists"), output(committed)]);
-    expect(args(COMMIT).resolution).toMatchObject({ gold: 30 });
-    expect(args(COMMIT).resolution.questOffers).toBeUndefined();
   });
 });
 

@@ -10,7 +10,6 @@ type Adventure = {
   sessionId: string;
   returnTownAreaId?: string | null;
   phase: string;
-  campaignZero: boolean;
   gmThreadId: string | null;
   turnCount: number;
   choices: string[];
@@ -42,8 +41,10 @@ type ToolResult = {
   ability: string;
   outcome: string;
   actionKind: string;
-  campaignZeroStep?: { step: number };
+  prologueStep?: { story: string; hint?: string; effects: StepEffects };
 };
+/** What Engine carries out itself when it commits a step of the prologue. */
+type StepEffects = { items?: { itemId: string; quantity: number }[]; flags?: string[]; picture?: string; battle?: { enemyId: string }; end?: true };
 type Script = Generator<DebugReply, DebugReply, ToolResult>;
 /** What one turn adds to its commit and to the page. */
 type Effect = { story: string; commit?: object; markers?: string[]; ends?: true };
@@ -62,7 +63,6 @@ export const PHRASES: Record<Phrase, Record<Language, string>> = {
 const CHOICE_ROUNDS: Phrase[][] = [["item", "battle", "slow"], ["gold", "battle", "fail"], ["quest", "battle", "end"]];
 const SLOW_MS = 20_000;
 const LABEL = { zh: "调试回复：", en: "Debug reply: " };
-const CHARACTERS: Record<string, string> = { "anify-lynn": "Lynn", "anify-lyra": "Lyra", "anify-thera": "Thera" };
 const TIERS: Record<string, string> = { critical_success: "critical_success", success: "success_with_cost" };
 const OUTCOMES: Record<string, string> = { critical_success: "大成功", success: "成功", failure: "失败", critical_failure: "大失败" };
 
@@ -87,7 +87,9 @@ function* chat(input: string, plugins: string[]): Script {
   const { operation_id } = yield* call("anify_begin_operation");
   const wanted = /^(?:请?记住|(?:please )?remember(?: that)?\b)[\s:：,，]*(.+)$/isu.exec(input)?.[1]?.slice(0, 200);
   const replies: string[] = [];
-  for (const character of plugins.map((plugin) => CHARACTERS[plugin]).filter((name) => name !== undefined)) {
+  for (const plugin of plugins) {
+    // The plugin of a character is named after it.
+    const character = plugin.replace(/^anify-(.)/u, (_, first: string) => first.toUpperCase());
     const { memories } = yield* call("anify_memory_search", { character, query: input.slice(0, 200) });
     if (wanted) yield* call("anify_memory_remember", { operation_id, character, memory: wanted });
     // Square brackets would show as an action.
@@ -168,19 +170,18 @@ function* playerTurn(runId: string, game: Save["game"], adventure: Adventure, ph
   });
   // A check left by an interrupted run is recovered with its own operation.
   const { operation_id } = check;
-  const step = check.campaignZeroStep?.step;
+  const step = check.prologueStep;
   const card = marker("SYSTEM_MESSAGE", {
     tier: TIERS[check.outcome] ?? "failure",
     title: check.ability,
     description: zh ? `${check.total} 对 DC ${check.dc} — ${OUTCOMES[check.outcome]}。`
       : `${check.total} vs DC ${check.dc} — ${check.outcome.replace("_", " ")}.`,
   });
-  // A recovered check may be a fight, which Engine then insists on. Campaign 0 fixes its fights from step 4 on.
-  const mustFight = check.actionKind === "combat" && (step ?? 0) <= 3;
-  const effect: Effect = mustFight || (!step && phrase === "battle") ? yield* battle(game)
-    : step ? campaignStep(step, language) : ordinary(phrase, runId, game, adventure);
+  // A recovered check may be a fight, which Engine then insists on.
+  const effect: Effect = step ? prologue(step)
+    : check.actionKind === "combat" || phrase === "battle" ? yield* battle(game) : ordinary(phrase, runId, game, adventure);
 
-  if (step ? step >= 4 && step <= 6 : immersive) {
+  if (step ? step.effects.picture : immersive) {
     yield {
       text: card,
       call: { name: "anify_generate_adventure_image", arguments: {
@@ -193,14 +194,7 @@ function* playerTurn(runId: string, game: Save["game"], adventure: Adventure, ph
   const choices = effect.ends ? [] : step
     ? zh ? ["小心地继续", "大胆地继续", "和同伴商量"] : ["Go on carefully", "Go on boldly", "Ask the others"]
     : nextChoices(adventure.turnCount, language);
-  const commit = (extra: object | undefined) => ({ operation_id, resolution: { type: "adventure", narrative, choices, ...extra } });
-  if (step === 1 && !mustFight) {
-    // Engine offers the quest of the prologue only once per save. A replay earns gold instead.
-    const offered = yield* attempt("anify_apply_gm_resolution", commit(effect.commit));
-    if (offered.error) yield* call("anify_apply_gm_resolution", commit({ gold: 30 }));
-  } else {
-    yield* call("anify_apply_gm_resolution", commit(effect.commit));
-  }
+  yield* call("anify_apply_gm_resolution", { operation_id, resolution: { type: "adventure", narrative, choices, ...effect.commit } });
   return { text: [card, narrative, ...(effect.markers ?? []), ...(effect.ends ? [] : [marker("CHOICES", choices)])].join("\n\n") };
 }
 
@@ -251,62 +245,17 @@ function ordinary(phrase: Phrase | undefined, runId: string, { dynamicQuests, la
   return { story: zh ? "你继续向前走。" : "You go on." };
 }
 
-/** Each step delivers what Engine requires and ends with the hint of the published Campaign 0 prompt. */
-function campaignStep(step: number, language: Language): Effect {
-  const zh = language === "zh";
-  switch (step) {
-    case 1: return {
-      story: zh ? "边境指令送出之前，援兵那一段被人删去了。莱拉来找你，加入了队伍。\n\n（提示：点击上方工具栏的任务图标，接受「圣谕之疑」。）"
-        : "Someone cut the reinforcements clause from the border decree before it was sent on. Lyra comes looking for you and joins the party.\n\n(Tip: tap the Tasks icon in the top toolbar and accept \"Doubt in the Oracle\".)",
-      commit: { questOffers: [{
-        id: "campaign-zero-oracle-doubt", name: zh ? "圣谕之疑" : "Doubt in the Oracle", category: "main",
-        description: zh ? "在真相被掩埋之前，查出是谁删改了边境指令。" : "Find out who cut the border decree before the truth is buried.",
-        objectives: [{ id: "trace-the-decree", description: zh ? "追查是谁删改了边境指令" : "Trace who cut the border decree" }],
-        rewards: [{ type: "exp", amount: 100 }, { type: "gold", amount: 100 }],
-        completionConditions: [{ type: "flag_set", target: "campaign-zero-oracle-doubt-traced" }],
-      }] },
-    };
-    case 2: return give("original-oracle-decree-copy", zh ? "你找到了指令的原始副本，援兵那一段还在上面。" : "You find a copy of the original decree, with the reinforcements clause still in it.",
-      zh ? "原始圣谕指令副本" : "Original Oracle Decree Copy",
-      zh ? "原始指令的抄本，保留着送往灵算阁的副本里没有的援兵那一段。" : "A transcript of the original decree, carrying the clause about the raiders' reinforcements that the copy sent to Arithane never contained.");
-    case 3: return {
-      story: zh ? "你收到 120 金币，和莱拉来到一扇封闭的大门前。\n\n（提示：点击左下角的「快捷功能」，选择「开启沉浸模式」。）"
-        : "You receive 120 gold, and you and Lyra reach a sealed great door.\n\n(Tip: open Quick actions at the bottom left and choose \"Enable immersive mode\".)",
-      commit: { gold: 120 },
-    };
-    case 4: return { story: zh ? "大门缠着锁链，挂着巨锁，爬满藤蔓和白百合。" : "Chains, a great lock, vines and white lilies cover the door.", commit: { showcase: "illustration" } };
-    case 5: return { story: zh ? "大门缓缓打开，门后是一片星海，羽毛飘落。" : "The door slowly opens onto a sea of stars, feathers drifting down.", commit: { showcase: "illustration" } };
-    case 6: return {
-      story: zh ? "你们走进门内，星海远处有一个白光中的少女。\n\n（提示：点击左下角的 ✕ 关闭沉浸模式。）"
-        : "You step through and see a girl in white light far off in the star sea.\n\n(Tip: tap ✕ at the bottom left to disable immersive mode.)",
-      commit: { showcase: "illustration" },
-    };
-    case 7: return {
-      story: zh ? "你穿过星海走到她面前。星光重现了指令被删去一段的经过，你认出那是大长老的印记。\n\n（提示：在「快捷功能」中选择「生成视频回忆」，留下这一刻。）"
-        : "You cross the star sea and meet her. Its light replays the decree being cut, and you recognize the Grand Elder's seal.\n\n(Tip: choose \"Generate video memory\" in Quick actions to keep this moment.)",
-      commit: { showcase: "video", flags: ["campaign-zero-oracle-doubt-traced"] },
-    };
-    case 8: return {
-      story: zh ? "她转身看向你，说自己叫 Anify，加入了队伍。\n\n（提示：在「快捷功能」中选择「生成画册回忆」，留下她看向你的这一刻。）"
-        : "She turns and looks at you. She says her name is Anify, and she joins the party.\n\n(Tip: choose \"Generate album memory\" in Quick actions to keep the moment she looks at you.)",
-      commit: { showcase: "image" },
-    };
-    case 9: return {
-      ...fight("corrupted-forest-wolf", language),
-      story: zh ? "一头被腐化的野兽从星海边缘的黑暗中扑出，你、莱拉和自称 Anify 的少女一起迎战。"
-        : "A corrupted beast claws out of the dark at the edge of the star sea. You, Lyra and the girl who calls herself Anify stand to fight it.",
-    };
-    default: {
-      const flagsSet = ["campaign-zero-falling-star", "campaign-zero-oracle-doubt-traced"];
-      return {
-        story: zh ? "星海崩塌，你们三人化作坠星，落在观星殿的外围广场。你在档案室的书桌前惊醒，只记得那个自称 Anify 的少女。"
-          : "The star sea gives way, and the three of you fall as a star onto the Stargazer Temple Plaza. You jolt awake at your desk in the archive and remember only the girl who called herself Anify.",
-        commit: { adventureEnd: { reason: "completed", flagsSet } },
-        markers: [marker("ADVENTURE_END", { outcome: "success", flagsSet })],
-        ends: true,
-      };
-    }
-  }
+/** Tells the step in the words of the world. Engine adds its effects, so the commit names none. */
+function prologue({ story, hint, effects: { items = [], flags = [], battle, end } }: NonNullable<ToolResult["prologueStep"]>): Effect {
+  return {
+    story: [story, hint].filter(Boolean).join("\n\n"),
+    markers: [
+      ...items.map(({ itemId, quantity }) => marker("ITEM_GIVE", { itemId, quantity })),
+      ...(battle ? [marker("BATTLE", battle)] : []),
+      ...(end ? [marker("ADVENTURE_END", { outcome: "success", flagsSet: flags })] : []),
+    ],
+    ...(battle || end ? { ends: true } : {}),
+  };
 }
 
 function give(itemId: string, story: string, name: string, description: string): Effect {

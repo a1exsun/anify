@@ -45,11 +45,21 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
   beforeAll(async () => {
     const [{ startLocalEngine }, { companionWorld, publishedWorld }] = await Promise.all([
       import(`${ENGINE}/local-engine.ts`), import(`${ENGINE}/companion-worlds.ts`)]);
-    const world = companionWorld("anthromyth", { campaignZero: true });
+    const world = companionWorld("anthromyth", { prologue: true });
     world.enemies = [{
       id: "corrupted-forest-wolf", name: "Wolf", description: "A weak wolf.", level: 1, health: 1, abilities: [], drops: [], experience: 1, gold: 1,
       attributes: { perception: 1, agility: 1, strength: 1, intelligence: 1, charisma: 1 },
     }];
+    const quest = {
+      id: "cut-page", name: "Cut Page", description: "", category: "main", objectives: [], rewards: [],
+      completionConditions: [{ type: "flag_set", target: "seen" }],
+    };
+    // Before the door, the film, the picture and the end of the synthetic prologue, and a battle in front of that end.
+    world.world.prologue.steps.unshift(
+      { story: "A page is cut.", hint: "(Tip: accept the task.)", effects: { quest } },
+      { story: "A copy turns up.", effects: { items: [{ itemId: "dry-copy", quantity: 1, name: "Dry Copy", description: "" }], gold: 30, flags: ["seen"] } },
+    );
+    world.world.prologue.steps.splice(-1, 0, { story: "A wolf.", effects: { battle: { enemyId: "corrupted-forest-wolf" } } });
     const [key, value] = publishedWorld(world);
     engine = await startLocalEngine({ worlds: [{ key, value }] });
     home = await createCodexHome("anify-debug-mode-");
@@ -141,16 +151,15 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     expect(await engine.save("C")).toEqual(before);
 
     const first = await send("C", gm, "随便说点什么");
-    expect(first.text).toMatch(/^\[SYSTEM_MESSAGE: .*调试回复：.*「圣谕之疑」.*\[CHOICES: /su);
+    expect(first.text).toMatch(/^\[SYSTEM_MESSAGE: .*调试回复：A page is cut\.\n\n\(Tip: accept the task\.\)\n\n\[CHOICES: /su);
     expect(first.updates).toBeGreaterThan(3);
-    expect((await engine.save("C")).game.pendingQuestOffers).toMatchObject([{ id: "campaign-zero-oracle-doubt" }]);
-    expect((await send("C", gm, "attack the guard")).text).toContain('[ITEM_GIVE: {"itemId":"original-oracle-decree-copy","quantity":1}]');
-    for (let step = 3; step <= 6; step += 1) {
+    expect((await engine.save("C")).game.pendingQuestOffers).toMatchObject([{ id: "cut-page" }]);
+    expect((await send("C", gm, "attack the guard")).text).toContain('[ITEM_GIVE: {"itemId":"dry-copy","quantity":1}]');
+    for (const pictures of [1, 0]) {
       const reply = await send("C", gm, "小心地继续");
       expect(reply.error).toBeUndefined();
-      expect(reply.commentary).toHaveLength(step === 3 ? 0 : 1);
+      expect(reply.commentary).toHaveLength(pictures);
     }
-    await send("C", gm, "走近");
     const session = (await engine.save("C")).game.adventure.sessionId;
     expect((await send("C", `gm:media:${session}:video`, "$anify-adventure-video")).text).toMatch(/\[ADVENTURE_MEDIA: \{.*"kind":"video","status":"running".*\}\]$/su);
     await send("C", gm, "看她");
@@ -160,7 +169,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     await win("C");
     expect((await send("C", gm, "战斗结束")).text).toMatch(/\[ADVENTURE_END: \{"outcome":"success",.*\}\]$/u);
     const finished = (await engine.save("C")).game;
-    expect(finished).toMatchObject({ adventure: null, currentAreaId: "town", flags: { "campaign-zero-falling-star": true } });
+    expect(finished).toMatchObject({ adventure: null, currentAreaId: "town", flags: { seen: true } });
 
     // The same account walks on into an ordinary adventure.
     await act("C", "explore.enter wilds");
