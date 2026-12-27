@@ -74,7 +74,7 @@ test('accepts a room at every limit', () => {
 })
 
 const rooms = new URL('../../../rooms/', import.meta.url)
-for (const id of readdirSync(rooms)) {
+for (const { name: id } of readdirSync(rooms, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
   test(`the room ${id} of this repository can be published`, () => {
     const room = JSON.parse(readFileSync(new URL(`${id}/room.json`, rooms), 'utf8'))
     assert.equal(room.id, id)

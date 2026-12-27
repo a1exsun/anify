@@ -60,7 +60,7 @@ claude mcp add --transport http anify-studio http://localhost:5174/mcp --header 
 - `apps/studio`：编辑和发布世界内容的创作后台，见它的 [README](apps/studio/README.md)
 - `apps/ue`：Unreal Engine 的公寓场景和人物框架，以及把网页包提供给探索页的 Worker，见它的 [README](apps/ue/README.md)
 - `packages/module-contract`：世界和房间的格式，类型和发布检查都由它得出，各应用直接引用源文件
-- `rooms/pink-room`：一个示例房间，由代码生成。规格写在 `packages/module-contract/src/room.ts`
+- `rooms`：玩家能进的房间，每个文件夹一个，大多由作者的 AI 通过创作台提交，见[说明](apps/studio/docs/rooms.md)。`pink-room` 是由代码生成的示例，规格写在 `packages/module-contract/src/room.ts`
 - `tools/local`：上面的一条命令，在一个进程里启动各个 Worker、登录和网页
 
 ## 提交
@@ -80,7 +80,7 @@ node --run hygiene && node --run check && node --run test
 (cd apps/studio && node --run test:e2e)  # Studio 的浏览器测试
 ```
 
-远程只有 `dev` 和 `preview` 两个分支，`dev` 与 `preview` 相同或领先于它。外部贡献先 fork，再向 `dev` 提 Pull Request。
+远程只有 `dev` 和 `preview` 两个长期分支，`dev` 与 `preview` 相同或领先于它。外部贡献先 fork，再向 `dev` 提 Pull Request。创作台提交的房间用临时分支 `module/rooms/<编号>`，PR 关闭后自动删除。房间合并进 `dev` 后几分钟内上线，不等发布。
 
 提交信息用英文 Conventional Commits。标题共 80 到 200 个字符，冒号后的首字母大写，并写清为什么改。运行过上面第一条命令并装好依赖后，不合规则的提交会被 `.githooks` 拦下；Verify 不检查提交信息。例如：
 
@@ -88,7 +88,7 @@ node --run hygiene && node --run check && node --run test
 fix(web): Correct a typo on the login page, because the text there named a button that does not exist
 ```
 
-上面的检查由 [verify.yml](.github/workflows/verify.yml) 在 Pull Request 和推送到 `dev` 时跑一次，部署不再重跑。其中 `play` 用本机的启动方式玩游戏，在本机跑它：`cd apps/web && node_modules/.bin/playwright test -c playwright.acceptance.config.ts`。`dev` 上较新的推送会取消还没跑完的上一次；要发布被取消的提交，先在 Actions 里重跑它的 Verify。
+上面的检查由 [verify.yml](.github/workflows/verify.yml) 在 Pull Request 和推送到 `dev` 时跑一次，部署不再重跑。改了 `rooms/` 的 Pull Request 由 [rooms.yml](.github/workflows/rooms.yml) 检查房间，只改 `rooms/` 时不跑 Verify。其中 `play` 用本机的启动方式玩游戏，在本机跑它：`cd apps/web && node_modules/.bin/playwright test -c playwright.acceptance.config.ts`。`dev` 上较新的推送会取消还没跑完的上一次；要发布被取消的提交，先在 Actions 里重跑它的 Verify。
 
 发布时先等 `dev` 上这个提交的 Verify 通过，再把 `preview` 快进到同一个提交。没有通过的 Verify，部署会在开头失败并写明原因。推送到 `preview` 后，只有文件有改动的应用会重新部署，各应用同时开始，由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)、[deploy-billing.yml](.github/workflows/deploy-billing.yml)、[deploy-studio.yml](.github/workflows/deploy-studio.yml) 和 [deploy-ue.yml](.github/workflows/deploy-ue.yml) 完成。全部成功后 [acceptance.yml](.github/workflows/acceptance.yml) 用验收账号在预览上做一次短检查：登录、重置存档、聊天、公寓、冒险走一步、登出。它只查部署和配置。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布，同样要求这个提交的 Verify 已经通过。
 
@@ -96,4 +96,4 @@ fork 默认只会用到 Verify。推送 `preview` 需要先设好自己的变量
 
 ## 许可
 
-原创代码采用 [MITNC-1.0](LICENSE)。它是源码可用许可，不是 OSI 认可的开源许可，被排除的主体以正文为准。图片素材、UE 资产和生成它们的家具脚本保留所有权利，不在授权范围内，见[素材版权](docs/provenance.md)。第三方代码保留各自的许可，见[清单](docs/provenance.md)。
+原创代码采用 [MITNC-1.0](LICENSE)。它是源码可用许可，不是 OSI 认可的开源许可，被排除的主体以正文为准。图片素材、UE 资产和生成它们的家具脚本保留所有权利，不在授权范围内，见[素材版权](docs/provenance.md)。`rooms/` 里的房间是例外，采用 [CC BY 4.0](rooms/LICENSE)，作者写在各自的 `room.json` 里。第三方代码保留各自的许可，见[清单](docs/provenance.md)。
