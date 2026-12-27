@@ -71,3 +71,22 @@ test('one drawing sends one request with the rules of a portrait, and ends with 
   expect(prompts).toHaveLength(models.length);
   expect(prompts[0]).toMatch(/^A sailor with a red scarf\.\n\nDraw exactly one person.*adult.*full body.*fully transparent/u);
 });
+
+test('a portrait is shown without the empty space around, and its head in a square', async ({ page }) => {
+  await page.route('**/portrait-for-tests.webp', (route) => route.fulfill({ contentType: 'image/webp', body: file('figure') }));
+  await page.route('**/src/main.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: "import '/e2e/fixtures/portrait-host.tsx';" }));
+  await page.goto('/');
+  const frame = (alt: string) => page.getByAltText(alt, { exact: true }).locator('..');
+  await expect.poll(() => page.getByAltText('whole').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1024);
+  const size = async (alt: string) => { const box = (await frame(alt).boundingBox())!; return [Math.round(box.width), Math.round(box.height)]; };
+  expect(await size('figure')).toEqual([Math.round(384 * 424 / 1200), 384]);
+  expect(await size('whole')).toEqual([256, 384]);
+  expect(await size('head by face')).toEqual([96, 96]);
+  expect(await size('head by figure')).toEqual([96, 96]);
+  // The figure fills its frame from edge to edge.
+  const [image, box] = [(await page.getByAltText('figure', { exact: true }).boundingBox())!, (await frame('figure').boundingBox())!];
+  expect(box.y - image.y).toBeCloseTo(image.height * 180 / 1536, 0);
+  expect(box.x - image.x).toBeCloseTo(image.width * 300 / 1024, 0);
+  const shots = process.env.ANIFY_CONNECTION_SCREENSHOTS;
+  if (shots) await page.screenshot({ path: `${shots}/portrait.png` });
+});

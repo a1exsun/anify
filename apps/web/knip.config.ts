@@ -7,8 +7,9 @@ const config: KnipConfig = {
     'src/main.tsx!',
     // The route generator loads every file in src/routes.
     'src/routes/**/*.tsx!',
-    // The portraits, for the page that makes a character. Remove this line with that page.
-    'src/create/{connection,image,portrait}.ts!',
+    // The portraits, for the page that makes a character. Remove these lines with that page.
+    'src/create/portrait.ts!',
+    'src/components/ui/CharacterPortrait.tsx!',
     // The messages of a game at the table, which the games import. Games come and go, so none is counted on.
     'src/game-host/stage.ts!',
     'scripts/*.ts',
@@ -16,7 +17,7 @@ const config: KnipConfig = {
     'tests/**/*.{test,spec}.ts',
     'e2e/**/*.spec.ts',
     // Started or served by path from the specs and the Playwright configs.
-    'e2e/fixtures/adventure-entry-host.tsx',
+    'e2e/fixtures/{adventure-entry,portrait}-host.tsx',
     'tests/{explore-ue,game-host}/backend.ts',
     'tests/explore-ue-build/server.ts',
   ],
