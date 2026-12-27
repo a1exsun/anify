@@ -62,6 +62,15 @@ The others are optional. Set them in the shell or in `apps/web/.env.local`:
 | `VITE_WEB_WORKER_PROXY_TARGET` | Web Worker that answers `/mcp` and its sign-in for `node --run dev` | `/mcp` and its sign-in are not available |
 | `VITE_GAME_ORIGIN` | Origin of the isolated site, which serves `games.json` and the [mini-games](games/README.md) | No mini-games |
 | `VITE_UE_SCENE_URL` | Address of the apartment scene | The explore page says that the scene is unavailable |
-| `VITE_SENTRY_DSN` | Error reports to Sentry | No reports |
+| `VITE_SENTRY_DSN` | [Error reports](#error-reports) to Sentry | No reports, and no code of Sentry in the build |
 | `VITE_ENVIRONMENT` | Environment named in the reports | The Vite mode, such as `development` |
 | `VITE_RELEASE_SHA` | Commit named in the reports and in the scene diagnostics | No commit in the reports, `local` in the diagnostics |
+
+## Error reports
+
+With `VITE_SENTRY_DSN`, Web sends errors to Sentry, and nothing else: no visits, timings or recordings. `src/lib/observability` holds all of it.
+
+- **What is sent**: the kind of the error and its place in the code, the browser and system, the path of the page, and the last requests and pages as paths. IDs in a path become `:id`. The text of an error is only sent when the browser wrote it about the code, because others may quote the player or the story. [`clean.ts`](src/lib/observability/clean.ts) lists what may leave the phone, and everything else stays. Sentry is asked not to store the IP address.
+- **When**: the code of Sentry loads three seconds after the first page, or at once when there is something to send. A page that closes before that, or that is offline, loses its errors. An error in a script that the browser cannot read at all is not seen.
+
+Every build publishes its source maps, so that Sentry can show the lines of the public code. Browsers load them only for their developer tools, and the installed app does not store them.

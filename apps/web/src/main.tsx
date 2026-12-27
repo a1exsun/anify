@@ -1,3 +1,4 @@
+import { reportError } from "./lib/observability/reports";
 import "@fontsource/cinzel/400.css";
 import "@fontsource/cinzel/700.css";
 import "@fontsource/lato/400.css";
@@ -12,7 +13,7 @@ import { createRoot } from "react-dom/client";
 import { catchOpenRouterReturn } from "./create/openrouter";
 // Import the route tree
 import { routeTree } from "./routeTree.gen";
-import { initSentry, SentryErrorBoundary } from "./lib/observability/sentry";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { captureInstallPrompt } from "./lib/installGuide";
 import { registerServiceWorker } from "./lib/registerServiceWorker";
 import { subscribeAuthState } from "./lib/auth/current-user";
@@ -20,7 +21,6 @@ import { warmCodexShellForUser } from "./lib/codex-shell/warmup";
 import { warmCodexShell } from "./lib/codex-shell/client";
 
 catchOpenRouterReturn();
-initSentry();
 captureInstallPrompt();
 registerServiceWorker();
 
@@ -44,10 +44,16 @@ declare module "@tanstack/react-router" {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- root element always exists in index.html
-createRoot(document.getElementById("root")!).render(
+createRoot(document.getElementById("root")!, {
+  // The router shows its own page for most errors, and no other place hears of them.
+  onCaughtError: (error) => {
+    console.error(error);
+    reportError(error);
+  },
+}).render(
   <StrictMode>
-    <SentryErrorBoundary
-      fallback={({ error }) => (
+    <ErrorBoundary
+      fallback={(error) => (
         <div role="alert" style={{ color: "#eef2ff", padding: 16 }}>
           <h2>{i18n.t("common.crash.title")}</h2>
           <pre>{error instanceof Error ? error.message : String(error)}</pre>
@@ -55,6 +61,6 @@ createRoot(document.getElementById("root")!).render(
       )}
     >
       <RouterProvider router={router} />
-    </SentryErrorBoundary>
+    </ErrorBoundary>
   </StrictMode>,
 );

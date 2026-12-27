@@ -40,7 +40,7 @@ jobs:
       VITE_WEB_ORIGIN: https://${{ vars.WEB_HOST }}
       VITE_STUDIO_ORIGIN: https://${{ vars.STUDIO_HOST }}
       VITE_ADVENTURE_MEDIA_ORIGIN: https://${{ vars.ENGINE_HOST }}
-      VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN_WEB }}
+      VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
       VITE_ENVIRONMENT: preview
       VITE_RELEASE_SHA: ${{ github.sha }}
     steps:

@@ -43,6 +43,7 @@ all others belong to the environment `preview`. Hosts have no `https://` and no 
 | `WORKERS_SUBDOMAIN` | The part before `.workers.dev` in the addresses of your account |
 | `HOME_WORLD_ID` | ID of the world that new players enter. `lantern-bay` is the [example world](../worlds/lantern-bay/world.json) |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_STORAGE_BUCKET` | From the settings of your Firebase web app |
+| `SENTRY_DSN` | Optional. Where Web sends its error reports, the DSN of a browser project in Sentry. Every visitor can read it, so it is no secret. Also turn on *Prevent Storing of IP Addresses* in the project |
 
 And these as secrets of the environment `preview`, because Actions hides only secrets in its public logs:
 
@@ -55,7 +56,6 @@ And these as secrets of the environment `preview`, because Actions hides only se
 | `MODEL_GATEWAY_URL`, `MODEL_NAME` | Origin of the model gateway, and the model |
 | `IMAGE_MODEL_NAME` | File name of the image model in ComfyUI. Any text without ComfyUI |
 | `E2E_AUTH_TOKEN` | A random value of 32 characters or more. The check after an Engine deployment signs in with it |
-| `VITE_SENTRY_DSN_WEB` | Optional. Where Web sends its error reports, a DSN of Sentry |
 | `ACCEPTANCE_EMAIL`, `ACCEPTANCE_PASSWORD` | Optional. A test account for `acceptance.yml`, which fails without it |
 
 Billing has [variables of its own](../apps/billing/docs/deployment.md#sign-in-of-the-workflow).

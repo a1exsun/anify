@@ -1,23 +1,25 @@
-// Browser Sentry init for the consumer Web app.
-// Replays are captured only when an error happens to limit cost and PII exposure.
+// Sentry itself, a file of its own that reports.ts loads after the first page. It collects errors only and no data about the player.
+// It shares no module with the page: the build would keep that one in the main file, and Sentry could not load when that file fails.
+import {
+  breadcrumbsIntegration, BrowserClient, dedupeIntegration, defaultStackParser, getCurrentScope, linkedErrorsIntegration, makeFetchTransport,
+} from '@sentry/browser';
 
-import * as Sentry from "@sentry/react";
+import { cleanBreadcrumb, cleanEvent } from './clean';
 
-export function initSentry(): void {
-  const dsn = import.meta.env.VITE_SENTRY_DSN;
-  if (!dsn) return;
-  Sentry.init({
-    dsn,
-    environment: import.meta.env.VITE_ENVIRONMENT ?? import.meta.env.MODE,
-    release: import.meta.env.VITE_RELEASE_SHA,
-    integrations: [
-      Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration({ maskAllText: true, blockAllMedia: true }),
-    ],
-    tracesSampleRate: import.meta.env.VITE_ENVIRONMENT === "production" ? 0.1 : 1.0,
-    replaysOnErrorSampleRate: 1.0,
-    replaysSessionSampleRate: 0,
-  });
-}
+export { captureException, captureMessage } from '@sentry/browser';
 
-export const SentryErrorBoundary = Sentry.ErrorBoundary;
+// Not Sentry.init, which also counts visits and brings the code for it.
+const client = new BrowserClient({
+  dsn: import.meta.env.VITE_SENTRY_DSN,
+  environment: import.meta.env.VITE_ENVIRONMENT ?? import.meta.env.MODE,
+  release: import.meta.env.VITE_RELEASE_SHA,
+  transport: makeFetchTransport,
+  stackParser: defaultStackParser,
+  integrations: [breadcrumbsIntegration({ console: false, dom: false }), dedupeIntegration(), linkedErrorsIntegration()],
+  sendClientReports: false,
+  enableMetrics: false,
+  beforeBreadcrumb: (crumb) => cleanBreadcrumb(crumb, window.location.origin),
+  beforeSend: (event) => cleanEvent(event, window.location, navigator.userAgent),
+});
+getCurrentScope().setClient(client);
+client.init();

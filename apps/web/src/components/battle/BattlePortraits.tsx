@@ -2,7 +2,7 @@ import { Html, useTexture } from "@react-three/drei";
 import { extend, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppI18n } from "@/i18n/useAppI18n";
-import { SentryErrorBoundary } from "@/lib/observability/sentry";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import * as THREE from "three";
 import { shaderMaterial } from "@react-three/drei";
 
@@ -666,9 +666,9 @@ const SinglePortrait = React.memo(function SinglePortrait(props: SinglePortraitP
   const { imageUrl } = props.portrait;
   if (!hasImageUrl(imageUrl)) return <Portrait {...props} />;
   return (
-    <SentryErrorBoundary key={imageUrl} fallback={<Portrait {...props} />}>
+    <ErrorBoundary key={imageUrl} fallback={() => <Portrait {...props} />}>
       <ImagePortrait {...props} />
-    </SentryErrorBoundary>
+    </ErrorBoundary>
   );
 });
 

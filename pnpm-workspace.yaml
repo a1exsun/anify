@@ -34,7 +34,6 @@ packageExtensions:
     peerDependencies:
       '@types/react': '*'
   '@react-three/fiber': *react-types
-  '@sentry/react': *react-types
   '@tanstack/react-router': *react-types
   '@use-gesture/react': *react-types
   framer-motion: *react-types

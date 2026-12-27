@@ -50,7 +50,7 @@ overrides:
   miniflare@4.20260714.0>ws: 8.23.4
   workbox-build>glob: 14.0.9
 
-packageExtensionsChecksum: sha256-tHicYpEpQaYiQu8ebyHMoXGlk7YLHw8bvCl4rfM5uAo=
+packageExtensionsChecksum: sha256-uN3kWblqe9bE0L7N40JPx2IGzImc5D6n9dJGw3s4WB8=
 
 importers:
 
@@ -428,9 +428,9 @@ importers:
       '@react-three/fiber':
         specifier: 9.5.0
         version: 9.5.0(@types/react@19.2.8)(immer@10.1.1)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(three@0.182.0)
-      '@sentry/react':
+      '@sentry/browser':
         specifier: 10.51.0
-        version: 10.51.0(@types/react@19.2.8)(react@19.2.3)
+        version: 10.51.0
       '@tanstack/react-router':
         specifier: 'catalog:'
         version: 1.151.3(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
@@ -3920,13 +3920,6 @@ packages:
   '@sentry/core@10.51.0':
     resolution: {integrity: sha512-Y45V/YXvVLEXmOdkbD1oG1gkRWFi9guCEGg3PlIlIpRjAbZUrvLGgjRJIc1E7XpSzmOnWbs5BbUxMv4PDaPj2w==}
     engines: {node: '>=18'}
-
-  '@sentry/react@10.51.0':
-    resolution: {integrity: sha512-RRHHqjNvjji6ebIqdlAr453AkST8Vm4cxdu1vWm772IgbzTO7Jx46Cj6Bt2/GjMyH0YLE5euDaAOQhFMmpvAOw==}
-    engines: {node: '>=18'}
-    peerDependencies:
-      '@types/react': '*'
-      react: ^16.14.0 || 17.x || 18.x || 19.x
 
   '@simple-libs/child-process-utils@2.0.0':
     resolution: {integrity: sha512-dvNoRKLijXnD0XoJAz94pbNuB5GQgDr55UhpSPhffDkTT0Cmcqh9jSCOtwfT2d4H6MI9E7c4SgtMuJXZ6F3c6A==}
@@ -12415,13 +12408,6 @@ snapshots:
       '@sentry/core': 10.51.0
 
   '@sentry/core@10.51.0': {}
-
-  '@sentry/react@10.51.0(@types/react@19.2.8)(react@19.2.3)':
-    dependencies:
-      '@sentry/browser': 10.51.0
-      '@sentry/core': 10.51.0
-      '@types/react': 19.2.8
-      react: 19.2.3
 
   '@simple-libs/child-process-utils@2.0.0':
     dependencies:
