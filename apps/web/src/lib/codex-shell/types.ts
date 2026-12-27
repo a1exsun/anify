@@ -97,6 +97,7 @@ export interface CodexStreamEvent {
   messageId?: string;
   text?: string;
   delta?: string;
+  startedAt?: string;
   progress?: CodexRunProgress;
   message?: string;
   error?: string | { message?: string };

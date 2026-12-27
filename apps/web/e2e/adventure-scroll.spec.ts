@@ -49,7 +49,10 @@ async function openAdventure(page: Page, opening: string) {
     window.fetch = async (...args) => {
       if (/\/api\/codex\/v1\/runs\/scroll-\d+\/events$/.test(String(args[0]))) {
         return new Response(new ReadableStream<Uint8Array>({
-          start(controller) { (window as StreamWindow).adventureStream = controller; },
+          start(controller) {
+            (window as StreamWindow).adventureStream = controller;
+            controller.enqueue(new TextEncoder().encode(`event: run.started\ndata: ${JSON.stringify({ startedAt: new Date().toISOString() })}\n\n`));
+          },
         }), { headers: { 'content-type': 'text/event-stream' } });
       }
       return originalFetch(...args);
@@ -172,7 +175,7 @@ for (const immersive of [false, true]) {
       const { start } = await answer(page);
       shell.tasks = [{
         task_id: 'ce5002e5-cda2-4aed-ad63-dc1c62f228bf', kind: 'image', status: 'queued', summary: 'The forest.', prompt: 'A forest.',
-        error: null, url: null, adventure_session_id: save.adventure!.sessionId, created_at: 1000, updated_at: 2000,
+        error: null, url: null, adventure_session_id: save.adventure!.sessionId, created_at: Date.now(), updated_at: Date.now() + 1000,
       }];
       await expect(async () => {
         await page.evaluate(() => window.dispatchEvent(new Event('online')));

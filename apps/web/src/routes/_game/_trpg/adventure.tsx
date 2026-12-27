@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { BookOpen, Expand, Film, Gift, Globe, Image as ImageIcon, LayoutGrid, Loader2, ScrollText, Shrink, Swords, Users, Volume2, VolumeX, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { AdventureDestination, AdventureEntry } from "@/adventure-entry";
@@ -78,6 +78,8 @@ interface NarrativeMessage {
   type: "narrative" | "system" | "item_gain" | "choice";
   /** The conversation message of a choice; a retry gets a new one although it takes the same place. */
   inputId?: string;
+  /** When the step of a choice began. */
+  startedAt?: number;
   systemResult?: {
     tier: "critical_success" | "success_with_cost" | "failure";
     title: string;
@@ -186,7 +188,7 @@ function buildGmDisplayMessages(
     const nextId = () => `${message.id}:${part++}`;
     if (message.role === "user") {
       if (message.content === ANIFY_GM_INVOCATION || isAdventureMediaInvocation(message.content)) continue;
-      display.push({ id: nextId(), text: displayItemUseInput(immersiveTurnAction(message.content) ?? message.content), type: "choice", inputId: message.id });
+      display.push({ id: nextId(), text: displayItemUseInput(immersiveTurnAction(message.content) ?? message.content), type: "choice", inputId: message.id, startedAt: message.timestamp });
       continue;
     }
     if (message.role !== "assistant" || message.status === "streaming") continue;
@@ -425,6 +427,15 @@ function AdventurePage() {
     : isTeamChatTab
       ? groupConversation.streaming
       : isPrivateChatStreaming;
+  // Runs never overlap, so a picture or video belongs to the last step that began before it, and stands before the next.
+  const mediaBeforeChoice = new Map<string | undefined, typeof media.tasks>();
+  const choices = messages.filter((message) => message.type === "choice");
+  // The step of an older one may still be above the loaded messages.
+  const loadedFrom = gmConversation.earlier.cursor === null ? 0 : gmConversation.messages[0]?.timestamp ?? 0;
+  for (const task of media.tasks.filter((task) => task.created_at >= loadedFrom)) {
+    const next = choices[choices.map(({ startedAt }) => startedAt! <= task.created_at).lastIndexOf(true) + 1]?.id;
+    mediaBeforeChoice.set(next, [...(mediaBeforeChoice.get(next) ?? []), task]);
+  }
   const selectedMedia = media.tasks.find((task) => task.task_id === selectedMediaTaskId && task.status === 'completed');
   const isChatCollapsed = !!selectedMedia;
   const latestInputIndex = messages.map((message) => message.type).lastIndexOf('choice');
@@ -951,6 +962,26 @@ function AdventurePage() {
     );
   };
 
+  /** The pictures and videos of the step that ends before this choice; without a choice, of the last step. */
+  const renderMediaBefore = (choiceId?: string) => !immersiveModeEnabled && mediaBeforeChoice.get(choiceId)?.map((task) => {
+    const saved = !!bookmarks.items?.some(({ taskId }) => taskId === task.task_id);
+    return (
+      <AdventureMediaCard
+        key={task.task_id}
+        task={task}
+        onSelect={() => setSelectedMediaTaskId(task.task_id)}
+        onToggleSaved={() => void bookmarks.setSaved({ taskId: task.task_id, sourceSessionId: task.adventure_session_id }, !saved)}
+        saved={saved}
+        saving={bookmarks.pendingTaskId === task.task_id}
+        saveDisabled={bookmarks.loading || bookmarks.pendingTaskId !== null}
+        onCancel={isPendingMediaTask(task) ? () => void media.cancel(task.task_id) : undefined}
+        cancelling={media.cancellingId === task.task_id}
+        bubbleClassName={adventureFeatureBubbleClass}
+        panelClassName={adventureFeaturePanelClass}
+      />
+    );
+  });
+
   const pageRoot = document.getElementById("app-viewport-root");
 
   return (
@@ -1011,9 +1042,12 @@ function AdventurePage() {
                   <>
                     <EarlierMessages earlier={gmConversation.earlier} ready={storyReady} onShift={onShift} />
                     {messages.slice(0, latestInputIndex + 1).map((message, index) => (
-                      <div key={message.id} ref={index === latestInputIndex ? inputRef : undefined} data-testid="adventure-message">
-                        {renderChatBubble(message)}
-                      </div>
+                      <Fragment key={message.id}>
+                        {message.type === "choice" && renderMediaBefore(message.id)}
+                        <div ref={index === latestInputIndex ? inputRef : undefined} data-testid="adventure-message">
+                          {renderChatBubble(message)}
+                        </div>
+                      </Fragment>
                     ))}
                     <div ref={responseRef} className="flex shrink-0 flex-col gap-3" data-testid="adventure-response">
                       {messages.slice(latestInputIndex + 1).map((message, _index, answer) => (
@@ -1021,24 +1055,7 @@ function AdventurePage() {
                           {renderChatBubble(message)}
                         </div>
                       ))}
-                      {!immersiveModeEnabled && media.tasks.map((task) => {
-                        const saved = !!bookmarks.items?.some(({ taskId }) => taskId === task.task_id);
-                        return (
-                          <AdventureMediaCard
-                            key={task.task_id}
-                            task={task}
-                            onSelect={() => setSelectedMediaTaskId(task.task_id)}
-                            onToggleSaved={() => void bookmarks.setSaved({ taskId: task.task_id, sourceSessionId: task.adventure_session_id }, !saved)}
-                            saved={saved}
-                            saving={bookmarks.pendingTaskId === task.task_id}
-                            saveDisabled={bookmarks.loading || bookmarks.pendingTaskId !== null}
-                            onCancel={isPendingMediaTask(task) ? () => void media.cancel(task.task_id) : undefined}
-                            cancelling={media.cancellingId === task.task_id}
-                            bubbleClassName={adventureFeatureBubbleClass}
-                            panelClassName={adventureFeaturePanelClass}
-                          />
-                        );
-                      })}
+                      {renderMediaBefore()}
                       {isLoading && (streamingOutput.markers.some((marker) => marker.type === "SYSTEM_MESSAGE")
                         ? streamingOutput.markers
                         : gmConversation.commentaryMessages.flatMap((text) => parseCodexOutput(text).markers).filter((marker) => marker.type === "SYSTEM_MESSAGE").slice(-1)

@@ -24,6 +24,7 @@ export interface CodexConversationMessage {
   id: string;
   role: "user" | "assistant" | "system";
   content: string;
+  /** On the clock of the server; Infinity for a message that Shell has not begun to answer. */
   timestamp: number;
   runId?: string;
   status: "streaming" | "final" | "error";
@@ -130,7 +131,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       {
         ...message,
         id: crypto.randomUUID(),
-        timestamp: Date.now(),
+        timestamp: Infinity,
       },
     ]);
   }, []);
@@ -200,7 +201,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
           id: `user:${runId}`,
           role: "user",
           content: input,
-          timestamp: Date.now(),
+          timestamp: Infinity,
           runId,
           status: "final",
         });
@@ -209,7 +210,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
         id: assistantId,
         role: "assistant",
         content: "",
-        timestamp: Date.now(),
+        timestamp: Infinity,
         runId,
         status: "streaming",
       });
@@ -224,7 +225,14 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       if (event.type === "message.commentary" && typeof event.text === "string") {
         setCommentary((messages) => [...messages, event.text!]);
       }
-      if (event.type === "run.started") setProgress({ phase: "preparing", state: "in_progress" });
+      if (event.type === "run.started") {
+        setProgress({ phase: "preparing", state: "in_progress" });
+        const startedAt = Date.parse(event.startedAt ?? "");
+        // A run found again already has the time of its message from the history.
+        if (startedAt) setMessages((current) => current.map((message) => (
+          message.runId === runId && message.timestamp === Infinity ? { ...message, timestamp: startedAt } : message
+        )));
+      }
       if (event.type === "run.progress" && event.progress) {
         setProgress(event.progress);
         // Progress keeps only the last state, so a render can miss a tool that ended just before the next one began.

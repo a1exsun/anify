@@ -2,6 +2,7 @@ import { expect, test, type Request } from '@playwright/test';
 
 import { installGameApiMock, openingNarrative } from './fixtures/gameApiMock';
 import { PICTURE } from './fixtures/page';
+import { servePagedMessages } from './fixtures/pagedMessages';
 import { createBaseSave } from './fixtures/save';
 import { Shell } from './fixtures/shell';
 import { sse } from './fixtures/stream';
@@ -174,6 +175,55 @@ test('an image the GM made shows at once, even when the next tool starts in the 
   await page.getByTestId('adventure-choice-0').click();
   await expect(page.getByTestId('codex-run-status')).toContainText('Saving');
   await expect(page.getByRole('button', { name: 'Set image as chat background' })).toBeVisible();
+});
+
+test('each picture and video stays with the step that made it, during play, after a reload and among earlier messages', async ({ page }) => {
+  const shell = new Shell(createBaseSave(), (run) => { run.text = `Answer to ${run.input}.`; });
+  const gm = shell.save.adventure!.gmThreadId!;
+  const step = (input: string) => { shell.start(gm, input).finish(); };
+  const made = (kind: string) => shell.tasks.push(shell.task(shell.tasks.length + 1, { kind, url: 'https://assets.test/made' }));
+  step('Step one');
+  made('image');
+  step('Step two');
+  await shell.install(page);
+  await page.route('https://assets.test/**', (route) => route.fulfill(PICTURE));
+  await page.goto('/adventure');
+  const story = async () => (await page.getByTestId('adventure-history').innerText()).split(/\n+/u).filter((line) => /^(?:Step|Answer|Scene)/u.test(line));
+  const before = ['Step one', 'Answer to Step one.', 'Scene 1.', 'Step two', 'Answer to Step two.'];
+  await expect.poll(story).toEqual(before);
+
+  // The GM makes a video in the middle of the third step, which another step follows.
+  shell.hold = true;
+  const send = async (text: string) => {
+    await page.getByTestId('adventure-chat-input').getByRole('textbox').fill(text);
+    await page.getByTestId('adventure-chat-input').getByRole('textbox').press('Enter');
+    await expect.poll(() => shell.inputs.at(-1)).toBe(text);
+  };
+  await send('Step three');
+  made('video');
+  shell.active!.tool = 'anify_generate_adventure_video';
+  shell.active!.finish();
+  const third = [...before, 'Step three', 'Answer to Step three.', 'Scene 2.'];
+  await expect.poll(story).toEqual(third);
+  await send('Step four');
+  await expect.poll(story).toEqual([...third, 'Step four']);
+  shell.active!.finish();
+  const all = [...third, 'Step four', 'Answer to Step four.'];
+  await expect.poll(story).toEqual(all);
+  await page.reload();
+  await expect.poll(story).toEqual(all);
+
+  // Scene 1 waits for its own step, which is above the loaded messages.
+  const message = (id: string, role: string, content: string, at: number) => ({ id, role, content, createdAt: new Date(at).toISOString() });
+  await servePagedMessages(page, { [gm]: [
+    message('one', 'user', 'Step one', 10_000), message('one-answer', 'assistant', 'Answer to Step one.', 15_000),
+    ...Array.from({ length: 48 }, (_, i) => message(`filler-${i}`, i % 2 ? 'assistant' : 'user', `Filler ${i}. ${'Long story. '.repeat(20)}`, 20_000 + i)),
+    message('three', 'user', 'Step three', 30_000), message('three-answer', 'assistant', 'Answer to Step three.', 35_000),
+  ] });
+  await page.reload();
+  await expect.poll(story).toEqual(['Step three', 'Answer to Step three.', 'Scene 2.']);
+  await page.getByTestId('earlier-messages').scrollIntoViewIfNeeded();
+  await expect.poll(story).toEqual(['Step one', 'Answer to Step one.', 'Scene 1.', 'Step three', 'Answer to Step three.', 'Scene 2.']);
 });
 
 test('a cancelled picture or video leaves no failure behind, whether or not its conversation answers', async ({ page }) => {
