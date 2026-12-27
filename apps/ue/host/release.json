@@ -1,8 +1,8 @@
 {
-  "version": "09147d76ca2d",
+  "version": "89e1720849f7",
   "sources": {
     "AnifyUE.uproject": "a660efcf0b0d7f6ec2aef58bcd4bea8c0cfb881f",
-    "Build": "143fd5f9f8e309150a51464d47ebcb12d7e5dde8",
+    "Build": "8cbe13ac4610e6d4cca56ca29db9231da09499b4",
     "Config": "838cb0b2edf443e0761e0796517a6044eab5ff54",
     "Content": "0c8dc142a2bae2591b74ec0a16cce1c118645539",
     "Source": "94cea6b7a5dca4f906bcfe6cc2ffd6bcabd8cdf4"
@@ -145,12 +145,12 @@
       "sha256": "04caa7071357ef9be9a75e044e578dbbb1bd2d9aa3d6736e80c4ccbced8fb5d4"
     },
     "scene-bridge.js": {
-      "size": 15648,
-      "sha256": "15aefab651526dfb3b18390c2c90a84945a792d5f227121c58e2ad4c343c2af5"
+      "size": 16001,
+      "sha256": "446d5434bf655f569293c3158a4e2ff4e3d0f0d209f055e797d428429b5179f2"
     },
     "scene-bridge.js.br": {
-      "size": 4807,
-      "sha256": "be57e8d3b2e64011347aea36ca2d26b18650e6fd4c9cfbdf40e77ea3e1e7f588"
+      "size": 4888,
+      "sha256": "900b2fa60b34bdb12f6183c017939640d9ad70243d7eb2ad66ddb55cbdeb71b0"
     },
     "scene-hosts.json": {
       "size": 16,
