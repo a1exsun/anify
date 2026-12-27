@@ -55,7 +55,8 @@ test('isolates the page and gives the scene display points only', async ({ page,
   const points = [{ pointId: GAME, kind: 'game', title: '无包测试页' }, { pointId: 'adventure:worlds', kind: 'adventure', title: 'Art adventure' }, { pointId: 'room:new', kind: 'room', title: 'Build a room of your own' }];
   // The list comes with the start message, or right after it when the scene was faster.
   const start = { type: 'anify.scene.start', v: 1, points, anchorId: null };
-  expect([[start], [{ ...start, points: [] }, { type: 'anify.scene.points', v: 1, points }]]).toContainEqual(await received(page));
+  const insets = { type: 'anify.scene.insets', v: 1, top: 0 };
+  expect([[start, insets], [{ ...start, points: [] }, insets, { type: 'anify.scene.points', v: 1, points }]]).toContainEqual(await received(page));
   const frame = page.locator('iframe');
   await expect(frame).toHaveCount(1);
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-pointer-lock');
@@ -70,11 +71,11 @@ test('pauses the same scene while the selector or a game panel is open and resum
   await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
   await expect(page.getByTestId('adventure-entry')).toBeVisible();
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
-  await expect(ueFrame(page).locator('#log')).toHaveText(/^start( points)? pause$/);
+  await expect(ueFrame(page).locator('#log')).toHaveText(/^start insets( points)? pause$/);
   await page.getByRole('button', { name: /^(Close|关闭)$/ }).click();
   await expect(page.getByTestId('adventure-entry')).toHaveCount(0);
   await expect(ue(page)).toHaveAttribute('data-paused', 'false');
-  await expect(ueFrame(page).locator('#log')).toHaveText(/^start( points)? pause resume points$/);
+  await expect(ueFrame(page).locator('#log')).toHaveText(/^start insets( points)? pause resume points$/);
   expect(await scene.control()).toEqual({ alive: 1, opened });
   await page.getByRole('button', { name: /^(Character|角色)$/ }).click();
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
@@ -445,6 +446,7 @@ test.describe('in Safari on an iPhone', () => {
       return [top, bottom - innerHeight];
     });
     await expect.poll(edges).toEqual([-62, 0]);
+    expect((await received(page) as { type: string; top?: number }[]).findLast(({ type }) => type === 'anify.scene.insets')?.top).toBe(62);
     const diagnostics = page.getByRole('button', { name: 'Scene diagnostics' });
     await expectNoLocatorOverlap(diagnostics, page.getByTestId('game-top-nav-root').locator(':scope > div'), 'diagnostics button and top dock');
     await diagnostics.tap();

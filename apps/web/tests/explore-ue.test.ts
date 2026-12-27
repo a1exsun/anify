@@ -58,28 +58,33 @@ test('accepts ready only from the exact frame, origin, version and one port', as
   assert.deepEqual(rejected.map(({ received }) => received), [[], [], [], [], [], []]);
   const { received } = scene.ready();
   await settle();
-  assert.deepEqual(received, [{ type: 'anify.scene.start', v: 1, points: [], anchorId: null }]);
+  assert.deepEqual(received, [{ type: 'anify.scene.start', v: 1, points: [], anchorId: null }, { type: 'anify.scene.insets', v: 1, top: 0 }]);
   scene.ready();
   assert.deepEqual(scene.failures, ['protocol']);
   scene.close();
 });
 
-test('sends display points, the stored anchor and each pause change once', async () => {
+test('sends display points, the stored anchor and each change of the pause and the inset once', async () => {
   const scene = setup('balcony');
   scene.connection.setPoints([WORLDS]);
   scene.connection.setPaused(true);
+  scene.connection.setInsetTop(62);
   const { received } = scene.ready();
+  scene.connection.setInsetTop(62);
   scene.connection.setPaused(true);
   scene.connection.setPaused(false);
+  scene.connection.setInsetTop(122);
   scene.connection.setPoints([...Array.from({ length: 520 }, (_, i) => ({ kind: 'game' as const, title: 'Game', pointId: String(i) })), WORLDS]);
   await settle();
-  assert.deepEqual(received.slice(0, 3), [
+  assert.deepEqual(received.slice(0, 5), [
     { type: 'anify.scene.start', v: 1, points: [WORLDS], anchorId: 'balcony' },
+    { type: 'anify.scene.insets', v: 1, top: 62 },
     { type: 'anify.scene.pause', v: 1 },
     { type: 'anify.scene.resume', v: 1 },
+    { type: 'anify.scene.insets', v: 1, top: 122 },
   ]);
-  assert.equal((received[3] as { points: unknown[] }).points.length, 512);
-  assert.deepEqual((received[3] as { points: unknown[] }).points.at(-1), WORLDS);
+  assert.equal((received[5] as { points: unknown[] }).points.length, 512);
+  assert.deepEqual((received[5] as { points: unknown[] }).points.at(-1), WORLDS);
   scene.close();
 });
 
@@ -116,14 +121,14 @@ test('hands the model of a room over to the running scene only', async () => {
   assert.equal(model.byteLength, 0);
   scene.connection.openRoom({ ...room, model: null });
   await settle();
-  assert.deepEqual(received.slice(1), [
+  assert.deepEqual(received.slice(2), [
     { type: 'anify.scene.room', v: 1, ...room, model: new Uint8Array([1, 2, 3]).buffer },
     { type: 'anify.scene.room', v: 1, ...room, model: null },
   ]);
   scene.connection.dispose();
   scene.connection.openRoom({ ...room, model: null });
   await settle();
-  assert.equal(received.length, 3);
+  assert.equal(received.length, 4);
   scene.close();
 });
 

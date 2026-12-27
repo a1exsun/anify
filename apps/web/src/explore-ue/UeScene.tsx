@@ -102,7 +102,12 @@ export function UeScene({ adapter, url, draftId, draftWorldId, games, paused, on
       onFail: (error) => onFailRef.current(error),
     });
     connectionRef.current = connection;
+    // mobileViewport.ts sends a resize after it has set this value.
+    const syncInset = () => connection.setInsetTop(parseFloat(document.documentElement.style.getPropertyValue('--ios-scroll-target')) || 0);
+    syncInset();
+    window.addEventListener('resize', syncInset);
     return () => {
+      window.removeEventListener('resize', syncInset);
       connectionRef.current = null;
       download?.abort();
       connection.dispose();

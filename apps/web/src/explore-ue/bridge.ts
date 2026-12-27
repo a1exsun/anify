@@ -29,6 +29,8 @@ export type HostToScene =
   /** Release held keys, touches and the pointer lock, stop game input and mute sound. */
   | { type: 'anify.scene.pause'; v: 1 }
   | { type: 'anify.scene.resume'; v: 1 }
+  /** CSS pixels at the top of the frame that the status bar covers, 0 without one. Sent after `start` and when it changes. */
+  | { type: 'anify.scene.insets'; v: 1; top: number }
   | SceneRoom;
 
 /** The answer to `activate` with a room. `model` is its glb, or null when the download failed. The scene trusts none of its bytes. */

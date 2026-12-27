@@ -23,6 +23,7 @@ interface ConnectSceneOptions {
 export interface SceneConnection {
   setPoints: (points: ScenePoint[]) => void;
   setPaused: (paused: boolean) => void;
+  setInsetTop: (top: number) => void;
   /** Hands the model over, so the caller cannot use it afterwards. */
   openRoom: (room: Omit<SceneRoom, 'type' | 'v'>) => void;
   dispose: () => void;
@@ -34,6 +35,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
   let port: MessagePort | null = null;
   let points: ScenePoint[] = [];
   let paused = false;
+  let insetTop = 0;
   let loads = 0;
   let disposed = false;
   let messages = 0;
@@ -105,6 +107,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
     timer = setTimeout(() => fail('first-frame-timeout'), FIRST_FRAME_TIMEOUT_MS);
     options.onConnected?.();
     send({ type: 'anify.scene.start', v: SCENE_BRIDGE_VERSION, points, anchorId });
+    send({ type: 'anify.scene.insets', v: SCENE_BRIDGE_VERSION, top: insetTop });
     if (paused) send({ type: 'anify.scene.pause', v: SCENE_BRIDGE_VERSION });
   };
 
@@ -124,6 +127,11 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
       if (paused === next) return;
       paused = next;
       send({ type: next ? 'anify.scene.pause' : 'anify.scene.resume', v: SCENE_BRIDGE_VERSION });
+    },
+    setInsetTop: (next) => {
+      if (insetTop === next) return;
+      insetTop = next;
+      send({ type: 'anify.scene.insets', v: SCENE_BRIDGE_VERSION, top: next });
     },
     openRoom: (room) => send({ type: 'anify.scene.room', v: SCENE_BRIDGE_VERSION, ...room }, room.model ? [room.model] : []),
     dispose,
