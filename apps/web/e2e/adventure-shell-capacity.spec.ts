@@ -67,9 +67,15 @@ test('a GM choice stays closed from the first paint while a running video submis
   await followed;
   await expect(page.getByTestId('adventure-media-wait-video')).toBeVisible();
   await expect(choices(page).first()).toBeDisabled();
+  // The recovered run still holds the only Shell slot, so a picture submitted now would be refused with 429.
+  for (const kind of ['image', 'video'] as const) await expect(page.getByTestId(button[kind])).toBeDisabled();
   expect(await opened()).toEqual([]);
   run.finish();
   await expect(choices(page).first()).toBeEnabled();
+  await expect(page.getByTestId('adventure-media-pending-video')).toBeVisible();
+  await expect(page.getByTestId('adventure-media-wait-video')).toHaveCount(0);
+  await expect(page.getByTestId(button.image)).toBeEnabled();
+  await expect(page.getByTestId(button.video)).toBeDisabled();
   expect(shell.posts).toEqual([]);
 });
 

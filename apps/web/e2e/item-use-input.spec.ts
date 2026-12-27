@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Request } from '@playwright/test';
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { commandsOf, runsOf } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
@@ -9,6 +9,8 @@ for (const control of ['inventory', 'return'] as const) {
     await installGameApiMock(page, { codexEventsDelayMs: 500, codexRunDelayMs: 1_000 });
     const runs = runsOf(page);
     const commands = commandsOf(page);
+    const posts: Request[] = [];
+    page.on('request', (request) => { if (request.method() === 'POST' && new URL(request.url()).pathname.startsWith('/api/')) posts.push(request); });
     await page.goto('/adventure?world=e2e-world&area=forest');
     await expect(page.getByTestId('adventure-choice-0')).toBeVisible();
     if (control === 'inventory') {
@@ -36,6 +38,7 @@ for (const control of ['inventory', 'return'] as const) {
     expect(runs[0].input).toBe('Use item: {"itemId":"return-scroll","name":"Return Scroll"}');
     expect(runs[0].thread).toEqual({ id: 'gm:e2e-adventure' });
     expect(commands).toEqual([]);
+    expect(posts.filter((post) => !post.headers()['idempotency-key']).map((post) => post.url())).toEqual([]);
   });
 }
 
@@ -85,21 +88,4 @@ test('attaching an existing run does not use the item or present its reply as th
   await page.route('**/api/v1/player/save', route => route.fulfill({ status: 500, json: { error: 'read_failed' } }));
   await page.evaluate(async (module) => (await import(module)).mutateSave(undefined, true), '/src/hooks/useSave.ts');
   await expect(page.getByTestId('inventory-use-healing-potion')).toBeDisabled();
-});
-
-test('while an earlier reply is still running, typed words stay in the input and a choice does not end up there', async ({ page }) => {
-  await installGameApiMock(page);
-  const runs = runsOf(page);
-  await page.route('**/api/codex/v1/runs', route => route.fulfill({ status: 409, json: { code: 'THREAD_RUN_ACTIVE', runId: 'e2e-run', thread: { id: 'gm:e2e-adventure' } } }));
-  await page.goto('/adventure');
-  const input = page.getByRole('textbox');
-  await page.getByTestId('adventure-choice-0').click();
-  await expect(page.getByText(/this input was not sent/u)).toBeVisible();
-  await expect(input).toBeEnabled();
-  await expect(input).toHaveValue('');
-  await input.fill('I wait.');
-  await input.press('Enter');
-  await expect.poll(() => runs.length).toBe(2);
-  await expect(input).toBeEnabled();
-  await expect(input).toHaveValue('I wait.');
 });

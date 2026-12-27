@@ -12,14 +12,14 @@ const input = (page: Page) => page.getByRole('textbox');
 const answers = (run: ShellRun) => { run.text = 'Lynn: 好。'; };
 const timesOut = (run: ShellRun) => { run.error = 'RUN_TIMEOUT'; };
 
-async function open(page: Page, place: Place, play: (run: ShellRun) => void, refusal?: [number, object]) {
+async function open(page: Page, place: Place, play: (run: ShellRun) => void) {
   await storeSettings(page, { display: { language: 'zh' } });
   await page.addInitScript(() => localStorage.setItem('anify-home-chat-mode', 'text'));
   const shell = new Shell(createBaseSave({ language: 'zh' }), play);
-  if (refusal) shell.refuse = (route) => route.fulfill({ status: refusal[0], json: refusal[1] });
   await shell.install(page);
   await page.goto(place === 'home' ? '/' : '/adventure');
   await show(page, place);
+  return shell;
 }
 
 async function show(page: Page, place: Place) {
@@ -35,23 +35,38 @@ async function send(page: Page, place: Place) {
   await input(page).press('Enter');
 }
 
-for (const place of ['home', 'team', 'story', 'picture'] as const) {
-  test(`${place}: a refused turn is explained in the language of the player, never in the words of Shell`, async ({ page }) => {
-    await open(page, place, answers, [503, { error: 'Run could not be queued.', code: 'RUN_ENQUEUE_FAILED' }]);
-    await send(page, place);
-    await expect(page.getByText('服务器暂时不可用。').first()).toBeVisible();
-    await expect(page.getByText('could not be queued')).toHaveCount(0);
+const refusals = [
+  [503, { error: 'Run could not be queued.', code: 'RUN_ENQUEUE_FAILED' }, '服务器暂时不可用。'],
+  [413, { error: 'input must not exceed 32768 UTF-8 bytes.' }, '这段文字太长，没有发送。请缩短后再试。'],
+  [429, { error: 'Capacity.', code: 'RUN_CAPACITY_REACHED' }, /另一条回复、图片或视频还在进行/u],
+] as const;
+
+for (const place of ['home', 'team', 'story'] as const) {
+  test(`${place}: each refused turn is explained in the language of the player and leaves the typed words, which can be sent once more`, async ({ page }) => {
+    const shell = await open(page, place, answers);
+    for (const [status, json, reason] of refusals) {
+      shell.refuse = (route) => route.fulfill({ status, json });
+      await send(page, place);
+      await expect(page.getByText(reason).first()).toBeVisible();
+      await expect(page.getByText(json.error)).toHaveCount(0);
+      await expect(input(page)).toHaveValue(words);
+    }
+    await input(page).press('Enter');
+    await expect(page.getByText(/好。$/u)).toBeVisible();
+    await expect(input(page)).toHaveValue('');
   });
 }
 
-for (const place of ['home', 'team', 'story'] as const) {
-  test(`${place}: a text over the limit of Shell stays and is called too long`, async ({ page }) => {
-    await open(page, place, answers, [413, { error: 'input must not exceed 32768 UTF-8 bytes.' }]);
-    await send(page, place);
-    await expect(page.getByText('这段文字太长，没有发送。请缩短后再试。').first()).toBeVisible();
-    await expect(input(page)).toHaveValue(words);
-  });
-}
+test('picture: a refused turn is explained in the language of the player and leaves the button usable', async ({ page }) => {
+  const shell = await open(page, 'picture', answers);
+  const [[status, json, reason]] = refusals;
+  shell.refuse = (route) => route.fulfill({ status, json });
+  await send(page, 'picture');
+  await expect(page.getByRole('alert').filter({ hasText: reason })).toBeVisible();
+  await expect(page.getByText(json.error)).toHaveCount(0);
+  await expect(page.getByTestId('adventure-summary-button')).toBeEnabled();
+  await expect(page.getByTestId(/^adventure-media-(wait|pending)-/u)).toHaveCount(0);
+});
 
 test('Enter that ends the spelling of a word does not send the unfinished text', async ({ page }) => {
   const runs = runsOf(page);
@@ -97,18 +112,6 @@ test('team: a failed turn says so, also after a reload', async ({ page }) => {
   await expect(page.getByText('AI 响应超时，请重试。')).toBeVisible();
 });
 
-for (const place of ['home', 'team', 'story'] as const) {
-  test(`${place}: a refused turn leaves the typed words, which can be sent once more`, async ({ page }) => {
-    await open(page, place, answers, [429, { error: 'Capacity.', code: 'RUN_CAPACITY_REACHED' }]);
-    await send(page, place);
-    await expect(page.getByText(/另一条回复、图片或视频还在进行/u).first()).toBeVisible();
-    await expect(input(page)).toHaveValue(words);
-    await input(page).press('Enter');
-    await expect(page.getByText(/好。$/u)).toBeVisible();
-    await expect(input(page)).toHaveValue('');
-  });
-}
-
 test('picture: a failed turn is explained without its code', async ({ page }) => {
   await open(page, 'picture', timesOut);
   await send(page, 'picture');
@@ -121,7 +124,15 @@ for (const place of ['team', 'story'] as const) {
     await send(page, place);
     await expect(page.getByText(/好。$/u)).toBeVisible();
     await page.route('**/api/codex/v1/runs', route => route.fulfill({ status: 409, json: { code: 'THREAD_RUN_ACTIVE', runId: 'run-1', status: 'running' } }));
+    if (place === 'story') {
+      await page.getByTestId('adventure-choice-0').click();
+      await expect(page.getByText(/这次输入没有发送/u)).toBeVisible();
+      await expect(input(page)).toBeEnabled();
+      await expect(input(page), 'the words of a choice').toHaveValue('');
+    }
+    const refused = page.waitForResponse('**/api/codex/v1/runs');
     await send(page, place);
+    await refused;
     await expect(page.getByText(/这次输入没有发送/u)).toBeVisible();
     await expect(page.getByText('无法连接到服务器。')).toHaveCount(0);
     await expect(input(page)).toHaveValue(words);

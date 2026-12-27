@@ -1,6 +1,6 @@
 import { expect, test, type Request } from '@playwright/test';
 
-import { installGameApiMock, openingNarrative } from './fixtures/gameApiMock';
+import { openingNarrative } from './fixtures/gameApiMock';
 import { PICTURE } from './fixtures/page';
 import { servePagedMessages } from './fixtures/pagedMessages';
 import { createBaseSave } from './fixtures/save';
@@ -310,20 +310,6 @@ test('a cancelled picture or video leaves no failure behind, whether or not its 
   }
 });
 
-test('media request errors are visible and leave the controls usable', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createBaseSave() });
-  await page.route('**/api/codex/v1/runs', (route) => route.fulfill({ status: 503, json: { error: 'Media runtime unavailable' } }));
-  await page.goto('/adventure');
-  const button = page.getByTestId('adventure-summary-button');
-  await page.getByTestId('adventure-quick-actions-toggle').click();
-  await expect(button).toBeEnabled();
-  await button.click();
-  await expect(page.getByRole('alert').filter({ hasText: 'The server is temporarily unavailable.' })).toBeVisible();
-  await expect(button).toBeEnabled();
-  await expect(page.getByTestId('adventure-media-wait-image')).toHaveCount(0);
-  await expect(page.getByTestId(/^adventure-media-pending-(image|video)$/u)).toHaveCount(0);
-});
-
 test('selecting generated media keeps the actual result as the immersive background and renews its URL', async ({ page }) => {
   await page.clock.install();
   const shell = new Shell();
@@ -381,14 +367,14 @@ test('reusing a completed task ends submission without a new creation timestamp 
   expect(shell.posts.map((post) => post.thread)).toEqual([thread, thread]);
 });
 
-for (const narrative of ['门开了。', '']) {
-  test(`immersive mode can exit with ${narrative ? 'a short narrative' : 'no narrative'}`, async ({ page }) => {
-    const shell = new Shell();
-    const url = 'https://assets.test/short-scene.png';
+test('immersive mode can exit with a short narrative and with none', async ({ page }) => {
+  const shell = new Shell();
+  const url = 'https://assets.test/short-scene.png';
+  shell.tasks.push(shell.task(1, { url }));
+  await shell.install(page);
+  await page.route(url, (route) => route.fulfill(PICTURE));
+  for (const narrative of ['门开了。', '']) {
     shell.opening = `${narrative}\n[CHOICES: ${JSON.stringify(shell.save.adventure!.choices)}]`;
-    shell.tasks.push(shell.task(1, { url }));
-    await shell.install(page);
-    await page.route(url, (route) => route.fulfill(PICTURE));
     await page.goto('/adventure');
     await page.getByRole('button', { name: 'Set image as chat background' }).click();
     if (narrative) await expect(page.getByText(narrative, { exact: true })).toBeVisible();
@@ -400,22 +386,5 @@ for (const narrative of ['门开了。', '']) {
     await expect(page.getByTestId('adventure-chat-input')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Set image as chat background' })).toBeVisible();
     await expect(page.locator('div[aria-hidden="true"] > img')).not.toHaveAttribute('src', url);
-  });
-}
-
-test('an unfinished media submission recovers from thread history without resubmission', async ({ page }) => {
-  const shell = new Shell();
-  const run = shell.start(`gm:media:${shell.save.adventure!.sessionId}:image`, '$anify-adventure-image');
-  await shell.install(page);
-  await page.goto('/adventure');
-  await expect(page.getByTestId('adventure-media-wait-image')).toBeVisible();
-  await expect(page.getByTestId('adventure-summary-button')).toBeDisabled();
-  // The recovered run still holds the only Shell slot; a video submitted now would be refused with 429.
-  await expect(page.getByTestId('adventure-video-button')).toBeDisabled();
-  run.finish();
-  await expect(page.getByTestId('adventure-media-pending-image')).toBeVisible();
-  await expect(page.getByTestId('adventure-video-button')).toBeEnabled();
-  await expect(page.getByTestId('adventure-summary-button')).toBeDisabled();
-  await expect(page.getByTestId('adventure-media-wait-image')).toHaveCount(0);
-  expect(shell.posts).toEqual([]);
+  }
 });
