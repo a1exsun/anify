@@ -184,7 +184,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
   const check = async (account: Account, run: { thread?: string; operation?: string } = {}) => {
     const { game } = await engine.save(account);
     return engine.tool(account, 'roll_check', { adventure_session_id: game.adventure.sessionId, revision: game.resumeCheckpoint.revision,
-      action: 'Search the wreck', ability: 'INT(Investigation)', dc: 10, stakes: 'Find the log.' }, run);
+      action: 'Search the wreck', action_kind: 'investigate', ability: 'INT(Investigation)', dc: 10, stakes: 'Find the log.' }, run);
   };
   const turn = (operation: string, narrative = 'The log is found.') => ({ operation_id: operation,
     resolution: { type: 'adventure', narrative, choices: ['One', 'Two', 'Three'] } });
@@ -198,7 +198,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
       ['anify_memory_remember', { operation_id, character: 'lynn_tale', memory: 'Leaked.' }],
       ['anify_start_adventure', { operation_id, session_intent: 'new', area_id: 'wilds' }],
       ['anify_start_adventure', { operation_id, session_intent: 'resume' }],
-      ['roll_check', { adventure_session_id: 'stale', revision: 1, action: 'Act', ability: 'INT', dc: 10, stakes: 'None' }],
+      ['roll_check', { adventure_session_id: 'stale', revision: 1, action: 'Act', action_kind: 'general', ability: 'INT', dc: 10, stakes: 'None' }],
       ['anify_apply_gm_resolution', turn(operation_id)],
       ['anify_game_action', { operation_id, command: 'inventory.drop potion 1' }],
       ['anify_save_initialize', { operation_id, name: 'X', profession: 'X', gender: 'X', force: true }],
@@ -305,7 +305,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
       await assert.rejects(engine.tool('A', 'anify_apply_gm_resolution', turn(id)), /switched to another save/);
       await assert.rejects(engine.tool('A', 'anify_game_action', { operation_id: id, command: 'inventory.drop potion 1' }), /switched to another save/);
     }
-    await assert.rejects(engine.tool('A', 'roll_check', { adventure_session_id: sessionId, revision: 1, action: 'Act', ability: 'INT', dc: 10, stakes: 'None' }), /switched to another save/);
+    await assert.rejects(engine.tool('A', 'roll_check', { adventure_session_id: sessionId, revision: 1, action: 'Act', action_kind: 'general', ability: 'INT', dc: 10, stakes: 'None' }), /switched to another save/);
     await assert.rejects(engine.tool('A', 'anify_save_initialize', { operation_id: crypto.randomUUID(), name: 'X', profession: 'X', gender: 'X', force: true }), /companion adventure is active/);
     assert.deepEqual(await visible('A'), unchanged);
   }
@@ -648,7 +648,7 @@ test('the painting preserves a bound reality adventure through companion play an
   await engine.tool('C', 'anify_start_adventure', { operation_id: run.operation, session_intent: 'resume' }, run);
   const { adventure, resumeCheckpoint } = (await engine.save('C')).game;
   const check = await engine.tool('C', 'roll_check', { adventure_session_id: adventure.sessionId, revision: resumeCheckpoint.revision,
-    action: adventure.choices[0], ability: 'INT', dc: 10, stakes: 'None.' }, run);
+    action: adventure.choices[0], action_kind: 'general', ability: 'INT', dc: 10, stakes: 'None.' }, run);
   await engine.tool('C', 'anify_generate_adventure_image', { adventure_session_id: adventure.sessionId, operation_id: check.operation_id, summary: 'A door.', prompt: 'A door.' }, run);
   await engine.tool('C', 'anify_apply_gm_resolution', { operation_id: check.operation_id,
     resolution: { type: 'adventure', narrative: 'The choice is played.', choices: ['One', 'Two', 'Three'] } }, run);

@@ -12,7 +12,7 @@ export const TOKEN = 'local-e2e-token';
 export const ADMIN_TOKEN = await identity.token(UID);
 export const PASSAGE = 'market-servants-passage';
 export const WOLF = 'corrupted-forest-wolf';
-export const CHECK = { action: 'Inspect the tracks', ability: 'INT(Investigation)', dc: 10, stakes: 'Find the trail.' };
+export const CHECK = { action: 'Inspect the tracks', action_kind: 'investigate', ability: 'INT(Investigation)', dc: 10, stakes: 'Find the trail.' };
 
 export class MemoryKV {
   readonly values: Record<string, string>;

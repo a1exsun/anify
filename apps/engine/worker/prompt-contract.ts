@@ -32,7 +32,7 @@ const REQUIRED_PROMPTS: Record<string, string[]> = {
   'gm-adventure': [], 'prologue': [], 'character.chat': [], 'adventure-image': [], 'adventure-video': [],
   'persona.lynn': [], 'persona.lyra': [], 'persona.thera': [], 'installer': [],
   'engine.prompts.tool': [],
-  ...Object.fromEntries(Array.from({ length: 28 }, (_, i) => [`engine.protocol.${String(i + 1).padStart(3, '0')}`, []])),
+  ...Object.fromEntries(Array.from({ length: 29 }, (_, i) => [`engine.protocol.${String(i + 1).padStart(3, '0')}`, []])),
   ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`engine.media.${String(i + 1).padStart(3, '0')}`, i === 2 ? ['kind'] : []])),
   ...Object.fromEntries(['success', 'failure', 'critical_success', 'critical_failure'].map(key => [`engine.rule.${key}`, ['actionKind']])),
 };

@@ -227,6 +227,22 @@ test('a check needs the current session and revision and takes no rule fields fr
   assert.equal((await tool(env, 'roll_check', current, 'shell-turn')).status, 'resolved');
 });
 
+test('a check without a known action_kind rolls nothing and names the ones to choose from, and a retry keeps its kind', async () => {
+  const env = createEnv();
+  const { game } = await openAdventure(env);
+  const before = await state(env);
+  for (const action_kind of [undefined, '战斗', 'Combat', 1]) {
+    assert.match((await refusal(env, 'roll_check', { ...CHECK, action_kind }, 'turn')).message,
+      /action_kind is required and must be one of combat, investigate, social, recover, movement, general/);
+  }
+  assert.deepEqual(await state(env), before);
+  const args = { ...CHECK, action: '休息', action_kind: 'recover', adventure_session_id: game.adventure!.sessionId, revision: game.resumeCheckpoint.revision };
+  const check = await tool(env, 'roll_check', args, 'turn');
+  assert.equal(check.actionKind, 'recover');
+  assert.match((await refusal(env, 'roll_check', { ...args, action_kind: 'combat' }, 'turn')).message, /different arguments/);
+  assert.equal((await tool(env, 'anify_pending_turn_get')).turn.action_kind, 'recover');
+});
+
 test('two checks at the same time persist one roll', async () => {
   const env = createEnv();
   await openAdventure(env);
@@ -254,8 +270,8 @@ test('an unfinished turn is recovered by the next native or Shell run and commit
 test('a later Shell run finishes a pending fight only under its original operation, and only with a battle', async () => {
   const env = createEnv();
   await openAdventure(env);
-  const check = await tool(env, 'roll_check', { ...CHECK, action: 'The corrupted forest wolf rushes through the outer door' }, 'original');
-  assert.equal(check.actionKind, 'combat', 'a forest is no rest');
+  const check = await tool(env, 'roll_check', { ...CHECK, action: '腐化的狼冲进外门', action_kind: 'combat' }, 'original');
+  assert.equal(check.actionKind, 'combat');
   const battle = { choices: [], battle: { enemyId: WOLF } };
   const before = await state(env);
   const { code, pending_kind, next_step } = await refuseCommit(env, 'recovery', battle, 'recovery');
@@ -278,7 +294,7 @@ test('a later Shell run finishes a pending fight only under its original operati
 test('in a world without enemies the story ends a fight, also for a player whose fight was refused before', async () => {
   const env = createEnv({ world: { ...anthromyth(), enemies: [] } });
   await openAdventure(env);
-  assert.equal((await tool(env, 'roll_check', { ...CHECK, action: 'Attack the beast' }, 'original')).actionKind, 'combat');
+  assert.equal((await tool(env, 'roll_check', { ...CHECK, action: 'Attack the beast', action_kind: 'combat' }, 'original')).actionKind, 'combat');
   assert.match((await refuseCommit(env, 'original', { choices: [], battle: { enemyId: WOLF } }, 'original')).message, /not found/);
   assert.equal((await tool(env, 'roll_check', CHECK, 'later')).status, 'recovered');
   await commit(env, 'original', {}, 'later');
@@ -308,22 +324,24 @@ test('a commit without its check is refused with the arguments of the missing ch
 test('no check is rolled during a battle, because the turn it opens could never be committed', async () => {
   const env = createEnv();
   await openAdventure(env);
-  const { operation_id } = await tool(env, 'roll_check', { ...CHECK, action: 'Attack the wolf' });
+  const { operation_id } = await tool(env, 'roll_check', { ...CHECK, action: 'Attack the wolf', action_kind: 'combat' });
   await commit(env, operation_id, { choices: [], battle: { enemyId: WOLF } });
   const before = await state(env);
   assert.match((await refusal(env, 'roll_check', CHECK)).message, /battle actions during an active battle/);
   assert.deepEqual(await state(env), before);
 });
 
-test('the die decides what a fight or a rest gives or takes, and a natural 20 or 1 outweighs every modifier', async (t) => {
+test('the die decides what a fight or a rest gives or takes in any language, and a natural 20 or 1 outweighs every modifier', async (t) => {
   const battle = { choices: [], battle: { enemyId: WOLF } };
-  for (const [die, action, dc, modifier, outcome, gained] of [
-    [20, 'Attack the wolf', 40, 0, 'critical_success', { exp: 25, gold: 20, hp: 0, mp: 0 }],
-    [11, 'Attack the wolf', 10, 0, 'success', { exp: 10, gold: 8, hp: 0, mp: 0 }],
-    [11, 'Attack the wolf', 12, 0, 'failure', { exp: 0, gold: 0, hp: -10, mp: 0 }],
-    [1, 'Attack the wolf', 1, 20, 'critical_failure', { exp: 0, gold: 0, hp: -10, mp: 0 }],
-    [20, 'Rest by the fire', 10, 0, 'critical_success', { exp: 0, gold: 0, hp: 30, mp: 10 }],
-    [11, 'Rest by the fire', 12, 0, 'failure', { exp: 0, gold: 0, hp: 15, mp: 0 }],
+  for (const [die, action, action_kind, dc, modifier, outcome, gained] of [
+    [20, 'Attack the wolf', 'combat', 40, 0, 'critical_success', { exp: 25, gold: 20, hp: 0, mp: 0 }],
+    [11, '攻击狼', 'combat', 10, 0, 'success', { exp: 10, gold: 8, hp: 0, mp: 0 }],
+    [11, '攻击狼', 'combat', 12, 0, 'failure', { exp: 0, gold: 0, hp: -10, mp: 0 }],
+    [1, 'Attack the wolf', 'combat', 1, 20, 'critical_failure', { exp: 0, gold: 0, hp: -10, mp: 0 }],
+    [20, '在火边休息', 'recover', 10, 0, 'critical_success', { exp: 0, gold: 0, hp: 30, mp: 10 }],
+    [11, 'Rest by the fire', 'recover', 12, 0, 'failure', { exp: 0, gold: 0, hp: 15, mp: 0 }],
+    // The kind decides, not the words.
+    [11, 'Attack the wolf', 'social', 12, 0, 'failure', { exp: 0, gold: 0, hp: 0, mp: 0 }],
   ] as const) {
     const env = createEnv();
     const record = await openAdventure(env);
@@ -331,10 +349,10 @@ test('the die decides what a fight or a rest gives or takes, and a natural 20 or
     allowAdmin(env);
     assert.equal((await replaceSave(env, record)).status, 200);
     const random = t.mock.method(Math, 'random', () => (die - 1) / 20);
-    const check = await tool(env, 'roll_check', { ...CHECK, action, dc, modifier });
+    const check = await tool(env, 'roll_check', { ...CHECK, action, action_kind, dc, modifier });
     random.mock.restore();
     assert.deepEqual([check.kept_roll, check.outcome], [die, outcome]);
-    await commit(env, check.operation_id, action.startsWith('Attack') ? battle : {});
+    await commit(env, check.operation_id, action_kind === 'combat' ? battle : {});
     const { player: now } = (await state(env)).save!.game;
     const { player: was } = record.game;
     assert.deepEqual({ exp: now.exp - was.exp, gold: now.gold - was.gold, hp: now.hp - was.hp, mp: now.mp - was.mp }, gained, `${action}: ${outcome}`);
@@ -352,7 +370,7 @@ async function rollBeforeCommand(t: TestContext, die = 20) {
   allowAdmin(env);
   assert.equal((await replaceSave(env, record)).status, 200);
   const random = t.mock.method(Math, 'random', () => (die - 1) / 20);
-  const check = await tool(env, 'roll_check', { ...CHECK, action: 'Attack the wolf', dc: 12 });
+  const check = await tool(env, 'roll_check', { ...CHECK, action: 'Attack the wolf', action_kind: 'combat', dc: 12 });
   random.mock.restore();
   const command = async (text: string) => {
     const { status, body } = await player(env, 'POST', 'action', { command: text, active: null });

@@ -167,11 +167,11 @@ function* opening(operation_id: string, language: Language): Script {
 function* playerTurn(runId: string, game: Save["game"], adventure: Adventure, phrase: Phrase | undefined, immersive: boolean): Script {
   const { language } = game;
   const zh = language === "zh";
-  // Engine reads the English action to tell a fight, so the player's own words stay out of it.
   const check = yield* call("roll_check", {
     adventure_session_id: adventure.sessionId,
     revision: game.resumeCheckpoint.revision,
     action: zh ? "调试：继续" : "Debug: go on",
+    action_kind: phrase === "battle" ? "combat" : "general",
     ability: zh ? "感知（察觉）" : "Wisdom (Perception)",
     dc: 12,
     stakes: zh ? "没有代价。" : "None.",

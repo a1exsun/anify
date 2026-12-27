@@ -29,7 +29,7 @@ test('the tool list offers every tool the prompts name, and never the fields Eng
   assert.ok(named.size > 10);
   assert.deepEqual([...named].filter((name) => !names.includes(name)), []);
   const schema = (name: string) => tools.find((entry) => entry.name === name)!.inputSchema;
-  assert.deepEqual(schema('roll_check').required, ['adventure_session_id', 'revision', 'dc', 'action', 'ability', 'stakes']);
+  assert.deepEqual(schema('roll_check').required, ['adventure_session_id', 'revision', 'dc', 'action', 'action_kind', 'ability', 'stakes']);
   const { resolution } = schema('anify_apply_gm_resolution').properties;
   assert.equal(resolution.additionalProperties, false);
   for (const field of ['revision', 'ruleDelta']) assert.equal(field in resolution.properties, false, field);

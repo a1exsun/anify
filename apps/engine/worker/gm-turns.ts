@@ -33,6 +33,7 @@ const GM_THREAD_ID_PATTERN = /^gm:[A-Za-z0-9:._+-]{1,157}$/u;
 const AWAITING_PLAYER = 'The opening is saved and the player has not acted yet. Reply now with the saved narration and choices, then stop.';
 const ATTACHED_OPENING = 'The opening is saved. If the player has not acted yet, reply now with the saved narration and choices, then stop. Only a message with the player\'s own action is played as a turn.';
 const OPENING_FIELDS = ['type', 'narrative', 'choices'];
+export const ACTION_KINDS = ['combat', 'investigate', 'social', 'recover', 'movement', 'general'];
 
 type RollCheckInput = {
   dc?: unknown;
@@ -40,6 +41,7 @@ type RollCheckInput = {
   advantage?: unknown;
   actor?: unknown;
   action?: unknown;
+  action_kind?: unknown;
   ability?: unknown;
   stakes?: unknown;
   secret?: unknown;
@@ -300,7 +302,7 @@ export async function rollCheck(
       },
     });
   }
-  const supported = new Set(['operation_id', 'adventure_session_id', 'revision', 'action', 'actor', 'ability', 'advantage', 'dc', 'modifier', 'secret', 'stakes']);
+  const supported = new Set(['operation_id', 'adventure_session_id', 'revision', 'action', 'action_kind', 'actor', 'ability', 'advantage', 'dc', 'modifier', 'secret', 'stakes']);
   const unsupported = Object.keys(args).filter((key) => !supported.has(key));
   if (unsupported.length > 0) throw new Error(`roll_check contains unsupported fields: ${unsupported.join(', ')}.`);
   const input = args as RollCheckInput;
@@ -321,6 +323,10 @@ export async function rollCheck(
   const revision = integerArg(args.revision, 'revision');
   if (revision < 0) throw new Error('revision must be non-negative.');
   const action = requiredString(input.action, 'action');
+  const kind = stringArg(input.action_kind, '');
+  if (!ACTION_KINDS.includes(kind)) {
+    throw new Error(`action_kind is required and must be one of ${ACTION_KINDS.join(', ')}: what the action tries to do. No check was rolled. Call roll_check again with it.`);
+  }
   const ability = requiredString(input.ability, 'ability');
   const stakes = requiredString(input.stakes, 'stakes');
   return runOperationStage({
@@ -404,8 +410,7 @@ export async function rollCheck(
       };
       const { outcome } = result;
       const prologueStep = (await loadPrologue(save, env))?.prologueStep;
-      const kind = classifyAction(action);
-      // Only a step of the prologue starts its battles, whatever the player tries.
+      // Only a step of the prologue starts its battles, whatever kind the GM names.
       const actionKind = prologueStep && kind === 'combat' ? 'general' : kind;
       state.pending = {
         kind: 'resolution',
@@ -420,19 +425,6 @@ export async function rollCheck(
         ...(prologueStep ? { prologueStep } : {}), ...(party ? { party } : {}) };
     },
   });
-}
-
-function classifyAction(action: string): string {
-  const normalized = action.toLowerCase();
-  const combatVerb = /\b(?:attack(?:s|ed|ing)?|fight(?:s|ing)?|fought|strike(?:s|ing)?|struck|battle(?:s|d|ing)?|combat|kill(?:s|ed|ing)?|slash(?:es|ed|ing)?|cast(?:s|ing)?)\b/;
-  const hostileActor = /\b(?:enemy|enemies|foe|foes|monster|monsters|beast|beasts|wolf|wolves|goblin|goblins|raider|raiders)\b/;
-  const hostileMove = /\b(?:rush(?:es|ed|ing)?|charge(?:s|d|ing)?|lunge(?:s|d|ing)?|ambush(?:es|ed|ing)?)\b/;
-  if (combatVerb.test(normalized) || (hostileActor.test(normalized) && hostileMove.test(normalized))) return 'combat';
-  if (/\b(?:search(?:es|ed|ing)?|investigat(?:e|es|ed|ing)|inspect(?:s|ed|ing)?|look(?:s|ed|ing)?|stud(?:y|ies|ied|ying)|track(?:s|ed|ing)?|listen(?:s|ed|ing)?)\b/.test(normalized)) return 'investigate';
-  if (/\b(?:talk(?:s|ed|ing)?|ask(?:s|ed|ing)?|persuad(?:e|es|ed|ing)|negotiat(?:e|es|ed|ing)|comfort(?:s|ed|ing)?|threaten(?:s|ed|ing)?)\b/.test(normalized)) return 'social';
-  if (/\b(?:rest(?:s|ed|ing)?|heal(?:s|ed|ing)?|recover(?:s|ed|ing)?|camp(?:s|ed|ing)?|sleep(?:s|ing)?|slept)\b/.test(normalized)) return 'recover';
-  if (/\b(?:travel(?:s|ed|ing)?|move(?:s|d|ing)?|enter(?:s|ed|ing)?|leave(?:s|d|ing)?|left|go|goes|went|going|cross(?:es|ed|ing)?|climb(?:s|ed|ing)?|sneak(?:s|ed|ing)?|snuck)\b/.test(normalized)) return 'movement';
-  return 'general';
 }
 
 function rollD20(): number {

@@ -181,10 +181,10 @@ test('Engine carries out the steps of the prologue in order, and refuses every e
   const unlocked = async () => (await player(env, 'GET', 'save')).body.record.game.mediaUnlocked;
   /** Roll for a step, and have every commit refused that brings effects of its own. */
   const check = async (step: number) => {
-    const checked = await tool(env, 'roll_check', { ...CHECK, action: 'Attack whatever comes next' });
+    const checked = await tool(env, 'roll_check', { ...CHECK, action: 'Attack whatever comes next', action_kind: 'combat' });
     const { story, hint, effects } = STEPS[step - 1]!;
     assert.deepEqual(checked.prologueStep, { step, of: 7, story, ...(hint ? { hint } : {}), effects });
-    assert.equal(checked.actionKind, 'general', 'no wording of the player starts a battle');
+    assert.equal(checked.actionKind, 'general', 'no choice of the GM starts a battle');
     assert.equal('prologueGuide' in checked, false, 'the long guide is not repeated every turn');
     const before = await state(env);
     const choices = effects!.battle || effects!.end ? [] : scene().choices;

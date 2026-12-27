@@ -1,6 +1,7 @@
 import { promptRef } from './prompt-runtime.ts';
 import { adventureMediaTools } from './adventure-media.ts';
 import { type ToolResult, QUEST_ID_PATTERN } from './tool-args.ts';
+import { ACTION_KINDS } from './gm-turns.ts';
 import { MAX_MEMORY_LENGTH, MAX_MEMORY_SOURCE_LENGTH } from './save-tools.ts';
 
 // Codex runs a tool without asking the player only when these hints allow it.
@@ -114,6 +115,7 @@ export function listTools(homeWorldId: string): ToolResult {
             adventure_session_id: { type: 'string', minLength: 1 },
             revision: { type: 'integer', minimum: 0 },
             action: { type: 'string' },
+            action_kind: { type: 'string', enum: ACTION_KINDS, description: promptRef('engine.protocol.029') },
             actor: { type: 'string' },
             ability: { type: 'string' },
             advantage: { enum: ['normal', 'advantage', 'disadvantage'], type: 'string' },
@@ -122,7 +124,7 @@ export function listTools(homeWorldId: string): ToolResult {
             secret: { type: 'boolean' },
             stakes: { type: 'string' },
           },
-          required: ['adventure_session_id', 'revision', 'dc', 'action', 'ability', 'stakes'],
+          required: ['adventure_session_id', 'revision', 'dc', 'action', 'action_kind', 'ability', 'stakes'],
           additionalProperties: false,
         },
         annotations: ONLY_ADDS,

@@ -135,7 +135,7 @@ test('an icon of the world reaches the backpack as a picture, also when the GM c
   expect(icon).toMatch(/^\/r2\//u);
   const operation_id = 'icon-turn';
   await engine.tool(A, 'roll_check', { operation_id, adventure_session_id: adventure!.sessionId, revision: resumeCheckpoint.revision,
-    action: 'Search', ability: 'INT', dc: 10, stakes: 'None.' }, adventure!.gmThreadId!);
+    action: 'Search', action_kind: 'investigate', ability: 'INT', dc: 10, stakes: 'None.' }, adventure!.gmThreadId!);
   await engine.tool(A, 'anify_apply_gm_resolution', { operation_id, resolution: { type: 'adventure', narrative: 'Found.', choices: ['One', 'Two', 'Three'],
     items: [{ itemId: 'potion', quantity: 1 }, { itemId: 'old-flask', quantity: 1, name: 'Old Flask', icon }] } }, adventure!.gmThreadId!);
 

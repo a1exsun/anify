@@ -226,7 +226,7 @@ describe('signed adventure media over HTTP', { concurrency: false }, () => {
     const media = { adventure_session_id: adventure.sessionId, summary: 'A debug scene.', prompt: 'A debug prompt.' };
     const renders = engine.renders.length;
     const { operation_id } = await engine.tool('B', 'roll_check', { adventure_session_id: adventure.sessionId, revision: resumeCheckpoint.revision,
-      action: 'Look around', ability: 'WIS', dc: 10, stakes: 'None.' }, run);
+      action: 'Look around', action_kind: 'investigate', ability: 'WIS', dc: 10, stakes: 'None.' }, run);
     const illustration = await engine.tool('B', 'anify_generate_adventure_image', { ...media, operation_id }, run);
     assert.deepEqual([illustration.status, illustration.url], ['completed', '/r2/intro/immersive-1.png']);
     await Promise.all(['image', 'video'].map(async (kind) => {

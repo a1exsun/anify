@@ -50,7 +50,7 @@ async function endAdventure(account: Account) {
   const { adventure, resumeCheckpoint } = (await engine.save(account)).game;
   const run = { thread: adventure!.gmThreadId };
   const { operation_id } = await engine.tool(account, 'roll_check', { adventure_session_id: adventure!.sessionId,
-    revision: resumeCheckpoint.revision, action: 'Go home', ability: 'INT', dc: 10, stakes: 'None.' }, run);
+    revision: resumeCheckpoint.revision, action: 'Go home', action_kind: 'movement', ability: 'INT', dc: 10, stakes: 'None.' }, run);
   await engine.tool(account, 'anify_apply_gm_resolution', { operation_id,
     resolution: { type: 'adventure', narrative: 'Home.', choices: [], adventureEnd: { reason: 'completed' } } }, run);
 }

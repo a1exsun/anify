@@ -116,6 +116,7 @@ describe("ordinary adventure", () => {
       expect(last.text).toContain(shown);
       expect(last.text).toContain(language === "zh" ? "调试回复：" : "Debug reply: ");
     }
+    expect(turn(zh).args("roll_check").action_kind).toBe("general");
     // Only the whole phrase counts.
     expect(Object.keys(turn(`${zh}吧`).args(COMMIT).resolution)).toEqual(["type", "narrative", "choices"]);
   });
@@ -136,6 +137,7 @@ describe("ordinary adventure", () => {
   it.each(["战斗", "Battle"])("starts a battle on %s with the first enemy of the area, or else of the world", (input) => {
     const results = (enemies: object[], encounterEnemyIds: string[] = []) => [output(begin()), output(rolled()), output({ world_id: "anthromyth", active_area: { encounterEnemyIds }, enemies }), output(committed)];
     const { args, last } = play(input, results([{ id: "slime", name: "Slime" }]));
+    expect(args("roll_check").action_kind).toBe("combat");
     expect(args("anify_get_context")).toEqual({ world_id: "anthromyth", area_id: "wilds", language: "zh" });
     expect(args(COMMIT).resolution).toMatchObject({ battle: { enemyId: "slime" }, choices: [] });
     expect(last.text).toMatch(/\[BATTLE: \{"enemyId":"slime"\}\]$/u);

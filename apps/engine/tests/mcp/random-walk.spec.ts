@@ -40,7 +40,7 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
     const command = async (text: string) => player(env, 'POST', 'action', { command: text, active: (await now()).active });
 
     /** One GM run as its client makes it, up to the check or up to the commit. */
-    const run = async (web: boolean, action: string, { stop = false, ending = {} } = {}) => {
+    const run = async (web: boolean, action_kind: string, { stop = false, ending = {} } = {}) => {
       let { game, areaId } = await now();
       const operation_id = crypto.randomUUID();
       const thread = game.adventure?.gmThreadId ?? game.pendingGmThreadId ?? (game.companion ? undefined : 'gm:reality');
@@ -52,7 +52,7 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       } else if (web && !game.adventure.gmThreadId) await call('anify_start_adventure', { operation_id, session_intent: 'resume' });
       ({ game } = await now());
       if (game.adventure!.phase === 'opening') return call('anify_apply_gm_resolution', { operation_id, resolution: scene() });
-      const check = await call('roll_check', { ...CHECK, action });
+      const check = await call('roll_check', { ...CHECK, action_kind });
       const { prologueStep, sessionId } = game.adventure!;
       assert.equal(check.prologueStep?.step ?? null, prologueStep === null ? null : prologueStep + 1);
       if (stop) return;
@@ -70,12 +70,12 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
         resolution: scene(fights ? { choices: [], battle: { enemyId: WOLF } } : ending) });
     };
 
-    const action = () => pick(['Attack the beast', 'Search the hall', 'Ask the guard', 'Rest at the camp']);
+    const kind = () => pick(['combat', 'investigate', 'social', 'recover']);
     const steps: Record<string, () => Promise<unknown>> = {
-      check: () => run(random() < 0.5, action(), { stop: true }),
-      turn: () => run(random() < 0.5, action()),
-      reward: () => run(true, 'Search the hall', { ending: { gold: 5, items: [{ itemId: pick(['healing-potion', 'iron-sword']), quantity: 1 }] } }),
-      end: () => run(true, 'Search the hall', { ending: { choices: [], adventureEnd: { reason: 'death' } } }),
+      check: () => run(random() < 0.5, kind(), { stop: true }),
+      turn: () => run(random() < 0.5, kind()),
+      reward: () => run(true, 'investigate', { ending: { gold: 5, items: [{ itemId: pick(['healing-potion', 'iron-sword']), quantity: 1 }] } }),
+      end: () => run(true, 'investigate', { ending: { choices: [], adventureEnd: { reason: 'death' } } }),
       enter: async () => command(`explore.enter ${(await now()).areaId}`),
       join: () => player(env, 'POST', 'adventure/enter', { worldId: pick(['world-one', 'world-calm', 'world-tale']), companionId, language: 'en' }),
       leave: async () => player(env, 'POST', 'adventure/leave', (await now()).active ?? {}),
@@ -101,7 +101,7 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
         const { status, body } = await command(`explore.enter ${areaId}`);
         assert.equal(status, 200, JSON.stringify(body));
       }
-      await run(true, 'Search the hall');
+      await run(true, 'investigate');
     };
 
     const walked: string[] = [];

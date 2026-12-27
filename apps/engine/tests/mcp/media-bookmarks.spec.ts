@@ -91,7 +91,7 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
     assert.deepEqual(await set('A', first, true), SAVED);
     const { game } = await engine.save('A');
     const turn = await engine.tool('A', 'roll_check', { adventure_session_id: first.sourceSessionId, revision: game.resumeCheckpoint.revision,
-      action: 'Go home', ability: 'INT', dc: 10, stakes: 'None.' }, { thread: game.adventure.gmThreadId });
+      action: 'Go home', action_kind: 'movement', ability: 'INT', dc: 10, stakes: 'None.' }, { thread: game.adventure.gmThreadId });
     await engine.tool('A', 'anify_apply_gm_resolution', { operation_id: turn.operation_id,
       resolution: { type: 'adventure', narrative: 'Home.', choices: [], adventureEnd: { reason: 'completed' } } }, { thread: game.adventure.gmThreadId });
     assert.equal((await engine.save('A')).game.adventure, null);
@@ -128,7 +128,7 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
     assert.deepEqual(await set('B', mine, true), SAVED);
     const { game } = await engine.save('B');
     await engine.tool('B', 'roll_check', { adventure_session_id: mine.sourceSessionId, revision: game.resumeCheckpoint.revision,
-      action: 'Look', ability: 'INT', dc: 10, stakes: 'None.' }, { thread: game.adventure.gmThreadId });
+      action: 'Look', action_kind: 'investigate', ability: 'INT', dc: 10, stakes: 'None.' }, { thread: game.adventure.gmThreadId });
     const before = [await engine.save('B'), await pending('B'), await ids('B')];
     const send = (change: Record<string, unknown>, key?: string) => call('B', 'POST', '/media-bookmarks', { ...body(mine, true), ...change }, key);
     const missing = { status: 404, body: { error: 'media_not_found' } };

@@ -54,7 +54,7 @@ export async function completeMedia(client: ReturnType<typeof engineClient>, acc
   const session = { adventure_session_id: game.adventure.sessionId as string };
   while (!game.mediaUnlocked[kind]) {
     const { operation_id, prologueStep } = await tool(account, 'roll_check', { ...session, revision: game.resumeCheckpoint.revision,
-      action: 'Open the door', ability: 'INT', dc: 10, stakes: 'None.' }, { thread });
+      action: 'Open the door', action_kind: 'general', ability: 'INT', dc: 10, stakes: 'None.' }, { thread });
     if (prologueStep.effects.picture) await tool(account, 'anify_generate_adventure_image', { ...session, operation_id, summary: 'A door.', prompt: 'A door.' }, { thread });
     await resolve(operation_id);
     ({ game } = await save(account));
