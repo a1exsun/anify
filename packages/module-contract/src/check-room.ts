@@ -11,6 +11,8 @@ const MAX_NODES = 4096;
 const MAX_TRIANGLES = 100_000;
 const MAX_VERTICES = 3 * MAX_TRIANGLES;
 const MAX_MATERIALS = 25;
+/** Two for each material. */
+const MAX_IMAGES = 2 * MAX_MATERIALS;
 const MAX_LIGHTS = 4;
 const MAX_CANDELA = 100;
 const MAX_IMAGE_SIDE = 2048;
@@ -83,7 +85,10 @@ function fileIssues(file: Gltf, binary: Uint8Array): string[] {
   const issues: string[] = [];
   const places = new Map<string, string[]>([...file.extensionsUsed, ...file.extensionsRequired].map((extension) => [extension, []]));
   const use = (place: string, holder?: { extensions?: Record<string, unknown> }) => {
-    for (const extension of Object.keys(holder?.extensions ?? {})) places.set(extension, [...places.get(extension) ?? [], place]);
+    for (const extension of Object.keys(holder?.extensions ?? {})) {
+      if (!places.has(extension)) places.set(extension, []);
+      places.get(extension)!.push(place);
+    }
   };
   file.nodes.forEach((node, at) => use(called('nodes', at, node), node));
   file.meshes.forEach(({ primitives }, at) => primitives.forEach((primitive) => use(called('meshes', at), primitive)));
@@ -97,7 +102,6 @@ function fileIssues(file: Gltf, binary: Uint8Array): string[] {
   for (const [extension, users] of places) issues.push(`uses the extension ${extension}${users.length ? ` in ${[...new Set(users)].join(', ')}` : ''}; only ${LIGHTS} is allowed`);
   if (file.animations.length) issues.push(`has ${file.animations.length} animations; none are allowed`);
   if (file.skins.length) issues.push(`has ${file.skins.length} skins; none are allowed`);
-  if (file.materials.length > MAX_MATERIALS) issues.push(`has ${file.materials.length} materials; the maximum is ${MAX_MATERIALS}`);
   if (file.buffers.length !== 1 || file.buffers[0]!.uri !== undefined) issues.push('must hold all its data in the one binary chunk, without other files');
 
   let pixels = 0;
@@ -185,7 +189,6 @@ function localMatrix({ matrix, translation: [tx, ty, tz] = [0, 0, 0], rotation =
 interface Placed { name: string; matrix: number[]; shapes: Shape[] }
 
 function placeNodes(file: Gltf, binary: Uint8Array): { issues: string[]; placed: Placed[] } {
-  if (file.nodes.length > MAX_NODES) return { issues: [`has ${file.nodes.length} nodes; the maximum is ${MAX_NODES}`], placed: [] };
   const issues: string[] = [];
   const drawn: { label: string; name: string; matrix: number[]; mesh: number }[] = [];
   const seen = new Set<number>();
@@ -279,6 +282,11 @@ export function checkRoom(source: unknown, glb: Uint8Array): string[] {
   if (!opened) return refuse([`is not a glTF 2.0 binary file with one JSON and one binary chunk, or its JSON nests more than ${MAX_DEPTH} levels`]);
   const parsed = gltf.safeParse(opened.json);
   if (!parsed.success) return refuse(explain(parsed.error.issues, opened.json, 'glTF'));
+  // Before anything else, because a small file can name the same picture thousands of times.
+  const tooMany = ([['nodes', MAX_NODES], ['materials', MAX_MATERIALS], ['images', MAX_IMAGES]] as const)
+    .filter(([list, maximum]) => parsed.data[list].length > maximum)
+    .map(([list, maximum]) => `has ${parsed.data[list].length} ${list}; the maximum is ${maximum}`);
+  if (tooMany.length) return refuse(tooMany);
   const { issues: nodeIssues, placed } = placeNodes(parsed.data, opened.binary);
   const found = refuse([...fileIssues(parsed.data, opened.binary), ...nodeIssues]);
   return found.length || !room ? found : spawnIssues(room, placed).map((issue) => `room.json: ${issue}`);

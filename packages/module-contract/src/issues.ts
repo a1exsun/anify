@@ -9,8 +9,11 @@ export function join(path: string, key: PropertyKey, value?: unknown): string {
   return `${path}[${isRecord(value) && typeof value.id === 'string' && value.id.trim() ? JSON.stringify(value.id) : key}]`;
 }
 
+/** Enough to repair a file. Two million sentences would take the memory of a Worker. */
+const MAX_ISSUES = 100;
+
 export function explain(issues: z.core.$ZodIssue[], input: unknown, format: 'world' | 'room' | 'glTF'): string[] {
-  return issues.flatMap((issue) => {
+  return issues.slice(0, MAX_ISSUES).flatMap((issue) => {
     let [path, value] = ['', input];
     for (const key of issue.path) {
       value = (value as Record<PropertyKey, unknown> | undefined)?.[key];

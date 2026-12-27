@@ -109,6 +109,7 @@ const invalid: [says: string, change: (parts: Parts) => void][] = [
   ['uses the extension KHR_materials_clearcoat in materials[0] "wood"; only', ({ gltf }) => { gltf.extensionsUsed.push('KHR_materials_clearcoat'); gltf.materials[0].extensions = { KHR_materials_clearcoat: {} } }],
   ['materials[0] "wood" is transparent (alphaMode BLEND)', ({ gltf }) => { gltf.materials[0].alphaMode = 'BLEND' }],
   ['has 26 materials; the maximum is 25', ({ gltf }) => { gltf.materials = Array(26).fill({}) }],
+  ['has 51 images; the maximum is 50', ({ gltf }) => { gltf.images = Array(51).fill({}) }],
   ['has 1 animations', ({ gltf }) => { gltf.animations = [{}] }],
   ['has 1 skins', ({ gltf }) => { gltf.skins = [{}] }],
   ['without other files', ({ gltf }) => { gltf.buffers[0].uri = 'room.bin' }],
