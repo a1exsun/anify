@@ -11,7 +11,7 @@ test('team history shares private-chat action rendering and preserves speakers a
     const threadId = new URL(route.request().url()).searchParams.get('threadId');
     if (threadId !== groupThreadId && threadId !== 'character:anify-lynn') return route.fallback();
     const content = threadId === groupThreadId
-      ? 'Lynn: [微笑] 跟我来。[举起提灯] 小心脚下。\nLyra: [点头] 我来殿后。'
+      ? 'Lynn Tale: [微笑] 跟我来。[举起提灯] 小心脚下。\nLyra: [点头] 我来殿后。'
       : '[靠近] 我在听。';
     return route.fulfill({ json: { messages: [
       { id: 'player', role: 'user', content: '[这是玩家原话]' },

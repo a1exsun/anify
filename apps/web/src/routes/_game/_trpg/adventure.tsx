@@ -302,7 +302,7 @@ function AdventurePage() {
         id: character!.id,
         pluginId: character!.codexPluginId!,
         name: character!.name,
-        replyAliases: [character!.name, character!.codexPluginId!],
+        replyAliases: [character!.name, character!.codexPluginId!, ...character!.aliases ?? []],
         avatar: character!.portrait,
       }));
   }, [canonicalSaveReady, currentWorld?.characters, currentWorld?.world.initialPartyCharacterIds, storyAdventure?.partyCharacterIds, save?.companion]);

@@ -83,6 +83,7 @@ export const e2eWorld = {
       id: 'lynn',
       codexPluginId: 'anify-lynn',
       name: 'Lynn',
+      aliases: ['Lynn Tale'],
       title: 'Trail Medic',
       description: 'A warm-hearted companion who keeps the party moving.',
       portrait: '/assets/characters/Lynn-Tale.webp',
