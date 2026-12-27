@@ -63,6 +63,9 @@ export function meldKind(m: string) {
 
 export const roundName = ({ zhuangfeng, jushu }: { zhuangfeng: number; jushu: number }) => say(`${windName(zhuangfeng)}${DIGITS[jushu + 1]}局`, `${windName(zhuangfeng)} ${jushu + 1}`);
 
+/** The hand of a match, with its counter. */
+export const handName = (start: { zhuangfeng: number; jushu: number; changbang: number }) => say(`${roundName(start)} ${start.changbang} 本场`, `${roundName(start)}, ${start.changbang} honba`);
+
 export function limitName({ fu = 0, fanshu = 0, damanguan }: { fu?: number; fanshu?: number; damanguan?: number }) {
   if (damanguan) return damanguan > 1 ? say(`${DIGITS[damanguan] || damanguan}倍役满`, `${damanguan}× yakuman`) : say("役满", "Yakuman");
   if (fanshu >= 13) return say("累计役满", "Counted yakuman");

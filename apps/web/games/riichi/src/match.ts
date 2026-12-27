@@ -4,7 +4,7 @@ import { Cpu } from "./ai.ts";
 import type { Options, Reply } from "./engine.ts";
 import { entryOf, Human, randomSeed, Table } from "./engine.ts";
 import { say } from "./language.ts";
-import { drawName, limitName, meldKind, meldTiles, roundName, seatName, tileName, yakuName } from "./names.ts";
+import { drawName, handName, limitName, meldKind, meldTiles, roundName, seatName, tileName, yakuName } from "./names.ts";
 import type { Pacer } from "./pacer.ts";
 import { splitHand } from "./hand.ts";
 
@@ -131,17 +131,29 @@ function actionsFor(options: Options | null, riichi: boolean): Action[] {
   return list;
 }
 
-/** One line of table talk for an event, from what `board` shows. Only the flat page has it, and only in Chinese. */
+/** One line of table talk for an event, from what `board` shows. Only the flat page has it. */
 export function describe(board: Board, [type, data]: Entry) {
   const who = "l" in data ? seatName(board, data.l) : "";
+  const does = (name: string, verb: string) => `${name} ${verb}${name === "You" ? "" : "s"}`;
   switch (type) {
-    case "qipai": return `${roundName(data)}开始，${seatName(board, 0)}坐庄`;
-    case "zimo": case "gangzimo":
-      return `${who} ${type === "zimo" ? "摸牌" : "摸岭上牌"}${data.p ? ` ${tileName(data.p)}` : ""}`;
-    case "dapai": return `${who} ${data.p.includes("*") ? "立直，" : ""}打出 ${tileName(data.p)}${data.p.includes("_") ? "（摸切）" : ""}`;
-    case "fulou": case "gang": return `${who} ${meldKind(data.m)} ${meldTiles(data.m).map(tileName).join(" ")}`;
-    case "kaigang": return `翻开宝牌指示牌 ${tileName(data.baopai)}`;
-    case "hule": return data.baojia == null ? `${who} 自摸和牌` : `${who} 荣和 ${seatName(board, data.baojia)}`;
+    case "qipai": return say(`${roundName(data)}开始，${seatName(board, 0)}坐庄`, `${roundName(data)} begins, ${does(seatName(board, 0), "deal")}`);
+    case "zimo": case "gangzimo": {
+      const tile = data.p ? ` ${tileName(data.p)}` : "";
+      return say(`${who} ${type === "zimo" ? "摸牌" : "摸岭上牌"}${tile}`, `${does(who, "draw")}${tile}${type === "zimo" ? "" : " after a kan"}`);
+    }
+    case "dapai": {
+      const tile = tileName(data.p), riichi = data.p.includes("*"), drawn = data.p.includes("_");
+      return say(`${who} ${riichi ? "立直，" : ""}打出 ${tile}${drawn ? "（摸切）" : ""}`, `${does(who, "discard")} ${tile}${drawn ? " as drawn" : ""}${riichi ? ", riichi" : ""}`);
+    }
+    case "fulou": case "gang": {
+      const tiles = meldTiles(data.m).map(tileName).join(" ");
+      return say(`${who} ${meldKind(data.m)} ${tiles}`, `${does(who, "call")} ${meldKind(data.m).toLowerCase()} ${tiles}`);
+    }
+    case "kaigang": return say(`翻开宝牌指示牌 ${tileName(data.baopai)}`, `New dora indicator: ${tileName(data.baopai)}`);
+    case "hule": {
+      const from = data.baojia == null ? "" : seatName(board, data.baojia);
+      return from ? say(`${who} 荣和 ${from}`, `${does(who, "win")} by ron from ${from === "You" ? "you" : from}`) : say(`${who} 自摸和牌`, `${does(who, "win")} by tsumo`);
+    }
     case "pingju": return drawName(data.name);
     default: return "";
   }
@@ -168,7 +180,7 @@ export function roundResult({ table, human: { model: board } }: Match) {
   const draw = result.events[0]!.pingju;
   const rows = playerNames().map((name, id): Row => [name, String(start.defen[id]), signed(result.defen[id]! - start.defen[id]!), String(result.defen[id])]);
   return {
-    title: `${say(`${roundName(start)} ${start.changbang} 本场：`, `${roundName(start)}, ${start.changbang} honba: `)}${draw ? drawName(draw.name) : say("和牌", "Win")}`,
+    title: `${handName(start)}${say("：", ": ")}${draw ? drawName(draw.name) : say("和牌", "Win")}`,
     draw,
     wins: result.events.flatMap(({ hule }) => (hule ? [{ hule, ...winText(hule, board) }] : [])),
     scores: [say(["玩家", "局前", "增减", "局后"], ["Player", "Before", "Change", "After"]), ...rows] as Row[],

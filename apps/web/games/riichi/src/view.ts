@@ -1,6 +1,7 @@
 import type { Board, He } from "@kobalab/majiang-core";
 import { isClosedKan, Majiang } from "./engine.ts";
 import { splitHand } from "./hand.ts";
+import { say } from "./language.ts";
 import { meldKind, meldTiles, tileName, windName } from "./names.ts";
 import { tileImage } from "./tiles.ts";
 
@@ -54,28 +55,28 @@ export function createFelt(root: HTMLElement, { open = false } = {}) {
         const zone = parts[id]!;
         const shown = open || (id !== 0 && hand._bingpai._ === 0);
         zone.classList.toggle("active", board.lunban === l);
-        zone.setAttribute("aria-label", `${name}，${windName(l)}家，${board.defen[id]} 点`);
+        zone.setAttribute("aria-label", say(`${name}，${windName(l)}家，${board.defen[id]} 点`, `${name}, ${windName(l)}, ${board.defen[id]} points`));
         const laid = el("div", { className: "laid" },
-          shown ? el("div", { className: "reveal", role: "group", ariaLabel: `${name}的手牌` },
+          shown ? el("div", { className: "reveal", role: "group", ariaLabel: say(`${name}的手牌`, `Hand: ${name}`) },
             ...tiles.map((p) => tileImage(p)), drawn ? tileImage(drawn, { className: "just-drawn" }) : null) : null,
           hand._fulou.length ? el("div", { className: "melds" }, ...hand._fulou.map(meldView)) : null,
-          el("ol", { className: "river", ariaLabel: `${name}的牌河` }, ...riverView(board.he[l]!, fresh === l)));
+          el("ol", { className: "river", ariaLabel: say(`${name}的牌河`, `Discards: ${name}`) }, ...riverView(board.he[l]!, fresh === l)));
         zone.replaceChildren(
           el("header", {},
-            el("b", { className: l === 0 ? "wind dealer" : "wind", title: l === 0 ? "庄家" : "" }, windName(l)),
+            el("b", { className: l === 0 ? "wind dealer" : "wind", title: l === 0 ? say("庄家", "Dealer") : "" }, windName(l)[0]!),
             el("span", { className: "name" }, name),
-            hand.lizhi ? el("em", {}, "立直") : null,
-            id === 0 ? null : el("small", {}, `手牌 ${tiles.length + (drawn ? 1 : 0)}`),
+            hand.lizhi ? el("em", {}, say("立直", "Riichi")) : null,
+            id === 0 ? null : el("small", { title: say("", "Tiles in hand") }, say("手牌 ", "×") + (tiles.length + (drawn ? 1 : 0))),
             el("output", {}, String(board.defen[id]))),
           laid);
         if (!open) laid.scrollTop = laid.scrollHeight; // a very long river keeps its newest row in view
       }
       const dora = board.shan.baopai;
       centre.replaceChildren(
-        el("div", { className: "dora", role: "group", ariaLabel: "宝牌指示牌" },
-          el("span", {}, "宝牌指示"), ...dora.map((p) => tileImage(p))),
+        el("div", { className: "dora", role: "group", ariaLabel: say("宝牌指示牌", "Dora indicators") },
+          el("span", {}, say("宝牌指示", "Dora indicator")), ...dora.map((p) => tileImage(p))),
         el("p", { className: "counts" },
-          el("span", {}, `余 ${board.shan.paishu} 张`), el("span", {}, `${board.changbang} 本场`), el("span", {}, `供托 ${board.lizhibang}`)));
+          el("span", {}, say(`余 ${board.shan.paishu} 张`, `${board.shan.paishu} left`)), el("span", {}, say(`${board.changbang} 本场`, `${board.changbang} honba`)), el("span", {}, say(`供托 ${board.lizhibang}`, `Sticks ${board.lizhibang}`))));
     },
     /** Short call-out over a seat. */
     shout(id: number, text: string) {

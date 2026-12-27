@@ -1,4 +1,5 @@
 // Original tile artwork drawn as SVG symbols; each tile is defined once and reused with <use>.
+import { say } from "./language.ts";
 import { tileName } from "./names.ts";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -109,7 +110,7 @@ export function tileImage(p: string, { decorative = false, className = "" } = {}
   if (decorative) node.setAttribute("aria-hidden", "true");
   else {
     node.setAttribute("role", "img");
-    node.setAttribute("aria-label", back ? "暗牌" : tileName(p));
+    node.setAttribute("aria-label", back ? say("暗牌", "Face-down tile") : tileName(p));
   }
   return node;
 }

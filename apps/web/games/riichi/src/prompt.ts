@@ -3,7 +3,7 @@ import { say } from "./language.ts";
 import { seatName, tileName } from "./names.ts";
 
 /** The line above the hand: whose turn it is and what the player can do. */
-export function prompt(human: Human, riichi = false, discard = say("再按「出牌」", "")) {
+export function prompt(human: Human, riichi = false, discard = say("再按「出牌」", "then press Discard")) {
   const { options, model } = human;
   const waits = human.hulepai || [];
   // The library marks a seat furiten as soon as it offers a ron, for the case that the player passes.

@@ -47,13 +47,16 @@ const RULES: Rules = [
 ];
 export default RULES;
 
-/** In the same order, so that the table can put its own words in the place of a section. */
+/** In the same order. The table puts its own words in the place of "How to discard" and "Computers", so what only the flat page has stands there. */
 export const RULES_EN: Rules = [
   ["How to win", [
     "Four players draw and discard in turn. The first to hold four sets and a pair wins. A set is three tiles in sequence of one suit, or three or four equal tiles. Seven pairs and kokushi musou are exceptions.",
     "A win needs at least one yaku. Dora, red dora and ura dora add han but are no yaku. Without a yaku there is no button to win.",
   ]],
-  ["How to discard", []],
+  ["How to discard", [
+    "On your turn, tap a tile to choose it, then press Discard. A second tap on the chosen tile discards it at once. You can also choose one before your turn, and a second tap then lets it go.",
+    "In the discards, a darker tile was discarded as drawn, an orange edge marks the riichi tile, and a faint tile was called by somebody.",
+  ]],
   ["Match and ending", [
     "An east-only match of four hands. Everybody starts with 25000 points, and the target is 30000.",
     "The dealer stays after winning, or after a draw while waiting, and adds a honba. An abortive draw also keeps the dealer. Each honba is worth 300 points to the winner.",
@@ -82,7 +85,10 @@ export const RULES_EN: Rules = [
     "Whoever discarded only terminals and honors, and had none called, scores a mangan instead (nagashi mangan).",
     "Abortive draws: nine terminals, four winds, four kans by several players, four riichi, triple ron.",
   ]],
-  ["Computers", []],
+  ["Computers", [
+    "The three computers only know their own tiles and what lies open on the table. They never see your hand or the wall.",
+    "After each hand you can replay it step by step with all four hands open. A hand in play has no replay. The page keeps the last 40 hands, until you reload, leave or play again.",
+  ]],
   ["Open source", [
     "Wins, points and turns come from @kobalab/majiang-core 1.4.1, © Satoshi Kobayashi, MIT license. The full license is at the start of game.js.",
   ]],

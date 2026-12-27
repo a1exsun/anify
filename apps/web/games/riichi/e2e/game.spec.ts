@@ -355,3 +355,88 @@ test("320x500, the smallest phone below the bar of the host: every seat keeps it
   expect([scrolled > 0, riichi > 0], "the match had long rivers and a riichi").toEqual([true, true]);
   await shot(page, info, "smallest");
 });
+
+/** Text that leaves its box or the screen, and in English any Chinese that a player can read or hear. */
+const wrongText = (game: Frame, language: string) => game.evaluate((language) => {
+  const wrong: string[] = [];
+  for (const node of document.querySelectorAll<HTMLElement>("body *:not(svg, svg *, .shout)")) {
+    if (!node.checkVisibility()) continue;
+    const own = [...node.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE).map((child) => child.nodeValue!.trim()).join("");
+    const words = `${own} ${node.getAttribute("aria-label") ?? ""} ${node.title}`;
+    if (language === "en" && /[\u3001-\u30ff\u4e00-\u9fff\uff00-\uffef]/.test(words)) wrong.push(`Chinese: ${words}`);
+    if (!own) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const { left, right } = range.getBoundingClientRect();
+    if (left < -1 || right > innerWidth + 1 || node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== "inline") wrong.push(`cut off: ${own}`);
+    if (node.localName === "button" && range.getClientRects().length > node.childNodes.length * 2) wrong.push(`broken line: ${own}`);
+  }
+  return wrong;
+}, language);
+
+for (const [language, width, height] of [["zh", 390, 844], ["en", 390, 844], ["en", 844, 390]] as const) {
+  test(`${language} at ${width}x${height}: every page of a match is in that language and no text is cut off`, async ({ page, servers }, info) => {
+    test.skip(info.project.name !== "phone", "viewport is set here");
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openHost(page, servers, "en-140");
+    await send(page, { ...start, language });
+    await settle(page);
+    const game = page.frames()[1]!;
+    const seen = new Set<string>();
+    const look = async (name: string) => {
+      expect(await wrongText(game, language), name).toEqual([]);
+      if (seen.has(name)) return;
+      seen.add(name);
+      await page.screenshot({ path: path.join(EVIDENCE, `${language}-${width}-${name}.png`) });
+    };
+    const press = (id: string) => game.locator(`#${id}`).click();
+    await look("start");
+    await press("open-rules");
+    await look("rules");
+    await press("close-rules");
+    await press("begin");
+    for (const pressed of ["true", "false"]) {
+      await press("skip-calls");
+      await press("sound");
+      await expect(game.locator("#skip-calls")).toHaveAttribute("aria-pressed", pressed);
+      await look("switches");
+    }
+    for (let steps = 0; !await game.locator("#final").isVisible(); steps++) {
+      expect(steps).toBeLessThan(2000);
+      await page.clock.runFor(1500);
+      if (await game.locator("#result").isVisible()) {
+        await look(await game.locator(".win .yaku").count() ? "result-win" : "result-draw");
+        if (!seen.has("replay")) {
+          await press("review");
+          await press("replay-play");
+          await page.clock.runFor(700 * 20);
+          await look("replay");
+          await press("replay-close");
+        }
+        await press("continue");
+        continue;
+      }
+      // Wins and riichi are taken, calls are passed, and otherwise the drawn tile goes.
+      const state = await game.evaluate(() => {
+        const buttons = [...document.querySelectorAll<HTMLButtonElement>("#actions button")];
+        const discard = [...document.querySelectorAll<HTMLButtonElement>("#hand button")].filter((b) => !b.hidden && !b.disabled).pop();
+        const strong = buttons.find((b) => b.className === "strong" && b.ariaPressed !== "true");
+        const mine = document.querySelector("#hand.my-turn");
+        const next = strong ?? (mine ? discard : buttons.at(-1));
+        next?.setAttribute("data-next", "");
+        const waits = /听 |Waits:/.test(document.querySelector("#status")!.textContent!);
+        return next ? strong ? "strong" : mine ? waits ? "waiting" : "turn" : "calls" : waits ? "waiting-others" : "others";
+      });
+      await look(state);
+      await game.evaluate(() => {
+        const next = document.querySelector<HTMLButtonElement>("[data-next]");
+        next?.removeAttribute("data-next");
+        next?.click();
+        if (next?.closest("#hand")) document.querySelector<HTMLButtonElement>("#discard")!.click();
+      });
+    }
+    await look("final");
+    expect([...seen]).toEqual(expect.arrayContaining(["turn", "calls", "strong", "waiting-others", "result-win", "replay", "final"]));
+  });
+}
