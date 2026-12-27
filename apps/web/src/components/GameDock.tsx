@@ -1,11 +1,13 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Backpack, ClipboardList, Gamepad2, Map, User } from "lucide-react";
+import { Backpack, ClipboardList, Gamepad2, type LucideIcon, Map, Store, User } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 
+import { useTownShop } from "@/hooks/useTownShop";
 import { useAppI18n } from "@/i18n/useAppI18n";
 
 import { isE2EMode } from "@/lib/e2e-mode";
+import { cn } from "@/lib/utils";
 import { usePanelStore } from "@/stores/panelStore";
 import type { PanelType } from "@/types";
 
@@ -21,15 +23,18 @@ export function GameDock({ inline = false }: GameDockProps) {
   const navigate = useNavigate();
   const [isExiting, setIsExiting] = useState(false);
   const isE2E = isE2EMode();
-  const openPanelStore = usePanelStore((state) => state.openPanel);
+  const openPanel = usePanelStore((state) => state.openPanel);
+  const hasShop = useTownShop().length > 0;
   const activePanel = usePanelStore((state) => state.activePanel);
 
-  const openPanel = (type: PanelType) => {
-    openPanelStore(type);
-  };
-
-  const iconStroke = (panelType: PanelType) =>
-    activePanel === panelType ? "url(#game-dock-gradient)" : "white";
+  /** The icon is 24px; the area around it that takes a tap is 44px. */
+  const panelIcon = (type: PanelType, Icon: LucideIcon) => (
+    <DockIcon>
+      <button type="button" aria-label={t(`panel.game.${type}`)} onClick={() => openPanel(type)} className="relative flex size-full cursor-pointer items-center justify-center after:absolute after:-inset-2.5">
+        <Icon style={{ stroke: activePanel === type ? "url(#game-dock-gradient)" : "white" }} />
+      </button>
+    </DockIcon>
+  );
 
   const handleGoHome = () => {
     setIsExiting(true);
@@ -67,39 +72,19 @@ export function GameDock({ inline = false }: GameDockProps) {
         </defs>
       </svg>
 
-      <Dock className={inline ? "w-full justify-around" : undefined} clickFeedback>
-        {/* Character - 角色 */}
-        <DockIcon>
-          <button type="button" aria-label={t("panel.game.character")} onClick={() => openPanel('character')} className="flex size-full items-center justify-center cursor-pointer">
-            <User style={{ stroke: iconStroke('character') }} />
-          </button>
-        </DockIcon>
-
-        {/* Inventory - 背包 */}
-        <DockIcon>
-          <button type="button" aria-label={t("panel.game.inventory")} onClick={() => openPanel('inventory')} className="flex size-full items-center justify-center cursor-pointer">
-            <Backpack style={{ stroke: iconStroke('inventory') }} />
-          </button>
-        </DockIcon>
+      {/* On a phone six icons take the width of five, because the scene has a button of its own beside the Dock. */}
+      <Dock className={cn(inline && "w-full justify-around", hasShop && "max-md:gap-2 max-md:px-0")} clickFeedback>
+        {panelIcon('character', User)}
+        {panelIcon('inventory', Backpack)}
 
         {/* Home - 回到首页 */}
         <DockIcon className="scale-130" onClick={handleGoHome}>
           <Gamepad2 style={{ stroke: "url(#game-dock-gradient)" }} />
         </DockIcon>
 
-        {/* Tasks - 任务 */}
-        <DockIcon>
-          <button type="button" aria-label={t("panel.game.tasks")} onClick={() => openPanel('tasks')} className="flex size-full items-center justify-center cursor-pointer">
-            <ClipboardList style={{ stroke: iconStroke('tasks') }} />
-          </button>
-        </DockIcon>
-
-        {/* Map - 地图 */}
-        <DockIcon>
-          <button type="button" aria-label={t("panel.game.map")} onClick={() => openPanel('map')} className="flex size-full items-center justify-center cursor-pointer">
-            <Map style={{ stroke: iconStroke('map') }} />
-          </button>
-        </DockIcon>
+        {hasShop && panelIcon('shop', Store)}
+        {panelIcon('tasks', ClipboardList)}
+        {panelIcon('map', Map)}
       </Dock>
     </motion.nav>
   );

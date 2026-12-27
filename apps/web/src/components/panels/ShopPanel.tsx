@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 import { ItemIcon } from '@/components/ui/ItemIcon';
 import { GlassButton } from '@/components/ui/glass-card';
-import { useWorld } from '@/contexts/WorldContext';
 import { useDispatch } from '@/hooks/useDispatch';
 import { DEFAULT_PLAYER, useSave } from '@/hooks/useSave';
+import { useTownShop } from '@/hooks/useTownShop';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { cn } from '@/lib/utils';
 import type { Item } from '@anify/module-contract';
@@ -19,22 +19,17 @@ const RARITY_STYLES: Record<Item['rarity'], string> = {
 
 export function ShopPanel() {
   const { t } = useAppI18n();
-  const { currentWorld } = useWorld();
-  const { dispatch, ready } = useDispatch();
+  const { dispatchExplained, ready } = useDispatch();
   const { save } = useSave();
-  const area = currentWorld?.areas.find((candidate) => candidate.id === save?.currentAreaId);
-  const listedIds = new Set(area?.type === 'town' && !save?.battleState ? area.shopItemIds ?? [] : []);
-  const items = (currentWorld?.items ?? []).filter((item): item is Item & { price: number } => listedIds.has(item.id) && item.price !== undefined);
+  const items = useTownShop();
   const gold = (save?.player ?? DEFAULT_PLAYER).gold;
   const [buyingItemId, setBuyingItemId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const buyItem = async (item: Item) => {
     setBuyingItemId(item.id);
-    setError(null);
     try {
-      const result = await dispatch(`explore.buy ${item.id} 1`);
-      if (!result.success) setError(result.message);
+      // A quick answer must not turn the second press of a double tap into another purchase.
+      await Promise.all([dispatchExplained(`explore.buy ${item.id} 1`), new Promise((resolve) => setTimeout(resolve, 500))]);
     } finally {
       setBuyingItemId(null);
     }
@@ -49,12 +44,6 @@ export function ShopPanel() {
         </span>
       </div>
 
-      {error && (
-        <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-base text-red-200" role="alert">
-          {error}
-        </p>
-      )}
-
       <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
         {items.map((item) => {
           const isBuying = buyingItemId === item.id;
@@ -66,14 +55,14 @@ export function ShopPanel() {
               data-testid={`shop-item-${item.id}`}
             >
               <ItemIcon icon={item.icon} className="mx-auto mb-2" />
-              <h3 className="truncate text-center text-base font-semibold text-white">{item.name}</h3>
+              <h3 className="line-clamp-2 text-center text-base font-semibold text-white">{item.name}</h3>
               <p className="mt-1 line-clamp-2 flex-1 text-center text-base text-white/55">{item.description}</p>
               <div className="mt-2 flex items-center justify-center gap-1 text-base font-bold text-amber-400">
                 <span aria-hidden>🪙</span>
                 <span>{item.price}</span>
               </div>
               <GlassButton
-                className="mt-2 w-full"
+                className="mt-2 min-h-11 w-full"
                 data-testid={`shop-buy-${item.id}`}
                 disabled={!ready || Boolean(buyingItemId) || !canAfford}
                 size="sm"

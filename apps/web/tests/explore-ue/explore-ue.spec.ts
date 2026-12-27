@@ -4,7 +4,7 @@ import { createCompanion, enterWorld, openRoute, switchUser } from '../../e2e/fi
 import { AdventureBackend } from '../../e2e/fixtures/adventureEntryMock.ts';
 import { storeLanguage } from '../../e2e/fixtures/page.ts';
 import { e2eWorld } from '../../e2e/fixtures/world.ts';
-import { expectNoLocatorOverlap } from '../../e2e/mobile-layout-assertions.ts';
+import { expectLocatorInViewport, expectNoLocatorOverlap } from '../../e2e/mobile-layout-assertions.ts';
 
 const GAME = `game:${'a'.repeat(32)}`;
 const WORLDS = 'explore-point-adventure:worlds';
@@ -537,7 +537,7 @@ test('a menu of the scene and every panel take the list and the diagnostics butt
   await shown(1);
   const dock = page.getByTestId('game-top-nav-root');
   for (const open of [
-    ...['Character', 'Inventory', 'Quests', 'Map'].map((name) => dock.getByRole('button', { name })),
+    ...['Character', 'Inventory', 'Shop', 'Quests', 'Map'].map((name) => dock.getByRole('button', { name })),
     ueFrame(page).getByRole('button', { name: 'Build a room of your own' }),
   ]) {
     await open.click();
@@ -550,6 +550,55 @@ test('a menu of the scene and every panel take the list and the diagnostics butt
     await shown(1);
     await expect.poll(focused).toBe('IFRAME');
   }
+});
+
+test('the shop is in the Dock only in a town that has one, and the second press of a double tap buys nothing more', async ({ page, backend }) => {
+  const { save } = backend.player('player-a');
+  save.player.gold = 25;
+  save.inventory = [];
+  await explore(page);
+  const shop = page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Shop' });
+  const fits = async () => {
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expectLocatorInViewport(page.getByTestId('game-top-nav-root').locator(':scope > div'), `dock at ${width}px`);
+      // The corners of 44px around the middle of every icon take the tap, and no neighbour does.
+      for (const button of await page.getByTestId('game-top-nav-root').getByRole('button').all()) {
+        expect(await button.evaluate((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return [-21, 21].flatMap((dx) => [-21, 21].map((dy) => element.contains(document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy))));
+        }), `${await button.getAttribute('aria-label')} at ${width}px`).toEqual([true, true, true, true]);
+      }
+    }
+  };
+  await fits();
+  // As wide as with five icons, clear of the settings button of the scene in the corner.
+  expect((await page.getByTestId('game-top-nav-root').locator(':scope > div').boundingBox())!.width).toBe(280);
+  await shop.click();
+  await page.getByTestId('shop-buy-healing-potion').dblclick({ delay: 120 });
+  await expect(page.getByTestId('shop-gold')).toHaveText('15');
+  await expect(page.getByTestId('shop-buy-healing-potion')).toBeEnabled();
+  await expect(page.getByTestId('shop-buy-return-scroll')).toBeDisabled();
+  expect(backend.posts('/player/action')).toHaveLength(1);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Inventory' }).click();
+  await page.getByRole('button', { name: 'Consumables' }).click();
+  await expect(page.getByTestId('game-overlay-panel')).toContainText('Healing Potion');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+  await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
+  await createCompanion(page, 'Mira');
+  await enterWorld(page, 'sky');
+  await expect(page).toHaveURL(/\/adventure/u);
+  // Every world begins in its town.
+  await expect(shop).toBeVisible();
+  await fits();
+  await shop.click();
+  await expect(page.getByTestId('shop-panel')).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByTestId('adventure-destination-forest').click();
+  await expect(shop).toHaveCount(0);
+  await expect(page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Inventory' })).toBeVisible();
 });
 
 test.describe('in Safari on an iPhone', () => {

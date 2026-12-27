@@ -258,7 +258,10 @@ export class AdventureBackend {
       if (command.startsWith('explore.enter ')) {
         player.save = { ...player.save, pendingAdventureOriginAreaId: 'town', currentAreaId: command.split(' ')[1],
           pendingGmThreadId: `gm:reserved-${++this.nextId}` };
-      } else player.save.player.gold -= 10;
+      } else {
+        player.save.player.gold -= 10;
+        player.save.inventory.push({ itemId: 'healing-potion', name: 'Healing Potion', description: '', kind: 'consumable', quantity: 1 });
+      }
       const record: Record<string, unknown> = { ...createRemoteRecord(player.save), uid };
       return [200, { success: true, message: 'Done.', stateChanged: true, data: { record, save: record.game } }];
     }
