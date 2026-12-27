@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
-import { BookOpen, Expand, Film, Gift, Globe, Image as ImageIcon, LayoutGrid, Loader2, ScrollText, Shrink, Swords, Users, Volume2, VolumeX, X } from "lucide-react";
+import { BookOpen, Expand, Film, Gift, Globe, Image as ImageIcon, LayoutGrid, Loader2, ScrollText, Shrink, Sparkles, Swords, Users, Volume2, VolumeX, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -24,6 +24,7 @@ import {
 } from "@/hooks/useCodexConversation";
 import { useGmConversation } from "@/contexts/GmConversationContext";
 import { displayItemUseInput } from "@/lib/item-use-input";
+import { newSkillNames } from "@/hooks/useEngineBattleSession";
 import { mutateSave, useSave } from "@/hooks/useSave";
 import i18n from "@/i18n";
 import { useAppI18n } from "@/i18n/useAppI18n";
@@ -337,6 +338,20 @@ function AdventurePage() {
     await mutateSave(undefined, true);
   }, []);
 
+  // Engine gives the experience of a turn and of its quests with the commit, so only the save tells of a new level.
+  const [levelGain, setLevelGain] = useState<{ from: number; to: number; maxHp: number; skills: string[]; byTurn: boolean } | null>(null);
+  const shownSaveRef = useRef(save);
+  useEffect(() => {
+    const before = shownSaveRef.current;
+    shownSaveRef.current = save;
+    if (!before?.adventure || !save || before.worldId !== save.worldId || before.companion?.id !== save.companion?.id) return;
+    const [from, to] = [before.player.level, save.player.level];
+    if (to > from) setLevelGain({ from, to, maxHp: save.player.maxHp, skills: newSkillNames(before, save, currentWorld), byTurn: before.adventure.turnCount !== save.adventure?.turnCount });
+  }, [currentWorld, save]);
+  useEffect(() => {
+    if (gmConversation.streaming) setLevelGain(null);
+  }, [gmConversation.streaming]);
+
   const handledCompletionRef = useRef(gmConversation.completion);
   useEffect(() => {
     const completion = gmConversation.completion;
@@ -444,6 +459,10 @@ function AdventurePage() {
     if (newestMediaId && mediaRequestedRef.current) viewportRef.current?.scrollTo({ top: viewportRef.current.scrollHeight });
     mediaRequestedRef.current = false;
   }, [newestMediaId, viewportRef]);
+  useEffect(() => {
+    // After a turn the player reads down to the card, but a claimed quest gives nothing new to read above it.
+    if (levelGain && !levelGain.byTurn) viewportRef.current?.scrollTo({ top: viewportRef.current.scrollHeight });
+  }, [levelGain, viewportRef]);
   const lastNarrativeMsg = useMemo(
     () => [...messages].reverse().find((message) => message.type === 'narrative'),
     [messages],
@@ -1054,6 +1073,20 @@ function AdventurePage() {
                           {renderChatBubble(message)}
                         </div>
                       ))}
+                      {levelGain && (
+                        <div data-testid="adventure-level-gain" role="status">
+                          {renderAdventureMediaBubble({
+                            bubbleClass: itemGainBubbleClass,
+                            media: <Sparkles aria-hidden className="text-amber-100" size={40} strokeWidth={1.75} />,
+                            eyebrow: t("adventure.page.levelUpLabel"),
+                            title: t("battle.levelUp", { from: levelGain.from, to: levelGain.to }),
+                            content: [
+                              `${t("adventure.page.stat.hp")} ${levelGain.maxHp}`,
+                              ...levelGain.skills.map((name) => t("battle.skillLearned", { name })),
+                            ].map((line) => <p key={line} className="text-base leading-5 text-amber-50/85">{line}</p>),
+                          })}
+                        </div>
+                      )}
                       {renderMediaBefore()}
                       {isLoading && (streamingOutput.markers.some((marker) => marker.type === "SYSTEM_MESSAGE")
                         ? streamingOutput.markers

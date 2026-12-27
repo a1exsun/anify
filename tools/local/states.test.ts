@@ -162,20 +162,11 @@ test('every state opens its page for a browser that has never been here, and the
   });
 });
 
-test('a won battle brings a level that teaches a skill, and the next battle uses it', async () => {
+test('a won battle and a quest bring a level that teaches a skill, and the next battle uses it', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
   page.setDefaultTimeout(15_000);
   await page.goto(`${web}/__local/go/adventure`);
   await canChoose(page);
-  // The reward of the quest and one won battle are the seventy experience of the next level.
-  await page.getByTestId('game-top-nav-root').locator('svg.lucide-clipboard-list').click();
-  await page.getByTestId('tasks-panel').getByRole('button', { name: '领取' }).click();
-  await expect(page.getByTestId('tasks-panel').getByRole('button', { name: '领取' })).toHaveCount(0);
-  // The panel closes with a tap beside it.
-  await page.mouse.click(5, 5);
-  await expect(page.getByTestId('tasks-panel')).toHaveCount(0);
-
-  const victory = page.getByTestId('battle-victory');
   const ready = (action: string) => page.locator(`[data-testid=battle-action-${action}]:not(.pointer-events-none)`);
   const fight = async () => {
     await words(page).fill('战斗');
@@ -199,10 +190,18 @@ test('a won battle brings a level that teaches a skill, and the next battle uses
   let told = await answer(tapEnemy);
   // The enemy stays chosen, so every further attack is one tap.
   while (!told.includes('战斗胜利')) told = await answer(() => ready('attack').click());
-  await expect(victory).toContainText('升级至 2 级');
-  await expect(victory).toContainText('学会技能：灯焰');
   await page.getByTestId('battle-return-adventure').click();
   await expect(choices(page).first()).toBeEnabled();
+  // Together with the won battles, the reward of the quest is enough for the next level.
+  await page.getByTestId('game-top-nav-root').locator('svg.lucide-clipboard-list').click();
+  await page.getByTestId('tasks-panel').getByRole('button', { name: '领取' }).click();
+  await expect(page.getByTestId('tasks-panel').getByRole('button', { name: '领取' })).toHaveCount(0);
+  // The panel closes with a tap beside it.
+  await page.mouse.click(5, 5);
+  await expect(page.getByTestId('tasks-panel')).toHaveCount(0);
+  const level = page.getByTestId('adventure-level-gain');
+  await expect(level).toBeInViewport({ ratio: 0.9 });
+  await expect(level).toContainText('学会技能：灯焰');
   await fight();
   await ready('skill').click();
   await page.getByRole('button', { name: /灯焰/ }).click();

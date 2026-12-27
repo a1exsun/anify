@@ -49,6 +49,12 @@ function isEnemyTargetSelectionPending(
   return false;
 }
 
+/** The names of the skills that `after` has and `before` had not. */
+export function newSkillNames(before: CoreSaveData, after: CoreSaveData, world: LoadedWorld | null): string[] {
+  return (after.learnedSkills ?? []).filter((id) => !before.learnedSkills?.includes(id))
+    .flatMap((id) => world?.grimoire?.find((ability) => ability.id === id)?.name ?? []);
+}
+
 /** Quests that a battle completes, and the level and skills their rewards bring, are only in the save. `message` already names the skills of the battle itself. */
 function describeQuests(before: CoreSaveData, after: CoreSaveData, world: LoadedWorld, message: string): string[] {
   const newIn = (now: string[] = [], then: string[] = []) => now.filter((id) => !then.includes(id));
@@ -60,9 +66,8 @@ function describeQuests(before: CoreSaveData, after: CoreSaveData, world: Loaded
   ].filter((name) => name !== undefined);
   if (names.length === 0) return [];
   const [from, to] = [before.player.level, after.player.level];
-  const skills = newIn(after.learnedSkills, before.learnedSkills)
-    .map((id) => world.grimoire?.find((ability) => ability.id === id)?.name)
-    .filter((name) => name !== undefined && !message.split('\n').includes(i18n.t('battle.skillLearned', { name })));
+  const skills = newSkillNames(before, after, world)
+    .filter((name) => !message.split('\n').includes(i18n.t('battle.skillLearned', { name })));
   return [
     ...names.map((name) => i18n.t('battle.questCompleted', { name })),
     ...(to > from ? [i18n.t('battle.levelUp', { from, to })] : []),

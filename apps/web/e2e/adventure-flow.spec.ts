@@ -5,6 +5,7 @@ import { clickEnemy } from './fixtures/battle';
 import { createRemoteRecord, installGameApiMock, openPainting } from './fixtures/gameApiMock';
 import { commandsOf, runsOf } from './fixtures/page';
 import { createAdventureSession, createBaseSave, createBattleSave } from './fixtures/save';
+import { Shell } from './fixtures/shell';
 
 /** The answer of Engine to a battle command. */
 function answer(message: string, save: CoreSaveData) {
@@ -106,6 +107,29 @@ for (const { name, command, settled } of [
     if (command === 'battle.flee') await expect(page.getByTestId('adventure-page')).toBeVisible();
   });
 }
+
+test('a level that a turn of the story brings shows with its skills until the next turn', async ({ page }) => {
+  const save = createBaseSave();
+  save.player.level = 1;
+  save.learnedSkills = [];
+  const shell = new Shell(save, (run) => {
+    run.text = `Turn ${shell.posts.length}.`;
+    save.adventure!.turnCount++;
+    if (shell.posts.length > 1) return;
+    save.player.level = 2;
+    save.learnedSkills!.push('basic-strike');
+  });
+  await shell.install(page);
+  await page.goto('/adventure');
+  const level = page.getByTestId('adventure-level-gain');
+  await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
+  await expect(level).toHaveCount(0);
+  await page.getByTestId('adventure-choice-0').click();
+  for (const line of ['Level 1 → 2', 'Learned skill: Basic Strike']) await expect(level).toContainText(line);
+  await page.getByTestId('adventure-choice-0').click();
+  await expect(page.getByText('Turn 2.', { exact: true })).toBeVisible();
+  await expect(level).toHaveCount(0);
+});
 
 test('a failed attempt to flee is said, and the health of the player follows', async ({ page }) => {
   const initialSave = createBattleSave();

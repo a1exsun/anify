@@ -670,6 +670,7 @@ export const en = {
       goOn: 'Go on',
       backToApartment: 'Back to the apartment',
       itemReceivedLabel: 'Item Received',
+      levelUpLabel: 'Level Up',
       battleEncounter: {
         title: 'Battle Encounter',
         startBattle: 'Start Battle',
