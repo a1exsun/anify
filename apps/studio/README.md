@@ -186,22 +186,10 @@ VITE_GAME_ORIGIN=
 After a deployment the workflow runs `node --run e2e:cloud`. It fails unless the new version answers with its page, every
 file in `migrations/` is applied to the Preview database, and the game origin answers.
 
-### Multi-world integration fixture
+### Multi-world integration test
 
 `worker/multi-world.integration.test.ts` runs the real Worker and Durable Object on
 temporary local D1 and KV, with synthetic users and no remote bindings.
-
-`tests/fixtures/published-worlds.kv.json` holds two minimal playable bilingual worlds,
-exactly as publication writes them. Load them into a throwaway local namespace
-(`<engine-config>`, a copy of `apps/engine/wrangler.jsonc`, must bind `WORLD_DATA` without `remote: true`):
-
-```bash
-node_modules/.bin/wrangler kv bulk put tests/fixtures/published-worlds.kv.json --local \
-  --persist-to <temp-dir> --binding WORLD_DATA --config <engine-config>
-```
-
-After changing the publication format, regenerate it with
-`node_modules/.bin/vitest run worker/multi-world.integration.test.ts -u`.
 
 ## Admin test-save editing
 

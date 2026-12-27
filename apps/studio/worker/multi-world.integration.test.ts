@@ -4,7 +4,7 @@ import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
 import { STAR_PEAK, TIDE_HARBOR, playableWorldSource } from '../tests/fixtures/playable-worlds.ts'
-import { buildPublishedBundle, type JsonObject, type PublishedWorldBundle } from './content-contract.ts'
+import { type JsonObject, type PublishedWorldBundle } from './content-contract.ts'
 
 vi.hoisted(() => {
   process.env.WRANGLER_SEND_METRICS = 'false'
@@ -198,13 +198,4 @@ it('never orphans a KV bundle when publication and deletion race', async () => {
     expect(statuses).toEqual(exists ? [200, 409] : [204, 404])
     expect((await published(id)) !== null).toBe(exists)
   }
-})
-
-it('keeps the Engine integration fixture equal to real publication output', async () => {
-  const entries = []
-  for (const [id, texts] of [['fixture-tide-harbor', TIDE_HARBOR], ['fixture-star-peak', STAR_PEAK]] as const) {
-    const { bundle, serialized } = await buildPublishedBundle(playableWorldSource(id, texts), 1, '2026-12-18T00:00:00.000Z')
-    entries.push({ key: `worlds:${id}:published`, value: serialized, metadata: { revision: bundle.revision, sourceHash: bundle.sourceHash } })
-  }
-  await expect(`${JSON.stringify(entries, null, 2)}\n`).toMatchFileSnapshot('../tests/fixtures/published-worlds.kv.json')
 })

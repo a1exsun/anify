@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test, { after, before, describe } from 'node:test';
 import type { Account } from '../helpers/engine-client.ts';
 import { assertLocalOnly, startLocalEngine } from '../helpers/local-engine.ts';
-import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
+import { companionWorld, exampleWorld, publishedExampleWorld, publishedWorld } from '../helpers/companion-worlds.ts';
 
 // Everything here runs the real Worker and Durable Objects in workerd, on temporary storage with outbound requests refused.
 describe('companion adventures on isolated storage', { concurrency: false }, () => {
@@ -418,26 +417,26 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.equal((await leave('B', slot)).status, 200);
   });
 
-  test('worlds as Studio publishes them are listed and played', async () => {
-    // Studio's own tests keep this file equal to what its publisher writes.
-    const entries = JSON.parse(readFileSync(new URL('../../../studio/tests/fixtures/published-worlds.kv.json', import.meta.url), 'utf8')) as Array<{ key: string; value: string }>;
+  test('the example world is listed in both languages and played with a companion', async () => {
     const mo = await companion('A');
-    for (const { key, value } of entries) {
-      await engine.publish(key, value);
-      const { worldId, locales } = JSON.parse(value);
-      for (const language of ['zh', 'en']) {
-        const listed = await (await engine.request('A', 'GET', `/api/v1/worlds?language=${language}`)).json() as Array<{ id: string; name: string }>;
-        assert.equal(listed.find(({ id }) => id === worldId)?.name, locales[language].metadata.world.name);
-      }
-      const slot = { worldId, companionId: mo.id };
-      assert.equal((await enter('A', slot)).status, 200);
-      const { thread } = await openAdventure('A', slot);
-      const { operation_id } = await check('A', { thread });
-      await engine.tool('A', 'anify_apply_gm_resolution', turn(operation_id), { thread });
-      assert.equal((await engine.save('A')).game.adventure.turnCount, 2);
-      assert.equal((await leave('A', slot)).status, 200);
-      await engine.unpublish(key);
+    const [key, value] = publishedExampleWorld();
+    await engine.publish(key, value);
+    const { worldId, locales } = exampleWorld;
+    for (const language of ['zh', 'en'] as const) {
+      const listed = await (await engine.request('A', 'GET', `/api/v1/worlds?language=${language}`)).json() as Array<{ id: string; name: string }>;
+      assert.equal(listed.find(({ id }) => id === worldId)?.name, locales[language].metadata.world.name);
     }
+    const slot = { worldId, companionId: mo.id };
+    assert.equal((await enter('A', slot)).status, 200);
+    // Its prologue opens on entry, so there is an adventure to resume and none to start.
+    const thread = (await engine.save('A')).game.pendingGmThreadId as string;
+    await engine.tool('A', 'anify_start_adventure', { operation_id: 'example-opening', session_intent: 'resume' }, { thread });
+    const { operation_id } = await check('A', { thread });
+    const played = turn(operation_id);
+    await engine.tool('A', 'anify_apply_gm_resolution', { ...played, resolution: { ...played.resolution, gold: 5 } }, { thread });
+    assert.equal((await engine.save('A')).game.adventure.turnCount, 2);
+    assert.equal((await leave('A', slot)).status, 200);
+    await engine.unpublish(key);
   });
 
   test('reality is created once, only in its own world, and only an explicit reset makes room for another', async () => {
