@@ -18,9 +18,10 @@ export function PointDirectory({ adapter, games = true }: { adapter: GameHostAda
 
   return (
     // Ends before the diagnostics button (150px in English) and above the touch buttons of the scene; on a phone on its side, before the music button and above the stick.
+    // The lowest 2.5rem fade out: entries when the list goes on, otherwise only its own padding.
     <nav
       aria-label={t('gameHost.directory')}
-      className="pointer-events-auto fixed z-30 flex max-h-[calc(100dvh-var(--mobile-overlay-top)-5rem-var(--mobile-safe-bottom)-clamp(13rem,66vmin,18rem))] max-w-[min(20rem,calc(100vw-var(--mobile-control-side)-var(--mobile-safe-right)-170px))] flex-col gap-2 overflow-y-auto overscroll-contain [@media_(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-var(--mobile-overlay-top)-5rem-var(--mobile-safe-bottom)-28vmin)] [@media_(orientation:landscape)_and_(max-height:500px)]:max-w-[11rem]"
+      className="pointer-events-auto fixed z-30 flex max-h-[calc(100dvh-var(--mobile-overlay-top)-5rem-var(--mobile-safe-bottom)-clamp(13rem,66vmin,18rem))] max-w-[min(20rem,calc(100vw-var(--mobile-control-side)-var(--mobile-safe-right)-170px))] flex-col gap-2 overflow-y-auto pb-10 mask-b-from-[calc(100%-2.5rem)] overscroll-contain [@media_(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-var(--mobile-overlay-top)-5rem-var(--mobile-safe-bottom)-28vmin)] [@media_(orientation:landscape)_and_(max-height:500px)]:max-w-[11rem]"
       style={{ left: 'var(--mobile-control-side)', top: 'calc(var(--mobile-overlay-top) + 5rem)' }}
     >
       {points.map(({ kind, pointId, title }) => {

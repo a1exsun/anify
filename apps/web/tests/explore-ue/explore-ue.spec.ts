@@ -466,6 +466,12 @@ for (const language of ['zh', 'en'] as const) test(`shows whole names in the lis
       expect((await text.boundingBox())!.height, 'two lines at most').toBeLessThanOrEqual(40);
       await entry.click({ trial: true });
     }
+    // The lowest 40 pixels fade out, and at the end of the list no entry is in them.
+    expect(await list.evaluate((node) => {
+      node.scrollTo(0, node.scrollHeight);
+      const faded = getComputedStyle(node).maskImage.includes('linear-gradient');
+      return faded && node.getBoundingClientRect().bottom - node.lastElementChild!.getBoundingClientRect().bottom;
+    })).toBeGreaterThanOrEqual(39.5);
   });
 });
 
