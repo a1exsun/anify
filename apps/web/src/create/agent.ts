@@ -11,6 +11,8 @@ export interface AgentTool {
 
 export type AgentEvent =
   | { type: 'text'; text: string }
+  /** The model wants its tools. Its answer is complete and paid for, so it is kept before they run. */
+  | { type: 'reply'; messages: Message[] }
   | { type: 'tool'; id: string; name: string; input: unknown }
   | { type: 'result'; id: string; ok: boolean }
   /** A step is complete. The messages are plain JSON, and a later run goes on from them. */
@@ -39,6 +41,7 @@ export async function* runAgent({ model, instructions, messages, tools, signal }
       const { reply, calls } = yield* readReply(await model({ instructions, messages, tools: offered, signal }));
       messages = [...messages, { role: 'assistant', content: reply }];
       if (calls.length > 0) {
+        yield { type: 'reply', messages };
         // One after another, and only once the whole reply is here: they change the same room.
         const results: Extract<Message, { role: 'tool' }>['content'] = [];
         for (const { toolCallId, toolName, input } of calls) {

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Check, ChevronLeft, DoorOpen, Hammer, Loader2, RotateCcw, Share2 } from 'lucide-react';
+import { Check, ChevronLeft, DoorOpen, Hammer, Loader2, Pause, RotateCcw, Share2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { ChatInput } from '@/components/ChatInput';
@@ -84,7 +84,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
       <div className="min-h-24 flex-[6]">
         <ChatHistoryGlassPanel>
           {ready && turns.length === 0 && room && <ChatBubble icon={<AiIcon />} message={{ id: 'hello', sender: t('create.ai'), content: t(room.built ? 'create.lost' : 'create.hello') }} />}
-          {turns.map((turn) => <TurnLine key={turn.id} turn={turn} />)}
+          {turns.map((turn) => <TurnLine key={turn.id} turn={turn} working={working} />)}
           {working && !busy && <StepLine icon={<Loader2 className="animate-spin text-amber-200/80" size={16} />} text={t('create.working')} />}
           {unfinished && connection && (
             <div className="flex flex-wrap items-center justify-end gap-3 text-base leading-6 text-white/85" role="status">
@@ -134,11 +134,11 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
 
 const AiIcon = () => <span className="flex size-full items-center justify-center text-white/75"><Hammer aria-hidden size={20} strokeWidth={1.8} /></span>;
 
-function TurnLine({ turn }: { turn: Turn }) {
+function TurnLine({ turn, working }: { turn: Turn; working: boolean }) {
   const { t } = useAppI18n();
   if (turn.from !== 'step') return <ChatBubble icon={turn.from === 'ai' && <AiIcon />} message={{ id: turn.id, sender: turn.from === 'player' ? 'player' : t('create.ai'), content: turn.text }} />;
   const note = turn.note || t('create.step');
-  if (turn.ok === undefined) return <StepLine icon={<Loader2 className="animate-spin text-amber-200/80" size={16} />} text={note} />;
+  if (turn.ok === undefined) return <StepLine icon={working ? <Loader2 className="animate-spin text-amber-200/80" size={16} /> : <Pause className="text-white/60" size={16} />} text={note} />;
   return turn.ok ? <StepLine icon={<Check className="text-emerald-300" size={16} />} text={note} />
     : <StepLine icon={<RotateCcw className="text-white/60" size={16} />} text={t('create.stepFailed', { note })} />;
 }

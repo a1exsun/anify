@@ -56,8 +56,9 @@ function replyTo(history: Item[], hasRun: boolean): Reply {
   if (!hasRun) return { text: say('固定回复：连接正常。', 'Fixed reply: the connection works.') };
   const runs = RUNS[wishes.length - 1];
   if (!runs) return { text: say('固定的剧本到这里就结束了，请重新开始一次对话。', 'The fixed script ends here. Please start a new conversation.') };
+  // A run that broke off is done once more.
   const since = history.slice(history.indexOf(last!) + 1);
-  const next = runs[since.filter(({ kind }) => kind === 'result').length];
+  const next = runs[since.filter(({ kind, text }) => kind === 'result' && !text.startsWith('This broke off')).length];
   if (next) return { text: `${next[chinese ? 'zh' : 'en']}${say('。', '.')}`, run: { note: next[chinese ? 'zh' : 'en'], code: next.code } };
   const pictures = since.reduce((sum, item) => sum + item.pictures, 0);
   return { text: say(`做好了。${pictures ? `我一共看了 ${pictures} 张照片，` : ''}还想改哪里就告诉我。`, `Done. ${pictures ? `I looked at ${pictures} photos. ` : ''}Tell me what else to change.`) };

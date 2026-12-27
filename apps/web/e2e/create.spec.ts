@@ -66,9 +66,10 @@ async function open(page: Page, { drafts = [draftOf('pink', '')], language = 'zh
 const words = (page: Page) => page.getByPlaceholder('想改哪里，直接说');
 const say = async (page: Page, text: string) => { await words(page).fill(text); await words(page).press('Enter'); };
 const steps = (page: Page) => page.locator('p:has(.lucide-check)');
-const letGo = (page: Page) => page.frames().find((frame) => frame.url().startsWith(gameOrigin))!.evaluate(() => (window as unknown as { held: (() => void)[] }).held.splice(0).forEach((answer) => answer()));
+/** Lets the run go on, once it is there. */
+const letGo = (page: Page) => expect.poll(() => page.frames().find((frame) => frame.url().startsWith(gameOrigin))!.evaluate(() => (window as unknown as { held: (() => void)[] }).held.splice(0).map((answer) => answer()).length)).toBe(1);
 
-test('a page that closes during a run goes on after the last finished step, and the AI hears that the code may have run', async ({ page }) => {
+test('a page that closes during a run goes on with the answer it already has, and the AI hears that the code may have run', async ({ page }) => {
   const { asked } = await open(page, { hold: true });
   await page.goto('/create/pink');
   await say(page, '做一间粉色的卧室');
@@ -80,6 +81,9 @@ test('a page that closes during a run goes on after the last finished step, and 
   // The pictures are not stored.
   expect(asked[1].text).toContain('/9j/AAAA');
   expect(asked[2].text).not.toContain('/9j/AAAA');
+  // The answer was paid for, so it is there.
+  expect(asked[2].text).toContain('mattress');
+  await expect(page.getByText('摆上床和地毯：这次没成，会换个办法')).toBeVisible();
   await expect(page.getByText('摆上床和地毯', { exact: true })).toBeVisible();
   await letGo(page);
   await expect(page.getByText(/做好了。/)).toBeVisible();
@@ -101,6 +105,7 @@ test('the player can stop at any time and go on, and a sentence in between is he
   await expect(page.getByText('先停在这里了。')).toBeVisible();
   expect(asked).toHaveLength(2);
   await page.getByRole('button', { name: '接着做' }).click();
+  await expect(page.getByText('摆上床和地毯：这次没成，会换个办法')).toBeVisible();
   await expect(page.getByText('摆上床和地毯', { exact: true })).toBeVisible();
   await say(page, '灯光暖一点');
   await expect(page.getByText('灯光暖一点')).toBeVisible();

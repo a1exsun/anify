@@ -12,21 +12,17 @@ Only the player can share the room with others, with a button on this page that 
 
 `;
 
-/** The answer to a run got lost, for example because the phone closed the page. */
-const UNSURE = 'The last step broke off, but its code may have run already. So look at what is in the scene first, and add nothing twice.';
+const BROKE_OFF = 'This broke off, but the code may have run already. So look at what is in the scene first, and add nothing twice.';
 
 const FORGOTTEN = '(The pictures are no longer here. Call look to see the room.)';
 
-/** Stands behind the last thing that the AI reads, because its instructions must stay the same through a conversation. */
-function unsure(messages: Message[]): Message[] {
-  const last = messages.at(-1);
-  if (last?.role === 'user') return [...messages.slice(0, -1), { ...last, content: [...last.content, { type: 'text', text: UNSURE }] }];
-  if (last?.role !== 'tool') return messages;
-  return [...messages.slice(0, -1), { ...last, content: last.content.map((part, at) => {
-    if (part.type !== 'tool-result' || at < last.content.length - 1) return part;
-    if (part.output.type === 'content') return { ...part, output: { ...part.output, value: [...part.output.value, { type: 'text' as const, text: UNSURE }] } };
-    return part.output.type === 'error-text' ? { ...part, output: { ...part.output, value: `${part.output.value}\n${UNSURE}` } } : part;
-  }) }];
+const callsOf = (message?: Message) => message?.role === 'assistant' ? message.content.filter((part) => part.type === 'tool-call') : [];
+
+/** Gives every call its result, also when the page closed or the player stopped before it was there. */
+function answered(messages: Message[]): Message[] {
+  const calls = callsOf(messages.at(-1));
+  if (calls.length === 0) return messages;
+  return [...messages, { role: 'tool', content: calls.map(({ toolCallId, toolName }) => ({ type: 'tool-result', toolCallId, toolName, output: { type: 'error-text', value: BROKE_OFF } })) }];
 }
 
 export const said = (text: string, detail?: string): Message => ({ role: 'user', content: [text, ...detail ? [detail] : []].map((part) => ({ type: 'text' as const, text: part })) });
@@ -41,8 +37,8 @@ const withoutPictures = (messages: Message[]): Message[] => messages.map((messag
 });
 
 /** What the AI does in the step that is not finished yet. */
-export interface Doing { text: string; steps: { note: string; ok?: boolean }[] }
-const NOTHING: Doing = { text: '', steps: [] };
+export interface Doing { text: string; /** Of the calls at the end of the messages, whether each worked. */ results: boolean[] }
+export const NOTHING: Doing = { text: '', results: [] };
 
 const noteOf = (input: unknown): string => {
   const { note } = (input ?? {}) as { note?: unknown };
@@ -69,9 +65,6 @@ export async function converse({ read, keep, show, run, model, guide, signal }: 
       additionalProperties: false,
     },
     async run({ code }, stopped) {
-      // An endless loop can freeze this page too, so this is stored before the code runs.
-      await keep({ unsure: true });
-      stopped?.throwIfAborted();
       const { ok, text, pictures } = await run(String(code), stopped);
       if (!ok) throw new Error(text);
       return { text, pictures: pictures.map((base64) => ({ mediaType: 'image/jpeg', base64 })) };
@@ -79,24 +72,27 @@ export async function converse({ read, keep, show, run, model, guide, signal }: 
   };
 
   for (;;) {
-    const { messages, waiting, unsure: isUnsure } = read();
-    const all = [...messages, ...waiting];
-    await keep({ messages: isUnsure ? unsure(all) : all, waiting: [], unsure: false });
+    const { messages, waiting } = read();
+    await keep({ messages: [...answered(messages), ...waiting], waiting: [] });
     let doing = NOTHING;
     const change = (next: Doing) => show(doing = next);
     change(NOTHING);
     for await (const event of runAgent({ model, instructions: INSTRUCTIONS + guide, messages: read().messages, tools: { run: tool }, signal })) {
       if (signal.aborted) return null;
       if (event.type === 'text') change({ ...doing, text: doing.text + event.text });
-      else if (event.type === 'tool') change({ ...doing, steps: [...doing.steps, { note: noteOf(event.input) }] });
-      else if (event.type === 'result') change({ ...doing, steps: [...doing.steps.slice(0, -1), { ...doing.steps.at(-1)!, ok: event.ok }] });
+      else if (event.type === 'reply') {
+        // An endless loop can freeze this page too, so this is stored before the code runs.
+        const stored = keep({ messages: withoutPictures(event.messages) });
+        change(NOTHING);
+        await stored;
+      } else if (event.type === 'result') change({ ...doing, results: [...doing.results, event.ok] });
       else if (event.type === 'step') {
-        const stored = keep({ messages: withoutPictures(event.messages), unsure: false });
+        const stored = keep({ messages: withoutPictures(event.messages) });
         change(NOTHING);
         await stored;
         // The player said something meanwhile, so the AI hears it before its next step.
         if (read().waiting.length) break;
-      } else {
+      } else if (event.type !== 'tool') {
         change(NOTHING);
         if (event.type === 'failed') return event.reason;
         return event.reason === 'limit' ? 'limit' : null;
@@ -105,34 +101,29 @@ export async function converse({ read, keep, show, run, model, guide, signal }: 
   }
 }
 
-export type Turn = { id: string } & ({ from: 'player' | 'ai'; text: string } | { from: 'step'; note: string; ok?: boolean });
+export type Turn = { id: string } & ({ from: 'player' | 'ai'; text: string } | { from: 'step'; note: string; /** Missing until it ends. */ ok?: boolean });
 
 const textOf = (parts: readonly { type: string }[]) => parts.map((part) => part.type === 'text' ? (part as unknown as { text: string }).text : '').join('');
 
 /** The conversation as the player reads it. Of a message of the player, only the first text is theirs. */
 export function turnsOf({ messages, waiting }: Conversation, doing: Doing): Turn[] {
   const player = (message: Message, id: string): Turn[] => message.role === 'user' ? [{ id, from: 'player', text: textOf(message.content.slice(0, 1)) }] : [];
-  const ai = (at: number, { text, steps }: Doing): Turn[] => [
-    ...text ? [{ id: `${at}`, from: 'ai' as const, text }] : [],
-    ...steps.map((step, index) => ({ id: `${at}-${index}`, from: 'step' as const, ...step })),
-  ];
+  const ai = (text: string, id: string): Turn[] => text ? [{ id, from: 'ai', text }] : [];
   return [
     ...messages.flatMap((message, at) => {
       if (message.role !== 'assistant') return player(message, `${at}`);
       const results = messages[at + 1];
-      return ai(at, {
-        text: textOf(message.content),
-        steps: message.content.flatMap((part) => part.type !== 'tool-call' ? [] : [{
-          note: noteOf(part.input),
-          ok: results?.role === 'tool' && results.content.some((result) => result.type === 'tool-result' && result.toolCallId === part.toolCallId && result.output.type === 'content'),
-        }]),
-      });
+      return [...ai(textOf(message.content), `${at}`), ...callsOf(message).map(({ toolCallId, input }, index): Turn => ({
+        id: `${at}-${index}`, from: 'step', note: noteOf(input),
+        ok: results?.role !== 'tool' ? doing.results[index]
+          : results.content.some((result) => result.type === 'tool-result' && result.toolCallId === toolCallId && result.output.type === 'content'),
+      }))];
     }),
-    ...ai(messages.length, doing),
+    ...ai(doing.text, `${messages.length}`),
     ...waiting.flatMap((message, at) => player(message, `waiting-${at}`)),
   ];
 }
 
 /** Whether the AI still owes the player an answer. */
 export const isUnfinished = ({ messages, waiting }: Conversation): boolean =>
-  waiting.length > 0 || (messages.length > 0 && messages.at(-1)!.role !== 'assistant');
+  waiting.length > 0 || (messages.length > 0 && messages.at(-1)!.role !== 'assistant') || callsOf(messages.at(-1)).length > 0;

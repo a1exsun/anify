@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { currentConnection, readConnections } from './connection';
-import { converse, isUnfinished, said, turnsOf, type Doing } from './converse';
+import { converse, isUnfinished, NOTHING, said, turnsOf } from './converse';
 import { NEW_CONVERSATION, readConversation, storeConversation, type Conversation } from './conversations';
 import { failureOf, type FailureReason } from './failure';
 import { connect } from './model';
-
-const IDLE: Doing = { text: '', steps: [] };
 
 const untilVisible = () => new Promise<void>((resolve) => {
   if (!document.hidden) return resolve();
@@ -16,7 +14,7 @@ const untilVisible = () => new Promise<void>((resolve) => {
 /** The conversation about one draft, which goes on by itself when the player comes back. `guide` is missing until the draft is there. */
 export function useConversation({ uid, draftId, guide, run }: { uid: string; draftId: string; guide?: string; run: Parameters<typeof converse>[0]['run'] }) {
   const [conversation, setConversation] = useState<Conversation>();
-  const [doing, setDoing] = useState(IDLE);
+  const [doing, setDoing] = useState(NOTHING);
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<FailureReason | 'limit' | null>(null);
   const currentRef = useRef(NEW_CONVERSATION);
@@ -67,7 +65,7 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
     workRef.current = null;
     current?.abort();
     setWorking(false);
-    setDoing(IDLE);
+    setDoing(NOTHING);
   }
 
   useEffect(() => {

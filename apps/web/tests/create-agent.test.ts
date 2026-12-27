@@ -50,7 +50,7 @@ describe('with the fixed replies', { concurrency: true }, () => {
   for (const format of FORMATS) {
     test(`${format}: the model works with the tool, sees every picture and goes on after the next message`, async () => {
       const first = await play(service(format), [say('做一间粉色的卧室')]);
-      assert.deepEqual(first.events.filter(({ type }) => type !== 'text' && type !== 'step').map(({ type }) => type),
+      assert.deepEqual(first.events.filter(({ type }) => type !== 'text' && type !== 'step' && type !== 'reply').map(({ type }) => type),
         ['tool', 'result', 'tool', 'result', 'tool', 'result', 'tool', 'result', 'end']);
       assert.ok(first.events.filter(({ type }) => type === 'text').length > 20, 'the text comes in pieces');
       assert.match(first.text, /一共看了 4 张照片/);

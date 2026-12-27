@@ -2,14 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { NEW_CONVERSATION, type Conversation } from '../src/create/conversations.ts';
-import { converse, isUnfinished, said, turnsOf, type Doing } from '../src/create/converse.ts';
+import { converse, isUnfinished, NOTHING, said, turnsOf } from '../src/create/converse.ts';
 import { connect, type Model } from '../src/create/model.ts';
 import { problemsOf, readRoomMessage, type RoomMessage } from '../src/create/room.ts';
 import { fakeModel } from '../../../tools/local/models.ts';
 
 globalThis.fetch = async (input, init) => fakeModel(new Request(input as string, init));
 const model = (name = 'fixed-reply') => connect({ kind: 'custom', format: 'responses', baseUrl: 'https://service.test/v1', key: 'synthetic-key-0001', model: name });
-const IDLE: Doing = { text: '', steps: [] };
 
 function begin(...waiting: Conversation['waiting']) {
   let current: Conversation = { ...NEW_CONVERSATION, waiting };
@@ -22,37 +21,40 @@ function begin(...waiting: Conversation['waiting']) {
 }
 const answer: Extract<RoomMessage, { type: 'result' }> = { type: 'result', id: '1', ok: true, text: '{"issues":[]}', pictures: ['/9j/AAAA'], issues: [] };
 
-test('every step is stored without its pictures, and a run is noted before its code is on the way', async () => {
+test('every step is stored without its pictures, and the answer of the model before its code runs', async () => {
   const conversation = begin(said('做一间粉色的卧室'));
-  const notes: boolean[] = [];
-  assert.equal(await converse({ ...conversation, model: await model(), run: async () => { notes.push(conversation.stored.at(-1)!.unsure); return answer; } }), null);
-  assert.deepEqual(notes, [true, true, true, true]);
-  const { messages, waiting, unsure } = conversation.read();
-  assert.deepEqual([waiting, unsure, messages.length], [[], false, 10]);
-  assert.deepEqual([...new Set(conversation.stored.map((kept) => kept.messages.length))], [1, 3, 5, 7, 9, 10]);
+  const notes: string[] = [];
+  assert.equal(await converse({ ...conversation, model: await model(), run: async () => { notes.push(conversation.stored.at(-1)!.messages.at(-1)!.role); return answer; } }), null);
+  assert.deepEqual(notes, Array(4).fill('assistant'));
+  const { messages, waiting } = conversation.read();
+  assert.deepEqual([waiting, messages.length], [[], 10]);
+  assert.deepEqual(conversation.stored.map((kept) => kept.messages.length), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   assert.doesNotMatch(JSON.stringify(conversation.stored), /9j\/AAAA/);
-  const turns = turnsOf(conversation.read(), IDLE);
+  const turns = turnsOf(conversation.read(), NOTHING);
   assert.deepEqual(turns.map(({ from }) => from), ['player', ...Array(4).fill(['ai', 'step']).flat(), 'ai']);
   assert.ok(turns.every((turn) => turn.from !== 'step' || (turn.ok && turn.note)));
   assert.equal(isUnfinished(conversation.read()), false);
 });
 
-test('a conversation that broke off in a run goes on after the last stored step, and the AI hears that the code may have run', async () => {
+test('an answer whose run broke off is not paid for again, and the AI hears that its code may have run', async () => {
   const conversation = begin(said('做一间粉色的卧室'));
+  const told: Parameters<Model>[0][] = [];
+  const real = await model();
+  const counting: Model = (request) => { told.push(request); return real(request); };
   const stop = new AbortController();
   let runs = 0;
   const run = async () => { if ((runs += 1) === 3) stop.abort(); return { ...answer, pictures: [] }; };
-  assert.equal(await converse({ ...conversation, signal: stop.signal, model: await model(), run }), null);
-  assert.deepEqual([conversation.read().messages.length, conversation.read().unsure, isUnfinished(conversation.read())], [5, true, true]);
+  assert.equal(await converse({ ...conversation, signal: stop.signal, model: counting, run }), null);
+  assert.deepEqual([told.length, conversation.read().messages.length, isUnfinished(conversation.read())], [3, 6, true]);
+  const third = turnsOf(conversation.read(), NOTHING).at(-1)!;
+  assert.ok(third.from === 'step' && third.note && third.ok === undefined);
 
-  const told: string[] = [];
-  const real = await model();
-  const listening: Model = (request) => { told.push(request.instructions + JSON.stringify(request.messages.at(-1))); return real(request); };
-  assert.equal(await converse({ ...conversation, model: listening, run }), null);
-  assert.equal(runs, 5, 'the third run again, and the fourth');
-  assert.match(told[0]!, /GUIDE\{"role":"tool".*broke off/s);
-  assert.doesNotMatch(told[1]!.split('GUIDE')[1]!, /broke off/);
-  assert.equal(conversation.read().messages.length, 10);
+  assert.equal(await converse({ ...conversation, model: counting, run }), null);
+  const [call, result] = told[3]!.messages.slice(-2);
+  assert.match(JSON.stringify(call), /tool-call.*mirror/s);
+  assert.match(JSON.stringify(result), /"role":"tool".*broke off/s);
+  assert.deepEqual([...new Set(told.map(({ instructions }) => instructions))].length, 1);
+  assert.equal(isUnfinished(conversation.read()), false);
 });
 
 test('what the player says meanwhile is heard after the step, and a failed run is a step that is tried again', async () => {
@@ -63,7 +65,7 @@ test('what the player says meanwhile is heard after the step, and a failed run i
     void conversation.keep({ waiting: [said('灯光暖一点', 'only for the AI')] });
     return { ...answer, ok: false, text: '{"error":"bed is not defined"}', pictures: [] };
   } });
-  const turns = turnsOf(conversation.read(), IDLE);
+  const turns = turnsOf(conversation.read(), NOTHING);
   assert.deepEqual(turns.slice(0, 4).map((turn) => turn.from === 'step' ? turn.ok : turn.from), ['player', 'ai', false, 'player']);
   assert.equal(turns[3]!.from === 'player' && turns[3]!.text, '灯光暖一点');
   assert.equal(runs, 2);
@@ -72,7 +74,7 @@ test('what the player says meanwhile is heard after the step, and a failed run i
 test('a failure of the service is named, and nothing of the player is lost', async () => {
   const conversation = begin(said('hello'));
   assert.equal(await converse({ ...conversation, model: await model('fail-402'), run: async () => ({ ...answer, pictures: [] }) }), 'credit');
-  assert.deepEqual(turnsOf(conversation.read(), IDLE).map(({ from }) => from), ['player']);
+  assert.deepEqual(turnsOf(conversation.read(), NOTHING).map(({ from }) => from), ['player']);
   assert.ok(isUnfinished(conversation.read()));
 });
 

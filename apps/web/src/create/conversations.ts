@@ -2,17 +2,15 @@ import type { Message } from './model.ts';
 
 /** What this browser keeps of a conversation about one draft. */
 export interface Conversation {
-  /** Every finished step, without its pictures. */
+  /** Without the pictures. Calls of tools at the end without their results have begun, and nobody heard how they ended. */
   messages: Message[];
   /** What the player said while a step was still going on. */
   waiting: Message[];
   /** The AI goes on by itself when the player comes back. */
   working: boolean;
-  /** Code went to the room, and the messages do not hold its result. */
-  unsure: boolean;
 }
 
-export const NEW_CONVERSATION: Conversation = { messages: [], waiting: [], working: false, unsure: false };
+export const NEW_CONVERSATION: Conversation = { messages: [], waiting: [], working: false };
 
 const STORE = 'conversations';
 
