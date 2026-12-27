@@ -15,8 +15,8 @@ const SCENE = {
     return {size:value.length, body:range ? value.slice(range.offset, range.offset + range.length) : value}
   },
 }
-const env = { SCENE, SESSION_KEY: crypto.randomUUID(), ENGINE: { fetch: async () => Response.json({}) } } as unknown as Env
-const login = (origin = 'https://preview.anify.ai', auth = 'Bearer aaa.bbb.ccc', bindings = env) =>
+const env = { WEB_ORIGIN: 'https://web.test', SCENE, SESSION_KEY: crypto.randomUUID(), ENGINE: { fetch: async () => Response.json({}) } } as unknown as Env
+const login = (origin = 'https://web.test', auth = 'Bearer aaa.bbb.ccc', bindings = env) =>
   worker.fetch(new Request('https://scene.test/session', {method:'POST', headers:{Origin:origin, Authorization:auth}}), bindings)
 const response = await login()
 const Cookie = response.headers.get('Set-Cookie')!.split(';')[0]!
@@ -33,10 +33,10 @@ test('only verified sessions from Preview can read scene objects', async () => {
 })
 const get = (path: string, headers = {}, method = 'GET') => worker.fetch(new Request('https://scene.test/' + path, {headers:{Cookie,...headers}, method}), env)
 
-test('the bridge and embedding policy agree on the Preview parent', async () => {
+test('the bridge and embedding policy agree on the Web origin', async () => {
   const response = await get('scene-hosts.json')
   const { origins } = await response.json() as { origins: string[] }
-  assert.deepEqual(origins, ['https://preview.anify.ai'])
+  assert.deepEqual(origins, ['https://web.test'])
   assert.equal(response.headers.get('Content-Security-Policy'), 'frame-ancestors ' + origins[0])
   assert.equal(response.headers.get('Cross-Origin-Embedder-Policy'), 'require-corp')
   assert.equal((await get('missing')).status, 404)

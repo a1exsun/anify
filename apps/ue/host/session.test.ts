@@ -2,15 +2,16 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import test from 'node:test'
 
-import { authorized, parent, session, type Env } from './session.ts'
+import { authorized, session, type Env } from './session.ts'
 
 const SESSION_KEY = 'key'
+const WEB_ORIGIN = 'https://web.test'
 const now = () => Math.floor(Date.now() / 1000)
 const engine = (answer: () => Response, seen: unknown[] = []) => ({
-  SESSION_KEY, ENGINE: { fetch: async (_url: string, init: unknown) => { seen.push(init); return answer() } },
+  SESSION_KEY, WEB_ORIGIN, ENGINE: { fetch: async (_url: string, init: unknown) => { seen.push(init); return answer() } },
 }) as unknown as Env
 const ok = () => Response.json({})
-const ask = (env: Env, method = 'POST') => session(new Request('https://scene.test/session', { method, headers: { Origin: parent, Authorization: 'Bearer aaa.bbb.ccc' } }), env)
+const ask = (env: Env, method = 'POST') => session(new Request('https://scene.test/session', { method, headers: { Origin: WEB_ORIGIN, Authorization: 'Bearer aaa.bbb.ccc' } }), env)
 const cookie = (expiry: number, key = SESSION_KEY) => {
   const payload = `${expiry}.${crypto.randomUUID()}`
   return `__Host-UE=${payload}.${createHmac('sha256', key).update(payload).digest('base64')}`
@@ -47,7 +48,7 @@ test('only a JSON answer of Engine to the token of this player opens a session',
 test('the page of the parent can read each answer, and only POST opens a session', async () => {
   for (const [method, env, status] of [['OPTIONS', engine(ok), 204], ['GET', engine(ok), 405], ['POST', { ...engine(ok), SESSION_KEY: undefined }, 503], ['POST', engine(ok), 204]] as const) {
     const { status: actual, headers } = await ask(env, method)
-    assert.deepEqual([actual, ...['Origin', 'Credentials', 'Methods', 'Headers'].map((name) => headers.get(`Access-Control-Allow-${name}`)), headers.get('Vary')], [status, parent, 'true', 'POST', 'Authorization', 'Origin'])
+    assert.deepEqual([actual, ...['Origin', 'Credentials', 'Methods', 'Headers'].map((name) => headers.get(`Access-Control-Allow-${name}`)), headers.get('Vary')], [status, WEB_ORIGIN, 'true', 'POST', 'Authorization', 'Origin'])
     assert.equal(headers.has('Set-Cookie'), method === 'POST' && status === 204)
   }
 })

@@ -11,8 +11,8 @@ const SCENE = {
   get: async (key: string, { range }: { range?: { offset: number; length: number } } = {}) => files[key]
     ? { size: files[key].length, body: range ? files[key].substr(range.offset, range.length) : files[key] } : null,
 }
-const env = { SCENE, SESSION_KEY: 'key', ENGINE: { fetch: async () => Response.json({}) } } as unknown as Env
-const login = await worker.fetch(new Request('https://scene.test/session', { method: 'POST', headers: { Origin: 'https://preview.anify.ai', Authorization: 'Bearer a.b.c' } }), env)
+const env = { WEB_ORIGIN: 'https://web.test', SCENE, SESSION_KEY: 'key', ENGINE: { fetch: async () => Response.json({}) } } as unknown as Env
+const login = await worker.fetch(new Request('https://scene.test/session', { method: 'POST', headers: { Origin: 'https://web.test', Authorization: 'Bearer a.b.c' } }), env)
 const Cookie = login.headers.get('Set-Cookie')!.split(';')[0]!
 const get = (path: string, headers = {}, method = 'GET') => worker.fetch(new Request(`https://scene.test/${path}`, { method, headers: { Cookie, ...headers } }), env)
 

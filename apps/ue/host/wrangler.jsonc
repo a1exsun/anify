@@ -10,7 +10,8 @@
       "name": "anify-ue-preview",
       "workers_dev": false,
       "preview_urls": false,
-      "routes": [{ "pattern": "ue-preview.anify.ai", "custom_domain": true }],
+      "routes": [{ "pattern": "${UE_HOST}", "custom_domain": true }],
+      "vars": { "WEB_ORIGIN": "https://${WEB_HOST}" },
       "services": [{ "binding": "ENGINE", "service": "anify-engine-mcp-preview" }],
       "r2_buckets": [{ "binding": "SCENE", "bucket_name": "anify-ue-preview" }]
     }

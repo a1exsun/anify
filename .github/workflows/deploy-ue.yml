@@ -42,6 +42,12 @@ jobs:
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-ue
 
+      - name: Write the deployment settings
+        env:
+          WEB_HOST: ${{ vars.WEB_HOST }}
+          UE_HOST: ${{ vars.UE_HOST }}
+        run: node ../../scripts/fill-config.ts host/wrangler.jsonc
+
       # Unlike `wrangler deploy`, this leaves the custom domain alone. The Worker keeps its secret SESSION_KEY.
       - name: Deploy preview worker
         env:
@@ -54,4 +60,4 @@ jobs:
           node_modules/.bin/wrangler versions deploy --config host/wrangler.jsonc --env preview --version-tag "$release_tag" --yes
 
       - name: Check that the scene asks for a session
-        run: test "$(curl -sS -o /dev/null -w '%{http_code}' https://ue-preview.anify.ai/)" = 401
+        run: test "$(curl -sS -o /dev/null -w '%{http_code}' https://${{ vars.UE_HOST }}/)" = 401

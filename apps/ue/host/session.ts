@@ -1,6 +1,5 @@
-export interface Env { SCENE: R2Bucket; ENGINE: Fetcher; SESSION_KEY?: string }
+export interface Env { SCENE: R2Bucket; ENGINE: Fetcher; WEB_ORIGIN: string; SESSION_KEY?: string }
 
-export const parent = 'https://preview.anify.ai'
 const cookie = '__Host-UE'
 const ttl = 900
 const bytes = (value: string) => new TextEncoder().encode(value)
@@ -9,8 +8,8 @@ const key = (secret: string) => crypto.subtle.importKey('raw', bytes(secret), { 
 export async function session(request: Request, env: Env): Promise<Response> {
   const headers = new Headers({ 'Cache-Control': 'no-store', Vary: 'Origin' })
   const reply = (status: number) => new Response(null, { status, headers })
-  if (request.headers.get('Origin') !== parent) return reply(403)
-  headers.set('Access-Control-Allow-Origin', parent)
+  if (request.headers.get('Origin') !== env.WEB_ORIGIN) return reply(403)
+  headers.set('Access-Control-Allow-Origin', env.WEB_ORIGIN)
   headers.set('Access-Control-Allow-Credentials', 'true')
   headers.set('Access-Control-Allow-Methods', 'POST')
   headers.set('Access-Control-Allow-Headers', 'Authorization')
@@ -19,8 +18,8 @@ export async function session(request: Request, env: Env): Promise<Response> {
   const authorization = request.headers.get('Authorization') || ''
   if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization)) return reply(401)
   if (!env.SESSION_KEY) return reply(503)
-  // Engine verifies Firebase. Never relay the player's data or place the token in a URL.
-  const verified = await env.ENGINE.fetch('https://api.preview.anify.ai/api/v1/player/companions', {
+  // A Service Binding reaches Engine whatever the host in the address. Engine verifies Firebase. Never relay the player's data or place the token in a URL.
+  const verified = await env.ENGINE.fetch('https://engine/api/v1/player/companions', {
     headers: { Authorization: authorization }, redirect: 'manual',
   })
   await verified.body?.cancel()

@@ -1,5 +1,5 @@
 import release from './release.json' with { type: 'json' }
-import { authorized, session, parent, type Env } from './session.ts'
+import { authorized, session, type Env } from './session.ts'
 
 const types: Record<string, string> = {
   html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8',
@@ -13,7 +13,7 @@ export default {
       'Cross-Origin-Opener-Policy': 'same-origin',
       'Cross-Origin-Embedder-Policy': 'require-corp',
       'Cross-Origin-Resource-Policy': 'cross-origin',
-      'Content-Security-Policy': `frame-ancestors ${parent}`,
+      'Content-Security-Policy': `frame-ancestors ${env.WEB_ORIGIN}`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     })
@@ -28,7 +28,7 @@ export default {
     const extension = path.split('.').pop()!
     headers.set('Content-Type', Object.hasOwn(types, extension) ? types[extension]! : 'application/octet-stream')
     if (path === 'scene-hosts.json') {
-      return new Response(head ? null : JSON.stringify({ origins: [parent] }), { headers })
+      return new Response(head ? null : JSON.stringify({ origins: [env.WEB_ORIGIN] }), { headers })
     }
     const key = `${release.version}/${path}`
     headers.set('Vary', 'Accept-Encoding')
