@@ -10,13 +10,14 @@ namespace SceneBridge
 {
 #if WITH_DEV_AUTOMATION_TESTS
 	FString LastActivated;
+	FString LastPicked;
 #endif
 
 #if defined(__EMSCRIPTEN__)
 	namespace
 	{
-		// The page writes these from the browser thread: pause flag, the unread byte count of Inbox, and those of a waiting
-		// room's plan and model.
+		// The page writes these from the browser thread: pause flag, the unread byte count of Inbox, and those of the next
+		// parcel's text and model.
 		std::atomic<int32> State[4]{};
 		// 512 points of at most 51 ASCII and 320 title bytes each, plus the anchor line.
 		ANSICHAR Inbox[196608];
@@ -91,25 +92,58 @@ namespace SceneBridge
 #endif
 	}
 
-	bool ReceiveRoom(FString& Plan, TArray<uint8>& Model)
+	bool ReceiveParcel(FString& Kind, FString& Text, TArray<uint8>& Model)
 	{
 #if defined(__EMSCRIPTEN__)
 		if (const int32 Size = State[2].load(); Size > 0)
 		{
-			TArray<uint8> Text;
-			Text.SetNumUninitialized(Size);
+			TArray<uint8> Bytes;
+			Bytes.SetNumUninitialized(Size);
 			Model.SetNumUninitialized(State[3].load());
-			// Another room may have arrived since. The sizes then differ, and the next frame takes that one.
+			// Another parcel may have replaced it since. The sizes then differ, and the next frame takes that one.
 			const bool bTaken = MAIN_THREAD_EM_ASM_INT({
-				return Module['canvas'].solaceScene.takeRoom(HEAP8.buffer, $0, $1, $2, $3);
-			}, double(UPTRINT(Text.GetData())), Text.Num(), double(UPTRINT(Model.GetData())), Model.Num());
+				return Module['canvas'].solaceScene.take(HEAP8.buffer, $0, $1, $2, $3);
+			}, double(UPTRINT(Bytes.GetData())), Bytes.Num(), double(UPTRINT(Model.GetData())), Model.Num());
 			if (!bTaken) return false;
-			const FUTF8ToTCHAR Wide(reinterpret_cast<const ANSICHAR*>(Text.GetData()), Text.Num());
-			Plan = FString(Wide.Length(), Wide.Get());
-			return true;
+			const FUTF8ToTCHAR Wide(reinterpret_cast<const ANSICHAR*>(Bytes.GetData()), Bytes.Num());
+			return FString(Wide.Length(), Wide.Get()).Split(TEXT("\n"), &Kind, &Text);
 		}
 #endif
 		return false;
+	}
+
+	void ReportStaged(bool bOk)
+	{
+#if defined(__EMSCRIPTEN__)
+		MAIN_THREAD_EM_ASM({
+			Module['canvas'].solaceScene?.staged($0 !== 0);
+		}, int32(bOk));
+#endif
+	}
+
+	void Pick(const FString& Id)
+	{
+#if WITH_DEV_AUTOMATION_TESTS
+		LastPicked = Id;
+#endif
+#if defined(__EMSCRIPTEN__)
+		MAIN_THREAD_EM_ASM({
+			Module['canvas'].solaceScene?.pick(UTF8ToString($0));
+		}, double(UPTRINT(TCHAR_TO_UTF8(*Id))));
+#elif !UE_BUILD_SHIPPING
+		UE_LOG(LogTemp, Display, TEXT("Stage pick: %s"), *Id);
+#endif
+	}
+
+	bool AskToLeave()
+	{
+#if defined(__EMSCRIPTEN__)
+		return MAIN_THREAD_EM_ASM_INT({
+			return Module['canvas'].solaceScene?.leave() ?? false;
+		}) != 0;
+#else
+		return false;
+#endif
 	}
 
 	TConstArrayView<FSceneStand> Stands()

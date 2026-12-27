@@ -3,6 +3,7 @@
 #include "SolaceTransit.h"
 #include "RoomGlb.h"
 #include "SceneRoom.h"
+#include "SceneStage.h"
 #include "AnifyCharacterDefinition.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -317,6 +318,28 @@ void AAnifySuiteMode::LeaveRoom()
 	if (Sun.IsValid()) Sun->SetActorHiddenInGame(false);
 	ResidentFloor = 0;
 	Resident->SetActorLocationAndRotation(ResidentHome.GetLocation(), ResidentHome.Rotator(), false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+FString AAnifySuiteMode::OpenStage(TConstArrayView<uint8> Glb, const TArray<FString>& Names)
+{
+	if (Room || Stage) return TEXT("the visitor is not in the apartment");
+	FRoomGlb Source;
+	if (const FString Error = Source.Load(Glb, true); !Error.IsEmpty()) return Error;
+	Stage = GetWorld()->SpawnActor<ASceneStage>(FVector(0, 0, -200000), FRotator::ZeroRotator);
+	Stage->Build(Source, RoomMaterial, Names);
+	if (Sun.IsValid()) Sun->SetActorHiddenInGame(true);
+	GetWorld()->GetFirstPlayerController()->SetViewTarget(Stage);
+	return {};
+}
+
+void AAnifySuiteMode::CloseStage()
+{
+	auto* PC = GetWorld()->GetFirstPlayerController();
+	PC->SetViewTarget(PC->GetPawn());
+	Stage->Destroy();
+	Stage = nullptr;
+	GEngine->ForceGarbageCollection(true);
+	if (Sun.IsValid()) Sun->SetActorHiddenInGame(false);
 }
 
 void AAnifySuiteMode::InviteResident()

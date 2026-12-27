@@ -43,8 +43,8 @@ public:
 	FText GetInteractionPrompt() const;
 	bool IsSettingsMenuOpen() const { return bSettingsMenuOpen; }
 	bool IsGameMenuOpen() const { return bGameMenuOpen; }
-	/** A menu or the embedding page has the player's attention. */
-	bool IsInputBlocked() const { return bSettingsMenuOpen || bGameMenuOpen || bScenePaused; }
+	/** A menu, a table game or the embedding page has the player's attention. */
+	bool IsInputBlocked() const { return bSettingsMenuOpen || bGameMenuOpen || bScenePaused || GetStage(); }
 	void ApplySolacePreset(int32 Index) const;
 	bool IsHUDVisible() const { return bHUDVisible; }
 
@@ -70,9 +70,21 @@ public:
 	bool EnterRoom(const FSceneRoomPlan& Plan, TConstArrayView<uint8> Glb);
 	void LeaveRoom();
 	bool IsInRoom() const;
+	/** Lays a table for a game. Returns an empty string, or why everything stays as it is. */
+	FString OpenStage(const TArray<FString>& Names, TConstArrayView<uint8> Glb);
+	/** Shows the whole table as the game wants it. */
+	void ShowStage(const FString& Show);
+	void CloseStage();
+	class ASceneStage* GetStage() const;
+	/** The player chose a piece. An empty id is a tap beside all of them. */
+	void PickPiece(const FString& Id);
 
 private:
 	friend class SAnifyApartmentTouchWidget;
+	friend class SSceneStageWidget;
+
+	void StageKey(const FKey& Key);
+	void FrameStage() const;
 
 	void SetActiveInputDevice(EAnifyInputDeviceType Device);
 	FMargin GetWebSafeArea() const;
@@ -188,4 +200,5 @@ private:
 	TSharedPtr<SWidget> SettingsViewportContainer;
 	TSharedPtr<SSceneMenuWidget> GameMenuWidget;
 	TSharedPtr<SWidget> GameMenuViewportContainer;
+	TSharedPtr<SWidget> StageWidget;
 };

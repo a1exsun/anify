@@ -31,8 +31,16 @@ namespace SceneBridge
 	/** False when the page did not pass it on: the scene is paused, or the last use was less than a second ago. */
 	bool Activate(const FString& PointId);
 	void ReportAnchor(const TCHAR* Id);
-	/** Takes the room the page has fetched: the JSON of its point, spawn and noCollision, and a model that is empty after a failed download. */
-	bool ReceiveRoom(FString& Plan, TArray<uint8>& Model);
+	/**
+	 * Takes the next thing the page hands over, with its JSON and model:
+	 * "room" with pointId, spawn and noCollision, "stage" with the names of the seats, "show" as FStageShow reads it, and "leave".
+	 * A model is empty after a failed download, and where none belongs.
+	 */
+	bool ReceiveParcel(FString& Kind, FString& Text, TArray<uint8>& Model);
+	void ReportStaged(bool bOk);
+	void Pick(const FString& Id);
+	/** Asks the page to end the game. False when there is no page to ask. */
+	bool AskToLeave();
 
 	TConstArrayView<FSceneStand> Stands();
 	const FSceneStand* FindStand(const FString& Id);
@@ -40,5 +48,6 @@ namespace SceneBridge
 
 #if WITH_DEV_AUTOMATION_TESTS
 	extern FString LastActivated;
+	extern FString LastPicked;
 #endif
 }

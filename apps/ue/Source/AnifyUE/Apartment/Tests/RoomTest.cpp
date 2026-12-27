@@ -12,6 +12,7 @@
 #include "Misc/AutomationTest.h"
 #include "RoomGlb.h"
 #include "SceneRoom.h"
+#include "SceneStage.h"
 
 namespace
 {
@@ -137,6 +138,86 @@ bool FRoomVisitTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The resident is home too"), !Suite->GetResident()->IsHidden() && FMath::Abs(Suite->GetResident()->GetActorLocation().Z) < 120);
 	PC->ResetPlayerPosition();
 	AddCommand(new FDelayedFunctionLatentCommand([this, Mesh] { TestFalse(TEXT("The room's memory is free"), Mesh.IsValid(true)); }, .5f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStageTest, "Anify.Apartment.Stage",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FStageTest::RunTest(const FString& Parameters)
+{
+	auto* World = GEngine->GameViewport->GetWorld();
+	auto* PC = Cast<AAnifyApartmentPlayerController>(World->GetFirstPlayerController());
+	if (!TestNotNull(TEXT("Player"), PC)) return false;
+	// The surroundings, and one piece that lies 5 m away in the file.
+	const FString Table = Good.Replace(TEXT("\"nodes\":[0]"), TEXT("\"nodes\":[0,1]")).Replace(TEXT("\"name\":\"floor\""), TEXT("\"name\":\"place\""))
+		.Replace(TEXT("[0,2,0]}"), TEXT("[0,-1,0]},{\"name\":\"tile\",\"mesh\":0,\"translation\":[5,0,0],\"scale\":[0.05,0.05,0.05]}"));
+	const TArray<uint8> Glb = Build(Table, 2);
+	FRoomGlb Source;
+	TestEqual(TEXT("The file is a table"), Source.Load(Glb, true), FString());
+	TestTrue(TEXT("The piece is on its own, around its origin"), Source.Pieces.Num() == 1 && Source.Pieces[0].Name == TEXT("tile") &&
+		Source.Mesh.Triangles().Num() == 1 && Source.Pieces[0].Mesh.GetBounds().Origin.Equals(FVector(2.5, -2.5, 0), .01));
+	TestFalse(TEXT("Two pieces of one name"), FRoomGlb().Load(Build(Table.Replace(TEXT("[0,1]"), TEXT("[0,1,2]"))
+		.Replace(TEXT("],\n\t\t\"meshes\""), TEXT(",{\"name\":\"tile\",\"mesh\":0}],\"meshes\"")), 2), true).IsEmpty());
+
+	const TArray<FString> Pieces = {TEXT("tile")};
+	const FString Show = TEXT(R"({"ms":100,"objects":[{"id":"a","piece":"tile","at":[0.1,0,0.2],"turn":[0,90,0],"touch":true},
+		{"id":"b","piece":"tile","hand":0,"touch":true},{"id":"c","piece":"tile","hand":13}],"seats":[{"note":"n","say":"s"}]})");
+	const auto Refused = [&](const TCHAR* What, const TCHAR* From, const TCHAR* To)
+	{
+		const FString Changed = Show.Replace(From, To);
+		TestTrue(What, Changed != Show && !FStageShow().Parse(Changed, Pieces).IsEmpty());
+	};
+	TestEqual(TEXT("The show is good"), FStageShow().Parse(Show, Pieces), FString());
+	Refused(TEXT("Unknown piece"), TEXT("\"tile\",\"hand\":0"), TEXT("\"coin\",\"hand\":0"));
+	Refused(TEXT("Same id"), TEXT("\"b\""), TEXT("\"a\""));
+	Refused(TEXT("Same place in the hand"), TEXT("13"), TEXT("0"));
+	Refused(TEXT("No such place in the hand"), TEXT("13"), TEXT("14"));
+	Refused(TEXT("Far away"), TEXT("[0.1,"), TEXT("[11,"));
+	Refused(TEXT("Not a number"), TEXT("[0.1,"), TEXT("[null,"));
+
+	const AActor* Before = PC->GetViewTarget();
+	TestFalse(TEXT("A damaged file is refused"), PC->OpenStage({}, MakeArrayView(Glb.GetData(), Glb.Num() - 1)).IsEmpty());
+	TestTrue(TEXT("A refusal changes nothing"), !PC->GetStage() && !PC->IsInputBlocked() && PC->GetViewTarget() == Before);
+	if (!TestEqual(TEXT("The table opens"), PC->OpenStage({TEXT("阿澄")}, Glb), FString())) return false;
+	ASceneStage* Stage = PC->GetStage();
+	Stage->Frame({390, 844}, 1, 34);
+	PC->ShowStage(Show);
+	const TArray<FStageObject>& Objects = Stage->GetObjects();
+	TestTrue(TEXT("The view and the input belong to the table"), PC->GetViewTarget() == Stage && PC->IsInputBlocked());
+	TestTrue(TEXT("The seat speaks"), Stage->GetSeats()[0].Name == TEXT("阿澄") && Stage->GetSeats()[0].Say == TEXT("s"));
+	// x stays, z becomes Y, y becomes Z. A quarter turn about y takes the piece's right side away from the player.
+	TestTrue(TEXT("The piece lies where the game says"), Objects[0].Now.GetLocation().Equals(FVector(10, 20, 0), .01) &&
+		Objects[0].Now.TransformVector(FVector::XAxisVector).Equals(FVector(0, -1, 0), .01));
+
+	FBox2D First, Last;
+	Stage->Focus(TEXT("b"));
+	TestTrue(TEXT("The first place is on the upper row at the left"), Stage->GetFocusBox(First) && First.Min.X >= 0 && First.Min.Y > .7 && First.GetSize().X * 390 > 40);
+	Stage->Focus(TEXT("c"));
+	TestTrue(TEXT("The last place is on the lower row at the right"), Stage->GetFocusBox(Last) && Last.Min.X > .8 && Last.Min.Y > First.Min.Y && Last.Max.Y * 844 <= 844 - 33);
+	TestEqual(TEXT("A tap finds the piece in the hand"), Stage->Pick(First.GetCenter()), FString(TEXT("b")));
+	TestEqual(TEXT("A piece that cannot be chosen is not"), Stage->Pick(Last.GetCenter()), FString());
+	Stage->Turn({30, 10});
+	Stage->Tick(.05f);
+	TestTrue(TEXT("The hand stays on the screen while the view turns"), Stage->GetFocusBox(Last) && Last.Min.X > .8 && Stage->IsTurned());
+	Stage->Focus(FString());
+	Stage->FocusNext(1);
+	Stage->FocusNext(1);
+	TestEqual(TEXT("The keys move between the pieces that can be chosen"), Stage->GetFocus(), FString(TEXT("b")));
+	Stage->FocusNext(1);
+	PC->PickPiece(Stage->GetFocus());
+	TestEqual(TEXT("The page hears the choice"), SceneBridge::LastPicked, FString(TEXT("a")));
+
+	const FVector Held = Objects[1].Now.GetLocation();
+	PC->ShowStage(Show.Replace(TEXT("\"hand\":0"), TEXT("\"at\":[0,0,0]")));
+	TestTrue(TEXT("A played piece starts in the hand"), Objects[1].Now.GetLocation().Equals(Held, .5));
+	PC->ShowStage(TEXT("{}"));
+	Stage->Tick(.05f);
+	TestFalse(TEXT("It is on its way"), Objects[1].Now.GetLocation().Equals(Held, .5) || Objects[1].Now.GetLocation().IsNearlyZero(.5));
+	Stage->Tick(.06f);
+	TestTrue(TEXT("It arrives"), Objects[1].Now.GetLocation().IsNearlyZero(.01) && Objects[1].Now.GetScale3D().Equals(FVector::OneVector, .001));
+	PC->CloseStage();
+	TestTrue(TEXT("Back in the apartment"), !PC->GetStage() && !PC->IsInputBlocked() && PC->GetViewTarget() == PC->GetPawn());
 	return true;
 }
 #endif

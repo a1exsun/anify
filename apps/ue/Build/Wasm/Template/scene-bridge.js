@@ -5,31 +5,77 @@ const ANCHOR_ID = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 const MAX_POINTS = 512;
 const MAX_TITLE = 80;
 const MAX_MODEL = 3 * 1024 * 1024;
-const KEYS = {start: ['anchorId', 'points'], points: ['points'], room: ['pointId', 'spawn', 'noCollision', 'model'], pause: [], resume: []};
+const KEYS = {start: ['anchorId', 'points'], points: ['points'], room: ['pointId', 'spawn', 'noCollision', 'model'],
+  stage: ['pointId', 'model', 'seats'], show: ['ms', 'objects', 'seats'], leave: [], pause: [], resume: []};
+const MAX_OBJECTS = 300;
+const MAX_HAND = 14;
+const MAX_SEATS = 3;
 
 function hasKeys(value, keys) {
   return typeof value === 'object' && value !== null && !Array.isArray(value) &&
     Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 }
 
-// UE reads one line per point, so titles must not carry control characters.
-function cleanTitle(title) {
-  return Array.from(title.replace(/[\s\p{Cc}]+/gu, ' ').trim()).slice(0, MAX_TITLE).join('');
+function hasOnly(value, required, optional) {
+  return hasKeys(value, [...required, ...optional.filter(key => value !== null && typeof value === 'object' && Object.hasOwn(value, key))]);
 }
 
-// UE checks the numbers and the model again. A model that is missing or too large still reaches UE, which then tells the player.
+// UE reads one line per point, so titles must not carry control characters.
+function clean(text, max) {
+  return Array.from(text.replace(/[\s\p{Cc}]+/gu, ' ').trim()).slice(0, max).join('');
+}
+
+const isName = value => typeof value === 'string' && /^\P{Cc}{1,64}$/u.test(value);
+const isTriple = (value, limit) => Array.isArray(value) && value.length === 3 && value.every(n => typeof n === 'number' && Math.abs(n) <= limit);
+const encode = (kind, body) => new TextEncoder().encode(kind + '\n' + JSON.stringify(body));
+// A model that is missing or too large still reaches UE, which then reports the failure.
+const modelBytes = model => new Uint8Array(model && model.byteLength <= MAX_MODEL ? model : 0);
+
+// UE checks the numbers and the model again.
 function parseRoom({pointId, spawn, noCollision, model}) {
   if (typeof pointId !== 'string' || !POINT_ID.room.test(pointId) || (model !== null && !(model instanceof ArrayBuffer))) return null;
-  const plan = new TextEncoder().encode(JSON.stringify({pointId, spawn, noCollision}));
-  return {kind: 'room', plan, model: new Uint8Array(model && model.byteLength <= MAX_MODEL ? model : 0)};
+  return {kind: 'room', plan: encode('room', {pointId, spawn, noCollision}), model: modelBytes(model)};
 }
 
-/** Returns {kind, points?, anchorId?, plan?, model?}, or null when any part of the message is off contract. */
+function parseStage({pointId, model, seats}) {
+  if (typeof pointId !== 'string' || !POINT_ID.game.test(pointId) || !(model instanceof ArrayBuffer) ||
+      !Array.isArray(seats) || seats.length > MAX_SEATS || !seats.every(seat => hasKeys(seat, ['name']) && typeof seat.name === 'string')) return null;
+  return {kind: 'stage', pointId, plan: encode('stage', {seats: seats.map(seat => ({name: clean(seat.name, 24)}))}), model: modelBytes(model)};
+}
+
+// UE knows the names of the pieces, so it refuses a show with an unknown one. It compares ids without regard to case.
+function parseShow({ms, objects, seats}) {
+  if (typeof ms !== 'number' || !(ms >= 0 && ms <= 10000) || !Array.isArray(objects) || objects.length > MAX_OBJECTS ||
+      !Array.isArray(seats) || seats.length > MAX_SEATS) return null;
+  const ids = new Set(), held = new Set(), touchable = new Set();
+  for (const object of objects) {
+    const inHand = Object.hasOwn(Object(object), 'hand');
+    if (!hasOnly(object, ['id', 'piece', inHand ? 'hand' : 'at'], inHand ? ['raised', 'touch'] : ['turn', 'touch']) ||
+        !isName(object.id) || ids.has(object.id.toLowerCase()) || !isName(object.piece) ||
+        (object.touch ?? true) !== true || (object.raised ?? true) !== true) return null;
+    if (inHand ? !Number.isInteger(object.hand) || object.hand < 0 || object.hand >= MAX_HAND || held.has(object.hand)
+      : !isTriple(object.at, 10) || !isTriple(object.turn ?? [0, 0, 0], 3600)) return null;
+    ids.add(object.id.toLowerCase());
+    if (inHand) held.add(object.hand);
+    if (object.touch) touchable.add(object.id);
+  }
+  const words = [];
+  for (const seat of seats) {
+    if (!hasOnly(seat, [], ['note', 'say']) || !Object.values(seat).every(text => typeof text === 'string')) return null;
+    words.push({note: clean(seat.note ?? '', 40), say: clean(seat.say ?? '', 60)});
+  }
+  return {kind: 'show', touchable, plan: encode('show', {ms, objects, seats: words}), model: modelBytes(null)};
+}
+
+/** Returns {kind, points?, anchorId?, pointId?, touchable?, plan?, model?}, or null when any part of the message is off contract. */
 export function parseHostMessage(data) {
   const kind = typeof data?.type === 'string' && data.type.startsWith('anify.scene.') ? data.type.slice(12) : '';
   if (!Object.hasOwn(KEYS, kind) || data.v !== 1 || !hasKeys(data, ['type', 'v', ...KEYS[kind]])) return null;
+  if (kind === 'leave') return {kind, plan: encode(kind, {}), model: modelBytes(null)};
   if (!KEYS[kind].length) return {kind};
   if (kind === 'room') return parseRoom(data);
+  if (kind === 'stage') return parseStage(data);
+  if (kind === 'show') return parseShow(data);
   if (!Array.isArray(data.points) || data.points.length > MAX_POINTS) return null;
   const seen = new Set();
   const points = [];
@@ -37,7 +83,7 @@ export function parseHostMessage(data) {
     if (!hasKeys(point, ['pointId', 'kind', 'title']) || !Object.hasOwn(POINT_ID, point.kind) ||
         typeof point.pointId !== 'string' || !POINT_ID[point.kind].test(point.pointId) ||
         seen.has(point.pointId) || typeof point.title !== 'string') return null;
-    const title = cleanTitle(point.title);
+    const title = clean(point.title, MAX_TITLE);
     if (!title) return null;
     seen.add(point.pointId);
     points.push({pointId: point.pointId, title});
@@ -55,7 +101,7 @@ export function encodeScene(points, anchorId) {
 function openScene(canvas, origin) {
   const {port1: port, port2} = new MessageChannel();
   let started = false, paused = false, playable = false, ended = false, frame = false;
-  let allowed = new Set(), mailbox, pending, room, failure, lastUse = -Infinity;
+  let allowed = new Set(), touchable = new Set(), parcels = [], mailbox, pending, failure, lastUse = -Infinity;
   let muted, muteTimer;
 
   // The engine page focuses the canvas as soon as it can play, without any gesture, and Chrome reports that as a policy
@@ -97,6 +143,17 @@ function openScene(canvas, origin) {
     Atomics.store(mailbox.state, 1, bytes.length);
   }
 
+  // UE makes space for the first parcel in its next frame and calls take. A room waits for the end of a pause, a table does not:
+  // the host keeps the scene covered until the table stands.
+  function offer() {
+    const [next] = parcels;
+    const ready = next && !(paused && next.kind === 'room');
+    Atomics.store(mailbox.state, 3, ready ? next.model.length : 0);
+    Atomics.store(mailbox.state, 2, ready ? next.plan.length : 0);
+  }
+  // What a later message replaces while it still waits.
+  const REPLACES = {room: ['room'], show: ['show'], stage: ['stage', 'show', 'leave'], leave: ['stage', 'show', 'leave']};
+
   // The page and the audio device both resume a suspended context on a click, a key or a tab switch.
   // Block resume() itself while the host holds the scene, also for a context created during the hold.
   function mute() {
@@ -117,7 +174,10 @@ function openScene(canvas, origin) {
   function setPaused(value) {
     if (paused === value) return;
     paused = value;
-    if (mailbox) Atomics.store(mailbox.state, 0, +paused);
+    if (mailbox) {
+      Atomics.store(mailbox.state, 0, +paused);
+      offer();
+    }
     if (paused) {
       canvas.cancelSolaceTouches?.();
       if (document.pointerLockElement) {
@@ -143,11 +203,11 @@ function openScene(canvas, origin) {
       pending = {points: message.points, anchorId: message.anchorId ?? pending?.anchorId ?? ''};
       deliver();
     } else if (message.plan) {
+      if (message.kind === 'stage' && (!mailbox || !allowed.has(message.pointId))) return send('staged', {ok: false});
       if (!mailbox) return; // nobody has used a door yet
-      // UE makes space for both in its next frame and calls takeRoom. A later room replaces one that still waits.
-      room = message;
-      Atomics.store(mailbox.state, 3, room.model.length);
-      Atomics.store(mailbox.state, 2, room.plan.length);
+      if (message.kind !== 'room') touchable = message.touchable ?? new Set();
+      parcels = [...parcels.filter(({kind}) => !REPLACES[message.kind].includes(kind)), message];
+      offer();
     } else {
       setPaused(message.kind === 'pause');
     }
@@ -208,13 +268,26 @@ function openScene(canvas, origin) {
       send('activate', {pointId});
       return pointId !== 'room:new';
     },
-    /** Copies the waiting room into UE's memory. False when it is no longer the one UE made space for. */
-    takeRoom(buffer, plan, planSize, model, modelSize) {
-      if (!room || room.plan.length !== planSize || room.model.length !== modelSize) return false;
-      new Uint8Array(buffer, plan, planSize).set(room.plan);
-      new Uint8Array(buffer, model, modelSize).set(room.model);
-      room = undefined;
-      Atomics.store(mailbox.state, 2, 0);
+    /** Copies the first parcel into UE's memory. False when it is no longer the one UE made space for. */
+    take(buffer, plan, planSize, model, modelSize) {
+      const [next] = parcels;
+      if (!next || next.plan.length !== planSize || next.model.length !== modelSize) return false;
+      new Uint8Array(buffer, plan, planSize).set(next.plan);
+      new Uint8Array(buffer, model, modelSize).set(next.model);
+      parcels.shift();
+      offer();
+      return true;
+    },
+    staged(ok) {
+      send('staged', {ok});
+    },
+    /** Only a piece that the latest show lets the player choose. */
+    pick(id) {
+      if (!paused && touchable.has(id)) send('pick', {id});
+    },
+    /** The host asks the player before it sends leave back. */
+    leave() {
+      send('leave');
       return true;
     },
     anchor(anchorId) {

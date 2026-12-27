@@ -21,6 +21,8 @@ def room_material():
     mel.delete_all_material_expressions(mat)
     # Curtains and lamp shades are single sheets, and Blender marks every material double-sided.
     mat.set_editor_property("two_sided", True)
+    # The pieces of a table game are drawn as instances. A packaged build cannot add this by itself.
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
 
     def node(kind, x, y, **props):
         made = mel.create_material_expression(mat, getattr(u, "MaterialExpression" + kind), x, y)

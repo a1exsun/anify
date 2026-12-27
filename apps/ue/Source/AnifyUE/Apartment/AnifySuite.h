@@ -45,6 +45,10 @@ public:
 	/** Frees the room. The caller moves the visitor. */
 	void LeaveRoom();
 	const class ASceneRoom* GetRoom() const { return Room; }
+	/** Lays a table for a game and looks at it, while the visitor stays where they stand. Returns an empty string, or why nothing happened. */
+	FString OpenStage(TConstArrayView<uint8> Glb, const TArray<FString>& Names);
+	void CloseStage();
+	class ASceneStage* GetStage() const { return Stage; }
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
@@ -58,6 +62,8 @@ private:
 	TObjectPtr<AActor> Contact[3];
 	UPROPERTY()
 	TObjectPtr<ASceneRoom> Room;
+	UPROPERTY()
+	TObjectPtr<ASceneStage> Stage;
 	UPROPERTY()
 	TObjectPtr<class UMaterialInterface> RoomMaterial;
 	FTransform ResidentHome;

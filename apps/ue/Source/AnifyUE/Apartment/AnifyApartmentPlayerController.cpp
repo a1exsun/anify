@@ -10,9 +10,11 @@
 #include "MeridianShuttle.h"
 #include "SceneEntrance.h"
 #include "SceneRoom.h"
+#include "SceneStage.h"
 #include "UI/SAnifyApartmentTouchWidget.h"
 #include "UI/SAnifySettingsMenuWidget.h"
 #include "UI/SSceneMenuWidget.h"
+#include "UI/SSceneStageWidget.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -29,7 +31,10 @@
 #include "InputModifiers.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Layout/SBox.h"
@@ -66,6 +71,21 @@ namespace
 	constexpr FSolacePreset DesktopPresets[] = {{100, 8, 2048}, {150, 12, 3072}, {200, 16, 4096}};
 #endif
 	static_assert(UE_ARRAY_COUNT(PhonePresets) == UE_ARRAY_COUNT(DesktopPresets));
+
+	/** The names of the opponents in {"seats": [{"name": ...}]}. */
+	TArray<FString> ReadNames(const FString& Text)
+	{
+		TArray<FString> Names;
+		TSharedPtr<FJsonObject> Root;
+		const TArray<TSharedPtr<FJsonValue>>* Seats = nullptr;
+		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root || !Root->TryGetArrayField(TEXT("seats"), Seats)) return Names;
+		for (const TSharedPtr<FJsonValue>& Seat : *Seats)
+		{
+			const TSharedPtr<FJsonObject>* Source = nullptr;
+			if (Seat && Seat->TryGetObject(Source)) (*Source)->TryGetStringField(TEXT("name"), Names.AddDefaulted_GetRef());
+		}
+		return Names;
+	}
 }
 
 AAnifyApartmentPlayerController::AAnifyApartmentPlayerController()
@@ -324,6 +344,7 @@ void AAnifyApartmentPlayerController::Tick(float DeltaTime)
 {
 	// Unlike PlayerTick, this also runs while the world is paused.
 	Super::Tick(DeltaTime);
+	FrameStage();
 #if PLATFORM_WASM
 	if (!bSolaceDisplay) return;
 	SetScenePaused(SceneBridge::IsPaused());
@@ -335,15 +356,20 @@ void AAnifyApartmentPlayerController::Tick(float DeltaTime)
 		bIgnoreNextMouseMove = true;
 		if (!Anchor.IsEmpty()) EnterAt(Anchor);
 	}
-	FString Text;
+	FString Kind, Text;
 	TArray<uint8> Model;
-	// A room that arrives during a pause waits in the page.
-	if (!bScenePaused && SceneBridge::ReceiveRoom(Text, Model))
+	if (SceneBridge::ReceiveParcel(Kind, Text, Model))
 	{
-		FSceneRoomPlan Plan;
-		// A plan without a usable spawn fails like a missing model.
-		if (!Plan.Parse(Text)) Model.Reset();
-		ReceiveRoom(Plan, Model);
+		if (Kind == TEXT("room"))
+		{
+			FSceneRoomPlan Plan;
+			// A plan without a usable spawn fails like a missing model.
+			if (!Plan.Parse(Text)) Model.Reset();
+			ReceiveRoom(Plan, Model);
+		}
+		else if (Kind == TEXT("stage")) SceneBridge::ReportStaged(OpenStage(ReadNames(Text), Model).IsEmpty());
+		else if (Kind == TEXT("show")) ShowStage(Text);
+		else if (Kind == TEXT("leave")) CloseStage();
 	}
 	const ACharacter* Visitor = GetCharacter();
 	if (!bScenePaused && Visitor && Visitor->GetCharacterMovement()->IsMovingOnGround())
@@ -424,7 +450,90 @@ bool AAnifyApartmentPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		}
 	}
 
+	// The stick axes still pass, for the right stick.
+	if (GetStage() && !Params.Key.IsAxis1D() && !Params.Key.IsAxis2D() && Params.Event != IE_Released)
+	{
+		if (Params.Event == IE_Pressed || Params.Event == IE_Repeat) StageKey(Params.Key);
+		return true;
+	}
+
 	return Super::InputKey(Params);
+}
+
+void AAnifyApartmentPlayerController::StageKey(const FKey& Key)
+{
+	ASceneStage* Stage = GetStage();
+	if (Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left) Stage->FocusNext(-1);
+	else if (Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right) Stage->FocusNext(1);
+	else if (Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom) PickPiece(Stage->GetFocus());
+	else if (Key == EKeys::R || Key == EKeys::Gamepad_RightThumbstick) Stage->FaceFront();
+	else if ((Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Gamepad_Special_Right) && !SceneBridge::AskToLeave()) CloseStage();
+}
+
+void AAnifyApartmentPlayerController::PickPiece(const FString& Id)
+{
+	if (!Id.IsEmpty() && !bScenePaused) SceneBridge::Pick(Id);
+}
+
+ASceneStage* AAnifyApartmentPlayerController::GetStage() const
+{
+	const auto* Suite = GetWorld()->GetAuthGameMode<AAnifySuiteMode>();
+	return Suite ? Suite->GetStage() : nullptr;
+}
+
+void AAnifyApartmentPlayerController::FrameStage() const
+{
+	ASceneStage* Stage = GetStage();
+	if (!Stage) return;
+	int32 Width, Height;
+	GetViewportSize(Width, Height);
+	float Inset = 0;
+#if defined(__EMSCRIPTEN__)
+	Inset = WebInsets.load() >> 16;
+#endif
+	// A touch canvas has two pixels per point.
+	Stage->Frame(FVector2D(Width, Height), IsTouchInput() ? 2 : 1, Inset);
+}
+
+FString AAnifyApartmentPlayerController::OpenStage(const TArray<FString>& Names, TConstArrayView<uint8> Glb)
+{
+	auto* Suite = GetWorld()->GetAuthGameMode<AAnifySuiteMode>();
+	if (!Suite) return TEXT("no apartment");
+	CloseStage();
+	SetSettingsMenuOpen(false);
+	SetGameMenuOpen(false);
+	if (const FString Error = Suite->OpenStage(Glb, Names); !Error.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Stage refused: %s"), *Error);
+		return Error;
+	}
+	FrameStage();
+	if (TouchWidget)
+	{
+		TouchWidget->ResetInput();
+		StageWidget = SNew(SSceneStageWidget).PlayerController(this).Stage(Suite->GetStage())
+			.Scale_UObject(this, &AAnifyApartmentPlayerController::GetUIScale);
+		GEngine->GameViewport->AddViewportWidgetContent(StageWidget.ToSharedRef(), 15);
+	}
+	RefreshInputMode();
+	return {};
+}
+
+void AAnifyApartmentPlayerController::ShowStage(const FString& Show)
+{
+	ASceneStage* Stage = GetStage();
+	const FString Error = Stage ? Stage->Show(Show) : TEXT("there is no table");
+	if (!Error.IsEmpty()) UE_LOG(LogTemp, Warning, TEXT("Show refused: %s"), *Error);
+}
+
+void AAnifyApartmentPlayerController::CloseStage()
+{
+	if (!GetStage()) return;
+	if (StageWidget) GEngine->GameViewport->RemoveViewportWidgetContent(StageWidget.ToSharedRef());
+	StageWidget.Reset();
+	GetWorld()->GetAuthGameMode<AAnifySuiteMode>()->CloseStage();
+	bIgnoreNextMouseMove = true;
+	RefreshInputMode();
 }
 
 void AAnifyApartmentPlayerController::SetActiveInputDevice(EAnifyInputDeviceType Device)
@@ -681,6 +790,29 @@ static FAutoConsoleCommandWithWorldAndArgs RoomCommand(TEXT("Anify.Room"), TEXT(
 			FSceneRoomPlan Plan;
 			if (Plan.Parse(Text)) PC->EnterRoom(Plan, Glb);
 		}
+	}));
+
+/** Table games on the desktop: Anify.Stage <folder with stage.glb, stage.json and show.json>, or nothing to leave. The JSON files are messages of the page. */
+static FAutoConsoleCommandWithWorldAndArgs StageCommand(TEXT("Anify.Stage"), TEXT("Lay the table in a folder. Without one, go back to the apartment."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		auto* PC = Cast<AAnifyApartmentPlayerController>(World->GetFirstPlayerController());
+		if (!PC) return;
+		PC->CloseStage();
+		const FString Folder = FString::Join(Args, TEXT(" "));
+		FString Seats, Show;
+		TArray<uint8> Glb;
+		if (Folder.IsEmpty()) return;
+		if (FFileHelper::LoadFileToString(Seats, *(Folder / TEXT("stage.json"))) && FFileHelper::LoadFileToString(Show, *(Folder / TEXT("show.json"))) &&
+			FFileHelper::LoadFileToArray(Glb, *(Folder / TEXT("stage.glb"))) && PC->OpenStage(ReadNames(Seats), Glb).IsEmpty()) PC->ShowStage(Show);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs ShowCommand(TEXT("Anify.Show"), TEXT("Move the pieces on the table as a show file says."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		auto* PC = Cast<AAnifyApartmentPlayerController>(World->GetFirstPlayerController());
+		FString Show;
+		if (PC && FFileHelper::LoadFileToString(Show, *FString::Join(Args, TEXT(" ")))) PC->ShowStage(Show);
 	}));
 #endif
 
@@ -962,6 +1094,7 @@ void AAnifyApartmentPlayerController::UnmountUI()
 		{
 			GEngine->GameViewport->RemoveViewportWidgetContent(SettingsViewportContainer.ToSharedRef());
 		}
+		if (StageWidget) GEngine->GameViewport->RemoveViewportWidgetContent(StageWidget.ToSharedRef());
 		if (GameMenuViewportContainer.IsValid())
 		{
 			GEngine->GameViewport->RemoveViewportWidgetContent(GameMenuViewportContainer.ToSharedRef());
@@ -974,6 +1107,7 @@ void AAnifyApartmentPlayerController::UnmountUI()
 	SettingsViewportContainer.Reset();
 	SettingsWidget.Reset();
 	GameMenuViewportContainer.Reset();
+	StageWidget.Reset();
 	GameMenuWidget.Reset();
 }
 
@@ -1027,6 +1161,11 @@ void AAnifyApartmentPlayerController::ApplyLook(FVector2D Delta)
 
 void AAnifyApartmentPlayerController::OnLookGamepad(const FInputActionValue& Value)
 {
+	if (ASceneStage* Stage = GetStage(); Stage && !bScenePaused)
+	{
+		Stage->Turn(Value.Get<FVector2D>() * GetWorld()->GetDeltaSeconds() * FVector2D(70, -45));
+		return;
+	}
 	if (IsInputBlocked())
 	{
 		return;

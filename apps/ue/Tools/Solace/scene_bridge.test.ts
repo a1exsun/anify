@@ -9,7 +9,8 @@ type Message = {type: string; v: number; [field: string]: unknown};
 type Canvas = {
   focuses: number; focus(): void; cancelled: number; cancelSolaceTouches(): void;
   solaceScene?: {bind(memory: SharedArrayBuffer, state: number, text: number, size: number): void; activate(id: string): boolean;
-    takeRoom(memory: SharedArrayBuffer, plan: number, planSize: number, model: number, modelSize: number): boolean};
+    take(memory: SharedArrayBuffer, plan: number, planSize: number, model: number, modelSize: number): boolean;
+    staged(ok: boolean): void; pick(id: string): void; leave(): boolean};
 };
 type Bridge = {
   connect(canvas: Canvas): Promise<boolean>;
@@ -75,6 +76,14 @@ async function open() {
     return text;
   };
   return {port, inbox, progress, memory, state, read, scene: page.canvas.solaceScene!,
+    /** What UE does each frame: its kind, JSON and the size of its model. */
+    take() {
+      const [planSize, modelSize] = [state[2]!, state[3]!];
+      if (!planSize) return null;
+      assert.equal(page.canvas.solaceScene!.take(memory, 33000, planSize, 34000, modelSize), true);
+      const [kind, json] = new TextDecoder().decode(new Uint8Array(memory, 33000, planSize).slice()).split('\n');
+      return [kind, JSON.parse(json!), modelSize];
+    },
     bind() { page.canvas.solaceScene!.bind(memory, 0, 16, 32768); },
     async say(data: Message) { port.postMessage(data); await settle(); }};
 }
@@ -139,9 +148,12 @@ test('a fetched room reaches UE whole, the latest one wins, and a failed or over
   const [oldPlan, oldModel] = [p.state[2]!, p.state[3]!];
   await p.say(room(Uint8Array.of(1, 2, 3).buffer));
   const [planSize, modelSize] = [p.state[2]!, p.state[3]!];
-  assert.equal(p.scene.takeRoom(p.memory, 33000, oldPlan, 34000, oldModel), false);
-  assert.equal(p.scene.takeRoom(p.memory, 33000, planSize, 34000, modelSize), true);
-  assert.deepEqual(JSON.parse(new TextDecoder().decode(new Uint8Array(p.memory, 33000, planSize).slice())), plan);
+  assert.equal(p.scene.take(p.memory, 33000, oldPlan, 34000, oldModel), false);
+  await p.say({type: 'anify.scene.pause', v: 1});
+  assert.equal(p.state[2], 0); // a room waits for the end of a pause
+  await p.say({type: 'anify.scene.resume', v: 1});
+  assert.equal(p.state[2], planSize);
+  assert.deepEqual(p.take(), ['room', plan, 3]);
   assert.deepEqual([...new Uint8Array(p.memory, 34000, modelSize)], [1, 2, 3]);
   assert.equal(p.state[2], 0);
   for (const model of [null, new ArrayBuffer(3 * 1024 * 1024 + 1)]) {
@@ -153,6 +165,57 @@ test('a fetched room reaches UE whole, the latest one wins, and a failed or over
   assert.ok(parseHostMessage(room(null, {pointId: draft.pointId})));
   for (const bad of [room('glb'), room(null, {pointId: 'room:Pink'}), room(null, {pointId: 'room:draft:'}), room(null, {url: 'x'})]) assert.equal(parseHostMessage(bad), null);
   p.port.close();
+});
+
+const tile = {id: 't1', piece: 'tile-1', at: [0, 0.01, 0], turn: [-90, 0, 0], touch: true};
+const show = (objects: unknown = [tile], extra = {}) => ({type: 'anify.scene.show', v: 1, ms: 200, objects, seats: [], ...extra});
+const stage = (extra = {}) => ({type: 'anify.scene.stage', v: 1, pointId: GAME, model: new ArrayBuffer(8), seats: [{name: '阿澄'}], ...extra});
+
+test('a table, its latest show and the end of the game reach UE in order, also while the host covers the scene', async () => {
+  const p = await open();
+  await p.say(start([game]));
+  await p.say(stage());
+  p.bind();
+  await p.say(stage({pointId: 'game:' + 'f'.repeat(32)}));
+  assert.deepEqual(p.inbox, [{type: 'anify.scene.staged', v: 1, ok: false}, {type: 'anify.scene.staged', v: 1, ok: false}]);
+  await p.say({type: 'anify.scene.pause', v: 1});
+  await p.say(stage());
+  await p.say(show([{id: 'old', piece: 'tile-1', hand: 0, touch: true}]));
+  await p.say(show([tile, {id: 't2', piece: 'tile-1', hand: 13, raised: true}], {seats: [{note: 'a\n' + 'b'.repeat(50), say: 'c'.repeat(70)}]}));
+  assert.deepEqual(p.take(), ['stage', {seats: [{name: '阿澄'}]}, 8]);
+  assert.deepEqual(p.take(), ['show', {ms: 200, objects: [tile, {id: 't2', piece: 'tile-1', hand: 13, raised: true}],
+    seats: [{note: 'a ' + 'b'.repeat(38), say: 'c'.repeat(60)}]}, 0]);
+  assert.equal(p.take(), null);
+  p.inbox.length = 0;
+  p.scene.staged(true);
+  p.scene.pick('t1');
+  await p.say({type: 'anify.scene.resume', v: 1});
+  for (const id of ['t1', 't2', 'old', 'nothing']) p.scene.pick(id);
+  assert.equal(p.scene.leave(), true);
+  await p.say(show());
+  await p.say({type: 'anify.scene.leave', v: 1});
+  assert.deepEqual(p.take(), ['leave', {}, 0]);
+  p.scene.pick('t1');
+  await settle();
+  assert.deepEqual(p.inbox, [{type: 'anify.scene.staged', v: 1, ok: true}, {type: 'anify.scene.pick', v: 1, id: 't1'}, {type: 'anify.scene.leave', v: 1}]);
+  p.port.close();
+});
+
+test('a table or a show with anything off contract is refused as a whole', () => {
+  const many = (count: number) => Array.from({length: count}, (_, i) => ({...tile, id: 't' + i}));
+  for (const good of [stage({seats: []}), show([]), show(many(300)), show([{id: 'a', piece: 'x', at: [0, 0, 0]}], {seats: [{}, {say: ''}, {note: 'n'}]})])
+    assert.ok(parseHostMessage(good));
+  const held = {id: 'h', piece: 'tile-1', hand: 0};
+  for (const bad of [
+    stage({pointId: 'room:pink'}), stage({model: null}), stage({model: 'glb'}), stage({seats: Array(4).fill({name: 'a'})}), stage({seats: [{name: 1}]}),
+    stage({seats: [{name: 'a', url: 'x'}]}), stage({rules: 1}),
+    show(many(301)), show('x'), show([null]), show([tile, tile]), show([tile, {...tile, id: 'T1'}]), show([tile], {ms: -1}), show([tile], {ms: NaN}), show([tile], {ms: 1e9}),
+    show([tile], {status: 'x'}), show([tile], {seats: [{say: 1}]}), show([tile], {seats: [{html: ''}]}), show([tile], {seats: [{}, {}, {}, {}]}),
+    ...[{id: ''}, {id: 'a\nb'}, {id: 'x'.repeat(65)}, {piece: 5}, {at: [0, 0]}, {at: [0, 0, Infinity]}, {at: [0, 0, 11]}, {at: undefined}, {turn: [0, 0, '1']}, {touch: false}, {raised: true}, {hand: 1}]
+      .map(change => show([{...tile, ...change}])),
+    ...[{hand: 14}, {hand: -1}, {hand: 1.5}, {hand: '1'}, {turn: [0, 0, 0]}, {raised: 1}].map(change => show([{...held, ...change}])),
+    show([held, {...held, id: 'i'}]), {type: 'anify.scene.leave', v: 1, now: true},
+  ]) assert.equal(parseHostMessage(bad), null, JSON.stringify(bad));
 });
 
 test('activate carries a listed id only, once, and never while paused', async () => {
