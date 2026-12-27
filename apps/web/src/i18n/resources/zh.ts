@@ -757,7 +757,7 @@ export const zh = {
       empty: '当前城镇没有可售物品。',
     },
     map: {
-      title: '{{name}} 灵觉视界',
+      title: '地图：{{name}}',
       areaGraph: '区域关系图',
       adventureLegend: '冒险区域',
       aria: {
