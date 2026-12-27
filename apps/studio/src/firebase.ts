@@ -1,5 +1,10 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth, GoogleAuthProvider, OAuthProvider } from 'firebase/auth'
+import {
+  connectAuthEmulator,
+  getAuth,
+  GoogleAuthProvider,
+  OAuthProvider,
+} from 'firebase/auth'
 import { getStorage } from 'firebase/storage'
 
 const firebaseConfig = {
@@ -14,6 +19,13 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig)
 const auth = getAuth(app)
 const storage = getStorage(app)
+
+// Only a local start sets the address, and no build contains this.
+if (import.meta.env.DEV && import.meta.env.VITE_AUTH_EMULATOR) {
+  connectAuthEmulator(auth, import.meta.env.VITE_AUTH_EMULATOR, {
+    disableWarnings: true,
+  })
+}
 
 // Google Provider
 const googleProvider = new GoogleAuthProvider()

@@ -30,6 +30,8 @@ export default defineConfig({
       // A closed port: a call that a test does not answer must not leave this machine.
       VITE_STUDIO_API_URL: 'http://127.0.0.1:9',
       VITE_WEB_ORIGIN: 'https://web.test',
+      // Even with this address, a build must not contain the sign-in of the local start.
+      VITE_AUTH_EMULATOR: 'http://auth-emulator.test',
     },
     url: baseURL,
     reuseExistingServer: false,

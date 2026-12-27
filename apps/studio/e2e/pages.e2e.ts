@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { answer, nameField, open, questionOf, signIn, test } from './studio.ts'
 
@@ -175,6 +176,15 @@ test('the build publishes the licenses of everything in it', async ({ request })
   ]) {
     expect(text).toContain(notice)
   }
+})
+
+test('the build contains nothing of the local sign-in', () => {
+  const { port } = new URL(test.info().project.use.baseURL!)
+  const assets = `node_modules/.cache/e2e-dist-${port}/assets`
+  const scripts = readdirSync(assets).filter((name) => name.endsWith('.js'))
+  expect(scripts).not.toEqual([])
+  // The option of our call. The function behind it is in every build, because the getAuth of Firebase contains it.
+  expect(scripts.filter((name) => readFileSync(`${assets}/${name}`, 'utf8').includes('disableWarnings:!0'))).toEqual([])
 })
 
 test('a new world is selected at once, wherever it is created', async ({ page }) => {
