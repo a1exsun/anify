@@ -66,11 +66,10 @@ jobs:
       fail-fast: false
       matrix:
         tests:
-          - --project=chromium --shard=1/5
-          - --project=chromium --shard=2/5
-          - --project=chromium --shard=3/5
-          - --project=chromium --shard=4/5
-          - --project=chromium --shard=5/5
+          - --project=chromium --shard=1/4
+          - --project=chromium --shard=2/4
+          - --project=chromium --shard=3/4
+          - --project=chromium --shard=4/4
           # The page around the UE scene and the mini-game frame.
           - --project=scene
           # The layout on an iPhone, a small phone and an Android phone.
