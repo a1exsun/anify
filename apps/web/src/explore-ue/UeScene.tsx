@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import { dispatchPoint, isCurrentAdapter, useVisiblePoints, type GameHostAdapter } from '@/game-host';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
+import { fetchFromServer } from '@/lib/fetchFromServer';
 
 import type { SceneProgress } from './bridge.ts';
 import { connectScene, type SceneConnection, type SceneError } from './connect.ts';
@@ -55,7 +56,7 @@ export function UeScene({ adapter, url, games, paused, onFail, onProgress, onCon
     const openRoom = async (room: PublishedRoom) => {
       download?.abort();
       const { signal } = download = new AbortController();
-      const model = await fetch(room.model, { signal: AbortSignal.any([signal, AbortSignal.timeout(ROOM_TIMEOUT_MS)]) })
+      const model = await fetchFromServer(room.model, { signal: AbortSignal.any([signal, AbortSignal.timeout(ROOM_TIMEOUT_MS)]) })
         .then((response) => response.ok ? response.arrayBuffer() : null).catch(() => null);
       if (signal.aborted || !isCurrentAdapter(adapter)) return;
       connection.openRoom({ pointId: pointIdOf(room), spawn: room.spawn, noCollision: room.noCollision ?? [], model });
