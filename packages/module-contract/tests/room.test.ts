@@ -68,6 +68,12 @@ const invalid: [says: string, change: (parts: RoomParts) => void][] = [
   ['room.json: name.en is required', ({ room }) => { delete room.name.en }],
   ['room.json: script is not part of the room format', ({ room }) => { room.script = 'alert(1)' }],
   ['room.json: noCollision[0]: must not be empty', ({ room }) => { room.noCollision = [''] }],
+  ['room.json: noCollision: no object has a name that begins with "rugg", "Rug"; the objects are "floor", "rug"', ({ room }) => { room.noCollision = ['rug', 'rugg', 'Rug'] }],
+  ['room.json: noCollision: no object has a name that begins with "rug"; the objects have no names', ({ gltf }) => { for (const node of gltf.nodes) delete node.name }],
+  ['"object 25" and 21 more', ({ gltf }) => {
+    for (let at = 1; at < 40; at += 1) gltf.nodes[0].children.push(gltf.nodes.push({ name: `object ${at}`, mesh: 0 }) - 1);
+    gltf.nodes[2].name = 'carpet';
+  }],
   ['room.json: description.en: must have at most 500 characters', ({ room }) => { room.description.en = 'x'.repeat(501) }],
   ['bytes; the maximum is 3145728', (parts) => { parts.binary = Buffer.alloc(3 * 1024 * 1024) }],
   ['has 4097 nodes; the maximum is 4096', ({ gltf }) => { gltf.nodes = Array(4097).fill({}) }],

@@ -14,6 +14,8 @@ const MAX_MATERIALS = 25;
 /** Two for each material. */
 const MAX_IMAGES = 2 * MAX_MATERIALS;
 const MAX_LIGHTS = 4;
+/** How many names of objects one issue lists. */
+const MAX_NAMES = 20;
 const MAX_CANDELA = 100;
 const MAX_IMAGE_SIDE = 2048;
 const MAX_PIXELS = 2048 * 2048;
@@ -250,6 +252,15 @@ function placeNodes(file: Gltf, binary: Uint8Array): { issues: string[]; placed:
   return { issues, placed };
 }
 
+/** An entry of noCollision without an object is a typing mistake, after which players bump into what they should walk through. */
+function nameIssues({ noCollision = [] }: Room, placed: Placed[]): string[] {
+  const names = [...new Set(placed.map(({ name }) => name).filter(Boolean))].sort();
+  const lost = noCollision.filter((prefix) => !names.some((name) => name.startsWith(prefix)));
+  if (!lost.length) return [];
+  const quoted = (words: string[]) => words.slice(0, MAX_NAMES).map((word) => JSON.stringify(word.slice(0, 80))).join(', ') + (words.length > MAX_NAMES ? ` and ${words.length - MAX_NAMES} more` : '');
+  return [`room.json: noCollision: no object has a name that begins with ${quoted(lost)}; ${names.length ? `the objects are ${quoted(names)}` : 'the objects have no names'}`];
+}
+
 /** Whether the room fits into the scene and the player can stand at the spawn. */
 function spaceIssues({ spawn: { position: [x, y, z] }, noCollision = [] }: Room, placed: Placed[]): string[] {
   const low: Point = [Infinity, Infinity, Infinity];
@@ -300,7 +311,7 @@ export function checkRoom(source: unknown, glb: Uint8Array): string[] {
   if (tooMany.length) return refuse(tooMany);
   const { issues: nodeIssues, placed } = placeNodes(parsed.data, opened.binary);
   const found = refuse([...fileIssues(parsed.data, opened.binary), ...nodeIssues]);
-  return found.length || !room ? found : spaceIssues(room, placed);
+  return found.length || !room ? found : [...nameIssues(room, placed), ...spaceIssues(room, placed)];
 }
 
 /** What is wrong with the picture of a room, or nothing. */
