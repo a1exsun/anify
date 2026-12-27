@@ -313,7 +313,7 @@ export const en = {
     cancel: 'Cancel',
     authorizing: 'Authorizing...',
     signIn: 'Sign in to continue',
-    restart: 'Return to Codex and start a fresh Anify authorization request.',
+    restart: 'Return to the program you came from and start a fresh Anify authorization request.',
     error: {
       emailUnverified: 'Verify your email before you allow access.',
       invalid: 'This Anify authorization request is invalid.',

@@ -67,7 +67,7 @@ for (const [locale, stored, title, message, action] of [
       await expect(page.getByText(message, { exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: action, exact: true })).toBeVisible();
       await page.goto('/authorize');
-      await expect(page.getByText(title === '授权访问 Anify' ? '请回到 Codex，重新发起 Anify 授权。' : 'Return to Codex and start a fresh Anify authorization request.', { exact: true })).toBeVisible();
+      await expect(page.getByText(title === '授权访问 Anify' ? '请回到刚才的程序，重新发起 Anify 授权。' : 'Return to the program you came from and start a fresh Anify authorization request.', { exact: true })).toBeVisible();
     });
   });
 }
@@ -90,7 +90,7 @@ for (const emailVerified of [false, true]) {
       await page.goto(AUTHORIZE);
       if (emailVerified) await page.getByRole('button', { name: '允许', exact: true }).click();
       await expect(page.getByText(message, { exact: true })).toBeVisible();
-      await expect(page.getByText('请回到 Codex，重新发起 Anify 授权。', { exact: true })).toBeVisible();
+      await expect(page.getByText('请回到刚才的程序，重新发起 Anify 授权。', { exact: true })).toBeVisible();
       expect(sent).toEqual(emailVerified ? ['POST'] : []);
     }
   });

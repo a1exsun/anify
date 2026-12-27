@@ -313,7 +313,7 @@ export const zh = {
     cancel: '取消',
     authorizing: '正在授权...',
     signIn: '去登录',
-    restart: '请回到 Codex，重新发起 Anify 授权。',
+    restart: '请回到刚才的程序，重新发起 Anify 授权。',
     error: {
       emailUnverified: '请先验证邮箱，再授权。',
       invalid: '这个 Anify 授权请求无效。',
