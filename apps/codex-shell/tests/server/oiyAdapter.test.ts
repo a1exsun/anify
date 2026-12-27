@@ -293,8 +293,10 @@ describe("Oiy adapter translation", () => {
   );
 });
 
-it("runs native Codex through multi-round MCP calls exactly once, resumes, fails without retry and cancels", async () => {
-  const home = await createCodexHome("anify-oiy-");
+/** As long as the longest campaign that a world may publish. */
+const LONG_RESULT = `look-结果${"雾".repeat(20_000)}`;
+
+async function startMcp() {
   const mcpCalls: { name: string; arguments: unknown }[] = [];
   const mcp = createServer(async (request, response) => {
     let raw = "";
@@ -308,17 +310,22 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
     if (message.method === "tools/list") result = { tools: [{ name: "look", inputSchema: schema }, { name: "roll", inputSchema: schema }] };
     if (message.method === "tools/call") {
       mcpCalls.push({ name: message.params.name, arguments: message.params.arguments });
-      result = { content: [{ type: "text", text: `${message.params.name}-结果` }] };
+      result = { content: [{ type: "text", text: message.params.name === "look" ? LONG_RESULT : `${message.params.name}-结果` }] };
     }
     response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
   });
   await new Promise<void>((resolve) => mcp.listen(0, "127.0.0.1", resolve));
   const address = mcp.address();
   if (!address || typeof address === "string") throw new Error("Missing MCP port.");
+  return { mcp, mcpCalls, mcpUrl: `http://127.0.0.1:${address.port}/mcp` };
+}
 
+it("runs native Codex through multi-round MCP calls exactly once, resumes, fails without retry and cancels", async () => {
+  const home = await createCodexHome("anify-oiy-");
+  const { mcp, mcpCalls, mcpUrl } = await startMcp();
   const config = serverConfigFromEnv({
     ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
-    ANIFY_ENGINE_MCP_URL: `http://127.0.0.1:${address.port}/mcp`, ANIFY_CODEX_SHELL_REASONING: "high",
+    ANIFY_ENGINE_MCP_URL: mcpUrl, ANIFY_CODEX_SHELL_REASONING: "high",
     ...SETTINGS,
   });
   Object.assign(config, adapter.provider);
@@ -352,6 +359,7 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
     expect(upstreamCalls).toHaveLength(3);
     expect(upstreamCalls[2]?.body.messages.filter((message) => message.role === "tool").map((message) => [message.tool_call_id, message.content?.includes("-结果")]))
       .toEqual([["c1", true], ["c2", true], ["c3", true]]);
+    expect(upstreamCalls[2]?.body.messages.find((message) => message.tool_call_id === "c1")?.content?.includes(LONG_RESULT), "a long result arrives whole").toBe(true);
     expect(first).toContainEqual({ type: "item.completed", item: expect.objectContaining({ type: "agent_message", text: "先看看。", phase: "commentary" }) });
     expect(first).toContainEqual({ type: "item.updated", item: expect.objectContaining({ type: "agent_message", text: "月光" }) });
     expect(first.filter((event) => event.type === "item.completed" && event.item.type === "agent_message").at(-1)).toMatchObject({ item: { text: "月光落下。" } });
@@ -435,10 +443,11 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
 
 it("starts and resumes a character and the GM on Oiy and rejects foreign snapshots", async () => {
   const home = await createCodexHome("anify-oiy-only-");
+  const { mcp, mcpUrl } = await startMcp();
   vi.stubEnv("HOME", home);
   const config = serverConfigFromEnv({
     ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
-    ANIFY_ENGINE_MCP_URL: "http://127.0.0.1:1/mcp", ...SETTINGS,
+    ANIFY_ENGINE_MCP_URL: mcpUrl, ...SETTINGS,
   });
   const runner = new CodexRunner({
     config: { ...config, oiyAdapter: adapter.provider },
@@ -504,6 +513,8 @@ it("starts and resumes a character and the GM on Oiy and rejects foreign snapsho
     await expect(run("anify-lynn", null)).rejects.toThrow("Provider turn failed");
     expect(upstreamCalls).toHaveLength(5);
   } finally {
+    mcp.closeAllConnections();
+    await new Promise<void>((resolve) => mcp.close(() => resolve()));
     await rm(home, { recursive: true, force: true, maxRetries: 5 });
   }
 }, 50_000);

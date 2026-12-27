@@ -6,6 +6,9 @@ import { draftWorld, publishedWorld, type FieldMeta } from './world.ts';
 export { checkRoom, MAX_MODEL_BYTES, previewIssues } from './check-room.ts';
 
 const MAX_SOURCE_BYTES = 900_000;
+/** Shell lets the GM read about 80,000 bytes of a tool result and cuts the middle out of a longer one. */
+const MAX_CAMPAIGN_BYTES = 60_000;
+const bytesOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
 
 export type JsonValue = boolean | null | number | string | JsonValue[] | JsonObject;
 export type JsonObject = { [key: string]: JsonValue };
@@ -141,6 +144,12 @@ function ruleIssues({ worldId, locales: { zh: { metadata, campaigns }, en } }: W
     ...campaigns.map(({ id, tasks }) => [`campaigns["${id}"].tasks`, blockedIds(tasks, ({ prerequisiteTaskIds }) => prerequisiteTaskIds)] as const),
   ] as const) if (blocked.length) issues.push(`${path} contains a prerequisite cycle; blocked IDs: ${blocked.join(', ')}`);
 
+  for (const [locale, list] of [['zh', campaigns], ['en', en.campaigns]] as const) {
+    for (const campaign of list) {
+      const bytes = bytesOf(campaign);
+      if (bytes > MAX_CAMPAIGN_BYTES) issues.push(`locales.${locale}.campaigns["${campaign.id}"] is ${bytes} bytes; maximum is ${MAX_CAMPAIGN_BYTES}, because the game master could not read all of it`);
+    }
+  }
   // The prologue starts in a town without a shop that only leads into its area, and ends in the one other town there.
   const origin = areas.find(({ id }) => id === world.prologue?.originAreaId);
   const area = areas.find(({ id }) => id === world.prologue?.areaId);
@@ -176,7 +185,7 @@ function ruleIssues({ worldId, locales: { zh: { metadata, campaigns }, en } }: W
 
 /** What is wrong with a world, or nothing. Each group of checks relies on the ones before it. */
 export function checkWorld(source: unknown, { publication }: { publication: boolean }): string[] {
-  const bytes = new TextEncoder().encode(JSON.stringify(source)).byteLength;
+  const bytes = bytesOf(source);
   const checks = [
     () => bytes > MAX_SOURCE_BYTES ? [`source is ${bytes} bytes; maximum is ${MAX_SOURCE_BYTES}`] : [],
     () => shapeIssues(source, publication),

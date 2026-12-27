@@ -213,8 +213,8 @@ export function codexConfigForRun(
   if (config.modelReasoningEffort) {
     codexConfig.model_supports_reasoning_summaries = true;
   }
-  // The fixed replies read ids from tool results, and Codex would cut the middle out of a longer one.
-  if (debug) codexConfig.tool_output_token_limit = 20_000;
+  // Codex would cut the middle out of a longer tool result, such as the text of a campaign.
+  codexConfig.tool_output_token_limit = 20_000;
   codexConfig.mcp_servers = {
     anify: {
       default_tools_approval_mode: "approve",

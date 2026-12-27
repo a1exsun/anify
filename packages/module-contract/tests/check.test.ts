@@ -144,3 +144,13 @@ test('refuses to publish what the format does not know, at any depth, but keeps 
   for (const { metadata } of Object.values(source.locales)) metadata.enemies = [{ id: 'wolf', mood: 'grim' }, { id: 'wolf' }]
   assert.match(draft(source), /enemies: contains duplicate ids/)
 })
+
+test('refuses to publish a campaign that the game master could not read as a whole', () => {
+  const source = (presetStory: string) => {
+    const complete = completeReferenceFixture(worldSource(({ campaigns }) => { campaigns.push({ id: 'saga', tasks: [] }) }))
+    ;(complete.locales.zh.campaigns[0] as JsonObject).presetStory = presetStory
+    return complete
+  }
+  assert.equal(publish(source('雾'.repeat(19_000))), '')
+  assert.match(publish(source('雾'.repeat(20_000))), /^locales\.zh\.campaigns\["saga"\] is 60\d{3} bytes; maximum is 60000, because/)
+})
