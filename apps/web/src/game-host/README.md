@@ -58,6 +58,8 @@ The game sends `anify.game.ready` with one `MessagePort` to its parent once. All
 
 A game that sends `stage` once is played on a table inside the scene. The host then shrinks its frame to one transparent pixel, keeps the scene running and draws the hint, the buttons, the panel and the way out for every game. A game that never sends `stage` stays a page in its frame. The game sends the whole table with each `show` and gets `pick` and `choose` back. `stage.ts` holds the messages with their limits, and `stage` or `show` with anything else in it ends the session; the console says which part was wrong.
 
+The focus stays in the scene, which passes its keys and the gamepad on as `anify.scene.button`. The first key marks the main button, and the next ones move the mark or press. A new row of buttons has no mark, so a key held for the last row never answers the next.
+
 The frame must stay inside the window. WebKit runs the timers of a cross-site frame outside it only once per second, and with them every computer opponent.
 
 ## Tests

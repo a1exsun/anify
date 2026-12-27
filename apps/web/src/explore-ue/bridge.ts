@@ -1,5 +1,6 @@
 import type { Room } from '@anify/module-contract/room';
 
+import type { TableKey } from '../game-host/runtime.ts';
 import type { Show, Stage } from '../game-host/stage.ts';
 import type { AppLanguage } from '../i18n/types.ts';
 
@@ -77,12 +78,15 @@ export type SceneToHost =
   | { type: 'anify.scene.staged'; v: 1; ok: boolean }
   /** The player chose an object that has `touch`. */
   | { type: 'anify.scene.pick'; v: 1; id: string }
+  /** A key or the gamepad for the buttons that the host draws. The focus stays in the scene. Also sent during a pause. */
+  | { type: 'anify.scene.button'; v: 1; key: TableKey }
   /** The player wants to leave the table. The host asks first, and then sends its own `leave`. */
   | { type: 'anify.scene.leave'; v: 1 }
   /** Terminal. UE must report this instead of reloading itself. */
   | { type: 'anify.scene.failed'; v: 1; code: SceneFailure };
 
 const FAILURES: readonly string[] = ['unsupported', 'load', 'gpu-lost', 'crashed'] satisfies SceneFailure[];
+const KEYS: readonly string[] = ['previous', 'next', 'press', 'away'] satisfies TableKey[];
 const ANCHOR_ID = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 
 function hasShape(value: unknown, type: string, key?: string, kind = 'string'): value is Record<string, unknown> {
@@ -108,6 +112,7 @@ export function parseSceneMessage(value: unknown): SceneToHost | null {
     || hasShape(value, 'anify.scene.activate', 'pointId') || hasShape(value, 'anify.scene.pick', 'id')
     || hasShape(value, 'anify.scene.staged', 'ok', 'boolean')) return value as SceneToHost;
   if (hasShape(value, 'anify.scene.anchor', 'anchorId') && ANCHOR_ID.test(value.anchorId as string)) return value as SceneToHost;
+  if (hasShape(value, 'anify.scene.button', 'key') && KEYS.includes(value.key as string)) return value as SceneToHost;
   if (hasShape(value, 'anify.scene.failed', 'code') && FAILURES.includes(value.code as string)) return value as SceneToHost;
   return null;
 }

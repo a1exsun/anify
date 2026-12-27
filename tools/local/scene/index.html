@@ -43,7 +43,30 @@ function enter(room) {
   send({ type: 'anify.scene.anchor', anchorId: room ?? 'solace:rooms' });
 }
 // The table of a game from above, 1.3 metres wide, and the hand in the lowest quarter as in the scene.
-let seats;
+let seats, focused, onButtons = false;
+const pieces = () => [...table.querySelectorAll('button')];
+const mark = () => pieces().forEach((piece) => { piece.style.outline = !onButtons && piece.dataset.id === focused ? '3px solid #fff' : ''; });
+const button = (key) => send({ type: 'anify.scene.button', key });
+function away() {
+  if (onButtons) button('away');
+  onButtons = false;
+}
+// The keys of the table as in StageKey of apps/ue: along the pieces, down to the buttons of the page and up again.
+document.onkeydown = (event) => {
+  const { key, repeat } = event;
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[key], press = key === 'Enter' && !repeat;
+  if (table.hidden || !(step || press || key === 'ArrowDown' || key === 'ArrowUp')) return;
+  event.preventDefault();
+  const all = pieces(), at = all.findIndex(({ dataset: { id } }) => id === focused);
+  if ((step || press) && (onButtons || !all.length)) button(press ? 'press' : step < 0 ? 'previous' : 'next');
+  else if (step) focused = all.at(at < 0 ? Math.min(step, 0) : (at + step) % all.length).dataset.id;
+  else if (press) all[at]?.click();
+  else if (key === 'ArrowDown' && all.length && !onButtons) {
+    onButtons = true;
+    button('next');
+  } else if (key === 'ArrowUp' && all.length) away();
+  mark();
+};
 function show({ objects, seats: said }) {
   table.replaceChildren(...objects.map(({ id, piece, at, turn, scale = 1, hand, raised, touch }) => {
     const element = document.createElement(touch ? 'button' : 'span');
@@ -73,6 +96,8 @@ function show({ objects, seats: said }) {
     Object.assign(plate.style, [{ right: 0, top: '20vh' }, { left: '35%', top: '13vh' }, { left: 0, top: '20vh' }][seats.length === 1 ? 1 : at]);
     return plate;
   }));
+  if (pieces().length) away();
+  mark();
 }
 leave.onclick = () => enter(null);
 channel.port1.onmessage = ({ data }) => {

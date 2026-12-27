@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useStore } from 'zustand';
 
 import type { AppLanguage } from '@/i18n/types';
@@ -7,14 +7,16 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 
 import { GameHostError } from './contract.ts';
 import { connectGame, type GameConnection } from './handshake.ts';
-import { acceptNotice, closeActivity, hostStore, installGameHostAdapter, isCurrentAdapter, markStarted, reverifyGame, updateTable, type GameHostAdapter, type HostTable } from './runtime.ts';
-import type { Show, Stage } from './stage.ts';
-import { TableControls } from './TableControls.tsx';
+import { acceptNotice, closeActivity, hostStore, installGameHostAdapter, isCurrentAdapter, markStarted, reverifyGame, updateTable, type GameHostAdapter, type HostTable, type TableKey } from './runtime.ts';
+import type { Show, Stage, StageChoice } from './stage.ts';
+import { MARKED, TableControls } from './TableControls.tsx';
 
 const DENIED_FEATURES = [
   'camera', 'clipboard-read', 'clipboard-write', 'display-capture', 'encrypted-media', 'fullscreen', 'geolocation',
   'microphone', 'midi', 'payment', 'picture-in-picture', 'publickey-credentials-get', 'usb', 'xr-spatial-tracking',
 ].map((feature) => `${feature} 'none'`).join('; ');
+
+const LEAVE: Pick<StageChoice, 'id' | 'strong'>[] = [{ id: 'exit' }, { id: 'resume', strong: true }];
 
 interface GameHostProps {
   /** Replace the adapter whenever the identity or scene changes; null denies everything. */
@@ -132,6 +134,26 @@ function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, p
     void reverifyGame(activityId);
   };
 
+  // The scene keeps the focus at the table and passes its keys on. A mark belongs to one row of buttons, and is gone with it.
+  const buttons = confirming ? LEAVE : table?.ready ? table.show?.choices ?? [] : [];
+  const row = [confirming, ...buttons.map(({ id }) => id)].join('\n');
+  const [mark, setMark] = useState({ row, id: '' });
+  // Also when the same row comes back later.
+  if (mark.row !== row) setMark({ row, id: '' });
+  const marked = mark.row === row ? mark.id : '';
+  const handleKey = (key: TableKey) => {
+    const at = buttons.findIndex(({ id }) => id === marked);
+    if (key === 'away') setMark({ row, id: '' });
+    // The first key only shows where the player is.
+    else if (at < 0) setMark({ row, id: (buttons.find(({ strong }) => strong) ?? buttons[0])?.id ?? '' });
+    else if (key !== 'press') setMark({ row, id: buttons[(at + (key === 'next' ? 1 : buttons.length - 1)) % buttons.length].id });
+    else if (!confirming) connectionRef.current?.choose(marked);
+    else if (marked === 'exit') onExit();
+    else resume();
+  };
+  const handleKeyRef = useRef(handleKey);
+  useLayoutEffect(() => { handleKeyRef.current = handleKey; });
+
   // Read when a message arrives, so that a delayed one meets what the player sees now.
   const canPick = (id: string) => {
     const show = hostStore.getState().activity?.table?.show;
@@ -143,6 +165,8 @@ function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, p
     ready: false,
     onReady: (ok) => (ok ? updateTable(activityId, { ready: true }) : closeActivity(activityId, new GameHostError('request-failed'))),
     onPick: (id) => { if (canPick(id)) connectionRef.current?.pick(id); },
+    // At once, because the next key may already wait.
+    onButton: (key) => flushSync(() => handleKeyRef.current(key)),
     onLeave: () => setConfirming(true),
   });
 
@@ -202,7 +226,7 @@ function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, p
             </div>
           )}
         </div>
-        {table && <TableControls onChoose={(id) => connectionRef.current?.choose(id)} onLeave={() => setConfirming(true)} table={table} title={title} />}
+        {table && <TableControls marked={marked} onChoose={(id) => connectionRef.current?.choose(id)} onLeave={() => setConfirming(true)} table={table} title={title} />}
       </div>
       {awaitingConsent && (
         <HostDialog
@@ -219,6 +243,7 @@ function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, p
           body={t('gameHost.confirmBody')}
           cancelLabel={t('gameHost.resume')}
           confirmLabel={t('gameHost.confirmExit')}
+          marked={marked}
           onCancel={resume}
           onConfirm={onExit}
           title={t('gameHost.confirmTitle')}
@@ -233,12 +258,14 @@ interface HostDialogProps {
   body: string;
   cancelLabel: string;
   confirmLabel: string;
+  /** The button that the keys of the scene are on. */
+  marked?: string;
   onCancel: () => void;
   onConfirm: () => void;
   title: string;
 }
 
-function HostDialog({ body, cancelLabel, confirmLabel, onCancel, onConfirm, title }: HostDialogProps) {
+function HostDialog({ body, cancelLabel, confirmLabel, marked, onCancel, onConfirm, title }: HostDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => cancelRef.current?.focus(), []);
 
@@ -258,7 +285,8 @@ function HostDialog({ body, cancelLabel, confirmLabel, onCancel, onConfirm, titl
         <p className="mt-2 text-base text-white/70" id="game-host-dialog-body">{body}</p>
         <div className="mt-5 flex gap-3">
           <button
-            className="min-h-11 flex-1 rounded-lg bg-red-600 px-3 text-base transition-colors hover:bg-red-500"
+            aria-current={marked === 'exit' || undefined}
+            className={`min-h-11 flex-1 rounded-lg bg-red-600 px-3 text-base transition-colors hover:bg-red-500 ${MARKED}`}
             onClick={onConfirm}
             type="button"
           >
@@ -266,7 +294,8 @@ function HostDialog({ body, cancelLabel, confirmLabel, onCancel, onConfirm, titl
           </button>
           <button
             ref={cancelRef}
-            className="min-h-11 flex-1 rounded-lg bg-white/15 px-3 text-base transition-colors hover:bg-white/25"
+            aria-current={marked === 'resume' || undefined}
+            className={`min-h-11 flex-1 rounded-lg bg-white/15 px-3 text-base transition-colors hover:bg-white/25 ${MARKED}`}
             onClick={onCancel}
             type="button"
           >

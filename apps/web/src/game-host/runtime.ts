@@ -20,6 +20,9 @@ export interface GameHostAdapter {
   AdventureEntry?: ComponentType<{ onClose: () => void }>;
 }
 
+/** What the keys of the scene do with the buttons that the page draws. `away` means that they are back on the pieces. */
+export type TableKey = 'previous' | 'next' | 'press' | 'away';
+
 /** A game at the table of the scene. The scene shows it and hands back what the player does there. */
 export interface HostTable extends Stage {
   pointId: string;
@@ -28,6 +31,7 @@ export interface HostTable extends Stage {
   show?: Show;
   onReady: (ok: boolean) => void;
   onPick: (id: string) => void;
+  onButton: (key: TableKey) => void;
   onLeave: () => void;
 }
 

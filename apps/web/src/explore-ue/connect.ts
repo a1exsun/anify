@@ -97,6 +97,8 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
       case 'anify.scene.failed': return fail(message.code);
       case 'anify.scene.staged': return table?.onReady(message.ok);
       case 'anify.scene.pick': return paused ? undefined : table?.onPick(message.id);
+      // The question before leaving pauses the scene, and it has buttons too.
+      case 'anify.scene.button': return table?.onButton(message.key);
       case 'anify.scene.leave': return paused ? undefined : table?.onLeave();
       case 'anify.scene.activate':
         // A message sent before UE saw the pause or a shorter list must not open anything.
@@ -161,7 +163,11 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
         send({ type: 'anify.scene.leave', v: SCENE_BRIDGE_VERSION });
       };
     },
-    show: ({ ms, objects, seats }) => send({ type: 'anify.scene.show', v: SCENE_BRIDGE_VERSION, ms, objects, seats }),
+    show: ({ ms, objects, seats, panel }) => send({
+      type: 'anify.scene.show', v: SCENE_BRIDGE_VERSION, ms, seats,
+      // Under a panel nothing can be chosen, and then the keys go to its buttons.
+      objects: panel ? objects.map(({ touch: _touch, ...object }) => object) : objects,
+    }),
     dispose,
   };
 }

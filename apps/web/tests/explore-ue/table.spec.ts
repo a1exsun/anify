@@ -136,6 +136,67 @@ test('plays a whole match of riichi at the table and returns to the apartment', 
   await standUp(page, /确认退出/);
 });
 
+test('a whole hand of riichi with nothing but the keyboard, up to the next one and out', async ({ page }, testInfo) => {
+  await sitDown(page);
+  const marked = page.getByTestId('game-host').locator('button[aria-current]');
+  const panel = page.getByTestId('table-panel');
+  const press = async (...keys: string[]) => { for (const key of keys) await page.keyboard.press(key); };
+  await expect(panel).toBeVisible();
+  // The first key marks the main button and presses nothing.
+  await press('Enter');
+  await expect(marked).toHaveText('开始对局');
+  await press('ArrowRight');
+  await expect(marked).toHaveText('规则');
+  await press('Enter');
+  await expect(panel).toContainText('再点一次就打出');
+  await expect(marked).toHaveCount(0);
+  await press('Enter', 'Enter');
+  await expect(panel).toContainText('一局东风');
+  await press('Enter', 'Enter');
+  await expect(panel).toHaveCount(0);
+
+  // Down to the buttons, so that nobody asks for a call, and up again.
+  await expect(page.getByTestId('table-status')).toContainText('轮到你');
+  await press('ArrowDown');
+  await expect(marked).toHaveText('不鸣牌：关');
+  await page.screenshot({ path: testInfo.outputPath('marked.png') });
+  await press('ArrowUp');
+  await expect(marked).toHaveCount(0);
+  await press('ArrowDown', 'Enter');
+  await expect(button(page, '不鸣牌：开')).toBeVisible();
+  await expect(marked).toHaveCount(0);
+
+  const table = ue(page).locator('#table');
+  const pass = button(page, /^过$/);
+  await expect(async () => {
+    if (await panel.isVisible()) return;
+    if (await pass.isVisible()) await press('ArrowDown', 'ArrowLeft', 'Enter');
+    // To the tile that was drawn. Enter raises it, and once more discards it.
+    else if (await table.locator('button[data-hand="13"]').count()) {
+      await press('ArrowLeft');
+      if (await table.locator('button[data-hand="13"][style*="solid"]').count()) await press('Enter', 'Enter');
+    }
+    throw new Error('The hand goes on.');
+  }).toPass({ timeout: 60_000, intervals: [20] });
+  await expect(panel.getByRole('row')).toHaveCount(5);
+  await press('Enter', 'Enter');
+  await expect(panel).toHaveCount(0);
+
+  // The gamepad reaches the question before leaving through the paused scene.
+  const send = (message: object) => ue(page).locator('body').evaluate((_, sent) => (window as unknown as { send: (message: object) => void }).send(sent), message);
+  await send({ type: 'anify.scene.leave' });
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  await send({ type: 'anify.scene.button', key: 'press' });
+  await expect(marked).toHaveText('继续游戏');
+  await send({ type: 'anify.scene.button', key: 'press' });
+  await expect(dialog).toHaveCount(0);
+  await send({ type: 'anify.scene.leave' });
+  await expect(dialog).toBeVisible();
+  for (const key of ['next', 'previous', 'press']) await send({ type: 'anify.scene.button', key });
+  await expect(page.getByTestId('game-host')).toHaveCount(0);
+});
+
 for (const [width, height] of [[844, 390], [667, 375], [390, 844], [320, 454]] as const) test(`no button covers the hand at ${width} x ${height}`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width, height });
   await sitDown(page);
