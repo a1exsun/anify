@@ -1,4 +1,4 @@
-import { modelEgress, oiyEgress } from "../src/worker/oiyEgress.js";
+import { modelEgress, gatewayEgress } from "../src/worker/modelEgress.js";
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { serverConfigFromEnv } from "../src/server/config.js";
@@ -65,17 +65,17 @@ describe("workerConfigFromEnv", () => {
   });
 });
 
-describe("Preview Oiy gateway", () => {
+describe("Preview model gateway", () => {
   const preview = {
     ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example",
     ANIFY_CODEX_SHELL_MODEL: "gateway-model",
     ANIFY_ENGINE_MCP_URL: "https://engine.example/mcp",
-    OIY_PREVIEW_API_KEY: "oiy-key",
+    OIY_PREVIEW_API_KEY: "gateway-key",
   } as unknown as WorkerEnv;
 
-  it("keeps the key out of the Container and allows only Oiy and Engine", () => {
+  it("keeps the key out of the Container and allows only the gateway and Engine", () => {
     const collected = collectContainerEnv(preview, "control-token");
-    expect(JSON.stringify(collected)).not.toMatch(/oiy-key/u);
+    expect(JSON.stringify(collected)).not.toMatch(/gateway-key/u);
     expect(collected).toMatchObject({ ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example", ANIFY_CODEX_SHELL_MODEL: "gateway-model" });
     expect(allowedContainerHosts(preview)).toEqual(["gateway.example", "engine.example"]);
   });
@@ -98,7 +98,7 @@ describe("Preview Oiy gateway", () => {
     expect(() => collectContainerEnv(env, "token")).toThrow(reason);
     expect(() => allowedContainerHosts(env)).toThrow(reason);
     expect(() => modelEgress(env)).toThrow(reason);
-    await expect(oiyEgress(new Request("https://gateway.example/api/v1/chat/completions", { method: "POST" }), env)).rejects.toThrow(reason);
+    await expect(gatewayEgress(new Request("https://gateway.example/api/v1/chat/completions", { method: "POST" }), env)).rejects.toThrow(reason);
     expect(() => serverConfigFromEnv({ ...SERVER_ENV, ...(env as object) })).toThrow(reason);
   });
 
@@ -110,7 +110,7 @@ describe("Preview Oiy gateway", () => {
     const config = serverConfigFromEnv({ ...SERVER_ENV, ...collectContainerEnv(env, "token") });
     expect(config.modelGateway).toBeUndefined();
     expect(() => assertModelProviderCredentials(env)).toThrow(/OIY_PREVIEW_API_KEY is required/u);
-    expect(() => assertModelProviderCredentials({ ...env, OIY_PREVIEW_API_KEY: "oiy-key" } as WorkerEnv)).toThrow(/must be an HTTPS origin/u);
+    expect(() => assertModelProviderCredentials({ ...env, OIY_PREVIEW_API_KEY: "gateway-key" } as WorkerEnv)).toThrow(/must be an HTTPS origin/u);
   });
 
   it("rejects malformed bodies and never returns provider error details or non-stream replies", async () => {
@@ -118,15 +118,15 @@ describe("Preview Oiy gateway", () => {
     try {
       const url = "https://gateway.example/api/v1/chat/completions";
       const request = (body: string) => new Request(url, { method: "POST", body });
-      expect((await oiyEgress(request("{"), preview)).status).toBe(403);
-      expect((await oiyEgress(request("{}"), preview)).status).toBe(403);
+      expect((await gatewayEgress(request("{"), preview)).status).toBe(403);
+      expect((await gatewayEgress(request("{}"), preview)).status).toBe(403);
       expect(upstream).not.toHaveBeenCalled();
       const body = JSON.stringify({ model: "gateway-model", stream: true });
-      const denied = await oiyEgress(request(body), preview);
+      const denied = await gatewayEgress(request(body), preview);
       expect(denied.status).toBe(401);
       expect(await denied.text()).not.toContain("old-provider-key");
       upstream.mockResolvedValueOnce(new Response("non-stream"));
-      expect((await oiyEgress(request(body), preview)).status).toBe(502);
+      expect((await gatewayEgress(request(body), preview)).status).toBe(502);
       expect(upstream).toHaveBeenCalledTimes(2);
     } finally {
       upstream.mockRestore();

@@ -14,7 +14,7 @@ import {
 } from "./worker/env.js";
 import { verifyFirebaseAuthorizationHeader } from "./worker/firebaseJwt.js";
 import { engineEgress } from "./worker/engineEgress.js";
-import { modelEgress } from "./worker/oiyEgress.js";
+import { modelEgress } from "./worker/modelEgress.js";
 import { DurableObjectRuntimeRegistry } from "./worker/registry.js";
 
 export { ContainerProxy };

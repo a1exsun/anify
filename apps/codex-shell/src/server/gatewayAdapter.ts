@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import Fastify from "fastify";
-import { OIY_PROVIDER, type OiyGateway } from "../shared/oiyGateway.js";
+import { GATEWAY_PROVIDER, type ModelGateway } from "../shared/modelGateway.js";
 import type { ModelProvider } from "./config.js";
 import { constantTimeTokenMatches } from "./createServer.js";
 
@@ -50,8 +50,8 @@ type ResponseEvent = { type: string } & Record<string, unknown>;
 
 const INCOMPLETE_REASONS: Record<string, string> = { length: "max_output_tokens", content_filter: "content_filter" };
 
-type OiyAdapterOptions = {
-  gateway: Pick<OiyGateway, "endpoint" | "model">;
+type GatewayAdapterOptions = {
+  gateway: Pick<ModelGateway, "endpoint" | "model">;
   /** Answers the model requests instead of the network. */
   upstream?: typeof fetch;
   runTimeoutMs: number;
@@ -61,8 +61,8 @@ type OiyAdapterOptions = {
   maxConcurrency?: number;
 };
 
-/** Serves Codex's Responses requests on loopback by calling the one configured Oiy Chat Completions model. */
-export async function startOiyAdapter(options: OiyAdapterOptions) {
+/** Serves Codex's Responses requests on loopback by calling the one configured Chat Completions model. */
+export async function startGatewayAdapter(options: GatewayAdapterOptions) {
   const {
     gateway,
     upstream: callModel = fetch,
@@ -105,7 +105,7 @@ export async function startOiyAdapter(options: OiyAdapterOptions) {
       if (!upstream.ok || !upstream.body) {
         await upstream.body?.cancel();
         return await reply.code(upstream.status >= 400 ? upstream.status : 502)
-          .send({ error: { message: `Oiy upstream returned ${upstream.status}.` } });
+          .send({ error: { message: `Model upstream returned ${upstream.status}.` } });
       }
       if (!upstream.headers.get("content-type")?.startsWith("text/event-stream")) {
         await upstream.body.cancel();
@@ -136,9 +136,9 @@ export async function startOiyAdapter(options: OiyAdapterOptions) {
 
   const modelProviderBaseUrl = await app.listen({ host: "127.0.0.1", port: 0 });
   const provider = {
-    modelProvider: OIY_PROVIDER,
+    modelProvider: GATEWAY_PROVIDER,
     // Codex treats a provider named OpenAI as the real one and would use its remote compaction.
-    modelProviderName: "Oiy",
+    modelProviderName: "Model gateway",
     modelProviderBaseUrl,
     modelProviderApiKey: token,
   } satisfies ModelProvider;

@@ -8,7 +8,7 @@ import { mediaEndpoint, type MediaJob } from '../../worker/media-model.ts';
 
 const signingKey = 'test-only-signing-key-with-32-characters';
 const input = { adventure_session_id: 'session', summary: 'Quiet forest.', prompt: 'Silver mist above a forest.' };
-const endpoint = 'https://oiy.test/endpoints/customer/00000000-0000-4000-8000-000000000001/';
+const endpoint = 'https://media.test/endpoints/customer/00000000-0000-4000-8000-000000000001/';
 const runtime = { protocol: 1, durablePrompts: true, queueProtection: true };
 const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
 
@@ -165,7 +165,7 @@ test('deadline cancellation targets only the requested task and retries failed c
 
 test('invalid configuration fails before persisting a billable task', async () => {
   const f = fixture();
-  for (const url of ['http://oiy.test/endpoints/u/id', 'https://user:secret@oiy.test/endpoints/u/id', 'https://vendor.test/pods']) {
+  for (const url of ['http://media.test/endpoints/u/id', 'https://user:secret@media.test/endpoints/u/id', 'https://vendor.test/pods']) {
     assert.throws(() => mediaEndpoint({ ...f.env, OIY_IMAGE_ENDPOINT: url }, 'image'));
   }
   f.env.OIY_API_KEY = '';

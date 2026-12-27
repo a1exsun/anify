@@ -44,7 +44,7 @@ export function mediaEndpoint(env: MediaEnvironment, kind: MediaKind): string {
     !/^\/endpoints\/[^/]+\/[0-9a-f-]{36}\/?$/.test(url.pathname)
   ) {
     throw new Error(
-      'Adventure media requires an authenticated Oiy service endpoint.',
+      'Adventure media requires an authenticated service endpoint.',
     );
   }
   return url.href.replace(/\/$/, '') + '/';

@@ -6,7 +6,7 @@ const URL = "https://gateway.example/api/v1/chat/completions";
 const env = {
   ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example",
   ANIFY_CODEX_SHELL_MODEL: "gateway-model",
-  OIY_PREVIEW_API_KEY: "oiy-key",
+  OIY_PREVIEW_API_KEY: "gateway-key",
 } as unknown as WorkerEnv;
 const egress = (request: Request, workerEnv = env) =>
   CodexShell.outboundByHost!["gateway.example"]!(request, workerEnv as never, { containerId: "c", className: "CodexShell" } as never);
@@ -16,7 +16,7 @@ const chat = (url = URL, model = "gateway-model") => new Request(url, {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("adds only the Oiy key to the fixed request and streams the reply", async () => {
+it("adds only the gateway key to the fixed request and streams the reply", async () => {
   const upstream = vi.fn(async (_url: string, _init: RequestInit) => new Response("data: [DONE]\n\n", {
     headers: { "content-type": "text/event-stream", "set-cookie": "session=1" },
   }));
@@ -26,7 +26,7 @@ it("adds only the Oiy key to the fixed request and streams the reply", async () 
   expect([...response.headers.keys()]).toEqual(["content-type"]);
   expect(upstream).toHaveBeenCalledExactlyOnceWith(URL, {
     method: "POST", redirect: "manual", body: JSON.stringify({ model: "gateway-model", stream: true }),
-    headers: { authorization: "Bearer oiy-key", "content-type": "application/json", accept: "text/event-stream" },
+    headers: { authorization: "Bearer gateway-key", "content-type": "application/json", accept: "text/event-stream" },
   });
 });
 

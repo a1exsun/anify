@@ -144,7 +144,7 @@ async function openShell(model: string, engineStatus = 200) {
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   const runner = new CodexRunner({ config: serverConfig({ codexHome: home, engineMcpUrl: `${url}/mcp`, modelGateway: { origin: url, model } as never,
-    oiyAdapter: { modelProvider: "oiy", modelProviderName: "Oiy", modelProviderBaseUrl: url, modelProviderApiKey: "test" } }) });
+    gatewayAdapter: { modelProvider: "gateway", modelProviderName: "Model gateway", modelProviderBaseUrl: url, modelProviderApiKey: "test" } }) });
   return {
     home, token, requests, logins,
     async run() {

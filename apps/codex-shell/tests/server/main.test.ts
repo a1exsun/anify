@@ -5,10 +5,10 @@ const mocks = vi.hoisted(() => ({
   createServer: vi.fn(),
   listen: vi.fn<() => Promise<void>>(),
   config: { host: "0.0.0.0", port: 28787 } as Record<string, unknown>,
-  startOiyAdapter: vi.fn(),
+  startGatewayAdapter: vi.fn(),
 }));
 
-vi.mock("../../src/server/oiyAdapter.js", () => ({ startOiyAdapter: mocks.startOiyAdapter }));
+vi.mock("../../src/server/gatewayAdapter.js", () => ({ startGatewayAdapter: mocks.startGatewayAdapter }));
 
 vi.mock("../../src/server/config.js", () => ({
   serverConfigFromEnv: () => ({ ...mocks.config }),
@@ -45,17 +45,17 @@ describe("container server shutdown", () => {
     vi.restoreAllMocks();
   });
 
-  it("starts the Oiy adapter only for Preview", async () => {
+  it("starts the gateway adapter only for Preview", async () => {
     await import("../../src/server/main.js");
-    expect(mocks.startOiyAdapter).not.toHaveBeenCalled();
+    expect(mocks.startGatewayAdapter).not.toHaveBeenCalled();
 
     vi.resetModules();
-    const provider = { modelProviderName: "Oiy", modelProviderBaseUrl: "http://127.0.0.1:1", modelProviderApiKey: "loopback" };
-    mocks.startOiyAdapter.mockResolvedValue({ provider });
+    const provider = { modelProviderName: "Model gateway", modelProviderBaseUrl: "http://127.0.0.1:1", modelProviderApiKey: "loopback" };
+    mocks.startGatewayAdapter.mockResolvedValue({ provider });
     mocks.config.modelGateway = { model: "gateway-model" };
     await import("../../src/server/main.js");
     delete mocks.config.modelGateway;
-    expect(mocks.createServer).toHaveBeenLastCalledWith({ config: expect.objectContaining({ oiyAdapter: provider }), turns: expect.anything() });
+    expect(mocks.createServer).toHaveBeenLastCalledWith({ config: expect.objectContaining({ gatewayAdapter: provider }), turns: expect.anything() });
   });
 
   it("exits unsuccessfully when graceful shutdown fails", async () => {

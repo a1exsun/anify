@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { InternalRunRequest } from "../shared/types.js";
 import { debugReply, type DebugReply } from "./debugScript.js";
-import { startOiyAdapter } from "./oiyAdapter.js";
+import { startGatewayAdapter } from "./gatewayAdapter.js";
 
 type ChatRequest = { messages: { role: string; content: string | null; tool_call_id?: string }[]; tools?: object[] };
 
@@ -33,7 +33,7 @@ export async function startDebugModel(
     if (reply.waitMs) await sleep(reply.waitMs, undefined, { signal: init?.signal ?? undefined });
     return stream(reply, `${runId}:${results.length + 1}`);
   };
-  const { provider, close } = await startOiyAdapter({ gateway: { endpoint: "https://debug.invalid", model }, upstream, runTimeoutMs });
+  const { provider, close } = await startGatewayAdapter({ gateway: { endpoint: "https://debug.invalid", model }, upstream, runTimeoutMs });
   return { provider, model, close };
 }
 

@@ -119,10 +119,10 @@ export class CodexRunner {
         (codexThreadId === null ? pointer != null : !codexThreadId || pointer?.codexThreadId !== codexThreadId)) {
       throw new Error("Invalid Preview session binding.");
     }
-    const adapter = debugModel?.provider ?? config.oiyAdapter;
+    const adapter = debugModel?.provider ?? config.gatewayAdapter;
     const model = debugModel?.model ?? config.modelGateway?.model;
     if (!adapter || !model) throw new Error("Missing Preview model adapter.");
-    if (pointer) await new SessionSnapshotService(config.codexHome, config.snapshotMaxBytes).verifyOiySnapshot(pointer, model);
+    if (pointer) await new SessionSnapshotService(config.codexHome, config.snapshotMaxBytes).verifyGatewaySnapshot(pointer, model);
     return { ...config, ...adapter, model };
   }
 

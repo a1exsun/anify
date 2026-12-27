@@ -9,7 +9,7 @@ import { createGunzip, createGzip } from "node:zlib";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { OIY_PROVIDER } from "../shared/oiyGateway.js";
+import { GATEWAY_PROVIDER } from "../shared/modelGateway.js";
 import { tidyRollout } from "./tidyRollout.js";
 import type { SessionExportDescriptor, SessionSnapshotPointer } from "../shared/types.js";
 
@@ -197,7 +197,7 @@ export class SessionSnapshotService {
     }
   }
 
-  async verifyOiySnapshot(pointer: SessionSnapshotPointer, model: string): Promise<void> {
+  async verifyGatewaySnapshot(pointer: SessionSnapshotPointer, model: string): Promise<void> {
     const { codexThreadId } = pointer;
     validateThreadId(codexThreadId);
     const { absolutePath, relativePath } = await this.locateRollout(codexThreadId);
@@ -212,7 +212,7 @@ export class SessionSnapshotService {
     const [first, ...lines] = new TextDecoder("utf-8", { fatal: true }).decode(bytes).trimEnd().split("\n");
     validateSessionMeta(first!, codexThreadId);
     const meta = JSON.parse(first!).payload as { model_provider?: unknown; model?: unknown };
-    if (meta.model_provider !== OIY_PROVIDER || (meta.model !== undefined && meta.model !== model)) {
+    if (meta.model_provider !== GATEWAY_PROVIDER || (meta.model !== undefined && meta.model !== model)) {
       throw new SnapshotError("SNAPSHOT_SESSION_META_INVALID");
     }
     let hasTurn = false;

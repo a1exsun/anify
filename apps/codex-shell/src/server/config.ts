@@ -1,5 +1,5 @@
 import type { ModelReasoningEffort, WebSearchMode } from "@openai/codex-sdk";
-import { hasOiyGateway, oiyGateway, type OiyGateway } from "../shared/oiyGateway.js";
+import { hasModelGateway, modelGateway, type ModelGateway } from "../shared/modelGateway.js";
 import { configuredRunTimeoutMs } from "../shared/runTimeout.js";
 
 const MODEL_REASONING_EFFORTS = ["minimal", "low", "medium", "high", "xhigh"] as const;
@@ -14,8 +14,8 @@ export type ServerConfig = {
   engineMcpUrl: string;
   internalToken: string;
   snapshotMaxBytes: number;
-  modelGateway?: OiyGateway;
-  oiyAdapter?: ModelProvider;
+  modelGateway?: ModelGateway;
+  gatewayAdapter?: ModelProvider;
   modelReasoningEffort?: ModelReasoningEffort;
   webSearchMode?: WebSearchMode;
 };
@@ -47,7 +47,7 @@ export function serverConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Serve
     }
     config.modelReasoningEffort = reasoning;
   }
-  if (hasOiyGateway(env)) config.modelGateway = oiyGateway(env);
+  if (hasModelGateway(env)) config.modelGateway = modelGateway(env);
   return config;
 }
 

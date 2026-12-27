@@ -237,7 +237,7 @@ export class MediaJobs {
       return;
     }
     if (Date.now() - job.created_at >= DEADLINE_MS + 5 * 60 * 1000) {
-      this.fail(job, 'Generation timed out; cancellation could not be confirmed. Check the Oiy service.');
+      this.fail(job, 'Generation timed out; cancellation could not be confirmed. Check the media service.');
       return;
     }
     if (Date.now() - job.created_at >= DEADLINE_MS) {

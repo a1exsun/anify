@@ -1,4 +1,4 @@
-import { hasOiyGateway, oiyGateway } from "../shared/oiyGateway.js";
+import { hasModelGateway, modelGateway } from "../shared/modelGateway.js";
 import { configuredRunTimeoutMs } from "../shared/runTimeout.js";
 
 /** The generated types know only what wrangler.jsonc sets. These are the secrets and the overrides of a local .env. */
@@ -70,17 +70,17 @@ export function previewKey(env: WorkerEnv): string {
 
 /** Preview also starts without a model, for debug runs. Its other runs are refused when they are created. */
 export function assertStartable(env: WorkerEnv): void {
-  if (hasOiyGateway(env)) assertModelProviderCredentials(env);
+  if (hasModelGateway(env)) assertModelProviderCredentials(env);
 }
 
 export function assertModelProviderCredentials(env: WorkerEnv): void {
   previewKey(env);
-  oiyGateway(env);
+  modelGateway(env);
 }
 
 export function allowedContainerHosts(env: WorkerEnv): string[] {
   return [
-    ...(hasOiyGateway(env) ? [oiyGateway(env).host] : []),
+    ...(hasModelGateway(env) ? [modelGateway(env).host] : []),
     requiredEngineHost(env.ANIFY_ENGINE_MCP_URL),
   ];
 }

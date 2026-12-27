@@ -16,9 +16,9 @@ import { serverConfig } from "./helpers/serverConfig.js";
 const ADULT_PLACEHOLDER = "Placeholder. The real text is only in the KV of an installation.";
 const loadPrompts = async (): Promise<RuntimePrompts> => ({ root: "/tmp/prompts", bundle: { hash: "0".repeat(64), documents: hostPrompts } });
 
-const PROVIDER = { modelProvider: "oiy", modelProviderName: "Oiy", modelProviderBaseUrl: "http://127.0.0.1:1/v1", modelProviderApiKey: "sk-test" };
-const config = serverConfig({ oiyAdapter: PROVIDER, modelGateway: { origin: "https://gateway.example", model: "gateway-model" } as never });
-beforeEach(() => { vi.spyOn(SessionSnapshotService.prototype, "verifyOiySnapshot").mockResolvedValue(); });
+const PROVIDER = { modelProvider: "gateway", modelProviderName: "Model gateway", modelProviderBaseUrl: "http://127.0.0.1:1/v1", modelProviderApiKey: "sk-test" };
+const config = serverConfig({ gatewayAdapter: PROVIDER, modelGateway: { origin: "https://gateway.example", model: "gateway-model" } as never });
+beforeEach(() => { vi.spyOn(SessionSnapshotService.prototype, "verifyGatewaySnapshot").mockResolvedValue(); });
 
 describe("CodexRunner", () => {
   it("passes the login, the operation and the GM thread to Engine as headers of this run", () => {

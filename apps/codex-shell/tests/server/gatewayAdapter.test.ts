@@ -10,8 +10,8 @@ import { SessionSnapshotService } from "../../src/server/sessionSnapshots.js";
 import { CodexAppServer } from "../../src/server/codexAppServer.js";
 import { CodexRunner, codexConfigForRun, codexEnvFromConfig } from "../../src/server/codexRunner.js";
 import { serverConfigFromEnv } from "../../src/server/config.js";
-import { startOiyAdapter } from "../../src/server/oiyAdapter.js";
-import { oiyGateway } from "../../src/shared/oiyGateway.js";
+import { startGatewayAdapter } from "../../src/server/gatewayAdapter.js";
+import { modelGateway } from "../../src/shared/modelGateway.js";
 import hostPrompts from "../../../engine/prompts/documents.json" with { type: "json" };
 import { createCodexHome } from "../helpers/codexHome.js";
 
@@ -20,11 +20,11 @@ type ChatBody = { model: string; messages: { role: string; content: string | nul
 type SseEvent = { type: string; item?: Record<string, unknown>; delta?: string; response?: Record<string, unknown> };
 
 const SETTINGS = { ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example", ANIFY_CODEX_SHELL_MODEL: "gateway-model" };
-const GATEWAY = oiyGateway(SETTINGS);
+const GATEWAY = modelGateway(SETTINGS);
 const realFetch = globalThis.fetch;
 const upstreamCalls: { url: string; init: RequestInit; body: ChatBody }[] = [];
 let upstream: Upstream;
-let adapter: Awaited<ReturnType<typeof startOiyAdapter>>;
+let adapter: Awaited<ReturnType<typeof startGatewayAdapter>>;
 
 const chunk = (delta: object, finish_reason: string | null = null, extra: object = {}) =>
   `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }], ...extra })}\n\n`;
@@ -74,7 +74,7 @@ beforeEach(async () => {
     upstreamCalls.push({ url, init, body });
     return upstream(body, init);
   });
-  adapter = await startOiyAdapter({ gateway: GATEWAY, runTimeoutMs: 20_000 });
+  adapter = await startGatewayAdapter({ gateway: GATEWAY, runTimeoutMs: 20_000 });
 });
 
 afterEach(async () => {
@@ -83,7 +83,7 @@ afterEach(async () => {
   await adapter.close();
 });
 
-describe("Oiy adapter boundary", () => {
+describe("Gateway adapter boundary", () => {
   it("listens on loopback and accepts only the authenticated Responses POST", async () => {
     upstream = () => sse(chunk({ content: "好" }, "stop"), DONE);
     const base = adapter.provider.modelProviderBaseUrl;
@@ -108,7 +108,7 @@ describe("Oiy adapter boundary", () => {
 
   it("limits request size and concurrency without contacting the upstream again", async () => {
     await adapter.close();
-    adapter = await startOiyAdapter({ gateway: GATEWAY, runTimeoutMs: 20_000, bodyLimit: 1024, maxConcurrency: 1 });
+    adapter = await startGatewayAdapter({ gateway: GATEWAY, runTimeoutMs: 20_000, bodyLimit: 1024, maxConcurrency: 1 });
     upstream = (_body, init) => hangingSse(init.signal, chunk({ content: "等" }));
     expect((await post({ input: [userMessage("长".repeat(1024))] })).status).toBe(413);
     const controller = new AbortController();
@@ -144,7 +144,7 @@ describe("Oiy adapter boundary", () => {
 
   it("stops a stalled upstream before and after the first byte", async () => {
     await adapter.close();
-    adapter = await startOiyAdapter({ gateway: GATEWAY, runTimeoutMs: 20_000, idleTimeoutMs: 50 });
+    adapter = await startGatewayAdapter({ gateway: GATEWAY, runTimeoutMs: 20_000, idleTimeoutMs: 50 });
     upstream = (_body, init) => new Promise((_resolve, reject) => {
       init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
     });
@@ -157,7 +157,7 @@ describe("Oiy adapter boundary", () => {
 
   it("enforces the total run limit even while the upstream keeps sending", async () => {
     await adapter.close();
-    adapter = await startOiyAdapter({ gateway: GATEWAY, runTimeoutMs: 150 });
+    adapter = await startGatewayAdapter({ gateway: GATEWAY, runTimeoutMs: 150 });
     upstream = (_body, init) => new Response(new ReadableStream({
       start(controller) {
         const timer = setInterval(() => controller.enqueue(new TextEncoder().encode(chunk({ content: "续" }))), 10);
@@ -168,7 +168,7 @@ describe("Oiy adapter boundary", () => {
   });
 });
 
-describe("Oiy adapter translation", () => {
+describe("Gateway adapter translation", () => {
   it("sends only the fixed model, readable history and flattened tools, without credentials", async () => {
     upstream = () => sse(chunk({ content: "好" }, "stop"), DONE);
     await post({
@@ -275,7 +275,7 @@ describe("Oiy adapter translation", () => {
 
   it("stops an oversized reply without completing it", async () => {
     await adapter.close();
-    adapter = await startOiyAdapter({ gateway: GATEWAY, runTimeoutMs: 20_000, responseLimit: 1024 });
+    adapter = await startGatewayAdapter({ gateway: GATEWAY, runTimeoutMs: 20_000, responseLimit: 1024 });
     upstream = () => sse(chunk({ content: "长".repeat(1024) }, "stop"), DONE);
     expect((await events(await post({ input: [] }))).at(-1)).toMatchObject({
       type: "response.failed", response: { error: { message: "502 upstream unavailable: model response is too large" } },
@@ -321,7 +321,7 @@ async function startMcp() {
 }
 
 it("runs native Codex through multi-round MCP calls exactly once, resumes, fails without retry and cancels", async () => {
-  const home = await createCodexHome("anify-oiy-");
+  const home = await createCodexHome("anify-gateway-");
   const { mcp, mcpCalls, mcpUrl } = await startMcp();
   const config = serverConfigFromEnv({
     ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
@@ -441,8 +441,8 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
   }
 }, 50_000);
 
-it("starts and resumes a character and the GM on Oiy and rejects foreign snapshots", async () => {
-  const home = await createCodexHome("anify-oiy-only-");
+it("starts and resumes a character and the GM on the gateway and rejects foreign snapshots", async () => {
+  const home = await createCodexHome("anify-gateway-only-");
   const { mcp, mcpUrl } = await startMcp();
   vi.stubEnv("HOME", home);
   const config = serverConfigFromEnv({
@@ -450,7 +450,7 @@ it("starts and resumes a character and the GM on Oiy and rejects foreign snapsho
     ANIFY_ENGINE_MCP_URL: mcpUrl, ...SETTINGS,
   });
   const runner = new CodexRunner({
-    config: { ...config, oiyAdapter: adapter.provider },
+    config: { ...config, gatewayAdapter: adapter.provider },
     loadPrompts: async () => ({ root: home, bundle: { hash: "0".repeat(64), documents: hostPrompts } }),
   });
   const pathFor = async (id: string) => {

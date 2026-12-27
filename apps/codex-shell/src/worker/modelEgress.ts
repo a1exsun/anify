@@ -1,13 +1,13 @@
-import { hasOiyGateway, oiyGateway } from "../shared/oiyGateway.js";
+import { hasModelGateway, modelGateway } from "../shared/modelGateway.js";
 import { previewKey, type WorkerEnv } from "./env.js";
 
 /** Registered for the one configured gateway host. */
-export function modelEgress(env: WorkerEnv): Record<string, typeof oiyEgress> {
-  return hasOiyGateway(env) ? { [oiyGateway(env).host]: oiyEgress } : {};
+export function modelEgress(env: WorkerEnv): Record<string, typeof gatewayEgress> {
+  return hasModelGateway(env) ? { [modelGateway(env).host]: gatewayEgress } : {};
 }
 
-export async function oiyEgress(request: Request, env: WorkerEnv): Promise<Response> {
-  const { endpoint, model } = oiyGateway(env);
+export async function gatewayEgress(request: Request, env: WorkerEnv): Promise<Response> {
+  const { endpoint, model } = modelGateway(env);
   if (request.method !== "POST" || request.url !== endpoint) return new Response("Forbidden", { status: 403 });
   const payload = await request.json<{ model?: unknown; stream?: unknown }>().catch(() => null);
   if (payload?.model !== model || payload.stream !== true) return new Response("Forbidden", { status: 403 });

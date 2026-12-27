@@ -111,7 +111,7 @@ describe("Worker runtime adapter", () => {
       FIREBASE_PROJECT_ID: "demo-project",
       ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example",
       ANIFY_CODEX_SHELL_MODEL: "gateway-model",
-      OIY_PREVIEW_API_KEY: "oiy-key",
+      OIY_PREVIEW_API_KEY: "gateway-key",
       CODEX_SHELL: {
         idFromName(shard: string) {
           objectId.name = shard;

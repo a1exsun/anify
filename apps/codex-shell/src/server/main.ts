@@ -4,8 +4,8 @@ import { TurnDrain } from "./turnDrain.js";
 
 const config = serverConfigFromEnv();
 if (config.modelGateway) {
-  const { startOiyAdapter } = await import("./oiyAdapter.js");
-  config.oiyAdapter = (await startOiyAdapter({ runTimeoutMs: config.runTimeoutMs, gateway: config.modelGateway })).provider;
+  const { startGatewayAdapter } = await import("./gatewayAdapter.js");
+  config.gatewayAdapter = (await startGatewayAdapter({ runTimeoutMs: config.runTimeoutMs, gateway: config.modelGateway })).provider;
 }
 const turns = new TurnDrain();
 const server = createServer({ config, turns });
