@@ -183,6 +183,17 @@ test('the prologue starts at once where the pictures of the official world are m
   await expect(page.getByText(openingNarrative)).toBeVisible();
 });
 
+test('a quest names the thing that it gives instead of its id', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createTownSave({ pendingQuestOffers: [{
+    id: 'hunt', name: 'Wolf hunt', description: '', category: 'side', objectives: [],
+    rewards: [{ type: 'equipment', id: 'iron-sword', amount: 1 }, { type: 'item', id: 'not-in-this-world', amount: 2 }],
+  }] }) });
+  await page.goto('/adventure');
+  await page.getByRole('button', { name: 'Quests', exact: true }).click();
+  await expect(page.getByTestId('tasks-panel')).toContainText('1 Equipment (Iron Sword)');
+  await expect(page.getByTestId('tasks-panel')).toContainText('2 Item (not-in-this-world)');
+});
+
 test('an item picture from the storage of Anify is drawn as a picture, not as its address', async ({ page }) => {
   const icon = '/r2/web/v1/worlds/sword.png';
   const save = createTownSave();

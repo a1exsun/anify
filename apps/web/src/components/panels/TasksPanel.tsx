@@ -36,6 +36,13 @@ export function TasksPanel() {
             .map((quest) => ({ ...quest, key: `dynamic:${quest.id}` })),
     ], [currentWorld, save?.quests, dynamicQuests]);
 
+    const rewardText = ({ amount, id, type }: { amount: number; id?: string; type: string }) => {
+        const text = `${amount} ${t(type === 'skill' ? 'battle.action.skill' : `quest.reward.${type}`)}`;
+        if (!id || type === 'exp' || type === 'gold') return text;
+        const things = [...(currentWorld?.items ?? []), ...(currentWorld?.equipment ?? []), ...(currentWorld?.grimoire ?? [])];
+        return `${text} (${things.find((thing) => thing.id === id)?.name ?? id})`;
+    };
+
     const handleQuestOffer = async (questId: string, action: QuestOfferAction) => {
         const actionKey = `${questId}:${action}`;
         setPendingQuestOfferAction(actionKey);
@@ -100,7 +107,7 @@ export function TasksPanel() {
                                         <span className="text-white/40">{t('panel.tasks.rewardLabel')}</span>
                                         {offer.rewards?.map((reward, index) => (
                                             <span key={`${reward.type}:${reward.id ?? index}`} className="font-medium text-amber-400">
-                                                {reward.amount} {t(reward.type === 'skill' ? 'battle.action.skill' : `quest.reward.${reward.type}`)}{reward.id && reward.type !== 'exp' && reward.type !== 'gold' ? ` (${reward.id})` : ''}
+                                                {rewardText(reward)}
                                             </span>
                                         ))}
                                     </div>
@@ -170,7 +177,7 @@ export function TasksPanel() {
                                             <span className="text-white/40">{t('panel.tasks.rewardLabel')}</span>
                                             {quest.rewards.map((r, i) => (
                                                 <span key={i} className="text-amber-400 font-medium">
-                                                    {r.amount} {t(r.type === 'skill' ? 'battle.action.skill' : `quest.reward.${r.type}`)}{r.id && r.type !== 'exp' && r.type !== 'gold' ? ` (${r.id})` : ''}
+                                                    {rewardText(r)}
                                                 </span>
                                             ))}
                                         </div>
