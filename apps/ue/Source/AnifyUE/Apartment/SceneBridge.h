@@ -39,6 +39,8 @@ namespace SceneBridge
 	 */
 	bool ReceiveParcel(FString& Kind, FString& Text, TArray<uint8>& Model);
 	void ReportStaged(bool bOk);
+	/** A menu lies over the scene, or none does any more. */
+	void ReportMenu(bool bOpen);
 	void Pick(const FString& Id);
 	/** Hands a key to the buttons that the page draws for a game: "previous", "next", "press", or "away" when the player goes back to the pieces. */
 	void Button(const TCHAR* Key);
@@ -54,5 +56,6 @@ namespace SceneBridge
 	extern FString LastPicked;
 	extern FString LastButton;
 	extern bool bEnglish;
+	extern TArray<bool> MenuReports;
 #endif
 }

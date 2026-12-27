@@ -13,6 +13,7 @@ namespace SceneBridge
 	FString LastPicked;
 	FString LastButton;
 	bool bEnglish = false;
+	TArray<bool> MenuReports;
 #endif
 
 #if defined(__EMSCRIPTEN__)
@@ -131,6 +132,18 @@ namespace SceneBridge
 		MAIN_THREAD_EM_ASM({
 			Module['canvas'].solaceScene?.staged($0 !== 0);
 		}, int32(bOk));
+#endif
+	}
+
+	void ReportMenu(bool bOpen)
+	{
+#if WITH_DEV_AUTOMATION_TESTS
+		MenuReports.Add(bOpen);
+#endif
+#if defined(__EMSCRIPTEN__)
+		MAIN_THREAD_EM_ASM({
+			Module['canvas'].solaceScene?.menu($0 !== 0);
+		}, int32(bOpen));
 #endif
 	}
 

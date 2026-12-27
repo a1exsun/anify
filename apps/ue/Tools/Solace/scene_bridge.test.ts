@@ -10,7 +10,7 @@ type Canvas = {
   focuses: number; focus(): void; cancelled: number; cancelSolaceTouches(): void; setSolaceTop?(top: number): void;
   solaceScene?: {bind(memory: SharedArrayBuffer, state: number, text: number, size: number): void; activate(id: string): boolean;
     take(memory: SharedArrayBuffer, plan: number, planSize: number, model: number, modelSize: number): boolean;
-    staged(ok: boolean): void; pick(id: string): void; button(key: string): void; leave(): boolean};
+    staged(ok: boolean): void; menu(open: boolean): void; pick(id: string): void; button(key: string): void; leave(): boolean};
 };
 type Bridge = {
   connect(canvas: Canvas): Promise<boolean>;
@@ -257,6 +257,18 @@ test('the language of the page reaches UE, also when it comes before UE binds', 
   assert.equal(p.state[4], 1);
   await p.say(say('zh'));
   assert.equal(p.state[4], 0);
+  p.port.close();
+});
+
+test('the host learns when a menu opens and closes, also when a pause closes it', async () => {
+  const p = await open();
+  await p.say(start());
+  p.bind();
+  p.scene.menu(true);
+  await p.say({type: 'anify.scene.pause', v: 1});
+  p.scene.menu(false);
+  await p.say({type: 'anify.scene.resume', v: 1});
+  assert.deepEqual(p.inbox, [true, false].map(open => ({type: 'anify.scene.menu', v: 1, open})));
   p.port.close();
 });
 

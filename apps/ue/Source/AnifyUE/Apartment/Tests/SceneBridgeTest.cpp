@@ -80,6 +80,24 @@ bool FSceneBridgeTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Withdrawn points close the menu"), PC->IsGameMenuOpen());
 	TestTrue(TEXT("Withdrawn points leave no prompt"), PC->GetInteractionPrompt().IsEmpty());
 
+	// The page hears of a menu once when one opens and once when none is open any more, whatever closed it.
+	PC->OfferScenePoints(Points);
+	const auto Reports = [PC](TFunctionRef<void()> Act)
+	{
+		SceneBridge::MenuReports.Reset();
+		Act();
+		PC->Tick(0);
+		PC->Tick(0);
+		return SceneBridge::MenuReports;
+	};
+	TestEqual(TEXT("Settings open"), Reports([PC] { PC->SetSettingsMenuOpen(true); }), {true});
+	TestEqual(TEXT("From settings to the games"), Reports([PC] { PC->SetSettingsMenuOpen(false); PC->SetGameMenuOpen(true); }), {});
+	TestEqual(TEXT("Games closed"), Reports([PC] { PC->SetGameMenuOpen(false); }), {false});
+	TestEqual(TEXT("Settings open again"), Reports([PC] { PC->ToggleSettingsMenu(); }), {true});
+	TestEqual(TEXT("Closed by a pause"), Reports([PC] { PC->SetScenePaused(true); }), {false});
+	TestEqual(TEXT("Closed after the pause"), Reports([PC] { PC->SetScenePaused(false); }), {});
+	PC->OfferScenePoints({});
+
 	const FVector Place = Visitor->GetActorLocation();
 	const FRotator View(-7, 71, 0);
 	PC->SetControlRotation(View);

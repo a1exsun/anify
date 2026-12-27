@@ -293,6 +293,10 @@ function openScene(canvas, origin) {
     staged(ok) {
       send('staged', {ok});
     },
+    /** The host hides its own controls while a menu of the scene is open. */
+    menu(open) {
+      send('menu', {open});
+    },
     /** Only a piece that the latest show lets the player choose. */
     pick(id) {
       if (!paused && touchable.has(id)) send('pick', {id});

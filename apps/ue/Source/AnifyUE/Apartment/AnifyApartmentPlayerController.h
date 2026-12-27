@@ -167,6 +167,7 @@ private:
 
 	bool bSettingsMenuOpen = false;
 	bool bGameMenuOpen = false;
+	bool bMenuReported = false;
 	bool bScenePaused = false;
 	/** The pointer moved over the host page. Its first move back in the scene is a jump, not a look. */
 	bool bIgnoreNextMouseMove = false;

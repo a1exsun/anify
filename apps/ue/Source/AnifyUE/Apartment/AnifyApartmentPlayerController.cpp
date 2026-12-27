@@ -346,8 +346,13 @@ void AAnifyApartmentPlayerController::Tick(float DeltaTime)
 	// Unlike PlayerTick, this also runs while the world is paused.
 	Super::Tick(DeltaTime);
 	FrameStage();
-#if PLATFORM_WASM
 	if (!bSolaceDisplay) return;
+	if (const bool bOpen = bSettingsMenuOpen || bGameMenuOpen; bOpen != bMenuReported)
+	{
+		bMenuReported = bOpen;
+		SceneBridge::ReportMenu(bOpen);
+	}
+#if PLATFORM_WASM
 	SetScenePaused(SceneBridge::IsPaused());
 	TArray<FScenePoint> Points;
 	FString Anchor;
