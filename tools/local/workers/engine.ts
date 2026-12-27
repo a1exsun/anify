@@ -1,4 +1,3 @@
-import { companionWorld, publishedWorld } from '../../../apps/engine/tests/helpers/companion-worlds.ts';
 import { engineWorker as sharedWorker, RuntimeResponse, seedEngine } from '../../../apps/engine/tests/helpers/local-engine.ts';
 import type { LocalContext } from '../context.ts';
 
@@ -28,6 +27,10 @@ export async function engineWorker({ projectId, homeWorldId, origins, secrets }:
   return {
     ...worker,
     name: 'engine',
+    serviceBindings: {
+      STUDIO_ADMIN_ACCESS: { name: 'studio', entrypoint: 'AdminAccess' },
+      GAME_STUDIO: { name: 'studio', entrypoint: 'GamePlayerEntrypoint' },
+    },
     outboundService: async (request: Request) => {
       const { hostname, pathname } = new URL(request.url);
       if (!hostname.endsWith('.cloudfunctions.net')) return worker.outboundService(request);
@@ -36,9 +39,4 @@ export async function engineWorker({ projectId, homeWorldId, origins, secrets }:
   };
 }
 
-export async function fillEngine({ homeWorldId }: LocalContext, runtime: any) {
-  await seedEngine(runtime, 'engine');
-  const worlds = await runtime.getKVNamespace('WORLD_DATA', 'engine');
-  const [key, world] = publishedWorld(companionWorld(homeWorldId));
-  if (!await worlds.get(key)) await worlds.put(key, world);
-}
+export const fillEngine = (runtime: any) => seedEngine(runtime, 'engine');

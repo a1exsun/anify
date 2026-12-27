@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
+import { withDescendants } from '../../apps/codex-shell/tests/helpers/serverProcess.ts';
 import { describeExchange } from './gateway.ts';
 
 const PORT = Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6110);
@@ -29,9 +30,14 @@ async function printed(pattern: RegExp): Promise<string> {
   }
   throw new Error(`Missing ${pattern} in:\n${output}`);
 }
+/** Ends it as Ctrl+C does and leaves no process behind. */
 async function stop() {
+  if (local.exitCode !== null) return;
+  const processes = withDescendants(local.pid!);
+  assert.ok(processes.length >= 4, 'itself, the Workers, the chat server and the page');
   local.kill('SIGINT');
-  if (local.exitCode === null) await once(local, 'exit');
+  await once(local, 'exit');
+  await expect.poll(() => processes.filter((pid) => { try { return process.kill(pid, 0); } catch { return false; } })).toEqual([]);
 }
 
 before(async () => {
@@ -85,6 +91,19 @@ test('the test account signs in, creates a save and sees the home page, also aft
   await page.reload();
   await expect(page.locator('#dock-explore')).toBeVisible();
   await page.close();
+});
+
+test('a character answers with a fixed reply, through the chat service, Codex and the tools of Engine', async () => {
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${await signIn()}` };
+  const started = await fetch(`${web}/api/codex/v1/runs`, {
+    method: 'POST', headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ input: '你好', plugins: ['anify-lynn'], debug: true }),
+  });
+  const { runId } = await started.json() as { runId: string };
+  const run = async () => (await fetch(`${web}/api/codex/v1/runs/${runId}`, { headers })).json();
+  await expect.poll(run, { timeout: 20_000 }).toMatchObject({ status: 'completed', finalResponse: expect.stringContaining('调试回复：') });
+  const { events } = await (await fetch(`${web}/__local/events`)).json() as { events: Array<{ kind: string; name: string; detail: string }> };
+  assert.ok(events.some(({ kind, detail }) => kind === 'run' && detail === '你好'));
+  assert.ok(events.some(({ kind, name }) => kind === 'tool' && name === 'anify_memory_search'));
 });
 
 test('registering, confirming the address and resetting the password use the real pages', async () => {

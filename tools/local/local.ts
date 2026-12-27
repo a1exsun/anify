@@ -1,13 +1,16 @@
 // Everything the product needs, on this machine only: the real Workers on one Miniflare, the login emulator, the gateway in
 // front of them and the page of Web. No request leaves the machine, because every Worker gets its outside from engineWorker.
 
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { join } from 'node:path';
-import { createServer } from 'vite';
 import { convertV4MiniflareOptions, Log, LogLevel, Miniflare } from '../../apps/engine/tests/helpers/local-engine.ts';
 import { createSigner, startAuth } from './auth.ts';
 import type { LocalContext } from './context.ts';
 import { createGateway } from './gateway.ts';
 import { engineWorker, fillEngine } from './workers/engine.ts';
+import { shellWorker } from './workers/shell.ts';
+import { fillStudio, gamesWorker, startStudioPage, studioWorker } from './workers/studio.ts';
 
 export async function startLocal(context: LocalContext, print: (line: string) => void = console.log) {
   const { origins, state } = context;
@@ -16,7 +19,8 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
 
   async function startBackend() {
     const engine = await engineWorker(context, signer.jwk);
-    const workers = [engine].map((worker) => ({
+    const { close: closeShell, ...shell } = await shellWorker(context);
+    const workers = [engine, shell, await studioWorker(context), await gamesWorker(context)].map((worker) => ({
       unsafeDirectSockets: [{ host: '127.0.0.1', port: 0 }],
       ...worker,
       outboundService: engine.outboundService,
@@ -25,7 +29,8 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
       cf: false, host: '127.0.0.1', port: 0, log: new Log(LogLevel.WARN), resourcePersistencePath: join(state, 'workers'), workers,
     }));
     await runtime.ready;
-    await fillEngine(context, runtime);
+    await fillStudio(context, runtime);
+    await fillEngine(runtime);
     const auth = await startAuth(context, print);
     gateway.connect({
       auth: auth.handle,
@@ -35,12 +40,15 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
     return async () => {
       gateway.connect(null);
       await runtime.dispose();
+      await closeShell();
     };
   }
 
   const closeGateway = await gateway.listen(origins.api);
   let stopBackend = await startBackend();
+  Object.assign(process.env, sharedVariables(context));
   const closeWeb = await startWeb(context);
+  const closeStudio = await startStudioPage(context);
   return {
     /** Stops everything that has files open in the folder of the data, lets `change` replace them, and starts again. */
     async restart(change: () => Promise<void>) {
@@ -50,42 +58,55 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
     },
     async close() {
       await closeWeb();
+      await closeStudio();
       closeGateway();
       await stopBackend();
     },
   };
 }
 
-async function startWeb({ root, origins, projectId }: LocalContext) {
-  const app = join(root, 'apps/web');
-  const port = Number(new URL(origins.web).port);
-  // Vite prefers these to the .env files of the app.
-  Object.assign(process.env, {
-    VITE_FIREBASE_API_KEY: 'local',
-    VITE_FIREBASE_APP_ID: 'local',
-    VITE_FIREBASE_AUTH_DOMAIN: `${projectId}.firebaseapp.com`,
-    VITE_FIREBASE_MESSAGING_SENDER_ID: 'local',
-    VITE_FIREBASE_PROJECT_ID: projectId,
-    VITE_FIREBASE_STORAGE_BUCKET: `${projectId}.appspot.com`,
-    VITE_AUTH_EMULATOR: origins.api,
-    VITE_WEB_ORIGIN: origins.web,
-    VITE_STUDIO_ORIGIN: origins.studio,
-    VITE_ADVENTURE_MEDIA_ORIGIN: origins.web,
-    VITE_GAME_ORIGINS: origins.games,
-    VITE_UE_SCENE_URL: '',
-    VITE_DEV_PROXY_TARGET: `${origins.api}/engine`,
-    VITE_CODEX_SHELL_PROXY_TARGET: `${origins.api}/shell`,
-    VITE_WEB_WORKER_PROXY_TARGET: '',
-    VITE_E2E: '',
-    VITE_SENTRY_DSN: '',
-    // Two sets of data may run at once, and Vite refuses two servers on one cache.
-    ANIFY_VITE_CACHE_DIR: `node_modules/.cache/local-vite/${port}`,
+/** What both pages read. Vite prefers these to the .env files of an app. */
+const sharedVariables = ({ origins, projectId }: LocalContext) => ({
+  VITE_FIREBASE_API_KEY: 'local',
+  VITE_FIREBASE_APP_ID: 'local',
+  VITE_FIREBASE_AUTH_DOMAIN: `${projectId}.firebaseapp.com`,
+  VITE_FIREBASE_MESSAGING_SENDER_ID: 'local',
+  VITE_FIREBASE_PROJECT_ID: projectId,
+  VITE_FIREBASE_STORAGE_BUCKET: `${projectId}.appspot.com`,
+  VITE_AUTH_EMULATOR: origins.api,
+  VITE_WEB_ORIGIN: origins.web,
+});
+
+/** The page of Web, as a process of its own because its plugins look for routes and styles in the folder they are started in. */
+async function startWeb({ root, origins }: LocalContext) {
+  const { port } = new URL(origins.web);
+  // It ends with its input, and so with this process, however this one ends.
+  const endWithInput = 'data:text/javascript,process.stdin.on("end",()=>process.exit()).resume()';
+  const child = spawn(process.execPath, ['--import', endWithInput, 'node_modules/vite/bin/vite.js', '--host', 'localhost', '--port', port, '--strictPort', '--logLevel', 'warn'], {
+    cwd: join(root, 'apps/web'),
+    stdio: ['pipe', 'inherit', 'inherit'],
+    env: {
+      ...process.env,
+      VITE_STUDIO_ORIGIN: origins.studio,
+      VITE_ADVENTURE_MEDIA_ORIGIN: origins.web,
+      VITE_GAME_ORIGINS: origins.games,
+      VITE_UE_SCENE_URL: '',
+      VITE_DEV_PROXY_TARGET: `${origins.api}/engine`,
+      VITE_CODEX_SHELL_PROXY_TARGET: `${origins.api}/shell`,
+      VITE_WEB_WORKER_PROXY_TARGET: '',
+      VITE_E2E: '',
+      VITE_SENTRY_DSN: '',
+      // Two sets of data may run at once, and Vite refuses two servers on one cache.
+      ANIFY_VITE_CACHE_DIR: `node_modules/.cache/local-vite/${port}`,
+    },
   });
-  const web = await createServer({
-    root: app, configFile: join(app, 'vite.config.ts'), logLevel: 'warn',
-    // The terminal stays readable for the mails, and the browser has a console of its own.
-    server: { host: 'localhost', port, strictPort: true, forwardConsole: false },
-  });
-  await web.listen();
-  return () => web.close();
+  const exited = once(child, 'exit');
+  while (!await fetch(origins.web).then(() => true, () => false)) {
+    if (child.exitCode !== null) throw new Error('The page of Web did not start.');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return async () => {
+    child.kill();
+    await exited;
+  };
 }

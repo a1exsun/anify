@@ -15,7 +15,7 @@ corepack pnpm install --frozen-lockfile --ignore-scripts
 ```
 
 ```sh
-node --run dev    # 约 5 秒后打开 http://localhost:5173
+node --run dev    # 几秒后打开 http://localhost:5173
 ```
 
 一条命令在本机启动产品，不需要任何账号、密钥、Docker 或 Java，也不连接我们的线上服务。Ctrl+C 停止全部。
@@ -29,9 +29,13 @@ node --run dev    # 约 5 秒后打开 http://localhost:5173
 
 数据在 `.local/<端口>/`，不进 Git。
 
-手机不能通过 Wi-Fi 打开它：浏览器只对 HTTPS 和 localhost 提供聊天和公寓需要的功能。安卓手机可以用 USB 连接，运行 `adb reverse tcp:5173 tcp:5173`，5174 到 5177 同样，再在手机上打开同一个地址。小游戏的地址是 `127.0.0.1`，也包括在内。
+手机不能通过 Wi-Fi 打开它：浏览器只对 HTTPS 和 localhost 提供聊天和公寓需要的功能。安卓手机可以用 USB 连接，运行 `adb reverse tcp:5173 tcp:5173`，5174 到 5177 同样，再在手机上打开同一个地址。小游戏的地址是 `127.0.0.1`，也包括在内。这个办法没有实测过。
 
-目前接好了登录、存档和 Engine。聊天、公寓和 Studio 还在接入，打开时会提示服务不可用。
+本机没有接入模型：Codex、规则和存档都是真的，只有模型的回复是固定的。登录后先在“设置 → 开发”打开调试模式再聊天。世界是仓库自带的示例世界[灯湾](worlds/lantern-bay.json)。
+
+创作台在 http://localhost:5174 ，用同一个账号登录。在那里发布的世界，马上能在本机的冒险里选到。
+
+公寓还在接入，打开时会提示没有配置。
 
 ## 目录
 

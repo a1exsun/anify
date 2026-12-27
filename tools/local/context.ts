@@ -37,7 +37,7 @@ export function createContext(port: number, state = join(root, '.local', String(
       games: `http://127.0.0.1:${port + 4}`,
     },
     projectId: 'demo-anify',
-    homeWorldId: 'anthromyth',
+    homeWorldId: 'lantern-bay',
     secrets: JSON.parse(readFileSync(file, 'utf8')) as LocalContext['secrets'],
     account: { uid: 'local-player', email: 'player@anify.test', password: 'anify-local' },
   };

@@ -35,6 +35,7 @@ console.log('正在启动……');
 await startLocal(context);
 console.log(`
   打开      ${context.origins.web}
+  创作台    ${context.origins.studio}
   测试账号  ${context.account.email}  密码 ${context.account.password}
   数据      ${context.state}，加 --reset 清空
   停止      Ctrl+C
