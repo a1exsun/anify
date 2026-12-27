@@ -34,6 +34,10 @@
         {
           "binding": "ANIFY_ENGINE",
           "service": "anify-engine-mcp-preview"
+        },
+        {
+          "binding": "ANIFY_STUDIO",
+          "service": "anify-studio-preview"
         }
       ]
     }

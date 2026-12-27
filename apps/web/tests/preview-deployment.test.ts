@@ -14,5 +14,5 @@ test('Preview deploys a version, which leaves the routes alone', () => {
 
 test('Preview binds only the services of Preview', () => {
   const services = [...read('../wrangler.jsonc').matchAll(/"service":\s*"([^"]+)"/g)].map(([, name]) => name);
-  assert.deepEqual(services, ['anify-codex-shell-preview', 'anify-engine-mcp-preview']);
+  assert.deepEqual(services, ['anify-codex-shell-preview', 'anify-engine-mcp-preview', 'anify-studio-preview']);
 });

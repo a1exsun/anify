@@ -13,7 +13,7 @@ import {
   isAllowedOAuthRedirectUri,
   isSafeOAuthReturnPath,
   parseAnifyOAuthProps,
-  proxyEngineMcp,
+  proxyMcp,
   refreshFirebaseSession,
   unauthenticatedMcpResponse,
 } from "../server/anify-oauth.ts";
@@ -118,7 +118,7 @@ test("anify mcp replaces the Codex token with the current Firebase token before 
     cookie: string | null;
     operationId: string | null;
   }> = [];
-  const response = await proxyEngineMcp(
+  const response = await proxyMcp(
     new Request("https://anify.ai/mcp", {
       method: "POST",
       headers: {

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { onAuthStateChanged, type User as FirebaseUser } from "firebase/auth";
-import { BookOpen, CalendarClock, ImagePlus, Swords } from "lucide-react";
+import { BookOpen, Box, CalendarClock, ImagePlus, Send, Swords } from "lucide-react";
 import * as React from "react";
 
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
@@ -13,6 +13,10 @@ import {
 } from "../../server/anify-oauth";
 
 type AuthorizeFailure = "emailUnverified" | "invalid" | "unavailable" | "failed";
+
+/** What a program may do afterwards. A token for the address of the room tools opens nothing else. */
+const ADVENTURE_ACCESS = [[BookOpen, "read"], [Swords, "play"], [ImagePlus, "media"], [CalendarClock, "duration"]] as const;
+const ROOM_ACCESS = [[Box, "build"], [Send, "submit"], [CalendarClock, "duration"]] as const;
 
 /** What to tell the player for the error codes of the authorization endpoint. */
 const FAILURES: Record<string, AuthorizeFailure> = {
@@ -131,7 +135,7 @@ function AuthorizePage() {
               {t("authorize.request", { name: state.clientName, email: state.user.email })}
             </p>
             <ul className="auth-page__guide-steps">
-              {([[BookOpen, "read"], [Swords, "play"], [ImagePlus, "media"], [CalendarClock, "duration"]] as const).map(([Icon, key]) => (
+              {(isForRooms(search.resource) ? ROOM_ACCESS : ADVENTURE_ACCESS).map(([Icon, key]) => (
                 <li key={key}>
                   <span className="auth-page__guide-icon"><Icon aria-hidden="true" size={20} /></span>
                   {t(`authorize.access.${key}`)}
@@ -175,6 +179,10 @@ function AuthorizePage() {
       </AuthPageShell>
     </div>
   );
+}
+
+function isForRooms(resource = ""): boolean {
+  return URL.canParse(resource) && new URL(resource).pathname === "/studio/mcp";
 }
 
 function addressOf(redirectUri: string): string {

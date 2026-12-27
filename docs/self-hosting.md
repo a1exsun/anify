@@ -134,7 +134,7 @@ that, remove the line with `ANIFY_ENGINE` from Studio's filled configuration for
 7. **Scene**, only if you have one: build and upload it as in its [README](../apps/ue/README.md#发布到-preview), run
    `node scripts/fill-config.ts apps/ue/host/wrangler.jsonc`, set `SESSION_KEY`, and run
    `wrangler deploy --config host/wrangler.jsonc --env preview` in `apps/ue`.
-8. **Web**, in `apps/web`: `node_modules/.bin/vite build`, then
+8. **Web**, after Shell, Engine and Studio, because it binds all three. In `apps/web`: `node_modules/.bin/vite build`, then
    `wrangler deploy --env preview --var "FIREBASE_API_KEY:$VITE_FIREBASE_API_KEY"`.
 
 ### 4. First world and prompts

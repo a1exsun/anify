@@ -18,7 +18,7 @@ import {
   completeAnifyAuthorization,
   describeAnifyClient,
   parseAnifyOAuthProps,
-  proxyEngineMcp,
+  proxyMcp,
   refreshFirebaseSession,
   unauthenticatedMcpResponse,
   type AnifyOAuthProps,
@@ -43,7 +43,17 @@ class AnifyMcpHandler extends WorkerEntrypoint<OAuthEnv, AnifyOAuthProps> {
     if (request.method !== "POST") {
       return Response.json({ error: "Method not allowed." }, { status: 405 });
     }
-    return proxyEngineMcp(request, this.env.ANIFY_ENGINE, this.ctx.props.firebaseIdToken);
+    return proxyMcp(request, this.env.ANIFY_ENGINE, this.ctx.props.firebaseIdToken);
+  }
+}
+
+/** Building rooms. Studio serves its tools at /mcp, like Engine. */
+class StudioMcpHandler extends WorkerEntrypoint<OAuthEnv, AnifyOAuthProps> {
+  async fetch(request: Request): Promise<Response> {
+    if (request.method !== "POST") {
+      return Response.json({ error: "Method not allowed." }, { status: 405 });
+    }
+    return proxyMcp(new Request(new URL("/mcp", request.url), request), this.env.ANIFY_STUDIO, this.ctx.props.firebaseIdToken);
   }
 }
 
@@ -139,6 +149,7 @@ async function handleTokenExchange(
 const oauthOptions: OAuthProviderOptions<OAuthEnv> = {
   apiHandlers: {
     "/mcp": AnifyMcpHandler,
+    "/studio/mcp": StudioMcpHandler,
   },
   defaultHandler: AnifyDefaultHandler,
   authorizeEndpoint: "/authorize",

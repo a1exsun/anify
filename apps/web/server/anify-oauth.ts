@@ -25,7 +25,7 @@ export type FirebaseSession = {
   expiresIn: number;
 };
 
-export type EngineBinding = {
+export type McpBinding = {
   fetch(request: Request): Promise<Response>;
 };
 
@@ -231,9 +231,9 @@ export function parseAnifyOAuthProps(value: unknown): AnifyOAuthProps | null {
   };
 }
 
-export async function proxyEngineMcp(
+export async function proxyMcp(
   request: Request,
-  engine: EngineBinding,
+  service: McpBinding,
   firebaseIdToken: string,
 ): Promise<Response> {
   const upstreamRequest = new Request(request);
@@ -250,7 +250,7 @@ export async function proxyEngineMcp(
   }
   upstreamRequest.headers.set("authorization", `Bearer ${firebaseIdToken}`);
 
-  const upstream = await engine.fetch(upstreamRequest);
+  const upstream = await service.fetch(upstreamRequest);
   const headers = {
     ...corsHeaders(),
     "content-type": upstream.headers.get("content-type") ?? "application/json; charset=utf-8",

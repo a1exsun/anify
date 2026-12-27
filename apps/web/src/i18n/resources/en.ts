@@ -303,6 +303,8 @@ export const en = {
       read: 'Read your save, adventures and character memories',
       play: 'Play for you and change your save and memories',
       media: 'Generate pictures and videos for you',
+      build: 'Build rooms for you and change your room drafts',
+      submit: 'Submit rooms for you, which every player can enter once they are approved',
       duration: 'Valid for 30 days once allowed',
     },
     destination: 'The access goes to a program on this computer:',

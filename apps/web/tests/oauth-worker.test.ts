@@ -109,6 +109,36 @@ test('an MCP client signs in, calls Engine as the player and gets a fresh Fireba
   assert.deepEqual(refreshedWith, ['refresh-2', 'refresh-3', 'refresh-3', 'refresh-3']);
 });
 
+test('the adventure tools and the room tools each have an address, a description and tokens of their own', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url: string) => (url.includes('identitytoolkit') ? user() : Response.json({ id_token: 'id', refresh_token: 'refresh', expires_in: '3600' })));
+  const asked: string[] = [];
+  const service = (name: string) => ({ fetch: async (request: Request) => { asked.push(`${name} ${request.method} ${new URL(request.url).pathname} ${request.headers.get('authorization')} ${await request.text()}`); return Response.json({}); } });
+  const env = { OAUTH_KV: memory(), ANIFY_ENGINE: service('engine'), ANIFY_STUDIO: service('studio') };
+  Object.assign(workerEnv, { OAUTH_KV: env.OAUTH_KV, OAUTH_REGISTRATION_LIMIT: { limit: async () => ({ success: true }) } });
+  const ask = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`https://web.test${path}`, init), env, { waitUntil() {} }) as Promise<Response>;
+  const { client_id } = await (await ask('/oauth/register', { method: 'POST', body: JSON.stringify({ redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' }) })).json() as { client_id: string };
+
+  for (const [path, other, received] of [['/mcp', '/studio/mcp', 'engine'], ['/studio/mcp', '/mcp', 'studio']] as const) {
+    const refused = await ask(path, { method: 'POST' });
+    const description = `/.well-known/oauth-protected-resource${path}`;
+    assert.equal(refused.status, 401);
+    assert.ok(refused.headers.get('www-authenticate')!.includes(`resource_metadata="https://web.test${description}"`));
+    const { resource } = await (await ask(description)).json() as { resource: string };
+    assert.equal(resource, `https://web.test${path}`);
+
+    const completed = await ask(`/oauth/authorize/complete?${new URLSearchParams({ response_type: 'code', client_id, redirect_uri: CALLBACK, code_challenge: challenge, code_challenge_method: 'S256', resource })}`,
+      { method: 'POST', body: '{"refreshToken":"r"}', headers: { authorization: 'Bearer i' } });
+    const code = new URL((await completed.json() as { redirectTo: string }).redirectTo).searchParams.get('code')!;
+    const { access_token } = await (await ask('/token', { method: 'POST', body: new URLSearchParams({ client_id, grant_type: 'authorization_code', code, redirect_uri: CALLBACK, code_verifier: verifier }) })).json() as { access_token: string };
+    const headers = { authorization: `Bearer ${access_token}` };
+    assert.equal((await ask(path, { method: 'POST', body: 'call', headers })).status, 200);
+    assert.deepEqual(asked.splice(0), [`${received} POST /mcp Bearer id call`]);
+    assert.equal((await ask(path, { headers })).status, 405);
+    assert.equal((await ask(other, { method: 'POST', body: 'call', headers })).status, 401);
+    assert.deepEqual(asked, []);
+  }
+});
+
 test('too many registrations from one network are refused with a reason and are not stored', async () => {
   const keys: string[] = [];
   const OAUTH_KV = memory();
