@@ -5,9 +5,11 @@ import { GlassButton } from '@/components/ui/glass-card';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import { currentConnection, isServiceUrl, readConnections, removeConnection, saveConnection, type Connection, type Connections } from './connection';
+import { currentConnection, isServiceUrl, readConnections, removeConnection, saveConnection, saveDrawing, type Connection, type Connections } from './connection';
+import { DrawingSettings } from './DrawingSettings';
 import { failureOf, type FailureReason } from './failure';
 import { closeOpenRouterLogin, openRouterLogin, startOpenRouterLogin } from './openrouter';
+import { ModelChoice } from './ModelChoice';
 import { loadModels, PROVIDERS, type Endpoint, type Format, type ListedModel, type ProviderId } from './providers';
 
 type Kind = 'key' | 'openrouter' | 'custom';
@@ -100,6 +102,7 @@ function ConnectionForm({ uid }: { uid: string }) {
           onRemove={() => setConnections(removeConnection(uid, target))}
         />
       </SettingsGroup>
+      <DrawingSettings connections={connections} onChange={(drawing) => setConnections(saveDrawing(uid, drawing))} />
     </div>
   );
 }
@@ -158,9 +161,11 @@ function ServiceForm({ target, saved, current, onSave, onRemove }: {
         <div className="border-b border-white/5 py-3">
           <div className="mb-2 text-white">{t('create.connection.savedKey')}</div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-1 text-base text-white/70">••••••••{kept.length > 12 && kept.slice(-4)}</span>
-            <GlassButton variant="secondary" onClick={() => setReplacing(true)}>{t('create.connection.replace')}</GlassButton>
-            <GlassButton variant="danger" onClick={onRemove}>{t('create.connection.remove')}</GlassButton>
+            <span className="grow whitespace-nowrap text-base text-white/70">••••••••{kept.length > 12 && kept.slice(-4)}</span>
+            <div className="flex gap-2">
+              <GlassButton variant="secondary" onClick={() => setReplacing(true)}>{t('create.connection.replace')}</GlassButton>
+              <GlassButton variant="danger" onClick={onRemove}>{t('create.connection.remove')}</GlassButton>
+            </div>
           </div>
         </div>
       )}
@@ -196,7 +201,6 @@ function ModelField({ endpoint, path, model, blind, onChange }: {
 }) {
   const { t } = useAppI18n();
   const [listed, setListed] = useState<ListedModel[] | FailureReason | null>(null);
-  const [typing, setTyping] = useState(false);
   const [asked, setAsked] = useState('');
   const { format, baseUrl, key } = endpoint ?? {};
   const shown = JSON.stringify(endpoint);
@@ -226,38 +230,8 @@ function ModelField({ endpoint, path, model, blind, onChange }: {
     );
   }
   if (listed === null) return note(t('create.connection.modelLoading'));
-  const noList = typeof listed === 'string' || listed.length === 0;
-  if (noList || typing) {
-    return (
-      <SettingsInput
-        label={t('create.connection.modelName')}
-        description={noList ? t('create.connection.modelNoList', { reason: typeof listed === 'string' ? t(`create.failure.${listed}`) : '' }) : undefined}
-        value={model}
-        onChange={(next) => onChange(next)}
-      />
-    );
-  }
-  return (
-    <SettingsSelect
-      label={t('create.connection.model')}
-      description={blind ? t('create.connection.blind') : undefined}
-      value={model}
-      onChange={(next) => {
-        if (next === OTHER) setTyping(true);
-        onChange(next === OTHER ? '' : next, listed.find(({ id }) => id === next)?.vision);
-      }}
-      options={[
-        ...model ? [] : [{ value: '', label: t('create.connection.modelChoose') }],
-        // One that was typed before, or that the service has dropped from its list.
-        ...model && !listed.some(({ id }) => id === model) ? [{ value: model, label: model }] : [],
-        ...listed.map(({ id, name, vision }) => ({ value: id, label: vision === false ? `${name} · ${t('create.connection.blind')}` : name })),
-        { value: OTHER, label: t('create.connection.modelOther') },
-      ]}
-    />
-  );
+  return <ModelChoice label={t('create.connection.model')} listed={listed} model={model} blind={blind} onChange={onChange} />;
 }
-
-const OTHER = ' other';
 
 function TryAndUse({ connection, current, onUse }: { connection: Connection | null; current: Connection | undefined; onUse: (connection: Connection) => void }) {
   const { t } = useAppI18n();

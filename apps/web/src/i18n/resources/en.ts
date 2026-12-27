@@ -319,6 +319,16 @@ export const en = {
       use: 'Save and use',
       used: 'In use',
     },
+    drawing: {
+      title: 'Who draws portraits',
+      about: 'When you make a character, this draws the portrait. Every picture uses your own credit with that service.',
+      none: 'There is no connection that can draw yet. First add a key of OpenAI or OpenRouter, or a custom address that can draw, under “AI for creating”.',
+      choose: 'Choose who draws and with which model, then you can have portraits drawn.',
+      inUse: 'In use: {{name}}',
+      using: 'Drawn by',
+      model: 'Drawing model',
+      customHint: 'Enter a model of this address that draws webp pictures with a transparent background. Any other format can not be kept, but still costs you.',
+    },
     portrait: {
       webp: 'This service does not draw pictures in the webp format, so this one can not be kept. It may have been charged. Please choose another drawing model or service.',
     },

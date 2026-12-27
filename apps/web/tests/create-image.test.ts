@@ -28,6 +28,8 @@ test('a key that is here also draws, until the player chooses who does', () => {
   saveConnection('a', { kind: 'key', provider: 'openrouter', key: 'router', model: '' });
   assert.deepEqual(now(), { using: 'openrouter', model: 'openai/gpt-image-2.6-flare', baseUrl: 'https://openrouter.ai/api/v1', key: 'router' });
   saveConnection('a', { kind: 'custom', format: 'chat', baseUrl: 'https://own.test/v1', key: 'own', model: 'own-chat' });
+  saveDrawing('a', { using: 'custom', model: '' });
+  assert.equal(now(), undefined);
   saveDrawing('a', { using: 'custom', model: 'own-image' });
   assert.deepEqual(now(), { using: 'custom', model: 'own-image', baseUrl: 'https://own.test/v1', key: 'own' });
   // Another chat model does not change who draws.
@@ -81,7 +83,7 @@ test('the player can stop a drawing', async () => {
 
 test('only models that deliver a small transparent webp are offered', async () => {
   assert.deepEqual((await loadPictureModels('openai')).map(({ id }) => id).includes('gpt-image-2.6-flare'), true);
-  assert.equal((await loadPictureModels('openrouter').catch((error) => error.statusCode)), 401);
+  assert.equal((await loadPictureModels('openrouter'))[0]!.id, 'fixed-figure');
   const all = { background: { values: ['auto', 'transparent'] }, output_format: { values: ['png', 'webp'] }, output_compression: { min: 0, max: 100 } };
   answer = () => Response.json({ data: [
     { id: 'good', name: 'Good', supported_parameters: all },

@@ -8,10 +8,12 @@ export interface PictureConnection extends Drawing {
   key: string;
 }
 
-/** The reason webp means that the service drew in another format. Its words are create.portrait.webp. */
+/** Nobody looks at a picture here, but a service may draw in another format than webp. */
+type PictureFailure = Exclude<FailureReason, 'images'> | 'webp';
+
 export class PictureError extends Error {
-  readonly reason: FailureReason | 'webp';
-  constructor(reason: FailureReason | 'webp') { super(reason); this.reason = reason; }
+  readonly reason: PictureFailure;
+  constructor(reason: PictureFailure) { super(reason); this.reason = reason; }
 }
 
 /** The models of OpenAI that draw on a transparent background, as its documentation said on 2026-12-28. Its list of models does not tell. */
@@ -21,10 +23,11 @@ const OPENAI_MODELS = [
   { id: 'gpt-image-2.5-flare', name: 'GPT Image 2.5 Flare' },
   { id: 'gpt-image-2.5-sunburst', name: 'GPT Image 2.5 Sunburst' },
 ];
-const FIRST_MODEL = { openai: 'gpt-image-2.6-flare', openrouter: 'openai/gpt-image-2.6-flare' };
+export const FIRST_MODEL = { openai: 'gpt-image-2.6-flare', openrouter: 'openai/gpt-image-2.6-flare' };
 
-/** The choice of the player, or else a key that is here anyway. Undefined when neither OpenAI nor OpenRouter has one and nothing was chosen. */
+/** The choice of the player, or else a key that is here anyway. Undefined until there is a key of OpenAI or OpenRouter, or a choice with a model. */
 export function pictureConnection({ keys, custom, drawing }: Connections): PictureConnection | undefined {
+  if (drawing && !drawing.model) return undefined;
   if (drawing?.using === 'custom') return custom && { ...drawing, baseUrl: custom.baseUrl, key: custom.key };
   const using = drawing?.using ?? (['openai', 'openrouter'] as const).find((provider) => keys[provider]);
   const key = using && keys[using]?.key;
@@ -78,10 +81,10 @@ export async function drawPicture({ connection: { using, model, baseUrl, key }, 
   }
 }
 
-function reasonOf(error: unknown): FailureReason {
+function reasonOf(error: unknown): PictureFailure {
   // OpenAI says moderation_blocked, and OpenRouter tells what it flagged or blocked.
   if (error instanceof ServiceError && [400, 403].includes(error.statusCode) && /moderation|safety|content.?policy|flagged|blocked/iu.test(error.responseBody)) return 'refused';
   const reason = failureOf(error);
-  // Any complaint here speaks of images. This reason is for models that can not see one.
+  // Any complaint here speaks of images, not only that of a model that can not see one.
   return reason === 'images' ? 'request' : reason;
 }

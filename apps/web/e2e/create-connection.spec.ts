@@ -58,7 +58,7 @@ test('an own key reaches only the chosen service, and only in a header', async (
   await expect(page.getByRole('alert')).toContainText('does not belong');
   await key.fill(` ${KEY}\n`);
 
-  const model = page.getByRole('combobox', { name: 'Model' });
+  const model = page.getByRole('combobox', { name: 'Model', exact: true });
   for (const [name, answer] of [
     ['fail-401', 'The key is wrong'], ['fail-402', 'not enough credit'], ['fail-404', 'no such model'], ['fail-429', 'too busy'], ['fail-500', 'failed at the service'],
   ]) {
@@ -103,7 +103,7 @@ test('a service of the player is tried in all three formats, with the name of a 
   await expect(page.getByRole('alert')).toContainText('https://');
   await address.fill('https://own.test/v1/');
   await page.getByLabel(/^Key/).fill(KEY);
-  const model = page.getByRole('combobox', { name: 'Model' });
+  const model = page.getByRole('combobox', { name: 'Model', exact: true });
   for (const format of ['OpenAI Chat Completions', 'OpenAI Responses', 'Anthropic Messages']) {
     await page.getByRole('combobox', { name: 'Format' }).selectOption(format);
     await page.getByRole('button', { name: 'Read the models' }).click();
@@ -138,7 +138,7 @@ test('no key goes to a custom address before the player asks, and the saved one 
   await page.waitForTimeout(1200);
   expect(asked).toEqual([]);
   await page.getByRole('button', { name: 'Read the models' }).click();
-  await page.getByRole('combobox', { name: 'Model' }).selectOption('fixed-reply');
+  await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('fixed-reply');
   expect(asked).toEqual(['https://own.test/v1/models']);
   await useButton(page).click();
   await expect(page.getByText('••••••••0001')).toBeVisible();
@@ -200,7 +200,7 @@ test('a sign-in with OpenRouter comes back to the settings with a key and leaves
   expect(seen.exchange!.code).toBe('synthetic-code');
   expect(createHash('sha256').update(seen.exchange!.code_verifier).digest('base64url')).toBe(seen.challenge);
   await expect(page.getByText('No connection yet.')).toBeVisible();
-  await page.getByRole('combobox', { name: 'Model' }).selectOption('fixed-reply');
+  await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('fixed-reply');
   await testButton(page).click();
   await expect(page.getByText('It works.')).toBeVisible();
   await useButton(page).click();
@@ -226,6 +226,34 @@ test('the keys of another account are gone once somebody else is signed in', asy
   expect(await stored(page)).toBeNull();
 });
 
+test('who draws portraits is chosen among the connections that are already there', async ({ page }) => {
+  await serve(page, 'https://openrouter.ai');
+  await serve(page, 'https://own.test');
+  await openSettings(page);
+  await expect(page.getByText('There is no connection that can draw yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'OpenRouter sign-in' }).click();
+  await page.getByLabel('Key', { exact: true }).fill(KEY);
+  await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('fixed-reply');
+  await useButton(page).click();
+  // The key draws at once, and the player may choose another model.
+  await expect(page.getByText('In use: OpenRouter · openai/gpt-image-2.6-flare')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Drawing model' }).selectOption('fixed-figure');
+  await expect(page.getByText('In use: OpenRouter · fixed-figure')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Custom address' }).click();
+  await page.getByLabel(/^Address/).fill('https://own.test/v1');
+  await page.getByLabel(/^Key/).fill(KEY);
+  await page.getByRole('button', { name: 'Read the models' }).click();
+  await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('fixed-reply');
+  await useButton(page).click();
+  await expect(page.getByText('In use: OpenRouter · fixed-figure')).toBeVisible();
+  await page.getByRole('button', { name: 'own.test' }).click();
+  await expect(page.getByText('Choose who draws')).toBeVisible();
+  await page.getByLabel('Drawing model').fill('own-image');
+  await expect(page.getByText('In use: own.test · own-image')).toBeVisible();
+  expect((await stored(page)).drawing).toEqual({ using: 'custom', model: 'own-image' });
+});
+
 for (const language of ['zh', 'en']) {
   for (const [width, height] of [[390, 844], [320, 568]] as const) {
     test(`the connection fits a phone ${width} pixels wide in ${language}`, async ({ page }) => {
@@ -237,16 +265,19 @@ for (const language of ['zh', 'en']) {
         await expectNoHorizontalOverflow(page);
         if (!shots) return;
         // The page scrolls inside the window, so a tall window shows all of it.
-        await page.setViewportSize({ width, height: 1900 });
+        await page.setViewportSize({ width, height: 2300 });
         await page.screenshot({ path: `${shots}/${language}-${width}-${name}.png`, animations: 'disabled' });
         await page.setViewportSize({ width, height });
       };
       await shot('empty');
       await page.locator('input[type=password]').fill(KEY);
-      await page.getByRole('combobox', { name: language === 'zh' ? '模型' : 'Model' }).selectOption('gpt-model');
+      await page.getByRole('combobox', { name: language === 'zh' ? '模型' : 'Model', exact: true }).selectOption('gpt-model');
       await page.getByRole('button', { name: language === 'zh' ? '测试连接' : 'Test connection' }).click();
       await expect(page.getByText(language === 'zh' ? '可以用。' : 'It works.')).toBeVisible();
       await shot('key');
+      await page.getByRole('button', { name: language === 'zh' ? '保存并使用' : 'Save and use' }).click();
+      await expect(page.getByRole('combobox')).toHaveCount(3);
+      await shot('drawing');
       await kinds.nth(1).click();
       await shot('openrouter');
       await kinds.nth(2).click();

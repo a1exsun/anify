@@ -165,12 +165,13 @@ export async function fakeModel(request: Request): Promise<Response> {
   };
   const fail = (status: number, message: string) => Response.json({ type: 'error', error: { type: `fixed_${status}`, code: `fixed_${status}`, message } }, { status, headers });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-  if (!/^Bearer \S/.test(request.headers.get('authorization') ?? '') && !request.headers.get('x-api-key')) return fail(401, 'The request has no key.');
   const { pathname } = new URL(request.url);
+  // Everybody may read this list at OpenRouter.
   if (request.method === 'GET' && pathname.endsWith('/images/models')) {
     const supported_parameters = { background: { type: 'enum', values: ['auto', 'transparent', 'opaque'] }, output_format: { type: 'enum', values: ['png', 'webp'] }, output_compression: { type: 'range', min: 0, max: 100 } };
     return Response.json({ data: PICTURE_MODELS.map((id) => ({ id, name: id, supported_parameters })) }, { headers });
   }
+  if (!/^Bearer \S/.test(request.headers.get('authorization') ?? '') && !request.headers.get('x-api-key')) return fail(401, 'The request has no key.');
   if (request.method === 'POST' && pathname.endsWith('/images/generations')) return draw(request, headers);
   if (request.method === 'GET' && pathname.endsWith('/models')) return Response.json({ object: 'list', data: MODELS.map((id) => ({ id, object: 'model', display_name: id })) }, { headers });
   const [, format] = Object.entries(FORMATS).find(([path]) => pathname.endsWith(path)) ?? [];

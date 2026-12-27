@@ -140,6 +140,6 @@ test('one fixed figure is drawn for every wish, and fails on request', async () 
   const refused = await draw({ model: 'fail-refused' });
   assert.deepEqual([refused.status, (await refused.json() as { error: { code: string } }).error.code], [400, 'moderation_blocked']);
   for (const wrong of [{ prompt: '' }, { background: 'auto' }, { output_format: 'png' }, { size: '1x1' }]) assert.equal((await draw(wrong)).status, 400);
-  const models = await fetch(`${origin}/__local/models/v1/images/models`, { headers: { authorization: 'Bearer key' } });
+  const models = await fetch(`${origin}/__local/models/v1/images/models`);
   assert.equal((await models.json() as { data: { id: string }[] }).data[0]!.id, 'fixed-figure');
 });
