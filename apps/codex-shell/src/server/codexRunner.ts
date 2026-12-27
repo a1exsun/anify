@@ -43,6 +43,9 @@ export const CODEX_RUNTIME_FEATURES = {
   skill_mcp_dependency_install: false,
 } as const;
 
+/** All that a character chat may do. Codex offers the model nothing else of Engine and refuses other calls, whatever the persona says. */
+const CHARACTER_TOOLS = ["anify_prompt_get", "anify_begin_operation", "anify_memory_search", "anify_memory_remember"];
+
 const SAFE_OS_ENV = ["PATH", "HOME", "TZ", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR"] as const;
 
 function explicitSkillName(input: string): string | undefined {
@@ -221,6 +224,7 @@ export function codexConfigForRun(
       default_tools_approval_mode: "approve",
       // Without Engine the turn fails, because the model would tell a story that nobody saves.
       required: true,
+      ...(thread.kind === "character" ? { enabled_tools: CHARACTER_TOOLS } : {}),
       http_headers: {
         authorization: `Bearer ${anifyAuth.firebaseIdToken}`,
         "x-anify-operation-id": runId,

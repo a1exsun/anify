@@ -62,8 +62,24 @@ describe("Codex execution security", () => {
     }
   }, 30_000);
 
+  it("gives a character chat only prompts, the operation and memories, and keeps every other call from Engine", async () => {
+    const allowed = ["anify_begin_operation", "anify_memory_remember", "anify_memory_search", "anify_prompt_get"];
+    const refused = ["anify_save_get", "anify_game_action", "anify_start_adventure", "anify_apply_gm_resolution", "roll_check", "anify_generate_adventure_image"];
+    const { home, requests, calls, run, close } = await openShell("an-unknown-model", { kind: "character", tools: [...allowed, ...refused] });
+    try {
+      await installPlugins(home);
+      expect((await run()).at(-1)).toMatchObject({ type: "turn.completed" });
+      expect(names(requests[0]!.tools).at(-1)).toEqual({ type: "namespace", name: "mcp__anify", tools: allowed });
+      // The model called all of them in its first answer, and got an answer for each.
+      expect(requests[1]!.input.filter(({ type }) => type === "function_call_output")).toHaveLength(allowed.length + refused.length);
+      expect(calls.sort()).toEqual(allowed);
+    } finally {
+      await close();
+    }
+  }, 30_000);
+
   it.each([401, 500])("fails the turn before the model speaks when Engine answers %i", async (status) => {
-    const { token, requests, run, close } = await openShell("an-unknown-model", status);
+    const { token, requests, run, close } = await openShell("an-unknown-model", { engineStatus: status });
     try {
       const failure = await run().then(() => undefined, (error: Error) => error);
       expect(failure).toMatchObject({ code: "RUN_EXECUTION_FAILED", cause: { message: expect.stringContaining("required MCP servers failed to initialize") } });
@@ -106,11 +122,12 @@ async function installPlugins(home: string) {
 }
 
 /** A runner with the real Codex. One local server plays both the model, which searches for tools of every kind, and Engine. */
-async function openShell(model: string, engineStatus = 200) {
+async function openShell(model: string, { engineStatus = 200, kind = "gm" as "gm" | "character", tools = ["look"] } = {}) {
   const home = await createCodexHome("anify-tools-");
   vi.stubEnv("HOME", home);
   const token = "login-of-the-player";
   const requests: { tools: Tool[]; input: { type: string; tools?: Tool[] }[] }[] = [];
+  const calls: string[] = [];
   const logins = new Set<string | undefined>();
   const prompts = { documents: hostPrompts, hash: createHash("sha256").update(JSON.stringify(hostPrompts)).digest("hex") };
   const server = createServer(async (request, response) => {
@@ -127,6 +144,9 @@ async function openShell(model: string, engineStatus = 200) {
           arguments: { query: "look run shell command read write file patch image web search agent spawn goal", limit: 50 },
         } });
       }
+      if (requests.length === 1 && kind === "character") {
+        for (const name of tools) send("response.output_item.done", { item: { type: "function_call", call_id: name, namespace: "mcp__anify", name, arguments: "{}" } });
+      }
       send("response.completed", { response: { id: "r", usage: null } });
       response.end();
       return;
@@ -137,8 +157,9 @@ async function openShell(model: string, engineStatus = 200) {
     if (request.method !== "POST") { response.writeHead(405).end(); return; }
     const { id, method, params } = JSON.parse(raw);
     if (id === undefined) { response.writeHead(202).end(); return; }
-    const result = method === "initialize" ? { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "engine", version: "1" } }
-      : { tools: [{ name: "look", description: "Look around", inputSchema: { type: "object", properties: {} } }] };
+    if (method === "tools/call") calls.push(params.name);
+    const result = method === "tools/call" ? { content: [{ type: "text", text: "done" }] } : method === "initialize" ? { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "engine", version: "1" } }
+      : { tools: tools.map((name) => ({ name, description: name, inputSchema: { type: "object", properties: {} } })) };
     response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, result }));
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -146,13 +167,13 @@ async function openShell(model: string, engineStatus = 200) {
   const runner = new CodexRunner({ config: serverConfig({ codexHome: home, engineMcpUrl: `${url}/mcp`, modelGateway: { origin: url, model } as never,
     gatewayAdapter: { modelProvider: "gateway", modelProviderName: "Model gateway", modelProviderBaseUrl: url, modelProviderApiKey: "test" } }) });
   return {
-    home, token, requests, logins,
+    home, token, requests, calls, logins,
     async run() {
       const events: object[] = [];
       for await (const event of runner.run({
         uid: "u", anifyAuth: { uid: "u", firebaseIdToken: token }, runId: "run-1", codexThreadId: null, input: "hello", nsfwEnabled: false, debug: false, runTimeoutMs: 20_000,
-        pluginContext: createPluginContext(["anify-gm", "anify-lynn"]),
-        thread: { uid: "u", id: "gm:tools", kind: "gm", pluginKey: "anify-gm", codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
+        pluginContext: createPluginContext(kind === "gm" ? ["anify-gm", "anify-lynn"] : ["anify-lynn"]),
+        thread: { uid: "u", id: `${kind}:tools`, kind, pluginKey: "anify-gm", codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
       })) events.push(event);
       return events;
     },

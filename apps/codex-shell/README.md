@@ -245,6 +245,8 @@ are part of the turn, and the model reads any other document by its ID with `ani
 that adds a tool fails there. Installed local plugins remain enabled. Container egress is default-deny and HTTPS inspection permits only the configured
 model-provider and Engine hosts. Every internal HTTP route requires a per-shard control token that is generated once and persisted in
 Durable Object SQLite.
+In a character chat, `mcp_servers.anify.enabled_tools` leaves the model four Engine tools: read a prompt, begin an operation, search
+memories and store one. Codex refuses every other call before it reaches Engine, whatever the persona asks for.
 
 ## Plugin and thread rules
 
