@@ -135,13 +135,28 @@ test('a forgotten password is reset through the link in the email', async ({ con
   expect(changes).toEqual([expect.objectContaining({ oobCode: 'good', newPassword: 'new-password' })]);
 });
 
-for (const [callback, destination] of [['/authorize?state=synthetic', /\/authorize\?state=synthetic$/], ['https://evil.example/authorize', /127\.0\.0\.1:\d+\/$/]] as const) {
-  test(`signing in for ${callback} leads to ${callback.startsWith('/') ? 'it' : 'the home page instead'}`, async ({ context }) => {
+const DRAFT = 'Ab-_'.repeat(8);
+
+for (const [callback, destination] of [['/authorize?state=synthetic', /\/authorize\?state=synthetic$/], ['https://evil.example/authorize', /127\.0\.0\.1:\d+\/$/], [`//evil.example/explore?room=${DRAFT}`, /127\.0\.0\.1:\d+\/$/], [`https://evil.example/explore?room=${DRAFT}`, /127\.0\.0\.1:\d+\/$/]] as const) {
+  test(`signing in for ${callback} leads to ${callback.startsWith('/authorize') ? 'it' : 'the home page instead'}`, async ({ context }) => {
     const page = await openPage(context, `/login?oauthCallback=${encodeURIComponent(callback)}`);
     await submit(page, 'player-a@example.test');
     await expect(page).toHaveURL(destination);
   });
 }
+
+test('the link of a room draft survives the login, and any other room does not', async ({ context }) => {
+  const page = await openPage(context, `/explore?room=${DRAFT}`);
+  await expect(page).toHaveURL(/\/login\?oauthCallback=/);
+  await submit(page, 'player-a@example.test');
+  await expect(page).toHaveURL((url) => url.pathname + url.search === `/explore?room=${DRAFT}`);
+
+  const other = await (await context.browser()!.newContext()).newPage();
+  await installAccounts(other.context());
+  await other.goto(new URL(`/explore?room=${DRAFT}x`, page.url()).href);
+  await expect(other).toHaveURL(/\/login$/);
+  await other.context().close();
+});
 
 test('a monthly card code is redeemed once for the signed-in player, and a used one is explained', async ({ context }) => {
   const page = await openPage(context, '/login');

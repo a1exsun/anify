@@ -5,6 +5,7 @@ import { AuthLanguageSwitcher } from "@/components/auth/AuthLanguageSwitcher";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { useAppI18n } from "@/i18n/useAppI18n";
+import { isDraftPath } from "@/explore-ue/draft";
 import { isSafeOAuthReturnPath } from "../../../server/anify-oauth";
 import {
   applyPasswordResetCode,
@@ -81,7 +82,7 @@ export const Route = createFileRoute("/_auth/login")({
   component: Login,
   validateSearch: (search: Record<string, unknown>): LoginRouteSearch => ({
     oauthCallback:
-      typeof search.oauthCallback === "string" && isSafeOAuthReturnPath(search.oauthCallback)
+      typeof search.oauthCallback === "string" && (isSafeOAuthReturnPath(search.oauthCallback) || isDraftPath(search.oauthCallback))
         ? search.oauthCallback
         : undefined,
     oobCode: typeof search.oobCode === "string" ? search.oobCode : undefined,

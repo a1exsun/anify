@@ -8,6 +8,7 @@ import { useEntering } from '@/adventure-entry/useAdventureEntry';
 import { GameDock } from '@/components/GameDock';
 import { useAuth } from '@/contexts/AuthContext';
 import { apartmentIssue } from '@/explore-ue/config';
+import { isDraftId } from '@/explore-ue/draft';
 import type { SceneProgress } from '@/explore-ue/bridge';
 import { loadHistory } from '@/explore-ue/timing';
 import type { SceneError } from '@/explore-ue/connect';
@@ -21,14 +22,11 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 import { getCurrentAuthUser } from '@/lib/auth/current-user';
 import { usePanelStore } from '@/stores/panelStore';
 
-/** The link of a room draft in Studio: 24 random bytes in base64url. It becomes a part of an address. */
-const DRAFT_ID = /^[\w-]{32}$/;
-
 export const Route = createFileRoute('/_game/_trpg/explore')({
   component: ExplorePage,
   // Without the key the router would keep the unchecked value.
   validateSearch: ({ room }: Record<string, unknown>): { room?: string } => ({
-    room: typeof room === 'string' && DRAFT_ID.test(room) ? room : undefined,
+    room: isDraftId(room) ? room : undefined,
   }),
 });
 
