@@ -354,6 +354,36 @@ test('offers a retry after a lost GPU and returns home when asked', async ({ pag
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('a scene that fails behind the painting leaves what the player is writing, and the failure waits until it is closed', async ({ page }) => {
+  await explore(page);
+  const entry = page.getByTestId('adventure-entry');
+  const close = page.getByRole('button', { name: 'Close', exact: true });
+  // Closed without a failure, the painting gives the focus back to the button that opened it.
+  await page.getByTestId(WORLDS).click();
+  await expect(entry).toHaveAttribute('aria-busy', 'false');
+  await close.click();
+  await expect(entry).toHaveCount(0);
+  await expect(page.getByTestId(WORLDS)).toBeFocused();
+
+  await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
+  const fields = page.getByTestId('adventure-entry-create').getByRole('textbox');
+  await fields.first().fill('Mira');
+  await fields.last().pressSequentially('Keeps the ');
+  await send(page, { type: 'anify.scene.failed', code: 'gpu-lost' });
+  const card = page.getByTestId('explore-ue-failed');
+  await expect(card).toHaveAttribute('data-code', 'gpu-lost');
+  // The player writes on without a new click.
+  await page.keyboard.type('lamp.');
+  await expect(fields.first()).toHaveValue('Mira');
+  await expect(fields.last()).toHaveValue('Keeps the lamp.');
+  await close.click();
+  await expect(entry).toHaveCount(0);
+  await card.getByRole('button', { name: 'Try again' }).click();
+  await expect(ue(page)).toHaveAttribute('data-state', 'playable');
+  await expect(ue(page)).toHaveAttribute('data-paused', 'false');
+  await expect(entry).toHaveCount(0);
+});
+
 test('explains unsupported devices without loading another renderer', async ({ page, scene }) => {
   await scene.control({ behavior: 'unsupported' });
   await page.goto('/explore');

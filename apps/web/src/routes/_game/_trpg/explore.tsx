@@ -1,5 +1,5 @@
 import { createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { paintingActions } from '@/adventure-entry/painting';
 import { getPaintingState, getRemoteSaveRecord } from '@/lib/remote-save-v2';
@@ -27,6 +27,19 @@ export const Route = createFileRoute('/_game/_trpg/explore')({
   validateSearch: draftSearch,
 });
 
+const OpenEntry = createContext<(from: Element | null) => void>(() => {});
+
+/** What GameHost opens for the painting: hands it to the page at once, because GameHost goes when the scene fails. */
+function EntryOnPage({ onClose }: { onClose: () => void }) {
+  const open = useContext(OpenEntry);
+  const [from] = useState(() => document.activeElement);
+  useLayoutEffect(() => {
+    open(from);
+    onClose();
+  }, [open, from, onClose]);
+  return null;
+}
+
 function ExplorePage() {
   const { user } = useAuth();
   const { save, isLoading, mutate } = useSave();
@@ -36,24 +49,33 @@ function ExplorePage() {
   const [forward, setForward] = useState(false);
   const entering = useEntering();
   const [mountedByEntry] = useState(entering);
-  const [closedEntry, closeEntry] = useState<string>();
+  const [choice, choose] = useState<{ entry: string; open: boolean }>();
+  // The painting lies over the page and not in the scene, because it needs no scene and a failure of one must not take what the player is writing. The link of a draft world opens it at once.
+  const entry = user && save && `${user.uid}:${draftWorldId ?? ''}`;
+  const entryOpen = !!entry && (choice?.entry === entry ? choice.open : !!draftWorldId);
+  const openerRef = useRef<Element | null>(null);
+  const openEntry = useCallback((from: Element | null) => {
+    if (!entry) return;
+    openerRef.current = from;
+    choose({ entry, open: true });
+  }, [entry]);
+  useLayoutEffect(() => {
+    if (!entryOpen && openerRef.current instanceof HTMLElement) openerRef.current.focus({ preventScroll: true });
+  }, [entryOpen]);
   if (!active || !user) return null;
   // The new save remounts this page just before it moves on to /adventure. Only a failed entry needs the scene again.
   if (mountedByEntry && entering) return <SceneStatus stage="save" />;
-  // The link of a draft world opens the painting over the page and not from the scene, because it needs no scene and a failure of one must not take what the player is writing.
-  const entry = save && draftWorldId && `${user.uid}:${draftWorldId}`;
-  const entryOpen = !!entry && entry !== closedEntry;
-  const openEntry = entry ? () => closeEntry(undefined) : undefined;
+  const reopen = entry && draftWorldId ? () => openEntry(null) : undefined;
   const issue = apartmentIssue(apartmentUrl, window.location.origin, window.crossOriginIsolated, Boolean(navigator.gpu));
   return (
-    <>
+    <OpenEntry value={openEntry}>
       <div className="contents" inert={entryOpen}>
-        {issue || !apartmentUrl ? <Failure code={issue ?? 'unconfigured'} openEntry={openEntry} />
-          : save ? <Apartment key={`${user.uid}:${attempt}`} uid={user.uid} draftId={draftId} entryOpen={entryOpen} openEntry={openEntry} url={apartmentUrl} forward={forward} retryForward={() => { setForward(true); retry(attempt + 1); }} games={paintingActions(save, getPaintingState()).canSwitch} retry={() => retry(attempt + 1)} />
+        {issue || !apartmentUrl ? <Failure code={issue ?? 'unconfigured'} openEntry={reopen} />
+          : save ? <Apartment key={`${user.uid}:${attempt}`} uid={user.uid} draftId={draftId} entryOpen={entryOpen} openEntry={reopen} url={apartmentUrl} forward={forward} retryForward={() => { setForward(true); retry(attempt + 1); }} games={paintingActions(save, getPaintingState()).canSwitch} retry={() => retry(attempt + 1)} />
             : isLoading ? <SceneStatus stage="save" /> : <Failure stage="save" code="save" retry={() => void mutate().catch(() => {})} />}
       </div>
-      {entryOpen && <AdventureEntry key={entry} onClose={() => closeEntry(entry)} />}
-    </>
+      {entryOpen && <AdventureEntry key={entry} onClose={() => choose({ entry, open: false })} />}
+    </OpenEntry>
   );
 }
 
@@ -93,7 +115,7 @@ function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forw
   }, []);
   // Keep the port alive when a pending turn settles. Recheck the save at launch.
   const adapter = useMemo(() => createGameHostAdapter({
-    uid, suspendInput, AdventureEntry,
+    uid, suspendInput, AdventureEntry: EntryOnPage,
     canPlay: () => {
       const record = getRemoteSaveRecord();
       return record?.uid === uid && paintingActions(record.game, getPaintingState()).canSwitch;
