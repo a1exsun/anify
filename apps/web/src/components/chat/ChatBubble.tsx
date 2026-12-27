@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { useAppI18n } from "@/i18n/useAppI18n";
 import { useCharacters } from "@/hooks/useCharacters";
@@ -35,9 +35,11 @@ export function TypingIndicator() {
 
 interface ChatBubbleProps {
   message: ChatBubbleMessage;
+  /** For a speaker who is nobody of the story: stands in place of the portrait, and brackets are no actions. */
+  icon?: ReactNode;
 }
 
-export function ChatBubble({ message }: ChatBubbleProps) {
+export function ChatBubble({ message, icon }: ChatBubbleProps) {
   const { getCharacter } = useCharacters();
   const playerAvatarUrl = usePlayerAvatar();
   const bubbleBaseClass = "inline-block max-w-2xl rounded-2xl px-4 py-3";
@@ -52,7 +54,7 @@ export function ChatBubble({ message }: ChatBubbleProps) {
   const isSystemMessage = message.sender === "system";
   const isErrorMessage = message.sender === "system" && message.systemType === "error";
   const isStreaming = message.status === "streaming";
-  const segments = isPlayer || isSystemMessage ? [] : parseChatContent(message.content, isStreaming);
+  const segments: ChatSegment[] = isPlayer || isSystemMessage ? [] : icon ? [{ type: "dialogue", text: message.content }] : parseChatContent(message.content, isStreaming);
   const isTypingPlaceholder = !isPlayer && !isSystemMessage && isStreaming && segments.length === 0;
 
   const renderNarrativeSegment = (segment: ChatSegment, key: string) => (
@@ -87,7 +89,7 @@ export function ChatBubble({ message }: ChatBubbleProps) {
               className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
               src={senderCharacter?.portrait}
               style={{ transformOrigin: "center top" }}
-              fallback={<NameInitial name={senderDisplayName} />}
+              fallback={icon ?? <NameInitial name={senderDisplayName} />}
             />
           </div>
           {message.speakerName && (

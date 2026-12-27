@@ -1,58 +1,90 @@
 import { useState } from 'react';
 
 import { GameOverlayPanel } from '@/components/GameOverlayPanel';
-import { SettingsToggle } from '@/components/settings';
+import { SettingsInput, SettingsToggle } from '@/components/settings';
 import { GlassButton } from '@/components/ui/glass-card';
+import { WorldPicture } from '@/components/ui/WorldPicture';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import type { Draft } from './drafts';
-import { fakeProblems } from './fake';
+import { refusalOf, submitDraft, type Draft } from './drafts';
+import { problemsOf } from './room';
 
-const AUTHOR_LIMIT = 80;
+const FAILURES = ['author', 'too_many_open', 'busy', 'no_repository', 'off'] as const;
+const TAKEN = 'The id in room.json belongs to a room of somebody else. Choose another id.';
+
+interface SubmitPanelProps {
+  draft: Draft;
+  /** What the page of the room finds missing. */
+  issues: string[];
+  onClose: () => void;
+  /** Tells the AI what is missing. */
+  onFix: (issues: string[]) => void;
+  onSubmitted: () => void;
+}
 
 /** Only the player hands a room over: the AI has no tool for it. */
-export function SubmitPanel({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+export function SubmitPanel({ draft, issues: known, onClose, onFix, onSubmitted }: SubmitPanelProps) {
   const { t } = useAppI18n();
   const [author, setAuthor] = useState('');
   const [agreed, setAgreed] = useState(false);
-  const problems = fakeProblems();
+  const [sending, setSending] = useState(false);
+  const [issues, setIssues] = useState(known);
+  const [failure, setFailure] = useState<typeof FAILURES[number] | 'other'>();
+  const [result, setResult] = useState<Pick<Draft, 'state' | 'pullRequest'>>();
+
+  async function submit() {
+    setSending(true);
+    setFailure(undefined);
+    try {
+      setResult(await submitDraft(draft.id, author.trim()));
+      onSubmitted();
+    } catch (error) {
+      const refusal = refusalOf(error);
+      if (refusal.error === 'issues') setIssues(refusal.issues ?? []);
+      else if (refusal.error === 'id_taken') setIssues([TAKEN]);
+      else setFailure(FAILURES.find((code) => code === refusal.error) ?? 'other');
+    }
+    setSending(false);
+  }
 
   return (
     <GameOverlayPanel fitContentHeight onClose={onClose} title={t('create.submit.title')} widthClass="w-[92vw] max-w-[460px]">
-      {problems.length > 0 ? (
-        <div className="space-y-4 text-base leading-6 text-white/80">
-          <p>{t('create.submit.notYet')}</p>
-          <ul className="list-disc space-y-1 pl-5 text-white">{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>
-          <div className="flex justify-end gap-3">
-            <GlassButton className="min-h-11 px-4" onClick={onClose} variant="secondary">{t('common.cancel')}</GlassButton>
-            <GlassButton className="min-h-11 px-4" onClick={onClose}>{t('create.submit.fix')}</GlassButton>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-4 text-base leading-6 text-white/80">
-          <div className="flex items-center gap-3">
-            {draft.preview && <img alt="" className="aspect-4/3 w-24 shrink-0 rounded-lg border border-white/10 object-cover" src={draft.preview} />}
-            <p className="min-w-0 text-lg font-semibold text-white">{draft.name}</p>
-          </div>
-          <p>{t('create.submit.body')}</p>
-          <label className="block">
-            <span className="mb-2 block text-white">{t('create.submit.author')}</span>
-            <input
-              autoComplete="off"
-              className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-base text-white placeholder:text-white/40 focus:ring-2 focus:ring-white/20 focus:outline-none"
-              maxLength={AUTHOR_LIMIT}
-              onChange={(event) => setAuthor(event.target.value)}
-              placeholder={t('create.submit.authorHint')}
-              value={author}
-            />
-          </label>
-          <SettingsToggle label={t('create.submit.agree')} onChange={setAgreed} value={agreed} />
-          <div className="flex justify-end gap-3">
-            <GlassButton className="min-h-11 px-4" onClick={onClose} variant="secondary">{t('common.cancel')}</GlassButton>
-            <GlassButton className="min-h-11 px-4 disabled:opacity-40" disabled={!agreed || !author.trim()} onClick={onClose}>{t('create.submit.send')}</GlassButton>
-          </div>
-        </div>
-      )}
+      <div className="space-y-4 text-base leading-6 text-white/80">
+        {result ? (
+          <>
+            <p role="status">{t(result.pullRequest ? 'create.submit.sent' : 'create.submit.same')}</p>
+            <div className="flex items-center justify-end gap-4">
+              {result.pullRequest && <a className="min-h-11 content-center text-white underline" href={result.pullRequest} rel="noreferrer" target="_blank">{t('create.submit.progress')}</a>}
+              <GlassButton className="min-h-11 px-4" onClick={onClose}>{t('common.close')}</GlassButton>
+            </div>
+          </>
+        ) : issues.length > 0 ? (
+          <>
+            <p>{t('create.submit.notYet')}</p>
+            <ul className="list-disc space-y-1 pl-5 text-white">
+              {(issues[0] === TAKEN ? ['id_taken' as const] : problemsOf(issues)).map((problem) => <li key={problem}>{t(`create.submit.problem.${problem}`)}</li>)}
+            </ul>
+            <div className="flex justify-end gap-3">
+              <GlassButton className="min-h-11 px-4" onClick={onClose} variant="secondary">{t('common.cancel')}</GlassButton>
+              <GlassButton className="min-h-11 px-4" onClick={() => onFix(issues)}>{t('create.submit.fix')}</GlassButton>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center gap-3">
+              <WorldPicture alt="" className="aspect-4/3 w-24 shrink-0 rounded-lg border border-white/10 object-cover" src={draft.preview} />
+              <p className="min-w-0 text-lg font-semibold text-white">{draft.name}</p>
+            </div>
+            <p>{t('create.submit.body')}</p>
+            <SettingsInput error={failure && t(`create.submit.failed.${failure}`)} label={t('create.submit.author')} onChange={setAuthor} placeholder={t('create.submit.authorHint')} value={author} />
+            <SettingsToggle label={t('create.submit.agree')} onChange={setAgreed} value={agreed} />
+            <div className="flex justify-end gap-3">
+              <GlassButton className="min-h-11 px-4" onClick={onClose} variant="secondary">{t('common.cancel')}</GlassButton>
+              <GlassButton className="min-h-11 px-4 disabled:opacity-40" disabled={!agreed || !author.trim() || sending} onClick={() => void submit()}>{t(sending ? 'create.submit.sending' : 'create.submit.send')}</GlassButton>
+            </div>
+          </>
+        )}
+      </div>
     </GameOverlayPanel>
   );
 }

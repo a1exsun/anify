@@ -40,6 +40,8 @@ declare module "@tanstack/react-router" {
 
   interface HistoryState {
     registeredEmail?: string;
+    /** The player came from the page where this room is made, and leaves to it. */
+    fromCreate?: boolean;
   }
 }
 

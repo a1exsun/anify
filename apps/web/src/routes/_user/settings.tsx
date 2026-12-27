@@ -40,6 +40,8 @@ import { openRouterLogin } from '@/create/openrouter';
 
 export const Route = createFileRoute('/_user/settings')({
   component: SettingsPage,
+  // The pages for creating lead right to the connection.
+  validateSearch: ({ section }: { section?: unknown }): { section?: 'connection' } => ({ section: section === 'connection' ? section : undefined }),
 });
 
 type SettingSectionId =
@@ -61,7 +63,8 @@ function SettingsPage() {
   const { t } = useAppI18n();
   const navigate = useNavigate();
   const { clearMessages } = useGameData();
-  const [activeSection, setActiveSection] = useState<SettingSectionId>(() => openRouterLogin() ? 'connection' : 'account');
+  const { section } = Route.useSearch();
+  const [activeSection, setActiveSection] = useState<SettingSectionId>(() => section || openRouterLogin() ? 'connection' : 'account');
   const [accountUser, setAccountUser] = useState(() => getCurrentAccountSession());
   const [playerState, setPlayerState] = useState<{
     isInitialized: boolean;
@@ -719,7 +722,12 @@ function SettingsPage() {
         );
 
       case 'connection':
-        return <ConnectionSettings />;
+        return (
+          <div className="space-y-6">
+            <ConnectionSettings />
+            <Link className="block min-h-11 content-center rounded-xl border border-white/20 bg-white/10 px-4 text-center !text-white" to="/create">{t('create.backFromSettings')}</Link>
+          </div>
+        );
 
       case 'developer':
         return (

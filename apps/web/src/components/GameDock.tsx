@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Backpack, ClipboardList, Gamepad2, type LucideIcon, Map, Store, User } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
@@ -21,6 +21,7 @@ interface GameDockProps {
 export function GameDock({ inline = false }: GameDockProps) {
   const { t } = useAppI18n();
   const navigate = useNavigate();
+  const draftId = useLocation({ select: ({ search, state }) => state.fromCreate ? search.room : undefined });
   const [isExiting, setIsExiting] = useState(false);
   const isE2E = isE2EMode();
   const openPanel = usePanelStore((state) => state.openPanel);
@@ -42,7 +43,7 @@ export function GameDock({ inline = false }: GameDockProps) {
 
   const handleAnimationComplete = () => {
     if (isExiting) {
-      navigate({ to: "/" });
+      navigate(draftId ? { to: "/create/$draftId", params: { draftId } } : { to: "/" });
     }
   };
 
