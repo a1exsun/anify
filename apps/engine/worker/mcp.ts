@@ -54,7 +54,12 @@ export async function handleMcp(request: Request, env: Env): Promise<Response> {
     return json({ error: 'Method not allowed.' }, 405, corsHeaders(env, request.headers.get('origin')));
   }
 
-  const message = await readOptionalJson<JsonRpcRequest>(request);
+  let message: JsonRpcRequest | null;
+  try {
+    message = await readOptionalJson<JsonRpcRequest>(request);
+  } catch {
+    return json(jsonRpcError(null, -32700, 'Parse error'), 400, corsHeaders(env, request.headers.get('origin')));
+  }
   if (!message || typeof message !== 'object') {
     return json(jsonRpcError(null, -32600, 'message must be an object'), 200, corsHeaders(env, request.headers.get('origin')));
   }

@@ -21,6 +21,12 @@ test('Engine MCP accepts only a Firebase bearer', async () => {
   assert.deepEqual([authenticated, uid], [true, UID]);
 });
 
+test('a body that is no JSON gets the JSON-RPC parse error', async () => {
+  const response = await send(createEnv(), '/mcp', { method: 'POST', body: '{"jsonrpc":' });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+});
+
 test('the tool list offers every tool the prompts name, and never the fields Engine owns', async () => {
   const response = await send(createEnv(), '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
   const tools = (await response.json() as any).result.tools as Array<{ name: string; inputSchema: any }>;
