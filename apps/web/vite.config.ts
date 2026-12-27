@@ -194,8 +194,8 @@ async function* readWebStream(stream: globalThis.ReadableStream<Uint8Array>): As
 }
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
-  const settings = loadEnv(mode, process.cwd());
+export default defineConfig(({ command, mode }) => {
+  const settings = loadEnv(mode, import.meta.dirname);
   const missing = [
     ...["API_KEY", "APP_ID", "AUTH_DOMAIN", "MESSAGING_SENDER_ID", "PROJECT_ID", "STORAGE_BUCKET"]
       .map((name) => `VITE_FIREBASE_${name}`).filter((name) => !settings[name]?.trim()),
@@ -203,9 +203,11 @@ export default defineConfig(({ mode }) => {
       .filter((name) => !URL.canParse(settings[name]) || new URL(settings[name]).origin !== settings[name]),
   ];
   if (missing.length > 0) throw new Error(`Missing or invalid variables: ${missing.join(", ")}. README.md explains them.`);
-  const env = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
+  const env = loadEnv(process.env.NODE_ENV ?? "development", import.meta.dirname, "");
   const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost:18787";
   const codexShellProxyTarget = env.VITE_CODEX_SHELL_PROXY_TARGET?.trim() || "http://127.0.0.1:28787";
+  // The gateway of `node --run dev` of the repository. No build knows it.
+  const localGateway = command === "serve" ? env.VITE_AUTH_EMULATOR : undefined;
   const webWorkerProxyTarget = env.VITE_WEB_WORKER_PROXY_TARGET?.trim();
 
   return {
@@ -213,7 +215,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       // Only the frame policy lists UE. The game host keeps trusting VITE_GAME_ORIGINS alone.
       pagePolicyPlugin({
-        frameOrigins: [env.VITE_GAME_ORIGINS, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(","),
+        frameOrigins: [env.VITE_GAME_ORIGINS, localGateway, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(","),
         authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
         mediaOrigin: env.VITE_ADVENTURE_MEDIA_ORIGIN,
         avatarBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
@@ -306,6 +308,7 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: true,
         },
+        ...(localGateway && { "/__local": localGateway }),
         "/health": {
           target: engineProxyTarget,
           changeOrigin: true,

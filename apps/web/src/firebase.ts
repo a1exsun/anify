@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app'
 import {
   browserLocalPersistence,
   browserSessionPersistence,
+  connectAuthEmulator,
   getAuth,
   GoogleAuthProvider,
   indexedDBLocalPersistence,
@@ -24,6 +25,8 @@ const app = initializeApp(firebaseConfig);
 const auth = window.crossOriginIsolated
   ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] })
   : getAuth(app);
+// Only `node --run dev` of the repository sets this. A build drops the whole line.
+if (import.meta.env.DEV && import.meta.env.VITE_AUTH_EMULATOR) connectAuthEmulator(auth, import.meta.env.VITE_AUTH_EMULATOR, { disableWarnings: true });
 
 // Google Provider
 const googleProvider = new GoogleAuthProvider();
