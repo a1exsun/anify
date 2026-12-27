@@ -17,6 +17,7 @@ import {
   FirebaseRefreshError,
   completeAnifyAuthorization,
   describeAnifyClient,
+  isAllowedOAuthRedirectUri,
   parseAnifyOAuthProps,
   proxyMcp,
   refreshFirebaseSession,
@@ -99,6 +100,10 @@ async function limitClientRegistration(
 ): Promise<ClientRegistrationCallbackResult | undefined> {
   if (new TextEncoder().encode(JSON.stringify(clientMetadata)).length > MAX_REGISTRATION_BYTES) {
     return { code: "invalid_client_metadata", description: "The registration is too large.", status: 413 };
+  }
+  // An editor may name an address of its website beside the one on this computer. Those that are not allowed never get an answer.
+  if (!(clientMetadata.redirect_uris as string[]).some(isAllowedOAuthRedirectUri)) {
+    return { code: "invalid_redirect_uri", description: "None of the redirect URIs is on this computer or belongs to a listed AI.", status: 400 };
   }
   // One customer holds a whole /64 of IPv6 addresses, so only its four groups count. An IPv4 address stays as it is.
   const network = [...(request.headers.get("cf-connecting-ip") ?? "").split("::")[0].split(":"), "", "", ""].slice(0, 4).join(":");
