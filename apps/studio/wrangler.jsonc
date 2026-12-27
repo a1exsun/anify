@@ -12,7 +12,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/health"],
+    "run_worker_first": ["/api/*", "/health", "/mcp", "/room*"],
   },
   "env": {
     "preview": {
@@ -30,6 +30,7 @@
         "FIREBASE_PROJECT_ID": "${FIREBASE_PROJECT_ID}",
         // The same world as in the configuration of Engine.
         "HOME_WORLD_ID": "${HOME_WORLD_ID}",
+        "STUDIO_ORIGIN": "https://${STUDIO_HOST}",
         "CORS_ORIGIN": "http://127.0.0.1:5174,http://localhost:5174,https://${STUDIO_HOST}",
       },
       // A deployment fails while this is not set on the Worker.
@@ -59,6 +60,10 @@
             "name": "WORLD_PUBLISHER",
             "class_name": "WorldPublisher",
           },
+          {
+            "name": "ROOM_DRAFT",
+            "class_name": "RoomDraft",
+          },
         ],
       },
     },
@@ -67,6 +72,10 @@
     {
       "tag": "v1-world-publisher",
       "new_sqlite_classes": ["WorldPublisher"],
+    },
+    {
+      "tag": "v2-rooms",
+      "new_sqlite_classes": ["RoomDraft"],
     },
   ],
 }

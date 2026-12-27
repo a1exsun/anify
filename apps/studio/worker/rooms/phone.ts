@@ -1,0 +1,87 @@
+// What the page on the phone and the trial visit read and write. The ID in the address is the key, and the page has the origin null.
+import { MAX_MODEL_BYTES, previewIssues } from '@anify/module-contract/check'
+import { draftRoom } from '@anify/module-contract/room'
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { cors } from 'hono/cors'
+import { z } from 'zod'
+import { draftLink } from './draft.ts'
+
+const MAX_ROOM_LENGTH = 64 * 1024
+const DRAFT = '/:draft{[A-Za-z0-9_-]{32}}'
+
+const policy = (link: string) => [
+  'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox',
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  // three.js reads the pictures inside a model through such addresses, which lead nowhere else.
+  'img-src blob: data:',
+  `connect-src blob: data: ${link}/ ${link.replace(/^http/, 'ws')}/`,
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+
+const bytes = async (file: File) => new Uint8Array(await file.arrayBuffer())
+
+/** Web shows and visits a draft without another check, so its room.json has the right form from here on. */
+async function readDraft(form: FormData) {
+  const issues: string[] = []
+  const [text, modelFile, coverFile] = ['room', 'model', 'cover'].map((name) => form.get(name))
+  let source: unknown
+  try {
+    if (typeof text === 'string' && text.length <= MAX_ROOM_LENGTH) source = JSON.parse(text)
+  } catch { /* Refused below. */ }
+  const room = draftRoom.safeParse(source)
+  if (room.error) issues.push(`room.json: ${z.prettifyError(room.error)}`)
+  const model = modelFile instanceof File ? await bytes(modelFile) : new Uint8Array()
+  if (model.length > MAX_MODEL_BYTES) issues.push(`room.glb: is ${model.length} bytes; the maximum is ${MAX_MODEL_BYTES}`)
+  if (new TextDecoder().decode(model.subarray(0, 4)) !== 'glTF') issues.push('room.glb: is not a glTF binary file')
+  const cover = coverFile === null ? undefined : coverFile instanceof File ? await bytes(coverFile) : new Uint8Array()
+  if (cover) issues.push(...previewIssues(cover))
+  return { issues, room: room.data, model, cover }
+}
+
+export const phone = new Hono<{ Bindings: Env & { ASSETS: Fetcher } }>()
+
+phone.get(`${DRAFT}/socket`, (c) =>
+  c.req.header('Upgrade') === 'websocket' ? c.env.ROOM_DRAFT.getByName(c.req.param('draft')).fetch(c.req.raw) : c.text('Expected a WebSocket', 426)
+)
+
+phone.use(cors({ origin: '*', allowMethods: ['GET', 'PUT'] }))
+phone.use(async (c, next) => {
+  await next()
+  c.header('Cache-Control', 'no-store')
+  c.header('Cross-Origin-Resource-Policy', 'cross-origin')
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header('X-Content-Type-Options', 'nosniff')
+})
+
+phone.get(DRAFT, async (c) => {
+  const id = c.req.param('draft')
+  if (!(await c.env.ROOM_DRAFT.getByName(id).exists())) return c.text('这份草稿已经不在了。This draft is gone.', 404)
+  const page = await c.env.ASSETS.fetch(new URL('/room', c.req.url))
+  return new Response(page.body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': policy(draftLink(c.env, id)) } })
+})
+
+phone.get(`${DRAFT}/:file{room\\.json|room\\.glb|preview\\.jpg}`, async (c) => {
+  const { draft, file } = c.req.param()
+  const saved = await c.env.ROOM_DRAFT.getByName(draft).read()
+  if (!saved) return c.json({ error: 'Not found' }, 404)
+  const link = draftLink(c.env, draft)
+  if (file === 'room.json') return c.json({ ...saved.room, model: `${link}/room.glb`, preview: `${link}/preview.jpg` })
+  if (file === 'room.glb') return c.body(saved.model, 200, { 'Content-Type': 'model/gltf-binary' })
+  return saved.cover ? c.body(saved.cover, 200, { 'Content-Type': 'image/jpeg' }) : c.json({ error: 'Not found' }, 404)
+})
+
+phone.put(`${DRAFT}/draft`, bodyLimit({
+  // The three files and what the form adds around them.
+  maxSize: MAX_MODEL_BYTES + 256 * 1024,
+  onError: (c) => c.json({ issues: ['The room is too large'] }, 413),
+}), async (c) => {
+  const form = await c.req.formData().catch(() => null)
+  if (!form) return c.json({ issues: ['The form could not be read'] }, 400)
+  const { issues, room, model, cover } = await readDraft(form)
+  if (issues.length > 0 || !room) return c.json({ issues }, 400)
+  return (await c.env.ROOM_DRAFT.getByName(c.req.param('draft')).save(room, model, cover)) ? c.body(null, 204) : c.json({ error: 'Not found' }, 404)
+})

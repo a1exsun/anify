@@ -9,6 +9,8 @@ import {
 import { validateStackableItems } from './stackable-items.ts'
 import { isStudioAdmin } from './admin-access.ts'
 import { gameRoutes } from './game-packages/routes.ts'
+import { mcp } from './rooms/mcp.ts'
+import { phone } from './rooms/phone.ts'
 
 type WorldRow = {
   id: string
@@ -34,6 +36,9 @@ function allowedOrigin(
   const allowed = env.CORS_ORIGIN.split(',').map((item) => item.trim())
   return allowed.includes(origin) ? origin : null
 }
+
+// Before the rule below, because any origin may use these addresses.
+app.route('/room', phone)
 
 app.use('*', async (c, next) => {
   const origin = allowedOrigin(c.req.header('Origin'), c.env)
@@ -67,6 +72,7 @@ app.get('/health', async (c) => {
     migrations: results.map(({ name }) => name),
   })
 })
+app.route('/mcp', mcp)
 app.use('/api/*', authMiddleware)
 app.route('/api', gameRoutes)
 
@@ -447,6 +453,7 @@ app.onError((error, c) => {
 })
 
 export { WorldPublisher } from './world-publisher.ts'
+export { RoomDraft } from './rooms/draft.ts'
 export { AdminAccess } from './admin-access.ts'
 export { GamePlayerEntrypoint, GameTicketEntrypoint } from './game-packages/entrypoints.ts'
 
