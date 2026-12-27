@@ -111,6 +111,17 @@ class Backend {
         })
       }
       if (path.endsWith('/members')) return reply({ members: this.members })
+      if (path.endsWith('/revisions'))
+        return reply({
+          revisions: Array.from({ length: this.revision }, (_, index) => ({
+            revision: this.revision - index,
+            createdAt: '2026-01-01 00:00:00',
+          })),
+        })
+      if (path.includes('/revisions/')) {
+        const source = createEmptyWorldSource(name, `As in ${path.split('/')[5]}`)
+        return reply({ source })
+      }
       if (path.endsWith('/published')) {
         const source = createEmptyWorldSource(name, 'As players see it')
         return reply({ source })

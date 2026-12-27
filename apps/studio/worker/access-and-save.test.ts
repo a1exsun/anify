@@ -155,6 +155,23 @@ it('keeps an item stackable from one draft to the next, until it was deleted, an
   expect((await f.save('owner', 'draft', 4, item('draft', true))).status).toBe(200)
 })
 
+it('gives every saved version of a world back to its owner and editors alone', async () => {
+  const f = fixture()
+  const second = createEmptyWorldSource('draft', 'Second')
+  expect((await f.save('owner', 'draft', 1, second)).status).toBe(200)
+  const { revisions } = await (await f.request('editor', '/worlds/draft/revisions')).json() as { revisions: object[] }
+  expect(revisions).toEqual([2, 1].map((revision) => ({ revision, createdAt: expect.any(String) })))
+  const read = async (uid: string, revision: string) => {
+    const response = await f.request(uid, `/worlds/draft/revisions/${revision}`)
+    return [response.status, await response.json()]
+  }
+  expect(await read('editor', '1')).toEqual([200, { source: createEmptyWorldSource('draft', 'draft') }])
+  expect(await read('owner', '2')).toEqual([200, { source: second }])
+  for (const wrong of ['3', 'x']) expect((await read('owner', wrong))[0]).toBe(404)
+  expect((await read('outsider', '1'))[0]).toBe(404)
+  expect((await f.request('outsider', '/worlds/draft/revisions')).status).toBe(404)
+})
+
 it('lets an editor leave a world, but not remove another editor', async () => {
   const f = fixture()
   expect((await f.request('owner', '/worlds/draft/members', 'POST', { email: 'outsider@test.invalid' })).status).toBe(201)

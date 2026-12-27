@@ -59,7 +59,8 @@ import {
 import { GrimoireVisualEditor } from './grimoire-visual-editor'
 import {
   isRevisionConflict,
-  useRestorePublishedMutation,
+  useRestoreMutation,
+  useRevisionsQuery,
   useSaveWorldSourceMutation,
   useSubmitWorldMutation,
   useWorldSourceQuery,
@@ -469,7 +470,17 @@ function DimensionWorkspace({
   }
   const saveMutation = useSaveWorldSourceMutation(response.source.worldId)
   const submitMutation = useSubmitWorldMutation(response.source.worldId)
-  const restoreMutation = useRestorePublishedMutation(response.source.worldId)
+  const restoreMutation = useRestoreMutation(response.source.worldId)
+  const [showHistory, setShowHistory] = useState(false)
+  const [oldRevision, setOldRevision] = useState('')
+  const historyQuery = useRevisionsQuery(
+    response.source.worldId,
+    response.baseRevision,
+    showHistory
+  )
+  const history = historyQuery.data?.revisions.filter(
+    ({ revision }) => revision !== response.baseRevision
+  )
   const repository = useStudioSession().data?.repository
   const isOwner = activeWorld?.role === 'owner'
   const { requestConfirmation, confirmationDialog } = useConfirmDialog()
@@ -539,18 +550,24 @@ function DimensionWorkspace({
     })
   }
 
-  const restore = () =>
+  /** Without a revision it is the published version. */
+  const restore = (revision?: number) =>
     requestConfirmation({
-      title: 'Restore the published version?',
-      desc: 'What players get now becomes the newest draft, in all sections of this world. Your drafts since then stay saved as older revisions, but Studio does not show those.',
-      confirmText: 'Restore',
+      title: revision
+        ? `恢复第 ${revision} 版？Restore revision ${revision}?`
+        : '恢复已发布的版本？Restore the published version?',
+      desc: `${revision ? '这一版' : '玩家现在看到的内容'}会成为整个世界最新的草稿，现在的草稿留在历史版本里。${revision ? 'This revision' : 'What players get now'} becomes the newest draft, in all sections of this world. The current draft stays in the revision history.`,
+      confirmText: '恢复 Restore',
       destructive: true,
       onConfirm: () =>
-        restoreMutation.mutate(response.baseRevision, {
-          onError: (error) => {
-            if (isRevisionConflict(error)) void refetch()
-          },
-        }),
+        restoreMutation.mutate(
+          { baseRevision: response.baseRevision, revision },
+          {
+            onError: (error) => {
+              if (isRevisionConflict(error)) void refetch()
+            },
+          }
+        ),
     })
 
   const updateItems = (collection: ItemCollection) => {
@@ -678,7 +695,7 @@ function DimensionWorkspace({
         <Button
           variant='outline'
           disabled={dirty || restoreMutation.isPending}
-          onClick={restore}
+          onClick={() => restore()}
         >
           <History className='me-2 size-4' />
           Restore published
@@ -951,6 +968,50 @@ function DimensionWorkspace({
           )}
         </EntryReferences>
       </fieldset>
+      <div className='flex flex-wrap items-center gap-3 border-t pt-4'>
+        <Button
+          variant='outline'
+          aria-expanded={showHistory}
+          onClick={() => setShowHistory(!showHistory)}
+        >
+          历史版本 Revision history
+        </Button>
+        {showHistory && <QueryError query={historyQuery} />}
+        {showHistory && history?.length === 0 && (
+          <p className='text-sm text-muted-foreground'>
+            还没有更早的版本。There are no older revisions yet.
+          </p>
+        )}
+        {showHistory && history && history.length > 0 && (
+          <>
+            <select
+              aria-label='要恢复的版本 Revision to restore'
+              className='h-9 max-w-full rounded-md border bg-transparent px-2 text-sm'
+              value={oldRevision}
+              onChange={(event) => setOldRevision(event.target.value)}
+            >
+              <option value=''>选择版本 Select revision</option>
+              {history.map(({ revision, createdAt }) => (
+                <option key={revision} value={revision}>
+                  第 {revision} 版 Revision {revision} · {createdAt} UTC
+                </option>
+              ))}
+            </select>
+            <Button
+              variant='outline'
+              disabled={dirty || restoreMutation.isPending || !oldRevision}
+              onClick={() => restore(Number(oldRevision))}
+            >
+              恢复这一版 Restore revision
+            </Button>
+            {dirty && (
+              <p className='text-xs text-muted-foreground'>
+                请先保存现在的修改。Save your edits first.
+              </p>
+            )}
+          </>
+        )}
+      </div>
     </>
   )
 }

@@ -16,7 +16,7 @@ flowchart LR
 - Every save creates an immutable D1 revision. Saving does not change Engine runtime content.
 - An account owns at most 20 worlds, and a world keeps at most 500 revisions. A full world can still be submitted.
 - Submitting validates the current revision. After the merge the Worker checks it again and writes one complete bundle to `worlds:<worldId>:published`. Without a repository, [a command](../engine/README.md#rooms-and-worlds) does that.
-- **Restore published** saves what players get now as the newest draft.
+- **Restore published** saves what players get now as the newest draft, and **Revision history** any older revision.
 - An item that is stackable in the newest draft stays so in the next one. Deleting it frees its ID.
 - An editor can leave a world.
 - A new account with the verified email of an earlier one takes over its worlds, memberships, drafts and submitted modules with the first request. The admin role, uploaded games and the right to publish them stay with the earlier account.
@@ -126,26 +126,9 @@ which every full world exceeds.
 
 Prompts: open Administration → Prompts, choose the revision under Revision history, save it and publish.
 
-Worlds: Studio does not show old revisions, but D1 keeps them all. List them:
-
-```bash
-node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --command "SELECT revision, created_at FROM world_revisions WHERE world_id = '<world-id>' ORDER BY revision DESC LIMIT 20"
-```
-
-Put the world and the wanted revision into this file. It saves the old content as the newest draft and deletes nothing:
-
-```sql
-INSERT INTO world_revisions (world_id, revision, source_json, created_by)
-SELECT w.id, w.current_revision + 1, r.source_json, w.owner_uid FROM worlds w
-JOIN world_revisions r ON r.world_id = w.id AND r.revision = <old-revision> WHERE w.id = '<world-id>';
-UPDATE worlds SET current_revision = current_revision + 1, updated_at = CURRENT_TIMESTAMP WHERE id = '<world-id>';
-```
-
-```bash
-node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --file back.sql
-```
-
-Then reload Studio, look at the draft and submit it. A lost KV value of a world comes back with the next push to `dev`. An old revision in which an item was not yet stackable is refused.
+Worlds: open any section under World Content, choose the revision under Revision history and restore it. It becomes the newest draft, and nothing
+is deleted. Then look at it and submit the world. A lost KV value of a world comes back with the next push to `dev`. A revision in which an item was
+not yet stackable is refused while the newest draft has it stackable: delete the item and save first.
 
 ### Restore from a backup
 

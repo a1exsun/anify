@@ -68,7 +68,7 @@ test('a newer revision waits for the writer and replaces the page only without u
   // Another world is another page to leave for.
   await nameField(page).fill('Still mine')
   const chooseSecond = async () => {
-    await page.getByRole('button', { name: /Revision/ }).click()
+    await page.getByRole('button', { name: /Revision \d/ }).click()
     await page.getByRole('menuitem', { name: 'Second' }).click()
   }
   await chooseSecond()
@@ -115,9 +115,32 @@ test('the published version comes back as the newest draft', async ({ page, back
   await open(page, '/content?dimension=metadata:world')
   await expect(nameField(page)).toHaveValue('First r1')
   await page.getByRole('button', { name: 'Restore published' }).click()
-  await answer(page, 'Restore')
+  await answer(page, '恢复 Restore')
   await expect(nameField(page)).toHaveValue('As players see it')
   await expect(page.getByText('Draft revision 2')).toBeVisible()
+})
+
+test('any older revision comes back as the newest draft, once the edits are saved', async ({ page, backend }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  backend.acceptSaves = true
+  backend.revision = 3
+  await open(page, '/content?dimension=metadata:world')
+  await page.getByRole('button', { name: 'Revision history' }).click()
+  const revisions = page.getByLabel('Revision to restore')
+  await expect(revisions.getByRole('option')).toHaveText([/Select/, /第 2 版 Revision 2/, /第 1 版 Revision 1/])
+  await revisions.selectOption('1')
+  const restore = page.getByRole('button', { name: 'Restore revision' })
+  await nameField(page).fill('Unsaved')
+  await expect(restore).toBeDisabled()
+  await nameField(page).fill('Saved')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft revision 4')).toBeVisible()
+  await restore.click()
+  await expect(questionOf(page)).toContainText('Restore revision 1?')
+  await answer(page, '恢复 Restore')
+  await expect(nameField(page)).toHaveValue('As in 1')
+  await expect(page.getByText('Draft revision 5')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
 test('a new quest lists the required fields apart from the suggestions', async ({ page }) => {

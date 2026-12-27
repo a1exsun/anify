@@ -335,6 +335,22 @@ async function revisionSource(db: D1Database, worldId: string, revision: number 
   return row && JSON.parse(row.source_json) as WorldSource
 }
 
+app.get('/api/worlds/:worldId/revisions', async (c) => {
+  const worldId = c.req.param('worldId')
+  if (!(await accessFor(c.env.CONTENT_DB, worldId, c.get('auth').uid))) return c.json({ error: 'World not found' }, 404)
+  const { results } = await c.env.CONTENT_DB.prepare(
+    'SELECT revision, created_at AS createdAt FROM world_revisions WHERE world_id = ?1 ORDER BY revision DESC'
+  ).bind(worldId).all()
+  return c.json({ revisions: results })
+})
+
+app.get('/api/worlds/:worldId/revisions/:revision', async (c) => {
+  const worldId = c.req.param('worldId')
+  if (!(await accessFor(c.env.CONTENT_DB, worldId, c.get('auth').uid))) return c.json({ error: 'World not found' }, 404)
+  const source = await revisionSource(c.env.CONTENT_DB, worldId, c.req.param('revision'))
+  return source ? c.json({ source }) : c.json({ error: 'Revision not found' }, 404)
+})
+
 /** What players get now, in the form of a draft. */
 app.get('/api/worlds/:worldId/published', async (c) => {
   const worldId = c.req.param('worldId')

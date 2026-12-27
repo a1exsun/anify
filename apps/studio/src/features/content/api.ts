@@ -11,6 +11,16 @@ export const contentApi = {
       body: JSON.stringify({ baseRevision, source }),
     }),
 
+  getRevisions: (worldId: string) =>
+    studioApi<{ revisions: { revision: number; createdAt: string }[] }>(
+      `/api/worlds/${worldId}/revisions`
+    ),
+
+  getRevision: (worldId: string, revision: number) =>
+    studioApi<{ source: WorldSource }>(
+      `/api/worlds/${worldId}/revisions/${revision}`
+    ),
+
   /** What players get now. */
   getPublished: (worldId: string) =>
     studioApi<{ source: WorldSource }>(`/api/worlds/${worldId}/published`),
