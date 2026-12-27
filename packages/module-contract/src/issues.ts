@@ -10,7 +10,7 @@ export function join(path: string, key: PropertyKey, value?: unknown): string {
 }
 
 /** Enough to repair a file. Two million sentences would take the memory of a Worker. */
-const MAX_ISSUES = 100;
+export const MAX_ISSUES = 100;
 
 export function explain(issues: z.core.$ZodIssue[], input: unknown, format: 'world' | 'room' | 'glTF'): string[] {
   return issues.slice(0, MAX_ISSUES).flatMap((issue) => {

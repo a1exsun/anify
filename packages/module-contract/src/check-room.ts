@@ -1,6 +1,6 @@
 // Checks a room: room.json against room.ts, and room.glb against what the scene can load and a phone can draw.
 import { z } from 'zod';
-import { explain } from './issues.ts';
+import { explain, MAX_ISSUES } from './issues.ts';
 import { MAX_DEPTH, readJson } from './json.ts';
 import { readPicture } from './picture.ts';
 import { room as roomFormat, type Room } from './room.ts';
@@ -201,7 +201,7 @@ function placeNodes(file: Gltf, binary: Uint8Array): { issues: string[]; placed:
   const seen = new Set<number>();
   let lights = 0;
   const waiting = (file.scenes[file.scene]?.nodes ?? []).map((at) => ({ at, parent: IDENTITY }));
-  for (let next = waiting.pop(); next; next = waiting.pop()) {
+  for (let next = waiting.pop(); next && issues.length < MAX_ISSUES; next = waiting.pop()) {
     const node = file.nodes[next.at];
     const label = called('nodes', next.at, node);
     if (!node || seen.has(next.at)) { issues.push(node ? `${label} is in the scene more than once` : `${label} does not exist`); continue; }

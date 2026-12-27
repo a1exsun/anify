@@ -92,6 +92,10 @@ test('takes 64 levels of JSON, and brackets inside a text are none', () => {
   assert.match(issuesOf(nested(63)).join(), /nests more than 64 levels/)
 })
 
+test('stops at 100 issues when a scene names the same node again and again', () => {
+  assert.equal(issuesOf(({ gltf }) => { gltf.scenes[0].nodes = Array(1000).fill(0) }).length, 100)
+})
+
 const invalid: [says: string, change: (parts: Parts) => void][] = [
   ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = 'Pink_Room' }],
   ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = '-room' }],
