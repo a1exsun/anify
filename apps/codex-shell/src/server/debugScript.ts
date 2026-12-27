@@ -57,8 +57,8 @@ export const PHRASES: Record<Phrase, Record<Language, string>> = {
   fail: { zh: "模拟失败", en: "Simulate a failure" },
   slow: { zh: "模拟慢回复", en: "Simulate a slow reply" },
 };
-/** The choices of an ordinary adventure lead to every phrase within three turns. */
-const CHOICE_ROUNDS: Phrase[][] = [["item", "gold", "quest"], ["battle", "slow", "fail"], ["item", "battle", "end"]];
+/** The choices of an ordinary adventure lead to every phrase within three turns, and to a battle in each. */
+const CHOICE_ROUNDS: Phrase[][] = [["item", "battle", "slow"], ["gold", "battle", "fail"], ["quest", "battle", "end"]];
 const SLOW_MS = 20_000;
 const LABEL = { zh: "调试回复：", en: "Debug reply: " };
 const CHARACTERS: Record<string, string> = { "anify-lynn": "Lynn", "anify-lyra": "Lyra", "anify-thera": "Thera" };

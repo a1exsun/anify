@@ -112,9 +112,10 @@ describe("prologue", () => {
 });
 
 describe("ordinary adventure", () => {
-  it("offers every phrase as a choice within three turns", () => {
-    const offered = [0, 1, 2].flatMap((turnCount) => turn("走", { adventure: { turnCount } }).args(COMMIT).resolution.choices);
-    expect(new Set(offered)).toEqual(new Set(["给我道具", "给我金币", "给我任务", "战斗", "模拟慢回复", "模拟失败", "结束冒险"]));
+  it("offers every phrase as a choice within three turns, and a battle in each", () => {
+    const rounds: string[][] = [0, 1, 2].map((turnCount) => turn("走", { adventure: { turnCount } }).args(COMMIT).resolution.choices);
+    for (const choices of rounds) expect(choices).toContain("战斗");
+    expect(new Set(rounds.flat())).toEqual(new Set(["给我道具", "给我金币", "给我任务", "战斗", "模拟慢回复", "模拟失败", "结束冒险"]));
   });
 
   it.each([

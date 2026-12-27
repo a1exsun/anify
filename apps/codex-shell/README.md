@@ -136,7 +136,7 @@ through the same loopback adapter as real ones, and send nothing to the gateway.
 - The prologue always plays the step Engine asks for, whatever the player says.
 - Pictures and videos come from the buttons of the page and from the immersive mode.
 
-In an ordinary adventure the three choices lead in turn to the features below. A message that is exactly one of these
+In an ordinary adventure one of the three choices is always a battle, and the others lead in turn to the features below. A message that is exactly one of these
 phrases starts the feature directly:
 
 | 中文 | English | Result |

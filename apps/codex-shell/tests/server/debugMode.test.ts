@@ -165,7 +165,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     // The same account walks on into an ordinary adventure.
     await act("C", "explore.enter wilds");
     const trpg = "gm:ordinary";
-    expect((await send("C", trpg, "@anify-GM")).text).toMatch(/\[CHOICES: \["给我道具","给我金币","给我任务"\]\]$/u);
+    expect((await send("C", trpg, "@anify-GM")).text).toMatch(/\[CHOICES: \["给我道具","战斗","模拟慢回复"\]\]$/u);
     const gold = finished.player.gold;
     expect((await send("C", trpg, "给我道具")).text).toContain('[ITEM_GIVE: {"itemId":"debug-lantern","quantity":1}]');
     expect((await send("C", trpg, " 给我金币 ")).text).toMatch(/50 金币.*\[CHOICES: /su);
