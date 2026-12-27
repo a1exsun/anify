@@ -24,7 +24,7 @@ export async function checkEngine({ baseUrl, token, versionTag }: Target): Promi
   assert.equal(health.version, versionTag, 'the deployed version does not answer yet');
   assert.equal(health.contract_version, ENGINE_MCP_CONTRACT_VERSION);
 
-  await call('GET', '/api/v1/worlds/anthromyth/metadata'); // WORLD_DATA
+  await call('GET', '/api/v1/worlds/home/metadata'); // WORLD_DATA
 
   // Every tool call reads PROMPT_DB with its migrations and a published release.
   const status = await call('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'anify_auth_status', arguments: {} } });

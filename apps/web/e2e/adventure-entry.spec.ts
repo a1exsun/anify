@@ -513,7 +513,7 @@ test('a reloaded adventure keeps its own world when the default world answers be
 
   // The save arrives first and remounts the page while the default world is still loading; sky answers last.
   const saved = page.waitForResponse((response) => response.url().endsWith('/player/save'));
-  await page.route(/\/worlds\/anthromyth\/metadata/u, async (route) => { await saved; await new Promise((done) => setTimeout(done, 300)); await route.fallback(); });
+  await page.route(/\/worlds\/home\/metadata/u, async (route) => { await saved; await new Promise((done) => setTimeout(done, 300)); await route.fallback(); });
   await page.route(/\/worlds\/sky\/metadata/u, async (route) => { await saved; await new Promise((done) => setTimeout(done, 900)); await route.fallback(); });
   await page.reload();
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();

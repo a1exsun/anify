@@ -37,6 +37,7 @@ function fixture() {
   };
   const env: Record<string, unknown> = {
     ENVIRONMENT: 'development',
+    HOME_WORLD_ID: 'anthromyth',
     FIREBASE_PROJECT_ID: identity.projectId,
     CORS_ORIGIN: 'http://localhost:5174',
     GAME_ORIGIN: ORIGIN,

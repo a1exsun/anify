@@ -12,7 +12,7 @@ import { NotFound } from "../components/NotFound";
 import { GamePanel, MapPanel } from "../components/panels";
 import { ChatModeProvider, useChatMode } from "../contexts/ChatModeContext";
 import { GameDataProvider, useGameData } from "../contexts/GameDataContext";
-import { useWorld, WorldProvider } from "../contexts/WorldContext";
+import { HOME_WORLD, useWorld, WorldProvider } from "../contexts/WorldContext";
 import { GmConversationProvider } from "../contexts/GmConversationContext";
 import { GameEngineProvider } from "../contexts/GameEngineContext";
 import { AuthProvider } from "../contexts/AuthContext";
@@ -103,7 +103,6 @@ const LIGHTWEIGHT_PUBLIC_PATHS = ["/authorize"] as const;
 const PUBLIC_PATHS = ["/authorize", "/login", "/register"] as const;
 const ONBOARDING_OPTIONAL_PATHS = ["/admin"] as const;
 const THEME_MEDIA_QUERY = "(prefers-color-scheme: dark)";
-const DEFAULT_MAIN_WORLD = "anthromyth";
 /** After this the page shows in the language of the device; a save that still arrives changes it. */
 const SAVE_LANGUAGE_WAIT_MS = 3000;
 
@@ -265,7 +264,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
     }
 
     defaultWorldLoadAttemptedRef.current = location.pathname;
-    void loadWorld(DEFAULT_MAIN_WORLD);
+    void loadWorld(HOME_WORLD);
   }, [currentWorld, isAuthenticated, isPublic, loadWorld, location.pathname, needsWorldData]);
 
   React.useEffect(() => {

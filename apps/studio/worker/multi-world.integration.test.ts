@@ -21,7 +21,7 @@ const server = createTestHarness({
       main: 'tests/fixtures/isolated-worker.ts',
       compatibility_date: '2026-07-16',
       compatibility_flags: ['nodejs_compat'],
-      vars: { ENVIRONMENT: 'test', CORS_ORIGIN: '', FIREBASE_PROJECT_ID: PROJECT, TEST_KEYS: keySet },
+      vars: { ENVIRONMENT: 'test', CORS_ORIGIN: '', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet },
       d1_databases: [{ binding: 'CONTENT_DB', database_name: 'isolated', database_id: 'isolated', migrations_dir: 'migrations' }],
       kv_namespaces: [{ binding: 'WORLD_DATA', id: 'isolated' }],
       durable_objects: { bindings: [{ name: 'WORLD_PUBLISHER', class_name: 'WorldPublisher' }] },
@@ -149,11 +149,12 @@ it('recovers a half-finished publication after eviction and blocks deletion mean
 
 it('deletes drafts but protects the default world and every published world', async () => {
   await db.batch([
-    db.prepare("INSERT INTO worlds (id, owner_uid, display_name, current_revision) VALUES ('anthromyth', 'owner', 'Default', 1)"),
-    db.prepare("INSERT INTO world_revisions (world_id, revision, source_json, created_by) VALUES ('anthromyth', 1, ?1, 'owner')").bind(JSON.stringify(playableWorldSource('anthromyth', TIDE_HARBOR))),
+    db.prepare("INSERT INTO worlds (id, owner_uid, display_name, current_revision) VALUES ('default-world', 'owner', 'Default', 1)"),
+    db.prepare("INSERT INTO world_revisions (world_id, revision, source_json, created_by) VALUES ('default-world', 1, ?1, 'owner')").bind(JSON.stringify(playableWorldSource('default-world', TIDE_HARBOR))),
   ])
-  expect((await api('owner', '/worlds/anthromyth', 'DELETE')).status).toBe(409)
-  expect((await publish('owner', 'anthromyth', 1)).status).toBe(200)
+  expect((await api('owner', '/worlds/default-world', 'DELETE')).status).toBe(409)
+  expect((await publish('owner', 'default-world', 1)).status).toBe(200)
+  expect((await listed('default-world')).isDefault).toBe(true)
 
   const draft = await createWorld(TIDE_HARBOR)
   expect((await api('owner', `/worlds/${draft}`, 'DELETE')).status).toBe(204)

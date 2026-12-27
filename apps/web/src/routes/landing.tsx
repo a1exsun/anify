@@ -39,7 +39,7 @@ function LandingPage() {
     try {
       const envelope = parseRemoteSaveEnvelope(await api.request('/v1/player/save', {
         method: 'POST',
-        body: JSON.stringify({ name, worldId: 'anthromyth', language }),
+        body: JSON.stringify({ name, language }),
         idempotencyKey: createIdempotencyKey('save-initialize'),
       }));
       setRemoteSaveRecord(envelope.record, envelope);

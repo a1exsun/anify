@@ -150,6 +150,7 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
     resourcePersistencePath: storage,
     ...await engineWorker({
       FIREBASE_PROJECT_ID: PROJECT,
+      HOME_WORLD_ID: 'anthromyth',
       CORS_ORIGIN: options.corsOrigin ?? 'http://127.0.0.1:5173',
       ANIFY_MEDIA_SIGNING_KEY: mediaSigningKey,
     }, jwk, refused, renders),

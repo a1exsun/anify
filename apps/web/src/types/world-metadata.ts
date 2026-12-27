@@ -273,6 +273,8 @@ export type WorldSummary = Pick<WorldMeta, 'id' | 'name' | 'description' | 'type
 
 export interface WorldMetadata {
   // Engine-derived fields returned by the world metadata API.
+  /** The world every player starts in. */
+  isHome: boolean;
   defaultAreaId: string;
   characterAffection: Record<string, { level: number; progress: number }>;
   world: WorldMeta;

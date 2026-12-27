@@ -1,6 +1,7 @@
 import type { WorldMetadata } from '@/types/world-metadata';
 
 export const e2eWorld = {
+  isHome: true as boolean,
   defaultAreaId: 'town',
   characterAffection: { lynn: { level: 6, progress: 0 }, lyra: { level: 6, progress: 0 } },
   world: {
@@ -26,7 +27,7 @@ export const e2eWorld = {
       levelRange: '1',
       connectedAreas: ['forest'],
       unlocked: true,
-      realmId: 'anthromyth',
+      realmId: 'e2e-world',
       regionId: 'training-region',
     },
     {
@@ -40,7 +41,7 @@ export const e2eWorld = {
       levelRange: '1-2',
       connectedAreas: ['town'],
       unlocked: true,
-      realmId: 'anthromyth',
+      realmId: 'e2e-world',
       regionId: 'training-region',
     },
     {
@@ -55,7 +56,7 @@ export const e2eWorld = {
       levelRange: '1',
       connectedAreas: ['training-grove'],
       unlocked: true,
-      realmId: 'anthromyth',
+      realmId: 'e2e-world',
       regionId: 'training-region',
     },
     {
@@ -69,7 +70,7 @@ export const e2eWorld = {
       levelRange: '1-2',
       connectedAreas: ['slit-of-light-forest'],
       unlocked: true,
-      realmId: 'anthromyth',
+      realmId: 'e2e-world',
       regionId: 'training-region',
     },
   ],
@@ -180,7 +181,7 @@ export const e2eWorld = {
   ],
   realms: [
     {
-      id: 'anthromyth',
+      id: 'e2e-world',
       name: 'Training Realm',
       description: 'A single realm for deterministic E2E travel.',
       icon: '✨',
@@ -192,12 +193,26 @@ export const e2eWorld = {
       mapX: 50,
       mapY: 50,
     },
+    // With a single realm the map skips the list of realms.
+    {
+      id: 'closed-realm',
+      name: 'Closed Realm',
+      description: 'Nobody goes there.',
+      icon: '🌫️',
+      fogState: 'hidden',
+      accessible: false,
+      requirements: [],
+      defaultAreaId: null,
+      connectedRealms: [],
+      mapX: 80,
+      mapY: 50,
+    },
   ],
   regions: [
     {
       id: 'training-region',
       name: 'Training Region',
-      realmId: 'anthromyth',
+      realmId: 'e2e-world',
       description: 'The only region in the E2E world.',
       fogState: 'clear',
       unlocked: true,

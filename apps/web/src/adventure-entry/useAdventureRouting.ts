@@ -1,21 +1,21 @@
 import { useLocation } from '@tanstack/react-router';
 import { useEffect } from 'react';
 
-import { useWorld } from '@/contexts/WorldContext';
+import { HOME_WORLD, useWorld } from '@/contexts/WorldContext';
 import { useSave } from '@/hooks/useSave';
 
-const HOME_WORLD_ID = 'anthromyth';
 const PLAYER_PATHS = ['/me', '/memories', '/cg', '/explore'];
 
 /** Keeps each page in the reality it belongs to while the save may be in another world. */
 export function useAdventureRouting(): void {
   const { pathname } = useLocation();
   const { save } = useSave();
-  const { currentWorldId, loadWorld } = useWorld();
+  const { currentWorld, loadWorld } = useWorld();
   // Home always shows its own world; player pages follow the save.
-  const pageWorldId = pathname === '/' ? HOME_WORLD_ID : PLAYER_PATHS.includes(pathname) ? save?.worldId : undefined;
+  const pageWorldId = pathname === '/' ? HOME_WORLD : PLAYER_PATHS.includes(pathname) ? save?.worldId : undefined;
   useEffect(() => {
-    if (!save || !currentWorldId || !pageWorldId || currentWorldId === pageWorldId) return;
+    if (!save || !currentWorld || !pageWorldId) return;
+    if (pageWorldId === HOME_WORLD ? currentWorld.isHome : currentWorld.world.id === pageWorldId) return;
     void loadWorld(pageWorldId);
-  }, [currentWorldId, loadWorld, pageWorldId, save]);
+  }, [currentWorld, loadWorld, pageWorldId, save]);
 }

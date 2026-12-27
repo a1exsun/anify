@@ -11,6 +11,8 @@ import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
 import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
 
 const WORLDS_ENDPOINT = '/api/v1/worlds';
+/** Engine answers this name with the world every player starts in. */
+export const HOME_WORLD = 'home';
 
 // ============================================================================
 // Types
@@ -69,7 +71,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
       setSnapshot((current) => ({
         ...current,
         currentWorld,
-        currentWorldId: targetWorldId,
+        currentWorldId: currentWorld.world.id,
         isLoading: false,
       }));
       const { notice, dismiss } = useGlobalRequestErrorStore.getState();

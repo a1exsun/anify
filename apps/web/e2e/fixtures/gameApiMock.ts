@@ -140,7 +140,7 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
     return json(route, [world.world]);
   });
   await page.route((url) => /^\/api\/v1\/worlds\/[^/]+$/u.test(routePath(url)), (route) => json(route, { data: world.world }));
-  await page.route((url) => /^\/api\/v1\/worlds\/[^/]+\/metadata$/u.test(routePath(url)), (route) => json(route, world));
+  await page.route((url) => /^\/api\/v1\/worlds\/[^/]+\/metadata$/u.test(routePath(url)), (route) => json(route, { ...world, isHome: route.request().url().includes('/worlds/home/') }));
   await page.route('**/api/v1/player/save', (route) => {
     if (route.request().method() === 'DELETE') {
       worldReset = true;

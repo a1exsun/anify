@@ -15,7 +15,6 @@ import {
   applyCanonicalGmResolution,
   dispatchCanonicalGameAction,
   initializeCanonicalGame,
-  REALITY_WORLD_ID,
   startCanonicalAdventure,
 } from './game-runtime.ts';
 import {
@@ -489,7 +488,7 @@ async function handleJsonRpc(
     return jsonRpcResult(requestId, {});
   }
   if (method === 'tools/list') {
-    return jsonRpcResult(requestId, resolvePromptReferences(listTools(), prompts!));
+    return jsonRpcResult(requestId, resolvePromptReferences(listTools(env.HOME_WORLD_ID), prompts!));
   }
   if (method === 'tools/call') {
     const params = objectParam(message.params);
@@ -551,7 +550,7 @@ const READ_ONLY = { readOnlyHint: true };
 /** The handler records something for the player's own turn, but changes and removes nothing they have. */
 const ONLY_ADDS = { destructiveHint: false, openWorldHint: false };
 
-function listTools(): ToolResult {
+function listTools(homeWorldId: string): ToolResult {
   return {
     tools: [
       { name: 'anify_prompt_get', description: promptRef('engine.prompts.tool'), inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 50 } }, required: ['ids'], additionalProperties: false }, annotations: READ_ONLY },
@@ -584,7 +583,7 @@ function listTools(): ToolResult {
             profession: { type: 'string' },
             gender: { type: 'string' },
             other: { type: 'string' },
-            world_id: { const: REALITY_WORLD_ID, type: 'string' },
+            world_id: { const: homeWorldId, type: 'string' },
             language: { enum: ['zh', 'en'], type: 'string' },
             force: { type: 'boolean' },
           },
@@ -981,7 +980,7 @@ async function startAdventure(
 
 async function getContext(args: Record<string, unknown>, env: Env): Promise<ToolResult> {
   const provider = new KvDataProvider(env.WORLD_DATA);
-  const worldId = stringArg(args.world_id, REALITY_WORLD_ID);
+  const worldId = stringArg(args.world_id, env.HOME_WORLD_ID);
   const language = languageArg(args.language);
   const world = await provider.loadWorld(worldId, language);
   const areaId = stringArg(args.area_id, resolveWorldDefaultAreaId(world));
@@ -1021,19 +1020,19 @@ async function initializeSave(
     execute: async (state) => {
       if (state.active) throw new Error('A companion adventure is active; its save cannot be initialized. Leave the adventure first.');
       // force authorizes replacing reality's progress, never moving reality to another world.
-      if (input.world_id !== undefined && input.world_id !== REALITY_WORLD_ID) {
-        throw new Error(`Reality exists only in ${REALITY_WORLD_ID}. Other worlds are entered with a companion from the game client.`);
+      if (input.world_id !== undefined && input.world_id !== env.HOME_WORLD_ID) {
+        throw new Error(`Reality exists only in ${env.HOME_WORLD_ID}. Other worlds are entered with a companion from the game client.`);
       }
       const existing = state.save;
       if (existing && input.force !== true) {
         throw new Error('Canonical save already exists. Pass force=true only after explicit user confirmation.');
       }
       const provider = new KvDataProvider(env.WORLD_DATA);
-      if (!await provider.findEnterableWorld(REALITY_WORLD_ID)) throw new Error(`World is not available: ${REALITY_WORLD_ID}`);
+      if (!await provider.findEnterableWorld(env.HOME_WORLD_ID)) throw new Error(`World is not available: ${env.HOME_WORLD_ID}`);
       const record = await initializeCanonicalGame({
         provider,
         uid: user.uid,
-        worldId: REALITY_WORLD_ID,
+        worldId: env.HOME_WORLD_ID,
         language: languageArg(input.language),
         profile: {
           name: requiredString(input.name, 'name'),

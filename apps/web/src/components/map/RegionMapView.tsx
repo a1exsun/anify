@@ -9,6 +9,8 @@ import { NoviceBranchFixedMap } from '@/components/map/NoviceBranchFixedMap';
 import { WorldIcon } from '@/components/ui/WorldPicture';
 
 interface RegionMapViewProps {
+  /** The realm with the ID of its world is the one with the places below. */
+  worldId: string | undefined;
   realms: Realm[];
   regions: Region[];
   locations: Location[];
@@ -17,7 +19,8 @@ interface RegionMapViewProps {
   selectedRealmId: string | null;
   currentLocationId?: string | null;
   onSelectRealm: (realmId: string) => void;
-  onBack: () => void;
+  /** Missing when there is no list of realms to go back to. */
+  onBack?: () => void;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -25,6 +28,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 export function RegionMapView({
+  worldId,
   realms,
   regions,
   locations,
@@ -48,11 +52,10 @@ export function RegionMapView({
   } | null>(null);
 
   const noviceLocations = useMemo(() => {
-    const anthromythRegionIds = new Set(regions.map((region) => region.id));
+    const regionIds = new Set(regions.map((region) => region.id));
     return locations.filter((location) => {
-      if (location.worldId !== 'anthromyth') return false;
-      if (location.type === 'town') return true;
-      return !!location.regionId && anthromythRegionIds.has(location.regionId);
+      if (location.type === 'town' || regions.length === 0) return true;
+      return !!location.regionId && regionIds.has(location.regionId);
     });
   }, [locations, regions]);
 
@@ -159,7 +162,7 @@ export function RegionMapView({
           onPointerCancel={handlePointerUp}
           onWheel={handleWheel}
         >
-          {zoomLevel === 'town' && (
+          {zoomLevel === 'town' && onBack && (
             <button
               type="button"
               onClick={onBack}
@@ -208,12 +211,11 @@ export function RegionMapView({
               <div className="pointer-events-auto absolute inset-0 overflow-y-auto overflow-x-hidden px-[clamp(0.75rem,3vw,1.25rem)] pb-[max(1rem,env(safe-area-inset-bottom))] pt-[4.5rem]">
                 <div className="mx-auto flex w-full max-w-[22rem] flex-col gap-[clamp(0.65rem,2.2vw,0.9rem)] pb-6 sm:max-w-[24rem] sm:gap-4">
                   {realms.map((realm) => {
-                    const blocked = realm.id !== 'anthromyth' || realm.fogState === 'hidden' || !realm.accessible;
+                    const blocked = realm.id !== worldId || realm.fogState === 'hidden' || !realm.accessible;
                     const isActive = selectedRealmId === realm.id;
                     const edgeMap: Record<string, string> = {
                       astraman: 'rgba(251,191,36,0.46)',
                       luminia: 'rgba(52,211,153,0.44)',
-                      anthromyth: 'rgba(34,211,238,0.48)',
                       'dusk-shadow': 'rgba(192,132,252,0.42)',
                       'rock-balance': 'rgba(214,211,209,0.34)',
                       pyro: 'rgba(251,146,60,0.42)',
@@ -221,13 +223,12 @@ export function RegionMapView({
                     const glowMap: Record<string, string> = {
                       astraman: 'rgba(251,191,36,0.18)',
                       luminia: 'rgba(52,211,153,0.16)',
-                      anthromyth: 'rgba(34,211,238,0.18)',
                       'dusk-shadow': 'rgba(192,132,252,0.16)',
                       'rock-balance': 'rgba(214,211,209,0.12)',
                       pyro: 'rgba(251,146,60,0.16)',
                     };
-                    const edge = edgeMap[realm.id] ?? 'rgba(255,255,255,0.25)';
-                    const glow = glowMap[realm.id] ?? 'rgba(255,255,255,0.12)';
+                    const edge = realm.id === worldId ? 'rgba(34,211,238,0.48)' : edgeMap[realm.id] ?? 'rgba(255,255,255,0.25)';
+                    const glow = realm.id === worldId ? 'rgba(34,211,238,0.18)' : glowMap[realm.id] ?? 'rgba(255,255,255,0.12)';
 
                     return (
                       <div key={realm.id}>

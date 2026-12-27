@@ -2,7 +2,6 @@ import { Hono } from 'hono'
 import { authMiddleware, type StudioWorkerContext } from './auth.ts'
 import {
   ContentValidationError,
-  ENGINE_WORLD_ID,
   createEmptyWorldSource,
   localizedWorldName,
   validateWorldSource,
@@ -158,7 +157,7 @@ async function accessFor(
   return row?.role ? { role: row.role, world: row } : null
 }
 
-function worldResponse(row: WorldRow): Record<string, unknown> {
+function worldResponse(row: WorldRow, homeWorldId: string): Record<string, unknown> {
   return {
     id: row.id,
     name: row.display_name,
@@ -169,7 +168,7 @@ function worldResponse(row: WorldRow): Record<string, unknown> {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     publishedAt: row.published_at,
-    isDefault: row.id === ENGINE_WORLD_ID,
+    isDefault: row.id === homeWorldId,
   }
 }
 
@@ -193,7 +192,7 @@ app.get('/api/worlds', async (c) => {
   )
     .bind(uid)
     .all<WorldRow>()
-  return c.json({ worlds: result.results.map(worldResponse) })
+  return c.json({ worlds: result.results.map((row) => worldResponse(row, c.env.HOME_WORLD_ID)) })
 })
 
 const MAX_OWNED_WORLDS = 20
@@ -223,12 +222,12 @@ app.post('/api/worlds', async (c) => {
   const access = await accessFor(c.env.CONTENT_DB, worldId, uid)
   if (!access)
     return c.json({ error: `You already own ${MAX_OWNED_WORLDS} worlds, which is the limit. Delete one to create another.` }, 403)
-  return c.json({ world: worldResponse(access.world) }, 201)
+  return c.json({ world: worldResponse(access.world, c.env.HOME_WORLD_ID) }, 201)
 })
 
 app.delete('/api/worlds/:worldId', async (c) => {
   const worldId = c.req.param('worldId')
-  if (worldId === ENGINE_WORLD_ID) {
+  if (worldId === c.env.HOME_WORLD_ID) {
     return c.json({ error: 'The Engine world cannot be deleted' }, 409)
   }
   const access = await accessFor(c.env.CONTENT_DB, worldId, c.get('auth').uid)

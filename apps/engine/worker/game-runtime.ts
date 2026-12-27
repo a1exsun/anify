@@ -12,9 +12,6 @@ import { StateConflict } from './operation-store.ts';
 import { stampTurnEntry, openingTurnEntry } from './turn-entry.ts';
 import type { WorldMetadata } from '../src/types/world-metadata.ts';
 
-/** The one world that holds every player's reality save. */
-export const REALITY_WORLD_ID = 'anthromyth';
-
 class MemoryStateStorage implements StateStorage {
   private current: CoreSaveData | null;
 
@@ -52,7 +49,7 @@ async function hydrateEngine(
 ): Promise<{ engine: GameEngine; storage: MemoryStateStorage }> {
   const storage = new MemoryStateStorage(game);
   const engine = new GameEngine(provider, storage);
-  await engine.loadWorld(worldId, language, companion, worldId === REALITY_WORLD_ID && !companion);
+  await engine.loadWorld(worldId, language, companion, !companion);
   if (game?.companion) assertFitsWorld(game, engine.getWorld()!);
   return { engine, storage };
 }

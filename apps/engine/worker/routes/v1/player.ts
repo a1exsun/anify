@@ -11,7 +11,6 @@ import { listMediaBookmarks, setMediaBookmark } from '../../media-bookmarks.ts';
 import {
   dispatchCanonicalGameAction,
   initializeCanonicalGame,
-  REALITY_WORLD_ID,
   startCanonicalAdventure,
 } from '../../game-runtime.ts';
 import {
@@ -47,16 +46,16 @@ app.onError((error, c) => {
 
 // Never infer progress by starting or loading a game. Old adventures, including battles,
 // keep their exact session, turn log, thread and return town.
-async function painting(state: UserStateSnapshot, uid: string, provider: KvDataProvider) {
+async function painting(state: UserStateSnapshot, uid: string, provider: KvDataProvider, homeWorldId: string) {
   const { save } = state;
   if (state.active !== null || state.worldRevision !== null || !save || save.uid !== uid
     || save.slot !== 'GM' || !save.profile.isInitialized
-    || save.game.companion || save.game.worldId !== REALITY_WORLD_ID) return 'unavailable';
+    || save.game.companion || save.game.worldId !== homeWorldId) return 'unavailable';
   const { game } = save;
   if (game.adventure || game.battleState || game.pendingAdventureOriginAreaId) return 'resume';
   if (state.pending !== null || game.adventure !== null || game.battleState !== null
     || game.pendingAdventureOriginAreaId !== null || game.resumeCheckpoint.stateNode !== 'town') return 'unavailable';
-  const published = await provider.findEnterableWorld(REALITY_WORLD_ID, game.language);
+  const published = await provider.findEnterableWorld(homeWorldId, game.language);
   const intro = published?.world.world.campaignZero;
   if (!intro) return 'unavailable';
   if (game.narrative.adventureProgress[intro.areaId]?.completed) return 'completed';
@@ -68,7 +67,7 @@ async function currentSave(c: PlayerContext) {
   c.header('Cache-Control', 'private, no-store');
   if (!state.save) return c.json(canonicalSaveEnvelope(null));
   // A publication outage must not hide the player's existing save.
-  const prologue = await painting(state, c.var.auth.uid, new KvDataProvider(c.env.WORLD_DATA)).catch(() => 'unavailable');
+  const prologue = await painting(state, c.var.auth.uid, new KvDataProvider(c.env.WORLD_DATA), c.env.HOME_WORLD_ID).catch(() => 'unavailable');
   return c.json({ ...canonicalSaveEnvelope(projectPlayerRecord(state.save)), pending: state.pending !== null, prologue });
 }
 
@@ -84,11 +83,11 @@ app.post('/prologue', async (c) => {
     shouldCommit: (started) => started === true,
     execute: async (state) => {
       const provider = new KvDataProvider(c.env.WORLD_DATA);
-      const status = await painting(state, uid, provider);
+      const status = await painting(state, uid, provider, c.env.HOME_WORLD_ID);
       if (status === 'resume') return false;
       if (status !== 'available' || !state.save) throw new StateConflict('prologue_unavailable', 'No prologue is available.');
       // Reuse the same cached publication for the gate and the transition.
-      const world = await provider.loadWorld(REALITY_WORLD_ID, state.save.game.language);
+      const world = await provider.loadWorld(c.env.HOME_WORLD_ID, state.save.game.language);
       const result = await startCanonicalAdventure({
         provider, record: state.save, areaId: world.world.campaignZero!.areaId, gmThreadId: null,
       });
@@ -130,7 +129,7 @@ app.post('/save', async (c) => {
   if (!name || name.length > 20) {
     return c.json({ error: 'invalid_name' }, 400);
   }
-  const worldId = body.worldId ?? REALITY_WORLD_ID;
+  const worldId = body.worldId ?? c.env.HOME_WORLD_ID;
   const language: 'en' | 'zh' = body.language === 'en' ? 'en' : 'zh';
   const operationId = requestIdempotencyKey(c.req.header('Idempotency-Key'));
   if (!operationId) return c.json({ error: 'invalid_idempotency_key' }, 400);
@@ -143,7 +142,7 @@ app.post('/save', async (c) => {
     expectedActive: null,
     execute: async (state) => {
       if (state.save) throw new StateConflict('save_already_initialized', 'A reality save already exists; reset it explicitly before creating another.');
-      if (worldId !== REALITY_WORLD_ID) throw new StateConflict('world_switch_requires_enter', 'Reality exists only in the default world.');
+      if (worldId !== c.env.HOME_WORLD_ID) throw new StateConflict('world_switch_requires_enter', 'Reality exists only in the default world.');
       const provider = new KvDataProvider(c.env.WORLD_DATA);
       if (!await provider.findEnterableWorld(worldId)) throw new NotAvailable('world_not_available');
       const record = await initializeCanonicalGame({
@@ -155,7 +154,7 @@ app.post('/save', async (c) => {
       });
       state.save = record;
       state.pending = null;
-      const prologue = await painting(state, c.var.auth.uid, provider);
+      const prologue = await painting(state, c.var.auth.uid, provider, c.env.HOME_WORLD_ID);
       return { ...canonicalSaveEnvelope(projectPlayerRecord(record)), pending: false, prologue };
     },
   });

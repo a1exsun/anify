@@ -313,16 +313,13 @@ test('new GM thread keeps its first delayed stream after Shell assigns the threa
 });
 
 test('the map opens from the dock, shows the places of the realm and closes again', async ({ page }) => {
-  // The map only opens the realm of the home world.
-  await installGameApiMock(page, {
-    initialSave: createBaseSave({ worldId: 'anthromyth' }),
-    world: { ...e2eWorld, world: { ...e2eWorld.world, id: 'anthromyth' } },
-  });
-  await page.goto('/adventure?world=anthromyth&area=forest');
+  await installGameApiMock(page);
+  await page.goto('/adventure?world=e2e-world&area=forest');
 
   await page.getByTestId('game-top-nav-root').locator('svg.lucide-map').click();
 
   const map = page.getByTestId('map-panel');
+  await expect(map.getByRole('button', { name: 'Closed Realm' })).toBeDisabled();
   await map.getByRole('button', { name: 'Training Realm' }).click();
   const places = map.getByRole('group', { name: 'Area graph' }).locator('[data-area-id]');
   await expect(places).toHaveText(['Training Town', '1', 'Training Gate', '2']);
@@ -330,6 +327,16 @@ test('the map opens from the dock, shows the places of the realm and closes agai
   await page.getByTestId('map-panel-close').click();
   await expect(page.getByTestId('map-panel')).toHaveCount(0);
   await expect(page.getByTestId('adventure-page')).toBeVisible();
+});
+
+test('the map of a world with one realm and no regions opens at its places', async ({ page }) => {
+  await installGameApiMock(page, { world: { ...e2eWorld, realms: e2eWorld.realms.slice(0, 1), regions: [] } });
+  await page.goto('/adventure?world=e2e-world&area=forest');
+  await page.getByRole('button', { name: 'Map' }).click();
+  const map = page.getByTestId('map-panel');
+  await expect(map.getByText('Map: E2E Training World')).toBeVisible();
+  await expect(map.getByRole('listitem')).toHaveText(['1Practice Forest', '2Training Grove']);
+  await expect(map.getByRole('button', { name: 'Go back' })).toHaveCount(0);
 });
 
 test('a save that arrives late keeps the open settings tab and the typed name', async ({ page }) => {

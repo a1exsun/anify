@@ -35,8 +35,10 @@ const MEDIA_INPUT = /^\$anify-adventure-(image|video)$/u;
 const WORLDS = { sky: ['Sky Isles', '天空群岛'], sea: ['Sunken Sea', '沉没之海'] } as const;
 
 // Every world reuses the same area ids and NPCs, so any mix-up between worlds becomes visible.
-function worldMetadata(id: string) {
+function worldMetadata(requested: string) {
+  const id = requested === 'home' ? 'anthromyth' : requested;
   const world = structuredClone(e2eWorld);
+  world.isHome = id === 'anthromyth';
   world.world.id = id;
   world.world.name = id in WORLDS ? WORLDS[id as keyof typeof WORLDS][0] : 'Home';
   return world;

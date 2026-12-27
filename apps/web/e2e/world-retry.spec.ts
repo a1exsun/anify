@@ -4,7 +4,7 @@ import { installGameApiMock } from './fixtures/gameApiMock';
 import { createBattleSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
 
-const HOME_WORLD = /\/api\/v1\/worlds\/anthromyth\/metadata/u;
+const HOME_WORLD = /\/api\/v1\/worlds\/home\/metadata/u;
 
 const notice = (page: Page) => page.getByTestId('global-request-error');
 const retry = (page: Page) => notice(page).getByRole('button', { name: 'Retry', exact: true });
@@ -63,7 +63,7 @@ for (const left of [false, true]) {
   test(left ? 'a retry for the world of a battle that was left keeps the home page in its own world' : 'a battle goes on after its world could not be read', async ({ page }) => {
     await installGameApiMock(page, { initialSave: createBattleSave() });
     // Only the world of the save knows the enemy.
-    await page.route(HOME_WORLD, (route) => route.fulfill({ json: { ...e2eWorld, world: { ...e2eWorld.world, id: 'anthromyth' }, enemies: [] } }));
+    await page.route(HOME_WORLD, (route) => route.fulfill({ json: { ...e2eWorld, world: { ...e2eWorld.world, id: 'home-world' }, enemies: [] } }));
     let away = true;
     await page.route('**/api/v1/worlds/e2e-world/metadata*', (route) => away ? route.abort() : route.fallback());
     await page.goto('/?mode=chat');

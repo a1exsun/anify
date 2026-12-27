@@ -4,7 +4,6 @@ import { sharedLocaleIssues } from './content-parity.ts'
 import { contentReferenceIssues } from './content-references.ts'
 
 const CONTENT_SCHEMA_VERSION = 1 as const
-export const ENGINE_WORLD_ID = 'anthromyth'
 // Step 9 of Campaign 0 in Engine is always a battle with this enemy.
 const CAMPAIGN_ZERO_ENEMY_ID = 'corrupted-forest-wolf'
 const MAX_SOURCE_BYTES = 900_000

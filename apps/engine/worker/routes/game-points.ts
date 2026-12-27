@@ -4,7 +4,6 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { KvDataProvider } from '../../src/adapters/server/KvDataProvider.ts';
 import { authMiddleware, bearerToken, type AuthPayload } from '../auth.ts';
-import { REALITY_WORLD_ID } from '../game-runtime.ts';
 import { readUserState } from '../operation-store.ts';
 
 interface PublishedGame {
@@ -51,14 +50,14 @@ app.onError((error, c) => {
 
 /** Returns the state version while the reality save is idle in town or waiting for a choice, otherwise null. */
 async function explorationVersion(env: Env, uid: string): Promise<number | null> {
-  const world = await new KvDataProvider(env.WORLD_DATA).findWorld(REALITY_WORLD_ID);
+  const world = await new KvDataProvider(env.WORLD_DATA).findWorld(env.HOME_WORLD_ID);
   // Read last, so that no later await can make this snapshot stale.
   const { version, save, pending, active } = await readUserState(env.USER_STATE, uid);
   if (active !== null || pending !== null || !save) return null;
   const { game } = save;
   const area = world?.areas.find(({ id }) => id === game.currentAreaId);
   if (save.slot !== 'GM' || save.uid !== uid
-    || save.profile.isInitialized !== true || game.worldId !== REALITY_WORLD_ID || game.companion
+    || save.profile.isInitialized !== true || game.worldId !== env.HOME_WORLD_ID || game.companion
     || game.battleState !== null || game.pendingAdventureOriginAreaId !== null) return null;
   const node = game.resumeCheckpoint.stateNode;
   const adventure = game.adventure;

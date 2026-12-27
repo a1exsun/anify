@@ -31,7 +31,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
 
   selectRealm: (realmId) => set({
     selectedRealmId: realmId,
-    zoomLevel: realmId === 'anthromyth' ? 'town' : 'realm',
+    zoomLevel: realmId ? 'town' : 'realm',
   }),
 
   setCurrentLocationId: (locationId) => set({ currentLocationId: locationId }),

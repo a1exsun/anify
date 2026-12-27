@@ -28,14 +28,17 @@ export function MapPanel() {
 
   const { currentWorld } = useWorld();
   const { realms, regions, locations } = useLocations();
+  // A small world has no choice of realms, so its map opens at the places.
+  const singleRealm = realms.length <= 1;
   const mapBackgroundUrl = resolveAssetUrl(currentWorld?.world.coverImage);
   const selectedRealm = realms.find((realm) => realm.id === selectedRealmId) ?? null;
   const panelTitle = useMemo(() => {
+    if (singleRealm) return t('panel.map.title', { name: currentWorld?.world.name ?? '' });
     if (zoomLevel === 'town') {
       return t('panel.map.title', { name: t('panel.map.noviceBranchTitle') });
     }
     return t('panel.map.title', { name: selectedRealm?.name ?? t('panel.map.realmRoot') });
-  }, [zoomLevel, selectedRealm?.name, t]);
+  }, [currentWorld?.world.name, singleRealm, zoomLevel, selectedRealm?.name, t]);
 
   // Gamebar map is always read-only and opens at the realm root.
   useEffect(() => {
@@ -103,15 +106,16 @@ export function MapPanel() {
               </svg>
             </button>
             <RegionMapView
+              worldId={currentWorld?.world.id}
               realms={realms}
               regions={regions}
               locations={locations}
               backgroundImageUrl={mapBackgroundUrl}
-              zoomLevel={zoomLevel as 'realm' | 'town'}
+              zoomLevel={singleRealm ? 'town' : zoomLevel}
               selectedRealmId={selectedRealmId}
               currentLocationId={currentLocationId}
               onSelectRealm={handleSelectRealm}
-              onBack={stepBack}
+              onBack={singleRealm ? undefined : stepBack}
             />
           </div>
         </LiquidGlass>

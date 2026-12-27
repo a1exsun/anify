@@ -48,7 +48,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const { chatMode } = useChatMode();
 
-  const { currentWorld, currentWorldId } = useWorld();
+  const { currentWorld } = useWorld();
   const { characters: worldCharacters } = useCharacters();
 
   // Get active character for responses
@@ -66,7 +66,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     // Only the home world offers home characters; visiting another world must not replace the choice.
-    if (chatCharacters.length === 0 || currentWorldId !== "anthromyth") {
+    if (chatCharacters.length === 0 || !currentWorld?.isHome) {
       return;
     }
 
@@ -83,7 +83,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
         setActiveCharacter(fallbackCharacterId);
       }
     }
-  }, [activeCharacterId, chatCharacters, currentWorld?.world.defaultCharacter, currentWorldId, setActiveCharacter]);
+  }, [activeCharacterId, chatCharacters, currentWorld, setActiveCharacter]);
 
   const character = React.useMemo<GameCharacter | null>(() => {
     const playerStats = save?.player;

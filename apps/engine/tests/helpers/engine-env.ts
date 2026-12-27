@@ -110,6 +110,7 @@ export function createEnv({ world = anthromyth(), files, worldData }: { world?: 
     FIREBASE_PROJECT_ID: identity.projectId,
     CORS_ORIGIN: 'https://engine.test',
     ENVIRONMENT: 'development',
+    HOME_WORLD_ID: world.world.id,
     ANIFY_ENABLE_E2E_AUTH: '1',
     ANIFY_E2E_AUTH_TOKEN: TOKEN,
     ANIFY_E2E_AUTH_UID: UID,

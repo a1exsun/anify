@@ -183,7 +183,7 @@ for (const [stored, language, word, wrong] of [['en', 'zh', '通讯录', 'Contac
     // The names of the world come in the language that is asked for.
     const area = (value: string | null) => `Town in ${value}`;
     await page.route('**/api/v1/worlds/*/metadata*', (route) => route.fulfill({ json: {
-      ...e2eWorld, realms: [{ ...e2eWorld.realms[0], name: area(new URL(route.request().url()).searchParams.get('language')) }],
+      ...e2eWorld, realms: [], world: { ...e2eWorld.world, name: area(new URL(route.request().url()).searchParams.get('language')) },
     } }));
     const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
     await page.route('**/api/v1/player/save', async (route) => { await answered; await route.fallback(); });
