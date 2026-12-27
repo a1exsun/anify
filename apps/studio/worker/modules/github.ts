@@ -35,14 +35,17 @@ function base64(bytes: Uint8Array): string {
 }
 
 /** An indented block, in which GitHub neither notifies @names nor closes issues. */
-const quoted = (...lines: string[]) => lines.join('\n').split(/\r?\n/).map((line) => `    ${line}`).join('\n')
+const quoted = (...lines: string[]) => lines.join('\n').split(/\r\n?|\n/).map((line) => `    ${line}`).join('\n')
+
+/** A name in the title of a pull request, which GitHub copies into the commit of a merge: there #1, GH-1 or the address of an issue would close it. */
+const plain = (name: string) => name.trim().replace(/\s+/g, ' ').replace(/[#@/]/g, (sign) => String.fromCharCode(sign.charCodeAt(0) + 0xfee0)).replace(/(gh)-(?=\d)/gi, '$1 ')
 
 /** What the reviewer reads. The texts come from strangers. */
 function describe({ kind, id, files }: Module, repo: string, commit: string): { title: string; body: string } {
   const data: unknown = JSON.parse(new TextDecoder().decode(files.get(`${kind}.json`)))
   const picture = (path: string) => `![${path}](https://raw.githubusercontent.com/${repo}/${commit}/${moduleFolder(kind, id)}/${path})`
   const licence = '[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)'
-  const write = (name: string, ...parts: string[]) => ({ title: name.trim().replace(/\s+/g, ' '), body: `${parts.join('\n\n')}\n` })
+  const write = (name: string, ...parts: string[]) => ({ title: `${kind === 'room' ? 'Room' : 'World'}: ${plain(name)}`, body: `${parts.join('\n\n')}\n` })
   if (kind === 'room') {
     const { name, description, author } = data as Room
     return write(name.en, picture('preview.jpg'), quoted(name.zh, description.zh), quoted(name.en, description.en), quoted(`Author: ${author}`), `License: ${licence}`)

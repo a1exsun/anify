@@ -104,7 +104,7 @@ it('submits a world as a pull request, gives it to players once it is merged and
   expect([status, body]).toEqual([200, { pullRequest: github.pulls[0].html_url }])
   expect((await submit('owner', star, 2)).status).toBe(200)
   const [pull] = github.pulls
-  expect(pull).toMatchObject({ title: TIDE_HARBOR.en.name, base: { ref: 'dev' }, head: { ref: `module/worlds/${tide}` } })
+  expect(pull).toMatchObject({ title: `World: ${TIDE_HARBOR.en.name}`, base: { ref: 'dev' }, head: { ref: `module/worlds/${tide}` } })
   for (const text of [TIDE_HARBOR.zh.name, TIDE_HARBOR.zh.description, TIDE_HARBOR.en.description, 'areas: 2', 'campaigns: 1', 'pictures: 0', 'Cover: none', 'worlds/LICENSE']) expect(pull.body).toContain(text)
   const { message } = github.commitOf(`module/worlds/${tide}`)
   expect(message).toMatch(/^feat\(worlds\): Add the world /)

@@ -397,15 +397,16 @@ it('names the files of a room where no repository is set up', async () => {
 })
 
 it('opens one pull request for a room, renews it, and gives players the room while it is on dev', async () => {
-  const draft = await finished('author', 'blue-room', { description: { zh: '蓝色', en: 'Blue\n@everyone closes #1' } })
+  const draft = await finished('author', 'blue-room', { name: { zh: '蓝', en: 'Fixes #1, @a/b#2, //github.com and GH-3' }, description: { zh: '蓝色', en: 'Blue\r@everyone closes #1' } })
   const { pullRequest } = JSON.parse(textOf(await submit('author', draft)))
   expect(github.pulls).toHaveLength(1)
   const [pull] = github.pulls
-  expect(pull).toMatchObject({ html_url: pullRequest, title: pinkRoom.name.en, base: { ref: 'dev' }, head: { ref: 'module/rooms/blue-room' } })
-  for (const text of [pinkRoom.name.zh, '蓝色', `Author: ${pinkRoom.author}`, `/rooms/blue-room/preview.jpg`, 'CC BY 4.0']) expect(pull.body).toContain(text)
+  expect(pull).toMatchObject({ html_url: pullRequest, title: 'Room: Fixes ＃1, ＠a／b＃2, ／／github.com and GH 3', base: { ref: 'dev' }, head: { ref: 'module/rooms/blue-room' } })
+  for (const text of ['蓝', '蓝色', `Author: ${pinkRoom.author}`, `/rooms/blue-room/preview.jpg`, 'CC BY 4.0']) expect(pull.body).toContain(text)
   expect(pull.body).toContain('\n    @everyone closes #1')
   const { message } = github.commitOf('module/rooms/blue-room')
   expect(message).toMatch(/^feat\(rooms\): Add the room blue-room, because .{20,}$/)
+  expect(message).not.toMatch(/fixes/i)
   for (const secret of [draft, keyOf(draft), 'author@test.invalid', STUDIO]) expect(`${pull.body}${pull.title}${message}`).not.toContain(secret)
   const branch = github.read('module/rooms/blue-room')
   expect([...branch.keys()]).toEqual(['README.md', 'rooms/blue-room/room.json', 'rooms/blue-room/room.glb', 'rooms/blue-room/preview.jpg'])
@@ -413,7 +414,7 @@ it('opens one pull request for a room, renews it, and gives players the room whi
 
   await save(draft, { room: { ...pinkRoom, id: 'blue-room', name: { zh: '蓝', en: 'Bluer' } } })
   expect(JSON.parse(textOf(await submit('author', draft))).pullRequest).toBe(pullRequest)
-  expect(github.pulls.map(({ title }) => title)).toEqual(['Bluer'])
+  expect(github.pulls.map(({ title }) => title)).toEqual(['Room: Bluer'])
   // One commit on top of dev, also after the second time.
   expect(github.commitOf('module/rooms/blue-room').parents).toEqual([github.commitOf('dev').sha])
   expect(textOf(await submit('thief', await finished('thief', 'blue-room')))).toContain('belongs to another room')
