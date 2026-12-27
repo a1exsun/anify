@@ -1,3 +1,4 @@
+import { calculatePlayerCharacterStats } from '../src/character-stats.ts';
 import type { CoreSaveData } from '../src/types.ts';
 import type { StoredTurnEntry } from './turn-entry.ts';
 
@@ -88,15 +89,21 @@ export function createCanonicalSaveRecord(input: {
   };
 }
 
+/** The fields that the GM has to renew after a call, also of the stats that Engine calculates and sends with a whole save. */
+export function changedFields(before: CoreSaveData, after: CoreSaveData): Record<string, unknown> {
+  const withStats = (game: CoreSaveData) => ({ ...game, characterStats: calculatePlayerCharacterStats(game) });
+  return differences(withStats(before), withStats(after));
+}
+
 /** The fields of `after` that differ from `before`, nested like the save. A list is always complete. */
-export function changedFields(before: object, after: object): Record<string, unknown> {
+function differences(before: object, after: object): Record<string, unknown> {
   const old = before as Record<string, unknown>;
   const now = after as Record<string, unknown>;
   return Object.fromEntries([...new Set([...Object.keys(old), ...Object.keys(now)])]
     .filter((key) => JSON.stringify(old[key]) !== JSON.stringify(now[key]))
     .map((key) => {
       const [from, to] = [old[key], now[key]];
-      return [key, isObject(from) && isObject(to) ? changedFields(from, to) : to ?? null];
+      return [key, isObject(from) && isObject(to) ? differences(from, to) : to ?? null];
     }));
 }
 

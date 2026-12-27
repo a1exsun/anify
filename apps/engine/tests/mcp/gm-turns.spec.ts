@@ -5,6 +5,7 @@ import {
   allowAdmin, anthromyth, CHECK, commit, createEnv, createSave, openAdventure, PASSAGE, player, refusal, refuseCommit, replaceSave, resume,
   scene, start, state, tool, UID, WOLF,
 } from '../helpers/engine-env.ts';
+import { calculatePlayerCharacterStats } from '../../src/character-stats.ts';
 
 test('a Shell run binds the adventure it starts or resumes to its GM thread, and no other thread takes it over', async () => {
   const env = createEnv();
@@ -88,7 +89,7 @@ test('what the GM is sent adds up to the stored save, from the opening through a
     known = result.save_note ? merge(known, result.save.game) : withoutNulls(result.save.game);
     // The only field left out is the narration, because the GM has just written it.
     if (narrative) known.narrative.adventureProgress[PASSAGE].lastNarrative = narrative;
-    assert.deepEqual(known, withoutNulls((await state(env)).save!.game));
+    assert.deepEqual(known, withoutNulls(asSent((await state(env)).save!).game));
     return result;
   };
   const { narrative } = scene();
@@ -107,6 +108,9 @@ test('what the GM is sent adds up to the stored save, from the opening through a
   await turn({ choices: [], adventureEnd: { reason: 'completed', destinationAreaId: 'aurora-crystal-healer' } });
   assert.equal(known.adventure, undefined);
 });
+
+/** The GM also gets the stats that Engine calculates, because the maximum health in the save leaves out the equipment. */
+const asSent = <T extends { game: Parameters<typeof calculatePlayerCharacterStats>[0] }>(save: T) => ({ ...save, game: { ...save.game, characterStats: calculatePlayerCharacterStats(save.game) } });
 
 /** The save without the fields that are null, which say the same as absent ones. */
 function withoutNulls(value: any): any {
@@ -215,7 +219,7 @@ test('a check needs the current session and revision and takes no rule fields fr
   const current = { ...CHECK, adventure_session_id: save.game.adventure!.sessionId, revision: save.game.resumeCheckpoint.revision };
   for (const stale of [{ revision: current.revision - 1 }, { adventure_session_id: 'previous-session' }]) {
     const answer = await tool(env, 'roll_check', { ...current, ...stale }, 'shell-turn');
-    assert.deepEqual([answer.status, answer.operation_id, answer.rolls, answer.save], ['state_changed', 'shell-turn', undefined, save]);
+    assert.deepEqual([answer.status, answer.operation_id, answer.rolls, answer.save], ['state_changed', 'shell-turn', undefined, asSent(save)]);
     assert.deepEqual([answer.next_step.tool, answer.next_step.arguments], ['roll_check', { ...current, operation_id: 'shell-turn' }]);
   }
   assert.deepEqual(await state(env), before);
@@ -381,7 +385,7 @@ test('a checked turn commits once to the save as the player has changed it since
     const { save, pending } = await state(env);
     assert.deepEqual([pending, save!.turn_log.length], [null, 2]);
     if (change === 'companion chat') assert.ok(committed.save_note);
-    else assert.deepEqual(committed.save, save, 'the GM has not read what the player changed, so it gets the whole save');
+    else assert.deepEqual(committed.save, asSent(save!), 'the GM has not read what the player changed, so it gets the whole save');
     assert.ok(holds(save), `${change} is kept`);
     assert.deepEqual([save!.game.inventory, save!.game.equippedItems], [changed.game.inventory, changed.game.equippedItems]);
     const now = save!.game.player;

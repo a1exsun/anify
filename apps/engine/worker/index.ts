@@ -37,6 +37,7 @@ import { stampTurnEntry, normalTurnEntry, openingTurnEntry, turnEntryErrors } fr
 import { changedFields, type CanonicalSaveRecord } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
 import { findCampaign, refuseOtherTasks, storyContext } from './story-context.ts';
+import { calculatePlayerCharacterStats } from '../src/character-stats.ts';
 
 const MCP_PATH = '/mcp';
 const DEFAULT_LANGUAGE = 'zh';
@@ -1793,6 +1794,7 @@ function toolResponse(result: ToolResult): ToolResult {
       resumeCheckpoint,
       currentAreaId,
       adventure,
+      characterStats: calculatePlayerCharacterStats(save.game),
       ...otherGameState,
     } } };
   }
