@@ -106,6 +106,7 @@ test('a service of the player is tried in all three formats, with the name of a 
   const model = page.getByRole('combobox', { name: 'Model' });
   for (const format of ['OpenAI Chat Completions', 'OpenAI Responses', 'Anthropic Messages']) {
     await page.getByRole('combobox', { name: 'Format' }).selectOption(format);
+    await page.getByRole('button', { name: 'Read the models' }).click();
     await model.selectOption('fail-cut');
     await testButton(page).click();
     await expect(page.getByText(/broke off|can not be reached/), format).toBeVisible();
@@ -119,6 +120,39 @@ test('a service of the player is tried in all three formats, with the name of a 
   await useButton(page).click();
   await expect(page.getByText('In use: own.test · own-model')).toBeVisible();
   expect((await stored(page)).custom).toEqual({ format: 'messages', baseUrl: 'https://own.test/v1', key: KEY, model: 'own-model', vision: false });
+});
+
+test('no key goes to a custom address before the player asks, and the saved one never goes to another host', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => { if (JSON.stringify(request.headers()).includes(KEY)) asked.push(request.url()); });
+  await serve(page, 'https://own.test');
+  await page.route('https://own.te/**', (route) => route.abort());
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Custom address' }).click();
+  const address = page.getByLabel(/^Address/);
+  await page.getByLabel(/^Key/).fill(KEY);
+  // An address that is typed only so far may belong to somebody else.
+  await address.fill('https://own.te');
+  await page.waitForTimeout(1200);
+  await address.fill('https://own.test/v1');
+  await page.waitForTimeout(1200);
+  expect(asked).toEqual([]);
+  await page.getByRole('button', { name: 'Read the models' }).click();
+  await page.getByRole('combobox', { name: 'Model' }).selectOption('fixed-reply');
+  expect(asked).toEqual(['https://own.test/v1/models']);
+  await useButton(page).click();
+  await expect(page.getByText('••••••••0001')).toBeVisible();
+
+  await address.fill('https://own.te');
+  await expect(page.getByText('••••••••0001')).toBeHidden();
+  await expect(page.getByLabel(/^Key/)).toHaveValue('');
+  await testButton(page).click();
+  await expect(page.getByText(/can not be reached/)).toBeVisible();
+  expect(asked).toEqual(['https://own.test/v1/models']);
+  // Another path of the same host may keep it.
+  await address.fill('https://own.test/v2');
+  await expect(page.getByText('••••••••0001')).toBeVisible();
+  expect((await stored(page)).custom.key).toBe(KEY);
 });
 
 test('a service without a list takes a typed name', async ({ page }) => {
@@ -218,6 +252,8 @@ for (const language of ['zh', 'en']) {
       await kinds.nth(2).click();
       await page.getByPlaceholder('https://').fill('http://');
       await shot('custom');
+      await page.getByPlaceholder('https://').fill('https://own.test/v1');
+      await shot('custom-models');
     });
   }
 }

@@ -114,15 +114,18 @@ function ServiceForm({ target, saved, current, onSave, onRemove }: {
   const { t } = useAppI18n();
   const custom = target === 'custom';
   const [replacing, setReplacing] = useState(!saved);
-  const [typedKey, setTypedKey] = useState(saved?.key ?? '');
+  const [typedKey, setTypedKey] = useState('');
   const [model, setModel] = useState(saved?.model ?? '');
   const [vision, setVision] = useState(saved ? saved.vision : custom || undefined);
   const [format, setFormat] = useState<Format>(saved && 'format' in saved ? saved.format : 'chat');
   const [address, setAddress] = useState(saved && 'baseUrl' in saved ? saved.baseUrl : '');
 
-  const key = typedKey.trim();
-  const keyFits = /^[\x21-\x7e]*$/u.test(key);
   const baseUrl = custom ? address.trim().replace(/\/+$/u, '') : PROVIDERS[target].baseUrl;
+  // The saved key belongs to the saved host, so it never goes to another one.
+  const moved = saved && 'baseUrl' in saved && (!URL.canParse(baseUrl) || new URL(baseUrl).origin !== new URL(saved.baseUrl).origin);
+  const kept = replacing || moved ? undefined : saved?.key;
+  const key = kept ?? typedKey.trim();
+  const keyFits = /^[\x21-\x7e]*$/u.test(key);
   const endpoint = { format: custom ? format : PROVIDERS[target].format, baseUrl, key };
   const reachable = keyFits && (custom ? isServiceUrl(baseUrl) : key !== '');
   const connection: Connection = custom ? { kind: 'custom', ...endpoint, model: model.trim(), vision } : { kind: 'key', provider: target, key, model: model.trim(), vision };
@@ -142,7 +145,7 @@ function ServiceForm({ target, saved, current, onSave, onRemove }: {
           />
         </>
       )}
-      {replacing || !saved?.key ? (
+      {!kept ? (
         <SettingsInput
           label={t(custom ? 'create.connection.keyOptional' : 'create.connection.key')}
           error={keyFits ? undefined : t('create.connection.keyInvalid')}
@@ -155,8 +158,8 @@ function ServiceForm({ target, saved, current, onSave, onRemove }: {
         <div className="border-b border-white/5 py-3">
           <div className="mb-2 text-white">{t('create.connection.savedKey')}</div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-1 text-base text-white/70">••••••••{saved.key.length > 12 && saved.key.slice(-4)}</span>
-            <GlassButton variant="secondary" onClick={() => { setTypedKey(''); setReplacing(true); }}>{t('create.connection.replace')}</GlassButton>
+            <span className="min-w-0 flex-1 text-base text-white/70">••••••••{kept.length > 12 && kept.slice(-4)}</span>
+            <GlassButton variant="secondary" onClick={() => setReplacing(true)}>{t('create.connection.replace')}</GlassButton>
             <GlassButton variant="danger" onClick={onRemove}>{t('create.connection.remove')}</GlassButton>
           </div>
         </div>
@@ -185,7 +188,7 @@ function ServiceForm({ target, saved, current, onSave, onRemove }: {
 /** Lets the player choose from the models of the account, or type the name when the service gives no list. */
 function ModelField({ endpoint, path, model, blind, onChange }: {
   endpoint: Endpoint | null;
-  /** Where a known service lists its models. */
+  /** Where a known service lists its models. Any other address gets the key only when the player asks for its list. */
   path?: string;
   model: string;
   blind: boolean;
@@ -194,23 +197,34 @@ function ModelField({ endpoint, path, model, blind, onChange }: {
   const { t } = useAppI18n();
   const [listed, setListed] = useState<ListedModel[] | FailureReason | null>(null);
   const [typing, setTyping] = useState(false);
+  const [asked, setAsked] = useState('');
   const { format, baseUrl, key } = endpoint ?? {};
+  const shown = JSON.stringify(endpoint);
+  const mayAsk = path !== undefined || asked === shown;
 
   useEffect(() => {
     setListed(null);
-    if (!format || !baseUrl || key === undefined) return;
+    if (!format || !baseUrl || key === undefined || !mayAsk) return;
     const stop = new AbortController();
-    // Waits until the key or the address is typed to its end.
+    // Waits until the key is typed to its end.
     const timer = setTimeout(() => {
       loadModels({ format, baseUrl, key }, path, stop.signal).then(setListed, (error: unknown) => {
         if (!stop.signal.aborted) setListed(failureOf(error));
       });
     }, 500);
     return () => { clearTimeout(timer); stop.abort(); };
-  }, [format, baseUrl, key, path]);
+  }, [format, baseUrl, key, path, mayAsk]);
 
   const note = (text: ReactNode) => <p className="py-3 text-base text-white/50" role="status">{text}</p>;
   if (!endpoint) return note(t(path ? 'create.connection.modelFirst' : 'create.connection.modelFirstAddress'));
+  if (!mayAsk) {
+    return (
+      <>
+        <SettingsInput label={t('create.connection.modelName')} description={t('create.connection.modelReadHint')} value={model} onChange={(next) => onChange(next)} />
+        <GlassButton className="my-3 w-full" variant="secondary" onClick={() => setAsked(shown)}>{t('create.connection.modelRead')}</GlassButton>
+      </>
+    );
+  }
   if (listed === null) return note(t('create.connection.modelLoading'));
   const noList = typeof listed === 'string' || listed.length === 0;
   if (noList || typing) {

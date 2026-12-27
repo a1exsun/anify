@@ -299,6 +299,8 @@ export const zh = {
       model: '模型',
       modelFirst: '填好密钥后，在这里选模型。',
       modelFirstAddress: '填好地址后，在这里选模型。',
+      modelRead: '读取模型',
+      modelReadHint: '可以直接填，也可以点下面的按钮从列表里选。读取时会把密钥发给这个地址。',
       modelLoading: '正在读取模型...',
       modelChoose: '选一个模型',
       modelOther: '列表里没有，自己填',

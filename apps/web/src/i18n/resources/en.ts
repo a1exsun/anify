@@ -299,6 +299,8 @@ export const en = {
       model: 'Model',
       modelFirst: 'Enter the key, then choose a model here.',
       modelFirstAddress: 'Enter the address, then choose a model here.',
+      modelRead: 'Read the models',
+      modelReadHint: 'Enter it, or choose from a list with the button below. Reading them sends the key to this address.',
       modelLoading: 'Reading the models...',
       modelChoose: 'Choose a model',
       modelOther: 'Not listed, enter it myself',

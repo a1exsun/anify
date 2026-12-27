@@ -37,6 +37,7 @@ test('a player builds a room by talking, walks in, comes back, shares it and fin
   await button('自定义地址').click();
   await page.getByLabel('地址', { exact: true }).fill(`${new URL(origin).origin}/__local/models/v1`);
   await page.getByLabel('密钥（没有就空着）').fill(KEY);
+  await button('读取模型').click();
   await page.getByRole('combobox', { name: '模型' }).selectOption('fixed-reply');
   await button('保存并使用').click();
   await page.getByRole('link', { name: '回到创作' }).click();
