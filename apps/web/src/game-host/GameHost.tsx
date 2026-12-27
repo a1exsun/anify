@@ -243,7 +243,7 @@ function HostDialog({ body, cancelLabel, confirmLabel, onCancel, onConfirm, titl
   useLayoutEffect(() => cancelRef.current?.focus(), []);
 
   return (
-    <div className="pointer-events-auto absolute inset-0 flex items-center justify-center bg-black/60 p-4">
+    <div className="pointer-events-auto absolute inset-0 z-20 flex items-center justify-center bg-black/60 p-4">
       <div
         aria-describedby="game-host-dialog-body"
         aria-labelledby="game-host-dialog-title"

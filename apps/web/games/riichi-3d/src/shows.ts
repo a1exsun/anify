@@ -93,7 +93,7 @@ export class Shows {
       objects: this.#tiles.arrange(match),
       seats: [1, 2, 3].map((id, at) => ({ note: note(id), ...this.#say[at] })),
       // The longest hint names thirteen tiles, and then only the hint has room.
-      status: round.length + hint.length < 80 ? `${round}\n${hint}` : hint,
+      status: round.length + hint.length < 80 ? `${round}${say("。", ". ")}${hint}` : hint,
       ...(over ?? { choices: choices.length ? choices : menu(match) }),
     };
   }

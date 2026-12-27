@@ -10,6 +10,7 @@ import { model } from '../../games/stage.ts';
 // The real page and the real packages of the games. Only the scene is the stand-in.
 const GAMES = new URL('../../games/', import.meta.url);
 const ID = 'a'.repeat(32);
+const SMALL = model({ place: [{ size: [1, 0.1, 1], color: '#204030' }], tile: [{ size: [0.1, 0.1, 0.1], color: '#ffffff' }] });
 const folder = `/player/${ID}.00000000-0000-4000-8000-000000000000.1.1999999999.${'S'.repeat(43)}/${'c'.repeat(64)}/`;
 
 // The same short match every time. Only the clock of the game runs faster, and not so fast that its messages count as a flood.
@@ -213,9 +214,33 @@ test.describe('a game that breaks the contract', () => {
   });
 });
 
+test.describe('a game with a very long hint', () => {
+  test.use({ viewport: { width: 320, height: 568 }, script: `const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => { if (data.type !== 'anify.game.start') return;
+      port1.postMessage({ type: 'anify.game.stage', v: 1, model: Uint8Array.from(atob('${Buffer.from(SMALL).toString('base64')}'), (c) => c.charCodeAt(0)).buffer, seats: [] });
+      port1.postMessage({ type: 'anify.game.show', v: 1, ms: 0, objects: [], seats: [], status: 'A' + '\\n'.repeat(70) + 'long hint '.repeat(8), choices: [] }); };
+    parent.postMessage({ type: 'anify.game.ready', v: 1 }, '*', [port2]);` });
+  test('shows four lines of it, and the question before leaving stays on top', async ({ page }, testInfo) => {
+    await sitDown(page);
+    const hint = page.getByTestId('table-status');
+    await expect(hint).toContainText('long hint');
+    expect((await hint.boundingBox())!.height).toBeLessThanOrEqual(4 * 20 + 18);
+    await button(page, '离开').click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('leave.png') });
+    const { x, y } = (await hint.boundingBox())!;
+    // The shade of the question covers the hint, so nothing that a game writes lies above it. Inert elements would not be found.
+    await page.evaluate(() => document.querySelectorAll('[inert]').forEach((element) => element.removeAttribute('inert')));
+    expect(await page.evaluate(([left, top]) => document.elementsFromPoint(left, top).findIndex((element) => element.querySelector(':scope > [role=alertdialog]')), [x + 5, y + 5])).toBe(0);
+    await dialog.getByRole('button', { name: /确认退出/ }).click();
+    await expect(page.getByTestId('game-host')).toHaveCount(0);
+  });
+});
+
 test.describe('a model that names files elsewhere', () => {
   // A whole small table whose button shows a picture of a piece, which is where the page itself reads the model.
-  const file = Buffer.from(model({ place: [{ size: [1, 0.1, 1], color: '#204030' }], tile: [{ size: [0.1, 0.1, 0.1], color: '#ffffff' }] }));
+  const file = Buffer.from(SMALL);
   const end = 20 + file.readUInt32LE(12);
   const gltf = JSON.parse(file.toString('utf8', 20, end));
   const json = Buffer.from(JSON.stringify({ ...gltf, images: [{ uri: 'https://elsewhere.test/a.png' }, { uri: '/api/v1/elsewhere' }], textures: [{ source: 0 }, { source: 1 }],

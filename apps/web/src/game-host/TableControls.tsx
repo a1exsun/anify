@@ -16,6 +16,7 @@ export function TableControls({ table, title, onChoose, onLeave }: {
 }) {
   const { t } = useAppI18n();
   const show = table.ready ? table.show : undefined;
+  const hint = show ? show.status : t('gameHost.tableLoading', { title });
   const panel = show?.panel;
   const pictures = usePictures(table.model, show?.choices);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -50,8 +51,9 @@ export function TableControls({ table, title, onChoose, onLeave }: {
         className="absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3"
         style={{ paddingLeft: 'var(--mobile-control-side)', paddingRight: 'var(--mobile-action-side)', paddingTop: 'var(--mobile-overlay-top)' }}
       >
-        <p className={`${PLATE} min-w-0 whitespace-pre-line px-3 py-2 leading-5 [overflow-wrap:anywhere] empty:hidden`} data-testid="table-status" role="status">
-          {show ? show.status : t('gameHost.tableLoading', { title })}
+        <p className={`${PLATE} min-w-0 px-3 py-2 leading-5 [overflow-wrap:anywhere] empty:hidden`} data-testid="table-status" role="status">
+          {/* The padding of the plate would show a piece of the fifth line. */}
+          {hint && <span className="line-clamp-4">{hint}</span>}
         </p>
         <button className={`${PLATE} ml-auto min-h-11 shrink-0 px-4 hover:bg-neutral-800`} onClick={onLeave} type="button">{t('gameHost.leaveTable')}</button>
       </div>
