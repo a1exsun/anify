@@ -23,7 +23,7 @@ type Save = {
     language: Language;
     adventure: Adventure | null;
     dynamicQuests?: { quests?: { id: string }[] };
-    battleState?: { enemyId?: string } | null;
+    battleState?: { enemies?: { id: string }[] } | null;
   };
   turn_log?: { narration?: string }[] | undefined;
 };
@@ -34,6 +34,7 @@ type ToolResult = {
   initialized: boolean;
   save: Save;
   enemies?: { id: string }[];
+  active_area?: { encounterEnemyIds: string[] } | null;
   memories: { memory: string }[];
   status: string;
   total: number;
@@ -139,7 +140,8 @@ function* adventure(runId: string, input: string, phrase: Phrase | undefined, im
   if (!game.adventure.gmThreadId) yield* call("anify_start_adventure", { operation_id, session_intent: "resume" });
   if (game.adventure.phase === "opening") return yield* opening(operation_id, language);
   if (game.resumeCheckpoint.stateNode.startsWith("battle")) {
-    return say(language, "战斗还没有结束。", "The battle is not over yet.", marker("BATTLE", { enemyId: game.battleState?.enemyId ?? ENEMY }));
+    const enemy = game.battleState?.enemies?.[0];
+    return say(language, "战斗还没有结束。", "The battle is not over yet.", ...(enemy ? [marker("BATTLE", { enemyId: enemy.id })] : []));
   }
   if (input === "@anify-GM") return present(save, game.adventure);
   return yield* playerTurn(runId, game, game.adventure, phrase, immersive);
@@ -202,12 +204,9 @@ function* playerTurn(runId: string, game: Save["game"], adventure: Adventure, ph
   return { text: [card, narrative, ...(effect.markers ?? []), ...(effect.ends ? [] : [marker("CHOICES", choices)])].join("\n\n") };
 }
 
-/** The enemy of the prologue. */
-const ENEMY = "corrupted-forest-wolf";
-
 function* battle({ worldId, currentAreaId, language }: Save["game"]): Generator<DebugReply, Effect, ToolResult> {
-  const { enemies = [] } = yield* call("anify_get_context", { world_id: worldId, area_id: currentAreaId, language });
-  const enemyId = enemies.find(({ id }) => id === ENEMY)?.id ?? enemies[0]?.id;
+  const { active_area, enemies = [] } = yield* call("anify_get_context", { world_id: worldId, area_id: currentAreaId, language });
+  const enemyId = active_area?.encounterEnemyIds[0] ?? enemies[0]?.id;
   if (!enemyId) return { story: language === "zh" ? "这个世界没有敌人，打不了。" : "This world has no enemy to fight." };
   return fight(enemyId, language);
 }
@@ -293,7 +292,7 @@ function campaignStep(step: number, language: Language): Effect {
       commit: { showcase: "image" },
     };
     case 9: return {
-      ...fight(ENEMY, language),
+      ...fight("corrupted-forest-wolf", language),
       story: zh ? "一头被腐化的野兽从星海边缘的黑暗中扑出，你、莱拉和自称 Anify 的少女一起迎战。"
         : "A corrupted beast claws out of the dark at the edge of the star sea. You, Lyra and the girl who calls herself Anify stand to fight it.",
     };

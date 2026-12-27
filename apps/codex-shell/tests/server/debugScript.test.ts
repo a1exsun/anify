@@ -135,13 +135,19 @@ describe("ordinary adventure", () => {
     expect(Object.keys(turn(`${zh}吧`).args(COMMIT).resolution)).toEqual(["type", "narrative", "choices"]);
   });
 
-  it.each(["战斗", "Battle"])("starts a battle on %s with an enemy of the world", (input) => {
-    const results = (enemies: object[]) => [output(begin()), output(rolled()), output({ world_id: "anthromyth", enemies }), output(committed)];
+  it.each(["战斗", "Battle"])("starts a battle on %s with the first enemy of the area, or else of the world", (input) => {
+    const results = (enemies: object[], encounterEnemyIds: string[] = []) => [output(begin()), output(rolled()), output({ world_id: "anthromyth", active_area: { encounterEnemyIds }, enemies }), output(committed)];
     const { args, last } = play(input, results([{ id: "slime", name: "Slime" }]));
     expect(args("anify_get_context")).toEqual({ world_id: "anthromyth", area_id: "wilds", language: "zh" });
     expect(args(COMMIT).resolution).toMatchObject({ battle: { enemyId: "slime" }, choices: [] });
     expect(last.text).toMatch(/\[BATTLE: \{"enemyId":"slime"\}\]$/u);
+    expect(play(input, results([{ id: "slime" }, { id: "crab" }], ["crab", "slime"])).args(COMMIT).resolution).toMatchObject({ battle: { enemyId: "crab" } });
     expect(play(input, results([])).last.text).toContain("没有敌人");
+  });
+
+  it("names the enemy of the save while a battle runs", () => {
+    const { last } = play("走", [output(begin({ resumeCheckpoint: { revision: 7, stateNode: "battle.await_action" }, battleState: { enemies: [{ id: "crab" }] } }))]);
+    expect(last.text).toMatch(/\[BATTLE: \{"enemyId":"crab"\}\]$/u);
   });
 
   it("fights when an interrupted run left a combat check behind, and uses its operation", () => {
