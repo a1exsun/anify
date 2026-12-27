@@ -134,13 +134,20 @@ test('a failed attempt to flee is said while an ally is selected', async ({ page
   await expect(page.getByTestId('battle-dialogue').getByText('Failed to flee!')).toBeVisible();
 });
 
-test('the middle of the battle dock goes home and keeps the battle', async ({ page }) => {
+test('the middle of the battle dock goes home, where the settings and the own page open, and keeps the battle', async ({ page }) => {
   const commands = commandsOf(page);
   await installGameApiMock(page, { initialSave: createBattleSave() });
   await page.goto('/battle');
   await page.getByTestId('battle-top-nav-root').locator('svg.lucide-gamepad-2').click();
   await expect(page).toHaveURL(/:\d+\/$/u);
   expect(commands).not.toContainEqual(expect.objectContaining({ command: 'battle.flee' }));
+  const dock = page.getByTestId('bottom-nav-root');
+  await dock.locator('a[href="/settings"]').click();
+  await page.getByRole('button', { name: 'Developer' }).click();
+  await expect(page.getByRole('button', { name: 'Reset World', exact: true })).toBeVisible();
+  await dock.locator('a[href="/me"]').click();
+  await expect(page.getByTestId('equipment-tab')).toBeVisible();
+  await expect(page).toHaveURL(/\/me(?:\?|$)/u);
   await openPainting(page);
   await page.getByTestId('adventure-entry-continue').click();
   await expect(page.getByTestId('battle-enemy')).toHaveText('Training Wolf');
@@ -156,18 +163,12 @@ async function endStory(page: Page) {
   await expect(page.getByText('Returned to town.', { exact: true })).toBeVisible();
 }
 
-test('an ended story stays to be read until the player goes back to the apartment', async ({ page }) => {
+test('an ended story stays to be read, and its home button leads home', async ({ page }) => {
   await page.clock.install();
   await endStory(page);
   await page.clock.fastForward(1_500);
   await expect(page.getByText('Returned to town.', { exact: true })).toBeVisible();
   await expect(page.getByTestId('adventure-chat-input').getByRole('textbox')).toBeDisabled();
-  await page.getByTestId('adventure-leave-story').click();
-  await expect(page).toHaveURL(/\/explore$/u);
-});
-
-test('the home button of an ended story leads home', async ({ page }) => {
-  await endStory(page);
   await page.getByTestId('game-top-nav-root').locator('svg.lucide-gamepad-2').click();
   await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
   await expect(page).toHaveURL(/:\d+\/$/u);

@@ -78,6 +78,15 @@ for (const party of [['lynn'], ['lynn', 'lyra']]) {
   test(`an enemy behind ${party.length} allies can be hit anywhere on its name and below it`, async ({ page }) => {
     await openBattle(page, '/assets/characters/Cas-Oravita.webp', party);
     const status = page.getByTestId('battle-enemy-status');
+    if (party.length === 2) {
+      await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
+      await page.mouse.click(90, 250);
+      await expect(page.getByTestId('battle-chat-input').getByRole('textbox')).toBeEnabled();
+      await expect(focused(page), 'the ally beside the enemy keeps its own area').toHaveCount(0);
+      const reset = page.getByRole('button', { name: 'Reset camera position' });
+      await reset.click();
+      await expect(reset).toHaveCount(0);
+    }
     for (const [dx, dy] of [[-21, -20], [21, -20], [-21, 43], [21, 43]]) {
       await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
       const { x, y, width, height } = (await status.boundingBox())!;
@@ -88,14 +97,6 @@ for (const party of [['lynn'], ['lynn', 'lyra']]) {
     }
   });
 }
-
-test('the allies beside the enemy keep their own area', async ({ page }) => {
-  await openBattle(page, '/assets/characters/Cas-Oravita.webp');
-  await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
-  await page.mouse.click(90, 250);
-  await expect(page.getByTestId('battle-chat-input').getByRole('textbox')).toBeEnabled();
-  await expect(focused(page)).toHaveCount(0);
-});
 
 /** A battle whose enemy strikes back, so that its line shows up beside its portrait. */
 async function openLongBattle(page: Page, { name, portrait, companion }: { name: string; portrait: string; companion: boolean }) {
@@ -136,7 +137,7 @@ for (const [name, portrait, companion] of [
   });
 }
 
-test('the button that resets the camera stays in one place while the enemy speaks and skills are open', async ({ page }) => {
+test('while the enemy speaks and skills are open, its line does not start again and the button that resets the camera stays in one place', async ({ page }) => {
   const line = await openLongBattle(page, { name: 'Corrupted Forest Wolf', portrait: '/assets/characters/Cas-Oravita.webp', companion: true });
   const reset = page.getByRole('button', { name: 'Reset camera position' });
   await clickEnemy(page);
@@ -144,9 +145,13 @@ test('the button that resets the camera stays in one place while the enemy speak
   expect(Math.min(place.width, place.height)).toBeGreaterThanOrEqual(44);
   await page.getByTestId('battle-action-attack').click();
   await expect(line).toBeVisible();
+  const shown = await line.elementHandle();
   await reset.click({ trial: true });
   await page.getByTestId('battle-action-skill').click();
   await expect(page.getByRole('button', { name: /Basic Strike/ })).toBeVisible();
+  // Longer than a change of bubbles takes.
+  await page.waitForTimeout(600);
+  expect(await shown!.evaluate((element) => element.isConnected)).toBe(true);
   // The pointer that rested on it has made it larger for a moment.
   await expect.poll(() => reset.boundingBox()).toEqual(place);
   await reset.click();
@@ -164,19 +169,6 @@ test('a long answer of an ally leaves the button that resets the camera within r
   const reset = page.getByRole('button', { name: 'Reset camera position' });
   await reset.click();
   await expect(reset).toHaveCount(0);
-});
-
-test('the line of an enemy appears once and does not start again when the battle or the choice of the player changes', async ({ page }) => {
-  const line = await openLongBattle(page, { name: 'Corrupted Forest Wolf', portrait: '/assets/characters/Cas-Oravita.webp', companion: false });
-  await page.getByTestId('battle-action-attack').click();
-  await clickEnemy(page);
-  await expect(line).toBeVisible();
-  const shown = await line.elementHandle();
-  await page.getByTestId('battle-action-skill').click();
-  await expect(page.getByRole('button', { name: /Basic Strike/ })).toBeVisible();
-  // Longer than a change of bubbles takes.
-  await page.waitForTimeout(600);
-  expect(await shown!.evaluate((element) => element.isConnected)).toBe(true);
 });
 
 for (const failed of [false, true]) {

@@ -146,31 +146,26 @@ const pressTwice = async (page: Page, notice: Locator, first: Point, second: Poi
 };
 
 // Two quick presses, each where a close button was before the first one. Nothing of the page may answer.
-// The tests below press twice on the same button 200 ms apart, for either message.
-for (const [first, second, pause] of [['explanation', 'error', 300], ['explanation', 'explanation', 0]] as const) {
-  test(`320x568 en: pressing close of the ${first} and then of the ${second} ${pause}ms later does only that`, async ({ page }) => {
-    const on = await showBoth(page, 'en', SMALL);
-    const places = { explanation: await middle(on.closeExplanation), error: await middle(on.closeError) };
-    const before = posts();
-    const url = page.url();
-    await pressTwice(page, on[first], places[first], places[second], pause);
-    // A closed message is inert until it has left, and only then can it be told from one that stays.
-    await expect(page.locator('.notice-column [inert]')).toHaveCount(0);
-    const open = { explanation: await on.explanation.count(), error: await on.error.count() };
-    expect(open, 'the other message is only closed by its own button').toEqual({
-      explanation: [first, second].includes('explanation') ? 0 : 1, error: [first, second].includes('error') ? 0 : 1,
-    });
-    expect(posts()).toEqual(before);
-    expect(page.url()).toBe(url);
-    await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
-    await expect(page.getByTestId('map-panel')).toHaveCount(0);
-    await expect(page.getByTestId('adventure-history')).toBeVisible();
-    await expect(on.save).toHaveAttribute('aria-pressed', 'false');
-    expect(await listed()).toEqual([]);
-  });
-}
+// The test below presses twice on the same button, for either message.
+test('320x568 en: pressing close of the explanation and then of the error 300ms later does only that', async ({ page }) => {
+  const on = await showBoth(page, 'en', SMALL);
+  const [first, second] = [await middle(on.closeExplanation), await middle(on.closeError)];
+  const before = posts();
+  const url = page.url();
+  await pressTwice(page, on.explanation, first, second, 300);
+  // A closed message is inert until it has left, and only then can it be told from one that stays.
+  await expect(page.locator('.notice-column [inert]')).toHaveCount(0);
+  expect([await on.explanation.count(), await on.error.count()]).toEqual([0, 0]);
+  expect(posts()).toEqual(before);
+  expect(page.url()).toBe(url);
+  await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
+  await expect(page.getByTestId('map-panel')).toHaveCount(0);
+  await expect(page.getByTestId('adventure-history')).toBeVisible();
+  await expect(on.save).toHaveAttribute('aria-pressed', 'false');
+  expect(await listed()).toEqual([]);
+});
 
-for (const [language, size] of [['en', SMALL], ['zh', SMALL], ['en', DESKTOP]] as const) {
+for (const [language, size, pause] of [['en', SMALL, 0], ['zh', SMALL, 200], ['en', DESKTOP, 200]] as const) {
   test(`${size.width}x${size.height} ${language}: both messages are whole at first, a closed last one leaves nothing in the way, and a new reason comes into view`, async ({ page }) => {
     const on = await showBoth(page, language, size);
     const [upper, lower] = [(await on.explanation.boundingBox())!, (await on.error.boundingBox())!];
@@ -194,15 +189,17 @@ for (const [language, size] of [['en', SMALL], ['zh', SMALL], ['en', DESKTOP]] a
     await expect(on.explanation).toContainText(language === 'en' ? 'Your last action did not take effect' : '刚才的操作没有生效');
     await expect.poll(async () => (await on.explanation.boundingBox())!.y).toBe(upper.y);
 
-    for (const [notice, button] of [[on.error, on.closeError], [on.explanation, on.closeExplanation]]) {
+    const before = posts();
+    for (const [notice, button, other] of [[on.error, on.closeError, on.explanation], [on.explanation, on.closeExplanation]]) {
       const at = await middle(button);
-      await pressTwice(page, notice, at, at, 200);
+      await pressTwice(page, notice, at, at, pause);
       await expect(button).toHaveCount(0);
+      if (other) await expect(other, 'the other message is only closed by its own button').toHaveCount(1);
     }
+    expect(posts()).toEqual(before);
     await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
     await expect(page.getByTestId('map-panel')).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe('/adventure');
-    const before = posts();
     expect((await hits(on.save)).of55.itself).toBeGreaterThanOrEqual(50);
     await page.mouse.click(x, y);
     await expect.poll(() => posts().slice(before.length)).toEqual([`${RUNS} Two`]);
