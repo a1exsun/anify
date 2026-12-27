@@ -123,3 +123,23 @@ test('a page of another origin may read the models and send its key', async () =
   assert.equal(models.headers.get('access-control-allow-origin'), '*');
   assert.equal((await models.json() as { data: { id: string }[] }).data[0]!.id, 'fixed-reply');
 });
+
+test('one fixed figure is drawn for every wish, and fails on request', async () => {
+  const draw = (body: object) => fetch(`${origin}/__local/models/v1/images/generations`, { method: 'POST', headers: { authorization: 'Bearer key' },
+    body: JSON.stringify({ model: 'fixed-figure', prompt: 'A sailor', background: 'transparent', output_format: 'webp', size: '1024x1536', ...body }) });
+  const picture = async (body: object) => {
+    const response = await draw(body);
+    assert.equal(response.status, 200, await response.clone().text());
+    return Buffer.from((await response.json() as { data: { b64_json: string }[] }).data[0]!.b64_json, 'base64');
+  };
+  const figure = await picture({});
+  assert.equal(figure.subarray(8, 12).toString(), 'WEBP');
+  assert.deepEqual(await picture({ size: undefined, aspect_ratio: '2:3' }), figure);
+  assert.notDeepEqual(await picture({ model: 'fail-opaque' }), figure);
+  for (const status of [401, 402, 429, 500]) assert.equal((await draw({ prompt: `Please fail-${status}` })).status, status);
+  const refused = await draw({ model: 'fail-refused' });
+  assert.deepEqual([refused.status, (await refused.json() as { error: { code: string } }).error.code], [400, 'moderation_blocked']);
+  for (const wrong of [{ prompt: '' }, { background: 'auto' }, { output_format: 'png' }, { size: '1x1' }]) assert.equal((await draw(wrong)).status, 400);
+  const models = await fetch(`${origin}/__local/models/v1/images/models`, { headers: { authorization: 'Bearer key' } });
+  assert.equal((await models.json() as { data: { id: string }[] }).data[0]!.id, 'fixed-figure');
+});

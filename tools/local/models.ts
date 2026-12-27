@@ -1,7 +1,8 @@
 // A provider of AI models that knows only fixed replies, in the three formats that the creation page speaks:
-// OpenAI Responses, Chat Completions and Anthropic Messages. No request leaves this machine.
+// OpenAI Responses, Chat Completions and Anthropic Messages. It also draws one fixed figure. No request leaves this machine.
 
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { RUNS } from './room-script.ts';
 
@@ -13,6 +14,9 @@ type Event = [name: string, data: Record<string, unknown> | string];
 /** Asks for a failure, as the name of the model or anywhere in the last message: a status, a stream that breaks off, or 20 seconds of silence. */
 const FAILURE = /\bfail-([45]\d\d|cut|slow)\b/;
 const MODELS = ['fixed-reply', 'fail-401', 'fail-402', 'fail-404', 'fail-429', 'fail-500', 'fail-cut', 'fail-slow'];
+/** For pictures also a refusal for the rules of the service, and a background that is not transparent. */
+const PICTURE_FAILURE = /\bfail-([45]\d\d|slow|refused|opaque)\b/;
+const PICTURE_MODELS = ['fixed-figure', 'fail-401', 'fail-402', 'fail-429', 'fail-500', 'fail-slow', 'fail-refused', 'fail-opaque'];
 const FORMATS: Record<string, Format> = { '/responses': 'responses', '/chat/completions': 'chat', '/messages': 'messages' };
 const usage = { input: 100, output: 20 };
 
@@ -136,6 +140,21 @@ async function* stream(events: Event[], cut: boolean) {
   if (cut) throw new Error('fail-cut');
 }
 
+/** Draws the same figure for every wish, and takes only what both OpenAI and OpenRouter take. */
+async function draw(request: Request, headers: Record<string, string>): Promise<Response> {
+  const fail = (status: number, message: string, code = `fixed_${status}`) => Response.json({ error: { type: 'image_generation_user_error', code, message } }, { status, headers });
+  const body: any = await request.json().catch(() => null);
+  if (!body?.model || !body.prompt) return fail(400, 'The request names no model or no prompt.');
+  if (body.background !== 'transparent' || body.output_format !== 'webp') return fail(400, 'The fixed figure is a webp with a transparent background.');
+  if ((body.size ?? body.aspect_ratio) !== (body.size ? '1024x1536' : '2:3')) return fail(400, 'The fixed figure has the size 1024x1536.');
+  const [, failure] = PICTURE_FAILURE.exec(`${body.model} ${body.prompt}`) ?? [];
+  if (Number(failure)) return fail(Number(failure), `The fixed reply ${failure} from ${body.model}.`);
+  if (failure === 'refused') return fail(400, 'Your request was rejected by the safety system.', 'moderation_blocked');
+  if (failure === 'slow') await wait(20_000, undefined, { signal: request.signal });
+  const picture = readFileSync(new URL(failure === 'opaque' ? 'figure-opaque.webp' : 'figure.webp', import.meta.url));
+  return Response.json({ created: Math.floor(Date.now() / 1000), data: [{ b64_json: picture.toString('base64') }] }, { headers });
+}
+
 /** Answers a request to any address that ends like one of a provider. The page may call it from another origin. */
 export async function fakeModel(request: Request): Promise<Response> {
   const headers = {
@@ -147,6 +166,11 @@ export async function fakeModel(request: Request): Promise<Response> {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (!/^Bearer \S/.test(request.headers.get('authorization') ?? '') && !request.headers.get('x-api-key')) return fail(401, 'The request has no key.');
   const { pathname } = new URL(request.url);
+  if (request.method === 'GET' && pathname.endsWith('/images/models')) {
+    const supported_parameters = { background: { type: 'enum', values: ['auto', 'transparent', 'opaque'] }, output_format: { type: 'enum', values: ['png', 'webp'] }, output_compression: { type: 'range', min: 0, max: 100 } };
+    return Response.json({ data: PICTURE_MODELS.map((id) => ({ id, name: id, supported_parameters })) }, { headers });
+  }
+  if (request.method === 'POST' && pathname.endsWith('/images/generations')) return draw(request, headers);
   if (request.method === 'GET' && pathname.endsWith('/models')) return Response.json({ object: 'list', data: MODELS.map((id) => ({ id, object: 'model', display_name: id })) }, { headers });
   const [, format] = Object.entries(FORMATS).find(([path]) => pathname.endsWith(path)) ?? [];
   if (request.method !== 'POST' || !format) return fail(404, 'There is nothing at this address.');

@@ -43,7 +43,7 @@ node --run dev    # 几秒后打开 http://localhost:5173
 
 本机没有接入模型：Codex、规则和存档都是真的，只有模型的回复是固定的。页面为此自动打开调试模式，旁边或底部有开发者用的调试面板。新存档从 `apps/engine/wrangler.jsonc` 的 `HOME_WORLD_ID` 开始，现在是示例世界[灯湾](worlds/lantern-bay/world.json)；它不在 `worlds/` 里时用按名字排第一个的世界。
 
-创作 AI 在本机也只有固定回复：`http://localhost:5173/__local/models/v1` 是一个假服务商，支持 OpenAI Responses、Chat Completions 和 Anthropic Messages，密钥填任意值。它按 `tools/local/room-script.ts` 分几次搭一间卧室。要看出错的样子，把模型选成 `fail-401`、`fail-402`、`fail-404`、`fail-429`、`fail-500`、`fail-cut`（中途断开）或 `fail-slow`（20 秒后才回）。
+创作 AI 在本机也只有固定回复：`http://localhost:5173/__local/models/v1` 是一个假服务商，支持 OpenAI Responses、Chat Completions 和 Anthropic Messages，密钥填任意值。它按 `tools/local/room-script.ts` 分几次搭一间卧室。要看出错的样子，把模型选成 `fail-401`、`fail-402`、`fail-404`、`fail-429`、`fail-500`、`fail-cut`（中途断开）或 `fail-slow`（20 秒后才回）。它也画图，每次都是同一个占位小人；画图的模型另有 `fail-refused`（以违反规则为由拒绝）和 `fail-opaque`（背景不透明）。
 
 有 ChatGPT 订阅的开发者可以不用 API Key 就试真的模型：装好 [Codex CLI](https://github.com/openai/codex)，运行一次 `codex login`，再用 `node --run dev -- --codex` 启动。然后在创作 AI 的连接里选“自定义地址”，填 `http://localhost:5173/__local/codex/v1`，格式选 Responses，密钥填任意值，模型选 `gpt-6.3-astra`。它只启动本机的 `codex app-server`，模型碰不到这台电脑上的文件和命令，但**每次对话都会用掉你订阅的额度**。不带 `--codex` 就没有这个地址。
 
