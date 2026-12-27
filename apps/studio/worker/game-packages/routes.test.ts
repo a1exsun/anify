@@ -425,13 +425,13 @@ it('refuses a late publish after a withdrawal or another publish', async () => {
   // Withdrawing through any version closes the game, whichever version is open.
   expect((await f.act('alice', 'unpublish', one.pointId)).status).toBe(204)
   expect(await f.engine.listPublished()).toEqual([])
-  for (const revision of [-1, 1.5, '3', null, 99]) {
+  for (const [revision, status] of [[-1, 409], [1.5, 400], ['3', 400], [null, 409], [99, 409]]) {
     const response = await f.request('alice', '/game-points/publish', {
       method: 'POST',
       body: JSON.stringify({ pointId: one.pointId, revision }),
       headers: { 'Content-Type': 'application/json' },
     })
-    expect([400, 409]).toContain(response.status)
+    expect([revision, response.status]).toEqual([revision, status])
   }
   expect((await f.act('alice', 'publish', one.pointId)).status).toBe(400)
 })

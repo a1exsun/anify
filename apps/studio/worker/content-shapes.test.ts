@@ -3,42 +3,43 @@ import { worldSource } from '../tests/fixtures/content.ts'
 import { validateWorldSource, type WorldLocaleSource } from './content-contract.ts'
 
 // A value of the wrong kind is refused in content-completeness.test.ts, for every field at once.
+// Each is named by the place that the error must name.
 const invalid: Record<string, (locale: WorldLocaleSource) => void> = {
-  areaType: l => { l.metadata.areas = [{ id: 'area', type: 'invalid' }] },
-  characterRig: l => { l.metadata.characters = [{ id: 'actor', live2d: '/model.png' }] },
-  characterPortrait: l => { l.metadata.characters = [{ id: 'actor', portrait: 'anthromyth/lynn.png' }] },
-  areaBackground: l => { l.metadata.areas = [{ id: 'area', backgroundUrl: 'forest.png' }] },
-  outfitThumbnail: l => { l.metadata.outfits = [{ id: 'outfit', thumbnail: '//outfit.png' }] },
-  enemyPortrait: l => { l.metadata.enemies = [{ id: 'enemy', portrait: 'wolf.png' }] },
-  itemIcon: l => { l.metadata.items = [{ id: 'item', icon: 'items/potion.png' }] },
-  equipmentIcon: l => { l.metadata.equipment = [{ id: 'sword', icon: 'sword.png' }] },
-  abilityIcon: l => { l.metadata.grimoire = [{ id: 'spell', icon: 'fire.webp' }] },
-  realmIcon: l => { l.metadata.realms = [{ id: 'realm', icon: 'realm/icon.svg' }] },
-  worldCover: l => { l.metadata.world = { ...l.metadata.world as object, coverImage: 'covers/a.webp' } },
-  outfitRig: l => { l.metadata.outfits = [{ id: 'outfit', live2d: 49 }] },
-  characterRole: l => { l.metadata.characters = [{ id: 'actor', role: 'invalid' }] },
-  outfitRarity: l => { l.metadata.outfits = [{ id: 'outfit', rarity: 'invalid' }] },
-  equipmentStats: l => { l.metadata.equipment = [{ id: 'sword', stats: [{ name: 'ATK', value: '7' }] }] },
-  equipmentLevel: l => { l.metadata.equipment = [{ id: 'sword', level: 1.5 }] },
-  abilityTarget: l => { l.metadata.grimoire = [{ id: 'spell', action: { target: 'invalid', conditions: [], effects: [] } }] },
-  abilityEffectType: l => { l.metadata.grimoire = [{ id: 'spell', action: { target: 'self', conditions: [], effects: [{ type: 'unknown' }] } }] },
-  abilityCondition: l => { l.metadata.grimoire = [{ id: 'spell', action: { target: 'self', conditions: [{ type: 'resource_enough', resource: 'mp' }], effects: [] } }] },
-  regionFog: l => { l.metadata.regions = [{ id: 'region', fogState: 'invalid' }] },
-  questReward: l => { l.metadata.quests = [{ id: 'quest', rewards: [{ type: 'invalid', amount: 1 }] }] },
-  starterKitGrants: l => { l.metadata.starterKit = { enabled: false } },
-  starterKitQuantity: l => { l.metadata.starterKit = { enabled: true, grants: [{ itemId: 'item', quantity: 0 }] } },
-  enemyDrops: l => { l.metadata.enemies = [{ id: 'enemy', drops: {} }] },
-  questCount: l => { l.metadata.quests = [{ id: 'quest', objectives: [{ id: 'o', count: '2' }] }] },
-  referenceInList: l => { l.metadata.areas = [{ id: 'town', connectedAreas: [3] }] },
-  reference: l => { l.metadata.outfits = [{ id: 'outfit', characterId: {} }] },
-  duplicateTasks: l => { l.campaigns = [{ id: 'campaign', tasks: [{ id: 'same' }, { id: 'same' }] }] },
-  duplicateObjectives: l => { l.metadata.quests = [{ id: 'quest', objectives: [{ id: 'same' }, { id: 'same' }] }] },
+  'metadata.areas[0].type': l => { l.metadata.areas = [{ id: 'area', type: 'invalid' }] },
+  'metadata.characters[0].live2d': l => { l.metadata.characters = [{ id: 'actor', live2d: '/model.png' }] },
+  'metadata.characters[0].portrait': l => { l.metadata.characters = [{ id: 'actor', portrait: 'anthromyth/lynn.png' }] },
+  'metadata.areas[0].backgroundUrl': l => { l.metadata.areas = [{ id: 'area', backgroundUrl: 'forest.png' }] },
+  'metadata.outfits[0].thumbnail': l => { l.metadata.outfits = [{ id: 'outfit', thumbnail: '//outfit.png' }] },
+  'metadata.enemies[0].portrait': l => { l.metadata.enemies = [{ id: 'enemy', portrait: 'wolf.png' }] },
+  'metadata.items[0].icon': l => { l.metadata.items = [{ id: 'item', icon: 'items/potion.png' }] },
+  'metadata.equipment[0].icon': l => { l.metadata.equipment = [{ id: 'sword', icon: 'sword.png' }] },
+  'metadata.grimoire[0].icon': l => { l.metadata.grimoire = [{ id: 'spell', icon: 'fire.webp' }] },
+  'metadata.realms[0].icon': l => { l.metadata.realms = [{ id: 'realm', icon: 'realm/icon.svg' }] },
+  'metadata.world.coverImage': l => { l.metadata.world = { ...l.metadata.world as object, coverImage: 'covers/a.webp' } },
+  'metadata.outfits[0].live2d': l => { l.metadata.outfits = [{ id: 'outfit', live2d: 49 }] },
+  'metadata.characters[0].role': l => { l.metadata.characters = [{ id: 'actor', role: 'invalid' }] },
+  'metadata.outfits[0].rarity': l => { l.metadata.outfits = [{ id: 'outfit', rarity: 'invalid' }] },
+  'metadata.equipment[0].stats.0.value': l => { l.metadata.equipment = [{ id: 'sword', stats: [{ name: 'ATK', value: '7' }] }] },
+  'metadata.equipment[0].level': l => { l.metadata.equipment = [{ id: 'sword', level: 1.5 }] },
+  'metadata.grimoire[0].action.target': l => { l.metadata.grimoire = [{ id: 'spell', action: { target: 'invalid', conditions: [], effects: [] } }] },
+  'metadata.grimoire[0].action.effects.0.type': l => { l.metadata.grimoire = [{ id: 'spell', action: { target: 'self', conditions: [], effects: [{ type: 'unknown' }] } }] },
+  'metadata.grimoire[0].action.conditions.0.amount': l => { l.metadata.grimoire = [{ id: 'spell', action: { target: 'self', conditions: [{ type: 'resource_enough', resource: 'mp' }], effects: [] } }] },
+  'metadata.regions[0].fogState': l => { l.metadata.regions = [{ id: 'region', fogState: 'invalid' }] },
+  'metadata.quests[0].rewards.0.type': l => { l.metadata.quests = [{ id: 'quest', rewards: [{ type: 'invalid', amount: 1 }] }] },
+  'metadata.starterKit.grants must': l => { l.metadata.starterKit = { enabled: false } },
+  'metadata.starterKit.grants[0].quantity': l => { l.metadata.starterKit = { enabled: true, grants: [{ itemId: 'item', quantity: 0 }] } },
+  'metadata.enemies[0].drops': l => { l.metadata.enemies = [{ id: 'enemy', drops: {} }] },
+  'metadata.quests[0].objectives.0.count': l => { l.metadata.quests = [{ id: 'quest', objectives: [{ id: 'o', count: '2' }] }] },
+  'metadata.areas[0].connectedAreas.0': l => { l.metadata.areas = [{ id: 'town', connectedAreas: [3] }] },
+  'metadata.outfits[0].characterId': l => { l.metadata.outfits = [{ id: 'outfit', characterId: {} }] },
+  'campaigns.campaign.tasks contains duplicate ids': l => { l.campaigns = [{ id: 'campaign', tasks: [{ id: 'same' }, { id: 'same' }] }] },
+  'metadata.quests.quest.objectives contains duplicate ids': l => { l.metadata.quests = [{ id: 'quest', objectives: [{ id: 'same' }, { id: 'same' }] }] },
 }
 for (const dimension of ['outfits', 'enemies', 'grimoire', 'realms', 'regions', 'areas', 'characters', 'items', 'equipment', 'quests']) {
-  invalid[`duplicate ${dimension}`] = l => { l.metadata[dimension] = [{ id: 'same' }, { id: 'same' }] }
+  invalid[`metadata.${dimension} contains duplicate ids`] = l => { l.metadata[dimension] = [{ id: 'same' }, { id: 'same' }] }
 }
-it.each(Object.entries(invalid))('rejects malformed %s in drafts even when both locales agree', (_, mutate) => {
-  expect(() => validateWorldSource(worldSource(mutate))).toThrow()
+it.each(Object.entries(invalid))('rejects a malformed draft at %s even when both locales agree', (place, mutate) => {
+  expect(() => validateWorldSource(worldSource(mutate))).toThrow(place)
 })
 
 it('accepts the pictures of the main world, which the website itself serves', () => {
