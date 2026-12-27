@@ -2,8 +2,8 @@ import type { KnipConfig } from 'knip';
 
 const config: KnipConfig = {
   entry: [
-    'room-page/main.ts',
-    'room-page/room.e2e.ts',
+    'module-page/{room,world}.ts',
+    'module-page/*.e2e.ts',
     'scripts/*.ts',
     'tests/fixtures/isolated-worker.ts',
     // Loaded by path into a package.

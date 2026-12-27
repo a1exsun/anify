@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { buildRoomPage } from '../../../apps/studio/room-page/build.ts';
+import { buildPage, galleryFile } from '../../../apps/studio/module-page/build.ts';
 import { importWorldSql } from '../../../apps/studio/scripts/import-world.ts';
 import type { LocalContext } from '../context.ts';
 import type { Modules } from '../modules.ts';
@@ -51,8 +51,13 @@ export const studioWorker = async (context: LocalContext, modules?: Modules['bin
   durableObjects: { WORLD_PUBLISHER: { className: 'WorldPublisher', useSQLite: true }, MODULE_DRAFT: { className: 'ModuleDraft', useSQLite: true }, MODULE_PUBLISHER: { className: 'ModulePublisher', useSQLite: true } },
   serviceBindings: {
     ANIFY_ENGINE: 'engine',
-    // The Worker asks for nothing but the page of a room.
-    ASSETS: async () => new RuntimeResponse((await buildRoomPage('development')).html),
+    // The Worker asks for nothing but the pages of drafts and the gallery.
+    ASSETS: async ({ url }: Request) => {
+      const { pathname } = new URL(url);
+      if (pathname === '/room' || pathname === '/world') return new RuntimeResponse((await buildPage(pathname.slice(1) as 'room' | 'world', 'development')).html);
+      const type = pathname.endsWith('.svg') ? 'image/svg+xml' : 'image/webp';
+      return new RuntimeResponse(galleryFile(pathname.slice('/gallery'.length)), { headers: { 'Content-Type': type } });
+    },
   },
 });
 
@@ -101,7 +106,7 @@ export async function startStudioPage({ root, origins }: LocalContext) {
       host: 'localhost', port, strictPort: true, forwardConsole: false,
       // The Worker answers for other origins itself: the page of a room has the origin null.
       cors: false,
-      proxy: Object.fromEntries(['/api', '/mcp', '/room/'].map((path) => [path, { target: `${origins.api}/studio`, ws: true }])),
+      proxy: Object.fromEntries(['/api', '/mcp', '/room/', '/world/'].map((path) => [path, { target: `${origins.api}/studio`, ws: true }])),
     },
   });
   await page.listen();

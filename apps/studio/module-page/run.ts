@@ -53,7 +53,7 @@ function plain(value: unknown): unknown {
   }
 }
 
-export async function run(code: string, scope: { scene: THREE.Group; room: unknown; look: unknown }) {
+export async function run(code: string, scope: Scope) {
   const logs: string[] = []
   const log = (...values: unknown[]) => {
     logs.push(values.map((value) => (typeof value === 'string' ? value : value instanceof Error ? explain(value) : (JSON.stringify(plain(value)) ?? 'undefined'))).join(' '))

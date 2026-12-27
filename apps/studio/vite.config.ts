@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react-swc'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { noticesPlugin } from '../../scripts/notices-vite.ts'
-import { roomPagePlugin } from './room-page/build.ts'
+import { modulePagesPlugin } from './module-page/build.ts'
 import { framePolicy, headersFile } from './src/frame-policy.ts'
 
 /**
@@ -74,7 +74,7 @@ export default defineConfig(({ command, mode }) => ({
       'node_modules/tailwindcss/LICENSE',
       'node_modules/tw-animate-css/LICENSE',
     ]),
-    roomPagePlugin(mode),
+    modulePagesPlugin(mode),
   ],
   resolve: {
     alias: {

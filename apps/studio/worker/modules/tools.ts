@@ -1,5 +1,10 @@
+import { MAX_PICTURES as MAX_WORLD_PICTURES } from '@anify/module-contract/publish-world'
+
+/** That the AI gets to see in one run. */
 export const MAX_PICTURES = 4
 export const LICENCE = 'CC-BY-4.0'
+
+export const record = (value: unknown) => (value !== null && typeof value === 'object' ? value : {}) as Record<string, unknown>
 
 /** What an MCP tool answers. */
 export type ToolResult = {
@@ -10,38 +15,62 @@ export type ToolResult = {
 export const failed = (text: string): ToolResult => ({ isError: true, content: [{ type: 'text', text }] })
 export const answered = (value: unknown): ToolResult => ({ isError: false, content: [{ type: 'text', text: JSON.stringify(value) }] })
 
+export type DraftKind = 'room' | 'world'
+export const isKind = (value: unknown): value is DraftKind => value === 'room' || value === 'world'
+
 /** What the AI learns when it connects. */
-export const INSTRUCTIONS = `Build a room for Anify together with the user, live on the page they have open on their phone. Players later walk around in it. Speak the language of the user.
+export const INSTRUCTIONS = `Build a room or a whole world for Anify together with the user, live on the page they have open on their phone. A room is a place in 3D that players walk around in. A world is an adventure with a map, people, enemies and quests, which a game master tells to each player. Speak the language of the user.
 
-1. Call open. Give the user the link, and ask them to open it and to keep it on the screen: in the background the page stands still.
-2. Call run to change the room. Work in small steps: change, look, change again. Five to ten runs are usually enough. Stop when the user is happy.
-3. Before submit, tell the user that the room, its texts and the author's name become public under CC BY 4.0, and submit only after they agree. Ask which name to use as author. Never use an email address.
+1. Call open with the kind and read the guide it returns. Give the user the link, and ask them to open it and to keep it on the screen: in the background the page stands still.
+2. Call run to change the draft. Work in small steps: change, look, change again. Stop when the user is happy.
+3. Before submit, tell the user that everything in the draft becomes public under CC BY 4.0, also the name of the author, and submit only after they agree. Never write an email address into a draft.
 
-The code of run is the body of an async function. Between two runs the room stays as it is, but variables do not. In scope:
+The code of run is the body of an async function. Between two runs the draft stays as it is, but variables do not. console.log and return give you any value. run answers with value, error, logs, ms, the pictures you looked at, and issues: what submit would refuse.`
+
+const ROOM = `In scope of run:
 - THREE (all of three.js), RoundedBoxGeometry, mergeGeometries
 - scene: the room, a THREE.Group. Metres, Y up, floor at y=0. Name the objects, so that you can find and change them later. Players stand inside and look around: build a floor, four walls and a ceiling, because everything that is missing is black. Make each wall, the ceiling and each piece of furniture a mesh of its own: the game gives every mesh one box to bump into, and players walk through a box that reaches around the spawn. Of the lights, only PointLight becomes part of the room: intensity in candela, usually 1 to 30, at most 100.
 - room: its room.json { schemaVersion: 1, id, name: {zh, en}, description: {zh, en}, author, spawn: {position: [x, y, z], yaw}, noCollision }. Change its fields directly. id is lowercase words with hyphens. Write name (up to 80 characters) and description (up to 500) in Chinese and in English. The spawn is where the player's feet are; yaw 0 looks to -Z and 90 to -X. noCollision lists the first letters of the names of objects that players walk through.
 - look({ from: [x, y, z], to: [x, y, z], fov, cover }): takes a photo for you, at most ${MAX_PICTURES} in one run. From outside the room, the walls and the ceiling on that side are left out. With cover: true it also becomes the picture of the room in the game, which submit needs.
-- console.log. Use return to read any value.
 
-run answers with value, error, logs, ms, the photos, and issues: what submit would refuse. Limits: 3 MB, 100,000 triangles, 25 materials, 4 lights, no transparency, no animation.`
+Five to ten runs are usually enough. Ask which name to use as author. Limits: 3 MB, 100,000 triangles, 25 materials, 4 lights, no transparency, no animation.`
+
+const WORLD = `In scope of run:
+- world: the whole world.json { schemaVersion: 1, worldId, locales: { zh, en } }. Change it directly. Both languages have the same form { metadata, campaigns, documents } and the same IDs, numbers and pictures; only the texts differ, and every text is needed in both. worldId is lowercase words with hyphens and equals metadata.world.id in both languages.
+- format: the JSON Schema of one language. "translated" marks the texts, and "refersTo" the list that an ID must come from. Read the part you need, such as format.properties.metadata.properties.areas.
+- example: a finished world. Read how it is done, or begin with a copy: Object.assign(world, example). Then replace its worldId, both metadata.world.id, its stories and its names.
+- gallery: pictures of the website that every world may use, each with its path and what it shows.
+- await picture(name, source): keeps a canvas, the text of an SVG or a Blob as pictures/<name>.jpg and returns that path, which you write into the world. A picture that has the name already is replaced; picture(name, null) removes it. At most ${MAX_WORLD_PICTURES}, and all must be used. Draw on a canvas, write an SVG, or render with THREE (all of three.js; RoundedBoxGeometry and mergeGeometries are there too).
+- await look(path, …): shows you pictures/… or a picture of the gallery, at most ${MAX_PICTURES} in one run. Look at everything you draw.
+- fight(enemyId, { level }): fights 200 battles by the rules of the game, for a player of this level who only attacks and wears nothing. Returns wins, losses, unfinished, and on average the rounds and the share of health that is left after a win. New players begin at level 1.
+
+A world that players can enter needs:
+- a starting town and an adventure area, both unlocked, that name each other in connectedAreas. mapX and mapY go from 0 to 100, with y down.
+- a realm whose id is the worldId and whose defaultAreaId is the starting town.
+- people with a personality and a backstory, enemies that a fight shows to be fair, quests with rewards, and a coverImage.
+A prologue is optional: a first adventure in fixed steps. The example has one.
+
+Fill in one part per run: the idea and the map first, then the people, the enemies and items, the quests, the pictures. Generate both languages in one go, from a list with the texts of both. The user sees each change at once and can add photos of their own, which appear in issues as unused pictures; look at them and find them a place. The user can try the world in the game as soon as there are no issues. Limits: 900 KB of text, 200 KB for each picture.`
+
+/** How to build one of each kind, which open returns. */
+export const GUIDES: Record<DraftKind, string> = { room: ROOM, world: WORLD }
 
 const draft = { type: 'string', description: 'The ID that open returned.' }
 
 export const TOOLS = [
   {
     name: 'open',
-    description: 'Begin a new empty room, or continue a draft. Returns the draft, the link for the user, and the other drafts of the account. Drafts disappear after 30 days without a change.',
-    inputSchema: { type: 'object', properties: { draft: { type: 'string', description: 'A draft to continue. Leave it out to begin a new room.' } }, additionalProperties: false },
+    description: 'Begin a new empty room or world, or continue a draft. Returns the draft, the link for the user, the other drafts of the account and a guide to building one of this kind. Drafts disappear after 30 days without a change.',
+    inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['room', 'world'], description: 'What to begin. Required without a draft.' }, draft: { type: 'string', description: 'A draft to continue. Leave it out to begin a new one.' } }, additionalProperties: false },
   },
   {
     name: 'run',
-    description: 'Run JavaScript in the room on the phone of the user. Returns its value, logs, error, photos and what is still wrong with the room.',
+    description: 'Run JavaScript in the draft on the phone of the user. Returns its value, logs, error, pictures and what is still wrong with the draft.',
     inputSchema: { type: 'object', properties: { draft, code: { type: 'string' } }, required: ['draft', 'code'], additionalProperties: false },
   },
   {
     name: 'submit',
-    description: 'Offer the finished room to the game, or renew what was offered before. It becomes public. Returns the address of the pull request. Call it only after the user agreed to the licence.',
+    description: 'Offer the finished draft to the game, or renew what was offered before. It becomes public. Returns the address of the pull request. Call it only after the user agreed to the licence.',
     inputSchema: { type: 'object', properties: { draft, licence: { type: 'string', enum: [LICENCE] } }, required: ['draft', 'licence'], additionalProperties: false },
   },
 ]

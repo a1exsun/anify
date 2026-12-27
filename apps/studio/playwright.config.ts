@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 const port = Number(process.env.ANIFY_STUDIO_E2E_PORT ?? 5176)
 const baseURL = `http://127.0.0.1:${port}`
 // Drawn without a graphics card in CI, which is slow.
-const roomPage = { testDir: './room-page', use: devices['iPhone 15'], timeout: 90_000 }
+const modulePage = { testDir: './module-page', use: devices['iPhone 15'], timeout: 90_000 }
 const outDir = `node_modules/.cache/e2e-dist-${port}`
 
 export default defineConfig({
@@ -20,8 +20,8 @@ export default defineConfig({
   },
   projects: [
     { name: 'studio', use: devices['Desktop Chrome'] },
-    { ...roomPage, name: 'room-webkit' },
-    { ...roomPage, name: 'room-chromium', use: { ...roomPage.use, browserName: 'chromium' } },
+    { ...modulePage, name: 'page-webkit' },
+    { ...modulePage, name: 'page-chromium', use: { ...modulePage.use, browserName: 'chromium' } },
   ],
   webServer: {
     // The built app, because the development server never reads data again when the window regains focus.

@@ -1,9 +1,13 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { GALLERY } from '../shared/gallery.ts'
 import { build, type Plugin, type Rolldown } from 'vite'
 
-/** The page as one file, because its sandbox may load nothing from Studio, and the licenses of what is in it. */
-export async function buildRoomPage(mode: string) {
+/** The files of the website that lie beside the page of a world. */
+export const galleryFile = (picture: string) => readFileSync(path.join(import.meta.dirname, '../../web/public', picture))
+
+/** The page of a kind as one file, because its sandbox may load nothing from Studio, and the licenses of what is in it. */
+export async function buildPage(kind: 'room' | 'world', mode: string) {
   const { output } = (await build({
     configFile: false,
     root: import.meta.dirname,
@@ -16,14 +20,14 @@ export async function buildRoomPage(mode: string) {
       license: { fileName: 'licenses.txt' },
       target: 'safari16',
       rolldownOptions: {
-        input: path.join(import.meta.dirname, 'main.ts'),
+        input: path.join(import.meta.dirname, `${kind}.ts`),
         output: { format: 'iife' },
       },
     },
   })) as Rolldown.RolldownOutput
   const licenses = output.find(({ fileName }) => fileName === 'licenses.txt')
   if (licenses?.type !== 'asset') throw new Error('Vite wrote no licenses.txt')
-  const template = readFileSync(path.join(import.meta.dirname, 'index.html'), 'utf8')
+  const template = readFileSync(path.join(import.meta.dirname, `${kind}.html`), 'utf8')
   // These two would end the script early or keep it from ending.
   const code = output[0].code.replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--')
   return {
@@ -32,18 +36,21 @@ export async function buildRoomPage(mode: string) {
   }
 }
 
-/** Adds the page to the build of Studio as room.html, where the Worker reads it. Place it after the plugin of the notices. */
-export function roomPagePlugin(mode: string): Plugin {
+/** Adds the pages to the build of Studio as room.html and world.html, where the Worker reads them, and the gallery. Place it after the plugin of the notices. */
+export function modulePagesPlugin(mode: string): Plugin {
   return {
-    name: 'studio-room-page',
+    name: 'studio-module-pages',
     generateBundle: {
       order: 'post',
       async handler(_options, bundle) {
-        const { html, licenses } = await buildRoomPage(mode)
-        this.emitFile({ type: 'asset', fileName: 'room.html', source: html })
         const list = bundle['licenses.txt']
         if (list?.type !== 'asset') throw new Error('The build has no licenses.txt')
-        list.source += `\n\n${licenses}`
+        for (const kind of ['room'] as const) {
+          const { html, licenses } = await buildPage(kind, mode)
+          this.emitFile({ type: 'asset', fileName: `${kind}.html`, source: html })
+          list.source += `\n\n${licenses}`
+        }
+        for (const { path: picture } of GALLERY) this.emitFile({ type: 'asset', fileName: `gallery${picture}`, source: galleryFile(picture) })
       },
     },
   }

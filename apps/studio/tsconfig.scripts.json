@@ -12,5 +12,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["scripts", "e2e", "room-page/room.e2e.ts", "playwright.config.ts", "worker/content-contract.ts"]
+  "include": ["scripts", "e2e", "module-page/*.e2e.ts", "playwright.config.ts", "worker/content-contract.ts"]
 }

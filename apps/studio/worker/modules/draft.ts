@@ -1,7 +1,12 @@
+import type { WorldLocale, WorldMetadata } from '@anify/module-contract'
+import type { WorldSource } from '@anify/module-contract/check'
+import { written } from '@anify/module-contract/modules'
+import { publication, publicationIssues, TRIAL, type Pictures } from '@anify/module-contract/publish-world'
 import type { DraftRoom } from '@anify/module-contract/room'
 import { DurableObject } from 'cloudflare:workers'
 import { z } from 'zod'
-import { MAX_PICTURES, type ToolResult, failed } from './tools.ts'
+import { MAX_PICTURES, type DraftKind, type ToolResult, failed } from './tools.ts'
+import { trialWorld } from './trial.ts'
 
 const MAX_DRAFTS = 20
 const MAX_RUNS = 200
@@ -32,38 +37,46 @@ function readAnswer(data: string | ArrayBuffer): Answer | undefined {
   }
 }
 
-export const draftLink = (env: Env, id: string) => `${env.STUDIO_ORIGIN}/room/${id}`
+export const draftLink = (env: Env, id: string, kind: DraftKind = 'room') => `${env.STUDIO_ORIGIN}/${kind}/${id}`
 
-/** One draft of a room, named by the secret part of its link. It keeps the files and passes code to the page that shows the room. */
+/** What Web shows of a world before the player enters it to try it out. */
+export type Trial = Pick<WorldMetadata['world'], 'coverImage'> & { worldId: string } & Record<'name' | 'description', Record<'zh' | 'en', string>>
+
+/** The name under which a picture is stored. */
+const stored = (path: string) => `file:${path}`
+
+/** One draft of a room or a world, named by the secret part of its link. It keeps the files and passes code to the page that shows them. */
 export class ModuleDraft extends DurableObject<Env> {
   protected patience = 40_000
   private tail: Promise<unknown> = Promise.resolve()
+  private trying?: Promise<Trial | null>
   private waiting?: { job: string; resolve: (answer: Answer | 'unreadable') => void }
 
   /** False when the account has too many drafts. */
-  async create(uid: string): Promise<boolean> {
-    await this.ctx.storage.put('owner', uid)
+  async create(uid: string, kind: DraftKind): Promise<boolean> {
+    await this.ctx.storage.put({ owner: uid, kind })
     // First, so that a draft without its row disappears too.
     await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
     const { meta } = await this.env.CONTENT_DB.prepare(
       `INSERT INTO module_drafts (id, kind, owner_uid)
-       SELECT ?1, 'room', ?2 WHERE (SELECT COUNT(*) FROM module_drafts WHERE owner_uid = ?2) < ?3`
-    ).bind(this.ctx.id.name, uid, MAX_DRAFTS).run()
+       SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM module_drafts WHERE owner_uid = ?3) < ?4`
+    ).bind(this.ctx.id.name, kind, uid, MAX_DRAFTS).run()
     if (!meta.changes) await this.ctx.storage.deleteAll()
     return meta.changes > 0
   }
 
-  async exists(): Promise<boolean> {
-    return (await this.owner()) !== undefined
+  /** Nothing when there is no such draft. */
+  kind(): Promise<DraftKind | undefined> {
+    return this.ctx.storage.get<DraftKind>('kind')
   }
 
   async isOwnedBy(uid: string): Promise<boolean> {
     return (await this.owner()) === uid
   }
 
-  /** Replaces the room and its model together. Without a cover the last one stays. */
+  /** Replaces a room and its model together. Without a cover the last one stays. */
   async save(room: DraftRoom, model: Uint8Array, cover?: Uint8Array): Promise<boolean> {
-    if (!(await this.exists())) return false
+    if ((await this.kind()) !== 'room') return false
     // One call, which stores everything or nothing.
     await this.ctx.storage.put({
       room,
@@ -71,11 +84,89 @@ export class ModuleDraft extends DurableObject<Env> {
       model2: model.slice(HALF_MODEL),
       ...(cover && { cover }),
     })
-    await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
-    await this.env.CONTENT_DB.prepare('UPDATE module_drafts SET name = ?2, updated_at = CURRENT_TIMESTAMP WHERE id = ?1')
-      .bind(this.ctx.id.name, room.name.zh || room.name.en)
-      .run()
+    await this.changed(room.name.zh || room.name.en)
     return true
+  }
+
+  /**
+   * Replaces a world and says which version of it each of its pictures comes from. `paths` names all pictures, and
+   * `files` brings those that are new. Nothing is stored when one is missing.
+   */
+  async saveWorld(name: string, world: Uint8Array, paths: string[], files: Pictures): Promise<{ missing: string[] } | { pictures: Record<string, number> } | null> {
+    if ((await this.kind()) !== 'world') return null
+    const { version: last, pictures: before } = await this.world()
+    const missing = paths.filter((path) => !files.has(path) && !(path in before))
+    if (missing.length > 0) return { missing }
+    const version = last + 1
+    const pictures = Object.fromEntries(paths.map((path) => [path, files.has(path) ? version : before[path]]))
+    // Without a pause in between, so everything is stored or nothing.
+    await Promise.all([
+      this.ctx.storage.put({ world, version, pictures, ...Object.fromEntries([...files].map(([path, bytes]) => [stored(path), bytes])) }),
+      this.ctx.storage.delete(Object.keys(before).filter((path) => !(path in pictures)).map(stored)),
+    ])
+    await this.changed(name)
+    return { pictures }
+  }
+
+  /** The world without the pictures themselves. It has version 0 until something is saved. */
+  async world(): Promise<{ version: number; world?: Uint8Array<ArrayBuffer>; pictures: Record<string, number> }> {
+    const saved = await this.ctx.storage.get<unknown>(['version', 'world', 'pictures'])
+    return { version: 0, pictures: {}, ...Object.fromEntries(saved) }
+  }
+
+  picture(path: string): Promise<Uint8Array<ArrayBuffer> | undefined> {
+    return this.ctx.storage.get(stored(path))
+  }
+
+  /** The files as they are in the repository. A room may still lack its preview.jpg. Nothing when the draft is empty. */
+  async files(): Promise<{ kind: DraftKind; id: string; files: Map<string, Uint8Array<ArrayBuffer>> } | null> {
+    if ((await this.kind()) === 'room') {
+      const saved = await this.read()
+      if (!saved) return null
+      const { room, model, cover } = saved
+      return { kind: 'room', id: room.id, files: new Map([['room.json', written(room)], ['room.glb', model], ...(cover ? [['preview.jpg', cover] as const] : [])]) }
+    }
+    const { world, pictures } = await this.world()
+    if (!world) return null
+    const source = JSON.parse(new TextDecoder().decode(world)) as WorldSource
+    const files = await Promise.all(Object.keys(pictures).map(async (path) => [path, (await this.picture(path))!] as const))
+    return { kind: 'world', id: source.worldId, files: new Map([['world.json', written(source)], ...files]) }
+  }
+
+  /** Lets players enter this version of the world for 30 days. Nothing while it has issues. */
+  trial(): Promise<Trial | null> {
+    return (this.trying ??= this.startTrial().finally(() => (this.trying = undefined)))
+  }
+
+  private async startTrial(): Promise<Trial | null> {
+    const { version } = await this.world()
+    const last = await this.ctx.storage.get<{ version: number; trial: Trial }>('trial')
+    if (last?.version === version) return last.trial
+    const saved = await this.files()
+    if (saved?.kind !== 'world') return null
+    const { 'world.json': world, ...others } = Object.fromEntries(saved.files)
+    const source = JSON.parse(new TextDecoder().decode(world)) as WorldSource
+    const pictures = new Map(Object.entries(others))
+    if (publicationIssues(saved.id, source, pictures).length > 0) return null
+    // A new ID for every version, so no cache and no save of an earlier one gets in the way.
+    const { files, entry } = await publication(trialWorld(source, `${TRIAL}${this.ctx.id.name}-${version}`), pictures, version)
+    await Promise.all(files.map(({ key, bytes, type, sha256 }) => this.env.PUBLIC_FILES.put(key, bytes, { httpMetadata: { contentType: type }, sha256 })))
+    await this.env.WORLD_DATA.put(entry.key, entry.value, { expirationTtl: LIFETIME / 1000 })
+    const { worldId, locales: { zh, en } } = JSON.parse(entry.value) as { worldId: string; locales: Record<'zh' | 'en', WorldLocale> }
+    const [inChinese, inEnglish] = [zh.metadata.world, en.metadata.world]
+    const trial: Trial = {
+      worldId,
+      name: { zh: inChinese.name, en: inEnglish.name },
+      description: { zh: inChinese.description, en: inEnglish.description },
+      coverImage: inChinese.coverImage,
+    }
+    await this.ctx.storage.put('trial', { version, trial })
+    return trial
+  }
+
+  private async changed(name: string): Promise<void> {
+    await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
+    await this.env.CONTENT_DB.prepare('UPDATE module_drafts SET name = ?2, updated_at = CURRENT_TIMESTAMP WHERE id = ?1').bind(this.ctx.id.name, name).run()
   }
 
   async read(): Promise<{ room: DraftRoom; model: Uint8Array<ArrayBuffer>; cover?: Uint8Array<ArrayBuffer> } | null> {
@@ -94,13 +185,14 @@ export class ModuleDraft extends DurableObject<Env> {
       if (!(await this.isOwnedBy(uid))) return failed('There is no such draft in this account. Call open.')
       const runs = (await this.ctx.storage.get<number>('runs')) ?? 0
       if (runs >= MAX_RUNS) return failed(`This draft has used all its ${MAX_RUNS} runs. Submit it, or call open without a draft to begin another one.`)
-      const link = draftLink(this.env, this.ctx.id.name!)
+      const kind = (await this.kind())!
+      const link = draftLink(this.env, this.ctx.id.name!, kind)
       const phone = this.phones().at(-1)
-      if (!phone) return failed(`Nobody has the room open. Ask the user to open ${link} and to keep it on the screen, then call run again.`)
+      if (!phone) return failed(`Nobody has the ${kind} open. Ask the user to open ${link} and to keep it on the screen, then call run again.`)
       await this.ctx.storage.put('runs', runs + 1)
       const answer = await this.ask(phone, code)
-      if (!answer) return failed('The page did not answer within 40 seconds. Most likely it is not on the screen, where the phone pauses it: ask the user to bring it back. The code may still run then, so look at the room before you send it again. If that does not help, the page may be stuck in an endless loop: ask the user to reload it. The room is then as it was after the last run that ended.')
-      if (answer === 'unreadable') return failed(`The page answered something that cannot be passed on. Return less, and take at most ${MAX_PICTURES} photos in one run.`)
+      if (!answer) return failed(`The page did not answer within 40 seconds. Most likely it is not on the screen, where the phone pauses it: ask the user to bring it back. The code may still run then, so look at the ${kind} before you send it again. If that does not help, the page may be stuck in an endless loop: ask the user to reload it. The ${kind} is then as it was after the last run that ended.`)
+      if (answer === 'unreadable') return failed(`The page answered something that cannot be passed on. Return less, and look at most at ${MAX_PICTURES} pictures in one run.`)
       const { job: _, pictures, ...rest } = answer
       const text = JSON.stringify(rest)
       return {
@@ -117,7 +209,7 @@ export class ModuleDraft extends DurableObject<Env> {
 
   /** The WebSocket of the page. */
   async fetch(): Promise<Response> {
-    if (!(await this.exists())) return new Response(null, { status: 404 })
+    if (!(await this.kind())) return new Response(null, { status: 404 })
     const [page, phone] = Object.values(new WebSocketPair())
     const last = this.phones().at(-1)?.deserializeAttachment() ?? 0
     this.ctx.acceptWebSocket(phone)

@@ -1,11 +1,11 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { buildRoomPage } from '../../room-page/build.ts'
+import { buildPage } from '../../module-page/build.ts'
 import { firebaseToken, keySet, PROJECT } from '../../tests/fixtures/firebase.ts'
 import { startGitHub } from '../../tests/fixtures/github.ts'
 import type { ImpatientModuleDraft } from '../../tests/fixtures/isolated-worker.ts'
@@ -18,7 +18,7 @@ vi.hoisted(() => {
 })
 
 const STUDIO = 'https://studio.test'
-const assets = mkdtempSync(join(tmpdir(), 'anify-room-page-'))
+const assets = mkdtempSync(join(tmpdir(), 'anify-module-page-'))
 const REPO = 'somebody/anify'
 const github = await startGitHub({ repo: REPO, secret: 'webhook-test' })
 const worker = (name: string, vars = {}) => ({
@@ -27,7 +27,7 @@ const worker = (name: string, vars = {}) => ({
     main: 'tests/fixtures/isolated-worker.ts',
     compatibility_date: '2026-07-16',
     compatibility_flags: ['nodejs_compat'],
-    assets: { directory: assets, binding: 'ASSETS', not_found_handling: 'single-page-application' as const, run_worker_first: ['/mcp', '/room*', '/github'] },
+    assets: { directory: assets, binding: 'ASSETS', not_found_handling: 'single-page-application' as const, run_worker_first: ['/mcp', '/room*', '/world', '/world.html', '/world/*', '/github'] },
     vars: { ENVIRONMENT: 'test', CORS_ORIGIN: 'https://known.test', STUDIO_ORIGIN: STUDIO, FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet, GITHUB_API: github.origin, MODULES_REPO: REPO, ...vars },
     d1_databases: [{ binding: 'CONTENT_DB', database_name: name, database_id: name, migrations_dir: 'migrations' }],
     kv_namespaces: [{ binding: 'WORLD_DATA', id: name }],
@@ -63,7 +63,7 @@ async function rpc(uid: string, method: string, params: object = {}) {
 }
 const call = async (uid: string, name: string, args: object = {}) => (await rpc(uid, 'tools/call', { name, arguments: args })).result as ToolResult
 const textOf = ({ content: [first] }: ToolResult) => (first.type === 'text' ? first.text : '')
-const begin = async (uid: string) => JSON.parse(textOf(await call(uid, 'open'))).draft as string
+const begin = async (uid: string, kind = 'room') => JSON.parse(textOf(await call(uid, 'open', { kind }))).draft as string
 
 function save(draft: string, { room = pinkRoom, model = pinkModel, cover }: { room?: unknown; model?: Uint8Array; cover?: Uint8Array } = {}) {
   const form = new FormData()
@@ -89,7 +89,10 @@ async function page(draft: string, answer: (code: string) => unknown = (code) =>
 }
 
 beforeAll(async () => {
-  writeFileSync(join(assets, 'room.html'), (await buildRoomPage('test')).html)
+  writeFileSync(join(assets, 'room.html'), (await buildPage('room', 'test')).html)
+  writeFileSync(join(assets, 'world.html'), '<title>World</title>')
+  mkdirSync(join(assets, 'gallery'))
+  writeFileSync(join(assets, 'gallery/background.webp'), 'background')
   origin = (await server.listen()).url
   await server.getWorker().applyD1Migrations('CONTENT_DB')
   const env = await server.getWorker().getEnv()
@@ -251,19 +254,19 @@ it('limits the runs of a draft and the drafts of an account, and forgets a draft
   expect(Object.keys(storage).length).toBeGreaterThan(0)
   const others = []
   for (let count = 1; count < 20; count += 1) others.push(await begin('busy'))
-  const full = await call('busy', 'open')
+  const full = await call('busy', 'open', { kind: 'world' })
   expect(full.isError).toBe(true)
   expect(textOf(full)).toContain('already has 20 drafts')
   const again = JSON.parse(textOf(await call('busy', 'open', { draft })))
   expect(again).toMatchObject({ draft, link: `${STUDIO}/room/${draft}` })
   expect(again.otherDrafts.map((other: { draft: string }) => other.draft).sort()).toEqual(others.sort())
-  expect(JSON.parse(textOf(await call('busy', 'open', { draft: others[0] }))).otherDrafts).toContainEqual({ draft, name: pinkRoom.name.zh, changed: expect.any(String) })
+  expect(JSON.parse(textOf(await call('busy', 'open', { draft: others[0] }))).otherDrafts).toContainEqual({ draft, kind: 'room', name: pinkRoom.name.zh, changed: expect.any(String) })
 
   await drafts.getByName(draft).expire()
   expect((await read(draft, 'room.glb')).status).toBe(404)
   expect((await server.fetch(`/room/${draft}`)).status).toBe(404)
   expect(await db.prepare('SELECT 1 FROM module_drafts WHERE id = ?').bind(draft).first()).toBeNull()
-  expect((await call('busy', 'open')).isError).toBe(false)
+  expect((await call('busy', 'open', { kind: 'room' })).isError).toBe(false)
 })
 
 const licence = 'CC-BY-4.0'
@@ -306,7 +309,7 @@ it('names the files of a room where no repository is set up', async () => {
     const response = await alone.fetch('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })
     return textOf((await response.json() as { result: ToolResult }).result)
   }
-  const { draft } = JSON.parse(await tool('open', {}))
+  const { draft } = JSON.parse(await tool('open', { kind: 'room' }))
   const stub = (await alone.getEnv()).MODULE_DRAFT.getByName(draft)
   await stub.save(pinkRoom, new Uint8Array(pinkModel), new Uint8Array(file('preview.jpg')))
   const answer = await tool('submit', { draft, licence })
@@ -467,4 +470,118 @@ it('skips a wrong room, says so at the commit, and removes every room that is no
     { commit, state: 'failure', context: 'rooms/Wrong', description: expect.stringContaining('room.json: id') },
     { commit, state: 'failure', context: 'rooms/extra', description: 'must hold exactly room.json, room.glb, preview.jpg' },
   ])
+})
+
+const lanternBay = JSON.parse(readFileSync(new URL('../../../../worlds/lantern-bay/world.json', import.meta.url), 'utf8'))
+const photo = file('preview.jpg')
+function saveWorld(draft: string, { world = lanternBay, pictures = [], files = {} }: { world?: unknown; pictures?: unknown; files?: Record<string, Uint8Array> } = {}) {
+  const form = new FormData()
+  form.set('world', typeof world === 'string' ? world : JSON.stringify(world))
+  form.set('pictures', JSON.stringify(pictures))
+  for (const [path, bytes] of Object.entries(files)) form.append('file', new Blob([new Uint8Array(bytes)]), path)
+  return fetch(new URL(`/world/${draft}/draft`, origin), { method: 'PUT', body: form, headers: { Origin: 'null' } })
+}
+const readWorld = (draft: string, name: string) => server.fetch(`/world/${draft}/${name}`)
+/** Lantern Bay with one picture of its own as the cover. */
+const withCover = (path = 'pictures/cover.jpg') => {
+  const world = structuredClone(lanternBay)
+  for (const { metadata } of Object.values(world.locales) as (typeof lanternBay.locales.zh)[]) metadata.world.coverImage = path
+  return world
+}
+
+it('begins only a room or a world, each with its guide and its own address', async () => {
+  expect(textOf(await call('worlds', 'open'))).toContain('"room" or a "world"')
+  expect((await call('worlds', 'open', { kind: 'planet' })).isError).toBe(true)
+  const room = JSON.parse(textOf(await call('worlds', 'open', { kind: 'room' })))
+  const world = JSON.parse(textOf(await call('worlds', 'open', { kind: 'world' })))
+  expect(room).toMatchObject({ kind: 'room', link: `${STUDIO}/room/${room.draft}`, guide: expect.stringContaining('PointLight') })
+  expect(world).toMatchObject({ kind: 'world', link: `${STUDIO}/world/${world.draft}`, guide: expect.stringContaining('fight(') })
+  expect(world.otherDrafts).toEqual([{ draft: room.draft, kind: 'room', name: '', changed: expect.any(String) }])
+  // What a draft is does not change when somebody asks for something else.
+  expect(JSON.parse(textOf(await call('worlds', 'open', { draft: world.draft, kind: 'room' }))).kind).toBe('world')
+
+  for (const path of [`/world/${room.draft}`, `/room/${world.draft}`, '/world', '/world.html', '/world/short', `/world/${world.draft}/other`, `/world/${world.draft}/draft`, `/world/${world.draft}/trial`]) {
+    expect((await server.fetch(path, { redirect: 'manual' })).status, path).toBe(404)
+  }
+  expect((await save(world.draft)).status).toBe(404)
+  expect((await saveWorld(room.draft)).status).toBe(404)
+  const page = await server.fetch(`/world/${world.draft}`)
+  expect([page.status, page.headers.get('Content-Security-Policy')]).toEqual([200, expect.stringContaining(`img-src blob: data: ${STUDIO}/world/${world.draft}/;`)])
+  expect(textOf(await call('worlds', 'run', { draft: world.draft, code: 'return 1' }))).toContain(`Nobody has the world open. Ask the user to open ${STUDIO}/world/`)
+})
+
+it('keeps a world with its pictures, takes only those that are new, and stores all or nothing', async () => {
+  const draft = await begin('painter', 'world')
+  const [first, second] = ['pictures/cover.jpg', 'pictures/town.jpg']
+  expect(await (await saveWorld(draft, { pictures: [first, second], files: { [first]: photo, [second]: photo } })).json()).toEqual({ pictures: { [first]: 1, [second]: 1 } })
+  expect(await (await saveWorld(draft, { world: withCover(), pictures: [first] })).json()).toEqual({ pictures: { [first]: 1 } })
+  expect((await readWorld(draft, second)).status).toBe(404)
+  const picture = await readWorld(draft, first)
+  expect([picture.headers.get('Content-Type'), picture.headers.get('Access-Control-Allow-Origin')]).toEqual(['image/jpeg', '*'])
+  expect(Buffer.from(await picture.arrayBuffer()).equals(photo)).toBe(true)
+  const before = await (await readWorld(draft, 'draft')).json()
+  expect(before).toEqual({ world: withCover(), pictures: { [first]: 1 } })
+
+  for (const [wrong, issue] of [
+    [{ world: '{' }, 'is no world'],
+    [{ world: [] }, 'is no world'],
+    [{ world: { worldId: 'x', long: '长'.repeat(300_000) } }, 'the maximum is 900000'],
+    [{ pictures: 3 }, 'must be a list'],
+    [{ pictures: Array.from({ length: 61 }, (_, at) => `pictures/${at}.jpg`) }, 'at most 60'],
+    [{ pictures: [second] }, `${second}: was never sent`],
+    [{ pictures: [first], files: { [second]: photo } }, 'not in the list'],
+    [{ pictures: [second], files: { [second]: Buffer.from('no picture') } }, 'no JPEG or WebP'],
+    [{ pictures: ['../secret.jpg'], files: { '../secret.jpg': photo } }, 'must be pictures/<name>'],
+  ] as const) {
+    const refused = await saveWorld(draft, wrong)
+    expect([refused.status, await refused.text()], issue).toEqual([400, expect.stringContaining(issue)])
+  }
+  expect(await (await readWorld(draft, 'draft')).json()).toEqual(before)
+  // Unfinished is fine.
+  expect((await saveWorld(draft, { world: { worldId: 'x', locales: { zh: 3 } } })).status).toBe(200)
+
+  const saved = await drafts.getByName(draft).files()
+  expect([saved?.kind, saved?.id, [...saved!.files.keys()]]).toEqual(['world', 'x', ['world.json']])
+})
+
+it('lets players try out a finished world under a new ID for every version', async () => {
+  const draft = await begin('player', 'world')
+  const trial = async () => {
+    const response = await readWorld(draft, 'trial')
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*')
+    return response.ok ? await response.json() as { worldId: string; coverImage: string } : response.status
+  }
+  await saveWorld(draft, { pictures: ['pictures/cover.jpg'], files: { 'pictures/cover.jpg': photo } })
+  // A picture that nobody uses is an issue.
+  expect(await trial()).toBe(404)
+  await saveWorld(draft, { world: withCover(), pictures: ['pictures/cover.jpg'] })
+  const [first, same] = await Promise.all([trial(), trial()]) as { worldId: string; coverImage: string }[]
+  const { name, description } = lanternBay.locales.en.metadata.world
+  const coverImage = `/r2/modules/worlds/${createHash('sha256').update(photo).digest('hex')}.jpg`
+  expect(first).toMatchObject({ worldId: `draft-${draft}-2`, name: { en: name }, description: { en: description }, coverImage })
+  expect(same).toEqual(first)
+  expect((await files.get(coverImage.slice('/r2/'.length)))?.httpMetadata?.contentType).toBe('image/jpeg')
+
+  const { keys } = await kv.list({ prefix: `worlds:draft-${draft}` })
+  expect(keys.map((key) => key.name)).toEqual([`worlds:draft-${draft}-2:published`])
+  expect(Math.abs(keys[0].expiration! - Date.now() / 1000 - 30 * 24 * 60 * 60)).toBeLessThan(60)
+  const { worldId, revision, locales } = await kv.get(keys[0].name, 'json') as { worldId: string; revision: number; locales: typeof lanternBay.locales }
+  expect([worldId, revision, locales.zh.metadata.world.id, locales.zh.metadata.realms[0].id]).toEqual([first.worldId, 2, first.worldId, first.worldId])
+
+  await saveWorld(draft)
+  expect(await trial()).toMatchObject({ worldId: `draft-${draft}-3`, coverImage: '/background.webp' })
+  await saveWorld(draft, { world: { ...lanternBay, worldId: 'other' } })
+  expect(await trial()).toBe(404)
+})
+
+it('gives the page the pictures of the website, and no private file', async () => {
+  const draft = await begin('viewer', 'world')
+  const site = async (path: string) => (await readWorld(draft, `site${path}`)).status
+  const background = await readWorld(draft, 'site/background.webp')
+  expect([await background.text(), background.headers.get('Content-Type')]).toEqual(['background', 'image/webp'])
+  await files.put('private-adventure-media/x.jpg', 'secret')
+  const published = `modules/worlds/${'a'.repeat(64)}.jpg`
+  await files.put(published, 'public')
+  expect(await site(`/r2/${published}`)).toBe(200)
+  for (const path of ['/r2/private-adventure-media/x.jpg', '/index.html', '/gallery/background.webp', `/r2/modules/worlds/..%2F..%2Fprivate-adventure-media%2Fx.jpg`]) expect(await site(path), path).toBe(404)
 })

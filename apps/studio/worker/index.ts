@@ -12,7 +12,7 @@ import { validateStackableItems } from './stackable-items.ts'
 import { isStudioAdmin } from './admin-access.ts'
 import { gameRoutes } from './game-packages/routes.ts'
 import { mcp } from './modules/mcp.ts'
-import { phone } from './modules/phone.ts'
+import { rooms, worlds } from './modules/phone.ts'
 import { pushes } from './modules/publisher.ts'
 import { offer, worldFiles } from './modules/submit.ts'
 import { LICENCE } from './modules/tools.ts'
@@ -42,7 +42,8 @@ function allowedOrigin(
 }
 
 // Before the rule below, because any origin may use these addresses.
-app.route('/room', phone)
+app.route('/room', rooms)
+app.route('/world', worlds)
 
 app.use('*', async (c, next) => {
   const origin = allowedOrigin(c.req.header('Origin'), c.env)

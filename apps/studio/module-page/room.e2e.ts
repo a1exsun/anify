@@ -1,92 +1,12 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
+import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { checkRoom } from '@anify/module-contract/check'
-import { expect, test as base, type Page } from '@playwright/test'
-import { createTestHarness } from 'wrangler'
-import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
-import { buildRoomPage } from './build.ts'
+import { expect } from '@playwright/test'
+import { draftTest, open, type Draft } from './harness.ts'
 
-process.env.WRANGLER_SEND_METRICS = 'false'
-process.env.CLOUDFLARE_CF_FETCH_ENABLED = 'false'
-process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = 'false'
-process.env.VITE_WEB_ORIGIN = 'https://web.test'
+const test = draftTest('room')
 
 const file = (name: string) => readFileSync(new URL(`../../../rooms/pink-room/${name}`, import.meta.url))
-
-interface Result {
-  value?: unknown
-  error?: string
-  logs: string[]
-  issues: string[]
-  pictures: Buffer[]
-}
-
-/** One draft in the real Worker. `run` is what an AI calls. */
-interface Draft {
-  link: string
-  run: (code: string) => Promise<Result>
-}
-
-const test = base.extend<{ draft: Draft }, { studio: URL }>({
-  studio: [
-    // eslint-disable-next-line no-empty-pattern
-    async ({}, provide) => {
-      const assets = mkdtempSync(path.join(tmpdir(), 'anify-room-page-'))
-      writeFileSync(path.join(assets, 'room.html'), (await buildRoomPage('test')).html)
-      const server = createTestHarness({
-        root: path.dirname(import.meta.dirname),
-        workers: [{
-          config: {
-            name: 'room-page-test',
-            main: 'tests/fixtures/isolated-worker.ts',
-            compatibility_date: '2026-07-16',
-            compatibility_flags: ['nodejs_compat'],
-            assets: { directory: assets, binding: 'ASSETS', run_worker_first: ['/mcp', '/room*'] },
-            vars: { ENVIRONMENT: 'test', CORS_ORIGIN: '', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet },
-            d1_databases: [{ binding: 'CONTENT_DB', database_name: 'rooms', database_id: 'rooms', migrations_dir: 'migrations' }],
-            durable_objects: { bindings: [{ name: 'MODULE_DRAFT', class_name: 'ModuleDraft' }] },
-            migrations: [{ tag: 'v1', new_sqlite_classes: ['ModuleDraft'] }],
-          },
-        }],
-      })
-      const { url } = await server.listen()
-      await server.getWorker().applyD1Migrations('CONTENT_DB')
-      await provide(url)
-      await server.close()
-      rmSync(assets, { recursive: true })
-    },
-    { scope: 'worker', timeout: 60_000 },
-  ],
-  draft: async ({ studio }, provide, { testId }) => {
-    const token = await firebaseToken(testId)
-    const call = async (name: string, args: object) => {
-      const response = await fetch(new URL('/mcp', studio), {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
-      })
-      const { result } = (await response.json()) as { result: { content: { text: string; data: string }[] } }
-      return result.content
-    }
-    const [{ text }] = await call('open', {})
-    const { draft } = JSON.parse(text)
-    await provide({
-      link: new URL(`/room/${draft}`, studio).href,
-      async run(code) {
-        const [{ text }, ...pictures] = await call('run', { draft, code })
-        expect(text).toMatch(/^\{/)
-        return { ...JSON.parse(text), pictures: pictures.map(({ data }) => Buffer.from(data, 'base64')) }
-      },
-    })
-  },
-})
-
-async function open(page: Page, { link }: Draft) {
-  await page.goto(link)
-  await expect(page.getByRole('status')).toHaveText('Connected, waiting for the AI')
-}
 
 async function save({ link }: Draft, room: string, model: Uint8Array) {
   const form = new FormData()
@@ -290,7 +210,7 @@ test('long code, four photos and the cover', async ({ page, draft }) => {
   expect((await download(draft, 'preview.jpg'))!.equals(noisy.pictures[1])).toBe(true)
 
   const many = await draft.run('scene.name = "x"\nfor (let photo = 0; photo < 5; photo += 1) look()')
-  expect(many.error).toMatch(/^line 2: Error: look takes at most 4 photos/)
+  expect(many.error).toMatch(/^line 2: Error: look takes at most 4 pictures/)
   expect(many.pictures).toHaveLength(4)
 })
 
