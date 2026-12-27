@@ -21,6 +21,18 @@ test('Engine MCP accepts only a Firebase bearer', async () => {
   assert.deepEqual([authenticated, uid], [true, UID]);
 });
 
+test('a refused sign-in reaches the page of every allowed origin', async () => {
+  const env = createEnv();
+  env.CORS_ORIGIN = 'https://first.test,https://second.test';
+  const task = `/api/v1/adventure-media/${crypto.randomUUID()}`;
+  for (const [method, path] of [['POST', '/mcp'], ['GET', '/api/v1/adventure-media?adventure_session_id=x'], ['GET', task], ['POST', `${task}/cancel`]] as const) {
+    for (const token of [null, 'not-a-token']) {
+      const { status, headers } = await send(env, path, { method, token, headers: { origin: 'https://second.test' } });
+      assert.deepEqual([status, headers.get('access-control-allow-origin'), headers.get('cache-control')], [401, 'https://second.test', 'no-store'], path);
+    }
+  }
+});
+
 test('a body that is no JSON gets the JSON-RPC parse error', async () => {
   const response = await send(createEnv(), '/mcp', { method: 'POST', body: '{"jsonrpc":' });
   assert.equal(response.status, 400);

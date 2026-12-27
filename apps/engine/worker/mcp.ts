@@ -7,7 +7,7 @@ import type { CanonicalSaveRecord } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
 import { getContext } from './story-context.ts';
 import { calculatePlayerCharacterStats } from '../src/character-stats.ts';
-import { json, empty, corsHeaders, unauthorized, authRefused } from './http.ts';
+import { json, empty, unauthorized, authRefused } from './http.ts';
 import { type ToolResult, objectParam } from './tool-args.ts';
 import { initializeSave, getSave, gameAction, rememberCharacterMemory, searchCharacterMemory } from './save-tools.ts';
 import { listTools } from './tool-list.ts';
@@ -40,28 +40,28 @@ type JsonRpcRequest = {
 export async function handleMcp(request: Request, env: Env): Promise<Response> {
   const token = bearerToken(request.headers.get('authorization'));
   if (!token) {
-    return unauthorized('Missing or invalid access token', env);
+    return unauthorized();
   }
 
   let user: AuthPayload;
   try {
     user = await resolveAuthPayloadFromToken(token, env);
   } catch (error) {
-    return authRefused(error, env);
+    return authRefused(error);
   }
 
   if (request.method !== 'POST') {
-    return json({ error: 'Method not allowed.' }, 405, corsHeaders(env, request.headers.get('origin')));
+    return json({ error: 'Method not allowed.' }, 405);
   }
 
   let message: JsonRpcRequest | null;
   try {
     message = await readOptionalJson<JsonRpcRequest>(request);
   } catch {
-    return json(jsonRpcError(null, -32700, 'Parse error'), 400, corsHeaders(env, request.headers.get('origin')));
+    return json(jsonRpcError(null, -32700, 'Parse error'), 400);
   }
   if (!message || typeof message !== 'object') {
-    return json(jsonRpcError(null, -32600, 'message must be an object'), 200, corsHeaders(env, request.headers.get('origin')));
+    return json(jsonRpcError(null, -32600, 'message must be an object'));
   }
 
   let prompts: PromptBundle | undefined;
@@ -77,7 +77,7 @@ export async function handleMcp(request: Request, env: Env): Promise<Response> {
       request.headers.get('x-anify-debug') === '1',
       prompts,
     );
-    return result ? json(result, 200, corsHeaders(env, request.headers.get('origin'))) : empty(202, corsHeaders(env, request.headers.get('origin')));
+    return result ? json(result) : empty(202);
   } catch (error) {
     reportMcpFailure(
       message,
@@ -94,13 +94,9 @@ export async function handleMcp(request: Request, env: Env): Promise<Response> {
           },
         }, prompts!)),
         isError: true,
-      }), 200, corsHeaders(env, request.headers.get('origin')));
+      }));
     }
-    return json(
-      jsonRpcError(message.id ?? null, -32603, error instanceof Error ? error.message : String(error)),
-      200,
-      corsHeaders(env, request.headers.get('origin')),
-    );
+    return json(jsonRpcError(message.id ?? null, -32603, error instanceof Error ? error.message : String(error)));
   }
 }
 

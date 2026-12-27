@@ -44,26 +44,16 @@ export function withCors(response: Response, request: Request, env: Pick<Env, 'C
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-function noStoreHeaders(env: Env): HeadersInit {
-  return {
-    ...corsHeaders(env),
+export function unauthorized(): Response {
+  const error_description = 'Missing or invalid access token';
+  return json({ error: 'invalid_token', error_description }, 401, {
     'cache-control': 'no-store',
-  };
+    'WWW-Authenticate': `Bearer realm="Anify Engine MCP", error="invalid_token", error_description="${error_description}"`,
+  });
 }
 
-export function unauthorized(description: string, env: Env): Response {
-  return json(
-    { error: 'invalid_token', error_description: description },
-    401,
-    {
-      ...noStoreHeaders(env),
-      'WWW-Authenticate': `Bearer realm="Anify Engine MCP", error="invalid_token", error_description="${description}"`,
-    },
-  );
-}
-
-export function authRefused(error: unknown, env: Env): Response {
+export function authRefused(error: unknown): Response {
   return error instanceof Error && error.message === EMAIL_NOT_VERIFIED
-    ? json({ error: EMAIL_NOT_VERIFIED }, 403, noStoreHeaders(env))
-    : unauthorized('Missing or invalid access token', env);
+    ? json({ error: EMAIL_NOT_VERIFIED }, 403, { 'cache-control': 'no-store' })
+    : unauthorized();
 }

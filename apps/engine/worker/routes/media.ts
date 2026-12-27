@@ -10,7 +10,7 @@ export async function adventureMediaRoute(request: Request, env: Env): Promise<R
   if (request.method === 'GET' && url.pathname === '/api/v1/adventure-media') {
     let user: AuthPayload;
     try { user = await resolveAuthPayloadFromToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
-    catch (error) { return authRefused(error, env); }
+    catch (error) { return withCors(authRefused(error), request, env); }
     const sessionId = url.searchParams.get('adventure_session_id') ?? '';
     const limitText = url.searchParams.get('limit') ?? '40';
     const limit = Number(limitText);
@@ -69,7 +69,7 @@ export async function adventureMediaRoute(request: Request, env: Env): Promise<R
     }
     let user: AuthPayload;
     try { user = await resolveAuthPayloadFromToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
-    catch (error) { return authRefused(error, env); }
+    catch (error) { return withCors(authRefused(error), request, env); }
     try { return withCors(json(await adventureMediaStatus({ task_id: mediaPath[1] }, user.uid, env, url.origin), 200, { 'Cache-Control': 'private, no-store' }), request, env); }
     catch { return withCors(json({ error: 'Media task not found.' }, 404), request, env); }
   }
@@ -81,7 +81,7 @@ export async function adventureMediaRoute(request: Request, env: Env): Promise<R
     }
     let user: AuthPayload;
     try { user = await resolveAuthPayloadFromToken(bearerToken(request.headers.get('authorization')) ?? '', env); }
-    catch (error) { return authRefused(error, env); }
+    catch (error) { return withCors(authRefused(error), request, env); }
     const job = await env.ADVENTURE_MEDIA.getByName(user.uid).cancel(mediaCancelPath[1]);
     if (!job) return withCors(json({ error: 'Media task not found.' }, 404), request, env);
     return withCors(

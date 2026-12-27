@@ -63,7 +63,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   }
 
   if (url.pathname === MCP_PATH) {
-    return handleMcp(request, env);
+    return withCors(await handleMcp(request, env), request, env);
   }
 
   return withCors(json({ error: 'Not found.' }, 404), request, env);
