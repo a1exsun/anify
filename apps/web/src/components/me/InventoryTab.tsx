@@ -109,6 +109,12 @@ export function InventoryTab({ subTab }: InventoryTabProps) {
               <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-base uppercase tracking-[0.18em] text-white/45">
                 {t(getTagKey(entry))}
               </span>
+              {/* Only one of several equal pieces is worn. */}
+              {save?.equippedItems.includes(entry.itemId) && items.findIndex(({ itemId }) => itemId === entry.itemId) === index && (
+                <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-base text-emerald-300">
+                  {t('me.inventory.equipped')}
+                </span>
+              )}
             </div>
             <p className="text-base text-white/40 truncate">
               {entry.description || t('me.inventory.unknownItem')}

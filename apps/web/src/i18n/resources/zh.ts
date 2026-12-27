@@ -410,6 +410,7 @@ export const zh = {
       statKeyUnknown: '{{stat}}',
     },
     inventory: {
+      equipped: '已装备',
       capacity: '背包格：{{used}} / {{limit}}',
       pending: '待领取物品',
       claim: '领取可放入的物品',
