@@ -33,7 +33,7 @@ The script scan is early feedback for creators. It can be bypassed by obfuscatio
 
 ### Protocol
 
-The game creates a `MessageChannel`, listens on `port1`, and sends `parent.postMessage({ type: 'anify.game.ready', v: 1 }, '*', [port2])` once. The host answers on the port with `{ type: 'anify.game.start', v: 1 }`. The game leaves with `port1.postMessage({ type: 'anify.game.exit', v: 1 })`. The host always has its own exit button.
+The game creates a `MessageChannel`, listens on `port1`, and sends `parent.postMessage({ type: 'anify.game.ready', v: 1 }, '*', [port2])` once. The host answers on the port with `{ type: 'anify.game.start', v: 1, language }`, where `language` is `'zh'` or `'en'`. A game that is played on the table of the apartment then sends its model and pieces, as [the games in this repository](../../web/games/README.md) do. A preview in Studio has no table and no `language`. The game leaves with `port1.postMessage({ type: 'anify.game.exit', v: 1 })`. The host always has its own exit button.
 
 ## Who can do what
 
