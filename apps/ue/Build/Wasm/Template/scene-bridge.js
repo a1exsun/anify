@@ -197,6 +197,8 @@ function openScene(canvas, origin) {
 
   port.onmessage = ({data}) => {
     const message = parseHostMessage(data);
+    // A refused message changes nothing, so say it where the author of a host looks.
+    if (!message) console.log('PAGE SCENE refused a message: ' + String(data?.type).slice(0, 40));
     if (!message || started === (message.kind === 'start')) return;
     started = true;
     if (message.points) {
