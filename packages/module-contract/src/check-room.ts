@@ -1,6 +1,7 @@
 // Checks a room: room.json against room.ts, and room.glb against what the scene can load and a phone can draw.
 import { z } from 'zod';
 import { explain } from './issues.ts';
+import { readPicture } from './picture.ts';
 import { room as roomFormat, type Room } from './room.ts';
 
 export const MAX_MODEL_BYTES = 3 * 1024 * 1024;
@@ -76,23 +77,6 @@ function open(glb: Uint8Array): { json: unknown; binary: Uint8Array } | undefine
   }
 }
 
-/** Width and height from the header of a PNG or JPEG file. */
-function imageSize(bytes: Uint8Array): [number, number] | undefined {
-  const data = viewOf(bytes);
-  try {
-    if (data.getUint32(0) === 0x89504e47 && data.getUint32(4) === 0x0d0a1a0a) return [data.getUint32(16), data.getUint32(20)];
-    if (data.getUint16(0) !== 0xffd8) return undefined;
-    for (let at = 2; data.getUint8(at) === 0xff;) {
-      const marker = data.getUint8(at + 1);
-      if (marker === 0xff) { at += 1; continue; }
-      // The frame header, whose number says how the picture is compressed. C4, C8 and CC are other tables.
-      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return [data.getUint16(at + 7), data.getUint16(at + 5)];
-      at += 2 + data.getUint16(at + 2);
-    }
-  } catch { /* The file ends inside its header. */ }
-  return undefined;
-}
-
 function fileIssues(file: Gltf, binary: Uint8Array): string[] {
   const issues: string[] = [];
   const places = new Map<string, string[]>([...file.extensionsUsed, ...file.extensionsRequired].map((extension) => [extension, []]));
@@ -119,8 +103,8 @@ function fileIssues(file: Gltf, binary: Uint8Array): string[] {
     const label = called('images', at, image);
     const bytes = image.uri === undefined ? viewBytes(file, binary, image.bufferView) : undefined;
     if (!bytes) return issues.push(`${label} must be stored inside room.glb`);
-    const size = imageSize(bytes);
-    if (!size) return issues.push(`${label} is not a PNG or JPEG picture`);
+    const { kind, size } = readPicture(bytes) ?? {};
+    if (!size || kind === 'WebP') return issues.push(`${label} is not a PNG or JPEG picture`);
     if (Math.max(...size) > MAX_IMAGE_SIDE || Math.min(...size) < 1) issues.push(`${label} is ${size.join('×')} pixels; each side must be 1 to ${MAX_IMAGE_SIDE}`);
     pixels += size[0] * size[1];
   });

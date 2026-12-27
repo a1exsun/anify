@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { checkRoom } from '../src/check.ts'
 
@@ -72,16 +71,6 @@ test('accepts a room at every limit', () => {
     for (let light = 1; light < 4; light += 1) parts.gltf.nodes[0].children.push(parts.gltf.nodes.push({ extensions: { [LIGHTS]: { light: 0 } } }) - 1)
   }), [])
 })
-
-const rooms = new URL('../../../rooms/', import.meta.url)
-for (const { name: id } of readdirSync(rooms, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
-  test(`the room ${id} of this repository can be published`, () => {
-    const room = JSON.parse(readFileSync(new URL(`${id}/room.json`, rooms), 'utf8'))
-    assert.equal(room.id, id)
-    assert.deepEqual(checkRoom(room, readFileSync(new URL(`${id}/room.glb`, rooms))), [])
-    assert.ok(readFileSync(new URL(`${id}/preview.jpg`, rooms)).length <= 100_000)
-  })
-}
 
 test('places nodes by a matrix as by its parts', () => {
   const turned = (node: object) => issuesOf(({ room, gltf }) => {

@@ -1,6 +1,10 @@
 // The format of a room: room.json, beside its model room.glb and its picture preview.jpg.
 import { z } from 'zod';
 
+/** The ID of a room or a world, which is also the name of its folder. */
+export const MODULE_ID = /^[a-z0-9][a-z0-9-]{1,39}$/;
+export const MODULE_ID_HINT = 'must be 2-40 lowercase letters, digits or hyphens, and not start with a hyphen';
+
 const text = (length: number) => z.string().max(length, `must have at most ${length} characters`);
 const word = (length: number) => text(length).refine((value) => value.trim() !== '', 'must not be empty');
 const [NAME, DESCRIPTION] = [80, 500];
@@ -8,7 +12,7 @@ const [NAME, DESCRIPTION] = [80, 500];
 export const room = z.strictObject({
   schemaVersion: z.literal(1),
   /** Short enough for the scene, whose anchor room:<id> has at most 64 characters. */
-  id: z.string().regex(/^[a-z0-9][a-z0-9-]{1,39}$/, 'must be 2-40 lowercase letters, digits or hyphens, and not start with a hyphen'),
+  id: z.string().regex(MODULE_ID, MODULE_ID_HINT),
   name: z.strictObject({ zh: word(NAME), en: word(NAME) }),
   description: z.strictObject({ zh: word(DESCRIPTION), en: word(DESCRIPTION) }),
   author: word(NAME),

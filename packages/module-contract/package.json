@@ -7,7 +7,9 @@
   "exports": {
     ".": "./src/world.ts",
     "./check": "./src/check.ts",
+    "./modules": "./src/modules.ts",
     "./publish-room": "./src/publish-room.ts",
+    "./publish-world": "./src/publish-world.ts",
     "./room": "./src/room.ts"
   },
   "dependencies": {
