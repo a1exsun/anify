@@ -1,14 +1,16 @@
-// node --run dev [-- --port 6100] [-- --reset]
+// node --run dev [-- --port 6100] [-- --reset] [-- --at battle]
 
 import { rmSync } from 'node:fs';
 import { connect } from 'node:net';
 import { parseArgs } from 'node:util';
 import { createContext } from './context.ts';
 import { startLocal } from './local.ts';
+import { createStates, STATES } from './states.ts';
 
-const { values } = parseArgs({ options: { port: { type: 'string', default: '5173' }, reset: { type: 'boolean', default: false } } });
+const { values } = parseArgs({ options: { port: { type: 'string', default: '5173' }, reset: { type: 'boolean', default: false }, at: { type: 'string' } } });
 const port = Number(values.port);
 if (!Number.isInteger(port) || port < 1024 || port > 65_531) fail('--port 需要 1024 到 65531 之间的数字。');
+if (values.at && !STATES.some(({ id }) => id === values.at)) fail(`--at 可以是：${STATES.map(({ id }) => id).join('、')}。`);
 
 function fail(message: string): never {
   console.error(message);
@@ -32,9 +34,14 @@ if (values.reset) {
 }
 
 console.log('正在启动……');
-await startLocal(context);
+const local = await startLocal(context);
+const states = createStates(context, local.restart);
+local.serveStates(states.handle);
+states.prepare();
+const path = values.at ? await states.jump(values.at) : '';
 console.log(`
-  打开      ${context.origins.web}
+  打开      ${context.origins.web}${path}
+  跳到状态  ${context.origins.web}/__local/go/battle，还有 ${STATES.map(({ id }) => id).filter((id) => id !== 'battle').join('、')}
   创作台    ${context.origins.studio}
   测试账号  ${context.account.email}  密码 ${context.account.password}
   数据      ${context.state}，加 --reset 清空

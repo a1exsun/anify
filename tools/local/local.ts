@@ -13,7 +13,7 @@ import { shellWorker } from './workers/shell.ts';
 import { fillStudio, gamesWorker, startStudioPage, studioWorker } from './workers/studio.ts';
 import { ueWorker } from './workers/ue.ts';
 
-export async function startLocal(context: LocalContext, print: (line: string) => void = console.log) {
+export async function startLocal(context: LocalContext, print: (line: string) => void = console.log, pages = true) {
   const { origins, state } = context;
   const signer = await createSigner();
   const gateway = createGateway(signer.sign, context.account);
@@ -49,9 +49,10 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
   const closeScene = await gateway.listenFor('ue', origins.ue);
   let stopBackend = await startBackend();
   Object.assign(process.env, sharedVariables(context));
-  const closeWeb = await startWeb(context);
-  const closeStudio = await startStudioPage(context);
+  const closeWeb = pages ? await startWeb(context) : undefined;
+  const closeStudio = pages ? await startStudioPage(context) : undefined;
   return {
+    serveStates: gateway.serveStates,
     /** Stops everything that has files open in the folder of the data, lets `change` replace them, and starts again. */
     async restart(change: () => Promise<void>) {
       await stopBackend();
@@ -59,8 +60,8 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
       stopBackend = await startBackend();
     },
     async close() {
-      await closeWeb();
-      await closeStudio();
+      await closeWeb?.();
+      await closeStudio?.();
       closeGateway();
       closeScene();
       await stopBackend();

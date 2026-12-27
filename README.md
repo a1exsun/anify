@@ -26,6 +26,7 @@ node --run dev    # 几秒后打开 http://localhost:5173
 | --- | --- |
 | `node --run dev -- --port 6100` | 换一整套端口，从这个数字起连续五个。每套端口有自己的数据，可以同时开几套 |
 | `node --run dev -- --reset` | 清空这套数据再启动 |
+| `node --run dev -- --at battle` | 直接从某个状态开始，这里是序章的战斗。启动后也可以打开 `/__local/go/battle`，状态的名字会印在终端里 |
 
 数据在 `.local/<端口>/`，不进 Git。
 

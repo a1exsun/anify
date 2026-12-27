@@ -41,6 +41,7 @@ export function describeExchange(method: string, worker: string, path: string, s
 
 export function createGateway(sign: (authorization: string) => Promise<string>, account: { email: string; password: string }) {
   let backend: Backend | null = null;
+  let states: RequestListener | null = null;
   const events: LocalEvent[] = [];
   let count = 0;
 
@@ -83,11 +84,13 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
   return {
     /** Null while the Workers restart. */
     connect(next: Backend | null) { backend = next; },
+    /** Answers /__local/states and /__local/go. */
+    serveStates(listener: RequestListener) { states = listener; },
     listen: (origin: string) => listen(origin, (request, response) => {
       const [, worker, path] = /^\/(engine|shell|studio)(\/.*)$/.exec(request.url!) ?? [];
       if (worker) return void forward(request, response, worker, path!);
       if (request.url === '/__local/account') return json(response, 200, { email: account.email, password: account.password });
-      if (request.url === '/__local/states') return json(response, 200, { states: [], current: null });
+      if (states && /^\/__local\/(states|go)\b/.test(request.url!)) return states(request, response);
       if (request.url!.startsWith('/__local/events')) {
         const after = Number(new URL(request.url!, origin).searchParams.get('after') ?? 0);
         return json(response, 200, { next: count, events: events.filter(({ n }) => n > after) });
