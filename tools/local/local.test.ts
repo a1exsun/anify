@@ -151,6 +151,11 @@ test('the gateway signs only tokens of the emulator, and Engine still refuses a 
   assert.deepEqual((await (await fetch(`${web}/__local/events?after=${next}`)).json() as { events: unknown[] }).events, []);
 });
 
+test('a missing picture is an event, and the music that is not in the repository is none', () => {
+  assert.deepEqual(describeExchange('GET', 'engine', '/r2/web/v1/music/home.mp3', 404, '', ''), []);
+  assert.equal(describeExchange('GET', 'engine', '/r2/web/v1/worlds/potion.png', 404, '', 'Not found')[0]!.kind, 'error');
+});
+
 test('a failed run in the stream of the chat service becomes an event with its reason', () => {
   assert.deepEqual(describeExchange('GET', 'shell', '/v1/runs/1/events', 200, '', 'id: 1\nevent: run.failed\ndata: {"status":"failed","error":"RUN_PROVIDER_UNAVAILABLE"}\n\n'),
     [{ kind: 'error', name: 'run.failed', ok: false, detail: 'RUN_PROVIDER_UNAVAILABLE' }]);

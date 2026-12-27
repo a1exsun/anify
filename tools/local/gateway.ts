@@ -30,6 +30,8 @@ export function describeExchange(method: string, worker: string, path: string, s
     const reason = answer?.error?.message ?? answer?.result?.content?.[0]?.text ?? received;
     return [{ kind: 'tool', name: String(body.params?.name), ok, detail: ok ? JSON.stringify(body.params?.arguments ?? {}) : reason }];
   }
+  // The music is not in this repository, and two refusals on every page would hide the others.
+  if (status === 404 && path.startsWith('/r2/web/v1/music/')) return [];
   if (status >= 400) return [{ kind: 'error', name: `${method} /${worker}${path}`, ok: false, detail: `${status} ${received}` }];
   if (worker !== 'shell') return [];
   if (method === 'POST' && path === '/v1/runs') return [{ kind: 'run', name: (body?.plugins ?? []).join(' '), ok: true, detail: String(body?.input) }];
@@ -85,6 +87,7 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
       const [, worker, path] = /^\/(engine|shell|studio)(\/.*)$/.exec(request.url!) ?? [];
       if (worker) return void forward(request, response, worker, path!);
       if (request.url === '/__local/account') return json(response, 200, { email: account.email, password: account.password });
+      if (request.url === '/__local/states') return json(response, 200, { states: [], current: null });
       if (request.url!.startsWith('/__local/events')) {
         const after = Number(new URL(request.url!, origin).searchParams.get('after') ?? 0);
         return json(response, 200, { next: count, events: events.filter(({ n }) => n > after) });
