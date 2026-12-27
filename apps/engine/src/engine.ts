@@ -175,7 +175,7 @@ export class GameEngine {
 
     if (quest.completionConditions && quest.completionConditions.length > 0) {
       return quest.completionConditions.every((condition) => (
-        evaluateCondition(condition, save.player, save.inventory, save.narrative, save.flags, save.quests.enemyDefeats?.[quest.id])
+        evaluateCondition(condition, save, save.quests.enemyDefeats?.[quest.id])
       ));
     }
 
@@ -256,7 +256,7 @@ export class GameEngine {
       progressed = false;
 
       for (const questId of [...dq.activeQuestIds]) {
-        const rewardLines = completeDynamicQuest(dq, questId, save, this.world, save.narrative);
+        const rewardLines = completeDynamicQuest(dq, questId, save, this.world);
         if (!rewardLines) continue;
 
         progressed = true;

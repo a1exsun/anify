@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { grantExperience, grantItem } from '../../src/app/actions/grants.ts';
 import { initBattle } from '../../src/combat-engine.ts';
+import { evaluateCondition } from '../../src/quest-engine.ts';
 import { area, consumable, createEngine as startEngine, gameWorld, withRandom } from '../helpers/game-engine.ts';
 
 const weapon = (id: string) => ({ id, name: id, type: 'weapon', rarity: 'common', icon: 'sword', level: 1, stats: [{ name: 'ATK', value: 3 }], description: '' }) as const;
@@ -107,6 +108,16 @@ test('the health and mana of equipment can be filled and used, and go with it', 
   assert.match(engine.dispatch('battle.show').message, /HP 140\/140  MP 95\/95/);
   assert.equal(engine.dispatch('character.unequip robe').success, true);
   assert.match(engine.dispatch('battle.show').message, /HP 110\/110  MP 55\/55/, 'also in a battle');
+});
+
+test('a quest for more health or mana counts what the equipment adds', async () => {
+  const engine = await createEngine();
+  const save = engine.getSave()!;
+  grantItem(engine.getWorld()!, save, 'robe', 1);
+  const met = () => ([['maxHp', 130], ['maxMp', 90]] as const).map(([target, value]) => evaluateCondition({ type: 'stat_condition', target, operator: '>=', value }, save));
+  assert.deepEqual(met(), [false, false]);
+  assert.equal(engine.dispatch('character.equip robe').success, true);
+  assert.deepEqual(met(), [true, true]);
 });
 
 test('a new level from a won battle fills the health, and a win without one keeps what the battle left', async () => {

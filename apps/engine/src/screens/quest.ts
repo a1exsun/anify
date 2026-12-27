@@ -133,7 +133,7 @@ function showActive(ctx: GameContext): ActionResult {
         continue;
       }
       const enemyDefeats = (findDynamicQuest(dq, qId) ? dq : save.quests).enemyDefeats?.[qId];
-      const completable = isQuestCompletable(quest, save.player, save.inventory, save.narrative, save.flags, enemyDefeats);
+      const completable = isQuestCompletable(quest, save, enemyDefeats);
       const tag = completable ? ' [COMPLETABLE]' : '';
       lines.push(`  ${quest.id}: ${quest.name} [${quest.category}]${tag}`);
       lines.push(`    ${quest.description}`);
@@ -145,7 +145,7 @@ function showActive(ctx: GameContext): ActionResult {
       if (!completable && quest.completionConditions && quest.completionConditions.length > 0) {
         lines.push('    Conditions:');
         for (const c of quest.completionConditions) {
-          const met = evaluateCondition(c, save.player, save.inventory, save.narrative, save.flags, enemyDefeats);
+          const met = evaluateCondition(c, save, enemyDefeats);
           const icon = met ? '✓' : '○';
           let label: string;
           switch (c.type) {

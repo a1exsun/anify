@@ -68,7 +68,7 @@ test('purchases reject insufficient space atomically, including existing stack s
 test('selling and dropping span stacks, and quests count all occupied stacks', () => {
   const ctx = fixture();
   grantItem(ctx.world, ctx.save, 'potion', 250);
-  assert.equal(evaluateCondition({ type: 'item_acquired', target: 'potion', count: 250 }, ctx.save.player, ctx.save.inventory), true);
+  assert.equal(evaluateCondition({ type: 'item_acquired', target: 'potion', count: 250 }, ctx.save), true);
   assert.equal(sellItem(ctx, 'potion', '150').success, true);
   assert.equal(inventoryQuantity(ctx.save.inventory, 'potion'), 100);
   inventoryScreen.drop(ctx, ['potion']);

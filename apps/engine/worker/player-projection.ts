@@ -37,24 +37,10 @@ export function projectPlayerGame(game: CoreSaveData, world?: WorldMetadata): Pl
   const questStatuses = Object.fromEntries(game.dynamicQuests.quests.map((quest) => [
     quest.id,
     {
-      completable: isQuestCompletable(
-        quest,
-        game.player,
-        game.inventory,
-        game.narrative,
-        game.flags,
-        game.dynamicQuests.enemyDefeats?.[quest.id],
-      ),
+      completable: isQuestCompletable(quest, game, game.dynamicQuests.enemyDefeats?.[quest.id]),
       conditions: quest.completionConditions.map((condition) => ({
         ...condition,
-        met: evaluateCondition(
-          condition,
-          game.player,
-          game.inventory,
-          game.narrative,
-          game.flags,
-          game.dynamicQuests.enemyDefeats?.[quest.id],
-        ),
+        met: evaluateCondition(condition, game, game.dynamicQuests.enemyDefeats?.[quest.id]),
       })),
     },
   ]));

@@ -3,32 +3,28 @@ import { inventoryQuantity } from './app/actions/inventory.ts';
 
 import type { CompletionCondition, QuestReward } from '@anify/module-contract';
 import type { WorldMetadata } from '@anify/module-contract';
-import type { SavePlayerStats, SaveInventoryEntry, CoreSaveData } from './types.ts';
+import type { SavePlayerStats, CoreSaveData } from './types.ts';
 import { updateAreaProgress } from './narrative-types.ts';
-import type { NarrativeState } from './narrative-types.ts';
 import type { DynamicQuest, SaveDynamicQuestState } from './campaign-types.ts';
+import { resourceMax } from './character-stats.ts';
 import { grantExperience, grantItem, grantSkill } from './app/actions/grants.ts';
 
 /**
- * Evaluate a single completion condition against player state.
- * Optional narrative parameter enables AI-driven condition types.
+ * Evaluate a single completion condition against the save.
  */
 export function evaluateCondition(
   condition: CompletionCondition,
-  player: SavePlayerStats,
-  inventory: SaveInventoryEntry[],
-  narrative?: NarrativeState | null,
-  flags?: Record<string, boolean>,
+  save: CoreSaveData,
   enemyDefeats: Record<string, number> = {},
 ): boolean {
   switch (condition.type) {
     case 'item_acquired': {
       const required = condition.count ?? 1;
-      return inventoryQuantity(inventory, condition.target) >= required;
+      return inventoryQuantity(save.inventory, condition.target) >= required;
     }
     case 'stat_condition': {
-      const statKey = condition.target as keyof SavePlayerStats;
-      const statValue = player[statKey];
+      const stat = condition.target as keyof SavePlayerStats;
+      const statValue = stat === 'maxHp' ? resourceMax(save, 'hp') : stat === 'maxMp' ? resourceMax(save, 'mp') : save.player[stat];
       if (typeof statValue !== 'number') return false;
       const op = condition.operator ?? '>=';
       const target = condition.value ?? 0;
@@ -42,16 +38,14 @@ export function evaluateCondition(
     }
     case 'adventure_completed': {
       // Check if an adventure area has been completed in narrative state
-      if (!narrative) return false;
-      const progress = narrative.adventureProgress[condition.target];
-      return progress?.completed ?? false;
+      return save.narrative.adventureProgress[condition.target]?.completed ?? false;
     }
     case 'enemy_defeated': {
       return (enemyDefeats[condition.target] ?? 0) >= (condition.count ?? 1);
     }
     case 'flag_set': {
       // Check if a story flag is set
-      return flags?.[condition.target] === true;
+      return save.flags[condition.target] === true;
     }
     default:
       return false;
@@ -63,14 +57,11 @@ export function evaluateCondition(
  */
 export function isQuestCompletable(
   quest: { completionConditions?: CompletionCondition[] },
-  player: SavePlayerStats,
-  inventory: SaveInventoryEntry[],
-  narrative?: NarrativeState | null,
-  flags?: Record<string, boolean>,
+  save: CoreSaveData,
   enemyDefeats: Record<string, number> = {},
 ): boolean {
   if (!quest.completionConditions?.length) return false; // No conditions = not completable; must go on adventure
-  return quest.completionConditions.every((c) => evaluateCondition(c, player, inventory, narrative, flags, enemyDefeats));
+  return quest.completionConditions.every((c) => evaluateCondition(c, save, enemyDefeats));
 }
 
 /**
@@ -180,13 +171,12 @@ export function completeDynamicQuest(
   questId: string,
   save: CoreSaveData,
   world: WorldMetadata,
-  narrative?: NarrativeState | null,
 ): string[] | null {
   if (!dqState.activeQuestIds.includes(questId)) return null;
   const quest = findDynamicQuest(dqState, questId);
   if (!quest) return null;
 
-  if (!isQuestCompletable(quest, save.player, save.inventory, narrative, save.flags, dqState.enemyDefeats?.[questId])) {
+  if (!isQuestCompletable(quest, save, dqState.enemyDefeats?.[questId])) {
     return null;
   }
 
