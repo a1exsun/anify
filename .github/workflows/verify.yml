@@ -72,8 +72,8 @@ jobs:
           - --project=chromium --shard=2/4
           - --project=chromium --shard=3/4
           - --project=chromium --shard=4/4
-          # The page around the UE scene and the mini-game frame.
-          - --project=scene --project=scene-webkit
+          # The page around the UE scene and the mini-game frame. Both projects share one synthetic scene, which counts who is connected.
+          - --project=scene --project=scene-webkit --workers=1
           # The layout on an iPhone, a small phone and an Android phone.
           - --project=iphone --project=compact --project=pixel
     defaults:
