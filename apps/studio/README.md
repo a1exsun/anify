@@ -17,6 +17,7 @@ flowchart LR
 - An account owns at most 20 worlds, and a world keeps at most 500 revisions. A full world can still be submitted.
 - Submitting validates the current revision. After the merge the Worker checks it again and writes one complete bundle to `worlds:<worldId>:published`. Without a repository, [a command](../engine/README.md#rooms-and-worlds) does that.
 - **Restore published** saves what players get now as the newest draft.
+- A new account with the verified email of an earlier one takes over its worlds, memberships, drafts and submitted modules with the first request. The admin role, uploaded games and the right to publish them stay with the earlier account.
 - KV is the Engine runtime source.
 - Only the owner can submit a world, because that puts it under [a public license](../../worlds/LICENSE). A maintainer reviews the pull request: a published world reaches every player, and its texts reach the GM. Engine discovers published worlds by paging through the `worlds:` KV prefix; Studio never writes a shared `worlds:index`.
 - Submitted content is public; drafts stay visible only to the owner and editors. `available: true` lists the world for adventures and lets players enter it. `available: false` hides it from that list and blocks entry, but does not make it private or undo publication. Changes take effect on the next publication.

@@ -70,7 +70,7 @@ export class ModuleDraft extends DurableObject<Env> {
 
   /** False when the account has too many drafts. */
   async create(uid: string, kind: Kind, key: string): Promise<boolean> {
-    await this.ctx.storage.put({ owner: uid, kind, key })
+    await this.ctx.storage.put({ kind, key })
     // First, so that a draft without its row disappears too.
     await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
     const { meta } = await this.env.CONTENT_DB.prepare(
@@ -91,8 +91,9 @@ export class ModuleDraft extends DurableObject<Env> {
     return `${this.env.GAME_ORIGIN}/${await this.kind()}/${await this.ctx.storage.get('key')}`
   }
 
+  /** Only D1 knows the owner, because a new account with the same email takes the drafts over there. */
   async isOwnedBy(uid: string): Promise<boolean> {
-    return (await this.owner()) === uid
+    return await this.env.CONTENT_DB.prepare('SELECT 1 FROM module_drafts WHERE id = ?1 AND owner_uid = ?2').bind(this.ctx.id.name, uid).first() !== null
   }
 
   /** Rises with every save, from 0. */
@@ -275,10 +276,6 @@ export class ModuleDraft extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(Date.now() + 60 * 60 * 1000)
     await this.env.CONTENT_DB.prepare('DELETE FROM module_drafts WHERE id = ?1').bind(this.ctx.id.name).run()
     await this.ctx.storage.deleteAll()
-  }
-
-  private owner(): Promise<string | undefined> {
-    return this.ctx.storage.get<string>('owner')
   }
 
   /** The open pages, the one that came last at the end. */

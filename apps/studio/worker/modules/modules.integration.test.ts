@@ -322,6 +322,17 @@ it('lets the ID of a draft only try it out, and gives the key to the owner alone
   expect(textOf(await call('stranger', 'open', { draft: room }))).not.toContain(keyOf(room))
 })
 
+it('gives the draft to a new account with the same email', async () => {
+  const draft = await begin('before')
+  const token = await firebaseToken('after', { email: 'before@test.invalid' })
+  const response = await onStudio('/mcp', {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'open', arguments: { draft } } }),
+  })
+  const { result } = await response.json() as { result: ToolResult }
+  expect(JSON.parse(textOf(result))).toMatchObject({ draft, link: expect.stringContaining(keyOf(draft)) })
+})
+
 it('runs the code of the owner alone, on the page that came last', async () => {
   const draft = await begin('owner')
   const nobody = await call('owner', 'run', { draft, code: 'return 1' })
