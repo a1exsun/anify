@@ -24,6 +24,7 @@ node --run test
 - `src/main.ts`，连同它引用的代码和 glb 模型打成一个 `game.js`。
 - `static/index.html`，用 `<script src="game.js">` 加载。有样式就放在 `static/game.css`。不能写内联的脚本和样式。
 - `test/*.test.ts`，规则的测试。
+- 用到别人的代码时，把来源和许可全文写在 `THIRD-PARTY.txt`，构建时放在 `game.js` 开头。
 
 游戏在单独的网址和沙盒里运行，只能加载自己的文件，用不了 cookie、存储和网络。它向网页发 `anify.game.ready` 并附上一个消息端口，此后的消息见[说明](../src/game-host/README.md#protocol-v1)。沙盒拦不住 WebRTC，所以审核时要看它往外发什么。第三方代码和素材要写进[清单](../../../docs/provenance.md)。
 

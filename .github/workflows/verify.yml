@@ -85,7 +85,7 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '@anify/web...' --filter '@anify/game-*' --filter 'anify-engine...'
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '@anify/web...' --filter '@anify/game*' --filter 'anify-engine...'
       - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium ${{ (contains(matrix.tests, 'iphone') || contains(matrix.tests, 'webkit')) && 'webkit' || '' }}
       - run: node --run test:e2e -- ${{ matrix.tests }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -141,7 +141,7 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter 'anify-studio...' --filter 'anify-engine...' --filter '@anify/game-*'
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter 'anify-studio...' --filter 'anify-engine...' --filter '@anify/game*'
       - run: node --run verify
         # The build needs these names. Any value will do, as nothing is deployed from here.
         env:

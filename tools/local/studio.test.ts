@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { readdirSync } from 'node:fs';
+import { globSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
@@ -46,7 +46,7 @@ const listed = async () => (await engine('GET', 'worlds')).body.map(({ id }: { i
 
 // First, because the games are open only while the player is on no adventure.
 test('every game in the folder can be opened from the apartment', async () => {
-  const folders = readdirSync(new URL('../../apps/web/games/', import.meta.url), { withFileTypes: true }).filter((entry) => entry.isDirectory()).length;
+  const folders = globSync('*/package.json', { cwd: new URL('../../apps/web/games/', import.meta.url) }).length;
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.addInitScript(() => { if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} }); });
   await page.goto(`http://localhost:${PORT}/login`);
@@ -56,8 +56,9 @@ test('every game in the folder can be opened from the apartment', async () => {
   // Vite makes every page on its first request.
   await expect(page).not.toHaveURL(/login/, { timeout: 30_000 });
   await page.goto(`http://localhost:${PORT}/explore`);
+  await expect(page.locator('nav [data-point-kind="adventure"]')).toBeVisible({ timeout: 30_000 });
   const games = page.locator('nav [data-point-kind="game"]');
-  await expect(games).toHaveCount(folders, { timeout: 30_000 });
+  await expect(games).toHaveCount(folders);
   const host = page.getByTestId('game-host');
   for (const game of await games.all()) {
     await game.click();

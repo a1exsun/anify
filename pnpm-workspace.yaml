@@ -1,5 +1,6 @@
 packages:
   - apps/*
+  - apps/web/games
   - apps/web/games/*
   - packages/*
   - tools/local

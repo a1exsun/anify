@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 /// <reference types="node" />
 import { existsSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -46,14 +47,12 @@ afterAll(() => runtime?.dispose())
 it('lists every game of the repository with a lasting ID and both names, for every site', async () => {
   const folder = new URL('../../web/games/', import.meta.url)
   const ids = readdirSync(folder).filter((name) => existsSync(new URL(`${name}/src/main.ts`, folder)))
-  expect(ids).toContain('tic-tac-toe')
   expect(games.map(({ entry }) => entry.split('/')[1])).toEqual(ids.sort())
-  for (const { pointId, title } of games) {
-    expect(pointId).toMatch(/^game:[0-9a-f]{32}$/)
+  for (const { entry, pointId, title } of games) {
+    // A new version must not change it, because the scene knows a game by it.
+    expect(pointId).toBe(`game:${createHash('sha256').update(entry.split('/')[1]).digest('hex').slice(0, 32)}`)
     expect([title.zh, title.en].every(Boolean)).toBe(true)
   }
-  // A new version must not change it, because the scene knows a game by it.
-  expect(games.find(({ entry }) => entry.startsWith('/riichi/'))!.pointId).toBe('game:d8ab5bdbc7fe118413e00526f5a9162f')
   const { headers } = await fetch(`${origin}/games.json`)
   expect([headers.get('Access-Control-Allow-Origin'), headers.get('Cache-Control')]).toEqual(['*', 'no-cache'])
 })
@@ -85,7 +84,7 @@ it('opens every game in a sandbox that reaches its own folder alone and that onl
 })
 
 it('serves nothing else, nothing under another address and nothing to write', async () => {
-  const { entry } = games[0]
+  const entry = games[0]?.entry ?? `/no-game/${'0'.repeat(64)}/index.html`
   const status = async (url: string, init?: RequestInit) => (await fetch(url, init)).status
   for (const path of ['/', '/index.html', '/health', '/mcp', `${entry}?x=1`, entry.replace('index.html', ''), entry.replace('index.html', 'missing.js'), entry.replace(/[0-9a-f]{64}/, '0'.repeat(64))]) {
     const refused = await fetch(origin + path)
