@@ -70,7 +70,7 @@ test('a rejected claim of waiting items tells the player why', async ({ page }) 
   await expect(page.getByText('Your inventory is full. Make some room before claiming.')).toBeVisible();
 });
 
-test('an empty slot offers what fits it, and the backpack marks what is worn', async ({ page }) => {
+test('an empty slot offers what fits it, the backpack marks what is worn and shows the gold', async ({ page }) => {
   await installGameApiMock(page, { initialSave: town() });
   await page.goto(EQUIPMENT);
   await page.getByTestId('equipment-slot-helm').getByRole('button').click();
@@ -84,6 +84,7 @@ test('an empty slot offers what fits it, and the backpack marks what is worn', a
 
   await page.getByTestId('me-category-inventory').click();
   await expect(page.getByTestId('inventory-item-iron-sword')).toContainText('Equipped');
+  await expect(page.getByTestId('inventory-gold')).toHaveText(/Gold 100$/u);
 });
 
 test('a rejected battle command tells the player why', async ({ page }) => {

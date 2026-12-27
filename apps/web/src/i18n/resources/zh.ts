@@ -410,6 +410,7 @@ export const zh = {
       statKeyUnknown: '{{stat}}',
     },
     inventory: {
+      gold: '金币',
       equipped: '已装备',
       capacity: '背包格：{{used}} / {{limit}}',
       pending: '待领取物品',

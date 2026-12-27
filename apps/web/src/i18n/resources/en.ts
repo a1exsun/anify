@@ -410,6 +410,7 @@ export const en = {
       statKeyUnknown: '{{stat}}',
     },
     inventory: {
+      gold: 'Gold',
       equipped: 'Equipped',
       capacity: 'Slots: {{used}} / {{limit}}',
       pending: 'Pending items',

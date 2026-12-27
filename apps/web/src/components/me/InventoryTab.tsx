@@ -76,9 +76,16 @@ export function InventoryTab({ subTab }: InventoryTabProps) {
 
   return (
     <div className="space-y-2" data-testid="inventory-tab">
-      <p className="text-base text-white/60" data-testid="inventory-capacity">
-        {t('me.inventory.capacity', { used: inventory.length, limit: save?.inventorySlotLimit })}
-      </p>
+      <div className="flex flex-wrap justify-between gap-x-3 text-base text-white/60">
+        <p data-testid="inventory-capacity">
+          {t('me.inventory.capacity', { used: inventory.length, limit: save?.inventorySlotLimit })}
+        </p>
+        {save && (
+          <p data-testid="inventory-gold">
+            <span aria-hidden>🪙</span> {t('me.inventory.gold')} <span className="font-medium text-amber-400">{save.player.gold.toLocaleString()}</span>
+          </p>
+        )}
+      </div>
       {!!save?.pendingInventory?.length && (
         <GlassCard className="space-y-3" data-testid="inventory-pending">
           <p className="text-base font-medium">{t('me.inventory.pending')}</p>
