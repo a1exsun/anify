@@ -16,6 +16,7 @@ export function paintingActions(save: CoreSaveData, state: PaintingState) {
   return {
     destination: battle ? '/battle' as const : resume ? '/adventure' as const : null,
     canStart: !resume && !locked && state.prologue === 'available',
+    canContinue: !resume && !locked && state.prologue === 'completed',
     canSwitch: !locked && !companion,
     canLeave: !locked && companion,
   };

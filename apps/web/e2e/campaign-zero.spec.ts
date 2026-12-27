@@ -14,6 +14,7 @@ test('a prologue that another device has already played further is not opened fr
     prologue: createAdventureSession({ campaignZero: true, gmThreadId: null, turnCount: 3 }),
   });
   await openPainting(page);
+  await expect(page.getByTestId('adventure-entry-own')).toHaveCount(0);
   await page.getByTestId('adventure-entry-prologue').click();
   await expect(page.getByTestId('adventure-refusal-notice')).toBeVisible();
   await expect(page.getByTestId('adventure-entry-continue')).toBeVisible();
@@ -41,4 +42,19 @@ test('Campaign 0 memory controls follow the unlocks of Engine, each by itself', 
   await page.getByTestId('adventure-quick-actions-toggle').click();
   await expect(page.getByTestId('adventure-video-button')).toBeEnabled();
   await expect(page.getByTestId('adventure-summary-button')).toBeDisabled();
+});
+
+test('a player who has finished the prologue goes on from the painting with their own save', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes('/api/v1/player/')) writes.push(request.url().split('/player/')[1]);
+  });
+  await openPainting(page);
+  await expect(page.getByTestId('adventure-entry-prologue')).toHaveCount(0);
+  await page.getByTestId('adventure-entry-own-forest').click();
+  await expect(page).toHaveURL(/\/adventure/u);
+  await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
+  // No companion and no other save was made on the way.
+  expect(writes).toEqual(['action']);
 });

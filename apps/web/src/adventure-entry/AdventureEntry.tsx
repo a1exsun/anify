@@ -11,6 +11,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 import { resolveAssetUrl } from '@/lib/resolveAssetUrl';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from './styles';
 import { clearAdventureEntryError, useAdventureEntry } from './useAdventureEntry';
+import { useDestinations } from './useDestinations';
 
 const FIELD = 'mt-1 w-full rounded-xl border border-white/20 bg-black/25 px-3 py-2.5 text-base text-white placeholder:text-white/40 focus:border-amber-200 focus:outline-none';
 
@@ -52,6 +53,7 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
   const { worlds, companions, active, loading, busy, error, createCompanion, enter, leave, retry, startPrologue } = useAdventureEntry();
   const { save, record } = useSave();
   const actions = save && paintingActions(save, getPaintingState());
+  const own = useDestinations(save);
   const destination = actions?.destination;
   // The answer to an entry was lost: Engine is in an adventure this page has not read yet.
   const unread = active && save && (save.worldId !== active.worldId || save.companion?.id !== active.companionId) ? active : null;
@@ -81,6 +83,13 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
       // Switching saves remounts the page, so the host that passed `onClose` may already be gone.
       if (mountedRef.current) onClose();
     }, () => undefined);
+  };
+  const goOn = (areaId: string) => {
+    void own.go(areaId).then((entered) => {
+      if (!entered || !mountedRef.current) return;
+      onClose();
+      void router.navigate({ to: '/adventure' });
+    });
   };
   const submitCompanion = (event: FormEvent) => {
     event.preventDefault();
@@ -129,6 +138,18 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
             {t('adventureEntry.prologue')}
           </button>
         )}
+        {actions?.canContinue && !active && own.destinations.length > 0 && (
+          <section className="space-y-3" data-testid="adventure-entry-own">
+            <h2 className="text-lg font-semibold">{t('adventureEntry.own')}</h2>
+            <p className="text-base leading-6 text-white/70 [overflow-wrap:anywhere]">{t('adventureEntry.ownHint', { area: own.town!.name })}</p>
+            {own.refusal && <p className="text-base leading-6 text-red-200" role="alert">{own.refusal}</p>}
+            {own.destinations.map((area) => (
+              <button key={area.id} className={PRIMARY_BUTTON} data-testid={`adventure-entry-own-${area.id}`} disabled={loading || own.entering} onClick={() => goOn(area.id)} type="button">
+                {area.name}
+              </button>
+            ))}
+          </section>
+        )}
         {active && actions?.canLeave && (
           <section className="space-y-4" data-testid="adventure-entry-active">
             <p className="text-base leading-7 [overflow-wrap:anywhere]">
@@ -147,6 +168,7 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
           <>
             <fieldset className="space-y-3">
               <legend className="mb-3 text-lg font-semibold">{t('adventureEntry.worlds')}</legend>
+              <p className="text-base leading-6 text-white/70">{t('adventureEntry.worldsHint')}</p>
               {worlds.map((item) => (
                 <Choice key={item.id} checked={item.id === worldId} group="world" id={item.id} onSelect={() => setWorldId(item.id)}>
                   <WorldPicture alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" loading="lazy" src={resolveAssetUrl(item.coverImage)} />
@@ -192,7 +214,7 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
             <button
               className={PRIMARY_BUTTON}
               data-testid="adventure-entry-enter"
-              disabled={loading || !world || !companion}
+              disabled={loading || own.entering || !world || !companion}
               onClick={() => world && companion && start({ worldId: world.id, companionId: companion.id })}
               type="button"
             >

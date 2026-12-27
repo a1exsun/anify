@@ -89,6 +89,10 @@ function handleDispatch(command: string, save: CoreSaveData): ActionResult {
       takeOne(save, 'healing-potion');
       return ok('Used healing-potion.', save);
 
+    case 'explore.enter forest':
+      Object.assign(save, { pendingAdventureOriginAreaId: save.currentAreaId, currentAreaId: 'forest', pendingGmThreadId: 'gm:e2e-adventure' });
+      return ok('Entered Practice Forest.', save);
+
     case 'adventure.return': {
       if (!save.inventory.some(({ itemId }) => itemId === 'return-scroll')) {
         return { success: false, message: 'No Return Scroll is available.', stateChanged: false };

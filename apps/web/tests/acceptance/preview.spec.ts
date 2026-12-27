@@ -323,7 +323,7 @@ test('a companion enters the world through the painting and finds its own prolog
   await button('绘画冒险').click();
   const entry = page.getByTestId('adventure-entry');
   await expect(entry.getByTestId(/^adventure-entry-world-/).first()).toBeVisible();
-  // The story of the player is over, so it can neither go on nor start again.
+  // The prologue of the player is over, so it can neither go on nor start again.
   await expect(entry.getByTestId(/^adventure-entry-(continue|prologue)$/)).toHaveCount(0);
   await entry.getByTestId('adventure-entry-create').getByRole('textbox').first().fill('小满');
   await entry.getByTestId('adventure-entry-create').getByRole('textbox').last().fill('冷静的向导，说话简短。');

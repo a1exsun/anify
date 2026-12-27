@@ -12,20 +12,23 @@ test('the painting offers a start only on an explicit available save, never on o
   for (const prologue of ['completed', 'unavailable', undefined] as const) {
     assert.equal(paintingActions(town, { prologue }).canStart, false);
   }
+  assert.equal(paintingActions(town, { prologue: 'completed' }).canContinue, true);
+  assert.equal(paintingActions(town, { prologue: 'available' }).canContinue, false);
+  assert.equal(paintingActions(town, { prologue: 'completed', pending: true }).canContinue, false);
   assert.deepEqual(paintingActions(previous, { prologue: 'available' }), {
-    destination: '/adventure', canStart: false, canSwitch: true, canLeave: false,
+    destination: '/adventure', canStart: false, canContinue: false, canSwitch: true, canLeave: false,
   });
   for (const save of [previous, { ...town, pendingAdventureOriginAreaId: 'old-town' }]) {
     assert.deepEqual(paintingActions(save, { prologue: 'resume', pending: true }), {
-      destination: '/adventure', canStart: false, canSwitch: false, canLeave: false,
+      destination: '/adventure', canStart: false, canContinue: false, canSwitch: false, canLeave: false,
     });
   }
   const companion = { ...town, companion: { id: 'c', name: 'C', description: 'C' } };
   assert.deepEqual(paintingActions(companion, { prologue: 'unavailable' }), {
-    destination: '/adventure', canStart: false, canSwitch: false, canLeave: true,
+    destination: '/adventure', canStart: false, canContinue: false, canSwitch: false, canLeave: true,
   });
   assert.deepEqual(paintingActions({ ...createBattleSave(), companion: companion.companion }, { prologue: 'available' }), {
-    destination: '/battle', canStart: false, canSwitch: false, canLeave: false,
+    destination: '/battle', canStart: false, canContinue: false, canSwitch: false, canLeave: false,
   });
 });
 
