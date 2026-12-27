@@ -173,6 +173,6 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts
-      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium webkit
       - run: node --run check
       - run: node --run test

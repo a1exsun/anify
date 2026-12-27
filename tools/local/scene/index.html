@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stand-in scene</title>
+<style>
+  body { margin: 0; background: #1e3a5f; color: #fff; font: 16px/1.4 system-ui; }
+  main { position: fixed; right: 8px; top: 25%; width: 60%; }
+  button { display: block; width: 100%; min-height: 44px; margin-top: 8px; border: 0; border-radius: 8px; font: inherit; }
+  #log { overflow-wrap: anywhere; opacity: .7; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <strong>替代画面，不是真的公寓</strong>
+  <p>Stand-in, not the real apartment. apps/ue/README.md</p>
+  <p>共享内存 Shared memory: <span id="isolated"></span></p>
+  <div id="points"></div>
+  <p id="log"></p>
+</main>
+<script type="module">
+// Speaks the contract of apps/web/src/explore-ue/bridge.ts without an engine. The browser tests of Web use this page too:
+// they set window.behavior, call send() and look at received.
+const channel = new MessageChannel();
+document.getElementById('isolated').textContent = String(crossOriginIsolated && new SharedArrayBuffer(8).byteLength === 8);
+window.received = [];
+window.send = (message) => channel.port1.postMessage({ v: 1, ...message });
+channel.port1.onmessage = ({ data }) => {
+  received.push(data);
+  document.getElementById('log').textContent = received.map(({ type }) => type.slice(12)).join(' ');
+  if (data.points) document.getElementById('points').replaceChildren(...data.points.map(({ pointId, title }) => {
+    const button = document.createElement('button');
+    button.textContent = title;
+    button.onclick = () => send({ type: 'anify.scene.activate', pointId });
+    return button;
+  }));
+  if (data.type !== 'anify.scene.start' || window.behavior === 'loading') return;
+  // Like the engine, it cannot run without shared memory.
+  if (window.behavior === 'unsupported' || !crossOriginIsolated) send({ type: 'anify.scene.failed', code: 'unsupported' });
+  else send({ type: 'anify.scene.playable' });
+};
+const { origins: [web] } = await (await fetch('scene-hosts.json')).json();
+parent.postMessage({ type: 'anify.scene.ready', v: 1 }, web, [channel.port2]);
+</script>
+</body>
+</html>
