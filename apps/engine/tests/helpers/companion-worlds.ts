@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { WorldMetadata } from '../../src/types/world-metadata.ts';
 
 /** A small synthetic published world whose area and NPC IDs repeat across worlds, so any mix-up between saves is visible. */
@@ -36,3 +37,9 @@ export function publishedWorld(world: WorldMetadata, revision = 1): [string, str
   const locale = { metadata: world, campaigns: [], documents: {} };
   return [`worlds:${world.world.id}:published`, JSON.stringify({ schemaVersion: 1, worldId: world.world.id, revision, locales: { en: locale, zh: locale } })];
 }
+
+/** The world of `worlds/`, which a new installation starts with, as Studio publishes it. */
+export const exampleWorld = JSON.parse(readFileSync(new URL('../../../../worlds/lantern-bay.json', import.meta.url), 'utf8')) as {
+  worldId: string; locales: Record<'en' | 'zh', { metadata: WorldMetadata }>;
+};
+export const publishedExampleWorld = (): [string, string] => [`worlds:${exampleWorld.worldId}:published`, JSON.stringify({ ...exampleWorld, revision: 1 })];

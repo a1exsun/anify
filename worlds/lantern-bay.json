@@ -1,0 +1,1440 @@
+{
+  "schemaVersion": 1,
+  "worldId": "lantern-bay",
+  "locales": {
+    "zh": {
+      "metadata": {
+        "world": {
+          "id": "lantern-bay",
+          "name": "灯湾",
+          "description": "一座靠灯塔过活的小海湾。灯塔熄了三夜，雾从盐沼里爬上岸，带来了不该上岸的东西。",
+          "version": "1.0.0",
+          "type": "campaign",
+          "coverImage": "/background.webp",
+          "available": true,
+          "defaultCharacter": "lynn",
+          "initialPartyCharacterIds": [
+            "lyra"
+          ],
+          "campaignZero": {
+            "originAreaId": "harbor-archive",
+            "areaId": "tide-stacks",
+            "opening": {
+              "narrative": "潮水退到最低的时候，潮汐书库的下层才会露出来。你提着灯走在湿漉漉的书架之间，替守灯人抄录旧文书。\n\n今晚要抄的是一份边境指令。纸是新的，墨也是新的，最后一段却短得奇怪：句子停在半路，下面留着一道细细的刀痕。有人把结尾裁掉了。\n\n书架尽头传来脚步声，有人正朝你的灯光走来。",
+              "choices": [
+                "把指令举到灯前，细看那道刀痕",
+                "在旁边的书架上找另一份抄本",
+                "放低灯光，等脚步声走近"
+              ]
+            }
+          }
+        },
+        "areas": [
+          {
+            "id": "harbor-archive",
+            "name": "港务档案室",
+            "type": "town",
+            "mapX": 22,
+            "mapY": 14,
+            "icon": "🗄️",
+            "dangerLevel": 0,
+            "connectedAreas": [
+              "tide-stacks"
+            ],
+            "unlocked": true,
+            "realmId": "lantern-bay",
+            "regionId": "bay-shore"
+          },
+          {
+            "id": "tide-stacks",
+            "name": "潮汐书库",
+            "type": "adventure",
+            "mapX": 34,
+            "mapY": 34,
+            "icon": "📚",
+            "dangerLevel": 1,
+            "levelRange": "1-2",
+            "encounterEnemyIds": [
+              "corrupted-forest-wolf"
+            ],
+            "connectedAreas": [
+              "harbor-archive",
+              "lantern-harbor"
+            ],
+            "unlocked": true,
+            "realmId": "lantern-bay",
+            "regionId": "bay-shore"
+          },
+          {
+            "id": "lantern-harbor",
+            "name": "灯港镇",
+            "type": "town",
+            "mapX": 50,
+            "mapY": 54,
+            "icon": "⚓",
+            "dangerLevel": 0,
+            "shopItemIds": [
+              "tide-tonic",
+              "kelp-tea",
+              "return-scroll"
+            ],
+            "connectedAreas": [
+              "tide-stacks",
+              "salt-marsh",
+              "old-lighthouse"
+            ],
+            "unlocked": true,
+            "realmId": "lantern-bay",
+            "regionId": "bay-shore"
+          },
+          {
+            "id": "salt-marsh",
+            "name": "盐沼",
+            "type": "adventure",
+            "mapX": 78,
+            "mapY": 38,
+            "icon": "🌾",
+            "dangerLevel": 1,
+            "levelRange": "1-3",
+            "encounterEnemyIds": [
+              "mudshell-crab",
+              "corrupted-forest-wolf"
+            ],
+            "connectedAreas": [
+              "lantern-harbor"
+            ],
+            "unlocked": true,
+            "realmId": "lantern-bay",
+            "regionId": "bay-shore"
+          },
+          {
+            "id": "old-lighthouse",
+            "name": "旧灯塔",
+            "type": "adventure",
+            "mapX": 72,
+            "mapY": 82,
+            "icon": "🗼",
+            "dangerLevel": 3,
+            "levelRange": "2-4",
+            "encounterEnemyIds": [
+              "ember-wisp"
+            ],
+            "connectedAreas": [
+              "lantern-harbor"
+            ],
+            "unlocked": true,
+            "realmId": "lantern-bay",
+            "regionId": "bay-shore"
+          }
+        ],
+        "characters": [
+          {
+            "id": "lynn",
+            "codexPluginId": "anify-lynn",
+            "name": "Lynn",
+            "title": "引路人",
+            "description": "熟悉盐沼每一条干路的引路人，口袋里总有一卷备用的绳子。",
+            "portrait": "/assets/characters/Lynn-Tale.webp",
+            "role": "companion",
+            "location": "lantern-harbor",
+            "baseFavorability": 50,
+            "greeting": "雾小一点了。要出门的话，跟着我的脚印走。",
+            "attributes": {
+              "perception": 14,
+              "agility": 13,
+              "strength": 11,
+              "intelligence": 10,
+              "charisma": 12
+            }
+          },
+          {
+            "id": "lyra",
+            "codexPluginId": "anify-lyra",
+            "name": "Lyra",
+            "title": "抄录员",
+            "description": "和你一起在潮汐书库抄书的同伴，能从墨色看出一份文书的年纪。",
+            "portrait": "/assets/characters/Lyra-Oravia.webp",
+            "role": "companion",
+            "location": "lantern-harbor",
+            "baseFavorability": 50,
+            "greeting": "你又忘了吃晚饭。文书不会跑，先坐下。",
+            "attributes": {
+              "perception": 12,
+              "agility": 10,
+              "strength": 8,
+              "intelligence": 15,
+              "charisma": 13
+            }
+          },
+          {
+            "id": "odo",
+            "name": "奥多",
+            "title": "守灯会长老",
+            "description": "守灯会最年长的人。灯塔熄灭以后，他每晚都站在码头上数归港的船。",
+            "portrait": "/assets/characters/Cas-Oravita.webp",
+            "role": "quest-giver",
+            "location": "lantern-harbor",
+            "baseFavorability": 10,
+            "greeting": "今晚还有两条船没回来。",
+            "attributes": {
+              "perception": 11,
+              "agility": 6,
+              "strength": 7,
+              "intelligence": 14,
+              "charisma": 14
+            },
+            "quests": [
+              "clear-the-causeway",
+              "light-the-lamp"
+            ]
+          }
+        ],
+        "outfits": [],
+        "starterKit": {
+          "enabled": true,
+          "grants": [
+            {
+              "itemId": "copyist-knife",
+              "quantity": 1
+            },
+            {
+              "itemId": "tide-tonic",
+              "quantity": 3
+            },
+            {
+              "itemId": "return-scroll",
+              "quantity": 2
+            }
+          ]
+        },
+        "equipment": [
+          {
+            "id": "copyist-knife",
+            "name": "抄录小刀",
+            "type": "weapon",
+            "rarity": "common",
+            "icon": "🔪",
+            "level": 1,
+            "stats": [
+              {
+                "name": "ATK",
+                "value": 2
+              }
+            ],
+            "description": "裁纸用的小刀，刃口磨得很薄。"
+          },
+          {
+            "id": "boat-hook",
+            "name": "船钩",
+            "type": "weapon",
+            "rarity": "uncommon",
+            "icon": "🔱",
+            "level": 2,
+            "stats": [
+              {
+                "name": "ATK",
+                "value": 6
+              }
+            ],
+            "description": "码头工人的长柄钩，够得着蟹壳的缝。"
+          },
+          {
+            "id": "oilskin-coat",
+            "name": "油布大衣",
+            "type": "armor",
+            "rarity": "uncommon",
+            "icon": "🧥",
+            "level": 2,
+            "stats": [
+              {
+                "name": "DEF",
+                "value": 4
+              },
+              {
+                "name": "HP",
+                "value": 10
+              }
+            ],
+            "description": "挡得住海水、雾和一部分爪子。"
+          },
+          {
+            "id": "keeper-ring",
+            "name": "守灯人的指环",
+            "type": "accessory",
+            "rarity": "rare",
+            "icon": "💍",
+            "level": 3,
+            "stats": [
+              {
+                "name": "CRIT",
+                "value": 10
+              },
+              {
+                "name": "RES",
+                "value": 10
+              }
+            ],
+            "description": "靠近灯火时会微微发热。"
+          }
+        ],
+        "items": [
+          {
+            "id": "tide-tonic",
+            "name": "潮汐药水",
+            "type": "consumable",
+            "rarity": "common",
+            "icon": "🧪",
+            "description": "恢复 40 点生命。喝起来像海。",
+            "stackable": true,
+            "maxStack": 99,
+            "price": 20,
+            "useAction": {
+              "target": "self",
+              "conditions": [],
+              "effects": [
+                {
+                  "type": "heal",
+                  "resource": "hp",
+                  "amount": 40
+                }
+              ]
+            }
+          },
+          {
+            "id": "kelp-tea",
+            "name": "海带茶",
+            "type": "consumable",
+            "rarity": "common",
+            "icon": "🍵",
+            "description": "恢复 20 点法力。",
+            "stackable": true,
+            "maxStack": 99,
+            "price": 15,
+            "useAction": {
+              "target": "self",
+              "conditions": [],
+              "effects": [
+                {
+                  "type": "heal",
+                  "resource": "mp",
+                  "amount": 20
+                }
+              ]
+            }
+          },
+          {
+            "id": "return-scroll",
+            "name": "回程卷轴",
+            "type": "consumable",
+            "rarity": "common",
+            "icon": "📜",
+            "description": "结束冒险，回到出发的城镇。",
+            "stackable": true,
+            "maxStack": 99,
+            "price": 30
+          },
+          {
+            "id": "lamp-oil",
+            "name": "鲸脂灯油",
+            "type": "quest",
+            "rarity": "uncommon",
+            "icon": "🛢️",
+            "description": "一小桶封着蜡的灯油，够灯塔亮一整个冬天。",
+            "stackable": true,
+            "maxStack": 9
+          },
+          {
+            "id": "mud-shell",
+            "name": "泥壳碎片",
+            "type": "material",
+            "rarity": "common",
+            "icon": "🐚",
+            "description": "泥壳蟹的碎壳，镇上收来铺路。",
+            "stackable": true,
+            "maxStack": 99,
+            "price": 8
+          }
+        ],
+        "quests": [
+          {
+            "id": "clear-the-causeway",
+            "name": "清开堤道",
+            "category": "main",
+            "level": 1,
+            "giver": "odo",
+            "location": "salt-marsh",
+            "description": "泥壳蟹堵住了通往灯塔的堤道。赶走一只，其余的就会让开。",
+            "objectives": [
+              {
+                "id": "beat-crab",
+                "description": "在盐沼打败一只泥壳蟹",
+                "type": "kill",
+                "target": "mudshell-crab",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "type": "exp",
+                "amount": 60
+              },
+              {
+                "type": "gold",
+                "amount": 60
+              },
+              {
+                "type": "equipment",
+                "id": "boat-hook",
+                "amount": 1
+              }
+            ],
+            "completionConditions": [
+              {
+                "type": "enemy_defeated",
+                "target": "mudshell-crab",
+                "count": 1
+              }
+            ],
+            "nextQuest": "light-the-lamp"
+          },
+          {
+            "id": "light-the-lamp",
+            "name": "重燃灯塔",
+            "category": "main",
+            "level": 2,
+            "giver": "odo",
+            "location": "old-lighthouse",
+            "description": "爬上旧灯塔，弄清灯为什么熄灭，再把它点亮。",
+            "objectives": [
+              {
+                "id": "finish-lighthouse",
+                "description": "完成旧灯塔的冒险",
+                "type": "explore",
+                "target": "old-lighthouse",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "type": "exp",
+                "amount": 120
+              },
+              {
+                "type": "equipment",
+                "id": "keeper-ring",
+                "amount": 1
+              },
+              {
+                "type": "skill",
+                "id": "lamp-flare",
+                "amount": 1
+              }
+            ],
+            "prerequisites": [
+              "clear-the-causeway"
+            ],
+            "completionConditions": [
+              {
+                "type": "adventure_completed",
+                "target": "old-lighthouse"
+              }
+            ]
+          }
+        ],
+        "enemies": [
+          {
+            "id": "corrupted-forest-wolf",
+            "name": "雾狼",
+            "description": "雾里走出来的狼，皮毛像没干的墨，跑动时会散开又聚拢。",
+            "level": 1,
+            "health": 45,
+            "attributes": {
+              "perception": 8,
+              "agility": 6,
+              "strength": 13,
+              "intelligence": 2,
+              "charisma": 1
+            },
+            "abilities": [
+              "fog-bite"
+            ],
+            "drops": [
+              {
+                "itemId": "tide-tonic",
+                "chance": 0.5
+              }
+            ],
+            "experience": 30,
+            "gold": 20
+          },
+          {
+            "id": "mudshell-crab",
+            "name": "泥壳蟹",
+            "description": "有小船那么宽的蟹，背上长着一片盐沼。",
+            "level": 2,
+            "health": 55,
+            "attributes": {
+              "perception": 5,
+              "agility": 10,
+              "strength": 14,
+              "intelligence": 1,
+              "charisma": 1
+            },
+            "abilities": [
+              "shell-slam"
+            ],
+            "drops": [
+              {
+                "itemId": "mud-shell",
+                "chance": 1
+              },
+              {
+                "itemId": "oilskin-coat",
+                "chance": 0.4
+              }
+            ],
+            "experience": 45,
+            "gold": 25
+          },
+          {
+            "id": "ember-wisp",
+            "name": "残焰",
+            "description": "灯塔最后的一点火。它忘了自己是灯，只记得要烧。",
+            "level": 3,
+            "health": 80,
+            "attributes": {
+              "perception": 10,
+              "agility": 8,
+              "strength": 16,
+              "intelligence": 6,
+              "charisma": 3
+            },
+            "abilities": [
+              "ember-burst"
+            ],
+            "drops": [
+              {
+                "itemId": "kelp-tea",
+                "chance": 0.5
+              }
+            ],
+            "experience": 80,
+            "gold": 60
+          }
+        ],
+        "grimoire": [
+          {
+            "id": "lamp-flare",
+            "name": "灯焰",
+            "description": "借一缕灯火灼烧敌人。",
+            "icon": "🔥",
+            "type": "active",
+            "element": "light",
+            "playerLearnable": true,
+            "learnLevel": 2,
+            "maxLevel": 1,
+            "action": {
+              "target": "enemy_single",
+              "conditions": [
+                {
+                  "type": "in_battle"
+                },
+                {
+                  "type": "resource_enough",
+                  "resource": "mp",
+                  "amount": 10
+                }
+              ],
+              "effects": [
+                {
+                  "type": "resource_delta",
+                  "resource": "mp",
+                  "amount": -10
+                },
+                {
+                  "type": "damage",
+                  "amount": 28,
+                  "damageType": "magical",
+                  "includeAttackScaling": true
+                }
+              ],
+              "cooldownTurns": 1
+            }
+          },
+          {
+            "id": "fog-bite",
+            "name": "雾噬",
+            "description": "从雾里突然咬出来。",
+            "icon": "🐺",
+            "type": "active",
+            "element": "dark",
+            "playerLearnable": false,
+            "action": {
+              "target": "enemy_single",
+              "conditions": [
+                {
+                  "type": "in_battle"
+                }
+              ],
+              "effects": [
+                {
+                  "type": "damage",
+                  "amount": 14,
+                  "damageType": "physical"
+                }
+              ],
+              "cooldownTurns": 2
+            }
+          },
+          {
+            "id": "shell-slam",
+            "name": "甲壳撞击",
+            "description": "用整个背壳撞过来。",
+            "icon": "🦀",
+            "type": "active",
+            "element": "earth",
+            "playerLearnable": false,
+            "action": {
+              "target": "enemy_single",
+              "conditions": [
+                {
+                  "type": "in_battle"
+                }
+              ],
+              "effects": [
+                {
+                  "type": "damage",
+                  "amount": 17,
+                  "damageType": "physical"
+                }
+              ],
+              "cooldownTurns": 2
+            }
+          },
+          {
+            "id": "ember-burst",
+            "name": "余烬迸裂",
+            "description": "炸开一片滚烫的火星。",
+            "icon": "✨",
+            "type": "active",
+            "element": "fire",
+            "playerLearnable": false,
+            "action": {
+              "target": "enemy_single",
+              "conditions": [
+                {
+                  "type": "in_battle"
+                }
+              ],
+              "effects": [
+                {
+                  "type": "damage",
+                  "amount": 20,
+                  "damageType": "magical"
+                }
+              ],
+              "cooldownTurns": 2
+            }
+          }
+        ],
+        "realms": [
+          {
+            "id": "lantern-bay",
+            "name": "灯湾",
+            "description": "海湾、盐沼和一座灯塔。",
+            "icon": "🏮",
+            "fogState": "clear",
+            "accessible": true,
+            "defaultAreaId": "lantern-harbor",
+            "connectedRealms": [],
+            "requirements": [],
+            "mapX": 50,
+            "mapY": 50
+          }
+        ],
+        "regions": [
+          {
+            "id": "bay-shore",
+            "name": "湾岸",
+            "realmId": "lantern-bay",
+            "fogState": "clear",
+            "unlocked": true,
+            "requirements": [],
+            "defaultAreaId": "lantern-harbor",
+            "mapX": 50,
+            "mapY": 50
+          }
+        ]
+      },
+      "campaigns": [
+        {
+          "id": "dark-lamp",
+          "title": "熄灭的灯",
+          "order": 1,
+          "summary": "灯塔熄了三夜。找到灯油，爬上灯塔，把灯重新点亮。",
+          "worldview": "灯湾的人相信雾怕光。灯塔亮着，雾就留在盐沼里；灯塔一熄，雾和雾里的东西就会上岸。守灯会世代看护灯火，用鲸脂灯油，不用魔法。",
+          "presetStory": "运灯油的船在盐沼搁浅，货没有送到，灯就熄了。留在塔里的火没有燃料，渐渐变成了残焰，见到谁都烧。只要带着灯油回去，它就能想起自己是一盏灯。",
+          "presetCharacters": [
+            {
+              "id": "lynn",
+              "name": "Lynn",
+              "summary": "认识穿过盐沼的路，说话简短，先看地面再看人。",
+              "role": "向导"
+            },
+            {
+              "id": "lyra",
+              "name": "Lyra",
+              "summary": "记得守灯会的旧文书，知道灯油该怎么用。",
+              "role": "学者"
+            },
+            {
+              "id": "odo",
+              "name": "奥多",
+              "summary": "怀疑自己老了才看不住灯，不肯先开口求人。",
+              "role": "委托人"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "find-the-oil",
+              "title": "搁浅的油船",
+              "objective": "在盐沼找到搁浅的船，取回灯油。",
+              "locationAreaId": "salt-marsh",
+              "completionFlagKey": "lamp-oil-found",
+              "gmGuidance": "雾里只露出桅杆。泥壳蟹把船当成了窝，可以打，也可以引开。找到灯油时给玩家道具 lamp-oil。"
+            },
+            {
+              "id": "light-the-lamp",
+              "title": "记起自己是灯",
+              "objective": "带着灯油登上旧灯塔，让残焰重新成为灯火。",
+              "locationAreaId": "old-lighthouse",
+              "completionFlagKey": "lamp-lit",
+              "prerequisiteTaskIds": [
+                "find-the-oil"
+              ],
+              "gmGuidance": "塔里越往上越热。残焰守在灯室，先战斗；它变弱以后，把灯油倒进灯盏，灯就亮了。灯亮后结束冒险，写雾退回盐沼、最后两条船归港。"
+            }
+          ]
+        }
+      ],
+      "documents": {}
+    },
+    "en": {
+      "metadata": {
+        "world": {
+          "id": "lantern-bay",
+          "name": "Lantern Bay",
+          "description": "A small bay that lives by its lighthouse. The light has been out for three nights, and the fog creeping up from the salt marsh brings things that should have stayed in it.",
+          "version": "1.0.0",
+          "type": "campaign",
+          "coverImage": "/background.webp",
+          "available": true,
+          "defaultCharacter": "lynn",
+          "initialPartyCharacterIds": [
+            "lyra"
+          ],
+          "campaignZero": {
+            "originAreaId": "harbor-archive",
+            "areaId": "tide-stacks",
+            "opening": {
+              "narrative": "The lower floor of the Tide Stacks only comes up at the lowest ebb. You walk between the wet shelves with a lamp, copying old papers for the lamp keepers.\n\nTonight it is a border decree. The paper is new and so is the ink, but the last passage is strangely short: the sentence stops halfway, above the thin mark of a knife. Someone has cut the ending off.\n\nFootsteps sound at the far end of the shelves. Somebody is walking toward your light.",
+              "choices": [
+                "Hold the decree to the lamp and study the mark of the knife",
+                "Search the next shelf for another copy",
+                "Lower the lamp and wait for the footsteps"
+              ]
+            }
+          }
+        },
+        "areas": [
+          {
+            "id": "harbor-archive",
+            "name": "Harbor Archive",
+            "type": "town",
+            "mapX": 22,
+            "mapY": 14,
+            "icon": "🗄️",
+            "dangerLevel": 0,
+            "connectedAreas": [
+              "tide-stacks"
+            ],
+            "unlocked": true,
+            "realmId": "lantern-bay",
+            "regionId": "bay-shore"
+          },
+          {
+            "id": "tide-stacks",
+            "name": "Tide Stacks",
+            "type": "adventure",
+            "mapX": 34,
+            "mapY": 34,
+            "icon": "📚",
+            "dangerLevel": 1,
+            "levelRange": "1-2",
+            "encounterEnemyIds": [
+              "corrupted-forest-wolf"
+            ],
+            "connectedAreas": [
+              "harbor-archive",
+              "lantern-harbor"
+            ],
+            "unlocked": true,
+            "realmId": "lantern-bay",
+            "regionId": "bay-shore"
+          },
+          {
+            "id": "lantern-harbor",
+            "name": "Lantern Harbor",
+            "type": "town",
+            "mapX": 50,
+            "mapY": 54,
+            "icon": "⚓",
+            "dangerLevel": 0,
+            "shopItemIds": [
+              "tide-tonic",
+              "kelp-tea",
+              "return-scroll"
+            ],
+            "connectedAreas": [
+              "tide-stacks",
+              "salt-marsh",
+              "old-lighthouse"
+            ],
+            "unlocked": true,
+            "realmId": "lantern-bay",
+            "regionId": "bay-shore"
+          },
+          {
+            "id": "salt-marsh",
+            "name": "Salt Marsh",
+            "type": "adventure",
+            "mapX": 78,
+            "mapY": 38,
+            "icon": "🌾",
+            "dangerLevel": 1,
+            "levelRange": "1-3",
+            "encounterEnemyIds": [
+              "mudshell-crab",
+              "corrupted-forest-wolf"
+            ],
+            "connectedAreas": [
+              "lantern-harbor"
+            ],
+            "unlocked": true,
+            "realmId": "lantern-bay",
+            "regionId": "bay-shore"
+          },
+          {
+            "id": "old-lighthouse",
+            "name": "Old Lighthouse",
+            "type": "adventure",
+            "mapX": 72,
+            "mapY": 82,
+            "icon": "🗼",
+            "dangerLevel": 3,
+            "levelRange": "2-4",
+            "encounterEnemyIds": [
+              "ember-wisp"
+            ],
+            "connectedAreas": [
+              "lantern-harbor"
+            ],
+            "unlocked": true,
+            "realmId": "lantern-bay",
+            "regionId": "bay-shore"
+          }
+        ],
+        "characters": [
+          {
+            "id": "lynn",
+            "codexPluginId": "anify-lynn",
+            "name": "Lynn",
+            "title": "Pathfinder",
+            "description": "A pathfinder who knows every dry track through the marsh and always has a spare coil of rope in a pocket.",
+            "portrait": "/assets/characters/Lynn-Tale.webp",
+            "role": "companion",
+            "location": "lantern-harbor",
+            "baseFavorability": 50,
+            "greeting": "The fog is thinner now. If you are going out, walk where I walk.",
+            "attributes": {
+              "perception": 14,
+              "agility": 13,
+              "strength": 11,
+              "intelligence": 10,
+              "charisma": 12
+            }
+          },
+          {
+            "id": "lyra",
+            "codexPluginId": "anify-lyra",
+            "name": "Lyra",
+            "title": "Copyist",
+            "description": "She copies papers beside you in the Tide Stacks and can tell the age of a document from its ink.",
+            "portrait": "/assets/characters/Lyra-Oravia.webp",
+            "role": "companion",
+            "location": "lantern-harbor",
+            "baseFavorability": 50,
+            "greeting": "You forgot supper again. The papers will not run away, so sit down first.",
+            "attributes": {
+              "perception": 12,
+              "agility": 10,
+              "strength": 8,
+              "intelligence": 15,
+              "charisma": 13
+            }
+          },
+          {
+            "id": "odo",
+            "name": "Odo",
+            "title": "Elder of the Lamp Keepers",
+            "description": "The oldest of the lamp keepers. Since the light went out he has stood on the pier every night, counting the boats that come home.",
+            "portrait": "/assets/characters/Cas-Oravita.webp",
+            "role": "quest-giver",
+            "location": "lantern-harbor",
+            "baseFavorability": 10,
+            "greeting": "Two boats are still out tonight.",
+            "attributes": {
+              "perception": 11,
+              "agility": 6,
+              "strength": 7,
+              "intelligence": 14,
+              "charisma": 14
+            },
+            "quests": [
+              "clear-the-causeway",
+              "light-the-lamp"
+            ]
+          }
+        ],
+        "outfits": [],
+        "starterKit": {
+          "enabled": true,
+          "grants": [
+            {
+              "itemId": "copyist-knife",
+              "quantity": 1
+            },
+            {
+              "itemId": "tide-tonic",
+              "quantity": 3
+            },
+            {
+              "itemId": "return-scroll",
+              "quantity": 2
+            }
+          ]
+        },
+        "equipment": [
+          {
+            "id": "copyist-knife",
+            "name": "Copyist Knife",
+            "type": "weapon",
+            "rarity": "common",
+            "icon": "🔪",
+            "level": 1,
+            "stats": [
+              {
+                "name": "ATK",
+                "value": 2
+              }
+            ],
+            "description": "A paper knife with a very thin edge."
+          },
+          {
+            "id": "boat-hook",
+            "name": "Boat Hook",
+            "type": "weapon",
+            "rarity": "uncommon",
+            "icon": "🔱",
+            "level": 2,
+            "stats": [
+              {
+                "name": "ATK",
+                "value": 6
+              }
+            ],
+            "description": "A long hook from the pier that reaches the gaps in a crab shell."
+          },
+          {
+            "id": "oilskin-coat",
+            "name": "Oilskin Coat",
+            "type": "armor",
+            "rarity": "uncommon",
+            "icon": "🧥",
+            "level": 2,
+            "stats": [
+              {
+                "name": "DEF",
+                "value": 4
+              },
+              {
+                "name": "HP",
+                "value": 10
+              }
+            ],
+            "description": "It keeps out the sea, the fog and some of the claws."
+          },
+          {
+            "id": "keeper-ring",
+            "name": "Keeper's Ring",
+            "type": "accessory",
+            "rarity": "rare",
+            "icon": "💍",
+            "level": 3,
+            "stats": [
+              {
+                "name": "CRIT",
+                "value": 10
+              },
+              {
+                "name": "RES",
+                "value": 10
+              }
+            ],
+            "description": "It grows warm near a lit lamp."
+          }
+        ],
+        "items": [
+          {
+            "id": "tide-tonic",
+            "name": "Tide Tonic",
+            "type": "consumable",
+            "rarity": "common",
+            "icon": "🧪",
+            "description": "Restores 40 HP. It tastes of the sea.",
+            "stackable": true,
+            "maxStack": 99,
+            "price": 20,
+            "useAction": {
+              "target": "self",
+              "conditions": [],
+              "effects": [
+                {
+                  "type": "heal",
+                  "resource": "hp",
+                  "amount": 40
+                }
+              ]
+            }
+          },
+          {
+            "id": "kelp-tea",
+            "name": "Kelp Tea",
+            "type": "consumable",
+            "rarity": "common",
+            "icon": "🍵",
+            "description": "Restores 20 MP.",
+            "stackable": true,
+            "maxStack": 99,
+            "price": 15,
+            "useAction": {
+              "target": "self",
+              "conditions": [],
+              "effects": [
+                {
+                  "type": "heal",
+                  "resource": "mp",
+                  "amount": 20
+                }
+              ]
+            }
+          },
+          {
+            "id": "return-scroll",
+            "name": "Return Scroll",
+            "type": "consumable",
+            "rarity": "common",
+            "icon": "📜",
+            "description": "Ends the adventure and takes you back to the town you left.",
+            "stackable": true,
+            "maxStack": 99,
+            "price": 30
+          },
+          {
+            "id": "lamp-oil",
+            "name": "Lamp Oil",
+            "type": "quest",
+            "rarity": "uncommon",
+            "icon": "🛢️",
+            "description": "A small keg sealed with wax. It would keep the lighthouse lit for a whole winter.",
+            "stackable": true,
+            "maxStack": 9
+          },
+          {
+            "id": "mud-shell",
+            "name": "Mud Shell",
+            "type": "material",
+            "rarity": "common",
+            "icon": "🐚",
+            "description": "A piece of a mudshell crab. The town buys them to pave its paths.",
+            "stackable": true,
+            "maxStack": 99,
+            "price": 8
+          }
+        ],
+        "quests": [
+          {
+            "id": "clear-the-causeway",
+            "name": "Clear the Causeway",
+            "category": "main",
+            "level": 1,
+            "giver": "odo",
+            "location": "salt-marsh",
+            "description": "Mudshell crabs block the causeway to the lighthouse. Drive one off and the others will make way.",
+            "objectives": [
+              {
+                "id": "beat-crab",
+                "description": "Defeat a mudshell crab in the Salt Marsh",
+                "type": "kill",
+                "target": "mudshell-crab",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "type": "exp",
+                "amount": 60
+              },
+              {
+                "type": "gold",
+                "amount": 60
+              },
+              {
+                "type": "equipment",
+                "id": "boat-hook",
+                "amount": 1
+              }
+            ],
+            "completionConditions": [
+              {
+                "type": "enemy_defeated",
+                "target": "mudshell-crab",
+                "count": 1
+              }
+            ],
+            "nextQuest": "light-the-lamp"
+          },
+          {
+            "id": "light-the-lamp",
+            "name": "Light the Lamp",
+            "category": "main",
+            "level": 2,
+            "giver": "odo",
+            "location": "old-lighthouse",
+            "description": "Climb the Old Lighthouse, find out why the lamp went dark and light it again.",
+            "objectives": [
+              {
+                "id": "finish-lighthouse",
+                "description": "Complete the adventure in the Old Lighthouse",
+                "type": "explore",
+                "target": "old-lighthouse",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "type": "exp",
+                "amount": 120
+              },
+              {
+                "type": "equipment",
+                "id": "keeper-ring",
+                "amount": 1
+              },
+              {
+                "type": "skill",
+                "id": "lamp-flare",
+                "amount": 1
+              }
+            ],
+            "prerequisites": [
+              "clear-the-causeway"
+            ],
+            "completionConditions": [
+              {
+                "type": "adventure_completed",
+                "target": "old-lighthouse"
+              }
+            ]
+          }
+        ],
+        "enemies": [
+          {
+            "id": "corrupted-forest-wolf",
+            "name": "Fog Wolf",
+            "description": "A wolf that walks out of the fog. Its coat looks like wet ink and scatters and gathers again as it runs.",
+            "level": 1,
+            "health": 45,
+            "attributes": {
+              "perception": 8,
+              "agility": 6,
+              "strength": 13,
+              "intelligence": 2,
+              "charisma": 1
+            },
+            "abilities": [
+              "fog-bite"
+            ],
+            "drops": [
+              {
+                "itemId": "tide-tonic",
+                "chance": 0.5
+              }
+            ],
+            "experience": 30,
+            "gold": 20
+          },
+          {
+            "id": "mudshell-crab",
+            "name": "Mudshell Crab",
+            "description": "A crab as wide as a rowing boat, with a piece of the marsh growing on its back.",
+            "level": 2,
+            "health": 55,
+            "attributes": {
+              "perception": 5,
+              "agility": 10,
+              "strength": 14,
+              "intelligence": 1,
+              "charisma": 1
+            },
+            "abilities": [
+              "shell-slam"
+            ],
+            "drops": [
+              {
+                "itemId": "mud-shell",
+                "chance": 1
+              },
+              {
+                "itemId": "oilskin-coat",
+                "chance": 0.4
+              }
+            ],
+            "experience": 45,
+            "gold": 25
+          },
+          {
+            "id": "ember-wisp",
+            "name": "Ember Wisp",
+            "description": "The last bit of the fire of the lighthouse. It has forgotten that it was a lamp and only remembers how to burn.",
+            "level": 3,
+            "health": 80,
+            "attributes": {
+              "perception": 10,
+              "agility": 8,
+              "strength": 16,
+              "intelligence": 6,
+              "charisma": 3
+            },
+            "abilities": [
+              "ember-burst"
+            ],
+            "drops": [
+              {
+                "itemId": "kelp-tea",
+                "chance": 0.5
+              }
+            ],
+            "experience": 80,
+            "gold": 60
+          }
+        ],
+        "grimoire": [
+          {
+            "id": "lamp-flare",
+            "name": "Lamp Flare",
+            "description": "Borrows a thread of lamplight to burn an enemy.",
+            "icon": "🔥",
+            "type": "active",
+            "element": "light",
+            "playerLearnable": true,
+            "learnLevel": 2,
+            "maxLevel": 1,
+            "action": {
+              "target": "enemy_single",
+              "conditions": [
+                {
+                  "type": "in_battle"
+                },
+                {
+                  "type": "resource_enough",
+                  "resource": "mp",
+                  "amount": 10
+                }
+              ],
+              "effects": [
+                {
+                  "type": "resource_delta",
+                  "resource": "mp",
+                  "amount": -10
+                },
+                {
+                  "type": "damage",
+                  "amount": 28,
+                  "damageType": "magical",
+                  "includeAttackScaling": true
+                }
+              ],
+              "cooldownTurns": 1
+            }
+          },
+          {
+            "id": "fog-bite",
+            "name": "Fog Bite",
+            "description": "A bite out of nowhere in the fog.",
+            "icon": "🐺",
+            "type": "active",
+            "element": "dark",
+            "playerLearnable": false,
+            "action": {
+              "target": "enemy_single",
+              "conditions": [
+                {
+                  "type": "in_battle"
+                }
+              ],
+              "effects": [
+                {
+                  "type": "damage",
+                  "amount": 14,
+                  "damageType": "physical"
+                }
+              ],
+              "cooldownTurns": 2
+            }
+          },
+          {
+            "id": "shell-slam",
+            "name": "Shell Slam",
+            "description": "Rams with the whole shell.",
+            "icon": "🦀",
+            "type": "active",
+            "element": "earth",
+            "playerLearnable": false,
+            "action": {
+              "target": "enemy_single",
+              "conditions": [
+                {
+                  "type": "in_battle"
+                }
+              ],
+              "effects": [
+                {
+                  "type": "damage",
+                  "amount": 17,
+                  "damageType": "physical"
+                }
+              ],
+              "cooldownTurns": 2
+            }
+          },
+          {
+            "id": "ember-burst",
+            "name": "Ember Burst",
+            "description": "Bursts into a cloud of hot sparks.",
+            "icon": "✨",
+            "type": "active",
+            "element": "fire",
+            "playerLearnable": false,
+            "action": {
+              "target": "enemy_single",
+              "conditions": [
+                {
+                  "type": "in_battle"
+                }
+              ],
+              "effects": [
+                {
+                  "type": "damage",
+                  "amount": 20,
+                  "damageType": "magical"
+                }
+              ],
+              "cooldownTurns": 2
+            }
+          }
+        ],
+        "realms": [
+          {
+            "id": "lantern-bay",
+            "name": "Lantern Bay",
+            "description": "A bay, a salt marsh and a lighthouse.",
+            "icon": "🏮",
+            "fogState": "clear",
+            "accessible": true,
+            "defaultAreaId": "lantern-harbor",
+            "connectedRealms": [],
+            "requirements": [],
+            "mapX": 50,
+            "mapY": 50
+          }
+        ],
+        "regions": [
+          {
+            "id": "bay-shore",
+            "name": "Bay Shore",
+            "realmId": "lantern-bay",
+            "fogState": "clear",
+            "unlocked": true,
+            "requirements": [],
+            "defaultAreaId": "lantern-harbor",
+            "mapX": 50,
+            "mapY": 50
+          }
+        ]
+      },
+      "campaigns": [
+        {
+          "id": "dark-lamp",
+          "title": "The Dark Lamp",
+          "order": 1,
+          "summary": "The lighthouse has been dark for three nights. Find lamp oil, climb the tower and light the lamp again.",
+          "worldview": "People in Lantern Bay believe that fog fears light. While the lighthouse burns, the fog stays in the marsh. When it goes out, the fog comes ashore with whatever lives in it. The lamp keepers have tended the fire for generations with oil, never with magic.",
+          "presetStory": "The boat with the lamp oil ran aground in the marsh, so the oil never came and the lamp went out. Without fuel, the fire left in the tower turned into an ember wisp that burns whoever comes near. If somebody brings the oil back, it can remember that it is a lamp.",
+          "presetCharacters": [
+            {
+              "id": "lynn",
+              "name": "Lynn",
+              "summary": "Knows the way through the marsh, speaks briefly and looks at the ground before looking at people.",
+              "role": "Guide"
+            },
+            {
+              "id": "lyra",
+              "name": "Lyra",
+              "summary": "Remembers the old papers of the lamp keepers and knows how the oil has to be used.",
+              "role": "Scholar"
+            },
+            {
+              "id": "odo",
+              "name": "Odo",
+              "summary": "Fears that the lamp went out because he has grown old, and will not be the first to ask for help.",
+              "role": "Client"
+            }
+          ],
+          "tasks": [
+            {
+              "id": "find-the-oil",
+              "title": "The Stranded Oil Boat",
+              "objective": "Find the stranded boat in the Salt Marsh and bring back the lamp oil.",
+              "locationAreaId": "salt-marsh",
+              "completionFlagKey": "lamp-oil-found",
+              "gmGuidance": "Only the mast shows above the fog. A mudshell crab nests in the boat; it can be fought or lured away. Give the player the item lamp-oil when the oil is found."
+            },
+            {
+              "id": "light-the-lamp",
+              "title": "Remember the Lamp",
+              "objective": "Carry the oil up the Old Lighthouse and turn the ember wisp back into a lamp.",
+              "locationAreaId": "old-lighthouse",
+              "completionFlagKey": "lamp-lit",
+              "prerequisiteTaskIds": [
+                "find-the-oil"
+              ],
+              "gmGuidance": "The tower grows hotter toward the top. The ember wisp guards the lamp room, so there is a battle first. Once it is weak, pouring the oil into the lamp lights it. Then end the adventure: the fog draws back into the marsh and the last two boats come home."
+            }
+          ]
+        }
+      ],
+      "documents": {}
+    }
+  }
+}

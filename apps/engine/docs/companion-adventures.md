@@ -44,7 +44,7 @@ All routes are under `/api/v1/player` and need a Firebase bearer. Writes need an
 | 409 | `adventure_active`, `adventure_mismatch` | Leave the current adventure first; the adventure to leave is not the active one. |
 | 409 | `pending_turn` | Finish the checked GM turn before switching. |
 | 409 | `world_revision_conflict` | The republished world no longer contains the saved location. |
-| 409 | `world_switch_requires_enter` | `POST /save` creates reality only in `anthromyth`. |
+| 409 | `world_switch_requires_enter` | `POST /save` creates reality only in the world of `HOME_WORLD_ID`. |
 | 409 | `save_already_initialized` | `POST /save` never replaces reality. Reset it with `DELETE /save` first. |
 | 409 | `save_not_initialized`, `idempotency_key_reused` | Create the reality save first; a key was reused with another body. |
 
@@ -58,7 +58,7 @@ When the database of an account opens, Engine permanently deletes every stored s
 
 `POST /save` creates reality once. A retry with the same key returns the original response without writing; any other request while a save exists is refused, whether it comes from a stale landing page or a double click. `anify_save_initialize` with `force: true` still replaces reality after the player authorizes it, and keeps companions and adventures.
 
-Reality exists only in `anthromyth`. Both entries default to it and refuse every other world, published or not; `force` does not change that.
+Reality exists only in the world of `HOME_WORLD_ID`. Both entries default to it and refuse every other world, published or not; `force` does not change that.
 
 Entering again restores the stored save. If the world was republished, Engine continues when the saved location still exists and otherwise reports `world_revision_conflict` without changing the save. Leaving does not need the world: if it was closed, republished or removed, even a pending turn does not hold the player, and it stays with that save. A failed KV read is not a removal: it answers 500 `internal_error` without writing, and a player with a pending turn retries leaving.
 

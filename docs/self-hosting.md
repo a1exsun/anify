@@ -10,7 +10,7 @@ Cloudflare account. Steps marked ⚠ have only been read in the documentation or
 
 ## What is not in this repository
 
-- The official world and the [public files](../apps/engine/README.md#public-files). You write your own world and bring your own pictures and music.
+- The official world and the [public files](../apps/engine/README.md#public-files). You start with the [example world](../worlds/lantern-bay.json) and bring your own pictures and music.
 - The real text of the prompt `host.adult`, which is a placeholder here.
 - The extension that makes ComfyUI accept [Engine's media tasks](../apps/engine/README.md#adventure-media-mcp-contract). Without it, generated pictures and videos fail. Everything else works.
 - Unreal Engine. Building the apartment scene needs [your own engine](../apps/ue/README.md). Without it the explore page says that the scene is unavailable.
@@ -136,36 +136,36 @@ that, remove the line with `ANIFY_ENGINE` from Studio's filled configuration for
 
 ### 4. First world and prompts
 
-Web and Engine expect a world with the ID `anthromyth`, and Studio gives new worlds random IDs. So the first one is written into the database.
+New players enter the world that `HOME_WORLD_ID` names in `apps/engine/wrangler.jsonc`. Studio reads the same setting from
+`apps/studio/wrangler.jsonc` and refuses to delete that world. Before step 3, set both to `lantern-bay`, the ID of the
+[example world](../worlds/lantern-bay.json) in this repository, and commit that, so that later deployments keep it. The
+example is a small world in Chinese and English: a town, two places for adventures and a prologue. Change it in Studio as you like.
+To start with another world, import its file instead and use its ID.
 
 1. Sign in to Studio once, and [make yourself an administrator](../apps/studio/README.md#admin-test-save-editing). Its `SELECT` also shows your `uid`.
-2. In `apps/studio`, create the empty world and load the prompts of this repository as a draft. Replace `<your-uid>`:
+2. In `apps/studio`, import the world and the prompts of this repository as drafts. Replace `<your-uid>`:
 
    ```sh
-   node -e '
-   import("./worker/content-contract.ts").then(({ createEmptyWorldSource }) => console.log(JSON.stringify([{ results: [{
-     id: "anthromyth", owner_uid: "<your-uid>", display_name: "My world", revision: 1,
-     source_json: JSON.stringify(createEmptyWorldSource("anthromyth", "My world")) }] }])))' > world.json
-   node scripts/restore-sql.ts world.json anthromyth 1 > restore.sql
-   wrangler d1 execute CONTENT_DB --env preview --remote --file restore.sql
+   node scripts/import-world.ts ../../worlds/lantern-bay.json <your-uid> > import.sql
+   wrangler d1 execute CONTENT_DB --env preview --remote --file import.sql
 
    node -e '
    const documents = require("node:fs").readFileSync("../engine/prompts/documents.json", "utf8");
    console.log(JSON.stringify([{ results: [{ revision: 1, source_json: documents }] }]))' > prompts.json
    node scripts/restore-sql.ts prompts.json prompts 1 > restore.sql
    wrangler d1 execute CONTENT_DB --env preview --remote --file restore.sql
-   rm world.json prompts.json restore.sql
+   rm import.sql prompts.json restore.sql
    ```
 
 3. In Studio, open Administration → Prompts, write your own `host.adult`, save and publish. Until then every prompt read fails.
-4. Fill in the world and publish it. The page names what is [still missing](../apps/studio/README.md#content-architecture).
+4. Open the world in Studio and publish it.
 
 ## Check it
 
 | Address | Expected |
 | --- | --- |
 | `https://<ENGINE_HOST>/health` | 200 |
-| `https://<ENGINE_HOST>/api/v1/worlds/anthromyth/metadata` | 200 after the world is published |
+| `https://<ENGINE_HOST>/api/v1/worlds/home/metadata` | 200 after the world is published |
 | `https://<STUDIO_HOST>/health` | 200, with the names of all migrations |
 | `https://anify-games-preview.<WORKERS_SUBDOMAIN>.workers.dev` | 404, with a `Content-Security-Policy` header |
 | `https://<UE_HOST>/` | 401, if you have a scene |
