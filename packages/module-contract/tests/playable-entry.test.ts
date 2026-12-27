@@ -39,13 +39,20 @@ for (const [name, mutate] of [
   })
 }
 
-test('publishes a quest with a custom objective only with a completion condition, and says what to add', () => {
-  const source = (conditions?: JsonObject[]) => completeReferenceFixture(worldSource(({ metadata }) => {
-    metadata.quests = [{ id: 'letter', objectives: [{ id: 'read', description: 'Read', type: 'custom', count: 1 }], ...(conditions && { completionConditions: conditions }) }]
+test('publishes a quest only with a condition or objectives that Engine can judge, and says what to add', () => {
+  const source = (objectives: string[], conditions?: JsonObject[]) => completeReferenceFixture(worldSource(({ metadata }) => {
+    metadata.quests = [{ id: 'letter', objectives: objectives.map((type) => ({ id: type, description: 'Read', type, target: 'fixture-wilds', count: 1 })), ...(conditions && { completionConditions: conditions }) }]
   }))
-  assert.equal(draft(source()), '')
-  for (const conditions of [undefined, []]) assert.match(publish(source(conditions)), /^metadata\.quests\["letter"\]\.completionConditions needs at least one condition.*"read".*flag_set/)
-  assert.equal(publish(source([{ type: 'flag_set', target: 'letter-read' }])), '')
+  assert.equal(publish(source(['explore'])), '')
+  for (const [objectives, reason] of [[['custom'], /custom objective "custom" is done/], [['explore', 'custom'], /custom objective "custom" is done/], [[], /no objectives either/]] as const) {
+    assert.equal(draft(source([...objectives])), '')
+    for (const conditions of [undefined, []]) {
+      const issues = publish(source([...objectives], conditions))
+      assert.match(issues, /^metadata\.quests\["letter"\]\.completionConditions needs at least one condition.*flag_set/)
+      assert.match(issues, reason)
+    }
+    assert.equal(publish(source([...objectives], [{ type: 'flag_set', target: 'letter-read' }])), '')
+  }
 })
 
 test('resolves the starting area in the same order as Engine', () => {

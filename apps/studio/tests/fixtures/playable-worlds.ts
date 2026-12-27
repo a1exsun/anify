@@ -24,7 +24,7 @@ export function playableWorldSource(worldId: string, texts: Record<'zh' | 'en', 
     metadata.starterKit = { enabled: true, grants: [{ itemId: 'potion', quantity: 1 }] }
     metadata.equipment = [{ ...entry('sword'), type: 'weapon', rarity: 'common', level: 1, stats: [] }]
     metadata.items = [{ ...entry('potion'), type: 'consumable', rarity: 'common', stackable: true, maxStack: 9 }]
-    metadata.quests = [{ id: 'errand', name: `${name} errand`, description, category: 'side', level: 1, objectives: [], rewards: [] }]
+    metadata.quests = [{ id: 'errand', name: `${name} errand`, description, category: 'side', level: 1, objectives: [], rewards: [], completionConditions: [{ type: 'flag_set', target: 'errand-done' }] }]
     metadata.enemies = [{ id: 'crab', name: `${name} crab`, description, level: 1, health: 1, attributes, abilities: [], drops: [], experience: 0, gold: 0 }]
     metadata.grimoire = [{ ...entry('spark'), type: 'active', element: 'fire', playerLearnable: false }]
     metadata.realms = [{ ...entry('coast'), ...place, accessible: true, connectedRealms: [] }]

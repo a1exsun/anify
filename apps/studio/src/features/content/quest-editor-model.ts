@@ -680,12 +680,13 @@ export function validateQuestCollection(
     if (conditions.length === 0) {
       addIssue(
         issues,
-        zhQuest.objectives.some(({ type }) => type === 'custom')
+        zhQuest.objectives.length === 0 ||
+          zhQuest.objectives.some(({ type }) => type === 'custom')
           ? 'error'
           : 'warning',
         questId,
         'completionConditions',
-        'Without completion conditions, the objectives decide when the quest is complete. A custom objective needs a condition.'
+        'Without completion conditions, the objectives decide when the quest is complete. A quest without objectives or with a custom one needs a condition.'
       )
     }
     for (

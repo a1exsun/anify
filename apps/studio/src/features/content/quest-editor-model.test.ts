@@ -151,26 +151,22 @@ describe('quest editor model', () => {
   test('suggests missing references and parts without blocking the save', () => {
     const gaps = {
       giver: 'missing-character',
-      objectives: [],
       completionConditions: [],
     }
     const collection = quests(gaps, gaps)
     const references = { characterIds: ['ranger'] }
     expect(issuePaths('warning', collection, references)).toEqual([
       'giver',
-      'objectives',
       'completionConditions',
     ])
     expect(issuePaths('error', collection, references)).toEqual([])
   })
 
-  test('a custom objective without a completion condition is an error', () => {
-    const gaps = {
-      objectives: [
-        { id: 'read', description: 'Read', type: 'custom', count: 1 },
-      ],
-      completionConditions: [],
-    }
+  test.each([
+    ['a custom objective', [{ ...objective, type: 'custom' }]],
+    ['no objective', []],
+  ])('%s without a completion condition is an error', (_, objectives) => {
+    const gaps = { objectives, completionConditions: [] }
     expect(issuePaths('error', quests(gaps, gaps))).toContain(
       'completionConditions'
     )

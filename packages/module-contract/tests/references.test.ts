@@ -28,7 +28,7 @@ function linkedSource() {
       ],
       rewards: [{ type: 'item', id: 'item', amount: 1 }, { type: 'equipment', id: 'gear', amount: 1 }, { type: 'skill', id: 'ability', amount: 1 }],
       completionConditions: [{ type: 'item_acquired', target: 'gear' }, { type: 'enemy_defeated', target: 'enemy' }, { type: 'adventure_completed', target: 'town' }],
-    }, { id: 'prior' }]
+    }, { id: 'prior', completionConditions: [{ type: 'flag_set', target: 'done' }] }]
     data.campaigns = [{ id: 'campaign', prerequisiteCampaignIds: ['prior-campaign'], tasks: [{ id: 'start', locationAreaId: 'town' }, { id: 'end', locationAreaId: 'forest', prerequisiteTaskIds: ['start'] }] }, { id: 'prior-campaign' }]
   }))
 }
@@ -79,7 +79,8 @@ for (const [name, mutate] of [
 test('accepts acyclic dependencies regardless of array order and allows geographic cycles', () => {
   const source = worldSource(data => {
     data.metadata.areas = [{ id: 'town', connectedAreas: ['forest'] }, { id: 'forest', connectedAreas: ['town'] }]
-    data.metadata.quests = [{ id: 'last', prerequisites: ['first', 'middle'] }, { id: 'middle', prerequisites: ['first'] }, { id: 'first' }]
+    data.metadata.quests = Object.entries({ last: ['first', 'middle'], middle: ['first'], first: [] })
+      .map(([id, prerequisites]) => ({ id, prerequisites, completionConditions: [{ type: 'flag_set', target: 'done' }] }))
     data.campaigns = [{ id: 'second', prerequisiteCampaignIds: ['first'] }, { id: 'first', tasks: [{ id: 'end', locationAreaId: 'town', prerequisiteTaskIds: ['start'] }, { id: 'start', locationAreaId: 'forest' }] }]
   })
   assert.equal(publish(completeReferenceFixture(source)), '')

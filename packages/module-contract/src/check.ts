@@ -142,8 +142,11 @@ function ruleIssues({ worldId, locales: { zh: { metadata, campaigns }, en } }: W
   const sold = new Set(areas.flatMap(({ shopItemIds }) => shopItemIds ?? []));
   for (const { id, price } of metadata.items) if (sold.has(id) && price === undefined) issues.push(`metadata.items["${id}"].price is required, because a shop sells it`);
   for (const { id, objectives, completionConditions } of metadata.quests) {
-    const custom = completionConditions?.length ? undefined : objectives.find(({ type }) => type === 'custom');
-    if (custom) issues.push(`metadata.quests["${id}"].completionConditions needs at least one condition, because nothing else shows when the custom objective "${custom.id}" is done. For a step of the story, add {"type":"flag_set","target":"<flag>"}; the game master sets that flag`);
+    if (completionConditions?.length) continue;
+    const custom = objectives.find(({ type }) => type === 'custom');
+    if (objectives.length && !custom) continue;
+    const reason = custom ? `nothing else shows when the custom objective "${custom.id}" is done` : 'the quest has no objectives either and could never end';
+    issues.push(`metadata.quests["${id}"].completionConditions needs at least one condition, because ${reason}. For a step of the story, add {"type":"flag_set","target":"<flag>"}; the game master sets that flag${custom ? '' : '. Or add an objective of the type kill, collect, talk or explore'}`);
   }
   for (const [path, blocked] of [
     ['metadata.quests', blockedIds(metadata.quests, ({ prerequisites }) => prerequisites)],
