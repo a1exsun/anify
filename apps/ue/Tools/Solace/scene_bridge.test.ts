@@ -173,6 +173,16 @@ test('activate carries a listed id only, once, and never while paused', async ()
   p.port.close();
 });
 
+test('the entry that explains how to build a room reaches the page, and UE waits for no room', async () => {
+  const p = await open();
+  p.bind();
+  await p.say(start([pink, {pointId: 'room:new', kind: 'room', title: '做一间自己的房间'}]));
+  assert.equal(p.scene.activate('room:new'), false);
+  await settle();
+  assert.deepEqual(p.inbox, [{type: 'anify.scene.activate', v: 1, pointId: 'room:new'}]);
+  p.port.close();
+});
+
 test('the scene takes the keyboard only from the host or the player', async () => {
   const p = await open();
   await p.say(start());

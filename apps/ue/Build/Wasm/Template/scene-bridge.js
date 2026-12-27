@@ -200,12 +200,13 @@ function openScene(canvas, origin) {
       deliver();
       checkCover();
     },
+    /** True when the page now opens it. UE then waits for a room, but room:new opens a panel of the page and brings none. */
     activate(pointId) {
       const now = performance.now();
       if (paused || !allowed.has(pointId) || now - lastUse < 1000) return false;
       lastUse = now;
       send('activate', {pointId});
-      return true;
+      return pointId !== 'room:new';
     },
     /** Copies the waiting room into UE's memory. False when it is no longer the one UE made space for. */
     takeRoom(buffer, plan, planSize, model, modelSize) {
