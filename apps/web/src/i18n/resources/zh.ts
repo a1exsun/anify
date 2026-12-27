@@ -308,6 +308,7 @@ export const zh = {
       duration: '允许后 30 天内有效',
     },
     destination: '授权会发给这台电脑上的程序：',
+    website: '授权会发给这个网站：',
     warning: '如果不是你自己发起的，请取消。',
     allow: '允许',
     cancel: '取消',

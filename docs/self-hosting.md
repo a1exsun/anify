@@ -175,6 +175,13 @@ Until then the website says that there is no world yet.
 People can build rooms and write worlds without this, but not submit them. [Set up the GitHub App](../apps/studio/docs/modules.md#submitted-modules) of your
 fork. ⚠ First protect `dev` and `preview` from it as described there, because the App can write to the repository.
 
+### 6. Other AIs
+
+An AI on the web can use the tools only if its callback is on a list: Claude and ChatGPT are, and so is every program on the player's
+own computer. To let another one in, add its whole callback address as one line to `CLOUD_CALLBACKS` in
+[`apps/web/server/anify-oauth.ts`](../apps/web/server/anify-oauth.ts) and deploy Web. The address is compared letter by letter.
+Add only an AI you trust, because the access of a player who allows it goes there.
+
 ## Check it
 
 | Address | Expected |

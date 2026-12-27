@@ -1,40 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { registerHooks } from 'node:module';
 import test from 'node:test';
 
 import { completeAnifyAuthorization, unauthenticatedMcpResponse } from '../server/anify-oauth.ts';
-
-// The real Worker entry and the real OAuth library run in this process; the runtime module, the bindings and Firebase are stand-ins.
-registerHooks({
-  resolve: (specifier, context, next) => (specifier === 'cloudflare:workers'
-    ? { url: `data:text/javascript,${encodeURIComponent('export const env = { FIREBASE_API_KEY: "key" }; export class WorkerEntrypoint { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }')}`, shortCircuit: true }
-    : next(specifier, context)),
-});
-const { default: worker } = await import(new URL('../worker/anify-worker.ts', import.meta.url).href);
-const runtime = 'cloudflare:workers';
-const { env: workerEnv } = await import(runtime) as { env: Record<string, unknown> };
+import { memory, worker, workerEnv } from './oauthWorker.ts';
 
 const CALLBACK = 'http://127.0.0.1:19433/callback';
 const verifier = 'v'.repeat(43);
 const challenge = createHash('sha256').update(verifier).digest('base64url');
 const user = (change = {}) => Response.json({ users: [{ localId: 'user-1', email: 'player@example.test', emailVerified: true, ...change }] });
-
-/** A KV namespace that keeps its values in memory and only notes their expiry. */
-function memory() {
-  const values = new Map<string, string>();
-  const lifetimes = new Map<string, number | undefined>();
-  return {
-    lifetimes,
-    get: async (key: string, options?: { type?: string }) => {
-      const value = values.get(key);
-      return value === undefined ? null : options?.type === 'json' ? JSON.parse(value) : value;
-    },
-    put: async (key: string, value: string, options?: { expirationTtl?: number }) => { values.set(key, value); lifetimes.set(key, options?.expirationTtl); },
-    delete: async (key: string) => void values.delete(key),
-    list: async ({ prefix = '' } = {}) => ({ keys: [...values.keys()].filter((name) => name.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
-  };
-}
 
 test('an MCP client signs in, calls Engine as the player and gets a fresh Firebase session on refresh', async (t) => {
   let session = 0;
@@ -156,7 +130,7 @@ test('too many registrations from one network are refused with a reason and are 
 });
 
 test('an authorization is refused for another player, an unverified email, another scope and a callback elsewhere', async () => {
-  const request = { redirectUri: CALLBACK, scope: ['anify:adventure'] };
+  const request = { redirectUri: CALLBACK, scope: ['anify:adventure'], codeChallenge: challenge };
   const run = async ({ users = [user(), user()], refresh = Response.json({ id_token: 'i', refresh_token: 'r', expires_in: 3600 }), oauth = {}, init = {} }: { users?: Response[]; refresh?: Response; oauth?: object; init?: RequestInit }) => {
     let granted: string[] | null = null;
     const answers = [...users];
@@ -178,6 +152,7 @@ test('an authorization is refused for another player, an unverified email, anoth
     ['refused token', { users: [new Response('{"users":[{"localId":"user-1","emailVerified":true}]}', { status: 400 }), user()] }, 400],
     ['no such user', { users: [user({ localId: undefined }), user({ localId: undefined })] }, 400],
     ['callback elsewhere', { oauth: { redirectUri: 'https://evil.example/callback' } }, 400],
+    ['no PKCE challenge', { oauth: { codeChallenge: undefined } }, 400],
     ['app scheme', { oauth: { redirectUri: 'app://localhost/callback' } }, 400],
     ['more scopes', { oauth: { scope: ['anify:adventure', 'admin'] } }, 400],
     ['no token', { init: { headers: {} } }, 401],

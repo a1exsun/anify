@@ -308,6 +308,7 @@ export const en = {
       duration: 'Valid for 30 days once allowed',
     },
     destination: 'The access goes to a program on this computer:',
+    website: 'The access goes to this website:',
     warning: 'If you did not start this yourself, cancel.',
     allow: 'Allow',
     cancel: 'Cancel',

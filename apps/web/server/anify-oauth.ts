@@ -4,6 +4,15 @@ const FIREBASE_LOOKUP_URL = "https://identitytoolkit.googleapis.com/v1/accounts:
 const FIREBASE_REFRESH_URL = "https://securetoken.googleapis.com/v1/token";
 const MCP_METADATA_PATH = "/.well-known/oauth-protected-resource/mcp";
 
+/** Where AIs on the web take the answer to an authorization. To let another one in, add its whole address here. */
+const CLOUD_CALLBACKS: readonly (string | RegExp)[] = [
+  "https://claude.ai/api/mcp/auth_callback",
+  "https://claude.com/api/mcp/auth_callback",
+  "https://chatgpt.com/connector_platform_oauth_redirect",
+  // ChatGPT gives every connector an address of its own.
+  /^https:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-9_-]+$/,
+];
+
 export const MCP_SCOPE = "anify:adventure";
 export const MCP_ACCESS_TOKEN_TTL_SECONDS = 3300;
 export const MCP_REFRESH_TOKEN_TTL_SECONDS = 2592000;
@@ -114,7 +123,11 @@ export async function completeAnifyAuthorization(
 
     const oauthRequest = await oauth.parseAuthRequest(request);
     if (!isAllowedOAuthRedirectUri(oauthRequest.redirectUri)) {
-      return oauthError("invalid_request", "OAuth redirect URI must use a loopback host.", 400);
+      return oauthError("invalid_request", "The OAuth redirect URI is not allowed.", 400);
+    }
+    // The library takes a request that names S256 but brings no challenge as one without PKCE.
+    if (!oauthRequest.codeChallenge) {
+      return oauthError("invalid_request", "PKCE with S256 is required.", 400);
     }
     const scope = grantedScope(oauthRequest);
     if (!scope) {
@@ -300,7 +313,13 @@ export function isSafeOAuthReturnPath(value: string): boolean {
   }
 }
 
+export function isCloudCallback(value: string): boolean {
+  return CLOUD_CALLBACKS.some((allowed) => typeof allowed === "string" ? allowed === value : allowed.test(value));
+}
+
+/** Programs on the player's own computer, and the AIs of the list. */
 export function isAllowedOAuthRedirectUri(value: string): boolean {
+  if (isCloudCallback(value)) return true;
   try {
     const url = new URL(value);
     if (url.protocol !== "http:" && url.protocol !== "https:") {

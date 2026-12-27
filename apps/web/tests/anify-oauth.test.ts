@@ -169,10 +169,23 @@ test("anify oauth props reject malformed grants", () => {
   assert.equal(parseAnifyOAuthProps({ type: "firebase", uid: "user-1" }), null);
 });
 
-test("anify oauth authorize helpers keep redirects on loopback and login return on /authorize", () => {
+test("anify oauth sends the answer to this computer or to a listed AI, and the login returns to /authorize", () => {
   assert.equal(isAllowedOAuthRedirectUri("http://127.0.0.1:19433/callback"), true);
   assert.equal(isAllowedOAuthRedirectUri("https://localhost:5173/callback"), true);
-  assert.equal(isAllowedOAuthRedirectUri("https://evil.example/callback"), false);
+  const claude = "https://claude.ai/api/mcp/auth_callback";
+  const chatgpt = "https://chatgpt.com/connector/oauth/aB3_x-9";
+  for (const listed of [claude, "https://claude.com/api/mcp/auth_callback", "https://chatgpt.com/connector_platform_oauth_redirect", chatgpt]) {
+    assert.equal(isAllowedOAuthRedirectUri(listed), true, listed);
+    for (const lookalike of [
+      listed.replace("https://", "https://www."), listed.replace("https:", "http:"), listed.replace("https://", "https://user@"),
+      listed.replace(".com/", ".com.evil.example/").replace(".ai/", ".ai.evil.example/"), listed.replace(/(\.com|\.ai)\//, "$1:8443/"),
+      listed.replace("https://", "https://evil.example/"), listed.replace("https:", "HTTPS:"),
+      `${listed}/more`, `${listed}/`, `${listed}/../x`, `${listed}#x`, `${listed}?x=1`, `${listed}%2Fmore`, `${listed}\n`, ` ${listed}`,
+    ]) assert.equal(isAllowedOAuthRedirectUri(lookalike), false, JSON.stringify(lookalike));
+  }
+  for (const other of ["https://evil.example/callback", "https://chatgpt.com/connector/oauth/", "https://chatgpt.com/connector/oauth", "https://claude.ai/", "https://claude.ai/api/mcp/auth_callback2"]) {
+    assert.equal(isAllowedOAuthRedirectUri(other), false, other);
+  }
 
   const returnPath = buildOAuthReturnPath({
     client_id: "client-1",

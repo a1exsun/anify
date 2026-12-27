@@ -10,6 +10,7 @@ import { useAppI18n } from "@/i18n/useAppI18n";
 import {
   buildOAuthReturnPath,
   isAllowedOAuthRedirectUri,
+  isCloudCallback,
 } from "../../server/anify-oauth";
 
 type AuthorizeFailure = "emailUnverified" | "invalid" | "unavailable" | "failed";
@@ -144,7 +145,7 @@ function AuthorizePage() {
               ))}
             </ul>
             <p className="auth-page__card-description [overflow-wrap:anywhere]">
-              {t("authorize.destination")}
+              {t(isCloudCallback(redirectUri) ? "authorize.website" : "authorize.destination")}
               <br />
               <strong>{addressOf(redirectUri)}</strong>
             </p>
@@ -188,8 +189,8 @@ function accessTo(resource = "") {
 }
 
 function addressOf(redirectUri: string): string {
-  const { origin, pathname } = new URL(redirectUri);
-  return origin + pathname;
+  const { hostname, origin, pathname } = new URL(redirectUri);
+  return isCloudCallback(redirectUri) ? hostname : origin + pathname;
 }
 
 /** Tells the waiting program that the player said no. */
