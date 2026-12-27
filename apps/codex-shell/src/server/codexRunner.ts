@@ -1,7 +1,7 @@
 import { PublishedPrompts, renderPrompt, selectedPromptSkills, type RuntimePrompts } from "./publishedPrompts.js";
 import type { CodexOptions, ThreadEvent, ThreadOptions, TurnOptions } from "@openai/codex-sdk";
 import { CodexAppServer, type CodexAppServerOptions, type CodexClientPort } from "./codexAppServer.js";
-import type { AnifyAuthContext, InternalRunRequest } from "../shared/types.js";
+import type { InternalRunRequest } from "../shared/types.js";
 import type { ModelProvider, ServerConfig } from "./config.js";
 import { startDebugModel } from "./debugModel.js";
 import { SessionSnapshotService } from "./sessionSnapshots.js";
@@ -30,13 +30,6 @@ export class CodexRunError extends Error {
 }
 
 /** @internal Exported only for focused runtime configuration tests. */
-export const ANIFY_ENGINE_BEARER_TOKEN_ENV = "ANIFY_ENGINE_BEARER_TOKEN";
-/** @internal Exported only for focused runtime configuration tests. */
-export const ANIFY_OPERATION_ID_ENV = "ANIFY_OPERATION_ID";
-/** @internal Exported only for focused runtime configuration tests. */
-export const ANIFY_GM_THREAD_ID_ENV = "ANIFY_GM_THREAD_ID";
-
-/** @internal Exported only for focused runtime configuration tests. */
 export const CODEX_RUNTIME_FEATURES = {
   shell_tool: false,
   unified_exec: false,
@@ -50,22 +43,7 @@ export const CODEX_RUNTIME_FEATURES = {
   skill_mcp_dependency_install: false,
 } as const;
 
-const SAFE_OS_ENV = [
-  "PATH",
-  "HOME",
-  "USER",
-  "LOGNAME",
-  "LANG",
-  "LC_ALL",
-  "LC_CTYPE",
-  "TZ",
-  "TMPDIR",
-  "TMP",
-  "TEMP",
-  "SSL_CERT_FILE",
-  "SSL_CERT_DIR",
-  "NODE_EXTRA_CA_CERTS",
-] as const;
+const SAFE_OS_ENV = ["PATH", "HOME", "TZ", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR"] as const;
 
 function explicitSkillName(input: string): string | undefined {
   return /^\$([a-z][a-z0-9:-]*)(?:\s|$)/u.exec(input.trim())?.[1];
@@ -186,9 +164,8 @@ export class CodexRunner {
       return this.client;
     }
     const options: CodexAppServerOptions = {
-      env: codexEnvFromConfig(config, process.env, request.anifyAuth, request.runId,
-        request.thread.kind === "gm" ? request.thread.id : undefined),
-      config: codexConfigForRun(config, request.thread.kind === "gm", request.debug),
+      env: codexEnvFromConfig(config, process.env),
+      config: codexConfigForRun(config, request),
       baseInstructions: renderPrompt(prompts.bundle, "host.base") + "\n" + renderPrompt(prompts.bundle, "host.revision", { revision: String(prompts.bundle.revision) }),
       skillInputs: selectedPromptSkills(prompts,
         explicitSkillName(request.input) ? [explicitSkillName(request.input)!] : [
@@ -204,9 +181,6 @@ export class CodexRunner {
 export function codexEnvFromConfig(
   config: Pick<ModelRoute, "codexHome" | "modelProviderApiKey">,
   sourceEnv: NodeJS.ProcessEnv,
-  anifyAuth: AnifyAuthContext,
-  operationId?: string,
-  gmThreadId?: string,
 ): Record<string, string> {
   const env: Record<string, string> = {};
   for (const key of SAFE_OS_ENV) {
@@ -216,20 +190,6 @@ export function codexEnvFromConfig(
     }
   }
   env.CODEX_HOME = config.codexHome;
-  env[ANIFY_ENGINE_BEARER_TOKEN_ENV] = anifyAuth.firebaseIdToken;
-  if (operationId) {
-    if (!/^[A-Za-z0-9._:-]{1,128}$/u.test(operationId)) {
-      throw new Error("Invalid operation id.");
-    }
-    env[ANIFY_OPERATION_ID_ENV] = operationId;
-  }
-  if (gmThreadId !== undefined) {
-    if (!/^gm:[A-Za-z0-9:._+-]{1,157}$/u.test(gmThreadId)) {
-      throw new Error("Invalid GM thread id.");
-    }
-    env[ANIFY_GM_THREAD_ID_ENV] = gmThreadId;
-  }
-
   env.CODEX_API_KEY = config.modelProviderApiKey;
   return env;
 }
@@ -237,9 +197,10 @@ export function codexEnvFromConfig(
 /** @internal Exported only for focused runtime configuration tests. */
 export function codexConfigForRun(
   config: Pick<ModelRoute, "engineMcpUrl" | "modelReasoningEffort" | "modelProvider" | "modelProviderBaseUrl" | "modelProviderName">,
-  hasGmThread = false,
-  debug = false,
+  { anifyAuth, runId, thread, debug }: Pick<InternalRunRequest, "anifyAuth" | "runId" | "debug"> & { thread: Pick<InternalRunRequest["thread"], "id" | "kind"> },
 ): NonNullable<CodexOptions["config"]> {
+  if (!/^[A-Za-z0-9._:-]{1,128}$/u.test(runId)) throw new Error("Invalid operation id.");
+  if (thread.kind === "gm" && !/^gm:[A-Za-z0-9:._+-]{1,157}$/u.test(thread.id)) throw new Error("Invalid GM thread id.");
   const codexConfig: NonNullable<CodexOptions["config"]> = {
     features: {
       ...CODEX_RUNTIME_FEATURES,
@@ -256,12 +217,12 @@ export function codexConfigForRun(
   if (debug) codexConfig.tool_output_token_limit = 20_000;
   codexConfig.mcp_servers = {
     anify: {
-      bearer_token_env_var: ANIFY_ENGINE_BEARER_TOKEN_ENV,
       default_tools_approval_mode: "approve",
-      ...(debug ? { http_headers: { "x-anify-debug": "1" } } : {}),
-      env_http_headers: {
-        "x-anify-operation-id": ANIFY_OPERATION_ID_ENV,
-        ...(hasGmThread ? { "x-anify-gm-thread-id": ANIFY_GM_THREAD_ID_ENV } : {}),
+      http_headers: {
+        authorization: `Bearer ${anifyAuth.firebaseIdToken}`,
+        "x-anify-operation-id": runId,
+        ...(thread.kind === "gm" ? { "x-anify-gm-thread-id": thread.id } : {}),
+        ...(debug ? { "x-anify-debug": "1" } : {}),
       },
       url: config.engineMcpUrl,
     },

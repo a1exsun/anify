@@ -2,9 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { CodexAppServer, type CodexAppServerOptions } from "../src/server/codexAppServer.js";
 import {
-  ANIFY_ENGINE_BEARER_TOKEN_ENV,
-  ANIFY_GM_THREAD_ID_ENV,
-  ANIFY_OPERATION_ID_ENV,
   CODEX_RUNTIME_FEATURES,
   CodexRunner,
   codexConfigForRun,
@@ -24,19 +21,19 @@ const config = serverConfig({ oiyAdapter: PROVIDER, modelGateway: { origin: "htt
 beforeEach(() => { vi.spyOn(SessionSnapshotService.prototype, "verifyOiySnapshot").mockResolvedValue(); });
 
 describe("CodexRunner", () => {
-  it("binds GM thread context through MCP headers independently of model-authored arguments", () => {
-    const auth = { firebaseIdToken: "firebase-token", uid: "uid-1" };
-    const source = { ANIFY_GM_THREAD_ID: "gm:stale" };
-    const env = codexEnvFromConfig({ codexHome: "/tmp/codex", modelProviderApiKey: "sk-test" }, source, auth, "run-1", "gm:adventure-1");
-    expect(env[ANIFY_GM_THREAD_ID_ENV]).toBe("gm:adventure-1");
-    expect(codexConfigForRun({ ...config, ...PROVIDER }, true)).toMatchObject({
-      mcp_servers: { anify: { env_http_headers: { "x-anify-gm-thread-id": ANIFY_GM_THREAD_ID_ENV } } },
-    });
-    expect(codexEnvFromConfig({ codexHome: "/tmp/codex", modelProviderApiKey: "sk-test" }, source, auth, "run-2")[ANIFY_GM_THREAD_ID_ENV]).toBeUndefined();
-    expect(JSON.stringify(codexConfigForRun({ ...config, ...PROVIDER }))).not.toContain("x-anify-gm-thread-id");
-    for (const invalid of ["character:lynn", "gm:bad id", "gm:" + "x".repeat(158)]) {
-      expect(() => codexEnvFromConfig({ codexHome: "/tmp/codex", modelProviderApiKey: "sk-test" }, source, auth, "run-1", invalid)).toThrow("Invalid GM thread id");
+  it("passes the login, the operation and the GM thread to Engine as headers of this run", () => {
+    const request = { ...baseRequest(null), thread: { id: "gm:adventure-1", kind: "gm" as const } };
+    const headers = (changes: object) => {
+      const { mcp_servers } = codexConfigForRun({ ...config, ...PROVIDER }, { ...request, ...changes });
+      return (mcp_servers as { anify: { http_headers: object } }).anify.http_headers;
+    };
+    const common = { authorization: "Bearer test-token", "x-anify-operation-id": "run-1" };
+    expect(headers({})).toEqual({ ...common, "x-anify-gm-thread-id": "gm:adventure-1" });
+    expect(headers({ thread: { id: "character:lynn", kind: "character" }, debug: true })).toEqual({ ...common, "x-anify-debug": "1" });
+    for (const id of ["character:lynn", "gm:bad id", "gm:" + "x".repeat(158)]) {
+      expect(() => headers({ thread: { id, kind: "gm" } })).toThrow("Invalid GM thread id");
     }
+    expect(() => headers({ runId: "bad id" })).toThrow("Invalid operation id");
   });
   it.each([
     ["gm", ["anify-gm", "anify-lynn"]],
@@ -79,7 +76,7 @@ describe("CodexRunner", () => {
     });
   });
 
-  it("maps API key auth and strips local OAuth envs", async () => {
+  it("gives Codex only the key of the model adapter and no other secret", async () => {
     const env = codexEnvFromConfig(
       { codexHome: "/tmp/codex", modelProviderApiKey: "sk-test" },
       {
@@ -91,15 +88,11 @@ describe("CodexRunner", () => {
         OPENAI_CODEX_OAUTH_JSON: "{\"auth_mode\":\"chatgpt\"}",
         HTTPS_PROXY: "http://proxy.invalid",
       },
-      { firebaseIdToken: "firebase-token", uid: "uid-1" },
-      "run-stable-1",
     );
     expect(env).toEqual({
       PATH: "/bin",
       CODEX_HOME: "/tmp/codex",
       CODEX_API_KEY: "sk-test",
-      [ANIFY_ENGINE_BEARER_TOKEN_ENV]: "firebase-token",
-      [ANIFY_OPERATION_ID_ENV]: "run-stable-1",
     });
   });
 
@@ -112,14 +105,13 @@ describe("CodexRunner", () => {
           modelProviderName: "OpenAI",
           modelProviderBaseUrl: "https://provider.example",
         },
+        baseRequest(null),
       ),
     ).toMatchObject({
       features: { ...CODEX_RUNTIME_FEATURES, plugins: true },
       mcp_servers: {
         anify: {
-          bearer_token_env_var: ANIFY_ENGINE_BEARER_TOKEN_ENV,
           default_tools_approval_mode: "approve",
-          env_http_headers: { "x-anify-operation-id": ANIFY_OPERATION_ID_ENV },
           url: "https://engine.example/mcp",
         },
       },

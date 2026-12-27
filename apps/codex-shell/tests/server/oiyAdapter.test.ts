@@ -322,9 +322,11 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
     ...SETTINGS,
   });
   Object.assign(config, adapter.provider);
-  const env = codexEnvFromConfig(config, { PATH: process.env.PATH, HOME: home, CODEX_API_KEY: "old-provider-key" }, { uid: "u", firebaseIdToken: "synthetic" }, "run-1");
+  const env = codexEnvFromConfig(config, { PATH: process.env.PATH, HOME: home, CODEX_API_KEY: "old-provider-key" });
   expect(env.CODEX_API_KEY).toBe(adapter.provider.modelProviderApiKey);
-  const client = new CodexAppServer({ env, config: codexConfigForRun(config), skillInputs: [] });
+  const client = new CodexAppServer({ env, config: codexConfigForRun(config, {
+    anifyAuth: { uid: "u", firebaseIdToken: "synthetic" }, runId: "run-1", debug: false, thread: { id: "character:anify-lynn", kind: "character" },
+  }), skillInputs: [] });
   const options: ThreadOptions = { model: config.modelGateway!.model, modelReasoningEffort: "high", approvalPolicy: "never", webSearchMode: "disabled", workingDirectory: home };
   const run = async (threadId: string | null, input: string, signal = AbortSignal.timeout(20_000), onEvent?: (event: ThreadEvent) => void) => {
     const seen: ThreadEvent[] = [];
