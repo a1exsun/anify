@@ -80,7 +80,7 @@ The Worker with its real container is needed only for real replies and for chang
 `Dockerfile`. The checks and tests do not need Docker.
 
 `wrangler.jsonc` holds a `${…}` placeholder for every value that differs between installations. Set `FIREBASE_PROJECT_ID`,
-`WEB_ORIGIN` (the address of Web) and `ANIFY_ENGINE_MCP_URL` (the address of Engine with `/mcp`) in the gitignored `.env`.
+`WEB_ORIGIN` (the address of Web) and `ANIFY_ENGINE_MCP_URL` (the HTTPS address of Engine with `/mcp`) in the gitignored `.env`.
 For debug runs no model setting is needed; see [Debug mode](#debug-mode). For real replies, set `OIY_PREVIEW_API_KEY`, `ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL` and `ANIFY_CODEX_SHELL_MODEL` there
 too. Then:
 
@@ -98,7 +98,6 @@ The Queue execution envelope adds 30 seconds. Containers sleep after four idle m
 container requests keep them awake, and the idle timer restarts after the last request completes. Timeout
 overrides are capped at 840 seconds to stay below the Queue consumer's 15-minute limit.
 
-For a local Engine, `ANIFY_ENGINE_MCP_URL` is `http://host.docker.internal:18787/mcp`.
 The prompts still come from the deployed Preview Engine through the remote binding `ENGINE_PROMPTS`, so `node --run dev` needs a Wrangler login.
 
 Other checks:

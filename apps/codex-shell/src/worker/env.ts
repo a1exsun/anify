@@ -121,16 +121,6 @@ export function requiredEngineHost(value: unknown): string {
   const name = "ANIFY_ENGINE_MCP_URL";
   const raw = requiredString(value, name);
   const url = new URL(raw);
-  const isHostedEngine = url.protocol === "https:" && !url.port;
-  const isLocalEngine =
-    url.protocol === "http:"
-    && url.hostname === "host.docker.internal"
-    && url.port === "18787";
-
-  if (url.username || url.password || (!isHostedEngine && !isLocalEngine)) {
-    throw new Error(
-      `${name} must use standard HTTPS or the local dev endpoint http://host.docker.internal:18787.`,
-    );
-  }
+  if (url.protocol !== "https:" || url.port || url.username || url.password) throw new Error(`${name} must use standard HTTPS.`);
   return url.hostname;
 }

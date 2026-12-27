@@ -107,7 +107,7 @@ describe("CodexRunner", () => {
     expect(
       codexConfigForRun(
         {
-          engineMcpUrl: "http://host.docker.internal:18787/mcp",
+          engineMcpUrl: "https://engine.example/mcp",
           modelProvider: "OpenAI",
           modelProviderName: "OpenAI",
           modelProviderBaseUrl: "https://provider.example",
@@ -120,7 +120,7 @@ describe("CodexRunner", () => {
           bearer_token_env_var: ANIFY_ENGINE_BEARER_TOKEN_ENV,
           default_tools_approval_mode: "approve",
           env_http_headers: { "x-anify-operation-id": ANIFY_OPERATION_ID_ENV },
-          url: "http://host.docker.internal:18787/mcp",
+          url: "https://engine.example/mcp",
         },
       },
       model_provider: "OpenAI",

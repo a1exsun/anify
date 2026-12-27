@@ -56,12 +56,11 @@ describe("workerConfigFromEnv", () => {
     });
   });
 
-  it("allows only standard HTTPS or the local development address for Engine", () => {
+  it("allows only standard HTTPS for Engine", () => {
     const hosts = (url: string) => allowedContainerHosts({ ANIFY_ENGINE_MCP_URL: url } as WorkerEnv);
     expect(hosts("https://engine.example/mcp")).toEqual(["engine.example"]);
-    expect(hosts("http://host.docker.internal:18787/mcp")).toEqual(["host.docker.internal"]);
-    for (const url of ["http://engine.test:18787/mcp", "https://engine.example:8443/mcp", "http://user:password@host.docker.internal:18787/mcp"]) {
-      expect(() => hosts(url)).toThrow(/local dev endpoint/u);
+    for (const url of ["http://engine.example/mcp", "https://engine.example:8443/mcp", "https://user:password@engine.example/mcp"]) {
+      expect(() => hosts(url)).toThrow(/must use standard HTTPS/u);
     }
   });
 });
@@ -174,11 +173,11 @@ describe("serverConfigFromEnv", () => {
     const config = serverConfigFromEnv({
       ...SERVER_ENV,
       ANIFY_CODEX_HOME: "/tmp/codex-home",
-      ANIFY_ENGINE_MCP_URL: "http://host.docker.internal:18787/mcp",
+      ANIFY_ENGINE_MCP_URL: "https://engine.example/mcp",
     });
 
     expect(config.codexHome).toBe("/tmp/codex-home");
-    expect(config.engineMcpUrl).toBe("http://host.docker.internal:18787/mcp");
+    expect(config.engineMcpUrl).toBe("https://engine.example/mcp");
     expect(config.host).toBe("0.0.0.0");
     expect(config.port).toBe(28787);
     expect(config.snapshotMaxBytes).toBe(16 * 1024 * 1024);
