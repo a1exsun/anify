@@ -1,0 +1,169 @@
+// The page of a world on the phone of the user.
+import { publishedWorld } from '@anify/module-contract'
+import { createEmptyWorldSource, type WorldSource } from '@anify/module-contract/check'
+import { pictureIssues, publicationIssues } from '@anify/module-contract/publish-world'
+import { z } from 'zod'
+import example from '../../../worlds/lantern-bay/world.json'
+import { GALLERY } from '../shared/gallery.ts'
+import { fight } from './fight.ts'
+import { address, chinese, inTurn, reserve, start, unsaved, visit } from './live.ts'
+import { base64, bytesOf, jpeg, type Source } from './pictures.ts'
+import { show } from './view.ts'
+
+const MAX_ISSUES = 40
+const format = z.toJSONSchema(publishedWorld.shape.locales.shape.zh, { unrepresentable: 'any' })
+
+let world: WorldSource = createEmptyWorldSource('my-world', '')
+for (const { metadata } of Object.values(world.locales)) Object.assign(metadata.world!, { available: true })
+
+const pictures = new Map<string, Uint8Array<ArrayBuffer>>()
+/** Where the page itself loads each picture from. */
+const addresses = new Map<string, string>()
+/** Which version of the draft each picture comes from. One without a version is not saved yet. */
+let versions: Record<string, number> = {}
+
+function put(path: string, bytes?: Uint8Array<ArrayBuffer>) {
+  URL.revokeObjectURL(addresses.get(path) ?? '')
+  addresses.delete(path)
+  pictures.delete(path)
+  delete versions[path]
+  if (!bytes) return
+  pictures.set(path, bytes)
+  addresses.set(path, URL.createObjectURL(new Blob([bytes])))
+}
+const addressOf = (path: string) => addresses.get(path) ?? (path.startsWith('/') ? `${address}/site${path}` : undefined)
+
+async function load(path: string): Promise<Blob> {
+  const response = await fetch(path)
+  if (!response.ok) throw new Error(`${response.status}`)
+  return response.blob()
+}
+
+async function restore() {
+  const response = await fetch(`${address}/draft`)
+  if (response.status === 404) return show(world, addressOf, false)
+  const saved = (await response.json()) as { world: WorldSource; pictures: Record<string, number> }
+  const changed = Object.keys(saved.pictures).filter((path) => saved.pictures[path] !== versions[path])
+  const files = await Promise.all(changed.map(async (path) => [path, await bytesOf(await load(`${address}/${path}`))] as const))
+  for (const path of [...pictures.keys()]) if (!(path in saved.pictures)) put(path)
+  for (const [path, bytes] of files) put(path, bytes)
+  ;({ world, pictures: versions } = saved)
+  visit.hidden = issuesOf(world).length > 0
+  show(world, addressOf, false)
+}
+
+/** Pictures that the website does not have. Players would see nothing there. */
+function unknownPictures(value: unknown, found = new Set<string>()): Set<string> {
+  if (typeof value === 'string') {
+    if (/^\/(?!r2\/).*\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(value) && !GALLERY.some(({ path }) => path === value)) found.add(value)
+  } else if (value !== null && typeof value === 'object') Object.values(value).forEach((entry) => unknownPictures(entry, found))
+  return found
+}
+const issuesOf = (source: WorldSource) => [
+  ...publicationIssues(source.worldId, source, pictures),
+  ...[...unknownPictures(source)].map((path) => `world.json: names ${path}, which is not in the gallery`),
+]
+
+async function keep(): Promise<string[]> {
+  let issues: string[] = []
+  try {
+    const text = JSON.stringify(world)
+    // What is saved is what the next run gets, so parts that both languages share come apart here.
+    world = JSON.parse(text)
+    issues = issuesOf(world)
+    const form = new FormData()
+    form.set('world', text)
+    form.set('pictures', JSON.stringify([...pictures.keys()]))
+    for (const [path, bytes] of pictures) if (!(path in versions)) form.append('file', new Blob([bytes]), path)
+    const response = await fetch(`${address}/draft`, { method: 'PUT', body: form })
+    if (response.ok) versions = (await response.json()).pictures
+    else issues.unshift(unsaved(await response.text()))
+  } catch (error) {
+    issues.unshift(unsaved(String(error)))
+  }
+  visit.hidden = issues.length > 0
+  try {
+    show(world, addressOf, true)
+  } catch (error) {
+    issues.push(`The page could not show the world: ${error}`)
+  }
+  return issues.length > MAX_ISSUES ? [...issues.slice(0, MAX_ISSUES), `… and ${issues.length - MAX_ISSUES} more`] : issues
+}
+
+/** What the code started, because it may forget to wait for it. */
+let started: Promise<unknown>[] = []
+const awaited = <Args extends unknown[], Result>(task: (...args: Args) => Promise<Result>) => (...args: Args) => {
+  const result = task(...args)
+  started.push(result)
+  return result
+}
+
+async function picture(name: string, source: Source | null): Promise<string> {
+  const path = `pictures/${name}.jpg`
+  if (source === null) {
+    put(path)
+    return path
+  }
+  const bytes = await bytesOf(await jpeg(source))
+  const [issue] = pictureIssues(path, bytes)
+  if (issue) throw new Error(issue)
+  put(path, bytes)
+  return path
+}
+
+async function look(...paths: string[]) {
+  const places = paths.map(reserve)
+  await Promise.all(paths.map(async (path, at) => {
+    const from = addressOf(path)
+    const file = from && (await load(from).catch(() => undefined))
+    if (!file) throw new Error(`There is no picture ${path}`)
+    places[at](base64(await bytesOf(await jpeg(file))))
+  }))
+}
+
+const add = document.querySelector<HTMLButtonElement>('#add')!
+const dialog = document.querySelector('dialog')!
+const choice = document.querySelector('input')!
+const [cancel, choose] = ['#cancel', '#choose'].map((id) => document.querySelector<HTMLButtonElement>(id)!)
+add.textContent = chinese ? '加照片' : 'Add photos'
+document.querySelector('#ask')!.textContent = chinese
+  ? '照片会缩小后放进这个世界。提交世界后，所有人都能看到并使用它们（CC BY 4.0）。只选你有权公开的照片，里面的人也要同意。'
+  : 'The photos are made smaller and become part of this world. Once it is submitted, everybody can see and use them (CC BY 4.0). Choose only photos that you may publish, and ask the people in them.'
+cancel.textContent = chinese ? '取消' : 'Cancel'
+choose.textContent = chinese ? '我有权使用，选照片' : 'I have the right, choose'
+add.onclick = () => dialog.showModal()
+cancel.onclick = () => dialog.close()
+choose.onclick = () => choice.click()
+choice.onchange = () => {
+  const files = [...(choice.files ?? [])]
+  choice.value = ''
+  dialog.close()
+  void inTurn(async () => {
+    for (const file of files) {
+      let number = 1
+      while (pictures.has(`pictures/photo-${number}.jpg`)) number += 1
+      await picture(`photo-${number}`, file)
+    }
+  }).then(
+    () => (add.textContent = chinese ? `已加 ${files.length} 张，告诉 AI 用在哪` : `Added ${files.length}, tell the AI where to use them`),
+    () => (add.textContent = chinese ? '有照片读不出来，换一张' : 'A photo could not be read, choose another')
+  ).then(() => inTurn(async () => void (await keep())))
+}
+
+visit.textContent = chinese ? '试玩' : 'Try it'
+visit.href = `${import.meta.env.VITE_WEB_ORIGIN}/explore?world=${address.split('/').pop()}`
+start({
+  restore,
+  scope: () => {
+    started = []
+    return {
+      world, format, gallery: GALLERY, example: structuredClone(example),
+      picture: awaited(picture), look: awaited(look),
+      fight: (enemyId: string, { level }: { level?: number } = {}) => fight(world.locales.zh.metadata, enemyId, level),
+    }
+  },
+  async finish(error) {
+    const failed = (await Promise.allSettled(started)).flatMap((result) => (result.status === 'rejected' ? [String(result.reason)] : []))
+    return [...failed.filter((reason) => !error?.includes(reason)), ...await keep()]
+  },
+})

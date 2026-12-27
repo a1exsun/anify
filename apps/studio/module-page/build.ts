@@ -45,7 +45,7 @@ export function modulePagesPlugin(mode: string): Plugin {
       async handler(_options, bundle) {
         const list = bundle['licenses.txt']
         if (list?.type !== 'asset') throw new Error('The build has no licenses.txt')
-        for (const kind of ['room'] as const) {
+        for (const kind of ['room', 'world'] as const) {
           const { html, licenses } = await buildPage(kind, mode)
           this.emitFile({ type: 'asset', fileName: `${kind}.html`, source: html })
           list.source += `\n\n${licenses}`

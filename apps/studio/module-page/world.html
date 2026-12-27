@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Anify Studio</title>
+  <style>
+    :root { color-scheme: light dark; --page: #f3eff2; --card: #fff; --ink: #2a2430; --soft: #6d6274; --accent: #8a3e66; --new: #f0c9dd }
+    @media (prefers-color-scheme: dark) { :root { --page: #17151b; --card: #242029; --ink: #eee8f0; --soft: #ab9fb2; --accent: #f0a3c8; --new: #57304a } }
+    * { box-sizing: border-box }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui; overflow-wrap: anywhere }
+    main { max-width: 720px; margin: 0 auto; padding: 0 16px calc(150px + env(safe-area-inset-bottom)) }
+    section { padding: 20px 0 4px; scroll-margin-top: 8px }
+    section.new { animation: new 2.5s }
+    @keyframes new { from { background: var(--new) } }
+    h1 { margin: 16px 0 4px; font-size: 28px; line-height: 1.25 }
+    h2 { margin: 0 0 10px; font-size: 19px }
+    h3 { margin: 0; font-size: 16px }
+    p { margin: 4px 0; white-space: pre-line }
+    .soft { color: var(--soft); font-size: 14px }
+    #cover { display: block; width: calc(100% + 32px); margin: 0 -16px; max-height: 60vh; object-fit: cover }
+    ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none }
+    li { display: flex; gap: 12px; padding: 12px; border-radius: 14px; background: var(--card) }
+    li > div { flex: 1; min-width: 0 }
+    li img { width: 76px; height: 100px; border-radius: 10px; object-fit: cover; object-position: top }
+    ul.strip { display: flex; overflow-x: auto; padding-bottom: 6px }
+    ul.strip li { flex: 0 0 200px; flex-direction: column }
+    ul.strip img { width: 100%; height: 240px }
+    svg { display: block; width: 100%; border-radius: 14px; background: var(--card) }
+    svg line { stroke: var(--soft); stroke-width: .5; stroke-dasharray: 1.5 1.2 }
+    svg circle { fill: var(--accent) }
+    svg circle.wild { fill: var(--soft) }
+    svg text { fill: var(--ink); font-size: 4px; text-anchor: middle }
+    footer { position: fixed; inset: auto 0 0; display: grid; justify-items: center; gap: 10px; padding: 0 16px max(16px, env(safe-area-inset-bottom)); pointer-events: none }
+    footer > div { display: flex; gap: 10px }
+    footer a, button { padding: 13px 24px; border: 0; border-radius: 99px; background: var(--card); color: var(--ink); box-shadow: 0 2px 12px #0004; font: inherit; text-decoration: none; pointer-events: auto }
+    footer a { background: var(--accent); color: var(--page) }
+    #status { margin: 0; padding: 8px 16px; border-radius: 99px; background: #000c; color: #fff; font-size: 14px }
+    [hidden] { display: none !important }
+    dialog { width: min(420px, calc(100% - 32px)); padding: 20px; border: 0; border-radius: 18px; background: var(--card); color: var(--ink) }
+    dialog::backdrop { background: #0007 }
+    dialog div { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+    @media (prefers-reduced-motion: reduce) { section.new { animation: none } }
+  </style>
+  <main></main>
+  <footer>
+    <div>
+      <button id="add" type="button"></button>
+      <a id="visit" target="_blank" hidden></a>
+    </div>
+    <p id="status" role="status"></p>
+  </footer>
+  <dialog aria-labelledby="ask">
+    <p id="ask"></p>
+    <div><button id="cancel" type="button"></button><button id="choose" type="button"></button></div>
+    <input type="file" accept="image/*" multiple hidden />
+  </dialog>
+  <script></script>
+</html>
