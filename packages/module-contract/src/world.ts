@@ -254,6 +254,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         type: z.enum(['active', 'passive', 'ultimate']),
         element: z.enum(['fire', 'water', 'wind', 'earth', 'light', 'dark', 'neutral']),
         playerLearnable: z.boolean(),
+        /** The player learns the skill on reaching this level, if it is active and playerLearnable. Without it, only a quest reward teaches the skill. */
         learnLevel: integer.optional(),
         maxLevel: integer.optional(),
         action: action.optional(),

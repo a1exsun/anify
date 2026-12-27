@@ -512,6 +512,7 @@ export const zh = {
     returnToAdventure: '返回冒险',
     questCompleted: '任务完成：{{name}}',
     levelUp: '等级 {{from}} → {{to}}',
+    skillLearned: '学会技能：{{name}}',
     noSkills: '当前没有可用技能。',
     noItems: '没有战斗中能用的道具。',
     action: {

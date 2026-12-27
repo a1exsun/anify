@@ -18,7 +18,7 @@ export function fight({ enemies = [], grimoire = [] }: Partial<WorldMetadata>, e
   if (![health, enemyLevel, attributes?.strength, attributes?.agility].every(Number.isFinite) || health <= 0) throw new Error(`${enemyId} needs a level, a health above 0 and the attributes strength and agility`)
 
   const save = createDefaultSave('', '', 'en')
-  grantExperience(save, (level - 1) * numericStandards.formulas.levelExpStep)
+  grantExperience({ grimoire }, save, (level - 1) * numericStandards.formulas.levelExpStep)
   const results = Array.from({ length: BATTLES }, () => {
     const battle = initBattle({ ...enemy, abilities }, save, '')
     while (isBattleOver(battle) === 'ongoing' && battle.turn <= MAX_ROUNDS) {

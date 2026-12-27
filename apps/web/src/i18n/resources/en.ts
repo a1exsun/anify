@@ -512,6 +512,7 @@ export const en = {
     returnToAdventure: 'Return to adventure',
     questCompleted: 'Quest complete: {{name}}',
     levelUp: 'Level {{from}} → {{to}}',
+    skillLearned: 'Learned skill: {{name}}',
     noSkills: 'No skills are available.',
     noItems: 'You have no items to use in battle.',
     action: {

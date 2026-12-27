@@ -534,11 +534,6 @@
                 "type": "equipment",
                 "id": "keeper-ring",
                 "amount": 1
-              },
-              {
-                "type": "skill",
-                "id": "lamp-flare",
-                "amount": 1
               }
             ],
             "prerequisites": [
@@ -1362,11 +1357,6 @@
               {
                 "type": "equipment",
                 "id": "keeper-ring",
-                "amount": 1
-              },
-              {
-                "type": "skill",
-                "id": "lamp-flare",
                 "amount": 1
               }
             ],

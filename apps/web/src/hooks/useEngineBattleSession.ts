@@ -49,8 +49,8 @@ function isEnemyTargetSelectionPending(
   return false;
 }
 
-/** Quests that a battle completes, and the level their rewards bring, are only in the save. */
-function describeQuests(before: CoreSaveData, after: CoreSaveData, world: LoadedWorld): string[] {
+/** Quests that a battle completes, and the level and skills their rewards bring, are only in the save. `message` already names the skills of the battle itself. */
+function describeQuests(before: CoreSaveData, after: CoreSaveData, world: LoadedWorld, message: string): string[] {
   const newIn = (now: string[] = [], then: string[] = []) => now.filter((id) => !then.includes(id));
   const names = [
     ...newIn(after.quests.completedQuests, before.quests.completedQuests)
@@ -60,9 +60,13 @@ function describeQuests(before: CoreSaveData, after: CoreSaveData, world: Loaded
   ].filter((name) => name !== undefined);
   if (names.length === 0) return [];
   const [from, to] = [before.player.level, after.player.level];
+  const skills = newIn(after.learnedSkills, before.learnedSkills)
+    .map((id) => world.grimoire?.find((ability) => ability.id === id)?.name)
+    .filter((name) => name !== undefined && !message.split('\n').includes(i18n.t('battle.skillLearned', { name })));
   return [
     ...names.map((name) => i18n.t('battle.questCompleted', { name })),
     ...(to > from ? [i18n.t('battle.levelUp', { from, to })] : []),
+    ...skills.map((name) => i18n.t('battle.skillLearned', { name })),
   ];
 }
 
@@ -170,7 +174,7 @@ export function useEngineBattleSession(options: UseEngineBattleSessionOptions) {
 
       if (!settledSave.battleState) {
         const phase = !settledSave.adventure ? 'defeat' : command === 'battle.flee' ? 'fled' : 'victory';
-        const quests = phase === 'victory' && previousSave && world ? describeQuests(previousSave, settledSave, world) : [];
+        const quests = phase === 'victory' && previousSave && world ? describeQuests(previousSave, settledSave, world, result.message) : [];
 
         setEndVersion((value) => {
           const nextVersion = value + 1;

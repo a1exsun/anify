@@ -162,6 +162,54 @@ test('every state opens its page for a browser that has never been here, and the
   });
 });
 
+test('a won battle brings a level that teaches a skill, and the next battle uses it', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+  page.setDefaultTimeout(15_000);
+  await page.goto(`${web}/__local/go/adventure`);
+  await canChoose(page);
+  // The reward of the quest and one won battle are the hundred experience of the next level.
+  await page.getByTestId('game-top-nav-root').locator('svg.lucide-clipboard-list').click();
+  await page.getByTestId('tasks-panel').getByRole('button', { name: '领取' }).click();
+  await expect(page.getByTestId('tasks-panel').getByRole('button', { name: '领取' })).toHaveCount(0);
+  // The panel closes with a tap beside it.
+  await page.mouse.click(5, 5);
+  await expect(page.getByTestId('tasks-panel')).toHaveCount(0);
+
+  const victory = page.getByTestId('battle-victory');
+  const ready = (action: string) => page.locator(`[data-testid=battle-action-${action}]:not(.pointer-events-none)`);
+  const fight = async () => {
+    await words(page).fill('战斗');
+    await words(page).press('Enter');
+    await page.waitForURL(`${web}/battle*`);
+  };
+  /** What Engine answers to the attack or skill that a tap sends. */
+  const answer = async (tap: () => Promise<void>) => {
+    const response = page.waitForResponse((sent) => /battle\.(attack|skill)/.test(sent.request().postData() ?? ''));
+    await tap();
+    return (await response).text();
+  };
+  const tapEnemy = async () => {
+    const name = page.getByTestId('battle-enemy-status');
+    await expect(name).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
+    const { x, y, width, height } = (await name.boundingBox())!;
+    await page.mouse.click(x + width / 2, y + height / 2);
+  };
+  await fight();
+  await ready('attack').click();
+  let told = await answer(tapEnemy);
+  // The enemy stays chosen, so every further attack is one tap.
+  while (!told.includes('战斗胜利')) told = await answer(() => ready('attack').click());
+  await expect(victory).toContainText('升级至 2 级');
+  await expect(victory).toContainText('学会技能：灯焰');
+  await page.getByTestId('battle-return-adventure').click();
+  await expect(choices(page).first()).toBeEnabled();
+  await fight();
+  await ready('skill').click();
+  await page.getByRole('button', { name: /灯焰/ }).click();
+  assert.match(await answer(tapEnemy), /灯焰对雾狼造成 \d+ 点伤害/);
+  await page.close();
+});
+
 test('the opening also shows beside the panel of a wide screen, where the page starts once more in a frame', async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: 'zh-CN' });
   await page.goto(`${web}/__local/go/prologue`);

@@ -180,11 +180,12 @@ test('empty static quests stay active without rewards while explicit conditions 
   assert.deepEqual([save.quests.completedQuests, save.player.gold], [['empty-quest'], gold + 31]);
 });
 
-test('experience of quests and of GM turns levels the player up and restores health', async () => {
-  const engine = await createEngine(questWorld({ quests: [] }));
+test('experience of quests and of GM turns levels the player up, restores health and teaches skills', async () => {
+  const skill = { description: '', icon: '', type: 'active', element: 'neutral', playerLearnable: true } as const;
+  const engine = await createEngine(questWorld({ quests: [], grimoire: [{ ...skill, id: 'second', name: 'Second', learnLevel: 2 }, { ...skill, id: 'third', name: 'Third', learnLevel: 3 }] }));
   const save = engine.getSave()!;
   Object.assign(save.player, { exp: 90, hp: 25, mp: 10 });
-  assert.deepEqual(applyRewards([{ type: 'exp', amount: 15 }], save, engine.getWorld()!), ['+15 EXP', 'Level up! Now level 2. (HP+10, MP+5)']);
+  assert.deepEqual(applyRewards([{ type: 'exp', amount: 15 }], save, engine.getWorld()!), ['+15 EXP', 'Level up! Now level 2. (HP+10, MP+5)', 'Learned skill: Second']);
   const stats = () => { const { exp, level, maxHp, maxMp, hp, mp } = save.player; return { exp, level, maxHp, maxMp, hp, mp }; };
   assert.deepEqual(stats(), { exp: 105, level: 2, maxHp: 110, maxMp: 55, hp: 110, mp: 55 });
 
@@ -192,4 +193,5 @@ test('experience of quests and of GM turns levels the player up and restores hea
   assert.equal(engine.startAdventure('forest').success, true);
   assert.equal(resolveTurn(engine, { ruleDelta: { player: { exp: 10 }, inventory: [], flags: [] } }).success, true);
   assert.deepEqual(stats(), { exp: 205, level: 3, maxHp: 120, maxMp: 60, hp: 120, mp: 60 });
+  assert.deepEqual(save.learnedSkills, ['second', 'third']);
 });

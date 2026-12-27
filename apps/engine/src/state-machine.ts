@@ -107,7 +107,7 @@ function applyAdventureRuleDelta(ctx: GameContext, save: CoreSaveData, delta: Ad
     );
   }
   if (Number.isInteger(player.exp)) {
-    grantExperience(save, player.exp!);
+    grantExperience(ctx.world, save, player.exp!);
   }
 
   const itemError = applyRewardItems(ctx, save, delta.inventory);

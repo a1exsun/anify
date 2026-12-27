@@ -14,7 +14,7 @@ import type {
   WorldMetadata,
   QuestReward,
 } from '@anify/module-contract';
-import { grantItem } from './app/actions/grants.ts';
+import { grantItem, learnSkillsOfLevel } from './app/actions/grants.ts';
 import { numericStandards } from './balance/numeric-standards.ts';
 
 // Re-export for convenience
@@ -183,7 +183,7 @@ export interface CoreSaveData extends SaveData {
   pendingQuestOffers: QuestOfferPayload[];
 }
 
-type StartupContractWorld = Pick<WorldMetadata, 'starterKit' | 'equipment' | 'items'>;
+type StartupContractWorld = Pick<WorldMetadata, 'starterKit' | 'equipment' | 'items' | 'grimoire'>;
 
 function applyStarterKitToFreshSave(save: CoreSaveData, world: StartupContractWorld): void {
   if (!world.starterKit?.enabled) return;
@@ -241,6 +241,7 @@ export function createDefaultSave(
 
   if (world) {
     applyStarterKitToFreshSave(save, world);
+    learnSkillsOfLevel(world, save);
   }
 
   return save;

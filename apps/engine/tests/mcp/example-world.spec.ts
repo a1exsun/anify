@@ -18,13 +18,16 @@ test('the example world is played from its prologue through every battle and que
   const game = async () => (await state(env)).save!.game;
   const act = async (command: string) => assert.equal((await player(env, 'POST', 'action', { command, active: null })).status, 200, command);
   const turn = async (resolution: object) => commit(env, (await tool(env, 'roll_check', CHECK)).operation_id, resolution);
+  let flares = 0;
   const win = async (enemyId: string) => {
     // A new player with the starter kit must survive every battle in the order of the story.
     for (let round = 0; (await game()).battleState; round += 1) {
       assert.ok(round < 40, enemyId);
-      const { battleState, inventory } = await game();
+      const { battleState, inventory, learnedSkills, player: { mp } } = await game();
       const drink = battleState!.playerCombatant.hp < 40 && inventory.some(({ itemId }) => itemId === 'tide-tonic');
-      await act(drink ? 'battle.item tide-tonic' : 'battle.attack');
+      const flare = learnedSkills.includes('lamp-flare') && mp >= 10;
+      if (flare) flares += 1;
+      await act(drink ? 'battle.item tide-tonic' : flare ? 'battle.skill lamp-flare' : 'battle.attack');
     }
     assert.ok((await game()).adventure, `the player lost to ${enemyId}`);
   };
@@ -60,6 +63,7 @@ test('the example world is played from its prologue through every battle and que
   assert.deepEqual(quests.completedQuests, ['clear-the-causeway', 'light-the-lamp']);
   assert.deepEqual(storyProgress.completedCampaignIds, ['dark-lamp']);
   assert.deepEqual(learnedSkills, ['lamp-flare']);
+  assert.ok(flares > 0, 'the skill that a level taught is used in a later battle');
   for (const reward of ['boat-hook', 'keeper-ring']) assert.ok(inventory.some(({ itemId }) => itemId === reward), reward);
 });
 

@@ -31,6 +31,7 @@ test('a won battle shows what Engine gave until the player leaves, and the story
   const initialSave = createBattleSave();
   initialSave.adventure!.choices = [];
   initialSave.player.level = 1;
+  initialSave.learnedSkills = [];
   initialSave.dynamicQuests!.quests = [{
     id: 'wolf', name: 'Wolf hunt', description: '', category: 'side', objectives: [], rewards: [], createdAt: '',
   }];
@@ -42,6 +43,7 @@ test('a won battle shows what Engine gave until the player leaves, and the story
   }], nextCursor: null } }));
   const won: CoreSaveData = { ...structuredClone(initialSave), battleState: null };
   won.player.level = 2;
+  won.learnedSkills = ['basic-strike'];
   won.dynamicQuests = { ...won.dynamicQuests!, activeQuestIds: [], completedQuestIds: ['wolf'] };
   await settleBattle(page, 'battle.attack', 'You hit the wolf.\n\nVictory!\n+50 EXP, +20 Gold', won);
   const runs = runsOf(page);
@@ -51,7 +53,7 @@ test('a won battle shows what Engine gave until the player leaves, and the story
   await page.getByTestId('battle-action-attack').click({ timeout: 30_000 });
   await clickEnemy(page);
   const victory = page.getByTestId('battle-victory');
-  for (const line of ['+50 EXP, +20 Gold', 'Quest complete: Wolf hunt', 'Level 1 → 2']) await expect(victory).toContainText(line);
+  for (const line of ['+50 EXP, +20 Gold', 'Quest complete: Wolf hunt', 'Level 1 → 2', 'Learned skill: Basic Strike']) await expect(victory).toContainText(line);
   await expect(victory.getByText('Victory!')).toHaveCount(1);
   await expect(victory.getByText('Victory!', { exact: true })).toBeVisible();
   // A missing file answers with the page itself, so only decoding shows that the picture is there.

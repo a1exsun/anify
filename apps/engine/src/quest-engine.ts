@@ -87,10 +87,11 @@ export function applyRewards(
     switch (reward.type) {
       case 'exp':
         {
-          const experienceGrant = grantExperience(save, reward.amount);
+          const experienceGrant = grantExperience(world, save, reward.amount);
           applied.push(`+${reward.amount} EXP`);
           if (experienceGrant.levelGain > 0) {
             applied.push(`Level up! Now level ${experienceGrant.newLevel}. (HP+${experienceGrant.maxHpGain}, MP+${experienceGrant.maxMpGain})`);
+            for (const name of experienceGrant.learnedSkills) applied.push(`Learned skill: ${name}`);
           }
         }
         break;

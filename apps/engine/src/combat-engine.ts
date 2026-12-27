@@ -367,12 +367,13 @@ export function calculateRewards(
     }
   }
 
-  const experienceGrant = grantExperience(save, totalExp);
+  const experienceGrant = grantExperience(world, save, totalExp);
   save.player.gold += totalGold;
   results.unshift(byLanguage(save.language, { en: `+${totalExp} EXP, +${totalGold} Gold`, zh: `获得 ${totalExp} 经验、${totalGold} 金币` }));
 
   if (experienceGrant.levelGain > 0) {
     results.push(byLanguage(save.language, { en: `Level up! Now level ${experienceGrant.newLevel}. (HP+${experienceGrant.maxHpGain}, MP+${experienceGrant.maxMpGain})`, zh: `升级至 ${experienceGrant.newLevel} 级！（生命上限 +${experienceGrant.maxHpGain}，法力上限 +${experienceGrant.maxMpGain}）` }));
+    for (const name of experienceGrant.learnedSkills) results.push(byLanguage(save.language, { en: `Learned skill: ${name}`, zh: `学会技能：${name}` }));
   }
 
   return results;

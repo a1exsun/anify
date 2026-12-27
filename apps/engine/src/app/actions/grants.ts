@@ -8,6 +8,8 @@ import type {
   SaveItemKind,
 } from '../../types/save.ts';
 
+type SkillWorld = Pick<WorldMetadata, 'grimoire'>;
+
 interface GrantResult {
   success: boolean;
   stateChanged: boolean;
@@ -27,6 +29,8 @@ export interface ExperienceGrantResult {
   levelGain: number;
   maxHpGain: number;
   maxMpGain: number;
+  /** The names of the skills that the new level taught. */
+  learnedSkills: string[];
 }
 
 function normalizeQuantity(quantity: number): number | null {
@@ -95,7 +99,7 @@ function resolveCatalogInventoryEntry(
   };
 }
 
-export function grantExperience(save: CoreSaveData, amount: number): ExperienceGrantResult {
+export function grantExperience(world: SkillWorld, save: CoreSaveData, amount: number): ExperienceGrantResult {
   if (!Number.isInteger(amount) || amount < 0) {
     throw new RangeError('Experience grant must be a non-negative integer.');
   }
@@ -124,12 +128,14 @@ export function grantExperience(save: CoreSaveData, amount: number): ExperienceG
     save.player.hp = save.player.maxHp;
     save.player.mp = save.player.maxMp;
   }
+  const learnedSkills = levelGain > 0 ? learnSkillsOfLevel(world, save) : [];
 
   return {
     newLevel,
     levelGain,
     maxHpGain,
     maxMpGain,
+    learnedSkills,
   };
 }
 
@@ -183,8 +189,15 @@ export function grantItem(
   return { success: true, stateChanged: true, pendingQuantity };
 }
 
+/** Teaches the skills whose `learnLevel` the player has reached, and returns the names of the new ones. */
+export function learnSkillsOfLevel(world: SkillWorld, save: CoreSaveData): string[] {
+  return (world.grimoire ?? [])
+    .filter(({ id, learnLevel = Infinity }) => learnLevel <= save.player.level && grantSkill(world, save, id).stateChanged)
+    .map(({ name }) => name);
+}
+
 export function grantSkill(
-  world: WorldMetadata,
+  world: SkillWorld,
   save: CoreSaveData,
   skillId: string,
 ): GrantResult {

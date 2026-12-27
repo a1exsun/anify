@@ -150,6 +150,25 @@ test('grantSkill takes only abilities of the world, once each', async () => {
   assert.deepEqual(save.learnedSkills, ['power-strike']);
 });
 
+test('a level teaches the active, learnable skills up to it, and the next battle can use them', async () => {
+  const world = battleWorld();
+  const [fireball, strike] = world.grimoire;
+  world.grimoire = [
+    { ...strike!, learnLevel: 1 }, { ...fireball!, learnLevel: 2 }, { ...fireball!, id: 'later', learnLevel: 3 }, { ...fireball!, id: 'by-quest' },
+    { ...fireball!, id: 'instinct', type: 'passive', learnLevel: 2 }, { ...fireball!, id: 'enemy-only', playerLearnable: false, learnLevel: 2 },
+  ];
+  const engine = await createEngine(world, { language: 'zh' });
+  const save = engine.getSave()!;
+  assert.deepEqual(save.learnedSkills, ['power-strike']);
+  assert.equal(engine.startAdventure('road').success, true);
+  assert.ok(!defeat(engine, 'slime').message.includes('学会技能'));
+  const { message } = defeat(engine, 'goblin');
+  assert.match(message, /升级至 2 级.*\n学会技能：Fireball(?!\n学会技能)/);
+  assert.deepEqual(save.learnedSkills, ['power-strike', 'fireball']);
+  startBattle(engine, 'goblin');
+  assert.equal(withRandom(0.5, () => engine.dispatch('battle.skill fireball goblin')).success, true);
+});
+
 test('battle items heal the player or damage the enemy and are used up', async () => {
   const { engine, save } = await inAdventure('zh');
   for (const id of ['health-potion', 'battle-bomb']) grantItem(engine.getWorld()!, save, id, 2);
