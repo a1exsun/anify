@@ -20,7 +20,7 @@ const app = initializeApp(firebaseConfig)
 const auth = getAuth(app)
 const storage = getStorage(app)
 
-// Only a local start sets the address, and no build contains this.
+// Only `node --run dev` of the repository sets this. A build drops the whole block.
 if (import.meta.env.DEV && import.meta.env.VITE_AUTH_EMULATOR) {
   connectAuthEmulator(auth, import.meta.env.VITE_AUTH_EMULATOR, {
     disableWarnings: true,

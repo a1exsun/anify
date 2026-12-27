@@ -21,6 +21,13 @@ it('allows only sign-in until a game site is configured', () => {
   }
 })
 
+it('allows the login emulator only in the local start', () => {
+  const VITE_AUTH_EMULATOR = 'http://localhost:5175'
+  const local = { ...production, VITE_AUTH_EMULATOR, DEV: true }
+  expect(framePolicy(local)).toContain(VITE_AUTH_EMULATOR)
+  expect(framePolicy({ ...local, DEV: false })).toBe(framePolicy(production))
+})
+
 it('lets no site embed Studio', () => {
   expect(headersFile(framePolicy(production))).toMatch(
     /^\/\*\n {2}Content-Security-Policy: frame-src .+; frame-ancestors 'none'\n$/
@@ -32,8 +39,12 @@ it('adds exactly the configured game site', () => {
     /recaptcha\/ https:\/\/games\.example$/
   )
   expect(
-    gameOrigin({ DEV: true, VITE_GAME_ORIGIN: 'http://127.0.0.1:8790' })
-  ).toBe('http://127.0.0.1:8790')
+    gameOrigin({
+      DEV: true,
+      VITE_GAME_ORIGIN: 'http://127.0.0.1:5177',
+      VITE_STUDIO_API_URL: 'http://localhost:5174',
+    })
+  ).toBe('http://127.0.0.1:5177')
 })
 
 it.each([
@@ -49,13 +60,11 @@ it.each([
   'https://other.firebaseapp.com',
   'http://localhost:9000',
 ])('refuses to build with the game site %s', (VITE_GAME_ORIGIN) => {
-  const DEV = VITE_GAME_ORIGIN.includes('localhost')
   const config = {
     ...production,
-    ...(DEV
-      ? {}
-      : { VITE_STUDIO_API_URL: 'https://studio.example.workers.dev' }),
-    DEV,
+    VITE_STUDIO_API_URL: VITE_GAME_ORIGIN.includes('localhost')
+      ? 'http://localhost:5174'
+      : 'https://studio.example.workers.dev',
     VITE_GAME_ORIGIN,
   }
   expect(gameOrigin(config)).toBeNull()

@@ -4,7 +4,6 @@
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
-    "dev": "vite --host",
     "worker:deploy:preview": "wrangler deploy --env preview",
     "games:deploy:preview": "wrangler deploy --config wrangler.games.preview.jsonc",
     "db:migrate:preview": "wrangler d1 migrations apply CONTENT_DB --env preview --remote",

@@ -26,40 +26,28 @@ flowchart LR
 
 ## Environments
 
-| Runtime                | D1                             | KV                       | R2                    |
-| ---------------------- | ------------------------------ | ------------------------ | --------------------- |
-| Local Studio + Preview | `anify-studio-content-preview` | Preview Engine namespace | Shared `anify` bucket |
-
-Local Studio reaches them only through the deployed Preview API.
+| Runtime | D1                             | KV                       | R2                    |
+| ------- | ------------------------------ | ------------------------ | --------------------- |
+| Preview | `anify-studio-content-preview` | Preview Engine namespace | Shared `anify` bucket |
+| Local   | `.local/<port>` of this clone  | Shared with local Engine | Local buckets         |
 
 ## Local development
 
-Create `apps/studio/.env.local`, which Git ignores, with the configuration of your own Firebase web app. Without the six Firebase values and the two addresses neither the development server nor a build starts. Any value will do to see only the sign-in page. Your own Firebase project gets you no further than sign-in, because the Preview API refuses its tokens. For the content behind it, the Studio API must also be your own deployment, set to the same Firebase project:
-
-```dotenv
-VITE_FIREBASE_API_KEY=demo
-VITE_FIREBASE_APP_ID=demo
-VITE_FIREBASE_AUTH_DOMAIN=demo.firebaseapp.com
-VITE_FIREBASE_MESSAGING_SENDER_ID=demo
-VITE_FIREBASE_PROJECT_ID=demo
-VITE_FIREBASE_STORAGE_BUCKET=demo
-# Address of the deployed Studio, and of Web, which shows the pictures
-VITE_STUDIO_API_URL=https://studio.example.com
-VITE_WEB_ORIGIN=https://web.example.com
-# Exact origin of the isolated game site. Private play stays off while it is empty.
-# Locally, with scripts/isolated-games.ts: http://127.0.0.1:8790
-VITE_GAME_ORIGIN=
-```
-
-Install once in the repository root, then start Studio. Every other command in this file also runs in `apps/studio`:
+Run this in the repository root. It needs no account, no key and no `.env.local`:
 
 ```bash
 corepack pnpm install --frozen-lockfile --ignore-scripts
-cd apps/studio
-node --run dev    # http://localhost:5174
+node --run dev
 ```
 
-Local Studio frontend development uses the deployed Preview API. Do not run a local Worker against the shared Preview D1/KV bindings: a locally simulated Durable Object would be a second publication coordinator. Tests use isolated fakes.
+Studio is on http://localhost:5174, one port above Web. With `-- --port 6100` it is on 6101.
+
+1. Sign in with the test account that the command prints. It is an [admin](#admin-test-save-editing), may publish games, and may edit its own save. A sign-in with Google or Apple is emulated and makes an ordinary member.
+2. Edit [Lantern Bay](../../worlds/lantern-bay.json), the published world in which new players start, or create a world and fill it in. The page names what is still missing.
+3. Publish it. Engine and Web on the same machine read the same storage, so players can enter the world at once.
+4. Under Games, upload a ZIP and play it. It runs on `127.0.0.1`, another site than Studio, as when deployed.
+
+The API, `WorldPublisher` and the game origin are the deployed Workers, started by [`tools/local/workers/studio.ts`](../../tools/local/workers/studio.ts) on local storage. They reach no network. After a change in `worker/`, start the command again; the page updates by itself. `-- --reset` empties the data. The avatar in the profile settings cannot be uploaded locally, because Firebase Storage is not emulated.
 
 Firebase authenticates users. The API verifies Firebase ID tokens, records the authenticated user in D1, and enforces world owner/editor access.
 
@@ -68,6 +56,8 @@ Firebase authenticates users. The API verifies Firebase ID tokens, records the a
 Creators can upload small static games as ZIP files. They run on an isolated origin. See [docs/game-packages.md](docs/game-packages.md) for the package format, the Engine binding, the configuration and the known browser limits.
 
 ## Database and deployment
+
+These commands, and every other one below, run in `apps/studio`:
 
 ```bash
 node --run db:migrate:preview
@@ -171,13 +161,27 @@ node_modules/.bin/wrangler d1 time-travel restore CONTENT_DB --env preview --boo
 ## Verification
 
 ```bash
-node --run verify      # lint, format, unused code, build and unit tests; needs the variables of .env.local
+node --run verify      # lint, format, unused code, build and unit tests
 ./node_modules/.bin/playwright install chromium    # once
 node --run test:e2e    # browser tests
-node scripts/isolated-games-smoke.ts    # uploaded games on a real local Worker
 ```
 
-`isolated-games-smoke.ts` runs only on macOS, because it uses the macOS sandbox to block outbound traffic.
+A build needs these variables in the environment or in
+`apps/studio/.env.local`, which Git ignores. Any value will do for a check:
+
+```dotenv
+VITE_FIREBASE_API_KEY=demo
+VITE_FIREBASE_APP_ID=demo
+VITE_FIREBASE_AUTH_DOMAIN=demo.firebaseapp.com
+VITE_FIREBASE_MESSAGING_SENDER_ID=demo
+VITE_FIREBASE_PROJECT_ID=demo
+VITE_FIREBASE_STORAGE_BUCKET=demo
+# Address of the deployed Studio, and of Web, which shows the pictures
+VITE_STUDIO_API_URL=https://studio.example.com
+VITE_WEB_ORIGIN=https://web.example.com
+# Exact origin of the isolated game site. Private play stays off while it is empty.
+VITE_GAME_ORIGIN=
+```
 
 After a deployment the workflow runs `node --run e2e:cloud`. It fails unless the new version answers with its page, every
 file in `migrations/` is applied to the Preview database, and the game origin answers.

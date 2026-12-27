@@ -83,7 +83,4 @@ export default defineConfig(({ command, mode }) => ({
     // Vite 8 starts at Safari 16.4 and writes media queries that iOS 16.0 to 16.3 ignores.
     target: ['chrome107', 'edge107', 'firefox104', 'safari16'],
   },
-  server: {
-    port: 5174,
-  },
 }))

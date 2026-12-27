@@ -4,6 +4,7 @@ import { isolatedOrigin } from '../shared/isolated-origin.ts'
 // configuration, never from an uploaded package or a launch response.
 
 type FrameConfig = {
+  VITE_AUTH_EMULATOR?: string
   VITE_FIREBASE_AUTH_DOMAIN?: string
   VITE_GAME_ORIGIN?: string
   VITE_STUDIO_API_URL?: string
@@ -15,8 +16,6 @@ type FrameConfig = {
 export function gameOrigin(config: FrameConfig): string | null {
   return isolatedOrigin(config.VITE_GAME_ORIGIN?.trim(), [
     `https://${config.VITE_FIREBASE_AUTH_DOMAIN}`,
-    // Vite serves Studio itself here.
-    ...(config.DEV ? ['http://localhost:5174'] : []),
     ...(config.VITE_STUDIO_API_URL ? [config.VITE_STUDIO_API_URL] : []),
     ...(config.VITE_WEB_ORIGIN ? [config.VITE_WEB_ORIGIN] : []),
   ])
@@ -35,6 +34,10 @@ export function framePolicy(config: FrameConfig): string {
     `https://${config.VITE_FIREBASE_AUTH_DOMAIN}`,
     'https://www.google.com/recaptcha/',
     'https://recaptcha.google.com/recaptcha/',
+    // The local start signs in there. No build allows it.
+    ...(config.DEV && config.VITE_AUTH_EMULATOR
+      ? [config.VITE_AUTH_EMULATOR]
+      : []),
     ...(game ? [game] : []),
   ].join(' ')
 }
