@@ -8,7 +8,6 @@ import { useChatMode } from "./ChatModeContext";
 import { useWorld } from "./WorldContext";
 import { useCharacters } from "@/hooks/useCharacters";
 import { useSave } from "@/hooks/useSave";
-import { chatCharacterId } from "@/lib/chat-character";
 
 export interface GameCharacter {
   name: string;
@@ -60,7 +59,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
   // Track previous character to detect switches
   const isHomeChatSessionEnabled = location.pathname === "/" && chatMode !== "off";
   const chatCharacters = React.useMemo(
-    () => worldCharacters.filter((character) => !!character.codexPluginId),
+    () => worldCharacters.filter((character) => !!character.characterId),
     [worldCharacters],
   );
   const activeCharacter = chatCharacters.find((character) => character.id === activeCharacterId);
@@ -126,11 +125,11 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     historyLoading: chatHistoryLoading,
   } = useCharacterChatSession({
     senderId: activeCharacterId ?? undefined,
-    characterId: chatCharacterId(activeCharacter),
+    characterId: activeCharacter?.characterId,
     enabled: isHomeChatSessionEnabled,
     loadHistory: true,
   });
-  const chatReady = isHomeChatSessionEnabled && Boolean(activeCharacter?.codexPluginId) && !chatHistoryLoading;
+  const chatReady = isHomeChatSessionEnabled && Boolean(activeCharacter?.characterId) && !chatHistoryLoading;
 
   const sendMessage = React.useCallback(
     async (content: string, onAccepted: () => void) => {

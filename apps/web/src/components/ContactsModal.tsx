@@ -91,7 +91,7 @@ interface ContactsModalProps {
 export function ContactsModal({ onClose }: ContactsModalProps) {
   const { t } = useAppI18n();
   const { characters: worldCharacters } = useCharacters();
-  const characters = worldCharacters.filter((character) => !!character.codexPluginId);
+  const characters = worldCharacters.filter((character) => !!character.characterId);
   const { activeCharacterId, setActiveCharacter } = useCharacterStore();
   const activeCardRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);

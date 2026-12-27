@@ -39,7 +39,7 @@ export type CharacterCollection = {
 }
 
 export type CharacterSharedPatch = Partial<{
-  codexPluginId: string | undefined
+  characterId: string | undefined
   aliases: string[] | undefined
   portrait: string | undefined
   battle: JsonObject | undefined

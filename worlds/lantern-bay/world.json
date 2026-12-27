@@ -237,7 +237,7 @@
         "characters": [
           {
             "id": "lynn",
-            "codexPluginId": "anify-lynn",
+            "characterId": "lynn",
             "name": "Lynn",
             "aliases": ["Lynn Tale"],
             "title": "引路人",
@@ -264,7 +264,7 @@
           },
           {
             "id": "lyra",
-            "codexPluginId": "anify-lyra",
+            "characterId": "lyra",
             "name": "Lyra",
             "title": "抄录员",
             "description": "和你一起在潮汐书库抄书的同伴，能从墨色看出一份文书的年纪。",
@@ -1131,7 +1131,7 @@
         "characters": [
           {
             "id": "lynn",
-            "codexPluginId": "anify-lynn",
+            "characterId": "lynn",
             "name": "Lynn",
             "aliases": ["Lynn Tale"],
             "title": "Pathfinder",
@@ -1158,7 +1158,7 @@
           },
           {
             "id": "lyra",
-            "codexPluginId": "anify-lyra",
+            "characterId": "lyra",
             "name": "Lyra",
             "title": "Copyist",
             "description": "She copies papers beside you in the Tide Stacks and can tell the age of a document from its ink.",

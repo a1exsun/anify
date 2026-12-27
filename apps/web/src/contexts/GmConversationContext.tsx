@@ -12,7 +12,6 @@ import { getRemoteSaveRecord, type RemoteSaveRecordV2 } from '@/lib/remote-save-
 import { formatItemUseInput } from '@/lib/item-use-input';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
-import { chatCharacterId } from '@/lib/chat-character';
 
 const MEDIA_TOOLS = ['anify_generate_adventure_image', 'anify_generate_adventure_video'];
 
@@ -67,7 +66,7 @@ function GmSession({ children }: { children: ReactNode }) {
     const party = save?.companion ? []
       : adventure?.partyCharacterIds ?? currentWorld?.world.initialPartyCharacterIds ?? [];
     const ids = party.flatMap(id => {
-      return chatCharacterId(currentWorld?.characters.find(character => character.id === id)) ?? [];
+      return currentWorld?.characters.find(character => character.id === id)?.characterId ?? [];
     });
     return [...new Set(ids.sort())];
   }, [currentWorld, adventure?.partyCharacterIds, save?.companion]);

@@ -65,7 +65,6 @@ import { useMapStore } from "@/stores/mapStore";
 import { setSound, useSound } from "@/stores/sound";
 import { useAdventureViewStore } from "@/stores/adventureViewStore";
 import { useMediaBookmarks } from "@/hooks/useMediaBookmarks";
-import { chatCharacterId } from "@/lib/chat-character";
 import type { Enemy } from "@anify/module-contract";
 import { ChoiceButtons } from "./adventure/-ChoiceButtons";
 
@@ -299,12 +298,12 @@ function AdventurePage() {
     const characters = currentWorld?.characters ?? [];
     return (storyAdventure ? storyAdventure.partyCharacterIds : currentWorld?.world.initialPartyCharacterIds ?? [])
       .map((characterId) => characters.find((character) => character.id === characterId))
-      .filter((character) => !!character?.codexPluginId)
+      .filter((character) => !!character?.characterId)
       .map((character) => ({
         id: character!.id,
-        characterId: chatCharacterId(character)!,
+        characterId: character!.characterId!,
         name: character!.name,
-        replyAliases: [character!.name, chatCharacterId(character)!, ...character!.aliases ?? []],
+        replyAliases: [character!.name, character!.characterId!, ...character!.aliases ?? []],
         avatar: character!.portrait,
       }));
   }, [canonicalSaveReady, currentWorld?.characters, currentWorld?.world.initialPartyCharacterIds, storyAdventure?.partyCharacterIds, save?.companion]);

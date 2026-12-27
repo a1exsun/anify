@@ -131,8 +131,8 @@ function ruleIssues({ worldId, locales: { zh: { metadata, campaigns }, en } }: W
   }
   // Web splits a group chat by the names of those who speak, so a name must belong to one of them.
   const speakers = new Map<string, string>();
-  for (const [index, { id, codexPluginId, name, aliases = [] }] of metadata.characters.entries()) {
-    if (!codexPluginId) continue;
+  for (const [index, { id, characterId, name, aliases = [] }] of metadata.characters.entries()) {
+    if (!characterId) continue;
     for (const spoken of new Set([name, en.metadata.characters[index]!.name, ...aliases].map((value) => value.trim().toLowerCase()))) {
       const other = speakers.get(spoken);
       if (other) issues.push(`metadata.characters["${id}"] shares the name "${spoken}" with "${other}", so nobody could tell who speaks`);

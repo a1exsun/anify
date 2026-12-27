@@ -272,7 +272,7 @@ test("Battle shows the allies with the pictures the world has for it, or else wi
     [
       {
         id: "lynn",
-        codexPluginId: "anify-lynn",
+        characterId: "lynn",
         name: "琳恩",
         description: "",
         portrait: "/lynn.webp",
@@ -283,7 +283,7 @@ test("Battle shows the allies with the pictures the world has for it, or else wi
       },
       {
         id: "lyra",
-        codexPluginId: "anify-lyra",
+        characterId: "lyra",
         name: "莱拉",
         description: "",
         portrait: "/lyra.webp",

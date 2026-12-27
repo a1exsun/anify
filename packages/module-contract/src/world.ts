@@ -1,7 +1,8 @@
 // The format of a world, written once. Every app takes its types from here, and Studio checks drafts and publications with it.
 import { z } from 'zod';
 import { ASSET_HINT, isWrongAsset, type AssetKind } from './asset.ts';
-import { author, draftAuthor } from './room.ts';
+import { author, draftAuthor, MODULE_ID, MODULE_ID_HINT } from './room.ts';
+import { TRIAL } from './trial.ts';
 
 export { ASSET_HINT, isAssetPath, isPicturePath, isWrongAsset, type AssetKind } from './asset.ts';
 
@@ -160,7 +161,8 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString, author
       }).refine(({ type, shopItemIds }) => type === 'town' || !shopItemIds?.length, { path: ['shopItemIds'], error: 'only towns can sell items' })),
       characters: list(record({
         id,
-        codexPluginId: text.optional(),
+        /** The character of characters/ who speaks for this one. Without it nobody can chat with them. */
+        characterId: z.string().regex(MODULE_ID, MODULE_ID_HINT).refine((id) => !id.startsWith(TRIAL), `must not start with ${TRIAL}`).optional(),
         name: translated,
         /** Other names that this character goes by in a group chat, in any language. */
         aliases: words.optional(),

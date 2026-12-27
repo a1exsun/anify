@@ -181,6 +181,8 @@ function shortened(text = ''): string {
 function projectCharacter(character: WorldMetadata['characters'][number]): ToolResult {
   return {
     id: character.id,
+    // A GM without a host reads persona.<characterId>.
+    ...(character.characterId ? { characterId: character.characterId } : {}),
     name: character.name,
     title: character.title ?? '',
     role: character.role ?? '',

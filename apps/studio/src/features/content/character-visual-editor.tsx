@@ -423,16 +423,16 @@ function CharacterDetails({
 
       <Card>
         <CardHeader>
-          <CardTitle className='text-base'>Codex integration</CardTitle>
+          <CardTitle className='text-base'>Chat</CardTitle>
         </CardHeader>
         <CardContent>
-          <Field label='Codex plugin ID'>
+          <Field label='Published character ID'>
             <Input
-              value={stringValue(zhCharacter, 'codexPluginId')}
-              placeholder='anify-name'
+              value={stringValue(zhCharacter, 'characterId')}
+              placeholder='my-character'
               onChange={(event) =>
                 changeShared({
-                  codexPluginId: optionalString(event.target.value),
+                  characterId: optionalString(event.target.value),
                 })
               }
             />

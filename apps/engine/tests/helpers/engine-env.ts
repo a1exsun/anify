@@ -76,7 +76,7 @@ export function anthromyth(): WorldMetadata {
     ],
     starterKit: { enabled: true, grants: [{ itemId: 'return-scroll', quantity: 100 }] },
     characters: [{
-      id: 'lynn_tale', codexPluginId: 'anify-lynn', location: 'town-market-bakery', name: 'Lynn', description: 'Guide.', role: 'companion', baseFavorability: 50,
+      id: 'lynn_tale', characterId: 'lynn', location: 'town-market-bakery', name: 'Lynn', description: 'Guide.', role: 'companion', baseFavorability: 50,
       attributes: { perception: 10, agility: 10, strength: 10, intelligence: 10, charisma: 10 },
     }],
     equipment: [{ id: 'iron-sword', name: 'Iron Sword', description: 'A reliable iron blade.', type: 'weapon', rarity: 'common', icon: '', level: 1, stats: [] }],

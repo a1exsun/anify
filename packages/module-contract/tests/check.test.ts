@@ -75,20 +75,21 @@ for (const field of ['health', 'experience', 'gold']) {
 test('refuses to publish two speakers with the same name or alias', () => {
   const speakers = (second: JsonObject, first: JsonObject = {}) => publishWith(({ metadata }) => {
     metadata.characters = [
-      { id: 'ann', codexPluginId: 'anify-ann', name: 'Ann', aliases: ['Annie', 'ann'], ...first },
-      { id: 'bea', codexPluginId: 'anify-bea', name: 'Bea', ...second },
+      { id: 'ann', characterId: 'ann', name: 'Ann', aliases: ['Annie', 'ann'], ...first },
+      { id: 'bea', characterId: 'bea', name: 'Bea', ...second },
     ]
   })
   assert.equal(speakers({ aliases: ['Bee'] }), '')
   for (const second of [{ name: 'ANN' }, { name: ' annie' }, { aliases: ['Ann'] }, { aliases: ['Bee', 'ANNIE'] }] as JsonObject[]) {
     assert.match(speakers(second), /^metadata\.characters\["bea"\] shares the name "ann(ie)?" with "ann"/)
   }
-  // Only characters with a plugin speak in a group chat.
-  assert.equal(speakers({ name: 'Ann', codexPluginId: undefined as never }), '')
+  // Only characters with a characterId speak in a group chat.
+  assert.equal(speakers({ name: 'Ann', characterId: undefined as never }), '')
   assert.match(speakers({ aliases: ['Bee', 'Bee'] }), /aliases: contains duplicates/)
+  assert.match(speakers({ characterId: 'draft-bea' }), /characterId: must not start with draft-/)
 
   const source = completeReferenceFixture(worldSource(({ metadata }) => {
-    metadata.characters = [{ id: 'ann', codexPluginId: 'anify-ann', name: 'Ann' }, { id: 'bea', codexPluginId: 'anify-bea', name: 'Bea' }]
+    metadata.characters = [{ id: 'ann', characterId: 'ann', name: 'Ann' }, { id: 'bea', characterId: 'bea', name: 'Bea' }]
   }))
   const english = source.locales.en.metadata.characters as JsonObject[]
   english[1]!.name = 'Ann'

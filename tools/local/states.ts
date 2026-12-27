@@ -84,13 +84,12 @@ async function signIn({ origins, account, homeWorldId }: LocalContext) {
       await sleep(100);
     }
   };
-  const chatId = (character?: { codexPluginId?: string }) => character?.codexPluginId?.replace(/^anify-/u, '');
   /** Shell accepts a thread only with the characters that opened it, so these are the ones that the page names. */
   const say = async (input: string, wanted?: string) => {
     const { adventure, companion, pendingGmThreadId, worldId } = await game();
     const { characters, world: { initialPartyCharacterIds } } = await world(worldId);
     const party: string[] = companion ? [] : adventure?.partyCharacterIds ?? initialPartyCharacterIds ?? [];
-    const speakers = party.flatMap((id) => chatId(characters.find((character: { id: string }) => character.id === id)) ?? []);
+    const speakers = party.flatMap((id) => characters.find((character: { id: string }) => character.id === id)?.characterId ?? []);
     const id = adventure?.gmThreadId ?? pendingGmThreadId;
     await run(input, { gm: true, characters: [...new Set(speakers.sort())] }, id ? { id } : { mode: 'new' }, wanted);
   };
@@ -102,7 +101,7 @@ async function signIn({ origins, account, homeWorldId }: LocalContext) {
     createSave: () => call('POST', `${engine}/player/save`, { name: '旅人', worldId: homeWorldId, language: 'zh' }),
     async chat(input: string) {
       const { characters, world: { defaultCharacter } } = await world(homeWorldId);
-      await run(input, { gm: false, characters: [chatId(characters.find(({ id }: { id: string }) => id === defaultCharacter))!] });
+      await run(input, { gm: false, characters: [characters.find(({ id }: { id: string }) => id === defaultCharacter).characterId] });
     },
     startPrologue: () => call('POST', `${engine}/player/prologue`, { active: null }),
     async turns(count: number) {

@@ -82,7 +82,7 @@ export const e2eWorld = {
   characters: [
     {
       id: 'lynn',
-      codexPluginId: 'anify-lynn',
+      characterId: 'lynn',
       name: 'Lynn',
       aliases: ['Lynn Tale'],
       title: 'Trail Medic',
@@ -104,7 +104,7 @@ export const e2eWorld = {
     },
     {
       id: 'lyra',
-      codexPluginId: 'anify-lyra',
+      characterId: 'lyra',
       name: 'Lyra',
       title: 'Field Guide',
       description: 'A calm companion who helps the player through training.',

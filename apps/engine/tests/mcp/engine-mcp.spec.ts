@@ -109,7 +109,8 @@ test('the world routes list, describe and refuse worlds by their publication', a
   assert.deepEqual((await get('?language=en')).body.map(({ id, author }: { id: string; author: string }) => [id, author]), [['anthromyth', 'Anify']]);
   const { body } = await get('/anthromyth/metadata?language=en');
   assert.deepEqual([body.world.id, body.author, body.defaultAreaId, body.characterAffection.lynn_tale], ['anthromyth', 'Anify', 'town-market-bakery', { level: 6, progress: 0 }]);
-  assert.equal(body.characters[0].codexPluginId, 'anify-lynn');
+  assert.equal(body.characters[0].characterId, 'lynn');
+  assert.equal((await tool(env, 'anify_get_context')).characters[0].characterId, 'lynn');
   for (const path of ['/missing/metadata']) assert.deepEqual(await get(path), { status: 404, body: { error: 'World not found' } });
   assert.deepEqual(await get('', createEnv({ worldData: new MemoryKV({}) })), { status: 200, body: [] });
 });
