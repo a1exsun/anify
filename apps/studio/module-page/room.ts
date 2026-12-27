@@ -1,7 +1,7 @@
 // The page of a room on the phone of the user.
 import { checkRoom, MAX_MODEL_BYTES } from '@anify/module-contract/check'
 import type { DraftRoom } from '@anify/module-contract/room'
-import { address, chinese, reserve, start, unsaved, visit } from './live.ts'
+import { address, chinese, reserve, start, store, unsaved, visit } from './live.ts'
 import { around, emptyScene, load, prepare, save } from './model.ts'
 import { draw, photograph, show, type View } from './stage.ts'
 
@@ -17,14 +17,15 @@ let room: DraftRoom = {
 /** Taken for the game, but not saved yet. */
 let cover: string | undefined
 
-async function restore() {
+async function restore(): Promise<number> {
   const response = await fetch(`${address}/room.json`)
-  if (response.status === 404) return
-  const { model, preview: _, ...saved } = await response.json()
+  if (response.status === 404) return 0
+  const { model, preview: _, version, ...saved } = await response.json()
   scene = await load(await (await fetch(model)).arrayBuffer())
   room = saved
   show(scene)
   visit.hidden = false
+  return version
 }
 
 const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0))
@@ -44,11 +45,9 @@ async function keep(): Promise<string[]> {
     form.set('room', JSON.stringify(room))
     form.set('model', new Blob([model]))
     if (cover) form.set('cover', new Blob([bytesOf(cover)]))
-    const response = await fetch(`${address}/draft`, { method: 'PUT', body: form })
-    if (response.ok) {
-      cover = undefined
-      visit.hidden = false
-    } else issues.push(unsaved(await response.text()))
+    await store(form)
+    cover = undefined
+    visit.hidden = false
   } catch (error) {
     issues.push(unsaved(String(error)))
   }

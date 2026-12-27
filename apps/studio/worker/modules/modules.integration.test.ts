@@ -73,8 +73,14 @@ function opened(result: ToolResult) {
 }
 const begin = async (uid: string, kind = 'room') => opened(await call(uid, 'open', { kind })).draft as string
 
-function save(draft: string, { room = pinkRoom, model = pinkModel, cover }: { room?: unknown; model?: Uint8Array; cover?: Uint8Array } = {}) {
+/** The version of a draft, as a page reads it before a change. */
+async function versionOf(path: string): Promise<number> {
+  const response = await server.fetch(path)
+  return response.ok ? (await response.json() as { version: number }).version : 0
+}
+async function save(draft: string, { room = pinkRoom, model = pinkModel, cover, version }: { room?: unknown; model?: Uint8Array; cover?: Uint8Array; version?: number | string } = {}) {
   const form = new FormData()
+  form.set('version', String(version ?? await versionOf(`/room/${keyOf(draft)}/room.json`)))
   form.set('room', JSON.stringify(room))
   form.set('model', new Blob([new Uint8Array(model)]))
   if (cover) form.set('cover', new Blob([new Uint8Array(cover)]))
@@ -83,13 +89,13 @@ function save(draft: string, { room = pinkRoom, model = pinkModel, cover }: { ro
 const read = (draft: string, name: string) => server.fetch(`/room/${keyOf(draft)}/${name}`)
 
 /** A page that answers each run, or does not when `answer` gives nothing. */
-async function page(draft: string, answer: (code: string) => unknown = (code) => ({ value: code })) {
+async function page(draft: string, answer: (code: string, version: number) => unknown = (code) => ({ value: code })) {
   const socket = new WebSocket(new URL(`/room/${keyOf(draft)}/socket`, origin.href.replace('http', 'ws')))
   const seen: string[] = []
   socket.onmessage = async ({ data }) => {
-    const { job, code } = JSON.parse(data)
+    const { job, code, version } = JSON.parse(data)
     seen.push(code)
-    const sent = await answer(code)
+    const sent = await answer(code, version)
     if (sent) socket.send(typeof sent === 'string' ? sent : JSON.stringify({ job, logs: [], ms: 1, issues: [], pictures: [], ...sent }))
   }
   await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }))
@@ -131,14 +137,14 @@ it('keeps a model of 3 MB and gives it back, and replaces all files or none', as
   expect((await read(draft, 'room.json')).status).toBe(404)
   const large = new Uint8Array(3 * 1024 * 1024).map((_, at) => at % 251)
   large.set(new TextEncoder().encode('glTF'))
-  expect((await save(draft, { model: large, cover: file('preview.jpg') })).status).toBe(204)
+  expect((await save(draft, { model: large, cover: file('preview.jpg') })).status).toBe(200)
   const kept = async () => ({
     room: await (await read(draft, 'room.json')).json() as Record<string, unknown>,
     model: Buffer.from(await (await read(draft, 'room.glb')).arrayBuffer()),
     cover: Buffer.from(await (await read(draft, 'preview.jpg')).arrayBuffer()),
   })
   const before = await kept()
-  expect(before.room).toEqual({ ...pinkRoom, model: `${STUDIO}/room/${keyOf(draft)}/room.glb`, preview: `${STUDIO}/room/${keyOf(draft)}/preview.jpg` })
+  expect(before.room).toEqual({ ...pinkRoom, version: 1, model: `${STUDIO}/room/${keyOf(draft)}/room.glb`, preview: `${STUDIO}/room/${keyOf(draft)}/preview.jpg` })
   expect(before.model.equals(large)).toBe(true)
   expect(before.cover.equals(file('preview.jpg'))).toBe(true)
 
@@ -160,11 +166,34 @@ it('keeps a model of 3 MB and gives it back, and replaces all files or none', as
   expect(await kept()).toEqual(before)
 
   // A smaller model leaves nothing of the larger one, and the cover stays.
-  expect((await save(draft, { room: { ...renamed, author: '' } })).status).toBe(204)
+  expect((await save(draft, { room: { ...renamed, author: '' } })).status).toBe(200)
   const after = await kept()
   expect(after.room.name).toEqual(renamed.name)
   expect(after.model.equals(pinkModel)).toBe(true)
   expect(after.cover.equals(before.cover)).toBe(true)
+})
+
+it('refuses to save over a version that the page has not seen, and tells the page the version with every run', async () => {
+  for (const kind of ['room', 'world']) {
+    const draft = await begin('twice', kind)
+    const put = (version?: number | string) => kind === 'room' ? save(draft, { version }) : saveWorld(draft, { version })
+    // Two pages save at once.
+    expect((await Promise.all([put(0), put(0)])).map(({ status }) => status).sort()).toEqual([200, 409])
+    expect(await (await put(1)).json()).toMatchObject({ version: 2 })
+    for (const version of [0, 1, 3, 'x', '']) {
+      const refused = await put(version)
+      expect([refused.status, await refused.text()], `${version}`).toEqual([409, expect.stringContaining('Another page changed the draft')])
+    }
+    expect(await versionOf(`/${kind}/${keyOf(draft)}/${kind === 'room' ? 'room.json' : 'draft'}`)).toBe(2)
+  }
+  const draft = await begin('twice')
+  const told: number[] = []
+  const { close } = await page(draft, (_, version) => ({ value: told.push(version) }))
+  await call('twice', 'run', { draft, code: '1' })
+  await save(draft)
+  await call('twice', 'run', { draft, code: '2' })
+  expect(told).toEqual([0, 1])
+  await close()
 })
 
 it('opens the address of a draft, and no other, to every origin', async () => {
@@ -310,7 +339,7 @@ const licence = 'CC-BY-4.0'
 /** A finished draft of the pink room under another ID. */
 async function finished(uid: string, id: string, change = {}) {
   const draft = await begin(uid)
-  expect((await save(draft, { room: { ...pinkRoom, id, ...change }, cover: file('preview.jpg') })).status).toBe(204)
+  expect((await save(draft, { room: { ...pinkRoom, id, ...change }, cover: file('preview.jpg') })).status).toBe(200)
   return draft
 }
 const submit = (uid: string, draft: string) => call(uid, 'submit', { draft, licence })
@@ -348,7 +377,7 @@ it('names the files of a room where no repository is set up', async () => {
   }
   const { draft, link } = JSON.parse(await tool('open', { kind: 'room' }))
   const stub = (await alone.getEnv()).MODULE_DRAFT.getByName(draft)
-  await stub.save(pinkRoom, new Uint8Array(pinkModel), new Uint8Array(file('preview.jpg')))
+  await stub.save(0, pinkRoom, new Uint8Array(pinkModel), new Uint8Array(file('preview.jpg')))
   const answer = await tool('submit', { draft, licence })
   for (const name of ['room.json', 'room.glb', 'preview.jpg']) expect(answer).toContain(`${link}/${name}`)
   expect((await alone.fetch('/github', { method: 'POST', body: '{}' })).status).toBe(401)
@@ -511,8 +540,9 @@ it('skips a wrong room, says so at the commit, and removes every room that is no
 
 const lanternBay = JSON.parse(readFileSync(new URL('../../../../worlds/lantern-bay/world.json', import.meta.url), 'utf8'))
 const photo = file('preview.jpg')
-function saveWorld(draft: string, { world = lanternBay, pictures = [], files = {} }: { world?: unknown; pictures?: unknown; files?: Record<string, Uint8Array> } = {}) {
+async function saveWorld(draft: string, { world = lanternBay, pictures = [], files = {}, version }: { world?: unknown; pictures?: unknown; files?: Record<string, Uint8Array>; version?: number | string } = {}) {
   const form = new FormData()
+  form.set('version', String(version ?? await versionOf(`/world/${keyOf(draft)}/draft`)))
   form.set('world', typeof world === 'string' ? world : JSON.stringify(world))
   form.set('pictures', JSON.stringify(pictures))
   for (const [path, bytes] of Object.entries(files)) form.append('file', new Blob([new Uint8Array(bytes)]), path)
@@ -550,14 +580,14 @@ it('begins only a room or a world, each with its guide and its own address', asy
 it('keeps a world with its pictures, takes only those that are new, and stores all or nothing', async () => {
   const draft = await begin('painter', 'world')
   const [first, second] = ['pictures/cover.jpg', 'pictures/town.jpg']
-  expect(await (await saveWorld(draft, { pictures: [first, second], files: { [first]: photo, [second]: photo } })).json()).toEqual({ pictures: { [first]: 1, [second]: 1 } })
-  expect(await (await saveWorld(draft, { world: withCover(), pictures: [first] })).json()).toEqual({ pictures: { [first]: 1 } })
+  expect(await (await saveWorld(draft, { pictures: [first, second], files: { [first]: photo, [second]: photo } })).json()).toEqual({ version: 1, pictures: { [first]: 1, [second]: 1 } })
+  expect(await (await saveWorld(draft, { world: withCover(), pictures: [first] })).json()).toEqual({ version: 2, pictures: { [first]: 1 } })
   expect((await readWorld(draft, second)).status).toBe(404)
   const picture = await readWorld(draft, first)
   expect([picture.headers.get('Content-Type'), picture.headers.get('Access-Control-Allow-Origin')]).toEqual(['image/jpeg', '*'])
   expect(Buffer.from(await picture.arrayBuffer()).equals(photo)).toBe(true)
   const before = await (await readWorld(draft, 'draft')).json()
-  expect(before).toEqual({ world: withCover(), pictures: { [first]: 1 } })
+  expect(before).toEqual({ version: 2, world: withCover(), pictures: { [first]: 1 } })
 
   for (const [wrong, issue] of [
     [{ world: '{' }, 'is no world'],

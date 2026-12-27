@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { checkRoom } from '@anify/module-contract/check'
 import { expect } from '@playwright/test'
-import { draftTest, open, type Draft } from './harness.ts'
+import { draftTest, open, openNewer, type Draft } from './harness.ts'
 
 const test = draftTest('room')
 
@@ -10,9 +10,10 @@ const file = (name: string) => readFileSync(new URL(`../../../rooms/pink-room/${
 
 async function save({ link }: Draft, room: string, model: Uint8Array) {
   const form = new FormData()
+  form.set('version', '0')
   form.set('room', room)
   form.set('model', new Blob([new Uint8Array(model)]))
-  expect((await fetch(`${link}/draft`, { method: 'PUT', body: form })).status).toBe(204)
+  expect((await fetch(`${link}/draft`, { method: 'PUT', body: form })).status).toBe(200)
 }
 const download = async ({ link }: Draft, name: string) => {
   const response = await fetch(`${link}/${name}`)
@@ -265,6 +266,16 @@ test('a page that lost its connection, or comes back to the screen, connects aga
   await expect.poll(() => page.evaluate(() => (window as unknown as { opened: number }).opened)).toBe(before + 1)
   await expect(page.getByRole('status')).toHaveText('Connected, waiting for the AI')
   expect((await draft.run('return scene.children.length')).value).toBe(0)
+})
+
+test('an older page takes over what a newer one changed', async ({ page, context, draft }) => {
+  await open(page, draft)
+  await draft.run(BUILD)
+  const leave = await openNewer(context, draft)
+  await draft.run(`scene.getObjectByName('bed').name = 'sofa'`)
+  await leave()
+  expect((await draft.run('return scene.children.map(({ name }) => name)')).value).toEqual(['floor', 'wall back', 'sofa'])
+  expect(outline((await download(draft, 'room.glb'))!).tree).toContainEqual(['sofa', []])
 })
 
 test('the page is small, speaks Chinese and reaches nothing but its draft', async ({ browser, draft, studio }) => {

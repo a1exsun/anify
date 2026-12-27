@@ -16,6 +16,9 @@ characters of the SHA-256 of the key, only lets players try the draft out: the g
 keeps the key, so that `open` can give the link to the owner again. Only the owner can call `run` and `submit`. An account has at most 20 drafts,
 a draft at most 200 runs, and one that nobody changes for 30 days is deleted. Never write the key into a log or a pull request.
 
+A draft has a version, which rises with every save. Several pages may show the same draft, but only the last one runs code. `run` sends it the version,
+so a page with an old one first reads the draft again, and Studio refuses to save over a version that the page has not seen.
+
 `open` begins a room or a world and returns the guide for this kind, so the instructions of the server stay short.
 
 A world is tried out as a world of its own: Studio stores the version without issues under `worlds:draft-<id>-<version>:published`, where it

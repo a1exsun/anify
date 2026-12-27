@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { publicationIssues } from '@anify/module-contract/publish-world'
-import { draftTest, open, type Draft } from './harness.ts'
+import { draftTest, open, openNewer, type Draft } from './harness.ts'
 
 const test = draftTest('world')
 
@@ -53,6 +53,27 @@ test('a world grows from nothing, shows what is missing and can be tried out whe
   await page.reload()
   await expect(page.getByRole('status')).toHaveText('Connected, waiting for the AI')
   expect((await draft.run('return world.locales.zh.metadata.areas[0].connectedAreas')).value).toEqual(['nowhere'])
+})
+
+test('an older page takes over what a newer one changed, also before it adds a photo', async ({ page, context, draft }) => {
+  await open(page, draft)
+  await draft.run(COPY)
+  const leave = await openNewer(context, draft)
+  await draft.run(`world.locales.en.metadata.world.name = 'Newer Town'`)
+  // Nothing told the older page about it.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tide Town')
+  await page.getByRole('button', { name: 'Add photos' }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'I have the right, choose' }).click()
+  await (await chooser).setFiles({ name: 'photo.webp', mimeType: 'image/webp', buffer: readFileSync(new URL('../../web/public/background.webp', import.meta.url)) })
+  await expect(page.getByRole('button', { name: 'Added 1, tell the AI where to use them' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Newer Town')
+
+  // Now the newer one is behind, and then the older one again.
+  expect((await draft.run(`world.locales.en.metadata.world.name += '!'; await look('pictures/photo-1.jpg')`)).error).toBeUndefined()
+  await leave()
+  expect((await draft.run('return world.locales.en.metadata.world.name')).value).toBe('Newer Town!')
+  expect(Object.keys((await (await get(draft, 'draft')).json()).pictures)).toEqual(['pictures/photo-1.jpg'])
 })
 
 test('pictures from a canvas, an SVG and three.js are seen, saved and published', async ({ page, draft }) => {

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import example from '../../../worlds/lantern-bay/world.json'
 import { GALLERY } from '../shared/gallery.ts'
 import { fight } from './fight.ts'
-import { address, chinese, inTurn, reserve, start, unsaved, visit } from './live.ts'
+import { address, chinese, inTurn, reserve, start, store, unsaved, visit } from './live.ts'
 import { base64, bytesOf, jpeg, type Source } from './pictures.ts'
 import { show } from './view.ts'
 
@@ -39,10 +39,13 @@ async function load(path: string): Promise<Blob> {
   return response.blob()
 }
 
-async function restore() {
+async function restore(): Promise<number> {
   const response = await fetch(`${address}/draft`)
-  if (response.status === 404) return show(world, addressOf, false)
-  const saved = (await response.json()) as { world: WorldSource; pictures: Record<string, number> }
+  if (response.status === 404) {
+    show(world, addressOf, false)
+    return 0
+  }
+  const saved = (await response.json()) as { version: number; world: WorldSource; pictures: Record<string, number> }
   const changed = Object.keys(saved.pictures).filter((path) => saved.pictures[path] !== versions[path])
   const files = await Promise.all(changed.map(async (path) => [path, await bytesOf(await load(`${address}/${path}`))] as const))
   for (const path of [...pictures.keys()]) if (!(path in saved.pictures)) put(path)
@@ -50,6 +53,7 @@ async function restore() {
   ;({ world, pictures: versions } = saved)
   tell(issuesOf(world).length)
   show(world, addressOf, false)
+  return saved.version
 }
 
 /** Pictures that the website does not have. Players would see nothing there. */
@@ -81,9 +85,7 @@ async function keep(): Promise<string[]> {
     form.set('world', text)
     form.set('pictures', JSON.stringify([...pictures.keys()]))
     for (const [path, bytes] of pictures) if (!(path in versions)) form.append('file', new Blob([bytes]), path)
-    const response = await fetch(`${address}/draft`, { method: 'PUT', body: form })
-    if (response.ok) versions = (await response.json()).pictures
-    else issues.unshift(unsaved(await response.text()))
+    versions = (await store<{ pictures: typeof versions }>(form)).pictures
   } catch (error) {
     issues.unshift(unsaved(String(error)))
   }
@@ -140,25 +142,38 @@ choose.textContent = chinese ? '我有权使用，选照片' : 'I have the right
 add.onclick = () => dialog.showModal()
 cancel.onclick = () => dialog.close()
 choose.onclick = () => choice.click()
+/** False when the photos could not be saved. */
+async function addPhotos(files: File[]): Promise<boolean> {
+  const added: string[] = []
+  try {
+    for (const file of files) {
+      let number = 1
+      while (pictures.has(`pictures/photo-${number}.jpg`)) number += 1
+      added.push(await picture(`photo-${number}`, file))
+    }
+  } finally {
+    await keep()
+  }
+  return added.every((path) => path in versions)
+}
 choice.onchange = () => {
   const files = [...(choice.files ?? [])]
   choice.value = ''
   dialog.close()
   void inTurn(async () => {
-    for (const file of files) {
-      let number = 1
-      while (pictures.has(`pictures/photo-${number}.jpg`)) number += 1
-      await picture(`photo-${number}`, file)
-    }
+    if (await addPhotos(files)) return
+    // Most likely another page changed the draft meanwhile.
+    await refresh()
+    if (!(await addPhotos(files))) throw new Error('The photos were not saved')
   }).then(
     () => (add.textContent = chinese ? `已加 ${files.length} 张，告诉 AI 用在哪` : `Added ${files.length}, tell the AI where to use them`),
-    () => (add.textContent = chinese ? '有照片读不出来，换一张' : 'A photo could not be read, choose another')
-  ).then(() => inTurn(async () => void (await keep())))
+    () => (add.textContent = chinese ? '照片没加上，再试一次或换一张' : 'A photo could not be added, try again or choose another')
+  )
 }
 
 visit.textContent = chinese ? '试玩' : 'Try it'
 visit.href = `${import.meta.env.VITE_WEB_ORIGIN}/explore?world=${visit.dataset.draft}`
-start({
+const refresh = start({
   restore,
   scope: () => {
     started = []

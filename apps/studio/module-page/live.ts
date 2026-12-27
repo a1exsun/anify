@@ -19,8 +19,8 @@ const status = document.querySelector<HTMLElement>('#status')!
 const say = (name: keyof typeof TEXTS) => (status.textContent = TEXTS[name][chinese ? 0 : 1])
 
 interface Page {
-  /** Brings back the draft. A new one has no files yet. */
-  restore: () => Promise<void>
+  /** Brings back the draft and says which version it is. A new one has no files yet and is 0. */
+  restore: () => Promise<number>
   /** What the code of the AI can use besides three.js. */
   scope: () => Record<string, unknown>
   /** Shows and saves what the code left behind, and says what submit would refuse. `error` is what ended the code early. */
@@ -37,6 +37,18 @@ export function reserve(): (picture: string) => void {
 }
 
 export const unsaved = (reason: string) => `This state was not saved, and reloading the page goes back to the last one that was: ${reason}`
+
+/** The version of the draft that this page shows. */
+let version = 0
+/** Sends the files of the draft, which Studio refuses when another page changed it meanwhile. Throws why they were not saved. */
+export async function store<Saved>(form: FormData): Promise<Saved> {
+  form.set('version', String(version))
+  const response = await fetch(`${address}/draft`, { method: 'PUT', body: form })
+  if (!response.ok) throw new Error(await response.text())
+  const saved = await response.json()
+  version = saved.version
+  return saved
+}
 
 let socket: WebSocket | undefined
 /** An answer that found no connection. */
@@ -55,12 +67,26 @@ export function inTurn(task: () => Promise<void>): Promise<void> {
   return result
 }
 
-export function start({ restore, scope, finish }: Page) {
-  async function work({ job, code }: { job: string; code: string }) {
+/** Returns what brings back the draft once more. Call it only in turn. */
+export function start({ restore, scope, finish }: Page): () => Promise<void> {
+  const read = async () => {
+    version = await restore()
+  }
+
+  async function work({ job, code, version: wanted }: { job: string; code: string; version: number }) {
     say('working')
     // Lets the phone show that before the code keeps it busy.
     await new Promise((resolve) => setTimeout(resolve, 50))
     pictures = []
+    if (wanted !== version) {
+      try {
+        await read()
+      } catch (error) {
+        say('waiting')
+        const reason = `Another page changed the draft, and this one could not read it, so the code did not run. Send it again. ${error}`
+        return answer(JSON.stringify({ job, error: reason, logs: [], ms: 0, issues: [], pictures }))
+      }
+    }
     const result = await run(code, scope())
     const issues = [...new Set(await finish(result.error))]
     answer(JSON.stringify({ job, ...result, issues, pictures: pictures.filter(Boolean) }))
@@ -78,7 +104,7 @@ export function start({ restore, scope, finish }: Page) {
     socket?.close()
     try {
       // Another page may have changed the draft meanwhile.
-      await inTurn(restore)
+      await inTurn(read)
     } catch {
       return again()
     }
@@ -104,4 +130,5 @@ export function start({ restore, scope, finish }: Page) {
   document.documentElement.lang = chinese ? 'zh' : 'en'
   say('connecting')
   connect()
+  return read
 }

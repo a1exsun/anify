@@ -50,6 +50,9 @@ export async function draftId(key: string): Promise<string> {
 /** What Web shows of a world before the player enters it to try it out. */
 export type Trial = Pick<WorldMetadata['world'], 'coverImage'> & { worldId: string } & Record<'name' | 'description', Record<'zh' | 'en', string>>
 
+/** Another page saved the draft since this one read it. */
+export type Stale = { stale: true }
+
 /** The name under which a picture is stored. */
 const stored = (path: string) => `file:${path}`
 
@@ -87,27 +90,36 @@ export class ModuleDraft extends DurableObject<Env> {
     return (await this.owner()) === uid
   }
 
-  /** Replaces a room and its model together. Without a cover the last one stays. */
-  async save(room: DraftRoom, model: Uint8Array, cover?: Uint8Array): Promise<boolean> {
-    if ((await this.kind()) !== 'room') return false
+  /** Rises with every save, from 0. */
+  private async version(): Promise<number> {
+    return (await this.ctx.storage.get<number>('version')) ?? 0
+  }
+
+  /** Replaces a room and its model together, when it is still the version `last`. Without a cover the last one stays. */
+  async save(last: number, room: DraftRoom, model: Uint8Array, cover?: Uint8Array): Promise<{ version: number } | Stale | null> {
+    if ((await this.kind()) !== 'room') return null
+    if ((await this.version()) !== last) return { stale: true }
+    const version = last + 1
     // One call, which stores everything or nothing.
     await this.ctx.storage.put({
+      version,
       room,
       model1: model.slice(0, HALF_MODEL),
       model2: model.slice(HALF_MODEL),
       ...(cover && { cover }),
     })
     await this.changed(room.name.zh || room.name.en)
-    return true
+    return { version }
   }
 
   /**
-   * Replaces a world and says which version of it each of its pictures comes from. `paths` names all pictures, and
-   * `files` brings those that are new. Nothing is stored when one is missing.
+   * Replaces a world, when it is still the version `last`, and says which version of it each of its pictures comes from.
+   * `paths` names all pictures, and `files` brings those that are new. Nothing is stored when one is missing.
    */
-  async saveWorld(name: string, world: Uint8Array, paths: string[], files: Pictures): Promise<{ missing: string[] } | { pictures: Record<string, number> } | null> {
+  async saveWorld(last: number, name: string, world: Uint8Array, paths: string[], files: Pictures): Promise<{ missing: string[] } | { version: number; pictures: Record<string, number> } | Stale | null> {
     if ((await this.kind()) !== 'world') return null
-    const { version: last, pictures: before } = await this.world()
+    const { version: current, pictures: before } = await this.world()
+    if (current !== last) return { stale: true }
     const missing = paths.filter((path) => !files.has(path) && !(path in before))
     if (missing.length > 0) return { missing }
     const version = last + 1
@@ -118,10 +130,10 @@ export class ModuleDraft extends DurableObject<Env> {
       this.ctx.storage.delete(Object.keys(before).filter((path) => !(path in pictures)).map(stored)),
     ])
     await this.changed(name)
-    return { pictures }
+    return { version, pictures }
   }
 
-  /** The world without the pictures themselves. It has version 0 until something is saved. */
+  /** The world without the pictures themselves. */
   async world(): Promise<{ version: number; world?: Uint8Array<ArrayBuffer>; pictures: Record<string, number> }> {
     const saved = await this.ctx.storage.get<unknown>(['version', 'world', 'pictures'])
     return { version: 0, pictures: {}, ...Object.fromEntries(saved) }
@@ -182,14 +194,14 @@ export class ModuleDraft extends DurableObject<Env> {
     await this.env.CONTENT_DB.prepare('UPDATE module_drafts SET name = ?2, updated_at = CURRENT_TIMESTAMP WHERE id = ?1').bind(this.ctx.id.name, name).run()
   }
 
-  async read(): Promise<{ room: DraftRoom; model: Uint8Array<ArrayBuffer>; cover?: Uint8Array<ArrayBuffer> } | null> {
-    const saved = await this.ctx.storage.get<unknown>(['room', 'model1', 'model2', 'cover'])
+  async read(): Promise<{ version: number; room: DraftRoom; model: Uint8Array<ArrayBuffer>; cover?: Uint8Array<ArrayBuffer> } | null> {
+    const saved = await this.ctx.storage.get<unknown>(['version', 'room', 'model1', 'model2', 'cover'])
     if (!saved.has('room')) return null
     const [first, second] = [saved.get('model1'), saved.get('model2')] as Uint8Array[]
     const model = new Uint8Array(first.length + second.length)
     model.set(first)
     model.set(second, first.length)
-    return { room: saved.get('room') as DraftRoom, model, cover: saved.get('cover') as Uint8Array<ArrayBuffer> | undefined }
+    return { version: saved.get('version') as number, room: saved.get('room') as DraftRoom, model, cover: saved.get('cover') as Uint8Array<ArrayBuffer> | undefined }
   }
 
   /** Runs the code of the owner's AI on the page, one after the other. */
@@ -262,12 +274,13 @@ export class ModuleDraft extends DurableObject<Env> {
 
   private async ask(phone: WebSocket, code: string): Promise<Answer | 'unreadable' | undefined> {
     const job = crypto.randomUUID()
+    const version = await this.version()
     let timer
     try {
       return await new Promise<Answer | 'unreadable' | undefined>((resolve) => {
         this.waiting = { job, resolve }
         timer = setTimeout(resolve, this.patience)
-        phone.send(JSON.stringify({ job, code }))
+        phone.send(JSON.stringify({ job, code, version }))
       })
     } finally {
       clearTimeout(timer)

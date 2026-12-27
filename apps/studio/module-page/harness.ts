@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
 import { createTestHarness } from 'wrangler'
 import { GALLERY } from '../shared/gallery.ts'
 import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
@@ -95,3 +95,27 @@ export async function open(page: Page, { link }: Draft) {
   await expect(page.getByRole('status')).toHaveText('Connected, waiting for the AI')
 }
 
+
+/** Another page with the same draft, which gets the runs until it leaves. */
+export async function openNewer(context: BrowserContext, draft: Draft) {
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    const { WebSocket } = window
+    window.WebSocket = class extends WebSocket {
+      constructor(url: string | URL) {
+        super(url)
+        Object.assign(window, { socket: this })
+      }
+    }
+  })
+  await open(page, draft)
+  return async function leave() {
+    // Studio has answered the goodbye then, and sends the next run to the older page.
+    await page.evaluate(() => new Promise((resolve) => {
+      const { socket } = window as unknown as { socket: WebSocket }
+      socket.onclose = resolve
+      socket.close()
+    }))
+    await page.close()
+  }
+}

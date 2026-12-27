@@ -31,6 +31,11 @@ const policy = (link: string) => [
   "form-action 'none'",
 ].join('; ')
 
+const STALE = { issues: ['Another page changed the draft meanwhile, so this one was out of date. The next run begins with the draft as it is now'] }
+
+/** The version of the draft that the page changed. */
+const versionOf = (form: FormData) => Number(form.get('version') ?? NaN)
+
 const bytes = async (file: File) => new Uint8Array(await file.arrayBuffer())
 
 /** Web shows and visits a draft without another check, so its room.json has the right form from here on. */
@@ -86,7 +91,7 @@ rooms.get(`${KEY_OR_ID}/:file{room\\.json|room\\.glb|preview\\.jpg}`, async (c) 
   const saved = await (await byKeyOrId(c.env, draft)).read()
   if (!saved) return c.json({ error: 'Not found' }, 404)
   const link = `${c.env.STUDIO_ORIGIN}/room/${draft}`
-  if (file === 'room.json') return c.json({ ...saved.room, model: `${link}/room.glb`, preview: `${link}/preview.jpg` })
+  if (file === 'room.json') return c.json({ ...saved.room, version: saved.version, model: `${link}/room.glb`, preview: `${link}/preview.jpg` })
   if (file === 'room.glb') return c.body(saved.model, 200, { 'Content-Type': 'model/gltf-binary' })
   return saved.cover ? c.body(saved.cover, 200, { 'Content-Type': 'image/jpeg' }) : c.json({ error: 'Not found' }, 404)
 })
@@ -100,15 +105,17 @@ rooms.put(`${KEY}/draft`, bodyLimit({
   if (!form) return c.json({ issues: ['The form could not be read'] }, 400)
   const { issues, room, model, cover } = await readDraft(form)
   if (issues.length > 0 || !room) return c.json({ issues }, 400)
-  return (await (await byKey(c.env, c.req.param('draft'))).save(room, model, cover)) ? c.body(null, 204) : c.json({ error: 'Not found' }, 404)
+  const saved = await (await byKey(c.env, c.req.param('draft'))).save(versionOf(form), room, model, cover)
+  if (!saved) return c.json({ error: 'Not found' }, 404)
+  return 'stale' in saved ? c.json(STALE, 409) : c.json(saved)
 })
 
 export const worlds = pages('world')
 
 worlds.get(`${KEY}/draft`, async (c) => {
-  const { world, pictures } = await (await byKey(c.env, c.req.param('draft'))).world()
+  const { version, world, pictures } = await (await byKey(c.env, c.req.param('draft'))).world()
   if (!world) return c.json({ error: 'Not found' }, 404)
-  return c.json({ world: JSON.parse(new TextDecoder().decode(world)), pictures })
+  return c.json({ version, world: JSON.parse(new TextDecoder().decode(world)), pictures })
 })
 
 worlds.get(`${KEY}/world.json`, async (c) => {
@@ -175,8 +182,9 @@ worlds.put(`${KEY}/draft`, bodyLimit({
   if (!form) return c.json({ issues: ['The form could not be read'] }, 400)
   const { issues, name, world, names, files } = await readWorld(form)
   if (issues.length > 0) return c.json({ issues }, 400)
-  const saved = await (await byKey(c.env, c.req.param('draft'))).saveWorld(name, world, names, files)
+  const saved = await (await byKey(c.env, c.req.param('draft'))).saveWorld(versionOf(form), name, world, names, files)
   if (!saved) return c.json({ error: 'Not found' }, 404)
+  if ('stale' in saved) return c.json(STALE, 409)
   if ('missing' in saved) return c.json({ issues: saved.missing.map((path) => `${path}: was never sent`) }, 400)
   return c.json(saved)
 })
