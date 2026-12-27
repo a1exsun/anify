@@ -34,7 +34,7 @@ export function describeExchange(method: string, worker: string, path: string, s
     const reason = answer?.error?.message ?? answer?.result?.content?.[0]?.text ?? received;
     return [{ kind: 'tool', name: String(body.params?.name), ok, detail: ok ? JSON.stringify(body.params?.arguments ?? {}) : reason }];
   }
-  // The music is not in this repository, and two refusals on every page would hide the others.
+  // The music is not in this repository, and a refusal on every page would hide the others.
   if (status === 404 && path.startsWith('/r2/web/v1/music/')) return [];
   if (status >= 400) return [{ kind: 'error', name: `${method} /${worker}${path}`, ok: false, detail: `${status} ${received}` }];
   if (worker !== 'shell') return [];

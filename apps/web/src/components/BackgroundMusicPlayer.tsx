@@ -110,6 +110,8 @@ export function BackgroundMusicPlayer() {
   );
 
   React.useEffect(() => {
+    // Without a player nothing below asks for a track.
+    if (!musicExists) return;
     const audio = new Audio();
     audio.preload = "none";
     audio.loop = false;
@@ -148,7 +150,7 @@ export function BackgroundMusicPlayer() {
       document.removeEventListener("visibilitychange", handleVisibility);
       audioRef.current = null;
     };
-  }, [startPlayback]);
+  }, [musicExists, startPlayback]);
 
   React.useEffect(() => {
     const audio = audioRef.current;
@@ -179,7 +181,7 @@ export function BackgroundMusicPlayer() {
     }
 
     void startPlayback();
-  }, [musicEnabled, startPlayback]);
+  }, [musicEnabled, musicExists, startPlayback]);
 
   const handleToggle = async () => {
     if (musicEnabled && !autoplayBlocked) {

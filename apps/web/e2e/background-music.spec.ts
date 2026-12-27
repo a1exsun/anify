@@ -56,16 +56,24 @@ for (const [name, warns] of [['NotAllowedError', false], ['AbortError', false], 
   });
 }
 
-test('an installation without music files shows no music button', async ({ page }) => {
+test('an installation without music files shows no music button and asks for no track', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
   const button = page.getByTestId('background-music-button');
   let status = 404;
-  await page.route('**/*.mp3', (route) => route.fulfill({ status }));
+  const methods: string[] = [];
+  await page.route('**/*.mp3', (route) => {
+    methods.push(route.request().method());
+    return route.fulfill({ status });
+  });
   const asked = page.waitForResponse((response) => response.request().method() === 'HEAD');
   await page.goto('/');
   await asked;
   await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
   await expect(button).toHaveCount(0);
+  // Coming back to the page starts the music where there is any.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('#dock-explore')).toBeVisible();
+  expect(methods).toEqual(['HEAD']);
   status = 200;
   await page.reload();
   await expect(button).toBeVisible();
