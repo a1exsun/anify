@@ -116,13 +116,14 @@ function IntroPage() {
   const activeImageDisplaySize = getIntroImageSize(viewportSize, activeImageSize);
   const progressPercent = ((activeIndex + 1) / INTRO_IMAGE_URLS.length) * 100;
 
+  const enterAdventure = () => {
+    const accountUid = getCurrentAccountSession()?.uid;
+    if (!accountUid || !save?.adventure?.campaignZero || save.battleState || save.companion) return;
+    navigate({ to: "/adventure", search: { area: save.adventure.areaId, world: save.worldId } });
+  };
+
   const handleAdvance = () => {
-    if (activeIndex >= INTRO_IMAGE_URLS.length - 1) {
-      const accountUid = getCurrentAccountSession()?.uid;
-      if (!accountUid || !save?.adventure?.campaignZero || save.battleState || save.companion) return;
-      navigate({ to: "/adventure", search: { area: save.adventure.areaId, world: save.worldId } });
-      return;
-    }
+    if (activeIndex >= INTRO_IMAGE_URLS.length - 1) return enterAdventure();
     setActiveIndex((current) => current + 1);
   };
 
@@ -252,8 +253,10 @@ function IntroPage() {
               </div>
             ) : (
               <img crossOrigin="anonymous"
-                alt={t("intro.imageAlt", { index: activeIndex + 1 })}
+                alt=""
                 className="relative h-full w-full object-contain object-center"
+                // These pictures and their words tell the story of the official world. Where they are missing, another world is played.
+                onError={enterAdventure}
                 onLoad={handleImageLoad(activeImageUrl)}
                 src={activeImageUrl}
               />
@@ -263,7 +266,7 @@ function IntroPage() {
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-20 z-20 px-5 sm:bottom-24 sm:px-8">
-        <div className="mx-auto flex max-w-4xl justify-center">
+        <div className={`mx-auto flex max-w-4xl justify-center ${activeImageSize ? "" : "invisible"}`}>
           <LiquidGlass cornerRadius={16}>
             <p
               className="text-center text-base font-bold leading-relaxed text-white md:text-lg"

@@ -3,10 +3,10 @@ import { expect, test } from '@playwright/test';
 import { createRemoteRecord, installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
 import { commandsOf, PICTURE, runsOf } from './fixtures/page';
 import { servePagedMessages, watchPlace } from './fixtures/pagedMessages';
-import { createBaseSave, createBattleSave } from './fixtures/save';
+import { createAdventureSession, createBaseSave, createBattleSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
 
-const createTownSave = () => createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'] });
+const createTownSave = (overrides: Parameters<typeof createBaseSave>[0] = {}) => createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'], ...overrides });
 
 test('home chat waits for character metadata before accepting a message', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createTownSave() });
@@ -172,6 +172,15 @@ test('the intro address leads to the apartment unless the prologue has just star
   await expect(page.locator('iframe')).toBeAttached();
   await expect(page.getByRole('img', { name: 'Anify intro 1', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('the prologue starts at once where the pictures of the official world are missing', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createTownSave(), prologue: createAdventureSession({ campaignZero: true, gmThreadId: null }) });
+  await page.route('**/prologue/*.webp', (route) => route.fulfill({ status: 404 }));
+  await openPainting(page);
+  await page.getByTestId('adventure-entry-prologue').click();
+  await expect(page).toHaveURL(/\/adventure\?area=forest&world=e2e-world$/u);
+  await expect(page.getByText(openingNarrative)).toBeVisible();
 });
 
 test('an item picture from the storage of Anify is drawn as a picture, not as its address', async ({ page }) => {
