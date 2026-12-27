@@ -134,7 +134,7 @@ it('adds a person who has signed in once, by email in any case and as often as a
   expect((await f.request('outsider', '/worlds/anthromyth/members')).status).toBe(404)
 })
 
-it('keeps an item stackable once it was saved so, in both languages and only in its own world', async () => {
+it('keeps an item stackable from one draft to the next, until it was deleted, and only in its own world', async () => {
   const f = fixture()
   const item = (id: string, stackable?: boolean) => {
     const source = createEmptyWorldSource(id, id)
@@ -145,14 +145,14 @@ it('keeps an item stackable once it was saved so, in both languages and only in 
   half.locales.en.metadata.items = [{ id: 'potion' }]
   expect((await f.save('owner', 'draft', 1, half)).status).toBe(400)
   expect((await f.save('owner', 'draft', 1, item('draft', true))).status).toBe(200)
-  for (const stackable of [false, undefined]) expect((await f.save('owner', 'draft', 2, item('draft', stackable))).status).toBe(400)
-  // Leaving the item out of a revision does not make the world forget it.
-  expect((await f.save('owner', 'draft', 2, createEmptyWorldSource('draft', 'draft'))).status).toBe(200)
-  expect((await f.save('owner', 'draft', 3, item('draft', false))).status).toBe(400)
-  // The database refuses it too, for whoever writes past the Worker.
-  expect(() => f.db.prepare("INSERT INTO world_revisions(world_id,revision,source_json,created_by) VALUES ('draft',4,?,'owner')").run(JSON.stringify(item('draft', false)))).toThrow('cannot be disabled')
-  expect((await f.save('owner', 'draft', 3, item('draft', true))).status).toBe(200)
+  for (const stackable of [false, undefined]) {
+    const refused = await f.save('owner', 'draft', 2, item('draft', stackable))
+    expect([refused.status, await refused.text()]).toEqual([400, expect.stringMatching(/可叠放.*Stackable cannot be turned off/)])
+  }
   expect((await f.save('owner', 'anthromyth', 1, item('anthromyth', false))).status).toBe(200)
+  expect((await f.save('owner', 'draft', 2, createEmptyWorldSource('draft', 'draft'))).status).toBe(200)
+  expect((await f.save('owner', 'draft', 3, item('draft', false))).status).toBe(200)
+  expect((await f.save('owner', 'draft', 4, item('draft', true))).status).toBe(200)
 })
 
 it('lets an editor leave a world, but not remove another editor', async () => {

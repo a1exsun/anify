@@ -17,6 +17,7 @@ flowchart LR
 - An account owns at most 20 worlds, and a world keeps at most 500 revisions. A full world can still be submitted.
 - Submitting validates the current revision. After the merge the Worker checks it again and writes one complete bundle to `worlds:<worldId>:published`. Without a repository, [a command](../engine/README.md#rooms-and-worlds) does that.
 - **Restore published** saves what players get now as the newest draft.
+- An item that is stackable in the newest draft stays so in the next one. Deleting it frees its ID.
 - An editor can leave a world.
 - A new account with the verified email of an earlier one takes over its worlds, memberships, drafts and submitted modules with the first request. The admin role, uploaded games and the right to publish them stay with the earlier account.
 - KV is the Engine runtime source.

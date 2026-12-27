@@ -298,15 +298,8 @@ app.put('/api/worlds/:worldId/source', async (c) => {
     return c.json({ error: `Not saved: this world already has ${MAX_WORLD_REVISIONS} saved versions, which is the limit. It can still be submitted.` }, 403)
 
   const source = validateWorldSource(body.source, { worldId })
-  const lockedItems = await c.env.CONTENT_DB.prepare(
-    'SELECT item_id FROM world_stackable_items WHERE world_id = ?1'
-  )
-    .bind(worldId)
-    .all<{ item_id: string }>()
-  validateStackableItems(
-    source,
-    new Set(lockedItems.results.map((item) => item.item_id))
-  )
+  const last = await revisionSource(c.env.CONTENT_DB, worldId, baseRevision)
+  if (last) validateStackableItems(source, last)
   const nextRevision = baseRevision + 1
   const displayName = worldName(source)
   try {
@@ -336,6 +329,12 @@ app.put('/api/worlds/:worldId/source', async (c) => {
   return c.json({ revision: nextRevision })
 })
 
+async function revisionSource(db: D1Database, worldId: string, revision: number | string): Promise<WorldSource | null> {
+  const row = await db.prepare('SELECT source_json FROM world_revisions WHERE world_id = ?1 AND revision = ?2')
+    .bind(worldId, revision).first<{ source_json: string }>()
+  return row && JSON.parse(row.source_json) as WorldSource
+}
+
 /** What players get now, in the form of a draft. */
 app.get('/api/worlds/:worldId/published', async (c) => {
   const worldId = c.req.param('worldId')
@@ -358,9 +357,7 @@ app.post('/api/worlds/:worldId/submit', async (c) => {
   const { current_revision: revision } = access.world
   if (body.expectedRevision !== revision) return c.json({ error: 'The requested revision is no longer current' }, 409)
 
-  const saved = await c.env.CONTENT_DB.prepare('SELECT source_json FROM world_revisions WHERE world_id = ?1 AND revision = ?2')
-    .bind(worldId, revision).first<{ source_json: string }>()
-  const files = await worldFiles(c.env, JSON.parse(saved!.source_json) as WorldSource)
+  const files = await worldFiles(c.env, (await revisionSource(c.env.CONTENT_DB, worldId, revision))!)
   const issues = moduleIssues('world', worldId, files)
   if (issues.length > 0) throw new ContentValidationError(issues)
   const result = await offer(c.env, uid, { kind: 'world', id: worldId, files }, true)
