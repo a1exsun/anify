@@ -10,6 +10,7 @@ const MAX_TRIANGLES = 100_000;
 const MAX_VERTICES = 3 * MAX_TRIANGLES;
 const MAX_MATERIALS = 25;
 const MAX_LIGHTS = 4;
+const MAX_CANDELA = 100;
 const MAX_IMAGE_SIDE = 2048;
 const MAX_PIXELS = 2048 * 2048;
 const LIGHTS = 'KHR_lights_punctual';
@@ -52,7 +53,7 @@ const gltf = z.object({
   })),
   bufferViews: list(z.object({ extensions, buffer: index, byteOffset: index.default(0), byteLength: count, byteStride: count.optional() })),
   buffers: list(z.object({ uri: z.unknown().optional() })),
-  extensions: z.object({ [LIGHTS]: z.object({ lights: list(z.object({ type: z.string() })) }).optional() }).optional(),
+  extensions: z.object({ [LIGHTS]: z.object({ lights: list(z.object({ type: z.string(), intensity: z.number().default(1) })) }).optional() }).optional(),
 });
 type Gltf = z.infer<typeof gltf>;
 type Point = [number, number, number];
@@ -215,9 +216,10 @@ function placeNodes(file: Gltf, binary: Uint8Array): { issues: string[]; placed:
     if (node.mesh !== undefined) drawn.push({ label, name: node.name ?? '', matrix, mesh: node.mesh });
     const used = node.extensions?.[LIGHTS] as { light?: unknown } | undefined;
     if (used) {
-      const type = file.extensions?.[LIGHTS]?.lights[Number(used.light)]?.type;
-      if (type === 'point') lights += 1;
-      else issues.push(type ? `${label} is a light of type ${type}; only point is allowed` : `${label} uses a light that does not exist`);
+      const light = file.extensions?.[LIGHTS]?.lights[Number(used.light)];
+      if (light?.type === 'point') lights += 1;
+      else issues.push(light ? `${label} is a light of type ${light.type}; only point is allowed` : `${label} uses a light that does not exist`);
+      if (light && (light.intensity < 0 || light.intensity > MAX_CANDELA)) issues.push(`${label} shines with an intensity of ${light.intensity} candela; it must be 0 to ${MAX_CANDELA}. Blender writes candela only with the lighting mode Unitless, and otherwise values that are hundreds of times larger`);
     }
     for (const at of node.children) waiting.push({ at, parent: matrix });
   }

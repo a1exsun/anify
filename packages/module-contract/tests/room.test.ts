@@ -68,6 +68,7 @@ test('accepts a room at every limit', () => {
     addImages(parts, png(1024, 1024), jpeg(1024, 1024), png(2048, 1024))
     parts.gltf.materials = Array.from({ length: 25 }, () => ({ alphaMode: 'OPAQUE' }))
     parts.room.id = '4'.padEnd(40, '-a')
+    parts.gltf.extensions[LIGHTS].lights[0].intensity = 100
     for (let light = 1; light < 4; light += 1) parts.gltf.nodes[0].children.push(parts.gltf.nodes.push({ extensions: { [LIGHTS]: { light: 0 } } }) - 1)
   }), [])
 })
@@ -137,6 +138,8 @@ const invalid: [says: string, change: (parts: Parts) => void][] = [
   ['nodes[9] does not exist', ({ gltf }) => { gltf.scenes[0].nodes = [9] }],
   ['shows nothing', ({ gltf }) => { gltf.scenes = [] }],
   ['nodes[3] "lamp" is a light of type spot', ({ gltf }) => { gltf.extensions[LIGHTS].lights[0].type = 'spot' }],
+  ['nodes[3] "lamp" shines with an intensity of 100.5 candela; it must be 0 to 100', ({ gltf }) => { gltf.extensions[LIGHTS].lights[0].intensity = 100.5 }],
+  ['nodes[3] "lamp" shines with an intensity of -1 candela', ({ gltf }) => { gltf.extensions[LIGHTS].lights[0].intensity = -1 }],
   ['nodes[3] "lamp" uses a light that does not exist', ({ gltf }) => { gltf.extensions[LIGHTS].lights = [] }],
   ['has 5 lights; the maximum is 4', ({ gltf }) => { for (let light = 0; light < 4; light += 1) gltf.nodes[0].children.push(gltf.nodes.push({ extensions: { [LIGHTS]: { light: 0 } } }) - 1) }],
   ['has 100004 triangles; the maximum is 100000, and the most are in nodes[4] "statue" with 100000', (parts) => {

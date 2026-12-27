@@ -19,7 +19,7 @@ export const INSTRUCTIONS = `Build a room for Anify together with the user, live
 
 The code of run is the body of an async function. Between two runs the room stays as it is, but variables do not. In scope:
 - THREE (all of three.js), RoundedBoxGeometry, mergeGeometries
-- scene: the room, a THREE.Group. Metres, Y up, floor at y=0. Name the objects, so that you can find and change them later. Of the lights, only PointLight becomes part of the room.
+- scene: the room, a THREE.Group. Metres, Y up, floor at y=0. Name the objects, so that you can find and change them later. Of the lights, only PointLight becomes part of the room: intensity in candela, usually 1 to 30, at most 100.
 - room: its room.json { schemaVersion: 1, id, name: {zh, en}, description: {zh, en}, author, spawn: {position: [x, y, z], yaw}, noCollision }. Change its fields directly. id is lowercase words with hyphens. Write name (up to 80 characters) and description (up to 500) in Chinese and in English. The spawn is where the player's feet are; yaw 0 looks to -Z and 90 to -X. noCollision lists the first letters of the names of objects that players walk through.
 - look({ from: [x, y, z], to: [x, y, z], fov, cover }): takes a photo for you, at most ${MAX_PICTURES} in one run. With cover: true it also becomes the picture of the room in the game, which submit needs.
 - console.log. Use return to read any value.
