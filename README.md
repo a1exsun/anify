@@ -6,7 +6,7 @@ AI 陪伴与 AI 冒险游戏。`apps/web` 是线上产品的完整 Web 端和 Cl
 
 ## 运行
 
-需要 `.node-version` 指定的 Node，它自带 Corepack。版本不对时安装会失败。没有这个版本时，用 nvm 安装。
+需要 `.node-version` 指定的 Node，它自带 Corepack。版本不对时安装会失败。没有这个版本时，用 nvm 安装。从克隆到打开页面一共下载约 550 MB。
 
 ```sh
 git clone https://github.com/a1exsun/anify.git && cd anify
