@@ -16,17 +16,16 @@
     "ENVIRONMENT": "development"
   },
   "services": [{ "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess" }],
-  "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "${PROMPT_DB_ID}", "migrations_dir": "migrations", "remote": true }],
+  "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "${PROMPT_DB_ID}", "migrations_dir": "migrations" }],
   "kv_namespaces": [
     {
       "binding": "WORLD_DATA",
-      "id": "${WORLD_DATA_ID}",
-      "remote": true
+      "id": "${WORLD_DATA_ID}"
     }
   ],
   "r2_buckets": [
-    { "binding": "GS_ASSETS", "bucket_name": "anify", "remote": true },
-    { "binding": "ANIFY_MEDIA_ASSETS", "bucket_name": "oiy-ai-anify-media-preview", "remote": true }
+    { "binding": "GS_ASSETS", "bucket_name": "anify" },
+    { "binding": "ANIFY_MEDIA_ASSETS", "bucket_name": "oiy-ai-anify-media-preview" }
   ],
   "durable_objects": {
     "bindings": [
@@ -67,17 +66,16 @@
         { "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess" },
         { "binding": "GAME_STUDIO", "service": "anify-studio-preview", "entrypoint": "GamePlayerEntrypoint" }
       ],
-      "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "${PROMPT_DB_ID}", "migrations_dir": "migrations", "remote": true }],
+      "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "${PROMPT_DB_ID}", "migrations_dir": "migrations" }],
       "kv_namespaces": [
         {
           "binding": "WORLD_DATA",
-          "id": "${WORLD_DATA_ID}",
-          "remote": true
+          "id": "${WORLD_DATA_ID}"
         }
       ],
       "r2_buckets": [
-        { "binding": "GS_ASSETS", "bucket_name": "anify", "remote": true },
-        { "binding": "ANIFY_MEDIA_ASSETS", "bucket_name": "oiy-ai-anify-media-preview", "remote": true }
+        { "binding": "GS_ASSETS", "bucket_name": "anify" },
+        { "binding": "ANIFY_MEDIA_ASSETS", "bucket_name": "oiy-ai-anify-media-preview" }
       ],
       "durable_objects": {
         "bindings": [
