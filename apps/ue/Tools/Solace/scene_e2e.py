@@ -42,6 +42,7 @@ function enter(scene, points, anchorId) {
       else if (data.type === 'anify.scene.activate') { say('pause'); cover.hidden = false; close.focus(); }
     };
     say('start', {points, anchorId});
+    say('sound', {on: true});
   };
   document.body.append(frame);
 }

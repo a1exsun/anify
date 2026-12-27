@@ -108,6 +108,7 @@ test('host messages are refused as a whole when any field is off contract', () =
   for (const bad of [
     null, 'anify.scene.pause', {type: 'anify.scene.pause'}, {type: 'anify.scene.pause', v: 2},
     {type: 'anify.scene.pause', v: 1, token: 'x'}, {type: 'anify.scene.constructor', v: 1},
+    {type: 'anify.scene.sound', v: 1}, {type: 'anify.scene.sound', v: 1, on: 1},
     {...start(), save: {}}, start([game, game]), start([{...game, token: 'x'}]), start([{...game, kind: 'adventure'}]),
     start([{...game, pointId: 'game:XYZ'}]), start([{...game, title: ' \n '}]), start([], 5),
     start(Array.from({length: 513}, (_, i) => ({...game, pointId: 'game:' + String(i).padStart(32, '0')}))),
@@ -318,7 +319,7 @@ test('the scene takes the keyboard only from the host or the player', async () =
   p.port.close();
 });
 
-test('a paused scene stays silent whatever the page or engine resumes', async () => {
+test('the scene is silent until the host turns the sound on, and a pause silences it whatever the page or engine resumes', async () => {
   const p = await open();
   p.bind();
   await p.say(start());
@@ -328,6 +329,11 @@ test('a paused scene stays silent whatever the page or engine resumes', async ()
     async suspend() { this.state = 'suspended'; }
   }
   const context = window.Module.ueAudioContext = new Context();
+  await new Promise(resolve => setTimeout(resolve, 300));
+  await context.resume(); // the first touch
+  assert.equal(context.state, 'suspended');
+  await p.say({type: 'anify.scene.sound', v: 1, on: true});
+  assert.equal(context.state, 'running');
   document.pointerLockElement = page.canvas;
   await p.say({type: 'anify.scene.pause', v: 1});
   await context.resume();
@@ -339,6 +345,10 @@ test('a paused scene stays silent whatever the page or engine resumes', async ()
   assert.equal(late.state, 'suspended');
   await p.say({type: 'anify.scene.resume', v: 1});
   assert.equal(late.state, 'running');
+  await p.say({type: 'anify.scene.sound', v: 1, on: false});
+  await p.say({type: 'anify.scene.pause', v: 1});
+  await p.say({type: 'anify.scene.resume', v: 1});
+  assert.equal(late.state, 'suspended');
   p.port.close();
 });
 

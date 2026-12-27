@@ -6,7 +6,7 @@ const MAX_POINTS = 512;
 const MAX_TITLE = 80;
 const MAX_MODEL = 3 * 1024 * 1024;
 const KEYS = {start: ['anchorId', 'points'], points: ['points'], room: ['pointId', 'spawn', 'noCollision', 'model'],
-  stage: ['pointId', 'model', 'seats'], show: ['ms', 'objects', 'seats'], leave: [], insets: ['top'], language: ['language'], pause: [], resume: []};
+  stage: ['pointId', 'model', 'seats'], show: ['ms', 'objects', 'seats'], leave: [], insets: ['top'], language: ['language'], sound: ['on'], pause: [], resume: []};
 const MAX_OBJECTS = 300;
 const MAX_HAND = 14;
 const MAX_SEATS = 3;
@@ -69,7 +69,7 @@ function parseShow({ms, objects, seats}) {
   return {kind: 'show', touchable, plan: encode('show', {ms, objects, seats: words}), model: modelBytes(null)};
 }
 
-/** Returns {kind, points?, anchorId?, pointId?, touchable?, plan?, model?, top?, language?}, or null when any part of the message is off contract. */
+/** Returns {kind, points?, anchorId?, pointId?, touchable?, plan?, model?, top?, language?, on?}, or null when any part of the message is off contract. */
 export function parseHostMessage(data) {
   const kind = typeof data?.type === 'string' && data.type.startsWith('anify.scene.') ? data.type.slice(12) : '';
   if (!Object.hasOwn(KEYS, kind) || data.v !== 1 || !hasKeys(data, ['type', 'v', ...KEYS[kind]])) return null;
@@ -80,6 +80,7 @@ export function parseHostMessage(data) {
   if (kind === 'show') return parseShow(data);
   if (kind === 'insets') return typeof data.top === 'number' && data.top >= 0 && data.top <= MAX_INSET ? {kind, top: data.top} : null;
   if (kind === 'language') return data.language === 'zh' || data.language === 'en' ? {kind, language: data.language} : null;
+  if (kind === 'sound') return typeof data.on === 'boolean' ? {kind, on: data.on} : null;
   if (!Array.isArray(data.points) || data.points.length > MAX_POINTS) return null;
   const seen = new Set();
   const points = [];
@@ -106,7 +107,7 @@ function openScene(canvas, origin) {
   const {port1: port, port2} = new MessageChannel();
   let started = false, paused = false, english = false, playable = false, ended = false, frame = false;
   let allowed = new Set(), touchable = new Set(), parcels = [], mailbox, pending, failure, lastUse = -Infinity, lastButton = -Infinity;
-  let muted, muteTimer;
+  let sound = false, muted, muteTimer;
 
   // The engine page focuses the canvas as soon as it can play, without any gesture, and Chrome reports that as a policy
   // violation. Take the keyboard only when the player acts in the scene or the host has focused this frame.
@@ -127,7 +128,7 @@ function openScene(canvas, origin) {
     if (['desktop', 'deferred', 'forward', 'mobile'].includes(detail?.tier)) tier = detail.tier;
   });
   const heartbeat = setInterval(report, 1000);
-  window.addEventListener('pagehide', () => clearInterval(heartbeat), {once: true});
+  window.addEventListener('pagehide', () => { clearInterval(heartbeat); clearInterval(muteTimer); }, {once: true});
   const fail = code => {
     clearInterval(heartbeat);
     send('failed', {code});
@@ -159,7 +160,7 @@ function openScene(canvas, origin) {
   const REPLACES = {room: ['room'], show: ['show'], stage: ['stage', 'show', 'leave'], leave: ['stage', 'show', 'leave']};
 
   // The page and the audio device both resume a suspended context on a click, a key or a tab switch.
-  // Block resume() itself while the host holds the scene, also for a context created during the hold.
+  // Block resume() itself while the host holds the scene or the player has the sound off, also for a context created meanwhile.
   function mute() {
     const context = window.Module?.ueAudioContext;
     if (!context || context === muted) return;
@@ -175,6 +176,14 @@ function openScene(canvas, origin) {
     if (!document.hidden && context.state !== 'closed') context.resume().catch(() => {});
   }
 
+  function syncSound() {
+    clearInterval(muteTimer);
+    if (sound && !paused) return unmute();
+    mute();
+    muteTimer = setInterval(mute, 250);
+  }
+  syncSound();
+
   function setPaused(value) {
     if (paused === value) return;
     paused = value;
@@ -182,17 +191,14 @@ function openScene(canvas, origin) {
       Atomics.store(mailbox.state, 0, +paused);
       offer();
     }
+    syncSound();
     if (paused) {
       canvas.cancelSolaceTouches?.();
       if (document.pointerLockElement) {
         window.Module.ueWebExitingLock = true; // our exit, not the player's Escape
         document.exitPointerLock();
       }
-      mute();
-      muteTimer = setInterval(mute, 250);
     } else {
-      clearInterval(muteTimer);
-      unmute();
       lastUse = -Infinity;
       canvas.focus();
     }
@@ -219,6 +225,9 @@ function openScene(canvas, origin) {
     } else if (message.kind === 'language') {
       english = message.language === 'en';
       if (mailbox) Atomics.store(mailbox.state, 4, +english);
+    } else if (message.kind === 'sound') {
+      sound = message.on;
+      syncSound();
     } else {
       setPaused(message.kind === 'pause');
     }
