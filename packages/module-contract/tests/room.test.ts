@@ -86,6 +86,12 @@ test('places nodes by a matrix as by its parts', () => {
   assert.match(turned({ translation: [0, -2, 0], scale: [8, 1, 1] }).join(), /nothing below it/)
 })
 
+test('takes 64 levels of JSON, and brackets inside a text are none', () => {
+  const nested = (levels: number) => ({ gltf }: Parts) => { gltf.extras = ['[\\"[', JSON.parse('['.repeat(levels) + ']'.repeat(levels))] }
+  assert.deepEqual(issuesOf(nested(62)), [])
+  assert.match(issuesOf(nested(63)).join(), /nests more than 64 levels/)
+})
+
 const invalid: [says: string, change: (parts: Parts) => void][] = [
   ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = 'Pink_Room' }],
   ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = '-room' }],

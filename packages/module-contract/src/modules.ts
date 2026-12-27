@@ -2,6 +2,7 @@
 import { isPicturePath } from './asset.ts';
 import { MAX_MODEL_BYTES } from './check-room.ts';
 import type { WorldSource } from './check.ts';
+import { MAX_DEPTH, readJson } from './json.ts';
 import { publicationIssues as roomIssues, publication as roomPublication, ROOM_FILES, roomKey } from './publish-room.ts';
 import { MAX_PICTURE_BYTES, MAX_PICTURES, publicationIssues as worldIssues, publication as worldPublication, worldKey } from './publish-world.ts';
 import type { Room } from './room.ts';
@@ -20,13 +21,6 @@ export const entryKey = (kind: Kind, id: string) => kind === 'room' ? roomKey(id
 /** The form in which a module keeps its data in the repository, easy to compare line by line. */
 export const written = (data: unknown): Uint8Array<ArrayBuffer> => new TextEncoder().encode(`${JSON.stringify(data, null, 2)}\n`);
 
-function read(bytes: Uint8Array): unknown {
-  try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-  } catch {
-    return undefined;
-  }
-}
 const picturesOf = (files: Files) => new Map([...files].filter(([path]) => path !== 'world.json'));
 
 /** What is wrong with the names and sizes of these files, or nothing. It needs none of their content, so ask before a download. */
@@ -51,14 +45,14 @@ export function moduleIssues(kind: Kind, id: string, files: Files): string[] {
   const wrong = folderIssues(kind, new Map([...files].map(([name, bytes]) => [name, bytes.length])));
   if (wrong.length) return wrong;
   const name = `${kind}.json`;
-  const data = read(files.get(name)!);
-  if (data === undefined) return [`${name}: is not JSON`];
+  const data = readJson(files.get(name)!);
+  if (data === undefined) return [`${name}: is not JSON or nests more than ${MAX_DEPTH} levels`];
   return kind === 'room' ? roomIssues(id, data, files.get('room.glb')!, files.get('preview.jpg')!) : worldIssues(id, data, picturesOf(files));
 }
 
 /** What to store for a folder without issues. Only worlds count their revisions. */
 export async function modulePublication(kind: Kind, files: Files, revision: number): Promise<Publication> {
   return kind === 'room'
-    ? roomPublication(read(files.get('room.json')!) as Room, files.get('room.glb')!, files.get('preview.jpg')!)
-    : worldPublication(read(files.get('world.json')!) as WorldSource, picturesOf(files), revision);
+    ? roomPublication(readJson(files.get('room.json')!) as Room, files.get('room.glb')!, files.get('preview.jpg')!)
+    : worldPublication(readJson(files.get('world.json')!) as WorldSource, picturesOf(files), revision);
 }

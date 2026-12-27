@@ -72,7 +72,9 @@ test('refuses folders by their names and sizes before anything is read', () => {
   assert.match(world(...Array.from({ length: 61 }, (_, at): [string, number] => [`pictures/${at}.jpg`, 1])).join(), /holds 61 pictures; the maximum is 60/)
   assert.deepEqual(folderIssues('world', new Map([['room.json', 1]])), ['must hold world.json'])
   assert.deepEqual(folderIssues('room', new Map([['world.json', 1]])), ['must hold exactly room.json, room.glb, preview.jpg'])
-  assert.deepEqual(moduleIssues('world', 'lantern-bay', new Map([['world.json', new Uint8Array([0x7b])]])), ['world.json: is not JSON'])
+  for (const text of ['{', '['.repeat(65) + ']'.repeat(65)]) {
+    assert.deepEqual(moduleIssues('world', 'lantern-bay', new Map([['world.json', new TextEncoder().encode(text)]])), ['world.json: is not JSON or nests more than 64 levels'])
+  }
 })
 
 test('publishes the pictures of a world under the names of their content', async () => {

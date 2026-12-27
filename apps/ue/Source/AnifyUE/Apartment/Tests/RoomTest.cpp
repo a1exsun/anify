@@ -65,6 +65,9 @@ bool FRoomGlbTest::RunTest(const FString& Parameters)
 	Refused(TEXT("node cycle"), TEXT("\"name\":\"floor\""), TEXT("\"children\":[0]"));
 	Refused(TEXT("extension"), TEXT("\"scene\":0"), TEXT("\"extensionsUsed\":[\"KHR_draco_mesh_compression\"]"));
 	Refused(TEXT("far away"), TEXT("[0,2,0]"), TEXT("[0,900,0]"));
+	const auto Nested = [](int32 Levels) { return Build(Good.Replace(TEXT("\"scene\":0"), *(TEXT("\"extras\":[\"[\\\"[\",") + FString::ChrN(Levels, '[') + FString::ChrN(Levels, ']') + TEXT("]"))), 2); };
+	TestEqual(TEXT("64 levels, brackets in a text not counted"), FRoomGlb().Load(Nested(62)), FString());
+	TestFalse(TEXT("65 levels"), FRoomGlb().Load(Nested(63)).IsEmpty());
 	return true;
 }
 

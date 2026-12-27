@@ -1,6 +1,7 @@
 // Checks a room: room.json against room.ts, and room.glb against what the scene can load and a phone can draw.
 import { z } from 'zod';
 import { explain } from './issues.ts';
+import { MAX_DEPTH, readJson } from './json.ts';
 import { readPicture } from './picture.ts';
 import { room as roomFormat, type Room } from './room.ts';
 
@@ -71,7 +72,8 @@ function open(glb: Uint8Array): { json: unknown; binary: Uint8Array } | undefine
     const binary = glb.subarray(end + 8, end + 8 + data.getUint32(end, true));
     if (data.getUint32(0, true) !== 0x46546c67 || data.getUint32(4, true) !== 2 || data.getUint32(16, true) !== 0x4e4f534a
       || data.getUint32(end + 4, true) !== 0x004e4942 || binary.length !== data.getUint32(end, true)) return undefined;
-    return { json: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(glb.subarray(20, end))), binary };
+    const json = readJson(glb.subarray(20, end));
+    return json === undefined ? undefined : { json, binary };
   } catch {
     return undefined;
   }
@@ -274,7 +276,7 @@ export function checkRoom(source: unknown, glb: Uint8Array): string[] {
   const refuse = (found: string[]) => [...issues, ...found.map((issue) => `room.glb: ${issue}`)];
   if (glb.length > MAX_MODEL_BYTES) return refuse([`is ${glb.length} bytes; the maximum is ${MAX_MODEL_BYTES}`]);
   const opened = open(glb);
-  if (!opened) return refuse(['is not a glTF 2.0 binary file with one JSON and one binary chunk']);
+  if (!opened) return refuse([`is not a glTF 2.0 binary file with one JSON and one binary chunk, or its JSON nests more than ${MAX_DEPTH} levels`]);
   const parsed = gltf.safeParse(opened.json);
   if (!parsed.success) return refuse(explain(parsed.error.issues, opened.json, 'glTF'));
   const { issues: nodeIssues, placed } = placeNodes(parsed.data, opened.binary);

@@ -19,6 +19,7 @@ namespace
 	constexpr int32 MaxMaterials = 25;
 	constexpr int32 MaxNodes = 4096;
 	constexpr int32 MaxLights = 4;
+	constexpr int32 MaxDepth = 64; // the reader frees each level inside the one before, so a deep file ends the stack
 	constexpr double MaxReach = 20000; // cm from the room's origin
 	constexpr double MaxNumber = 1e9; // keeps every value finite as a float
 
@@ -68,6 +69,22 @@ namespace
 			if (!Items[i] || !Items[i]->TryGetNumber(Out[i]) || !(FMath::Abs(Out[i]) <= MaxNumber)) return false;
 		}
 		return true;
+	}
+
+	bool IsTooDeep(TConstArrayView<uint8> Json)
+	{
+		int32 Depth = 0;
+		bool bQuoted = false;
+		for (int32 i = 0; i < Json.Num(); ++i)
+		{
+			const uint8 C = Json[i];
+			if (C == '"') bQuoted = !bQuoted;
+			else if (bQuoted) i += C == '\\';
+			else if (C == '[' || C == '{') ++Depth;
+			else if (C == ']' || C == '}') --Depth;
+			if (Depth > MaxDepth) return true;
+		}
+		return false;
 	}
 
 	struct FReader
@@ -145,6 +162,7 @@ FString FRoomGlb::Load(TConstArrayView<uint8> File)
 
 	FReader Reader;
 	Reader.Bin = File.Slice(int32(BinStart), int32(Word(20 + JsonSize)));
+	if (IsTooDeep(File.Slice(20, int32(JsonSize)))) return FString::Printf(TEXT("glTF JSON nests more than %d levels"), MaxDepth);
 	const FUTF8ToTCHAR Text(reinterpret_cast<const ANSICHAR*>(File.GetData() + 20), int32(JsonSize));
 	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(FString(Text.Length(), Text.Get())), Reader.Root) || !Reader.Root)
 		return TEXT("glTF JSON is damaged");
