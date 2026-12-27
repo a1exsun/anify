@@ -123,6 +123,9 @@ function showPageText(shown) {
   for (const id of ['steps', 'art', 'corner']) document.getElementById(id).style.visibility = shown ? '' : 'hidden';
 }
 
+// Our sw.js reports no byte counts. Without them the page would not wait for the last graphics pipelines when it runs.
+document.querySelector('meta[name="ue-pipeline-hold"]').content = 'always';
+
 // The UE loader and prewarmer both wait for this promise. A frame first looks for a trusted host.
 if (window.parent === window) {
   window.ueStartGate = startGate(false);

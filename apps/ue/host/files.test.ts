@@ -6,10 +6,10 @@ import worker from './scene.ts'
 import type { Env } from './session.ts'
 
 const files = Object.fromEntries(['index.html', 'index.html.br', 'app.js', 'app.json', 'app.wasm', 'app.pak', 'sw.js'].map((name) => [`${release.version}/${name}`, `${name}:012345`]))
+Object.assign(release.files, Object.fromEntries(Object.entries(files).map(([key, body]) => [key.slice(release.version.length + 1), { size: body.length, sha256: key }])))
 const SCENE = {
-  head: async (key: string) => files[key] ? { size: files[key].length } : null,
   get: async (key: string, { range }: { range?: { offset: number; length: number } } = {}) => files[key]
-    ? { size: files[key].length, body: range ? files[key].substr(range.offset, range.length) : files[key] } : null,
+    ? { body: range ? files[key].substr(range.offset, range.length) : files[key] } : null,
 }
 const env = { WEB_ORIGIN: 'https://web.test', SCENE, SESSION_KEY: 'key', ENGINE: { fetch: async () => Response.json({}) } } as unknown as Env
 const login = await worker.fetch(new Request('https://scene.test/session', { method: 'POST', headers: { Origin: 'https://web.test', Authorization: 'Bearer a.b.c' } }), env)
@@ -17,7 +17,7 @@ const Cookie = login.headers.get('Set-Cookie')!.split(';')[0]!
 const get = (path: string, headers = {}, method = 'GET') => worker.fetch(new Request(`https://scene.test/${path}`, { method, headers: { Cookie, ...headers } }), env)
 
 test('every answer keeps the scene isolated, and only files of the package are served', async () => {
-  for (const [path, status] of [['', 200], ['app.pak', 200], ['missing', 404], ['sw.js', 404], ['index.html.br', 404], ['%69ndex.html', 404]] as const) {
+  for (const [path, status] of [['', 200], ['app.pak', 200], ['missing', 404], ['sw.js', 200], ['index.html.br', 404], ['%69ndex.html', 404]] as const) {
     const { headers, status: actual } = await get(path)
     assert.equal(actual, status, path)
     assert.deepEqual(['Opener-Policy', 'Embedder-Policy', 'Resource-Policy'].map((name) => headers.get(`Cross-Origin-${name}`)), ['same-origin', 'require-corp', 'cross-origin'])

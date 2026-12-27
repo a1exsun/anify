@@ -12,7 +12,7 @@ function page() {
   const window: {parent?: unknown; startSolaceClock?: (clock: Int32Array) => () => void} = {};
   window.parent = window;
   runInNewContext(source, {
-    window, navigator: {userAgent: 'test'}, matchMedia: () => ({matches: false}),
+    window, navigator: {userAgent: 'test'}, matchMedia: () => ({matches: false}), document: {querySelector: () => ({})},
     requestAnimationFrame(fn: (time: number) => void) { tick = fn; return ++id; },
     cancelAnimationFrame(key: number) { assert.equal(key, id); tick = null; },
   });

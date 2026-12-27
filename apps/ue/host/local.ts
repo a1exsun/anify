@@ -9,13 +9,9 @@ export default {
   async fetch(request: Request, env: LocalEnv): Promise<Response> {
     const read = (key: string, init?: RequestInit) => env.FOLDER.fetch(`http://folder/${key.slice(release.version.length + 1)}`, init)
     const SCENE = {
-      async head(key: string) {
-        const file = await read(key, { method: 'HEAD' })
-        return file.ok ? { size: Number(file.headers.get('Content-Length')) } : null
-      },
       async get(key: string, { range }: { range?: { offset: number; length: number } } = {}) {
         const file = await read(key, range && { headers: { Range: `bytes=${range.offset}-${range.offset + range.length - 1}` } })
-        return file.ok ? { size: Number(file.headers.get('Content-Length')), body: file.body } : null
+        return file.ok ? { body: file.body } : null
       },
     } as unknown as R2Bucket
 

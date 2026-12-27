@@ -36,6 +36,36 @@ export async function manifest(folder: string): Promise<Release> {
   return { version: createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 12), files }
 }
 
+const gear = Uint32Array.from({ length: 256 }, (_, i) => createHash('sha256').update(`${i}`).digest().readUInt32LE())
+
+/** Cuts a file where its content says so, about every 300 KB, so that inserted bytes change only the parts around them. */
+export function cut(bytes: Uint8Array): [sha256: string, start: number, size: number][] {
+  const parts: [string, number, number][] = []
+  let start = 0
+  let hash = 0
+  for (let at = 0; at < bytes.length; at++) {
+    hash = ((hash << 1) + gear[bytes[at]!]!) | 0
+    const size = at + 1 - start
+    if ((size >= 1 << 16 && hash >>> 14 === 0) || size === 1 << 20 || at + 1 === bytes.length) {
+      parts.push([createHash('sha256').update(bytes.subarray(start, at + 1)).digest('hex'), start, size])
+      start = at + 1
+    }
+  }
+  return parts
+}
+
+/** Writes parts.json, the list that sw.js keeps the engine's files by. */
+export async function index(folder: string) {
+  const files: Record<string, { size: number; sha256: string } | { size: number; parts: ReturnType<typeof cut> }> = {}
+  for (const { url } of JSON.parse(await readFile(join(folder, 'wasm-cache.json'), 'utf8')) as { url: string }[]) {
+    if (url.endsWith('.js')) continue
+    const path = join(folder, url)
+    const { size, sha256 } = await describe(path)
+    files[url] = url.endsWith('.wasm') ? { size, sha256 } : { size, parts: cut(await readFile(path)) }
+  }
+  await writeFile(join(folder, 'parts.json'), JSON.stringify(files))
+}
+
 export async function inParallel(paths: string[], work: (path: string) => Promise<void>) {
   const queue = [...paths]
   const strands = Array.from({ length: 4 }, async () => {
@@ -45,7 +75,7 @@ export async function inParallel(paths: string[], work: (path: string) => Promis
   try { await Promise.all(strands) } finally { await Promise.allSettled(strands) }
 }
 
-function pack() {
+async function pack() {
   const { UE_ROOT, WASM_EMSDK_ROOT } = process.env
   if (!UE_ROOT || !WASM_EMSDK_ROOT) throw new Error('Set UE_ROOT and WASM_EMSDK_ROOT first, see README.md')
   execFileSync(join(UE_ROOT, 'Engine/Build/BatchFiles/RunUAT.sh'), [
@@ -54,6 +84,7 @@ function pack() {
     '-unattended', '-utf8output', '-ubtargs=-MaxParallelActions=8', '-AdditionalCookerOptions=-unattended -nopause -nosplash -nullrhi -corelimit=8',
   ], { stdio: 'inherit' })
   writeNotices(UE_ROOT, WASM_EMSDK_ROOT, join(root, 'AnifyUE.uproject'), stage)
+  await index(stage)
   // The check looks for the name of the current user in every byte. A short name turns up in compressed files by chance,
   // and its other patterns already cover home folders.
   execFileSync('python3', [join(UE_ROOT, 'Engine/Platforms/Wasm/Build/Tools/deploy/check_stage.py'), stage], { stdio: 'inherit', env: { ...process.env, USER: '', USERNAME: '' } })
@@ -88,7 +119,7 @@ async function verify({ version, files }: Release) {
 if (import.meta.main) {
   const step = process.argv[2]
   const read = async () => JSON.parse(await readFile(record, 'utf8')) as Release
-  if (step === 'pack') pack()
+  if (step === 'pack') await pack()
   else if (step === 'manifest') await writeFile(record, `${JSON.stringify(await manifest(stage), null, 2)}\n`)
   else if (step === 'upload') await upload(await read())
   else if (step === 'verify') await verify(await read())

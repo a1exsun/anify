@@ -104,6 +104,8 @@ Worker 用密钥 `SESSION_KEY` 给会话签名。没有它，场景的会话接�
 openssl rand -base64 32 | node_modules/.bin/wrangler secret put SESSION_KEY --config host/wrangler.jsonc --env preview
 ```
 
+玩家的浏览器会留下引擎的大文件，由 [sw.js](Build/Wasm/Template/sw.js) 保管，它顶替引擎自带的同名文件。打包时按内容把这些文件切成约 300 KB 的块，列在 `parts.json` 里。再次打开时只核对，换包后只下载变了的块，不在新清单里的内容自动删除。`.wasm` 不切块，C++ 有改动就整个重下。每次打开都由 Worker 核对登录，页面和 `parts.json` 从不留在这个缓存里。
+
 要回退，先把 `release.json` 恢复成之前的版本，在本机运行 `node host/release.ts verify` 确认旧目录完整，再提交并发布一次。
 
 ## 操作说明与场景交互
