@@ -14,6 +14,7 @@ flowchart LR
 
 - D1 is the only authoring source of truth.
 - Every save creates an immutable D1 revision. Saving does not change Engine runtime content.
+- An account owns at most 20 worlds, and a world keeps at most 500 revisions. A full world can still be published.
 - Publishing validates the current revision and writes one complete bundle to `worlds:<worldId>:published`.
 - KV is the Engine runtime source.
 - Only a Studio [admin](#admin-test-save-editing) can publish, and only a world they own or edit, so the owner adds one as an editor. A published world reaches every player, and its texts reach the GM. Engine discovers published worlds by paging through the `worlds:` KV prefix; Studio never writes a shared `worlds:index`.

@@ -196,6 +196,9 @@ app.get('/api/worlds', async (c) => {
   return c.json({ worlds: result.results.map(worldResponse) })
 })
 
+const MAX_OWNED_WORLDS = 20
+const MAX_WORLD_REVISIONS = 500
+
 app.post('/api/worlds', async (c) => {
   const { uid } = c.get('auth')
   const body = await c.req.json<{ name?: unknown }>()
@@ -208,16 +211,19 @@ app.post('/api/worlds', async (c) => {
     c.env.CONTENT_DB.prepare(
       `INSERT INTO worlds (
          id, owner_uid, display_name, current_revision, created_at, updated_at
-       ) VALUES (?1, ?2, ?3, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
-    ).bind(worldId, uid, name),
+       ) SELECT ?1, ?2, ?3, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+       WHERE (SELECT COUNT(*) FROM worlds WHERE owner_uid = ?2) < ?4`
+    ).bind(worldId, uid, name, MAX_OWNED_WORLDS),
     c.env.CONTENT_DB.prepare(
       `INSERT INTO world_revisions (
          world_id, revision, source_json, created_by, created_at
-       ) VALUES (?1, 1, ?2, ?3, CURRENT_TIMESTAMP)`
+       ) SELECT id, 1, ?2, ?3, CURRENT_TIMESTAMP FROM worlds WHERE id = ?1`
     ).bind(worldId, JSON.stringify(source), uid),
   ])
   const access = await accessFor(c.env.CONTENT_DB, worldId, uid)
-  return c.json({ world: worldResponse(access!.world) }, 201)
+  if (!access)
+    return c.json({ error: `You already own ${MAX_OWNED_WORLDS} worlds, which is the limit. Delete one to create another.` }, 403)
+  return c.json({ world: worldResponse(access.world) }, 201)
 })
 
 app.delete('/api/worlds/:worldId', async (c) => {
@@ -275,6 +281,9 @@ app.put('/api/worlds/:worldId/source', async (c) => {
       409
     )
   }
+  // Revisions count up from 1 and none is ever deleted. Not 409, which Studio shows as an edit conflict.
+  if (baseRevision >= MAX_WORLD_REVISIONS)
+    return c.json({ error: `Not saved: this world already has ${MAX_WORLD_REVISIONS} saved versions, which is the limit. It can still be published.` }, 403)
 
   const source = validateWorldSource(
     body.source,

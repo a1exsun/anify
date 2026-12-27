@@ -99,6 +99,27 @@ it('creates a world only with a name, ready to be opened by its owner alone', as
   expect((await f.request('editor', `/worlds/${world.id}/source`)).status).toBe(404)
 })
 
+it('limits the worlds of an account to 20 and the saved versions of a world to 500, and says so', async () => {
+  const f = fixture()
+  const create = async (uid: string) => f.request(uid, '/worlds', 'POST', { name: 'World' })
+  // The fixture already gave the owner two.
+  for (let index = 2; index < 20; index++) expect((await create('owner')).status).toBe(201)
+  const refused = await create('owner')
+  expect([refused.status, await refused.json()]).toEqual([403, { error: 'You already own 20 worlds, which is the limit. Delete one to create another.' }])
+  expect((await create('editor')).status).toBe(201)
+  expect((await f.request('owner', '/worlds/draft', 'DELETE')).status).toBe(204)
+  expect((await create('owner')).status).toBe(201)
+
+  const source = createEmptyWorldSource('anthromyth', 'Full')
+  f.db.prepare("INSERT INTO world_revisions(world_id,revision,source_json,created_by) VALUES ('anthromyth',499,?,'owner')").run(JSON.stringify(source))
+  f.db.exec("UPDATE worlds SET current_revision=499 WHERE id='anthromyth'")
+  expect((await f.save('owner', 'anthromyth', 499, source)).status).toBe(200)
+  const full = await f.save('owner', 'anthromyth', 500, source)
+  expect([full.status, await full.json()]).toEqual([403, { error: 'Not saved: this world already has 500 saved versions, which is the limit. It can still be published.' }])
+  f.admin('owner')
+  expect((await f.request('owner', '/worlds/anthromyth/publish', 'POST', { expectedRevision: 500 })).status).toBe(200)
+})
+
 it('lets only the pages of Studio call it from a browser', async () => {
   const ask = async (method: string, Origin: string) => {
     const response = await app.request('https://api.test/none', { method, headers: { Origin } }, { CORS_ORIGIN: 'https://studio.test, https://other.test' } as unknown as Env)
