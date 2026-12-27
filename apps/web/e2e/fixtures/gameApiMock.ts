@@ -35,9 +35,9 @@ function ok(message: string, save: CoreSaveData, data: Record<string, unknown> =
   return { success: true, message, stateChanged: true, data: { save: record.game, record, ...data } };
 }
 
-// Mirrors Engine: Campaign 0 unlocks the video memory after four showcase steps and the album after five.
+// Mirrors Engine for a prologue that unlocks the video memory after four steps and the album after five.
 function mediaUnlocked({ adventure }: CoreSaveData): CoreSaveData['mediaUnlocked'] {
-  const unlocked = (steps: number) => !!adventure && (!adventure.campaignZero || adventure.showcase >= steps);
+  const unlocked = (steps: number) => !!adventure && (adventure.prologueStep === null || adventure.prologueStep >= steps);
   return { image: unlocked(5), video: unlocked(4) };
 }
 
@@ -112,7 +112,7 @@ interface InstallGameApiMockOptions {
   world?: typeof e2eWorld;
   initialSave?: CoreSaveData;
   initialized?: boolean;
-  /** The Campaign 0 session Engine commits when the player starts the prologue; without it none is offered. */
+  /** The session Engine commits when the player starts the prologue; without it none is offered. */
   prologue?: AdventureSession;
   commitOpeningBeforeFailure?: boolean;
   codexEventsDelayMs?: number;
@@ -203,8 +203,8 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
       const result = handleDispatch(itemId === 'return-scroll' ? 'adventure.return' : `inventory.use ${itemId}`, currentSave);
       codexOutput = result.message + (result.success && itemId === 'return-scroll'
         ? '\n[ADVENTURE_END: {"outcome":"retreat","flagsSet":[]}]' : '');
-    } else if (body.input === '@anify-GM' && currentSave.adventure?.campaignZero && !currentSave.adventure.gmThreadId) {
-      // Campaign 0's first GM run binds its thread and re-presents the opening Engine committed.
+    } else if (body.input === '@anify-GM' && currentSave.adventure && currentSave.adventure.prologueStep !== null && !currentSave.adventure.gmThreadId) {
+      // The first GM run of the prologue binds its thread and re-presents the opening Engine committed.
       currentSave.adventure.gmThreadId = 'gm:e2e-adventure';
       codexOutput = `${openingNarrative}\n[CHOICES: ${JSON.stringify(currentSave.adventure.choices)}]`;
     } else if (body.input === 'start_battle') {

@@ -217,7 +217,7 @@ export class AdventureBackend {
     await this.engine!.tool(uid, 'anify_start_adventure', { operation_id, ...(game.adventure
       ? { session_intent: 'resume' } : { session_intent: 'new', area_id: game.currentAreaId }) }, thread);
     const text = `${game.companion?.name ?? 'Nobody'} opens ${game.worldId}.`;
-    // Campaign 0 arrives with its opening committed, so its first run only binds the thread.
+    // The prologue arrives with its opening committed, so its first run only binds the thread.
     if (!game.adventure) await this.engine!.tool(uid, 'anify_apply_gm_resolution', { operation_id,
       resolution: { type: 'adventure', narrative: text, choices: ['One', 'Two', 'Three'] } }, thread);
     this.engineText = text;

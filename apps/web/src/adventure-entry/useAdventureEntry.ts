@@ -159,7 +159,7 @@ export function useAdventureEntry(): AdventureEntryState {
     if (streaming) throw new AdventureEntryError('turnRunning');
     const result = parseRemoteSaveEnvelope(await post('/v1/player/prologue', { active: null }, key, signal));
     const started = result.record?.game.adventure;
-    return result.record?.uid === uid && started?.campaignZero ? started.sessionId : '';
+    return result.record?.uid === uid && started && started.prologueStep !== null ? started.sessionId : '';
   }, async (sessionId) => {
     // Engine can replay a key or return a newer save. Only the exact new opening may play.
     const save = await reloadSave();

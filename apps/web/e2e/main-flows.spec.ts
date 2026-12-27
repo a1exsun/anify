@@ -177,7 +177,7 @@ test('the intro address leads to the apartment', async ({ page }) => {
 for (const [name, pictures] of [['has no pictures', []], ['has pictures that do not load', e2eWorld.world.prologue.pictures]] as const) {
   test(`the prologue starts at once where its world ${name}`, async ({ page }) => {
     const world = { ...e2eWorld, world: { ...e2eWorld.world, prologue: { pictures: [...pictures] } } };
-    await installGameApiMock(page, { world, initialSave: createTownSave(), prologue: createAdventureSession({ campaignZero: true, gmThreadId: null }) });
+    await installGameApiMock(page, { world, initialSave: createTownSave(), prologue: createAdventureSession({ prologueStep: 0, gmThreadId: null }) });
     await page.route('**/opening/*.webp', (route) => route.fulfill({ status: 404 }));
     await openPainting(page);
     await page.getByTestId('adventure-entry-prologue').click();

@@ -35,9 +35,9 @@ export const STATES: State[] = [
   { id: 'prologue', title: { zh: '序章开场', en: 'Prologue' }, path: '/intro', play: (player) => player.startPrologue() },
   { id: 'door', title: { zh: '序章的门前', en: 'Prologue, at the door' }, path: '/adventure', play: async (player) => {
     await player.open();
-    await player.turns(3);
+    await player.turns(2);
   } },
-  { id: 'battle', title: { zh: '序章的战斗', en: 'Prologue battle' }, path: '/battle', play: (player) => player.turns(6) },
+  { id: 'battle', title: { zh: '序章的战斗', en: 'Prologue battle' }, path: '/battle', play: (player) => player.turns(4) },
   { id: 'won', title: { zh: '打赢之后', en: 'Battle won' }, path: '/adventure', play: (player) => player.win() },
   { id: 'ending', title: { zh: '序章刚结束', en: 'Prologue over' }, path: '/explore', play: (player) => player.turns(1) },
   { id: 'adventure', title: { zh: '普通冒险', en: 'Adventure' }, path: '/adventure', play: async (player) => {
@@ -150,7 +150,7 @@ async function signIn({ origins, account, homeWorldId }: LocalContext) {
 
 /** The copies belong to the code and the world that made them. Any change there gives them another folder. */
 const SOURCES = ['apps/engine/src', 'apps/engine/worker', 'apps/engine/migrations', 'apps/engine/prompts', 'apps/engine/tests/helpers',
-  'apps/codex-shell/src', 'apps/codex-shell/tests/helpers', 'apps/studio/migrations', 'apps/studio/scripts', 'apps/studio/shared', 'apps/studio/worker', 'worlds', 'tools/local'];
+  'apps/codex-shell/src', 'apps/codex-shell/tests/helpers', 'apps/studio/migrations', 'apps/studio/scripts', 'apps/studio/shared', 'apps/studio/worker', 'packages', 'worlds', 'tools/local'];
 function copiesFolder({ root, state }: LocalContext): string {
   const hash = createHash('sha256').update(readFileSync(join(root, 'pnpm-lock.yaml')));
   for (const source of SOURCES) {

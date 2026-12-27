@@ -299,12 +299,12 @@ test("Battle shows the allies with the pictures the world has for it, or else wi
   ]);
 });
 
-test("an unbound Campaign 0 awaits its GM run while other active adventures wait for the player", () => {
+test("an unbound prologue awaits its GM run while other active adventures wait for the player", () => {
   assert.equal(adventureAwaitsGmRun(null), true);
-  assert.equal(adventureAwaitsGmRun({ phase: "opening", campaignZero: false, gmThreadId: "gm:new" }), true);
-  assert.equal(adventureAwaitsGmRun({ phase: "active", campaignZero: true, gmThreadId: null }), true, "Engine-started Campaign 0 still needs its Web thread");
-  assert.equal(adventureAwaitsGmRun({ phase: "active", campaignZero: true, gmThreadId: "gm:bound" }), false);
-  assert.equal(adventureAwaitsGmRun({ phase: "active", campaignZero: false, gmThreadId: null }), false, "the first player action binds other unbound adventures");
+  assert.equal(adventureAwaitsGmRun({ phase: "opening", prologueStep: null, gmThreadId: "gm:new" }), true);
+  assert.equal(adventureAwaitsGmRun({ phase: "active", prologueStep: 0, gmThreadId: null }), true, "the opening that Engine committed still needs its Web thread");
+  assert.equal(adventureAwaitsGmRun({ phase: "active", prologueStep: 0, gmThreadId: "gm:bound" }), false);
+  assert.equal(adventureAwaitsGmRun({ phase: "active", prologueStep: null, gmThreadId: null }), false, "the first player action binds other unbound adventures");
 });
 
 test("a failed run is hidden only once the same text was sent again without an answer in between", () => {

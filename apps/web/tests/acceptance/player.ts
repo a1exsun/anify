@@ -90,6 +90,15 @@ export function createPlayer(page: Page) {
     expect(await failure.count() ? [await failure.getAttribute('data-code'), ...errors].join(', ') : 'playable').toBe('playable');
   }
 
+  /** Looks at every picture before the prologue, however many its world has. */
+  async function watchOpening() {
+    await page.waitForURL(path('/intro'));
+    const count = Number((await page.getByText(/^1 \/ \d+$/).innerText()).split(' / ')[1]);
+    for (let picture = 1; picture <= count; picture++) await page.getByRole('img', { name: `Anify 开场 ${picture}`, exact: true }).click();
+    await page.waitForURL(path('/adventure'));
+    await canChoose();
+  }
+
   async function canChoose() {
     await expect(choices()).toHaveCount(3);
     await expect(choices().first()).toBeEnabled();
@@ -186,7 +195,7 @@ export function createPlayer(page: Page) {
 
   return {
     page, button, menu, panel, story, response, choices, words, signIn, createSave, resetSave, signOut, chat, apartment,
-    canChoose, act, answered, turn, openPanel, closePanel, acceptQuest, openActions, remember, winBattle,
+    watchOpening, canChoose, act, answered, turn, openPanel, closePanel, acceptQuest, openActions, remember, winBattle,
     /** The failure is told in the story, and the player may speak again. */
     async failed() {
       await expect(response().getByText(FAILED)).toBeVisible();

@@ -4,8 +4,8 @@ import { createAdventureSession, createBaseSave, createBattleSave } from '../e2e
 import { allowOpening, canShowOpening, clearOpening, freshOpening, paintingActions } from '../src/adventure-entry/painting.ts';
 
 const town = createBaseSave({ currentAreaId: 'old-town', adventure: null });
-const opening = createBaseSave({ adventure: createAdventureSession({ campaignZero: true, gmThreadId: null }) });
-const previous = createBaseSave({ adventure: createAdventureSession({ campaignZero: true }) });
+const opening = createBaseSave({ adventure: createAdventureSession({ prologueStep: 0, gmThreadId: null }) });
+const previous = createBaseSave({ adventure: createAdventureSession({ prologueStep: 0 }) });
 
 test('the painting offers a start only on an explicit available save, never on old progress or a battle', () => {
   assert.equal(paintingActions(town, { prologue: 'available' }).canStart, true);

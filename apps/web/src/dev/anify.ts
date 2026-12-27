@@ -93,7 +93,7 @@ function createAnify({ states, current }: LocalStates) {
         area: game?.currentAreaId ?? null,
         phase: game?.resumeCheckpoint.stateNode ?? null,
         /** The finished steps of the prologue, null outside it. */
-        prologueStep: game?.adventure?.campaignZero ? game.adventure.turnCount - 1 : null,
+        prologueStep: game?.adventure?.prologueStep ?? null,
         revision: game?.resumeCheckpoint.revision ?? null,
         /** Frames that the engine of the apartment has drawn in the last second, null without a scene. */
         fps: performance.now() - frames.at < FRAMES_TIMEOUT_MS ? frames.fps : null,

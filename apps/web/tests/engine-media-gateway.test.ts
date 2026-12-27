@@ -25,20 +25,20 @@ async function ask(path: string, init: RequestInit, answer: (request: Request) =
   return response;
 }
 
-test('the Web Worker passes each fixed Campaign 0 file, its HEAD and a single video range through unchanged', async () => {
-  for (const name of ['immersive-1.png', 'immersive-2.png', 'immersive-3.png', 'gen-1.png', 'gen-1.mp4']) {
+test('the Web Worker passes each file of a world, its HEAD and a single video range through unchanged', async () => {
+  for (const name of ['door.png', 'harbor.mp4']) {
     const type = name.endsWith('.mp4') ? 'video/mp4' : 'image/png';
     const headers = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000' };
-    const full = await ask(`/r2/intro/${name}`, {}, () => new Response(BYTES, { headers }));
+    const full = await ask(`/r2/bay/${name}`, {}, () => new Response(BYTES, { headers }));
     assert.deepEqual([full.status, full.headers.get('content-type')], [200, type]);
     assert.deepEqual(new Uint8Array(await full.arrayBuffer()), BYTES);
-    const head = await ask(`/r2/intro/${name}`, { method: 'HEAD' }, (request) => {
+    const head = await ask(`/r2/bay/${name}`, { method: 'HEAD' }, (request) => {
       assert.equal(request.method, 'HEAD');
       return new Response(null, { headers });
     });
     assert.deepEqual([head.status, head.headers.get('content-type'), (await head.arrayBuffer()).byteLength], [200, type, 0]);
   }
-  const part = await ask('/r2/intro/gen-1.mp4', { headers: { range: 'bytes=10-19' } }, (request) => {
+  const part = await ask('/r2/bay/harbor.mp4', { headers: { range: 'bytes=10-19' } }, (request) => {
     assert.equal(request.headers.get('range'), 'bytes=10-19');
     return new Response(BYTES.slice(10, 20), { status: 206, headers: { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-range': 'bytes 10-19/256', 'content-length': '10' } });
   });
@@ -49,7 +49,7 @@ test('the Web Worker passes each fixed Campaign 0 file, its HEAD and a single vi
 
 test('the Web Worker keeps refusals from Engine instead of answering with the app page', async () => {
   for (const [path, status] of [
-    ['/r2/private-adventure-media/task.png', 404], ['/r2/intro/missing.png', 404], ['/r2/intro/gen-1.mp4', 416], ['/r2/intro/gen-1.mp4', 500],
+    ['/r2/private-adventure-media/task.png', 404], ['/r2/bay/missing.png', 404], ['/r2/bay/harbor.mp4', 416], ['/r2/bay/harbor.mp4', 500],
     ['/api/v1/adventure-media/task/asset?uid=a&expires=1&signature=0', 404],
   ] as const) {
     const refused = await ask(path, {}, () => new Response('refused', { status }));

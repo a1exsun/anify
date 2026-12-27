@@ -31,7 +31,7 @@ function createBattleState(): BattleState {
 
 export function createAdventureSession(overrides: Partial<AdventureSession> = {}): AdventureSession {
   return {
-    sessionId: 'e2e-adventure', areaId: 'forest', returnTownAreaId: 'town', phase: 'active', campaignZero: false, showcase: 0,
+    sessionId: 'e2e-adventure', areaId: 'forest', returnTownAreaId: 'town', phase: 'active', prologueStep: null,
     partyCharacterIds: ['lynn', 'lyra'], gmThreadId: 'gm:e2e-adventure', startedAt: NOW,
     turnCount: 1, choices: ['Search the clearing', 'Start training battle', 'Return to town'],
     ...overrides,

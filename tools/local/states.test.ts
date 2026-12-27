@@ -76,8 +76,14 @@ const STEPS: Record<string, { page: string; go: (page: Page) => Promise<void> }>
     await expect(page.locator('p.text-slate-900').last()).toContainText('我还记得：我喜欢热可可');
   } },
   apartment: { page: '/explore', go: inScene },
-  // The pictures of the official world are not here, so its opening leads straight on.
-  prologue: { page: '/adventure', go: canChoose },
+  prologue: { page: '/intro', async go(page) {
+    for (const picture of ['1 / 2', '2 / 2']) {
+      await expect(page.getByText(picture, { exact: true })).toBeVisible();
+      await page.mouse.click(195, 300);
+    }
+    await page.waitForURL(`${web}/adventure*`);
+    await canChoose(page);
+  } },
   door: { page: '/adventure', async go(page) {
     await canChoose(page);
     await turn(page);

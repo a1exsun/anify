@@ -54,15 +54,12 @@ test('the apartment opens from the home page, its four panels work and its paint
   }
   await player.button('绘画冒险').click();
   await player.button('开始序章').click();
-  // The pictures of the opening are not in this repository, so the page goes on without them. Preview shows them.
-  await page.waitForURL(path('/adventure'));
-  await player.canChoose();
+  await player.watchOpening();
 });
 
-test('the prologue goes through its ten steps to its ending', async ({ page, player, go }) => {
+test('the prologue goes through the seven steps of its world to its ending', async ({ page, player, go }) => {
   await go('prologue');
-  await page.waitForURL(path('/adventure'));
-  await player.canChoose();
+  await player.watchOpening();
   // The opening of the story comes once, also for a page that is loaded anew.
   await page.reload();
   await player.canChoose();
@@ -72,35 +69,39 @@ test('the prologue goes through its ten steps to its ending', async ({ page, pla
     await player.turn();
     await player.acceptQuest();
   });
-  await test.step('steps 2 and 3 give an item and lead to the door', async () => {
-    for (let step = 2; step <= 3; step++) await player.turn();
+  await test.step('step 2 gives an item and gold', async () => {
+    await player.turn();
     await expect(player.story().getByText('获得道具', { exact: true })).toHaveCount(1);
+    await player.openPanel('背包');
+    await expect(player.panel().getByTestId('inventory-gold')).toContainText(/[1-9]/);
+    await player.closePanel();
   });
-  await test.step('steps 4 to 6 each paint the door behind the story', async () => {
-    for (let door = 1; door <= 3; door++) {
-      await player.turn();
-      await player.openActions();
-      await page.getByTestId('adventure-immersive-mode-toggle').click();
-      const painting = page.locator(`img[src*="immersive-${door}.png"]`);
-      await expect(painting).toBeVisible();
-      await expect.poll(() => painting.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-      await page.getByTestId('adventure-quick-actions-toggle').click();
-      await player.canChoose();
-    }
+  await test.step('step 3 paints the gate behind the story and completes the quest', async () => {
+    await player.turn();
+    await player.openActions();
+    await page.getByTestId('adventure-immersive-mode-toggle').click();
+    const painting = page.locator('img[src$="/worlds/lantern-bay/tide-gate.svg"]');
+    await expect(painting).toBeVisible();
+    await expect.poll(() => painting.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await page.getByTestId('adventure-quick-actions-toggle').click();
+    await player.canChoose();
+    await player.openPanel('任务');
+    await expect(player.panel().getByText('已完成 (1)', { exact: true })).toBeVisible();
+    await player.closePanel();
   });
-  await test.step('step 7 unlocks the video of the story', async () => {
+  await test.step('step 4 unlocks the video of the story', async () => {
     await player.turn();
     await player.remember('video');
   });
-  await test.step('step 8 unlocks the album of the story', async () => {
+  await test.step('step 5 unlocks the album of the story', async () => {
     await player.turn();
     await player.remember('image');
   });
-  await test.step('step 9 is a battle', async () => {
+  await test.step('step 6 is a battle', async () => {
     await player.act();
     await player.winBattle();
   });
-  await test.step('step 10 ends the story', async () => {
+  await test.step('step 7 ends the story', async () => {
     await player.act();
     await expect(player.button('回到公寓')).toBeVisible();
   });
@@ -209,7 +210,7 @@ test('signing out closes the account, and the adventure is still there after sig
 test('a companion plays its prologue, wins the battle, and an ending it was not there for leads to the next area', async ({ page, player, go }) => {
   await go('companion');
   await expect(page.getByTestId('adventure-companion')).toContainText('小满');
-  for (let step = 1; step <= 8; step++) await player.turn();
+  for (let step = 1; step <= 5; step++) await player.turn();
   await player.act();
   await player.winBattle();
 

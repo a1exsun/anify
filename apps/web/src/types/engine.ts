@@ -61,10 +61,11 @@ export interface AdventureSession {
   areaId: string;
   returnTownAreaId: string;
   phase: AdventurePhase;
-  /** Engine starts Campaign 0 with its opening committed; Web binds the GM thread before play. */
-  campaignZero: boolean;
-  /** Campaign 0 showcase steps the GM has committed. */
-  showcase: number;
+  /**
+   * The finished steps of the prologue, null in any other adventure. Engine starts a prologue at 0 with its opening
+   * committed; Web binds the GM thread before play.
+   */
+  prologueStep: number | null;
   partyCharacterIds: string[];
   gmThreadId: string | null;
   startedAt: string;
@@ -108,7 +109,7 @@ export interface CoreSaveData extends SaveData {
   inventorySlotLimit: number;
   characterStats: PlayerCharacterStats;
   questStatuses: Record<string, PlayerQuestStatus>;
-  /** Memories the player may generate in the current adventure; Campaign 0 unlocks them along its showcase. */
+  /** Memories the player may generate in the current adventure; a prologue unlocks them along its steps. */
   mediaUnlocked: Record<'image' | 'video', boolean>;
   storyProgress: SaveStoryProgress;
   pendingQuestOffers?: QuestOfferPayload[];

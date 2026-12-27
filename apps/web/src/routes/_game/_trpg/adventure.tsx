@@ -701,6 +701,7 @@ function AdventurePage() {
     else reportGlobalRequestError(error, { endpoint: "/api/codex/v1/runs" });
   }, []);
 
+  const inPrologue = save?.adventure != null && save.adventure.prologueStep !== null;
   const submitChatText = useCallback((
     input: string,
     sendOptions?: Pick<CodexSendOptions, "onAccepted">,
@@ -708,9 +709,9 @@ function AdventurePage() {
     const text = input.trim();
     if (!text || activeChatStreaming || !activeChatAvailable) return;
     dismissRefusal();
-    // Campaign 0 illustrates only its door turns, which its skill submits without the envelope.
+    // The world itself names the pictures of its prologue, which the GM submits without the envelope.
     const request = isGMTab
-      ? gmConversation.sendMessage(immersiveModeEnabled && !save?.adventure?.campaignZero && !isAdventureMediaInvocation(text) ? immersiveTurnInput(text) : text, {
+      ? gmConversation.sendMessage(immersiveModeEnabled && !inPrologue && !isAdventureMediaInvocation(text) ? immersiveTurnInput(text) : text, {
           // Only an accepted turn uses up its choices; a refused or attached one sent nothing.
           onAccepted: () => {
             if (!isAdventureMediaInvocation(text)) setTurnAccepted(true);
@@ -730,7 +731,7 @@ function AdventurePage() {
   }, [
     gmConversation.sendMessage,
     immersiveModeEnabled,
-    save?.adventure?.campaignZero,
+    inPrologue,
     groupConversation.sendMessage,
     handleActiveRunAttachment,
     activeChatAvailable,

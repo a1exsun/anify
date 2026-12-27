@@ -56,15 +56,12 @@ test('debug mode is on before anything is sent, and a character answers', async 
   await player.menu('关闭').click();
 });
 
-test('the apartment opens, and its painting leads through the nine pictures into the adventure, which takes a step', async () => {
+test('the apartment opens, and its painting leads through the pictures of the opening into the adventure, which takes a step', async () => {
   test.setTimeout(SCENE_TIMEOUT + 90_000);
   await player.apartment(() => page.locator('#dock-explore').click(), SCENE_TIMEOUT);
   await player.button('绘画冒险').click();
   await player.button('开始序章').click();
-  await page.waitForURL(path('/intro'));
-  for (let picture = 1; picture <= 9; picture++) await page.getByRole('img', { name: `Anify 开场 ${picture}`, exact: true }).click();
-  await page.waitForURL(path('/adventure'));
-  await player.canChoose();
+  await player.watchOpening();
   await player.turn();
 });
 

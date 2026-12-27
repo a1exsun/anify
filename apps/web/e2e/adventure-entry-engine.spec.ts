@@ -80,7 +80,7 @@ test('plays a companion adventure in its own save and returns to an unchanged re
   expect(await engine.save(A)).toEqual(engine.original.A);
 });
 
-test('starts Campaign 0 on its reserved thread and refuses writes for a slot another device switched away from', async ({ page }) => {
+test('starts an adventure on its reserved thread and refuses writes for a slot another device switched away from', async ({ page }) => {
   await enterWithMira(page, 'world-two');
   await expect(page.getByText('Mira opens world-two.')).toBeVisible();
   // The turn has to settle first, because its own read of the save would already notice the other device.

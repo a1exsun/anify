@@ -27,13 +27,13 @@ let opening: { uid: string; sessionId: string } | undefined;
 export function allowOpening(uid: string, sessionId: string) { opening = { uid, sessionId }; }
 export function clearOpening() { opening = undefined; }
 export function canShowOpening(uid: string | undefined, save: CoreSaveData | null) {
-  return Boolean(opening && opening.uid === uid && save?.adventure?.campaignZero
+  return Boolean(opening && opening.uid === uid && save?.adventure && save.adventure.prologueStep !== null
     && save.adventure.sessionId === opening.sessionId && !save.companion && !save.battleState);
 }
 
 export function freshOpening(save: CoreSaveData | null, sessionId: string, state: PaintingState) {
   const adventure = save?.adventure;
   return Boolean(sessionId && state.prologue === 'resume' && !state.pending && !save?.companion && !save?.battleState
-    && adventure?.campaignZero && adventure.sessionId === sessionId && adventure.phase === 'active'
-    && adventure.turnCount === 1 && adventure.gmThreadId === null && adventure.showcase === 0);
+    && adventure?.prologueStep === 0 && adventure.sessionId === sessionId && adventure.phase === 'active'
+    && adventure.gmThreadId === null);
 }

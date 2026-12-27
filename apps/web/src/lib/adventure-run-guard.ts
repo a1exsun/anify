@@ -10,13 +10,13 @@ const RUN_KEY_PREFIX = "anify.adventure-run:";
 const FAILURE_PREFIX = "anify.adventure-run-failure:";
 
 /**
- * A GM run must still open this adventure, or bind Campaign 0 (whose opening Engine
+ * A GM run must still open this adventure, or bind a prologue (whose opening Engine
  * committed) to its Web thread so the GM presents that opening before the player acts.
  */
 export function adventureAwaitsGmRun(
-  adventure: { phase: string; campaignZero: boolean; gmThreadId: string | null } | null | undefined,
+  adventure: { phase: string; prologueStep: number | null; gmThreadId: string | null } | null | undefined,
 ): boolean {
-  return !adventure || adventure.phase === "opening" || (adventure.campaignZero && !adventure.gmThreadId);
+  return !adventure || adventure.phase === "opening" || (adventure.prologueStep !== null && !adventure.gmThreadId);
 }
 
 function failureStorageKey(scope: string): string {

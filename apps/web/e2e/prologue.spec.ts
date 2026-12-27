@@ -3,15 +3,12 @@ import { installGameApiMock, openPainting } from './fixtures/gameApiMock';
 import { runsOf } from './fixtures/page';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
 
-const campaignZeroChoices = ['Wake the night clerk', 'Slip past the grille', 'Copy the mismatch'];
-const campaignZeroSave = (showcase: number) => createBaseSave({
-  adventure: createAdventureSession({ campaignZero: true, showcase, choices: campaignZeroChoices }),
-});
+const prologueSave = (prologueStep: number) => createBaseSave({ adventure: createAdventureSession({ prologueStep }) });
 
 test('a prologue that another device has already played further is not opened from its start', async ({ page }) => {
   await installGameApiMock(page, {
     initialSave: createBaseSave({ currentAreaId: 'town' }),
-    prologue: createAdventureSession({ campaignZero: true, gmThreadId: null, turnCount: 3 }),
+    prologue: createAdventureSession({ prologueStep: 2, gmThreadId: null }),
   });
   await openPainting(page);
   await expect(page.getByTestId('adventure-entry-own')).toHaveCount(0);
@@ -21,8 +18,8 @@ test('a prologue that another device has already played further is not opened fr
   await expect(page).toHaveURL(/\/explore$/u);
 });
 
-test('Campaign 0 immersive turns reach the GM as plain actions', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: campaignZeroSave(0) });
+test('immersive turns of the prologue reach the GM as plain actions', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: prologueSave(0) });
   const runs = runsOf(page);
   await page.goto('/adventure');
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
@@ -33,9 +30,9 @@ test('Campaign 0 immersive turns reach the GM as plain actions', async ({ page }
   await expect.poll(() => runs.map(({ input }) => input)).toEqual(['Touch the sealed door']);
 });
 
-test('Campaign 0 memory controls follow the unlocks of Engine, each by itself', async ({ page }) => {
+test('the memory controls of the prologue follow the unlocks of Engine, each by itself', async ({ page }) => {
   // Four steps unlock the video but not yet the album.
-  await installGameApiMock(page, { initialSave: campaignZeroSave(4) });
+  await installGameApiMock(page, { initialSave: prologueSave(4) });
   await page.route('**/api/v1/adventure-media?**', route => route.fulfill({ json: { tasks: [] } }));
   await page.goto('/adventure');
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();

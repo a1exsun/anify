@@ -8,13 +8,13 @@ import { refuseCapacity, Shell } from './fixtures/shell';
 const choices = ['Wake the night clerk', 'Slip past the grille', 'Copy the mismatch'];
 const text = { unavailable: 'AI 服务暂时不可用，请重试。', failed: 'AI 响应失败，请重试。' };
 
-/** Campaign 0 before its first GM run: Engine has committed its opening, and the player has not seen it. */
-const campaignZero = (language: 'en' | 'zh') => createBaseSave({ language, adventure: createAdventureSession({ campaignZero: true, gmThreadId: null, choices }) });
+/** A prologue before its first GM run: Engine has committed its opening, and the player has not seen it. */
+const prologue = (language: 'en' | 'zh') => createBaseSave({ language, adventure: createAdventureSession({ prologueStep: 0, gmThreadId: null, choices }) });
 
 test('a failed opening offers one explanation and a retry before any choice', async ({ page }) => {
   // Every run fails with this code until it is cleared.
   let error: string | undefined = 'RUN_PROVIDER_UNAVAILABLE';
-  const shell = new Shell(campaignZero('zh'), (run) => {
+  const shell = new Shell(prologue('zh'), (run) => {
     run.error = error;
     const adventure = shell.save.adventure!;
     if (error) return;
@@ -82,7 +82,7 @@ test('a failed opening offers one explanation and a retry before any choice', as
 test('a save that cannot be read is explained without its code', async ({ page }) => {
   let readable = true;
   // The answer of the first run finds the save unreadable.
-  const shell = new Shell(campaignZero('en'), (run) => {
+  const shell = new Shell(prologue('en'), (run) => {
     run.text = openingNarrative;
     shell.save.adventure!.gmThreadId = run.threadId;
     readable = false;

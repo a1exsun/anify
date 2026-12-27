@@ -65,7 +65,7 @@ test('a battle that began in a stopped turn is played, and the adventure goes on
 });
 
 test('a stopped opening can be started again', async ({ page }) => {
-  const shell = new Shell(createBaseSave({ adventure: createAdventureSession({ campaignZero: true, gmThreadId: null }) }), (run) => {
+  const shell = new Shell(createBaseSave({ adventure: createAdventureSession({ prologueStep: 0, gmThreadId: null }) }), (run) => {
     run.text = 'The adventure begins.';
     shell.save.adventure!.gmThreadId = run.threadId;
   });
