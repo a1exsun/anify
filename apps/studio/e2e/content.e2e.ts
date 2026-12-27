@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { createEmptyWorldSource } from '@anify/module-contract/check'
+import { createEmptyWorldSource, type WorldSource } from '@anify/module-contract/check'
 import { answer, nameField, open, questionOf, test, textField } from './studio.ts'
 
 const updated = 'This world has been updated.'
@@ -384,27 +384,66 @@ test('an entry deleted in its form is no longer selected, also when its ID is us
   }
 })
 
-test('switching Campaign 0 off asks before its written opening is lost', async ({ page }) => {
+test('the prologue is written step by step, and switching it off asks first', async ({ page, backend }) => {
+  backend.acceptSaves = true
   await open(page, '/content?dimension=metadata:world')
-  const campaignZero = page.getByRole('switch', { name: /Campaign 0/ })
-  const opening = textField(page, 'Opening narrative')
+  const prologue = page.getByRole('switch', { name: /prologue/ })
   const question = questionOf(page)
+  const fill = async (label: string, zh: string, en = zh) => {
+    await textField(page, label).fill(zh)
+    await page.getByRole('tablist', { name: `${label} language` }).getByRole('tab', { name: 'EN' }).click()
+    await textField(page, label, 'English').fill(en)
+  }
 
   // Nothing is written yet, so nothing can be lost.
-  await campaignZero.click()
-  await campaignZero.click()
-  await expect(opening).toHaveCount(0)
+  await prologue.click()
+  await prologue.click()
+  await expect(textField(page, 'Opening narrative')).toHaveCount(0)
 
-  await campaignZero.click()
-  await opening.fill('雾')
-  await campaignZero.click()
-  await expect(question).toContainText('Delete the opening of Campaign 0?')
+  await prologue.click()
+  await page.getByLabel('Prologue origin town').fill('pier')
+  await page.getByLabel('Prologue adventure area').fill('fog')
+  await fill('Description', '灯湾', 'A bay')
+  await fill('Opening narrative', '雾', 'Fog')
+  for (const index of [1, 2, 3]) await fill(`Opening choice ${index}`, `选项${index}`, `Choice ${index}`)
+  await fill('Guide for the game master', '不要说破', 'Keep the secret')
+  await page.getByRole('button', { name: 'Add picture' }).click()
+  await page.getByLabel('Picture 1', { exact: true }).fill('/worlds/gate.webp')
+  await fill('Picture 1 text', '门', 'The gate')
+  await page.getByRole('button', { name: 'Add step' }).click()
+  await fill('Step 1 story', '一封信', 'A letter')
+  await fill('Step 1 hint', '打开背包', 'Open the bag')
+  await fill('Step 2 story', '回家', 'Home')
+
+  // Unfinished JSON stays as it was typed, and cannot be saved.
+  const effects = '{"gold": 5, "flags": ["read"]}'
+  await fill('Step 1 effects', effects, '{"gold": ')
+  await expect(page.getByText('EN: This is not a JSON object yet.')).toBeVisible()
+  await expect(textField(page, 'Step 1 effects', 'English')).toHaveValue('{"gold": ')
+  await expect(page.getByText(/^Cannot save yet: World Definition › Prologue › Steps › #1 › Effects/)).toBeVisible()
+  await textField(page, 'Step 1 effects', 'English').fill(effects)
+  await expect(page.getByText('not a JSON object')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect.poll(() => (backend.saved as WorldSource | undefined)?.locales.en.metadata.world).toMatchObject({ prologue: {
+    originAreaId: 'pier',
+    areaId: 'fog',
+    opening: { narrative: 'Fog', choices: ['Choice 1', 'Choice 2', 'Choice 3'] },
+    guide: 'Keep the secret',
+    pictures: [{ image: '/worlds/gate.webp', text: 'The gate' }],
+    steps: [
+      { story: 'A letter', hint: 'Open the bag', effects: { gold: 5, flags: ['read'] } },
+      { story: 'Home', effects: { end: true } },
+    ],
+  } })
+
+  await prologue.click()
+  await expect(question).toContainText('Delete the prologue?')
   await answer(page, 'Cancel')
-  await expect(opening).toHaveValue('雾')
-  await campaignZero.click()
+  await expect(textField(page, 'Opening narrative', 'English')).toHaveValue('Fog')
+  await prologue.click()
   await answer(page, 'Delete and switch off')
-  await expect(campaignZero).not.toBeChecked()
-  await expect(opening).toHaveCount(0)
+  await expect(prologue).not.toBeChecked()
+  await expect(textField(page, 'Opening narrative', 'English')).toHaveCount(0)
 })
 
 test('a picture is shown from the website, and a short path gets a hint while it is typed', async ({ page }) => {

@@ -1,9 +1,6 @@
-import { useId } from 'react'
 import { ImageIcon } from 'lucide-react'
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -11,15 +8,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { AssetImage, AssetInput } from './asset-field'
 import { resolveAnifyAssetUrl } from './asset-preview'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { Field } from './editor-parts'
+import { Field, SwitchRow } from './editor-parts'
+import { PrologueEditor } from './prologue-editor'
 import {
-  campaignZeroOf,
-  setCampaignZeroEnabled,
-  updateCampaignZero,
   updateWorldPair,
   WORLD_TYPES,
   type WorldPair,
@@ -207,7 +201,7 @@ export function WorldVisualEditor({
         </CardContent>
       </Card>
 
-      <CampaignZeroCard pair={pair} areaIds={areaIds} onChange={onChange} />
+      <PrologueEditor pair={pair} areaIds={areaIds} onChange={onChange} />
 
       <Card>
         <CardHeader>
@@ -240,183 +234,6 @@ export function WorldVisualEditor({
           </div>
         </CardContent>
       </Card>
-    </div>
-  )
-}
-
-function CampaignZeroCard({
-  pair,
-  areaIds,
-  onChange,
-}: {
-  pair: WorldPair
-  areaIds: string[]
-  onChange: (pair: WorldPair) => void
-}) {
-  const zh = campaignZeroOf(pair.zh)
-  const en = campaignZeroOf(pair.en)
-  const { requestConfirmation, confirmationDialog } = useConfirmDialog()
-  const written = [zh, en].some(
-    (campaign) =>
-      campaign &&
-      [
-        campaign.originAreaId,
-        campaign.areaId,
-        campaign.opening.narrative,
-        ...campaign.opening.choices,
-      ].some(Boolean)
-  )
-  const setEnabled = (enabled: boolean) =>
-    onChange(setCampaignZeroEnabled(pair, enabled))
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className='text-base'>Campaign 0</CardTitle>
-      </CardHeader>
-      <CardContent className='space-y-5'>
-        <p className='text-sm text-muted-foreground'>
-          Every new save starts in the origin town and Engine commits this
-          opening as the first turn of Campaign 0. The origin connects only to
-          the Campaign 0 area; Return Scrolls and deaths come back to it, and
-          completion settles in the area&apos;s other town.
-        </p>
-        <SwitchRow
-          label='Start new saves in Campaign 0'
-          checked={zh !== null}
-          onCheckedChange={(enabled) => {
-            // The world format has no place for a Campaign 0 that is switched off.
-            if (enabled || !written) return setEnabled(enabled)
-            requestConfirmation({
-              title: 'Delete the opening of Campaign 0?',
-              desc: 'Switching Campaign 0 off deletes its areas, its opening narrative and its choices in both languages. Switching it on again starts empty.',
-              confirmText: 'Delete and switch off',
-              destructive: true,
-              onConfirm: () => setEnabled(false),
-            })
-          }}
-        />
-        {confirmationDialog}
-        {zh && en && (
-          <>
-            <div className='grid gap-4 md:grid-cols-2'>
-              <Field label='Origin town'>
-                <Input
-                  aria-label='Campaign 0 origin town'
-                  list='world-area-ids'
-                  className='font-mono'
-                  value={zh.originAreaId}
-                  onChange={(event) =>
-                    onChange(
-                      updateCampaignZero(pair, {
-                        originAreaId: event.target.value.trim(),
-                      })
-                    )
-                  }
-                />
-              </Field>
-              <Field label='Adventure area'>
-                <Input
-                  aria-label='Campaign 0 adventure area'
-                  list='world-area-ids'
-                  className='font-mono'
-                  value={zh.areaId}
-                  onChange={(event) =>
-                    onChange(
-                      updateCampaignZero(pair, {
-                        areaId: event.target.value.trim(),
-                      })
-                    )
-                  }
-                />
-              </Field>
-            </div>
-            <datalist id='world-area-ids'>
-              {areaIds.map((id) => (
-                <option key={id} value={id} />
-              ))}
-            </datalist>
-            <BilingualField
-              label='Opening narrative'
-              required
-              multiline
-              minHeightClassName='min-h-40'
-              zhValue={zh.opening.narrative}
-              enValue={en.opening.narrative}
-              zhPlaceholder='新存档看到的第一段叙事。'
-              enPlaceholder='The first scene every new save sees.'
-              onZhChange={(narrative) =>
-                onChange(updateCampaignZero(pair, { zh: { narrative } }))
-              }
-              onEnChange={(narrative) =>
-                onChange(updateCampaignZero(pair, { en: { narrative } }))
-              }
-            />
-            {[0, 1, 2].map((index) => (
-              <BilingualField
-                key={index}
-                label={`Opening choice ${index + 1}`}
-                required
-                zhValue={zh.opening.choices[index] ?? ''}
-                enValue={en.opening.choices[index] ?? ''}
-                onZhChange={(choice) =>
-                  onChange(
-                    updateCampaignZero(pair, {
-                      zh: {
-                        choices: zh.opening.choices.map((value, i) =>
-                          i === index ? choice : value
-                        ),
-                      },
-                    })
-                  )
-                }
-                onEnChange={(choice) =>
-                  onChange(
-                    updateCampaignZero(pair, {
-                      en: {
-                        choices: en.opening.choices.map((value, i) =>
-                          i === index ? choice : value
-                        ),
-                      },
-                    })
-                  )
-                }
-              />
-            ))}
-          </>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
-
-function SwitchRow({
-  label,
-  description,
-  checked,
-  onCheckedChange,
-}: {
-  label: string
-  description?: string
-  checked: boolean
-  onCheckedChange: (checked: boolean) => void
-}) {
-  const id = useId()
-  return (
-    <div className='flex items-center justify-between gap-3 rounded-md border px-3 py-2.5'>
-      <div className='space-y-1'>
-        <Label htmlFor={id}>{label}</Label>
-        {description && (
-          <p id={`${id}-description`} className='text-xs text-muted-foreground'>
-            {description}
-          </p>
-        )}
-      </div>
-      <Switch
-        id={id}
-        aria-describedby={description && `${id}-description`}
-        checked={checked}
-        onCheckedChange={onCheckedChange}
-      />
     </div>
   )
 }

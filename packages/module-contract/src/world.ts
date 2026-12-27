@@ -74,7 +74,7 @@ const completionCondition = z.strictObject({
 const opening = z.strictObject({ narrative: translated, choices: z.array(translated).length(3) });
 
 /** What Engine does by itself when the player finishes a step of the prologue. */
-const prologueEffects = z.strictObject({
+export const prologueEffects = z.strictObject({
   items: z.array(z.strictObject({ itemId: word, quantity: count, name: translated, description: translated })).optional(),
   gold: count.optional(),
   quest: z.strictObject({
@@ -98,7 +98,7 @@ const prologueEffects = z.strictObject({
 });
 
 /** The first adventure of every new save, one step in each turn of the player. */
-const prologue = z.strictObject({
+export const prologue = z.strictObject({
   originAreaId: ref('areas'),
   areaId: ref('areas'),
   /** Pictures that the player leafs through before the first scene, each with a sentence. */

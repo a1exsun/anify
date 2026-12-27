@@ -52,7 +52,13 @@ import {
   type CampaignTaskSharedPatch,
 } from './campaign-editor-model'
 import { IdInput, NumberInput } from './draft-input'
-import { SortableHeader, DeleteButton, Empty, Field } from './editor-parts'
+import {
+  DeleteButton,
+  Empty,
+  Field,
+  SectionCard,
+  SortableHeader,
+} from './editor-parts'
 import { EditorTablePagination } from './editor-table-pagination'
 import {
   DeleteEntryButton,
@@ -802,35 +808,6 @@ function TaskEditor({
   )
 }
 
-function SectionCard({
-  title,
-  hint,
-  addLabel,
-  onAdd,
-  children,
-}: {
-  title: string
-  hint?: string
-  addLabel: string
-  onAdd: () => void
-  children: ReactNode
-}) {
-  return (
-    <Card>
-      <CardHeader className='flex flex-row items-center justify-between'>
-        <div>
-          <CardTitle className='text-base'>{title}</CardTitle>
-          {hint && <Hint>{hint}</Hint>}
-        </div>
-        <Button type='button' size='sm' variant='outline' onClick={onAdd}>
-          <Plus className='size-4' /> {addLabel}
-        </Button>
-      </CardHeader>
-      <CardContent className='space-y-4'>{children}</CardContent>
-    </Card>
-  )
-}
-
 function CommaListField({
   label,
   value,
@@ -884,10 +861,6 @@ function OptionalNumberField({
       />
     </Field>
   )
-}
-
-function Hint({ children }: { children: ReactNode }) {
-  return <p className='mt-1 text-xs text-muted-foreground'>{children}</p>
 }
 
 function optionalText(value: string): string | undefined {

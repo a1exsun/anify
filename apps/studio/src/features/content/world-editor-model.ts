@@ -1,5 +1,10 @@
+import {
+  prologue,
+  prologueEffects,
+  type Prologue,
+} from '@anify/module-contract'
 import { isJsonObject, parseStringArray } from './editor-values'
-import type { JsonObject, JsonValue } from './types'
+import type { JsonObject, JsonValue, StudioLocale } from './types'
 
 export const WORLD_TYPES = ['campaign', 'sandbox'] as const
 type WorldRecord = JsonObject & {
@@ -30,14 +35,6 @@ type WorldLocalizedPatch = Partial<{
   description: string
 }>
 
-type CampaignZeroRecord = {
-  originAreaId: string
-  areaId: string
-  opening: { narrative: string; choices: string[] }
-}
-
-type CampaignZeroOpeningPatch = Partial<CampaignZeroRecord['opening']>
-
 type ParsedWorldPair =
   | { pair: WorldPair; error: null }
   | { pair: null; error: string }
@@ -64,19 +61,17 @@ function optionalString(record: JsonObject, key: string, path: string) {
   return value
 }
 
-function parseCampaignZero(value: JsonValue, path: string): CampaignZeroRecord {
-  if (!isJsonObject(value)) throw new Error(`${path} must be an object.`)
-  const opening = value.opening
-  if (!isJsonObject(opening))
-    throw new Error(`${path}.opening must be an object.`)
-  return {
-    originAreaId: stringValue(value, 'originAreaId', path),
-    areaId: stringValue(value, 'areaId', path),
-    opening: {
-      narrative: stringValue(opening, 'narrative', `${path}.opening`),
-      choices: parseStringArray(opening.choices, `${path}.opening.choices`),
-    },
-  }
+/** Refuses what the form cannot show. Wrong pictures and effects are shown, so that they can be corrected. */
+function checkPrologue(value: JsonValue, path: string) {
+  const issue = prologue
+    .safeParse(value)
+    .error?.issues.find(
+      (issue) =>
+        !['custom', 'unrecognized_keys'].includes(issue.code) &&
+        !issue.path.includes('effects')
+    )
+  if (issue)
+    throw new Error(`${[path, ...issue.path].join('.')}: ${issue.message}`)
 }
 
 function parseWorld(text: string, locale: 'Chinese' | 'English'): WorldRecord {
@@ -111,9 +106,8 @@ function parseWorld(text: string, locale: 'Chinese' | 'English'): WorldRecord {
       `${path}.initialPartyCharacterIds`
     )
   }
-  if (value.campaignZero !== undefined) {
-    parseCampaignZero(value.campaignZero, `${path}.campaignZero`)
-  }
+  if (value.prologue !== undefined)
+    checkPrologue(value.prologue, `${path}.prologue`)
   if (createdAt !== undefined) world.createdAt = createdAt
   if (updatedAt !== undefined) world.updatedAt = updatedAt
   return world
@@ -128,6 +122,14 @@ export function parseWorldPair(
     const en = parseWorld(enText, 'English')
     if (zh.id !== en.id)
       throw new Error('World IDs must match across languages.')
+    const [ours, theirs] = [zh, en].map(({ prologue }) => {
+      const { steps, pictures } = (prologue ?? {}) as Partial<Prologue>
+      return `${steps?.length} ${pictures?.length ?? 0}`
+    })
+    if (ours !== theirs)
+      throw new Error(
+        'The prologue must have the same number of steps and pictures in both languages.'
+      )
     return { pair: { zh, en }, error: null }
   } catch (error) {
     return {
@@ -177,52 +179,55 @@ export function updateWorldPair(
   }
 }
 
-const EMPTY_CAMPAIGN_ZERO: CampaignZeroRecord = {
+const NEW_PROLOGUE = {
   originAreaId: '',
   areaId: '',
   opening: { narrative: '', choices: ['', '', ''] },
+  guide: '',
+  steps: [{ story: '', effects: { end: true } }],
 }
 
-export function campaignZeroOf(record: WorldRecord): CampaignZeroRecord | null {
-  return isJsonObject(record.campaignZero)
-    ? (record.campaignZero as unknown as CampaignZeroRecord)
-    : null
-}
-
-export function setCampaignZeroEnabled(
+export function setPrologueEnabled(
   pair: WorldPair,
   enabled: boolean
 ): WorldPair {
-  const next = (record: WorldRecord): WorldRecord => {
-    const copy: WorldRecord = { ...record }
-    if (enabled) copy.campaignZero = structuredClone(EMPTY_CAMPAIGN_ZERO)
-    else delete copy.campaignZero
-    return copy
+  const shared = {
+    prologue: enabled ? structuredClone(NEW_PROLOGUE) : undefined,
   }
-  return { zh: next(pair.zh), en: next(pair.en) }
+  return {
+    zh: patchRecord(pair.zh, shared),
+    en: patchRecord(pair.en, shared),
+  }
 }
 
-// Area IDs are shared across locales; the opening text is localized.
-export function updateCampaignZero(
+/** Changes the prologue of one language, or of both. */
+export function editPrologue(
   pair: WorldPair,
-  patch: {
-    originAreaId?: string
-    areaId?: string
-    zh?: CampaignZeroOpeningPatch
-    en?: CampaignZeroOpeningPatch
-  }
+  edit: (prologue: Prologue) => void,
+  locale?: StudioLocale
 ): WorldPair {
-  const next = (
-    record: WorldRecord,
-    opening: CampaignZeroOpeningPatch | undefined
-  ): WorldRecord => {
-    const current = campaignZeroOf(record) ?? EMPTY_CAMPAIGN_ZERO
-    const campaignZero: CampaignZeroRecord = {
-      originAreaId: patch.originAreaId ?? current.originAreaId,
-      areaId: patch.areaId ?? current.areaId,
-      opening: { ...current.opening, ...opening },
-    }
-    return { ...record, campaignZero: campaignZero as unknown as JsonObject }
+  // One clone of both would keep a prologue that they still share.
+  const next = { zh: structuredClone(pair.zh), en: structuredClone(pair.en) }
+  for (const key of locale ? [locale] : (['zh', 'en'] as const))
+    edit(next[key].prologue as unknown as Prologue)
+  return next
+}
+
+/** The effects that the text describes, or the text itself while it describes none. */
+export function parseEffects(text: string): JsonValue | undefined {
+  if (!text.trim()) return undefined
+  try {
+    const value: unknown = JSON.parse(text)
+    return isJsonObject(value) ? value : text
+  } catch {
+    return text
   }
-  return { zh: next(pair.zh, patch.zh), en: next(pair.en, patch.en) }
+}
+
+/** What is wrong with the effects of a step, or nothing. */
+export function effectsIssue(value: unknown): string | null {
+  if (value === undefined) return null
+  if (!isJsonObject(value)) return 'This is not a JSON object yet.'
+  const issue = prologueEffects.safeParse(value).error?.issues[0]
+  return issue ? `${issue.path.join('.')} ${issue.message}`.trim() : null
 }
