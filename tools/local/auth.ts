@@ -50,12 +50,17 @@ export async function startAuth({ state, origins, projectId, account }: LocalCon
     writeFileSync(`${file}.new`, JSON.stringify({ users }), { mode: 0o600 });
     renameSync(`${file}.new`, file);
   };
+  const printed = new Set<string>();
   const mail = async () => {
     const { oobCodes } = await call(`/emulator/v1/projects/${projectId}/oobCodes`);
-    const { requestType, email, oobCode, oobLink } = oobCodes.at(-1);
-    print(requestType === 'PASSWORD_RESET'
-      ? `[邮件] 给 ${email} 重设密码：${origins.web}/login?oobCode=${oobCode}`
-      : `[邮件] 给 ${email} 验证邮箱：${oobLink}`);
+    // Two letters may be there by now.
+    for (const { requestType, email, oobCode, oobLink } of oobCodes) {
+      if (printed.has(oobCode)) continue;
+      printed.add(oobCode);
+      print(requestType === 'PASSWORD_RESET'
+        ? `[邮件] 给 ${email} 重设密码：${origins.web}/login?oobCode=${oobCode}`
+        : `[邮件] 给 ${email} 验证邮箱：${oobLink}`);
+    }
   };
   let writing = Promise.resolve();
   const later = (work: () => Promise<void>) => { writing = writing.then(work).catch((error: Error) => print(error.message)); };

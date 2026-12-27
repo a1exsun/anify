@@ -142,6 +142,18 @@ test('registering, confirming the address and resetting the password use the rea
   await page.close();
 });
 
+test('two letters at the same moment are both printed, once each', async () => {
+  const post = async (path: string, body: object) => (await fetch(`${api}/identitytoolkit.googleapis.com/v1/accounts:${path}?key=local`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })).json() as Promise<{ idToken: string }>;
+  const emails = ['one@anify.test', 'two@anify.test'];
+  const users = await Promise.all(emails.map((email) => post('signUp', { email, password: 'some-password', returnSecureToken: true })));
+  await Promise.all(users.map(({ idToken }) => post('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken })));
+  const letters = () => emails.map((email) => output.split(`给 ${email} 验证邮箱`).length - 1);
+  await expect.poll(() => letters().reduce((sum, count) => sum + count)).toBe(2);
+  assert.deepEqual(letters(), [1, 1]);
+});
+
 test('the gateway signs only tokens of the emulator, and Engine still refuses a damaged one', async () => {
   const idToken = await signIn();
   const status = async (token: string) => (await fetch(`${api}/engine/api/v1/player/save`, { headers: { Authorization: `Bearer ${token}` } })).status;
