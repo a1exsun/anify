@@ -81,7 +81,7 @@ test('a battle names the player and the enemy in full', async ({ page }) => {
   });
 });
 
-test('the label of a received item, the tabs of the inventory panel and the title of the map fit both phones', async ({ page }) => {
+test('the label of a received item, the tabs of the inventory panel and the map fit both phones', async ({ page }) => {
   await installGameApiMock(page);
   await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { nextCursor: null, messages: [{
     id: 'gift', runId: 'gift', threadId: 'gm:e2e-adventure', role: 'assistant', createdAt: new Date(0).toISOString(),
@@ -109,6 +109,7 @@ test('the label of a received item, the tabs of the inventory panel and the titl
   await onBothPhones(page, async () => {
     const map = page.getByTestId('map-panel');
     await expectNoLocatorOverlap(map.getByText('Map: E2E Training World'), map.getByRole('button', { name: 'Training Realm' }), 'the title of the map');
+    for (const name of ['Zoom in map', 'Zoom out map']) await expectNoLocatorOverlap(map.getByRole('button', { name }), map.getByRole('button', { name: 'Training Realm' }), name);
   });
 });
 

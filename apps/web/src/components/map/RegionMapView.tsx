@@ -208,7 +208,7 @@ export function RegionMapView({
             />
 
             {zoomLevel === 'realm' && (
-              <div className="pointer-events-auto absolute inset-0 overflow-y-auto overflow-x-hidden px-[clamp(0.75rem,3vw,1.25rem)] pb-[max(1rem,env(safe-area-inset-bottom))] pt-[4.5rem]">
+              <div className="pointer-events-auto absolute inset-0 overflow-y-auto overflow-x-hidden pl-[clamp(0.75rem,3vw,1.25rem)] pr-14 sm:px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[4.5rem]">
                 <div className="mx-auto flex w-full max-w-[22rem] flex-col gap-[clamp(0.65rem,2.2vw,0.9rem)] pb-6 sm:max-w-[24rem] sm:gap-4">
                   {realms.map((realm) => {
                     const blocked = realm.id !== worldId || realm.fogState === 'hidden' || !realm.accessible;
