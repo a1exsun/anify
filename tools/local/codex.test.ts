@@ -66,7 +66,7 @@ test('a conversation stays in one thread: a tool waits for the page, its picture
   await next(history);
 
   assert.deepEqual(received('thread/start'), [{
-    model: 'gpt-6.3-astra', baseInstructions: 'Build rooms.', isolatedDynamicTools: true, ephemeral: true, environments: [],
+    model: 'gpt-6.3-astra', baseInstructions: 'Build rooms.', developerInstructions: '', isolatedDynamicTools: true, ephemeral: true, environments: [],
     dynamicTools: [{ type: 'function', name: 'run', description: 'Runs.', inputSchema: { type: 'object' } }],
   }]);
   assert.deepEqual(received('turn/start').map(({ input }) => input.map(({ text }: Item) => text)), [['build'], ['thanks']]);
