@@ -44,9 +44,11 @@ const onBuild = {
     gameServer,
     {
       // A build without a scene comes first in the life of an installed app. Verify has already made one.
-      command: `${process.env.ANIFY_E2E_PLAIN_BUILD ? '' : `VITE_UE_SCENE_URL= ./node_modules/.bin/vite build --outDir ${buildDir}/old && `}./node_modules/.bin/vite build --outDir ${buildDir}/new && exec node tests/explore-ue-build/server.ts`,
+      command: `${process.env.ANIFY_E2E_PLAIN_BUILD ? '' : `VITE_UE_SCENE_URL= VITE_SENTRY_DSN= ./node_modules/.bin/vite build --outDir ${buildDir}/old && `}./node_modules/.bin/vite build --outDir ${buildDir}/new && exec node tests/explore-ue-build/server.ts`,
       env: {
         ...appEnv,
+        // The server of the builds also stands for Sentry.
+        VITE_SENTRY_DSN: `http://public@127.0.0.1:${port}/1`,
         ANIFY_E2E_NEW_BUILD: `${buildDir}/new`,
         ANIFY_E2E_OLD_BUILD: process.env.ANIFY_E2E_PLAIN_BUILD ?? `${buildDir}/old`,
         ANIFY_E2E_PORT: String(port),
@@ -55,16 +57,19 @@ const onBuild = {
       timeout: 120_000,
     },
   ],
-  projects: [{
-    name: 'build',
-    testDir: './tests/explore-ue-build',
-    // One server switches between two builds.
-    workers: 1,
-    use: {
-      ...devices['Desktop Chrome'],
-      launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost'] },
+  // One server switches between two builds.
+  workers: 1,
+  projects: [
+    {
+      name: 'build',
+      testDir: './tests/explore-ue-build',
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost'] },
+      },
     },
-  }],
+    { name: 'build-webkit', testDir: './tests/explore-ue-build', testMatch: /reports\.spec\.ts/, use: { ...devices['iPhone 15'] } },
+  ],
 };
 
 const onDevServer = {
