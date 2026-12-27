@@ -9,6 +9,8 @@ import { join, relative } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 
+import { writeNotices } from './notices.ts'
+
 interface Release { version: string; files: Record<string, { size: number; sha256: string }> }
 
 const root = join(import.meta.dirname, '..')
@@ -51,6 +53,7 @@ function pack() {
     '-build', '-cook', '-stage', '-pak', '-iostore', '-package', '-archive', `-archivedirectory=${join(root, 'Saved/WebExport')}`,
     '-unattended', '-utf8output', '-ubtargs=-MaxParallelActions=8', '-AdditionalCookerOptions=-unattended -nopause -nosplash -nullrhi -corelimit=8',
   ], { stdio: 'inherit' })
+  writeNotices(UE_ROOT, WASM_EMSDK_ROOT, join(root, 'AnifyUE.uproject'), stage)
   // The check looks for the name of the current user in every byte. A short name turns up in compressed files by chance,
   // and its other patterns already cover home folders.
   execFileSync('python3', [join(UE_ROOT, 'Engine/Platforms/Wasm/Build/Tools/deploy/check_stage.py'), stage], { stdio: 'inherit', env: { ...process.env, USER: '', USERNAME: '' } })

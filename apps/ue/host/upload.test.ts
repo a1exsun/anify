@@ -22,7 +22,7 @@ test('an upload is read back, and a missing, cut or changed file or another pack
   const stage = join(root, 'Saved/WebExport/Wasm')
   const scratch = join(root, 'tmp')
   for (const folder of ['host', 'node_modules/.bin', 'Saved/WebExport/Wasm/Paks', 'tmp']) mkdirSync(join(root, folder), { recursive: true })
-  cpSync(join(import.meta.dirname, 'release.ts'), join(root, 'host/release.ts'))
+  for (const file of ['release.ts', 'notices.ts']) cpSync(join(import.meta.dirname, file), join(root, 'host', file))
   const wrangler = join(root, 'node_modules/.bin/wrangler')
   writeFileSync(wrangler, wranglerFor(join(root, 'bucket')))
   chmodSync(wrangler, 0o755)
