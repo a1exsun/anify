@@ -33,7 +33,7 @@ export const PROVIDERS = {
     keyPage: 'https://bailian.console.aliyun.com/?tab=model#/api-key' },
   doubao: { name: '豆包 Doubao', format: 'chat', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', models: '/models',
     keyPage: 'https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey' },
-  xai: { name: 'xAI Grok', format: 'chat', baseUrl: 'https://api.x.ai/v1', models: '/language-models',
+  xai: { name: 'xAI Grok', format: 'chat', baseUrl: 'https://api.grok.com/v1', models: '/language-models',
     keyPage: 'https://console.x.ai/team/default/api-keys' },
   siliconflow: { name: '硅基流动 SiliconFlow', format: 'chat', baseUrl: 'https://api.siliconflow.cn/v1', models: '/models?sub_type=chat',
     keyPage: 'https://cloud.siliconflow.cn/account/ak' },
