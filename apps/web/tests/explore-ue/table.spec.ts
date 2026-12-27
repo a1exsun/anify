@@ -5,6 +5,7 @@ import { expect, test as base, type Page } from '@playwright/test';
 
 import { AdventureBackend } from '../../e2e/fixtures/adventureEntryMock.ts';
 import { storeLanguage } from '../../e2e/fixtures/page.ts';
+import { model } from '../../games/stage.ts';
 
 // The real page and the real packages of the games. Only the scene is the stand-in.
 const GAMES = new URL('../../games/', import.meta.url);
@@ -189,5 +190,33 @@ test.describe('a game that breaks the contract', () => {
     await expect(page.getByRole('alert')).toBeVisible();
     expect(await received(page, 'stage')).toBe(0);
     expect(warnings.join()).toContain('model is not a glb');
+  });
+});
+
+test.describe('a model that names files elsewhere', () => {
+  // A whole small table whose button shows a picture of a piece, which is where the page itself reads the model.
+  const file = Buffer.from(model({ place: [{ size: [1, 0.1, 1], color: '#204030' }], tile: [{ size: [0.1, 0.1, 0.1], color: '#ffffff' }] }));
+  const end = 20 + file.readUInt32LE(12);
+  const gltf = JSON.parse(file.toString('utf8', 20, end));
+  const json = Buffer.from(JSON.stringify({ ...gltf, images: [{ uri: 'https://elsewhere.test/a.png' }, { uri: '/api/v1/elsewhere' }], textures: [{ source: 0 }, { source: 1 }],
+    materials: gltf.materials.map((material: object) => ({ ...material, normalTexture: { index: 0 }, occlusionTexture: { index: 1 } })) }));
+  const glb = Buffer.concat([file.subarray(0, 20), json, Buffer.alloc(-json.length & 3, ' '), file.subarray(end)]);
+  glb.writeUInt32LE(glb.length, 8);
+  glb.writeUInt32LE(json.length + (-json.length & 3), 12);
+  test.use({ script: `const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => { if (data.type !== 'anify.game.start') return;
+      port1.postMessage({ type: 'anify.game.stage', v: 1, model: Uint8Array.from(atob('${glb.toString('base64')}'), (c) => c.charCodeAt(0)).buffer, seats: [] });
+      port1.postMessage({ type: 'anify.game.show', v: 1, ms: 0, objects: [], seats: [], status: '', choices: [{ id: 'a', label: 'A', pieces: ['tile'] }] }); };
+    parent.postMessage({ type: 'anify.game.ready', v: 1 }, '*', [port2]);` });
+  test('is refused before anybody asks for them', async ({ page, warnings }) => {
+    const asked: string[] = [];
+    page.on('request', (request) => { if (request.url().includes('elsewhere')) asked.push(request.url()); });
+    await page.goto('/explore');
+    await ue(page).getByRole('button', { name: '桌上的游戏' }).click();
+    await page.getByRole('alertdialog').getByRole('button').first().click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    expect(asked).toEqual([]);
+    expect(await received(page, 'stage')).toBe(0);
+    expect(warnings.join()).toContain('outside the file');
   });
 });

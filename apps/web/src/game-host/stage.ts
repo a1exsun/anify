@@ -76,17 +76,44 @@ function unique(values: unknown[], what: string) {
   check(new Set(values).size === values.length, `${what} appear twice`);
 }
 
-/** The names of the pieces in a glb. The scene checks everything else in it. */
-function readPieces(model: ArrayBuffer): string[] {
+interface Gltf {
+  scene?: number;
+  scenes: { nodes: number[] }[];
+  nodes: { name?: string }[];
+  animations?: unknown;
+  buffers?: object[];
+  images?: object[];
+  materials?: object[];
+}
+
+/** Reads a glb of one JSON part and at most one binary part, so that every reader of the file sees the same JSON. */
+function readGltf(model: ArrayBuffer): Gltf {
   const data = new DataView(model);
   try {
-    check(data.getUint32(0, true) === 0x46546c67 && data.getUint32(16, true) === 0x4e4f534a, 'no glb');
-    const { scene = 0, scenes, nodes } = JSON.parse(new TextDecoder().decode(new Uint8Array(model, 20, data.getUint32(12, true)))) as {
-      scene?: number; scenes: { nodes: number[] }[]; nodes: { name?: string }[];
-    };
-    return scenes[scene]!.nodes.map((at) => nodes[at]!.name ?? '').filter((piece) => piece && piece !== 'place');
+    const end = 20 + data.getUint32(12, true);
+    check(data.getUint32(0, true) === 0x46546c67 && data.getUint32(8, true) === model.byteLength && data.getUint32(16, true) === 0x4e4f534a, 'no glb');
+    check(end === model.byteLength || (data.getUint32(end + 4, true) === 0x004e4942 && end + 8 + data.getUint32(end, true) === model.byteLength), 'other parts');
+    return JSON.parse(new TextDecoder().decode(new Uint8Array(model, 20, end - 20))) as Gltf;
   } catch {
     throw new StageError('model is not a glb');
+  }
+}
+
+/** The names of the pieces. The page draws them too, so the model brings all its data along. The scene checks the shapes. */
+function readPieces(model: ArrayBuffer): string[] {
+  const { scene = 0, scenes, nodes, animations, buffers = [], images = [], materials = [] } = readGltf(model);
+  check(animations === undefined, 'model has animations');
+  for (const [part, value] of Object.entries({ buffers, images, materials })) check(Array.isArray(value) && value.every(isFields), `model has wrong ${part}`);
+  check(buffers.length <= 1, 'model has more than one buffer');
+  check(![...buffers, ...images].some((source) => 'uri' in source), 'model has a buffer or picture outside the file');
+  JSON.stringify(materials, (key, value: unknown) => {
+    check(!/Texture$/i.test(key) || key === 'baseColorTexture' || key === 'emissiveTexture', `model has a ${key}, and only baseColorTexture and emissiveTexture are used`);
+    return value;
+  });
+  try {
+    return scenes[scene]!.nodes.map((at) => nodes[at]!.name ?? '').filter((piece) => piece && piece !== 'place');
+  } catch {
+    throw new StageError('model has no scene');
   }
 }
 

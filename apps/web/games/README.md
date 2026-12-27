@@ -20,7 +20,7 @@ node --run build     # dist/tic-tac-toe-1.0.0.zip
 适合坐下来玩的牌、棋和骰子。规则写在自己的包里，场景只负责摆放、移动和点选，所以不用改 UE，也不用重新打包场景。
 
 1. 复制 `tic-tac-toe`，改 `package.json` 的名字和 `static/manifest.json` 的 `id`、`title`，在仓库根目录运行 `corepack pnpm install`。
-2. `onStart` 里调用一次 `table.stage`：一个 glb 模型和 0 到 3 个对手的名字，依次坐在右、对面、左；只有一个对手时坐在对面。`onStart` 收到网站的语言，`zh` 或 `en`，玩家看到的每句话都要有这两种。模型里名为 `place` 的根节点是桌子和周围，其余每个根节点是一种棋子，节点名就是 `piece`。可以用 `model()` 拼方块，也可以像 `riichi-3d/model` 那样用 Blender 做。
+2. `onStart` 里调用一次 `table.stage`：一个 glb 模型和 0 到 3 个对手的名字，依次坐在右、对面、左；只有一个对手时坐在对面。`onStart` 收到网站的语言，`zh` 或 `en`，玩家看到的每句话都要有这两种。模型里名为 `place` 的根节点是桌子和周围，其余每个根节点是一种棋子，节点名就是 `piece`。可以用 `model()` 拼方块，也可以像 `riichi-3d/model` 那样用 Blender 做。模型的数据都放在这一个文件里：不能写外部地址，不能有动画，贴图只用底色和发光两种。
 3. 每次有变化就调用 `table.show`，写出整张桌子现在的样子。`id` 不变的棋子会移过去，新的出现，没写的消失。单位是米和度，桌面中心是原点，玩家坐在 +z。
 4. 玩家点了 `touch: true` 的棋子会收到 `onPick`，点了按钮会收到 `onChoose`。提示、按钮、结算表和离开前的确认由网页统一画。
 

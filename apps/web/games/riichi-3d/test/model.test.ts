@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { parseStage } from "../../../src/game-host/stage.ts";
 
 interface Gltf {
   extensionsUsed: string[];
@@ -13,6 +14,7 @@ interface Gltf {
 
 test("the model has the table and every piece, within the limits of the scene", () => {
   const file = readFileSync(new URL("../model/riichi.glb", import.meta.url));
+  parseStage({ type: "anify.game.stage", v: 1, model: new Uint8Array(file).buffer, seats: [] });
   const gltf = JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12))) as Gltf;
   const roots = gltf.scenes[0]!.nodes.map((index) => gltf.nodes[index]!);
   const tiles = [..."mps"].flatMap((suit) => Array.from({ length: 10 }, (_, n) => `${suit}${n}`)).concat(Array.from({ length: 7 }, (_, n) => `z${n + 1}`), "back");

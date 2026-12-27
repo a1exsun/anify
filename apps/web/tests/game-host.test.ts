@@ -513,6 +513,31 @@ test('the look of a table is copied part by part, and one wrong part refuses it 
   }
 });
 
+/** MODEL with changed JSON. `more` is a further part at the end of the file. */
+function remodel(change: Record<string, unknown>, more = new Uint8Array()): ArrayBuffer {
+  const file = Buffer.from(MODEL), end = 20 + file.readUInt32LE(12);
+  const json = Buffer.from(JSON.stringify({ ...JSON.parse(file.toString('utf8', 20, end)), ...change }));
+  const made = Buffer.concat([file.subarray(0, 20), json, Buffer.alloc(-json.length & 3, ' '), file.subarray(end), more]);
+  made.writeUInt32LE(made.length, 8);
+  made.writeUInt32LE(json.length + (-json.length & 3), 12);
+  return new Uint8Array(made).buffer;
+}
+
+test('a model brings all its data along, and only what a table shows', () => {
+  const picture = { bufferView: 0, mimeType: 'image/png' };
+  parseStage({ ...STAGE, model: remodel({ images: [picture], materials: [{ emissiveTexture: { index: 0 }, pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }] }) });
+  const wrong: [Record<string, unknown>, RegExp][] = [
+    [{ images: [picture, { uri: 'a.png' }] }, /outside/], [{ images: [{ uri: 'data:image/png;base64,' }] }, /outside/], [{ images: { 0: { uri: 'a.png' } } }, /images/], [{ buffers: [{ byteLength: 4, uri: 'a.bin' }] }, /outside/],
+    [{ buffers: [{ byteLength: 4 }, { byteLength: 4 }] }, /one buffer/], [{ buffers: { 0: {} } }, /buffers/], [{ animations: [] }, /animations/], [{ scenes: [] }, /scene/],
+    ...['normalTexture', 'occlusionTexture'].map((key): [Record<string, unknown>, RegExp] => [{ materials: [{ [key]: { index: 0 } }] }, new RegExp(key)]),
+    [{ materials: [{ pbrMetallicRoughness: { metallicRoughnessTexture: { index: 0 } } }] }, /metallicRoughnessTexture/],
+    [{ materials: [{ extensions: { KHR_materials_clearcoat: { clearcoatTexture: { index: 0 } } } }] }, /clearcoatTexture/],
+  ];
+  for (const [change, reason] of wrong) assert.throws(() => parseStage({ ...STAGE, model: remodel(change) }), { message: reason }, JSON.stringify(change));
+  const second = Buffer.from('\x04\0\0\0JSON{}  ', 'latin1');
+  assert.throws(() => parseStage({ ...STAGE, model: remodel({}, second) }), /not a glb/);
+});
+
 test('a game may set up one table, then show it, and hears what the player did there', async (t) => {
   t.mock.method(console, 'warn', () => undefined);
   const { connection, events, send } = connect();
