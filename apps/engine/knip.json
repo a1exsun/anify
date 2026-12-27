@@ -3,7 +3,8 @@
   "entry": [
     "worker-configuration.d.ts!",
     "tests/**/*.spec.ts",
-    "tests/**/*.test.ts"
+    "tests/**/*.test.ts",
+    "tests/helpers/local-engine.ts"
   ],
   "project": [
     "src/**/*.ts!",

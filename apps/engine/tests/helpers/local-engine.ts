@@ -10,12 +10,12 @@ import { join } from 'node:path';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { companionWorld, publishedWorld } from './companion-worlds.ts';
 import { engineClient, type Account } from './engine-client.ts';
-import { promptDocuments, promptValues } from './prompt-fixture.ts';
+import { promptValues } from './prompt-fixture.ts';
 
 // Both ship inside wrangler, which is the declared dependency.
 const wranglerRequire = createRequire(createRequire(import.meta.url).resolve('wrangler/package.json'));
-const { Miniflare, convertV4MiniflareOptions } = wranglerRequire('miniflare');
-const { build } = wranglerRequire('esbuild');
+export const { Miniflare, convertV4MiniflareOptions, Log, LogLevel, Response: RuntimeResponse } = wranglerRequire('miniflare');
+export const { build } = wranglerRequire('esbuild');
 
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const PROJECT = 'anify-local-fixture';
@@ -45,22 +45,16 @@ export function assertLocalOnly(options: Record<string, unknown>): void {
   }
 }
 
-export async function startLocalEngine(options: { port?: number; corsOrigin?: string; worlds?: Array<{ key: string; value: string }> } = {}) {
-  const storage = mkdtempSync(join(tmpdir(), 'anify-local-engine-'));
-  const removeStorage = () => rmSync(storage, { recursive: true, force: true });
-  // Miniflare handles termination signals itself and then exits, so cleanup belongs to the exit event.
-  process.once('exit', removeStorage);
-  const keys = await generateKeyPair('RS256');
-  const jwk = { ...await exportJWK(keys.publicKey), kid: 'fixture', alg: 'RS256', use: 'sig' };
-  const tokens = Object.fromEntries(await Promise.all(Object.entries(ACCOUNTS).map(async ([account, uid]) => [account,
-    await new SignJWT({ email: `${uid}@fixture.invalid`, email_verified: true }).setProtectedHeader({ alg: 'RS256', kid: 'fixture' })
-      .setSubject(uid).setIssuer(`https://securetoken.google.com/${PROJECT}`).setAudience(PROJECT)
-      .setIssuedAt().setExpirationTime('12h').sign(keys.privateKey),
-  ]))) as Record<Account, string>;
+/** Miniflare expects its own Response class from a function service. */
+export function runtimeService(answer: (request: Request) => Promise<Response>) {
+  return async (request: Request) => {
+    const response = await answer(request);
+    return new RuntimeResponse(await response.arrayBuffer(), { status: response.status, headers: Object.fromEntries(response.headers) });
+  };
+}
 
-  const mediaSigningKey = crypto.randomUUID() + crypto.randomUUID();
-  const refused: string[] = [];
-  const renders: Array<Record<string, any>> = [];
+/** The real Engine Worker, with an answer for every request it sends out. `node --run dev` of the repository runs the same one. */
+export async function engineWorker(bindings: Record<string, string>, jwk: object, refused: string[] = [], renders: Array<Record<string, any>> = []) {
   const bundle = await build({
     // Shell runs here without its Worker, which answers this path through its binding to PublishedPrompts.
     stdin: { resolveDir: new URL('../../worker', import.meta.url).pathname, loader: 'ts', contents: `
@@ -71,33 +65,27 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
     bundle: true, write: false, format: 'esm', target: 'es2022', conditions: ['workerd', 'worker', 'browser'],
     external: ['cloudflare:*', 'node:*'], jsx: 'automatic', jsxImportSource: 'hono/jsx', logLevel: 'error',
   });
-  const config = {
-    cf: false,
-    host: '127.0.0.1',
-    port: options.port ?? 0,
+  return {
     modules: true,
     script: bundle.outputFiles[0].text,
     compatibilityDate: '2026-07-14',
     compatibilityFlags: ['nodejs_compat'],
-    defaultPersistRoot: storage,
     bindings: {
       ENVIRONMENT: 'development',
-      FIREBASE_PROJECT_ID: PROJECT,
-      CORS_ORIGIN: options.corsOrigin ?? 'http://127.0.0.1:5173',
-      ANIFY_MEDIA_SIGNING_KEY: mediaSigningKey,
       OIY_API_KEY: 'synthetic',
       OIY_IMAGE_MODEL: 'image-model.gguf',
       OIY_IMAGE_ENDPOINT: `${MEDIA_ORIGIN}/endpoints/local/00000000-0000-4000-8000-000000000001/`,
       OIY_VIDEO_ENDPOINT: `${MEDIA_ORIGIN}/endpoints/local/00000000-0000-4000-8000-000000000002/`,
+      ...bindings,
     },
     kvNamespaces: { WORLD_DATA: 'local-worlds' },
-    r2Buckets: { GS_ASSETS: 'local-scenes', ANIFY_MEDIA_ASSETS: 'local-media' },
-    d1Databases: { PROMPT_DB: 'local-prompts' },
+    r2Buckets: { GS_ASSETS: 'local-public', ANIFY_MEDIA_ASSETS: 'local-media' },
+    d1Databases: { PROMPT_DB: 'local-content' },
     durableObjects: {
       USER_STATE: { className: 'UserStateDO', useSQLite: true },
       ADVENTURE_MEDIA: { className: 'AdventureMedia', useSQLite: true },
     },
-    async outboundService(request: Request) {
+    outboundService: runtimeService(async (request: Request) => {
       const url = new URL(request.url);
       if (request.url === JWKS_URL) return Response.json({ keys: [jwk] });
       if (url.origin === MEDIA_ORIGIN) {
@@ -118,14 +106,53 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
       }
       refused.push(url.origin);
       return new Response('Outbound network is disabled in the local fixture.', { status: 599 });
-    },
+    }),
   };
-  // Miniflare expects its own Response class from a function service.
-  const outbound = config.outboundService;
-  const { Response: RuntimeResponse } = wranglerRequire('miniflare');
-  config.outboundService = async (request) => {
-    const response = await outbound(request);
-    return new RuntimeResponse(await response.arrayBuffer(), { status: response.status, headers: Object.fromEntries(response.headers) });
+}
+
+/** The current prompts and the public files of Campaign 0. Safe to repeat on storage that has them. */
+export async function seedEngine(runtime: any, worker?: string): Promise<void> {
+  const db = await runtime.getD1Database('PROMPT_DB', worker);
+  if (!await db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'prompt_registry'").first()) {
+    await db.prepare(readFileSync(new URL('../../migrations/0006_prompt_registry.sql', import.meta.url), 'utf8')).run();
+  }
+  const [[key, documents]] = Object.entries(promptValues) as [[string, string]];
+  await (await runtime.getKVNamespace('WORLD_DATA', worker)).put(key, documents);
+  await db.prepare('UPDATE prompt_registry SET draft_json = ?, published_revision = revision, published_hash = ? WHERE id = 1')
+    .bind(documents, key.split(':').at(-1)).run();
+  const scenes = await runtime.getR2Bucket('GS_ASSETS', worker);
+  for (const file of FIXED_ASSETS) {
+    const video = file.endsWith('.mp4');
+    await scenes.put(file, video ? SAMPLES.mp4 : SAMPLES.png, { httpMetadata: { contentType: video ? 'video/mp4' : 'image/png' } });
+  }
+}
+
+export async function startLocalEngine(options: { port?: number; corsOrigin?: string; worlds?: Array<{ key: string; value: string }> } = {}) {
+  const storage = mkdtempSync(join(tmpdir(), 'anify-local-engine-'));
+  const removeStorage = () => rmSync(storage, { recursive: true, force: true });
+  // Miniflare handles termination signals itself and then exits, so cleanup belongs to the exit event.
+  process.once('exit', removeStorage);
+  const keys = await generateKeyPair('RS256');
+  const jwk = { ...await exportJWK(keys.publicKey), kid: 'fixture', alg: 'RS256', use: 'sig' };
+  const tokens = Object.fromEntries(await Promise.all(Object.entries(ACCOUNTS).map(async ([account, uid]) => [account,
+    await new SignJWT({ email: `${uid}@fixture.invalid`, email_verified: true }).setProtectedHeader({ alg: 'RS256', kid: 'fixture' })
+      .setSubject(uid).setIssuer(`https://securetoken.google.com/${PROJECT}`).setAudience(PROJECT)
+      .setIssuedAt().setExpirationTime('12h').sign(keys.privateKey),
+  ]))) as Record<Account, string>;
+
+  const mediaSigningKey = crypto.randomUUID() + crypto.randomUUID();
+  const refused: string[] = [];
+  const renders: Array<Record<string, any>> = [];
+  const config = {
+    cf: false,
+    host: '127.0.0.1',
+    port: options.port ?? 0,
+    defaultPersistRoot: storage,
+    ...await engineWorker({
+      FIREBASE_PROJECT_ID: PROJECT,
+      CORS_ORIGIN: options.corsOrigin ?? 'http://127.0.0.1:5173',
+      ANIFY_MEDIA_SIGNING_KEY: mediaSigningKey,
+    }, jwk, refused, renders),
   };
   assertLocalOnly(config);
 
@@ -145,19 +172,8 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
       publishedWorld(companionWorld('world-two', { campaignZero: true })),
       ...(options.worlds ?? []).map(({ key, value }) => [key, value] as const),
     ];
-    for (const [key, value] of [...worlds, ...Object.entries(promptValues)]) await publish(key, value);
-    const scenes = await runtime.getR2Bucket('GS_ASSETS');
-    for (const key of FIXED_ASSETS) {
-      const video = key.endsWith('.mp4');
-      await scenes.put(key, video ? SAMPLES.mp4 : SAMPLES.png, { httpMetadata: { contentType: video ? 'video/mp4' : 'image/png' } });
-    }
-    const db = await runtime.getD1Database('PROMPT_DB');
-    const hash = Object.keys(promptValues)[0]!.split(':').at(-1);
-    const documents = JSON.stringify(promptDocuments);
-    await db.batch([
-      db.prepare('CREATE TABLE prompt_registry (id INTEGER PRIMARY KEY, draft_json TEXT, published_revision INTEGER, published_hash TEXT)'),
-      db.prepare('INSERT INTO prompt_registry VALUES (1, ?, 1, ?)').bind(documents, hash),
-    ]);
+    for (const [key, value] of worlds) await publish(key, value);
+    await seedEngine(runtime);
 
     const { request, tool, save } = engineClient(url, tokens);
 
