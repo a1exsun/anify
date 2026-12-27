@@ -261,7 +261,7 @@ test('the player reads back to the first step, page by page, while the text on s
   expect(reads, 'nothing older is read before the player asks for it').toEqual(['gm:e2e-adventure@end']);
 
   await toTop();
-  await expect(notice).toContainText(/服务器暂时不可用|server is temporarily unavailable|Server/u);
+  await expect(notice).toContainText(/服务器暂时不可用|server is temporarily unavailable/u);
   await expect(notice).not.toContainText('internal words');
   await viewport.hover();
   await page.mouse.wheel(0, 300);

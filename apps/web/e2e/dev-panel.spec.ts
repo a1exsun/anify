@@ -15,7 +15,11 @@ const prologue = () => createBaseSave({ language: 'zh', adventure: createAdventu
 
 test('a development server without the local gateway has no debug tools', async ({ page }) => {
   await installGameApiMock(page);
+  const asked = page.waitForResponse('**/__local/**');
   await page.goto('/me');
+  await asked;
+  // With tools the page would load them now.
+  await page.waitForLoadState('networkidle');
   await expect(page.locator('button:visible, a:visible').first()).toBeVisible();
   await expect(handle(page)).toHaveCount(0);
   await expect(page.getByTestId('debug-mode-badge')).toHaveCount(0);
