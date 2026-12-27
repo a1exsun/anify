@@ -305,7 +305,7 @@ follows `preview`, is named `anify-codex-preview`, and is added by its path in a
 only one marketplace at a time: all of them name their server `anify`, so Codex would connect both to the same address.
 
 `node --run build:plugins -- preview` or `-- production` writes the packages to `dist/plugins`, with the MCP address
-and the npm tag of that target. Running the Publish Codex plugins workflow on the `preview` branch publishes them
+and the npm tag of that target. `preview` needs `WORKERS_SUBDOMAIN`, the workers.dev subdomain of the account. Running the Publish Codex plugins workflow on the `preview` branch publishes them
 through npm trusted publishing, so no npm token is stored. `plugins/PACKAGE-README.md` is the text of their npm pages.
 
 ## HTTP API

@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { buildPluginPackages, plugins, targets } from "../../scripts/build-plugin-packages.ts";
 
@@ -11,12 +11,13 @@ const output = mkdtempSync(join(tmpdir(), "anify-plugins-"));
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 
 afterAll(() => rmSync(output, { recursive: true }));
+vi.stubEnv("WORKERS_SUBDOMAIN", "example");
 
 describe.each([
-  ["preview", join(projectRoot, "plugins/marketplaces/preview")],
-  ["production", join(projectRoot, "../..")],
-] as const)("%s plugin packages", (target, marketplaceRoot) => {
-  const { mcpUrl, tag, docs } = targets[target];
+  ["preview", join(projectRoot, "plugins/marketplaces/preview"), "https://anify-web-preview.example.workers.dev/mcp"],
+  ["production", join(projectRoot, "../.."), "https://anify.ai/mcp"],
+] as const)("%s plugin packages", (target, marketplaceRoot, mcpUrl) => {
+  const { tag, docs } = targets[target];
 
   it("are complete, point at the target and carry its dist-tag", () => {
     buildPluginPackages(target, output);

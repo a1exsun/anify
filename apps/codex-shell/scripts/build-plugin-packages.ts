@@ -1,7 +1,10 @@
 // Builds the npm packages of the Codex plugins in dist/plugins. Usage: node scripts/build-plugin-packages.ts <preview|production>
+// preview needs the environment variable WORKERS_SUBDOMAIN.
 import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { fillConfig } from "../../../scripts/fill-config.ts";
 
 const pluginRoot = fileURLToPath(new URL("../plugins", import.meta.url));
 const license = fileURLToPath(new URL("../../../LICENSE", import.meta.url));
@@ -10,7 +13,7 @@ const files = [".codex-plugin", ".mcp.json", "assets", "skills"];
 
 export const targets = {
   preview: {
-    mcpUrl: "https://anify-web-preview.xsun.workers.dev/mcp",
+    mcpUrl: "https://anify-web-preview.${WORKERS_SUBDOMAIN}.workers.dev/mcp",
     tag: "preview",
     marketplaceName: "anify-codex-preview",
     // Codex finds a marketplace only at the root of a repository or folder, so this one needs a clone.
@@ -56,7 +59,7 @@ export function buildPluginPackages(target: keyof typeof targets, output: string
     writeJson(join(folder, ".codex-plugin/plugin.json"), manifest);
 
     const mcp = readJson(join(folder, ".mcp.json"));
-    mcp.mcpServers.anify.url = mcpUrl;
+    mcp.mcpServers.anify.url = fillConfig(mcpUrl, process.env);
     writeJson(join(folder, ".mcp.json"), mcp);
 
     // The installer and one more plugin are the least a player needs.
