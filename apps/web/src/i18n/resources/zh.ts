@@ -834,10 +834,8 @@ export const zh = {
     actions: {
       adjustPlan: '想调整套餐或需要更多 tokens？',
       manageSubscription: '查看套餐',
-      buyExtraTokens: '购买额外 tokens',
       subscribeOrTopUp: '想订阅套餐或需要更多 tokens？',
       viewPlans: '查看套餐',
-      addTokensOnce: '单次充值 tokens',
     },
     table: {
       title: '使用记录',
@@ -861,38 +859,6 @@ export const zh = {
       exp: '经验',
       item: '道具',
       equipment: '装备',
-    },
-  },
-  topUpTokens: {
-    title: '购买 Tokens',
-    backToUsage: '返回 token 用量',
-    buy: '购买',
-    packs: {
-      tiny: {
-        name: '微量包',
-        price: '$3 / 次',
-        desc: '+ 5,000 tokens',
-      },
-      small: {
-        name: '小量包',
-        price: '$10 / 次',
-        desc: '+ 20,000 tokens',
-      },
-      medium: {
-        name: '中量包',
-        price: '$25 / 次',
-        desc: '+ 60,000 tokens',
-      },
-      large: {
-        name: '大量包',
-        price: '$55 / 次',
-        desc: '+ 150,000 tokens',
-      },
-      mega: {
-        name: '超量包',
-        price: '$120 / 次',
-        desc: '+ 400,000 tokens',
-      },
     },
   },
   subscriptionPlans: {

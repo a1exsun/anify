@@ -834,10 +834,8 @@ export const en = {
     actions: {
       adjustPlan: 'Want to adjust your plan or need more tokens?',
       manageSubscription: 'View plans',
-      buyExtraTokens: 'Buy extra tokens',
       subscribeOrTopUp: 'Want to subscribe to a plan or need more tokens?',
       viewPlans: 'View plans',
-      addTokensOnce: 'Add tokens once',
     },
     table: {
       title: 'Usage history',
@@ -861,38 +859,6 @@ export const en = {
       exp: 'EXP',
       item: 'Item',
       equipment: 'Equipment',
-    },
-  },
-  topUpTokens: {
-    title: 'Buy tokens',
-    backToUsage: 'Back to token usage',
-    buy: 'Buy',
-    packs: {
-      tiny: {
-        name: 'Tiny Pack',
-        price: '$3 one-time',
-        desc: '+ 5,000 tokens',
-      },
-      small: {
-        name: 'Small Pack',
-        price: '$10 one-time',
-        desc: '+ 20,000 tokens',
-      },
-      medium: {
-        name: 'Medium Pack',
-        price: '$25 one-time',
-        desc: '+ 60,000 tokens',
-      },
-      large: {
-        name: 'Large Pack',
-        price: '$55 one-time',
-        desc: '+ 150,000 tokens',
-      },
-      mega: {
-        name: 'Mega Pack',
-        price: '$120 one-time',
-        desc: '+ 400,000 tokens',
-      },
     },
   },
   subscriptionPlans: {

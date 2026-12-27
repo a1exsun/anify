@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
-import { storeSettings } from './fixtures/page';
+import { storeSettings, useFirebaseUser } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
 import { expectNoHorizontalOverflow } from './mobile-layout-assertions';
 
@@ -41,7 +41,6 @@ for (const [path, ready] of [
   ['/settings', 'h3'],
   ['/subscription-plans', 'h1'],
   ['/token-usage', 'p'],
-  ['/top-up-tokens', 'h2'],
   ['/admin/save', 'textarea'],
   ['/admin/threads', 'h1'],
   ['/login', 'input[type="email"]'],
@@ -61,20 +60,26 @@ for (const [path, ready] of [
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`the token packs are readable cards in the ${theme} theme`, async ({ page }) => {
+  test(`the token usage is shown on readable cards in the ${theme} theme`, async ({ page }) => {
     await storeSettings(page, { display: { theme, language: 'en' } });
     await installGameApiMock(page);
-    await page.goto('/top-up-tokens');
+    await useFirebaseUser(page, { emailVerified: true });
+    await page.route('**/api/account/usage/events**', (route) => route.fulfill({ json: { items: [], total: 0 } }));
+    await page.route('**/api/account/usage/summary**', (route) => route.fulfill({ json: {
+      entitlement: { activePeriod: null, monthlyQuotaTokens: 0, monthlyRemainingTokens: 0, monthlyUsedTokens: 0, nextEntitlementStart: null, periods: [], topupRemainingTokens: 0, userId: 'player' },
+      lifetimeUsedTokens: 2, lifetimeUsedUsd: 0.2, remainingUsd: null, userId: 'player',
+    } }));
+    await page.goto('/token-usage');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const cards = page.locator('section > div');
-    await expect(cards).toHaveCount(5);
-    for (const card of await cards.all()) {
+    for (const [label, value] of [['Tokens used', '2 tokens'], ['Top-up balance', '0 tokens']]) {
+      const card = page.locator('section > div').filter({ hasText: label });
       await expect(card).toHaveCSS('border-top-width', '1px');
-      await expect(card.getByRole('heading')).toHaveCSS('color', 'rgba(238, 242, 255, 0.72)');
-      await expect(card.locator('p').first()).toHaveCSS('color', 'rgb(238, 242, 255)');
-      await expect(card.getByRole('button')).toHaveCSS('background-color', 'rgb(237, 253, 244)');
-      await expect(card.getByRole('button')).toHaveCSS('color', 'rgb(7, 16, 13)');
+      await expect(card.getByText(label, { exact: true })).toHaveCSS('color', 'rgba(238, 242, 255, 0.72)');
+      await expect(card.getByText(value, { exact: true })).toHaveCSS('color', 'rgb(238, 242, 255)');
     }
+    const plans = page.getByRole('link', { name: 'View plans' });
+    await expect(plans).toHaveCSS('background-color', 'rgb(237, 253, 244)');
+    await expect(plans).toHaveCSS('color', 'rgb(7, 16, 13)');
   });
 }
 

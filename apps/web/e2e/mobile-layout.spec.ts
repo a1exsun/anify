@@ -213,28 +213,26 @@ test.describe('mobile layout launch checks', () => {
 
   test('the music button covers no text of a page without the dock, wherever it is scrolled to', { tag: '@own-size' }, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    for (const path of ['/subscription-plans', '/top-up-tokens']) {
-      await page.goto(path);
-      await expect(page.locator('h1')).toBeVisible();
-      await expectLocatorInViewport(page.getByTestId('background-music-button'), `${path}: music button`);
-      expect(await page.getByTestId('background-music-button').evaluate((button) => {
-        const scroller = button.closest('.app-content')!;
-        const covered = new Set<string>();
-        for (let top = 0; top <= scroller.scrollHeight; top += 20) {
-          scroller.scrollTop = top;
-          const place = button.getBoundingClientRect();
-          const texts = document.createTreeWalker(scroller, NodeFilter.SHOW_TEXT);
-          while (texts.nextNode()) {
-            const range = document.createRange();
-            range.selectNodeContents(texts.currentNode);
-            for (const { left, right, top: from, bottom } of range.getClientRects()) {
-              if (left < place.right && right > place.left && from < place.bottom && bottom > place.top) covered.add(texts.currentNode.textContent!);
-            }
+    await page.goto('/subscription-plans');
+    await expect(page.locator('h1')).toBeVisible();
+    await expectLocatorInViewport(page.getByTestId('background-music-button'), 'music button');
+    expect(await page.getByTestId('background-music-button').evaluate((button) => {
+      const scroller = button.closest('.app-content')!;
+      const covered = new Set<string>();
+      for (let top = 0; top <= scroller.scrollHeight; top += 20) {
+        scroller.scrollTop = top;
+        const place = button.getBoundingClientRect();
+        const texts = document.createTreeWalker(scroller, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(texts.currentNode);
+          for (const { left, right, top: from, bottom } of range.getClientRects()) {
+            if (left < place.right && right > place.left && from < place.bottom && bottom > place.top) covered.add(texts.currentNode.textContent!);
           }
         }
-        return [...covered];
-      }), path).toEqual([]);
-    }
+      }
+      return [...covered];
+    })).toEqual([]);
   });
 
   for (const [width, height, party] of [[320, 568, false], [320, 568, true], [390, 844, true]] as const) {

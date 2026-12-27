@@ -164,18 +164,6 @@
   filter: brightness(1.05);
 }
 
-.btnSecondary {
-  composes: btn;
-  background: transparent;
-  border-color: var(--billing-border-strong) !important;
-  color: var(--color-text-main) !important;
-}
-
-.btnSecondary:hover {
-  border-color: var(--billing-accent) !important;
-  color: var(--color-text-main) !important;
-}
-
 /* Page layout */
 .page {
   --color-text-main: #eef2ff;
@@ -184,7 +172,6 @@
   --billing-surface: rgba(13, 18, 17, 0.92);
   --billing-surface-muted: rgba(255, 255, 255, 0.05);
   --billing-border: rgba(255, 255, 255, 0.14);
-  --billing-border-strong: rgba(255, 255, 255, 0.26);
   --billing-shadow: 0 20px 60px rgba(0, 0, 0, 0.34);
   --billing-text-muted: var(--color-text-muted);
   --billing-track: rgba(255, 255, 255, 0.1);
@@ -289,8 +276,7 @@
   }
 
   .actionsButtons,
-  .btnPrimary,
-  .btnSecondary {
+  .btnPrimary {
     width: 100%;
   }
 }

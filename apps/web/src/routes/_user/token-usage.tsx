@@ -167,7 +167,6 @@ function TokenUsagePage() {
         <SubscriptionPanel plan={plan} />
       : <PaygPanel plan={plan} />}
 
-      {/* 统一的充值 / 订阅入口 */}
       <UsageActions planType={plan.type} />
 
       <UsageTable logs={logs} />
@@ -175,7 +174,6 @@ function TokenUsagePage() {
   );
 }
 
-/* top-up */
 function UsageActions({ planType }: { planType: PlanType }) {
   const { t } = useAppI18n();
 
@@ -191,12 +189,6 @@ function UsageActions({ planType }: { planType: PlanType }) {
             >
               {t("tokenUsage.actions.manageSubscription")}
             </Link>
-            <Link
-              className={styles.btnSecondary}
-              to="/top-up-tokens"
-            >
-              {t("tokenUsage.actions.buyExtraTokens")}
-            </Link>
           </div>
         </>
       : <>
@@ -207,12 +199,6 @@ function UsageActions({ planType }: { planType: PlanType }) {
               to="/subscription-plans"
             >
               {t("tokenUsage.actions.viewPlans")}
-            </Link>
-            <Link
-              className={styles.btnSecondary}
-              to="/top-up-tokens"
-            >
-              {t("tokenUsage.actions.addTokensOnce")}
             </Link>
           </div>
         </>

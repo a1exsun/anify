@@ -194,6 +194,8 @@ test('the usage table fits a phone, and use without a named feature does not sho
       await page.goto('/token-usage');
       await expect(page.getByRole('cell', { name: other, exact: true })).toBeVisible();
       await expect(page.getByText('internal-model-name')).toHaveCount(0);
+      // Nothing leads to a purchase of tokens, which has no payment.
+      expect(await page.locator('main a, .app-content a').evaluateAll((links) => [...new Set(links.map((link) => link.getAttribute('href')))]), at).toEqual(['/adventure', '/subscription-plans']);
       const table = page.getByRole('table');
       expect(await table.evaluate((element) => element.scrollWidth - element.parentElement!.clientWidth), at).toBeLessThanOrEqual(0);
       const broken = await table.evaluate((element, names) => [...element.querySelectorAll('td')]

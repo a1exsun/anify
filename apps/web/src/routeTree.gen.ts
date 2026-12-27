@@ -20,7 +20,6 @@ import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminThreadsRouteImport } from './routes/admin/threads'
 import { Route as AdminSaveRouteImport } from './routes/admin/save'
-import { Route as UserTopUpTokensRouteImport } from './routes/_user/top-up-tokens'
 import { Route as UserTokenUsageRouteImport } from './routes/_user/token-usage'
 import { Route as UserSubscriptionPlansRouteImport } from './routes/_user/subscription-plans'
 import { Route as UserSettingsRouteImport } from './routes/_user/settings'
@@ -84,11 +83,6 @@ const AdminSaveRoute = AdminSaveRouteImport.update({
   id: '/save',
   path: '/save',
   getParentRoute: () => AdminRoute,
-} as any)
-const UserTopUpTokensRoute = UserTopUpTokensRouteImport.update({
-  id: '/top-up-tokens',
-  path: '/top-up-tokens',
-  getParentRoute: () => UserRoute,
 } as any)
 const UserTokenUsageRoute = UserTokenUsageRouteImport.update({
   id: '/token-usage',
@@ -161,7 +155,6 @@ export interface FileRoutesByFullPath {
   '/settings': typeof UserSettingsRoute
   '/subscription-plans': typeof UserSubscriptionPlansRoute
   '/token-usage': typeof UserTokenUsageRoute
-  '/top-up-tokens': typeof UserTopUpTokensRoute
   '/admin/save': typeof AdminSaveRoute
   '/admin/threads': typeof AdminThreadsRoute
   '/adventure': typeof GameTrpgAdventureRoute
@@ -183,7 +176,6 @@ export interface FileRoutesByTo {
   '/settings': typeof UserSettingsRoute
   '/subscription-plans': typeof UserSubscriptionPlansRoute
   '/token-usage': typeof UserTokenUsageRoute
-  '/top-up-tokens': typeof UserTopUpTokensRoute
   '/admin/save': typeof AdminSaveRoute
   '/admin/threads': typeof AdminThreadsRoute
   '/adventure': typeof GameTrpgAdventureRoute
@@ -209,7 +201,6 @@ export interface FileRoutesById {
   '/_user/settings': typeof UserSettingsRoute
   '/_user/subscription-plans': typeof UserSubscriptionPlansRoute
   '/_user/token-usage': typeof UserTokenUsageRoute
-  '/_user/top-up-tokens': typeof UserTopUpTokensRoute
   '/admin/save': typeof AdminSaveRoute
   '/admin/threads': typeof AdminThreadsRoute
   '/_game/_trpg/adventure': typeof GameTrpgAdventureRoute
@@ -233,7 +224,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/subscription-plans'
     | '/token-usage'
-    | '/top-up-tokens'
     | '/admin/save'
     | '/admin/threads'
     | '/adventure'
@@ -255,7 +245,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/subscription-plans'
     | '/token-usage'
-    | '/top-up-tokens'
     | '/admin/save'
     | '/admin/threads'
     | '/adventure'
@@ -280,7 +269,6 @@ export interface FileRouteTypes {
     | '/_user/settings'
     | '/_user/subscription-plans'
     | '/_user/token-usage'
-    | '/_user/top-up-tokens'
     | '/admin/save'
     | '/admin/threads'
     | '/_game/_trpg/adventure'
@@ -378,13 +366,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/save'
       preLoaderRoute: typeof AdminSaveRouteImport
       parentRoute: typeof AdminRoute
-    }
-    '/_user/top-up-tokens': {
-      id: '/_user/top-up-tokens'
-      path: '/top-up-tokens'
-      fullPath: '/top-up-tokens'
-      preLoaderRoute: typeof UserTopUpTokensRouteImport
-      parentRoute: typeof UserRoute
     }
     '/_user/token-usage': {
       id: '/_user/token-usage'
@@ -502,14 +483,12 @@ interface UserRouteChildren {
   UserSettingsRoute: typeof UserSettingsRoute
   UserSubscriptionPlansRoute: typeof UserSubscriptionPlansRoute
   UserTokenUsageRoute: typeof UserTokenUsageRoute
-  UserTopUpTokensRoute: typeof UserTopUpTokensRoute
 }
 
 const UserRouteChildren: UserRouteChildren = {
   UserSettingsRoute: UserSettingsRoute,
   UserSubscriptionPlansRoute: UserSubscriptionPlansRoute,
   UserTokenUsageRoute: UserTokenUsageRoute,
-  UserTopUpTokensRoute: UserTopUpTokensRoute,
 }
 
 const UserRouteWithChildren = UserRoute._addFileChildren(UserRouteChildren)
