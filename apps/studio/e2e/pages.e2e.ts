@@ -74,9 +74,8 @@ test('every page keeps the menu button and account menu on a phone', async ({ pa
   await page.setViewportSize({ width: 390, height: 844 })
   backend.role = 'admin'
   backend.worlds = []
-  await open(page, '/prompts')
+  await open(page, '/player-saves')
   for (const [path, title] of [
-    ['/prompts', 'Prompts'],
     ['/player-saves', 'Test player saves'],
     ['/content?dimension=metadata:world', 'World Content'],
   ]) {

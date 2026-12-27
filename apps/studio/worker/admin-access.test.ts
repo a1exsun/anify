@@ -77,7 +77,6 @@ it('refuses everything for admins to world owners, editors, caller claims and th
   const requests = [
     ['/api/admin/test-players', 'GET'],
     [save, 'PUT'],
-    ['/api/admin/prompts/state', 'GET'],
     [promote, 'POST'],
   ]
   for (const uid of ['member', 'owner', 'editor']) {
@@ -136,24 +135,19 @@ it('answers the Engine only in preview, and only the one question with both peop
   expect(await ask('/player-save-access?playerUid=test-player')).toBe(400)
 })
 
-it.each([
-  [save, 'PUT', '/api/v1/admin/players/test-player/save'],
-  ['/api/admin/prompts/state', 'PUT', '/api/v1/prompts/admin/state'],
-  ['/api/admin/prompts/publish', 'POST', '/api/v1/prompts/admin/publish'],
-])('forwards %s to Engine with the bearer, body and idempotency key of the admin', async (path, method, target) => {
+it('forwards an edit of a test save to Engine with the bearer, body and idempotency key of the admin', async () => {
   const f = fixture()
   const body = { expectedVersion: 12 }
-  expect((await f.request('admin', path, method, body)).status).toBe(200)
+  expect((await f.request('admin', save, 'PUT', body)).status).toBe(200)
   const request = f.engine.mock.calls[0][0]
-  expect([request.method, new URL(request.url).pathname]).toEqual([method, target])
+  expect([request.method, new URL(request.url).pathname]).toEqual(['PUT', '/api/v1/admin/players/test-player/save'])
   expect(request.headers.get('authorization')).toBe('Bearer admin')
   expect(request.headers.get('idempotency-key')).toBe('edit-1')
   expect(await request.json()).toEqual(body)
 })
 
-it('shows an admin their role, the test players and old prompts, and offers no other way to a role or a save', async () => {
+it('shows an admin their role and the test players, and offers no other way to a role or a save', async () => {
   const f = fixture()
-  expect((await f.request('admin', '/api/admin/prompts/history/3')).status).toBe(200)
   expect(await (await f.request('admin', '/api/session')).json()).toEqual({ uid: 'admin', role: 'admin', repository: false })
   expect(await (await f.request('admin', '/api/admin/test-players')).json()).toEqual({ players: [{ uid: 'test-player' }] })
   expect((await f.request('admin', '/player-save-access?actorUid=admin&playerUid=test-player')).status).toBe(404)

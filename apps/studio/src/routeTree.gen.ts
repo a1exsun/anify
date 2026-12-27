@@ -17,7 +17,6 @@ import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-p
 import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authenticated/settings/route'
 import { Route as AuthenticatedWorldsIndexRouteImport } from './routes/_authenticated/worlds/index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
-import { Route as AuthenticatedPromptsIndexRouteImport } from './routes/_authenticated/prompts/index'
 import { Route as AuthenticatedPlayerSavesIndexRouteImport } from './routes/_authenticated/player-saves/index'
 import { Route as AuthenticatedGamesIndexRouteImport } from './routes/_authenticated/games/index'
 import { Route as AuthenticatedContentIndexRouteImport } from './routes/_authenticated/content/index'
@@ -66,12 +65,6 @@ const AuthenticatedSettingsIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
-const AuthenticatedPromptsIndexRoute =
-  AuthenticatedPromptsIndexRouteImport.update({
-    id: '/prompts/',
-    path: '/prompts/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedPlayerSavesIndexRoute =
   AuthenticatedPlayerSavesIndexRouteImport.update({
     id: '/player-saves/',
@@ -113,7 +106,6 @@ export interface FileRoutesByFullPath {
   '/content/': typeof AuthenticatedContentIndexRoute
   '/games/': typeof AuthenticatedGamesIndexRoute
   '/player-saves/': typeof AuthenticatedPlayerSavesIndexRoute
-  '/prompts/': typeof AuthenticatedPromptsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/worlds/': typeof AuthenticatedWorldsIndexRoute
 }
@@ -127,7 +119,6 @@ export interface FileRoutesByTo {
   '/content': typeof AuthenticatedContentIndexRoute
   '/games': typeof AuthenticatedGamesIndexRoute
   '/player-saves': typeof AuthenticatedPlayerSavesIndexRoute
-  '/prompts': typeof AuthenticatedPromptsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/worlds': typeof AuthenticatedWorldsIndexRoute
 }
@@ -144,7 +135,6 @@ export interface FileRoutesById {
   '/_authenticated/content/': typeof AuthenticatedContentIndexRoute
   '/_authenticated/games/': typeof AuthenticatedGamesIndexRoute
   '/_authenticated/player-saves/': typeof AuthenticatedPlayerSavesIndexRoute
-  '/_authenticated/prompts/': typeof AuthenticatedPromptsIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/worlds/': typeof AuthenticatedWorldsIndexRoute
 }
@@ -161,7 +151,6 @@ export interface FileRouteTypes {
     | '/content/'
     | '/games/'
     | '/player-saves/'
-    | '/prompts/'
     | '/settings/'
     | '/worlds/'
   fileRoutesByTo: FileRoutesByTo
@@ -175,7 +164,6 @@ export interface FileRouteTypes {
     | '/content'
     | '/games'
     | '/player-saves'
-    | '/prompts'
     | '/settings'
     | '/worlds'
   id:
@@ -191,7 +179,6 @@ export interface FileRouteTypes {
     | '/_authenticated/content/'
     | '/_authenticated/games/'
     | '/_authenticated/player-saves/'
-    | '/_authenticated/prompts/'
     | '/_authenticated/settings/'
     | '/_authenticated/worlds/'
   fileRoutesById: FileRoutesById
@@ -261,13 +248,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsIndexRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
-    '/_authenticated/prompts/': {
-      id: '/_authenticated/prompts/'
-      path: '/prompts'
-      fullPath: '/prompts/'
-      preLoaderRoute: typeof AuthenticatedPromptsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/player-saves/': {
       id: '/_authenticated/player-saves/'
       path: '/player-saves'
@@ -329,7 +309,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedContentIndexRoute: typeof AuthenticatedContentIndexRoute
   AuthenticatedGamesIndexRoute: typeof AuthenticatedGamesIndexRoute
   AuthenticatedPlayerSavesIndexRoute: typeof AuthenticatedPlayerSavesIndexRoute
-  AuthenticatedPromptsIndexRoute: typeof AuthenticatedPromptsIndexRoute
   AuthenticatedWorldsIndexRoute: typeof AuthenticatedWorldsIndexRoute
 }
 
@@ -340,7 +319,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedContentIndexRoute: AuthenticatedContentIndexRoute,
   AuthenticatedGamesIndexRoute: AuthenticatedGamesIndexRoute,
   AuthenticatedPlayerSavesIndexRoute: AuthenticatedPlayerSavesIndexRoute,
-  AuthenticatedPromptsIndexRoute: AuthenticatedPromptsIndexRoute,
   AuthenticatedWorldsIndexRoute: AuthenticatedWorldsIndexRoute,
 }
 

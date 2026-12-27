@@ -1,4 +1,4 @@
-import { Shield, ScrollText } from 'lucide-react'
+import { Shield } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
 import {
   Sidebar,
@@ -36,7 +36,6 @@ export function AppSidebar() {
           <NavGroup
             title='Administration'
             items={[
-              { title: 'Prompts', url: '/prompts', icon: ScrollText },
               {
                 title: 'Test player saves',
                 url: '/player-saves',

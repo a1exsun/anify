@@ -124,12 +124,6 @@ app.post('/api/admin/worlds/:worldId/members/:userId/promote', async (c) => {
   return c.body(null, 204)
 })
 
-app.on(['GET', 'PUT', 'POST'], '/api/admin/prompts/*', async (c) => {
-  const url = new URL(c.req.url)
-  url.pathname = '/api/v1/prompts/admin/' + url.pathname.slice('/api/admin/prompts/'.length)
-  return c.env.ANIFY_ENGINE.fetch(new Request(url, c.req.raw))
-})
-
 app.get('/api/admin/test-players', async (c) => {
   const players = await c.env.CONTENT_DB
     .prepare('SELECT uid FROM admin_test_players ORDER BY uid')
