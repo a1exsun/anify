@@ -376,6 +376,12 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 					.Padding(FMargin(0, 8, 0, 0))
 					[
 						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(0, 0, 8, 0))
+						[
+							SNew(SBox)
+							.Visibility_Lambda([this]() { return OwnerPC.IsValid() && OwnerPC->IsInRoom() ? EVisibility::Visible : EVisibility::Collapsed; })
+							[ BuildQuickAction(TEXT("回公寓"), AnifyMenuStyle::ButtonActive, &AAnifyApartmentPlayerController::LeaveRoom) ]
+						]
 						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0, 0, 4, 0))
 						[ BuildQuickAction(TEXT("回到起点"), AnifyMenuStyle::ButtonIdle, &AAnifyApartmentPlayerController::ResetPlayerPosition) ]
 						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(4, 0))
