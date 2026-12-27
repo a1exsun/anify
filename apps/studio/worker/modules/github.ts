@@ -12,7 +12,7 @@ export const BRANCH = 'dev'
 const PREFIX = 'module/'
 type Entry = { path: string; mode: string; type: string; sha: string; size?: number }
 export type Module = { kind: Kind; id: string; files: Files }
-export type PullRequest = { number: number; html_url: string; head: { ref: string; sha: string; repo: { full_name: string } | null } }
+export type PullRequest = { number: number; state: string; html_url: string; head: { ref: string; sha: string; repo: { full_name: string } | null } }
 
 class GitHubError extends Error {
   constructor(readonly status: number, path: string, answer: string) {
@@ -199,10 +199,10 @@ export async function connectModules({ GITHUB_API, MODULES_REPO, GITHUB_APP_ID, 
         await call('/git/refs', 'POST', { ref: `refs/heads/${branch}`, sha: commit })
       }
       const text = describe(module, MODULES_REPO, commit)
-      const { html_url } = open
-        ? await call<PullRequest>(`/pulls/${open.number}`, 'PATCH', text)
-        : await call<PullRequest>('/pulls', 'POST', { ...text, head: branch, base: BRANCH })
-      return html_url
+      if (!open) return (await call<PullRequest>('/pulls', 'POST', { ...text, head: branch, base: BRANCH })).html_url
+      const { state, html_url } = await call<PullRequest>(`/pulls/${open.number}`, 'PATCH', text)
+      // Merged or closed meanwhile, so this version needs a pull request of its own on top of the new dev.
+      return state === 'open' ? html_url : this.propose(module)
     },
   }
 }

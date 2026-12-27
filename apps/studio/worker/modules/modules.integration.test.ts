@@ -453,6 +453,25 @@ it('opens one pull request for a room, renews it, and gives players the room whi
   await eventually(async () => expect(await listed()).toEqual([]))
 })
 
+it('opens another pull request on the new dev when the last one is merged while its update arrives', async () => {
+  const draft = await finished('late', 'late-room')
+  await submit('late', draft)
+  const first = github.pulls.at(-1)!
+  await save(draft, { room: { ...pinkRoom, id: 'late-room', name: { zh: '晚', en: 'Later' } } })
+  github.hooks.before = async (path) => {
+    if (!path.endsWith('/git/refs/heads/module/rooms/late-room')) return
+    github.hooks.before = async () => {}
+    await github.merge(first.number)
+  }
+  const { pullRequest } = JSON.parse(textOf(await submit('late', draft)))
+  const second = github.pulls.at(-1)!
+  expect([second.number, second.html_url, second.state, second.title]).toEqual([first.number + 1, pullRequest, 'open', 'Room: Later'])
+  expect(github.commitOf('module/rooms/late-room')).toMatchObject({ parents: [github.commitOf('dev').sha], message: expect.stringContaining('Update the room') })
+  await github.closePull(second.number)
+  await github.revert('late-room')
+  await eventually(async () => expect(await listed()).toEqual([]))
+})
+
 it('lets an account have three open pull requests', async () => {
   const ids = ['one', 'two', 'three', 'four']
   const own = []
