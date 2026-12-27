@@ -36,7 +36,7 @@ jobs:
       VITE_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
       VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
       VITE_GAME_ORIGINS: https://anify-games-preview.${{ vars.WORKERS_SUBDOMAIN }}.workers.dev
-      VITE_UE_SCENE_URL: ${{ vars.UE_HOST && format('https://{0}/?sw=0', vars.UE_HOST) }}
+      VITE_UE_SCENE_URL: ${{ vars.UE_HOST && format('https://{0}/', vars.UE_HOST) }}
       VITE_WEB_ORIGIN: https://${{ vars.WEB_HOST }}
       VITE_STUDIO_ORIGIN: https://${{ vars.STUDIO_HOST }}
       VITE_ADVENTURE_MEDIA_ORIGIN: https://${{ vars.ENGINE_HOST }}

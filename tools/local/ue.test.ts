@@ -45,7 +45,7 @@ const mount = (page: Page, scene: string) => page.evaluate((url) => {
   const frame = document.createElement('iframe');
   frame.allow = 'cross-origin-isolated; autoplay; gamepad';
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-pointer-lock');
-  frame.src = `${url}/?sw=0`;
+  frame.src = `${url}/`;
   document.body.append(frame);
 }, scene);
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: Array<Record<string, unknown>> }).seen);

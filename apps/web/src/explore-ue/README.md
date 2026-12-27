@@ -4,7 +4,7 @@ The player opens one apartment at `/explore`. Area, scene, world metadata and qu
 
 ## Configuration
 
-`VITE_UE_SCENE_URL` is one canonical URL. A deployment sets it to `https://<UE_HOST>/?sw=0`, or leaves it empty without that variable. The query disables the UE service worker. Empty configuration displays an unavailable message. `node --run dev` sets it to the scene on this machine, over HTTP on another port of localhost, which needs the same session.
+`VITE_UE_SCENE_URL` is one canonical URL. A deployment sets it to `https://<UE_HOST>/`, or leaves it empty without that variable. Empty configuration displays an unavailable message. `node --run dev` sets it to the scene on this machine, over HTTP on another port of localhost, which needs the same session.
 
 Only the page at `VITE_WEB_ORIGIN` can obtain an apartment session. The authenticated host posts a Firebase ID token to `/session` of the scene and waits for HTTP 204 before mounting. It renews every ten minutes. Once the apartment runs, a renewal without an answer keeps it open and is tried again after one minute. A refused renewal or another account tears down the frame. The host CSP restricts frames without setting a connection restriction.
 

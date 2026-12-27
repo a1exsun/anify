@@ -3,7 +3,7 @@ import test from 'node:test';
 import { startApartmentSession } from '../src/explore-ue/session.ts';
 
 const page = 'https://web.test';
-const apartment = 'https://scene.test/?sw=0';
+const apartment = 'https://scene.test/';
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 test('only the page at the address of Web can request a token', () => {

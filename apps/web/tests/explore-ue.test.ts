@@ -186,7 +186,7 @@ test('ignores scene messages with extra keys or unknown values', () => {
 });
 
 test('one exact apartment URL or a clear unavailable state', () => {
-  const url = 'https://scene.test/?sw=0';
+  const url = 'https://scene.test/';
   assert.equal(parseUeSceneUrl(url), url);
   assert.equal(parseUeSceneUrl(''), undefined);
   assert.equal(apartmentIssue(undefined, ORIGIN, false, false), 'unconfigured');
