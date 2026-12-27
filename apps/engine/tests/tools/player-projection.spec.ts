@@ -38,7 +38,7 @@ test('player save projection derives dynamic quest completion without mutating c
   const before = structuredClone(save);
   const blocked = projectPlayerGame(save);
   assert.deepEqual(blocked.characterStats, {
-    nextLevelExperience: 100,
+    nextLevelExperience: 70,
     levelProgress: 0,
     effectiveMaxHp: 120,
     effectiveMaxMp: 50,
@@ -88,11 +88,11 @@ test('quest projections use per-quest kills rather than historical defeated enem
 test('level progress uses the Engine level threshold and does not mutate the save', () => {
   const save = createDefaultSave('anthromyth', 'town', 'en');
   save.player.level = 2;
-  for (const [exp, expected] of [[0, 0], [149, 74], [200, 100], [240, 100]]) {
+  for (const [exp, expected] of [[0, 0], [149, 87], [170, 100], [240, 100]]) {
     save.player.exp = exp!;
     const before = structuredClone(save);
     const { characterStats } = projectPlayerGame(save);
-    assert.equal(characterStats.nextLevelExperience, 200);
+    assert.equal(characterStats.nextLevelExperience, 170);
     assert.equal(characterStats.levelProgress, expected);
     assert.deepEqual(save, before);
   }

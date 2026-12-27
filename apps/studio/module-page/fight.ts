@@ -1,7 +1,7 @@
 // Fights battles of a world by the rules of Engine, so that its author learns whether an enemy is fair.
 import type { WorldMetadata } from '@anify/module-contract'
 import { grantExperience } from '../../engine/src/app/actions/grants.ts'
-import { numericStandards } from '../../engine/src/balance/numeric-standards.ts'
+import { expOfLevel, numericStandards } from '../../engine/src/balance/numeric-standards.ts'
 import { enemyTurn, initBattle, isBattleOver, playerAttack, tickCooldowns } from '../../engine/src/combat-engine.ts'
 import { createDefaultSave } from '../../engine/src/types.ts'
 
@@ -18,7 +18,7 @@ export function fight({ enemies = [], grimoire = [] }: Partial<WorldMetadata>, e
   if (![health, enemyLevel, attributes?.strength, attributes?.agility].every(Number.isFinite) || health <= 0) throw new Error(`${enemyId} needs a level, a health above 0 and the attributes strength and agility`)
 
   const save = createDefaultSave('', '', 'en')
-  grantExperience({ grimoire }, save, (level - 1) * numericStandards.formulas.levelExpStep)
+  grantExperience({ grimoire }, save, expOfLevel(level))
   const results = Array.from({ length: BATTLES }, () => {
     const battle = initBattle({ ...enemy, abilities }, save, '')
     while (isBattleOver(battle) === 'ongoing' && battle.turn <= MAX_ROUNDS) {

@@ -29,7 +29,7 @@ test('starter grants remain unequipped until owned equipment is explicitly equip
   assert.deepEqual(save.equippedItems ?? [], []);
 
   const beforeEquip = engine.dispatch('character.show');
-  assert.match(beforeEquip.message, /EXP: 0\/100/);
+  assert.match(beforeEquip.message, /EXP: 0\/70/);
   assert.match(beforeEquip.message, /ATK: 16  DEF: 7  SPD: 11/);
   assert.match(beforeEquip.message, /CRIT: 0%  EVA: 0%  RES: 0%/);
 

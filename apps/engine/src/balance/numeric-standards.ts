@@ -29,7 +29,6 @@ export const numericStandards = {
     defaultSellPrice: 10,
     levelUpHpGain: 10,
     levelUpMpGain: 5,
-    levelExpStep: 100,
     levelSuppression: {
       severeGap: 10,
       majorGap: 5,
@@ -56,6 +55,13 @@ export function normalizeEquipmentStatName(name: string): NormalizedEquipmentSta
   return canonicalStats.find((stat) => stat === name) ?? null;
 }
 
+/** The whole experience at which a level begins. Every level takes 30 more than the one before, so that it lasts three to five battles. */
+export function expOfLevel(level: number): number {
+  return (level - 1) * (15 * level + 40);
+}
+
 export function levelFromExp(exp: number): number {
-  return Math.floor(exp / numericStandards.formulas.levelExpStep) + 1;
+  let level = 1;
+  while (exp >= expOfLevel(level + 1)) level += 1;
+  return level;
 }

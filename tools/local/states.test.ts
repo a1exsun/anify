@@ -167,7 +167,7 @@ test('a won battle brings a level that teaches a skill, and the next battle uses
   page.setDefaultTimeout(15_000);
   await page.goto(`${web}/__local/go/adventure`);
   await canChoose(page);
-  // The reward of the quest and one won battle are the hundred experience of the next level.
+  // The reward of the quest and one won battle are the seventy experience of the next level.
   await page.getByTestId('game-top-nav-root').locator('svg.lucide-clipboard-list').click();
   await page.getByTestId('tasks-panel').getByRole('button', { name: '领取' }).click();
   await expect(page.getByTestId('tasks-panel').getByRole('button', { name: '领取' })).toHaveCount(0);
