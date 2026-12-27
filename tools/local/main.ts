@@ -44,6 +44,7 @@ console.log(`
   跳到状态  ${context.origins.web}/__local/go/battle，还有 ${STATES.map(({ id }) => id).filter((id) => id !== 'battle').join('、')}
   创作台    ${context.origins.studio}
   测试账号  ${context.account.email}  密码 ${context.account.password}
+  邮件      不会真的发出，验证邮箱和重设密码的链接打印在这里
   数据      ${context.state}，加 --reset 清空
   停止      Ctrl+C
 `);
