@@ -1,37 +1,37 @@
 {
-  "version": "ef2e9aec7782",
+  "version": "afa04cfc2dbe",
   "files": {
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.js": {
-      "size": 258541,
-      "sha256": "9e581229c6a00b6cc7bd59c981a85ea38cfd3d61f463b57dd02fc6ce9a2d3a47"
+      "size": 258793,
+      "sha256": "f321f5d9f032025413072350f6c898bd5cebf4be003fca24a9fdeb12265a4581"
     },
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.js.br": {
-      "size": 51293,
-      "sha256": "75b97ff5d1acc9ebef21251c80e2305c677cc86328f0b070f3829133a562c444"
+      "size": 51292,
+      "sha256": "487604f145ef94b80dd5a49d21110b05c9a27620fd674b38b12b64496c2a4a1f"
     },
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.wasm": {
-      "size": 145104330,
-      "sha256": "0a377dfca636011a350e9809f90c603349da1cc30f02b2d4a3477003185dc6a3"
+      "size": 145169343,
+      "sha256": "352b1205d0553ae74c2659da0b915fff79d6fa4807ccd830ec259d9c5950d8c1"
     },
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.wasm.br": {
-      "size": 26698128,
-      "sha256": "9e2ef6d3d5cc01bf4ca4a1b4ede5d0ebe6739417ea811a865704f9de8a77e274"
+      "size": 26701008,
+      "sha256": "4e1243221a258cfdcc17c4aa5b158368342e47560877a01286e48b12d259ba82"
     },
     "AnifyUE/Content/Paks/AnifyUE-Wasm.pak": {
       "size": 9288312,
       "sha256": "bcfed5dba21e9d1bff242ee3616508ab93960880894fb8a4a2133e6071e93055"
     },
     "AnifyUE/Content/Paks/AnifyUE-Wasm.ucas": {
-      "size": 164270720,
-      "sha256": "42812d77d0a327f82bffc2eeb55d734aa55c4f0c2be7d304b40268a87f2dca2d"
+      "size": 164270736,
+      "sha256": "b7039d38e9da524b08fa755df1679ec3d83b2eebda942e0610b50cdc041c0bc3"
     },
     "AnifyUE/Content/Paks/AnifyUE-Wasm.utoc": {
       "size": 262820,
-      "sha256": "edeab667acceef50a37b63c70e32712d645aafbc342e8e143a4b482ca4078905"
+      "sha256": "bec3a16acc70323421efbd709f8185fab2391f12df702f765feaa68a99a61fb4"
     },
     "AnifyUE/Content/Paks/AnifyUE-Wasm.utoc.br": {
-      "size": 122900,
-      "sha256": "37c127d04de883cfa1789b0f139223bbf1d7dcfb348d2e6c87357edb2a5bbfab"
+      "size": 122698,
+      "sha256": "c2a469e33140304cd35135b465205cbf30e459cc2d58a2f3efcd964f1efa6ffe"
     },
     "AnifyUE/Content/Paks/WasmPakLayout.json": {
       "size": 105,
@@ -135,31 +135,31 @@
     },
     "parts.json": {
       "size": 49620,
-      "sha256": "61fafdfbaf5fb51e9e9c1ab7faf4c7edd428ed73b9e4aaf51ad313dc7fad06be"
+      "sha256": "00fddced9541ab2ea89cef8ea6cfb4ec86f467b7efeb911b7726cefa94a77c82"
     },
     "scene-bridge.js": {
-      "size": 10291,
-      "sha256": "a1f84e19b88ba8675c90edd1c2a7d491ad794ff8fab9650aa98cebb5698109ea"
+      "size": 15518,
+      "sha256": "a5c9f95c0cb71d4493eb069e2c63f525e83fe0d7908f62355a720394b9f5f3e3"
     },
     "scene-bridge.js.br": {
-      "size": 3368,
-      "sha256": "9314d5b8da5097f55b40a982eeb465c4242086ddf31e1aa9071036383deab944"
+      "size": 4772,
+      "sha256": "b5abbf9cb6ea7f531621bea42a2467a36e7d7f20eaa79745c170d0e0f6bc0ae1"
     },
     "scene-hosts.json": {
       "size": 16,
       "sha256": "a6e8beac5755e56d7a66cf4b9a39fb7fb11f140bdb5fa9d0ebffa9d2d8b06f7a"
     },
     "sw.js": {
-      "size": 6442,
-      "sha256": "5513b62218577c66940cece2006f7292b0da8117253ccc5cb9aefaae9ac9261f"
+      "size": 6676,
+      "sha256": "5589ae784cda2777ae4613d41454daf16f8994d2fad54903c7b770253d27eb70"
     },
     "sw.js.br": {
-      "size": 2149,
-      "sha256": "ae92ed89965a243f5440f0d2f2897d1e095ef27a23d82288abc5f6bae4de02dc"
+      "size": 2224,
+      "sha256": "61b33a7126a0bf8d374bdc8568d0e391fd00947490403be4097e4e164a82301b"
     },
     "wasm-cache.json": {
       "size": 2281,
-      "sha256": "ab342664831d2c4f5bf2cae37f65d2358566b76af2839b4261770738d8a46a72"
+      "sha256": "e3066a4b40b91cb9e9044c5e5093f0818e85ff4ad68feba63ce0114396ed4fd7"
     },
     "wasm-compat.js": {
       "size": 104579,
@@ -178,12 +178,12 @@
       "sha256": "f38138318d2fc6542be9acf479f2ac5af7376dfe8c3ae80e61ad8963e97b139f"
     },
     "wasm-gate.js": {
-      "size": 6338,
-      "sha256": "46929d04eb1f73b6650f29b42033b486e6e7955cede90538cadf909d69389167"
+      "size": 7890,
+      "sha256": "52deef95ce2c818850826fcf6e243ba358c0190db5f17aea98519396a24de596"
     },
     "wasm-gate.js.br": {
-      "size": 2182,
-      "sha256": "e88345b3705032a49200f5a582982e4a8f3f7441cf87523d9d61e1a15d668e96"
+      "size": 2696,
+      "sha256": "a0711dc40096d0eb47eb9fea77159cf249ccfd0c75df43325c171059f7de7228"
     },
     "wasm-harness.js": {
       "size": 7193,
@@ -203,11 +203,11 @@
     },
     "wasm-manifest.json": {
       "size": 2658,
-      "sha256": "411fbc51911147a2c5e99337977056041d23ef11556bdc4617afef967403a922"
+      "sha256": "03d3a7aa87a64a64514a99edd96c8976ce360148fd38822cca9344d995ec399f"
     },
     "wasm-manifest.json.br": {
-      "size": 668,
-      "sha256": "60582918e1733796a425904bcd90b5465674d623208513cef412b8bdd11a5f52"
+      "size": 673,
+      "sha256": "f8aebf9ba9193568d32b08f115d152e17756f80c6808a5bb28c8028a18e15d92"
     },
     "wasm-memory.js": {
       "size": 10856,
