@@ -7,11 +7,20 @@ import { isolatedDocumentsPlugin } from '../scripts/explore-ue-vite.ts';
 const NAMES = ['Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy', 'Content-Security-Policy'];
 const plugin = isolatedDocumentsPlugin('https://ue.example/', undefined);
 
-test('the build frees every login page from isolation, as signing in opens a window of another site', () => {
+function headersFile(sceneUrl?: string) {
   let source = '';
-  (plugin.generateBundle as () => void).call({ emitFile: (file: { source: string }) => { source = file.source; } } as never);
-  const freed = source.split(/\n(?=\/)/).slice(1).map((rule) => rule.trim().split('\n  '));
-  assert.deepEqual(freed, ['/login', '/login/*', '/register', '/register/*'].map((path) => [path, ...NAMES.map((name) => `! ${name}`)]));
+  (isolatedDocumentsPlugin(sceneUrl, undefined).generateBundle as () => void).call({ emitFile: (file: { source: string }) => { source = file.source; } } as never);
+  return source.trim().split(/\n(?=\/)/).map((rule) => rule.split('\n  '));
+}
+
+test('the build frees every login page from isolation, as signing in opens a window of another site', () => {
+  assert.deepEqual(headersFile('https://ue.example/').slice(1),
+    ['/login', '/login/*', '/register', '/register/*'].map((path) => [path, ...NAMES.map((name) => `! ${name}`), "Content-Security-Policy: frame-ancestors 'none'"]));
+});
+
+test('no site may embed a page, with and without a scene', () => {
+  assert.ok(headersFile('https://ue.example/')[0].includes("Content-Security-Policy: frame-src https://ue.example; frame-ancestors 'none'"));
+  assert.deepEqual(headersFile()[0], ['/*', "Content-Security-Policy: frame-ancestors 'none'"]);
 });
 
 test('the local servers isolate the same pages as the build', () => {
@@ -23,7 +32,7 @@ test('the local servers isolate the same pages as the build', () => {
     return names;
   };
   assert.deepEqual(headersOf('/explore?x=1'), NAMES);
-  assert.deepEqual(headersOf('/login?next=1'), []);
+  assert.deepEqual(headersOf('/login?next=1'), ['Content-Security-Policy']);
 });
 
 test('every request reaches the Worker before the static files, and an unknown path opens the app', () => {

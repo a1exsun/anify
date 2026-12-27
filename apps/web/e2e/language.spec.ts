@@ -131,6 +131,13 @@ for (const [language, allow, cancel, read] of [
 test('the authorization page asks nothing inside a page of another site', async ({ page }) => {
   await useFirebaseUser(page, { emailVerified: true });
   await page.route('**/frame', (route) => route.fulfill({ contentType: 'text/html', body: `<iframe src="${AUTHORIZE.replaceAll('&', '&amp;')}"></iframe>` }));
+  // The browser refuses the frame because of this header. The page also protects itself without it.
+  await page.route('**/authorize?**', async (route) => {
+    const response = await route.fetch();
+    const headers = response.headers();
+    delete headers['content-security-policy'];
+    await route.fulfill({ response, headers });
+  });
   await page.goto('/frame');
   const frame = page.frameLocator('iframe');
   await expect(frame.getByText('This Anify authorization request is invalid.')).toBeVisible();

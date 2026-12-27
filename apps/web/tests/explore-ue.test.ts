@@ -187,10 +187,10 @@ test('isolates every document except the login pages', () => {
     (generateBundle as undefined | (() => void))?.call({ emitFile: (file: { fileName: string; source: string }) => files.push(file) } as never);
   };
   build();
-  assert.equal(files.length, 0);
+  assert.doesNotMatch(files.pop()!.source, /Cross-Origin/);
   build(`${ORIGIN}/index.html`);
   assert.equal(files[0].fileName, '_headers');
-  assert.match(files[0].source, /^\/\*\n {2}Cross-Origin-Opener-Policy: same-origin\n {2}Cross-Origin-Embedder-Policy: require-corp\n {2}Content-Security-Policy: frame-src http:\/\/127\.0\.0\.1:8790 http:\/\/127\.0\.0\.1:19178\n\/login\n {2}! Cross-Origin-Opener-Policy\n/);
+  assert.match(files[0].source, /^\/\*\n {2}Cross-Origin-Opener-Policy: same-origin\n {2}Cross-Origin-Embedder-Policy: require-corp\n {2}Content-Security-Policy: frame-src http:\/\/127\.0\.0\.1:8790 http:\/\/127\.0\.0\.1:19178; frame-ancestors 'none'\n\/login\n {2}! Cross-Origin-Opener-Policy\n/);
   assert.deepEqual(ueOrigins(`${ORIGIN}/a`), [ORIGIN]);
 });
 

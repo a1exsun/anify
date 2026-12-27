@@ -33,6 +33,19 @@ const isolated = (page: Page) => page.evaluate(() => crossOriginIsolated);
 const navigate = (page: Page, path: string) => page.evaluate((to) => { history.pushState(null, '', to); }, path);
 const useBuild = async (page: Page, build: 'old' | 'new') => { expect((await page.request.post('/__build', { data: build })).ok()).toBe(true); };
 
+for (const build of ['old', 'new'] as const) {
+  test(`no other site can show a page of the ${build} build in a frame`, async ({ page, baseURL }, testInfo) => {
+    await useBuild(page, build);
+    const paths = ['/', '/login', '/register', '/authorize', '/explore'];
+    const refused: string[] = [];
+    page.on('console', (message) => { if (message.text().includes('frame-ancestors')) refused.push(message.text()); });
+    // The scene server stands for another site. Chrome lets only a page that this computer serves frame a local one.
+    await page.goto(`${testInfo.config.metadata.sceneOrigin as string}/`);
+    await page.evaluate((urls) => { for (const src of urls) document.body.append(Object.assign(document.createElement('iframe'), { src })); }, paths.map((path) => `${baseURL}${path}`));
+    await expect.poll(() => refused.length).toBe(paths.length);
+  });
+}
+
 for (const [device, options] of Object.entries({ desktop: {}, iPhone: { userAgent: devices['iPhone 15'].userAgent } })) {
   test.describe(device, () => {
     test.use(options);
