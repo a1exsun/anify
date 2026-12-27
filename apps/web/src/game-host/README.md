@@ -67,7 +67,7 @@ The frame must stay inside the window. WebKit runs the timers of a cross-site fr
 ```sh
 node --experimental-strip-types --test tests/game-host.test.ts
 node --run test:e2e -- --project=scene game-host
-node --run test:e2e -- --project=scene --project=scene-webkit table # a whole match at the table
+node --run test:e2e -- --project=scene --project=scene-webkit table # a small game of the test's own at the table
 ```
 
 The browser suite runs the Web app on `127.0.0.1` and a synthetic game on `localhost`, so the game is another site for the browser.
