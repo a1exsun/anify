@@ -1,10 +1,12 @@
-import { useRouter } from '@tanstack/react-router';
+import { useLocation, useRouter } from '@tanstack/react-router';
 import { Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
+import { useWorld } from '@/contexts/WorldContext';
+import { draftSearch } from '@/explore-ue/draft';
 import { useSave } from '@/hooks/useSave';
 import { getPaintingState } from '@/lib/remote-save-v2';
-import { allowOpening, paintingActions } from './painting';
+import { allowOpening, isDraftWorld, paintingActions } from './painting';
 import { GameOverlayPanel } from '@/components/GameOverlayPanel';
 import { WorldPicture } from '@/components/ui/WorldPicture';
 import { useAppI18n } from '@/i18n/useAppI18n';
@@ -50,7 +52,10 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
-  const { worlds, companions, active, loading, busy, error, createCompanion, enter, leave, retry, startPrologue } = useAdventureEntry();
+  // The page of an adventure has the ID of its world under the same name.
+  const draftId = useLocation({ select: ({ pathname, search }) => pathname === '/explore' ? draftSearch(search).world : undefined });
+  const { currentWorld } = useWorld();
+  const { worlds, draft, companions, active, loading, busy, error, createCompanion, enter, leave, retry, startPrologue } = useAdventureEntry(draftId);
   const { save, record } = useSave();
   const actions = save && paintingActions(save, getPaintingState());
   const own = useDestinations(save);
@@ -66,7 +71,9 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
       void router.navigate({ to: '/intro' });
     }, () => undefined);
   };
-  const [worldId, setWorldId] = useState<string | null>(null);
+  // Until the player chooses another world, the draft of the link is chosen, also after it has changed.
+  const [otherWorldId, setWorldId] = useState<string | null>(null);
+  const worldId = otherWorldId ?? draft?.id;
   const [companionId, setCompanionId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState('');
@@ -74,6 +81,9 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
   const world = worlds.find(({ id }) => id === worldId);
   const companion = companions.find(({ id }) => id === companionId);
   useEffect(clearAdventureEntryError, []);
+  // The next version of a draft ends the trial of the one before.
+  const replaces = !!draft && !!active && isDraftWorld(active.worldId) && active.worldId !== draft.id;
+  const choosing = replaces || (!active && !!actions?.canSwitch);
   const showForm = formOpen || companions.length === 0;
 
   // The hook publishes every failure through `error`, so handlers only continue on success.
@@ -124,6 +134,16 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
           </p>
         )}
 
+        {draft === null && (
+          <p className="rounded-xl border border-amber-200/40 bg-amber-950/60 p-4 text-base leading-6 text-amber-100" data-testid="adventure-entry-draft-missing" role="alert">
+            {t('adventureEntry.draftMissing')}
+          </p>
+        )}
+        {draft && !loading && !choosing && active?.worldId !== draft.id && (
+          <p className="text-base leading-6 text-amber-100 [overflow-wrap:anywhere]" data-testid="adventure-entry-draft-waiting">
+            {t('adventureEntry.draftWaiting', { world: draft.name })}
+          </p>
+        )}
         {(unread || destination) && (
           <button className={PRIMARY_BUTTON} data-testid="adventure-entry-continue" disabled={busy} onClick={() => {
             if (unread) return start(unread);
@@ -154,23 +174,25 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
           <section className="space-y-4" data-testid="adventure-entry-active">
             <p className="text-base leading-7 [overflow-wrap:anywhere]">
               {t('adventureEntry.active', {
-                world: worlds.find(({ id }) => id === active.worldId)?.name ?? active.worldId,
+                world: worlds.find(({ id }) => id === active.worldId)?.name
+                  ?? (currentWorld?.world.id === active.worldId ? currentWorld.world.name
+                    : isDraftWorld(active.worldId) ? t('adventureEntry.draftWorld') : active.worldId),
                 companion: companions.find(({ id }) => id === active.companionId)?.name ?? active.companionId,
               })}
             </p>
             <button className={SECONDARY_BUTTON} data-testid="adventure-entry-leave" disabled={loading} onClick={() => void leave().catch(() => undefined)} type="button">
               {t('adventureEntry.leave')}
             </button>
-            <p className="text-base leading-6 text-white/70">{t('adventureEntry.leaveHint')}</p>
+            <p className="text-base leading-6 text-white/70">{t(replaces ? 'adventureEntry.draftReplaces' : 'adventureEntry.leaveHint')}</p>
           </section>
         )}
-        {!active && actions?.canSwitch && (
+        {choosing && (
           <>
             <fieldset className="space-y-3">
               <legend className="mb-3 text-lg font-semibold">{t('adventureEntry.worlds')}</legend>
               <p className="text-base leading-6 text-white/70">{t('adventureEntry.worldsHint')}</p>
               {worlds.map((item) => (
-                <Choice key={item.id} checked={item.id === worldId} group="world" id={item.id} onSelect={() => setWorldId(item.id)}>
+                <Choice key={item.id} checked={item.id === worldId} group="world" id={item.id} onSelect={() => setWorldId(item.id === draft?.id ? null : item.id)}>
                   <WorldPicture alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" loading="lazy" src={resolveAssetUrl(item.coverImage)} />
                   <ChoiceText description={item.description} name={item.name} />
                 </Choice>

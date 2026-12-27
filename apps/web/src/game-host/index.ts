@@ -1,3 +1,4 @@
+export { ADVENTURE_POINT } from './contract.ts';
 export { createGameHostAdapter } from './adapter.ts';
 export { GameHost } from './GameHost.tsx';
 export { PointDirectory } from './PointDirectory.tsx';

@@ -16,7 +16,7 @@ These nine are required. For a check or a test any value will do, such as the on
 | Variable | Purpose |
 | --- | --- |
 | `VITE_WEB_ORIGIN` | Address of the deployed Web, the only page that may open the deployed apartment scene |
-| `VITE_STUDIO_ORIGIN` | Studio, for the link on the save page |
+| `VITE_STUDIO_ORIGIN` | Studio, for the link on the save page and for the drafts of rooms and worlds |
 | `VITE_ADVENTURE_MEDIA_ORIGIN` | Engine origin that links pictures and videos (its `ANIFY_MEDIA_ORIGIN`). Apart from the files of a world, which are paths of Web itself, the page may load them only from there |
 
 The others are optional. Set them in the shell or in `apps/web/.env.local`:

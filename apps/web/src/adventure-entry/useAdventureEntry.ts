@@ -9,6 +9,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { ApiRequestError } from '@/lib/api-error';
 import { createIdempotencyKey } from '@/lib/idempotency';
+import { fetchFromServer } from '@/lib/fetchFromServer';
 import { reloadSave } from '@/hooks/useSave';
 import { freshOpening } from './painting';
 import { getActiveAdventure, getPaintingState, getRemoteSaveRecord, getRemoteSaveSignal, parseRemoteSaveEnvelope } from '@/lib/remote-save-v2';
@@ -47,8 +48,19 @@ export function useEntering(): boolean {
   return useMutationStatus(({ busy, signature }) => busy && !!signature?.includes(':enter:'));
 }
 
+/** What Studio answers for a draft that can be tried. */
+interface DraftTrial {
+  worldId: string;
+  name: Record<'zh' | 'en', string>;
+  description: Record<'zh' | 'en', string>;
+  coverImage?: string;
+}
+
 export interface AdventureEntryState {
+  /** The draft of the link comes first. */
   worlds: WorldSummary[];
+  /** The world of the link, or null when it cannot be tried. */
+  draft: WorldSummary | null | undefined;
   companions: AdventureCompanion[];
   active: CompanionsState['active'];
   loading: boolean;
@@ -62,7 +74,7 @@ export interface AdventureEntryState {
   retry: () => void;
 }
 
-export function useAdventureEntry(): AdventureEntryState {
+export function useAdventureEntry(draftId?: string): AdventureEntryState {
   const { t, language } = useAppI18n();
   const { user } = useAuth();
   const { loadWorld } = useWorld();
@@ -79,13 +91,22 @@ export function useAdventureEntry(): AdventureEntryState {
     async () => parseWorlds(await api.request(worldsPath, { suppressGlobalError: true })),
     { revalidateOnFocus: false },
   );
+  // The author changes the draft in another tab, and each change is another world. So coming back asks again.
+  const trial = useSWR(draftId ? ['draft-world', draftId] : null, async () => {
+    const response = await fetchFromServer(`${import.meta.env.VITE_STUDIO_ORIGIN}/world/${draftId}/trial`, { cache: 'no-store' });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json() as DraftTrial;
+  });
   // Another device may have switched a moment ago, so every opening reads the active slot again.
   const companions = useSWR(companionsKey, fetchCompanions, { revalidateOnFocus: false, dedupingInterval: 0 });
 
+  const { mutate: reloadTrial } = trial;
   const refreshLists = useCallback(() => {
     void mutate(worldsKey);
     void mutate(companionsKey);
-  }, [companionsKey, mutate, worldsKey]);
+    void reloadTrial();
+  }, [companionsKey, mutate, reloadTrial, worldsKey]);
 
   const perform = useCallback(async <T,>(
     signature: string,
@@ -184,6 +205,7 @@ export function useAdventureEntry(): AdventureEntryState {
 
   const retry = useCallback(() => {
     void mutate(worldsKey);
+    void reloadTrial();
     // A write whose answer was lost may have changed the save, which decides what the selector offers.
     void run(`${uid}:retry`, async () => {
       const state = await fetchCompanions();
@@ -191,10 +213,10 @@ export function useAdventureEntry(): AdventureEntryState {
       // Publishing the save of another adventure remounts the page and closes the selector; continuing it does that.
       if (!state.active) await reloadSave();
     }, () => undefined).catch(() => undefined);
-  }, [companionsKey, mutate, uid, worldsKey]);
+  }, [companionsKey, mutate, reloadTrial, uid, worldsKey]);
 
   const ownStatus = uid && status.signature?.startsWith(`${uid}:`) ? status : null;
-  const cause = ownStatus?.error ?? companions.error ?? worlds.error;
+  const cause = ownStatus?.error ?? companions.error ?? worlds.error ?? trial.error;
   const code = errorCode(cause);
   let error: string | null = null;
   if (code) {
@@ -204,13 +226,22 @@ export function useAdventureEntry(): AdventureEntryState {
   }
 
   const active = companions.data?.active ?? null;
+  const draft = trial.data && {
+    id: trial.data.worldId,
+    name: t('exploreUe.draft', { name: trial.data.name[language] }),
+    description: trial.data.description[language],
+    coverImage: trial.data.coverImage,
+    type: 'campaign' as const,
+    available: true,
+  };
   return {
-    worlds: worlds.data ?? [],
+    worlds: [...(draft ? [draft] : []), ...(worlds.data ?? [])],
+    draft,
     companions: companions.data?.companions ?? [],
     active,
     // The way back to reality must not wait for the world list.
     busy: !!ownStatus?.busy,
-    loading: !!ownStatus?.busy || companions.isLoading || companions.isValidating || (worlds.isLoading && !active),
+    loading: !!ownStatus?.busy || companions.isLoading || companions.isValidating || trial.isValidating || (worlds.isLoading && !active),
     error,
     startPrologue,
     createCompanion,

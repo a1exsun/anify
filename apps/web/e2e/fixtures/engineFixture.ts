@@ -44,8 +44,8 @@ export class EngineFixture {
     await exit;
   }
 
-  /** Republish a world; resolves to every outbound origin the fixture has refused. */
-  async republish(worldId: string, change: 'close' | 'move'): Promise<string[]> {
+  /** Republish a world, publish a draft that begins with a prologue, or let a world expire; resolves to every outbound origin the fixture has refused. */
+  async republish(worldId: string, change: 'close' | 'move' | 'draft' | 'expire'): Promise<string[]> {
     return (await this.command({ command: 'republish', worldId, change })).refused;
   }
 

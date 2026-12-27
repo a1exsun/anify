@@ -145,20 +145,20 @@ for (const [callback, destination] of [['/authorize?state=synthetic', /\/authori
   });
 }
 
-test('the link of a room draft survives the login, and any other room does not', async ({ context }) => {
-  const page = await openPage(context, `/explore?room=${DRAFT}`);
+for (const kind of ['room', 'world']) test(`the link of a ${kind} draft survives the login, and any other ${kind} does not`, async ({ context }) => {
+  const page = await openPage(context, `/explore?${kind}=${DRAFT}`);
   await expect(page).toHaveURL(/\/login\?oauthCallback=/);
   await submit(page, 'player-a@example.test');
-  await expect(page).toHaveURL((url) => url.pathname + url.search === `/explore?room=${DRAFT}`);
+  await expect(page).toHaveURL((url) => url.pathname + url.search === `/explore?${kind}=${DRAFT}`);
 
   const other = await (await context.browser()!.newContext()).newPage();
   await installAccounts(other.context());
-  await other.goto(new URL(`/explore?room=${DRAFT}x`, page.url()).href);
+  await other.goto(new URL(`/explore?${kind}=${DRAFT}x`, page.url()).href);
   await expect(other).toHaveURL(/\/login$/);
   await other.context().close();
 });
 
-test('a new player who opens the link of a room draft finds the room at the door after registration, language and name', async ({ context }) => {
+for (const kind of ['room', 'world']) test(`a new player who opens the link of a ${kind} draft finds the ${kind} after registration, language and name`, async ({ context }) => {
   await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { configurable: true, value: {} }));
   const page = await openPage(context, '/login');
   await installGameApiMock(page, { initialized: false });
@@ -170,7 +170,13 @@ test('a new player who opens the link of a room draft finds the room at the door
     spawn: { position: [0, 0, 1], yaw: 0 }, model: `${draft}/room.glb`, preview: `${draft}/preview.jpg`,
   } }));
 
-  await page.goto(`/explore?room=${DRAFT}`);
+  await page.route(`https://studio.test/world/${DRAFT}/trial`, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: {
+    worldId: 'draft-lamp-1', name: { zh: '灯之世界', en: 'Lamp world' }, description: { zh: '测试', en: 'Test' },
+  } }));
+  await page.route('**/api/v1/worlds?*', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/v1/player/companions', (route) => route.fulfill({ json: { companions: [], active: null } }));
+
+  await page.goto(`/explore?${kind}=${DRAFT}`);
   await page.getByRole('link', { name: 'Create one' }).click();
   await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible();
   const mails: string[] = [];
@@ -183,7 +189,7 @@ test('a new player who opens the link of a room draft finds the room at the door
   await submit(page, 'unverified@example.test');
   await page.getByRole('button', { name: 'Resend verification email' }).click();
   await expect(page.getByText('sent to unverified@example.test')).toBeVisible();
-  const loginUrl = `${new URL(page.url()).origin}/login?oauthCallback=${encodeURIComponent(`/explore?room=${DRAFT}`)}`;
+  const loginUrl = `${new URL(page.url()).origin}/login?oauthCallback=${encodeURIComponent(`/explore?${kind}=${DRAFT}`)}`;
   expect(mails).toEqual([loginUrl, loginUrl]);
 
   await context.route('**/accounts:lookup?**', (route) => route.fulfill({ json: { users: [{ localId: 'unverified', email: 'unverified@example.test', emailVerified: true, providerUserInfo: [] }] } }));
@@ -196,8 +202,9 @@ test('a new player who opens the link of a room draft finds the room at the door
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await page.getByRole('textbox').fill('Tester');
   await page.getByRole('textbox').press('Enter');
-  await expect(page).toHaveURL((url) => url.pathname + url.search === `/explore?room=${DRAFT}`);
-  await expect(page.frameLocator('[data-testid="explore-ue"] iframe').getByRole('button', { name: 'Draft: Pink room' })).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname + url.search === `/explore?${kind}=${DRAFT}`);
+  if (kind === 'world') await expect(page.getByRole('radio', { name: 'Draft: Lamp world' })).toBeChecked();
+  else await expect(page.frameLocator('[data-testid="explore-ue"] iframe').getByRole('button', { name: 'Draft: Pink room' })).toBeVisible();
 });
 
 test('a monthly card code is redeemed once for the signed-in player, and a used one is explained', async ({ context }) => {

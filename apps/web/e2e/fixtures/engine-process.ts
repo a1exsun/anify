@@ -18,12 +18,14 @@ interface Engine {
   seedReality(account: Account): Promise<RemoteSaveRecordV2>;
   tool(account: Account, name: string, args: Record<string, unknown>, run: { thread?: string | null }): Promise<{ operation_id: string }>;
   publish(key: string, value: string): Promise<void>;
+  unpublish(key: string): Promise<void>;
   loseAssets(bucket: 'ANIFY_MEDIA_ASSETS', keys: string[]): Promise<void>;
   dispose(): Promise<void>;
 }
 
+type WorldChange = 'close' | 'move' | 'draft' | 'expire';
 type Command =
-  | { command: 'republish'; worldId: string; change: 'close' | 'move' }
+  | { command: 'republish'; worldId: string; change: WorldChange }
   | { command: 'media'; account: Account; kind: Kind }
   | { command: 'hold'; hold: boolean }
   | { command: 'end'; account: Account }
@@ -31,7 +33,7 @@ type Command =
 
 const helper = (name: string) => import(pathToFileURL(`${process.cwd()}/tests/helpers/${name}.ts`).href);
 const { startLocalEngine }: { startLocalEngine(options: { port: number }): Promise<Engine> } = await helper('local-engine');
-const { companionWorld, publishedWorld }: { companionWorld(id: string): World; publishedWorld(world: World, revision: number): [string, string] } = await helper('companion-worlds');
+const { companionWorld, publishedWorld }: { companionWorld(id: string, options?: { prologue?: boolean }): World; publishedWorld(world: World, revision: number): [string, string] } = await helper('companion-worlds');
 const { completeMedia }: { completeMedia(engine: Engine, account: Account, kind: Kind): Promise<FinishedMedia> } = await helper('engine-client');
 
 const engine = await startLocalEngine({ port: 0 });
@@ -53,8 +55,9 @@ async function endAdventure(account: Account) {
     resolution: { type: 'adventure', narrative: 'Home.', choices: [], adventureEnd: { reason: 'completed' } } }, run);
 }
 
-async function republish(worldId: string, change: 'close' | 'move') {
-  const world = companionWorld(worldId);
+async function republish(worldId: string, change: WorldChange) {
+  if (change === 'expire') return engine.unpublish(`worlds:${worldId}:published`);
+  const world = companionWorld(worldId, { prologue: change === 'draft' });
   if (change === 'close') world.world.available = false;
   if (change === 'move') {
     for (const area of world.areas) if (area.id === 'town') area.id = 'harbor';

@@ -32,6 +32,17 @@ test('the painting offers a start only on an explicit available save, never on o
   });
 });
 
+test('a player can leave a draft in the middle of a turn or a battle, and no other world', () => {
+  const companion = { id: 'c', name: 'C', description: 'C' };
+  for (const [worldId, canLeave] of [['draft-lamp-1', true], ['lamp', false]] as const) {
+    for (const [save, pending] of [[createBattleSave(), false], [previous, true]] as const) {
+      const actions = paintingActions({ ...save, companion, worldId }, { prologue: 'unavailable', pending });
+      assert.deepEqual([actions.canLeave, actions.canSwitch], [canLeave, false]);
+    }
+  }
+  assert.equal(paintingActions({ ...previous, worldId: 'draft-lamp-1' }, {}).canLeave, false);
+});
+
 test('only a confirmed fresh session and an explicit grant for the same account can show the intro', () => {
   const id = opening.adventure!.sessionId;
   assert.equal(freshOpening(opening, id, { prologue: 'resume' }), true);

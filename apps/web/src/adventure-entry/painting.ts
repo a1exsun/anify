@@ -1,5 +1,8 @@
 import type { CoreSaveData } from '../types/engine.ts';
 
+/** A world that is still being built. Engine gives every change of it an ID of its own. */
+export const isDraftWorld = (worldId: string) => worldId.startsWith('draft-');
+
 export interface PaintingState {
   prologue?: 'available' | 'resume' | 'completed' | 'unavailable';
   pending?: boolean;
@@ -18,7 +21,8 @@ export function paintingActions(save: CoreSaveData, state: PaintingState) {
     canStart: !resume && !locked && state.prologue === 'available',
     canContinue: !resume && !locked && state.prologue === 'completed',
     canSwitch: !locked && !companion,
-    canLeave: !locked && companion,
+    // A draft may change or expire in the middle of a turn or a battle, which then never ends.
+    canLeave: companion && (!locked || isDraftWorld(save.worldId)),
   };
 }
 

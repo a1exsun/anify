@@ -30,7 +30,7 @@ import { installMobileViewportMetrics } from "@/lib/mobileViewport";
 import { AppNotices } from "@/components/AppNotices";
 import { InteractionFeedback } from "@/components/ui/InteractionFeedback";
 import { isLoginPath } from "@/explore-ue/config";
-import { draftSearch } from "@/explore-ue/draft";
+import { afterOnboarding, draftSearch } from "@/explore-ue/draft";
 import { isolationConfigured } from "@/explore-ue/scenes";
 
 // A build replaces the condition and drops src/dev. scripts/check-build.ts proves it.
@@ -106,6 +106,7 @@ const SCENE_BACKGROUND_PATHS = ["/", "/me", "/memories", "/cg", "/settings"] as 
 const WORLD_DATA_PATHS = ["/", "/landing", "/intro", "/me", "/memories", "/cg", "/explore", "/battle", "/adventure"] as const;
 const LIGHTWEIGHT_PUBLIC_PATHS = ["/authorize"] as const;
 const PUBLIC_PATHS = ["/authorize", "/login", "/register"] as const;
+const DRAFT_PATHS = ["/explore", "/landing"] as const;
 const ONBOARDING_OPTIONAL_PATHS = ["/admin"] as const;
 const THEME_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 /** After this the page shows in the language of the device; a save that still arrives changes it. */
@@ -159,7 +160,8 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   const immersiveModeEnabled = useAdventureViewStore((state) => state.immersiveModeEnabled);
   const displayTheme = location.pathname === "/adventure" && immersiveModeEnabled ? "dark" : preferredTheme;
   const displayLanguage = useSettingsStore((state) => state.display.language);
-  const { room } = draftSearch(location.search);
+  // Elsewhere `world` is the world of an adventure.
+  const { room, world } = draftSearch(matchPath(location.pathname, DRAFT_PATHS) ? location.search : {});
   const isPublic = matchPath(location.pathname, PUBLIC_PATHS);
   const isAdminRoute = matchPath(location.pathname, ONBOARDING_OPTIONAL_PATHS);
   const isSceneBackgroundRoute = matchPath(location.pathname, SCENE_BACKGROUND_PATHS);
@@ -280,7 +282,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
     }
 
     if (!isAuthenticated && !isPublic) {
-      navigate({ to: "/login", search: room ? { oauthCallback: `/explore?room=${room}` } : {} });
+      navigate({ to: "/login", search: room || world ? { oauthCallback: room ? `/explore?room=${room}` : `/explore?world=${world}` } : {} });
       return;
     }
 
@@ -302,13 +304,13 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
 
       if (bootstrapProfileInitialized === false && !isOnLanding && !isPublic) {
         // Not initialized → force onboarding
-        navigate({ to: "/landing", search: { room } });
+        navigate({ to: "/landing", search: { room, world } });
       } else if (bootstrapProfileInitialized === true && isOnLanding) {
         // Already initialized → don't allow manual /landing access
-        navigate(room ? { to: "/explore", search: { room } } : { to: "/" });
+        navigate(afterOnboarding({ room, world }));
       }
     }
-  }, [bootstrapProfileInitialized, bootstrapStatus, isAuthenticated, isPublic, location.pathname, navigate, room]);
+  }, [bootstrapProfileInitialized, bootstrapStatus, isAuthenticated, isPublic, location.pathname, navigate, room, world]);
 
   React.useEffect(() => installMobileViewportMetrics(), []);
 

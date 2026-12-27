@@ -31,7 +31,7 @@ function ExplorePage() {
   const { user } = useAuth();
   const { save, isLoading, mutate } = useSave();
   const active = useLocation({ select: ({ pathname }) => pathname === '/explore' });
-  const { room: draftId } = Route.useSearch();
+  const { room: draftId, world: draftWorldId } = Route.useSearch();
   const [attempt, retry] = useState(0);
   const [forward, setForward] = useState(false);
   const entering = useEntering();
@@ -42,10 +42,10 @@ function ExplorePage() {
   if (!save) return isLoading ? <SceneStatus stage="save" /> : <Failure stage="save" code="save" retry={() => void mutate().catch(() => {})} />;
   // The new save remounts this page just before it moves on to /adventure. Only a failed entry needs the scene again.
   if (mountedByEntry && entering) return <SceneStatus stage="save" />;
-  return <Apartment key={`${user.uid}:${attempt}`} uid={user.uid} draftId={draftId} url={apartmentUrl} forward={forward} retryForward={() => { setForward(true); retry(attempt + 1); }} games={paintingActions(save, getPaintingState()).canSwitch} retry={() => retry(attempt + 1)} />;
+  return <Apartment key={`${user.uid}:${attempt}`} uid={user.uid} draftId={draftId} draftWorldId={draftWorldId} url={apartmentUrl} forward={forward} retryForward={() => { setForward(true); retry(attempt + 1); }} games={paintingActions(save, getPaintingState()).canSwitch} retry={() => retry(attempt + 1)} />;
 }
 
-function Apartment({ uid, draftId, url, retry, games, forward, retryForward }: { forward: boolean; retryForward: () => void; games: boolean; uid: string; draftId?: string; url: string; retry: () => void }) {
+function Apartment({ uid, draftId, draftWorldId, url, retry, games, forward, retryForward }: { forward: boolean; retryForward: () => void; games: boolean; uid: string; draftId?: string; draftWorldId?: string; url: string; retry: () => void }) {
   const [stage, setStage] = useState<SceneStage>('session');
   const [progress, setProgress] = useState<(SceneProgress & { at: number })>();
   const report = useCallback((p: SceneProgress) => setProgress({ ...p, at: performance.now() }), []);
@@ -92,7 +92,7 @@ function Apartment({ uid, draftId, url, retry, games, forward, retryForward }: {
     <div className="relative size-full overflow-hidden bg-black">
       {stage !== 'session' && <>
         <GameHost adapter={adapter} />
-        <UeScene adapter={adapter} draftId={draftId} onProgress={report} onConnected={connected} onPlayable={playable} games={games} onFail={fail} paused={overlayOpen || panelOpen} url={sceneUrl} />
+        <UeScene adapter={adapter} draftId={draftId} draftWorldId={draftWorldId} onProgress={report} onConnected={connected} onPlayable={playable} games={games} onFail={fail} paused={overlayOpen || panelOpen} url={sceneUrl} />
         <PointDirectory adapter={adapter} games={games} />
       </>}
       {!overlayOpen && !panelOpen && <SceneStatus progress={progress} samples={samples} start={start} stage={stage} retry={retry} />}

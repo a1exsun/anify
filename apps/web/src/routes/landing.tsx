@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 
-import { draftSearch } from '@/explore-ue/draft';
+import { afterOnboarding, draftSearch } from '@/explore-ue/draft';
 import { CharacterCreation } from '@/components/landing/CharacterCreation';
 import { LanguageSelection } from '@/components/landing/LanguageSelection';
 import { MatrixGridBackground } from '@/components/ui/MatrixGridBackground';
@@ -26,7 +26,7 @@ type LandingStep = 'language' | 'character';
 
 function LandingPage() {
   const navigate = useNavigate();
-  const { room } = Route.useSearch();
+  const draft = Route.useSearch();
   const updateDisplay = useSettingsStore((state) => state.updateDisplay);
   const [step, setStep] = useState<LandingStep>(() => (
     isResetWorldOnboardingPending() ? 'character' : 'language'
@@ -53,7 +53,7 @@ function LandingPage() {
     }
 
     clearResetWorldOnboarding();
-    navigate(room ? { to: '/explore', search: { room } } : { to: '/' });
+    navigate(afterOnboarding(draft));
   };
 
   return (
