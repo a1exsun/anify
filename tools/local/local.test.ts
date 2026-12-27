@@ -47,6 +47,7 @@ before(async () => {
   local = start('--reset');
   browser = await chromium.launch({ args: ['--mute-audio'] });
   await printed(/Ctrl\+C/);
+  assert.match(output, /启动 Workers 和登录\n[^]*启动网页\n[^]*启动 Studio\n/, 'a start that takes long shows its step');
 });
 after(async () => {
   await browser?.close();

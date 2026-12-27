@@ -47,9 +47,13 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
 
   const closeGateway = await gateway.listen(origins.api);
   const closeScene = await gateway.listenFor('ue', origins.ue);
+  // A start that takes long then shows what it waits for.
+  print('  启动 Workers 和登录');
   let stopBackend = await startBackend();
   Object.assign(process.env, sharedVariables(context));
+  if (pages) print('  启动网页');
   const closeWeb = pages ? await startWeb(context) : undefined;
+  if (pages) print('  启动 Studio');
   const closeStudio = pages ? await startStudioPage(context) : undefined;
   return {
     serveStates: gateway.serveStates,
