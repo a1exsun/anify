@@ -57,7 +57,7 @@ Creators can upload small static games as ZIP files. They run on an isolated ori
 
 ## Rooms
 
-Users build rooms for the apartment with their own AI, on their phone. [docs/rooms.md](docs/rooms.md) describes the addresses, the drafts and the setup of the repository that takes the finished rooms.
+Users build rooms for the apartment with their own AI, on their phone. [docs/rooms.md](docs/rooms.md) describes the addresses, the drafts and how finished rooms become pull requests to this repository.
 
 ### The page on the phone
 

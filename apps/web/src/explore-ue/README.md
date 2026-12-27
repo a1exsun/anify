@@ -18,7 +18,7 @@ A room opens inside the scene instead. After `activate` with `room:<id>` the pag
 
 UE needs shared memory, so a configured build isolates every document except `/login` and `/register`. `scripts/explore-ue-vite.ts` sends the headers locally and writes `_headers` for the Worker. Three rules keep sign-in working:
 
-- Moving to or from a login page loads a new document. The way back is always `/`, and no token leaves Firebase's own storage.
+- Moving to or from a login page loads a new document. The way back is `/`, or the page that asked for the login: `/authorize` or the link of a room draft. No other address is accepted, and no token leaves Firebase's own storage.
 - An isolated page starts Firebase without its popup resolver, because phones and Safari would otherwise load a frame that isolation blocks.
 - The service worker never answers login pages, because its cached page carries the isolation headers.
 

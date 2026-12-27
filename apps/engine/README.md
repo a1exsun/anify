@@ -115,7 +115,8 @@ WORLD_DATA_ID=<ID> node --run publish-room -- <folder> --write   # uploads it, r
 WORLD_DATA_ID=<ID> node --run publish-room -- --remove <id>      # takes it out of the list, the files stay in the bucket
 ```
 
-The last two need a Wrangler login that can reach the bucket `anify` and the KV namespace for worlds.
+The last two need a Wrangler login that can reach the bucket `anify` and the KV namespace for worlds. Use them only without the
+[GitHub App of Studio](../studio/docs/rooms.md#submitted-rooms). With it, the rooms on `dev` are the published ones, and the next push undoes any other change.
 
 ## Adventure media MCP contract
 
