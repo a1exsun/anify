@@ -7,8 +7,8 @@ import { BRANCH, connectModules, isSigned, type ModulesEnv, type PullRequest } f
 
 type Modules = NonNullable<Awaited<ReturnType<typeof connectModules>>>
 
-/** What players get of a module: the version of its folder in Git, which is missing when it was published otherwise, and how often it was published. */
-type Published = { tree?: string; revision?: number }
+/** What players get of a module: the version of its folder in Git, which is missing when it was published otherwise, how often it was published, and the last commit with a version that was refused. */
+type Published = { tree?: string; revision?: number; refused?: string }
 
 /** Gives players exactly the rooms and worlds on dev of the repository. There is one instance. */
 export class ModulePublisher extends DurableObject<ModulesEnv> {
@@ -18,13 +18,16 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
   }
 
   async alarm(): Promise<void> {
+    // GitHub does not send a lost message again, so this also looks by itself.
+    let pause = 10 * 60_000
     try {
       const modules = await connectModules(this.env)
       if (modules) await this.publish(modules)
     } catch (error) {
       console.error('The modules could not be published', error)
-      if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + 60_000)
+      pause = 60_000
     }
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + pause)
   }
 
   private async publish(modules: Modules): Promise<void> {
@@ -37,14 +40,37 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
     const done = (await this.ctx.storage.get<Map<string, Published>>('done')) ?? new Map<string, Published>()
     const listed = await this.listed()
 
-    const refused: Array<[folder: string, issue: string]> = []
-    for (const [key, { kind, id, sha }] of wanted) {
+    const failures: unknown[] = []
+    /** A module that fails must not keep the others waiting. */
+    const attempt = async (step: () => Promise<void>) => {
+      try {
+        await step()
+      } catch (error) {
+        failures.push(error)
+      }
+    }
+
+    const home = entryKey('world', this.env.HOME_WORLD_ID)
+    // Every new player starts there, so whatever is on dev, it stays.
+    if (!wanted.has(home)) console.error(`The home world ${this.env.HOME_WORLD_ID} is not in worlds/ on ${BRANCH}. Players keep the one that is published.`)
+    // First, because what was taken down may be harmful.
+    for (const key of new Set([...listed.keys(), ...done.keys()])) {
+      if (wanted.has(key) || key === home || (!listed.has(key) && !done.get(key)?.tree)) continue
+      await attempt(async () => {
+        await this.env.WORLD_DATA.delete(key)
+        // Engine tells by the revision whether a world changed, so one that comes back goes on counting.
+        await this.ctx.storage.put('done', done.set(key, { revision: done.get(key)?.revision ?? listed.get(key)?.revision }))
+      })
+    }
+
+    const refused: Array<[key: string, folder: string, issue: string]> = []
+    const update = async (key: string, { kind, id, sha }: { kind: Kind; id: string; sha: string }) => {
       const [last, shown] = [done.get(key), listed.get(key)]
-      if (shown?.tree === sha && last?.tree === sha) continue
+      if ((shown?.tree === sha && last?.tree === sha) || last?.refused === commit) return
       const { issues, files } = await this.read(modules, kind, id, sha)
       if (issues.length > 0) {
-        refused.push([moduleFolder(kind, id), issues[0]])
-        continue
+        refused.push([key, moduleFolder(kind, id), issues[0]])
+        return
       }
       const published = { tree: sha, revision: Math.max(last?.revision ?? 0, shown?.revision ?? 0) + 1 }
       const { files: stored, entry } = await modulePublication(kind, files, published.revision)
@@ -54,18 +80,15 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
       await this.ctx.storage.put('done', done.set(key, published))
       await this.env.WORLD_DATA.put(entry.key, entry.value, { metadata: published })
     }
-
-    const home = entryKey('world', this.env.HOME_WORLD_ID)
-    // Every new player starts there, so whatever is on dev, it stays.
-    if (!wanted.has(home)) console.error(`The home world ${this.env.HOME_WORLD_ID} is not in worlds/ on ${BRANCH}. Players keep the one that is published.`)
-    for (const key of new Set([...listed.keys(), ...done.keys()])) {
-      if (wanted.has(key) || key === home || (!listed.has(key) && !done.get(key)?.tree)) continue
-      await this.env.WORLD_DATA.delete(key)
-      // Engine tells by the revision whether a world changed, so one that comes back goes on counting.
-      await this.ctx.storage.put('done', done.set(key, { revision: done.get(key)?.revision ?? listed.get(key)?.revision }))
-    }
+    for (const [key, module] of wanted) await attempt(() => update(key, module))
     // Last, so that a wrong module does not keep the others waiting.
-    for (const [folder, issue] of refused) await modules.refuse(commit, folder, issue)
+    for (const [key, folder, issue] of refused) {
+      await attempt(async () => {
+        await modules.refuse(commit, folder, issue)
+        await this.ctx.storage.put('done', done.set(key, { ...done.get(key), refused: commit }))
+      })
+    }
+    if (failures.length > 0) throw new AggregateError(failures, failures.join('\n'))
   }
 
   /** What players get now, by its key. Worlds that somebody tries out are none of this. */

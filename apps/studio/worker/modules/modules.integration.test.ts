@@ -8,7 +8,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { buildPage } from '../../module-page/build.ts'
 import { firebaseToken, keySet, PROJECT } from '../../tests/fixtures/firebase.ts'
 import { startGitHub } from '../../tests/fixtures/github.ts'
-import type { ImpatientModuleDraft } from '../../tests/fixtures/isolated-worker.ts'
+import type { ImpatientModuleDraft, ObservedModulePublisher } from '../../tests/fixtures/isolated-worker.ts'
 import type { ToolResult } from './tools.ts'
 
 vi.hoisted(() => {
@@ -32,8 +32,8 @@ const worker = (name: string, vars = {}) => ({
     d1_databases: [{ binding: 'CONTENT_DB', database_name: name, database_id: name, migrations_dir: 'migrations' }],
     kv_namespaces: [{ binding: 'WORLD_DATA', id: name }],
     r2_buckets: [{ binding: 'PUBLIC_FILES', bucket_name: name }],
-    durable_objects: { bindings: [{ name: 'MODULE_DRAFT', class_name: 'ImpatientModuleDraft' }, { name: 'MODULE_PUBLISHER', class_name: 'ModulePublisher' }] },
-    migrations: [{ tag: 'v1', new_sqlite_classes: ['ImpatientModuleDraft', 'ModulePublisher'] }],
+    durable_objects: { bindings: [{ name: 'MODULE_DRAFT', class_name: 'ImpatientModuleDraft' }, { name: 'MODULE_PUBLISHER', class_name: 'ObservedModulePublisher' }] },
+    migrations: [{ tag: 'v1', new_sqlite_classes: ['ImpatientModuleDraft', 'ObservedModulePublisher'] }],
   },
 })
 const server = createTestHarness({
@@ -46,6 +46,7 @@ let db: D1Database
 let kv: KVNamespace
 let files: R2Bucket
 let drafts: DurableObjectNamespace<ImpatientModuleDraft>
+let publisher: DurableObjectStub<ObservedModulePublisher>
 
 const file = (name: string) => readFileSync(new URL(`../../../../rooms/pink-room/${name}`, import.meta.url))
 const pinkRoom = JSON.parse(file('room.json').toString())
@@ -114,6 +115,7 @@ beforeAll(async () => {
   kv = env.WORLD_DATA
   files = env.PUBLIC_FILES
   drafts = env.MODULE_DRAFT
+  publisher = env.MODULE_PUBLISHER.getByName('modules')
   github.connect(new URL('/github', origin).href)
 }, 60_000)
 afterAll(async () => {
@@ -600,6 +602,30 @@ it('skips a wrong room, says so at the commit, and removes every room that is no
     { commit, state: 'failure', context: 'rooms/Wrong', description: expect.stringContaining('room.json: id') },
     { commit, state: 'failure', context: 'rooms/extra', description: 'must hold exactly room.json, room.glb, preview.jpg' },
   ])
+})
+
+it('takes rooms down although another one fails, and looks again without a message', async () => {
+  const [bad, sha] = [Buffer.from('{}'), createHash('sha1').update('blob 2\0{}').digest('hex')]
+  let broken = true
+  github.hooks.before = async (path) => { if (broken && path.endsWith(sha)) throw new Error('Broken') }
+  const before = github.statuses.length
+  // The broken one comes before the others on dev.
+  await github.push({ ...roomFiles('first'), 'rooms/first/room.json': bad, ...roomFiles('fifth'), ...Object.fromEntries(Object.keys(roomFiles('second')).map((path) => [path, null])) })
+  await eventually(async () => expect(await listed()).toEqual(['fifth', 'first', 'fourth', 'third']))
+  await eventually(async () => expect((await publisher.next())! - Date.now()).toBeGreaterThan(30_000))
+  expect((await publisher.next())! - Date.now()).toBeLessThan(61_000)
+
+  broken = false
+  await publisher.request()
+  await eventually(async () => expect((await publisher.next())! - Date.now()).toBeGreaterThan(9 * 60_000))
+  // Now it can be read, but it is none. The others were refused at this commit before, and are not told of twice.
+  const told = github.statuses.slice(before).map(({ context }) => context)
+  expect(told.sort()).toEqual(['rooms/Wrong', 'rooms/extra', 'rooms/first'])
+  const { length } = github.requests
+  await publisher.request()
+  await eventually(async () => expect(github.requests.length).toBeGreaterThan(length))
+  await eventually(async () => expect((await publisher.next())! - Date.now()).toBeGreaterThan(9 * 60_000))
+  expect(github.requests.slice(length).filter((request) => /blobs|statuses/.test(request))).toEqual([])
 })
 
 const lanternBay = JSON.parse(readFileSync(new URL('../../../../worlds/lantern-bay/world.json', import.meta.url), 'utf8'))

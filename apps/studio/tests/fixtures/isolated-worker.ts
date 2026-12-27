@@ -1,7 +1,14 @@
-import app, { ModuleDraft } from '../../worker/index.ts'
+import app, { ModuleDraft, ModulePublisher } from '../../worker/index.ts'
 import { serveKeys } from './serve-keys.ts'
 
 export { ModuleDraft, ModulePublisher } from '../../worker/index.ts'
+
+/** Lets a test see when the publisher looks again, and not wait for it. */
+export class ObservedModulePublisher extends ModulePublisher {
+  next() {
+    return this.ctx.storage.getAlarm()
+  }
+}
 
 /** Gives a page two seconds instead of 40 and a waiting run three instead of 50, and lets a test end the 30 days of a draft. */
 export class ImpatientModuleDraft extends ModuleDraft {
