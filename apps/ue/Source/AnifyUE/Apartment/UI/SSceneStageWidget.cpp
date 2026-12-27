@@ -3,6 +3,7 @@
 #include "AnifyApartmentPlayerController.h"
 #include "SceneStage.h"
 
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
@@ -90,7 +91,9 @@ TSharedRef<SWidget> SSceneStageWidget::MakeSeat(int32 Seat, TAttribute<float> Sc
 			.Font(FCoreStyle::GetDefaultFontStyle(Weight, Size)).ColorAndOpacity(Color)
 			.Visibility_Lambda([Text] { return Text().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; });
 	};
-	return SNew(SDPIScaler).DPIScale(Scale).Visibility(EVisibility::HitTestInvisible)
+	// The game layer shrinks with the window. Without that scale the words are as large in a narrow window with a mouse as on a phone.
+	return SNew(SDPIScaler).Visibility(EVisibility::HitTestInvisible)
+		.DPIScale_Lambda([this, Scale] { return Scale.Get() / UWidgetLayoutLibrary::GetViewportScale(OwnerPC.Get()); })
 	[
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
@@ -98,8 +101,8 @@ TSharedRef<SWidget> SSceneStageWidget::MakeSeat(int32 Seat, TAttribute<float> Sc
 			SNew(SBorder).BorderImage(&Plate).Padding(FMargin(10, 5))
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Line(&FStageSeat::Name, TEXT("Bold"), 12, FLinearColor(.99f, .86f, .6f)) ]
-				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Line(&FStageSeat::Note, TEXT("Regular"), 11, FLinearColor::White) ]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Line(&FStageSeat::Name, TEXT("Bold"), 14, FLinearColor(.99f, .86f, .6f)) ]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Line(&FStageSeat::Note, TEXT("Regular"), 13, FLinearColor::White) ]
 			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0, 4, 0, 0))
@@ -107,7 +110,7 @@ TSharedRef<SWidget> SSceneStageWidget::MakeSeat(int32 Seat, TAttribute<float> Sc
 			SNew(SBorder).BorderImage(&Speech).Padding(FMargin(10, 6))
 			.Visibility_Lambda([this, Seat] { return Stage.IsValid() && !Stage->GetSeats()[Seat].Say.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 			[
-				Line(&FStageSeat::Say, TEXT("Regular"), 12, FLinearColor(.03f, .04f, .05f))
+				Line(&FStageSeat::Say, TEXT("Regular"), 13, FLinearColor(.03f, .04f, .05f))
 			]
 		]
 	];
