@@ -10,8 +10,8 @@ const config: KnipConfig = {
     'src/routes/**/*.tsx!',
     // The shop has no way in yet. The owner decides whether it gets one, so the panel and what it uses stay.
     'src/components/panels/ShopPanel.tsx!',
-    // Workspaces of their own, but the games at the table share the messages of src/game-host/stage.ts.
-    'games/*/src/*.ts!',
+    // The messages of a game at the table, which the games import. Games come and go, so none is counted on.
+    'src/game-host/stage.ts!',
     'scripts/*.ts',
     'playwright.acceptance.config.ts',
     'tests/**/*.{test,spec}.ts',
