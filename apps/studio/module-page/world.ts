@@ -17,19 +17,18 @@ let world: WorldSource = createEmptyWorldSource('my-world', '')
 for (const { metadata } of Object.values(world.locales)) Object.assign(metadata.world!, { available: true })
 
 const pictures = new Map<string, Uint8Array<ArrayBuffer>>()
-/** Where the page itself loads each picture from. */
+/** What the page itself shows of each picture: data:, because a page inside a chat may not show blob:. */
 const addresses = new Map<string, string>()
 /** Which version of the draft each picture comes from. One without a version is not saved yet. */
 let versions: Record<string, number> = {}
 
 function put(path: string, bytes?: Uint8Array<ArrayBuffer>) {
-  URL.revokeObjectURL(addresses.get(path) ?? '')
   addresses.delete(path)
   pictures.delete(path)
   delete versions[path]
   if (!bytes) return
   pictures.set(path, bytes)
-  addresses.set(path, URL.createObjectURL(new Blob([bytes])))
+  addresses.set(path, `data:image/jpeg;base64,${base64(bytes)}`)
 }
 const addressOf = (path: string) => addresses.get(path) ?? (path.startsWith('/') ? `${address}/site${path}` : undefined)
 
@@ -122,8 +121,8 @@ async function picture(name: string, source: Source | null): Promise<string> {
 async function look(...paths: string[]) {
   const places = paths.map(reserve)
   await Promise.all(paths.map(async (path, at) => {
-    const from = addressOf(path)
-    const file = from && (await load(from).catch(() => undefined))
+    const [own, from] = [pictures.get(path), addressOf(path)]
+    const file = own ? new Blob([own]) : from && (await load(from).catch(() => undefined))
     if (!file) throw new Error(`There is no picture ${path}`)
     places[at](base64(await bytesOf(await jpeg(file))))
   }))

@@ -77,8 +77,8 @@ export function draw() {
 }
 addEventListener('resize', draw)
 controls.addEventListener('change', () => render(eye))
-// The phone may take the memory of a page in the background. The draft brings the room back.
-renderer.domElement.addEventListener('webglcontextrestored', () => location.reload())
+// The phone may take the memory of a page in the background. three.js has filled it again by now.
+renderer.domElement.addEventListener('webglcontextrestored', draw)
 
 export function show(room: THREE.Group) {
   if (scene) world.remove(scene)

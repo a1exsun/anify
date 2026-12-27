@@ -2,8 +2,9 @@
 import type { DraftRoom } from '@anify/module-contract/room'
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { GLTFLoader, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { base64 } from './pictures.ts'
 
 /** An empty room. Only what is inside goes into the file, so the group itself cannot be moved. */
 export function emptyScene(): THREE.Group {
@@ -66,8 +67,21 @@ export function around(scene: THREE.Group, { spawn, noCollision = [] }: DraftRoo
 export const save = async (scene: THREE.Group) =>
   new Uint8Array((await new GLTFExporter().parseAsync(scene.children, { binary: true })) as ArrayBuffer)
 
+/** Turns the pictures inside a model into data:, because a page inside a chat may neither read nor show the blob: of three.js. */
+const picturesAsData = (parser: GLTFParser) => ({
+  name: 'pictures-as-data',
+  async beforeRoot() {
+    Object.assign(parser, { textureLoader: new THREE.TextureLoader() })
+    for (const image of parser.json.images ?? []) {
+      if (image.bufferView === undefined) continue
+      image.uri = `data:${image.mimeType};base64,${base64(new Uint8Array(await parser.getDependency('bufferView', image.bufferView)))}`
+      delete image.bufferView
+    }
+  },
+})
+
 export async function load(glb: ArrayBuffer): Promise<THREE.Group> {
-  const { scene: saved, parser } = await new GLTFLoader().parseAsync(glb, '')
+  const { scene: saved, parser } = await new GLTFLoader().register(picturesAsData).parseAsync(glb, '')
   const scene = emptyScene()
   // The file of an empty room holds no scene.
   for (const child of [...(saved?.children ?? [])]) scene.add(child)
