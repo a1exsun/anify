@@ -5,7 +5,7 @@ Each root node but "place" is a piece with its origin in its own middle. Its fro
 turn [0, 0, 0] stands a tile up with its face to the player, [-90, 0, 0] lays it face up and [90, 0, 0] face down.
     m0-m9 p0-p9 s0-s9 z1-z7   the tiles, named as in games/riichi/src/tiles.ts; 0 is the red five
     back                      a tile with an empty front, for every tile that the player may not see
-    riichi-stick dealer dice  the stick lies along x; the dice show 1 in front, 6 behind, 2 on top, 5 below, 3 to the right, 4 to the left
+    riichi-stick dealer       the stick lies along x
 A tile takes .034 x .0459 x .0255 with its gap, 1.5 times a real one. games/riichi-3d/src/layout.ts lays them out in these steps.
 
 Here in Blender z is up and the player sits at -y, so the front of a piece looks to -y.
@@ -148,19 +148,6 @@ def dealer(face, at):
 
 
 join("dealer", [color(rounded((.046, .009, .046), .0035), dealer)])
-
-
-def pips(face, at):
-    n = face.normal
-    axis = max(range(3), key=lambda i: abs(n[i]))
-    if abs(n[axis]) < .9:
-        return IVORY
-    number = {(1, -1): 1, (1, 1): 6, (2, 1): 2, (2, -1): 5, (0, 1): 3, (0, -1): 4}[axis, 1 if n[axis] > 0 else -1] - 1
-    u, v = [c for i, c in enumerate(at) if i != axis]
-    return 1944 + number % 2 * 64 + u / .022 * 64, 544 + number // 2 * 64 - v / .022 * 64
-
-
-join("dice", [color(rounded((.022, .022, .022), .003), pips)])
 
 # ---- the place
 

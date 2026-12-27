@@ -11,6 +11,7 @@
 | `apps/engine/deploy/comfyui/workflows/*.json` | 改写自 [Comfy-Org/workflow_templates](https://github.com/Comfy-Org/workflow_templates) 提交 `9b91285` | MIT，[声明](../apps/engine/deploy/comfyui/workflows/LICENSE) |
 | `apps/studio` 的模板代码，以及 `public/images/` 的图片 | [satnaing/shadcn-admin](https://github.com/satnaing/shadcn-admin) v2.2.1，团队在其上开发 | MIT，[声明](../apps/studio/LICENSE.shadcn-admin) |
 | `apps/studio/src/components/ui/`、`src/assets/logo.tsx` 的图标 | [shadcn/ui](https://github.com/shadcn-ui/ui)、[Lucide](https://github.com/lucide-icons/lucide) | MIT、ISC 与 MIT，[声明](../apps/studio/THIRD_PARTY_NOTICES.md) |
+| `apps/web/games/riichi-3d/model/fonts/` | [Noto Serif SC](https://github.com/notofonts/noto-cjk) 粗体，只留牌面用到的 17 个字 | SIL Open Font License 1.1，[许可](../apps/web/games/riichi-3d/model/fonts/LICENSE) |
 
 网页和 Studio 构建时把打进包的依赖的许可，连同上面的声明，写进 `/licenses.txt`。
 
@@ -19,5 +20,7 @@
 Codex Shell 的容器镜像包含 npm 包 `@openai/codex`，许可为 Apache-2.0。它的 Linux 版还带有 bubblewrap（LGPL-2.0-or-later）、zsh 和 ripgrep，各自适用自己的许可。
 
 `gsap` 和 `@gsap/react` 只作为 npm 依赖使用，适用 [GSAP 标准许可](https://gsap.com/standard-license)：可免费商用，不得用于与 Webflow 竞争的可视化动画制作工具，不得去掉其版权声明。
+
+3D 麻将的模型 `riichi.glb` 里的牌面是画成图片的字：汉字用上面的 Noto Serif SC，角上的数字用 Lato。
 
 Web 的字体来自 npm 依赖 `@fontsource/lato`（[Lato](https://www.latofonts.com)）和 `@fontsource/cinzel`（[Cinzel](https://github.com/NDISCOVER/Cinzel)），构建时原样打包，许可为 SIL Open Font License 1.1，[声明](../apps/web/src/components/ui/THIRD_PARTY_LICENSES.md)。

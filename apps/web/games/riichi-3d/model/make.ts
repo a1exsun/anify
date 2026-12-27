@@ -1,4 +1,4 @@
-// Draws the two pictures of the model and lets Blender build riichi.glb beside this file. On macOS, whose fonts the faces use:
+// Draws the two pictures of the model and lets Blender build riichi.glb beside this file:
 //   node apps/web/games/riichi-3d/model/make.ts [folder to keep the pictures in]
 // BLENDER names another Blender than the installed one.
 import { execFileSync } from "node:child_process";
@@ -6,9 +6,15 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium, type Page } from "@playwright/test";
 
 const riichi = path.join(import.meta.dirname, "../../riichi");
+/** The model carries the drawn letters to every player, so they come from fonts under the Open Font License. The serif holds only the letters used here. */
+const font = (name: string, file: string) => `@font-face { font-family: ${name}; font-weight: 700; src: url(data:font/woff2;base64,${readFileSync(file, "base64")}); }`;
+const FONTS = `${font("Faces", path.join(import.meta.dirname, "fonts/NotoSerifSC-Bold-subset.woff2"))}
+  ${font("Corners", fileURLToPath(import.meta.resolve("@fontsource/lato/files/lato-latin-700-normal.woff2")))}
+  .glyph { font-family: Faces; } .corner { font-family: Corners; font-weight: 700; }`;
 const pictures = process.argv[2] ?? mkdtempSync(path.join(tmpdir(), "riichi-3d-"));
 
 /** The drawn faces of the web game without the outline of the card, one suit in a row, and on the right the colours and marks of the other pieces. */
@@ -16,8 +22,6 @@ async function drawTiles() {
   const { installTiles } = await import("/src/tiles.ts" as string);
   installTiles();
   const [high, wide] = [256, 256 / 1.35]; // a tile is 1.35 times as high as it is wide
-  const pips = [[[30, 30]], [[17, 17], [43, 43]], [[15, 15], [30, 30], [45, 45]], [[17, 17], [43, 17], [17, 43], [43, 43]],
-    [[16, 16], [44, 16], [30, 30], [16, 44], [44, 44]], [[18, 14], [42, 14], [18, 30], [42, 30], [18, 46], [42, 46]]];
   const cell = (x: number, y: number, w: number, h: number, box: string, body: string) =>
     `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${box}">${body}</svg>`;
   const faces = [..."mpsz"].flatMap((suit, row) => Array.from({ length: suit === "z" ? 7 : 10 }, (_, at) => {
@@ -29,8 +33,7 @@ async function drawTiles() {
   document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1024" style="display:block;background:#fffaf0">${faces.join("")}
     <rect x="1904" width="144" height="128" fill="${back}"/><rect x="1904" y="256" width="144" height="256" fill="#b8322a"/>
     ${cell(1912, 384, 128, 128, "0 0 64 64", '<text class="glyph" x="32" y="49" font-size="48" font-weight="700" text-anchor="middle" fill="#fffaf0">莊</text>')}
-    ${pips.map((dots, at) => cell(1912 + at % 2 * 64, 512 + Math.floor(at / 2) * 64, 64, 64, "0 0 60 60", dots.map(([x, y]) =>
-      `<circle cx="${x}" cy="${y}" r="${at ? 6 : 10}" fill="${at ? "#1d2b3a" : "#b8322a"}"/>`).join(""))).join("")}</svg>`;
+    </svg>`;
 }
 
 /** What the room shows: the view and the scroll above, the weave of the mat beside them, eight boards of the floor below. */
@@ -78,8 +81,7 @@ try {
     return route.fulfill({ contentType: "text/javascript", body: stripTypeScriptTypes(readFileSync(path.join(riichi, pathname), "utf8")) });
   });
   await page.goto("http://riichi.test/");
-  await page.addStyleTag({ path: path.join(riichi, "static/game.css") });
-  await page.addStyleTag({ content: "body { margin: 0; padding: 0; }" });
+  await page.addStyleTag({ content: `body { margin: 0; } ${FONTS}` });
   await page.evaluate(drawTiles);
   await save(page, "tiles.png", 2048, 1024);
   await page.evaluate(drawRoom);

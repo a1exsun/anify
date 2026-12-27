@@ -18,7 +18,7 @@ test("the model has the table and every piece, within the limits of the scene", 
   const gltf = JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12))) as Gltf;
   const roots = gltf.scenes[0]!.nodes.map((index) => gltf.nodes[index]!);
   const tiles = [..."mps"].flatMap((suit) => Array.from({ length: 10 }, (_, n) => `${suit}${n}`)).concat(Array.from({ length: 7 }, (_, n) => `z${n + 1}`), "back");
-  assert.deepEqual(roots.map(({ name }) => name).sort(), [...tiles, "place", "riichi-stick", "dealer", "dice"].sort());
+  assert.deepEqual(roots.map(({ name }) => name).sort(), [...tiles, "place", "riichi-stick", "dealer"].sort());
 
   assert.ok(file.length <= 3 * 1024 * 1024);
   assert.ok(gltf.materials.length <= 25);
