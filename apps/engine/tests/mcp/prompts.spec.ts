@@ -98,7 +98,7 @@ test('players read the instruction files of the plugins, and every other prompt 
   const files = promptDocuments.filter(({ filePath }) => filePath).map(({ id }) => id);
   assert.deepEqual((await tool(env, 'anify_prompt_get', { ids: files })).documents.map(({ id }: { id: string }) => id), files);
   for (const { id } of promptDocuments.filter(({ filePath }) => !filePath)) {
-    await assert.rejects(tool(env, 'anify_prompt_get', { ids: ['installer', id] }), /Unknown prompt ID/u, id);
+    await assert.rejects(tool(env, 'anify_prompt_get', { ids: ['installer', id] }), new RegExp(`Unknown prompt ID "${id}"\\.`, 'u'), id);
   }
   const bundle = { revision: 1, hash: '', documents: promptDocuments };
   const words = { memory: '@anify-prompt:{"id":"host.base","variables":{}}' };
