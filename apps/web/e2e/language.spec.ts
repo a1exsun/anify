@@ -6,22 +6,6 @@ import { createAdventureSession, createBaseSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
 import { expectNoLocatorOverlap } from './mobile-layout-assertions';
 
-for (const language of ['en', 'zh'] as const) {
-  test(`the gallery describes its pictures in ${language}`, async ({ page }) => {
-    const wrong = language === 'zh' ? /AI-generated|^Video$|^Close$/ : /\p{Script=Han}/u;
-    await storeLanguage(page, language);
-    await installGameApiMock(page, { initialSave: createBaseSave({ language }) });
-    await page.goto('/gallery');
-    const pictures = page.locator('section img');
-    await expect(pictures).toHaveCount(12);
-    for (const picture of await pictures.all()) await expect(picture).toHaveAccessibleName(/^AI[- ]/);
-    await pictures.first().click();
-    await expect(page.getByRole('button', { name: language === 'zh' ? '关闭' : 'Close', exact: true })).toBeVisible();
-    await expect(page.getByText(language === 'zh' ? '视频' : 'Video', { exact: true })).toBeVisible();
-    await expect(page.getByAltText(wrong).or(page.getByLabel(wrong)).or(page.locator('main').getByText(wrong))).toHaveCount(0);
-  });
-}
-
 test('English of the prologue fits a screen 320 pixels wide', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await installGameApiMock(page, {
@@ -157,11 +141,11 @@ for (const [language, title, hide, show, reload] of [['en', 'Something went wron
   test(`a page that crashes says so in ${language}`, async ({ page }) => {
     await storeLanguage(page, language);
     await installGameApiMock(page, { initialSave: createBaseSave({ language }) });
-    await page.route('**/src/components/gallery/Gallery.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export function Gallery() { throw new Error("Synthetic crash"); }' }));
+    await page.route('**/src/components/account/BillingPlans.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export function BillingPlans() { throw new Error("Synthetic crash"); }' }));
     // The status bar and the camera of a phone, over a page as narrow as the smallest one.
     await page.setViewportSize({ width: 320, height: 640 });
     await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59 } });
-    await page.goto('/gallery');
+    await page.goto('/subscription-plans');
     await expect(page.getByText(title, { exact: true })).toBeVisible();
     expect((await page.getByText(title, { exact: true }).boundingBox())!.y).toBeGreaterThanOrEqual(59);
     for (const name of [hide, reload]) {
@@ -175,9 +159,9 @@ for (const [language, title, hide, show, reload] of [['en', 'Something went wron
     await page.getByRole('button', { name: hide, exact: true }).click();
     await expect(page.getByText('Synthetic crash', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: show, exact: true })).toBeVisible();
-    await page.unroute('**/src/components/gallery/Gallery.tsx*');
+    await page.unroute('**/src/components/account/BillingPlans.tsx*');
     await page.getByRole('button', { name: reload, exact: true }).click();
-    await expect(page.locator('section img')).toHaveCount(12);
+    await expect(page.locator('h1')).toBeVisible();
   });
 }
 
