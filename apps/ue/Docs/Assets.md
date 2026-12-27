@@ -8,6 +8,7 @@
 | 家具模型 `Tools/Solace/Models/*/*.blend` | `Tools/Solace/studio/` 各同名目录 |
 | 34 张家具贴图和人字木地板 | `Tools/Solace/studio/` 的绘图脚本 |
 | 叠巾、被子、挂衣的布料定格 `*.npy` | `Tools/Solace/studio/{linen,tide,lagoon,atelier}` 的 Blender 布料解算 |
+| 通往房间的门 | `Tools/Solace/door.py`，材质沿用公寓的木、黄铜和灯 |
 | 港城几何 | `Tools/Solace/harbour/` |
 | 40 张港城贴图 | `Tools/Solace/harbour/*_art.py` 等绘图脚本 |
 | `Crown`、`Pilot`、`Nimbus`、`Shoreline` | `fenestra.py`、`pilot.py`、`weather.py`、`shoreline.py` |
