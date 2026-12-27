@@ -296,6 +296,19 @@
   color: #d8f7cc;
 }
 
+.auth-page__resend-button {
+  @apply text-base;
+  min-height: 2.75rem;
+  border: 1px solid rgba(255, 239, 214, 0.35);
+  border-radius: 0.875rem;
+  color: #fff8f1;
+  font-weight: 650;
+}
+
+.auth-page__resend-button:disabled {
+  opacity: 0.72;
+}
+
 .auth-page a.auth-page__inline-link,
 .auth-page a.auth-page__inline-link:visited {
   color: #fff;

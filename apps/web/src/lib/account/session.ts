@@ -1,4 +1,5 @@
 import {
+  sendEmailVerification,
   signInWithPopup,
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -100,6 +101,23 @@ export async function loginWithPassword(email: string, password: string): Promis
   }
 
   return session;
+}
+
+/** Sends the verification email again and signs out. Returns false when the email is verified by now; the player is then signed in. */
+export async function resendVerificationEmail(email: string, password: string): Promise<boolean> {
+  const { user } = await signInWithEmailAndPassword(auth, email.trim(), password.trim());
+
+  if (user.emailVerified) {
+    return false;
+  }
+
+  try {
+    await sendEmailVerification(user);
+  } finally {
+    await signOut(auth).catch(() => undefined);
+  }
+
+  return true;
 }
 
 async function loginWithProvider(provider: AuthProvider): Promise<AccountSession> {

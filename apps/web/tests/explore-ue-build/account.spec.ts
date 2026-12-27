@@ -51,6 +51,33 @@ test('an unverified email is explained, the form keeps its input and nobody is s
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test('the verification email is sent again on request, asking too often is explained, and a verified email then signs in', async ({ context }) => {
+  const page = await openPage(context, '/login');
+  const resend = page.getByRole('button', { name: 'Resend verification email' });
+  await submit(page, 'player-a@example.test', 'INVALID_PASSWORD');
+  await expect(page.getByText('Login failed.')).toBeVisible();
+  await expect(resend).toHaveCount(0);
+
+  await submit(page, 'unverified@example.test');
+  const mail = page.waitForRequest(/:sendOobCode/);
+  await resend.click();
+  expect((await mail).postDataJSON()).toMatchObject({ requestType: 'VERIFY_EMAIL', idToken: expect.any(String) });
+  await expect(page.getByText('sent to unverified@example.test')).toBeVisible();
+
+  await context.route('**/accounts:sendOobCode?**', (route) => route.fulfill({ status: 400, json: { error: { code: 400, message: 'TOO_MANY_ATTEMPTS_TRY_LATER' } } }));
+  await resend.click();
+  await expect(page.getByText('Too many attempts. Please try again later.')).toBeVisible();
+  await expect(page.getByText('sent to unverified@example.test')).toHaveCount(0);
+  await page.goto('/settings');
+  await expect(page).toHaveURL(/\/login$/);
+
+  await submit(page, 'unverified@example.test');
+  await expect(resend).toBeVisible();
+  await context.route('**/accounts:lookup?**', (route) => route.fulfill({ json: { users: [{ localId: 'unverified', email: 'unverified@example.test', emailVerified: true, providerUserInfo: [] }] } }));
+  await resend.click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('a refused sign-in says why, but never whether the account exists', async ({ context }) => {
   const page = await openPage(context, '/login');
   // The synthetic service answers with the error that is sent as the password.

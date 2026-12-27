@@ -19,6 +19,7 @@ export {
   loginWithPassword,
   logoutAccount,
   observeAccountSession,
+  resendVerificationEmail,
   type AccountSession,
 } from './session';
 export {

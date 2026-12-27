@@ -69,6 +69,7 @@ export const en = {
       noAccount: "Don\'t have an account?",
       createOne: 'Create one',
       canceled: 'Sign-in cancelled.',
+      resendVerificationEmail: 'Resend verification email',
       errors: {
         missingEmailOrPassword: 'Please enter both email and password.',
         verifyEmailFirst: 'Please verify your email before signing in.',
@@ -77,6 +78,7 @@ export const en = {
         tooManyRequests: 'Too many attempts. Please try again later.',
         googleFailed: 'Google sign-in failed. Please try again.',
         appleFailed: 'Apple sign-in failed. Please try again.',
+        resendFailed: 'Failed to send the verification email. Please try again.',
       },
     },
     register: {

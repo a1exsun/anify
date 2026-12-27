@@ -14,6 +14,7 @@ import {
   loginWithPassword,
   registerWithPassword,
   requestPasswordReset,
+  resendVerificationEmail,
   verifyPasswordResetToken,
 } from "@/lib/account";
 
@@ -89,7 +90,7 @@ export const Route = createFileRoute("/_auth/login")({
 });
 
 type AuthMode = "login" | "register";
-type SignInMethod = "password" | LoginProvider;
+type SignInMethod = "password" | "resend" | LoginProvider;
 
 interface AuthEntryPageProps {
   mode?: AuthMode;
@@ -106,7 +107,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
   const { t } = useAppI18n();
   const loginEmailFieldId = React.useId();
   const loginPasswordFieldId = React.useId();
-  const loginErrorId = React.useId();
+  const loginFeedbackId = React.useId();
   const registerEmailFieldId = React.useId();
   const registerPasswordFieldId = React.useId();
   const registerFeedbackId = React.useId();
@@ -128,6 +129,8 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
     newPassword: "",
   });
   const [loginError, setLoginError] = React.useState<string | null>(null);
+  const [loginSuccess, setLoginSuccess] = React.useState<string | null>(null);
+  const [isEmailUnverified, setIsEmailUnverified] = React.useState(false);
   const [registerError, setRegisterError] = React.useState<string | null>(null);
   const [forgotPasswordEmail, setForgotPasswordEmail] = React.useState("");
   const [forgotPasswordError, setForgotPasswordError] = React.useState<string | null>(null);
@@ -147,6 +150,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
   const showForgotPasswordPanel = isLoginMode && !isPasswordResetView && loginSearch?.recover === "true";
   const isLoginSubmitting = pendingMethod !== null;
   const hasLoginError = loginError !== null;
+  const hasLoginFeedback = hasLoginError || loginSuccess !== null;
   const hasRegisterFeedback = registerError !== null;
   const hasForgotPasswordFeedback = forgotPasswordError !== null || forgotPasswordSuccess !== null;
   const hasResetFeedback = resetError !== null || resetSuccess !== null;
@@ -275,6 +279,8 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
   const handleLoginSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setLoginError(null);
+    setLoginSuccess(null);
+    setIsEmailUnverified(false);
 
     const email = loginForm.email.trim();
     const password = loginForm.password.trim();
@@ -291,17 +297,39 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
     } catch (error) {
       console.error("Email sign-in error:", error);
       setLoginError(describeLoginError(error, t("auth.login.errors.loginFailed")));
+      setIsEmailUnverified(getAccountErrorCode(error) === "email-unverified");
+    } finally {
+      setPendingMethod(null);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setLoginError(null);
+    setLoginSuccess(null);
+
+    try {
+      setPendingMethod("resend");
+      if (await resendVerificationEmail(loginForm.email, loginForm.password)) {
+        setLoginSuccess(t("auth.register.success", { email: loginForm.email.trim() }));
+      } else {
+        completeSuccessfulLogin();
+      }
+    } catch (error) {
+      console.error("Resend verification email error:", error);
+      setLoginError(describeLoginError(error, t("auth.login.errors.resendFailed")));
     } finally {
       setPendingMethod(null);
     }
   };
 
   const handleProviderSignIn = async (
-    method: Exclude<SignInMethod, "password">,
+    method: LoginProvider,
     signIn: () => Promise<unknown>,
     fallbackMessage: string,
   ) => {
     setLoginError(null);
+    setLoginSuccess(null);
+    setIsEmailUnverified(false);
 
     try {
       setPendingMethod(method);
@@ -582,7 +610,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
         <form aria-busy={isLoginSubmitting} className="auth-page__form" noValidate onSubmit={handleLoginSubmit}>
           <div className="auth-page__field">
             <input
-              aria-describedby={hasLoginError ? loginErrorId : undefined}
+              aria-describedby={hasLoginFeedback ? loginFeedbackId : undefined}
               aria-label={t("auth.login.email")}
               aria-invalid={hasLoginError}
               autoCapitalize="none"
@@ -605,7 +633,7 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
 
           <div className="auth-page__field">
             <input
-              aria-describedby={hasLoginError ? loginErrorId : undefined}
+              aria-describedby={hasLoginFeedback ? loginFeedbackId : undefined}
               aria-label={t("auth.login.password")}
               aria-invalid={hasLoginError}
               autoComplete="current-password"
@@ -623,9 +651,19 @@ export function AuthEntryPage({ mode = "login", loginSearch }: AuthEntryPageProp
           </div>
 
           {loginError ? (
-            <p aria-live="polite" className="auth-page__feedback auth-page__feedback--error" id={loginErrorId}>
+            <p aria-live="polite" className="auth-page__feedback auth-page__feedback--error" id={loginFeedbackId}>
               {loginError}
             </p>
+          ) : null}
+          {loginSuccess ? (
+            <p aria-live="polite" className="auth-page__feedback auth-page__feedback--success" id={loginFeedbackId}>
+              {loginSuccess}
+            </p>
+          ) : null}
+          {isEmailUnverified ? (
+            <button className="auth-page__resend-button" disabled={isLoginSubmitting} onClick={() => void handleResendVerification()} type="button">
+              {pendingMethod === "resend" ? t("auth.register.sending") : t("auth.login.resendVerificationEmail")}
+            </button>
           ) : null}
 
           <Link className="auth-page__inline-link auth-page__inline-link--muted" search={{ recover: "true" }} to="/login">

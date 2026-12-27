@@ -69,6 +69,7 @@ export const zh = {
       noAccount: '还没有账号？',
       createOne: '立即注册',
       canceled: '已取消登录。',
+      resendVerificationEmail: '重发验证邮件',
       errors: {
         missingEmailOrPassword: '请输入邮箱和密码。',
         verifyEmailFirst: '请先完成邮箱验证再登录。',
@@ -77,6 +78,7 @@ export const zh = {
         tooManyRequests: '尝试次数过多，请稍后再试。',
         googleFailed: 'Google 登录失败，请重试。',
         appleFailed: 'Apple 登录失败，请重试。',
+        resendFailed: '验证邮件发送失败，请重试。',
       },
     },
     register: {
