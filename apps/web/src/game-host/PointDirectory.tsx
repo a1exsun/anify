@@ -17,9 +17,10 @@ export function PointDirectory({ adapter, games = true }: { adapter: GameHostAda
   if (!points?.length) return null;
 
   return (
+    // Ends before the diagnostics button (150px in English) and above the touch buttons of the scene; on a phone on its side, before the music button and above the stick.
     <nav
       aria-label={t('gameHost.directory')}
-      className="pointer-events-auto fixed z-30 flex max-w-[11rem] flex-col gap-2"
+      className="pointer-events-auto fixed z-30 flex max-h-[calc(100dvh-var(--mobile-overlay-top)-5rem-var(--mobile-safe-bottom)-clamp(13rem,66vmin,18rem))] max-w-[min(20rem,calc(100vw-var(--mobile-control-side)-var(--mobile-safe-right)-170px))] flex-col gap-2 overflow-y-auto overscroll-contain [@media_(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-var(--mobile-overlay-top)-5rem-var(--mobile-safe-bottom)-28vmin)] [@media_(orientation:landscape)_and_(max-height:500px)]:max-w-[11rem]"
       style={{ left: 'var(--mobile-control-side)', top: 'calc(var(--mobile-overlay-top) + 5rem)' }}
     >
       {points.map(({ kind, pointId, title }) => {
@@ -27,7 +28,7 @@ export function PointDirectory({ adapter, games = true }: { adapter: GameHostAda
         return (
           <button
             key={pointId}
-            className="flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-black/60 px-3 text-base text-white shadow-lg transition-colors hover:bg-black/80"
+            className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-white/15 bg-black/60 px-3 py-1 text-left text-base leading-5 text-white shadow-lg transition-colors hover:bg-black/80"
             data-point-kind={kind}
             data-testid={`explore-point-${pointId}`}
             onClick={(event) => {
@@ -39,7 +40,7 @@ export function PointDirectory({ adapter, games = true }: { adapter: GameHostAda
             type="button"
           >
             <Icon aria-hidden="true" className="size-5 shrink-0" />
-            <span className="truncate">{title}</span>
+            <span className="min-w-0 text-balance wrap-anywhere">{title}</span>
           </button>
         );
       })}

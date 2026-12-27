@@ -2,6 +2,7 @@ import { devices, expect, test as base, type Page } from '@playwright/test';
 
 import { createCompanion, enterWorld, openRoute, switchUser } from '../../e2e/fixtures/adventureEntry.ts';
 import { AdventureBackend } from '../../e2e/fixtures/adventureEntryMock.ts';
+import { storeLanguage } from '../../e2e/fixtures/page.ts';
 import { e2eWorld } from '../../e2e/fixtures/world.ts';
 import { expectNoLocatorOverlap } from '../../e2e/mobile-layout-assertions.ts';
 
@@ -429,6 +430,41 @@ test('keeps every entry of the scene page reachable', async ({ page }) => {
       for (const b of boxes.slice(index + 1)) {
         expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
       }
+    }
+  });
+});
+
+for (const language of ['zh', 'en'] as const) test(`shows whole names in the list of a phone and keeps six games clear of the other buttons in ${language}`, async ({ page, backend }) => {
+  const titles = [['3D 立直麻将', '3D Riichi Mahjong'], ['桌上的测试游戏', 'Test game at the table']];
+  const games = Array.from({ length: 6 }, (_, index) => {
+    const [zh, en] = titles[index % titles.length];
+    return { pointId: `game:${String(index).repeat(32)}`, title: { zh, en }, entry: `/a-game/${'c'.repeat(64)}/index.html` };
+  });
+  await page.route('**/games.json', (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { games } }));
+  await page.route('**/*.mp3', (route) => route.fulfill());
+  backend.player('player-a').save.language = language;
+  await storeLanguage(page, language);
+  await page.goto('/explore');
+  await expect(ue(page)).toHaveAttribute('data-state', 'playable');
+  const entries = page.locator('[data-testid^="explore-point-"]');
+  await expect(entries).toHaveCount(7);
+  const list = page.locator('nav').filter({ has: entries.first() });
+  const diagnostics = page.getByRole('button', { name: /^(Scene diagnostics|场景诊断)$/ });
+  // The corners with the touch buttons of the scene, from the table in apps/ue/Docs/SolaceBridge.md: 113x109 left and 206x231 right at 390, by the square of the short side.
+  for (const [width, height] of [[390, 844], [360, 640], [320, 568], [844, 390]] as const) await test.step(`${width}x${height}`, async () => {
+    await page.setViewportSize({ width, height });
+    await expectNoLocatorOverlap(list, diagnostics, 'list and diagnostics');
+    await expectNoLocatorOverlap(list, page.getByTestId('background-music-button'), 'list and music button');
+    await expectNoLocatorOverlap(list, page.getByTestId('game-top-nav-root').locator(':scope > div'), 'list and dock');
+    const box = (await list.boundingBox())!;
+    const scale = (Math.min(width, height) / 390) ** 2;
+    expect(box.y + box.height, 'list above the movement stick').toBeLessThanOrEqual(height - 109 * scale);
+    expect(box.x + box.width <= width - 206 * scale || box.y + box.height <= height - 231 * scale, 'list clear of the buttons on the right').toBe(true);
+    for (const entry of await entries.all()) {
+      const text = entry.locator('span');
+      expect(await text.evaluate((node) => node.scrollWidth <= node.clientWidth), 'no part of the name is cut').toBe(true);
+      expect((await text.boundingBox())!.height, 'two lines at most').toBeLessThanOrEqual(40);
+      await entry.click({ trial: true });
     }
   });
 });
