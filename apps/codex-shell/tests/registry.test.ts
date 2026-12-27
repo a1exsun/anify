@@ -28,7 +28,7 @@ describe("DurableObjectRuntimeRegistry", () => {
       .toEqual(["user:run-1"]);
   });
 
-  it("selects the newest active run and lists updated threads newest first", () => {
+  it("selects the newest active run", () => {
     const registry = createRegistry();
     const earlier = runAt("run-1", "gm:anify-gm:default", "2026-01-01T00:00:00.000Z");
     const later = runAt("run-2", "gm:second", "2026-01-01T00:00:01.000Z");
@@ -37,10 +37,6 @@ describe("DurableObjectRuntimeRegistry", () => {
       registry.createQueuedRun(run, userMessage(run));
     }
 
-    expect(registry.listThreads("user-1").map((thread) => thread.id)).toEqual([
-      "gm:anify-gm:default",
-      "gm:second",
-    ]);
     expect(registry.getActiveRunForThread("user-1", "gm:anify-gm:default")?.runId).toBe("run-3");
     expect(registry.getActiveNewRunForPluginContext("user-1", "anify-gm")?.runId).toBe("run-3");
 
@@ -138,7 +134,7 @@ describe("DurableObjectRuntimeRegistry schema", () => {
 
     const reset = createRegistry(database);
     expect(reset.getRun("run-1")).toBeNull();
-    expect(reset.listThreads("user-1")).toEqual([]);
+    expect(reset.getThread("user-1", "gm:anify-gm:default")).toBeNull();
     expect(reset.listMessages("user-1", "gm:anify-gm:default", 10).messages).toEqual([]);
     expect(reset.getOrCreateInternalToken(() => "n".repeat(32))).toBe(token);
 

@@ -173,10 +173,10 @@ describe("CodexShellCore resource API", () => {
     await expect(response.text()).resolves.toBe("");
     expect(harness.registry.getRun("run-1")).toBeNull();
     expect(harness.registry.getEventsAfter("run-1", 0)).toEqual([]);
-    expect(harness.registry.listThreads("user-1")).toEqual([]);
+    expect(harness.registry.getThread("user-1", "gm:anify-gm:default")).toBeNull();
     expect(harness.registry.listMessages("user-1", "gm:anify-gm:default", 10).messages).toEqual([]);
     expect(harness.registry.getRun("run-2")).toMatchObject({ uid: "user-2", status: "completed" });
-    expect(harness.registry.listThreads("user-2")).toHaveLength(1);
+    expect(harness.registry.getThread("user-2", "gm:anify-gm:default")).not.toBeNull();
     expect(harness.snapshots.keys()).toHaveLength(1);
 
     expect((await harness.core.fetch(authedDelete("/v1/user-data", "user-1"))).status).toBe(204);
@@ -231,9 +231,9 @@ describe("CodexShellCore resource API", () => {
     const harness = createCoreHarness();
     for (const key of ["first", "second"]) {
       expect((await harness.send(runBody("hello"), "user-1", key)).status).toBe(202);
-      expect(harness.registry.listThreads("user-1")).toHaveLength(1);
+      expect(harness.registry.getThread("user-1", "gm:anify-gm:default")).not.toBeNull();
       expect((await harness.core.fetch(authedDelete("/v1/user-data"))).status).toBe(204);
-      expect(harness.registry.listThreads("user-1")).toEqual([]);
+      expect(harness.registry.getThread("user-1", "gm:anify-gm:default")).toBeNull();
       expect(harness.snapshots.keys()).toEqual([]);
     }
   });
@@ -284,15 +284,6 @@ describe("CodexShellCore resource API", () => {
       ...shown, status: "completed", finalResponse: "done", error: null,
       createdAt: expect.any(String), updatedAt: expect.any(String), completedAt: expect.any(String),
     });
-    const threads = await harness.core.fetch(authedGet("/v1/threads"));
-    await expect(threads.json()).resolves.toEqual({
-      threads: [{
-        id: "gm:anify-gm:default",
-        kind: "gm",
-        activeRunId: null,
-        activeRunStatus: null,
-      }],
-    });
   });
 
   it("returns the active fixed-thread run so another client can subscribe", async () => {
@@ -308,14 +299,6 @@ describe("CodexShellCore resource API", () => {
       code: "THREAD_RUN_ACTIVE",
       runId: "run-1",
       thread: { id: "character:anify-lynn" },
-    });
-    const threads = await harness.core.fetch(authedGet("/v1/threads?kind=character"));
-    await expect(threads.json()).resolves.toMatchObject({
-      threads: [{
-        id: "character:anify-lynn",
-        activeRunId: "run-1",
-        activeRunStatus: expect.stringMatching(/queued|running/u),
-      }],
     });
     await harness.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}, "user-1", "cancel"));
     await harness.drain();
@@ -472,7 +455,7 @@ describe("CodexShellCore resource API", () => {
     expect(failed.status).toBe(503);
     await expect(failed.json()).resolves.toEqual({ error: "Run enqueue failed.", code: "RUN_ENQUEUE_FAILED" });
     expect(harness.registry.listActiveRuns("user-1")).toEqual([]);
-    expect(harness.registry.listThreads("user-1")).toEqual([]);
+    expect(harness.registry.getThread("user-1", "character:anify-lynn")).toBeNull();
     expect(harness.registry.listMessages("user-1", "character:anify-lynn", 10).messages).toEqual([]);
 
     expect((await harness.send(runBody("hi", ["anify-lyra"]), "user-1", "other")).status).toBe(202);

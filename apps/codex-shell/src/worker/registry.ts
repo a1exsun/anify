@@ -167,13 +167,6 @@ export class DurableObjectRuntimeRegistry {
     );
   }
 
-  listThreads(uid: string): ShellThread[] {
-    return this.sql.exec("SELECT * FROM threads WHERE uid = ? ORDER BY updated_at DESC", uid)
-      .toArray()
-      .map(rowToThread)
-      .filter((thread): thread is ShellThread => thread !== null);
-  }
-
   countActiveRuns(): number {
     return Number(
       this.sql.exec("SELECT COUNT(*) AS count FROM runs WHERE status IN ('queued', 'running')")

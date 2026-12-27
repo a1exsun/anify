@@ -409,29 +409,6 @@ Public run records contain the logical thread, normalized plugin context, status
 
 Browser disconnection does not cancel a run. Only the explicit cancel route aborts the Codex SDK turn.
 
-### Thread list
-
-```text
-GET /v1/threads
-GET /v1/threads?kind=gm
-GET /v1/threads?kind=character
-```
-
-Thread list items expose the logical identity plus the same-user active run projection:
-
-```json
-{
-  "id": "character:anify-lynn",
-  "kind": "character",
-  "activeRunId": "<run-id-or-null>",
-  "activeRunStatus": "queued"
-}
-```
-
-`activeRunStatus` is `queued`, `running`, or `null`. This lets Web reconnect to the stream after a
-role/page switch. Thread objects nested in create-run and run-status responses remain the narrow
-`{ "id", "kind" }` projection.
-
 ### Message history
 
 ```text

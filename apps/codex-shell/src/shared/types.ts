@@ -39,11 +39,6 @@ export type ShellThread = {
 
 export type PublicShellThread = Pick<ShellThread, "id" | "kind">;
 
-export type PublicShellThreadListItem = PublicShellThread & {
-  activeRunId: string | null;
-  activeRunStatus: Extract<RunStatus, "queued" | "running"> | null;
-};
-
 export type PublicPluginContext = Pick<PluginContext, "key" | "plugins">;
 
 export type ThreadRunRequest = {

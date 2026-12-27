@@ -10,7 +10,6 @@ import type {
   FailedTurnEvent,
   FirebaseUser,
   InternalRunRequest,
-  PublicShellThreadListItem,
   PublicRunEvent,
   QueuedRunMessage,
   RunStatus,
@@ -144,9 +143,6 @@ export class CodexShellCore {
       }
       if (request.method === "DELETE" && url.pathname === "/v1/user-data") {
         return await this.handlePurgeUserData(user);
-      }
-      if (request.method === "GET" && url.pathname === "/v1/threads") {
-        return this.handleListThreads(user, url);
       }
       if (request.method === "GET" && url.pathname === "/v1/messages") {
         return this.handleListMessages(user, url);
@@ -642,28 +638,6 @@ export class CodexShellCore {
       this.closeSubscribers(runId);
     }
     return json(toPublicRunRecord(result.run));
-  }
-
-  private handleListThreads(user: FirebaseUser, url: URL): Response {
-    const kind = url.searchParams.get("kind");
-    if (kind !== null && kind !== "character" && kind !== "gm") {
-      return json({ error: "kind must be character or gm." }, 400);
-    }
-    return json({
-      threads: this.registry.listThreads(user.uid)
-        .filter((thread) => kind ? thread.kind === kind : true)
-        .map((thread) => {
-          const active = this.registry.getActiveRunForThread(user.uid, thread.id);
-          const item: PublicShellThreadListItem = {
-            ...toPublicShellThread(thread),
-            activeRunId: active?.runId ?? null,
-            activeRunStatus: active?.status === "queued" || active?.status === "running"
-              ? active.status
-              : null,
-          };
-          return item;
-        }),
-    });
   }
 
   private handleListMessages(user: FirebaseUser, url: URL): Response {
