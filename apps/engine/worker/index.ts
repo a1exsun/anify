@@ -1005,9 +1005,9 @@ async function getContext(args: Record<string, unknown>, save: CanonicalSaveReco
     world: projectWorld(world),
     active_area: area ? { ...projectArea(area), encounterEnemyIds: area.encounterEnemyIds ?? [] } : null,
     connected_areas: area ? projectConnectedAreas(world, area.connectedAreas ?? []) : [],
-    characters: world.characters.slice(0, 12).map(projectCharacter),
+    characters: hereFirst(world.characters, area).slice(0, 12).map(projectCharacter),
     characters_note: CHARACTERS_NOTE,
-    quests: world.quests.slice(0, 12).map(projectQuest),
+    quests: hereFirst(world.quests, area).slice(0, 12).map(projectQuest),
     ...storyContext(world, area, game),
     catalog_matches: catalogQuery ? searchCatalog(world, catalogQuery) : [],
   };
@@ -1641,6 +1641,12 @@ function projectConnectedAreas(world: WorldMetadata, ids: string[]): ToolResult[
     .map((id) => world.areas.find((area) => area.id === id))
     .filter((area): area is WorldMetadata['areas'][number] => Boolean(area))
     .map(projectArea);
+}
+
+/** Those of the current area first, because the context holds only the start of a long list. Otherwise in the order of the author. */
+function hereFirst<T extends { location?: string | null }>(entries: T[], area: WorldMetadata['areas'][number] | null): T[] {
+  const isHere = ({ location }: T) => area !== null && location === area.id;
+  return [...entries.filter(isHere), ...entries.filter((entry) => !isHere(entry))];
 }
 
 /** The author may write any length, and up to 12 characters are in every context. */

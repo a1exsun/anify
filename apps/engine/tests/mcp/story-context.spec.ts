@@ -139,3 +139,21 @@ test('the context gives the GM what the author wrote about each character, up to
   assert.deepEqual([characters[1].backstory, characters[1].greeting], ['', '']);
   assert.match(characters_note, /for you alone.*never reveal/u);
 });
+
+test('the context names the characters and quests of the current area before the others, of which it holds only the first', async () => {
+  const world = { ...sampleWorld(), revision: 1 };
+  for (const { metadata } of Object.values(world.locales)) {
+    const [person] = metadata.characters;
+    metadata.characters = Array.from({ length: 14 }, (_, at) => ({ ...person, id: `person-${at}`, location: at < 12 ? 'harbor' : 'tower' }));
+    metadata.quests = Array.from({ length: 14 }, (_, at) => ({ id: `quest-${at}`, name: 'Quest', description: 'Quest', category: 'side', level: 1, objectives: [], rewards: [], ...(at === 13 && { location: 'tower' }) }));
+  }
+  const env = createEnv({ worldData: new MemoryKV({ 'worlds:test-bay:published': JSON.stringify(world) }) });
+  const names = async (area_id: string) => {
+    const { characters, quests } = await tool(env, 'anify_get_context', { world_id: 'test-bay', language: 'en', area_id });
+    return [ids(characters), ids(quests)];
+  };
+  const first = (kind: string, count: number) => Array.from({ length: count }, (_, at) => `${kind}-${at}`);
+  assert.deepEqual(await names('tower'), [['person-12', 'person-13', ...first('person', 10)], ['quest-13', ...first('quest', 11)]]);
+  assert.deepEqual(await names('harbor'), [first('person', 12), first('quest', 12)]);
+  assert.deepEqual(await names('marsh'), [first('person', 12), first('quest', 12)]);
+});
