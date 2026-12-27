@@ -1,7 +1,6 @@
 import type { Connect, Plugin } from "vite";
 
 import { isLoginPath, parseUeSceneUrl } from "../src/explore-ue/config.ts";
-import { parseGameOrigins } from "../src/game-host/contract.ts";
 
 const ISOLATION_HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
@@ -22,12 +21,12 @@ export function ueOrigins(sceneUrl: string | undefined): string[] {
  * the UE frame can use shared memory. Local servers send the headers directly; a build writes the `_headers` file that
  * Workers static assets apply.
  */
-export function isolatedDocumentsPlugin(sceneUrl: string | undefined, gameOrigin: string | undefined): Plugin {
+export function isolatedDocumentsPlugin(sceneUrl: string | undefined, gameOrigin: string | null): Plugin {
   const scenes = ueOrigins(sceneUrl);
   // Narrows the shared policy of index.html: the app never frames the sign-in origin, and the login page frames nothing else.
   const headers = scenes.length === 0 ? LOGIN_HEADERS : {
     ...ISOLATION_HEADERS,
-    "Content-Security-Policy": `frame-src ${[...parseGameOrigins(gameOrigin, ""), ...scenes].join(" ")}; ${NO_EMBEDDING}`,
+    "Content-Security-Policy": `frame-src ${[...(gameOrigin ? [gameOrigin] : []), ...scenes].join(" ")}; ${NO_EMBEDDING}`,
   };
   const isolate = (local: boolean): Connect.NextHandleFunction => (request, response, next) => {
     const login = isLoginPath(new URL(request.url ?? "/", "http://localhost").pathname);

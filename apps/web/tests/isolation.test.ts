@@ -5,11 +5,11 @@ import test from 'node:test';
 import { isolatedDocumentsPlugin } from '../scripts/explore-ue-vite.ts';
 
 const NAMES = ['Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy', 'Content-Security-Policy'];
-const plugin = isolatedDocumentsPlugin('https://ue.example/', undefined);
+const plugin = isolatedDocumentsPlugin('https://ue.example/', null);
 
 function headersFile(sceneUrl?: string) {
   let source = '';
-  (isolatedDocumentsPlugin(sceneUrl, undefined).generateBundle as () => void).call({ emitFile: (file: { source: string }) => { source = file.source; } } as never);
+  (isolatedDocumentsPlugin(sceneUrl, null).generateBundle as () => void).call({ emitFile: (file: { source: string }) => { source = file.source; } } as never);
   return source.trim().split(/\n(?=\/)/).map((rule) => rule.split('\n  '));
 }
 

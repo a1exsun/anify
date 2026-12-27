@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { after, mock, type TestContext } from 'node:test';
 
 import { pagePolicyPlugin } from '../scripts/game-host-vite.ts';
-import { GameHostError, parseGameOrigins, parseGames, type Game, type GameHostErrorCode } from '../src/game-host/contract.ts';
+import { GameHostError, parseGameOrigin, parseGames, type Game, type GameHostErrorCode } from '../src/game-host/contract.ts';
 import { connectGame } from '../src/game-host/handshake.ts';
 import { parseShow, parseStage } from '../src/game-host/stage.ts';
 import { model } from '../games/stage.ts';
@@ -45,13 +45,14 @@ function install(t: TestContext, adapter = createAdapter()) {
   return uninstall;
 }
 
-test('game origins accept only canonical isolated origins and loopback HTTP', () => {
-  const value = [
-    ORIGIN, 'https://games.example', 'http://games.example', 'https://games.example/', 'https://*.example',
-    'https://user@games.example', 'http://localhost:5173', 'javascript:alert(1)', "https://x.example'", '',
-  ].join(',');
-  assert.deepEqual(parseGameOrigins(value, 'http://localhost:5173'), [ORIGIN, 'https://games.example']);
-  assert.deepEqual(parseGameOrigins(undefined, 'http://localhost:5173'), []);
+test('the game origin is one canonical isolated origin, with plain HTTP on loopback only', () => {
+  const host = 'http://localhost:5173';
+  for (const value of [ORIGIN, 'https://games.example']) assert.equal(parseGameOrigin(value, host), value);
+  for (const value of [undefined, '', host]) assert.equal(parseGameOrigin(value, host), null);
+  for (const value of [
+    `${ORIGIN},https://games.example`, 'http://games.example', 'https://games.example/', 'https://games.example/x', 'https://*.example', 'https://user@games.example',
+    'javascript:alert(1)', "https://x.example'", 'https://games.example; script-src *', ' ',
+  ]) assert.throws(() => parseGameOrigin(value, host), /single origin/, value);
 });
 
 test('the list of games gives pages of its own origin only, and rejects anything malformed', () => {
@@ -433,12 +434,12 @@ test('a second ready, a second load, a closed port and a timeout each end the se
 });
 
 test('the page may frame only configured game origins and Firebase sign-in', () => {
-  const policy = (frameOrigins?: string, context?: object) => (pagePolicyPlugin({ frameOrigins, authDomain: 'auth.test', mediaOrigin: 'https://engine.test', avatarBucket: 'bucket' })
+  const policy = (frameOrigins: string[], context?: object) => (pagePolicyPlugin({ frameOrigins, authDomain: 'auth.test', mediaOrigin: 'https://engine.test', avatarBucket: 'bucket' })
     .transformIndexHtml as unknown as (html: string, context?: object) => { attrs: { content: string } }[])('', context)[0].attrs.content;
   const sources = `img-src 'self' data: blob: https://engine.test https://firebasestorage.googleapis.com/v0/b/bucket/ https://lh3.googleusercontent.com; media-src 'self' data: blob: https://engine.test`;
-  assert.equal(policy(), sources);
-  assert.equal(policy(`${ORIGIN},https://evil.example; script-src *`),
+  assert.equal(policy([]), sources);
+  assert.equal(policy([ORIGIN]),
     `frame-src https://auth.test ${ORIGIN}; ${sources}`);
   // The debug panel of the development server frames the page itself.
-  assert.equal(policy(ORIGIN, { server: {} }), `frame-src 'self' https://auth.test ${ORIGIN}; ${sources}`);
+  assert.equal(policy([ORIGIN], { server: {} }), `frame-src 'self' https://auth.test ${ORIGIN}; ${sources}`);
 });

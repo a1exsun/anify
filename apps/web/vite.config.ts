@@ -9,6 +9,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import { isolatedDocumentsPlugin, ueOrigins } from "./scripts/explore-ue-vite.ts";
 import { pagePolicyPlugin } from "./scripts/game-host-vite.ts";
 import { noticesPlugin } from "../../scripts/notices-vite.ts";
+import { parseGameOrigin } from "./src/game-host/contract.ts";
 
 const WORKER_DEV_PROXY_PATHS = new Set([
   "/.well-known/oauth-authorization-server",
@@ -210,6 +211,7 @@ export default defineConfig(({ command, mode }) => {
   const codexShellProxyTarget = env.VITE_CODEX_SHELL_PROXY_TARGET;
   // The gateway of `node --run dev` of the repository. No build knows it.
   const localGateway = command === "serve" ? env.VITE_AUTH_EMULATOR : undefined;
+  const gameOrigin = parseGameOrigin(env.VITE_GAME_ORIGIN, "");
   const webWorkerProxyTarget = env.VITE_WEB_WORKER_PROXY_TARGET?.trim();
 
   return {
@@ -217,12 +219,12 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       // Only the frame policy lists UE. The game host keeps trusting VITE_GAME_ORIGIN alone.
       pagePolicyPlugin({
-        frameOrigins: [env.VITE_GAME_ORIGIN, localGateway, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(","),
+        frameOrigins: [gameOrigin, localGateway, ...ueOrigins(env.VITE_UE_SCENE_URL)].filter((origin) => origin != null),
         authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
         mediaOrigin: env.VITE_ADVENTURE_MEDIA_ORIGIN,
         avatarBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
       }),
-      isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, env.VITE_GAME_ORIGIN),
+      isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, gameOrigin),
       ...(webWorkerProxyTarget ? [workerDevProxyPlugin(webWorkerProxyTarget)] : []),
       // The Firebase packages ship no license text. The one of TypeScript is the Apache License that they are under.
       noticesPlugin(["THIRD_PARTY_NOTICES.md", "src/components/ui/THIRD_PARTY_LICENSES.md", "node_modules/tailwindcss/LICENSE", "node_modules/typescript/LICENSE.txt"]),

@@ -1,7 +1,7 @@
 import { getCurrentAuthUser } from '@/lib/auth/current-user';
 import { fetchFromServer } from '@/lib/fetchFromServer';
 
-import { parseGameOrigins, parseGames } from './contract.ts';
+import { parseGameOrigin, parseGames } from './contract.ts';
 import type { GameHostAdapter } from './runtime.ts';
 
 interface CreateGameHostAdapterOptions {
@@ -11,7 +11,7 @@ interface CreateGameHostAdapterOptions {
   AdventureEntry?: GameHostAdapter['AdventureEntry'];
 }
 
-const [gameOrigin] = parseGameOrigins(import.meta.env.VITE_GAME_ORIGIN, window.location.origin);
+const gameOrigin = parseGameOrigin(import.meta.env.VITE_GAME_ORIGIN, window.location.origin);
 
 /** Create a new adapter for every exploration, identity or scene change; GameHost revokes the previous one. */
 export function createGameHostAdapter({ uid, suspendInput, AdventureEntry, canPlay = () => true }: CreateGameHostAdapterOptions): GameHostAdapter {

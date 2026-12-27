@@ -88,11 +88,12 @@ export function parseGames(value: unknown, origin: string): Game[] {
   });
 }
 
-/** Keeps only canonical origins that are isolated from the host; plain HTTP is accepted for loopback alone. */
-export function parseGameOrigins(value: string | undefined, hostOrigin: string): string[] {
-  return (value ?? '').split(',').map((entry) => entry.trim()).filter((entry) => {
-    const url = ORIGIN.test(entry) ? parseUrl(entry) : null;
-    if (!url || url.origin !== entry || entry === hostOrigin) return false;
-    return url.protocol === 'https:' || LOOPBACK_HOSTS.includes(url.hostname);
-  });
+/** The one origin that serves the games, or null without one. It has to be isolated from the host; plain HTTP is accepted for loopback alone. */
+export function parseGameOrigin(value: string | undefined, hostOrigin: string): string | null {
+  if (!value) return null;
+  const url = ORIGIN.test(value) ? parseUrl(value) : null;
+  if (url?.origin !== value || !(url.protocol === 'https:' || LOOPBACK_HOSTS.includes(url.hostname))) {
+    throw new Error('VITE_GAME_ORIGIN has to be a single origin, such as https://games.example.');
+  }
+  return value === hostOrigin ? null : value;
 }
