@@ -1,0 +1,194 @@
+// One match against three computers, without any picture of it: the flat page and the 3D table both show this.
+import type { Board, Events, Message } from "@kobalab/majiang-core";
+import { Cpu } from "./ai.ts";
+import type { Options, Reply } from "./engine.ts";
+import { entryOf, Human, randomSeed, Table } from "./engine.ts";
+import { drawName, limitName, meldKind, meldTiles, roundName, seatName, tileName, yakuName } from "./names.ts";
+import type { Pacer } from "./pacer.ts";
+import { splitHand } from "./hand.ts";
+
+export const NAMES = ["你", "听竹", "松涛", "云栖"];
+const DELAY: Partial<Record<keyof Events, number>> = { qipai: 700, zimo: 260, gangzimo: 320, dapai: 420, fulou: 750, gang: 750, hule: 1700, pingju: 1300 };
+
+export type Entry = ReturnType<typeof entryOf>;
+/** The board shows a tile and the value that discards it; a drawn tile has its own value. */
+export type Slot = { p: string; value: string; drawn?: boolean } | null;
+/** One thing the player can do instead of a plain discard. Without a reply it is the switch that announces riichi. */
+export interface Action { label: string; reply?: Reply; strong?: boolean; tiles?: string[]; pressed?: boolean }
+
+interface Shown {
+  /** Something the human seat may see has happened; `player` is who did it, or -1. */
+  onEvent: (entry: Entry, player: number) => void;
+  /** The player's own hand, choice or options changed. */
+  onHand: () => void;
+  onRoundEnd: () => void;
+  onFinish: () => void;
+}
+
+export class Match {
+  readonly human: Human;
+  readonly table: Table;
+  selected = -1;
+  riichi = false;
+  slots: Slot[] = [];
+  #stepDelay = 0;
+  #pacer: Pacer;
+  #shown: Shown;
+
+  constructor(pacer: Pacer, shown: Shown, { seed = randomSeed(), skipCalls = false } = {}) {
+    this.#pacer = pacer;
+    this.#shown = shown;
+    this.human = new Human((message) => this.#receive(message));
+    this.human.skipCalls = skipCalls;
+    this.table = new Table([this.human, new Cpu(), new Cpu(), new Cpu()], { seed, names: NAMES });
+  }
+
+  /** Goes on until the player or the end of a hand has to be waited for. */
+  play() { this.#pacer.after(0, () => this.#advance()); }
+
+  nextRound() {
+    this.table.nextRound();
+    this.play();
+  }
+
+  #advance() {
+    this.#stepDelay = 0;
+    if (this.table.step()) this.#pacer.after(this.#stepDelay, () => this.#advance());
+    else if (this.table.finished) this.#shown.onFinish();
+    else if (this.table.roundEnded) this.#shown.onRoundEnd();
+  }
+
+  /** Receives only the messages the engine masks for the human seat. */
+  #receive(message: Message) {
+    const entry = entryOf(message);
+    const [type, data] = entry;
+    if (type === "kaiju" || type === "jieju") return;
+    this.#stepDelay = Math.max(this.#stepDelay, DELAY[type] || 0);
+    if (type === "qipai") this.selected = -1;
+    this.riichi = false;
+    this.#arrange();
+    this.#shown.onEvent(entry, "l" in data ? this.human.model.player_id[data.l] ?? -1 : -1);
+  }
+
+  #arrange() {
+    const { tiles, drawn } = splitHand(this.human.shoupai);
+    const next: Slot[] = tiles.map((p) => ({ p, value: p }));
+    while (next.length < 13) next.push(null);
+    next.push(drawn ? { p: drawn, value: `${drawn}_`, drawn: true } : null);
+    // Keep a tile picked in advance unless the hand around it changed.
+    const picked = next[this.selected];
+    if (!picked || picked.value !== this.slots[this.selected]?.value) this.selected = -1;
+    this.slots = next;
+    if (this.choosing && this.selected >= 0 && !this.canDiscard(this.selected)) this.selected = -1;
+  }
+
+  get choosing() { return !!this.human.options?.turn; }
+
+  canDiscard(at: number) {
+    const { options } = this.human, slot = this.slots[at];
+    if (!options?.turn || !slot) return false;
+    return (this.riichi ? options.lizhi : options.dapai).includes(slot.value);
+  }
+
+  /** The first tap on a tile raises it, and the second one discards it. */
+  tap(at: number) {
+    if (this.selected === at && this.canDiscard(at)) return this.discard();
+    this.selected = this.selected === at ? -1 : at;
+    this.#shown.onHand();
+  }
+
+  discard() {
+    if (this.canDiscard(this.selected)) this.#respond({ dapai: this.slots[this.selected]!.value + (this.riichi ? "*" : "") });
+  }
+
+  act({ reply }: Action) {
+    if (reply) return this.#respond(reply);
+    this.riichi = !this.riichi;
+    this.#arrange();
+    this.#shown.onHand();
+  }
+
+  #respond(reply: Reply) {
+    if (!this.human.respond(reply)) return;
+    this.riichi = false;
+    this.#arrange();
+    this.#shown.onHand();
+    this.play();
+  }
+
+  get actions(): Action[] { return actionsFor(this.human.options, this.riichi); }
+}
+
+function actionsFor(options: Options | null, riichi: boolean): Action[] {
+  if (!options) return [];
+  const meld = (m: string): Action => ({ label: meldKind(m), reply: options.turn ? { gang: m } : { fulou: m }, tiles: meldTiles(m) });
+  const list: Action[] = options.hule ? [{ label: options.turn ? "自摸" : "荣和", reply: { hule: "-" }, strong: true }] : [];
+  if (!options.turn) return [...list, ...[...options.gang, ...options.peng, ...options.chi].map(meld), { label: "过", reply: {} }];
+  if (options.lizhi.length) list.push({ label: "立直", strong: true, pressed: riichi });
+  list.push(...options.gang.map(meld));
+  if (options.daopai) list.push({ label: "九种九牌流局", reply: { daopai: "-" } });
+  return list;
+}
+
+/** One line of table talk for an event, from what `board` shows. */
+export function describe(board: Board, [type, data]: Entry) {
+  const who = "l" in data ? seatName(board, data.l) : "";
+  switch (type) {
+    case "qipai": return `${roundName(data)}开始，${seatName(board, 0)}坐庄`;
+    case "zimo": case "gangzimo":
+      return `${who} ${type === "zimo" ? "摸牌" : "摸岭上牌"}${data.p ? ` ${tileName(data.p)}` : ""}`;
+    case "dapai": return `${who} ${data.p.includes("*") ? "立直，" : ""}打出 ${tileName(data.p)}${data.p.includes("_") ? "（摸切）" : ""}`;
+    case "fulou": case "gang": return `${who} ${meldKind(data.m)} ${meldTiles(data.m).map(tileName).join(" ")}`;
+    case "kaigang": return `翻开宝牌指示牌 ${tileName(data.baopai)}`;
+    case "hule": return data.baojia == null ? `${who} 自摸和牌` : `${who} 荣和 ${seatName(board, data.baojia)}`;
+    case "pingju": return drawName(data.name);
+    default: return "";
+  }
+}
+
+/** What is called out over a seat. */
+export function callOut([type, data]: Entry) {
+  switch (type) {
+    case "dapai": return data.p.includes("*") ? "立直" : "";
+    case "fulou": case "gang": return meldKind(data.m).slice(-1);
+    case "hule": return data.baojia == null ? "自摸" : "荣";
+    default: return "";
+  }
+}
+
+// ---------- results ----------
+
+type Row = [name: string, ...cells: string[]];
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n).replace("-", "−"));
+
+/** The hand that has just ended. */
+export function roundResult({ table, human: { model: board } }: Match) {
+  const { start, result } = table.record().rounds.at(-1)!;
+  const draw = result.events[0]!.pingju;
+  const rows = NAMES.map((name, id): Row => [name, String(start.defen[id]), signed(result.defen[id]! - start.defen[id]!), String(result.defen[id])]);
+  return {
+    title: `${roundName(start)} ${start.changbang} 本场：${draw ? drawName(draw.name) : "和牌"}`,
+    draw,
+    wins: result.events.flatMap(({ hule }) => (hule ? [{ hule, ...winText(hule, board) }] : [])),
+    scores: [["玩家", "局前", "增减", "局后"], ...rows] as Row[],
+  };
+}
+
+function winText(win: Events["hule"], board: Board) {
+  const { hupai = [], fu, fanshu, damanguan, defen } = win;
+  const limit = limitName(win);
+  return {
+    title: win.baojia == null ? `${seatName(board, win.l)} 自摸` : `${seatName(board, win.l)} 荣和，${seatName(board, win.baojia)} 放铳`,
+    yaku: hupai.map(({ name, fanshu: worth }): [string, string] => [yakuName(name), typeof worth === "number" ? `${worth} 番` : worth.length > 1 ? "两倍役满" : "役满"]),
+    total: `${damanguan ? limit : `${fanshu} 番 ${fu} 符${limit ? ` ${limit}` : ""}`}，${defen} 点`,
+  };
+}
+
+export function finalResult({ table }: Match) {
+  const final = table.record().final!;
+  const order = [0, 1, 2, 3].sort((a, b) => final.rank[a]! - final.rank[b]!);
+  return {
+    title: `终局：你是第 ${final.rank[0]} 名`,
+    scores: [["名次", "点数", "终局得分"], ...order.map((id): Row => [`${final.rank[id]}. ${NAMES[id]}`, String(final.defen[id]), signed(Number(final.point[id]))])] as Row[],
+  };
+}

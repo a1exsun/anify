@@ -1,6 +1,6 @@
 # 立直麻将（games/riichi）
 
-一人对三名电脑的四人日式立直麻将，完整东风战。独立的包，不属于仓库根部的构建，产物是可直接打开、也可嵌入沙箱 iframe 的静态 ZIP。
+一人对三名电脑的四人日式立直麻将，完整东风战。在公寓桌子上玩的版本是 [`riichi-3d`](../riichi-3d)，规则、电脑和提示都用这里的源码。独立的包，不属于仓库根部的构建，产物是可直接打开、也可嵌入沙箱 iframe 的静态 ZIP。
 
 ## 命令
 
@@ -21,6 +21,7 @@ node --run test:e2e  # 要先运行 build；从 ZIP 内的字节提供页面，�
 | `src/engine.ts` | 无计时器的单步状态机、种子牌山、牌谱与重放、每个座位的可见信息和合法选项 |
 | `src/ai.ts` | 电脑决策，只读自己座位收到的消息 |
 | `src/pacer.ts` | 全游戏唯一的计时器；暂停后保留待办，恢复时重新等满间隔 |
+| `src/match.ts`、`src/hand.ts` | 一场对局的进行、选项、报牌和结算文字，不含界面；`riichi-3d` 也用这些 |
 | `src/bridge.ts` | 宿主消息 |
 | `src/main.ts`、`src/view.ts`、`src/tiles.ts`、`src/sound.ts` | 界面、原创 SVG 牌面、合成音效 |
 | `src/rules.ts` | 游戏内规则页；`test/rules-text.test.ts` 保证与引擎配置一致 |

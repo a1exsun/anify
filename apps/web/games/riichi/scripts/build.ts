@@ -1,13 +1,13 @@
-// Builds dist/package (the standalone site) and a byte-for-byte reproducible dist/riichi-<version>.zip.
+// Builds the game in the current folder: dist/package (the standalone site) and a byte-for-byte reproducible dist/<id>-<version>.zip.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import esbuild from "esbuild";
 
-const root = path.join(import.meta.dirname, "..");
+const root = process.cwd();
 const out = path.join(root, "dist", "package");
-const license = fs.readFileSync(path.join(root, "node_modules/@kobalab/majiang-core/LICENSE"), "utf8");
+const license = fs.readFileSync(path.join(import.meta.dirname, "../node_modules/@kobalab/majiang-core/LICENSE"), "utf8");
 
 /** Stored entries with fixed timestamps, so the bytes never depend on the clock or the zlib build. */
 function zip(files: [name: string, data: Buffer][]) {
@@ -41,7 +41,7 @@ function zip(files: [name: string, data: Buffer][]) {
 fs.rmSync(path.join(root, "dist"), { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 for (const name of ["index.html", "manifest.json"]) fs.copyFileSync(path.join(root, "static", name), path.join(out, name));
-esbuild.buildSync({
+const { metafile } = esbuild.buildSync({
   absWorkingDir: root,
   entryPoints: { game: "src/main.ts" },
   outdir: out,
@@ -49,12 +49,17 @@ esbuild.buildSync({
   minify: true,
   format: "iife",
   charset: "utf8",
+  loader: { ".glb": "binary" },
   target: "es2019",
   tsconfigRaw: { compilerOptions: { strict: true } }, // keeps the bundle in strict mode
   legalComments: "inline",
-  banner: { js: `/*! @kobalab/majiang-core 1.4.1\n${license}*/` },
+  metafile: true,
 });
-esbuild.buildSync({
+if (Object.keys(metafile.inputs).some((file) => file.includes("majiang-core"))) {
+  const script = path.join(out, "game.js");
+  fs.writeFileSync(script, `/*! @kobalab/majiang-core 1.4.1\n${license}*/\n${fs.readFileSync(script, "utf8")}`);
+}
+if (fs.existsSync(path.join(root, "static/game.css"))) esbuild.buildSync({
   absWorkingDir: root, entryPoints: ["static/game.css"], outdir: out, minify: true, target: ["chrome80", "safari14", "firefox78"],
 });
 

@@ -87,6 +87,7 @@ declare module "@kobalab/majiang-core" {
   class Board {
     constructor(kaiju: { title: string; player: string[]; qijia: number });
     shan: { paishu: number; baopai: string[] };
+    qipai(qipai: Events["qipai"]): void;
   }
   interface Board extends Standing {}
 
