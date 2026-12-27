@@ -18,8 +18,8 @@ and snapshots remain intact; a publication changes instructions on the next run.
 
 `plugins/anify-codex` is the source of the plugin manifests and lightweight remote
 instruction entry points. It is not the prompt source. The character entry point in
-`shared/anify-character` is kept once and copied into each role plugin by the build. `tests/fixtures/host-prompts.json` is a
-frozen fixture for the tests, not a runtime default.
+`shared/anify-character` is kept once and copied into each role plugin by the build. The tests read
+`apps/engine/prompts/documents.json`, which is not a runtime default.
 
 GM runs attach the GM workflow plus selected party personas. Character chat attaches
 the shared workflow and its personas. An explicit media skill selects only that

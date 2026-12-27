@@ -25,15 +25,14 @@ immutable hash directory, sets the run cwd, and explicitly attaches discovered s
 Old local directories do not select old releases and are not an authoring source.
 
 The live text is only in Studio: author every change there, on top of the latest draft.
-`prompts/documents.json` is a copy of the published documents, for the tests and for a new
-environment. Never overwrite a running environment from it. After a publication, replace
+`prompts/documents.json` is the only copy of the documents in this repository. The tests, `node --run dev`
+and a new environment start from it. Never overwrite a running environment from it. After a publication, replace
 it with the `documents` of `admin/state` while no newer draft is saved, except `host.adult`:
-this repo is public, so that text stays a placeholder here. The `promptHash` of the file
+this repo is public, so that text stays a placeholder here, which `node --run hygiene` checks. The `promptHash` of the file
 therefore never equals the published one; compare the other documents one by one.
-`node --run db:migrate:preview` creates the registry with an old seed as its head, but
-does not upload the release it names, and the seed no longer passes validation. In a new
-environment, an administrator therefore saves `prompts/documents.json` as the draft, with the real
-text of `host.adult`, and publishes it; until then prompt reads fail.
+`node --run db:migrate:preview` only creates the tables. In a new environment, import
+`prompts/documents.json` as the first draft ([steps](../../../docs/self-hosting.md#4-first-world-and-prompts)).
+An administrator then writes the text of `host.adult` in Studio and publishes; until then prompt reads fail.
 Run the migration with an operator credential before deploying. The
 Engine deploy credential needs Worker deployment access, not D1 administration.
 Preview smoke tests verify the published registry after deployment. Studio migration 0005

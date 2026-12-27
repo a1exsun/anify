@@ -26,6 +26,8 @@ export function restoreSql(rows: Row[], target: string, revision: number) {
   const save =
     target === 'prompts'
       ? [
+          // A new database has the tables only. An empty hash means that nothing is published.
+          `INSERT OR IGNORE INTO prompt_registry (id, revision, draft_json, published_revision, published_hash, updated_by) VALUES (1, 0, '[]', 0, '', 'restore')`,
           `INSERT INTO prompt_revisions (revision, source_json, created_by) SELECT revision + 1, ${text}, 'restore' FROM prompt_registry WHERE id = 1`,
           `UPDATE prompt_registry SET revision = revision + 1, draft_json = ${text}, updated_by = 'restore', updated_at = CURRENT_TIMESTAMP WHERE id = 1`,
         ]

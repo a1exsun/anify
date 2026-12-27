@@ -13,6 +13,8 @@ const content: [string, RegExp][] = [
   // The deployment writes these into wrangler.jsonc, and so does a developer.
   ['resource id', /"(database_)?id":\s*"(?!0{8})([0-9a-f]{32}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})"/],
   ['signed token', /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\./],
+  // Only Studio holds the real text. Also inside a string, as in a backup.
+  ['text of host.adult', /"id\\*":\s*\\*"host\.adult\\*"[^}]*?"content\\*":\s*\\*"(?!Placeholder\. The published text is maintained in Studio\.\\*")/],
   ['local path', /((?<![\w.-])\/(Users|home)\/|[A-Z]:[\\/]{1,2}Users[\\/]{1,2}|\/Volumes\/)\w/],
   ['private address', /(?<![\d.])(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d+\.\d+(?![\d.])|\.ts\.net\b/],
 ]

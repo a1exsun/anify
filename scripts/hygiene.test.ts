@@ -24,6 +24,15 @@ test('leaks are found without printing the value', () => {
   for (const text of [home, `file://${home}`]) assert.deepEqual(inspect('file.md', Buffer.from(text)), ['file.md: local path'], text)
 })
 
+test('host.adult may only be its placeholder', () => {
+  const document = (content: string) => JSON.stringify([{ id: 'host.adult', title: 'host.adult', content }], null, 2)
+  const placeholder = 'Placeholder. The published text is maintained in Studio.'
+  for (const wrap of [String, JSON.stringify]) {
+    assert.deepEqual(inspect('a.json', Buffer.from(wrap(document(placeholder)))), [])
+    for (const text of ['Another text.', `${placeholder} More.`]) assert.deepEqual(inspect('a.json', Buffer.from(wrap(document(text)))), ['a.json: text of host.adult'])
+  }
+})
+
 test('placeholders, versions and routes are not leaks', () => {
   for (const text of ['10.0.0 and 1.10.2.3.4', 'token = "internal-test-token-0123456789abcdef"', 'const token = readTokenFromTheRequest', 'token = readFirebaseIdTokenV2FromHeader(request)', '"database_id": "00000000-0000-0000-0000-000000000000"', 'git@github.com:owner/repo.git', './logo@2x.png', 'you@example.com', 'player@example.test', 'e2e@anify.local', '@types/node@24.19.5', 'apps/home/src']) {
     assert.deepEqual(inspect('file.md', Buffer.from(text)), [], text)

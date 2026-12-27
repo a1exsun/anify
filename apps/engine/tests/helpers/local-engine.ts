@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { companionWorld, publishedWorld } from './companion-worlds.ts';
 import { engineClient, type Account } from './engine-client.ts';
-import { promptValues } from './prompt-fixture.ts';
+import { KEEP_FIRST_REVISION, promptValues, PUBLISH_PROMPTS } from './prompt-fixture.ts';
 
 // Both ship inside wrangler, which is the declared dependency.
 const wranglerRequire = createRequire(createRequire(import.meta.url).resolve('wrangler/package.json'));
@@ -118,8 +118,7 @@ export async function seedEngine(runtime: any, worker?: string): Promise<void> {
   }
   const [[key, documents]] = Object.entries(promptValues) as [[string, string]];
   await (await runtime.getKVNamespace('WORLD_DATA', worker)).put(key, documents);
-  await db.prepare('UPDATE prompt_registry SET draft_json = ?, published_revision = revision, published_hash = ? WHERE id = 1')
-    .bind(documents, key.split(':').at(-1)).run();
+  await db.batch([db.prepare(PUBLISH_PROMPTS).bind(documents, key.split(':').at(-1)), db.prepare(KEEP_FIRST_REVISION)]);
   const scenes = await runtime.getR2Bucket('GS_ASSETS', worker);
   for (const file of FIXED_ASSETS) {
     const video = file.endsWith('.mp4');

@@ -24,9 +24,14 @@ it('saves a large backup as the newest draft of a world and of the prompts', () 
   expect(db.prepare('SELECT source_json FROM world_revisions').all()).toEqual([{ source_json }, { source_json }])
 
   db.exec(prompts)
-  expect(db.prepare('SELECT revision, draft_json, published_revision FROM prompt_registry').get()).toEqual({
-    revision: 2, draft_json: source_json, published_revision: 1,
+  expect(db.prepare('SELECT revision, draft_json, published_revision, published_hash FROM prompt_registry').get()).toEqual({
+    revision: 1, draft_json: source_json, published_revision: 0, published_hash: '',
   })
-  expect(db.prepare('SELECT source_json FROM prompt_revisions WHERE revision = 2').get()).toEqual({ source_json })
+  db.exec(`UPDATE prompt_registry SET published_revision = 1, published_hash = 'live'`)
+  db.exec(prompts)
+  expect(db.prepare('SELECT revision, published_revision, published_hash FROM prompt_registry').get()).toEqual({
+    revision: 2, published_revision: 1, published_hash: 'live',
+  })
+  expect(db.prepare('SELECT revision, source_json FROM prompt_revisions').all()).toEqual([1, 2].map((revision) => ({ revision, source_json })))
   expect(() => restoreSql([world], 'w', 8)).toThrow(/no revision 8 of w/)
 })

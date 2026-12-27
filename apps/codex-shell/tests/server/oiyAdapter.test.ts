@@ -12,7 +12,7 @@ import { CodexRunner, codexConfigForRun, codexEnvFromConfig } from "../../src/se
 import { serverConfigFromEnv } from "../../src/server/config.js";
 import { startOiyAdapter } from "../../src/server/oiyAdapter.js";
 import { oiyGateway } from "../../src/shared/oiyGateway.js";
-import hostPrompts from "../fixtures/host-prompts.json" with { type: "json" };
+import hostPrompts from "../../../engine/prompts/documents.json" with { type: "json" };
 import { createCodexHome } from "../helpers/codexHome.js";
 
 type Upstream = (body: ChatBody, init: RequestInit) => Response | Promise<Response>;

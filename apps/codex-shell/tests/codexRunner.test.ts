@@ -12,7 +12,7 @@ import {
   type CodexClientPort,
 } from "../src/server/codexRunner.js";
 import type { RuntimePrompts } from "../src/server/publishedPrompts.js";
-import hostPrompts from "./fixtures/host-prompts.json" with { type: "json" };
+import hostPrompts from "../../engine/prompts/documents.json" with { type: "json" };
 import { SessionSnapshotService } from "../src/server/sessionSnapshots.js";
 import { serverConfig } from "./helpers/serverConfig.js";
 

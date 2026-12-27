@@ -7,15 +7,17 @@ export const promptDocuments = validatePromptDocuments(currentDocuments, true);
 const promptsHash = await promptHash(promptDocuments);
 export const promptValues = { [`prompts:release:${promptsHash}`]: JSON.stringify(promptDocuments) };
 
+/** Publishes the documents of this repository as revision 1, or as the current revision where one is. */
+export const PUBLISH_PROMPTS = `INSERT INTO prompt_registry (id, revision, draft_json, published_revision, published_hash, updated_by) VALUES (1, 1, ?, 1, ?, 'fixture')
+  ON CONFLICT (id) DO UPDATE SET draft_json = excluded.draft_json, published_revision = revision, published_hash = excluded.published_hash`;
+export const KEEP_FIRST_REVISION = 'INSERT OR IGNORE INTO prompt_revisions (revision, source_json, created_by) SELECT revision, draft_json, updated_by FROM prompt_registry';
+
 export function promptDatabaseFixture() {
   const sql = new DatabaseSync(':memory:');
   sql.exec("CREATE TABLE users (uid TEXT PRIMARY KEY, role TEXT); INSERT INTO users VALUES ('e2e-user','admin');");
   sql.exec(readFileSync(new URL('../../migrations/0006_prompt_registry.sql', import.meta.url), 'utf8'));
-  // The historical D1 migration is immutable; tests publish the current documents.
-  sql.prepare('UPDATE prompt_registry SET draft_json = ?, published_hash = ? WHERE id = 1')
-    .run(JSON.stringify(promptDocuments), promptsHash);
-  sql.prepare('UPDATE prompt_revisions SET source_json = ? WHERE revision = 1')
-    .run(JSON.stringify(promptDocuments));
+  sql.prepare(PUBLISH_PROMPTS).run(JSON.stringify(promptDocuments), promptsHash);
+  sql.exec(KEEP_FIRST_REVISION);
   function prepare(query: string) {
     let args: Array<string | number | null> = [];
     const statement = {
