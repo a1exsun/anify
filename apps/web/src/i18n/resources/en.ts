@@ -237,6 +237,7 @@ export const en = {
     elsewhere: 'This work is open on another page. Close that one, and it goes on here.',
     takeOver: 'Continue here',
     submit: {
+      unread: 'The texts that become public could not be loaded. You can submit once they are shown.',
       title: 'Share with everyone',
       body: 'Once it is approved, every player can walk into this room. The room, its texts and your credit become public. Others may use and change it, but have to credit you.',
       author: 'Credit',

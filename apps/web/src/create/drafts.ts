@@ -3,6 +3,7 @@ import useSWR from 'swr';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { ApiRequestError } from '@/lib/api-error';
+import { fetchFromServer } from '@/lib/fetchFromServer';
 
 export interface ListedDraft {
   id: string;
@@ -40,4 +41,14 @@ export function useDrafts() {
 export function useDraft(id: string) {
   const uid = useAuth().user?.uid;
   return useSWR(uid ? ['drafts', uid, id] : null, () => request(`/${id}`) as Promise<Draft>);
+}
+
+type Both = Record<'zh' | 'en', string>;
+/** What the AI wrote as the name and the description, which become public. From Studio, because the page of the draft runs the code of the AI. */
+export function useTexts({ id, changedAt }: Draft) {
+  return useSWR(['draft-texts', id, changedAt], async () => {
+    const response = await fetchFromServer(`${import.meta.env.VITE_STUDIO_ORIGIN}/room/${id}/room.json`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json() as { name: Both; description: Both };
+  });
 }

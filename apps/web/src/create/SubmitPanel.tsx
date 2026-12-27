@@ -6,7 +6,7 @@ import { GlassButton } from '@/components/ui/glass-card';
 import { WorldPicture } from '@/components/ui/WorldPicture';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import { refusalOf, submitDraft, type Draft } from './drafts';
+import { refusalOf, submitDraft, useTexts, type Draft } from './drafts';
 import { problemsOf } from './room';
 
 const FAILURES = ['author', 'too_many_open', 'busy', 'no_repository', 'off'] as const;
@@ -25,6 +25,7 @@ interface SubmitPanelProps {
 /** Only the player hands a room over: the AI has no tool for it. */
 export function SubmitPanel({ draft, issues: known, onClose, onFix, onSubmitted }: SubmitPanelProps) {
   const { t } = useAppI18n();
+  const { data: texts, error: unread, mutate } = useTexts(draft);
   const [author, setAuthor] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [sending, setSending] = useState(false);
@@ -76,11 +77,26 @@ export function SubmitPanel({ draft, issues: known, onClose, onFix, onSubmitted 
               <p className="min-w-0 text-lg font-semibold text-white">{draft.name}</p>
             </div>
             <p>{t('create.submit.body')}</p>
+            {texts ? (
+              <dl className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3">
+                {(['zh', 'en'] as const).map((language) => (
+                  <div key={language} lang={language}>
+                    <dt className="font-semibold text-white [overflow-wrap:anywhere]">{texts.name[language]}</dt>
+                    <dd className="whitespace-pre-line [overflow-wrap:anywhere]">{texts.description[language]}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : unread ? (
+              <div className="flex flex-wrap items-center justify-between gap-3" role="alert">
+                <p>{t('create.submit.unread')}</p>
+                <GlassButton className="min-h-11 px-4" onClick={() => void mutate()} variant="secondary">{t('common.retry')}</GlassButton>
+              </div>
+            ) : <p role="status">{t('common.loading')}</p>}
             <SettingsInput error={failure && t(`create.submit.failed.${failure}`)} label={t('create.submit.author')} onChange={setAuthor} placeholder={t('create.submit.authorHint')} value={author} />
             <SettingsToggle label={t('create.submit.agree')} onChange={setAgreed} value={agreed} />
             <div className="flex justify-end gap-3">
               <GlassButton className="min-h-11 px-4" onClick={onClose} variant="secondary">{t('common.cancel')}</GlassButton>
-              <GlassButton className="min-h-11 px-4 disabled:opacity-40" disabled={!agreed || !author.trim() || sending} onClick={() => void submit()}>{t(sending ? 'create.submit.sending' : 'create.submit.send')}</GlassButton>
+              <GlassButton className="min-h-11 px-4 disabled:opacity-40" disabled={!texts || !agreed || !author.trim() || sending} onClick={() => void submit()}>{t(sending ? 'create.submit.sending' : 'create.submit.send')}</GlassButton>
             </div>
           </>
         )}

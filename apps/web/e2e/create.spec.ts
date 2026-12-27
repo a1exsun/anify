@@ -29,6 +29,9 @@ const ROOM = `<!doctype html><body style="margin:0;background:#c9929f"><script>
   tell({ type: 'anify.draft.ready', version: VERSION, issues: ISSUES });
 </script>`;
 
+/** What Studio has as the name and the description of every draft. */
+const TEXTS = { name: { zh: '粉色小卧室', en: 'Pink bedroom' }, description: { zh: '小美的房间，有一张软软的床。', en: 'The room of Mei, with a soft bed.' } };
+
 async function open(page: Page, { drafts = [draftOf('pink', '')], language = 'zh', model = 'fixed-reply' as string | null, hold = false, issues = [] as string[], version = 0 } = {}) {
   await storeLanguage(page, language);
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language: language as 'zh' }) });
@@ -44,6 +47,7 @@ async function open(page: Page, { drafts = [draftOf('pink', '')], language = 'zh
     await answer.arrayBuffer().then((body) => route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: Buffer.from(body) })).catch(() => route.abort().catch(() => undefined));
   });
   await page.route('https://studio.test/room/*/preview.jpg', (route) => route.fulfill({ ...PICTURE, headers: { 'cross-origin-resource-policy': 'cross-origin' } }));
+  await page.route('https://studio.test/room/*/room.json', (route) => route.fulfill({ json: TEXTS, headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }));
   await page.route(`${gameOrigin}/room/**`, (route) => route.fulfill({
     contentType: 'text/html', headers: { 'cross-origin-embedder-policy': 'require-corp', 'cross-origin-resource-policy': 'cross-origin' },
     body: ROOM.replace('VERSION', String(version)).replace('ISSUES', JSON.stringify(issues)).replace('window.HOLD', String(hold)),
@@ -268,6 +272,13 @@ test('a room that was not accepted says so and can be shared again, and what is 
     if (await panel.getByRole('button', { name: '提交', exact: true }).isDisabled()) await panel.getByRole('button').nth(1).click();
     await panel.getByRole('button', { name: '提交', exact: true }).click();
   };
+  await page.route('https://studio.test/room/*/room.json', (route) => route.fulfill({ status: 500 }), { times: 1 });
+  await page.getByRole('button', { name: '交给大家用' }).click();
+  await expect(panel.getByRole('alert')).toContainText('没能读到要公开的介绍');
+  await panel.getByRole('button', { name: '重试' }).click();
+  // Everything that becomes public, in both languages.
+  for (const text of Object.values(TEXTS).flatMap(Object.values)) await expect(panel.getByText(text).last()).toBeVisible();
+  await panel.getByRole('button', { name: '关闭' }).click();
   await submit();
   await expect(panel.getByRole('listitem')).toHaveText(['还没有封面图']);
   await panel.getByRole('button', { name: '让 AI 补好' }).click();
