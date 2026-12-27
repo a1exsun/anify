@@ -13,7 +13,11 @@ export const test = base.extend<{ untrusted: string[]; player: Player; go: (stat
   origin: [async ({}, use, { parallelIndex }) => {
     const port = String(FIRST_PORT + parallelIndex * 5);
     const main = fileURLToPath(new URL('../../../../tools/local/main.ts', import.meta.url));
-    const local = spawn(process.execPath, [main, '--port', port, '--reset'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const local = spawn(process.execPath, [main, '--port', port, '--reset'], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      // Always the stand-in page, whose buttons the tests press, also beside a web package that was built here.
+      env: { ...process.env, ANIFY_LOCAL_SCENE: fileURLToPath(new URL('../../../../tools/local/scene', import.meta.url)) },
+    });
     let output = '';
     for (const stream of [local.stdout, local.stderr]) stream.on('data', (chunk) => { output += chunk; });
     while (!output.includes('Ctrl+C')) {

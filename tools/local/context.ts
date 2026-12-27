@@ -13,7 +13,7 @@ export type LocalContext = {
   projectId: 'demo-anify';
   /** The world a new player starts in. */
   homeWorldId: string;
-  /** Starts without a world, as the framework is on its own. */
+  /** Starts without a world and without rooms, as the framework is on its own. */
   empty?: boolean;
   /** Random, made once for each set of data. */
   secrets: { media: string; games: string; session: string };

@@ -211,6 +211,7 @@ test('without the example world the page says that there is none, until the firs
   const page = await openLogin();
   await submit(page, { 邮箱: 'player@anify.test', 密码: 'anify-local' });
   await expect(page.getByTestId('no-world')).toContainText('还没有世界');
+  assert.deepEqual(await (await fetch(`${api}/engine/api/v1/rooms`, { headers: { Authorization: `Bearer ${await signIn()}` } })).json(), { rooms: [] });
 
   const studio = async (method: string, path: string, body: object) => {
     const answer = await fetch(`${api}/studio/api/worlds${path}`, {

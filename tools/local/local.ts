@@ -31,7 +31,7 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
     }));
     await runtime.ready;
     await fillStudio(context, runtime);
-    await fillEngine(runtime);
+    await fillEngine(context, runtime);
     const auth = await startAuth(context, print);
     gateway.connect({
       auth: auth.handle,

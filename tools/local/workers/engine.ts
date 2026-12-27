@@ -1,3 +1,6 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { readRoom } from '../../../apps/engine/scripts/publish-room.ts';
 import { engineWorker as sharedWorker, RuntimeResponse, seedEngine } from '../../../apps/engine/tests/helpers/local-engine.ts';
 import type { LocalContext } from '../context.ts';
 
@@ -39,4 +42,14 @@ export async function engineWorker({ projectId, homeWorldId, origins, secrets }:
   };
 }
 
-export const fillEngine = (runtime: any) => seedEngine(runtime, 'engine');
+/** Every start publishes the rooms of this checkout again, so a changed file needs only a restart. */
+export async function fillEngine({ root, empty }: LocalContext, runtime: any) {
+  await seedEngine(runtime, 'engine');
+  if (empty) return;
+  const [assets, data] = [await runtime.getR2Bucket('GS_ASSETS', 'engine'), await runtime.getKVNamespace('WORLD_DATA', 'engine')];
+  for (const { name } of readdirSync(join(root, 'rooms'), { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+    const { files, entry } = await readRoom(join(root, 'rooms', name));
+    for (const { key, bytes, type } of files) await assets.put(key, bytes, { httpMetadata: { contentType: type } });
+    await data.put(entry.key, entry.value);
+  }
+}

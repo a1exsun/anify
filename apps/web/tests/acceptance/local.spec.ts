@@ -42,7 +42,7 @@ test('another character can be chosen on the home page, answers in chat and reme
   await expect(page.locator('#dock-explore')).toBeVisible();
 });
 
-test('the apartment opens from the home page, its four panels work and its painting starts the prologue', async ({ page, player, go }) => {
+test('the apartment opens from the home page, its four panels work, a room can be visited and its painting starts the prologue', async ({ page, player, go }) => {
   await go('home');
   await player.apartment(() => page.locator('#dock-explore').click());
   for (const name of ['角色', '背包', '任务', '地图']) {
@@ -52,6 +52,15 @@ test('the apartment opens from the home page, its four panels work and its paint
     await opened.getByRole('button', { name: '关闭', exact: true }).click();
     await expect(opened).toHaveCount(0);
   }
+  await test.step('into a room and back', async () => {
+    const scene = page.frameLocator('[data-testid=explore-ue] iframe');
+    const model = page.waitForResponse(/\/r2\/modules\/rooms\/[0-9a-f]{64}\.glb$/);
+    await scene.getByRole('button', { name: '粉色房间' }).click();
+    expect((await model).headers()['content-type']).toBe('model/gltf-binary');
+    await expect(scene.getByRole('status')).toHaveText('在房间里');
+    await scene.getByRole('button', { name: '回公寓' }).click();
+    await expect(scene.getByRole('button', { name: '粉色房间' })).toBeVisible();
+  });
   await player.button('绘画冒险').click();
   await player.button('开始序章').click();
   await player.watchOpening();
