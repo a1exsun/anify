@@ -29,15 +29,18 @@ export function isolatedDocumentsPlugin(sceneUrl: string | undefined, gameOrigin
     ...ISOLATION_HEADERS,
     "Content-Security-Policy": `frame-src ${[...parseGameOrigins(gameOrigins, ""), ...scenes].join(" ")}; ${NO_EMBEDDING}`,
   };
-  const isolate: Connect.NextHandleFunction = (request, response, next) => {
+  const isolate = (local: boolean): Connect.NextHandleFunction => (request, response, next) => {
     const login = isLoginPath(new URL(request.url ?? "/", "http://localhost").pathname);
-    for (const [name, value] of Object.entries(login ? LOGIN_HEADERS : headers)) response.setHeader(name, value);
+    for (const [name, value] of Object.entries(login ? LOGIN_HEADERS : headers)) {
+      response.setHeader(name, local ? value.replace(NO_EMBEDDING, "frame-ancestors 'self'").replace("frame-src", "frame-src 'self'") : value);
+    }
     next();
   };
   return {
     name: "isolated-documents",
-    configureServer: (server) => void server.middlewares.use(isolate),
-    configurePreviewServer: (server) => void server.middlewares.use(isolate),
+    // The debug panel of the local start shows the page in a frame of its own site.
+    configureServer: (server) => void server.middlewares.use(isolate(true)),
+    configurePreviewServer: (server) => void server.middlewares.use(isolate(false)),
     generateBundle() {
       const lines = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => `${name}: ${value}`);
       const rules = [

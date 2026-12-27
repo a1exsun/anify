@@ -23,16 +23,19 @@ test('no site may embed a page, with and without a scene', () => {
   assert.deepEqual(headersFile()[0], ['/*', "Content-Security-Policy: frame-ancestors 'none'"]);
 });
 
-test('the local servers isolate the same pages as the build', () => {
-  let handle!: (request: object, response: object, next: () => void) => void;
-  (plugin.configureServer as (server: object) => void)({ middlewares: { use: (handler: typeof handle) => { handle = handler; } } });
-  const headersOf = (url: string) => {
-    const names: string[] = [];
-    handle({ url }, { setHeader: (name: string) => names.push(name) }, () => undefined);
-    return names;
-  };
-  assert.deepEqual(headersOf('/explore?x=1'), NAMES);
-  assert.deepEqual(headersOf('/login?next=1'), ['Content-Security-Policy']);
+test('the local servers isolate the same pages as the build, and only the development server lets the app frame itself', () => {
+  for (const [configure, frames, ancestors] of [['configureServer', "frame-src 'self' https://ue.example", "'self'"], ['configurePreviewServer', 'frame-src https://ue.example', "'none'"]] as const) {
+    let handle!: (request: object, response: object, next: () => void) => void;
+    (plugin[configure] as (server: object) => void)({ middlewares: { use: (handler: typeof handle) => { handle = handler; } } });
+    const headersOf = (url: string) => {
+      const headers = new Map<string, string>();
+      handle({ url }, { setHeader: (name: string, value: string) => headers.set(name, value) }, () => undefined);
+      return headers;
+    };
+    assert.deepEqual([...headersOf('/explore?x=1').keys()], NAMES);
+    assert.equal(headersOf('/explore').get(NAMES[2]), `${frames}; frame-ancestors ${ancestors}`);
+    assert.deepEqual([...headersOf('/login?next=1')], [[NAMES[2], `frame-ancestors ${ancestors}`]]);
+  }
 });
 
 test('every request reaches the Worker before the static files, and an unknown path opens the app', () => {

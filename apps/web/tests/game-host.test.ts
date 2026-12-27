@@ -525,10 +525,12 @@ test('a second ready, a second load, a closed port and a timeout each end the se
 });
 
 test('the page may frame only configured game origins and Firebase sign-in', () => {
-  const policy = (frameOrigins?: string) => (pagePolicyPlugin({ frameOrigins, authDomain: 'auth.test', mediaOrigin: 'https://engine.test', avatarBucket: 'bucket' })
-    .transformIndexHtml as unknown as () => { attrs: { content: string } }[])()[0].attrs.content;
+  const policy = (frameOrigins?: string, context?: object) => (pagePolicyPlugin({ frameOrigins, authDomain: 'auth.test', mediaOrigin: 'https://engine.test', avatarBucket: 'bucket' })
+    .transformIndexHtml as unknown as (html: string, context?: object) => { attrs: { content: string } }[])('', context)[0].attrs.content;
   const sources = `img-src 'self' data: blob: https://engine.test https://firebasestorage.googleapis.com/v0/b/bucket/ https://lh3.googleusercontent.com; media-src 'self' data: blob: https://engine.test`;
   assert.equal(policy(), sources);
   assert.equal(policy(`${ORIGIN},https://evil.example; script-src *`),
     `frame-src https://auth.test ${ORIGIN}; ${sources}`);
+  // The debug panel of the development server frames the page itself.
+  assert.equal(policy(ORIGIN, { server: {} }), `frame-src 'self' https://auth.test ${ORIGIN}; ${sources}`);
 });

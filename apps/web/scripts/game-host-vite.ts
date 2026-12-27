@@ -13,17 +13,17 @@ export function pagePolicyPlugin({ frameOrigins, authDomain, mediaOrigin, avatar
   const media = ["'self'", "data:", "blob:", mediaOrigin];
   // Uploaded avatars, then the pictures of Google accounts.
   const avatars = [`https://firebasestorage.googleapis.com/v0/b/${avatarBucket}/`, "https://lh3.googleusercontent.com"];
-  const policy = [
-    // Firebase sign-in opens a hidden frame on its own domain.
-    ...(frames.length ? [["frame-src", `https://${authDomain}`, ...frames]] : []),
+  const policy = (local: boolean) => [
+    // Firebase sign-in opens a hidden frame on its own domain. The debug panel of the local start frames the page itself.
+    ...(frames.length ? [["frame-src", ...(local ? ["'self'"] : []), `https://${authDomain}`, ...frames]] : []),
     ["img-src", ...media, ...avatars],
     ["media-src", ...media],
   ];
   return {
     name: "page-policy",
-    transformIndexHtml: () => [{
+    transformIndexHtml: (_html, context) => [{
       tag: "meta",
-      attrs: { "http-equiv": "Content-Security-Policy", content: policy.map((directive) => directive.join(" ")).join("; ") },
+      attrs: { "http-equiv": "Content-Security-Policy", content: policy(Boolean(context?.server)).map((directive) => directive.join(" ")).join("; ") },
       injectTo: "head-prepend",
     }],
   };

@@ -232,7 +232,7 @@ test('the isolated page allows the game and apartment but excludes the sign-in f
     }
     return origins;
   }, otherOrigin);
-  await expect.poll(async () => new Set(await violations.jsonValue())).toEqual(new Set([new URL(page.url()).origin, otherOrigin, 'https://placeholder.firebaseapp.com']));
+  await expect.poll(async () => new Set(await violations.jsonValue())).toEqual(new Set([otherOrigin, 'https://placeholder.firebaseapp.com']));
 });
 
 test('the test gateway forwards two exact routes and never rewrites another identity', async ({ playwright, backend }, testInfo) => {
