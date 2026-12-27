@@ -123,6 +123,34 @@ function showPageText(shown) {
   for (const id of ['steps', 'art', 'corner']) document.getElementById(id).style.visibility = shown ? '' : 'hidden';
 }
 
+// UE uploads each change of a buffer, about 30 in a frame, through a buffer that it uses once and only lets go. Safari collects those
+// after minutes, and until then they fill the memory of a phone. Destroy each one when the commands that read it are submitted.
+function destroyUploads() {
+  const uploads = new WeakSet();
+  const read = new WeakMap();    // an encoder, then its commands -> the uploads they read
+  const after = (type, name, then) => {
+    const call = type.prototype[name];
+    type.prototype[name] = function (...args) {
+      const result = call.apply(this, args);
+      then(this, result, ...args);
+      return result;
+    };
+  };
+  after(GPUDevice, 'createBuffer', (device, buffer, {mappedAtCreation, usage}) => {
+    if (mappedAtCreation && usage === GPUBufferUsage.COPY_SRC) uploads.add(buffer);
+  });
+  after(GPUCommandEncoder, 'copyBufferToBuffer', (encoder, _, source) => {
+    if (!uploads.has(source)) return;
+    if (!read.has(encoder)) read.set(encoder, new Set());
+    read.get(encoder).add(source);
+  });
+  after(GPUCommandEncoder, 'finish', (encoder, commands) => { read.set(commands, read.get(encoder) ?? []); });
+  after(GPUQueue, 'submit', (queue, _, list) => {
+    for (const commands of list) for (const buffer of read.get(commands) ?? []) buffer.destroy();
+  });
+}
+if (window.GPUDevice) destroyUploads();
+
 // Our sw.js reports no byte counts. Without them the page would not wait for the last graphics pipelines when it runs.
 document.querySelector('meta[name="ue-pipeline-hold"]').content = 'always';
 
