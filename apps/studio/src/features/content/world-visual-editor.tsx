@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { AssetImage, AssetInput } from './asset-field'
-import { resolveAnifyAssetUrl } from './asset-url'
+import { resolveAnifyAssetUrl } from './asset-preview'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { Field } from './editor-parts'
 import {

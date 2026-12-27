@@ -5,6 +5,7 @@ interface ImportMeta {
 }
 
 interface ImportMetaEnv {
-  readonly VITE_STUDIO_API_URL?: string
+  readonly VITE_STUDIO_API_URL: string
+  readonly VITE_WEB_ORIGIN: string
   readonly VITE_GAME_ORIGIN?: string
 }

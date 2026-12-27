@@ -7,6 +7,7 @@ type FrameConfig = {
   VITE_FIREBASE_AUTH_DOMAIN?: string
   VITE_GAME_ORIGIN?: string
   VITE_STUDIO_API_URL?: string
+  VITE_WEB_ORIGIN?: string
   DEV: boolean
 }
 
@@ -14,10 +15,10 @@ type FrameConfig = {
 export function gameOrigin(config: FrameConfig): string | null {
   return isolatedOrigin(config.VITE_GAME_ORIGIN?.trim(), [
     `https://${config.VITE_FIREBASE_AUTH_DOMAIN}`,
-    'https://studio.anify.ai',
     // Vite serves Studio itself here.
     ...(config.DEV ? ['http://localhost:5174'] : []),
     ...(config.VITE_STUDIO_API_URL ? [config.VITE_STUDIO_API_URL] : []),
+    ...(config.VITE_WEB_ORIGIN ? [config.VITE_WEB_ORIGIN] : []),
   ])
 }
 

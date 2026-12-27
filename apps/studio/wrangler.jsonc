@@ -20,15 +20,15 @@
       "workers_dev": true,
       "routes": [
         {
-          "pattern": "studio.preview.anify.ai",
+          "pattern": "${STUDIO_HOST}",
           "custom_domain": true,
         },
       ],
       "vars": {
-        "GAME_ORIGIN": "${VITE_GAME_ORIGIN}",
+        "GAME_ORIGIN": "https://anify-games-preview.${WORKERS_SUBDOMAIN}.workers.dev",
         "ENVIRONMENT": "preview",
-        "FIREBASE_PROJECT_ID": "${VITE_FIREBASE_PROJECT_ID}",
-        "CORS_ORIGIN": "http://127.0.0.1:5174,http://localhost:5174,https://studio.preview.anify.ai",
+        "FIREBASE_PROJECT_ID": "${FIREBASE_PROJECT_ID}",
+        "CORS_ORIGIN": "http://127.0.0.1:5174,http://localhost:5174,https://${STUDIO_HOST}",
       },
       // A deployment fails while this is not set on the Worker.
       "secrets": { "required": ["GAME_URL_SECRET"] },

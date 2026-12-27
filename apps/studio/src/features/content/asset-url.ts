@@ -4,18 +4,15 @@ export const ASSET_HINT =
 /** A picture, an icon that may also be an emoji or a word, or the JSON file of a Live2D figure. */
 export type AssetKind = 'image' | 'icon' | 'rig'
 
-/** The address that shows this file of the website, which also serves /r2/, in Studio. */
-export function resolveAnifyAssetUrl(input: string): string | null {
-  const value = input.trim()
+/** Whether this is a path of the website, which also serves /r2/. */
+export function isAssetPath(value: string): boolean {
   return /^\/(?!\/)[^\\\p{Cc}]+$/u.test(value)
-    ? `https://preview.anify.ai${value}`
-    : null
 }
 
 export function isWrongAsset(input: string, kind: AssetKind): boolean {
   const value = input.trim()
   if (!value) return false
-  if (resolveAnifyAssetUrl(value))
+  if (isAssetPath(value))
     return kind === 'rig' && !/^\S+\.json(?:[?#]\S*)?$/i.test(value)
   return (
     kind !== 'icon' ||

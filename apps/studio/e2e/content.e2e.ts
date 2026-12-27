@@ -418,7 +418,7 @@ test('a picture is shown from the website, and a short path gets a hint while it
       body: '{"schema":2,"canvasWidth":10,"canvasHeight":20,"parts":[{"src":"body.png"}]}',
     },
   }
-  await page.route('https://preview.anify.ai/**', (route) => {
+  await page.route('https://web.test/**', (route) => {
     const { pathname } = new URL(route.request().url())
     const file = files[pathname]
     return file
@@ -451,7 +451,7 @@ test('a picture is shown from the website, and a short path gets a hint while it
     for (const path of ['/r2/worlds/letter.png', '/worlds/anthromyth/cover.png']) {
       await input.fill(path)
       await expect(hint).toHaveCount(0)
-      await expect(picture).toHaveAttribute('src', `https://preview.anify.ai${path}`)
+      await expect(picture).toHaveAttribute('src', `https://web.test${path}`)
       await expect
         .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth), { message: section })
         .toBe(1)

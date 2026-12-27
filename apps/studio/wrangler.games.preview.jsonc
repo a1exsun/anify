@@ -13,9 +13,9 @@
   },
   "logpush": false,
   "vars": {
-    "GAME_ORIGIN": "${VITE_GAME_ORIGIN}",
-    "GAME_PLAYER_ANCESTORS": "https://preview.anify.ai",
-    "GAME_AUTHOR_ANCESTORS": "https://studio.preview.anify.ai"
+    "GAME_ORIGIN": "https://anify-games-preview.${WORKERS_SUBDOMAIN}.workers.dev",
+    "GAME_PLAYER_ANCESTORS": "https://${WEB_HOST}",
+    "GAME_AUTHOR_ANCESTORS": "https://${STUDIO_HOST}"
   },
   "secrets": { "required": ["GAME_URL_SECRET"] },
   "r2_buckets": [{ "binding": "GAME_PACKAGES", "bucket_name": "anify-game-packages-preview" }],

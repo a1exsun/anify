@@ -1,12 +1,15 @@
-import { expect, test } from 'vitest'
-import { isWrongAsset, resolveAnifyAssetUrl } from './asset-url'
+import { expect, test, vi } from 'vitest'
+import { resolveAnifyAssetUrl } from './asset-preview'
+import { isWrongAsset } from './asset-url'
+
+vi.stubEnv('VITE_WEB_ORIGIN', 'https://web.test')
 
 test('shows a path from the website and nothing of another site', () => {
   expect(resolveAnifyAssetUrl(' /r2/web/v1/worlds/初级.png ')).toBe(
-    'https://preview.anify.ai/r2/web/v1/worlds/初级.png'
+    'https://web.test/r2/web/v1/worlds/初级.png'
   )
   expect(resolveAnifyAssetUrl('/worlds/anthromyth/cover.png')).toBe(
-    'https://preview.anify.ai/worlds/anthromyth/cover.png'
+    'https://web.test/worlds/anthromyth/cover.png'
   )
   for (const value of [
     'https://example.com/icon.png',

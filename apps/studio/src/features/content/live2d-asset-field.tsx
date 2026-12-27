@@ -3,7 +3,8 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ASSET_HINT, isWrongAsset, resolveAnifyAssetUrl } from './asset-url'
+import { resolveAnifyAssetUrl } from './asset-preview'
+import { ASSET_HINT, isWrongAsset } from './asset-url'
 
 export function Live2dAssetField({
   value,

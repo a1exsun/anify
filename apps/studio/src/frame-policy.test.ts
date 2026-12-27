@@ -34,7 +34,6 @@ it.each([
   `${GAME} https://evil.test`,
   `${GAME}; script-src *`,
   'http://games.example',
-  'https://games.anify.ai',
   'https://games.example.workers.dev',
   'https://other.firebaseapp.com',
   'http://localhost:9000',

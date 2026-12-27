@@ -40,6 +40,9 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: placeholder
           VITE_FIREBASE_PROJECT_ID: placeholder
           VITE_FIREBASE_STORAGE_BUCKET: placeholder
+          VITE_WEB_ORIGIN: https://web.test
+          VITE_STUDIO_ORIGIN: https://studio.test
+          VITE_ADVENTURE_MEDIA_ORIGIN: https://assets.test
       - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
         working-directory: apps/web
       # Uses the build of the step above as the one without a scene.
@@ -147,5 +150,7 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: placeholder
           VITE_FIREBASE_PROJECT_ID: placeholder
           VITE_FIREBASE_STORAGE_BUCKET: placeholder
+          VITE_STUDIO_API_URL: https://studio.test
+          VITE_WEB_ORIGIN: https://web.test
       - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
       - run: node --run test:e2e

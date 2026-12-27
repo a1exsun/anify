@@ -38,12 +38,19 @@ const requiredVariables = [
   'VITE_FIREBASE_PROJECT_ID',
   'VITE_FIREBASE_STORAGE_BUCKET',
 ]
+const requiredOrigins = ['VITE_STUDIO_API_URL', 'VITE_WEB_ORIGIN']
 
-function buildEnv(mode: string, command: string) {
+function buildEnv(mode: string) {
   const env = loadEnv(mode, import.meta.dirname)
-  const missing = requiredVariables.filter((name) => !env[name]?.trim())
-  if (command === 'build' && missing.length > 0) {
-    throw new Error(`Missing build variables: ${missing.join(', ')}`)
+  const missing = [
+    ...requiredVariables.filter((name) => !env[name]?.trim()),
+    ...requiredOrigins.filter(
+      (name) =>
+        !URL.canParse(env[name]) || new URL(env[name]).origin !== env[name]
+    ),
+  ]
+  if (mode !== 'test' && missing.length > 0) {
+    throw new Error(`Missing or invalid build variables: ${missing.join(', ')}`)
   }
   return env
 }
@@ -52,7 +59,7 @@ function buildEnv(mode: string, command: string) {
 export default defineConfig(({ command, mode }) => ({
   plugins: [
     framePolicyPlugin(
-      framePolicy({ ...buildEnv(mode, command), DEV: command === 'serve' })
+      framePolicy({ ...buildEnv(mode), DEV: command === 'serve' })
     ),
     tanstackRouter({
       target: 'react',

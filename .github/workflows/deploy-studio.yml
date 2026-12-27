@@ -27,12 +27,13 @@ jobs:
     env:
       VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
       VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
-      VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_PROJECT_ID }}.firebaseapp.com
       VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-      VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
       VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
-      VITE_GAME_ORIGIN: ${{ vars.VITE_GAME_ORIGIN }}
-      VITE_STUDIO_API_URL: https://studio.preview.anify.ai
+      VITE_GAME_ORIGIN: https://anify-games-preview.${{ vars.WORKERS_SUBDOMAIN }}.workers.dev
+      VITE_STUDIO_API_URL: &studio https://${{ vars.STUDIO_HOST }}
+      VITE_WEB_ORIGIN: https://${{ vars.WEB_HOST }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,23 +50,19 @@ jobs:
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-studio
 
-      - name: Build
-        run: ./node_modules/.bin/vite build --mode preview
-
-      # Secrets rather than variables, because Actions masks only secrets in public logs.
-      - name: Write preview resource IDs
+      # The IDs are secrets rather than variables, because Actions masks only secrets in public logs.
+      - name: Write the deployment settings
         env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          WEB_HOST: ${{ vars.WEB_HOST }}
+          STUDIO_HOST: ${{ vars.STUDIO_HOST }}
+          WORKERS_SUBDOMAIN: ${{ vars.WORKERS_SUBDOMAIN }}
           STUDIO_D1_DATABASE_ID: ${{ secrets.STUDIO_D1_DATABASE_ID }}
           STUDIO_KV_NAMESPACE_ID: ${{ secrets.STUDIO_KV_NAMESPACE_ID }}
-        run: |
-          names='VITE_GAME_ORIGIN VITE_FIREBASE_PROJECT_ID STUDIO_D1_DATABASE_ID STUDIO_KV_NAMESPACE_ID'
-          for name in $names; do
-            [ -n "${!name}" ] || { echo "$name is not set" >&2; exit 1; }
-          done
-          for file in wrangler.jsonc wrangler.games.preview.jsonc; do
-            envsubst "$(printf '${%s} ' $names)" < "$file" > filled.jsonc
-            mv filled.jsonc "$file"
-          done
+        run: node ../../scripts/fill-config.ts wrangler.jsonc wrangler.games.preview.jsonc
+
+      - name: Build
+        run: ./node_modules/.bin/vite build --mode preview
 
       # Unlike `wrangler deploy`, this leaves the custom domain alone. A new Durable Object migration still needs `wrangler deploy`.
       # Studio goes first, because the game Worker binds one of its entrypoints.
@@ -83,6 +80,6 @@ jobs:
 
       - name: Run cloud smoke E2E
         env:
-          E2E_BASE_URL: https://studio.preview.anify.ai
+          E2E_BASE_URL: *studio
           E2E_VERSION_TAG: ${{ github.sha }}-${{ github.run_attempt }}
         run: node --run e2e:cloud

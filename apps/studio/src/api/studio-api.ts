@@ -1,7 +1,5 @@
 import { auth } from '@/firebase'
 
-const DEFAULT_STUDIO_API_URL = 'https://studio.preview.anify.ai'
-
 export class StudioApiError extends Error {
   readonly status: number
   readonly issues: string[]
@@ -14,11 +12,6 @@ export class StudioApiError extends Error {
   }
 }
 
-function apiBaseUrl(): string {
-  const configured = import.meta.env.VITE_STUDIO_API_URL?.trim()
-  return (configured || DEFAULT_STUDIO_API_URL).replace(/\/$/, '')
-}
-
 export async function studioApi<T>(
   path: string,
   init: RequestInit = {}
@@ -27,17 +20,20 @@ export async function studioApi<T>(
   if (!user) throw new StudioApiError(401, 'Sign in is required')
 
   const token = await user.getIdToken()
-  const response = await fetch(`${apiBaseUrl()}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      // The browser adds the multipart boundary of a form itself.
-      ...(init.body && !(init.body instanceof FormData)
-        ? { 'Content-Type': 'application/json' }
-        : {}),
-      ...init.headers,
-    },
-  }).catch(() => {
+  const response = await fetch(
+    `${import.meta.env.VITE_STUDIO_API_URL}${path}`,
+    {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        // The browser adds the multipart boundary of a form itself.
+        ...(init.body && !(init.body instanceof FormData)
+          ? { 'Content-Type': 'application/json' }
+          : {}),
+        ...init.headers,
+      },
+    }
+  ).catch(() => {
     throw new Error('Studio cannot be reached. Check your connection.')
   })
 
