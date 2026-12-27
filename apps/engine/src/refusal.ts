@@ -3,6 +3,7 @@ export type Refusal =
   | { code: 'alreadyEquipped' | 'notEquipped' | 'notEquippable' | 'notInInventory'; itemId: string }
   | { code: 'levelTooLow'; itemId: string; required: number; level: number }
   | { code: `${'hp' | 'mp' | 'sp'}TooLow`; need: number; have: number }
+  | { code: 'notEnoughGold'; need: number; have: number }
   | { code: 'onCooldown'; turns: number }
-  | { code: 'nothingToClaim' | 'inventoryFull' | 'notInBattle' | 'outsideBattleOnly' | 'targetRequired' | 'targetGone' | 'noTarget'
+  | { code: 'notForSale' | 'nothingToClaim' | 'inventoryFull' | 'notInBattle' | 'outsideBattleOnly' | 'targetRequired' | 'targetGone' | 'noTarget'
     | 'conditionNotMet' | 'notUsable' | 'invalidCommand' };

@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { grantExperience, grantItem } from '../../src/app/actions/grants.ts';
+import { INVENTORY_SLOT_LIMIT } from '../../src/app/actions/inventory.ts';
 import { initBattle } from '../../src/combat-engine.ts';
 import { evaluateCondition } from '../../src/quest-engine.ts';
+import type { Refusal } from '../../src/refusal.ts';
 import { area, consumable, createEngine as startEngine, gameWorld, withRandom } from '../helpers/game-engine.ts';
 
 const weapon = (id: string) => ({ id, name: id, type: 'weapon', rarity: 'common', icon: 'sword', level: 1, stats: [{ name: 'ATK', value: 3 }], description: '' }) as const;
@@ -208,7 +210,7 @@ test('town shop sells canonical metadata items directly', async () => {
   assert.equal(save.player.gold, goldBefore - 38);
 });
 
-test('shop rejects unlisted items, other towns, adventures and invalid prices without changing save', async () => {
+test('shop rejects unlisted items, other towns, adventures, invalid prices, missing gold and a full inventory with a reason and without changing save', async () => {
   const engine = await createEngine();
   const world = engine.getWorld()!;
   const save = engine.getSave()!;
@@ -216,17 +218,18 @@ test('shop rejects unlisted items, other towns, adventures and invalid prices wi
   const potion = world.items.find((item) => item.id === 'healing-potion')!;
   const originalPrice = potion.price;
   const originalTownId = save.currentAreaId;
-  const reject = (command: string) => {
+  const reject = (command: string, refusal: Refusal = { code: 'notForSale' }) => {
     const before = JSON.stringify(save);
     const result = engine.dispatch(command);
     assert.equal(result.success, false, command);
+    assert.deepEqual(result.refusal, refusal, command);
     assert.equal(JSON.stringify(save), before, command);
   };
   reject('explore.buy sealed-tonic 1');
   reject('explore.buy missing-item 1');
-  reject('explore.buy healing-potion 9007199254740992');
-  reject('explore.buy healing-potion 0');
-  reject('explore.buy healing-potion -1');
+  reject('explore.buy healing-potion 9007199254740992', { code: 'invalidCommand' });
+  reject('explore.buy healing-potion 0', { code: 'invalidCommand' });
+  reject('explore.buy healing-potion -1', { code: 'invalidCommand' });
   world.areas.push({ ...town, id: 'other-town', shopItemIds: [] });
   save.currentAreaId = 'other-town';
   reject('explore.buy healing-potion 1');
@@ -241,8 +244,11 @@ test('shop rejects unlisted items, other towns, adventures and invalid prices wi
     reject('explore.buy healing-potion 1');
   }
   potion.price = originalPrice;
-  save.player.gold = 0;
-  reject('explore.buy healing-potion 1');
+  save.player.gold = 24;
+  reject('explore.buy healing-potion 1', { code: 'notEnoughGold', need: 25, have: 24 });
+  save.player.gold = 25;
+  save.inventory = Array.from({ length: INVENTORY_SLOT_LIMIT }, (_, index) => ({ itemId: `stone-${index}`, name: 'Stone', kind: 'material', quantity: 1 }));
+  reject('explore.buy healing-potion 1', { code: 'inventoryFull' });
   town.type = 'adventure';
   reject('explore.buy healing-potion 1');
 });

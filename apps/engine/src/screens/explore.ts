@@ -1,5 +1,5 @@
 import type { Screen } from './base.ts';
-import type { ActionResult, GameContext } from '../interfaces.ts';
+import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
 import { buyItem, sellItem, showShop } from './shop.ts';
 import { enterAdventureArea } from '../app/adventure/adventure-session.ts';
 
@@ -32,9 +32,9 @@ export const exploreScreen: Screen = {
     const town = currentTown(ctx);
     return typeof town === 'string' ? failure(town) : showShop(ctx);
   },
-  buy(ctx, args) {
+  buy(ctx, args): PlayerCommandResult {
     const town = currentTown(ctx);
-    return typeof town === 'string' ? failure(town) : buyItem(ctx, args[0], args[1]);
+    return typeof town === 'string' ? { success: false, refusal: { code: 'notForSale' }, message: town, stateChanged: false } : buyItem(ctx, args[0], args[1]);
   },
   sell(ctx, args) {
     const town = currentTown(ctx);

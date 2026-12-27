@@ -1,5 +1,5 @@
 import type { Item } from '@anify/module-contract';
-import type { ActionResult, GameContext } from '../interfaces.ts';
+import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
 import { inventoryQuantity, removeInventory } from '../app/actions/inventory.ts';
 import { grantItem } from '../app/actions/grants.ts';
 import { numericStandards } from '../balance/numeric-standards.ts';
@@ -25,14 +25,15 @@ export function buyItem(
   ctx: GameContext,
   itemId: string | undefined,
   quantityInput: string | undefined,
-): ActionResult {
+): PlayerCommandResult {
   if (!itemId) {
-    return { success: false, message: 'Usage: explore.buy <itemId> [quantity]', stateChanged: false };
+    return { success: false, refusal: { code: 'invalidCommand' }, message: 'Usage: explore.buy <itemId> [quantity]', stateChanged: false };
   }
   const item = townShopItems(ctx).find((candidate) => candidate.id === itemId);
   if (!item || !Number.isInteger(item.price) || item.price! < 0) {
     return {
       success: false,
+      refusal: { code: 'notForSale' },
       message: `Shop item "${itemId}" is unavailable.`,
       stateChanged: false,
       data: { errorCode: 'E_TARGET_NOT_FOUND' },
@@ -40,15 +41,16 @@ export function buyItem(
   }
   const quantity = parseQuantity(quantityInput);
   if (quantity === null) {
-    return { success: false, message: 'Quantity must be a positive integer.', stateChanged: false };
+    return { success: false, refusal: { code: 'invalidCommand' }, message: 'Quantity must be a positive integer.', stateChanged: false };
   }
   const cost = item.price! * quantity;
   if (!Number.isSafeInteger(cost)) {
-    return { success: false, message: 'Purchase total is out of range.', stateChanged: false };
+    return { success: false, refusal: { code: 'invalidCommand' }, message: 'Purchase total is out of range.', stateChanged: false };
   }
   if (ctx.save.player.gold < cost) {
     return {
       success: false,
+      refusal: { code: 'notEnoughGold', need: cost, have: ctx.save.player.gold },
       message: `Not enough gold. Need ${cost}, have ${ctx.save.player.gold}.`,
       stateChanged: false,
     };
@@ -56,7 +58,8 @@ export function buyItem(
 
   const granted = grantItem(ctx.world, ctx.save, item.id, quantity, undefined, 'reject');
   if (!granted.success) {
-    return { success: false, message: granted.failureReason ?? 'Purchase failed.', stateChanged: false };
+    // The item is in the catalog and the quantity is valid, so only the space can be missing.
+    return { success: false, refusal: { code: 'inventoryFull' }, message: granted.failureReason ?? 'Purchase failed.', stateChanged: false };
   }
   ctx.save.player.gold -= cost;
   return {

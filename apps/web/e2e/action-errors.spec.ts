@@ -64,7 +64,7 @@ test('a drop cannot be sent twice before its answer, and a rejected drop or clai
 
   await refuse(page, { code: 'inventoryFull' }, save);
   await page.getByTestId('inventory-claim').click();
-  await expect(page.getByText('Your inventory is full. Make some room before claiming.')).toBeVisible();
+  await expect(page.getByText('Your inventory is full. Make some room first.')).toBeVisible();
 });
 
 test('an empty slot offers what fits it, the backpack marks what is worn and shows the gold', async ({ page }) => {
