@@ -680,7 +680,9 @@ export function validateQuestCollection(
     if (conditions.length === 0) {
       addIssue(
         issues,
-        'warning',
+        zhQuest.objectives.some(({ type }) => type === 'custom')
+          ? 'error'
+          : 'warning',
         questId,
         'completionConditions',
         'Without completion conditions, the objectives decide when the quest is complete. A custom objective needs a condition.'

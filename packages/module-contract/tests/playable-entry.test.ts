@@ -39,6 +39,15 @@ for (const [name, mutate] of [
   })
 }
 
+test('publishes a quest with a custom objective only with a completion condition, and says what to add', () => {
+  const source = (conditions?: JsonObject[]) => completeReferenceFixture(worldSource(({ metadata }) => {
+    metadata.quests = [{ id: 'letter', objectives: [{ id: 'read', description: 'Read', type: 'custom', count: 1 }], ...(conditions && { completionConditions: conditions }) }]
+  }))
+  assert.equal(draft(source()), '')
+  for (const conditions of [undefined, []]) assert.match(publish(source(conditions)), /^metadata\.quests\["letter"\]\.completionConditions needs at least one condition.*"read".*flag_set/)
+  assert.equal(publish(source([{ type: 'flag_set', target: 'letter-read' }])), '')
+})
+
 test('resolves the starting area in the same order as Engine', () => {
   const withIsland = (realms: JsonObject[]) => edited((metadata, areas) => {
     areas.push({ ...areas[0]!, id: 'island', connectedAreas: [] })

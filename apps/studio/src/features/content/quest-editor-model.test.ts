@@ -163,4 +163,16 @@ describe('quest editor model', () => {
     ])
     expect(issuePaths('error', collection, references)).toEqual([])
   })
+
+  test('a custom objective without a completion condition is an error', () => {
+    const gaps = {
+      objectives: [
+        { id: 'read', description: 'Read', type: 'custom', count: 1 },
+      ],
+      completionConditions: [],
+    }
+    expect(issuePaths('error', quests(gaps, gaps))).toContain(
+      'completionConditions'
+    )
+  })
 })
