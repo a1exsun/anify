@@ -3,8 +3,8 @@ import type { Prologue, WorldMetadata } from '@anify/module-contract';
 export type OpeningPicture = NonNullable<Prologue['pictures']>[number];
 
 /** A world with what Engine works out for it. */
-export interface LoadedWorld extends Omit<WorldMetadata, 'world'> {
-  /** Engine keeps the story of the prologue to itself. */
+export interface LoadedWorld extends Omit<WorldMetadata, 'world' | 'campaigns'> {
+  /** Engine keeps the story of the prologue and the campaigns to itself. */
   world: Omit<WorldMetadata['world'], 'prologue'> & { prologue?: { pictures: OpeningPicture[] } };
   /** The world every player starts in. */
   isHome: boolean;

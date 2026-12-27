@@ -1,15 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { exampleWorld, publishedExampleWorld } from '../helpers/companion-worlds.ts';
+import { companionWorld, exampleWorld, publishedExampleWorld, publishedWorld } from '../helpers/companion-worlds.ts';
 import { anthromyth, commit, createEnv, createSave, MemoryKV, player, refusal, replaceSave, allowAdmin, start, state, tool } from '../helpers/engine-env.ts';
 import { promptValues } from '../helpers/prompt-fixture.ts';
 import { storyContext } from '../../worker/story-context.ts';
 import { createDefaultStoryProgress } from '../../src/campaign-types.ts';
 
-const exampleEnv = () => createEnv({
-  world: exampleWorld.locales.en.metadata,
-  worldData: new MemoryKV({ ...promptValues, ...Object.fromEntries([publishedExampleWorld()]) }),
-});
+/** With a second campaign that opens after the one of the example world, and another world with its own. */
+function exampleEnv() {
+  const [key, value] = publishedExampleWorld();
+  const world = JSON.parse(value);
+  for (const locale of Object.values<any>(world.locales)) {
+    const [first] = locale.campaigns;
+    locale.campaigns.push({ ...first, id: 'next-lamp', order: 2, prerequisiteCampaignIds: [first.id], tasks: [{ ...first.tasks[0], id: 'next-oil', completionFlagKey: 'next-oil-found' }] });
+  }
+  const other = publishedWorld({ ...companionWorld('elsewhere'), campaigns: world.locales.en.campaigns });
+  return createEnv({ world: exampleWorld.locales.en.metadata, worldData: new MemoryKV({ ...promptValues, [key]: JSON.stringify(world), ...Object.fromEntries([other]) }) });
+}
 const ids = (entries: { id: string }[]) => entries.map(({ id }) => id);
 
 test('the context of an area names its own enemies first and then those near the level of the player, with their skills', () => {
@@ -67,4 +74,7 @@ test('the GM gets the current task of the save with the start and can read the w
     ['old-lighthouse', 'ember-wisp', 'light-the-lamp', [{ id: 'lamp-flare', name: metadata.grimoire[0].name }]]);
   assert.deepEqual(await tool(env, 'anify_get_context', { campaign_id: 'dark-lamp' }), { world_id: 'lantern-bay', language: game.language, campaign: campaigns[0] });
   assert.match((await refusal(env, 'anify_get_context', { campaign_id: 'lamp' })).message, /Unknown campaign_id "lamp".*Available: dark-lamp\./u);
+  // Neither a campaign that is still closed nor one of another world.
+  assert.match((await refusal(env, 'anify_get_context', { campaign_id: 'next-lamp' })).message, /Available: dark-lamp\./u);
+  assert.match((await refusal(env, 'anify_get_context', { world_id: 'elsewhere', campaign_id: 'dark-lamp' })).message, /world the player is in/u);
 });

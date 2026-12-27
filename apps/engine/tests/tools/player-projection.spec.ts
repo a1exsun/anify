@@ -154,6 +154,12 @@ test('a player reads the pictures of a prologue, never its guide or steps', () =
   assert.equal('prologue' in projectWorld(createWorld()).world, false);
 });
 
+test('a player reads no campaign, whose text would tell the story ahead', () => {
+  const world = createWorld();
+  world.campaigns = [{ id: 'saga', title: '', summary: '', worldview: '', presetStory: 'The end.', presetCharacters: [], tasks: [] }];
+  assert.equal('campaigns' in projectWorld(world), false);
+});
+
 test('Engine owns the existing base-favorability display rules including decile boundaries', () => {
   assert.deepEqual(projectWorld(createWorld()).characterAffection, {
     'character-0': { level: 1, progress: 0 },

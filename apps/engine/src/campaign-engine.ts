@@ -44,7 +44,7 @@ function ensureCampaignProgress(
   return progress.campaigns[campaign.id]!;
 }
 
-function isCampaignUnlocked(campaign: Campaign, progress: SaveStoryProgress): boolean {
+export function isCampaignUnlocked(campaign: Campaign, progress: SaveStoryProgress): boolean {
   const prerequisites = campaign.prerequisiteCampaignIds ?? [];
   return prerequisites.every((campaignId) => progress.completedCampaignIds.includes(campaignId));
 }

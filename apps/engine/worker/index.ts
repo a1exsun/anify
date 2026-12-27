@@ -1004,7 +1004,7 @@ async function getContext(args: Record<string, unknown>, save: CanonicalSaveReco
   const language = languageArg(args.language ?? game?.language);
   const world = await provider.loadWorld(worldId, language);
   const campaignId = stringArg(args.campaign_id, '');
-  if (campaignId) return { world_id: worldId, language, campaign: findCampaign(world, campaignId) };
+  if (campaignId) return { world_id: worldId, language, campaign: findCampaign(world, game, campaignId) };
   const areaId = stringArg(args.area_id, game?.currentAreaId ?? resolveWorldDefaultAreaId(world));
   const area = world.areas.find((entry) => entry.id === areaId) ?? null;
   const catalogQuery = stringArg(args.catalog_query, '').trim();
