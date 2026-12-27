@@ -59,6 +59,17 @@ Creators can upload small static games as ZIP files. They run on an isolated ori
 
 Users build rooms for the apartment with their own AI, on their phone. [docs/rooms.md](docs/rooms.md) describes the addresses, the drafts and the setup of the repository that takes the finished rooms.
 
+### The page on the phone
+
+`/room/<draft>` shows a room on the phone of its author while their AI changes it. The build makes it from `room-page/` as the single file
+`dist/room.html`, which the Worker serves in a sandbox of its own origin. The code of the AI runs only there. After every run the page saves the
+room as a model through the draft's address, and gives the AI the photos, the line of a mistake and what `checkRoom` finds. `LIGHT` in
+`room-page/stage.ts` follows the light of a room in the UE scene; change both together.
+
+```bash
+node --run test:e2e -- --project 'room-*'    # in WebKit and Chromium, against the real Worker
+```
+
 ## Database and deployment
 
 These commands, and every other one below, run in `apps/studio`:

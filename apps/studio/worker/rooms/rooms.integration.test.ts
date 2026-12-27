@@ -1,8 +1,11 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { buildRoomPage } from '../../room-page/build.ts'
 import { firebaseToken, keySet, PROJECT } from '../../tests/fixtures/firebase.ts'
 import { startGitHub } from '../../tests/fixtures/github.ts'
 import type { ImpatientRoomDraft } from '../../tests/fixtures/isolated-worker.ts'
@@ -15,6 +18,7 @@ vi.hoisted(() => {
 })
 
 const STUDIO = 'https://studio.test'
+const assets = mkdtempSync(join(tmpdir(), 'anify-room-page-'))
 const REPO = 'somebody/anify'
 const github = await startGitHub({ repo: REPO, secret: 'webhook-test' })
 const worker = (name: string, vars = {}) => ({
@@ -23,7 +27,7 @@ const worker = (name: string, vars = {}) => ({
     main: 'tests/fixtures/isolated-worker.ts',
     compatibility_date: '2026-07-16',
     compatibility_flags: ['nodejs_compat'],
-    assets: { directory: 'public', binding: 'ASSETS', not_found_handling: 'single-page-application' as const, run_worker_first: ['/mcp', '/room*', '/github'] },
+    assets: { directory: assets, binding: 'ASSETS', not_found_handling: 'single-page-application' as const, run_worker_first: ['/mcp', '/room*', '/github'] },
     vars: { ENVIRONMENT: 'test', CORS_ORIGIN: 'https://known.test', STUDIO_ORIGIN: STUDIO, FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet, GITHUB_API: github.origin, MODULES_REPO: REPO, ...vars },
     d1_databases: [{ binding: 'CONTENT_DB', database_name: name, database_id: name, migrations_dir: 'migrations' }],
     kv_namespaces: [{ binding: 'WORLD_DATA', id: name }],
@@ -85,6 +89,7 @@ async function page(draft: string, answer: (code: string) => unknown = (code) =>
 }
 
 beforeAll(async () => {
+  writeFileSync(join(assets, 'room.html'), (await buildRoomPage('test')).html)
   origin = (await server.listen()).url
   await server.getWorker().applyD1Migrations('CONTENT_DB')
   const env = await server.getWorker().getEnv()
@@ -97,6 +102,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await server.close()
   github.close()
+  rmSync(assets, { recursive: true })
 })
 
 it('introduces itself to an MCP client and refuses everybody without a token', async () => {

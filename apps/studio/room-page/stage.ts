@@ -1,0 +1,94 @@
+// What the phone draws: the room of the AI in a light like that of the scene, which is no part of the room.
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+
+/** As SceneRoom.cpp of the scene lights every room. */
+const LIGHT = {
+  exposure: 1,
+  /** What comes from everywhere. */
+  sky: 0.45,
+  /** A wide lamp in the middle under the ceiling, in candelas, degrees and metres. */
+  ceiling: { candelas: 22, cone: 80, core: 20, reach: 9, highest: 2.8, gap: 0.12 },
+}
+/** Of a photo, in pixels. */
+const PHOTO = [540, 720] as const
+const MAX_COVER_BYTES = 100_000
+
+const renderer = new THREE.WebGLRenderer({ antialias: true })
+renderer.shadowMap.enabled = true
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = LIGHT.exposure
+document.body.prepend(renderer.domElement)
+
+const world = new THREE.Scene()
+world.background = new THREE.Color('#e9e4ea')
+world.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+world.environmentIntensity = LIGHT.sky
+const { candelas, cone, core, reach, highest, gap } = LIGHT.ceiling
+const lamp = new THREE.SpotLight('#fff', candelas, reach, THREE.MathUtils.degToRad(cone), 1 - core / cone)
+lamp.castShadow = true
+lamp.shadow.mapSize.set(2048, 2048)
+lamp.shadow.normalBias = 0.02
+world.add(lamp, lamp.target)
+
+const eye = new THREE.PerspectiveCamera(60, 1, 0.05, 100)
+eye.position.set(3.2, 3.4, 4.6)
+const controls = new OrbitControls(eye, renderer.domElement)
+controls.target.set(0, 0.9, 0)
+controls.update()
+
+let scene: THREE.Group
+
+function render(camera: THREE.Camera) {
+  const extent = new THREE.Box3().setFromObject(scene)
+  if (!extent.isEmpty()) {
+    extent.getCenter(lamp.target.position)
+    lamp.position.copy(lamp.target.position).setY(Math.min(extent.max.y, highest) - gap)
+    lamp.target.position.y = lamp.position.y - 1
+  }
+  renderer.render(world, camera)
+}
+
+export function draw() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  renderer.setSize(innerWidth, innerHeight)
+  eye.aspect = innerWidth / innerHeight
+  eye.updateProjectionMatrix()
+  render(eye)
+}
+addEventListener('resize', draw)
+controls.addEventListener('change', () => render(eye))
+// The phone may take the memory of a page in the background. The draft brings the room back.
+renderer.domElement.addEventListener('webglcontextrestored', () => location.reload())
+
+export function show(room: THREE.Group) {
+  if (scene) world.remove(scene)
+  scene = room
+  world.add(scene)
+  draw()
+}
+
+export interface View {
+  from?: Iterable<number>
+  to?: Iterable<number>
+  fov?: number
+  cover?: boolean
+}
+
+/** A photo as the base64 of a JPEG file, by default of what the user sees. */
+export function photograph({ from = eye.position, to = controls.target, fov = 60, cover }: View): string {
+  const camera = new THREE.PerspectiveCamera(fov, PHOTO[0] / PHOTO[1], 0.05, 100)
+  camera.position.fromArray([...from])
+  camera.lookAt(new THREE.Vector3().fromArray([...to]))
+  renderer.setPixelRatio(1)
+  let picture = ''
+  // A cover full of fine detail gets smaller, because Safari keeps it large at any quality.
+  for (let scale = 1; !picture || (cover && picture.length * 0.75 > MAX_COVER_BYTES); scale *= 0.8) {
+    renderer.setSize(Math.round(PHOTO[0] * scale), Math.round(PHOTO[1] * scale), false)
+    render(camera)
+    picture = renderer.domElement.toDataURL('image/jpeg', 0.82).split(',')[1]
+  }
+  draw()
+  return picture
+}
