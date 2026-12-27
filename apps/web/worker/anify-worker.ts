@@ -91,9 +91,15 @@ class AnifyDefaultHandler extends WorkerEntrypoint<OAuthEnv> {
   }
 }
 
+/** The library takes up to 1 MiB and stores most of it. A real registration has about 400 bytes. */
+const MAX_REGISTRATION_BYTES = 4096;
+
 async function limitClientRegistration(
-  { request }: ClientRegistrationCallbackOptions,
+  { clientMetadata, request }: ClientRegistrationCallbackOptions,
 ): Promise<ClientRegistrationCallbackResult | undefined> {
+  if (new TextEncoder().encode(JSON.stringify(clientMetadata)).length > MAX_REGISTRATION_BYTES) {
+    return { code: "invalid_client_metadata", description: "The registration is too large.", status: 413 };
+  }
   // One customer holds a whole /64 of IPv6 addresses, so only its four groups count. An IPv4 address stays as it is.
   const network = [...(request.headers.get("cf-connecting-ip") ?? "").split("::")[0].split(":"), "", "", ""].slice(0, 4).join(":");
   const { success } = await env.OAUTH_REGISTRATION_LIMIT.limit({ key: network });

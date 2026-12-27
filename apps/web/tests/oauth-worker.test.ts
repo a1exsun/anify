@@ -113,16 +113,17 @@ test('the adventure tools and the room tools each have an address, a description
   }
 });
 
-test('too many registrations from one network are refused with a reason and are not stored', async () => {
+test('too many or too large registrations are refused with a reason and are not stored', async () => {
   const keys: string[] = [];
   const OAUTH_KV = memory();
   let success = true;
   Object.assign(workerEnv, { OAUTH_REGISTRATION_LIMIT: { limit: async ({ key }: { key: string }) => { keys.push(key); return { success }; } } });
-  const signUp = (ip: string) => worker.fetch(new Request('https://web.test/oauth/register', {
-    method: 'POST', headers: { 'cf-connecting-ip': ip }, body: JSON.stringify({ redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' }),
+  const signUp = (ip: string, client_name = 'AI') => worker.fetch(new Request('https://web.test/oauth/register', {
+    method: 'POST', headers: { 'cf-connecting-ip': ip }, body: JSON.stringify({ client_name, redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' }),
   }), { OAUTH_KV }, {}) as Promise<Response>;
   for (const ip of ['192.0.2.1', '192.0.2.2', '2001:db8:1:2:3:4:5:6', '2001:db8:1:2::9', '2001:db8:1:3::9']) assert.equal((await signUp(ip)).status, 201);
   assert.deepEqual(keys.map((key) => keys.indexOf(key)), [0, 1, 2, 2, 4]);
+  assert.equal((await signUp('192.0.2.1', '名'.repeat(1400))).status, 413);
   success = false;
   const refused = await signUp('192.0.2.1');
   assert.deepEqual([refused.status, await refused.json()], [429, { error: 'temporarily_unavailable', error_description: 'Too many registrations from this network. Try again in a minute.' }]);

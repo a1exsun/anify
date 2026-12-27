@@ -22,9 +22,11 @@
           "id": "${OAUTH_KV_ID}"
         }
       ],
-      // A plugin registers once when it is installed. The limit counts for each network and Cloudflare location.
+      // An AI registers once when somebody connects it. The limit counts for each network and Cloudflare location, and everybody whose AI runs in a cloud
+      // comes from the few networks of that cloud. A registration is one write of about 400 bytes to KV, at most 4 KB, and disappears after 90 days without use.
+      // So 300 a minute let many people connect at once, while a network that never stops writes at most 1.7 GB a day.
       "ratelimits": [
-        { "name": "OAUTH_REGISTRATION_LIMIT", "namespace_id": "21830217", "simple": { "limit": 20, "period": 60 } }
+        { "name": "OAUTH_REGISTRATION_LIMIT", "namespace_id": "21830217", "simple": { "limit": 300, "period": 60 } }
       ],
       "services": [
         {
