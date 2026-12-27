@@ -101,8 +101,8 @@ const prologueEffects = z.strictObject({
 const prologue = z.strictObject({
   originAreaId: ref('areas'),
   areaId: ref('areas'),
-  /** Pictures that the player leafs through before the first scene. */
-  pictures: z.array(image).optional(),
+  /** Pictures that the player leafs through before the first scene, each with a sentence. */
+  pictures: z.array(z.strictObject({ image, text: translated })).optional(),
   opening,
   /** Background, people and what must never be told, for the game master. */
   guide: translated,
@@ -267,6 +267,7 @@ function locale(record: typeof z.strictObject) {
         accessible: z.boolean(),
         defaultAreaId: ref('areas').nullable(),
         connectedRealms: refs('realms'),
+        color: text.regex(/^#[0-9a-f]{6}$/i, 'must be a color such as #7fb8a4').optional(),
         requirements: z.array(translated),
         ...position,
       })),
@@ -279,7 +280,6 @@ function locale(record: typeof z.strictObject) {
         unlocked: z.boolean(),
         defaultAreaId: ref('areas').nullable(),
         requirements: z.array(translated),
-        color: text.regex(/^#[0-9a-f]{6}$/i, 'must be a color such as #7fb8a4').optional(),
         ...position,
       })),
     }),
