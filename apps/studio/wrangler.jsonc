@@ -12,7 +12,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/health", "/mcp", "/room*"],
+    "run_worker_first": ["/api/*", "/health", "/mcp", "/room*", "/github"],
   },
   "env": {
     "preview": {
@@ -31,6 +31,9 @@
         // The same world as in the configuration of Engine.
         "HOME_WORLD_ID": "${HOME_WORLD_ID}",
         "STUDIO_ORIGIN": "https://${STUDIO_HOST}",
+        "GITHUB_API": "https://api.github.com",
+        // Where submitted rooms go, once the secrets of its GitHub App are set. See docs/rooms.md.
+        "MODULES_REPO": "${MODULES_REPO}",
         "CORS_ORIGIN": "http://127.0.0.1:5174,http://localhost:5174,https://${STUDIO_HOST}",
       },
       // A deployment fails while this is not set on the Worker.
@@ -45,7 +48,7 @@
           "remote": true,
         },
       ],
-      "r2_buckets": [{ "binding": "GAME_PACKAGES", "bucket_name": "anify-game-packages-preview" }],
+      "r2_buckets": [{ "binding": "GAME_PACKAGES", "bucket_name": "anify-game-packages-preview" }, { "binding": "PUBLIC_FILES", "bucket_name": "anify" }],
       "services": [{ "binding": "ANIFY_ENGINE", "service": "anify-engine-mcp-preview" }],
       "kv_namespaces": [
         {
@@ -64,6 +67,10 @@
             "name": "ROOM_DRAFT",
             "class_name": "RoomDraft",
           },
+          {
+            "name": "ROOM_PUBLISHER",
+            "class_name": "RoomPublisher",
+          },
         ],
       },
     },
@@ -75,7 +82,7 @@
     },
     {
       "tag": "v2-rooms",
-      "new_sqlite_classes": ["RoomDraft"],
+      "new_sqlite_classes": ["RoomDraft", "RoomPublisher"],
     },
   ],
 }

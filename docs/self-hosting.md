@@ -39,6 +39,7 @@ all others belong to the environment `preview`. Hosts have no `https://` and no 
 | `UE_HOST` | Host of the apartment scene, in the same zone as Web. Leave it out if you have no scene |
 | `WORKERS_SUBDOMAIN` | The part before `.workers.dev` in the addresses of your account |
 | `HOME_WORLD_ID` | ID of the world that new players enter. `lantern-bay` is the [example world](../worlds/lantern-bay.json) |
+| `MODULES_REPO` | `<owner>/<name>` of the repository for [submitted rooms](../apps/studio/docs/rooms.md#the-repository-of-the-modules). Leave it out if you have none |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_STORAGE_BUCKET` | From the settings of your Firebase web app |
 
 And these as secrets of the environment `preview`, because Actions hides only secrets in its public logs:
@@ -91,6 +92,7 @@ export VITE_FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID VITE_FIREBASE_AUTH_DOMAIN=$
 export VITE_WEB_ORIGIN=https://$WEB_HOST VITE_STUDIO_ORIGIN=https://$STUDIO_HOST VITE_STUDIO_API_URL=https://$STUDIO_HOST
 export VITE_ADVENTURE_MEDIA_ORIGIN=https://$ENGINE_HOST VITE_ENVIRONMENT=preview
 export VITE_GAME_ORIGIN=https://anify-games-preview.$WORKERS_SUBDOMAIN.workers.dev VITE_GAME_ORIGINS=$VITE_GAME_ORIGIN
+export MODULES_REPO=${MODULES_REPO:-none}
 export VITE_UE_SCENE_URL=   # with a scene: https://$UE_HOST/
 ```
 

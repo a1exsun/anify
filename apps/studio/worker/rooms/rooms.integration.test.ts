@@ -1,8 +1,10 @@
 /// <reference types="node" />
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { firebaseToken, keySet, PROJECT } from '../../tests/fixtures/firebase.ts'
+import { startGitHub } from '../../tests/fixtures/github.ts'
 import type { ImpatientRoomDraft } from '../../tests/fixtures/isolated-worker.ts'
 import type { ToolResult } from './tools.ts'
 
@@ -13,25 +15,32 @@ vi.hoisted(() => {
 })
 
 const STUDIO = 'https://studio.test'
+const REPO = 'somebody/modules'
+const github = await startGitHub({ repo: REPO, secret: 'webhook-test' })
+const worker = (name: string, vars = {}) => ({
+  config: {
+    name,
+    main: 'tests/fixtures/isolated-worker.ts',
+    compatibility_date: '2026-07-16',
+    compatibility_flags: ['nodejs_compat'],
+    assets: { directory: 'public', binding: 'ASSETS', not_found_handling: 'single-page-application' as const, run_worker_first: ['/mcp', '/room*', '/github'] },
+    vars: { ENVIRONMENT: 'test', CORS_ORIGIN: 'https://known.test', STUDIO_ORIGIN: STUDIO, FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet, GITHUB_API: github.origin, MODULES_REPO: REPO, ...vars },
+    d1_databases: [{ binding: 'CONTENT_DB', database_name: name, database_id: name, migrations_dir: 'migrations' }],
+    kv_namespaces: [{ binding: 'WORLD_DATA', id: name }],
+    r2_buckets: [{ binding: 'PUBLIC_FILES', bucket_name: name }],
+    durable_objects: { bindings: [{ name: 'ROOM_DRAFT', class_name: 'ImpatientRoomDraft' }, { name: 'ROOM_PUBLISHER', class_name: 'RoomPublisher' }] },
+    migrations: [{ tag: 'v1', new_sqlite_classes: ['ImpatientRoomDraft', 'RoomPublisher'] }],
+  },
+})
 const server = createTestHarness({
   root: new URL('../..', import.meta.url).pathname,
-  workers: [{
-    config: {
-      name: 'rooms-isolated-test',
-      main: 'tests/fixtures/isolated-worker.ts',
-      compatibility_date: '2026-07-16',
-      compatibility_flags: ['nodejs_compat'],
-      assets: { directory: 'public', binding: 'ASSETS', not_found_handling: 'single-page-application', run_worker_first: ['/mcp', '/room*'] },
-      vars: { ENVIRONMENT: 'test', CORS_ORIGIN: 'https://known.test', STUDIO_ORIGIN: STUDIO, FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet },
-      d1_databases: [{ binding: 'CONTENT_DB', database_name: 'rooms', database_id: 'rooms', migrations_dir: 'migrations' }],
-      kv_namespaces: [{ binding: 'WORLD_DATA', id: 'rooms' }],
-      durable_objects: { bindings: [{ name: 'ROOM_DRAFT', class_name: 'ImpatientRoomDraft' }] },
-      migrations: [{ tag: 'v1', new_sqlite_classes: ['ImpatientRoomDraft'] }],
-    },
-  }],
+  // The second one has no repository for modules.
+  workers: [worker('rooms', { GITHUB_APP_ID: github.app.id, GITHUB_APP_KEY: github.app.key, GITHUB_WEBHOOK_SECRET: 'webhook-test' }), worker('alone')],
 })
 let origin: URL
 let db: D1Database
+let kv: KVNamespace
+let files: R2Bucket
 let drafts: DurableObjectNamespace<ImpatientRoomDraft>
 
 const file = (name: string) => readFileSync(new URL(`../../../../rooms/pink-room/${name}`, import.meta.url))
@@ -80,14 +89,20 @@ beforeAll(async () => {
   await server.getWorker().applyD1Migrations('CONTENT_DB')
   const env = await server.getWorker().getEnv()
   db = env.CONTENT_DB
+  kv = env.WORLD_DATA
+  files = env.PUBLIC_FILES
   drafts = env.ROOM_DRAFT
+  github.connect(new URL('/github', origin).href)
 }, 60_000)
-afterAll(() => server.close())
+afterAll(async () => {
+  await server.close()
+  github.close()
+})
 
 it('introduces itself to an MCP client and refuses everybody without a token', async () => {
   const { result } = await rpc('a', 'initialize')
   expect(result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'anify-studio' }, instructions: expect.stringContaining('CC BY 4.0') })
-  expect((await rpc('a', 'tools/list')).result.tools.map(({ name }: { name: string }) => name)).toEqual(['open', 'run'])
+  expect((await rpc('a', 'tools/list')).result.tools.map(({ name }: { name: string }) => name)).toEqual(['open', 'run', 'submit'])
   expect((await rpc('a', 'tools/call', { name: 'other' })).error?.code).toBe(-32602)
   expect((await rpc('a', 'other')).error?.code).toBe(-32601)
   expect((await server.fetch('/mcp', { method: 'POST', body: '{}' })).status).toBe(401)
@@ -243,4 +258,168 @@ it('limits the runs of a draft and the drafts of an account, and forgets a draft
   expect((await server.fetch(`/room/${draft}`)).status).toBe(404)
   expect(await db.prepare('SELECT 1 FROM room_drafts WHERE id = ?').bind(draft).first()).toBeNull()
   expect((await call('busy', 'open')).isError).toBe(false)
+})
+
+const licence = 'CC-BY-4.0'
+/** A finished draft of the pink room under another ID. */
+async function finished(uid: string, id: string, change = {}) {
+  const draft = await begin(uid)
+  expect((await save(draft, { room: { ...pinkRoom, id, ...change }, cover: file('preview.jpg') })).status).toBe(204)
+  return draft
+}
+const submit = (uid: string, draft: string) => call(uid, 'submit', { draft, licence })
+const roomFiles = (id: string, room: object = { ...pinkRoom, id }) => ({
+  [`rooms/${id}/room.json`]: Buffer.from(JSON.stringify(room)),
+  [`rooms/${id}/room.glb`]: pinkModel,
+  [`rooms/${id}/preview.jpg`]: file('preview.jpg'),
+})
+const listed = async () => (await kv.list({ prefix: 'rooms:' })).keys.map(({ name }) => name.slice('rooms:'.length)).sort()
+const eventually = (check: () => Promise<void>) => vi.waitFor(check, { timeout: 4_000, interval: 50 })
+
+it('submits only what is complete, of the owner and agreed to', async () => {
+  const draft = await finished('writer', 'blue-room')
+  const refused = async (uid: string, args: object, reason: string) => {
+    const result = await call(uid, 'submit', args)
+    expect([result.isError, textOf(result)]).toEqual([true, expect.stringContaining(reason)])
+  }
+  await refused('other', { draft, licence }, 'no such draft')
+  await refused('writer', { draft }, 'become public under CC BY 4.0')
+  await refused('writer', { draft: await begin('writer'), licence }, 'still empty')
+  const bare = await begin('writer')
+  await save(bare)
+  await refused('writer', { draft: bare, licence }, 'preview.jpg is missing')
+  await refused('writer', { draft: await finished('writer', 'blue-room', { author: '' }), licence }, 'room.json: author: must not be empty')
+  expect(github.pulls).toEqual([])
+})
+
+it('names the files of a room where no repository is set up', async () => {
+  const alone = server.getWorker('alone')
+  await alone.applyD1Migrations('CONTENT_DB')
+  const token = await firebaseToken('writer')
+  const tool = async (name: string, args: object) => {
+    const response = await alone.fetch('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })
+    return textOf((await response.json() as { result: ToolResult }).result)
+  }
+  const { draft } = JSON.parse(await tool('open', {}))
+  const stub = (await alone.getEnv()).ROOM_DRAFT.getByName(draft)
+  await stub.save(pinkRoom, new Uint8Array(pinkModel), new Uint8Array(file('preview.jpg')))
+  const answer = await tool('submit', { draft, licence })
+  for (const name of ['room.json', 'room.glb', 'preview.jpg']) expect(answer).toContain(`${STUDIO}/room/${draft}/${name}`)
+  expect((await alone.fetch('/github', { method: 'POST', body: '{}' })).status).toBe(401)
+})
+
+it('opens one pull request for a room, renews it, and gives players the room while it is on main', async () => {
+  const draft = await finished('author', 'blue-room', { description: { zh: '蓝色', en: 'Blue\n@everyone closes #1' } })
+  const { pullRequest } = JSON.parse(textOf(await submit('author', draft)))
+  expect(github.pulls).toHaveLength(1)
+  const [pull] = github.pulls
+  expect(pull).toMatchObject({ html_url: pullRequest, title: pinkRoom.name.en, base: { ref: 'main' }, head: { ref: 'room/blue-room' } })
+  for (const text of [pinkRoom.name.zh, '蓝色', `Author: ${pinkRoom.author}`, `/rooms/blue-room/preview.jpg`, 'CC BY 4.0']) expect(pull.body).toContain(text)
+  expect(pull.body).toContain('\n    @everyone closes #1')
+  const { message } = github.commitOf('room/blue-room')
+  for (const secret of [draft, 'author@test.invalid', STUDIO]) expect(`${pull.body}${pull.title}${message}`).not.toContain(secret)
+  const branch = github.read('room/blue-room')
+  expect([...branch.keys()]).toEqual(['README.md', 'rooms/blue-room/room.json', 'rooms/blue-room/room.glb', 'rooms/blue-room/preview.jpg'])
+  expect(branch.get('rooms/blue-room/room.glb')!.equals(pinkModel)).toBe(true)
+
+  await save(draft, { room: { ...pinkRoom, id: 'blue-room', name: { zh: '蓝', en: 'Bluer' } } })
+  expect(JSON.parse(textOf(await submit('author', draft))).pullRequest).toBe(pullRequest)
+  expect(github.pulls.map(({ title }) => title)).toEqual(['Bluer'])
+  // One commit on top of main, also after the second time.
+  expect(github.commitOf('room/blue-room').parents).toEqual([github.commitOf('main').sha])
+  expect(textOf(await submit('thief', await finished('thief', 'blue-room')))).toContain('belongs to another room')
+
+  expect(await listed()).toEqual([])
+  expect(await github.merge(1)).toBe(202)
+  await eventually(async () => expect(await listed()).toEqual(['blue-room']))
+  // The addresses that the command of Engine writes too, which its own test checks.
+  const key = (name: string) => `modules/rooms/${createHash('sha256').update(file(name)).digest('hex')}.${name.split('.')[1]}`
+  expect(await kv.get('rooms:blue-room', 'json')).toEqual({
+    ...pinkRoom, id: 'blue-room', name: { zh: '蓝', en: 'Bluer' }, model: `/r2/${key('room.glb')}`, preview: `/r2/${key('preview.jpg')}`,
+  })
+  expect((await kv.getWithMetadata('rooms:blue-room')).metadata).toEqual({ tree: expect.stringMatching(/^[0-9a-f]{40}$/) })
+  const stored = (await files.get(key('room.glb')))!
+  expect(stored.httpMetadata?.contentType).toBe('model/gltf-binary')
+  expect(Buffer.from(await stored.arrayBuffer()).equals(pinkModel)).toBe(true)
+
+  expect(textOf(await submit('author', draft))).toContain('already in the game')
+  expect(await github.revert('blue-room')).toBe(202)
+  await eventually(async () => expect(await listed()).toEqual([]))
+  // Back again with the same content as before.
+  await github.push(roomFiles('blue-room'))
+  await eventually(async () => expect(await listed()).toEqual(['blue-room']))
+  await github.revert('blue-room')
+  await eventually(async () => expect(await listed()).toEqual([]))
+})
+
+it('lets an account have three open pull requests', async () => {
+  const ids = ['one', 'two', 'three', 'four']
+  const own = []
+  for (const id of ids) own.push(await finished('eager', `room-${id}`))
+  for (const draft of own.slice(0, 3)) expect((await submit('eager', draft)).isError).toBe(false)
+  const before = github.pulls.length
+  expect(textOf(await submit('eager', own[3]))).toContain('already has 3 rooms')
+  // What is refused takes no ID, and an open one can still be renewed.
+  expect((await submit('eager', own[0])).isError).toBe(false)
+  expect(github.pulls).toHaveLength(before)
+  expect((await submit('calm', await finished('calm', 'room-four'))).isError).toBe(false)
+  github.pulls.forEach((pull) => { pull.state = 'closed' })
+})
+
+it('believes only what GitHub signed about main', async () => {
+  const before = github.requests.length
+  expect(await github.deliver({ key: 'wrong' })).toBe(401)
+  expect((await server.fetch('/github', { method: 'POST', body: '{"ref":"refs/heads/main"}', headers: { 'X-GitHub-Event': 'push' } })).status).toBe(401)
+  expect(await github.deliver({ ref: 'refs/heads/room/blue-room' })).toBe(202)
+  expect(await github.deliver({ event: 'ping' })).toBe(202)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(github.requests.slice(before)).toEqual([])
+})
+
+it('looks once more when a push arrives during its work, one time after the other', async () => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  let reads = 0
+  let reached = () => {}
+  const working = new Promise<void>((resolve) => { reached = resolve })
+  github.hooks.before = async (path) => {
+    if (path.endsWith('/git/ref/heads/main')) reads += 1
+    // By now the first run knows which rooms there are.
+    if (path.includes('/git/blobs/') && reads === 1) {
+      reached()
+      await held
+    }
+  }
+  await github.push(roomFiles('first'))
+  await working
+  await github.push(roomFiles('second'))
+  await github.push(roomFiles('third'))
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect([reads, await listed()]).toEqual([1, []])
+  release()
+  await eventually(async () => expect(await listed()).toEqual(['first', 'second', 'third']))
+  expect(reads).toBe(2)
+  github.hooks.before = async () => {}
+})
+
+it('skips a wrong room, says so at the commit, and removes every room that is not on main', async () => {
+  await kv.put('rooms:by-hand', '{}')
+  expect(textOf(await submit('calm', await finished('calm', 'by-hand')))).toContain('belongs to another room')
+  const before = await kv.get('rooms:first')
+  await github.push({
+    ...roomFiles('first', { ...pinkRoom, id: 'other' }),
+    ...roomFiles('Wrong'),
+    ...roomFiles('extra'), 'rooms/extra/run.js': Buffer.from('1'),
+    ...roomFiles('fourth'),
+    'rooms/README.md': Buffer.from('Rooms'),
+  })
+  await eventually(async () => expect(github.statuses).toHaveLength(3))
+  expect(await listed()).toEqual(['first', 'fourth', 'second', 'third'])
+  expect(await kv.get('rooms:first')).toBe(before)
+  const commit = github.commitOf('main').sha
+  expect(github.statuses).toEqual([
+    { commit, state: 'failure', context: 'rooms/first', description: expect.stringContaining('id must be the name of its folder') },
+    { commit, state: 'failure', context: 'rooms/Wrong', description: expect.stringContaining('room.json: id') },
+    { commit, state: 'failure', context: 'rooms/extra', description: 'must hold exactly room.json, room.glb, preview.jpg' },
+  ])
 })

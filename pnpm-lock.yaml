@@ -274,6 +274,9 @@ importers:
       hono:
         specifier: 'catalog:'
         version: 4.13.28
+      jose:
+        specifier: 6.2.3
+        version: 6.2.3
       lucide-react:
         specifier: 'catalog:'
         version: 0.561.0(@types/react@19.2.8)(react@19.2.3)
@@ -350,9 +353,6 @@ importers:
       globals:
         specifier: 16.5.0
         version: 16.5.0
-      jose:
-        specifier: 6.2.3
-        version: 6.2.3
       knip:
         specifier: 'catalog:'
         version: 6.27.0

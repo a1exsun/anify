@@ -59,6 +59,7 @@ jobs:
           STUDIO_HOST: ${{ vars.STUDIO_HOST }}
           WORKERS_SUBDOMAIN: ${{ vars.WORKERS_SUBDOMAIN }}
           HOME_WORLD_ID: ${{ vars.HOME_WORLD_ID }}
+          MODULES_REPO: ${{ vars.MODULES_REPO || 'none' }}
           STUDIO_D1_DATABASE_ID: ${{ secrets.STUDIO_D1_DATABASE_ID }}
           STUDIO_KV_NAMESPACE_ID: ${{ secrets.STUDIO_KV_NAMESPACE_ID }}
         run: node ../../scripts/fill-config.ts wrangler.jsonc wrangler.games.preview.jsonc

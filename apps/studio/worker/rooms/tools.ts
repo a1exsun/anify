@@ -1,4 +1,5 @@
 export const MAX_PICTURES = 4
+export const LICENCE = 'CC-BY-4.0'
 
 /** What an MCP tool answers. */
 export type ToolResult = {
@@ -37,5 +38,10 @@ export const TOOLS = [
     name: 'run',
     description: 'Run JavaScript in the room on the phone of the user. Returns its value, logs, error, photos and what is still wrong with the room.',
     inputSchema: { type: 'object', properties: { draft, code: { type: 'string' } }, required: ['draft', 'code'], additionalProperties: false },
+  },
+  {
+    name: 'submit',
+    description: 'Offer the finished room to the game, or renew what was offered before. It becomes public. Returns the address of the pull request. Call it only after the user agreed to the licence.',
+    inputSchema: { type: 'object', properties: { draft, licence: { type: 'string', enum: [LICENCE] } }, required: ['draft', 'licence'], additionalProperties: false },
   },
 ]

@@ -22,7 +22,7 @@ flowchart LR
 - Publication requires a playable entry: new saves must start in an unlocked town connected in both directions to an unlocked adventure area. Every enemy needs health above zero and no negative reward, and only the last step of a prologue ends it. The format and all its checks are in `packages/module-contract`.
 - Drafts can be deleted. The default world, published worlds, and worlds with a pending publication cannot.
 - Every world maintains exactly two structurally aligned locales: `zh` and `en`.
-- R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields, which are paths of the website such as `/r2/…`; it does not upload or mutate R2. [Public files](../engine/README.md#public-files) tells how they get there.
+- R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields, which are paths of the website such as `/r2/…`; it uploads nothing to R2 but the files of [submitted rooms](docs/rooms.md). [Public files](../engine/README.md#public-files) tells how they get there.
 
 ## Environments
 
@@ -54,6 +54,10 @@ Firebase authenticates users. The API verifies Firebase ID tokens, records the a
 ## Game packages
 
 Creators can upload small static games as ZIP files. They run on an isolated origin. See [docs/game-packages.md](docs/game-packages.md) for the package format, the Engine binding, the configuration and the known browser limits.
+
+## Rooms
+
+Users build rooms for the apartment with their own AI, on their phone. [docs/rooms.md](docs/rooms.md) describes the addresses, the drafts and the setup of the repository that takes the finished rooms.
 
 ## Database and deployment
 

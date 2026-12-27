@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { authMiddleware, type StudioWorkerContext } from '../auth.ts'
 import { draftLink } from './draft.ts'
+import { submit } from './submit.ts'
 import { answered, failed, INSTRUCTIONS, TOOLS, type ToolResult } from './tools.ts'
 
 const isDraftId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{32}$/.test(value)
@@ -24,10 +25,11 @@ async function open(env: Env, uid: string, wanted: unknown): Promise<ToolResult>
     : failed(`This account already has ${results.length} drafts, which is the limit. Continue one of them: ${JSON.stringify(results)}`)
 }
 
-async function call(env: Env, uid: string, name: unknown, { draft, code }: Record<string, unknown>): Promise<ToolResult | null> {
+async function call(env: Env, uid: string, name: unknown, { draft, code, licence }: Record<string, unknown>): Promise<ToolResult | null> {
   if (name === 'open') return open(env, uid, draft)
-  if (name !== 'run') return null
+  if (name !== 'run' && name !== 'submit') return null
   if (!isDraftId(draft)) return failed('draft must be the ID that open returned.')
+  if (name === 'submit') return submit(env, uid, draft, licence)
   if (typeof code !== 'string' || !code.trim()) return failed('code must be JavaScript.')
   return env.ROOM_DRAFT.getByName(draft).run(uid, code)
 }
