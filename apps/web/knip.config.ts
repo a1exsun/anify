@@ -7,6 +7,8 @@ const config: KnipConfig = {
     'src/main.tsx!',
     // The route generator loads every file in src/routes.
     'src/routes/**/*.tsx!',
+    // The portraits, for the page that makes a character. Remove this line with that page.
+    'src/create/{connection,image,portrait}.ts!',
     // The messages of a game at the table, which the games import. Games come and go, so none is counted on.
     'src/game-host/stage.ts!',
     'scripts/*.ts',

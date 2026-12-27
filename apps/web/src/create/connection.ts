@@ -13,11 +13,19 @@ export type Connection =
   | { kind: 'key'; provider: ProviderId } & Chosen
   | { kind: 'custom' } & Endpoint & Chosen;
 
+/** Who draws, with a key that is already here. */
+export interface Drawing {
+  using: 'openai' | 'openrouter' | 'custom';
+  model: string;
+}
+
 export interface Connections {
   /** Missing until the player has set one up. Anify offers none of its own. */
   using?: 'custom' | ProviderId;
   keys: Partial<Record<ProviderId, Chosen>>;
   custom?: Endpoint & Chosen;
+  /** Missing until the player chooses. */
+  drawing?: Drawing;
 }
 
 /** The only place that keeps the keys of the player. They stay in this browser and belong to one account. */
@@ -25,7 +33,7 @@ const STORAGE_KEY = 'anify-create-connection';
 
 export function readConnections(uid: string): Connections {
   const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Connections & { uid: string } | null;
-  return stored?.uid === uid ? { using: stored.using, keys: stored.keys, custom: stored.custom } : { keys: {} };
+  return stored?.uid === uid ? { using: stored.using, keys: stored.keys, custom: stored.custom, drawing: stored.drawing } : { keys: {} };
 }
 
 export function currentConnection({ using, keys, custom }: Connections): Connection | undefined {
@@ -44,13 +52,20 @@ export function saveConnection(uid: string, connection: Connection): Connections
   const { kind, ...chosen } = connection;
   if (kind === 'custom') return write(uid, { ...stored, using: 'custom', custom: chosen as Endpoint & Chosen });
   const { provider, key, model, vision } = connection;
-  return write(uid, { using: model ? provider : stored.using, keys: { ...stored.keys, [provider]: { key, model, vision } }, custom: stored.custom });
+  return write(uid, { ...stored, using: model ? provider : stored.using, keys: { ...stored.keys, [provider]: { key, model, vision } } });
+}
+
+export function saveDrawing(uid: string, drawing: Drawing): Connections {
+  return write(uid, { ...readConnections(uid), drawing });
 }
 
 export function removeConnection(uid: string, which: 'custom' | ProviderId): Connections {
-  const { using, keys, custom } = readConnections(uid);
+  const { using, keys, custom, drawing } = readConnections(uid);
   const { [which as ProviderId]: _removed, ...rest } = keys;
-  return write(uid, { using: using === which ? undefined : using, keys: rest, custom: which === 'custom' ? undefined : custom });
+  return write(uid, {
+    using: using === which ? undefined : using, keys: rest, custom: which === 'custom' ? undefined : custom,
+    drawing: drawing?.using === which ? undefined : drawing,
+  });
 }
 
 /** After a sign-out, or when somebody else signs in. */

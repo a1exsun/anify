@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
-import { currentConnection, forgetConnectionsOfOthers, isServiceUrl, readConnections, removeConnection, saveConnection } from '../src/create/connection.ts';
+import { currentConnection, forgetConnectionsOfOthers, isServiceUrl, readConnections, removeConnection, saveConnection, saveDrawing } from '../src/create/connection.ts';
 import { memoryStorage } from './memoryStorage.ts';
 
 beforeEach(() => { globalThis.localStorage = memoryStorage(); });
@@ -23,6 +23,18 @@ test('nothing is used before there is a model, or once its key is removed', () =
   assert.equal(removeConnection('a', 'openrouter').using, 'anthropic');
   assert.equal(currentConnection(removeConnection('a', 'anthropic')), undefined);
   assert.doesNotMatch(JSON.stringify(localStorage.getItem('anify-create-connection')), /synthetic/);
+});
+
+test('who draws is forgotten with the key or the address that it used, and only then', () => {
+  saveConnection('a', claude);
+  saveConnection('a', { ...claude, provider: 'openai' });
+  saveConnection('a', { kind: 'custom', format: 'chat', baseUrl: 'https://own.test/v1', key: 'synthetic-2', model: 'own' });
+  for (const using of ['openai', 'custom'] as const) {
+    saveDrawing('a', { using, model: 'image' });
+    assert.deepEqual(removeConnection('a', 'anthropic').drawing, { using, model: 'image' });
+    assert.equal(removeConnection('a', using).drawing, undefined);
+    assert.equal(readConnections('a').drawing, undefined);
+  }
 });
 
 test('the keys go with the account', () => {
