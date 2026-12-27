@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
+import { withDescendants } from '../../apps/codex-shell/tests/helpers/serverProcess.ts';
 import { createContext } from './context.ts';
 import { startLocal } from './local.ts';
 import { createStates, STATES } from './states.ts';
@@ -238,6 +239,9 @@ test('two sets of data that start together share one build, and the second takes
   const builders = () => processes().filter(({ parent, command }) => parent === process.pid && command.includes('states.ts') && command.includes(folder));
   /** Only the one whose turn it is has started services. */
   const building = () => { const all = processes(); return builders().filter(({ pid }) => all.some(({ parent }) => parent === pid)); };
+  const log = () => readdirSync(join(folder, 'states')).filter((name) => name.endsWith('.log')).map((name) => readFileSync(join(folder, 'states', name), 'utf8')).join('');
+  /** One may have ended by itself since it was listed. */
+  const kill = (pids: number[]) => { for (const pid of pids) try { process.kill(pid, 'SIGKILL'); } catch { /* It has ended. */ } };
   const sets = await Promise.all([10, 20].map(async (offset, index) => {
     const context = createContext(PORT + offset, join(folder, String(index)));
     const services = await startLocal(context, () => undefined, false);
@@ -245,18 +249,24 @@ test('two sets of data that start together share one build, and the second takes
   }));
   try {
     const jumps = Promise.all(sets.map(({ states }) => states.jump('battle')));
-    const copies = () => readdirSync(join(folder, 'states'), { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== 'work');
+    const copies = () => readdirSync(join(folder, 'states'), { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith('work-'));
     const has = (id: string) => copies().some(({ name }) => existsSync(join(folder, 'states', name, id)));
     await expect.poll(() => has('home'), { timeout: 60_000 }).toBe(true);
     assert.equal(builders().length, 2);
     const [first, ...others] = building();
     assert.deepEqual(others, []);
     assert.equal(has('battle'), false);
-    process.kill(first!.pid, 'SIGKILL');
+    const [killed, ...services] = withDescendants(first!.pid);
+    kill([killed!]);
+    // Its services outlive it, so the second one starts beside them.
+    try { await expect.poll(() => building().length, { timeout: 60_000 }).toBe(1); } finally { kill(services); }
     assert.deepEqual(await jumps, ['/battle?__state=battle', '/battle?__state=battle']);
     assert.equal(copies().length, 1);
+  } catch (error) {
+    console.error(log());
+    throw error;
   } finally {
-    for (const { pid } of builders()) process.kill(pid);
+    kill(builders().flatMap(({ pid }) => withDescendants(pid)));
     await Promise.all(sets.map(({ services }) => services.close()));
     rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
   }

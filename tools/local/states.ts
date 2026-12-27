@@ -3,7 +3,7 @@
 
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { constants, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { constants, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { cp, rename, rm } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -263,9 +263,12 @@ async function build(port: number, folder: string) {
     const server = createServer().listen(0, 'localhost', () => { const { port } = server.address() as AddressInfo; server.close(() => resolve(port)); });
   });
   // Copies of other code, and what a build before this one left when it was stopped.
-  for (const name of readdirSync(states)) if (name !== 'lock' && !name.startsWith(basename(folder))) rmSync(join(states, name), { recursive: true });
+  for (const name of readdirSync(states)) if (name !== 'lock' && !name.startsWith(basename(folder))) {
+    try { rmSync(join(states, name), { recursive: true, force: true }); } catch { /* The services of a killed build still write there. The next build removes it. */ }
+  }
   mkdirSync(folder, { recursive: true });
-  const work = join(states, 'work');
+  // Its own, because the services of a killed build outlive it for a while.
+  const work = mkdtempSync(join(states, 'work-'));
   if (done >= 0) await copy(join(folder, steps[done]!.id), data(work));
 
   const { origins, ...rest } = createContext(port, work);
