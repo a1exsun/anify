@@ -6,7 +6,8 @@ const translated = z.strictObject({ zh: word, en: word });
 
 export const room = z.strictObject({
   schemaVersion: z.literal(1),
-  id: z.string().regex(/^[a-z0-9-]{2,64}$/, 'must be 2-64 lowercase letters, digits or hyphens'),
+  /** Short enough for the scene, whose anchor room:<id> has at most 64 characters. */
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{1,39}$/, 'must be 2-40 lowercase letters, digits or hyphens, and not start with a hyphen'),
   name: translated,
   description: translated,
   author: word,

@@ -4,7 +4,9 @@ import { explain } from './issues.ts';
 import { room as roomFormat, type Room } from './room.ts';
 
 const MAX_BYTES = 3 * 1024 * 1024;
+const MAX_NODES = 4096;
 const MAX_TRIANGLES = 100_000;
+const MAX_VERTICES = 3 * MAX_TRIANGLES;
 const MAX_MATERIALS = 25;
 const MAX_LIGHTS = 4;
 const MAX_IMAGE_SIDE = 2048;
@@ -150,7 +152,6 @@ function read(file: Gltf, binary: Uint8Array, at: number | undefined, type: 'VEC
   return values.every(Number.isFinite) ? values : undefined;
 }
 
-// shortcut: a hostile file can repeat one large mesh in thousands of nodes and make this slow; limit the vertices before strangers can upload rooms.
 /** The triangles of a mesh, or what is wrong with it. */
 function readMesh(file: Gltf, binary: Uint8Array, at: number): Shape[] | string {
   const shapes: Shape[] = [];
@@ -159,13 +160,14 @@ function readMesh(file: Gltf, binary: Uint8Array, at: number): Shape[] | string 
     if (indicesAt === undefined) return 'has no indices';
     if (attributes.NORMAL === undefined) return 'has no normals';
     if (material !== undefined && !file.materials[material]) return `uses materials[${material}], which does not exist`;
+    const [corners, normalCount, uvCount] = [attributes.POSITION, attributes.NORMAL, attributes.TEXCOORD_0].map((accessor) => file.accessors[accessor ?? -1]?.count);
+    if (normalCount !== corners) return `has ${normalCount ?? 0} normals for ${corners ?? 0} positions`;
+    if (attributes.TEXCOORD_0 !== undefined && uvCount !== corners) return `has ${uvCount ?? 0} texture coordinates for ${corners ?? 0} positions`;
     const positions = read(file, binary, attributes.POSITION, 'VEC3');
     const normals = read(file, binary, attributes.NORMAL, 'VEC3');
     const indices = read(file, binary, indicesAt, 'SCALAR');
-    const uv = attributes.TEXCOORD_0 === undefined ? undefined : read(file, binary, attributes.TEXCOORD_0, 'VEC2');
     if (!positions || !normals || !indices) return 'has damaged positions, normals or indices; the first two must be floats';
-    if (normals.length !== positions.length) return `has ${normals.length / 3} normals for ${positions.length / 3} positions`;
-    if (attributes.TEXCOORD_0 !== undefined && uv?.length !== positions.length / 3 * 2) return 'has damaged texture coordinates; they must be floats, one pair for each position';
+    if (attributes.TEXCOORD_0 !== undefined && !read(file, binary, attributes.TEXCOORD_0, 'VEC2')) return 'has damaged texture coordinates; they must be floats';
     if (indices.length % 3) return `has ${indices.length} indices, which is not a multiple of 3`;
     const points = Array.from({ length: positions.length / 3 }, (_, point) => positions.slice(point * 3, point * 3 + 3) as Point);
     const outside = indices.find((point) => point >= points.length);
@@ -192,11 +194,12 @@ function localMatrix({ matrix, translation: [tx, ty, tz] = [0, 0, 0], rotation =
   ];
 }
 
-interface Placed { label: string; name: string; matrix: number[]; shapes: Shape[]; triangles: number }
+interface Placed { name: string; matrix: number[]; shapes: Shape[] }
 
 function placeNodes(file: Gltf, binary: Uint8Array): { issues: string[]; placed: Placed[] } {
-  const [issues, placed]: [string[], Placed[]] = [[], []];
-  const meshes = new Map<number, Shape[] | string>();
+  if (file.nodes.length > MAX_NODES) return { issues: [`has ${file.nodes.length} nodes; the maximum is ${MAX_NODES}`], placed: [] };
+  const issues: string[] = [];
+  const drawn: { label: string; name: string; matrix: number[]; mesh: number }[] = [];
   const seen = new Set<number>();
   let lights = 0;
   const waiting = (file.scenes[file.scene]?.nodes ?? []).map((at) => ({ at, parent: IDENTITY }));
@@ -208,12 +211,7 @@ function placeNodes(file: Gltf, binary: Uint8Array): { issues: string[]; placed:
     const matrix = multiply(next.parent, localMatrix(node));
     const [a, b, c, , d, e, f, , g, h, i] = matrix as [number, number, number, number, number, number, number, number, number, number, number];
     if (!(Math.abs(a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e)) > 1e-12)) issues.push(`${label} is scaled to nothing`);
-    if (node.mesh !== undefined) {
-      if (!meshes.has(node.mesh)) meshes.set(node.mesh, readMesh(file, binary, node.mesh));
-      const shapes = meshes.get(node.mesh)!;
-      if (typeof shapes === 'string') issues.push(`${label} ${shapes}`);
-      else placed.push({ label, name: node.name ?? '', matrix, shapes, triangles: shapes.reduce((sum, { indices }) => sum + indices.length / 3, 0) });
-    }
+    if (node.mesh !== undefined) drawn.push({ label, name: node.name ?? '', matrix, mesh: node.mesh });
     const used = node.extensions?.[LIGHTS] as { light?: unknown } | undefined;
     if (used) {
       const type = file.extensions?.[LIGHTS]?.lights[Number(used.light)]?.type;
@@ -223,12 +221,33 @@ function placeNodes(file: Gltf, binary: Uint8Array): { issues: string[]; placed:
     for (const at of node.children) waiting.push({ at, parent: matrix });
   }
   if (lights > MAX_LIGHTS) issues.push(`has ${lights} lights; the maximum is ${MAX_LIGHTS}`);
-  const triangles = placed.reduce((sum, node) => sum + node.triangles, 0);
-  if (triangles > MAX_TRIANGLES) {
-    const largest = placed.reduce((a, b) => b.triangles > a.triangles ? b : a);
-    issues.push(`has ${triangles} triangles; the maximum is ${MAX_TRIANGLES}, and the most are in ${largest.label} with ${largest.triangles}`);
+  if (!drawn.length && !issues.length) issues.push('shows nothing');
+
+  // Counted before anything is read, because a small file can use one large mesh thousands of times.
+  const countOf = (at?: number) => file.accessors[at ?? -1]?.count ?? 0;
+  const sizes = file.meshes.map(({ primitives }) => ({
+    triangles: primitives.reduce((sum, { indices }) => sum + countOf(indices) / 3, 0),
+    vertices: primitives.reduce((sum, { attributes }) => sum + countOf(attributes.POSITION), 0),
+  }));
+  let small = true;
+  for (const [unit, maximum] of [['triangles', MAX_TRIANGLES], ['vertices', MAX_VERTICES]] as const) {
+    const sizeOf = ({ mesh }: { mesh: number }) => sizes[mesh]?.[unit] ?? 0;
+    const total = drawn.reduce((sum, node) => sum + sizeOf(node), 0);
+    if (total <= maximum) continue;
+    small = false;
+    const largest = drawn.reduce((a, b) => sizeOf(b) > sizeOf(a) ? b : a);
+    issues.push(`has ${Math.ceil(total)} ${unit}; the maximum is ${maximum}, and the most are in ${largest.label} with ${Math.ceil(sizeOf(largest))}`);
   }
-  if (!placed.length && !issues.length) issues.push('shows nothing');
+  if (!small) return { issues, placed: [] };
+
+  const meshes = new Map<number, Shape[] | string>();
+  const placed: Placed[] = [];
+  for (const { label, name, matrix, mesh } of drawn) {
+    if (!meshes.has(mesh)) meshes.set(mesh, readMesh(file, binary, mesh));
+    const shapes = meshes.get(mesh)!;
+    if (typeof shapes === 'string') issues.push(`${label} ${shapes}`);
+    else placed.push({ name, matrix, shapes });
+  }
   return { issues, placed };
 }
 

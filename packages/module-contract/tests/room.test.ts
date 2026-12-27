@@ -66,6 +66,7 @@ test('accepts a room at every limit', () => {
   assert.deepEqual(issuesOf((parts) => {
     addImages(parts, png(1024, 1024), jpeg(1024, 1024), png(2048, 1024))
     parts.gltf.materials = Array.from({ length: 25 }, () => ({ alphaMode: 'OPAQUE' }))
+    parts.room.id = '4'.padEnd(40, '-a')
     for (let light = 1; light < 4; light += 1) parts.gltf.nodes[0].children.push(parts.gltf.nodes.push({ extensions: { [LIGHTS]: { light: 0 } } }) - 1)
   }), [])
 })
@@ -85,11 +86,14 @@ test('places nodes by a matrix as by its parts', () => {
 })
 
 const invalid: [says: string, change: (parts: Parts) => void][] = [
-  ['room.json: id: must be 2-64 lowercase', ({ room }) => { room.id = 'Pink_Room' }],
+  ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = 'Pink_Room' }],
+  ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = '-room' }],
+  ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = 'a'.repeat(41) }],
   ['room.json: name.en is required', ({ room }) => { delete room.name.en }],
   ['room.json: script is not part of the room format', ({ room }) => { room.script = 'alert(1)' }],
   ['room.json: noCollision[0]: must not be empty', ({ room }) => { room.noCollision = [''] }],
   ['bytes; the maximum is 3145728', (parts) => { parts.binary = Buffer.alloc(3 * 1024 * 1024) }],
+  ['has 4097 nodes; the maximum is 4096', ({ gltf }) => { gltf.nodes = Array(4097).fill({}) }],
   ['room.glb: meshes[0].primitives is required', ({ gltf }) => { gltf.meshes = [{}] }],
   ['uses the extension KHR_draco_mesh_compression in meshes[0]; only', ({ gltf }) => { gltf.meshes[0].primitives[0].extensions = { KHR_draco_mesh_compression: {} } }],
   ['uses the extension EXT_meshopt_compression in bufferViews[0]; only', ({ gltf }) => { gltf.bufferViews[0].extensions = { EXT_meshopt_compression: {} } }],
@@ -109,9 +113,10 @@ const invalid: [says: string, change: (parts: Parts) => void][] = [
   ['nodes[1] "floor" has no normals', ({ gltf }) => { delete gltf.meshes[0].primitives[0].attributes.NORMAL }],
   ['nodes[1] "floor" uses materials[7]', ({ gltf }) => { gltf.meshes[0].primitives[0].material = 7 }],
   ['nodes[1] "floor" uses meshes[7]', ({ gltf }) => { gltf.nodes[1].mesh = 7 }],
-  ['nodes[1] "floor" has damaged positions', ({ gltf }) => { gltf.accessors[0].count = 5 }],
+  ['nodes[1] "floor" has damaged positions', ({ gltf }) => { gltf.accessors[0].count = gltf.accessors[1].count = 9 }],
   ['nodes[1] "floor" has damaged positions', ({ gltf }) => { gltf.bufferViews[2].byteOffset = 100 }],
   ['nodes[1] "floor" has 3 normals for 4 positions', ({ gltf }) => { gltf.accessors[1].count = 3 }],
+  ['nodes[1] "floor" has 6 texture coordinates for 4 positions', ({ gltf }) => { gltf.meshes[0].primitives[0].attributes.TEXCOORD_0 = 2 }],
   ['nodes[1] "floor" has damaged texture coordinates', ({ gltf }) => { gltf.meshes[0].primitives[0].attributes.TEXCOORD_0 = 0 }],
   ['nodes[1] "floor" has 5 indices', ({ gltf }) => { gltf.accessors[2].count = 5 }],
   ['nodes[1] "floor" has the index 4, but only 4 positions', ({ binary }) => { binary.writeUInt16LE(4, 96) }],
@@ -129,6 +134,10 @@ const invalid: [says: string, change: (parts: Parts) => void][] = [
     gltf.accessors.push({ bufferView: 3, componentType: 5121, count: 300_000, type: 'SCALAR' })
     gltf.meshes.push({ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 3 }] })
     gltf.nodes[0].children.push(gltf.nodes.push({ name: 'statue', mesh: 1 }) - 1)
+  }],
+  ['has 300008 vertices; the maximum is 300000, and the most are in nodes[4] "crowd" with 300000', ({ gltf }) => {
+    gltf.meshes.push({ primitives: Array(75_000).fill({ attributes: { POSITION: 0, NORMAL: 1 } }) })
+    gltf.nodes[0].children.push(gltf.nodes.push({ name: 'crowd', mesh: 1 }) - 1)
   }],
   ['spawn.position: x is 3, outside the room, which reaches from -2.00 to 2.00', ({ room }) => { room.spawn.position = [3, 0, 0] }],
   ['spawn.position has nothing below it', ({ room }) => { room.noCollision = ['rug', 'floor'] }],
