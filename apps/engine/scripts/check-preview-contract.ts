@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
+
 import { ENGINE_MCP_CONTRACT_VERSION } from '../worker/contract.ts';
 
 // Local Engine writes to Preview's remote UserStateDO. Both ends must use the
 // same contract before any local gameplay request can mutate that state.
-const response = await fetch('https://anify-engine-mcp-preview.xsun.workers.dev/health', {
+const { env } = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+const response = await fetch(`${env.local.vars.ANIFY_MEDIA_ORIGIN}/health`, {
   signal: AbortSignal.timeout(10_000),
 });
 if (!response.ok) {

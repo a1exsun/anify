@@ -10,16 +10,16 @@
     "traces": { "enabled": true, "head_sampling_rate": 0.1 }
   },
   "vars": {
-    "FIREBASE_PROJECT_ID": "anify-oiy-ai",
+    "FIREBASE_PROJECT_ID": "${FIREBASE_PROJECT_ID}",
     "CORS_ORIGIN": "http://127.0.0.1:5173,http://localhost:5173",
     "ENVIRONMENT": "development"
   },
   "services": [{ "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess" }],
-  "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "PROMPT_DB_ID_VALUE", "migrations_dir": "migrations", "remote": true }],
+  "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "${PROMPT_DB_ID}", "migrations_dir": "migrations", "remote": true }],
   "kv_namespaces": [
     {
       "binding": "WORLD_DATA",
-      "id": "WORLD_DATA_ID_VALUE",
+      "id": "${WORLD_DATA_ID}",
       "remote": true
     }
   ],
@@ -40,16 +40,16 @@
     "local": {
       "name": "anify-engine-local",
       "vars": {
-        "FIREBASE_PROJECT_ID": "anify-oiy-ai",
+        "FIREBASE_PROJECT_ID": "${FIREBASE_PROJECT_ID}",
         "CORS_ORIGIN": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174",
-        "ANIFY_MEDIA_ORIGIN": "https://api.preview.anify.ai",
+        "ANIFY_MEDIA_ORIGIN": "https://${ENGINE_HOST}",
         "ENVIRONMENT": "development"
       },
-      "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "PROMPT_DB_ID_VALUE", "migrations_dir": "migrations", "remote": true }],
+      "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "${PROMPT_DB_ID}", "migrations_dir": "migrations", "remote": true }],
       "kv_namespaces": [
         {
           "binding": "WORLD_DATA",
-          "id": "WORLD_DATA_ID_VALUE",
+          "id": "${WORLD_DATA_ID}",
           "remote": true
         }
       ],
@@ -78,17 +78,17 @@
       "workers_dev": true,
       "routes": [
         {
-          "pattern": "api.preview.anify.ai",
+          "pattern": "${ENGINE_HOST}",
           "custom_domain": true
         }
       ],
       "vars": {
-        "FIREBASE_PROJECT_ID": "anify-oiy-ai",
-        "CORS_ORIGIN": "https://anify-web-preview.xsun.workers.dev,https://preview.anify.ai",
+        "FIREBASE_PROJECT_ID": "${FIREBASE_PROJECT_ID}",
+        "CORS_ORIGIN": "https://anify-web-preview.${WORKERS_SUBDOMAIN}.workers.dev,https://${WEB_HOST}",
         "ENVIRONMENT": "preview",
-        "GAME_ORIGIN": "https://anify-games-preview.xsun.workers.dev",
-        "ANIFY_MEDIA_ORIGIN": "https://api.preview.anify.ai",
-        "OIY_IMAGE_MODEL": "IMAGE_MODEL_NAME_VALUE",
+        "GAME_ORIGIN": "https://anify-games-preview.${WORKERS_SUBDOMAIN}.workers.dev",
+        "ANIFY_MEDIA_ORIGIN": "https://${ENGINE_HOST}",
+        "OIY_IMAGE_MODEL": "${IMAGE_MODEL_NAME}",
         "ANIFY_ENABLE_E2E_AUTH": "1",
         "ANIFY_E2E_AUTH_UID": "e2e-user",
         "ANIFY_E2E_AUTH_EMAIL": "e2e@anify.local"
@@ -101,11 +101,11 @@
         { "binding": "STUDIO_ADMIN_ACCESS", "service": "anify-studio-preview", "entrypoint": "AdminAccess" },
         { "binding": "GAME_STUDIO", "service": "anify-studio-preview", "entrypoint": "GamePlayerEntrypoint" }
       ],
-      "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "PROMPT_DB_ID_VALUE", "migrations_dir": "migrations", "remote": true }],
+      "d1_databases": [{ "binding": "PROMPT_DB", "database_name": "anify-studio-content-preview", "database_id": "${PROMPT_DB_ID}", "migrations_dir": "migrations", "remote": true }],
       "kv_namespaces": [
         {
           "binding": "WORLD_DATA",
-          "id": "WORLD_DATA_ID_VALUE",
+          "id": "${WORLD_DATA_ID}",
           "remote": true
         }
       ],

@@ -40,14 +40,17 @@ jobs:
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-engine
 
-      # Secrets rather than variables, because Actions masks only secrets in public logs.
-      - name: Write preview resource IDs and the image model
+      # The IDs and the model are secrets rather than variables, because Actions masks only secrets in public logs.
+      - name: Write the deployment settings
         env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          WEB_HOST: ${{ vars.WEB_HOST }}
+          ENGINE_HOST: ${{ vars.ENGINE_HOST }}
+          WORKERS_SUBDOMAIN: ${{ vars.WORKERS_SUBDOMAIN }}
           WORLD_DATA_ID: ${{ secrets.WORLD_DATA_ID }}
           PROMPT_DB_ID: ${{ secrets.PROMPT_DB_ID }}
           IMAGE_MODEL_NAME: ${{ secrets.IMAGE_MODEL_NAME }}
-        run: |
-          sed -i "s/WORLD_DATA_ID_VALUE/${WORLD_DATA_ID:?}/; s/PROMPT_DB_ID_VALUE/${PROMPT_DB_ID:?}/; s|IMAGE_MODEL_NAME_VALUE|${IMAGE_MODEL_NAME:?}|" wrangler.jsonc
+        run: node ../../scripts/fill-config.ts wrangler.jsonc
 
       # Unlike `wrangler deploy`, this leaves the custom domain alone. A new Durable Object migration still needs `wrangler deploy`.
       - name: Deploy preview worker
@@ -62,7 +65,7 @@ jobs:
 
       - name: Run cloud smoke E2E
         env:
-          E2E_BASE_URL: https://api.preview.anify.ai
+          E2E_BASE_URL: https://${{ vars.ENGINE_HOST }}
           E2E_VERSION_TAG: ${{ github.sha }}-${{ github.run_attempt }}
           E2E_AUTH_TOKEN: ${{ secrets.E2E_AUTH_TOKEN }}
         run: node --run e2e:cloud

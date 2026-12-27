@@ -1,5 +1,3 @@
-const FIREBASE_FUNCTIONS_API_ORIGIN = 'https://us-central1-anify-oiy-ai.cloudfunctions.net/api';
-
 const FIREBASE_FUNCTIONS_API_PATHS = new Set([
   '/api/account/billing/redeem-code',
   '/api/account/usage/events',
@@ -11,9 +9,9 @@ export function isFirebaseFunctionsApiPath(pathname: string): boolean {
 }
 
 /** @internal Exported only for focused proxy mapping tests. */
-export function buildFirebaseFunctionsUrl(requestUrl: string): URL {
+export function buildFirebaseFunctionsUrl(requestUrl: string, projectId: string): URL {
   const sourceUrl = new URL(requestUrl);
-  const upstreamUrl = new URL(FIREBASE_FUNCTIONS_API_ORIGIN);
+  const upstreamUrl = new URL(`https://us-central1-${projectId}.cloudfunctions.net/api`);
   let apiPath: string;
 
   if (!isFirebaseFunctionsApiPath(sourceUrl.pathname)) {
@@ -33,9 +31,10 @@ export function buildFirebaseFunctionsUrl(requestUrl: string): URL {
 
 export async function proxyFirebaseFunctionsRequest(
   request: Request,
+  projectId: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Response> {
-  const upstreamUrl = buildFirebaseFunctionsUrl(request.url);
+  const upstreamUrl = buildFirebaseFunctionsUrl(request.url, projectId);
 
   try {
     return await fetchImpl(new Request(upstreamUrl, request));

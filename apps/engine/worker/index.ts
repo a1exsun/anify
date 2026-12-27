@@ -330,7 +330,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   }
 
   if (isFirebaseFunctionsApiPath(url.pathname)) {
-    return withCors(await proxyFirebaseFunctionsRequest(request), request, env);
+    return withCors(await proxyFirebaseFunctionsRequest(request, env.FIREBASE_PROJECT_ID), request, env);
   }
 
   if (url.pathname === MCP_PATH) {

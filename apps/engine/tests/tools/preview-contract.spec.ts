@@ -4,7 +4,7 @@ import { ENGINE_MCP_CONTRACT_VERSION } from '../../worker/contract.ts';
 
 test('local startup requires the exact remote Preview storage contract', async (t) => {
   const request = t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.equal(url, 'https://anify-engine-mcp-preview.xsun.workers.dev/health');
+    assert.equal(url, 'https://${ENGINE_HOST}/health');
     assert.ok(options?.signal instanceof AbortSignal);
     return Response.json({ contract_version: ENGINE_MCP_CONTRACT_VERSION });
   });

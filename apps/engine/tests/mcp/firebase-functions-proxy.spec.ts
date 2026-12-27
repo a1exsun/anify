@@ -7,12 +7,12 @@ test('an account request reaches the shared online API with its query, sign-in a
   const calls: Request[] = [];
   const response = await proxyFirebaseFunctionsRequest(new Request('http://localhost:18787/api/account/usage/events?limit=5&offset=10', {
     method: 'POST', headers: { Authorization: 'Bearer firebase-id-token', 'Content-Type': 'application/json' }, body: JSON.stringify({ event: 'codex-run' }),
-  }), async (request) => {
+  }), 'project', async (request) => {
     calls.push(request as Request);
     return Response.json({ ok: true }, { status: 202 });
   });
   assert.equal(response.status, 202);
-  assert.deepEqual(calls.map(({ url }) => url), ['https://us-central1-anify-oiy-ai.cloudfunctions.net/api/account/usage/events?limit=5&offset=10']);
+  assert.deepEqual(calls.map(({ url }) => url), ['https://us-central1-project.cloudfunctions.net/api/account/usage/events?limit=5&offset=10']);
   assert.equal(calls[0]!.headers.get('authorization'), 'Bearer firebase-id-token');
   assert.deepEqual(await calls[0]!.json(), { event: 'codex-run' });
 });
@@ -20,6 +20,6 @@ test('an account request reaches the shared online API with its query, sign-in a
 test('paths outside the public account boundary are not forwarded', () => {
   for (const path of ['/api/account/profile', '/api/account/auth/login', '/api/feedback']) {
     assert.equal(isFirebaseFunctionsApiPath(path), false, path);
-    assert.throws(() => buildFirebaseFunctionsUrl(`http://localhost:18787${path}`), /Unsupported Firebase API path/u);
+    assert.throws(() => buildFirebaseFunctionsUrl(`http://localhost:18787${path}`, 'project'), /Unsupported Firebase API path/u);
   }
 });
