@@ -1,7 +1,8 @@
-# Rooms and worlds
+# Rooms, worlds and characters
 
-The AI of a user builds a room or a world live on the user's phone. Both are only data in the format of `packages/module-contract`: a room is
-`room.json`, `room.glb` and `preview.jpg`, a world is `world.json` and its `pictures/`. The code that the AI writes runs on that phone and nowhere
+The AI of a user builds a room or a world live on the user's phone, and [a character](#characters) in the game. All are only data in the format of `packages/module-contract`: a room is
+`room.json`, `room.glb` and `preview.jpg`, a world is `world.json` and its `pictures/`,
+a character is `character.json` and `portrait.webp`. The code that the AI writes runs on that phone and nowhere
 else. Worlds can also be written in the editor of Studio.
 
 | Address | For |
@@ -9,7 +10,8 @@ else. Worlds can also be written in the editor of Studio.
 | `POST /mcp` of Studio | The tools `open`, `run` and `submit` and the page for chats, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp` |
 | `/room/<key>`, `/world/<key>` of the isolated origin | The page on the phone, the files of the draft, saving, and the WebSocket on which `run` sends its code. Studio answers 404 here |
 | `/room/<id>/…`, `/world/<id>/trial` of Studio | Only what a trial in the game reads. The trial of a world publishes the draft to try it out and names it, or answers 404 while it has issues |
-| `/api/drafts` of Studio | The drafts of a player for the page in the game, with a Firebase token: list, begin a room or a world, open, submit and delete. Web passes on `/api/studio/drafts` and nothing else of Studio. A refusal is a code in `error`, listed in `worker/modules/drafts.ts` and `submit.ts` |
+| `/character/<id>/…` of Studio | The portrait and the trial of a character |
+| `/api/drafts` of Studio | The drafts of a player for the page in the game, with a Firebase token: list, begin a room, a world or a character, open, submit and delete, and read and save a character. Web passes on `/api/studio/drafts` and nothing else of Studio. A refusal is a code in `error`, listed in `worker/modules/drafts.ts` and `submit.ts` |
 | `POST /github` of Studio | The webhook of the GitHub App |
 
 The isolated origin is the [site](../README.md#isolated-site) that also serves the games, `GAME_ORIGIN`, so code that an AI wrote never runs on the site where people
@@ -52,20 +54,38 @@ In the game, Web shows a room or a world in a frame with `sandbox="allow-scripts
 The code of an AI can send the answers as well, so Web trusts nothing in them. `trial` says whether the draft can be tried out now: a room once it is saved, a world
 while it has no issues. Here `issues` name a missing `preview.jpg` but no missing author, whom the player names when submitting.
 
+## Characters
+
+A character runs no code, so its draft has no key in any address and no page of its own, needs no isolated origin and does not exist for the tools of the
+MCP. Web reads and saves it at `/api/drafts/<id>/character` with the sign-in of its owner, and offers its AI the two tools that the guide names:
+`edit_card` and `draw_portrait`. `GET` answers `{ version, character, portrait, issues, trial }`. `PUT` takes a form with `version`, the whole
+`character` as JSON, and `portrait`: a file replaces it, an empty text deletes it, and without the field it stays. Everything is stored or nothing:
+
+- 400 `character`: something breaks the [format](../../../packages/module-contract/src/character.ts) of a draft, such as an age below 18 or a text that is too long. `issues` begin with the field. What is only missing is saved and named in the `issues` of the answer.
+- 409 `stale`: another page saved since this version was read. 413 `too_large`: the form is too large.
+
+Only the header of the portrait is read here: a WebP that can be transparent, at most 1536 pixels high and 1,000,000 bytes. The page that draws it looks whether the corners are empty.
+
+A character can be tried out as soon as nothing is missing but the portrait, its areas and the author. `/character/<id>/trial` stores this version under
+`characters:draft-<id>-<version>` for 30 days, with a new ID for every version, and names it. It asks for no sign-in: whoever has the ID can talk to the character and so notices what its
+persona does, but can neither read the draft itself nor change it.
+
+`characters:<id>` in KV holds the character with its persona, which the chat reads. Engine lists all of them without the persona at `/api/v1/characters`.
+
 ## Submitted modules
 
-`submit` puts the files of a draft into `rooms/<id>/` or `worlds/<id>/` of this repository, in one commit on the branch `module/rooms/<id>` or
-`module/worlds/<id>`, and opens a pull request to `dev`. **Submit to repository** in the editor does the same with a world of the editor, and only its
+`submit` puts the files of a draft into `rooms/<id>/`, `worlds/<id>/` or `characters/<id>/` of this repository, in one commit on the branch `module/rooms/<id>`,
+`module/worlds/<id>` or `module/characters/<id>`, and opens a pull request to `dev`. **Submit to repository** in the editor does the same with a world of the editor, and only its
 owner can. Submitting again renews both, and removes the pictures that a world no longer uses. When the pull request is merged or closed, Studio
 removes the branch and notes at the draft whether it is live or was declined. An account has at most three open pull requests, submits one thing at a time and at most ten in an hour.
-[modules.yml](../../../.github/workflows/modules.yml) checks every pull request that touches `rooms/` or `worlds/`.
+[modules.yml](../../../.github/workflows/modules.yml) checks every pull request that touches `rooms/`, `worlds/` or `characters/`.
 
-After each push to `dev`, the one `ModulePublisher` object compares `rooms/` and `worlds/` on `dev` with the entries `rooms:*` and
-`worlds:*:published` in KV. It checks and publishes what is new or changed and deletes what is gone. It looks again
+After each push to `dev`, the one `ModulePublisher` object compares `rooms/`, `worlds/` and `characters/` on `dev` with the entries `rooms:*`,
+`worlds:*:published` and `characters:*` in KV. It checks and publishes what is new or changed and deletes what is gone. It looks again
 every ten minutes, because GitHub does not repeat a lost message. So a merged module reaches players within minutes, without a release, and
 **reverting the merge takes it down**: also its files, unless another module or a trial uses the same. A module that only
-[`publish-module.ts`](../../engine/scripts/publish-module.ts) published is deleted too. Two kinds of worlds are never deleted: that of
-`HOME_WORLD_ID`, whose absence from `worlds/` is only logged as an error, and those whose ID starts with `draft-`, which somebody tries out.
+[`publish-module.ts`](../../engine/scripts/publish-module.ts) published is deleted too. Two things are never deleted: the world of
+`HOME_WORLD_ID`, whose absence from `worlds/` is only logged as an error, and worlds and characters whose ID starts with `draft-`, which somebody tries out.
 A module that fails the check keeps its last version and gets a failed status at the commit. The check is that of the deployed Studio: a module
 that needs a newer one is published with the first push to `dev` after the release.
 
@@ -75,7 +95,7 @@ Without the App everything but submitting works: `submit` names the files to dow
 
 1. **Protect the branches first**, because the App may write to the whole repository. Under Settings → Rules, add a ruleset for `dev` and
    `preview` with Restrict updates, Restrict deletions and Block force pushes. Put the maintainers on its bypass list, and never the App.
-   Requiring a pull request is not enough, because the App could merge its own. Do not require Verify for pull requests: it does not run for one that changes only `rooms/` and `worlds/`, which would wait for it forever.
+   Requiring a pull request is not enough, because the App could merge its own. Do not require Verify for pull requests: it does not run for one that changes only `rooms/`, `worlds/` and `characters/`, which would wait for it forever.
 2. Create a GitHub App with these repository permissions, each read and write: Contents, Pull requests, Commit statuses. Set the webhook
    to `https://<STUDIO_HOST>/github` with a random secret, and subscribe to the events Push and Pull request. Install it in this
    repository only.

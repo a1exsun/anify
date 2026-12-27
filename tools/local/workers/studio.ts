@@ -115,7 +115,7 @@ export async function startStudioPage({ root, origins }: LocalContext) {
       host: 'localhost', port, strictPort: true, forwardConsole: false,
       // The Worker answers for other origins itself: Web reads what a trial needs.
       cors: false,
-      proxy: Object.fromEntries(['/api', '/mcp', '/room/', '/world/'].map((path) => [path, { target: `${origins.api}/studio` }])),
+      proxy: Object.fromEntries(['/api', '/mcp', '/room/', '/world/', '/character/'].map((path) => [path, { target: `${origins.api}/studio` }])),
     },
   });
   await page.listen();

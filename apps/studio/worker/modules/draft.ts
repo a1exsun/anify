@@ -1,6 +1,8 @@
 import type { WorldLocale, WorldMetadata } from '@anify/module-contract'
 import type { WorldSource } from '@anify/module-contract/check'
-import { written, type Kind } from '@anify/module-contract/modules'
+import { emptyCharacter, type ChatCharacter, type DraftCharacter, type ListedCharacter, type PublishedCharacter } from '@anify/module-contract/character'
+import { emailIssues, moduleIssues, written, type Kind, type Publication } from '@anify/module-contract/modules'
+import { chatIssues, publication as characterPublication } from '@anify/module-contract/publish-character'
 import { publication, publicationIssues, type Pictures } from '@anify/module-contract/publish-world'
 import { TRIAL } from '@anify/module-contract/trial'
 import { signed, type DraftRoom } from '@anify/module-contract/room'
@@ -9,11 +11,13 @@ import { z } from 'zod'
 import { MAX_PICTURES, type ToolResult, failed } from './tools.ts'
 import { trialWorld } from './trial.ts'
 
-const MAX_DRAFTS = 20
+export const MAX_DRAFTS = 20
 const MAX_RUNS = 200
 const LIFETIME = 30 * 24 * 60 * 60 * 1000
 // One stored value holds at most 2 MB, and a model is at most 3 MB.
 const HALF_MODEL = 1.5 * 1024 * 1024
+/** The one issue that the page of a character and submit find apart from the form of its files. */
+export const NO_PORTRAIT = 'portrait.webp: is missing. Draw one or choose a picture first'
 const MAX_ANSWER = 4_000_000
 const MAX_TEXT = 100_000
 
@@ -58,13 +62,19 @@ export async function beginDraft(env: Env, uid: string, kind: Kind): Promise<str
 /** What Web shows of a world before the player enters it to try it out. */
 export type Trial = Pick<WorldMetadata['world'], 'coverImage'> & { worldId: string } & Record<'name' | 'description', Record<'zh' | 'en', string>>
 
+/** What a player chats with to try out a character. */
+export type CharacterTrial = { characterId: string } & ListedCharacter
+
+/** A character as the page in the game reads it. The portrait is only the version it came with. */
+export type Card = { version: number; character: DraftCharacter; portrait: number | null; issues: string[]; trial: boolean }
+
 /** Another page saved the draft since this one read it. */
 export type Stale = { stale: true }
 
 /** The name under which a picture is stored. */
 const stored = (path: string) => `file:${path}`
 
-/** One draft of a room or a world, named by its ID. It keeps the files and passes code to the page that shows them. */
+/** One draft of a module, named by its ID. It keeps the files and passes code to the page that shows them. Characters run no code and have no such page. */
 export class ModuleDraft extends DurableObject<Env> {
   protected patience = 40_000
   /** How long a run may wait for those before it. By then the AI has most likely given up and sent it again. */
@@ -72,7 +82,7 @@ export class ModuleDraft extends DurableObject<Env> {
   /** How long a run waits for a page, because an AI calls it right after open, while the app still loads the page. */
   protected arrival = 15_000
   private tail: Promise<unknown> = Promise.resolve()
-  private trying?: Promise<Trial | null>
+  private trying?: Promise<Trial | CharacterTrial | null>
   private waiting?: { job: string; resolve: (answer: Answer | 'unreadable') => void }
 
   /** False when the account has too many drafts. */
@@ -93,9 +103,10 @@ export class ModuleDraft extends DurableObject<Env> {
     return this.ctx.storage.get<Kind>('kind')
   }
 
-  /** The link that changes the draft. Only its owner may get it. */
-  async link(): Promise<string> {
-    return `${this.env.GAME_ORIGIN}/${await this.kind()}/${await this.ctx.storage.get('key')}`
+  /** The link that changes the draft, which a character does not have. Only its owner may get it. */
+  async link(): Promise<string | null> {
+    const kind = await this.kind()
+    return kind === 'character' ? null : `${this.env.GAME_ORIGIN}/${kind}/${await this.ctx.storage.get('key')}`
   }
 
   /** Only D1 knows the owner, because a new account with the same email takes the drafts over there. */
@@ -121,7 +132,7 @@ export class ModuleDraft extends DurableObject<Env> {
       model2: model.slice(HALF_MODEL),
       ...(cover && { cover }),
     })
-    await this.changed(room.name.zh || room.name.en, cover !== undefined)
+    await this.changed(room.name.zh || room.name.en, cover ? true : undefined)
     return { version }
   }
 
@@ -156,13 +167,55 @@ export class ModuleDraft extends DurableObject<Env> {
     return this.ctx.storage.get(stored(path))
   }
 
-  /** The files as they are in the repository. A room may still lack its preview.jpg. Nothing when the draft is empty. */
+  /** Replaces a character, when it is still the version `last`. The portrait stays without a new one, and null deletes it. */
+  async saveCharacter(last: number, character: DraftCharacter, portrait?: Uint8Array<ArrayBuffer> | null): Promise<Card | Stale | null> {
+    if ((await this.kind()) !== 'character') return null
+    if ((await this.version()) !== last) return { stale: true }
+    const version = last + 1
+    // Without a pause in between, so everything is stored or nothing.
+    await Promise.all([
+      this.ctx.storage.put({ version, character, ...(portrait && { portrait, portraitVersion: version }) }),
+      portrait === null && this.ctx.storage.delete(['portrait', 'portraitVersion']),
+    ])
+    await this.changed(character.name.zh || character.name.en, portrait === undefined ? undefined : portrait !== null)
+    return this.card()
+  }
+
+  /** The character without the portrait itself. */
+  async card(): Promise<Card | null> {
+    if ((await this.kind()) !== 'character') return null
+    const { version, character, portrait, portraitVersion } = await this.character()
+    const forChat = this.chatIssues(character)
+    const issues = portrait
+      ? moduleIssues('character', character.id, new Map([['character.json', written(signed(character))], ['portrait.webp', portrait]]))
+      : [...forChat, NO_PORTRAIT]
+    return { version, character, portrait: portraitVersion ?? null, issues, trial: version > 0 && forChat.length === 0 }
+  }
+
+  private chatIssues(character: DraftCharacter): string[] {
+    return [...chatIssues(character), ...emailIssues('character.json', written(character))]
+  }
+
+  private async character(): Promise<{ version: number; character: DraftCharacter; portrait?: Uint8Array<ArrayBuffer>; portraitVersion?: number }> {
+    const saved = await this.ctx.storage.get<unknown>(['version', 'character', 'portrait', 'portraitVersion'])
+    return { version: 0, character: emptyCharacter(), ...Object.fromEntries(saved) }
+  }
+
+  portrait(): Promise<Uint8Array<ArrayBuffer> | undefined> {
+    return this.ctx.storage.get('portrait')
+  }
+
+  /** The files as they are in the repository. A room may still lack its preview.jpg and a character its portrait.webp. Nothing when the draft is empty. */
   async files(): Promise<{ kind: Kind; id: string; files: Map<string, Uint8Array<ArrayBuffer>> } | null> {
     if ((await this.kind()) === 'room') {
       const saved = await this.read()
       if (!saved) return null
       const { room, model, cover } = saved
       return { kind: 'room', id: room.id, files: new Map([['room.json', written(room)], ['room.glb', model], ...(cover ? [['preview.jpg', cover] as const] : [])]) }
+    }
+    if ((await this.kind()) === 'character') {
+      const { character, portrait } = await this.character()
+      return { kind: 'character', id: character.id, files: new Map([['character.json', written(character)], ...(portrait ? [['portrait.webp', portrait] as const] : [])]) }
     }
     const { world, pictures } = await this.world()
     if (!world) return null
@@ -173,41 +226,66 @@ export class ModuleDraft extends DurableObject<Env> {
 
   /** Lets players enter this version of the world for 30 days. Nothing while it has issues. */
   trial(): Promise<Trial | null> {
-    return (this.trying ??= this.startTrial().finally(() => (this.trying = undefined)))
+    return this.tryOut('world') as Promise<Trial | null>
   }
 
-  private async startTrial(): Promise<Trial | null> {
-    const { version } = await this.world()
-    const last = await this.ctx.storage.get<{ version: number; trial: Trial }>('trial')
+  /** Lets players talk to this version of the character for 30 days. Nothing while something is missing that a chat needs. */
+  characterTrial(): Promise<CharacterTrial | null> {
+    return this.tryOut('character') as Promise<CharacterTrial | null>
+  }
+
+  private async tryOut(kind: 'world' | 'character'): Promise<Trial | CharacterTrial | null> {
+    if ((await this.kind()) !== kind) return null
+    return (this.trying ??= this.startTrial(kind).finally(() => (this.trying = undefined)))
+  }
+
+  private async startTrial(kind: 'world' | 'character'): Promise<Trial | CharacterTrial | null> {
+    const version = await this.version()
+    const last = await this.ctx.storage.get<{ version: number; trial: Trial | CharacterTrial }>('trial')
     if (last?.version === version) return last.trial
+    // A new ID for every version, so no cache and no save of an earlier one gets in the way.
+    const id = `${TRIAL}${this.ctx.id.name}-${version}`
+    const trial = kind === 'world' ? await this.tryWorld(id, version) : await this.tryCharacter(id)
+    if (trial) await this.ctx.storage.put('trial', { version, trial })
+    return trial
+  }
+
+  private async tryCharacter(id: string): Promise<CharacterTrial | null> {
+    const { version, character, portrait } = await this.character()
+    if (version === 0 || this.chatIssues(character).length > 0) return null
+    const { persona: _, ...listed } = await this.keepTrial(await characterPublication({ ...character, id } as ChatCharacter, portrait)) as PublishedCharacter
+    return { characterId: id, ...listed }
+  }
+
+  /** Stores what players try out in a place of its own, which a rule of the bucket empties after the same 30 days, and returns the entry. */
+  private async keepTrial({ files, entry }: Publication): Promise<unknown> {
+    const place = (key: string) => key.replace('modules/', 'trials/')
+    const value = files.reduce((text, { key }) => text.replaceAll(`/r2/${key}`, `/r2/${place(key)}`), entry.value)
+    await Promise.all(files.map(({ key, bytes, type, sha256 }) => this.env.PUBLIC_FILES.put(place(key), bytes, { httpMetadata: { contentType: type }, sha256 })))
+    await this.env.WORLD_DATA.put(entry.key, value, { expirationTtl: LIFETIME / 1000 })
+    return JSON.parse(value)
+  }
+
+  private async tryWorld(id: string, version: number): Promise<Trial | null> {
     const saved = await this.files()
-    if (saved?.kind !== 'world') return null
+    if (!saved) return null
     const { 'world.json': world, ...others } = Object.fromEntries(saved.files)
     const source = JSON.parse(new TextDecoder().decode(world)) as WorldSource
     const pictures = new Map(Object.entries(others))
     if (publicationIssues(saved.id, signed(source), pictures).length > 0) return null
-    // A new ID for every version, so no cache and no save of an earlier one gets in the way.
-    const { files, entry } = await publication(trialWorld(source, `${TRIAL}${this.ctx.id.name}-${version}`), pictures, version)
-    // A place of their own, which a rule of the bucket empties after the same 30 days.
-    const place = (key: string) => key.replace('modules/worlds/', 'trials/worlds/')
-    const value = files.reduce((text, { key }) => text.replaceAll(`/r2/${key}`, `/r2/${place(key)}`), entry.value)
-    await Promise.all(files.map(({ key, bytes, type, sha256 }) => this.env.PUBLIC_FILES.put(place(key), bytes, { httpMetadata: { contentType: type }, sha256 })))
-    await this.env.WORLD_DATA.put(entry.key, value, { expirationTtl: LIFETIME / 1000 })
-    const { worldId, locales: { zh, en } } = JSON.parse(value) as { worldId: string; locales: Record<'zh' | 'en', WorldLocale> }
+    const { worldId, locales: { zh, en } } = await this.keepTrial(await publication(trialWorld(source, id), pictures, version)) as { worldId: string; locales: Record<'zh' | 'en', WorldLocale> }
     const [inChinese, inEnglish] = [zh.metadata.world, en.metadata.world]
-    const trial: Trial = {
+    return {
       worldId,
       name: { zh: inChinese.name, en: inEnglish.name },
       description: { zh: inChinese.description, en: inEnglish.description },
       coverImage: inChinese.coverImage,
     }
-    await this.ctx.storage.put('trial', { version, trial })
-    return trial
   }
 
-  private async changed(name: string, hasCover = false): Promise<void> {
+  private async changed(name: string, hasCover?: boolean): Promise<void> {
     await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
-    await this.env.CONTENT_DB.prepare('UPDATE module_drafts SET name = ?2, has_cover = has_cover OR ?3, updated_at = CURRENT_TIMESTAMP WHERE id = ?1').bind(this.ctx.id.name, name, Number(hasCover)).run()
+    await this.env.CONTENT_DB.prepare('UPDATE module_drafts SET name = ?2, has_cover = COALESCE(?3, has_cover), updated_at = CURRENT_TIMESTAMP WHERE id = ?1').bind(this.ctx.id.name, name, hasCover === undefined ? null : Number(hasCover)).run()
   }
 
   async read(): Promise<{ version: number; room: DraftRoom; model: Uint8Array<ArrayBuffer>; cover?: Uint8Array<ArrayBuffer> } | null> {

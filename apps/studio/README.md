@@ -15,7 +15,7 @@ flowchart LR
 - D1 holds the drafts, and `worlds/` on `dev` what players get. [docs/modules.md](docs/modules.md) describes the way from one to the other.
 - Every save creates an immutable D1 revision. Saving does not change Engine runtime content.
 - An account owns at most 20 worlds, and a world keeps at most 500 revisions. A full world can still be submitted.
-- Submitting validates the current revision. After the merge the Worker checks it again and writes one complete bundle to `worlds:<worldId>:published`. Without a repository, [a command](../engine/README.md#rooms-and-worlds) does that.
+- Submitting validates the current revision. After the merge the Worker checks it again and writes one complete bundle to `worlds:<worldId>:published`. Without a repository, [a command](../engine/README.md#rooms-worlds-and-characters) does that.
 - **Restore published** saves what players get now as the newest draft, and **Revision history** any older revision.
 - An item that is stackable in the newest draft stays so in the next one. Deleting it frees its ID.
 - An editor can leave a world.
@@ -26,7 +26,7 @@ flowchart LR
 - Publication requires a playable entry: new saves must start in an unlocked town connected in both directions to an unlocked adventure area. Every enemy needs health above zero and no negative reward, and only the last step of a prologue ends it. The format and all its checks are in `packages/module-contract`.
 - A world can be deleted in Studio, except the default one. Players keep what is published.
 - Every world maintains exactly two structurally aligned locales: `zh` and `en`.
-- R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields, which are paths of the website such as `/r2/…`; it uploads nothing to R2 but the files of [submitted rooms and worlds](docs/modules.md). [Public files](../engine/README.md#public-files) tells how they get there.
+- R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields, which are paths of the website such as `/r2/…`; it uploads nothing to R2 but the files of [submitted rooms, worlds and characters](docs/modules.md). [Public files](../engine/README.md#public-files) tells how they get there.
 
 ## Environments
 

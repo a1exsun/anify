@@ -3,27 +3,35 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { authMiddleware, type StudioWorkerContext } from '../auth.ts'
 import { separateOrigin } from '../../shared/isolated-origin.ts'
-import { beginDraft } from './draft.ts'
+import { beginDraft, MAX_DRAFTS } from './draft.ts'
 import { submit } from './submit.ts'
-import { answered, CHAT_PAGE, failed, GUIDES, INSTRUCTIONS, isKind, LICENCE, record, TOOLS, type ToolResult } from './tools.ts'
+import { answered, CHAT_PAGE, failed, GUIDES, INSTRUCTIONS, LICENCE, record, TOOLS, type ToolResult } from './tools.ts'
 
 const isDraftId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{32}$/.test(value)
+
+/** Characters are made in the game alone, with the tools that Web has for them. For these tools their drafts do not exist. */
+const isBuilt = (kind: unknown): kind is 'room' | 'world' => kind === 'room' || kind === 'world'
+const ownsBuilt = async (env: Env, uid: string, draft: string): Promise<boolean> => {
+  const stub = env.MODULE_DRAFT.getByName(draft)
+  return isBuilt(await stub.kind()) && stub.isOwnedBy(uid)
+}
+const NO_DRAFT = 'There is no such draft in this account.'
 
 async function open(env: Env, uid: string, wanted: unknown, wantedKind: unknown): Promise<ToolResult> {
   let draft = wanted
   let kind = wantedKind
   if (draft === undefined) {
-    if (!isKind(kind)) return failed('Say with kind whether to begin a "room" or a "world".')
+    if (!isBuilt(kind)) return failed('Say with kind whether to begin a "room" or a "world".')
     draft = await beginDraft(env, uid, kind) ?? undefined
-  } else if (!isDraftId(draft) || !(await env.MODULE_DRAFT.getByName(draft).isOwnedBy(uid))) {
-    return failed('There is no such draft in this account. Leave draft out to begin a new one.')
+  } else if (!isDraftId(draft) || !(await ownsBuilt(env, uid, draft))) {
+    return failed(`${NO_DRAFT} Leave draft out to begin a new one.`)
   } else kind = await env.MODULE_DRAFT.getByName(draft).kind()
   const { results } = await env.CONTENT_DB.prepare(
-    'SELECT id AS draft, kind, name, updated_at AS changed FROM module_drafts WHERE owner_uid = ?1 AND id IS NOT ?2 ORDER BY updated_at DESC'
+    "SELECT id AS draft, kind, name, updated_at AS changed FROM module_drafts WHERE owner_uid = ?1 AND id IS NOT ?2 AND kind <> 'character' ORDER BY updated_at DESC"
   ).bind(uid, draft ?? null).all()
-  return isDraftId(draft) && isKind(kind)
+  return isDraftId(draft) && isBuilt(kind)
     ? answered({ draft, kind, link: await env.MODULE_DRAFT.getByName(draft).link(), otherDrafts: results, guide: GUIDES[kind] })
-    : failed(`This account already has ${results.length} drafts, which is the limit. Continue one of them: ${JSON.stringify(results)}`)
+    : failed(`This account already has ${MAX_DRAFTS} drafts, which is the limit and includes its characters. Continue one of these: ${JSON.stringify(results)}`)
 }
 
 async function offerDraft(env: Env, uid: string, draft: string, licence: unknown): Promise<ToolResult> {
@@ -40,6 +48,7 @@ async function call(env: Env, uid: string, name: unknown, { draft, kind, code, l
   if (!separateOrigin(env)) return failed('Rooms and worlds are off, because this Studio has no separate address for their pages. Whoever runs it has to set GAME_ORIGIN.')
   if (name === 'open') return open(env, uid, draft, kind)
   if (!isDraftId(draft)) return failed('draft must be the ID that open returned.')
+  if (!(await ownsBuilt(env, uid, draft))) return failed(`${NO_DRAFT} Call open.`)
   if (name === 'submit') return offerDraft(env, uid, draft, licence)
   if (typeof code !== 'string' || !code.trim()) return failed('code must be JavaScript.')
   return env.MODULE_DRAFT.getByName(draft).run(uid, code)

@@ -12,7 +12,7 @@ import { validateStackableItems } from './stackable-items.ts'
 import { isStudioAdmin } from './admin-access.ts'
 import { drafts } from './modules/drafts.ts'
 import { mcp } from './modules/mcp.ts'
-import { KEY, rooms, worlds } from './modules/phone.ts'
+import { characters, KEY, rooms, worlds } from './modules/phone.ts'
 import { pushes } from './modules/publisher.ts'
 import { offer, worldFiles } from './modules/submit.ts'
 import { LICENCE } from './modules/tools.ts'
@@ -46,6 +46,7 @@ function allowedOrigin(
 app.all(`/:kind{room|world}${KEY}/*`, (c) => c.json({ error: 'Not found' }, 404))
 app.route('/room', rooms)
 app.route('/world', worlds)
+app.route('/character', characters)
 
 app.use('*', async (c, next) => {
   const origin = allowedOrigin(c.req.header('Origin'), c.env)

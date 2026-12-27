@@ -1,24 +1,35 @@
 // The drafts of a player, for the page in the game where they build them. Web passes the requests on.
 import { holdsEmail } from '@anify/module-contract/email'
+import type { Kind } from '@anify/module-contract/modules'
+import { draftIssues, portraitIssues } from '@anify/module-contract/publish-character'
+import type { DraftCharacter } from '@anify/module-contract/character'
+import { MAX_PORTRAIT_BYTES } from '@anify/module-contract/character-limits'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import type { StudioWorkerContext } from '../auth.ts'
 import { separateOrigin } from '../../shared/isolated-origin.ts'
-import { beginDraft } from './draft.ts'
+import { beginDraft, type Card } from './draft.ts'
 import { submit } from './submit.ts'
 import { GUIDES, isKind, LICENCE, record } from './tools.ts'
 
-type Row = { id: string; kind: 'room' | 'world'; name: string; changedAt: string; hasCover: number; state: string; pullRequest: string | null }
+type Row = { id: string; kind: Kind; name: string; changedAt: string; hasCover: number; state: string; pullRequest: string | null }
 
 const DRAFTS = `SELECT id, kind, name, strftime('%Y-%m-%dT%H:%M:%SZ', updated_at) AS changedAt, has_cover AS hasCover, state, pull_request AS pullRequest
   FROM module_drafts WHERE owner_uid = ?1`
 
-const shown = (env: Env, { hasCover, ...row }: Row) => ({ ...row, preview: hasCover ? `${env.STUDIO_ORIGIN}/room/${row.id}/preview.jpg` : null })
+/** Where the picture of a draft is, for anybody who has its ID. */
+const address = (env: Env, id: string, kind: Kind) => `${env.STUDIO_ORIGIN}/${kind}/${id}/${kind === 'character' ? 'portrait.webp' : 'preview.jpg'}`
+
+const shown = (env: Env, { hasCover, ...row }: Row) => ({ ...row, preview: hasCover ? address(env, row.id, row.kind) : null })
 
 /** Nothing for a draft of somebody else, just as for one that does not exist. */
 const own = (env: Env, uid: string, id: string) => env.CONTENT_DB.prepare(`${DRAFTS} AND id = ?2`).bind(uid, id).first<Row>()
 
 /** With the link that changes the draft, so only for its owner. */
 const opened = async (env: Env, row: Row) => ({ ...shown(env, row), link: await env.MODULE_DRAFT.getByName(row.id).link(), guide: GUIDES[row.kind] })
+
+/** Characters run no code, so they need no address of their own. */
+const isOff = (env: Env, kind: Kind) => kind !== 'character' && !separateOrigin(env)
 
 /** Behind the sign-in of index.ts. Every refusal is a code, which Web puts into words. */
 export const drafts = new Hono<StudioWorkerContext>()
@@ -37,7 +48,7 @@ drafts.post('/', async (c) => {
   const { uid } = c.get('auth')
   const { kind } = record(await c.req.json().catch(() => null))
   if (!isKind(kind)) return c.json({ error: 'kind' }, 400)
-  if (!separateOrigin(c.env)) return c.json({ error: 'off' }, 503)
+  if (isOff(c.env, kind)) return c.json({ error: 'off' }, 503)
   const id = await beginDraft(c.env, uid, kind)
   return id ? c.json(await opened(c.env, (await own(c.env, uid, id))!), 201) : c.json({ error: 'too_many_drafts' }, 409)
 })
@@ -45,7 +56,40 @@ drafts.post('/', async (c) => {
 drafts.get('/:id', async (c) => {
   const row = await own(c.env, c.get('auth').uid, c.req.param('id'))
   if (!row) return c.json({ error: 'not_found' }, 404)
-  return separateOrigin(c.env) ? c.json(await opened(c.env, row)) : c.json({ error: 'off' }, 503)
+  return isOff(c.env, row.kind) ? c.json({ error: 'off' }, 503) : c.json(await opened(c.env, row))
+})
+
+/** The address of the portrait changes with the picture, so no page shows an old one. */
+const card = (env: Env, id: string, { portrait, ...rest }: Card) => ({ ...rest, portrait: portrait === null ? null : `${address(env, id, 'character')}?v=${portrait}` })
+
+drafts.get('/:id/character', async (c) => {
+  const row = await own(c.env, c.get('auth').uid, c.req.param('id'))
+  const saved = row && (await c.env.MODULE_DRAFT.getByName(row.id).card())
+  return saved ? c.json(card(c.env, row.id, saved)) : c.json({ error: 'not_found' }, 404)
+})
+
+drafts.put('/:id/character', bodyLimit({
+  // The portrait, the card and what the form adds around them.
+  maxSize: MAX_PORTRAIT_BYTES + 256 * 1024,
+  onError: (c) => c.json({ error: 'too_large' }, 413),
+}), async (c) => {
+  const row = await own(c.env, c.get('auth').uid, c.req.param('id'))
+  if (row?.kind !== 'character') return c.json({ error: 'not_found' }, 404)
+  const form = await c.req.formData().catch(() => null)
+  const refuse = (...issues: string[]) => c.json({ error: 'character', issues }, 400)
+  if (!form) return refuse('source: could not be read')
+  let source: unknown
+  try {
+    source = JSON.parse(String(form.get('character')))
+  } catch { /* Refused below. */ }
+  const file = form.get('portrait')
+  // Nothing keeps the last portrait, and an empty text deletes it.
+  const portrait = file === null ? undefined : file === '' ? null : new Uint8Array(await new Response(file).arrayBuffer())
+  const issues = [...draftIssues(source), ...(portrait ? portraitIssues(portrait) : [])]
+  if (issues.length > 0) return refuse(...issues)
+  const saved = await c.env.MODULE_DRAFT.getByName(row.id).saveCharacter(Number(form.get('version') ?? NaN), source as DraftCharacter, portrait)
+  if (!saved) return c.json({ error: 'not_found' }, 404)
+  return 'stale' in saved ? c.json({ error: 'stale' }, 409) : c.json(card(c.env, row.id, saved))
 })
 
 drafts.post('/:id/submit', async (c) => {

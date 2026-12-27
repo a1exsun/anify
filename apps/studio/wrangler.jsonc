@@ -14,7 +14,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/health", "/mcp", "/room*", "/world", "/world.html", "/world/*", "/github"],
+    "run_worker_first": ["/api/*", "/health", "/mcp", "/room*", "/world", "/world.html", "/world/*", "/character/*", "/github"],
   },
   "env": {
     "preview": {
@@ -34,7 +34,7 @@
         "HOME_WORLD_ID": "${HOME_WORLD_ID}",
         "STUDIO_ORIGIN": "https://${STUDIO_HOST}",
         "GITHUB_API": "https://api.github.com",
-        // The repository of this deployment, which takes submitted rooms and worlds once the secrets of its GitHub App are set. See docs/modules.md.
+        // The repository of this deployment, which takes submitted rooms, worlds and characters once the secrets of its GitHub App are set. See docs/modules.md.
         "MODULES_REPO": "${MODULES_REPO}",
         "CORS_ORIGIN": "http://127.0.0.1:5174,http://localhost:5174,https://${STUDIO_HOST}",
       },

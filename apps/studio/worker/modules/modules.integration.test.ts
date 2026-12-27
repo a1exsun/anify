@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { sampleRoom, sampleWorld } from '../../../../packages/module-contract/tests/sample.ts'
+import { emptyCharacter } from '../../../../packages/module-contract/src/character.ts'
+import { jpeg, sampleRoom, sampleWorld, testCharacter, webp } from '../../../../packages/module-contract/tests/sample.ts'
 import { buildPage } from '../../module-page/build.ts'
 import { firebaseToken, keySet, PROJECT } from '../../tests/fixtures/firebase.ts'
 import { startGitHub } from '../../tests/fixtures/github.ts'
@@ -28,7 +29,7 @@ const worker = (name: string, vars = {}) => ({
     main: 'tests/fixtures/isolated-worker.ts',
     compatibility_date: '2026-07-16',
     compatibility_flags: ['nodejs_compat'],
-    assets: { directory: assets, binding: 'ASSETS', not_found_handling: 'single-page-application' as const, run_worker_first: ['/api/*', '/mcp', '/room*', '/world', '/world.html', '/world/*', '/github'] },
+    assets: { directory: assets, binding: 'ASSETS', not_found_handling: 'single-page-application' as const, run_worker_first: ['/api/*', '/mcp', '/room*', '/world', '/world.html', '/world/*', '/character/*', '/github'] },
     vars: { ENVIRONMENT: 'test', CORS_ORIGIN: 'http://localhost', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet, GITHUB_API: github.origin, MODULES_REPO: REPO, ...vars },
     d1_databases: [{ binding: 'CONTENT_DB', database_name: name, database_id: name, migrations_dir: 'migrations' }],
     kv_namespaces: [{ binding: 'WORLD_DATA', id: name }],
@@ -560,7 +561,7 @@ it('lets an account have three open pull requests', async () => {
   for (const id of ids) own.push(await finished('eager', `room-${id}`))
   for (const draft of own.slice(0, 3)) expect((await submit('eager', draft)).isError).toBe(false)
   const before = github.pulls.length
-  expect(textOf(await submit('eager', own[3]))).toContain('already has 3 rooms or worlds')
+  expect(textOf(await submit('eager', own[3]))).toContain('already has 3 rooms, worlds or characters')
   // What is refused takes no ID, and an open one can still be renewed.
   expect((await submit('eager', own[0])).isError).toBe(false)
   expect(github.pulls).toHaveLength(before)
@@ -959,6 +960,136 @@ it('takes a world from a player like a room, and writes the name of its author i
   expect(JSON.parse(github.read('module/worlds/told-bay').get('worlds/told-bay/world.json')!.toString())).toEqual(world('told-bay', 'Lin'))
   await github.merge(github.pulls.length)
   await eventually(async () => expect(await kv.get('worlds:told-bay:published', 'json')).toMatchObject({ author: 'Lin' }))
+})
+
+/** What a player saves of a character. Without a portrait the last one stays, and an empty text deletes it. */
+async function saveCharacter(uid: string, draft: string, version: number, character: unknown, portrait?: Uint8Array | '') {
+  const form = new FormData()
+  form.set('version', String(version))
+  form.set('character', JSON.stringify(character))
+  if (portrait !== undefined) form.set('portrait', portrait === '' ? '' : new Blob([new Uint8Array(portrait)]))
+  const response = await onStudio(`/api/drafts/${draft}/character`, { method: 'PUT', headers: { Authorization: `Bearer ${await firebaseToken(uid)}` }, body: form })
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: response.status, body: await response.json() as any }
+}
+const beginCharacter = async (uid: string) => (await ask(uid, '', 'POST', { kind: 'character' })).body.id as string
+const friend = { ...testCharacter(), author: '' }
+
+it('keeps a character with or without a portrait, although it has issues, and stores all or nothing', async () => {
+  const { status, body: draft } = await ask('maker', '', 'POST', { kind: 'character' })
+  expect([status, draft.kind, draft.link, draft.preview]).toEqual([201, 'character', null, null])
+  expect(draft.guide).toContain('draw_portrait')
+  const read = async () => (await ask('maker', `/${draft.id}/character`)).body
+  const first = await read()
+  expect(first).toMatchObject({ version: 0, character: emptyCharacter(), portrait: null, trial: false })
+  expect(first.issues).toEqual(expect.arrayContaining(['age: must be a whole number from 18', expect.stringMatching(/^portrait\.webp: is missing/)]))
+  expect(first.issues.join()).not.toMatch(/author|face|figure/)
+
+  const half = { ...emptyCharacter(), name: { zh: '守灯人', en: '' } }
+  const saved = await saveCharacter('maker', draft.id, 0, half)
+  expect(saved).toEqual({ status: 200, body: await read() })
+  expect(saved.body).toMatchObject({ version: 1, character: half })
+
+  // Another page read version 0 as well.
+  expect(await saveCharacter('maker', draft.id, 0, friend)).toEqual({ status: 409, body: { error: 'stale' } })
+  expect(await saveCharacter('maker', draft.id, 1, { ...half, age: 17, title: { zh: 'x'.repeat(81), en: '' }, extra: 1 }, webp(600, 900))).toEqual({
+    status: 400, body: { error: 'character', issues: ['age: must be at least 18', 'title.zh: must have at most 80 characters', 'extra is not part of the character format'] },
+  })
+  expect((await saveCharacter('maker', draft.id, 1, friend, jpeg(600, 900))).body.issues).toEqual(['portrait.webp: is a JPEG picture; it must be a WebP'])
+  expect((await saveCharacter('maker', draft.id, 1, friend, Buffer.alloc(1_300_000))).body).toEqual({ error: 'too_large' })
+  expect(await read()).toEqual(saved.body)
+
+  const { body: whole } = await saveCharacter('maker', draft.id, 1, friend, webp(600, 900))
+  expect(whole).toEqual({ version: 2, character: friend, portrait: `${STUDIO}/character/${draft.id}/portrait.webp?v=2`, issues: [], trial: true })
+  const preview = async () => (await ask('maker')).body.drafts[0].preview
+  const picture = await fetch(await preview())
+  expect([picture.status, picture.headers.get('Content-Type'), picture.headers.get('Cache-Control')]).toEqual([200, 'image/webp', 'no-store'])
+  expect(Buffer.from(await picture.arrayBuffer()).equals(webp(600, 900))).toBe(true)
+  // Without a new one it stays, and its address with it.
+  expect((await saveCharacter('maker', draft.id, 2, friend)).body.portrait).toBe(whole.portrait)
+  expect((await saveCharacter('maker', draft.id, 3, friend, webp(500, 900))).body.portrait).toMatch(/v=4$/)
+  const { body: without } = await saveCharacter('maker', draft.id, 4, { ...friend, face: null, figure: null }, '')
+  expect(without).toMatchObject({ portrait: null, issues: [expect.stringMatching(/^portrait\.webp: is missing/)], trial: true })
+  expect(await preview()).toBeNull()
+  expect((await onStudio(`/character/${draft.id}/portrait.webp`)).status).toBe(404)
+})
+
+it('gives a character to its owner alone, and to no page that runs code', async () => {
+  const draft = await beginCharacter('maker')
+  const room = (await ask('maker', '', 'POST', { kind: 'room' })).body.id
+  const none = { status: 404, body: { error: 'not_found' } }
+  for (const [uid, id] of [['thief', draft], ['thief', 'x'.repeat(32)], ['maker', room]]) {
+    expect(await ask(uid, `/${id}/character`), uid).toEqual(none)
+    expect(await saveCharacter(uid, id, 0, friend), uid).toEqual(none)
+  }
+  expect((await onStudio(`/api/drafts/${draft}/character`)).status).toBe(401)
+  for (const [name, args] of [['open', { draft }], ['run', { draft, code: '1' }], ['submit', { draft, licence }]] as const) {
+    expect(textOf(await call('maker', name, args)), name).toContain('no such draft')
+  }
+  expect(textOf(await call('maker', 'open', { kind: 'character' }))).toContain('"room" or a "world"')
+  expect(JSON.parse(textOf(await call('maker', 'open', { kind: 'room' }))).otherDrafts.map(({ kind }: { kind: string }) => kind)).not.toContain('character')
+  // Characters need no address of their own for code.
+  const closed = await server.getWorker('closed')
+  await closed.applyD1Migrations('CONTENT_DB')
+  expect((await closed.fetch('/api/drafts', { method: 'POST', headers: { Authorization: `Bearer ${await firebaseToken('maker')}` }, body: JSON.stringify({ kind: 'character' }) })).status).toBe(201)
+})
+
+it('lets players talk to a character that is not finished, under a new ID for every version', async () => {
+  const draft = await beginCharacter('maker')
+  const trial = async () => {
+    const response = await onStudio(`/character/${draft}/trial`)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return response.ok ? await response.json() as any : response.status
+  }
+  expect(await trial()).toBe(404)
+  await saveCharacter('maker', draft, 0, { ...friend, persona: '' })
+  expect(await trial()).toBe(404)
+  const { body: { trial: ready } } = await saveCharacter('maker', draft, 1, { ...friend, face: null, figure: null })
+  expect(ready).toBe(true)
+  const { persona, ...listed } = friend
+  const id = `draft-${draft}-2`
+  expect(await trial()).toEqual({ ...listed, characterId: id, id, face: null, figure: null, portrait: null })
+  expect(await kv.get(`characters:${id}`, 'json')).toEqual({ ...listed, id, face: null, figure: null, portrait: null, persona })
+  const { keys: [{ expiration }] } = await kv.list({ prefix: `characters:${id}` })
+  expect(expiration! - Date.now() / 1000).toBeCloseTo(30 * 24 * 60 * 60, -2)
+
+  await saveCharacter('maker', draft, 2, friend, webp(600, 900))
+  const { characterId, portrait } = await trial()
+  expect(characterId).toBe(`draft-${draft}-3`)
+  expect(portrait).toMatch(/^\/r2\/trials\/characters\/[0-9a-f]{64}\.webp$/)
+  expect(await files.head(portrait.slice('/r2/'.length))).toMatchObject({ httpMetadata: { contentType: 'image/webp' } })
+  // The draft of one kind is no trial of another.
+  expect((await onStudio(`/world/${draft}/trial`)).status).toBe(404)
+  await github.push({})
+  await eventually(async () => expect(await kv.get(`characters:${characterId}`)).not.toBeNull())
+})
+
+it('takes a character from a player, publishes it when it is merged and takes it down when that is reverted', async () => {
+  const draft = await beginCharacter('maker')
+  const send = () => ask('maker', `/${draft}/submit`, 'POST', { licence, author: 'Lin' })
+  await saveCharacter('maker', draft, 0, friend)
+  expect(await send()).toEqual({ status: 422, body: { error: 'issues', issues: [expect.stringMatching(/^portrait\.webp: is missing/)] } })
+  await saveCharacter('maker', draft, 1, { ...friend, figure: null, age: null }, webp(600, 900))
+  expect((await send()).body.issues).toEqual([expect.stringMatching(/^age: /), expect.stringMatching(/^figure: /)])
+  await saveCharacter('maker', draft, 2, friend)
+  const { body } = await send()
+  const pull = github.pulls.at(-1)!
+  expect(body).toEqual({ state: 'submitted', pullRequest: pull.html_url })
+  expect(pull.title).toBe('Character: Keeper')
+  for (const text of ['/characters/test-friend/portrait.webp)', 'Age: 30', friend.persona, 'Author: Lin', 'characters/LICENSE']) expect(pull.body).toContain(text)
+  const branch = github.read('module/characters/test-friend')
+  expect(JSON.parse(branch.get('characters/test-friend/character.json')!.toString())).toEqual({ ...friend, author: 'Lin' })
+
+  // What somebody else tries out stays through every push.
+  const { characterId } = await (await onStudio(`/character/${draft}/trial`)).json() as { characterId: string }
+  await github.merge(github.pulls.length)
+  await eventually(async () => expect(await kv.get('characters:test-friend', 'json')).toMatchObject({ author: 'Lin', persona: friend.persona }))
+  const { portrait } = (await kv.get('characters:test-friend', 'json')) as { portrait: string }
+  expect(await files.head(portrait.slice('/r2/'.length))).not.toBeNull()
+  await github.revert('test-friend', 'characters')
+  await eventually(async () => expect(await kv.get('characters:test-friend')).toBeNull())
+  await eventually(async () => expect(await files.head(portrait.slice('/r2/'.length))).toBeNull())
+  expect(await kv.get(`characters:${characterId}`)).not.toBeNull()
 })
 
 it('says to a player when three rooms wait already, and where nothing can be made or submitted', async () => {

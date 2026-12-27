@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
-import { sampleWorld } from '../../packages/module-contract/tests/sample.ts';
+import { sampleWorld, testCharacter } from '../../packages/module-contract/tests/sample.ts';
 import { homeWorld } from './context.ts';
 import { RUNS } from './room-script.ts';
 
@@ -148,6 +148,33 @@ test('a player builds a room in a frame of Web, submits it and finds it at the d
   await maintain(`merge/${submitted.pullRequest.split('/').pop()}`);
   await expect.poll(async () => (await engine('GET', 'rooms')).body.rooms.map(({ id, author }: { id: string; author: string }) => `${id} by ${author}`), { timeout: 15_000 }).toContain('players-room by Lin');
   assert.equal((await drafts()).body.drafts.find((draft: { id: string }) => draft.id === id).state, 'live');
+});
+
+test('a player makes a character, can talk to it at once, and every player gets it after the merge', { skip }, async () => {
+  const listed = async () => (await engine('GET', 'characters')).body.characters as { id: string; author: string; portrait: string; persona?: string }[];
+  const ours = await listed();
+  assert.deepEqual(ours.filter(({ author }) => author === 'Anify').map(({ id }) => id), ['lynn', 'lyra', 'thera']);
+  assert.equal(ours[0]!.persona, undefined);
+  const portrait = new Uint8Array(await (await fetch(`http://localhost:${PORT}${ours[0]!.portrait}`)).arrayBuffer());
+
+  const { status, body: { id, link } } = await drafts('', 'POST', { kind: 'character' });
+  assert.deepEqual([status, link], [201, null]);
+  const form = new FormData();
+  form.set('version', '0');
+  form.set('character', JSON.stringify({ ...testCharacter(), id: 'players-friend', author: '' }));
+  form.set('portrait', new Blob([portrait]));
+  // Through Web, as its page sends it.
+  const saved = await fetch(`http://localhost:${PORT}/api/studio/drafts/${id}/character`, { method: 'PUT', headers: { Authorization: 'Bearer local' }, body: form });
+  const card = await saved.json() as { issues: string[]; trial: boolean; portrait: string };
+  assert.deepEqual([saved.status, card.issues, card.trial], [200, [], true]);
+  assert.equal((await fetch(card.portrait)).headers.get('Content-Type'), 'image/webp');
+  const trial = await (await fetch(`${studio}/character/${id}/trial`)).json() as { characterId: string; portrait: string };
+  assert.equal(trial.characterId, `draft-${id}-1`);
+  assert.equal((await fetch(`http://localhost:${PORT}${trial.portrait}`)).status, 200);
+
+  const { body: submitted } = await drafts(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author: 'Lin' });
+  await maintain(`merge/${submitted.pullRequest.split('/').pop()}`);
+  await expect.poll(async () => (await listed()).map(({ id }) => id), { timeout: 15_000 }).toEqual(['lynn', 'lyra', 'players-friend', 'thera']);
 });
 
 test('a player tells a world in a frame of Web, adds a photo, tries it out and submits it', { skip }, async () => {

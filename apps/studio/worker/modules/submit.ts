@@ -1,6 +1,7 @@
 import type { WorldSource } from '@anify/module-contract/check'
 import { entryKey, moduleFolder, moduleIssues, written, type Files, type Kind } from '@anify/module-contract/modules'
 import { MAX_PICTURES } from '@anify/module-contract/publish-world'
+import { NO_PORTRAIT } from './draft.ts'
 import { BRANCH, connectModules, type Module, type ModulesEnv } from './github.ts'
 
 const MAX_OPEN = 3
@@ -21,6 +22,7 @@ export async function submit(env: ModulesEnv, uid: string, draft: string, author
   if (!module) return incomplete('This draft is still empty. Fill it with run first.')
   const { kind, id, files } = module
   if (kind === 'room' && !files.has('preview.jpg')) return incomplete('preview.jpg is missing. Take a photo of the room with look({ from, to, cover: true }) first.')
+  if (kind === 'character' && !files.has('portrait.webp')) return incomplete(NO_PORTRAIT)
   const name = `${kind}.json`
   if (author) files.set(name, written({ ...JSON.parse(new TextDecoder().decode(files.get(name))), author }))
   const issues = moduleIssues(kind, id, files)
@@ -29,8 +31,8 @@ export async function submit(env: ModulesEnv, uid: string, draft: string, author
   const result = await offer(env, uid, module)
   if (!result) {
     const link = await stub.link()
-    const links = [...files.keys()].map((name) => `${link}/${name}`)
-    return { refused: { code: 'no_repository', text: `This deployment has no repository for modules, so nothing was submitted. The ${kind} is fine. The user can download its files here:\n${links.join('\n')}` } }
+    const links = link ? [...files.keys()].map((name) => `${link}/${name}`) : []
+    return { refused: { code: 'no_repository', text: `This deployment has no repository for modules, so nothing was submitted. The ${kind} is fine.${links.length ? ` The user can download its files here:\n${links.join('\n')}` : ''}` } }
   }
   if ('refused' in result) return result
   const { pullRequest } = result
@@ -75,7 +77,7 @@ async function propose(env: ModulesEnv, uid: string, module: Module, isOwn: bool
   if (!open) {
     const { results } = await env.CONTENT_DB.prepare('SELECT kind, module_id AS id FROM module_owners WHERE owner_uid = ?1').bind(uid).all<{ kind: Kind; id: string }>()
     const pullRequests = results.flatMap((own) => pulls.get(moduleFolder(own.kind, own.id))?.html_url ?? [])
-    if (pullRequests.length >= MAX_OPEN) return { refused: { code: 'too_many_open', text: `This account already has ${MAX_OPEN} rooms or worlds that wait for a review. Submit this one when one of them is done:\n${pullRequests.join('\n')}`, pullRequests } }
+    if (pullRequests.length >= MAX_OPEN) return { refused: { code: 'too_many_open', text: `This account already has ${MAX_OPEN} rooms, worlds or characters that wait for a review. Submit this one when one of them is done:\n${pullRequests.join('\n')}`, pullRequests } }
   }
   await env.CONTENT_DB.prepare('INSERT OR IGNORE INTO module_owners (kind, module_id, owner_uid) VALUES (?1, ?2, ?3)').bind(kind, id, uid).run()
   // Another account may have been faster.

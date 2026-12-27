@@ -1,7 +1,6 @@
 // What the page on the phone and a trial read and write. The address holds the key of the draft, which only the isolated origin serves, or for a trial
 // only its ID, which Studio serves. The page has the origin null.
 import { MAX_MODEL_BYTES, previewIssues } from '@anify/module-contract/check'
-import type { Kind } from '@anify/module-contract/modules'
 import { MAX_PICTURE_BYTES, MAX_PICTURES as MAX_WORLD_PICTURES, pictureIssues } from '@anify/module-contract/publish-world'
 import { draftRoom } from '@anify/module-contract/room'
 import { WorkerEntrypoint } from 'cloudflare:workers'
@@ -17,6 +16,7 @@ import { record } from './tools.ts'
 const MAX_ROOM_LENGTH = 64 * 1024
 const MAX_WORLD_BYTES = 900_000
 export const KEY = '/:draft{[A-Za-z0-9_-]{43}}'
+const ID = '/:draft{[A-Za-z0-9_-]{32}}'
 const KEY_OR_ID = '/:draft{[A-Za-z0-9_-]{32}(?:[A-Za-z0-9_-]{11})?}'
 
 const byKey = async (env: Env, key: string) => env.MODULE_DRAFT.getByName(await draftId(key))
@@ -59,14 +59,8 @@ async function readDraft(form: FormData) {
   return { issues, room: room.data, model, cover }
 }
 
-/** What the drafts of both kinds have in common. */
-function pages(kind: Kind) {
-  const app = new Hono<{ Bindings: Env & { ASSETS: Fetcher } }>()
-
-  app.get(`${KEY}/socket`, async (c) =>
-    c.req.header('Upgrade') === 'websocket' ? (await byKey(c.env, c.req.param('draft'))).fetch(c.req.raw) : c.text('Expected a WebSocket', 426)
-  )
-
+/** Any origin may read a draft, and nothing keeps it. */
+function open(app: Hono<{ Bindings: Env & { ASSETS: Fetcher } }>) {
   app.use(cors({ origin: '*', allowMethods: ['GET', 'PUT'] }))
   app.use(async (c, next) => {
     await next()
@@ -75,6 +69,18 @@ function pages(kind: Kind) {
     c.header('Referrer-Policy', 'no-referrer')
     c.header('X-Content-Type-Options', 'nosniff')
   })
+  return app
+}
+
+/** What the drafts of rooms and worlds have in common. */
+function pages(kind: 'room' | 'world') {
+  const app = new Hono<{ Bindings: Env & { ASSETS: Fetcher } }>()
+
+  app.get(`${KEY}/socket`, async (c) =>
+    c.req.header('Upgrade') === 'websocket' ? (await byKey(c.env, c.req.param('draft'))).fetch(c.req.raw) : c.text('Expected a WebSocket', 426)
+  )
+
+  open(app)
 
   app.get(KEY, async (c) => {
     const key = c.req.param('draft')
@@ -190,6 +196,20 @@ worlds.put(`${KEY}/draft`, bodyLimit({
   if ('stale' in saved) return c.json(STALE, 409)
   if ('missing' in saved) return c.json({ issues: saved.missing.map((path) => `${path}: was never sent`) }, 400)
   return c.json(saved)
+})
+
+/** What the ID of a character shows, on Studio alone. Its owner reads and changes it with their sign-in, in drafts.ts. */
+export const characters = open(new Hono())
+
+characters.get(`${ID}/portrait.webp`, async (c) => {
+  const portrait = await c.env.MODULE_DRAFT.getByName(c.req.param('draft')).portrait()
+  return portrait ? c.body(portrait, 200, { 'Content-Type': 'image/webp' }) : c.json({ error: 'Not found' }, 404)
+})
+
+/** Web asks for it before somebody talks to the character to try it out. */
+characters.get(`${ID}/trial`, async (c) => {
+  const trial = await c.env.MODULE_DRAFT.getByName(c.req.param('draft')).characterTrial()
+  return trial ? c.json(trial) : c.json({ error: 'Not found' }, 404)
 })
 
 const drafts = new Hono().route('/room', rooms).route('/world', worlds)
