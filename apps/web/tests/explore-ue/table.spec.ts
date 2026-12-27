@@ -212,9 +212,13 @@ for (const [width, height] of [[844, 390], [667, 375], [390, 844], [320, 454]] a
   await ue(page).locator('#table button.hand').first().click();
   await expect(ue(page).locator('#table button.hand[aria-pressed=true]')).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath('hand.png') });
-  const top = Math.min(...await ue(page).locator('#table .hand').evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect().top)));
-  const { y, height: high } = (await page.getByTestId('table-choices').boundingBox())!;
-  expect(y + high).toBeLessThanOrEqual(top);
+  const hand = await ue(page).locator('#table .hand').evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect().toJSON() as DOMRect));
+  const buttons = (await page.getByTestId('table-choices').boundingBox())!;
+  // A phone held sideways has the middle of the table above the hand, and free room beside it.
+  if (width > height) expect(buttons.x).toBeGreaterThanOrEqual(Math.max(...hand.map(({ right }) => right)));
+  else expect(buttons.y + buttons.height).toBeLessThanOrEqual(Math.min(...hand.map(({ top }) => top)));
+  expect(buttons.x + buttons.width).toBeLessThanOrEqual(width);
+  expect(buttons.y + buttons.height).toBeLessThanOrEqual(height);
 });
 
 test.describe('the small example', () => {

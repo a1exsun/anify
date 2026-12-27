@@ -85,10 +85,12 @@ export function TableControls({ marked, table, title, onChoose, onLeave }: {
           </div>
         </div>
       ) : choices && (
-        // Right above the hand. The scene draws it in the lowest quarter, but on a low screen two rows of tiles 44 points wide need more.
+        // Right above the hand, which the scene draws in the lowest quarter, but never narrower than 44 points a tile. On a phone held
+        // sideways that would be the middle of the table, so there the buttons go into the free corner on the right of the seven tiles.
         <div
-          className="absolute inset-x-0 px-3"
-          style={{ bottom: show.objects.some((object) => 'hand' in object) ? 'calc(max(25%, var(--mobile-safe-bottom) + 8.25rem) + 0.5rem)' : 'var(--mobile-overlay-bottom)' }}
+          className={`absolute ${show.objects.some((object) => 'hand' in object)
+            ? 'inset-x-3 bottom-[calc(max(25%,var(--mobile-safe-bottom)+8.25rem)+0.5rem)] [@media(min-width:640px)_and_(max-height:500px)]:bottom-(--mobile-overlay-bottom) [@media(min-width:640px)_and_(max-height:500px)]:left-[calc(50%+10rem)] [@media(min-width:640px)_and_(max-height:500px)]:right-(--mobile-action-side)'
+            : 'inset-x-3 bottom-(--mobile-overlay-bottom)'}`}
         >
           {choices}
         </div>
