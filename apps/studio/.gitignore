@@ -31,3 +31,4 @@ firebase.json
 
 # Local Cloudflare development state
 .wrangler/
+dist-games

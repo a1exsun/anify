@@ -1,7 +1,7 @@
 // What only the deployed Studio can show: the new version answers with its page, all migrations are applied,
-// and the Worker of the games and drafts answers on its own site.
+// and the Worker of the games and drafts serves both on its own site.
 import assert from 'node:assert/strict'
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 
 const setting = (name: string) => {
   const value = process.env[name]?.trim()
@@ -10,7 +10,7 @@ const setting = (name: string) => {
 }
 const baseUrl = setting('E2E_BASE_URL')
 const versionTag = setting('E2E_VERSION_TAG')
-const gameOrigin = setting('VITE_GAME_ORIGIN')
+const gameOrigin = setting('E2E_GAME_ORIGIN')
 
 // Without a limit one lost answer would use up the time of all retries.
 const get = (url: string | URL) => fetch(url, { signal: AbortSignal.timeout(10_000) })
@@ -36,10 +36,14 @@ async function checkStudio() {
   // A missing file would get the page itself, also with status 200.
   assert.match((await page(script)).headers.get('Content-Type') ?? '', /javascript/)
 
-  // Without a ticket it refuses everything, but only this Worker does so with a policy.
-  const games = await get(gameOrigin)
-  assert.equal(games.status, 404, `the game origin answered ${games.status}`)
-  assert.match(games.headers.get('Content-Security-Policy') ?? '', /^sandbox allow-scripts; default-src 'none'/)
+  // Every game of this commit is listed under the address that its content gives it, and opens in its sandbox.
+  const list = await (await get(`${gameOrigin}/games.json`)).text()
+  assert.equal(list, readFileSync(new URL('../dist-games/games.json', import.meta.url), 'utf8'), 'the games of this version are not there yet')
+  for (const { entry } of (JSON.parse(list) as { games: { entry: string }[] }).games) {
+    const game = await get(gameOrigin + entry)
+    assert.equal(game.status, 200, `${entry} answered ${game.status}`)
+    assert.match(game.headers.get('Content-Security-Policy') ?? '', /^sandbox allow-scripts; default-src 'none'/)
+  }
 
   // It asks Studio for the draft, which has none under this key.
   const draft = await get(`${gameOrigin}/room/${'-'.repeat(43)}`)

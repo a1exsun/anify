@@ -25,15 +25,15 @@ test('unsaved content edits are only left or refreshed after a question', async 
   await expect.poll(() => asked).toBe(1)
 
   const question = questionOf(page)
-  for (const link of ['Starter Kit', 'Games']) {
+  for (const link of ['Starter Kit', 'Collaborators']) {
     await page.getByRole('link', { name: link }).click()
     await expect(question).toContainText('Discard unsaved changes?')
     await answer(page, 'Cancel')
     await expect(nameField(page)).toHaveValue('Unsaved')
   }
-  await page.getByRole('link', { name: 'Games' }).click()
+  await page.getByRole('link', { name: 'Collaborators' }).click()
   await answer(page, 'Discard and leave')
-  await expect(page).toHaveURL(/\/games$/)
+  await expect(page).toHaveURL(/\/collaborators$/)
 })
 
 test('a newer revision waits for the writer and replaces the page only without unsaved edits', async ({ page, backend }) => {

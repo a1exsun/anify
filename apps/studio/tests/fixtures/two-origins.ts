@@ -11,12 +11,12 @@ export async function listenAsTwoOrigins(server: ReturnType<typeof createTestHar
   const isolated = (GAME_ORIGIN: string): Worker => ({
     config: {
       name: 'isolated-origin',
-      main: 'worker/game-packages/origin.ts',
+      main: 'worker/isolated.ts',
       compatibility_date: studio.compatibility_date,
       compatibility_flags: ['nodejs_compat'],
       routes: ['127.0.0.1/*'],
       vars: { GAME_ORIGIN },
-      services: [{ binding: 'GAME_TICKETS', service: studio.name!, entrypoint: 'GameTicketEntrypoint' }],
+      services: [{ binding: 'DRAFTS', service: studio.name!, entrypoint: 'DraftEntrypoint' }],
     },
   })
   await server.update({ ...options, workers: [...options.workers, isolated('')] })

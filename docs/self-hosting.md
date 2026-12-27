@@ -77,7 +77,6 @@ wrangler kv namespace create WORLD_DATA
 wrangler kv namespace create OAUTH_KV
 wrangler r2 bucket create anify                          # public files
 wrangler r2 bucket create oiy-ai-anify-media-preview     # generated pictures and videos
-wrangler r2 bucket create anify-game-packages-preview
 wrangler r2 bucket create anify-ue-preview               # only with an apartment scene
 wrangler r2 bucket create anify-codex-shell-preview-session-snapshots
 wrangler r2 bucket lifecycle add anify trials trials/ --expire-days 30    # pictures of worlds that were only tried out
@@ -96,7 +95,7 @@ Write the variables and the IDs above into a file outside the repository, as `ex
 export VITE_FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID VITE_FIREBASE_AUTH_DOMAIN=$FIREBASE_PROJECT_ID.firebaseapp.com
 export VITE_WEB_ORIGIN=https://$WEB_HOST VITE_STUDIO_ORIGIN=https://$STUDIO_HOST VITE_STUDIO_API_URL=https://$STUDIO_HOST
 export VITE_ADVENTURE_MEDIA_ORIGIN=https://$ENGINE_HOST VITE_ENVIRONMENT=preview
-export VITE_GAME_ORIGIN=https://anify-games-preview.$WORKERS_SUBDOMAIN.workers.dev VITE_GAME_ORIGINS=$VITE_GAME_ORIGIN
+export VITE_GAME_ORIGINS=https://anify-games-preview.$WORKERS_SUBDOMAIN.workers.dev
 export MODULES_REPO=   # <owner>/<name> of your fork, which takes submitted rooms
 export VITE_UE_SCENE_URL=   # with a scene: https://$UE_HOST/
 ```
@@ -118,14 +117,12 @@ that, remove the line with `ANIFY_ENGINE` from Studio's filled configuration for
 
 3. **Secrets of Engine**: `wrangler secret put <name> --env preview` in `apps/engine` for each of the [five](../apps/engine/README.md#worker-secrets).
    All must be set. Without ComfyUI, enter any text for its key and addresses.
-4. **Studio, then the site of the games and of the drafts of rooms and worlds**, in `apps/studio`. `GAME_URL_SECRET` is one random value of 32 characters or more, the same in both:
+4. **Studio, then the site of the games and of the drafts of rooms and worlds**, in `apps/studio`:
 
    ```sh
-   wrangler secret put GAME_URL_SECRET --env preview
-   wrangler secret put GAME_URL_SECRET --config wrangler.games.preview.jsonc
    node_modules/.bin/vite build --mode preview
    wrangler deploy --env preview
-   wrangler deploy --config wrangler.games.preview.jsonc
+   node --run games:deploy:preview
    ```
 
 5. **Engine**: `node --run deploy:preview` in `apps/engine`.

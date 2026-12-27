@@ -2,7 +2,7 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { authMiddleware, type StudioWorkerContext } from '../auth.ts'
-import { separateOrigin } from '../game-packages/tickets.ts'
+import { separateOrigin } from '../../shared/isolated-origin.ts'
 import { draftId, newKey } from './draft.ts'
 import { submit } from './submit.ts'
 import { answered, CHAT_PAGE, failed, GUIDES, INSTRUCTIONS, isKind, record, TOOLS, type ToolResult } from './tools.ts'
@@ -30,7 +30,7 @@ async function open(env: Env, uid: string, wanted: unknown, wantedKind: unknown)
 
 async function call(env: Env, uid: string, name: unknown, { draft, kind, code, licence }: Record<string, unknown>): Promise<ToolResult | null> {
   if (name !== 'open' && name !== 'run' && name !== 'submit') return null
-  if (!separateOrigin(env)) return failed('Rooms and worlds are off, because this Studio has no separate address for their pages. Whoever runs it has to set GAME_ORIGIN, as for games.')
+  if (!separateOrigin(env)) return failed('Rooms and worlds are off, because this Studio has no separate address for their pages. Whoever runs it has to set GAME_ORIGIN.')
   if (name === 'open') return open(env, uid, draft, kind)
   if (!isDraftId(draft)) return failed('draft must be the ID that open returned.')
   if (name === 'submit') return submit(env, uid, draft, licence)

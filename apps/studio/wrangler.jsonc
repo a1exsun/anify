@@ -38,8 +38,6 @@
         "MODULES_REPO": "${MODULES_REPO}",
         "CORS_ORIGIN": "http://127.0.0.1:5174,http://localhost:5174,https://${STUDIO_HOST}",
       },
-      // A deployment fails while this is not set on the Worker.
-      "secrets": { "required": ["GAME_URL_SECRET"] },
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
@@ -50,7 +48,7 @@
           "remote": true,
         },
       ],
-      "r2_buckets": [{ "binding": "GAME_PACKAGES", "bucket_name": "anify-game-packages-preview" }, { "binding": "PUBLIC_FILES", "bucket_name": "anify" }],
+      "r2_buckets": [{ "binding": "PUBLIC_FILES", "bucket_name": "anify" }],
       "services": [{ "binding": "ANIFY_ENGINE", "service": "anify-engine-mcp-preview" }],
       "kv_namespaces": [
         {

@@ -103,7 +103,7 @@ test('the menu opens the group of the current section and marks it', async ({ pa
 })
 
 test('a failed read is repeated at most once and can be tried again', async ({ page, backend }) => {
-  await open(page, '/games')
+  await open(page, '/collaborators')
   for (const [status, reads] of [
     [500, 2],
     [403, 1],

@@ -25,3 +25,7 @@ export function isolatedOrigin(
   )
   return separate ? value : null
 }
+
+/** Where the drafts that can be changed are served, or null when it is missing or on the site of Studio. */
+export const separateOrigin = (env: { GAME_ORIGIN?: string; CORS_ORIGIN: string }) =>
+  isolatedOrigin(env.GAME_ORIGIN, env.CORS_ORIGIN.split(',').map((item) => item.trim()))

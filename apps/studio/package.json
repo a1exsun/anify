@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "worker:deploy:preview": "wrangler deploy --env preview",
-    "games:deploy:preview": "wrangler deploy --config wrangler.games.preview.jsonc",
+    "games:build": "node ../web/games/build.ts dist-games",
+    "games:deploy:preview": "node --run games:build && wrangler deploy --config wrangler.games.preview.jsonc",
     "db:migrate:preview": "wrangler d1 migrations apply CONTENT_DB --env preview --remote",
     "e2e:cloud": "node --experimental-strip-types scripts/e2e-cloud.ts",
     "cf-typegen": "wrangler types --env preview --env-file /dev/null --include-runtime=false --strict-vars=false",

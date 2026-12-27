@@ -24,7 +24,7 @@ it('leaves the content type of an uploaded form to the browser', async () => {
     Response.json({})
   )
   vi.stubGlobal('fetch', fetch)
-  await studioApi('/api/game-packages', {
+  await studioApi('/api/upload', {
     method: 'POST',
     body: new FormData(),
   })

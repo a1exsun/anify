@@ -10,7 +10,6 @@ import {
 } from './content-contract.ts'
 import { validateStackableItems } from './stackable-items.ts'
 import { isStudioAdmin } from './admin-access.ts'
-import { gameRoutes } from './game-packages/routes.ts'
 import { mcp } from './modules/mcp.ts'
 import { KEY, rooms, worlds } from './modules/phone.ts'
 import { pushes } from './modules/publisher.ts'
@@ -82,7 +81,6 @@ app.get('/health', async (c) => {
 app.route('/mcp', mcp)
 app.route('/github', pushes)
 app.use('/api/*', authMiddleware)
-app.route('/api', gameRoutes)
 
 app.get('/api/session', async (c) => {
   const user = c.get('auth')
@@ -475,6 +473,6 @@ app.onError((error, c) => {
 export { ModuleDraft } from './modules/draft.ts'
 export { ModulePublisher } from './modules/publisher.ts'
 export { AdminAccess } from './admin-access.ts'
-export { GamePlayerEntrypoint, GameTicketEntrypoint } from './game-packages/entrypoints.ts'
+export { DraftEntrypoint } from './modules/phone.ts'
 
 export default app

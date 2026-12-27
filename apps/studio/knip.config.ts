@@ -6,8 +6,8 @@ const config: KnipConfig = {
     'module-page/*.e2e.ts',
     'scripts/*.ts',
     'tests/fixtures/isolated-worker.ts',
-    // Loaded by path into a package.
-    'tests/fixtures/minimal-game/**',
+    // The Worker of wrangler.games.preview.jsonc.
+    'worker/isolated.ts',
   ],
   // `cloudflare:workers` is built into the Workers runtime.
   ignoreDependencies: ['cloudflare'],

@@ -4,7 +4,6 @@ import {
   Castle,
   CircleUserRound,
   Drama,
-  Gamepad2,
   Globe,
   Map,
   MapPin,
@@ -24,7 +23,6 @@ export const sidebarData: SidebarData = {
       items: [
         { title: 'Worlds', url: '/worlds', icon: Globe },
         { title: 'Collaborators', url: '/collaborators', icon: Users },
-        { title: 'Games', url: '/games', icon: Gamepad2 },
       ],
     },
     {

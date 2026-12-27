@@ -46,18 +46,22 @@ node --run dev
 
 Studio is on http://localhost:5174, one port above Web. With `-- --port 6100` it is on 6101.
 
-1. Sign in with the test account that the command prints. It is an [admin](#admin-test-save-editing), may publish games, and may edit its own save. A sign-in with Google or Apple is emulated and makes an ordinary member.
+1. Sign in with the test account that the command prints. It is an [admin](#admin-test-save-editing), and may edit its own save. A sign-in with Google or Apple is emulated and makes an ordinary member.
 2. Edit [Lantern Bay](../../worlds/lantern-bay/world.json), the world in which new players start, or create a world and fill it in. The page names what is still missing.
 3. Submit it. A stand-in for GitHub gives the address of a pull request, and `http://localhost:5173/__local/merge/<number>` merges it. Then players can enter the world.
-4. Under Games, upload a ZIP and play it. It runs on `127.0.0.1`, another site than Studio, as when deployed.
 
-The API, `ModulePublisher` and the game origin are the deployed Workers, started by [`tools/local/workers/studio.ts`](../../tools/local/workers/studio.ts) on local storage. They reach no network. After a change in `worker/`, start the command again; the page updates by itself. `-- --reset` empties the data. The avatar in the profile settings cannot be uploaded locally, because Firebase Storage is not emulated.
+The API, `ModulePublisher` and the [isolated site](#isolated-site) are the deployed Workers, started by [`tools/local/workers/studio.ts`](../../tools/local/workers/studio.ts) on local storage. They reach no network. After a change in `worker/`, start the command again; the page updates by itself. `-- --reset` empties the data. The avatar in the profile settings cannot be uploaded locally, because Firebase Storage is not emulated.
 
 Firebase authenticates users. The API verifies Firebase ID tokens, records the authenticated user in D1, and enforces world owner/editor access.
 
-## Game packages
+## Isolated site
 
-Creators can upload small static games as ZIP files. They run on an isolated origin. See [docs/game-packages.md](docs/game-packages.md) for the package format, the Engine binding, the configuration and the known browser limits.
+`worker/isolated.ts` is a second Worker on a site of its own. It serves the [games of the repository](../web/games/README.md) and the pages of the drafts of [rooms and worlds](docs/modules.md), so none of that code runs where people sign in.
+
+- `games.json` lists every folder in `apps/web/games` with its ID, titles and address. `node --run games:build` writes it with the games into `dist-games`, and `node --run games:deploy:preview` also deploys them. An ID comes from the name of the folder and stays the same in every version. An address holds the hash of the files, so browsers keep the files of a version.
+- `GAME_ORIGIN` must be on another registrable domain than Studio and Web. A subdomain would share their cookies and is refused.
+- Only `WEB_ORIGIN` may show a game in a frame. The page of a game runs in a sandbox and may load its own script, style and pictures, and nothing else. This does not stop WebRTC, and a game can move its own frame to another site unless the page around it sends `frame-src`, as Web does. So review what a game sends before you merge it.
+- Keep its logs off, because the addresses of drafts hold their keys.
 
 ## Rooms and worlds
 
@@ -65,7 +69,7 @@ Users build rooms for the apartment and worlds for adventures with their own AI,
 
 ### The page on the phone
 
-`/room/<key>` and `/world/<key>` on the isolated origin of the games show a draft on the phone of its author while their AI changes it. The build
+`/room/<key>` and `/world/<key>` on the [isolated site](#isolated-site) show a draft on the phone of its author while their AI changes it. The build
 makes each from `module-page/` as a single file, `dist/room.html` and `dist/world.html`, served in a sandbox. `dist/chat.html` holds both for apps that
 show them in the chat, in a sandbox of the app: `chat.ts` talks to the app and starts the right one. The code of the AI runs only in these sandboxes.
 `live.ts` runs it, connects again and answers; `room.ts` and `world.ts` say what the code can use, save the draft after every run and tell the AI what
@@ -143,7 +147,7 @@ not yet stackable is refused while the newest draft has it stackable: delete the
 ### Damaged database
 
 D1 can also return to a point in time, up to 30 days back, or 7 on the free plan. This exists only on Cloudflare, so it was
-**not** rehearsed. It overwrites the whole database in place, including accounts and uploaded games, but not KV. Read
+**not** rehearsed. It overwrites the whole database in place, including accounts, but not KV. Read
 [Cloudflare's guide](https://developers.cloudflare.com/d1/reference/time-travel/) and make a backup first. The first command
 only shows the bookmark of that time, the second restores it and prints the bookmark that undoes it:
 
@@ -173,12 +177,10 @@ VITE_FIREBASE_STORAGE_BUCKET=demo
 # Address of the deployed Studio, and of Web, which shows the pictures
 VITE_STUDIO_API_URL=https://studio.example.com
 VITE_WEB_ORIGIN=https://web.example.com
-# Exact origin of the isolated game site. Private play stays off while it is empty.
-VITE_GAME_ORIGIN=
 ```
 
 After a deployment the workflow runs `node --run e2e:cloud`. It fails unless the new version answers with its page, every
-file in `migrations/` is applied to the Preview database, and the game origin answers.
+file in `migrations/` is applied to the Preview database, and every game of the build opens on the isolated site.
 
 ### Multi-world integration test
 

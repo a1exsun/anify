@@ -11,8 +11,8 @@ else. Worlds can also be written in the editor of Studio.
 | `/room/<id>/…`, `/world/<id>/trial` of Studio | Only what a trial in the game reads. The trial of a world publishes the draft to try it out and names it, or answers 404 while it has issues |
 | `POST /github` of Studio | The webhook of the GitHub App |
 
-The isolated origin is the one of [games](game-packages.md#configuration), `GAME_ORIGIN`, so code that an AI wrote never runs on the site where people
-sign in. Its Worker passes the addresses with a key on to Studio through the binding it already has, and answers 404 to everything else. While
+The isolated origin is the [site](../README.md#isolated-site) that also serves the games, `GAME_ORIGIN`, so code that an AI wrote never runs on the site where people
+sign in. Its Worker passes the addresses with a key on to Studio through a binding. While
 `GAME_ORIGIN` is missing or on the site of Studio, the three tools say that rooms and worlds are off, and why.
 
 A draft is one `ModuleDraft` object with two names. Whoever has the **key**, 43 characters, can change the draft and be the phone. The **ID**, 32

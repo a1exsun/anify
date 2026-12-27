@@ -1,7 +1,7 @@
 import app, { ModuleDraft, ModulePublisher } from '../../worker/index.ts'
 import { serveKeys } from './serve-keys.ts'
 
-export { GameTicketEntrypoint, ModuleDraft, ModulePublisher } from '../../worker/index.ts'
+export { DraftEntrypoint, ModuleDraft, ModulePublisher } from '../../worker/index.ts'
 
 /** Lets a test see when the publisher looks again, and not wait for it. */
 export class ObservedModulePublisher extends ModulePublisher {

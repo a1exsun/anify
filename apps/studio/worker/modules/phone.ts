@@ -4,11 +4,13 @@ import { MAX_MODEL_BYTES, previewIssues } from '@anify/module-contract/check'
 import type { Kind } from '@anify/module-contract/modules'
 import { MAX_PICTURE_BYTES, MAX_PICTURES as MAX_WORLD_PICTURES, pictureIssues } from '@anify/module-contract/publish-world'
 import { draftRoom } from '@anify/module-contract/room'
+import { WorkerEntrypoint } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
 import { GALLERY } from '../../shared/gallery.ts'
+import { separateOrigin } from '../../shared/isolated-origin.ts'
 import { draftId } from './draft.ts'
 import { record } from './tools.ts'
 
@@ -190,5 +192,11 @@ worlds.put(`${KEY}/draft`, bodyLimit({
   return c.json(saved)
 })
 
-/** For the isolated origin alone. */
-export const drafts = new Hono().route('/room', rooms).route('/world', worlds)
+const drafts = new Hono().route('/room', rooms).route('/world', worlds)
+
+/** For the isolated origin alone, over its binding DRAFTS. No public request can arrive here. */
+export class DraftEntrypoint extends WorkerEntrypoint<Env> {
+  async fetch(request: Request): Promise<Response> {
+    return separateOrigin(this.env) ? drafts.fetch(request, this.env, this.ctx) : new Response(null, { status: 404 })
+  }
+}

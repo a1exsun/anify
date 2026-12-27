@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "anify-games-preview",
-  "main": "worker/game-packages/origin.ts",
+  "main": "worker/isolated.ts",
   "compatibility_date": "2026-07-16",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
@@ -12,14 +12,17 @@
     "traces": { "enabled": false }
   },
   "logpush": false,
+  "assets": {
+    "directory": "./dist-games",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": true
+  },
   "vars": {
     "GAME_ORIGIN": "https://anify-games-preview.${WORKERS_SUBDOMAIN}.workers.dev",
-    "GAME_PLAYER_ANCESTORS": "https://${WEB_HOST}",
-    "GAME_AUTHOR_ANCESTORS": "https://${STUDIO_HOST}"
+    "WEB_ORIGIN": "https://${WEB_HOST}"
   },
-  "secrets": { "required": ["GAME_URL_SECRET"] },
-  "r2_buckets": [{ "binding": "GAME_PACKAGES", "bucket_name": "anify-game-packages-preview" }],
   "services": [
-    { "binding": "GAME_TICKETS", "service": "anify-studio-preview", "entrypoint": "GameTicketEntrypoint" }
+    { "binding": "DRAFTS", "service": "anify-studio-preview", "entrypoint": "DraftEntrypoint" }
   ]
 }

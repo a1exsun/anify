@@ -18,7 +18,6 @@ import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authen
 import { Route as AuthenticatedWorldsIndexRouteImport } from './routes/_authenticated/worlds/index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
 import { Route as AuthenticatedPlayerSavesIndexRouteImport } from './routes/_authenticated/player-saves/index'
-import { Route as AuthenticatedGamesIndexRouteImport } from './routes/_authenticated/games/index'
 import { Route as AuthenticatedContentIndexRouteImport } from './routes/_authenticated/content/index'
 import { Route as AuthenticatedCollaboratorsIndexRouteImport } from './routes/_authenticated/collaborators/index'
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
@@ -71,11 +70,6 @@ const AuthenticatedPlayerSavesIndexRoute =
     path: '/player-saves/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedGamesIndexRoute = AuthenticatedGamesIndexRouteImport.update({
-  id: '/games/',
-  path: '/games/',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedContentIndexRoute =
   AuthenticatedContentIndexRouteImport.update({
     id: '/content/',
@@ -104,7 +98,6 @@ export interface FileRoutesByFullPath {
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/collaborators/': typeof AuthenticatedCollaboratorsIndexRoute
   '/content/': typeof AuthenticatedContentIndexRoute
-  '/games/': typeof AuthenticatedGamesIndexRoute
   '/player-saves/': typeof AuthenticatedPlayerSavesIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/worlds/': typeof AuthenticatedWorldsIndexRoute
@@ -117,7 +110,6 @@ export interface FileRoutesByTo {
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/collaborators': typeof AuthenticatedCollaboratorsIndexRoute
   '/content': typeof AuthenticatedContentIndexRoute
-  '/games': typeof AuthenticatedGamesIndexRoute
   '/player-saves': typeof AuthenticatedPlayerSavesIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/worlds': typeof AuthenticatedWorldsIndexRoute
@@ -133,7 +125,6 @@ export interface FileRoutesById {
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/_authenticated/collaborators/': typeof AuthenticatedCollaboratorsIndexRoute
   '/_authenticated/content/': typeof AuthenticatedContentIndexRoute
-  '/_authenticated/games/': typeof AuthenticatedGamesIndexRoute
   '/_authenticated/player-saves/': typeof AuthenticatedPlayerSavesIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/worlds/': typeof AuthenticatedWorldsIndexRoute
@@ -149,7 +140,6 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/collaborators/'
     | '/content/'
-    | '/games/'
     | '/player-saves/'
     | '/settings/'
     | '/worlds/'
@@ -162,7 +152,6 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/collaborators'
     | '/content'
-    | '/games'
     | '/player-saves'
     | '/settings'
     | '/worlds'
@@ -177,7 +166,6 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/appearance'
     | '/_authenticated/collaborators/'
     | '/_authenticated/content/'
-    | '/_authenticated/games/'
     | '/_authenticated/player-saves/'
     | '/_authenticated/settings/'
     | '/_authenticated/worlds/'
@@ -255,13 +243,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlayerSavesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/games/': {
-      id: '/_authenticated/games/'
-      path: '/games'
-      fullPath: '/games/'
-      preLoaderRoute: typeof AuthenticatedGamesIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/content/': {
       id: '/_authenticated/content/'
       path: '/content'
@@ -307,7 +288,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedCollaboratorsIndexRoute: typeof AuthenticatedCollaboratorsIndexRoute
   AuthenticatedContentIndexRoute: typeof AuthenticatedContentIndexRoute
-  AuthenticatedGamesIndexRoute: typeof AuthenticatedGamesIndexRoute
   AuthenticatedPlayerSavesIndexRoute: typeof AuthenticatedPlayerSavesIndexRoute
   AuthenticatedWorldsIndexRoute: typeof AuthenticatedWorldsIndexRoute
 }
@@ -317,7 +297,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedCollaboratorsIndexRoute: AuthenticatedCollaboratorsIndexRoute,
   AuthenticatedContentIndexRoute: AuthenticatedContentIndexRoute,
-  AuthenticatedGamesIndexRoute: AuthenticatedGamesIndexRoute,
   AuthenticatedPlayerSavesIndexRoute: AuthenticatedPlayerSavesIndexRoute,
   AuthenticatedWorldsIndexRoute: AuthenticatedWorldsIndexRoute,
 }
