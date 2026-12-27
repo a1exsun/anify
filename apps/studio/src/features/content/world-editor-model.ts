@@ -139,14 +139,15 @@ export function parseWorldPair(
   }
 }
 
-// Available controls listing and entry only; published content is public either way.
-export function publicationNotice(available: boolean, revision: number) {
+// Available controls listing and entry only; submitted content is public either way.
+export function submissionNotice(available: boolean, revision: number) {
   return [
+    `All Chinese and English content in revision ${revision} becomes public at once under the license CC BY 4.0, unless worlds/LICENSE in the repository names this world. This cannot be taken back.`,
+    'Submit only what you may share.',
+    'It opens a pull request. Players get the world a few minutes after it is merged.',
     available
-      ? 'Players will see this world in the adventure list and can enter it.'
-      : 'Available is off: players will not see this world in the adventure list and cannot enter it.',
-    `All Chinese and English content in revision ${revision} becomes public${available ? '' : ' anyway; this does not make it private or undo publication'}.`,
-    'Later drafts stay private until you publish again. A published world cannot be deleted.',
+      ? 'They will then see it in the adventure list and can enter it.'
+      : 'Available is off: they will not see it in the adventure list and cannot enter it.',
   ].join(' ')
 }
 

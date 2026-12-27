@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 import { createEmptyWorldSource, type WorldSource } from '@anify/module-contract/check'
+import { playableWorldSource, TIDE_HARBOR } from '../tests/fixtures/playable-worlds.ts'
 import { answer, nameField, open, questionOf, test, textField } from './studio.ts'
 
 const updated = 'This world has been updated.'
@@ -77,18 +79,45 @@ test('a newer revision waits for the writer and replaces the page only without u
   await expect(nameField(page)).toHaveValue('Second r4')
 })
 
-test('only an admin sees the publish button, and everybody else reads who can publish', async ({ page, backend }) => {
+test('the owner submits a finished world to the repository and reads the address of the pull request', async ({ page, backend }) => {
+  const submit = page.getByRole('button', { name: 'Submit to repository' })
   await open(page, '/content?dimension=metadata:world')
-  const publish = page.getByRole('button', { name: 'Publish to Engine' })
-  const note = page.getByText('Only a Studio admin can publish.')
-  await expect(note).toBeVisible()
-  await expect(publish).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Save draft' })).toBeVisible()
+  await expect(page.getByText('Not ready to submit:')).toBeVisible()
+  await expect(submit).toBeDisabled()
 
-  backend.role = 'admin'
+  backend.saved = playableWorldSource('First', TIDE_HARBOR)
   await page.reload()
-  await expect(publish).toBeVisible()
-  await expect(note).toHaveCount(0)
+  await submit.click()
+  await expect(questionOf(page)).toContainText('under the license CC BY 4.0')
+  await answer(page, 'Agree and submit')
+  await expect(
+    page.getByRole('link', { name: 'https://github.test/anify/pull/7' })
+  ).toBeVisible()
+  expect(backend.submitted).toEqual([
+    { expectedRevision: 1, licence: 'CC-BY-4.0' },
+  ])
+})
+
+test('without a repository the button names the command and gives the file for it', async ({ page, backend }) => {
+  backend.repository = false
+  backend.saved = playableWorldSource('First', TIDE_HARBOR)
+  await open(page, '/content?dimension=metadata:world')
+  await page.getByRole('button', { name: 'Publish with a command' }).click()
+  await expect(questionOf(page)).toContainText('publish-module')
+  const download = page.waitForEvent('download')
+  await answer(page, 'Download world.json')
+  const file = await (await download).path()
+  expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(backend.saved)
+})
+
+test('the published version comes back as the newest draft', async ({ page, backend }) => {
+  backend.acceptSaves = true
+  await open(page, '/content?dimension=metadata:world')
+  await expect(nameField(page)).toHaveValue('First r1')
+  await page.getByRole('button', { name: 'Restore published' }).click()
+  await answer(page, 'Restore')
+  await expect(nameField(page)).toHaveValue('As players see it')
+  await expect(page.getByText('Draft revision 2')).toBeVisible()
 })
 
 test('a new quest lists the required fields apart from the suggestions', async ({ page }) => {

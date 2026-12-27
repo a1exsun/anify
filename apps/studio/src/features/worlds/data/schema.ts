@@ -6,9 +6,7 @@ export interface World {
   ownerUid: string
   role: WorldRole
   currentRevision: number
-  publishedRevision: number | null
   createdAt: string
   updatedAt: string
-  publishedAt: string | null
   isDefault: boolean
 }

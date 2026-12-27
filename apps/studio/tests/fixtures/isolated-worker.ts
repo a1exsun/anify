@@ -1,7 +1,7 @@
 import app, { ModuleDraft } from '../../worker/index.ts'
 import { serveKeys } from './serve-keys.ts'
 
-export { ModuleDraft, ModulePublisher, WorldPublisher } from '../../worker/index.ts'
+export { ModuleDraft, ModulePublisher } from '../../worker/index.ts'
 
 /** Gives a page two seconds instead of 40, and lets a test end the 30 days of a draft. */
 export class ImpatientModuleDraft extends ModuleDraft {

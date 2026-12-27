@@ -9,6 +9,7 @@ const encode = (value: unknown) =>
 class Backend {
   revision = 1
   role: 'admin' | 'member' = 'member'
+  repository = true
   worlds = ['First', 'Second']
   members = [
     {
@@ -20,6 +21,7 @@ class Backend {
     },
   ]
   writes: string[] = []
+  submitted: unknown[] = []
   acceptSaves = false
   /** Answers every save with this problem instead. */
   saveIssue = ''
@@ -37,10 +39,8 @@ class Backend {
       ownerUid: 'owner',
       role: 'owner',
       currentRevision: this.revision,
-      publishedRevision: null,
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',
-      publishedAt: null,
       isDefault: false,
     }
   }
@@ -96,7 +96,11 @@ class Backend {
     const name = path.split('/')[3]
     if (method === 'GET') {
       if (path === '/api/session')
-        return reply({ uid: 'owner', role: this.role })
+        return reply({
+          uid: 'owner',
+          role: this.role,
+          repository: this.repository,
+        })
       if (path === '/api/worlds') {
         this.worldsReads++
         if (this.worldsStatus !== 200)
@@ -106,6 +110,10 @@ class Backend {
         })
       }
       if (path.endsWith('/members')) return reply({ members: this.members })
+      if (path.endsWith('/published')) {
+        const source = createEmptyWorldSource(name, 'As players see it')
+        return reply({ source })
+      }
       if (path.endsWith('/source')) {
         const source = createEmptyWorldSource(
           name,
@@ -116,7 +124,6 @@ class Backend {
           Object.assign(metadata.world as object, { description: 'A world' })
         return reply({
           baseRevision: this.revision,
-          publishedRevision: null,
           source: this.saved ?? source,
         })
       }
@@ -127,6 +134,10 @@ class Backend {
       const { name } = request.postDataJSON()
       this.worlds.push(name)
       return reply({ world: this.world(name) }, 201)
+    }
+    if (path.endsWith('/submit')) {
+      this.submitted.push(request.postDataJSON())
+      return reply({ pullRequest: 'https://github.test/anify/pull/7' })
     }
     if (method === 'PUT') {
       if (this.saveIssue)

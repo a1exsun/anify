@@ -55,7 +55,7 @@ export function CreateWorldDialog({
           <DialogTitle>Create world</DialogTitle>
           <DialogDescription>
             A new bilingual draft is created. Only you and the editors you add
-            can see it until a Studio admin publishes it.
+            can see it until the owner submits it.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>

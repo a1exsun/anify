@@ -181,7 +181,7 @@ export function WorldVisualEditor({
           <div className='grid gap-3 sm:grid-cols-2'>
             <SwitchRow
               label='Available'
-              description='When on, players see this world in the adventure list and can enter it. When off, they cannot, but published content stays public. Takes effect the next time you publish.'
+              description='When on, players see this world in the adventure list and can enter it. When off, they cannot, but published content stays public. Takes effect the next time the world is published.'
               checked={world.available}
               onCheckedChange={(available) => changeShared({ available })}
             />

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Check, Plus, Trash2 } from 'lucide-react'
 import { useWorld } from '@/context/world-context'
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreateWorldDialog } from '@/components/layout/create-world-dialog'
@@ -34,7 +33,7 @@ export function Worlds() {
           <div>
             <h1 className='text-2xl font-bold'>Worlds</h1>
             <p className='text-muted-foreground'>
-              Drafts are visible only to the owner and editors. Published
+              Drafts are visible only to the owner and editors. Submitted
               content is public; Available controls whether players can enter
               the world.
             </p>
@@ -61,14 +60,7 @@ export function Worlds() {
               }
             >
               <CardHeader>
-                <div className='flex items-start justify-between gap-3'>
-                  <CardTitle>{world.name}</CardTitle>
-                  <Badge
-                    variant={world.publishedRevision ? 'default' : 'outline'}
-                  >
-                    {world.publishedRevision ? 'Published' : 'Draft only'}
-                  </Badge>
-                </div>
+                <CardTitle>{world.name}</CardTitle>
               </CardHeader>
               <CardContent className='space-y-4'>
                 <div className='grid grid-cols-2 gap-2 text-sm'>
@@ -76,12 +68,6 @@ export function Worlds() {
                   <span>{world.role}</span>
                   <span className='text-muted-foreground'>Current</span>
                   <span>revision {world.currentRevision}</span>
-                  <span className='text-muted-foreground'>Published</span>
-                  <span>
-                    {world.publishedRevision
-                      ? `revision ${world.publishedRevision}`
-                      : 'never'}
-                  </span>
                 </div>
                 <div className='flex gap-2'>
                   <Button
@@ -97,27 +83,25 @@ export function Worlds() {
                     )}
                     {activeWorldId === world.id ? 'Selected' : 'Select world'}
                   </Button>
-                  {world.role === 'owner' &&
-                    !world.isDefault &&
-                    !world.publishedRevision && (
-                      <Button
-                        variant='destructive'
-                        size='icon'
-                        disabled={deleteWorld.isPending}
-                        aria-label={`Delete world ${world.name}`}
-                        onClick={() =>
-                          requestConfirmation({
-                            title: `Delete ${world.name}?`,
-                            desc: `This permanently deletes the world "${world.name}" and all its drafts.`,
-                            confirmText: 'Delete',
-                            destructive: true,
-                            onConfirm: () => deleteWorld.mutate(world.id),
-                          })
-                        }
-                      >
-                        <Trash2 className='size-4' />
-                      </Button>
-                    )}
+                  {world.role === 'owner' && !world.isDefault && (
+                    <Button
+                      variant='destructive'
+                      size='icon'
+                      disabled={deleteWorld.isPending}
+                      aria-label={`Delete world ${world.name}`}
+                      onClick={() =>
+                        requestConfirmation({
+                          title: `Delete ${world.name}?`,
+                          desc: `This permanently deletes the world "${world.name}" and all its drafts. Players keep what is published.`,
+                          confirmText: 'Delete',
+                          destructive: true,
+                          onConfirm: () => deleteWorld.mutate(world.id),
+                        })
+                      }
+                    >
+                      <Trash2 className='size-4' />
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>

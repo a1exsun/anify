@@ -18,8 +18,8 @@ it('saves a large backup as the newest draft of a world and of the prompts', () 
   db.exec(`INSERT INTO users (uid, email) VALUES ('u', 'u@example.test')`)
   db.exec(sql)
   db.exec(sql)
-  expect(db.prepare('SELECT display_name, current_revision, published_revision FROM worlds').all()).toEqual([
-    { display_name: `O'Neil`, current_revision: 2, published_revision: null },
+  expect(db.prepare('SELECT display_name, current_revision FROM worlds').all()).toEqual([
+    { display_name: `O'Neil`, current_revision: 2 },
   ])
   expect(db.prepare('SELECT source_json FROM world_revisions').all()).toEqual([{ source_json }, { source_json }])
 

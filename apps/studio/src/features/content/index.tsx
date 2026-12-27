@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useLocation } from '@tanstack/react-router'
 import { checkWorld, languageIssues } from '@anify/module-contract/check'
-import { CloudUpload, Save } from 'lucide-react'
+import { CloudUpload, History, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import { useWorld } from '@/context/world-context'
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog'
 import { useUnsavedChangesDialog } from '@/hooks/use-unsaved-changes-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
@@ -60,8 +59,9 @@ import {
 import { GrimoireVisualEditor } from './grimoire-visual-editor'
 import {
   isRevisionConflict,
-  usePublishWorldMutation,
+  useRestorePublishedMutation,
   useSaveWorldSourceMutation,
+  useSubmitWorldMutation,
   useWorldSourceQuery,
 } from './hooks'
 import { issueText, sectionTitle } from './issue-text'
@@ -92,7 +92,7 @@ import type {
 import { EntryReferences } from './use-delete-entries'
 import {
   parseWorldPair,
-  publicationNotice,
+  submissionNotice,
   type WorldPair,
 } from './world-editor-model'
 import { WorldVisualEditor } from './world-visual-editor'
@@ -446,7 +446,7 @@ function DimensionWorkspace({
     questBlockingMessage ??
     (draftBilingualMessage && issueText(draftBilingualMessage))
   // A toast has no room for more.
-  const publishBlockingMessage = checkWorld(response.source, {
+  const submitBlockingMessage = checkWorld(response.source, {
     publication: true,
   })
     .slice(0, 5)
@@ -468,8 +468,10 @@ function DimensionWorkspace({
     return lostReferences(draftSource, remaining)
   }
   const saveMutation = useSaveWorldSourceMutation(response.source.worldId)
-  const publishMutation = usePublishWorldMutation(response.source.worldId)
-  const role = useStudioSession().data?.role
+  const submitMutation = useSubmitWorldMutation(response.source.worldId)
+  const restoreMutation = useRestorePublishedMutation(response.source.worldId)
+  const repository = useStudioSession().data?.repository
+  const isOwner = activeWorld?.role === 'owner'
   const { requestConfirmation, confirmationDialog } = useConfirmDialog()
 
   const save = async () => {
@@ -497,27 +499,59 @@ function DimensionWorkspace({
     }
   }
 
-  const publish = () => {
-    if (editorBlockingMessage) {
-      toast.error(`Validation failed: ${editorBlockingMessage}`)
-      return
-    }
-    if (publishBlockingMessage) {
-      toast.error(`Validation failed: ${publishBlockingMessage}`)
-      return
-    }
+  const submit = () => {
     const world = response.source.locales.zh.metadata.world
     const available = isJsonObject(world) && world.available === true
     requestConfirmation({
-      title: `Publish ${activeWorld?.name ?? 'this world'}?`,
-      desc: publicationNotice(available, response.baseRevision),
-      confirmText: 'Publish',
-      onConfirm: () =>
-        publishMutation.mutate(response.baseRevision, {
-          onSuccess: () => void refetch(),
-        }),
+      title: `Submit ${activeWorld?.name ?? 'this world'} to the repository?`,
+      desc: submissionNotice(available, response.baseRevision),
+      confirmText: 'Agree and submit',
+      onConfirm: () => submitMutation.mutate(response.baseRevision),
     })
   }
+
+  const explainCommand = () => {
+    const { worldId } = response.source
+    requestConfirmation({
+      title: 'Publish with a command',
+      desc: (
+        <div className='space-y-2'>
+          <p>
+            This Studio has no repository, so a command publishes the world.
+            Save the file as <code>worlds/{worldId}/world.json</code> in a copy
+            of the code, then run this in <code>apps/engine</code>:
+          </p>
+          <pre className='rounded-md bg-muted p-2 text-xs break-all whitespace-pre-wrap'>
+            {`WORLD_DATA_ID=<ID> node --run publish-module -- ../../worlds/${worldId} --write`}
+          </pre>
+        </div>
+      ),
+      confirmText: 'Download world.json',
+      onConfirm: () => {
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify(response.source, null, 2)])
+        )
+        link.download = 'world.json'
+        link.click()
+        URL.revokeObjectURL(link.href)
+      },
+    })
+  }
+
+  const restore = () =>
+    requestConfirmation({
+      title: 'Restore the published version?',
+      desc: 'What players get now becomes the newest draft, in all sections of this world. Your drafts since then stay saved as older revisions, but Studio does not show those.',
+      confirmText: 'Restore',
+      destructive: true,
+      onConfirm: () =>
+        restoreMutation.mutate(response.baseRevision, {
+          onError: (error) => {
+            if (isRevisionConflict(error)) void refetch()
+          },
+        }),
+    })
 
   const updateItems = (collection: ItemCollection) => {
     setZhText(formatJson(collection.zh))
@@ -602,12 +636,15 @@ function DimensionWorkspace({
     outdated ||
     saveMutation.isPending ||
     Boolean(editorBlockingMessage)
-  const publishDisabled =
+  const submitDisabled =
     dirty ||
-    publishMutation.isPending ||
-    response.publishedRevision === response.baseRevision ||
+    submitMutation.isPending ||
+    restoreMutation.isPending ||
     Boolean(editorBlockingMessage) ||
-    Boolean(publishBlockingMessage)
+    Boolean(submitBlockingMessage)
+
+  const failure =
+    saveMutation.error || submitMutation.error || restoreMutation.error
 
   const saveHint = !dirty
     ? 'No unsaved changes.'
@@ -638,14 +675,26 @@ function DimensionWorkspace({
           <Save className='me-2 size-4' />
           {saveMutation.isPending ? 'Saving…' : 'Save draft'}
         </Button>
-        {role === 'admin' && (
+        <Button
+          variant='outline'
+          disabled={dirty || restoreMutation.isPending}
+          onClick={restore}
+        >
+          <History className='me-2 size-4' />
+          Restore published
+        </Button>
+        {isOwner && repository !== undefined && (
           <Button
-            disabled={publishDisabled}
-            title={editorBlockingMessage ?? publishBlockingMessage ?? undefined}
-            onClick={publish}
+            disabled={submitDisabled}
+            title={editorBlockingMessage ?? submitBlockingMessage ?? undefined}
+            onClick={repository ? submit : explainCommand}
           >
             <CloudUpload className='me-2 size-4' />
-            {publishMutation.isPending ? 'Publishing…' : 'Publish to Engine'}
+            {!repository
+              ? 'Publish with a command'
+              : submitMutation.isPending
+                ? 'Submitting…'
+                : 'Submit to repository'}
           </Button>
         )}
       </div>
@@ -661,13 +710,9 @@ function DimensionWorkspace({
       {(!usesCollectionLayout || editorMode === 'json') && (
         <div className='flex flex-wrap items-end justify-between gap-4 border-b pb-3'>
           <div>
-            <div className='flex items-center gap-2'>
-              <h1 className='text-sm font-bold'>{activeWorld?.name}</h1>
-              {response.publishedRevision && <Badge>Published</Badge>}
-            </div>
+            <h1 className='text-sm font-bold'>{activeWorld?.name}</h1>
             <p className='text-xs text-muted-foreground'>
-              Draft revision {response.baseRevision} · Published{' '}
-              {response.publishedRevision ?? 'never'}
+              Draft revision {response.baseRevision}
             </p>
           </div>
           {workspaceActions}
@@ -675,15 +720,37 @@ function DimensionWorkspace({
       )}
 
       {confirmationDialog}
-      {role === 'member' && (
+      {activeWorld && !isOwner && (
         <p className='text-xs text-muted-foreground'>
-          Only a Studio admin can publish. When this world is ready, add an
-          admin as a collaborator and ask them to publish it.
+          Only the owner of this world can submit it.
         </p>
       )}
-      {publishBlockingMessage && (
+      {submitBlockingMessage && (
         <p className='text-xs text-muted-foreground'>
-          Not ready to publish: {publishBlockingMessage.split('\n')[0]}
+          Not ready to submit: {submitBlockingMessage.split('\n')[0]}
+        </p>
+      )}
+      {submitMutation.data && (
+        <p
+          role='status'
+          className='rounded-md border bg-muted p-3 text-sm break-words'
+        >
+          {submitMutation.data.pullRequest ? (
+            <>
+              Revision {submitMutation.variables} is submitted. Players get it
+              after this pull request is merged:{' '}
+              <a
+                className='underline'
+                href={submitMutation.data.pullRequest}
+                target='_blank'
+                rel='noreferrer'
+              >
+                {submitMutation.data.pullRequest}
+              </a>
+            </>
+          ) : (
+            'Nothing was submitted, because the repository has exactly this world already.'
+          )}
         </p>
       )}
 
@@ -702,19 +769,17 @@ function DimensionWorkspace({
         </div>
       )}
 
-      {!outdated && (saveMutation.error || publishMutation.error) && (
+      {!outdated && failure && (
         <div
           role='alert'
           className='rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm whitespace-pre-wrap text-destructive'
         >
-          {issueText(
-            (saveMutation.error || publishMutation.error)?.message ?? ''
-          )}
+          {issueText(failure.message)}
         </div>
       )}
 
       <fieldset
-        disabled={saveMutation.isPending}
+        disabled={saveMutation.isPending || restoreMutation.isPending}
         className='grid min-h-0 min-w-0 flex-1 gap-4'
       >
         <EntryReferences value={referencesTo}>

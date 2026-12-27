@@ -1,10 +1,10 @@
 import { expect, it, vi } from 'vitest'
 import { contentDb } from '../tests/fixtures/content-db.ts'
 import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
+import { TIDE_HARBOR, playableWorldSource } from '../tests/fixtures/playable-worlds.ts'
 import { serveKeys } from '../tests/fixtures/serve-keys.ts'
 import app from './index.ts'
 import { createEmptyWorldSource, type JsonObject } from '@anify/module-contract/check'
-import { WorldPublisher } from './world-publisher.ts'
 
 vi.mock('cloudflare:workers', () => import('../tests/fixtures/cloudflare-workers.ts'))
 serveKeys(keySet)
@@ -15,47 +15,35 @@ function fixture() {
     addWorld(id, createEmptyWorldSource(id, id))
     db.prepare("INSERT INTO world_members(world_id,user_uid,role) VALUES (?,'editor','editor')").run(id)
   }
-  const publish = vi.fn(async () => new Response(JSON.stringify({ published: true }), { status: 200 }))
-  const publisher = new WorldPublisher({ storage: { get: async () => undefined } } as unknown as DurableObjectState, { CONTENT_DB: { prepare } } as unknown as Env)
-  const remove = publisher.remove.bind(publisher)
   const request = async (uid: string | null, path: string, method = 'GET', body?: unknown) => app.request(`https://studio.test/api${path}`, {
     method, headers: { ...(uid ? { Authorization: `Bearer ${await firebaseToken(uid)}` } : {}), 'Content-Type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }, {
     ENVIRONMENT: 'test', CORS_ORIGIN: 'https://studio.test', FIREBASE_PROJECT_ID: PROJECT,
-    CONTENT_DB: { prepare, batch }, WORLD_PUBLISHER: { getByName: () => ({ publish, remove }) },
+    CONTENT_DB: { prepare, batch }, WORLD_DATA: { get: async () => null },
   } as unknown as Env)
   const save = (uid: string, id: string, baseRevision: number, source: unknown) =>
     request(uid, `/worlds/${id}/source`, 'PUT', { baseRevision, source })
-  const admin = (uid: string) => db.prepare("UPDATE users SET role='admin' WHERE uid=?").run(uid)
-  return { db, request, save, publish, batch, admin }
+  return { db, request, save, batch }
 }
 
 it('rejects unauthenticated requests and hides unrelated worlds from authenticated outsiders', async () => {
   const f = fixture()
   expect((await f.request(null, '/worlds')).status).toBe(401)
   expect(await (await f.request('outsider', '/worlds')).json()).toEqual({ worlds: [] })
-  for (const [path, method] of [['/worlds/draft/source', 'GET'], ['/worlds/draft/source', 'PUT'], ['/worlds/draft', 'DELETE'], ['/worlds/draft/members', 'GET'], ['/worlds/draft/members', 'POST'], ['/worlds/draft/members/editor', 'DELETE'], ['/worlds/anthromyth/publish', 'POST'], ['/worlds/draft/publish', 'POST']]) {
+  for (const [path, method] of [['/worlds/draft/source', 'GET'], ['/worlds/draft/source', 'PUT'], ['/worlds/draft', 'DELETE'], ['/worlds/draft/members', 'GET'], ['/worlds/draft/members', 'POST'], ['/worlds/draft/members/editor', 'DELETE'], ['/worlds/draft/published', 'GET'], ['/worlds/draft/submit', 'POST']]) {
     expect((await f.request('outsider', path, method, method === 'PUT' || method === 'POST' ? {} : undefined)).status).toBe(404)
   }
-  expect(f.publish).not.toHaveBeenCalled()
   expect(f.batch).not.toHaveBeenCalled()
 })
 
-it('allows editor reads and saves, but reserves membership and deletion for owners and publication for admins', async () => {
+it('allows editor reads and saves, but reserves membership, deletion and submission for owners', async () => {
   const f = fixture()
   expect((await f.request('editor', '/worlds/draft/source')).status).toBe(200)
   expect((await f.save('editor', 'draft', 1, createEmptyWorldSource('draft', 'Edited'))).status).toBe(200)
-  for (const [path, method] of [['/worlds/draft', 'DELETE'], ['/worlds/draft/members', 'POST'], ['/worlds/draft/members/owner', 'DELETE']]) {
+  for (const [path, method] of [['/worlds/draft', 'DELETE'], ['/worlds/draft/members', 'POST'], ['/worlds/draft/members/owner', 'DELETE'], ['/worlds/draft/submit', 'POST']]) {
     expect((await f.request('editor', path, method, method === 'POST' ? { email: 'outsider@test.invalid' } : undefined)).status).toBe(403)
   }
-  for (const uid of ['owner', 'editor']) expect((await f.request(uid, '/worlds/anthromyth/publish', 'POST', { expectedRevision: 1 })).status).toBe(403)
-  expect(f.publish).not.toHaveBeenCalled()
-  f.admin('editor')
-  expect((await f.request('editor', '/worlds/anthromyth/publish', 'POST', { expectedRevision: 1 })).status).toBe(200)
-  expect(f.publish).toHaveBeenCalledWith('anthromyth', 'editor', 1)
-  expect((await f.request('editor', '/worlds/draft/publish', 'POST', { expectedRevision: 2 })).status).toBe(200)
-  expect(f.publish).toHaveBeenLastCalledWith('draft', 'editor', 2)
   expect((await f.request('owner', '/worlds/draft/members/editor', 'DELETE')).status).toBe(204)
   expect((await f.request('editor', '/worlds/draft/source')).status).toBe(404)
   expect((await f.request('owner', '/worlds/draft', 'DELETE')).status).toBe(204)
@@ -64,17 +52,25 @@ it('allows editor reads and saves, but reserves membership and deletion for owne
   expect((await f.request('editor', '/worlds/anthromyth/source')).status).toBe(200)
 })
 
-it('rejects stale saves and publishes without overwriting the winning draft or calling publisher', async () => {
+it('rejects stale saves and submissions without overwriting the winning draft', async () => {
   const f = fixture()
-  f.admin('owner')
   const source = createEmptyWorldSource('anthromyth', 'Winner')
   expect((await f.save('owner', 'anthromyth', 1, source)).status).toBe(200)
   expect((await f.save('editor', 'anthromyth', 1, createEmptyWorldSource('anthromyth', 'Stale'))).status).toBe(409)
   expect((await f.save('editor', 'anthromyth', 9, createEmptyWorldSource('anthromyth', 'Ahead'))).status).toBe(409)
-  expect((await f.request('owner', '/worlds/anthromyth/publish', 'POST', { expectedRevision: 1 })).status).toBe(409)
-  const saved = await (await f.request('editor', '/worlds/anthromyth/source')).json() as { baseRevision: number; source: unknown; publishedRevision: unknown }
-  expect(saved).toMatchObject({ baseRevision: 2, source, publishedRevision: null })
-  expect(f.publish).not.toHaveBeenCalled()
+  const submit = (body: object) => f.request('owner', '/worlds/anthromyth/submit', 'POST', body)
+  expect((await submit({ expectedRevision: 1, licence: 'CC-BY-4.0' })).status).toBe(409)
+  expect((await submit({ expectedRevision: 2 })).status).toBe(400)
+  const saved = await (await f.request('editor', '/worlds/anthromyth/source')).json() as { baseRevision: number; source: unknown }
+  expect(saved).toMatchObject({ baseRevision: 2, source })
+  expect((await f.request('owner', '/worlds/anthromyth/published')).status).toBe(404)
+})
+
+it('names the command for publishing where no repository is set up', async () => {
+  const f = fixture()
+  expect((await f.save('owner', 'draft', 1, playableWorldSource('draft', TIDE_HARBOR))).status).toBe(200)
+  const response = await f.request('owner', '/worlds/draft/submit', 'POST', { expectedRevision: 2, licence: 'CC-BY-4.0' })
+  expect([response.status, await response.json()]).toEqual([422, { error: expect.stringContaining('publish-module') }])
 })
 
 it('lists every world with the role, the Chinese name and the last change first', async () => {
@@ -94,7 +90,7 @@ it('creates a world only with a name, ready to be opened by its owner alone', as
   const response = await f.request('owner', '/worlds', 'POST', { name: ' Harbor ' })
   expect(response.status).toBe(201)
   const { world } = await response.json() as { world: { id: string } }
-  expect(world).toMatchObject({ name: 'Harbor', role: 'owner', currentRevision: 1, publishedRevision: null })
+  expect(world).toMatchObject({ name: 'Harbor', role: 'owner', currentRevision: 1 })
   expect((await f.request('owner', `/worlds/${world.id}/source`)).status).toBe(200)
   expect((await f.request('editor', `/worlds/${world.id}/source`)).status).toBe(404)
 })
@@ -115,9 +111,7 @@ it('limits the worlds of an account to 20 and the saved versions of a world to 5
   f.db.exec("UPDATE worlds SET current_revision=499 WHERE id='anthromyth'")
   expect((await f.save('owner', 'anthromyth', 499, source)).status).toBe(200)
   const full = await f.save('owner', 'anthromyth', 500, source)
-  expect([full.status, await full.json()]).toEqual([403, { error: 'Not saved: this world already has 500 saved versions, which is the limit. It can still be published.' }])
-  f.admin('owner')
-  expect((await f.request('owner', '/worlds/anthromyth/publish', 'POST', { expectedRevision: 500 })).status).toBe(200)
+  expect([full.status, await full.json()]).toEqual([403, { error: 'Not saved: this world already has 500 saved versions, which is the limit. It can still be submitted.' }])
 })
 
 it('lets only the pages of Studio call it from a browser', async () => {

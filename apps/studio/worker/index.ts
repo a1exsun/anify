@@ -1,6 +1,8 @@
 import { createEmptyWorldSource, type WorldSource } from '@anify/module-contract/check'
 import { Hono } from 'hono'
 import { authMiddleware, type StudioWorkerContext } from './auth.ts'
+import { worldKey } from '@anify/module-contract/publish-world'
+import { moduleIssues } from '@anify/module-contract/modules'
 import {
   ContentValidationError,
   validateWorldSource,
@@ -12,16 +14,17 @@ import { gameRoutes } from './game-packages/routes.ts'
 import { mcp } from './modules/mcp.ts'
 import { phone } from './modules/phone.ts'
 import { pushes } from './modules/publisher.ts'
+import { offer, worldFiles } from './modules/submit.ts'
+import { LICENCE } from './modules/tools.ts'
+import type { ModulesEnv } from './modules/github.ts'
 
 type WorldRow = {
   id: string
   owner_uid: string
   display_name: string
   current_revision: number
-  published_revision: number | null
   created_at: string
   updated_at: string
-  published_at: string | null
   role?: 'editor' | 'owner'
 }
 
@@ -81,7 +84,8 @@ app.route('/api', gameRoutes)
 app.get('/api/session', async (c) => {
   const user = c.get('auth')
   const admin = await isStudioAdmin(c.env.CONTENT_DB, user.uid)
-  return c.json({ uid: user.uid, role: admin ? 'admin' : 'member' })
+  const { GITHUB_APP_ID, GITHUB_APP_KEY } = c.env as ModulesEnv
+  return c.json({ uid: user.uid, role: admin ? 'admin' : 'member', repository: Boolean(GITHUB_APP_ID && GITHUB_APP_KEY) })
 })
 
 app.use('/api/admin/*', async (c, next) => {
@@ -149,10 +153,8 @@ async function accessFor(
          w.owner_uid,
          w.display_name,
          w.current_revision,
-         w.published_revision,
          w.created_at,
          w.updated_at,
-         w.published_at,
          CASE WHEN w.owner_uid = ?2 THEN 'owner' ELSE wm.role END AS role
        FROM worlds w
        LEFT JOIN world_members wm
@@ -171,10 +173,8 @@ function worldResponse(row: WorldRow, homeWorldId: string): Record<string, unkno
     ownerUid: row.owner_uid,
     role: row.role,
     currentRevision: row.current_revision,
-    publishedRevision: row.published_revision,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    publishedAt: row.published_at,
     isDefault: row.id === homeWorldId,
   }
 }
@@ -187,10 +187,8 @@ app.get('/api/worlds', async (c) => {
        w.owner_uid,
        w.display_name,
        w.current_revision,
-       w.published_revision,
        w.created_at,
        w.updated_at,
-       w.published_at,
        CASE WHEN w.owner_uid = ?1 THEN 'owner' ELSE wm.role END AS role
      FROM worlds w
      LEFT JOIN world_members wm ON wm.world_id = w.id
@@ -245,7 +243,9 @@ app.delete('/api/worlds/:worldId', async (c) => {
   if (!access) return c.json({ error: 'World not found' }, 404)
   if (access.role !== 'owner')
     return c.json({ error: 'Owner access required' }, 403)
-  return c.env.WORLD_PUBLISHER.getByName(worldId).remove(worldId, access.world.owner_uid)
+  // What players have stays, because it comes from the repository.
+  await c.env.CONTENT_DB.prepare('DELETE FROM worlds WHERE id = ?1').bind(worldId).run()
+  return c.body(null, 204)
 })
 
 app.get('/api/worlds/:worldId/source', async (c) => {
@@ -262,7 +262,6 @@ app.get('/api/worlds/:worldId/source', async (c) => {
   if (!revision) return c.json({ error: 'Current revision not found' }, 500)
   return c.json({
     baseRevision: access.world.current_revision,
-    publishedRevision: access.world.published_revision,
     source: JSON.parse(revision.source_json) as WorldSource,
     updatedAt: revision.created_at,
     updatedBy: revision.created_by,
@@ -293,7 +292,7 @@ app.put('/api/worlds/:worldId/source', async (c) => {
   }
   // Revisions count up from 1 and none is ever deleted. Not 409, which Studio shows as an edit conflict.
   if (baseRevision >= MAX_WORLD_REVISIONS)
-    return c.json({ error: `Not saved: this world already has ${MAX_WORLD_REVISIONS} saved versions, which is the limit. It can still be published.` }, 403)
+    return c.json({ error: `Not saved: this world already has ${MAX_WORLD_REVISIONS} saved versions, which is the limit. It can still be submitted.` }, 403)
 
   const source = validateWorldSource(body.source, { worldId })
   const lockedItems = await c.env.CONTENT_DB.prepare(
@@ -334,29 +333,36 @@ app.put('/api/worlds/:worldId/source', async (c) => {
   return c.json({ revision: nextRevision })
 })
 
-app.post('/api/worlds/:worldId/publish', async (c) => {
+/** What players get now, in the form of a draft. */
+app.get('/api/worlds/:worldId/published', async (c) => {
+  const worldId = c.req.param('worldId')
+  if (!(await accessFor(c.env.CONTENT_DB, worldId, c.get('auth').uid))) return c.json({ error: 'World not found' }, 404)
+  const published = await c.env.WORLD_DATA.get<WorldSource>(worldKey(worldId), 'json')
+  if (!published) return c.json({ error: 'Players do not have this world yet' }, 404)
+  const { schemaVersion, locales } = published
+  return c.json({ source: { schemaVersion, worldId, locales } satisfies WorldSource })
+})
+
+app.post('/api/worlds/:worldId/submit', async (c) => {
   const worldId = c.req.param('worldId')
   const { uid } = c.get('auth')
   const access = await accessFor(c.env.CONTENT_DB, worldId, uid)
   if (!access) return c.json({ error: 'World not found' }, 404)
-  // Every player sees a published world, and its texts reach the GM of whoever enters it.
-  if (!(await isStudioAdmin(c.env.CONTENT_DB, uid)))
-    return c.json({ error: 'Only a Studio admin can publish a world' }, 403)
-  let body: { expectedRevision?: unknown } = {}
-  try {
-    body = await c.req.json<{ expectedRevision?: unknown }>()
-  } catch {
-    body = {}
-  }
-  if (body.expectedRevision !== access.world.current_revision) {
-    return c.json({ error: 'The requested revision is no longer current' }, 409)
-  }
+  // It puts the whole world under a public licence for good.
+  if (access.role !== 'owner') return c.json({ error: 'Only the owner can submit a world' }, 403)
+  const body = await c.req.json<{ expectedRevision?: unknown; licence?: unknown }>()
+  if (body.licence !== LICENCE) return c.json({ error: `Agree to the licence ${LICENCE} first` }, 400)
+  const { current_revision: revision } = access.world
+  if (body.expectedRevision !== revision) return c.json({ error: 'The requested revision is no longer current' }, 409)
 
-  return c.env.WORLD_PUBLISHER.getByName(worldId).publish(
-    worldId,
-    uid,
-    access.world.current_revision
-  )
+  const saved = await c.env.CONTENT_DB.prepare('SELECT source_json FROM world_revisions WHERE world_id = ?1 AND revision = ?2')
+    .bind(worldId, revision).first<{ source_json: string }>()
+  const files = await worldFiles(c.env, JSON.parse(saved!.source_json) as WorldSource)
+  const issues = moduleIssues('world', worldId, files)
+  if (issues.length > 0) throw new ContentValidationError(issues)
+  const result = await offer(c.env, uid, { kind: 'world', id: worldId, files })
+  if (!result) return c.json({ error: 'This Studio has no repository. Publish the world with the command publish-module.' }, 422)
+  return 'refused' in result ? c.json({ error: result.refused }, 422) : c.json(result)
 })
 
 app.get('/api/worlds/:worldId/members', async (c) => {
@@ -454,7 +460,6 @@ app.onError((error, c) => {
   return c.json({ error: 'Internal server error' }, 500)
 })
 
-export { WorldPublisher } from './world-publisher.ts'
 export { ModuleDraft } from './modules/draft.ts'
 export { ModulePublisher } from './modules/publisher.ts'
 export { AdminAccess } from './admin-access.ts'

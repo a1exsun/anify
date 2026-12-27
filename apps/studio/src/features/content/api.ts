@@ -1,5 +1,5 @@
 import { studioApi } from '@/api/studio-api'
-import type { PublishResult, WorldSourceResponse, WorldSource } from './types'
+import type { WorldSourceResponse, WorldSource } from './types'
 
 export const contentApi = {
   getSource: (worldId: string) =>
@@ -11,9 +11,14 @@ export const contentApi = {
       body: JSON.stringify({ baseRevision, source }),
     }),
 
-  publish: (worldId: string, expectedRevision: number) =>
-    studioApi<PublishResult>(`/api/worlds/${worldId}/publish`, {
+  /** What players get now. */
+  getPublished: (worldId: string) =>
+    studioApi<{ source: WorldSource }>(`/api/worlds/${worldId}/published`),
+
+  /** The address is null when the repository has exactly this world already. */
+  submit: (worldId: string, expectedRevision: number) =>
+    studioApi<{ pullRequest: string | null }>(`/api/worlds/${worldId}/submit`, {
       method: 'POST',
-      body: JSON.stringify({ expectedRevision }),
+      body: JSON.stringify({ expectedRevision, licence: 'CC-BY-4.0' }),
     }),
 }

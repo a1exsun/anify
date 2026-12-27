@@ -45,15 +45,20 @@ export function useSaveWorldSourceMutation(worldId: string) {
   })
 }
 
-export function usePublishWorldMutation(worldId: string) {
-  const queryClient = useQueryClient()
+export function useSubmitWorldMutation(worldId: string) {
   return useMutation({
     mutationFn: (expectedRevision: number) =>
-      contentApi.publish(worldId, expectedRevision),
-    onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: contentKeys.source(worldId) })
-      queryClient.invalidateQueries({ queryKey: worldsKeys.all })
-      toast.success(`Revision ${result.revision} published`)
+      contentApi.submit(worldId, expectedRevision),
+  })
+}
+
+/** Saves what players get now as the newest draft. */
+export function useRestorePublishedMutation(worldId: string) {
+  const save = useSaveWorldSourceMutation(worldId)
+  return useMutation({
+    mutationFn: async (baseRevision: number) => {
+      const { source } = await contentApi.getPublished(worldId)
+      return save.mutateAsync({ baseRevision, source })
     },
   })
 }

@@ -1,11 +1,12 @@
 /// <reference types="node" />
-import { readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
 import { STAR_PEAK, TIDE_HARBOR, playableWorldSource } from '../tests/fixtures/playable-worlds.ts'
-import type { JsonObject } from '@anify/module-contract/check'
-import type { PublishedWorldBundle } from './content-contract.ts'
+import { startGitHub } from '../tests/fixtures/github.ts'
+import type { JsonObject, WorldSource } from '@anify/module-contract/check'
 
 vi.hoisted(() => {
   process.env.WRANGLER_SEND_METRICS = 'false'
@@ -13,6 +14,8 @@ vi.hoisted(() => {
   process.env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = 'false'
 })
 
+const REPO = 'somebody/anify'
+const github = await startGitHub({ repo: REPO, secret: 'webhook-test' })
 // Never load wrangler.jsonc here: its environments, including local, bind shared remote data.
 const server = createTestHarness({
   root: new URL('..', import.meta.url).pathname,
@@ -22,17 +25,19 @@ const server = createTestHarness({
       main: 'tests/fixtures/isolated-worker.ts',
       compatibility_date: '2026-07-16',
       compatibility_flags: ['nodejs_compat'],
-      vars: { ENVIRONMENT: 'test', CORS_ORIGIN: '', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet },
+      vars: { ENVIRONMENT: 'test', CORS_ORIGIN: '', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet, GITHUB_API: github.origin, MODULES_REPO: REPO, GITHUB_APP_ID: github.app.id, GITHUB_APP_KEY: github.app.key, GITHUB_WEBHOOK_SECRET: 'webhook-test' },
       d1_databases: [{ binding: 'CONTENT_DB', database_name: 'isolated', database_id: 'isolated', migrations_dir: 'migrations' }],
       kv_namespaces: [{ binding: 'WORLD_DATA', id: 'isolated' }],
-      durable_objects: { bindings: [{ name: 'WORLD_PUBLISHER', class_name: 'WorldPublisher' }] },
-      migrations: [{ tag: 'v1', new_sqlite_classes: ['WorldPublisher'] }],
+      r2_buckets: [{ binding: 'PUBLIC_FILES', bucket_name: 'isolated' }],
+      durable_objects: { bindings: [{ name: 'MODULE_PUBLISHER', class_name: 'ModulePublisher' }] },
+      migrations: [{ tag: 'v1', new_sqlite_classes: ['ModulePublisher'] }],
     },
   }],
 })
 const worker = () => server.getWorker()
 let db: D1Database
 let kv: KVNamespace
+let files: R2Bucket
 
 async function api(uid: string | null, path: string, method = 'GET', body?: unknown) {
   const response = await server.fetch(`/api${path}`, {
@@ -52,31 +57,34 @@ async function createWorld(texts: typeof TIDE_HARBOR): Promise<string> {
   return id
 }
 
-const listed = async (id: string) => (await api('owner', '/worlds')).body.worlds.find((world: { id: string }) => world.id === id)
-const publish = (uid: string, id: string, expectedRevision: number) => api(uid, `/worlds/${id}/publish`, 'POST', { expectedRevision })
-const published = (id: string) => kv.get<PublishedWorldBundle>(`worlds:${id}:published`, 'json')
-
-// Discovers worlds the way Engine does: page through the prefix, without worlds:index.
-async function discover(): Promise<string[]> {
-  const ids: string[] = []
-  let cursor: string | undefined
-  do {
-    const page = await kv.list({ prefix: 'worlds:', limit: 1, cursor })
-    ids.push(...page.keys.map(({ name }) => name))
-    cursor = page.list_complete ? undefined : page.cursor
-  } while (cursor)
-  return ids.sort()
+const licence = 'CC-BY-4.0'
+const submit = (uid: string, id: string, expectedRevision: number) => api(uid, `/worlds/${id}/submit`, 'POST', { expectedRevision, licence })
+const published = (id: string) => kv.get<WorldSource & { revision: number }>(`worlds:${id}:published`, 'json')
+const discover = async () => (await kv.list({ prefix: 'worlds:' })).keys.map(({ name }) => name.split(':')[1]).sort()
+const eventually = (check: () => Promise<void>) => vi.waitFor(check, { timeout: 4_000, interval: 50 })
+/** The world as somebody writes it who works in the repository, with a cover of its own. */
+function folder(id: string, texts: typeof TIDE_HARBOR, picture: Uint8Array, name = 'cover') {
+  const source = playableWorldSource(id, texts)
+  for (const { metadata } of Object.values(source.locales)) (metadata.world as JsonObject).coverImage = `pictures/${name}.jpg`
+  return { [`worlds/${id}/world.json`]: Buffer.from(JSON.stringify(source)), [`worlds/${id}/pictures/${name}.jpg`]: picture }
 }
+const cover = readFileSync(new URL('../../../rooms/pink-room/preview.jpg', import.meta.url))
+const address = `/r2/modules/worlds/${createHash('sha256').update(cover).digest('hex')}.jpg`
 
 beforeAll(async () => {
-  await server.listen()
+  const { url } = await server.listen()
+  github.connect(new URL('/github', url).href)
   await worker().applyD1Migrations('CONTENT_DB')
   const env = await worker().getEnv()
   db = env.CONTENT_DB
   kv = env.WORLD_DATA
+  files = env.PUBLIC_FILES
   await db.prepare("INSERT INTO users (uid, email, role) VALUES ('owner', 'owner@test.invalid', 'admin')").run()
 }, 60_000)
-afterAll(() => server.close())
+afterAll(async () => {
+  await server.close()
+  github.close()
+})
 
 it('names every applied migration, which the check of a deployment compares with the files', async () => {
   const { migrations } = await (await server.fetch('/health')).json() as { migrations: string[] }
@@ -90,117 +98,118 @@ it('gives the ID of the home world to the first world of an admin and to no othe
   expect(await create('owner')).toMatchObject({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), isDefault: false })
 })
 
-it('publishes two worlds that never overwrite each other and keeps later drafts private', async () => {
+it('submits a world as a pull request, gives it to players once it is merged and keeps later drafts private', async () => {
   const [tide, star] = [await createWorld(TIDE_HARBOR), await createWorld(STAR_PEAK)]
+  const { status, body } = await submit('owner', tide, 2)
+  expect([status, body]).toEqual([200, { pullRequest: github.pulls[0].html_url }])
+  expect((await submit('owner', star, 2)).status).toBe(200)
+  const [pull] = github.pulls
+  expect(pull).toMatchObject({ title: TIDE_HARBOR.en.name, base: { ref: 'dev' }, head: { ref: `module/worlds/${tide}` } })
+  for (const text of [TIDE_HARBOR.zh.name, TIDE_HARBOR.zh.description, TIDE_HARBOR.en.description, 'areas: 2', 'campaigns: 1', 'pictures: 0', 'Cover: none', 'worlds/LICENSE']) expect(pull.body).toContain(text)
+  const { message } = github.commitOf(`module/worlds/${tide}`)
+  expect(message).toMatch(/^feat\(worlds\): Add the world /)
+  // commitlint.config.ts, for the shortest and the longest ID.
+  for (const length of [2, 40]) expect(Math.abs(message.length - tide.length + length - 140)).toBeLessThanOrEqual(60)
   expect(await discover()).toEqual([])
-  const results = await Promise.all([publish('owner', tide, 2), publish('owner', star, 2)])
-  expect(results.map(({ status }) => status)).toEqual([200, 200])
-  expect(await discover()).toEqual([`worlds:${tide}:published`, `worlds:${star}:published`].sort())
-  for (const [id, texts] of [[tide, TIDE_HARBOR], [star, STAR_PEAK]] as const) {
-    expect(await published(id)).toMatchObject({ schemaVersion: 1, worldId: id, revision: 2, locales: playableWorldSource(id, texts).locales })
-  }
 
+  await github.merge(1)
+  await github.merge(2)
+  await eventually(async () => expect(await discover()).toEqual([tide, star].sort()))
+  for (const [id, texts] of [[tide, TIDE_HARBOR], [star, STAR_PEAK]] as const) expect(await published(id)).toEqual({ ...playableWorldSource(id, texts), revision: 1 })
   const starBefore = await kv.get(`worlds:${star}:published`)
+
+  expect(await submit('owner', tide, 2)).toMatchObject({ status: 200, body: { pullRequest: null } })
   const edited = playableWorldSource(tide, { ...TIDE_HARBOR, en: { ...TIDE_HARBOR.en, name: 'Private draft' } })
   expect((await api('owner', `/worlds/${tide}/source`, 'PUT', { baseRevision: 2, source: edited })).status).toBe(200)
-  expect((await published(tide))?.revision).toBe(2)
   expect(JSON.stringify(await published(tide))).not.toContain('Private draft')
-  expect((await publish('owner', tide, 3)).status).toBe(200)
-  expect((await published(tide))?.locales.en.metadata.world).toMatchObject({ name: 'Private draft' })
+  expect((await submit('owner', tide, 3)).status).toBe(200)
+  expect(github.commitOf(`module/worlds/${tide}`).message).toMatch(/^feat\(worlds\): Update the world /)
+  await github.merge(3)
+  await eventually(async () => expect(await published(tide)).toEqual({ ...edited, revision: 2 }))
+  expect(await kv.get(`worlds:${star}:published`)).toBe(starBefore)
+
+  // Players keep what is in the repository when the draft is gone.
+  expect((await api('owner', `/worlds/${star}`, 'DELETE')).status).toBe(204)
   expect(await kv.get(`worlds:${star}:published`)).toBe(starBefore)
 })
 
-it('rejects outsiders, stale revisions and unplayable drafts without writing KV', async () => {
+it('refuses outsiders, editors, old revisions, unplayable drafts and the world of somebody else', async () => {
   const id = await createWorld(TIDE_HARBOR)
-  expect((await publish('outsider', id, 2)).status).toBe(404)
-  expect((await api('outsider', `/worlds/${id}/source`)).status).toBe(404)
-  expect((await api('outsider', `/worlds/${id}`, 'DELETE')).status).toBe(404)
-  expect((await api(null, `/worlds/${id}/publish`, 'POST', {})).status).toBe(401)
-  expect((await publish('owner', id, 1)).status).toBe(409)
+  const before = github.pulls.length
+  for (const [path, method] of [['source', 'GET'], ['published', 'GET'], ['submit', 'POST']]) {
+    expect((await api('outsider', `/worlds/${id}/${path}`, method, method === 'POST' ? {} : undefined)).status).toBe(404)
+  }
+  expect((await api('owner', `/worlds/${id}/members`, 'POST', { email: 'outsider@test.invalid' })).status).toBe(201)
+  expect((await submit('outsider', id, 2)).status).toBe(403)
+  expect((await submit('owner', id, 1)).status).toBe(409)
 
   const closed = playableWorldSource(id, TIDE_HARBOR)
   for (const locale of ['zh', 'en'] as const) closed.locales[locale].metadata.areas = []
   expect((await api('owner', `/worlds/${id}/source`, 'PUT', { baseRevision: 2, source: closed })).status).toBe(200)
-  const rejected = await publish('owner', id, 3)
+  const rejected = await submit('owner', id, 3)
   expect(rejected.status).toBe(400)
   expect(rejected.body.issues).toEqual([expect.stringContaining('a playable world needs a starting town')])
-  expect(await published(id)).toBeNull()
 
   expect((await api('owner', `/worlds/${id}/source`, 'PUT', { baseRevision: 3, source: playableWorldSource(id, TIDE_HARBOR) })).status).toBe(200)
-  expect((await api('owner', `/worlds/${id}/members`, 'POST', { email: 'outsider@test.invalid' })).status).toBe(201)
-  expect((await api('outsider', `/worlds/${id}`, 'DELETE')).status).toBe(403)
-  // An editor may write the world, but only an admin may give it to the players.
-  expect((await publish('outsider', id, 4)).status).toBe(403)
-  expect(await published(id)).toBeNull()
-  await db.prepare("UPDATE users SET role = 'admin' WHERE uid = 'outsider'").run()
-  expect((await publish('outsider', id, 4)).status).toBe(200)
-  await db.prepare("UPDATE users SET role = 'member' WHERE uid = 'outsider'").run()
+  await db.prepare("INSERT INTO module_owners (kind, module_id, owner_uid) VALUES ('world', ?1, 'outsider')").bind(id).run()
+  expect(await submit('owner', id, 4)).toMatchObject({ status: 422, body: { error: expect.stringContaining('belongs to another world') } })
+  expect(github.pulls).toHaveLength(before)
 })
 
-it('recovers a half-finished publication after eviction and blocks deletion meanwhile', async () => {
+it('stores the pictures of a world, gives it back to the editor and removes from the repository what it no longer uses', async () => {
   const id = await createWorld(TIDE_HARBOR)
-  const other = await createWorld(STAR_PEAK)
-  // The real D1 commit fails after KV was written, as in an outage between the two stores.
-  await db.prepare(`CREATE TRIGGER outage BEFORE UPDATE OF published_revision ON worlds WHEN NEW.id = '${id}' BEGIN SELECT RAISE(ABORT, 'outage'); END`).run()
-  expect((await publish('owner', id, 2)).status).toBe(503)
-  expect((await published(id))?.revision).toBe(2)
-  expect((await publish('owner', other, 2)).status).toBe(200)
+  await github.push(folder(id, TIDE_HARBOR, cover))
+  await eventually(async () => expect((await published(id))?.locales.zh.metadata.world).toMatchObject({ coverImage: address }))
+  const stored = (await files.get(address.slice('/r2/'.length)))!
+  expect(stored.httpMetadata?.contentType).toBe('image/jpeg')
+  expect(Buffer.from(await stored.arrayBuffer()).equals(cover)).toBe(true)
 
-  await worker().evictDurableObject('WORLD_PUBLISHER', { name: id })
-  expect(await api('owner', `/worlds/${id}`, 'DELETE')).toMatchObject({ status: 409, body: { error: expect.stringContaining('being published') } })
-  await db.prepare('DROP TRIGGER outage').run()
-  expect((await publish('owner', id, 2)).status).toBe(200)
-  expect((await listed(id)).publishedRevision).toBe(2)
-  const rows = await db.prepare('SELECT DISTINCT status FROM world_publications WHERE world_id = ?1').bind(id).all()
-  expect(rows.results).toEqual([{ status: 'published' }])
+  const { source } = (await api('owner', `/worlds/${id}/published`)).body
+  expect(Object.keys(source)).toEqual(['schemaVersion', 'worldId', 'locales'])
+  for (const { metadata } of Object.values((source as WorldSource).locales)) (metadata.world as JsonObject).version = '2.0.0'
+  expect((await api('owner', `/worlds/${id}/source`, 'PUT', { baseRevision: 2, source })).status).toBe(200)
+  const sent = () => github.requests.filter((request) => request === `POST /repos/${REPO}/git/blobs`).length
+  const before = sent()
+  expect((await submit('owner', id, 3)).status).toBe(200)
+  // Only world.json, because the picture is there already.
+  expect(sent() - before).toBe(1)
+  const branch = github.read(`module/worlds/${id}`)
+  const name = `pictures/${address.split('/').at(-1)!.slice(0, 16)}.jpg`
+  expect([...branch.keys()].filter((path) => path.startsWith(`worlds/${id}/`)).sort()).toEqual([`worlds/${id}/${name}`, `worlds/${id}/world.json`])
+  expect(JSON.parse(branch.get(`worlds/${id}/world.json`)!.toString()).locales.en.metadata.world.coverImage).toBe(name)
+  expect(github.pulls.at(-1)!.body).toContain(`/worlds/${id}/${name})`)
+  await github.merge(github.pulls.length)
+  await eventually(async () => expect((await published(id))?.revision).toBe(2))
+  expect((await published(id))?.locales).toEqual((source as WorldSource).locales)
 })
 
-it('deletes drafts but protects the default world and every published world', async () => {
+it('takes down what left dev, but never the home world or a trial, and keeps the last good version of a broken world', async () => {
+  const id = 'reef'
+  await kv.put('worlds:default-world:published', '{"home":true}')
+  await kv.put('worlds:draft-abc-1:published', '{"trial":true}')
+  await kv.put('worlds:by-hand:published', '{}', { metadata: { revision: 4 } })
+  await github.push(folder(id, STAR_PEAK, cover))
+  await eventually(async () => expect(await discover()).toEqual(expect.arrayContaining(['default-world', 'draft-abc-1', id])))
+  await eventually(async () => expect(await discover()).not.toContain('by-hand'))
+
+  const last = await kv.get(`worlds:${id}:published`)
+  await github.push({ [`worlds/${id}/pictures/spare.jpg`]: cover })
+  await eventually(async () => expect(github.statuses.at(-1)).toMatchObject({ state: 'failure', context: `worlds/${id}`, description: expect.stringContaining('pictures/spare.jpg: is not used') }))
+  expect(await kv.get(`worlds:${id}:published`)).toBe(last)
+
+  await github.revert(id, 'worlds')
+  await eventually(async () => expect(await discover()).not.toContain(id))
+  // Engine tells by the revision that the world is another one than before.
+  await github.push(folder(id, STAR_PEAK, cover))
+  await eventually(async () => expect((await published(id))?.revision).toBe(2))
+  await github.push(folder('default-world', TIDE_HARBOR, cover))
+  await eventually(async () => expect((await published('default-world'))?.revision).toBe(1))
+  await github.revert('default-world', 'worlds')
+  await github.push(folder('other', TIDE_HARBOR, cover))
+  await eventually(async () => expect(await discover()).toContain('other'))
+  expect(await discover()).toEqual(expect.arrayContaining(['default-world', 'draft-abc-1']))
+})
+
+it('does not delete the home world', async () => {
   expect((await api('owner', '/worlds/default-world', 'DELETE')).status).toBe(409)
-  expect((await api('owner', '/worlds/default-world/source', 'PUT', { baseRevision: 1, source: playableWorldSource('default-world', TIDE_HARBOR) })).status).toBe(200)
-  expect((await publish('owner', 'default-world', 2)).status).toBe(200)
-  expect((await listed('default-world')).isDefault).toBe(true)
-
-  const draft = await createWorld(TIDE_HARBOR)
-  expect((await api('owner', `/worlds/${draft}`, 'DELETE')).status).toBe(204)
-  expect((await publish('owner', draft, 2)).status).toBe(404)
-  expect(await published(draft)).toBeNull()
-
-  const live = await createWorld(STAR_PEAK)
-  expect((await publish('owner', live, 2)).status).toBe(200)
-  expect((await api('owner', `/worlds/${live}`, 'DELETE')).status).toBe(409)
-  expect(await published(live)).not.toBeNull()
-})
-
-it('applies availability only on republication and keeps the world published and undeletable', async () => {
-  const id = await createWorld(TIDE_HARBOR)
-  const live = async () => {
-    const bundle = await published(id)
-    return (['zh', 'en'] as const).map((locale) => (bundle?.locales[locale].metadata.world as JsonObject).available)
-  }
-  expect((await publish('owner', id, 2)).status).toBe(200)
-  expect(await live()).toEqual([true, true])
-  let revision = 2
-  for (const next of [false, true]) {
-    const source = playableWorldSource(id, TIDE_HARBOR)
-    for (const locale of ['zh', 'en'] as const) (source.locales[locale].metadata.world as JsonObject).available = next
-    expect((await api('owner', `/worlds/${id}/source`, 'PUT', { baseRevision: revision++, source })).status).toBe(200)
-    expect(await live()).toEqual([!next, !next])
-    expect((await publish('owner', id, revision)).status).toBe(200)
-    expect(await live()).toEqual([next, next])
-    expect((await listed(id)).publishedRevision).toBe(revision)
-    expect((await api('owner', `/worlds/${id}`, 'DELETE')).status).toBe(409)
-  }
-})
-
-it('never orphans a KV bundle when publication and deletion race', async () => {
-  for (let round = 0; round < 6; round++) {
-    const id = await createWorld(TIDE_HARBOR)
-    const requests = [() => publish('owner', id, 2), () => api('owner', `/worlds/${id}`, 'DELETE')]
-    if (round % 2) requests.reverse()
-    const statuses = (await Promise.all(requests.map((send) => send()))).map(({ status }) => status).sort()
-    const exists = Boolean(await listed(id))
-    expect(statuses).toEqual(exists ? [200, 409] : [204, 404])
-    expect((await published(id)) !== null).toBe(exists)
-  }
 })

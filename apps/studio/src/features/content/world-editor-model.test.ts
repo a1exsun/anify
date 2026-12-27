@@ -4,8 +4,8 @@ import {
   effectsIssue,
   parseEffects,
   parseWorldPair,
-  publicationNotice,
   setPrologueEnabled,
+  submissionNotice,
   updateWorldPair,
   type WorldPair,
 } from './world-editor-model'
@@ -26,15 +26,13 @@ function read({ zh, en }: { zh: object; en: object }): WorldPair {
 }
 
 test('promises listing and entry only for available worlds, never privacy', () => {
-  const on = publicationNotice(true, 3)
-  const off = publicationNotice(false, 3)
-  expect(on).toContain('will see this world in the adventure list')
-  expect(off).toContain('will not see this world in the adventure list')
-  expect(off).toContain('cannot enter it')
-  expect(off).toContain('does not make it private or undo publication')
+  const on = submissionNotice(true, 3)
+  const off = submissionNotice(false, 3)
+  expect(on).toContain('will then see it in the adventure list')
+  expect(off).toContain('will not see it in the adventure list')
   for (const notice of [on, off]) {
     expect(notice).toContain('revision 3 becomes public')
-    expect(notice).toContain('cannot be deleted')
+    expect(notice).toContain('CC BY 4.0')
   }
 })
 

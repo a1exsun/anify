@@ -154,7 +154,7 @@ it.each([
 it('shows an admin their role, the test players and old prompts, and offers no other way to a role or a save', async () => {
   const f = fixture()
   expect((await f.request('admin', '/api/admin/prompts/history/3')).status).toBe(200)
-  expect(await (await f.request('admin', '/api/session')).json()).toEqual({ uid: 'admin', role: 'admin' })
+  expect(await (await f.request('admin', '/api/session')).json()).toEqual({ uid: 'admin', role: 'admin', repository: false })
   expect(await (await f.request('admin', '/api/admin/test-players')).json()).toEqual({ players: [{ uid: 'test-player' }] })
   expect((await f.request('admin', '/player-save-access?actorUid=admin&playerUid=test-player')).status).toBe(404)
   expect((await f.request('admin', '/api/admin/users/member', 'PUT', { role: 'admin' })).status).toBe(404)
@@ -180,7 +180,7 @@ it('lets an admin promote another editor of their world without changing the wor
   expect((await f.request('admin', '/api/admin/worlds/world/members/member/promote', 'POST')).status).toBe(404)
   expect((await f.request('admin', promote, 'POST')).status).toBe(204)
   expect((await f.request('admin', promote, 'POST')).status).toBe(204)
-  expect(await (await f.request('editor', '/api/session')).json()).toEqual({ uid: 'editor', role: 'admin' })
+  expect(await (await f.request('editor', '/api/session')).json()).toEqual({ uid: 'editor', role: 'admin', repository: false })
   expect((await f.request('editor', '/api/admin/test-players')).status).toBe(200)
   const { members } = await (await f.request('admin', '/api/worlds/world/members')).json() as { members: unknown[] }
   expect(members).toContainEqual(expect.objectContaining({ userId: 'editor', role: 'editor', accountRole: 'admin' }))

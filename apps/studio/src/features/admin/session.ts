@@ -7,9 +7,12 @@ export function useStudioSession() {
   return useQuery({
     queryKey: ['studio-session', uid],
     queryFn: ({ signal }) =>
-      studioApi<{ uid: string; role: 'member' | 'admin' }>('/api/session', {
-        signal,
-      }),
+      studioApi<{
+        uid: string
+        role: 'member' | 'admin'
+        /** Whether this Studio can submit worlds to a repository. */
+        repository: boolean
+      }>('/api/session', { signal }),
     enabled: Boolean(uid),
     staleTime: 0,
   })

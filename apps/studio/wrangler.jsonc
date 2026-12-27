@@ -32,7 +32,7 @@
         "HOME_WORLD_ID": "${HOME_WORLD_ID}",
         "STUDIO_ORIGIN": "https://${STUDIO_HOST}",
         "GITHUB_API": "https://api.github.com",
-        // The repository of this deployment, which takes submitted rooms once the secrets of its GitHub App are set. See docs/rooms.md.
+        // The repository of this deployment, which takes submitted rooms and worlds once the secrets of its GitHub App are set. See docs/modules.md.
         "MODULES_REPO": "${MODULES_REPO}",
         "CORS_ORIGIN": "http://127.0.0.1:5174,http://localhost:5174,https://${STUDIO_HOST}",
       },
@@ -60,10 +60,6 @@
       "durable_objects": {
         "bindings": [
           {
-            "name": "WORLD_PUBLISHER",
-            "class_name": "WorldPublisher",
-          },
-          {
             "name": "MODULE_DRAFT",
             "class_name": "ModuleDraft",
           },
@@ -83,6 +79,10 @@
     {
       "tag": "v2-modules",
       "new_sqlite_classes": ["ModuleDraft", "ModulePublisher"],
+    },
+    {
+      "tag": "v3-worlds-from-repository",
+      "deleted_classes": ["WorldPublisher"],
     },
   ],
 }
