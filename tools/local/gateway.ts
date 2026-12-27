@@ -8,6 +8,8 @@ export type Backend = {
   /** Where each Worker listens. */
   workers: Record<string, URL>;
   auth(request: IncomingMessage, response: ServerResponse): void;
+  /** Merges a pull request with a room, or takes a room out of the repository again. */
+  changeModules(action: string, name: string): Promise<boolean>;
 };
 
 /** What the page of a developer shows: each tool call of Codex, each started run and everything that failed. */
@@ -118,6 +120,8 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
         const after = Number(new URL(request.url!, origin).searchParams.get('after') ?? 0);
         return json(response, 200, { next: count, events: events.filter(({ n }) => n > after) });
       }
+      const [, action, name] = /^\/__local\/(merge|revert)\/([a-z0-9-]+)$/.exec(request.url!) ?? [];
+      if (action && backend) return void backend.changeModules(action, name!).then((done) => json(response, done ? 200 : 404, { done }), (error) => json(response, 500, { error: String(error) }));
       if (request.url!.startsWith('/__local/')) return json(response, 404, { error: 'Not found' });
       if (!backend) return json(response, 503, { error: 'Restarting.' });
       backend.auth(request, response);

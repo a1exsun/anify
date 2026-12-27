@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { readRoom } from '../../../apps/engine/scripts/publish-room.ts';
-import { engineWorker as sharedWorker, RuntimeResponse, seedEngine } from '../../../apps/engine/tests/helpers/local-engine.ts';
+import { engineWorker as sharedWorker, RuntimeResponse, runtimeService, seedEngine } from '../../../apps/engine/tests/helpers/local-engine.ts';
 import type { LocalContext } from '../context.ts';
 
 /** The answers of apps/billing for an account that has used nothing, since no model runs here. */
@@ -17,7 +17,7 @@ function billing(path: string): [body: unknown, init?: { status: number }] {
   return [{ code: 'code-invalid' }, { status: 400 }];
 }
 
-export async function engineWorker({ projectId, homeWorldId, origins, secrets }: LocalContext, jwk: object) {
+export async function engineWorker({ projectId, homeWorldId, origins, secrets }: LocalContext, jwk: object, github: string) {
   const worker = await sharedWorker({
     FIREBASE_PROJECT_ID: projectId,
     HOME_WORLD_ID: homeWorldId,
@@ -27,6 +27,7 @@ export async function engineWorker({ projectId, homeWorldId, origins, secrets }:
     ANIFY_MEDIA_ORIGIN: origins.web,
     ANIFY_MEDIA_SIGNING_KEY: secrets.media,
   }, jwk);
+  const askGitHub = runtimeService(async ({ url, method, headers, body }) => fetch(url, { method, headers: Object.fromEntries(headers), body, duplex: 'half' } as RequestInit));
   return {
     ...worker,
     name: 'engine',
@@ -35,7 +36,8 @@ export async function engineWorker({ projectId, homeWorldId, origins, secrets }:
       GAME_STUDIO: { name: 'studio', entrypoint: 'GamePlayerEntrypoint' },
     },
     outboundService: async (request: Request) => {
-      const { hostname, pathname } = new URL(request.url);
+      const { origin, hostname, pathname } = new URL(request.url);
+      if (origin === github) return askGitHub(request);
       if (!hostname.endsWith('.cloudfunctions.net')) return worker.outboundService(request);
       return RuntimeResponse.json(...billing(pathname));
     },

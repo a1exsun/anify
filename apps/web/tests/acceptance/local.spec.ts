@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { ACCOUNT, expect, test } from './local.ts';
 import { path } from './player.ts';
 
@@ -64,6 +66,55 @@ test('the apartment opens from the home page, its four panels work, a room can b
   await player.button('绘画冒险').click();
   await player.button('开始序章').click();
   await player.watchOpening();
+});
+
+test('a room that a program built is visited as a draft, stands at the door once it is merged and is gone after a revert', async ({ page, player, go, origin, request }) => {
+  const studio = `http://localhost:${Number(new URL(origin).port) + 1}`;
+  const headers = { Authorization: 'Bearer local' };
+  const tool = async (name: string, args: object) => {
+    const answer = await request.post(`${studio}/mcp`, { headers, data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } } });
+    const { result } = await answer.json();
+    expect(result.isError, result.content[0].text).toBe(false);
+    return JSON.parse(result.content[0].text);
+  };
+  const published = async () => (await (await request.get('/api/v1/rooms', { headers })).json()).rooms.map(({ id }: { id: string }) => id).sort();
+  const scene = page.frameLocator('[data-testid=explore-ue] iframe');
+  const visit = async (address: string, name: string) => {
+    await player.apartment(() => page.goto(address));
+    await scene.getByRole('button', { name, exact: true }).click();
+    await expect(scene.getByRole('status')).toHaveText('在房间里');
+  };
+  await go('home');
+
+  const { draft, link } = await tool('open', {});
+  await test.step('the page on the phone saves the room', async () => {
+    const phone = await page.context().newPage();
+    await phone.goto(link);
+    const file = (name: string) => readFileSync(new URL(`../../../../rooms/pink-room/${name}`, import.meta.url));
+    const room = { ...JSON.parse(file('room.json').toString()), id: 'night-room', name: { zh: '夜房间', en: 'Night room' } };
+    const status = await phone.evaluate(async ({ link, room, model, cover }) => {
+      const blob = (text: string) => new Blob([Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))]);
+      const form = new FormData();
+      form.set('room', room);
+      form.set('model', blob(model));
+      form.set('cover', blob(cover));
+      return (await fetch(`${link}/draft`, { method: 'PUT', body: form })).status;
+    }, { link, room: JSON.stringify(room), model: file('room.glb').toString('base64'), cover: file('preview.jpg').toString('base64') });
+    expect(status).toBe(204);
+    await phone.close();
+  });
+  await visit(`/explore?room=${draft}`, '草稿：夜房间');
+
+  const { pullRequest } = await tool('submit', { draft, licence: 'CC-BY-4.0' });
+  expect(await published()).toEqual(['pink-room']);
+  await expect(await request.get(`/__local/merge/${/\d+$/.exec(pullRequest)![0]}`)).toBeOK();
+  await expect.poll(published).toEqual(['night-room', 'pink-room']);
+  await visit('/explore', '夜房间');
+
+  await expect(await request.get('/__local/revert/night-room')).toBeOK();
+  await expect.poll(published).toEqual(['pink-room']);
+  await player.apartment(() => page.goto('/explore'));
+  await expect(scene.getByRole('button', { name: /房间/ })).toHaveText(['粉色房间']);
 });
 
 test('the prologue goes through the seven steps of its world to its ending', async ({ page, player, go }) => {

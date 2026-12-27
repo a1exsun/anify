@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { importWorldSql } from '../../../apps/studio/scripts/import-world.ts';
 import { runtimeService } from '../../../apps/engine/tests/helpers/local-engine.ts';
 import type { LocalContext } from '../context.ts';
+import type { Modules } from '../modules.ts';
 
 const studioRequire = createRequire(new URL('../../../apps/studio/package.json', import.meta.url));
 const { createServer } = studioRequire('vite');
@@ -27,9 +28,11 @@ async function worker({ root }: LocalContext, file: string) {
   };
 }
 
-export const studioWorker = async (context: LocalContext) => ({
+export const studioWorker = async (context: LocalContext, modules: Modules['bindings']) => ({
   ...await worker(context, 'index.ts'),
   name: 'studio',
+  // The bucket of Engine with the public files.
+  r2Buckets: { GAME_PACKAGES: 'local-games', PUBLIC_FILES: 'local-public' },
   bindings: {
     // Studio opens its administration only in this environment.
     ENVIRONMENT: 'preview',
@@ -39,10 +42,11 @@ export const studioWorker = async (context: LocalContext) => ({
     GAME_ORIGIN: context.origins.games,
     GAME_URL_SECRET: context.secrets.games,
     STUDIO_ORIGIN: context.origins.studio,
+    ...modules,
   },
   kvNamespaces: { WORLD_DATA: 'local-worlds' },
   d1Databases: { CONTENT_DB: 'local-content' },
-  durableObjects: { WORLD_PUBLISHER: { className: 'WorldPublisher', useSQLite: true }, ROOM_DRAFT: { className: 'RoomDraft', useSQLite: true } },
+  durableObjects: { WORLD_PUBLISHER: { className: 'WorldPublisher', useSQLite: true }, ROOM_DRAFT: { className: 'RoomDraft', useSQLite: true }, ROOM_PUBLISHER: { className: 'RoomPublisher', useSQLite: true } },
   serviceBindings: {
     ANIFY_ENGINE: 'engine',
     // The Worker asks for nothing but the page of a room.

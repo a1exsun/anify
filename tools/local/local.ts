@@ -8,6 +8,7 @@ import { convertV4MiniflareOptions, Log, LogLevel, Miniflare } from '../../apps/
 import { createSigner, startAuth } from './auth.ts';
 import type { LocalContext } from './context.ts';
 import { createGateway } from './gateway.ts';
+import { startModules } from './modules.ts';
 import { engineWorker, fillEngine } from './workers/engine.ts';
 import { shellWorker } from './workers/shell.ts';
 import { fillStudio, gamesWorker, startStudioPage, studioWorker } from './workers/studio.ts';
@@ -19,9 +20,10 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
   const gateway = createGateway(signer.sign, context.account);
 
   async function startBackend() {
-    const engine = await engineWorker(context, signer.jwk);
+    const modules = await startModules();
+    const engine = await engineWorker(context, signer.jwk, modules.origin);
     const { close: closeShell, ...shell } = await shellWorker(context);
-    const workers = [engine, shell, await studioWorker(context), await gamesWorker(context), await ueWorker(context, process.env.ANIFY_LOCAL_SCENE)].map((worker) => ({
+    const workers = [engine, shell, await studioWorker(context, modules.bindings), await gamesWorker(context), await ueWorker(context, process.env.ANIFY_LOCAL_SCENE)].map((worker) => ({
       unsafeDirectSockets: [{ host: '127.0.0.1', port: 0 }],
       ...worker,
       outboundService: engine.outboundService,
@@ -32,15 +34,18 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
     await runtime.ready;
     await fillStudio(context, runtime);
     await fillEngine(context, runtime);
+    await modules.fill(runtime);
     const auth = await startAuth(context, print);
     gateway.connect({
       auth: auth.handle,
+      changeModules: modules.change,
       workers: Object.fromEntries(await Promise.all(workers.map(async ({ name }) => [name, await runtime.unsafeGetDirectURL(name)]))),
     });
     await auth.load();
     return async () => {
       gateway.connect(null);
       await runtime.dispose();
+      modules.close();
       await closeShell();
     };
   }

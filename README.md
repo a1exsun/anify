@@ -47,6 +47,8 @@ claude mcp add --transport http anify-studio http://localhost:5174/mcp --header 
 
 `local` 代表上面的测试账号，只在本机有效。AI 会给你一个链接，在这台电脑的浏览器里打开并一直开着，房间就在那个页面里搭起来。
 
+提交房间时，本机有一个替身代替 GitHub，不会真的开 PR，它给出的 PR 地址也打不开。看地址末尾的编号，打开 http://localhost:5173/__local/merge/1 就合并 1 号 PR，房间随后出现在公寓的门上。打开 `/__local/revert/<房间编号>` 就撤回。合并过的房间会留在这套数据里，没合并的 PR 停止后就没有了。
+
 公寓默认是写明“替代画面”的简单页面，可以从挂画进入绘画冒险，也能进房间再回来。自己用 Unreal Engine [打过网页包](apps/ue/README.md)后，重新运行这条命令就显示真的公寓。
 
 ## 目录
