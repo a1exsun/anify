@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { explain } from './issues.ts';
 import { room as roomFormat, type Room } from './room.ts';
 
-const MAX_BYTES = 3 * 1024 * 1024;
+export const MAX_MODEL_BYTES = 3 * 1024 * 1024;
+const MAX_PREVIEW_BYTES = 100_000;
 const MAX_NODES = 4096;
 const MAX_TRIANGLES = 100_000;
 const MAX_VERTICES = 3 * MAX_TRIANGLES;
@@ -285,7 +286,7 @@ export function checkRoom(source: unknown, glb: Uint8Array): string[] {
   const { data: room, error } = roomFormat.safeParse(source);
   const issues = explain(error?.issues ?? [], source, 'room').map((issue) => `room.json: ${issue}`);
   const refuse = (found: string[]) => [...issues, ...found.map((issue) => `room.glb: ${issue}`)];
-  if (glb.length > MAX_BYTES) return refuse([`is ${glb.length} bytes; the maximum is ${MAX_BYTES}`]);
+  if (glb.length > MAX_MODEL_BYTES) return refuse([`is ${glb.length} bytes; the maximum is ${MAX_MODEL_BYTES}`]);
   const opened = open(glb);
   if (!opened) return refuse(['is not a glTF 2.0 binary file with one JSON and one binary chunk']);
   const parsed = gltf.safeParse(opened.json);
@@ -293,4 +294,12 @@ export function checkRoom(source: unknown, glb: Uint8Array): string[] {
   const { issues: nodeIssues, placed } = placeNodes(parsed.data, opened.binary);
   const found = refuse([...fileIssues(parsed.data, opened.binary), ...nodeIssues]);
   return found.length || !room ? found : spawnIssues(room, placed).map((issue) => `room.json: ${issue}`);
+}
+
+/** What is wrong with the picture of a room, or nothing. */
+export function previewIssues(preview: Uint8Array): string[] {
+  const issues: string[] = [];
+  if (preview[0] !== 0xff || preview[1] !== 0xd8) issues.push('preview.jpg: is not a JPEG picture');
+  if (preview.length > MAX_PREVIEW_BYTES) issues.push(`preview.jpg: is ${preview.length} bytes; the maximum is ${MAX_PREVIEW_BYTES}`);
+  return issues;
 }

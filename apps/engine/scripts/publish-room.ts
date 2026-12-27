@@ -6,11 +6,10 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { checkRoom } from '@anify/module-contract/check';
+import { checkRoom, previewIssues } from '@anify/module-contract/check';
 import type { PublishedRoom, Room } from '@anify/module-contract/room';
 import { describe } from '../../ue/host/release.ts';
 
-const MAX_PREVIEW_BYTES = 100_000;
 const run = promisify(execFile);
 const wrangler = (...args: string[]) => run(join(import.meta.dirname, '../node_modules/.bin/wrangler'), [...args, '--remote'], { cwd: tmpdir() });
 
@@ -20,8 +19,7 @@ export async function readRoom(folder: string) {
   const room = JSON.parse(text.toString()) as Room;
   const issues = checkRoom(room, model);
   if (room.id !== basename(folder)) issues.push(`room.json: id must be the name of its folder, ${basename(folder)}`);
-  if (preview.readUInt16BE() !== 0xffd8) issues.push('preview.jpg: is not a JPEG picture');
-  if (preview.length > MAX_PREVIEW_BYTES) issues.push(`preview.jpg: is ${preview.length} bytes; the maximum is ${MAX_PREVIEW_BYTES}`);
+  issues.push(...previewIssues(preview));
   if (issues.length > 0) throw new Error(`${folder} cannot be published:\n${issues.join('\n')}`);
   const fileOf = (name: string, bytes: Buffer, type: string) => {
     const sha256 = createHash('sha256').update(bytes).digest('hex');

@@ -103,6 +103,7 @@ const invalid: [says: string, change: (parts: Parts) => void][] = [
   ['room.json: name.en is required', ({ room }) => { delete room.name.en }],
   ['room.json: script is not part of the room format', ({ room }) => { room.script = 'alert(1)' }],
   ['room.json: noCollision[0]: must not be empty', ({ room }) => { room.noCollision = [''] }],
+  ['room.json: description.en: must have at most 500 characters', ({ room }) => { room.description.en = 'x'.repeat(501) }],
   ['bytes; the maximum is 3145728', (parts) => { parts.binary = Buffer.alloc(3 * 1024 * 1024) }],
   ['has 4097 nodes; the maximum is 4096', ({ gltf }) => { gltf.nodes = Array(4097).fill({}) }],
   ['room.glb: meshes[0].primitives is required', ({ gltf }) => { gltf.meshes = [{}] }],

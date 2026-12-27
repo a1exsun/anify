@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { explain, isRecord, join } from './issues.ts';
 import { draftWorld, publishedWorld, type FieldMeta } from './world.ts';
 
-export { checkRoom } from './check-room.ts';
+export { checkRoom, MAX_MODEL_BYTES, previewIssues } from './check-room.ts';
 
 const MAX_SOURCE_BYTES = 900_000;
 
