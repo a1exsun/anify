@@ -11,7 +11,7 @@ test('authentication accepts only a bearer header token', () => {
 });
 
 const enabled = {
-  FIREBASE_PROJECT_ID: 'anify-oiy-ai', ANIFY_ENABLE_E2E_AUTH: '1',
+  FIREBASE_PROJECT_ID: 'demo-project', ANIFY_ENABLE_E2E_AUTH: '1',
   ANIFY_E2E_AUTH_TOKEN: 'local-e2e-token', ANIFY_E2E_AUTH_UID: 'e2e-user', ANIFY_E2E_AUTH_EMAIL: 'e2e@anify.local',
 } as unknown as Env;
 
