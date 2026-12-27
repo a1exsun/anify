@@ -871,7 +871,6 @@ function authStatus(user: AuthPayload, env: Env): ToolResult {
     authenticated: true,
     project_id: env.FIREBASE_PROJECT_ID,
     uid: user.uid,
-    email: user.email ?? null,
     emailVerified: user.emailVerified,
     authMode: 'firebase_bearer',
     message: 'Anify Firebase bearer session is active.',

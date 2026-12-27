@@ -15,7 +15,9 @@ test('Engine MCP accepts only a Firebase bearer', async () => {
   const response = await send(createEnv(), '/mcp', { token: null });
   assert.equal(response.status, 401);
   assert.match(response.headers.get('www-authenticate') ?? '', /Bearer realm="Anify Engine MCP"/);
-  const { authenticated, uid } = await tool(createEnv(), 'anify_auth_status');
+  const status = await tool(createEnv(), 'anify_auth_status');
+  assert.equal('email' in status, false, 'the GM does not need it');
+  const { authenticated, uid } = status;
   assert.deepEqual([authenticated, uid], [true, UID]);
 });
 
