@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { globSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { chromium, expect, type Browser } from '@playwright/test';
 import { sampleWorld } from '../../packages/module-contract/tests/sample.ts';
 import { homeWorld } from './context.ts';
+import { RUNS } from './room-script.ts';
 
 const PORT = Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6110) + 30;
 const studio = `http://localhost:${PORT + 1}`;
@@ -49,6 +51,17 @@ async function play(method: string, path: string, body?: unknown) {
   assert.equal(answer.status, 200, `${path}: ${JSON.stringify(answer.body)}`);
   return answer.body;
 }
+/** Calls a tool of Studio, as an AI does. */
+async function call(name: string, args: object) {
+  const response = await fetch(`${studio}/mcp`, {
+    method: 'POST', headers: { Authorization: 'Bearer local', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+  });
+  const { result } = await response.json() as { result: { isError: boolean; content: { text: string; data: string; mimeType: string }[] } };
+  assert.equal(result.isError, false, result.content[0]!.text);
+  return { ...JSON.parse(result.content[0]!.text), pictures: result.content.length - 1, content: result.content };
+}
+
 const listed = async () => (await engine('GET', 'worlds')).body.map(({ id }: { id: string }) => id);
 
 // First, because the games are open only while the player is on no adventure.
@@ -172,15 +185,6 @@ test('a world that is written, submitted and merged in Studio can be played at o
 });
 
 test('a world that a program writes on the phone is tried out, merged with its picture and taken down again', { skip }, async () => {
-  const call = async (name: string, args: object) => {
-    const response = await fetch(`${studio}/mcp`, {
-      method: 'POST', headers: { Authorization: 'Bearer local', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
-    });
-    const { result } = await response.json() as { result: { isError: boolean; content: { text: string }[] } };
-    assert.equal(result.isError, false, result.content[0]!.text);
-    return { ...JSON.parse(result.content[0]!.text), pictures: result.content.length - 1 };
-  };
   const { draft, link, guide } = await call('open', { kind: 'world' });
   assert.match(guide, /format/);
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
@@ -227,5 +231,21 @@ test('a world that a program writes on the phone is tried out, merged with its p
   await play('POST', 'adventure/enter', { worldId: 'moss-town', companionId, language: 'zh' });
   await maintain('revert/moss-town');
   await expect.poll(listed).not.toContain('moss-town');
+  await phone.close();
+});
+
+test('the room of the fixed replies is built on the real page, has nothing left to correct and can be submitted', { skip }, async () => {
+  const { draft, link } = await call('open', { kind: 'room' });
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+  await phone.goto(link);
+  await expect(phone.getByRole('status')).toHaveText('已连接，等 AI 动手');
+  for (const [part, { length }] of RUNS.entries()) {
+    for (const [step, { code }] of RUNS[part]!.entries()) {
+      const done = await call('run', { draft, code });
+      assert.deepEqual([done.error, done.issues, done.pictures], [undefined, [], 1], `run ${part + 1}.${step + 1} of ${length}`);
+      if (process.env.ANIFY_STATES_SCREENSHOTS) await writeFile(`${process.env.ANIFY_STATES_SCREENSHOTS}/room-${part + 1}-${step + 1}.jpg`, Buffer.from(done.content[1].data, 'base64'));
+    }
+  }
+  assert.match((await call('submit', { draft, licence: 'CC-BY-4.0' })).pullRequest, /\/pull\/\d+$/);
   await phone.close();
 });

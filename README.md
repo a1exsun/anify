@@ -43,6 +43,8 @@ node --run dev    # 几秒后打开 http://localhost:5173
 
 本机没有接入模型：Codex、规则和存档都是真的，只有模型的回复是固定的。页面为此自动打开调试模式，旁边或底部有开发者用的调试面板。新存档从 `apps/engine/wrangler.jsonc` 的 `HOME_WORLD_ID` 开始，现在是示例世界[灯湾](worlds/lantern-bay/world.json)；它不在 `worlds/` 里时用按名字排第一个的世界。
 
+创作 AI 在本机也只有固定回复：`http://localhost:5173/__local/models/v1` 是一个假服务商，支持 OpenAI Responses、Chat Completions 和 Anthropic Messages，密钥填任意值。它按 `tools/local/room-script.ts` 分几次搭一间卧室。要看出错的样子，把模型选成 `fail-401`、`fail-402`、`fail-404`、`fail-429`、`fail-500`、`fail-cut`（中途断开）或 `fail-slow`（20 秒后才回），或者把这个词写进消息里。
+
 `rooms/` 里的房间每次启动都会检查并发布，可以从公寓进去。改了房间的文件，重新运行这条命令就能看到；没通过检查时，启动会停下并写明原因。自己加一间，见[不用 AI 加房间或世界](CONTRIBUTING.md#不用-ai-加房间或世界)。
 
 创作台在 http://localhost:5174 ，用同一个账号登录。在那里提交一个世界，再像下面的房间一样合并它的 PR，就能在本机的冒险里选到。

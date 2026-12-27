@@ -7,6 +7,9 @@ import { join } from 'node:path'
 import { startServerProcess } from '../../../apps/codex-shell/tests/helpers/serverProcess.ts'
 import type { LocalContext } from '../context.ts'
 
+/** Stands for the model gateway. engine.ts answers it with the fixed replies. */
+export const MODEL_ORIGIN = 'https://model.invalid'
+
 const NO_MODEL = '本机没有接入模型，只能用固定回复。请先打开调试模式，再发一次。\n\n'
   + 'There is no model on this machine, only fixed replies. Turn on debug mode and send your message again.'
 
@@ -80,10 +83,10 @@ export async function shellWorker({ root, state, origins, projectId }: Pick<Loca
       CODEX_SHELL_MAX_CONCURRENCY: '1',
       ANIFY_CODEX_RUN_DLQ_NAME: 'local-runs-dlq',
       SERVER_TOKEN: token,
-      // Only checked for their form. No request leaves the replaced container.
+      // Only checked for its form. No request leaves the replaced container.
       ANIFY_ENGINE_MCP_URL: 'https://engine.invalid/mcp',
-      ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: 'https://model.invalid',
-      ANIFY_CODEX_SHELL_MODEL: 'none',
+      ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: MODEL_ORIGIN,
+      ANIFY_CODEX_SHELL_MODEL: 'fixed-reply',
       OIY_PREVIEW_API_KEY: 'none',
     },
     serviceBindings: { SERVER: { external: { address: `127.0.0.1:${port}`, http: {} } } },

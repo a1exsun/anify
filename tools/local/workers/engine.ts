@@ -4,6 +4,8 @@ import { readModule } from '../../../apps/engine/scripts/publish-module.ts';
 import { engineWorker as sharedWorker, RuntimeResponse, runtimeService, seedEngine } from '../../../apps/engine/tests/helpers/local-engine.ts';
 import { modulePublication } from '../../../packages/module-contract/src/modules.ts';
 import type { LocalContext } from '../context.ts';
+import { fakeModel } from '../models.ts';
+import { MODEL_ORIGIN } from './shell.ts';
 
 /** The answers of apps/billing for an account that has used nothing, since no model runs here. */
 function billing(path: string): [body: unknown, init?: { status: number }] {
@@ -35,6 +37,10 @@ export async function engineWorker({ projectId, homeWorldId, origins, secrets }:
     outboundService: async (request: Request) => {
       const { origin, hostname, pathname } = new URL(request.url);
       if (origin === github) return askGitHub(request);
+      if (origin === MODEL_ORIGIN) {
+        const answer = await fakeModel(request);
+        return new RuntimeResponse(answer.body, { status: answer.status, headers: Object.fromEntries(answer.headers) });
+      }
       if (!hostname.endsWith('.cloudfunctions.net')) return worker.outboundService(request);
       return RuntimeResponse.json(...billing(pathname));
     },

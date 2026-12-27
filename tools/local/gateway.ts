@@ -2,7 +2,9 @@
 // and everything else belongs to the login emulator, which cannot live under a path.
 
 import { createServer, request as send, type IncomingMessage, type RequestListener, type ServerResponse } from 'node:http';
-import type { Duplex } from 'node:stream';
+import { Readable, type Duplex } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fakeModel } from './models.ts';
 
 export type Backend = {
   /** Where each Worker listens. */
@@ -80,6 +82,24 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
     request.pipe(upstream);
   }
 
+  /** The provider of fixed replies for the creation page, below /__local/models/v1. */
+  async function serveModel(request: IncomingMessage, response: ServerResponse) {
+    const gone = new AbortController();
+    response.once('close', () => gone.abort());
+    try {
+      const answer = await fakeModel(new Request(new URL(request.url!, 'http://localhost'), {
+        method: request.method, headers: request.headers as Record<string, string>, signal: gone.signal,
+        ...(request.method === 'POST' && { body: Readable.toWeb(request) as ReadableStream, duplex: 'half' }),
+      } as RequestInit));
+      response.writeHead(answer.status, Object.fromEntries(answer.headers));
+      if (answer.body) await pipeline(Readable.fromWeb(answer.body as any), response);
+      else response.end();
+    } catch {
+      // The page has left, or the reply is one that breaks off.
+      response.destroy();
+    }
+  }
+
   /** A WebSocket: the page of a room draft. */
   function connectSocket(request: IncomingMessage, socket: Duplex) {
     socket.on('error', () => socket.destroy());
@@ -116,6 +136,7 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
       if (worker) return void forward(request, response, worker, path!);
       if (request.url === '/__local/account') return json(response, 200, { email: account.email, password: account.password });
       if (states && /^\/__local\/(states|go)\b/.test(request.url!)) return states(request, response);
+      if (request.url!.startsWith('/__local/models/')) return void serveModel(request, response);
       if (request.url!.startsWith('/__local/events')) {
         const after = Number(new URL(request.url!, origin).searchParams.get('after') ?? 0);
         return json(response, 200, { next: count, events: events.filter(({ n }) => n > after) });
