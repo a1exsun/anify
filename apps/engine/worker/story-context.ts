@@ -58,3 +58,13 @@ export function findCampaign(world: WorldMetadata, game: CoreSaveData | null, id
   if (!campaign) throw new Error(`Unknown campaign_id "${id}" in world ${world.world.id}. Available: ${unlocked.map((entry) => entry.id).join(', ') || 'none'}.`);
   return campaign;
 }
+
+/** Refuses the flag of a task that is not open yet, because it would skip the story before it. One that is already set changes nothing. */
+export function refuseOtherTasks(world: WorldMetadata, game: CoreSaveData, flags: string[]): void {
+  const { campaigns, open } = openTasks(world, game);
+  const allowed = new Set(open.map(({ task }) => task.completionFlagKey));
+  const early = campaigns.flatMap(({ tasks }) => tasks).find(({ completionFlagKey: key }) => flags.includes(key) && !allowed.has(key) && !game.flags[key]);
+  if (!early) return;
+  const current = open.map(({ campaign, task }) => `"${task.id}" of campaign "${campaign.id}" with the flag "${task.completionFlagKey}"`).join(', ') || 'none';
+  throw new Error(`The flag "${early.completionFlagKey}" completes the task "${early.id}", which is not a current task. Current: ${current}. Leave the flag out, and commit only the flag of a current task whose objective the fiction has achieved.`);
+}

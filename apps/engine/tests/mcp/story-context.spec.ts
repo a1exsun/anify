@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { companionWorld, exampleWorld, publishedExampleWorld, publishedWorld } from '../helpers/companion-worlds.ts';
-import { anthromyth, commit, createEnv, createSave, MemoryKV, player, refusal, replaceSave, allowAdmin, start, state, tool } from '../helpers/engine-env.ts';
+import { anthromyth, CHECK, commit, createEnv, createSave, MemoryKV, player, refusal, refuseCommit, replaceSave, allowAdmin, start, state, tool } from '../helpers/engine-env.ts';
 import { promptValues } from '../helpers/prompt-fixture.ts';
 import { storyContext } from '../../worker/story-context.ts';
 import { createDefaultStoryProgress } from '../../src/campaign-types.ts';
@@ -77,4 +77,33 @@ test('the GM gets the current task of the save with the start and can read the w
   // Neither a campaign that is still closed nor one of another world.
   assert.match((await refusal(env, 'anify_get_context', { campaign_id: 'next-lamp' })).message, /Available: dark-lamp\./u);
   assert.match((await refusal(env, 'anify_get_context', { world_id: 'elsewhere', campaign_id: 'dark-lamp' })).message, /world the player is in/u);
+});
+
+test('Engine takes only the flags of open tasks, one after another, and names those that are open', async () => {
+  const env = exampleEnv();
+  await createSave(env);
+  allowAdmin(env);
+  const { save } = await state(env);
+  await replaceSave(env, { ...save, game: { ...save!.game, currentAreaId: 'lantern-harbor' } });
+  assert.equal((await player(env, 'POST', 'action', { command: 'explore.enter salt-marsh', active: null })).status, 200);
+  await start(env, { area_id: 'salt-marsh' });
+  await commit(env, 'opening');
+  const check = async () => (await tool(env, 'roll_check', CHECK)).operation_id;
+  const done = async () => (await state(env)).save!.game.storyProgress.completedTaskIds;
+
+  const first = await check();
+  for (const extra of [
+    { flags: ['lamp-lit'] }, { flags: ['lamp-oil-found', 'lamp-lit'] }, { flags: ['next-oil-found'] },
+    { choices: [], adventureEnd: { reason: 'completed', flagsSet: ['lamp-lit'] } },
+  ]) {
+    assert.match((await refuseCommit(env, first, extra)).message, /not a current task\. Current: "find-the-oil" of campaign "dark-lamp" with the flag "lamp-oil-found"\./u);
+  }
+  assert.deepEqual(await done(), []);
+  await commit(env, first, { flags: ['lamp-oil-found', 'met-a-crab'] });
+  assert.deepEqual(await done(), ['find-the-oil']);
+  // The flag of a completed task changes nothing, so it does not hold up the turn.
+  await commit(env, await check(), { flags: ['lamp-oil-found', 'lamp-lit'] });
+  assert.deepEqual(await done(), ['find-the-oil', 'light-the-lamp']);
+  // A completed campaign can still be read, and the next one is open now.
+  for (const campaign_id of ['dark-lamp', 'next-lamp']) assert.equal((await tool(env, 'anify_get_context', { campaign_id })).campaign.id, campaign_id);
 });

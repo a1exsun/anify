@@ -36,7 +36,7 @@ import roomRoutes from './routes/v1/rooms.ts';
 import { stampTurnEntry, normalTurnEntry, openingTurnEntry, turnEntryErrors } from './turn-entry.ts';
 import { changedFields, type CanonicalSaveRecord } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
-import { findCampaign, storyContext } from './story-context.ts';
+import { findCampaign, refuseOtherTasks, storyContext } from './story-context.ts';
 
 const MCP_PATH = '/mcp';
 const DEFAULT_LANGUAGE = 'zh';
@@ -1304,6 +1304,11 @@ async function applyGmResolution(
             : undefined,
           flagsSet: optionalStringArray(adventureEnd.flagsSet, 'resolution.adventureEnd.flagsSet'),
         };
+      }
+
+      const authoredFlags = [...storyFlags ?? [], ...normalizedAdventureEnd?.flagsSet ?? []];
+      if (authoredFlags.length) {
+        refuseOtherTasks(await new KvDataProvider(env.WORLD_DATA).loadWorld(save.game.worldId, save.game.language), save.game, authoredFlags);
       }
 
       const resolution = {
