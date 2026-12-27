@@ -48,6 +48,7 @@ jobs:
           WEB_HOST: ${{ vars.WEB_HOST }}
           ENGINE_HOST: ${{ vars.ENGINE_HOST }}
           WORKERS_SUBDOMAIN: ${{ vars.WORKERS_SUBDOMAIN }}
+          HOME_WORLD_ID: ${{ vars.HOME_WORLD_ID }}
           WORLD_DATA_ID: ${{ secrets.WORLD_DATA_ID }}
           PROMPT_DB_ID: ${{ secrets.PROMPT_DB_ID }}
           IMAGE_MODEL_NAME: ${{ secrets.IMAGE_MODEL_NAME }}

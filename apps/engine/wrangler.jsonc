@@ -11,7 +11,7 @@
   },
   "vars": {
     "FIREBASE_PROJECT_ID": "${FIREBASE_PROJECT_ID}",
-    "HOME_WORLD_ID": "anthromyth",
+    "HOME_WORLD_ID": "lantern-bay",
     "CORS_ORIGIN": "http://127.0.0.1:5173,http://localhost:5173",
     "ENVIRONMENT": "development"
   },
@@ -49,7 +49,7 @@
       ],
       "vars": {
         "FIREBASE_PROJECT_ID": "${FIREBASE_PROJECT_ID}",
-        "HOME_WORLD_ID": "anthromyth",
+        "HOME_WORLD_ID": "${HOME_WORLD_ID}",
         "CORS_ORIGIN": "https://anify-web-preview.${WORKERS_SUBDOMAIN}.workers.dev,https://${WEB_HOST}",
         "ENVIRONMENT": "preview",
         "GAME_ORIGIN": "https://anify-games-preview.${WORKERS_SUBDOMAIN}.workers.dev",

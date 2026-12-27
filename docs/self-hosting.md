@@ -38,6 +38,7 @@ all others belong to the environment `preview`. Hosts have no `https://` and no 
 | `STUDIO_HOST` | Host of Studio |
 | `UE_HOST` | Host of the apartment scene, in the same zone as Web. Leave it out if you have no scene |
 | `WORKERS_SUBDOMAIN` | The part before `.workers.dev` in the addresses of your account |
+| `HOME_WORLD_ID` | ID of the world that new players enter. `lantern-bay` is the [example world](../worlds/lantern-bay.json) |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_STORAGE_BUCKET` | From the settings of your Firebase web app |
 
 And these as secrets of the environment `preview`, because Actions hides only secrets in its public logs:
@@ -136,10 +137,9 @@ that, remove the line with `ANIFY_ENGINE` from Studio's filled configuration for
 
 ### 4. First world and prompts
 
-New players enter the world that `HOME_WORLD_ID` names in `apps/engine/wrangler.jsonc`. Studio reads the same setting from
-`apps/studio/wrangler.jsonc` and refuses to delete that world. Before step 3, set both to `lantern-bay`, the ID of the
-[example world](../worlds/lantern-bay.json) in this repository, and commit that, so that later deployments keep it. The
-example is a small world in Chinese and English: a town, two places for adventures and a prologue. Change it in Studio as you like.
+New players enter the world that the variable `HOME_WORLD_ID` names, and Studio refuses to delete that world. With `lantern-bay`
+that is the [example world](../worlds/lantern-bay.json) in this repository, a small world in Chinese and English: a town, two
+places for adventures and a prologue. Change it in Studio as you like.
 To start with another world, import its file instead and use its ID. To start without any, leave out the import in step 2: the
 first world that an administrator creates in Studio gets the ID in `HOME_WORLD_ID`, and players can enter it once you publish it.
 Until then the website says that there is no world yet.
