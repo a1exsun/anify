@@ -5,8 +5,6 @@ import { AuthLanguageSwitcher } from "@/components/auth/AuthLanguageSwitcher";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { useAppI18n } from "@/i18n/useAppI18n";
-import { isDraftPath } from "@/explore-ue/draft";
-import { isSafeOAuthReturnPath } from "../../../server/anify-oauth";
 import {
   applyPasswordResetCode,
   getAccountErrorCode,
@@ -80,11 +78,7 @@ function SubmitButton({ disabled, children }: { disabled: boolean; children: Rea
 
 export const Route = createFileRoute("/_auth/login")({
   component: Login,
-  validateSearch: (search: Record<string, unknown>): LoginRouteSearch => ({
-    oauthCallback:
-      typeof search.oauthCallback === "string" && (isSafeOAuthReturnPath(search.oauthCallback) || isDraftPath(search.oauthCallback))
-        ? search.oauthCallback
-        : undefined,
+  validateSearch: (search: Record<string, unknown>): Omit<LoginRouteSearch, "oauthCallback"> => ({
     oobCode: typeof search.oobCode === "string" ? search.oobCode : undefined,
     recover: search.recover === "true" || search.recover === "1" ? "true" : undefined,
   }),

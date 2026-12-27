@@ -8,7 +8,7 @@ import { useEntering } from '@/adventure-entry/useAdventureEntry';
 import { GameDock } from '@/components/GameDock';
 import { useAuth } from '@/contexts/AuthContext';
 import { apartmentIssue } from '@/explore-ue/config';
-import { isDraftId } from '@/explore-ue/draft';
+import { draftSearch } from '@/explore-ue/draft';
 import type { SceneProgress } from '@/explore-ue/bridge';
 import { loadHistory } from '@/explore-ue/timing';
 import type { SceneError } from '@/explore-ue/connect';
@@ -24,10 +24,7 @@ import { usePanelStore } from '@/stores/panelStore';
 
 export const Route = createFileRoute('/_game/_trpg/explore')({
   component: ExplorePage,
-  // Without the key the router would keep the unchecked value.
-  validateSearch: ({ room }: Record<string, unknown>): { room?: string } => ({
-    room: isDraftId(room) ? room : undefined,
-  }),
+  validateSearch: draftSearch,
 });
 
 function ExplorePage() {

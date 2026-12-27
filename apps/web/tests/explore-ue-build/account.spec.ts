@@ -158,6 +158,38 @@ test('the link of a room draft survives the login, and any other room does not',
   await other.context().close();
 });
 
+test('a new player who opens the link of a room draft finds the room at the door after registration, language and name', async ({ context }) => {
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { configurable: true, value: {} }));
+  const page = await openPage(context, '/login');
+  await installGameApiMock(page, { initialized: false });
+  await page.route('**/api/game-points', (route) => route.fulfill({ json: { points: [] } }));
+  await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [] } }));
+  const draft = `https://studio.test/room/${DRAFT}`;
+  await page.route(`${draft}/room.json`, (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: {
+    schemaVersion: 1, id: 'pink', name: { zh: '粉色房间', en: 'Pink room' }, description: { zh: '粉色', en: 'Pink' }, author: 'Test',
+    spawn: { position: [0, 0, 1], yaw: 0 }, model: `${draft}/room.glb`, preview: `${draft}/preview.jpg`,
+  } }));
+
+  await page.goto(`/explore?room=${DRAFT}`);
+  await page.getByRole('link', { name: 'Create one' }).click();
+  await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible();
+  await submit(page, 'unverified@example.test');
+  await page.getByRole('button', { name: 'I have verified it' }).click();
+  await page.reload();
+  await context.route('**/accounts:lookup?**', (route) => route.fulfill({ json: { users: [{ localId: 'unverified', email: 'unverified@example.test', emailVerified: true, providerUserInfo: [] }] } }));
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await submit(page, 'unverified@example.test');
+  await expect(page).toHaveURL(/\/landing/);
+
+  await page.getByRole('button', { name: /^English/ }).click();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await page.getByRole('textbox').fill('Tester');
+  await page.getByRole('textbox').press('Enter');
+  await expect(page).toHaveURL((url) => url.pathname + url.search === `/explore?room=${DRAFT}`);
+  await expect(page.frameLocator('[data-testid="explore-ue"] iframe').getByRole('button', { name: 'Draft: Pink room' })).toBeVisible();
+});
+
 test('a monthly card code is redeemed once for the signed-in player, and a used one is explained', async ({ context }) => {
   const page = await openPage(context, '/login');
   await signIn(page, 'player-a@example.test');

@@ -30,7 +30,7 @@ import { installMobileViewportMetrics } from "@/lib/mobileViewport";
 import { AppNotices } from "@/components/AppNotices";
 import { InteractionFeedback } from "@/components/ui/InteractionFeedback";
 import { isLoginPath } from "@/explore-ue/config";
-import { isDraftPath } from "@/explore-ue/draft";
+import { draftSearch } from "@/explore-ue/draft";
 import { isolationConfigured } from "@/explore-ue/scenes";
 
 // A build replaces the condition and drops src/dev. scripts/check-build.ts proves it.
@@ -159,7 +159,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   const immersiveModeEnabled = useAdventureViewStore((state) => state.immersiveModeEnabled);
   const displayTheme = location.pathname === "/adventure" && immersiveModeEnabled ? "dark" : preferredTheme;
   const displayLanguage = useSettingsStore((state) => state.display.language);
-  const draftPath = `${location.pathname}?room=${(location.search as { room?: unknown }).room}`;
+  const { room } = draftSearch(location.search);
   const isPublic = matchPath(location.pathname, PUBLIC_PATHS);
   const isAdminRoute = matchPath(location.pathname, ONBOARDING_OPTIONAL_PATHS);
   const isSceneBackgroundRoute = matchPath(location.pathname, SCENE_BACKGROUND_PATHS);
@@ -280,7 +280,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
     }
 
     if (!isAuthenticated && !isPublic) {
-      navigate({ to: "/login", search: isDraftPath(draftPath) ? { oauthCallback: draftPath } : {} });
+      navigate({ to: "/login", search: room ? { oauthCallback: `/explore?room=${room}` } : {} });
       return;
     }
 
@@ -302,13 +302,13 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
 
       if (bootstrapProfileInitialized === false && !isOnLanding && !isPublic) {
         // Not initialized → force onboarding
-        navigate({ to: "/landing" });
+        navigate({ to: "/landing", search: { room } });
       } else if (bootstrapProfileInitialized === true && isOnLanding) {
         // Already initialized → don't allow manual /landing access
-        navigate({ to: "/" });
+        navigate(room ? { to: "/explore", search: { room } } : { to: "/" });
       }
     }
-  }, [bootstrapProfileInitialized, bootstrapStatus, draftPath, isAuthenticated, isPublic, location.pathname, navigate]);
+  }, [bootstrapProfileInitialized, bootstrapStatus, isAuthenticated, isPublic, location.pathname, navigate, room]);
 
   React.useEffect(() => installMobileViewportMetrics(), []);
 
