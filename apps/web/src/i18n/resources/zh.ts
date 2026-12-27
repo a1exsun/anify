@@ -481,6 +481,7 @@ export const zh = {
   },
   chat: {
     placeholder: '说点什么...',
+    empty: '还没有聊过，在下面说点什么吧。',
     muteMic: '关闭麦克风',
     unmuteMic: '打开麦克风',
     voiceDevTitle: '功能开发中',

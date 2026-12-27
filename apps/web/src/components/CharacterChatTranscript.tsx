@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import type { EarlierHistory } from "@/hooks/useCodexConversation";
+import { useAppI18n } from "@/i18n/useAppI18n";
 
 import { ChatBubble, type ChatBubbleMessage } from "./chat/ChatBubble";
 import { EarlierMessages, messageViewport } from "./EarlierMessages";
@@ -11,14 +12,18 @@ const END = 8;
 interface CharacterChatTranscriptProps {
   messages: ChatBubbleMessage[];
   earlier: EarlierHistory;
-  loadingNotice?: ReactNode;
+  loading: boolean;
+  /** Whether the player can write here. */
+  ready: boolean;
 }
 
 export function CharacterChatTranscript({
   messages,
   earlier,
-  loadingNotice,
+  loading,
+  ready,
 }: CharacterChatTranscriptProps) {
+  const { t } = useAppI18n();
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   // False from the moment the player scrolls up until they are back at the end or say something.
   const followRef = useRef(true);
@@ -56,7 +61,14 @@ export function CharacterChatTranscript({
 
   return (
     <div>
-      {loadingNotice}
+      {messages.length === 0 && (loading ? (
+        <div className="flex justify-center p-4">
+          <div className="flex items-center gap-2 text-base text-white/40 italic">
+            <div className="w-1.5 h-1.5 rounded-full bg-amber-400/50 animate-pulse" />
+            {t("home.syncingConversation")}
+          </div>
+        </div>
+      ) : ready && <p className="p-4 text-center text-base italic text-white/60">{t("chat.empty")}</p>)}
       <div className="flex flex-col gap-3">
         <EarlierMessages earlier={earlier} onShift={onShift} />
         {messages.map((message) => (

@@ -1040,19 +1040,18 @@ function AdventurePage() {
                 ) : !isGMTab ? (
                   <>
                     {isTeamChatTab ? (
-                      <CharacterChatTranscript messages={activePartyChatMessages} earlier={groupConversation.earlier} />
+                      <CharacterChatTranscript
+                        messages={activePartyChatMessages}
+                        earlier={groupConversation.earlier}
+                        loading={groupConversation.historyLoading}
+                        ready={activeChatAvailable}
+                      />
                     ) : (
                       <CharacterChatTranscript
                         messages={privateChatMessages}
                         earlier={privateChatEarlier}
-                        loadingNotice={isPrivateChatHistoryLoading && privateChatMessages.length === 0 ? (
-                          <div className="flex justify-center p-4">
-                            <div className="flex items-center gap-2 text-base text-white/40 italic">
-                              <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400/50" />
-                              {t("home.syncingConversation")}
-                            </div>
-                          </div>
-                        ) : undefined}
+                        loading={isPrivateChatHistoryLoading}
+                        ready={activeChatAvailable}
                       />
                     )}
                   </>

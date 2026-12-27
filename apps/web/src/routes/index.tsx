@@ -37,7 +37,7 @@ function Dashboard() {
   const isMobileLaunchDevice = isMobileDevice();
   const [showContacts, setShowContacts] = useState(false);
   const [showOutfits, setShowOutfits] = useState(false);
-  const { messages, earlier, chatHistoryLoading: isHistoryLoading } = useGameData();
+  const { messages, earlier, chatHistoryLoading: isHistoryLoading, chatReady } = useGameData();
   const { activeCharacterId } = useCharacterStore();
   const { getCharacter, defaultCharacter } = useCharacters();
   const currentWorld = useCurrentWorld();
@@ -236,14 +236,8 @@ function Dashboard() {
           <CharacterChatTranscript
             messages={messages}
             earlier={earlier}
-            loadingNotice={isHistoryLoading && messages.length === 0 ? (
-              <div className="flex justify-center p-4">
-                <div className="flex items-center gap-2 text-base text-white/40 italic">
-                  <div className="w-1.5 h-1.5 rounded-full bg-amber-400/50 animate-pulse" />
-                  {t("home.syncingConversation")}
-                </div>
-              </div>
-            ) : undefined}
+            loading={isHistoryLoading}
+            ready={chatReady}
           />
         </ChatPanelLayout>
       )}

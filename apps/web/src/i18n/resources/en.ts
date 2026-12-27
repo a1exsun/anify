@@ -481,6 +481,7 @@ export const en = {
   },
   chat: {
     placeholder: 'Say something...',
+    empty: 'Nothing here yet. Say something below to start the chat.',
     muteMic: 'Mute microphone',
     unmuteMic: 'Unmute microphone',
     voiceDevTitle: 'Feature in Development',

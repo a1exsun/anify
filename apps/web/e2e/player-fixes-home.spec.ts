@@ -46,6 +46,26 @@ for (const height of [874, 568]) {
   });
 }
 
+test('an empty chat invites the player to write, until there is a message', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/codex/v1/messages?**', async (route) => {
+    await held;
+    await route.fulfill({ json: { messages: [], nextCursor: null } });
+  });
+  await page.goto('/?mode=chat');
+  const hint = page.getByText('Nothing here yet. Say something below to start the chat.');
+  await expect(page.getByText('Syncing conversation')).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  release();
+  await expect(hint).toBeVisible();
+  await page.getByRole('textbox').fill('Good morning.');
+  await page.getByRole('textbox').press('Enter');
+  await expect(page.getByText('Good morning.', { exact: true })).toBeVisible();
+  await expect(hint).toHaveCount(0);
+});
+
 test('a screen reader hears what the waveform and the microphone of a voice call do', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
   await page.goto('/?mode=voice');
