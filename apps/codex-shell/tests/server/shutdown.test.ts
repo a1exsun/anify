@@ -1,24 +1,12 @@
-import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createCodexHome } from "../helpers/codexHome.js";
+import { startServerProcess, withDescendants } from "../helpers/serverProcess.js";
 
 const HELPER = new URL("../../../engine/tests/helpers/local-engine.ts", import.meta.url).pathname;
-
-// The server refuses port 0, so this makes it listen there all the same and say which port the system gave it.
-// A port that a test looks up and frees can be taken by another test before the server listens.
-const ANY_PORT = `data:text/javascript,${encodeURIComponent(`
-  import { Server } from "node:net";
-  const { listen } = Server.prototype;
-  Server.prototype.listen = function ({ host }) {
-    return listen.call(this, { host, port: 0 }, () => process.send(this.address().port));
-  };
-`)}`;
-
-const withDescendants = (pid: number): number[] =>
-  [pid, ...spawnSync("pgrep", ["-P", String(pid)], { encoding: "utf8" }).stdout.split("\n").filter(Boolean).flatMap((child) => withDescendants(Number(child)))];
 
 // The real server process with the real Codex, stopped by the signal that a rollout of a new image sends.
 describe.skipIf(!existsSync("../engine/node_modules"))("container process during a rollout", () => {
@@ -34,22 +22,12 @@ describe.skipIf(!existsSync("../engine/node_modules"))("container process during
   });
 
   const start = async () => {
-    const home = await createCodexHome("anify-shutdown-");
-    const child = spawn(process.execPath, ["--import", ANY_PORT, "--import", import.meta.resolve("tsx"), "src/server/main.ts"], {
-      // The leader of its own process group, as in the container.
-      detached: true,
-      stdio: ["ignore", "inherit", "inherit", "ipc"],
-      env: {
-        PATH: process.env.PATH, HOME: home, HOST: "127.0.0.1", ANIFY_CODEX_HOME: home,
-        ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_ENGINE_MCP_URL: new URL("/mcp", engine.url).href,
-      },
-    });
+    const home = await mkdtemp(join(tmpdir(), "anify-shutdown-"));
+    const { child, exited, port } = await startServerProcess({ home, engineMcpUrl: new URL("/mcp", engine.url).href, internalToken: "internal" });
     cleanups.push(async () => {
       child.kill("SIGKILL");
       await rm(home, { recursive: true, force: true, maxRetries: 5 });
     });
-    const exited = once(child, "exit");
-    const [port] = await once(child, "message");
     const request = (path: string, body?: object) => fetch(`http://127.0.0.1:${port}/internal/${path}`, {
       method: body ? "POST" : "GET", headers: { "x-anify-shell-internal-token": "internal", "content-type": "application/json" },
       ...(body ? { body: JSON.stringify(body) } : {}),
