@@ -48,7 +48,7 @@ async function restore() {
   for (const path of [...pictures.keys()]) if (!(path in saved.pictures)) put(path)
   for (const [path, bytes] of files) put(path, bytes)
   ;({ world, pictures: versions } = saved)
-  visit.hidden = issuesOf(world).length > 0
+  tell(issuesOf(world).length)
   show(world, addressOf, false)
 }
 
@@ -63,6 +63,12 @@ const issuesOf = (source: WorldSource) => [
   ...publicationIssues(source.worldId, source, pictures),
   ...[...unknownPictures(source)].map((path) => `world.json: names ${path}, which is not in the gallery`),
 ]
+
+/** Offers the trial, or says how much is missing until then. */
+function tell(count: number) {
+  visit.hidden = count > 0
+  document.querySelector<HTMLElement>('#left')!.textContent = count === 0 ? '' : chinese ? `还差 ${count} 处就能试玩` : `${count} to fix before you can try it`
+}
 
 async function keep(): Promise<string[]> {
   let issues: string[] = []
@@ -81,7 +87,7 @@ async function keep(): Promise<string[]> {
   } catch (error) {
     issues.unshift(unsaved(String(error)))
   }
-  visit.hidden = issues.length > 0
+  tell(issues.length)
   try {
     show(world, addressOf, true)
   } catch (error) {

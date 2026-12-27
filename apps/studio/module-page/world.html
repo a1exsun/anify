@@ -4,12 +4,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Anify Studio</title>
   <style>
-    :root { color-scheme: light dark; --page: #f3eff2; --card: #fff; --ink: #2a2430; --soft: #6d6274; --accent: #8a3e66; --new: #f0c9dd }
-    @media (prefers-color-scheme: dark) { :root { --page: #17151b; --card: #242029; --ink: #eee8f0; --soft: #ab9fb2; --accent: #f0a3c8; --new: #57304a } }
+    :root { color-scheme: light dark; --page: #f3eff2; --card: #fff; --ink: #2a2430; --soft: #6d6274; --accent: #8a3e66; --new: #f7e2ec }
+    @media (prefers-color-scheme: dark) { :root { --page: #17151b; --card: #242029; --ink: #eee8f0; --soft: #ab9fb2; --accent: #f0a3c8; --new: #38202f } }
     * { box-sizing: border-box }
     body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui; overflow-wrap: anywhere }
     main { max-width: 720px; margin: 0 auto; padding: 0 16px calc(150px + env(safe-area-inset-bottom)) }
-    section { padding: 20px 0 4px; scroll-margin-top: 8px }
+    section { margin: 0 -16px; padding: 20px 16px 4px }
+    section:first-child { padding-top: 0 }
     section.new { animation: new 2.5s }
     @keyframes new { from { background: var(--new) } }
     h1 { margin: 16px 0 4px; font-size: 28px; line-height: 1.25 }
@@ -30,10 +31,12 @@
     svg circle { fill: var(--accent) }
     svg circle.wild { fill: var(--soft) }
     svg text { fill: var(--ink); font-size: 4px; text-anchor: middle }
-    footer { position: fixed; inset: auto 0 0; display: grid; justify-items: center; gap: 10px; padding: 0 16px max(16px, env(safe-area-inset-bottom)); pointer-events: none }
+    footer { position: fixed; inset: auto 0 0; display: grid; justify-items: center; gap: 10px; background: linear-gradient(transparent, var(--page) 60%); padding: 32px 16px max(16px, env(safe-area-inset-bottom)); pointer-events: none }
     footer > div { display: flex; gap: 10px }
     footer a, button { padding: 13px 24px; border: 0; border-radius: 99px; background: var(--card); color: var(--ink); box-shadow: 0 2px 12px #0004; font: inherit; text-decoration: none; pointer-events: auto }
     footer a { background: var(--accent); color: var(--page) }
+    footer > div { align-items: center }
+    #left { margin: 0; color: var(--soft) }
     #status { margin: 0; padding: 8px 16px; border-radius: 99px; background: #000c; color: #fff; font-size: 14px }
     [hidden] { display: none !important }
     dialog { width: min(420px, calc(100% - 32px)); padding: 20px; border: 0; border-radius: 18px; background: var(--card); color: var(--ink) }
@@ -47,6 +50,7 @@
     <div>
       <button id="add" type="button"></button>
       <a id="visit" target="_blank" hidden></a>
+      <p id="left"></p>
     </div>
     <p id="status" role="status"></p>
   </footer>

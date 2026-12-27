@@ -25,6 +25,7 @@ test('a world grows from nothing, shows what is missing and can be tried out whe
   expect(empty.value).toEqual(['my-world', ['metadata', 'campaigns', 'documents'], 9, 'function'])
   expect(empty.issues.join()).toContain('name: must not be empty')
   await expect(trial).toBeHidden()
+  await expect(page.getByText('2 to fix before you can try it')).toBeVisible()
   expect((await get(draft, 'trial')).status).toBe(404)
 
   const copied = await draft.run(COPY)
