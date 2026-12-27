@@ -1,6 +1,6 @@
 // Companion adventures: each published world played with one of the player's own companions keeps its own save.
 
-import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
+import { isDraftWorld, KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
 import type { SaveLanguage } from '../src/types.ts';
 import type { CanonicalSaveRecord } from './canonical-save.ts';
 import { assertFitsWorld, initializeCanonicalGame } from './game-runtime.ts';
@@ -38,9 +38,11 @@ export async function enterAdventureSlot(input: SlotRequest & { language: SaveLa
     execute: async (state) => {
       const companion = await requireOwnedCompanion(state, slot.companionId);
       if (sameSlot(state.active, slot)) return { active: slot };
-      if (state.active) throw new StateConflict('adventure_active', 'Leave the current companion adventure first.');
+      // A trial is over as soon as the player enters another world, also in the middle of a turn or a battle.
+      const inDraft = state.active !== null && isDraftWorld(state.active.worldId);
+      if (state.active && !inDraft) throw new StateConflict('adventure_active', 'Leave the current companion adventure first.');
       if (!state.save) throw new StateConflict('save_not_initialized', 'Canonical save is not initialized.');
-      if (state.pending) throw new StateConflict('pending_turn', 'Finish the pending GM turn before switching saves.');
+      if (state.pending && !inDraft) throw new StateConflict('pending_turn', 'Finish the pending GM turn before switching saves.');
       const provider = new KvDataProvider(input.worldData);
       const published = await provider.findEnterableWorld(slot.worldId, language);
       if (!published) throw new NotAvailable('world_not_available');

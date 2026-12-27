@@ -3,6 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { isCanonicalSave, type CanonicalSaveRecord } from './canonical-save.ts';
 import type { MediaKind } from './media-model.ts';
 import type { PendingTurn } from './operation-store.ts';
+import { isDraftWorld } from '../src/adapters/server/KvDataProvider.ts';
 import type { PlayerCompanion } from '../src/types.ts';
 
 /** One companion adventure save: a published world played with one of the player's own companions. */
@@ -405,5 +406,17 @@ export class UserStateDO extends DurableObject {
       }
     }
     this.ctx.storage.sql.exec('UPDATE active_slot SET slot = ? WHERE singleton = 1', slot);
+    if (target.slot && isDraftWorld(target.slot.worldId)) this.dropOtherDrafts(target.slot.worldId);
+  }
+
+  /** Every change of a draft is another world, so its earlier saves can never go on. */
+  private dropOtherDrafts(worldId: string): void {
+    const { sql } = this.ctx.storage;
+    for (const { slot } of sql.exec<{ slot: string }>('SELECT slot FROM adventure_slots').toArray()) {
+      const other = parseSlot(slot)!.worldId;
+      if (!isDraftWorld(other) || other === worldId) continue;
+      // The bindings stay: they refuse a run that began in the old draft and is still going.
+      for (const table of ['adventure_slots', 'slot_memories', 'media_bookmarks']) sql.exec(`DELETE FROM ${table} WHERE slot = ?`, slot);
+    }
   }
 }

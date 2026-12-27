@@ -417,6 +417,51 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.equal((await leave('B', slot)).status, 200);
   });
 
+  test('a draft is entered by its ID only, and the next draft replaces it even in the middle of a turn', async () => {
+    const publish = (id: string) => engine.publish(...publishedWorld(companionWorld(id)));
+    const drafts = ['draft-lamp-1', 'draft-lamp-2', 'draft-lamp-3'];
+    for (const id of drafts) await publish(id);
+    assert.doesNotMatch(await (await engine.request('A', 'GET', '/api/v1/worlds?language=en')).text(), /draft-/);
+    assert.equal((await engine.request('A', 'GET', '/api/v1/worlds/draft-lamp-1/metadata')).status, 200);
+
+    const mo = await companion('A');
+    const [first, second, third, formal] = [...drafts, 'world-one'].map((worldId) => ({ worldId, companionId: mo.id }));
+    const drop = (slot: Slot) => ok('A', 'POST', '/action', { command: 'inventory.drop potion 1', active: slot });
+    const potions = async () => (await engine.save('A')).game.inventory[0].quantity;
+    assert.equal((await enter('A', formal)).status, 200);
+    await drop(formal);
+    await rejected('A', 409, 'adventure_active', () => enter('A', first));
+    assert.equal((await leave('A', formal)).status, 200);
+
+    assert.equal((await enter('A', first)).status, 200);
+    await drop(first);
+    const { thread } = await openAdventure('A', first);
+    const checked = await check('A', { thread });
+    assert.equal((await enter('A', second)).status, 200);
+    assert.equal(await potions(), 5, 'the changed world begins anew');
+    await assert.rejects(engine.tool('A', 'anify_apply_gm_resolution', turn(checked.operation_id), { thread }), /switched to another save/);
+
+    // The same draft goes on with its save, and the save of the one before is gone.
+    await drop(second);
+    assert.equal((await leave('A', second)).status, 200);
+    assert.equal((await enter('A', second)).status, 200);
+    assert.equal(await potions(), 4);
+    assert.equal((await leave('A', second)).status, 200);
+    assert.deepEqual((await leave('A', first)).body, { error: 'adventure_mismatch' });
+
+    // A draft that has expired holds nobody, on the way out or into the next one.
+    assert.equal((await enter('A', second)).status, 200);
+    await engine.unpublish('worlds:draft-lamp-2:published');
+    assert.equal((await enter('A', third)).status, 200);
+    await engine.unpublish('worlds:draft-lamp-3:published');
+    assert.equal((await leave('A', third)).status, 200);
+
+    assert.deepEqual(await engine.save('A'), reality.A);
+    assert.equal((await enter('A', formal)).status, 200);
+    assert.equal(await potions(), 4, 'the save of a published world is kept');
+    assert.equal((await leave('A', formal)).status, 200);
+  });
+
   test('the example world is listed in both languages and played with a companion', async () => {
     const mo = await companion('A');
     const [key, value] = publishedExampleWorld();

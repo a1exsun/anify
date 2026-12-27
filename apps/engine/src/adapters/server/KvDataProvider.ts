@@ -11,6 +11,9 @@ interface PublishedWorld {
   locales: Record<SaveLanguage, WorldLocale>;
 }
 
+/** A world that is still being built. Studio publishes every change of it under an ID of its own, for its link only. */
+export const isDraftWorld = (worldId: string): boolean => worldId.startsWith('draft-');
+
 const PUBLISHED_KEY = /^worlds:([^:]+):published$/u;
 
 class InvalidPublishedWorld extends Error {}
@@ -48,7 +51,7 @@ export class KvDataProvider implements DataProvider {
     let cursor: string | undefined;
     do {
       const page = await this.kv.list({ prefix: 'worlds:', cursor });
-      ids.push(...page.keys.flatMap(({ name }) => PUBLISHED_KEY.exec(name)?.[1] ?? []));
+      ids.push(...page.keys.flatMap(({ name }) => PUBLISHED_KEY.exec(name)?.[1] ?? []).filter((id) => !isDraftWorld(id)));
       cursor = page.list_complete ? undefined : page.cursor;
     } while (cursor);
     // shortcut: reads every published snapshot, move summaries into KV key metadata when Studio publishes dozens of worlds
