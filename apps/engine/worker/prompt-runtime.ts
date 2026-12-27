@@ -23,6 +23,14 @@ export async function loadLatestPrompts(env: Env): Promise<PromptBundle> {
   return { ...head, documents };
 }
 
+/** The whole bundle, or 304 while the caller has the current one. */
+export async function publishedPromptsResponse(request: Request, env: Env): Promise<Response> {
+  const bundle = await loadLatestPrompts(env);
+  const headers = { 'Cache-Control': 'private, no-store', ETag: `"${bundle.revision}-${bundle.hash}"` };
+  if (request.headers.get('If-None-Match') === headers.ETag) return new Response(null, { status: 304, headers });
+  return Response.json(bundle, { headers });
+}
+
 export function resolvePromptReferences(value: Record<string, unknown>, bundle: PromptBundle): Record<string, unknown> {
   function resolve(item: unknown): unknown {
     if (typeof item === 'string' && item.startsWith(PREFIX)) {
