@@ -256,7 +256,10 @@
               "strength": 11,
               "intelligence": 10,
               "charisma": 12
-            }
+            },
+            "quests": [
+              "mend-the-causeway"
+            ]
           },
           {
             "id": "lyra",
@@ -296,7 +299,8 @@
             },
             "quests": [
               "clear-the-causeway",
-              "light-the-lamp"
+              "light-the-lamp",
+              "hear-odo-out"
             ]
           }
         ],
@@ -544,6 +548,73 @@
                 "type": "adventure_completed",
                 "target": "old-lighthouse"
               }
+            ]
+          },
+          {
+            "id": "mend-the-causeway",
+            "name": "铺路的蟹壳",
+            "category": "side",
+            "level": 2,
+            "giver": "lynn",
+            "location": "salt-marsh",
+            "description": "泥壳蟹让开了堤道，路面却被它们踩得坑坑洼洼。镇上用碎壳铺路，Lynn 说，两片就能垫平最深的那个坑。",
+            "objectives": [
+              {
+                "id": "gather-shells",
+                "description": "备齐两片泥壳碎片，打败泥壳蟹就能拿到",
+                "type": "collect",
+                "target": "mud-shell",
+                "count": 2
+              }
+            ],
+            "rewards": [
+              {
+                "type": "exp",
+                "amount": 40
+              },
+              {
+                "type": "gold",
+                "amount": 40
+              },
+              {
+                "type": "item",
+                "id": "tide-tonic",
+                "amount": 2
+              }
+            ],
+            "prerequisites": [
+              "clear-the-causeway"
+            ]
+          },
+          {
+            "id": "hear-odo-out",
+            "name": "告示的结尾",
+            "category": "side",
+            "level": 2,
+            "giver": "odo",
+            "location": "salt-marsh",
+            "description": "灯又亮了。奥多托人带话：告示的结尾是他自己裁掉的，缘由他只肯当面说。他一个人去了盐沼，守着那条搁浅的油船。",
+            "objectives": [
+              {
+                "id": "talk-to-odo",
+                "description": "在盐沼找到奥多，听他说当初为什么不肯开口求人",
+                "type": "talk",
+                "target": "odo",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "type": "exp",
+                "amount": 80
+              },
+              {
+                "type": "gold",
+                "amount": 50
+              }
+            ],
+            "prerequisites": [
+              "light-the-lamp"
             ]
           }
         ],
@@ -1079,7 +1150,10 @@
               "strength": 11,
               "intelligence": 10,
               "charisma": 12
-            }
+            },
+            "quests": [
+              "mend-the-causeway"
+            ]
           },
           {
             "id": "lyra",
@@ -1119,7 +1193,8 @@
             },
             "quests": [
               "clear-the-causeway",
-              "light-the-lamp"
+              "light-the-lamp",
+              "hear-odo-out"
             ]
           }
         ],
@@ -1367,6 +1442,73 @@
                 "type": "adventure_completed",
                 "target": "old-lighthouse"
               }
+            ]
+          },
+          {
+            "id": "mend-the-causeway",
+            "name": "Shells for the Causeway",
+            "category": "side",
+            "level": 2,
+            "giver": "lynn",
+            "location": "salt-marsh",
+            "description": "The crabs have left the causeway, but they trampled it full of holes. The town paves its paths with broken shell, and Lynn says that two pieces will fill the deepest one.",
+            "objectives": [
+              {
+                "id": "gather-shells",
+                "description": "Have two pieces of Mud Shell, which mudshell crabs drop",
+                "type": "collect",
+                "target": "mud-shell",
+                "count": 2
+              }
+            ],
+            "rewards": [
+              {
+                "type": "exp",
+                "amount": 40
+              },
+              {
+                "type": "gold",
+                "amount": 40
+              },
+              {
+                "type": "item",
+                "id": "tide-tonic",
+                "amount": 2
+              }
+            ],
+            "prerequisites": [
+              "clear-the-causeway"
+            ]
+          },
+          {
+            "id": "hear-odo-out",
+            "name": "The End of the Notice",
+            "category": "side",
+            "level": 2,
+            "giver": "odo",
+            "location": "salt-marsh",
+            "description": "The lamp burns again, and Odo has sent word: he cut the end off the notice himself, and he will only say why face to face. He has gone out to the Salt Marsh alone, to keep watch over the stranded oil boat.",
+            "objectives": [
+              {
+                "id": "talk-to-odo",
+                "description": "Find Odo in the Salt Marsh and hear why he would not ask for help",
+                "type": "talk",
+                "target": "odo",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "type": "exp",
+                "amount": 80
+              },
+              {
+                "type": "gold",
+                "amount": 50
+              }
+            ],
+            "prerequisites": [
+              "light-the-lamp"
             ]
           }
         ],

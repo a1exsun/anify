@@ -49,18 +49,32 @@ test('the example world is played from its prologue through every battle and que
   assert.deepEqual((await game()).dynamicQuests.completedQuestIds, ['cut-page']);
   assert.equal((await game()).currentAreaId, 'lantern-harbor');
 
-  for (const [area, enemyId, flag] of [['salt-marsh', 'mudshell-crab', 'lamp-oil-found'], ['old-lighthouse', 'ember-wisp', 'lamp-lit']] as const) {
+  const active = async () => (await game()).quests.activeQuests;
+  assert.deepEqual(await active(), ['clear-the-causeway']);
+  // The GM commits only flags that the context of the start names.
+  const adventure = async (area: string, enemyId: string, flags: (context: any) => string[]) => {
     await act('explore.buy tide-tonic 3');
     await act(`explore.enter ${area}`);
-    await start(env, { operation_id: `open-${area}`, area_id: area });
-    await commit(env, `open-${area}`);
+    const operation_id = crypto.randomUUID();
+    const { context } = await start(env, { operation_id, area_id: area });
+    await commit(env, operation_id);
     await turn({ choices: [], battle: { enemyId } });
     await win(enemyId);
-    await turn({ choices: [], adventureEnd: { reason: 'completed', flagsSet: [flag] } });
+    await turn({ choices: [], adventureEnd: { reason: 'completed', flagsSet: flags(context) } });
     assert.equal((await game()).currentAreaId, 'lantern-harbor');
-  }
+  };
+  const campaignFlag = ({ current_task }: any) => [current_task.completionFlagKey];
+  await adventure('salt-marsh', 'mudshell-crab', campaignFlag);
+  assert.deepEqual(await active(), ['light-the-lamp', 'mend-the-causeway']);
+  await adventure('old-lighthouse', 'ember-wisp', campaignFlag);
+  assert.deepEqual(await active(), ['mend-the-causeway', 'hear-odo-out']);
+  await adventure('salt-marsh', 'mudshell-crab', ({ active_quests: [shells, talk] }) => {
+    assert.deepEqual(shells.missing, [{ type: 'collect', target: 'mud-shell', count: 2 }]);
+    return talk.missing.map(({ completionFlagKey }: any) => completionFlagKey);
+  });
+  assert.deepEqual(await active(), []);
   const { inventory, learnedSkills, quests, storyProgress } = await game();
-  assert.deepEqual(quests.completedQuests, ['clear-the-causeway', 'light-the-lamp']);
+  assert.deepEqual(quests.completedQuests, ['clear-the-causeway', 'light-the-lamp', 'mend-the-causeway', 'hear-odo-out']);
   assert.deepEqual(storyProgress.completedCampaignIds, ['dark-lamp']);
   assert.deepEqual(learnedSkills, ['lamp-flare']);
   assert.ok(flares > 0, 'the skill that a level taught is used in a later battle');
