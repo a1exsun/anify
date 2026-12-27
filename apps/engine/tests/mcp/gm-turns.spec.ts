@@ -139,6 +139,8 @@ test('a complete turn commits its check, story, items and flags to the save, and
     [{ revision: 999, ruleDelta: { player: { gold: 999_999 } } }, /Engine-owned fields: revision, ruleDelta/],
     [{ flags: { 'track-source-identified': true } }, /resolution\.flags must be an array of non-empty strings/],
     [{ items: [{ name: 'Invented Potion', quantity: 1 }] }, /resolution\.items\[0\]\.itemId is required/],
+    [{ items: [{ itemId: 'old lamp', quantity: 1, name: 'Old Lamp' }] }, /resolution\.items\[0\]\.itemId must not contain spaces.*"old-lamp"/],
+    [{ items: [{ itemId: '旧　灯', quantity: 1, name: '旧灯' }] }, /itemId must not contain spaces/],
     [{ items: [{ itemId: 'invented-potion', quantity: 1 }] }, /Catalog item "invented-potion" was not found/],
   ] as const) assert.match((await refuseCommit(env, check.operation_id, extra)).message, message);
   assert.deepEqual(await state(env), before);

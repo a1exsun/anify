@@ -68,8 +68,13 @@ export function optionalItemGrants(
     )) {
       throw new Error(`${name}[${index}].icon must be a /r2/ path or a single emoji; omit it when unknown.`);
     }
+    const itemId = requiredString(item.itemId, `${name}[${index}].itemId`);
+    // Web dispatches `inventory.drop <itemId>` as a whitespace-separated command.
+    if (/\s/u.test(itemId)) {
+      throw new Error(`${name}[${index}].itemId must not contain spaces. Join its words with hyphens, for example "old-lamp", and put the readable name in name.`);
+    }
     return {
-      itemId: requiredString(item.itemId, `${name}[${index}].itemId`),
+      itemId,
       quantity,
       name: item.name === undefined ? undefined : requiredString(item.name, `${name}[${index}].name`),
       description: item.description === undefined
