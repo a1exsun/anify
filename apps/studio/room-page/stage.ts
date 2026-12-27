@@ -41,14 +41,31 @@ controls.update()
 
 let scene: THREE.Group
 
+/** What is this close to the end of the room belongs to its wall or ceiling, in metres. */
+const SHELL = 0.35
+
 function render(camera: THREE.Camera) {
   const extent = new THREE.Box3().setFromObject(scene)
+  const hidden: THREE.Object3D[] = []
   if (!extent.isEmpty()) {
     extent.getCenter(lamp.target.position)
     lamp.position.copy(lamp.target.position).setY(Math.min(extent.max.y, highest) - gap)
     lamp.target.position.y = lamp.position.y - 1
+    // From outside, the walls and the ceiling on that side would hide the room.
+    const size = extent.getSize(new THREE.Vector3())
+    scene.traverseVisible((object) => {
+      if (!(object instanceof THREE.Mesh)) return
+      const box = new THREE.Box3().setFromObject(object)
+      const between = (['x', 'y', 'z'] as const).some((axis) => size[axis] > 4 * SHELL && (
+        (camera.position[axis] > extent.max[axis] && box.min[axis] > extent.max[axis] - SHELL) ||
+        (camera.position[axis] < extent.min[axis] && box.max[axis] < extent.min[axis] + SHELL)
+      ))
+      if (between) hidden.push(object)
+    })
   }
+  for (const object of hidden) object.visible = false
   renderer.render(world, camera)
+  for (const object of hidden) object.visible = true
 }
 
 export function draw() {

@@ -19,9 +19,9 @@ export const INSTRUCTIONS = `Build a room for Anify together with the user, live
 
 The code of run is the body of an async function. Between two runs the room stays as it is, but variables do not. In scope:
 - THREE (all of three.js), RoundedBoxGeometry, mergeGeometries
-- scene: the room, a THREE.Group. Metres, Y up, floor at y=0. Name the objects, so that you can find and change them later. Of the lights, only PointLight becomes part of the room: intensity in candela, usually 1 to 30, at most 100.
+- scene: the room, a THREE.Group. Metres, Y up, floor at y=0. Name the objects, so that you can find and change them later. Players stand inside and look around: build a floor, four walls and a ceiling, because everything that is missing is black. Make each wall, the ceiling and each piece of furniture a mesh of its own: the game gives every mesh one box to bump into, and players walk through a box that reaches around the spawn. Of the lights, only PointLight becomes part of the room: intensity in candela, usually 1 to 30, at most 100.
 - room: its room.json { schemaVersion: 1, id, name: {zh, en}, description: {zh, en}, author, spawn: {position: [x, y, z], yaw}, noCollision }. Change its fields directly. id is lowercase words with hyphens. Write name (up to 80 characters) and description (up to 500) in Chinese and in English. The spawn is where the player's feet are; yaw 0 looks to -Z and 90 to -X. noCollision lists the first letters of the names of objects that players walk through.
-- look({ from: [x, y, z], to: [x, y, z], fov, cover }): takes a photo for you, at most ${MAX_PICTURES} in one run. With cover: true it also becomes the picture of the room in the game, which submit needs.
+- look({ from: [x, y, z], to: [x, y, z], fov, cover }): takes a photo for you, at most ${MAX_PICTURES} in one run. From outside the room, the walls and the ceiling on that side are left out. With cover: true it also becomes the picture of the room in the game, which submit needs.
 - console.log. Use return to read any value.
 
 run answers with value, error, logs, ms, the photos, and issues: what submit would refuse. Limits: 3 MB, 100,000 triangles, 25 materials, 4 lights, no transparency, no animation.`

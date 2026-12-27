@@ -1,4 +1,5 @@
 // The room as a file and back. What comes back must be the same room, however often that happens.
+import type { DraftRoom } from '@anify/module-contract/room'
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -44,6 +45,21 @@ export function prepare(scene: THREE.Group): string[] {
     object.removeFromParent()
     issues.push(`${label(object)} was taken out; a room holds only meshes and PointLights`)
   }
+  return issues
+}
+
+/** Names what stands around the spawn. The scene gives every mesh one box to bump into, and drops a box that would hold the player. */
+export function around(scene: THREE.Group, { spawn, noCollision = [] }: DraftRoom): string[] {
+  const [radius, chest] = [0.28, 0.92]
+  const issues: string[] = []
+  scene.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || noCollision.some((prefix) => object.name.startsWith(prefix))) return
+    object.geometry.computeBoundingBox()
+    const { x, z } = object.getWorldScale(new THREE.Vector3())
+    const box: THREE.Box3 = object.geometry.boundingBox.clone().expandByVector(new THREE.Vector3(radius / x, 0, radius / z))
+    if (box.containsPoint(object.worldToLocal(new THREE.Vector3(...spawn.position).setY(spawn.position[1] + chest))))
+      issues.push(`${label(object)} reaches around the spawn, so players walk through it; make each wall an object of its own, move the spawn or add the name to noCollision`)
+  })
   return issues
 }
 

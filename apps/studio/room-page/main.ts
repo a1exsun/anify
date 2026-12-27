@@ -1,7 +1,7 @@
 // The page on the phone of the user: a live room that the AI changes through the Worker, which passes its code on.
 import { checkRoom, MAX_MODEL_BYTES } from '@anify/module-contract/check'
 import type { DraftRoom } from '@anify/module-contract/room'
-import { emptyScene, load, prepare, save } from './model.ts'
+import { around, emptyScene, load, prepare, save } from './model.ts'
 import { run } from './run.ts'
 import { draw, photograph, show, type View } from './stage.ts'
 
@@ -58,6 +58,7 @@ async function keep(): Promise<string[]> {
   try {
     const model = await save(scene)
     issues.push(...checkRoom(JSON.parse(JSON.stringify(room)), model))
+    if (issues.length === 0) issues.push(...around(scene, room))
     if (model.length > MAX_MODEL_BYTES) {
       unsaved('room.glb is too large')
       return issues

@@ -192,6 +192,26 @@ test('shapes without an index or normals are completed, and what the file cannot
   expect(outline((await download(draft, 'room.glb'))!)).toEqual(before)
 })
 
+test('a photo from outside looks into the room, and one mesh with all the walls is named', async ({ page, draft }) => {
+  await open(page, draft)
+  const { issues, pictures } = await draft.run(`${BUILD}
+    add('front', new THREE.BoxGeometry(3.9, 2.8, 0.1), 'green', 0, 1.4, 1.9)
+    const outside = { from: [0, 2, 5], to: [0, 1, 0] }
+    const inside = { from: [0, 1.6, -1.5], to: [0, 1.4, 1.9] }
+    look(outside)
+    look(inside)
+    scene.getObjectByName('front').removeFromParent()
+    look(outside)
+    look(inside)`)
+  expect(issues).toEqual([])
+  expect(pictures[0].equals(pictures[2])).toBe(true)
+  expect(pictures[1].equals(pictures[3])).toBe(false)
+
+  const walls = `add('walls', mergeGeometries([-1.9, 1.9].map((z) => new THREE.BoxGeometry(3.9, 2.8, 0.1).translate(0, 1.4, z))), 'green', 0, 0, 0)`
+  expect((await draft.run(`${BUILD.replace("scene.add(mesh)", "if (name === 'walls') scene.add(mesh)")} ${walls}`)).issues).toEqual([expect.stringContaining('Mesh "walls" reaches around the spawn')])
+  expect((await draft.run(`room.noCollision = ['walls']`)).issues).toEqual([])
+})
+
 test('the room of the repository comes back as it was', async ({ page, draft }) => {
   await save(draft, file('room.json').toString(), file('room.glb'))
   await open(page, draft)
