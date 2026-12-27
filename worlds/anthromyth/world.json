@@ -1803,66 +1803,6 @@
               "front": "/r2/web/v1/worlds/anthromyth/img/charactor/Lyra-Oravia.png",
               "back": "/assets/characters/Lyra-Oravia_back.webp"
             }
-          },
-          {
-            "id": "fenne",
-            "name": "芬恩",
-            "title": "边境巡守",
-            "description": "石洼落的巡守者，负责给初来乍到的冒险者指路。",
-            "role": "quest-giver",
-            "personality": "热情直接，愿意帮人熟悉周边环境。",
-            "backstory": "长期守着石洼落与外界的通路，最熟悉附近的风险。",
-            "location": "stone-hollow-village",
-            "baseFavorability": 55,
-            "greeting": "欢迎来到石洼落。先熟悉补给和路线，再出发也不迟。",
-            "attributes": {
-              "perception": 14,
-              "agility": 12,
-              "strength": 13,
-              "intelligence": 10,
-              "charisma": 11
-            },
-            "quests": []
-          },
-          {
-            "id": "robin",
-            "name": "知更鸟",
-            "title": "行旅歌者",
-            "description": "在石洼落歇脚的旅人，会分享沿途见闻。",
-            "role": "npc",
-            "personality": "温和健谈，喜欢用故事换消息。",
-            "backstory": "从别处旅行而来，暂时停留在石洼落收集灵感。",
-            "location": "stone-hollow-village",
-            "baseFavorability": 50,
-            "greeting": "愿你的旅程有歌也有灯。",
-            "attributes": {
-              "perception": 12,
-              "agility": 11,
-              "strength": 8,
-              "intelligence": 13,
-              "charisma": 16
-            },
-            "quests": []
-          },
-          {
-            "id": "moli",
-            "name": "莫利",
-            "title": "杂货商",
-            "description": "经营石洼落补给铺的商人，出售基础药水与新手装备。",
-            "role": "merchant",
-            "personality": "精明但不刻薄，擅长给新人配补给。",
-            "backstory": "在石洼落经营杂货铺多年，对冒险者需要什么心里有数。",
-            "location": "stone-hollow-village",
-            "baseFavorability": 48,
-            "greeting": "先把药水和趁手家伙备齐，再谈更远的路。",
-            "attributes": {
-              "perception": 13,
-              "agility": 10,
-              "strength": 9,
-              "intelligence": 14,
-              "charisma": 15
-            },
-            "quests": []
           }
         ],
         "equipment": [
@@ -2109,7 +2049,7 @@
                 "value": 8
               }
             ],
-            "description": "芬恩使用的同款弓，适合远程攻击。"
+            "description": "石洼落巡守使用的同款弓，适合远程攻击。"
           },
           {
             "id": "acolyte-robe",
@@ -3099,12 +3039,12 @@
             }
           },
           {
-            "id": "fenne-letter",
-            "name": "芬恩的信",
+            "id": "stone-hollow-letter",
+            "name": "石洼落来信",
             "type": "quest",
             "rarity": "common",
             "icon": "📜",
-            "description": "猎女芬恩写给你的信件，详述了石洼落村近期的异常情况以及她对新来冒险者的期望。",
+            "description": "石洼落巡守写给你的信件，详述了石洼落村近期的异常情况以及他们对新来冒险者的期望。",
             "stackable": false,
             "maxStack": 100
           },
@@ -3124,7 +3064,7 @@
             "type": "quest",
             "rarity": "uncommon",
             "icon": "🛡️",
-            "description": "石洼落村的正式巡逻徽章，由猎女芬恩亲自授予。",
+            "description": "石洼落村的正式巡逻徽章，由石洼落巡守队授予。",
             "stackable": false,
             "maxStack": 100
           },
@@ -4644,11 +4584,6 @@
               "name": "艾拉",
               "role": "灵械阁首席学徒",
               "summary": "会把一块碎片、一台损坏器具和一条生产链之间的因果关系追到底。"
-            },
-            {
-              "name": "芬恩",
-              "role": "石洼落猎女",
-              "summary": "比任何城里人都更早察觉森林、矿区与地脉正在用不耐烦的方式说话。"
             }
           ],
           "presetStory": "序章中的圣庭暗算只留下了碎片化记忆，但暮湾区的现实很快逼杰弗里停止追问“自己从哪里来”，转而追问“这座城为什么会这样受伤”。\n\n本章主轴是以晶愈屋、灵械阁、染坊与港埠区为线头，把矿洞、工坊和走私链串成第一批能落地的证据。",
@@ -4690,11 +4625,11 @@
               "gmGuidance": "第一章的重点不是一次性解释世界真相，而是让玩家先相信这座城市每个小问题都能摸到真实的生活纹理。多用伤口、器具、账目、染色偏差和码头细节建立危机感，不要急着把虚寂写成无所不在的幕后万能黑手。",
               "id": "CH01-T04",
               "locationAreaId": "story-stone-hollow-village",
-              "objective": "在石洼落边缘获得芬恩的警告，确认地脉比城里人更早察觉矿区异样。",
+              "objective": "在石洼落边缘获得巡守的警告，确认地脉比城里人更早察觉矿区异样。",
               "prerequisiteTaskIds": [
                 "CH01-T03"
               ],
-              "title": "猎女之引"
+              "title": "巡守之引"
             },
             {
               "completionFlagKey": "campaign-task:CH01-T05:completed",
@@ -5196,11 +5131,6 @@
               "name": "晦光·守序",
               "role": "虚寂渗透者",
               "summary": "他比许多改革派更早确认世界正在衰退，只是选择了把结论变成逃离计划。"
-            },
-            {
-              "name": "芬恩",
-              "role": "地脉见证者",
-              "summary": "每一次裂隙扩张、矿道震动与能量改流，都会先通过她的身体抵达现实。"
             }
           ],
           "presetStory": "第四章的暴动没有真正解决资源问题，它只是让所有人都看见：旧分配表已经不足以压住现实。\n\n本章主轴是以矿脉守护战和观星殿夜战为双峰，让能源、信仰与地脉三个层面的危机同时进入不可逆阶段。",
@@ -5308,7 +5238,7 @@
               "gmGuidance": "第五章要把“新技术”和“旧信仰”并列成两条同样危险的救命路径。不要让提纯或改革像简单的好选项，它们都要伴随身体代价、制度代价和信息代价。让玩家感到自己每向前一步，世界的稳定性都在同时被救和被消耗。",
               "id": "CH05-T10",
               "locationAreaId": "story-stone-hollow-village",
-              "objective": "联合芬恩与星黛拉翻译听地石讯息，明白守望者也在恐惧安索弥斯被重置。",
+              "objective": "联合星黛拉翻译听地石讯息，明白守望者也在恐惧安索弥斯被重置。",
               "prerequisiteTaskIds": [
                 "CH05-T09"
               ],
@@ -5413,7 +5343,7 @@
               "gmGuidance": "第六章不要把女皇写成万能解药，她更像一张终于能被使用、却仍然极其危险的政治牌。写出清醒、合法性、监视、药物控制和新政代价的复杂度。同时让地脉共振像一场必须做、又没人知道后果的赌注。",
               "id": "CH06-T07",
               "locationAreaId": "proposed-chasm-waterfall",
-              "objective": "组织芬恩、星黛拉与莉娅前往天堑断瀑，尝试向地脉回复“我们还在”。",
+              "objective": "组织星黛拉与莉娅前往天堑断瀑，尝试向地脉回复“我们还在”。",
               "prerequisiteTaskIds": [
                 "CH06-T06"
               ],
@@ -5472,11 +5402,6 @@
               "name": "星黛拉",
               "role": "双重通道的翻译者",
               "summary": "星声与地脉开始在她身上重叠，使她成为少数能同时听见上下两边的人。"
-            },
-            {
-              "name": "芬恩",
-              "role": "借道节点的自然锚点",
-              "summary": "她把崩界前夜的恐惧翻译成“哪些路还能让人活着穿过去”。"
             }
           ],
           "presetStory": "到了这里，安索弥斯的问题已经不再是“修哪一盏灯”，而是“这个世界还能不能继续以原来的方式被理解”。\n\n本章主轴是把石碑真相、琳的秘密与临时中立通路并置，让崩界不只表现为灾异，也表现为新的社会组织开始自己长出来。",
@@ -7812,66 +7737,6 @@
               "front": "/r2/web/v1/worlds/anthromyth/img/charactor/Lyra-Oravia.png",
               "back": "/assets/characters/Lyra-Oravia_back.webp"
             }
-          },
-          {
-            "id": "fenne",
-            "name": "Fenne",
-            "title": "Border Warden",
-            "description": "Warden of the Stone Hollow who points newcomers toward the right paths.",
-            "role": "quest-giver",
-            "personality": "Warm and direct, happy to help others learn the lay of the land.",
-            "backstory": "Long stationed at the passage between the Stone Hollow and the wider world; knows the nearby risks best.",
-            "location": "stone-hollow-village",
-            "baseFavorability": 55,
-            "greeting": "Welcome to the Stone Hollow. Stock up and learn the routes before you set out—it is never too late.",
-            "attributes": {
-              "perception": 14,
-              "agility": 12,
-              "strength": 13,
-              "intelligence": 10,
-              "charisma": 11
-            },
-            "quests": []
-          },
-          {
-            "id": "robin",
-            "name": "Robin",
-            "title": "Traveling Bard",
-            "description": "A traveler resting in the Stone Hollow who trades road tales for news.",
-            "role": "npc",
-            "personality": "Gentle and talkative, prefers stories in exchange for gossip.",
-            "backstory": "Arrived from afar and paused in the Stone Hollow to gather inspiration.",
-            "location": "stone-hollow-village",
-            "baseFavorability": 50,
-            "greeting": "May your road have both song and light.",
-            "attributes": {
-              "perception": 12,
-              "agility": 11,
-              "strength": 8,
-              "intelligence": 13,
-              "charisma": 16
-            },
-            "quests": []
-          },
-          {
-            "id": "moli",
-            "name": "Moli",
-            "title": "General Merchant",
-            "description": "Runs the Stone Hollow supply shop, selling basic potions and starter gear.",
-            "role": "merchant",
-            "personality": "Shrewd but not cruel; good at kitting out newcomers.",
-            "backstory": "Has run the general store in the Stone Hollow for years and knows what adventurers need.",
-            "location": "stone-hollow-village",
-            "baseFavorability": 48,
-            "greeting": "Stock potions and a solid kit first—then we talk about longer roads.",
-            "attributes": {
-              "perception": 13,
-              "agility": 10,
-              "strength": 9,
-              "intelligence": 14,
-              "charisma": 15
-            },
-            "quests": []
           }
         ],
         "equipment": [
@@ -8118,7 +7983,7 @@
                 "value": 8
               }
             ],
-            "description": "The same style of bow Fenne uses; built for ranged work."
+            "description": "The same style of bow the wardens of Stone Hollow use; built for ranged work."
           },
           {
             "id": "acolyte-robe",
@@ -9108,12 +8973,12 @@
             }
           },
           {
-            "id": "fenne-letter",
-            "name": "Fenne's Letter",
+            "id": "stone-hollow-letter",
+            "name": "Letter from Stone Hollow",
             "type": "quest",
             "rarity": "common",
             "icon": "📜",
-            "description": "A letter from huntress Fenne on odd happenings around Stone Hollow and what she expects of newcomers.",
+            "description": "A letter from the wardens of Stone Hollow on odd happenings around the village and what they expect of newcomers.",
             "stackable": false,
             "maxStack": 100
           },
@@ -9133,7 +8998,7 @@
             "type": "quest",
             "rarity": "uncommon",
             "icon": "🛡️",
-            "description": "Official Stone Hollow patrol badge, awarded by Huntress Fenne herself.",
+            "description": "Official Stone Hollow patrol badge, awarded by the wardens of Stone Hollow.",
             "stackable": false,
             "maxStack": 100
           },
@@ -10653,11 +10518,6 @@
               "name": "Ayla",
               "role": "Senior Apprentice of the Mechanica Pavilion",
               "summary": "She will chase the link between a shard, a broken tool and a whole production chain to the very end."
-            },
-            {
-              "name": "Fenne",
-              "role": "Huntress of Stone Hollow",
-              "summary": "Long before anyone in the city, she noticed that the forest, the mines and the ley lines were running out of patience."
             }
           ],
           "presetStory": "The plot in the Synod during the prologue has left only fragments of memory, but life in Twilight Bay soon forces Geoffrey to stop asking where he came from and start asking why this city is hurting the way it is.\n\nThis chapter starts from the Healing House, the Mechanica Pavilion, the Dyehouse and the Harbor District, and strings the mine, the workshops and the smuggling chain together into the first evidence that holds up.",
@@ -10699,11 +10559,11 @@
               "gmGuidance": "Chapter 1 is not about explaining the truth of the world in one go. It is about making the player believe that every small problem in this city has the texture of real life. Build the sense of crisis from wounds, tools, account books, dyes that come out wrong and details of the docks. Do not rush to turn the Silent Void into an all-powerful hand behind everything.",
               "id": "CH01-T04",
               "locationAreaId": "story-stone-hollow-village",
-              "objective": "Receive Fenne's warning at the edge of Stone Hollow and confirm that the ley lines sensed something wrong in the mines before the city did.",
+              "objective": "Receive a warning from the wardens of Stone Hollow at the edge of the village and confirm that the ley lines sensed something wrong in the mines before the city did.",
               "prerequisiteTaskIds": [
                 "CH01-T03"
               ],
-              "title": "The Huntress Shows the Way"
+              "title": "The Wardens Show the Way"
             },
             {
               "completionFlagKey": "campaign-task:CH01-T05:completed",
@@ -11205,11 +11065,6 @@
               "name": "Dimlight the Orderkeeper",
               "role": "Infiltrator of the Silent Void",
               "summary": "He confirmed that the world was declining earlier than many reformers did. He simply chose to turn that conclusion into an escape plan."
-            },
-            {
-              "name": "Fenne",
-              "role": "Witness of the Ley Lines",
-              "summary": "Every widening rift, every tremor in the mine and every shift in the flow of energy reaches reality through her body first."
             }
           ],
           "presetStory": "The riot in Chapter 4 did not really solve the resource problem. It only made everyone see that the old distribution table can no longer hold reality down.\n\nThis chapter has two peaks, the defense of the crystal veins and the night battle at the Stargazer Temple, and brings the crises of energy, faith and the ley lines past the point of no return at the same time.",
@@ -11317,7 +11172,7 @@
               "gmGuidance": "Chapter 5 should set new technology and old faith side by side as two equally dangerous ways to survive. Do not let refining or reform look like simple good options. Both must cost something in bodies, in institutions and in information. Make the player feel that with every step forward, the stability of the world is being saved and used up at once.",
               "id": "CH05-T10",
               "locationAreaId": "story-stone-hollow-village",
-              "objective": "Translate the message of the earth-listening stone with Fenne and Stella, and understand that the Watchers, too, fear that Ansomis will be reset.",
+              "objective": "Translate the message of the earth-listening stone with Stella, and understand that the Watchers, too, fear that Ansomis will be reset.",
               "prerequisiteTaskIds": [
                 "CH05-T09"
               ],
@@ -11422,7 +11277,7 @@
               "gmGuidance": "Do not write the Empress in Chapter 6 as a cure for everything. She is more like a political card that can finally be played and is still extremely dangerous. Show how complicated clarity, legitimacy, surveillance, control by drugs and the price of the new policies are. At the same time, make the resonance with the ley lines feel like a gamble that has to be taken although no one knows its outcome.",
               "id": "CH06-T07",
               "locationAreaId": "proposed-chasm-waterfall",
-              "objective": "Bring Fenne, Stella and Lia together at the Chasm Falls and try to answer the ley lines: \"We are still here.\"",
+              "objective": "Bring Stella and Lia together at the Chasm Falls and try to answer the ley lines: \"We are still here.\"",
               "prerequisiteTaskIds": [
                 "CH06-T06"
               ],
@@ -11481,11 +11336,6 @@
               "name": "Stella",
               "role": "Translator Between Two Channels",
               "summary": "The star voices and the ley lines begin to overlap in her, making her one of the few who can hear both above and below."
-            },
-            {
-              "name": "Fenne",
-              "role": "Natural Anchor of the Passage Nodes",
-              "summary": "She translates the fear on the eve of the realmfall into \"which roads can still get people through alive\"."
             }
           ],
           "presetStory": "By now the problem of Ansomis is no longer which lamp to mend, but whether this world can still be understood the way it used to be.\n\nThis chapter sets the truth of the stele, Lynn's secret and the temporary neutral passages side by side, so that the realmfall shows not only as disaster but also as new forms of society beginning to grow on their own.",
