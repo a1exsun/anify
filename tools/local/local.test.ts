@@ -37,9 +37,9 @@ async function printed(pattern: RegExp): Promise<string> {
 async function stop() {
   if (local.exitCode !== null) return;
   const processes = withDescendants(local.pid!);
-  assert.ok(processes.length >= 4, 'itself, the Workers, the chat server and the page');
   local.kill('SIGINT');
   await once(local, 'exit');
+  assert.ok(processes.length >= 4, 'itself, the Workers, the chat server and the page');
   await expect.poll(() => processes.filter((pid) => { try { return process.kill(pid, 0); } catch { return false; } })).toEqual([]);
 }
 
