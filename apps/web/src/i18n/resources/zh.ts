@@ -309,7 +309,7 @@ export const zh = {
     },
     destination: '授权会发给这台电脑上的程序：',
     website: '授权会发给这个网站：',
-    warning: '如果不是你自己发起的，请取消。',
+    warning: '只有正在自己的 AI 里添加 Anify 时才点允许。如果不是你自己发起的，请取消。',
     allow: '允许',
     cancel: '取消',
     authorizing: '正在授权...',

@@ -49,6 +49,14 @@ for (const callback of ['https://claude.ai/api/mcp/auth_callback', 'https://chat
       code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
     })}`;
 
+    for (const [name, value] of [['code_challenge', ''], ['resource', 'https://evil.example/mcp']]) {
+      const wrong = new URL(request);
+      wrong.searchParams.set(name, value);
+      await page.goto(wrong.href);
+      await expect(page.getByText('This Anify authorization request is invalid.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0);
+    }
+
     await page.goto(request);
     await expect(page.getByText('Cloud AI')).toBeVisible();
     await expect(page.getByText('The access goes to this website:')).toBeVisible();

@@ -309,7 +309,7 @@ export const en = {
     },
     destination: 'The access goes to a program on this computer:',
     website: 'The access goes to this website:',
-    warning: 'If you did not start this yourself, cancel.',
+    warning: 'Allow this only while you are adding Anify to your own AI. If you did not start this yourself, cancel.',
     allow: 'Allow',
     cancel: 'Cancel',
     authorizing: 'Authorizing...',

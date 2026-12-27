@@ -8,7 +8,6 @@ import {
   MCP_REFRESH_TOKEN_TTL_SECONDS,
   MCP_SCOPE,
   FirebaseRefreshError,
-  buildOAuthReturnPath,
   completeAnifyAuthorization,
   isAllowedOAuthRedirectUri,
   isSafeOAuthReturnPath,
@@ -187,14 +186,7 @@ test("anify oauth sends the answer to this computer or to a listed AI, and the l
     assert.equal(isAllowedOAuthRedirectUri(other), false, other);
   }
 
-  const returnPath = buildOAuthReturnPath({
-    client_id: "client-1",
-    redirect_uri: "http://127.0.0.1:19433/callback",
-    response_type: "code",
-    state: "state-1",
-  });
-  assert.equal(returnPath.startsWith("/authorize?"), true);
-  assert.equal(isSafeOAuthReturnPath(returnPath), true);
+  assert.equal(isSafeOAuthReturnPath("/authorize?client_id=client-1&state=1"), true);
   for (const unsafe of ["/login", "https://evil.example/authorize", "//evil.example/authorize", "/\\evil.example/authorize"]) {
     assert.equal(isSafeOAuthReturnPath(unsafe), false, unsafe);
   }

@@ -45,10 +45,13 @@ test('an MCP client signs in, calls Engine as the player and gets a fresh Fireba
     return [answer.status, name ?? error];
   };
   assert.deepEqual(await describe({}), [200, 'test']);
-  const wrongs: Record<string, string>[] = [{ client_id: 'other' }, { client_id: '' }, { redirect_uri: 'http://127.0.0.1:19433/other' }, { code_challenge_method: 'plain' }];
+  const wrongs: Record<string, string>[] = [{ client_id: 'other' }, { client_id: '' }, { redirect_uri: 'http://127.0.0.1:19433/other' }, { code_challenge_method: 'plain' }, { code_challenge: '' }, { resource: 'https://evil.example/mcp' }];
   for (const wrong of wrongs) {
     assert.deepEqual(await describe(wrong), [400, 'invalid_request'], JSON.stringify(wrong));
   }
+  assert.deepEqual(await describe({ resource: 'https://web.test/mcp' }), [200, 'test']);
+  const named = await (await ask('/oauth/register', json({ client_name: ` My\u202E “AI”,\n"press Allow" ${'名'.repeat(60)}`, redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' }))).json() as { client_id: string };
+  assert.deepEqual(await describe({ client_id: named.client_id }), [200, `My AI,press Allow ${'名'.repeat(22)}`]);
   const authorize = (method: string) => ask(`/oauth/authorize/complete?${new URLSearchParams({
     response_type: 'code', client_id: client.client_id, redirect_uri: CALLBACK, scope: 'anify:adventure', state: 's', code_challenge: method === 'plain' ? verifier : challenge, code_challenge_method: method,
   })}`, json({ refreshToken: 'browser-refresh' }, { authorization: 'Bearer browser-id' }));
@@ -157,6 +160,8 @@ test('an authorization is refused for another player, an unverified email, anoth
     ['refused token', { users: [new Response('{"users":[{"localId":"user-1","emailVerified":true}]}', { status: 400 }), user()] }, 400],
     ['no such user', { users: [user({ localId: undefined }), user({ localId: undefined })] }, 400],
     ['callback elsewhere', { oauth: { redirectUri: 'https://evil.example/callback' } }, 400],
+    ['another site', { oauth: { resource: 'https://evil.example/mcp' } }, 400],
+    ['another site beside this one', { oauth: { resource: ['https://web.test/mcp', 'https://evil.example/mcp'] } }, 400],
     ['no PKCE challenge', { oauth: { codeChallenge: undefined } }, 400],
     ['app scheme', { oauth: { redirectUri: 'app://localhost/callback' } }, 400],
     ['more scopes', { oauth: { scope: ['anify:adventure', 'admin'] } }, 400],

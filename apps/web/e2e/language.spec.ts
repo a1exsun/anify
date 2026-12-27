@@ -152,6 +152,24 @@ test('the authorization page says whether a program wants to play, to build or b
   }
 });
 
+test('a program gets its state back exactly as it was, also after the login', async ({ page }) => {
+  const callback = 'http://127.0.0.1:1/callback';
+  await page.route('**/oauth/authorize/client*', (route) => route.fulfill({ json: { name: 'Codex' } }));
+  await page.route(`${callback}*`, (route) => route.fulfill({ contentType: 'text/html', body: 'done' }));
+  const states = ['123', '1e5', '007', 'true', '{"a": 1}', '"x"', 'a+b/c==', ' é&=#'];
+  for (const state of states) {
+    await page.goto(`${AUTHORIZE}&${new URLSearchParams({ state })}`);
+    const login = new URL((await page.getByRole('link', { name: 'Sign in to continue' }).getAttribute('href'))!, page.url());
+    expect(new URL(login.searchParams.get('oauthCallback')!, page.url()).searchParams.get('state')).toBe(state);
+  }
+  await useFirebaseUser(page, { emailVerified: true });
+  for (const state of states) {
+    await page.goto(`${AUTHORIZE}&${new URLSearchParams({ state })}`);
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page).toHaveURL((url) => url.href.startsWith(callback) && url.searchParams.get('state') === state);
+  }
+});
+
 test('the authorization page asks nothing inside a page of another site', async ({ page }) => {
   await useFirebaseUser(page, { emailVerified: true });
   await page.route('**/frame', (route) => route.fulfill({ contentType: 'text/html', body: `<iframe src="${AUTHORIZE.replaceAll('&', '&amp;')}"></iframe>` }));

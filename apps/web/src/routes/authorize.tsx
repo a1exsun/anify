@@ -8,7 +8,6 @@ import { GuideButtonFace } from "@/components/auth/InstallGuide";
 import { auth } from "@/firebase";
 import { useAppI18n } from "@/i18n/useAppI18n";
 import {
-  buildOAuthReturnPath,
   isAllowedOAuthRedirectUri,
   isCloudCallback,
 } from "../../server/anify-oauth";
@@ -39,53 +38,22 @@ type AuthorizeState =
   | { status: "consent"; clientName: string; user: FirebaseUser }
   | { status: "failed"; failure: AuthorizeFailure };
 
-type AuthorizeSearch = {
-  clientId?: string;
-  codeChallenge?: string;
-  codeChallengeMethod?: string;
-  redirectUri?: string;
-  resource?: string;
-  responseType?: string;
-  scope?: string;
-  state?: string;
-};
-
 export const Route = createFileRoute("/authorize")({
   component: AuthorizePage,
-  validateSearch: (search: Record<string, unknown>): AuthorizeSearch => ({
-    clientId: typeof search.client_id === "string" ? search.client_id : undefined,
-    codeChallenge: typeof search.code_challenge === "string" ? search.code_challenge : undefined,
-    codeChallengeMethod: typeof search.code_challenge_method === "string" ? search.code_challenge_method : undefined,
-    redirectUri: typeof search.redirect_uri === "string" ? search.redirect_uri : undefined,
-    resource: typeof search.resource === "string" ? search.resource : undefined,
-    responseType: typeof search.response_type === "string" ? search.response_type : undefined,
-    scope: typeof search.scope === "string" ? search.scope : undefined,
-    state: typeof search.state === "string" ? search.state : undefined,
-  }),
 });
 
 function AuthorizePage() {
   const { t, language } = useAppI18n();
-  const search = Route.useSearch();
+  // As the program wrote it. The router would read a state of digits or JSON as something else.
+  const [query] = React.useState(() => new URLSearchParams(window.location.search));
   const [state, setState] = React.useState<AuthorizeState>({ status: "checking" });
-  const returnPath = buildOAuthReturnPath({
-    client_id: search.clientId,
-    code_challenge: search.codeChallenge,
-    code_challenge_method: search.codeChallengeMethod,
-    redirect_uri: search.redirectUri,
-    resource: search.resource,
-    response_type: search.responseType,
-    scope: search.scope,
-    state: search.state,
-  });
-  const redirectUri = search.redirectUri?.trim() ?? "";
+  const redirectUri = query.get("redirect_uri") ?? "";
   const canAuthorize = Boolean(
     // Another site must not lay this page under a button of its own.
     window.top === window &&
-    search.responseType === "code" &&
-    redirectUri.length > 0 &&
+    query.get("response_type") === "code" &&
     isAllowedOAuthRedirectUri(redirectUri) &&
-    search.clientId?.trim(),
+    query.get("client_id"),
   );
 
   const fail = React.useCallback((error: unknown) => {
@@ -137,7 +105,7 @@ function AuthorizePage() {
               {t("authorize.request", { name: state.clientName, email: state.user.email })}
             </p>
             <ul className="auth-page__guide-steps">
-              {accessTo(search.resource).map(([Icon, key]) => (
+              {accessTo(query.getAll("resource")).map(([Icon, key]) => (
                 <li key={key}>
                   <span className="auth-page__guide-icon"><Icon aria-hidden="true" size={20} /></span>
                   {t(`authorize.access.${key}`)}
@@ -153,7 +121,7 @@ function AuthorizePage() {
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 className="auth-page__liquid-button-shell"
-                onClick={() => window.location.assign(refusalUrl(redirectUri, search.state))}
+                onClick={() => window.location.assign(refusalUrl(redirectUri, query.get("state")))}
                 type="button"
               >
                 <GuideButtonFace quiet>{t("authorize.cancel")}</GuideButtonFace>
@@ -171,7 +139,7 @@ function AuthorizePage() {
           </p>
         )}
         {state.status === "login-required" ? (
-          <Link className="auth-page__liquid-button-shell" search={{ oauthCallback: returnPath }} to="/login">
+          <Link className="auth-page__liquid-button-shell" search={{ oauthCallback: `/authorize?${query}` }} to="/login">
             <GuideButtonFace>{t("authorize.signIn")}</GuideButtonFace>
           </Link>
         ) : null}
@@ -183,8 +151,8 @@ function AuthorizePage() {
   );
 }
 
-function accessTo(resource = "") {
-  const path = URL.canParse(resource) ? new URL(resource).pathname : "";
+function accessTo([resource = "", ...others]: string[]) {
+  const path = others.length === 0 && URL.canParse(resource) ? new URL(resource).pathname : "";
   return [...(path === "/studio/mcp" ? [] : ADVENTURE_ACCESS), ...(path === "/mcp" ? [] : MODULE_ACCESS), DURATION];
 }
 
@@ -194,7 +162,7 @@ function addressOf(redirectUri: string): string {
 }
 
 /** Tells the waiting program that the player said no. */
-function refusalUrl(redirectUri: string, state: string | undefined): string {
+function refusalUrl(redirectUri: string, state: string | null): string {
   const url = new URL(redirectUri);
   url.searchParams.set("error", "access_denied");
   if (state) url.searchParams.set("state", state);

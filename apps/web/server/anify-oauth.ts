@@ -73,19 +73,42 @@ export class FirebaseRefreshError extends Error {
   }
 }
 
-/** Whom the player is asked about. The name is what the program wrote about itself, and only a valid request gets one. */
+/** Whom the player is asked about. The name is what the program wrote about itself, and only a request that can be allowed gets one. */
 export async function describeAnifyClient(
   request: Request,
   oauth: Pick<OAuthHelpers, "parseAuthRequest" | "lookupClient">,
 ): Promise<Response> {
   try {
-    const { clientId } = await oauth.parseAuthRequest(request);
+    const oauthRequest = await oauth.parseAuthRequest(request);
+    const refusal = refusalOf(oauthRequest, request);
+    if (refusal) return refusal;
+    const { clientId } = oauthRequest;
     const client = await oauth.lookupClient(clientId);
     if (!client) throw new Error("Unknown client.");
-    return json({ name: (client.clientName?.trim() || clientId).slice(0, 80) }, 200, noStoreHeaders());
+    return json({ name: plainName(client.clientName) || clientId }, 200, noStoreHeaders());
   } catch (error) {
     return oauthError("invalid_request", error instanceof Error ? error.message : "Invalid authorization request.", 400);
   }
+}
+
+/** Why nobody can allow this request, whatever the player says. */
+function refusalOf({ redirectUri, codeChallenge, resource = [] }: AuthRequest, { url }: Request): Response | null {
+  if (!isAllowedOAuthRedirectUri(redirectUri)) {
+    return oauthError("invalid_request", "The OAuth redirect URI is not allowed.", 400);
+  }
+  // The library takes a request that names S256 but brings no challenge as one without PKCE.
+  if (!codeChallenge) {
+    return oauthError("invalid_request", "PKCE with S256 is required.", 400);
+  }
+  if ([resource].flat().some((address) => new URL(address).origin !== new URL(url).origin)) {
+    return oauthError("invalid_request", "The resource belongs to another site.", 400);
+  }
+  return null;
+}
+
+/** The name without what could end its quotation marks, turn the text around it or hide in it. */
+function plainName(name = ""): string {
+  return [...name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}"“”„‟«»「」『』＂]/gu, "").trim()].slice(0, 40).join("");
 }
 
 export async function completeAnifyAuthorization(
@@ -122,13 +145,8 @@ export async function completeAnifyAuthorization(
     }
 
     const oauthRequest = await oauth.parseAuthRequest(request);
-    if (!isAllowedOAuthRedirectUri(oauthRequest.redirectUri)) {
-      return oauthError("invalid_request", "The OAuth redirect URI is not allowed.", 400);
-    }
-    // The library takes a request that names S256 but brings no challenge as one without PKCE.
-    if (!oauthRequest.codeChallenge) {
-      return oauthError("invalid_request", "PKCE with S256 is required.", 400);
-    }
+    const refusal = refusalOf(oauthRequest, request);
+    if (refusal) return refusal;
     const scope = grantedScope(oauthRequest);
     if (!scope) {
       return oauthError("invalid_scope", "Only anify:adventure is supported.", 400);
@@ -291,17 +309,6 @@ export function unauthenticatedMcpResponse(request: Request): Response {
       "www-authenticate": `Bearer realm="OAuth", resource_metadata="${origin}${MCP_METADATA_PATH}", error="invalid_token", error_description="Missing or invalid access token"`,
     },
   );
-}
-
-export function buildOAuthReturnPath(search: Record<string, string | undefined>): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(search)) {
-    if (value) {
-      params.set(key, value);
-    }
-  }
-  const query = params.toString();
-  return query ? `/authorize?${query}` : "/authorize";
 }
 
 export function isSafeOAuthReturnPath(value: string): boolean {
