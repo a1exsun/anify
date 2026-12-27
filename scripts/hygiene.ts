@@ -65,8 +65,8 @@ const officialNames = new RegExp([
 ].join('|'), 'gi')
 const runs = /^(apps|packages|tools)\/(?!.*(\/(tests?|e2e|Tests)\/|\.(test|spec)\.\w+$|\.md$))/
 /** The personalities of three characters stay a part of the framework for now: only worlds, scenes and games become modules.
- * These files are the plugins themselves, or register them, and may name the three but nothing else of that world. */
-const personalities = /^apps\/(codex-shell\/(plugins|marketplace)\/|codex-shell\/scripts\/build-plugin-packages\.ts$|codex-shell\/src\/shared\/pluginContext\.ts$|engine\/worker\/prompt-contract\.ts$|web\/public\/assets\/characters\/(Lynn|Lyra)-)/
+ * These files are the plugins themselves, register them, or list their public pictures, and may name the three but nothing else of that world. */
+const personalities = /^apps\/(codex-shell\/(plugins|marketplace)\/|codex-shell\/scripts\/build-plugin-packages\.ts$|codex-shell\/src\/shared\/pluginContext\.ts$|engine\/worker\/prompt-contract\.ts$|studio\/shared\/gallery\.ts$|web\/public\/assets\/characters\/(Lynn|Lyra)-)/
 const personality = /lynn|lyra|thera|oravia|valeria/i
 /** The line of a personality in the prompts, which says where that person comes from. */
 const personalityPrompt = /^.*(name: anify-(lynn|lyra|thera)-persona|"(id|title|filePath)": "(persona\.|plugins\/anify-)(lynn|lyra|thera)).*$/gm
