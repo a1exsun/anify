@@ -22,7 +22,15 @@ public class AnifyUE : ModuleRules
 			"RenderCore"
 		});
 
-		PrivateDependencyModuleNames.Add("RHI");
+		PrivateDependencyModuleNames.AddRange(new string[] {
+			"ImageCore",
+			"ImageWrapper",
+			"Json",
+			"MeshDescription",
+			"PhysicsCore",
+			"RHI",
+			"StaticMeshDescription"
+		});
 
 		if (Target.Platform == UnrealTargetPlatform.Wasm)
 		{
