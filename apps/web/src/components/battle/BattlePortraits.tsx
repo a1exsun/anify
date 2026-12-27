@@ -324,11 +324,11 @@ function Portrait({ allyPortraits, groundY, onSelect, portrait, texture }: Singl
       statusHtmlRef.current.position.y = statusY;
 
       if (hitAreaRef.current) {
-        // 向上延伸到名字处，因为正前方的盟友会挡住敌人的下半身。
+        // 向上盖住整个名字，因为正前方的盟友会挡住敌人的下半身。
         const fov = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov);
         const minSize = MIN_HIT_AREA_PX * 2 * dist * Math.tan(fov / 2) / size.height;
         const bottom = portraitHitArea.yOffset - portraitHitArea.height / 2;
-        const height = Math.max(statusY - bottom, minSize);
+        const height = statusY + minSize / 2 - bottom;
         hitAreaRef.current.position.y = bottom + height / 2;
         hitAreaRef.current.scale.set(Math.max(1, minSize / portraitHitArea.width), height / portraitHitArea.height, 1);
       }

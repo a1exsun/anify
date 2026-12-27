@@ -517,7 +517,7 @@ export const zh = {
       normal: '正常',
     },
     targetHint: {
-      enemy: '请选择场景中的敌方目标',
+      enemy: '点一下敌人或它的名字',
     },
     portraitAltFallback: '对话立绘',
     unknownName: '未知',

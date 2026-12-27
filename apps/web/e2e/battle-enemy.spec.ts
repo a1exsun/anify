@@ -51,10 +51,10 @@ for (const [name, portrait] of [['no portrait', ''], ['a portrait that does not 
 
 // One ally stands right in front of the enemy, two stand beside it.
 for (const party of [['lynn'], ['lynn', 'lyra']]) {
-  test(`an enemy behind ${party.length} allies can be hit anywhere in an area of 44 by 44 pixels`, async ({ page }) => {
+  test(`an enemy behind ${party.length} allies can be hit anywhere on its name and below it`, async ({ page }) => {
     await openBattle(page, '/assets/characters/Cas-Oravita.webp', party);
     const status = page.getByTestId('battle-enemy-status');
-    for (const [dx, dy] of [[-21, 1], [21, 1], [-21, 43], [21, 43]]) {
+    for (const [dx, dy] of [[-21, -20], [21, -20], [-21, 43], [21, 43]]) {
       await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
       const { x, y, width, height } = (await status.boundingBox())!;
       await page.mouse.click(x + width / 2 + dx, y + height / 2 + dy);

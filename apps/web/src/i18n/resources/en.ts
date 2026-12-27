@@ -517,7 +517,7 @@ export const en = {
       normal: 'Normal',
     },
     targetHint: {
-      enemy: 'Select an enemy in the scene',
+      enemy: 'Tap an enemy or its name',
     },
     portraitAltFallback: 'Dialogue portrait',
     unknownName: 'Unknown',
