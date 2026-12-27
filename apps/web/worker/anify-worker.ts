@@ -1,8 +1,10 @@
 import OAuthProvider, {
   OAuthError,
+  getOAuthApi,
   type ClientRegistrationCallbackOptions,
   type ClientRegistrationCallbackResult,
   type OAuthHelpers,
+  type OAuthProviderOptions,
   type TokenExchangeCallbackOptions,
   type TokenExchangeCallbackResult,
 } from "@cloudflare/workers-oauth-provider";
@@ -95,6 +97,11 @@ async function limitClientRegistration(
 async function handleTokenExchange(
   options: TokenExchangeCallbackOptions,
 ): Promise<TokenExchangeCallbackResult | undefined> {
+  // A registration expires 90 days after it was written, also while it is in use, so each use writes it again.
+  await getOAuthApi(oauthOptions, env as OAuthEnv).updateClient(options.clientId, {}).catch((error: unknown) => {
+    console.error("Failed to renew the client registration.", error);
+  });
+
   if (options.grantType !== "refresh_token") {
     return undefined;
   }
@@ -129,7 +136,7 @@ async function handleTokenExchange(
   }
 }
 
-export default new OAuthProvider<OAuthEnv>({
+const oauthOptions: OAuthProviderOptions<OAuthEnv> = {
   apiHandlers: {
     "/mcp": AnifyMcpHandler,
   },
@@ -147,7 +154,9 @@ export default new OAuthProvider<OAuthEnv>({
     resource_name: "Anify MCP Server",
     scopes_supported: [MCP_SCOPE],
   },
-});
+};
+
+export default new OAuthProvider(oauthOptions);
 
 const CODEX_CORS_HEADERS = {
   "access-control-allow-origin": "*",

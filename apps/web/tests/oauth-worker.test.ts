@@ -61,6 +61,10 @@ test('an MCP client signs in, calls Engine as the player and gets a fresh Fireba
     ['https://web.test/authorize', 'https://web.test/token', 'https://web.test/oauth/register', ['anify:adventure'], ['S256']]);
 
   const client = await (await ask('/oauth/register', json({ client_name: 'test', redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' }))).json() as { client_id: string };
+  const registration = `client:${client.client_id}`;
+  const { lifetimes } = env.OAUTH_KV;
+  const ninetyDays = 90 * 24 * 60 * 60;
+  assert.equal(lifetimes.get(registration), ninetyDays, 'an unused registration expires');
   const describe = async (query: Record<string, string>) => {
     const answer = await ask(`/oauth/authorize/client?${new URLSearchParams({ response_type: 'code', client_id: client.client_id, redirect_uri: CALLBACK, code_challenge: challenge, code_challenge_method: 'S256', ...query })}`, {});
     const { name, error } = await answer.json() as { name?: string; error?: string };
@@ -87,8 +91,10 @@ test('an MCP client signs in, calls Engine as the player and gets a fresh Fireba
   assert.deepEqual(asked, [{ ...transport, authorization: 'Bearer id-2' }]);
   assert.equal((await mcp(first.access_token, 'GET')).status, 405);
   refreshedWith.length = 0;
+  lifetimes.delete(registration);
   const second = await (await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token })).json() as Tokens;
   assert.equal(second.expires_in, 1200, 'the access token ends with the Firebase token');
+  assert.equal(lifetimes.get(registration), ninetyDays, 'each use renews the registration');
   await mcp(second.access_token);
   assert.equal(asked.at(-1)!.authorization, 'Bearer id-3');
 
