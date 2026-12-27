@@ -16,7 +16,7 @@ const HALF_MODEL = 1.5 * 1024 * 1024
 const MAX_ANSWER = 4_000_000
 const MAX_TEXT = 100_000
 
-/** What the page sends back after a run. Whoever has the link can send it, so nothing in it is trusted. */
+/** What the page sends back after a run. Whoever has the key can send it, so nothing in it is trusted. */
 const answerFormat = z.object({
   job: z.string(),
   value: z.unknown().optional(),
@@ -37,7 +37,15 @@ function readAnswer(data: string | ArrayBuffer): Answer | undefined {
   }
 }
 
-export const draftLink = (env: Env, id: string, kind: Kind) => `${env.STUDIO_ORIGIN}/${kind}/${id}`
+const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+
+/** What the link that changes a draft ends with: 43 characters. */
+export const newKey = () => base64url(crypto.getRandomValues(new Uint8Array(32)))
+
+/** The ID of a draft, 32 characters that follow from its key but do not lead back to it. Whoever has it can only try the draft out. */
+export async function draftId(key: string): Promise<string> {
+  return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))).slice(0, 32)
+}
 
 /** What Web shows of a world before the player enters it to try it out. */
 export type Trial = Pick<WorldMetadata['world'], 'coverImage'> & { worldId: string } & Record<'name' | 'description', Record<'zh' | 'en', string>>
@@ -45,7 +53,7 @@ export type Trial = Pick<WorldMetadata['world'], 'coverImage'> & { worldId: stri
 /** The name under which a picture is stored. */
 const stored = (path: string) => `file:${path}`
 
-/** One draft of a room or a world, named by the secret part of its link. It keeps the files and passes code to the page that shows them. */
+/** One draft of a room or a world, named by its ID. It keeps the files and passes code to the page that shows them. */
 export class ModuleDraft extends DurableObject<Env> {
   protected patience = 40_000
   private tail: Promise<unknown> = Promise.resolve()
@@ -53,8 +61,8 @@ export class ModuleDraft extends DurableObject<Env> {
   private waiting?: { job: string; resolve: (answer: Answer | 'unreadable') => void }
 
   /** False when the account has too many drafts. */
-  async create(uid: string, kind: Kind): Promise<boolean> {
-    await this.ctx.storage.put({ owner: uid, kind })
+  async create(uid: string, kind: Kind, key: string): Promise<boolean> {
+    await this.ctx.storage.put({ owner: uid, kind, key })
     // First, so that a draft without its row disappears too.
     await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
     const { meta } = await this.env.CONTENT_DB.prepare(
@@ -68,6 +76,11 @@ export class ModuleDraft extends DurableObject<Env> {
   /** Nothing when there is no such draft. */
   kind(): Promise<Kind | undefined> {
     return this.ctx.storage.get<Kind>('kind')
+  }
+
+  /** The link that changes the draft. Only its owner may get it. */
+  async link(): Promise<string> {
+    return `${this.env.STUDIO_ORIGIN}/${await this.kind()}/${await this.ctx.storage.get('key')}`
   }
 
   async isOwnedBy(uid: string): Promise<boolean> {
@@ -186,9 +199,8 @@ export class ModuleDraft extends DurableObject<Env> {
       const runs = (await this.ctx.storage.get<number>('runs')) ?? 0
       if (runs >= MAX_RUNS) return failed(`This draft has used all its ${MAX_RUNS} runs. Submit it, or call open without a draft to begin another one.`)
       const kind = (await this.kind())!
-      const link = draftLink(this.env, this.ctx.id.name!, kind)
       const phone = this.phones().at(-1)
-      if (!phone) return failed(`Nobody has the ${kind} open. Ask the user to open ${link} and to keep it on the screen, then call run again.`)
+      if (!phone) return failed(`Nobody has the ${kind} open. Ask the user to open ${await this.link()} and to keep it on the screen, then call run again.`)
       await this.ctx.storage.put('runs', runs + 1)
       const answer = await this.ask(phone, code)
       if (!answer) return failed(`The page did not answer within 40 seconds. Most likely it is not on the screen, where the phone pauses it: ask the user to bring it back. The code may still run then, so look at the ${kind} before you send it again. If that does not help, the page may be stuck in an endless loop: ask the user to reload it. The ${kind} is then as it was after the last run that ended.`)

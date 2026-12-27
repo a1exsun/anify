@@ -23,6 +23,7 @@ interface Result {
 
 /** One draft in the real Worker. `run` is what an AI calls. */
 export interface Draft {
+  id: string
   link: string
   run: (code: string) => Promise<Result>
 }
@@ -76,9 +77,10 @@ export const draftTest = (kind: 'room' | 'world') => base.extend<{ draft: Draft 
       return result.content
     }
     const [{ text }] = await call('open', { kind })
-    const { draft } = JSON.parse(text)
+    const { draft, link } = JSON.parse(text)
     await provide({
-      link: new URL(`/${kind}/${draft}`, studio).href,
+      id: draft,
+      link: new URL(`/${kind}/${link.split('/').pop()}`, studio).href,
       async run(code) {
         const [{ text }, ...pictures] = await call('run', { draft, code })
         expect(text).toMatch(/^\{/)

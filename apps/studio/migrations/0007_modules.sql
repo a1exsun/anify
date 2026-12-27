@@ -1,4 +1,4 @@
--- The drafts of modules, each in a ModuleDraft object that also deletes its row here. The ID is the key to the draft, so never show it to others.
+-- The drafts of modules, each in a ModuleDraft object that also deletes its row here. The ID opens only a trial. The key that changes a draft is in the object alone.
 CREATE TABLE module_drafts (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('room', 'world')),

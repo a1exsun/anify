@@ -2,7 +2,7 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { authMiddleware, type StudioWorkerContext } from '../auth.ts'
-import { draftLink } from './draft.ts'
+import { draftId, newKey } from './draft.ts'
 import { submit } from './submit.ts'
 import { answered, failed, GUIDES, INSTRUCTIONS, isKind, record, TOOLS, type ToolResult } from './tools.ts'
 
@@ -13,8 +13,9 @@ async function open(env: Env, uid: string, wanted: unknown, wantedKind: unknown)
   let kind = wantedKind
   if (draft === undefined) {
     if (!isKind(kind)) return failed('Say with kind whether to begin a "room" or a "world".')
-    const id = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replaceAll('+', '-').replaceAll('/', '_')
-    if (await env.MODULE_DRAFT.getByName(id).create(uid, kind)) draft = id
+    const key = newKey()
+    const id = await draftId(key)
+    if (await env.MODULE_DRAFT.getByName(id).create(uid, kind, key)) draft = id
   } else if (!isDraftId(draft) || !(await env.MODULE_DRAFT.getByName(draft).isOwnedBy(uid))) {
     return failed('There is no such draft in this account. Leave draft out to begin a new one.')
   } else kind = await env.MODULE_DRAFT.getByName(draft).kind()
@@ -22,7 +23,7 @@ async function open(env: Env, uid: string, wanted: unknown, wantedKind: unknown)
     'SELECT id AS draft, kind, name, updated_at AS changed FROM module_drafts WHERE owner_uid = ?1 AND id IS NOT ?2 ORDER BY updated_at DESC'
   ).bind(uid, draft ?? null).all()
   return isDraftId(draft) && isKind(kind)
-    ? answered({ draft, kind, link: draftLink(env, draft, kind), otherDrafts: results, guide: GUIDES[kind] })
+    ? answered({ draft, kind, link: await env.MODULE_DRAFT.getByName(draft).link(), otherDrafts: results, guide: GUIDES[kind] })
     : failed(`This account already has ${results.length} drafts, which is the limit. Continue one of them: ${JSON.stringify(results)}`)
 }
 

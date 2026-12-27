@@ -52,7 +52,7 @@ test('a room is built, changed and still there after a reload', async ({ page, d
   expect(built.error).toBeUndefined()
   expect(built.pictures).toHaveLength(1)
   await expect(page.getByRole('status')).toHaveText('Updated')
-  await expect(visit).toHaveAttribute('href', `https://web.test/explore?room=${draft.link.split('/').pop()}`)
+  await expect(visit).toHaveAttribute('href', `https://web.test/explore?room=${draft.id}`)
 
   expect((await draft.run(`scene.getObjectByName('bed').position.x = -1; look({ from: [2.6, 2.5, 3.6], to: [0, 0.7, -0.6] })`)).pictures[0].equals(built.pictures[0])).toBe(false)
   const names = `return [scene.children.map(({ name }) => name), scene.getObjectByName('bed').position.x, room.author]`

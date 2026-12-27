@@ -98,6 +98,9 @@ export function start({ restore, scope, finish }: Page) {
   addEventListener('visibilitychange', () => {
     if (!document.hidden) connect()
   })
+  document.querySelector('#note')!.textContent = chinese
+    ? `这个链接能改内容。给朋友看请复制“${visit.textContent}”的链接`
+    : `Anyone with this link can change everything. To show friends, copy the link of “${visit.textContent}”.`
   document.documentElement.lang = chinese ? 'zh' : 'en'
   say('connecting')
   connect()

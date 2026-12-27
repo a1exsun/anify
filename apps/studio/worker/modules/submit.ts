@@ -1,6 +1,5 @@
 import type { WorldSource } from '@anify/module-contract/check'
 import { entryKey, moduleFolder, moduleIssues, written, type Files, type Kind } from '@anify/module-contract/modules'
-import { draftLink } from './draft.ts'
 import { connectModules, type Module, type ModulesEnv } from './github.ts'
 import { answered, failed, LICENCE, type ToolResult } from './tools.ts'
 
@@ -22,7 +21,8 @@ export async function submit(env: ModulesEnv, uid: string, draft: string, licenc
   const isForeign = async () => await ownerOf(env, kind, id) === null && await env.WORLD_DATA.get(entryKey(kind, id)) !== null
   const result = await isForeign() ? taken(kind, id) : await offer(env, uid, module)
   if (!result) {
-    const links = [...files.keys()].map((name) => `${draftLink(env, draft, kind)}/${name}`)
+    const link = await stub.link()
+    const links = [...files.keys()].map((name) => `${link}/${name}`)
     return failed(`This deployment has no repository for modules, so nothing was submitted. The ${kind} is fine. The user can download its files here:\n${links.join('\n')}`)
   }
   if ('refused' in result) return failed(result.refused)

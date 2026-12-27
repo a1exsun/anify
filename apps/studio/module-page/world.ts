@@ -157,7 +157,7 @@ choice.onchange = () => {
 }
 
 visit.textContent = chinese ? '试玩' : 'Try it'
-visit.href = `${import.meta.env.VITE_WEB_ORIGIN}/explore?world=${address.split('/').pop()}`
+visit.href = `${import.meta.env.VITE_WEB_ORIGIN}/explore?world=${visit.dataset.draft}`
 start({
   restore,
   scope: () => {

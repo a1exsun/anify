@@ -7,17 +7,18 @@ else. Worlds can also be written in the editor of Studio.
 | Address of Studio | For |
 | --- | --- |
 | `POST /mcp` | The tools `open`, `run` and `submit`, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp` |
-| `/room/<draft>`, `/world/<draft>` | The page on the phone, the files of the draft and the WebSocket on which `run` sends its code |
-| `/world/<draft>/trial` | Publishes the draft of a world to try it out and names it, or 404 while it has issues |
+| `/room/<key>`, `/world/<key>` | The page on the phone, the files of the draft and the WebSocket on which `run` sends its code |
+| `/room/<id>/…`, `/world/<id>/trial` | Only what a trial in the game reads. The trial of a world publishes the draft to try it out and names it, or answers 404 while it has issues |
 | `POST /github` | The webhook of the GitHub App |
 
-A draft is one `ModuleDraft` object. Its ID is the key: whoever has the link can look at the draft, try it out and be the phone.
-Only its owner can call `run` and `submit`. An account has at most 20 drafts, a draft at most 200 runs, and one that nobody changes
-for 30 days is deleted. Never write the link into a log or a pull request.
+A draft is one `ModuleDraft` object with two names. Whoever has the **key**, 43 characters, can change the draft and be the phone. The **ID**, 32
+characters of the SHA-256 of the key, only lets players try the draft out: the game, its saves, D1 and the tools know nothing else. The object
+keeps the key, so that `open` can give the link to the owner again. Only the owner can call `run` and `submit`. An account has at most 20 drafts,
+a draft at most 200 runs, and one that nobody changes for 30 days is deleted. Never write the key into a log or a pull request.
 
 `open` begins a room or a world and returns the guide for this kind, so the instructions of the server stay short.
 
-A world is tried out as a world of its own: Studio stores the version without issues under `worlds:draft-<draft>-<version>:published`, where it
+A world is tried out as a world of its own: Studio stores the version without issues under `worlds:draft-<id>-<version>:published`, where it
 disappears after 30 days. Every version has another ID, so neither a cache nor a save of the last one gets in the way. Its pictures go into the
 bucket under the names that they keep when the world is published. Nobody deletes those of trials that were never submitted.
 

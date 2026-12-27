@@ -67,7 +67,7 @@ function look(view: View = {}) {
 }
 
 visit.textContent = chinese ? '进公寓试玩' : 'Try it in the apartment'
-visit.href = `${import.meta.env.VITE_WEB_ORIGIN}/explore?room=${address.split('/').pop()}`
+visit.href = `${import.meta.env.VITE_WEB_ORIGIN}/explore?room=${visit.dataset.draft}`
 show(scene)
 start({
   restore,

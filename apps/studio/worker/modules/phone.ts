@@ -1,4 +1,4 @@
-// What the page on the phone and a trial read and write. The ID in the address is the key, and the page has the origin null.
+// What the page on the phone and a trial read and write. The address holds the key of the draft, or for a trial only its ID. The page has the origin null.
 import { MAX_MODEL_BYTES, previewIssues } from '@anify/module-contract/check'
 import type { Kind } from '@anify/module-contract/modules'
 import { MAX_PICTURE_BYTES, MAX_PICTURES as MAX_WORLD_PICTURES, pictureIssues } from '@anify/module-contract/publish-world'
@@ -8,12 +8,16 @@ import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
 import { GALLERY } from '../../shared/gallery.ts'
-import { draftLink } from './draft.ts'
+import { draftId } from './draft.ts'
 import { record } from './tools.ts'
 
 const MAX_ROOM_LENGTH = 64 * 1024
 const MAX_WORLD_BYTES = 900_000
-const DRAFT = '/:draft{[A-Za-z0-9_-]{32}}'
+const KEY = '/:draft{[A-Za-z0-9_-]{43}}'
+const KEY_OR_ID = '/:draft{[A-Za-z0-9_-]{32}(?:[A-Za-z0-9_-]{11})?}'
+
+const byKey = async (env: Env, key: string) => env.MODULE_DRAFT.getByName(await draftId(key))
+const byKeyOrId = async (env: Env, draft: string) => (draft.length === 32 ? env.MODULE_DRAFT.getByName(draft) : byKey(env, draft))
 
 const policy = (link: string) => [
   'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox',
@@ -51,8 +55,8 @@ async function readDraft(form: FormData) {
 function pages(kind: Kind) {
   const app = new Hono<{ Bindings: Env & { ASSETS: Fetcher } }>()
 
-  app.get(`${DRAFT}/socket`, (c) =>
-    c.req.header('Upgrade') === 'websocket' ? c.env.MODULE_DRAFT.getByName(c.req.param('draft')).fetch(c.req.raw) : c.text('Expected a WebSocket', 426)
+  app.get(`${KEY}/socket`, async (c) =>
+    c.req.header('Upgrade') === 'websocket' ? (await byKey(c.env, c.req.param('draft'))).fetch(c.req.raw) : c.text('Expected a WebSocket', 426)
   )
 
   app.use(cors({ origin: '*', allowMethods: ['GET', 'PUT'] }))
@@ -64,28 +68,30 @@ function pages(kind: Kind) {
     c.header('X-Content-Type-Options', 'nosniff')
   })
 
-  app.get(DRAFT, async (c) => {
-    const id = c.req.param('draft')
-    if ((await c.env.MODULE_DRAFT.getByName(id).kind()) !== kind) return c.text('这份草稿已经不在了。This draft is gone.', 404)
+  app.get(KEY, async (c) => {
+    const key = c.req.param('draft')
+    if ((await (await byKey(c.env, key)).kind()) !== kind) return c.text('这份草稿已经不在了。This draft is gone.', 404)
     const page = await c.env.ASSETS.fetch(new URL(`/${kind}`, c.req.url))
-    return new Response(page.body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': policy(draftLink(c.env, id, kind)) } })
+    // The page leads to the trial with the ID and never passes on the key.
+    const body = new HTMLRewriter().on('#visit', { async element(link) { link.setAttribute('data-draft', await draftId(key)) } }).transform(page).body
+    return new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': policy(`${c.env.STUDIO_ORIGIN}/${kind}/${key}`) } })
   })
   return app
 }
 
 export const rooms = pages('room')
 
-rooms.get(`${DRAFT}/:file{room\\.json|room\\.glb|preview\\.jpg}`, async (c) => {
+rooms.get(`${KEY_OR_ID}/:file{room\\.json|room\\.glb|preview\\.jpg}`, async (c) => {
   const { draft, file } = c.req.param()
-  const saved = await c.env.MODULE_DRAFT.getByName(draft).read()
+  const saved = await (await byKeyOrId(c.env, draft)).read()
   if (!saved) return c.json({ error: 'Not found' }, 404)
-  const link = draftLink(c.env, draft, 'room')
+  const link = `${c.env.STUDIO_ORIGIN}/room/${draft}`
   if (file === 'room.json') return c.json({ ...saved.room, model: `${link}/room.glb`, preview: `${link}/preview.jpg` })
   if (file === 'room.glb') return c.body(saved.model, 200, { 'Content-Type': 'model/gltf-binary' })
   return saved.cover ? c.body(saved.cover, 200, { 'Content-Type': 'image/jpeg' }) : c.json({ error: 'Not found' }, 404)
 })
 
-rooms.put(`${DRAFT}/draft`, bodyLimit({
+rooms.put(`${KEY}/draft`, bodyLimit({
   // The three files and what the form adds around them.
   maxSize: MAX_MODEL_BYTES + 256 * 1024,
   onError: (c) => c.json({ issues: ['The room is too large'] }, 413),
@@ -94,30 +100,30 @@ rooms.put(`${DRAFT}/draft`, bodyLimit({
   if (!form) return c.json({ issues: ['The form could not be read'] }, 400)
   const { issues, room, model, cover } = await readDraft(form)
   if (issues.length > 0 || !room) return c.json({ issues }, 400)
-  return (await c.env.MODULE_DRAFT.getByName(c.req.param('draft')).save(room, model, cover)) ? c.body(null, 204) : c.json({ error: 'Not found' }, 404)
+  return (await (await byKey(c.env, c.req.param('draft'))).save(room, model, cover)) ? c.body(null, 204) : c.json({ error: 'Not found' }, 404)
 })
 
 export const worlds = pages('world')
 
-worlds.get(`${DRAFT}/draft`, async (c) => {
-  const { world, pictures } = await c.env.MODULE_DRAFT.getByName(c.req.param('draft')).world()
+worlds.get(`${KEY}/draft`, async (c) => {
+  const { world, pictures } = await (await byKey(c.env, c.req.param('draft'))).world()
   if (!world) return c.json({ error: 'Not found' }, 404)
   return c.json({ world: JSON.parse(new TextDecoder().decode(world)), pictures })
 })
 
-worlds.get(`${DRAFT}/world.json`, async (c) => {
-  const { world } = await c.env.MODULE_DRAFT.getByName(c.req.param('draft')).world()
+worlds.get(`${KEY}/world.json`, async (c) => {
+  const { world } = await (await byKey(c.env, c.req.param('draft'))).world()
   return world ? c.body(new Uint8Array(world), 200, { 'Content-Type': 'application/json' }) : c.json({ error: 'Not found' }, 404)
 })
 
-worlds.get(`${DRAFT}/pictures/:name`, async (c) => {
+worlds.get(`${KEY}/pictures/:name`, async (c) => {
   const { draft, name } = c.req.param()
-  const picture = await c.env.MODULE_DRAFT.getByName(draft).picture(`pictures/${name}`)
+  const picture = await (await byKey(c.env, draft)).picture(`pictures/${name}`)
   return picture ? c.body(new Uint8Array(picture), 200, { 'Content-Type': name.endsWith('.webp') ? 'image/webp' : 'image/jpeg' }) : c.json({ error: 'Not found' }, 404)
 })
 
 /** A picture of the website, which the page may show and read only from here. */
-worlds.get(`${DRAFT}/site/:path{.+}`, async (c) => {
+worlds.get(`${KEY}/site/:path{.+}`, async (c) => {
   const path = `/${c.req.param('path')}`
   if (GALLERY.some((picture) => picture.path === path)) {
     const { body, headers } = await c.env.ASSETS.fetch(new URL(`/gallery${path}`, c.req.url))
@@ -129,8 +135,8 @@ worlds.get(`${DRAFT}/site/:path{.+}`, async (c) => {
 })
 
 /** Web asks for it when somebody opens the link that tries out the world. */
-worlds.get(`${DRAFT}/trial`, async (c) => {
-  const trial = await c.env.MODULE_DRAFT.getByName(c.req.param('draft')).trial()
+worlds.get(`${KEY_OR_ID}/trial`, async (c) => {
+  const trial = await (await byKeyOrId(c.env, c.req.param('draft'))).trial()
   return trial ? c.json(trial) : c.json({ error: 'Not found' }, 404)
 })
 
@@ -160,7 +166,7 @@ async function readWorld(form: FormData) {
   return { issues, name: String(name).slice(0, 80), world, names, files }
 }
 
-worlds.put(`${DRAFT}/draft`, bodyLimit({
+worlds.put(`${KEY}/draft`, bodyLimit({
   // Everything at once, and what the form adds around it.
   maxSize: MAX_WORLD_BYTES + MAX_WORLD_PICTURES * MAX_PICTURE_BYTES + 256 * 1024,
   onError: (c) => c.json({ issues: ['The world is too large'] }, 413),
@@ -169,7 +175,7 @@ worlds.put(`${DRAFT}/draft`, bodyLimit({
   if (!form) return c.json({ issues: ['The form could not be read'] }, 400)
   const { issues, name, world, names, files } = await readWorld(form)
   if (issues.length > 0) return c.json({ issues }, 400)
-  const saved = await c.env.MODULE_DRAFT.getByName(c.req.param('draft')).saveWorld(name, world, names, files)
+  const saved = await (await byKey(c.env, c.req.param('draft'))).saveWorld(name, world, names, files)
   if (!saved) return c.json({ error: 'Not found' }, 404)
   if ('missing' in saved) return c.json({ issues: saved.missing.map((path) => `${path}: was never sent`) }, 400)
   return c.json(saved)

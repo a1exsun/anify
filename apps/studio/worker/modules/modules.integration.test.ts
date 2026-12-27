@@ -63,20 +63,28 @@ async function rpc(uid: string, method: string, params: object = {}) {
 }
 const call = async (uid: string, name: string, args: object = {}) => (await rpc(uid, 'tools/call', { name, arguments: args })).result as ToolResult
 const textOf = ({ content: [first] }: ToolResult) => (first.type === 'text' ? first.text : '')
-const begin = async (uid: string, kind = 'room') => JSON.parse(textOf(await call(uid, 'open', { kind }))).draft as string
+/** The key of each draft, which only its link holds. */
+const keys = new Map<string, string>()
+const keyOf = (draft: string) => keys.get(draft) ?? draft
+function opened(result: ToolResult) {
+  const answer = JSON.parse(textOf(result))
+  keys.set(answer.draft, answer.link.split('/').pop())
+  return answer
+}
+const begin = async (uid: string, kind = 'room') => opened(await call(uid, 'open', { kind })).draft as string
 
 function save(draft: string, { room = pinkRoom, model = pinkModel, cover }: { room?: unknown; model?: Uint8Array; cover?: Uint8Array } = {}) {
   const form = new FormData()
   form.set('room', JSON.stringify(room))
   form.set('model', new Blob([new Uint8Array(model)]))
   if (cover) form.set('cover', new Blob([new Uint8Array(cover)]))
-  return fetch(new URL(`/room/${draft}/draft`, origin), { method: 'PUT', body: form, headers: { Origin: 'null' } })
+  return fetch(new URL(`/room/${keyOf(draft)}/draft`, origin), { method: 'PUT', body: form, headers: { Origin: 'null' } })
 }
-const read = (draft: string, name: string) => server.fetch(`/room/${draft}/${name}`)
+const read = (draft: string, name: string) => server.fetch(`/room/${keyOf(draft)}/${name}`)
 
 /** A page that answers each run, or does not when `answer` gives nothing. */
 async function page(draft: string, answer: (code: string) => unknown = (code) => ({ value: code })) {
-  const socket = new WebSocket(new URL(`/room/${draft}/socket`, origin.href.replace('http', 'ws')))
+  const socket = new WebSocket(new URL(`/room/${keyOf(draft)}/socket`, origin.href.replace('http', 'ws')))
   const seen: string[] = []
   socket.onmessage = async ({ data }) => {
     const { job, code } = JSON.parse(data)
@@ -130,7 +138,7 @@ it('keeps a model of 3 MB and gives it back, and replaces all files or none', as
     cover: Buffer.from(await (await read(draft, 'preview.jpg')).arrayBuffer()),
   })
   const before = await kept()
-  expect(before.room).toEqual({ ...pinkRoom, model: `${STUDIO}/room/${draft}/room.glb`, preview: `${STUDIO}/room/${draft}/preview.jpg` })
+  expect(before.room).toEqual({ ...pinkRoom, model: `${STUDIO}/room/${keyOf(draft)}/room.glb`, preview: `${STUDIO}/room/${keyOf(draft)}/preview.jpg` })
   expect(before.model.equals(large)).toBe(true)
   expect(before.cover.equals(file('preview.jpg'))).toBe(true)
 
@@ -161,13 +169,13 @@ it('keeps a model of 3 MB and gives it back, and replaces all files or none', as
 
 it('opens the address of a draft, and no other, to every origin', async () => {
   const draft = await begin('reader')
-  const html = await server.fetch(`/room/${draft}`, { headers: { Origin: 'null' } })
+  const html = await server.fetch(`/room/${keyOf(draft)}`, { headers: { Origin: 'null' } })
   expect(html.status).toBe(200)
   expect(await html.text()).toContain('<title>Anify Studio</title>')
   expect(html.headers.get('Access-Control-Allow-Origin')).toBe('*')
   const policy = html.headers.get('Content-Security-Policy')!
   expect(policy).toMatch(/^sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; /)
-  expect(policy).toContain(`connect-src blob: data: ${STUDIO}/room/${draft}/ wss://studio.test/room/${draft}/;`)
+  expect(policy).toContain(`connect-src blob: data: ${STUDIO}/room/${keyOf(draft)}/ wss://studio.test/room/${keyOf(draft)}/;`)
   expect(policy).not.toMatch(/unsafe-eval|allow-same-origin/)
 
   await save(draft, { cover: file('preview.jpg') })
@@ -176,26 +184,55 @@ it('opens the address of a draft, and no other, to every origin', async () => {
     expect([status, headers.get('Access-Control-Allow-Origin'), headers.get('Cache-Control')], name).toEqual([200, '*', 'no-store'])
   }
 
-  const preflight = await server.fetch(`/room/${draft}/draft`, { method: 'OPTIONS', headers: { Origin: 'null', 'Access-Control-Request-Method': 'PUT' } })
+  const preflight = await server.fetch(`/room/${keyOf(draft)}/draft`, { method: 'OPTIONS', headers: { Origin: 'null', 'Access-Control-Request-Method': 'PUT' } })
   expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('*')
   expect(preflight.headers.get('Access-Control-Allow-Methods')).toContain('PUT')
   for (const path of ['/health', '/api/worlds', '/mcp']) {
     expect((await server.fetch(path, { method: 'OPTIONS', headers: { Origin: 'null' } })).headers.get('Access-Control-Allow-Origin')).toBeNull()
   }
 
-  const unknown = 'x'.repeat(32)
-  for (const path of ['/room', '/room.html', '/room/short', `/room/${unknown}`, `/room/${unknown}/room.json`, `/room/${draft}/other`]) {
+  const unknown = 'x'.repeat(43)
+  for (const path of ['/room', '/room.html', '/room/short', `/room/${unknown}`, `/room/${unknown}/room.json`, `/room/${unknown.slice(11)}/room.json`, `/room/${keyOf(draft)}/other`]) {
     expect((await server.fetch(path, { redirect: 'manual' })).status, path).toBe(404)
   }
   expect((await save(unknown)).status).toBe(404)
   await expect(page(unknown)).rejects.toBeDefined()
 })
 
+it('lets the ID of a draft only try it out, and gives the key to the owner alone', async () => {
+  const [room, world] = [await begin('sharer'), await begin('sharer', 'world')]
+  await save(room, { cover: file('preview.jpg') })
+  await saveWorld(world)
+  expect([room, world].map((id) => [id.length, keyOf(id).length])).toEqual([[32, 43], [32, 43]])
+
+  const shown = await (await server.fetch(`/room/${room}/room.json`)).json() as Record<string, string>
+  expect([shown.model, shown.preview]).toEqual([`${STUDIO}/room/${room}/room.glb`, `${STUDIO}/room/${room}/preview.jpg`])
+  for (const path of [`/room/${room}/room.glb`, `/room/${room}/preview.jpg`, `/world/${world}/trial`]) {
+    const response = await server.fetch(path)
+    expect(response.status, path).toBe(200)
+    expect(Buffer.from(await response.arrayBuffer()).includes(keyOf(room)), path).toBe(false)
+  }
+  // The page passes the ID on, and is itself only there for the key.
+  expect(await (await server.fetch(`/room/${keyOf(room)}`)).text()).toContain(`data-draft="${room}"`)
+  for (const path of [`/room/${room}`, `/world/${world}`, `/world/${world}/draft`, `/world/${world}/world.json`, `/world/${world}/site/background.webp`]) expect((await server.fetch(path)).status, path).toBe(404)
+  for (const path of [`/room/${room}/draft`, `/world/${world}/draft`]) expect((await server.fetch(path, { method: 'PUT', body: 'x' })).status, path).toBe(404)
+  for (const path of [`/room/${room}/socket`, `/world/${world}/socket`]) {
+    await expect(new Promise((resolve, reject) => Object.assign(new WebSocket(new URL(path, origin.href.replace('http', 'ws'))), { onopen: resolve, onerror: reject })), path).rejects.toBeDefined()
+  }
+
+  // On another device the owner gets the same link again.
+  expect(JSON.parse(textOf(await call('sharer', 'open', { draft: room }))).link).toBe(`${STUDIO}/room/${keyOf(room)}`)
+  const list = textOf(await call('sharer', 'open', { draft: world }))
+  expect(list).toContain(room)
+  expect(list).not.toContain(keyOf(room))
+  expect(textOf(await call('stranger', 'open', { draft: room }))).not.toContain(keyOf(room))
+})
+
 it('runs the code of the owner alone, on the page that came last', async () => {
   const draft = await begin('owner')
   const nobody = await call('owner', 'run', { draft, code: 'return 1' })
   expect(nobody.isError).toBe(true)
-  expect(textOf(nobody)).toContain(`Ask the user to open ${STUDIO}/room/${draft}`)
+  expect(textOf(nobody)).toContain(`Ask the user to open ${STUDIO}/room/${keyOf(draft)}`)
 
   const [first, second] = [await page(draft), await page(draft, () => ({ value: 7, logs: ['hi'], issues: ['room.glb: is empty'], pictures: ['/9j/AAAA'] }))]
   expect(textOf(await call('other', 'run', { draft, code: 'return 1' }))).toContain('no such draft')
@@ -258,13 +295,13 @@ it('limits the runs of a draft and the drafts of an account, and forgets a draft
   expect(full.isError).toBe(true)
   expect(textOf(full)).toContain('already has 20 drafts')
   const again = JSON.parse(textOf(await call('busy', 'open', { draft })))
-  expect(again).toMatchObject({ draft, link: `${STUDIO}/room/${draft}` })
+  expect(again).toMatchObject({ draft, link: `${STUDIO}/room/${keyOf(draft)}` })
   expect(again.otherDrafts.map((other: { draft: string }) => other.draft).sort()).toEqual(others.sort())
   expect(JSON.parse(textOf(await call('busy', 'open', { draft: others[0] }))).otherDrafts).toContainEqual({ draft, kind: 'room', name: pinkRoom.name.zh, changed: expect.any(String) })
 
   await drafts.getByName(draft).expire()
   expect((await read(draft, 'room.glb')).status).toBe(404)
-  expect((await server.fetch(`/room/${draft}`)).status).toBe(404)
+  expect((await server.fetch(`/room/${keyOf(draft)}`)).status).toBe(404)
   expect(await db.prepare('SELECT 1 FROM module_drafts WHERE id = ?').bind(draft).first()).toBeNull()
   expect((await call('busy', 'open', { kind: 'room' })).isError).toBe(false)
 })
@@ -309,11 +346,11 @@ it('names the files of a room where no repository is set up', async () => {
     const response = await alone.fetch('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })
     return textOf((await response.json() as { result: ToolResult }).result)
   }
-  const { draft } = JSON.parse(await tool('open', { kind: 'room' }))
+  const { draft, link } = JSON.parse(await tool('open', { kind: 'room' }))
   const stub = (await alone.getEnv()).MODULE_DRAFT.getByName(draft)
   await stub.save(pinkRoom, new Uint8Array(pinkModel), new Uint8Array(file('preview.jpg')))
   const answer = await tool('submit', { draft, licence })
-  for (const name of ['room.json', 'room.glb', 'preview.jpg']) expect(answer).toContain(`${STUDIO}/room/${draft}/${name}`)
+  for (const name of ['room.json', 'room.glb', 'preview.jpg']) expect(answer).toContain(`${link}/${name}`)
   expect((await alone.fetch('/github', { method: 'POST', body: '{}' })).status).toBe(401)
 })
 
@@ -327,7 +364,7 @@ it('opens one pull request for a room, renews it, and gives players the room whi
   expect(pull.body).toContain('\n    @everyone closes #1')
   const { message } = github.commitOf('module/rooms/blue-room')
   expect(message).toMatch(/^feat\(rooms\): Add the room blue-room, because .{20,}$/)
-  for (const secret of [draft, 'author@test.invalid', STUDIO]) expect(`${pull.body}${pull.title}${message}`).not.toContain(secret)
+  for (const secret of [draft, keyOf(draft), 'author@test.invalid', STUDIO]) expect(`${pull.body}${pull.title}${message}`).not.toContain(secret)
   const branch = github.read('module/rooms/blue-room')
   expect([...branch.keys()]).toEqual(['README.md', 'rooms/blue-room/room.json', 'rooms/blue-room/room.glb', 'rooms/blue-room/preview.jpg'])
   expect(branch.get('rooms/blue-room/room.glb')!.equals(pinkModel)).toBe(true)
@@ -479,9 +516,9 @@ function saveWorld(draft: string, { world = lanternBay, pictures = [], files = {
   form.set('world', typeof world === 'string' ? world : JSON.stringify(world))
   form.set('pictures', JSON.stringify(pictures))
   for (const [path, bytes] of Object.entries(files)) form.append('file', new Blob([new Uint8Array(bytes)]), path)
-  return fetch(new URL(`/world/${draft}/draft`, origin), { method: 'PUT', body: form, headers: { Origin: 'null' } })
+  return fetch(new URL(`/world/${keyOf(draft)}/draft`, origin), { method: 'PUT', body: form, headers: { Origin: 'null' } })
 }
-const readWorld = (draft: string, name: string) => server.fetch(`/world/${draft}/${name}`)
+const readWorld = (draft: string, name: string) => server.fetch(`/world/${keyOf(draft)}/${name}`)
 /** Lantern Bay with one picture of its own as the cover. */
 const withCover = (path = 'pictures/cover.jpg') => {
   const world = structuredClone(lanternBay)
@@ -492,21 +529,21 @@ const withCover = (path = 'pictures/cover.jpg') => {
 it('begins only a room or a world, each with its guide and its own address', async () => {
   expect(textOf(await call('worlds', 'open'))).toContain('"room" or a "world"')
   expect((await call('worlds', 'open', { kind: 'planet' })).isError).toBe(true)
-  const room = JSON.parse(textOf(await call('worlds', 'open', { kind: 'room' })))
-  const world = JSON.parse(textOf(await call('worlds', 'open', { kind: 'world' })))
-  expect(room).toMatchObject({ kind: 'room', link: `${STUDIO}/room/${room.draft}`, guide: expect.stringContaining('PointLight') })
-  expect(world).toMatchObject({ kind: 'world', link: `${STUDIO}/world/${world.draft}`, guide: expect.stringContaining('fight(') })
+  const room = opened(await call('worlds', 'open', { kind: 'room' }))
+  const world = opened(await call('worlds', 'open', { kind: 'world' }))
+  expect(room).toMatchObject({ kind: 'room', link: `${STUDIO}/room/${keyOf(room.draft)}`, guide: expect.stringContaining('PointLight') })
+  expect(world).toMatchObject({ kind: 'world', link: `${STUDIO}/world/${keyOf(world.draft)}`, guide: expect.stringContaining('fight(') })
   expect(world.otherDrafts).toEqual([{ draft: room.draft, kind: 'room', name: '', changed: expect.any(String) }])
   // What a draft is does not change when somebody asks for something else.
   expect(JSON.parse(textOf(await call('worlds', 'open', { draft: world.draft, kind: 'room' }))).kind).toBe('world')
 
-  for (const path of [`/world/${room.draft}`, `/room/${world.draft}`, '/world', '/world.html', '/world/short', `/world/${world.draft}/other`, `/world/${world.draft}/draft`, `/world/${world.draft}/trial`]) {
+  for (const path of [`/world/${keyOf(room.draft)}`, `/room/${keyOf(world.draft)}`, '/world', '/world.html', '/world/short', `/world/${keyOf(world.draft)}/other`, `/world/${keyOf(world.draft)}/draft`, `/world/${keyOf(world.draft)}/trial`]) {
     expect((await server.fetch(path, { redirect: 'manual' })).status, path).toBe(404)
   }
   expect((await save(world.draft)).status).toBe(404)
   expect((await saveWorld(room.draft)).status).toBe(404)
-  const page = await server.fetch(`/world/${world.draft}`)
-  expect([page.status, page.headers.get('Content-Security-Policy')]).toEqual([200, expect.stringContaining(`img-src blob: data: ${STUDIO}/world/${world.draft}/;`)])
+  const page = await server.fetch(`/world/${keyOf(world.draft)}`)
+  expect([page.status, page.headers.get('Content-Security-Policy')]).toEqual([200, expect.stringContaining(`img-src blob: data: ${STUDIO}/world/${keyOf(world.draft)}/;`)])
   expect(textOf(await call('worlds', 'run', { draft: world.draft, code: 'return 1' }))).toContain(`Nobody has the world open. Ask the user to open ${STUDIO}/world/`)
 })
 

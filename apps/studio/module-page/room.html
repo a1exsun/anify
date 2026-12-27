@@ -8,12 +8,14 @@
     canvas { display: block; touch-action: none }
     footer { position: fixed; inset: auto 0 0; display: grid; justify-items: center; gap: 12px; padding: 0 16px max(20px, env(safe-area-inset-bottom)); pointer-events: none }
     #status { margin: 0; padding: 8px 16px; border-radius: 99px; background: #000b; color: #fff; font-size: 14px }
+    #note { margin: 0; color: #5a5260; font-size: 12px; text-align: center; text-wrap: balance }
     #visit { padding: 13px 28px; border-radius: 99px; background: #fff; color: #222; box-shadow: 0 2px 12px #0003; text-decoration: none; pointer-events: auto }
     #visit[hidden] { display: none }
   </style>
   <footer>
     <a id="visit" target="_blank" hidden></a>
     <p id="status" role="status"></p>
+    <p id="note"></p>
   </footer>
   <script></script>
 </html>
