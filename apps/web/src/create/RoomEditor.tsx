@@ -32,7 +32,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
   const draft = data?.kind === 'room' ? data : undefined;
   const connection = currentConnection(readConnections(uid));
   const { frameRef, frame, room, run } = useRoom();
-  const { turns, ready, working, failure, unfinished, say, goOn, stop, startOver } = useConversation({ uid, draftId, guide: draft?.guide, run });
+  const { turns, ready, working, failure, unfinished, elsewhere, takeOver, say, goOn, stop, startOver } = useConversation({ uid, draftId, guide: draft?.guide, run });
   const [text, setText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const endRef = useEnd(turns);
@@ -57,7 +57,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
               <GlassButton className="min-h-11 px-5" onClick={() => void mutate()}>{t('common.retry')}</GlassButton>
             </div>
           )}
-        {draft && (room?.built || done > 0) && (
+        {draft && ready && (room?.built || done > 0) && (
           // The keyboard of a phone leaves the room little height.
           <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-between gap-2 whitespace-nowrap pointer-coarse:group-has-[input:focus]:hidden [&>*]:pointer-events-auto">
             <button onClick={() => setSubmitting(true)} type="button">
@@ -86,6 +86,12 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
           {ready && turns.length === 0 && room && <ChatBubble icon={<AiIcon />} message={{ id: 'hello', sender: t('create.ai'), content: t(room.built ? 'create.lost' : 'create.hello') }} />}
           {turns.map((turn) => <TurnLine key={turn.id} turn={turn} working={working} />)}
           {working && !busy && <StepLine icon={<Loader2 className="animate-spin text-amber-200/80" size={16} />} text={t('create.working')} />}
+          {elsewhere && (
+            <div className="flex flex-wrap items-center justify-end gap-3 text-base leading-6 text-white/85" role="status">
+              <p className="min-w-40 flex-1">{t('create.elsewhere')}</p>
+              <GlassButton className="min-h-11 px-4" onClick={takeOver}>{t('create.takeOver')}</GlassButton>
+            </div>
+          )}
           {unfinished && connection && (
             <div className="flex flex-wrap items-center justify-end gap-3 text-base leading-6 text-white/85" role="status">
               <p className="min-w-40 flex-1">

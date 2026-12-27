@@ -6,6 +6,7 @@ import { NEW_CONVERSATION, readConversation, storeConversation, type Conversatio
 import { failureOf, type FailureReason } from './failure';
 import { connect } from './model';
 
+
 const untilVisible = () => new Promise<void>((resolve) => {
   if (!document.hidden) return resolve();
   document.addEventListener('visibilitychange', () => resolve(), { once: true });
@@ -20,8 +21,14 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
   const currentRef = useRef(NEW_CONVERSATION);
   const storedRef = useRef(Promise.resolve());
   const workRef = useRef<AbortController>(null);
+  /** Whether this page has the conversation. Without it nothing is stored and nothing is asked of the AI. */
+  const heldRef = useRef(false);
+  /** Another page has the conversation. */
+  const [elsewhere, setElsewhere] = useState(false);
+  const [claim, setClaim] = useState({ steal: false });
 
   function keep(change: Partial<Conversation>): Promise<void> {
+    if (!heldRef.current) return storedRef.current;
     const next = currentRef.current = { ...currentRef.current, ...change };
     setConversation(next);
     // One after the other. The conversation also goes on in a browser that stores nothing.
@@ -30,7 +37,7 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
 
   async function work() {
     const connection = currentConnection(readConnections(uid));
-    if (workRef.current || !guide || !connection) return;
+    if (!heldRef.current || workRef.current || !guide || !connection) return;
     const mine = workRef.current = new AbortController();
     const { signal } = mine;
     // A phone cuts the requests of a page that is not on the screen.
@@ -68,15 +75,40 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
     setDoing(NOTHING);
   }
 
+  // Two pages with one conversation would pay for everything twice, so only the one with the lock reads and continues it.
+  // The other waits until that one closes, or until the player takes the conversation over.
   useEffect(() => {
-    let left = false;
-    void readConversation(uid, draftId).catch((error) => console.error('The conversation could not be read', error)).then((found) => {
-      if (left) return;
-      currentRef.current = found ?? NEW_CONVERSATION;
-      setConversation(currentRef.current);
+    const left = new AbortController();
+    const { signal } = left;
+    const closed = new Promise((resolve) => signal.addEventListener('abort', resolve));
+    // The page before this one needs a moment to let go.
+    const late = window.setTimeout(() => setElsewhere(true), 500);
+    const hold = async () => {
+      window.clearTimeout(late);
+      const found = await readConversation(uid, draftId).catch((error) => console.error('The conversation could not be read', error));
+      if (!signal.aborted) {
+        heldRef.current = true;
+        currentRef.current = found ?? NEW_CONVERSATION;
+        setConversation(currentRef.current);
+        setElsewhere(false);
+      }
+      await closed;
+      await storedRef.current;
+    };
+    navigator.locks.request(`anify-create:${uid}:${draftId}`, claim.steal ? claim : { signal }, hold).catch(() => {
+      if (signal.aborted) return;
+      // The other page took it over, so this one waits again.
+      heldRef.current = false;
+      setConversation(undefined);
+      setElsewhere(true);
+      setClaim({ steal: false });
     });
-    return () => { left = true; };
-  }, [uid, draftId]);
+    return () => {
+      window.clearTimeout(late);
+      heldRef.current = false;
+      left.abort();
+    };
+  }, [uid, draftId, claim]);
 
   const ready = Boolean(conversation && guide);
   useEffect(() => {
@@ -88,7 +120,8 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
 
   return {
     turns: turnsOf(conversation ?? NEW_CONVERSATION, doing),
-    ready, working, failure,
+    ready, working, failure, elsewhere,
+    takeOver: () => setClaim({ steal: true }),
     unfinished: !working && Boolean(conversation && isUnfinished(conversation)),
     /** `detail` is for the AI alone. */
     say(text: string, detail?: string) {

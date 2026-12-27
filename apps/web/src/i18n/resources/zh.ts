@@ -234,6 +234,8 @@ export const zh = {
     goOn: '接着做',
     startOver: '清掉对话，重新说',
     startOverHint: '房间会留着。',
+    elsewhere: '这份作品正在另一个页面里做。关掉那边，这里就会接上。',
+    takeOver: '改到这里做',
     submit: {
       title: '交给大家用',
       body: '审核通过后，所有玩家都能走进这间房。房间、里面的文字和你的署名都会公开，别人可以拿去用和改，但要注明是你做的。',

@@ -93,6 +93,33 @@ test('a page that closes during a run goes on with the answer it already has, an
   expect(asked).toHaveLength(6);
 });
 
+test('of two pages with one conversation only one asks the AI, and the other says so until it takes over', async ({ page, context }) => {
+  const first = await open(page, { hold: true });
+  await page.goto('/create/pink');
+  await say(page, '做一间粉色的卧室');
+  await expect(page.getByText('摆上床和地毯', { exact: true })).toBeVisible();
+  const other = await context.newPage();
+  const second = await open(other, { hold: true });
+  await other.goto('/create/pink');
+  await expect(other.getByText('这份作品正在另一个页面里做。')).toBeVisible();
+  await expect(words(other)).toBeDisabled();
+  expect(second.asked).toEqual([]);
+
+  await other.getByRole('button', { name: '改到这里做' }).click();
+  await expect(page.getByText('这份作品正在另一个页面里做。')).toBeVisible();
+  await expect(other.getByText('摆上床和地毯', { exact: true })).toBeVisible();
+  await letGo(other);
+  await expect(other.getByText(/做好了。/)).toBeVisible();
+  await expect(steps(other)).toHaveCount(4);
+  expect([first.asked.length, second.asked.length]).toEqual([2, 4]);
+
+  // Nobody has it any more, so it comes back as the other page left it, and nothing is asked again.
+  await other.close();
+  await expect(steps(page)).toHaveCount(4);
+  await expect(words(page)).toBeEnabled();
+  expect(first.asked).toHaveLength(2);
+});
+
 test('the player can stop at any time and go on, and a sentence in between is heard after the step', async ({ page }) => {
   const { asked } = await open(page, { hold: true });
   await page.goto('/create/pink');

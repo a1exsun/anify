@@ -234,6 +234,8 @@ export const en = {
     goOn: 'Go on',
     startOver: 'Clear the conversation',
     startOverHint: 'The room stays.',
+    elsewhere: 'This work is open on another page. Close that one, and it goes on here.',
+    takeOver: 'Continue here',
     submit: {
       title: 'Share with everyone',
       body: 'Once it is approved, every player can walk into this room. The room, its texts and your credit become public. Others may use and change it, but have to credit you.',
