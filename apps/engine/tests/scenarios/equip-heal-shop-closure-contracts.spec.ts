@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { grantItem } from '../../src/app/actions/grants.ts';
+import { grantExperience, grantItem } from '../../src/app/actions/grants.ts';
+import { initBattle } from '../../src/combat-engine.ts';
 import { area, consumable, createEngine as startEngine, gameWorld } from '../helpers/game-engine.ts';
 
 const weapon = (id: string) => ({ id, name: id, type: 'weapon', rarity: 'common', icon: 'sword', level: 1, stats: [{ name: 'ATK', value: 3 }], description: '' }) as const;
@@ -9,9 +10,10 @@ const weapon = (id: string) => ({ id, name: id, type: 'weapon', rarity: 'common'
 const createEngine = () => startEngine(gameWorld({
   starterKit: { enabled: true, grants: [{ itemId: 'starter-sword', quantity: 1 }] },
   areas: [area('town', 'town', [], { shopItemIds: ['healing-potion'] })],
-  equipment: [weapon('starter-sword'), weapon('steel-broadsword')],
+  equipment: [weapon('starter-sword'), weapon('steel-broadsword'), { ...weapon('robe'), type: 'armor', stats: [{ name: 'HP', value: 30 }, { name: 'MP', value: 40 }] }],
   items: [
     consumable('healing-potion', { price: 25, useAction: { target: 'self', conditions: [], effects: [{ type: 'heal', amount: 20, resource: 'hp' }] } }),
+    consumable('elixir', { useAction: { target: 'self', conditions: [], effects: [{ type: 'heal', amount: 999, resource: 'hp' }, { type: 'heal', amount: 999, resource: 'mp' }] } }),
     consumable('sealed-tonic'),
     consumable('oath-tonic', { useAction: { target: 'self', effects: [{ type: 'heal', amount: 20 }],
       conditions: [{ type: 'flag_required', flag: 'oath-sworn' }, { type: 'stat_compare', stat: 'level', operator: '>=', value: 3 }] } }),
@@ -72,6 +74,39 @@ test('canonical healing consumables use useAction and clamp at the resource cap'
   assert.equal(use.success, true);
   assert.equal(save.player.hp, save.player.maxHp);
   assert.equal(save.inventory.find((entry) => entry.itemId === 'healing-potion'), undefined);
+});
+
+test('the health and mana of equipment can be filled and used, and go with it', async () => {
+  const engine = await createEngine();
+  const save = engine.getSave()!;
+  const world = engine.getWorld()!;
+  const has = () => [save.player.hp, save.player.mp];
+  const wear = () => {
+    grantItem(world, save, 'robe', 1);
+    assert.equal(engine.dispatch('character.equip robe').success, true);
+  };
+  const fill = () => {
+    grantItem(world, save, 'elixir', 1);
+    assert.equal(engine.dispatch('inventory.use elixir').success, true);
+    assert.deepEqual(has(), [130, 90]);
+  };
+  wear();
+  assert.deepEqual(has(), [100, 50], 'putting it on gives nothing by itself');
+  for (const takeOff of ['character.unequip robe', 'inventory.drop robe', 'explore.sell robe']) {
+    if (!save.equippedItems.includes('robe')) wear();
+    fill();
+    assert.equal(engine.dispatch(takeOff).success, true, takeOff);
+    assert.deepEqual(has(), [100, 50], takeOff);
+  }
+
+  wear();
+  grantExperience(world, save, 70);
+  assert.deepEqual([save.player.level, ...has()], [2, 140, 95], 'a new level fills all of it');
+  save.battleState = initBattle({ id: 'crab', name: 'Crab', description: '', level: 1, health: 9, experience: 0, gold: 0, drops: [], abilities: [],
+    attributes: { perception: 1, agility: 1, strength: 1, intelligence: 1, charisma: 1 } }, save, 'town');
+  assert.match(engine.dispatch('battle.show').message, /HP 140\/140  MP 95\/95/);
+  assert.equal(engine.dispatch('character.unequip robe').success, true);
+  assert.match(engine.dispatch('battle.show').message, /HP 110\/110  MP 55\/55/, 'also in a battle');
 });
 
 test('consumables without a canonical action fail without being consumed', async () => {

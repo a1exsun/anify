@@ -5,6 +5,7 @@ import type {
   ActionRule,
 } from '@anify/module-contract';
 import { byLanguage } from '../../i18n.ts';
+import { resourceMax } from '../../character-stats.ts';
 import { numericStandards } from '../../balance/numeric-standards.ts';
 import type { Refusal } from '../../refusal.ts';
 
@@ -117,14 +118,14 @@ function getPlayerResource(ctx: GameContext, resource: 'hp' | 'mp' | 'sp'): numb
 }
 
 function setPlayerResource(ctx: GameContext, battle: BattleState | null, resource: 'hp' | 'mp' | 'sp', value: number): void {
-  const maxKey = `max${resource.charAt(0).toUpperCase()}${resource.slice(1)}` as 'maxHp' | 'maxMp' | 'maxSp';
-  const max = ctx.save.player[maxKey];
+  // A battle keeps the health that the player could have at its start.
+  const max = battle && resource === 'hp' ? battle.playerCombatant.maxHp : resourceMax(ctx.save, resource);
   const next = Math.max(0, Math.min(value, max));
   ctx.save.player[resource] = next;
 
   if (!battle) return;
   if (resource === 'hp') {
-    battle.playerCombatant.hp = Math.max(0, Math.min(next, battle.playerCombatant.maxHp));
+    battle.playerCombatant.hp = next;
   }
 }
 
@@ -150,7 +151,8 @@ function evaluateCondition(
       return null;
     }
     case 'stat_compare': {
-      const current = ctx.save.player[condition.stat];
+      const { stat } = condition;
+      const current = stat === 'maxHp' ? resourceMax(ctx.save, 'hp') : stat === 'maxMp' ? resourceMax(ctx.save, 'mp') : ctx.save.player[stat];
       const target = condition.value;
       const ok = condition.operator === '>='
         ? current >= target

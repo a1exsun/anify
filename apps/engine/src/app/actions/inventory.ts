@@ -1,3 +1,4 @@
+import { capResources } from '../../character-stats.ts';
 import type { CoreSaveData, SaveInventoryEntry } from '../../types.ts';
 import type { WorldMetadata } from '@anify/module-contract';
 
@@ -53,6 +54,7 @@ export function removeInventory(save: CoreSaveData, itemId: string, quantity: nu
   save.inventory = save.inventory.filter((entry) => entry.quantity > 0);
   if (!inventoryQuantity(save.inventory, itemId)) {
     save.equippedItems = save.equippedItems.filter((id) => id !== itemId);
+    capResources(save);
   }
   return quantity - remaining;
 }

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { createBaseSave } from '../e2e/fixtures/save.ts';
 import { e2eWorld } from '../e2e/fixtures/world.ts';
-import type { ActionResult } from '../src/types/engine.ts';
+import type { ActionResult, BattleState } from '../src/types/engine.ts';
 import {
   deriveBattleFeedback,
+  mapBattleStateToCombatants,
   parseBattleShowData,
   shouldDisableBattleActionGrid,
 } from '../src/lib/engine-battle.ts';
@@ -29,6 +31,13 @@ test('loading the options closes the actions only while there are none from befo
       phase: 'active', enemyResponseDelayActive: false, requestPending: false, optionsLoading: true, hasCachedOptions,
     }), !hasCachedOptions);
   }
+});
+
+test('the mana of the player in a battle is shown out of what the equipment allows', () => {
+  const save = createBaseSave({ battleState: { playerCombatant: { id: 'player' }, enemies: [] } as unknown as BattleState });
+  save.characterStats.effectiveMaxMp = 52;
+  const [player] = mapBattleStateToCombatants(save.battleState!, save).party;
+  assert.deepEqual([player!.mp, player!.maxMp], [12, 52]);
 });
 
 test('battle feedback uses actor IDs and structured damage independently of prose', () => {

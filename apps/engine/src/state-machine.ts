@@ -4,6 +4,7 @@ import type { Refusal } from './refusal.ts';
 import { screens } from './screens/index.ts';
 import { updateAreaProgress, updateCharacterRelation } from './narrative-types.ts';
 import { numericStandards } from './balance/numeric-standards.ts';
+import { resourceMax } from './character-stats.ts';
 import { initBattle } from './combat-engine.ts';
 import { grantExperience, grantItem } from './app/actions/grants.ts';
 import { settleAdventure, startAdventureSession } from './app/adventure/adventure-session.ts';
@@ -95,10 +96,10 @@ function clampInteger(value: number, min: number, max: number): number {
 function applyAdventureRuleDelta(ctx: GameContext, save: CoreSaveData, delta: AdventureRuleDelta): string | null {
   const player = delta.player;
   if (Number.isInteger(player.hp)) {
-    save.player.hp = clampInteger(save.player.hp + player.hp!, 1, save.player.maxHp);
+    save.player.hp = clampInteger(save.player.hp + player.hp!, 1, resourceMax(save, 'hp'));
   }
   if (Number.isInteger(player.mp)) {
-    save.player.mp = clampInteger(save.player.mp + player.mp!, 0, save.player.maxMp);
+    save.player.mp = clampInteger(save.player.mp + player.mp!, 0, resourceMax(save, 'mp'));
   }
   if (Number.isInteger(player.gold)) {
     save.player.gold = clampInteger(

@@ -17,6 +17,7 @@ import {
   executePlayerAction,
   previewPlayerAction,
 } from '../app/actions/player-action-service.ts';
+import { resourceMax } from '../character-stats.ts';
 import { byLanguage } from '../i18n.ts';
 import { recordEnemyDefeats } from '../quest-engine.ts';
 
@@ -205,7 +206,7 @@ function showBattle(ctx: GameContext): ActionResult {
 
   const lines = [
     `=== Battle (Turn ${battle.turn}) ===`,
-    `You (Lv.${player.level}): HP ${player.hp}/${player.maxHp}  MP ${save.player.mp}/${save.player.maxMp}  SP ${save.player.sp}/${save.player.maxSp}`,
+    `You (Lv.${player.level}): HP ${player.hp}/${player.maxHp}  MP ${save.player.mp}/${resourceMax(save, 'mp')}  SP ${save.player.sp}/${save.player.maxSp}`,
     `  ATK: ${player.attack}  DEF: ${player.defense}  SPD: ${player.speed}`,
     '',
     'Enemies:',

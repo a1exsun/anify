@@ -144,7 +144,7 @@ function mapPlayerCombatant(
     hp: player.hp,
     maxHp: player.maxHp,
     mp: save.player.mp,
-    maxMp: save.player.maxMp,
+    maxMp: save.characterStats.effectiveMaxMp,
     spd: player.speed,
     isEnemy: false,
   };

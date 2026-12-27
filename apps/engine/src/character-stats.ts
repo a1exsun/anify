@@ -75,3 +75,19 @@ export function calculatePlayerCharacterStats(game: CoreSaveData): PlayerCharact
     resistance: equippedStats.res,
   };
 }
+
+/** How much of a resource the player can have, with what the equipment adds. */
+export function resourceMax(game: CoreSaveData, resource: 'hp' | 'mp' | 'sp'): number {
+  if (resource === 'sp') return game.player.maxSp;
+  const stats = calculatePlayerCharacterStats(game);
+  return resource === 'hp' ? stats.effectiveMaxHp : stats.effectiveMaxMp;
+}
+
+/** Call it whenever equipment comes off, because its health and mana go with it. */
+export function capResources(game: CoreSaveData): void {
+  for (const resource of ['hp', 'mp'] as const) game.player[resource] = Math.min(game.player[resource], resourceMax(game, resource));
+  const fighter = game.battleState?.playerCombatant;
+  if (!fighter) return;
+  fighter.maxHp = Math.min(fighter.maxHp, resourceMax(game, 'hp'));
+  fighter.hp = Math.min(fighter.hp, fighter.maxHp);
+}

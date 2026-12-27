@@ -1,6 +1,7 @@
 import type { GameContext } from '../../interfaces.ts';
 import type { AdventureSession, CoreSaveData } from '../../types.ts';
 import type { WorldMetadata } from '@anify/module-contract';
+import { capResources } from '../../character-stats.ts';
 import { updateAreaProgress } from '../../narrative-types.ts';
 
 const RETURN_SCROLL_ITEM_ID = 'return-scroll';
@@ -165,6 +166,7 @@ export function settleAdventure(
     save.inventory = [];
     save.equippedItems = [];
     save.player.hp = Math.max(1, Math.floor(save.player.maxHp * 0.3));
+    capResources(save);
   }
 
   if (reason === 'completed') {

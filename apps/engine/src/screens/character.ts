@@ -3,7 +3,7 @@
 import type { Screen } from './base.ts';
 import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
 import { mapWorldType } from '../app/actions/grants.ts';
-import { calculatePlayerCharacterStats } from '../character-stats.ts';
+import { calculatePlayerCharacterStats, capResources } from '../character-stats.ts';
 
 export const characterScreen: Screen = {
   show: showCharacter,
@@ -99,6 +99,7 @@ function equip(ctx: GameContext, equipId: string | undefined): PlayerCommandResu
     equipped.splice(existing, 1);
     equipped.push(equipId);
     save.equippedItems = equipped;
+    capResources(save);
     return {
       success: true,
       message: `Unequipped ${oldEq?.name ?? world.equipment.find((entry) => entry.id === previousId)?.name ?? 'old item'} and equipped ${equipmentName}.`,
@@ -131,6 +132,7 @@ function unequip(ctx: GameContext, equipId: string | undefined): PlayerCommandRe
 
   equipped.splice(idx, 1);
   save.equippedItems = equipped;
+  capResources(save);
 
   return {
     success: true,

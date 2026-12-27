@@ -1,6 +1,7 @@
 import { allocateInventory } from './inventory.ts';
 import type { CoreSaveData } from '../../types.ts';
 import type { WorldMetadata } from '@anify/module-contract';
+import { resourceMax } from '../../character-stats.ts';
 import { levelFromExp, numericStandards } from '../../balance/numeric-standards.ts';
 import type {
   SaveEquipmentSlot,
@@ -125,8 +126,8 @@ export function grantExperience(world: SkillWorld, save: CoreSaveData, amount: n
   if (levelGain > 0) {
     save.player.maxHp += maxHpGain;
     save.player.maxMp += maxMpGain;
-    save.player.hp = save.player.maxHp;
-    save.player.mp = save.player.maxMp;
+    save.player.hp = resourceMax(save, 'hp');
+    save.player.mp = resourceMax(save, 'mp');
   }
   const learnedSkills = levelGain > 0 ? learnSkillsOfLevel(world, save) : [];
 

@@ -346,7 +346,7 @@ function AdventurePage() {
     shownSaveRef.current = save;
     if (!before?.adventure || !save || before.worldId !== save.worldId || before.companion?.id !== save.companion?.id) return;
     const [from, to] = [before.player.level, save.player.level];
-    if (to > from) setLevelGain({ from, to, maxHp: save.player.maxHp, skills: newSkillNames(before, save, currentWorld), byTurn: before.adventure.turnCount !== save.adventure?.turnCount });
+    if (to > from) setLevelGain({ from, to, maxHp: save.characterStats.effectiveMaxHp, skills: newSkillNames(before, save, currentWorld), byTurn: before.adventure.turnCount !== save.adventure?.turnCount });
   }, [currentWorld, save]);
   useEffect(() => {
     if (gmConversation.streaming) setLevelGain(null);
