@@ -1,14 +1,19 @@
-import { createEmptyWorldSource, type JsonObject, type WorldLocaleSource, type WorldSourceSnapshot } from '../../worker/content-contract.ts'
+import { checkWorld, createEmptyWorldSource, type JsonObject, type WorldSource } from '../src/check.ts'
+
+export type LocaleSource = WorldSource['locales']['zh']
+/** What is wrong with a draft, or with a publication, as one text. Empty when nothing is. */
+export const draft = (source: unknown) => checkWorld(source, { publication: false }).join('\n')
+export const publish = (source: unknown) => checkWorld(source, { publication: true }).join('\n')
 
 /** A new world with the same change in both languages. */
-export function worldSource(change: (data: WorldLocaleSource) => void = () => {}): WorldSourceSnapshot {
+export function worldSource(change: (data: LocaleSource) => void = () => {}): WorldSource {
   const source = createEmptyWorldSource('test', 'Test')
   for (const locale of ['zh', 'en'] as const) change(source.locales[locale])
   return source
 }
 
 // Complete reference-test fixtures so failures exercise references, not missing fields.
-export function completeReferenceFixture(source: WorldSourceSnapshot): WorldSourceSnapshot {
+export function completeReferenceFixture(source: WorldSource): WorldSource {
   const attributes = { perception: 10, agility: 10, strength: 10, intelligence: 10, charisma: 10 }
   const defaults: Record<string, JsonObject> = {
     areas: { name: 'Town', type: 'town', mapX: 0, mapY: 0, icon: '', dangerLevel: 1, connectedAreas: [], unlocked: true },

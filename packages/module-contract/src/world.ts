@@ -116,11 +116,11 @@ const prologue = z.strictObject({
 });
 
 /** `record` decides whether an entry must be complete. */
-function locale(record: typeof z.strictObject) {
+function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
   const attributes = record({ perception: number, agility: number, strength: number, intelligence: number, charisma: number }).catchall(number);
   const list = <T extends z.ZodType<{ id?: string }>>(entry: T) => z.array(entry)
     .refine((entries) => new Set(entries.map(({ id }) => id)).size === entries.length, 'contains duplicate ids');
-  return z.strictObject({
+  const locale = z.strictObject({
     metadata: z.strictObject({
       world: z.strictObject({
         id: word,
@@ -155,7 +155,7 @@ function locale(record: typeof z.strictObject) {
         realmId: ref('realms').nullish(),
         regionId: ref('regions').nullish(),
         encounterEnemyIds: refs('enemies').optional(),
-      })),
+      }).refine(({ type, shopItemIds }) => type === 'town' || !shopItemIds?.length, { path: ['shopItemIds'], error: 'only towns can sell items' })),
       characters: list(record({
         id: word,
         codexPluginId: text.optional(),
@@ -304,17 +304,19 @@ function locale(record: typeof z.strictObject) {
     })),
     documents: z.record(text, z.unknown()),
   });
+  return z.strictObject({ schemaVersion: z.literal(1), worldId, locales: z.strictObject({ zh: locale, en: locale }) })
+    .refine(({ worldId: id, locales }) => Object.values(locales).every(({ metadata }) => metadata.world.id === id), { path: ['worldId'], error: 'must equal metadata.world.id in both languages' });
 }
 
-/** One language of a world as it can be published. */
-export const publishedLocale = locale(z.strictObject);
+/** A world that can be published. Engine finds the ID in the key worlds:<worldId>:published. */
+export const publishedWorld = worldFormat(z.strictObject, text.regex(/^[A-Za-z0-9_-]{1,128}$/, 'must be 1-128 letters, digits, hyphens or underscores'));
 /** The same for a draft, whose entries only need an ID. */
-export const draftLocale = locale(((shape: z.core.$ZodShape) => {
+export const draftWorld = worldFormat(((shape: z.core.$ZodShape) => {
   const { id } = shape;
   return z.strictObject({ ...z.strictObject(shape).partial().shape, ...(id && { id }) });
-}) as typeof z.strictObject);
+}) as typeof z.strictObject, word);
 
-export type WorldLocale = z.infer<typeof publishedLocale>;
+export type WorldLocale = z.infer<typeof publishedWorld>['locales']['zh'];
 type Metadata = WorldLocale['metadata'];
 /** A world in one language as Engine loads it, with its campaigns. */
 export interface WorldMetadata extends Metadata { campaigns?: WorldLocale['campaigns'] }

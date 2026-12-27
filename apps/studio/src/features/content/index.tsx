@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useLocation } from '@tanstack/react-router'
+import { checkWorld, languageIssues } from '@anify/module-contract/check'
 import { CloudUpload, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import { useWorld } from '@/context/world-context'
@@ -18,11 +19,6 @@ import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { useStudioSession } from '@/features/admin/session'
 import type { World } from '@/features/worlds/data/schema'
-import {
-  validateAllBilingualDimensions,
-  validateBilingualDimension,
-} from '../../../shared/bilingual-validation'
-import { validatePublishedWorldSource } from '../../../worker/content-contract'
 import { parseAreaCollection, type AreaCollection } from './area-editor-model'
 import { AreaVisualEditor } from './area-visual-editor'
 import {
@@ -91,7 +87,7 @@ import type {
   JsonValue,
   StudioLocale,
   WorldSourceResponse,
-  WorldSourceSnapshot,
+  WorldSource,
 } from './types'
 import { EntryReferences } from './use-delete-entries'
 import {
@@ -121,12 +117,8 @@ const METADATA_ORDER = [
 type Dimension = {
   id: string
   label: string
-  read: (source: WorldSourceSnapshot, locale: StudioLocale) => JsonValue
-  write: (
-    source: WorldSourceSnapshot,
-    locale: StudioLocale,
-    value: JsonValue
-  ) => void
+  read: (source: WorldSource, locale: StudioLocale) => JsonValue
+  write: (source: WorldSource, locale: StudioLocale, value: JsonValue) => void
 }
 
 function dimensionsFor(): Dimension[] {
@@ -154,7 +146,7 @@ function formatJson(value: JsonValue): string {
   return JSON.stringify(value, null, 2)
 }
 
-function catalogIds(source: WorldSourceSnapshot): string[] {
+function catalogIds(source: WorldSource): string[] {
   const ids = new Set<string>()
   for (const dimension of ['items', 'equipment'] as const) {
     const value = source.locales.zh.metadata[dimension]
@@ -168,7 +160,7 @@ function catalogIds(source: WorldSourceSnapshot): string[] {
   return [...ids].sort()
 }
 
-function metadataIds(source: WorldSourceSnapshot, dimension: string): string[] {
+function metadataIds(source: WorldSource, dimension: string): string[] {
   const value = source.locales.zh.metadata[dimension]
   if (!Array.isArray(value)) return []
   return value
@@ -438,32 +430,28 @@ function DimensionWorkspace({
         ?.message ??
       null)
     : null
-  let draftBilingualMessage: string | null = null
+  let draftBilingualMessage: string | undefined
   let draftSource = response.source
   try {
     draftSource = structuredClone(response.source)
     dimension.write(draftSource, 'zh', JSON.parse(zhText) as JsonValue)
     dimension.write(draftSource, 'en', JSON.parse(enText) as JsonValue)
-    draftBilingualMessage =
-      validateBilingualDimension(draftSource, dimension.id)[0] ?? null
+    draftBilingualMessage = languageIssues(draftSource, true).find((issue) =>
+      issue.startsWith(dimension.id.replace(':', '.'))
+    )
   } catch {
     // JSON parse errors are reported by the JSON editor and save handler.
   }
   const editorBlockingMessage =
     questBlockingMessage ??
     (draftBilingualMessage && issueText(draftBilingualMessage))
-  let publishBlockingMessage =
-    validateAllBilingualDimensions(response.source)[0] ?? null
-  if (!publishBlockingMessage) {
-    try {
-      validatePublishedWorldSource(response.source)
-    } catch (error) {
-      publishBlockingMessage =
-        error instanceof Error ? error.message : 'Publication validation failed'
-    }
-  }
-  if (publishBlockingMessage)
-    publishBlockingMessage = issueText(publishBlockingMessage)
+  // A toast has no room for more.
+  const publishBlockingMessage = checkWorld(response.source, {
+    publication: true,
+  })
+    .slice(0, 5)
+    .map(issueText)
+    .join('\n')
   const referencesTo = (ids: string[]) => {
     const remaining = structuredClone(draftSource)
     for (const locale of ['zh', 'en'] as const) {

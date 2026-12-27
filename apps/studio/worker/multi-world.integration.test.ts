@@ -4,7 +4,8 @@ import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
 import { STAR_PEAK, TIDE_HARBOR, playableWorldSource } from '../tests/fixtures/playable-worlds.ts'
-import { type JsonObject, type PublishedWorldBundle } from './content-contract.ts'
+import type { JsonObject } from '@anify/module-contract/check'
+import type { PublishedWorldBundle } from './content-contract.ts'
 
 vi.hoisted(() => {
   process.env.WRANGLER_SEND_METRICS = 'false'

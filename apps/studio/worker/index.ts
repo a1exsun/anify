@@ -1,11 +1,10 @@
+import { createEmptyWorldSource, type WorldSource } from '@anify/module-contract/check'
 import { Hono } from 'hono'
 import { authMiddleware, type StudioWorkerContext } from './auth.ts'
 import {
   ContentValidationError,
-  createEmptyWorldSource,
-  localizedWorldName,
   validateWorldSource,
-  type WorldSourceSnapshot,
+  worldName,
 } from './content-contract.ts'
 import { validateStackableItems } from './stackable-items.ts'
 import { isStudioAdmin } from './admin-access.ts'
@@ -252,7 +251,7 @@ app.get('/api/worlds/:worldId/source', async (c) => {
   return c.json({
     baseRevision: access.world.current_revision,
     publishedRevision: access.world.published_revision,
-    source: JSON.parse(revision.source_json) as WorldSourceSnapshot,
+    source: JSON.parse(revision.source_json) as WorldSource,
     updatedAt: revision.created_at,
     updatedBy: revision.created_by,
   })
@@ -284,10 +283,7 @@ app.put('/api/worlds/:worldId/source', async (c) => {
   if (baseRevision >= MAX_WORLD_REVISIONS)
     return c.json({ error: `Not saved: this world already has ${MAX_WORLD_REVISIONS} saved versions, which is the limit. It can still be published.` }, 403)
 
-  const source = validateWorldSource(
-    body.source,
-    worldId
-  )
+  const source = validateWorldSource(body.source, { worldId })
   const lockedItems = await c.env.CONTENT_DB.prepare(
     'SELECT item_id FROM world_stackable_items WHERE world_id = ?1'
   )
@@ -298,7 +294,7 @@ app.put('/api/worlds/:worldId/source', async (c) => {
     new Set(lockedItems.results.map((item) => item.item_id))
   )
   const nextRevision = baseRevision + 1
-  const displayName = localizedWorldName(source, 'zh')
+  const displayName = worldName(source)
   try {
     await c.env.CONTENT_DB.batch([
       c.env.CONTENT_DB.prepare(

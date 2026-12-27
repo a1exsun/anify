@@ -1,11 +1,9 @@
-import {
-  ContentValidationError,
-  type WorldSourceSnapshot,
-} from './content-contract.ts'
+import type { WorldSource } from '@anify/module-contract/check'
+import { ContentValidationError } from './content-contract.ts'
 
 /** Item IDs remain locked even if an item is deleted and later recreated. */
 export function validateStackableItems(
-  source: WorldSourceSnapshot,
+  source: WorldSource,
   lockedIds: ReadonlySet<string>
 ): void {
   const issues: string[] = []

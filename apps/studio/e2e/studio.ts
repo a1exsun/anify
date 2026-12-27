@@ -1,5 +1,5 @@
 import { expect, test as base, type Page, type Request } from '@playwright/test'
-import { createEmptyWorldSource } from '../worker/content-contract.ts'
+import { createEmptyWorldSource } from '@anify/module-contract/check'
 
 const email = 'owner@example.test'
 const encode = (value: unknown) =>

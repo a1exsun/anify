@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { createEmptyWorldSource } from '../worker/content-contract.ts'
+import { createEmptyWorldSource } from '@anify/module-contract/check'
 import { answer, nameField, open, questionOf, test, textField } from './studio.ts'
 
 const updated = 'This world has been updated.'
@@ -298,7 +298,7 @@ test('deleting entries is confirmed first, with the places that use them', async
   const question = questionOf(page)
   await open(page, '/worlds')
   for (const [section, title, usedIn] of [
-    ['metadata:items', 'Old Letter', 'Quests › "find" › Rewards › #1 › ID'],
+    ['metadata:items', 'Old Letter', 'Quests › "find" › Rewards › "letter" › ID'],
     ['metadata:quests', 'Find It', ''],
     ['campaigns', 'Story', ''],
   ]) {

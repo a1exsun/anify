@@ -1,27 +1,16 @@
-type JsonPrimitive = boolean | null | number | string
-export type JsonValue =
-  | JsonPrimitive
-  | JsonValue[]
-  | { [key: string]: JsonValue }
-export type JsonObject = { [key: string]: JsonValue }
+import type { WorldSource } from '@anify/module-contract/check'
+
+export type {
+  JsonObject,
+  JsonValue,
+  WorldSource,
+} from '@anify/module-contract/check'
 export type StudioLocale = 'en' | 'zh'
-
-interface WorldLocaleSource {
-  metadata: JsonObject
-  campaigns: JsonValue[]
-  documents: JsonObject
-}
-
-export interface WorldSourceSnapshot {
-  schemaVersion: 1
-  worldId: string
-  locales: Record<StudioLocale, WorldLocaleSource>
-}
 
 export interface WorldSourceResponse {
   baseRevision: number
   publishedRevision: number | null
-  source: WorldSourceSnapshot
+  source: WorldSource
   updatedAt: string
   updatedBy: string
 }

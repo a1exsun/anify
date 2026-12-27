@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { StudioApiError } from '@/api/studio-api'
 import { worldsKeys } from '@/features/worlds/hooks/use-worlds'
 import { contentApi } from './api'
-import type { WorldSourceResponse, WorldSourceSnapshot } from './types'
+import type { WorldSourceResponse, WorldSource } from './types'
 
 export const isRevisionConflict = (error: unknown) =>
   error instanceof StudioApiError && error.status === 409
@@ -29,7 +29,7 @@ export function useSaveWorldSourceMutation(worldId: string) {
       source,
     }: {
       baseRevision: number
-      source: WorldSourceSnapshot
+      source: WorldSource
     }) => contentApi.saveSource(worldId, baseRevision, source),
     onSuccess: async ({ revision }, { source }) => {
       const queryKey = contentKeys.source(worldId)

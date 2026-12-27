@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
 import {
+  checkWorld,
   createEmptyWorldSource,
-  validateWorldSource,
-} from '../../../worker/content-contract'
+} from '@anify/module-contract/check'
+import { describe, expect, it } from 'vitest'
 import * as area from './area-editor-model'
 import * as campaign from './campaign-editor-model'
 import * as character from './character-editor-model'
@@ -207,7 +207,13 @@ describe.each(Object.entries(models))('%s', (section, model) => {
       if (section === 'campaigns') source.locales[locale].campaigns = entries
       else source.locales[locale].metadata[section] = entries
     }
-    expect(() => validateWorldSource(source)).not.toThrow()
+    expect(checkWorld(source, { publication: false })).toEqual([])
+    // A field that the format does not know would only be refused on publication.
+    expect(
+      checkWorld(source, { publication: true }).filter((issue) =>
+        issue.includes('not part of the world format')
+      )
+    ).toEqual([])
   })
 
   it('changes, renames and deletes one entry in both languages', () => {

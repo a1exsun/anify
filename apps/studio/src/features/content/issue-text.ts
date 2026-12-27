@@ -14,25 +14,20 @@ const SECTIONS = new Map(
 export const sectionTitle = (key: string) => SECTIONS.get(key) ?? key
 
 const ADVICE: [RegExp, string][] = [
-  [
-    /^references unknown (?:ID|enemy) (.+)$/,
-    'choose an existing ID instead of "$1"',
-  ],
+  [/^references unknown ID (.+)$/, 'choose an existing ID instead of "$1"'],
   [/^requires a reference ID$/, 'choose an ID'],
-  [/^is required for publication$/, 'fill this in'],
-  [/^requires both Chinese and English\.$/, 'fill in both Chinese and English'],
+  [/^is required$/, 'fill this in'],
+  [/^requires both Chinese and English$/, 'fill in both Chinese and English'],
   [
-    /^shared field must match across locales.*$/,
+    /^must be the same in both languages$/,
     'use the same value in Chinese and English',
   ],
-  [/ (?:in zh and en|across locales)$/, ' in Chinese and English'],
 ]
 
 const ISSUE =
-  /^(?:locales\.(zh|en)\.)?(?:metadata[.:])?(\w+)((?:\.[^\s.[\]:]+|\[[^\]]+\])*):? (.+)$/
+  /^(?:locales\.(zh|en)\.)?(?:metadata\.)?(\w+)((?:\.[^\s.[\]:]+|\[[^\]]+\])*):? (.+)$/
 
 function fieldName(key: string): string {
-  if (key === 'length') return 'Number of entries'
   const words = key
     .replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)
     .replace(/\bid(s?)\b/g, 'ID$1')
@@ -44,19 +39,10 @@ export function issuePlace(line: string): string {
   const [, , section, path] = ISSUE.exec(line) ?? []
   if (!SECTIONS.has(section)) return line
   const parts = [sectionTitle(section)]
-  // Entries follow a list of records: a plain or quoted ID, or a position in brackets.
-  let entryNext = section !== 'world' && section !== 'starterKit'
+  // An entry is a quoted ID, or a position in brackets.
   for (const [, key, entry] of path.matchAll(/\.([^.[]+)|\[([^\]]+)\]/g)) {
-    if (entry) {
-      parts.push(entry.startsWith('"') ? entry : `#${Number(entry) + 1}`)
-      entryNext = false
-    } else if (entryNext && key !== 'length') {
-      parts.push(`"${key}"`)
-      entryNext = false
-    } else {
-      parts.push(fieldName(key))
-      entryNext = key === 'objectives' || key === 'tasks'
-    }
+    if (key) parts.push(fieldName(key))
+    else parts.push(entry.startsWith('"') ? entry : `#${Number(entry) + 1}`)
   }
   return parts.join(' › ')
 }

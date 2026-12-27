@@ -2,8 +2,8 @@
 // node scripts/import-world.ts <world.json> <your uid in Studio> > import.sql
 import { readFileSync } from 'node:fs'
 import {
-  localizedWorldName,
   validateWorldSource,
+  worldName,
 } from '../worker/content-contract.ts'
 import { restoreSql } from './restore-sql.ts'
 
@@ -13,7 +13,7 @@ export function importWorldSql(file: string | URL, ownerUid: string): string {
   const row = {
     id: source.worldId,
     owner_uid: ownerUid,
-    display_name: localizedWorldName(source, 'zh'),
+    display_name: worldName(source),
     revision: 1,
     source_json: JSON.stringify(source),
   }

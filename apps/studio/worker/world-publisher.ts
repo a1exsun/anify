@@ -1,10 +1,10 @@
+import type { WorldSource } from '@anify/module-contract/check'
 import { DurableObject } from 'cloudflare:workers'
 import {
   ContentValidationError,
   buildPublishedBundle,
   publishedWorldKey,
-  validatePublishedWorldSource,
-  type WorldSourceSnapshot,
+  validateWorldSource,
 } from './content-contract.ts'
 
 type PendingPublication = {
@@ -58,7 +58,10 @@ export class WorldPublisher extends DurableObject<Env> {
           publishedAt: new Date().toISOString(),
         }
         // Validate before recording a job that would otherwise retry forever.
-        validatePublishedWorldSource(await this.sourceOf(pending), worldId)
+        validateWorldSource(await this.sourceOf(pending), {
+          publication: true,
+          worldId,
+        })
         await this.ctx.storage.transaction(async (storage) => {
           await storage.put('pending', pending)
           await storage.setAlarm(Date.now() + 60_000)
@@ -133,7 +136,7 @@ export class WorldPublisher extends DurableObject<Env> {
       .bind(pending.worldId, pending.revision)
       .first<{ source_json: string }>()
     if (!row) throw new Error('Publication revision not found')
-    return JSON.parse(row.source_json) as WorldSourceSnapshot
+    return JSON.parse(row.source_json) as WorldSource
   }
 
   private async recover() {

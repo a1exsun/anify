@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { importWorldSql } from '../scripts/import-world.ts'
 import { contentDb } from '../tests/fixtures/content-db.ts'
-import { validatePublishedWorldSource } from './content-contract.ts'
+import { checkWorld } from '@anify/module-contract/check'
 
 const file = new URL('../../../worlds/lantern-bay.json', import.meta.url)
 
@@ -12,5 +12,5 @@ it('imports the example world as a draft that can be published', () => {
     { id: 'lantern-bay', owner_uid: 'owner', display_name: '灯湾', current_revision: 1, published_revision: null },
   ])
   const { source_json } = db.prepare('SELECT source_json FROM world_revisions').get() as { source_json: string }
-  expect(validatePublishedWorldSource(JSON.parse(source_json)).worldId).toBe('lantern-bay')
+  expect(checkWorld(JSON.parse(source_json), { publication: true })).toEqual([])
 })

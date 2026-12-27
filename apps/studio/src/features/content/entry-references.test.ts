@@ -1,5 +1,5 @@
+import { createEmptyWorldSource } from '@anify/module-contract/check'
 import { expect, test } from 'vitest'
-import { createEmptyWorldSource } from '../../../worker/content-contract'
 import { lostReferences } from './entry-references'
 
 test('lists each place once that names a removed entry, and no reference that was wrong before', () => {

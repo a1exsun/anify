@@ -1,11 +1,11 @@
-import { createEmptyWorldSource, type JsonObject, type WorldSourceSnapshot } from '../../worker/content-contract.ts'
+import { createEmptyWorldSource, type JsonObject, type WorldSource } from '@anify/module-contract/check'
 
 type Texts = { name: string; description: string; town: string; wilds: string }
 
 // The smallest world a new save can enter: one town, one adventure and one entry of every other kind,
 // so that a publication that loses a kind is visible.
 // Area IDs repeat across worlds on purpose, so any cross-world mix-up is visible.
-export function playableWorldSource(worldId: string, texts: Record<'zh' | 'en', Texts>): WorldSourceSnapshot {
+export function playableWorldSource(worldId: string, texts: Record<'zh' | 'en', Texts>): WorldSource {
   const source = createEmptyWorldSource(worldId, texts.zh.name)
   for (const locale of ['zh', 'en'] as const) {
     const { name, description, town, wilds } = texts[locale]
@@ -19,16 +19,16 @@ export function playableWorldSource(worldId: string, texts: Record<'zh' | 'en', 
     const entry = (id: string) => ({ id, name: `${name} ${id}`, description, icon: '' })
     const attributes = { perception: 1, agility: 1, strength: 1, intelligence: 1, charisma: 1 }
     const place = { defaultAreaId: null, requirements: [], mapX: 0, mapY: 0 }
-    metadata.characters = [{ ...entry('guide'), role: 'npc', baseFavorability: 0, attributes }]
-    metadata.outfits = [{ ...entry('cloak'), thumbnail: '', rarity: 'common' }]
+    metadata.characters = [{ id: 'guide', name: `${name} guide`, description, role: 'npc', baseFavorability: 0, attributes }]
+    metadata.outfits = [{ id: 'cloak', name: `${name} cloak`, description, thumbnail: '', rarity: 'common' }]
     metadata.starterKit = { enabled: true, grants: [{ itemId: 'potion', quantity: 1 }] }
     metadata.equipment = [{ ...entry('sword'), type: 'weapon', rarity: 'common', level: 1, stats: [] }]
     metadata.items = [{ ...entry('potion'), type: 'consumable', rarity: 'common', stackable: true, maxStack: 9 }]
-    metadata.quests = [{ ...entry('errand'), category: 'side', level: 1, objectives: [], rewards: [] }]
-    metadata.enemies = [{ ...entry('crab'), level: 1, health: 1, attributes, abilities: [], drops: [], experience: 0, gold: 0 }]
+    metadata.quests = [{ id: 'errand', name: `${name} errand`, description, category: 'side', level: 1, objectives: [], rewards: [] }]
+    metadata.enemies = [{ id: 'crab', name: `${name} crab`, description, level: 1, health: 1, attributes, abilities: [], drops: [], experience: 0, gold: 0 }]
     metadata.grimoire = [{ ...entry('spark'), type: 'active', element: 'fire', playerLearnable: false }]
     metadata.realms = [{ ...entry('coast'), ...place, accessible: true, connectedRealms: [] }]
-    metadata.regions = [{ ...entry('shore'), ...place, realmId: 'coast', unlocked: true }]
+    metadata.regions = [{ id: 'shore', name: `${name} shore`, description, ...place, realmId: 'coast', unlocked: true }]
     campaigns.push({ id: 'story', title: name, summary: description, worldview: description, presetStory: description, presetCharacters: [], tasks: [] })
     documents.notes = { text: description }
   }

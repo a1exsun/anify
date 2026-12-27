@@ -1,14 +1,13 @@
-import type { WorldSourceSnapshot } from '../../../worker/content-contract'
-import { contentReferenceIssues } from '../../../worker/content-references'
+import { referenceIssues, type WorldSource } from '@anify/module-contract/check'
 import { issuePlace } from './issue-text'
 
 /** The places of `source` that name an entry which `remaining` no longer has. */
 export function lostReferences(
-  source: WorldSourceSnapshot,
-  remaining: WorldSourceSnapshot
+  source: WorldSource,
+  remaining: WorldSource
 ): string[] {
-  const known = new Set(contentReferenceIssues(source, true))
-  const places = contentReferenceIssues(remaining, true)
+  const known = new Set(referenceIssues(source))
+  const places = referenceIssues(remaining)
     .filter(
       (issue) => !known.has(issue) && issue.includes(' references unknown ID ')
     )

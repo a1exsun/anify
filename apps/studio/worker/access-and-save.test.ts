@@ -3,7 +3,7 @@ import { contentDb } from '../tests/fixtures/content-db.ts'
 import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
 import { serveKeys } from '../tests/fixtures/serve-keys.ts'
 import app from './index.ts'
-import { createEmptyWorldSource, type JsonObject } from './content-contract.ts'
+import { createEmptyWorldSource, type JsonObject } from '@anify/module-contract/check'
 import { WorldPublisher } from './world-publisher.ts'
 
 vi.mock('cloudflare:workers', () => import('../tests/fixtures/cloudflare-workers.ts'))
