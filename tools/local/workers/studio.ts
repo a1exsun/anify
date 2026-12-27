@@ -70,7 +70,7 @@ export const gamesWorker = async (context: LocalContext) => ({
   unsafeDirectSockets: [{ host: '127.0.0.1', port: Number(new URL(context.origins.games).port) }],
 });
 
-/** Creates the missing tables, lets the test account publish worlds and games and edit its own save, and publishes the home world as its own, unless it starts empty. */
+/** Creates the missing tables, lets the test account publish worlds and games and edit its own save, and gives it the home world to edit, unless it starts empty. */
 export async function fillStudio({ root, account, homeWorldId, empty }: LocalContext, runtime: any) {
   const db = await runtime.getD1Database('CONTENT_DB', 'studio');
   await db.prepare('CREATE TABLE IF NOT EXISTS d1_migrations (name TEXT PRIMARY KEY)').run();
@@ -86,11 +86,8 @@ export async function fillStudio({ root, account, homeWorldId, empty }: LocalCon
     db.prepare('INSERT OR IGNORE INTO admin_test_players (uid) VALUES (?)').bind(account.uid),
   ]);
   if (empty || await db.prepare('SELECT 1 FROM worlds WHERE id = ?').bind(homeWorldId).first()) return;
-  const sql = importWorldSql(join(root, 'worlds', `${homeWorldId}.json`), account.uid);
+  const sql = importWorldSql(join(root, 'worlds', homeWorldId, 'world.json'), account.uid);
   for (const line of sql.trim().split('\n')) await db.prepare(line).run();
-  const publishers = await runtime.getDurableObjectNamespace('WORLD_PUBLISHER', 'studio');
-  const published = await publishers.getByName(homeWorldId).publish(homeWorldId, account.uid, 1);
-  if (!published.ok) throw new Error(`The home world was not published: ${await published.text()}`);
 }
 
 /** The page of Studio, which reaches the API under its own address, as the deployed one does. Call it after the page of Web has set what both share. */

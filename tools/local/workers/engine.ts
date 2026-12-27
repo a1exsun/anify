@@ -1,7 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { readRoom } from '../../../apps/engine/scripts/publish-room.ts';
+import { readModule } from '../../../apps/engine/scripts/publish-module.ts';
 import { engineWorker as sharedWorker, RuntimeResponse, runtimeService, seedEngine } from '../../../apps/engine/tests/helpers/local-engine.ts';
+import { modulePublication } from '../../../packages/module-contract/src/modules.ts';
 import type { LocalContext } from '../context.ts';
 
 /** The answers of apps/billing for an account that has used nothing, since no model runs here. */
@@ -44,13 +45,15 @@ export async function engineWorker({ projectId, homeWorldId, origins, secrets }:
   };
 }
 
-/** Every start publishes the rooms of this checkout again, so a changed file needs only a restart. */
+/** Every start publishes the rooms and worlds of this checkout again, so a changed file needs only a restart. */
 export async function fillEngine({ root, empty }: LocalContext, runtime: any) {
   await seedEngine(runtime, 'engine');
   if (empty) return;
   const [assets, data] = [await runtime.getR2Bucket('GS_ASSETS', 'engine'), await runtime.getKVNamespace('WORLD_DATA', 'engine')];
-  for (const { name } of readdirSync(join(root, 'rooms'), { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
-    const { files, entry } = await readRoom(join(root, 'rooms', name));
+  const folders = ['rooms', 'worlds'].flatMap((kind) => readdirSync(join(root, kind), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => join(root, kind, name)));
+  for (const folder of folders) {
+    const module = await readModule(folder);
+    const { files, entry } = await modulePublication(module.kind, module.files, 1);
     for (const { key, bytes, type } of files) await assets.put(key, bytes, { httpMetadata: { contentType: type } });
     await data.put(entry.key, entry.value);
   }

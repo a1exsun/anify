@@ -247,7 +247,7 @@ test('without the example world the page says that there is none, until the firs
     return answer.json() as Promise<{ world: { id: string } }>;
   };
   const { world } = await studio('POST', '', { name: '第一个世界' });
-  const source = JSON.parse(readFileSync(new URL(`../../worlds/${world.id}.json`, import.meta.url), 'utf8'));
+  const source = JSON.parse(readFileSync(new URL(`../../worlds/${world.id}/world.json`, import.meta.url), 'utf8'));
   await studio('PUT', `/${world.id}/source`, { baseRevision: 1, source });
   await studio('POST', `/${world.id}/publish`, { expectedRevision: 2 });
   await page.reload();
