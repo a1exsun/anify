@@ -8,8 +8,8 @@ test('shows a path from the website and nothing of another site', () => {
   expect(resolveAnifyAssetUrl(' /r2/web/v1/worlds/初级.png ')).toBe(
     'https://web.test/r2/web/v1/worlds/初级.png'
   )
-  expect(resolveAnifyAssetUrl('/worlds/anthromyth/cover.png')).toBe(
-    'https://web.test/worlds/anthromyth/cover.png'
+  expect(resolveAnifyAssetUrl('/worlds/cover.png')).toBe(
+    'https://web.test/worlds/cover.png'
   )
   for (const value of [
     'https://example.com/icon.png',

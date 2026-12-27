@@ -450,7 +450,7 @@ test('a picture is shown from the website, and a short path gets a hint while it
   // The website hands on the header of Engine for a file under /r2/. Nothing else may be asked for.
   const files: Record<string, { contentType: string; body: Buffer | string }> = {
     '/r2/worlds/letter.png': { contentType: 'image/png', body: PIXEL },
-    '/worlds/anthromyth/cover.png': { contentType: 'image/png', body: PIXEL },
+    '/worlds/cover.png': { contentType: 'image/png', body: PIXEL },
     '/r2/lyra/body.png': { contentType: 'image/png', body: PIXEL },
     '/r2/lyra/rig.json': {
       contentType: 'application/json',
@@ -487,7 +487,7 @@ test('a picture is shown from the website, and a short path gets a hint while it
     await expect(hint).toContainText('Enter a path that starts with a single /')
     await expect(input).toBeFocused()
     await expect(picture).toHaveCount(0)
-    for (const path of ['/r2/worlds/letter.png', '/worlds/anthromyth/cover.png']) {
+    for (const path of ['/r2/worlds/letter.png', '/worlds/cover.png']) {
       await input.fill(path)
       await expect(hint).toHaveCount(0)
       await expect(picture).toHaveAttribute('src', `https://web.test${path}`)

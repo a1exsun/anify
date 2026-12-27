@@ -76,7 +76,7 @@ test('an enemy without a picture shows a figure where no ally hides it', async (
 // One ally stands right in front of the enemy, two stand beside it.
 for (const party of [['lynn'], ['lynn', 'lyra']]) {
   test(`an enemy behind ${party.length} allies can be hit anywhere on its name and below it`, async ({ page }) => {
-    await openBattle(page, '/assets/characters/Cas-Oravita.webp', party);
+    await openBattle(page, '/assets/characters/odo.webp', party);
     const status = page.getByTestId('battle-enemy-status');
     if (party.length === 2) {
       await expect(status).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
@@ -120,7 +120,7 @@ async function openLongBattle(page: Page, { name, portrait, companion }: { name:
 }
 
 for (const [name, portrait, companion] of [
-  ['Corrupted Forest Wolf', '/assets/characters/Cas-Oravita.webp', true],
+  ['Corrupted Forest Wolf', '/assets/characters/odo.webp', true],
   ['被星海吞噬的远古腐化森林巨狼首领', '', false],
 ] as const) {
   test(`the line of ${name} keeps its name in one row and its bars in view`, async ({ page }) => {
@@ -138,7 +138,7 @@ for (const [name, portrait, companion] of [
 }
 
 test('while the enemy speaks and skills are open, its line does not start again and the button that resets the camera stays in one place', async ({ page }) => {
-  const line = await openLongBattle(page, { name: 'Corrupted Forest Wolf', portrait: '/assets/characters/Cas-Oravita.webp', companion: true });
+  const line = await openLongBattle(page, { name: 'Corrupted Forest Wolf', portrait: '/assets/characters/odo.webp', companion: true });
   const reset = page.getByRole('button', { name: 'Reset camera position' });
   await clickEnemy(page);
   const place = (await reset.boundingBox())!;
@@ -159,7 +159,7 @@ test('while the enemy speaks and skills are open, its line does not start again 
 });
 
 test('a long answer of an ally leaves the button that resets the camera within reach', async ({ page }) => {
-  await openBattle(page, '/assets/characters/Cas-Oravita.webp');
+  await openBattle(page, '/assets/characters/odo.webp');
   await page.route('**/api/codex/v1/messages**', (route) => route.fulfill({ json: { nextCursor: null, messages: [
     { id: 'long', runId: 'long', threadId: 'character:anify-lynn', role: 'assistant', content: 'Mind its left paw. '.repeat(40), createdAt: new Date(0).toISOString() },
   ] } }));
@@ -173,7 +173,7 @@ test('a long answer of an ally leaves the button that resets the camera within r
 
 for (const failed of [false, true]) {
   test(`the words of the player stay until the ally ${failed ? 'fails to answer, with the reason' : 'answers'}`, async ({ page }) => {
-    await openBattle(page, '/assets/characters/Cas-Oravita.webp');
+    await openBattle(page, '/assets/characters/odo.webp');
     const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
     const { promise: read, resolve: showHistory } = Promise.withResolvers<void>();
     await page.route('**/api/codex/v1/messages?**', async (route) => {

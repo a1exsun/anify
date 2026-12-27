@@ -47,7 +47,7 @@ for (const [place, mutate] of Object.entries(invalid)) {
 
 test('accepts the pictures of the main world, which the website itself serves', () => {
   const source = worldSource(({ metadata }) => {
-    metadata.world = { ...metadata.world as object, coverImage: '/worlds/anthromyth/cover.png' }
+    metadata.world = { ...metadata.world as object, coverImage: '/worlds/cover.png' }
     metadata.characters = ['a', 'b', 'c'].map(id => ({ id, portrait: '/Character_sample.png' }))
   })
   assert.equal(draft(source), '')
