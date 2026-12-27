@@ -175,7 +175,6 @@ export function tickCampaigns(
   return { completed, activated, completedTasks };
 }
 
-/** @internal Exported only for focused campaign tests. */
 export function getActiveCampaignTask(
   campaigns: Campaign[],
   progress: SaveStoryProgress,

@@ -36,6 +36,7 @@ import roomRoutes from './routes/v1/rooms.ts';
 import { stampTurnEntry, normalTurnEntry, openingTurnEntry, turnEntryErrors } from './turn-entry.ts';
 import { changedFields, type CanonicalSaveRecord } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
+import { findCampaign, storyContext } from './story-context.ts';
 
 const MCP_PATH = '/mcp';
 const DEFAULT_LANGUAGE = 'zh';
@@ -515,7 +516,7 @@ async function handleJsonRpc(
     } else if (name === 'anify_start_adventure') {
       result = await startAdventure(args, user, env, logicalTrustedOperationId, gmThreadHeader);
     } else if (name === 'anify_get_context') {
-      result = await getContext(args, env);
+      result = await getContext(args, (await readUserState(env.USER_STATE, user.uid, bindings)).save, env);
     } else if (name === 'anify_generate_adventure_image' || name === 'anify_generate_adventure_video') {
       result = await generateAdventureMedia(name.endsWith('_image') ? 'image' : 'video', args, user.uid, env, origin, logicalTrustedOperationId, bindings, debug);
     } else if (name === 'anify_adventure_media_status') {
@@ -640,6 +641,7 @@ function listTools(homeWorldId: string): ToolResult {
             area_id: { type: 'string' },
             language: { enum: ['zh', 'en'], type: 'string' },
             catalog_query: { type: 'string', minLength: 1, maxLength: 120 },
+            campaign_id: { type: 'string', minLength: 1 },
           },
           additionalProperties: false,
         },
@@ -962,7 +964,7 @@ async function startAdventure(
         throw adventureSetupRequired(save, operationId, `${enterResult.message} Follow next_step using canonical identifiers, not display names.`);
       }
 
-      const context = await getContext({ world_id: worldId, area_id: areaId, language }, env);
+      const context = await getContext({ world_id: worldId, area_id: areaId, language }, save, env);
       const now = new Date().toISOString();
       save.updated_at = now;
       state.save = save;
@@ -994,12 +996,16 @@ async function loadPrologue(save: CanonicalSaveRecord | null, env: Env): Promise
   return prologue && { prologueStep: currentPrologueStep(prologue, save.game), prologueGuide: prologue.guide };
 }
 
-async function getContext(args: Record<string, unknown>, env: Env): Promise<ToolResult> {
+async function getContext(args: Record<string, unknown>, save: CanonicalSaveRecord | null, env: Env): Promise<ToolResult> {
   const provider = new KvDataProvider(env.WORLD_DATA);
-  const worldId = stringArg(args.world_id, env.HOME_WORLD_ID);
-  const language = languageArg(args.language);
+  const worldId = stringArg(args.world_id, save?.game.worldId ?? env.HOME_WORLD_ID);
+  // The progress of the player says nothing about another world.
+  const game = save?.game.worldId === worldId ? save.game : null;
+  const language = languageArg(args.language ?? game?.language);
   const world = await provider.loadWorld(worldId, language);
-  const areaId = stringArg(args.area_id, resolveWorldDefaultAreaId(world));
+  const campaignId = stringArg(args.campaign_id, '');
+  if (campaignId) return { world_id: worldId, language, campaign: findCampaign(world, campaignId) };
+  const areaId = stringArg(args.area_id, game?.currentAreaId ?? resolveWorldDefaultAreaId(world));
   const area = world.areas.find((entry) => entry.id === areaId) ?? null;
   const catalogQuery = stringArg(args.catalog_query, '').trim();
 
@@ -1011,8 +1017,7 @@ async function getContext(args: Record<string, unknown>, env: Env): Promise<Tool
     connected_areas: area ? projectConnectedAreas(world, area.connectedAreas ?? []) : [],
     characters: world.characters.slice(0, 12).map(projectCharacter),
     quests: world.quests.slice(0, 12).map(projectQuest),
-    enemies: (world.enemies ?? []).slice(0, 12).map(projectEnemy),
-    campaigns: (world.campaigns ?? []).slice(0, 5).map(projectCampaign),
+    ...storyContext(world, area, game),
     catalog_matches: catalogQuery ? searchCatalog(world, catalogQuery) : [],
   };
 }
@@ -1600,10 +1605,6 @@ function projectWorld(world: WorldMetadata): ToolResult {
     name: world.world.name,
     description: world.world.description ?? '',
     defaultAreaId: resolveWorldDefaultAreaId(world),
-    areaCount: world.areas.length,
-    characterCount: world.characters.length,
-    questCount: world.quests.length,
-    enemyCount: world.enemies?.length ?? 0,
   };
 }
 
@@ -1636,7 +1637,6 @@ function projectArea(area: WorldMetadata['areas'][number]): ToolResult {
     name: area.name,
     type: area.type,
     dangerLevel: area.dangerLevel ?? null,
-    connectedAreas: area.connectedAreas ?? [],
   };
 }
 
@@ -1665,31 +1665,6 @@ function projectQuest(quest: WorldMetadata['quests'][number]): ToolResult {
     description: quest.description ?? '',
     category: quest.category ?? '',
     objectives: quest.objectives?.map((objective) => objective.description ?? objective.type) ?? [],
-  };
-}
-
-function projectEnemy(enemy: NonNullable<WorldMetadata['enemies']>[number]): ToolResult {
-  return {
-    id: enemy.id,
-    name: enemy.name,
-    level: enemy.level,
-    health: enemy.health,
-    description: enemy.description ?? '',
-    experience: enemy.experience ?? 0,
-    gold: enemy.gold ?? 0,
-  };
-}
-
-function projectCampaign(campaign: { id?: unknown; title?: unknown; summary?: unknown; tasks?: unknown }): ToolResult {
-  return {
-    id: stringArg(campaign.id, ''),
-    title: stringArg(campaign.title, ''),
-    summary: stringArg(campaign.summary, ''),
-    tasks: Array.isArray(campaign.tasks)
-      ? campaign.tasks
-        .map((task) => objectParam(task).title)
-        .filter((title): title is string => typeof title === 'string' && title.trim() !== '')
-      : [],
   };
 }
 
