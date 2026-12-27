@@ -1,7 +1,7 @@
 import { isJsonObject, nextId } from './editor-values'
 import type { JsonObject } from './types'
 
-export const QUEST_CATEGORIES = ['main', 'side', 'daily'] as const
+export const QUEST_CATEGORIES = ['main', 'side'] as const
 export const QUEST_OBJECTIVE_TYPES = [
   'kill',
   'collect',

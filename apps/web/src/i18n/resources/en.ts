@@ -868,7 +868,6 @@ export const en = {
       category: {
         main: 'Main',
         side: 'Side',
-        daily: 'Daily',
       },
     },
     reward: {

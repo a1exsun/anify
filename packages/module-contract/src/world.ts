@@ -216,7 +216,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         id: word,
         name: translated,
         description: translated,
-        category: z.enum(['main', 'side', 'daily']),
+        category: z.enum(['main', 'side']),
         level: integer,
         giver: ref('characters').nullish(),
         location: ref('areas').nullish(),
