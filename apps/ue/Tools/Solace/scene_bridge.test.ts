@@ -8,7 +8,8 @@ type Point = {pointId: string; kind: string; title: string};
 type Message = {type: string; v: number; [field: string]: unknown};
 type Canvas = {
   focuses: number; focus(): void; cancelled: number; cancelSolaceTouches(): void;
-  solaceScene?: {bind(memory: SharedArrayBuffer, state: number, text: number, size: number): void; activate(id: string): void};
+  solaceScene?: {bind(memory: SharedArrayBuffer, state: number, text: number, size: number): void; activate(id: string): boolean;
+    takeRoom(memory: SharedArrayBuffer, plan: number, planSize: number, model: number, modelSize: number): boolean};
 };
 type Bridge = {
   connect(canvas: Canvas): Promise<boolean>;
@@ -38,6 +39,7 @@ const HOST = 'http://localhost:5178';
 const GAME = 'game:0123456789abcdef0123456789abcdef';
 const adventure = {pointId: 'adventure:worlds', kind: 'adventure', title: '绘画冒险'};
 const game = {pointId: GAME, kind: 'game', title: '星海'};
+const pink = {pointId: 'room:pink-room', kind: 'room', title: '粉色房间'};
 const start = (points: object[] = [adventure, game], anchorId: unknown = null) => ({type: 'anify.scene.start', v: 1, points, anchorId});
 const settle = () => new Promise(resolve => setTimeout(resolve, 20));
 
@@ -66,14 +68,14 @@ async function open() {
   assert.deepEqual([message, origin], [{type: 'anify.scene.ready', v: 1}, HOST]);
   const inbox: Message[] = [], progress: Message[] = [];
   port.onmessage = ({data}: MessageEvent) => (data.type === 'anify.scene.progress' ? progress : inbox).push(data);
-  const memory = new SharedArrayBuffer(40000), state = new Int32Array(memory, 0, 2);
+  const memory = new SharedArrayBuffer(40000), state = new Int32Array(memory, 0, 4);
   const read = () => {
-    const text = new TextDecoder().decode(new Uint8Array(memory, 8, state[1]).slice());
+    const text = new TextDecoder().decode(new Uint8Array(memory, 16, state[1]).slice());
     state[1] = 0;
     return text;
   };
   return {port, inbox, progress, memory, state, read, scene: page.canvas.solaceScene!,
-    bind() { page.canvas.solaceScene!.bind(memory, 0, 8, 32768); },
+    bind() { page.canvas.solaceScene!.bind(memory, 0, 16, 32768); },
     async say(data: Message) { port.postMessage(data); await settle(); }};
 }
 
@@ -125,13 +127,39 @@ test('start comes first and once, lists queue until UE reads them', async () => 
   p.port.close();
 });
 
+test('a fetched room reaches UE whole, the latest one wins, and a failed or oversized download arrives empty', async () => {
+  const p = await open();
+  await p.say(start([pink]));
+  const spawn = {position: [0, 0, 1], yaw: 90}, plan = {pointId: pink.pointId, spawn, noCollision: ['rug']};
+  const room = (model: unknown, extra = {}) => ({type: 'anify.scene.room', v: 1, ...plan, model, ...extra});
+  await p.say(room(new ArrayBuffer(8)));
+  assert.equal(p.state[2], 0); // UE has not bound its memory
+  p.bind();
+  await p.say(room(new ArrayBuffer(8)));
+  const [oldPlan, oldModel] = [p.state[2]!, p.state[3]!];
+  await p.say(room(Uint8Array.of(1, 2, 3).buffer));
+  const [planSize, modelSize] = [p.state[2]!, p.state[3]!];
+  assert.equal(p.scene.takeRoom(p.memory, 33000, oldPlan, 34000, oldModel), false);
+  assert.equal(p.scene.takeRoom(p.memory, 33000, planSize, 34000, modelSize), true);
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(new Uint8Array(p.memory, 33000, planSize).slice())), plan);
+  assert.deepEqual([...new Uint8Array(p.memory, 34000, modelSize)], [1, 2, 3]);
+  assert.equal(p.state[2], 0);
+  for (const model of [null, new ArrayBuffer(3 * 1024 * 1024 + 1)]) {
+    await p.say(room(model));
+    assert.deepEqual([p.state[2], p.state[3]], [planSize, 0]);
+  }
+  const draft = {...pink, pointId: 'room:draft:pink-room'}; // a trial of a draft stands beside the published room
+  assert.equal(parseHostMessage(start([pink, draft], draft.pointId))?.anchorId, draft.pointId);
+  assert.ok(parseHostMessage(room(null, {pointId: draft.pointId})));
+  for (const bad of [room('glb'), room(null, {pointId: 'room:Pink'}), room(null, {pointId: 'room:draft:'}), room(null, {url: 'x'})]) assert.equal(parseHostMessage(bad), null);
+  p.port.close();
+});
+
 test('activate carries a listed id only, once, and never while paused', async () => {
   const p = await open();
   p.bind();
   await p.say(start([adventure]));
-  p.scene.activate(GAME);
-  p.scene.activate('adventure:worlds');
-  p.scene.activate('adventure:worlds');
+  assert.deepEqual([GAME, 'adventure:worlds', 'adventure:worlds'].map(p.scene.activate), [false, true, false]);
   await p.say({type: 'anify.scene.pause', v: 1});
   assert.equal(p.state[0], 1);
   assert.equal(page.canvas.cancelled, 1);

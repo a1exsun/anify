@@ -1,17 +1,21 @@
 // Copyright Anify. All Rights Reserved.
 #include "AnifySuite.h"
 #include "SolaceTransit.h"
+#include "RoomGlb.h"
+#include "SceneRoom.h"
 #include "AnifyCharacterDefinition.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "EngineUtils.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/GameViewportClient.h"
+#include "Materials/MaterialInterface.h"
 #include "SceneView.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #if PLATFORM_WASM
-#include "Engine/Engine.h"
 #include "Stats/ThreadIdleStats.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 #include <emscripten/threading.h>
@@ -154,10 +158,12 @@ void AAnifySuiteMode::StartPlay()
 	// The resident is visible on the first draw, before the first occlusion result.
 	Resident->GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Upstairs.Add(Resident);
+	RoomMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rooms/M_Room.M_Room"));
 	const FName Tags[] = {TEXT("SuiteBody"), TEXT("SuiteLeftFoot"), TEXT("SuiteRightFoot")};
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		if (auto* Lift = Cast<ASolaceTransit>(*It)) Transit = Lift;
+		if (It->IsA<ADirectionalLight>()) Sun = *It;
 		if (It->ActorHasTag(TEXT("SolaceContents"))) Contents.Add(*It);
 		if (It->ActorHasTag(TEXT("SolaceHome"))) Upstairs.Add(*It);
 		if (It->ActorHasTag(TEXT("Meridian_Glazing"))) Windows.Add(*It);
@@ -220,7 +226,6 @@ FString AAnifySuiteMode::ResidentStatus() const
 
 void AAnifySuiteMode::UpdateContact()
 {
-	// All walking surfaces in Solace share the same floor plane.
 	const TArray<FAnifyCharacterFoot>& Feet = Resident->GetDefinition()->Feet;
 	if (Feet.Num() != 2)
 	{
@@ -233,11 +238,11 @@ void AAnifySuiteMode::UpdateContact()
 		const FVector Ankle = Resident->GetMesh()->GetSocketLocation(Feet[i].Ankle);
 		const FVector Ball = Resident->GetMesh()->GetSocketLocation(Feet[i].Ball);
 		FVector Sole = (Ankle + Ball) * .5;
-		Sole.Z = .4;
+		Sole.Z = ResidentFloor + .4;
 		Contact[i+1]->SetActorLocationAndRotation(Sole, FRotator(0, (Ball - Ankle).Rotation().Yaw, 0));
 		Center += Sole * .5;
 	}
-	Center.Z = .3;
+	Center.Z = ResidentFloor + .3;
 	Contact[0]->SetActorLocation(Center);
 }
 
@@ -252,7 +257,7 @@ void AAnifySuiteMode::SelectFloor()
 	const FVector P = Player->GetActorLocation();
 	// Only the stair and express stack connect the two levels. Height
 	// alone must not hide the skyline on elevated city walks.
-	const bool bBeyondTower = P.X < -500 || P.X > 3500 || FMath::Abs(P.Y) > 2000;
+	const bool bBeyondTower = !Room && (P.X < -500 || P.X > 3500 || FMath::Abs(P.Y) > 2000);
 	auto Show = [](const TArray<TWeakObjectPtr<AActor>>& Actors, bool& bShown, bool bNext)
 	{
 		if (bShown == bNext) return;
@@ -267,11 +272,11 @@ void AAnifySuiteMode::SelectFloor()
 	// until the floor transition, but retire the obscured furniture sooner.
 	const bool bOutside = P.X > 1512 && Transit.IsValid() && Transit->IsFrontDoorClosed();
 	Show(Contents, bContentsVisible, bHomeVisible && !bOutside);
-	const bool bDown = bBeyondTower || P.Z < (bTowerVisible ? -2300 : -2400);
+	const bool bDown = !Room && (bBeyondTower || P.Z < (bTowerVisible ? -2300 : -2400));
 	Show(Tower, bTowerVisible, bDown);
 	// Upstairs the city is drawn only while one of the windows is. It is left out of the view and
 	// not hidden, because rebuilding its render state stalls a frame whenever the player turns.
-	const bool bStreet = bDown || Windows.ContainsByPredicate([](const auto& Window) { return Window.IsValid() && Window->WasRecentlyRendered(); });
+	const bool bStreet = !Room && (bDown || Windows.ContainsByPredicate([](const auto& Window) { return Window.IsValid() && Window->WasRecentlyRendered(); }));
 	if (bStreetVisible != bStreet)
 	{
 		bStreetVisible = bStreet;
@@ -280,16 +285,77 @@ void AAnifySuiteMode::SelectFloor()
 	}
 }
 
+FString AAnifySuiteMode::EnterRoom(TConstArrayView<uint8> Glb, const FSceneRoomPlan& Plan)
+{
+	check(!Room);
+	auto* PC = GetWorld()->GetFirstPlayerController();
+	auto* Visitor = PC ? Cast<AAnifySuiteVisitor>(PC->GetPawn()) : nullptr;
+	FRoomGlb Source;
+	const FString Error = Visitor ? Source.Load(Glb) : TEXT("no visitor");
+	if (!Error.IsEmpty()) return Error;
+	ResidentHome = Resident->GetActorTransform();
+	// Far below the city, so nothing of it stands between the walls.
+	Room = GetWorld()->SpawnActor<ASceneRoom>(FVector(0, 0, -200000), FRotator::ZeroRotator);
+	if (!Room->Build(Source, Plan, RoomMaterial, *Visitor))
+	{
+		LeaveRoom();
+		return TEXT("there is no space to stand at the spawn");
+	}
+	if (Sun.IsValid()) Sun->SetActorHiddenInGame(true);
+	Visitor->ResetToEntryway(Room->GetEntry());
+	SelectFloor();
+	InviteResident();
+	return {};
+}
+
+void AAnifySuiteMode::LeaveRoom()
+{
+	Room->Destroy();
+	Room = nullptr;
+	// The engine collects after this frame's tick: collecting here would free components whose tick is still queued.
+	GEngine->ForceGarbageCollection(true);
+	if (Sun.IsValid()) Sun->SetActorHiddenInGame(false);
+	ResidentFloor = 0;
+	Resident->SetActorLocationAndRotation(ResidentHome.GetLocation(), ResidentHome.Rotator(), false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+void AAnifySuiteMode::InviteResident()
+{
+	// Stand in front of the visitor and a little to one side, on whatever floor is there. A full room leaves the resident at home.
+	const FTransform& Entry = Room->GetEntry();
+	const auto* Capsule = Resident->GetCapsuleComponent();
+	const double Height = Capsule->GetScaledCapsuleHalfHeight();
+	const FCollisionShape Body = Capsule->GetCollisionShape();
+	FCollisionQueryParams Query(NAME_None, false, Resident);
+	for (const double Reach : {190., 140., 250.})
+	{
+		for (const double Turn : {20., -20., 45., -45., 0.})
+		{
+			const FVector Spot = Entry.GetLocation() + FRotator(0, Entry.Rotator().Yaw + Turn, 0).Vector() * Reach;
+			FHitResult Floor;
+			if (!GetWorld()->LineTraceSingleByChannel(Floor, Spot, Spot - FVector(0, 0, 130), ECC_Pawn, Query) || Floor.bStartPenetrating) continue;
+			const FVector Place = Floor.ImpactPoint + FVector(0, 0, Height + 2);
+			if (GetWorld()->LineTraceTestByChannel(Entry.GetLocation(), Place, ECC_Visibility, Query) ||
+				GetWorld()->OverlapBlockingTestByChannel(Place, FQuat::Identity, ECC_Pawn, Body, Query)) continue;
+			ResidentFloor = Floor.ImpactPoint.Z;
+			Resident->SetActorLocationAndRotation(Place, FRotator(0, (Entry.GetLocation() - Place).Rotation().Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics);
+			Resident->SetActorHiddenInGame(false);
+			for (AActor* Shadow : Contact) Shadow->SetActorHiddenInGame(false);
+			return;
+		}
+	}
+}
+
 void AAnifySuiteMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	SelectFloor();
 	if (bStreetVisible) RunTimetable();
-	if (!Resident || !bHomeVisible) return;
+	if (!Resident || Resident->IsHidden()) return;
 	// Spawn collision may raise the capsule above the floor. Only align the resident's
 	// animated mesh, after the first pose update.
 	auto* Mesh = Resident->GetMesh();
-	const double Lift = -Mesh->GetComponentLocation().Z;
+	const double Lift = ResidentFloor - Mesh->GetComponentLocation().Z;
 	if (!FMath::IsNearlyZero(Lift)) Mesh->AddWorldOffset(FVector(0, 0, Lift));
 	UpdateContact();
 #if !UE_BUILD_SHIPPING

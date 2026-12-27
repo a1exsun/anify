@@ -22,10 +22,30 @@ public:
 	const TArray<FScenePoint>& GetPoints() const { return Points; }
 	bool CanUse(const APawn& Visitor) const;
 	FText Prompt() const;
+	/** Said instead of the usual prompt while a room is on its way or has failed. */
+	void SetStatus(const TCHAR* Text) { Status = FText::FromString(Text); }
 
-private:
+protected:
 	UPROPERTY()
 	TObjectPtr<class UWidgetComponent> Marker;
 
+private:
 	TArray<FScenePoint> Points;
+	FText Status;
+};
+
+/** The door between the apartment and the rooms. Its origin is the middle of the threshold. */
+UCLASS(NotPlaceable, Transient)
+class ASceneDoor : public ASceneEntrance
+{
+	GENERATED_BODY()
+
+public:
+	ASceneDoor();
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY()
+	TObjectPtr<class UStaticMeshComponent> Body;
 };

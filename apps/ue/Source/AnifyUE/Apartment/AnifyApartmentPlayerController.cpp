@@ -9,6 +9,7 @@
 #include "MeridianChime.h"
 #include "MeridianShuttle.h"
 #include "SceneEntrance.h"
+#include "SceneRoom.h"
 #include "UI/SAnifyApartmentTouchWidget.h"
 #include "UI/SAnifySettingsMenuWidget.h"
 #include "UI/SSceneMenuWidget.h"
@@ -28,6 +29,7 @@
 #include "InputModifiers.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/FileHelper.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Layout/SBox.h"
@@ -109,6 +111,9 @@ void AAnifyApartmentPlayerController::BeginPlay()
 		Painting->Dress(TEXT("绘画冒险"), Scale);
 		Cabinet = GetWorld()->SpawnActor<ASceneEntrance>(FVector(-90, 228, 122), FRotator(0, -90, 0));
 		Cabinet->Dress(TEXT("游戏柜"), Scale);
+		// The bare wall of the music room, a few steps from the start.
+		Door = GetWorld()->SpawnActor<ASceneDoor>(FVector(466, 360, 0), FRotator(0, -90, 0));
+		Door->Dress(TEXT("房间"), Scale);
 	}
 	ApplySettingsToWorld();
 
@@ -330,6 +335,16 @@ void AAnifyApartmentPlayerController::Tick(float DeltaTime)
 		bIgnoreNextMouseMove = true;
 		if (!Anchor.IsEmpty()) EnterAt(Anchor);
 	}
+	FString Text;
+	TArray<uint8> Model;
+	// A room that arrives during a pause waits in the page.
+	if (!bScenePaused && SceneBridge::ReceiveRoom(Text, Model))
+	{
+		FSceneRoomPlan Plan;
+		// A plan without a usable spawn fails like a missing model.
+		if (!Plan.Parse(Text)) Model.Reset();
+		ReceiveRoom(Plan, Model);
+	}
 	const ACharacter* Visitor = GetCharacter();
 	if (!bScenePaused && Visitor && Visitor->GetCharacterMovement()->IsMovingOnGround())
 	{
@@ -468,7 +483,7 @@ FText AAnifyApartmentPlayerController::GetInteractionPrompt() const
 		if (Wheel.IsValid() && Wheel->CanRide(*Character)) return FText::FromString(TEXT("乘坐摩天轮"));
 		if (Chime.IsValid() && Chime->CanRing(*Character)) return FText::FromString(TEXT("敲钟"));
 		if (Roller.IsValid() && Roller->CanRoll(*Character)) return FText::FromString(TEXT("放球"));
-		for (const ASceneEntrance* Entrance : {Painting.Get(), Cabinet.Get()})
+		for (const ASceneEntrance* Entrance : {Painting.Get(), Cabinet.Get(), Door.Get(), Exit.Get()})
 		{
 			if (Entrance && Entrance->CanUse(*Character)) return Entrance->Prompt();
 		}
@@ -511,7 +526,7 @@ void AAnifyApartmentPlayerController::ToggleSettingsMenu()
 	SetSettingsMenuOpen(!bSettingsMenuOpen);
 }
 
-void AAnifyApartmentPlayerController::SetGameMenuOpen(bool bOpen)
+void AAnifyApartmentPlayerController::SetGameMenuOpen(bool bOpen, const ASceneEntrance* From)
 {
 	if (bGameMenuOpen == bOpen || !GameMenuWidget)
 	{
@@ -520,24 +535,28 @@ void AAnifyApartmentPlayerController::SetGameMenuOpen(bool bOpen)
 	TouchWidget->ResetInput();
 	bGameMenuOpen = bOpen;
 	bAltCursorMode = false;
-	if (bOpen) GameMenuWidget->SetPoints(Cabinet->GetPoints());
+	if (bOpen) GameMenuWidget->SetPoints((From ? From : Cabinet.Get())->GetPoints());
 	GameMenuViewportContainer->SetVisibility(bOpen ? EVisibility::Visible : EVisibility::Collapsed);
 	RefreshInputMode();
 }
 
 void AAnifyApartmentPlayerController::OfferScenePoints(const TArray<FScenePoint>& Points)
 {
-	if (!Painting || !Cabinet) return;
+	if (!Painting || !Cabinet || !Door) return;
 	// An open menu may list a point that has just been withdrawn.
 	SetGameMenuOpen(false);
-	Painting->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return !Point.IsGame(); }));
+	Painting->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return !Point.IsGame() && !Point.IsRoom(); }));
 	Cabinet->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return Point.IsGame(); }));
+	Door->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return Point.IsRoom(); }));
 }
 
 void AAnifyApartmentPlayerController::OpenScenePoint(const FString& PointId)
 {
 	SetGameMenuOpen(false);
-	SceneBridge::Activate(PointId);
+	if (!SceneBridge::Activate(PointId) || !PointId.StartsWith(TEXT("room:"), ESearchCase::CaseSensitive)) return;
+	// The page answers only the last of several requests.
+	Opening = PointId;
+	Door->SetStatus(TEXT("正在打开…"));
 }
 
 void AAnifyApartmentPlayerController::SetScenePaused(bool bPause)
@@ -588,7 +607,8 @@ void AAnifyApartmentPlayerController::SetScenePaused(bool bPause)
 
 bool AAnifyApartmentPlayerController::EnterAt(const FString& StandId)
 {
-	const FSceneStand* Stand = SceneBridge::FindStand(StandId);
+	// Nobody returns straight into a room: its model is not here yet, but its door is.
+	const FSceneStand* Stand = SceneBridge::FindStand(StandId.StartsWith(TEXT("room:"), ESearchCase::CaseSensitive) ? TEXT("solace:rooms") : StandId);
 	auto* Visitor = Cast<AAnifyApartmentCharacter>(GetPawn());
 	if (!Stand || !Visitor || GetWorld()->OverlapBlockingTestByChannel(Stand->Location, FQuat::Identity, ECC_Pawn,
 		Visitor->GetCapsuleComponent()->GetCollisionShape(), FCollisionQueryParams(NAME_None, false, Visitor)))
@@ -598,6 +618,71 @@ bool AAnifyApartmentPlayerController::EnterAt(const FString& StandId)
 	Visitor->ResetToEntryway(FTransform(FRotator(0, Stand->Yaw, 0), Stand->Location));
 	return true;
 }
+
+bool AAnifyApartmentPlayerController::IsInRoom() const
+{
+	const auto* Suite = GetWorld()->GetAuthGameMode<AAnifySuiteMode>();
+	return Suite && Suite->GetRoom();
+}
+
+void AAnifyApartmentPlayerController::ReceiveRoom(const FSceneRoomPlan& Plan, TConstArrayView<uint8> Glb)
+{
+	const APawn* Visitor = GetPawn();
+	if (Opening.IsEmpty() || Plan.PointId != Opening || !Visitor) return;
+	Opening.Empty();
+	// Whoever has left the home in the meantime, perhaps on a ride, is not pulled into the room. The lift is 16 m from the door.
+	const bool bWaiting = FVector::Dist(Visitor->GetActorLocation(), Door->GetActorLocation()) < 1550;
+	Door->SetStatus(!bWaiting || EnterRoom(Plan, Glb) ? TEXT("") : TEXT("房间没能打开，再试一次"));
+	if (!IsInRoom()) return;
+	LastStand = nullptr;
+	SceneBridge::ReportAnchor(*Plan.PointId);
+}
+
+bool AAnifyApartmentPlayerController::EnterRoom(const FSceneRoomPlan& Plan, TConstArrayView<uint8> Glb)
+{
+	auto* Suite = GetWorld()->GetAuthGameMode<AAnifySuiteMode>();
+	if (!Suite || Suite->GetRoom()) return false;
+	SetSettingsMenuOpen(false);
+	SetGameMenuOpen(false);
+	if (const FString Error = Suite->EnterRoom(Glb, Plan); !Error.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Room refused: %s"), *Error);
+		return false;
+	}
+	Exit = Suite->GetRoom()->GetExit();
+	Exit->Dress(TEXT("回公寓"), TAttribute<float>::Create(TAttribute<float>::FGetter::CreateUObject(this, &AAnifyApartmentPlayerController::GetUIScale)));
+	Exit->Offer({{FString(), FText::FromString(TEXT("回公寓"))}});
+	return true;
+}
+
+void AAnifyApartmentPlayerController::LeaveRoom()
+{
+	if (!IsInRoom()) return;
+	SetSettingsMenuOpen(false);
+	Exit = nullptr;
+	if (!EnterAt(TEXT("solace:rooms"))) CastChecked<AAnifyApartmentCharacter>(GetPawn())->ResetToEntryway(CachedEntrywayTransform);
+	GetWorld()->GetAuthGameMode<AAnifySuiteMode>()->LeaveRoom();
+}
+
+#if !UE_BUILD_SHIPPING
+/** Rooms on the desktop, where no page hands them over: Anify.Room <folder with room.json and room.glb>, or nothing to leave. */
+static FAutoConsoleCommandWithWorldAndArgs RoomCommand(TEXT("Anify.Room"), TEXT("Enter the room in a folder. Without one, go back to the apartment."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		auto* PC = Cast<AAnifyApartmentPlayerController>(World->GetFirstPlayerController());
+		if (!PC) return;
+		PC->LeaveRoom();
+		const FString Folder = FString::Join(Args, TEXT(" "));
+		FString Text;
+		TArray<uint8> Glb;
+		if (Folder.IsEmpty()) return;
+		if (FFileHelper::LoadFileToString(Text, *(Folder / TEXT("room.json"))) && FFileHelper::LoadFileToArray(Glb, *(Folder / TEXT("room.glb"))))
+		{
+			FSceneRoomPlan Plan;
+			if (Plan.Parse(Text)) PC->EnterRoom(Plan, Glb);
+		}
+	}));
+#endif
 
 void AAnifyApartmentPlayerController::ToggleHUDVisibility()
 {
@@ -627,8 +712,10 @@ void AAnifyApartmentPlayerController::ResetPlayerPosition()
 {
 	if (AAnifyApartmentCharacter* AptChar = Cast<AAnifyApartmentCharacter>(GetPawn()))
 	{
-		AptChar->ResetToEntryway(CachedEntrywayTransform);
-		if (const auto* Suite = GetWorld()->GetAuthGameMode<AAnifySuiteMode>()) Suite->FaceResident();
+		const auto* Suite = GetWorld()->GetAuthGameMode<AAnifySuiteMode>();
+		const ASceneRoom* Room = Suite ? Suite->GetRoom() : nullptr;
+		AptChar->ResetToEntryway(Room ? Room->GetEntry() : CachedEntrywayTransform);
+		if (Suite && !Room) Suite->FaceResident();
 	}
 	SetSettingsMenuOpen(false);
 }
@@ -1044,10 +1131,11 @@ void AAnifyApartmentPlayerController::OnInteract()
 		if (Wheel.IsValid() && Wheel->Use(*AptChar)) return;
 		if (Chime.IsValid() && Chime->Use(*AptChar)) return;
 		if (Roller.IsValid() && Roller->Use(*AptChar)) return;
-		for (const ASceneEntrance* Entrance : {Painting.Get(), Cabinet.Get()})
+		for (const ASceneEntrance* Entrance : {Painting.Get(), Cabinet.Get(), Door.Get(), Exit.Get()})
 		{
 			if (!Entrance || !Entrance->CanUse(*AptChar)) continue;
-			if (Entrance->GetPoints().Num() > 1) SetGameMenuOpen(true);
+			if (Entrance == Exit) LeaveRoom();
+			else if (Entrance->GetPoints().Num() > 1) SetGameMenuOpen(true, Entrance);
 			else OpenScenePoint(Entrance->GetPoints()[0].Id);
 			return;
 		}

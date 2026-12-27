@@ -15,9 +15,10 @@ namespace SceneBridge
 #if defined(__EMSCRIPTEN__)
 	namespace
 	{
-		// The page writes these from the browser thread: pause flag, then the unread byte count of Inbox.
-		std::atomic<int32> State[2]{};
-		// 64 points of at most 43 ASCII and 320 title bytes each, plus the anchor line.
+		// The page writes these from the browser thread: pause flag, the unread byte count of Inbox, and those of a waiting
+		// room's plan and model.
+		std::atomic<int32> State[4]{};
+		// 64 points of at most 51 ASCII and 320 title bytes each, plus the anchor line.
 		ANSICHAR Inbox[32768];
 	}
 #endif
@@ -67,15 +68,17 @@ namespace SceneBridge
 		}
 	}
 
-	void Activate(const FString& PointId)
+	bool Activate(const FString& PointId)
 	{
 #if WITH_DEV_AUTOMATION_TESTS
 		LastActivated = PointId;
 #endif
 #if defined(__EMSCRIPTEN__)
-		MAIN_THREAD_EM_ASM({
-			Module['canvas'].solaceScene?.activate(UTF8ToString($0));
-		}, double(UPTRINT(TCHAR_TO_UTF8(*PointId))));
+		return MAIN_THREAD_EM_ASM_INT({
+			return Module['canvas'].solaceScene?.activate(UTF8ToString($0)) ?? false;
+		}, double(UPTRINT(TCHAR_TO_UTF8(*PointId)))) != 0;
+#else
+		return true;
 #endif
 	}
 
@@ -88,6 +91,27 @@ namespace SceneBridge
 #endif
 	}
 
+	bool ReceiveRoom(FString& Plan, TArray<uint8>& Model)
+	{
+#if defined(__EMSCRIPTEN__)
+		if (const int32 Size = State[2].load(); Size > 0)
+		{
+			TArray<uint8> Text;
+			Text.SetNumUninitialized(Size);
+			Model.SetNumUninitialized(State[3].load());
+			// Another room may have arrived since. The sizes then differ, and the next frame takes that one.
+			const bool bTaken = MAIN_THREAD_EM_ASM_INT({
+				return Module['canvas'].solaceScene.takeRoom(HEAP8.buffer, $0, $1, $2, $3);
+			}, double(UPTRINT(Text.GetData())), Text.Num(), double(UPTRINT(Model.GetData())), Model.Num());
+			if (!bTaken) return false;
+			const FUTF8ToTCHAR Wide(reinterpret_cast<const ANSICHAR*>(Text.GetData()), Text.Num());
+			Plan = FString(Wide.Length(), Wide.Get());
+			return true;
+		}
+#endif
+		return false;
+	}
+
 	TConstArrayView<FSceneStand> Stands()
 	{
 		// Capsule centres on floors the walking tests already cross.
@@ -95,6 +119,7 @@ namespace SceneBridge
 			{TEXT("solace:home"), {134, 120, 92}, -105},
 			{TEXT("solace:painting"), {270, 165, 92}, -90},
 			{TEXT("solace:cabinet"), {-90, 125, 92}, 90},
+			{TEXT("solace:rooms"), {466, 250, 92}, 90},
 			{TEXT("solace:gallery"), {650, 500, 92}, 0},
 			{TEXT("solace:entry"), {1290, -23, 92}, 0},
 			{TEXT("solace:lobby"), {2350, -23, -3472}, 0},

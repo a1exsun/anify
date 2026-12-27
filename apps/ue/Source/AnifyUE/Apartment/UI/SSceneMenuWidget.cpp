@@ -19,7 +19,7 @@ namespace SceneMenu
 		.SetHovered(FSlateRoundedBoxBrush(FLinearColor(.09f, .24f, .25f, 1.f), 12.f, FLinearColor(.99f, .83f, .51f), 2.f))
 		.SetPressed(FSlateRoundedBoxBrush(FLinearColor(.19f, .38f, .39f, 1.f), 12.f));
 
-	static TSharedRef<SWidget> Label(const FText& Text, int32 Size, TAttribute<FSlateColor> Color)
+	static TSharedRef<SWidget> Label(const TAttribute<FText>& Text, int32 Size, TAttribute<FSlateColor> Color)
 	{
 		return SNew(SBox).MinDesiredHeight(48).VAlign(VAlign_Center)
 		[
@@ -71,7 +71,7 @@ void SSceneMenuWidget::Construct(const FArguments& InArgs)
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SceneMenu::Label(FText::FromString(TEXT("游戏柜")), 17, FSlateColor(FLinearColor(.99f, .86f, .6f)))
+						SceneMenu::Label(TAttribute<FText>::CreateLambda([this] { return Title; }), 17, FSlateColor(FLinearColor(.99f, .86f, .6f)))
 					]
 					+ SVerticalBox::Slot().FillHeight(1)
 					[
@@ -91,6 +91,7 @@ void SSceneMenuWidget::SetPoints(const TArray<FScenePoint>& Points)
 {
 	List->ClearChildren();
 	FirstChoice.Reset();
+	Title = FText::FromString(!Points.IsEmpty() && Points[0].IsRoom() ? TEXT("房间") : TEXT("游戏柜"));
 	for (const FScenePoint& Point : Points)
 	{
 		const auto Choice = MakeChoice(Point.Title, HAlign_Fill, [Id = Point.Id](auto& PC) { PC.OpenScenePoint(Id); });

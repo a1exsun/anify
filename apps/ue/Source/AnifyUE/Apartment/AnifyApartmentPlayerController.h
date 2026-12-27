@@ -51,7 +51,8 @@ public:
 	// Actions invoked by input or Slate UI
 	void SetSettingsMenuOpen(bool bOpen);
 	void ToggleSettingsMenu();
-	void SetGameMenuOpen(bool bOpen);
+	/** Lists the points of an entrance, or of the cabinet when none is given. */
+	void SetGameMenuOpen(bool bOpen, const class ASceneEntrance* From = nullptr);
 	void ToggleHUDVisibility();
 	void UpdateSettings(const FAnifyApartmentSettingsData& NewSettings);
 	void ResetSettingsToDefault();
@@ -63,6 +64,12 @@ public:
 	void OpenScenePoint(const FString& PointId);
 	void SetScenePaused(bool bPause);
 	bool EnterAt(const FString& StandId);
+	/** The page's answer to OpenScenePoint for a room. An empty model is a failed download. */
+	void ReceiveRoom(const struct FSceneRoomPlan& Plan, TConstArrayView<uint8> Glb);
+	/** Takes the player into the room, or leaves everything as it is. */
+	bool EnterRoom(const FSceneRoomPlan& Plan, TConstArrayView<uint8> Glb);
+	void LeaveRoom();
+	bool IsInRoom() const;
 
 private:
 	friend class SAnifyApartmentTouchWidget;
@@ -160,6 +167,13 @@ private:
 	TObjectPtr<class ASceneEntrance> Painting;
 	UPROPERTY(Transient)
 	TObjectPtr<class ASceneEntrance> Cabinet;
+	UPROPERTY(Transient)
+	TObjectPtr<ASceneEntrance> Door;
+	/** The door back, while the player is in a room. */
+	UPROPERTY(Transient)
+	TObjectPtr<ASceneEntrance> Exit;
+	/** The room the page is fetching. */
+	FString Opening;
 	bool bSolaceDisplay = false;
 	bool bPhoneDisplay = false;
 	double FrameWindowStart = 0.0;

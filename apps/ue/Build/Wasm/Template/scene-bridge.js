@@ -1,10 +1,11 @@
 // Embedded play. wasm-gate.js loads this only inside a frame. The contract, version 1, is
 // src/explore-ue/bridge.ts in apps/web: this page hands its parent one port, and everything else uses it.
-const POINT_ID = {adventure: /^adventure:worlds$/, game: /^game:[0-9a-f]{32}$/};
+const POINT_ID = {adventure: /^adventure:worlds$/, game: /^game:[0-9a-f]{32}$/, room: /^room:(draft:)?[a-z0-9][a-z0-9-]{1,39}$/};
 const ANCHOR_ID = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 const MAX_POINTS = 64;
 const MAX_TITLE = 80;
-const KEYS = {start: ['anchorId', 'points'], points: ['points'], pause: [], resume: []};
+const MAX_MODEL = 3 * 1024 * 1024;
+const KEYS = {start: ['anchorId', 'points'], points: ['points'], room: ['pointId', 'spawn', 'noCollision', 'model'], pause: [], resume: []};
 
 function hasKeys(value, keys) {
   return typeof value === 'object' && value !== null && !Array.isArray(value) &&
@@ -16,11 +17,19 @@ function cleanTitle(title) {
   return Array.from(title.replace(/[\s\p{Cc}]+/gu, ' ').trim()).slice(0, MAX_TITLE).join('');
 }
 
-/** Returns {kind, points?, anchorId?}, or null when any part of the message is off contract. */
+// UE checks the numbers and the model again. A model that is missing or too large still reaches UE, which then tells the player.
+function parseRoom({pointId, spawn, noCollision, model}) {
+  if (typeof pointId !== 'string' || !POINT_ID.room.test(pointId) || (model !== null && !(model instanceof ArrayBuffer))) return null;
+  const plan = new TextEncoder().encode(JSON.stringify({pointId, spawn, noCollision}));
+  return {kind: 'room', plan, model: new Uint8Array(model && model.byteLength <= MAX_MODEL ? model : 0)};
+}
+
+/** Returns {kind, points?, anchorId?, plan?, model?}, or null when any part of the message is off contract. */
 export function parseHostMessage(data) {
   const kind = typeof data?.type === 'string' && data.type.startsWith('anify.scene.') ? data.type.slice(12) : '';
   if (!Object.hasOwn(KEYS, kind) || data.v !== 1 || !hasKeys(data, ['type', 'v', ...KEYS[kind]])) return null;
   if (!KEYS[kind].length) return {kind};
+  if (kind === 'room') return parseRoom(data);
   if (!Array.isArray(data.points) || data.points.length > MAX_POINTS) return null;
   const seen = new Set();
   const points = [];
@@ -46,7 +55,7 @@ export function encodeScene(points, anchorId) {
 function openScene(canvas, origin) {
   const {port1: port, port2} = new MessageChannel();
   let started = false, paused = false, playable = false, ended = false, frame = false;
-  let allowed = new Set(), mailbox, pending, failure, lastUse = -Infinity;
+  let allowed = new Set(), mailbox, pending, room, failure, lastUse = -Infinity;
   let muted, muteTimer;
 
   // The engine page focuses the canvas as soon as it can play, without any gesture, and Chrome reports that as a policy
@@ -133,6 +142,12 @@ function openScene(canvas, origin) {
       allowed = new Set(message.points.map(p => p.pointId));
       pending = {points: message.points, anchorId: message.anchorId ?? pending?.anchorId ?? ''};
       deliver();
+    } else if (message.plan) {
+      if (!mailbox) return; // nobody has used a door yet
+      // UE makes space for both in its next frame and calls takeRoom. A later room replaces one that still waits.
+      room = message;
+      Atomics.store(mailbox.state, 3, room.model.length);
+      Atomics.store(mailbox.state, 2, room.plan.length);
     } else {
       setPaused(message.kind === 'pause');
     }
@@ -180,16 +195,26 @@ function openScene(canvas, origin) {
   // Called by SceneBridge.cpp.
   return {
     bind(buffer, state, text, size) {
-      mailbox = {state: new Int32Array(buffer, state, 2), text: new Uint8Array(buffer, text, size)};
+      mailbox = {state: new Int32Array(buffer, state, 4), text: new Uint8Array(buffer, text, size)};
       Atomics.store(mailbox.state, 0, +paused);
       deliver();
       checkCover();
     },
     activate(pointId) {
       const now = performance.now();
-      if (paused || !allowed.has(pointId) || now - lastUse < 1000) return;
+      if (paused || !allowed.has(pointId) || now - lastUse < 1000) return false;
       lastUse = now;
       send('activate', {pointId});
+      return true;
+    },
+    /** Copies the waiting room into UE's memory. False when it is no longer the one UE made space for. */
+    takeRoom(buffer, plan, planSize, model, modelSize) {
+      if (!room || room.plan.length !== planSize || room.model.length !== modelSize) return false;
+      new Uint8Array(buffer, plan, planSize).set(room.plan);
+      new Uint8Array(buffer, model, modelSize).set(room.model);
+      room = undefined;
+      Atomics.store(mailbox.state, 2, 0);
+      return true;
     },
     anchor(anchorId) {
       send('anchor', {anchorId});

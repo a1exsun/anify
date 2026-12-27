@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 SEA = "game:0123456789abcdef0123456789abcdef"
 HILL = "game:fedcba9876543210fedcba9876543210"
 ADVENTURE = dict(pointId="adventure:worlds", kind="adventure", title="绘画冒险")
+ROOM = dict(pointId="room:pink-room", kind="room", title="粉色房间")
 GAMES = [dict(pointId=SEA, kind="game", title="星海拾贝"), dict(pointId=HILL, kind="game", title="山径小跑")]
 
 HOST = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
@@ -23,7 +24,7 @@ HOST = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=
 #cover{position:fixed;inset:0;width:min(100%,var(--w));height:min(100%,var(--h));z-index:2;background:#123c;color:#fff;font:24px system-ui;display:grid;place-items:center}
 #cover[hidden]{display:none}</style><div id=cover hidden><button id=close>返回探索</button></div><script>
 const log = [];
-let port, frame;
+let port, frame, broken = false;
 function enter(scene, points, anchorId) {
   frame = document.createElement('iframe');
   frame.allow = 'cross-origin-isolated; autoplay; gamepad';
@@ -36,13 +37,19 @@ function enter(scene, points, anchorId) {
     port = event.ports[0];
     port.onmessage = ({data}) => {
       log.push(data);
-      if (data.type === 'anify.scene.activate') { say('pause'); cover.hidden = false; close.focus(); }
+      if (data.type === 'anify.scene.activate' && data.pointId.startsWith('room:')) openRoom(data.pointId);
+      else if (data.type === 'anify.scene.activate') { say('pause'); cover.hidden = false; close.focus(); }
     };
     say('start', {points, anchorId});
   };
   document.body.append(frame);
 }
 function say(type, body) { port.postMessage({type: 'anify.scene.' + type, v: 1, ...body}); }
+async function openRoom(pointId) {
+  const {spawn, noCollision = []} = await (await fetch('/room.json')).json();
+  const model = broken ? null : await (await fetch('/room.glb')).arrayBuffer();
+  port.postMessage({type: 'anify.scene.room', v: 1, pointId, spawn, noCollision, model}, model ? [model] : []);
+}
 function leave() { port?.close(); port = undefined; frame.remove(); log.length = 0; cover.hidden = true; }
 const close = document.getElementById('close');
 close.onclick = () => { cover.hidden = true; say('resume'); };
@@ -51,9 +58,10 @@ close.onclick = () => { cover.hidden = true; say('resume'); };
 
 class HostPage(BaseHTTPRequestHandler):
     def do_GET(self):
-        body = HOST.encode()
+        file = self.server.room / self.path[1:] if self.path in ("/room.json", "/room.glb") else None
+        body = file.read_bytes() if file else HOST.encode()
         self.send_response(200)
-        for name, value in (("Content-Type", "text/html"), ("Content-Length", str(len(body))),
+        for name, value in (("Content-Type", "application/octet-stream" if file else "text/html"), ("Content-Length", str(len(body))),
                             ("Cross-Origin-Opener-Policy", "same-origin"), ("Cross-Origin-Embedder-Policy", "require-corp")):
             self.send_header(name, value)
         self.end_headers()
@@ -129,6 +137,10 @@ class Play:
     def choice(self, index):
         """Centre of a row in the game menu of two, with the back button as the third."""
         return self.width / 2, self.height / 2 + (-25, 31, 93)[index] * self.unit
+
+    def home_button(self):
+        """The way out of a room, first in the bottom row of the settings."""
+        return self.width / 2 - 178 * self.unit, self.height / 2 + 264 * self.unit
 
     def audio(self):
         return self.scene.evaluate("window.Module?.ueAudioContext?.state")
@@ -241,6 +253,45 @@ def cabinet(play):
     assert play.wait("activate")["pointId"] == SEA
 
 
+def room(play):
+    """Return to the door, fail once, enter, push against a wall, and leave by the door and by the settings."""
+    play.enter([ROOM], "room:pink-room")
+    door = play.shot("door")
+    play.page.evaluate("broken = true")
+    play.tap_prompt()
+    play.wait("activate")
+    play.page.wait_for_timeout(1100)
+    assert difference(door, play.shot("failed")) < 2, "a failed download moved the player"
+    play.page.evaluate("broken = false")
+    play.tap_prompt()
+    assert play.wait("anchor", 2)["anchorId"] == ROOM["pointId"]
+    play.page.wait_for_timeout(800)
+    inside = play.shot("inside")
+    assert difference(door, inside) > 5
+    play.stick(False, 0, -1, 3)
+    wall = play.shot("wall")
+    assert difference(inside, wall) > 2, "the player did not walk"
+    play.stick(False, 0, -1, 1.5)
+    stopped = difference(wall, play.shot("wall-pushed"))
+    assert stopped < 1.5, f"the wall let the player through: {stopped}"
+
+    play.tap(play.width - 29 * play.unit, 25 * play.unit)  # settings
+    play.page.wait_for_timeout(500)
+    play.shot("settings")
+    play.tap(*play.home_button())
+    assert play.wait("anchor", 3)["anchorId"] == "solace:rooms"
+    play.page.wait_for_timeout(1100)
+    play.tap_prompt()
+    assert play.wait("anchor", 4)["anchorId"] == ROOM["pointId"]
+    play.page.wait_for_timeout(500)
+    play.stick(True, 1, 0, 3.05)  # half a turn at 60 degrees a second, to the door behind the spawn
+    play.shot("way-back")
+    play.tap_prompt()
+    assert play.wait("anchor", 5)["anchorId"] == "solace:rooms"
+    play.page.wait_for_timeout(500)
+    play.shot("home")
+
+
 def desktop(play):
     """Keyboard and mouse: pointer lock, menu keys, and a lift that waits for the pause."""
     keys = play.page.keyboard
@@ -323,7 +374,7 @@ def guard(play):
     assert difference(start, play.shot("standalone-walk")) > 2
 
 
-SCENARIOS = dict(painting=painting, cabinet=cabinet, desktop=desktop, guard=guard)
+SCENARIOS = dict(painting=painting, cabinet=cabinet, room=room, desktop=desktop, guard=guard)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -331,15 +382,17 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--scene", default="http://127.0.0.1:19178")
     parser.add_argument("--host-port", type=int, default=19179)
+    parser.add_argument("--room", type=Path, default=Path(__file__).resolve().parents[4] / "rooms/pink-room")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     host = ThreadingHTTPServer(("127.0.0.1", args.host_port), HostPage)
+    host.room = args.room
     threading.Thread(target=host.serve_forever, daemon=True).start()
     with sync_playwright() as pw:
         # Emulated density breaks the size of a cross-process frame, so the browser itself runs at double density.
-        phone = args.scenario in ("painting", "cabinet")
+        phone = args.scenario in ("painting", "cabinet", "room")
         args.size, args.density = ((430, 932), 2) if phone else ((1280, 800), 1)
-        chrome = pw.chromium.launch(channel="chrome", args=["--no-proxy-server"] + (
+        chrome = pw.chromium.launch(channel="chrome", args=["--no-proxy-server", "--mute-audio"] + (
             ["--force-device-scale-factor=2", "--window-size=520,1100", "--touch-events=enabled"] if phone else []))
         context = chrome.new_context(no_viewport=True, has_touch=True) if phone else \
             chrome.new_context(viewport=dict(width=1280, height=800))

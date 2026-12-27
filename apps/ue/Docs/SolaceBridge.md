@@ -20,16 +20,31 @@
 | --- | --- | --- |
 | `adventure:worlds` | 走廊墙上的月夜大画。从出生点向右转约 90 度 | 提示「进入画中」，直接打开 |
 | `game:<ID>` | 客厅南墙电车模型下的陈列柜。从出生点向左转约 80 度，前行约一米 | 一款时提示「开始游戏」直接打开，多款时先出「游戏柜」菜单 |
+| `room:<编号>`，试玩草稿是 `room:draft:<编号>` | 琴房南墙的门。从出生点出走廊右转，约四米 | 一间时提示「进入房间」，多间时先出「房间」菜单。见下节 |
 
 没有对应点位时，入口没有标牌、提示，也不能触发。
 
-落点 ID：`solace:home`、`solace:painting`、`solace:cabinet`、`solace:gallery`、`solace:entry`、`solace:lobby`、`solace:park`。玩家在地面走到 1.2 米内即上报。宿主带回的 ID 不在表内或该处被占用时，留在原出生点。
+落点 ID：`solace:home`、`solace:painting`、`solace:cabinet`、`solace:rooms`、`solace:gallery`、`solace:entry`、`solace:lobby`、`solace:park`。玩家在地面走到 1.2 米内即上报。宿主带回的 ID 不在表内或该处被占用时，留在原出生点。`room:` 开头的 ID 一律落在 `solace:rooms`，因为房间的模型要重新下载。
+
+## 房间
+
+房间是一个 glb 加出生点，运行时加载，不用重新打包，格式见 [room.ts](../../../packages/module-contract/src/room.ts)。
+
+1. 玩家用门，场景发 `activate`，门上的提示变成「正在打开…」。宿主不暂停场景，下载 glb 后发 `anify.scene.room`，字段是 `pointId`、`spawn`、`noCollision` 和 `model`。`model` 是 ArrayBuffer，用 transfer 交出；下载失败时是 `null`。
+2. 页面把字节数写进信箱，引擎下一帧分配内存，再由 `takeRoom` 把字节拷进去。
+3. [RoomGlb](../Source/AnifyUE/Apartment/RoomGlb.cpp) 把文件当作不可信内容解析，每个偏移先查范围，上限与 `checkRoom` 相同。[SceneRoom](../Source/AnifyUE/Apartment/SceneRoom.cpp) 在城市下方 2 公里处建出房间。
+4. 玩家和公寓里的角色一起过去，场景上报 `anchor`，值就是 `pointId`。文件被拒绝、没有地方站或下载失败时，玩家留在门前，提示「房间没能打开，再试一次」。连续选了几间时只认最后一间。场景暂停期间送到的房间，恢复后再进。玩家已经离开公寓时不再拉进房间。
+5. 出生点背后有一扇同样的门，设置菜单里也有「回公寓」。离开时释放房间的网格和贴图，公寓一直保留。
+
+碰撞是每个节点一个盒子。盒子把出生点包在里面的节点不挡人，例如把四面墙做成一个节点；这时只有房间的外沿挡人。
+
+桌面版没有宿主，用控制台命令 `Anify.Room <文件夹>` 进入一个放着 `room.json` 和 `room.glb` 的文件夹，不带参数就回公寓。
 
 ## 信任
 
 - 产物内的 `scene-hosts.json` 列出可信宿主源，仓库里是空表，此时任何页面嵌入都只得到独立运行的场景。没有 URL 参数可以改变它。
 - 父源取自 `location.ancestorOrigins`，缺失时取 `document.referrer`，必须逐字相等。端口只以该源为目标发出一次，此后不监听任何 window 消息。
-- 场景只收到点位 ID、种类和标题，不接触账号、令牌或存档。`activate` 只带 `pointId`，且必须在当前列表里。
+- 场景只收到点位 ID、种类、标题和房间的模型，不接触账号、令牌或存档。`activate` 只带 `pointId`，且必须在当前列表里。
 - 部署时服务端还要发 `frame-ancestors`。宿主顶层文档必须跨源隔离，iframe 需要 `allow="cross-origin-isolated; autoplay; gamepad"`。
 
 ## 触屏操作区域
@@ -83,9 +98,10 @@ python3 -B Tools/Solace/scene_server.py <导出目录>/Wasm --host-origin http:/
 node --run test
 "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/AnifyUE.uproject" /Game/Solace/Lvl_Solace -game -nullrhi \
   -unattended -nop4 -nosplash -ExecCmds="Automation RunTests Anify.Apartment.SceneBridge; Quit"
-# 服务需另外允许各场景所用的宿主端口，例如 19179 到 19181。guard 使用未列入的端口。
+# 服务需另外允许各场景所用的宿主端口，例如 19179 到 19181 和 19183。guard 使用未列入的端口。
 python Tools/Solace/scene_e2e.py painting <输出目录> --host-port 19179
 python Tools/Solace/scene_e2e.py cabinet <输出目录> --host-port 19180
+python Tools/Solace/scene_e2e.py room <输出目录> --host-port 19183
 python Tools/Solace/scene_e2e.py desktop <输出目录> --host-port 19181
 python Tools/Solace/scene_e2e.py guard <输出目录> --host-port 19182
 ```

@@ -7,7 +7,7 @@
 
 class AAnifyApartmentPlayerController;
 
-/** Picks one game when the cabinet offers several. */
+/** Picks one point when the cabinet or the door offers several. */
 class SSceneMenuWidget : public SCompoundWidget
 {
 public:
@@ -23,6 +23,7 @@ private:
 	TSharedRef<SWidget> MakeChoice(const FText& Text, EHorizontalAlignment Align, TFunction<void(AAnifyApartmentPlayerController&)> Action);
 
 	TWeakObjectPtr<AAnifyApartmentPlayerController> OwnerPC;
+	FText Title;
 	TSharedPtr<class SScrollBox> List;
 	TSharedPtr<SWidget> FirstChoice;
 };

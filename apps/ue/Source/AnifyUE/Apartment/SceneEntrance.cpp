@@ -2,7 +2,9 @@
 #include "SceneEntrance.h"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
@@ -62,9 +64,27 @@ bool ASceneEntrance::CanUse(const APawn& Visitor) const
 
 FText ASceneEntrance::Prompt() const
 {
+	if (!Status.IsEmpty()) return Status;
+	const FScenePoint& First = Points[0];
 	if (Points.Num() > 1)
-		return FText::Format(FText::FromString(TEXT("挑选游戏  ·  {0} 款")), FText::AsNumber(Points.Num()));
-	return FText::Format(FText::FromString(Points[0].IsGame() ? TEXT("开始游戏  ·  {0}") : TEXT("进入画中  ·  {0}")), Points[0].Title);
+		return FText::Format(FText::FromString(First.IsRoom() ? TEXT("挑选房间  ·  {0} 间") : TEXT("挑选游戏  ·  {0} 款")), FText::AsNumber(Points.Num()));
+	if (First.Id.IsEmpty()) return First.Title;
+	return FText::Format(FText::FromString(First.IsRoom() ? TEXT("进入房间  ·  {0}") : First.IsGame() ? TEXT("开始游戏  ·  {0}") : TEXT("进入画中  ·  {0}")), First.Title);
+}
+
+ASceneDoor::ASceneDoor()
+{
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	Body->SetupAttachment(GetRootComponent());
+	Body->SetCollisionProfileName(TEXT("BlockAll"));
+	Body->SetGenerateOverlapEvents(false);
+	Marker->SetRelativeLocation(FVector(0, 0, 150));
+}
+
+void ASceneDoor::BeginPlay()
+{
+	Super::BeginPlay();
+	Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Rooms/SM_RoomDoor.SM_RoomDoor")));
 }
 
 void ASceneEntrance::Tick(float DeltaSeconds)

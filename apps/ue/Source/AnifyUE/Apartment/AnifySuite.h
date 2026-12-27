@@ -40,6 +40,11 @@ public:
 	virtual void StartPlay() override;
 	void FaceResident() const;
 	FString ResidentStatus() const;
+	/** Takes the visitor and the resident into a room built from the file. Returns an empty string, or why everyone stays. */
+	FString EnterRoom(TConstArrayView<uint8> Glb, const struct FSceneRoomPlan& Plan);
+	/** Frees the room. The caller moves the visitor. */
+	void LeaveRoom();
+	const class ASceneRoom* GetRoom() const { return Room; }
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
@@ -51,6 +56,15 @@ private:
 	TObjectPtr<AAnifyApartmentCharacter> Resident;
 	UPROPERTY()
 	TObjectPtr<AActor> Contact[3];
+	UPROPERTY()
+	TObjectPtr<ASceneRoom> Room;
+	UPROPERTY()
+	TObjectPtr<class UMaterialInterface> RoomMaterial;
+	FTransform ResidentHome;
+	/** Height of the floor under the resident. */
+	double ResidentFloor = 0;
+	void InviteResident();
+	TWeakObjectPtr<AActor> Sun;
 
 	TWeakObjectPtr<class ASolaceTransit> Transit;
 	TArray<TWeakObjectPtr<AActor>> Contents;
