@@ -60,21 +60,32 @@ export const GUIDES: Record<Kind, string> = { room: ROOM, world: WORLD }
 
 const draft = { type: 'string', description: 'The ID that open returned.' }
 
+/** Only the AI may call the tools, not the page in the chat, because the code of the AI runs there without anybody having agreed to it. */
+const visibility = ['model']
+/** Helps an app to ask the user only where it matters. */
+const HARMLESS = { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+
 export const TOOLS = [
   {
     name: 'open',
     description: 'Begin a new empty room or world, or continue a draft. Returns the draft, the link with which the user sees and changes it, the other drafts of the account and a guide to building one of this kind. Drafts disappear after 30 days without a change.',
     inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['room', 'world'], description: 'What to begin. Required without a draft.' }, draft: { type: 'string', description: 'A draft to continue. Leave it out to begin a new one.' } }, additionalProperties: false },
-    _meta: { ui: { resourceUri: CHAT_PAGE.uri } },
+    annotations: HARMLESS,
+    _meta: { ui: { resourceUri: CHAT_PAGE.uri, visibility } },
   },
   {
     name: 'run',
     description: 'Run JavaScript in the draft on the phone of the user. Returns its value, logs, error, pictures and what is still wrong with the draft.',
     inputSchema: { type: 'object', properties: { draft, code: { type: 'string' } }, required: ['draft', 'code'], additionalProperties: false },
+    annotations: HARMLESS,
+    _meta: { ui: { visibility } },
   },
   {
     name: 'submit',
     description: 'Offer the finished draft to the game, or renew what was offered before. It becomes public. Returns the address of the pull request. Call it only after the user agreed to the licence.',
     inputSchema: { type: 'object', properties: { draft, licence: { type: 'string', enum: [LICENCE] } }, required: ['draft', 'licence'], additionalProperties: false },
+    // What was public once cannot be taken back.
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    _meta: { ui: { visibility } },
   },
 ]

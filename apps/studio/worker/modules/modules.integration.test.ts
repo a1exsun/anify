@@ -140,7 +140,9 @@ it('introduces itself to an MCP client and refuses everybody without a token', a
   expect((await rpc('a', 'tools/call', { name: 'other' })).error?.code).toBe(-32602)
   const uri = 'ui://anify/live.html'
   const about = { uri, mimeType: 'text/html;profile=mcp-app' }
-  expect((await rpc('a', 'tools/list')).result.tools.map(({ _meta }: { _meta?: object }) => _meta)).toEqual([{ ui: { resourceUri: uri } }, undefined, undefined])
+  const { tools } = (await rpc('a', 'tools/list')).result
+  expect(tools.map(({ _meta }: { _meta: object }) => _meta)).toEqual([{ ui: { resourceUri: uri, visibility: ['model'] } }, { ui: { visibility: ['model'] } }, { ui: { visibility: ['model'] } }])
+  expect(tools.map(({ annotations }: { annotations: { openWorldHint: boolean } }) => annotations.openWorldHint)).toEqual([false, false, true])
   expect((await rpc('a', 'resources/list')).result.resources).toEqual([expect.objectContaining(about)])
   expect((await rpc('a', 'resources/read', { uri })).result.contents).toEqual([expect.objectContaining({
     ...about,
