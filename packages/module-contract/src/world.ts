@@ -256,7 +256,6 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         playerLearnable: z.boolean(),
         /** The player learns the skill on reaching this level, if it is active and playerLearnable. Without it, only a quest reward teaches the skill. */
         learnLevel: integer.optional(),
-        maxLevel: integer.optional(),
         action: action.optional(),
       })),
       realms: list(record({

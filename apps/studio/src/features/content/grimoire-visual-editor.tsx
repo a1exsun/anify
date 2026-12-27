@@ -241,7 +241,7 @@ function AbilityDetails({
         <CardHeader>
           <CardTitle className='text-base'>Learning</CardTitle>
         </CardHeader>
-        <CardContent className='grid gap-4 md:grid-cols-3'>
+        <CardContent className='grid gap-4 md:grid-cols-2'>
           <BooleanField
             label='Player learnable'
             checked={zhAbility.playerLearnable}
@@ -254,14 +254,6 @@ function AbilityDetails({
             max={Number.MAX_SAFE_INTEGER}
             disabled={!zhAbility.playerLearnable}
             onChange={(learnLevel) => changeShared({ learnLevel })}
-          />
-          <OptionalInteger
-            label='Max level'
-            value={zhAbility.maxLevel}
-            min={1}
-            max={Number.MAX_SAFE_INTEGER}
-            disabled={!zhAbility.playerLearnable}
-            onChange={(maxLevel) => changeShared({ maxLevel })}
           />
         </CardContent>
       </Card>

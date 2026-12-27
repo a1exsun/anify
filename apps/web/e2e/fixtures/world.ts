@@ -241,7 +241,6 @@ export const e2eWorld = {
       element: 'neutral',
       playerLearnable: true,
       learnLevel: 1,
-      maxLevel: 1,
       action: {
         target: 'enemy_single',
         conditions: [{ type: 'in_battle' }, { type: 'target_alive' }],

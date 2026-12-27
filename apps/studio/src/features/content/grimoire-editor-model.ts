@@ -75,7 +75,6 @@ export type AbilitySharedPatch = Partial<{
   element: string
   playerLearnable: boolean
   learnLevel: number | undefined
-  maxLevel: number | undefined
   action: ActionRuleRecord | undefined
 }>
 export type AbilityLocalizedPatch = Partial<{

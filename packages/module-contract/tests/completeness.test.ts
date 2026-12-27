@@ -25,7 +25,7 @@ function detailed() {
       effects: [{ type: 'damage', amount: 1, damageType: 'physical', includeAttackScaling: true }, { type: 'heal', amount: 1, resource: 'hp' }, { type: 'resource_delta', resource: 'sp', amount: 1 }, { type: 'set_flag', flag: 'key', value: true }],
     }
     Object.assign(first('items'), { price: 1, useAction: structuredClone(action) })
-    Object.assign(first('grimoire'), { learnLevel: 1, maxLevel: 1, action })
+    Object.assign(first('grimoire'), { learnLevel: 1, action })
     Object.assign(first('enemies'), { drops: [{ itemId: 'entity', chance: 1 }] })
     Object.assign(first('characters'), { location: 'entity', quests: ['entity'] })
     Object.assign(first('quests'), {
