@@ -48,6 +48,7 @@ node --run dev    # 几秒后打开 http://localhost:5173
 - `apps/studio`：编辑和发布世界内容的创作后台，见它的 [README](apps/studio/README.md)
 - `apps/ue`：Unreal Engine 的公寓场景和人物框架，以及把网页包提供给探索页的 Worker，见它的 [README](apps/ue/README.md)
 - `packages/module-contract`：世界和房间的格式，类型和发布检查都由它得出，各应用直接引用源文件
+- `rooms/pink-room`：一个示例房间，由代码生成。规格写在 `packages/module-contract/src/room.ts`
 - `tools/local`：上面的一条命令，在一个进程里启动各个 Worker、登录和网页
 
 ## 提交

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "pink-room",
+  "name": { "zh": "粉色房间", "en": "Pink room" },
+  "description": {
+    "zh": "一间小卧室，有拱形床头、一串小灯和一块圆地毯。",
+    "en": "A small bedroom with an arched headboard, a string of lights and a round rug."
+  },
+  "author": "Anify",
+  "spawn": { "position": [0.6, 0, 1.6], "yaw": 20 },
+  "noCollision": ["rug"]
+}
