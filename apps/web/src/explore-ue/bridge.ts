@@ -1,3 +1,5 @@
+import type { Room } from '@anify/module-contract/room';
+
 /**
  * Contract between the explore page and one embedded UE page. UE receives display points only: no identity, token or save.
  *
@@ -12,7 +14,8 @@ export const MAX_SCENE_POINTS = 64;
 
 export interface ScenePoint {
   pointId: string;
-  kind: 'adventure' | 'game';
+  /** A `room` opens inside the scene. The others open a panel of Web, which pauses the scene. */
+  kind: 'adventure' | 'game' | 'room';
   title: string;
 }
 
@@ -23,7 +26,18 @@ export type HostToScene =
   | { type: 'anify.scene.points'; v: 1; points: ScenePoint[] }
   /** Release held keys, touches and the pointer lock, stop game input and mute sound. */
   | { type: 'anify.scene.pause'; v: 1 }
-  | { type: 'anify.scene.resume'; v: 1 };
+  | { type: 'anify.scene.resume'; v: 1 }
+  | SceneRoom;
+
+/** The answer to `activate` with a room. `model` is its glb, or null when the download failed. The scene trusts none of its bytes. */
+export interface SceneRoom {
+  type: 'anify.scene.room';
+  v: 1;
+  pointId: string;
+  spawn: Room['spawn'];
+  noCollision: string[];
+  model: ArrayBuffer | null;
+}
 
 export type SceneFailure = 'unsupported' | 'load' | 'gpu-lost' | 'crashed';
 
@@ -43,7 +57,7 @@ export type SceneToHost =
   | { type: 'anify.scene.playable'; v: 1 }
   /** The player used a point from the current list. */
   | { type: 'anify.scene.activate'; v: 1; pointId: string }
-  /** The last named safe standing place the player reached. */
+  /** The last named safe standing place the player reached, or `room:<id>` inside a room. A start with a room begins at the door that leads there. */
   | { type: 'anify.scene.anchor'; v: 1; anchorId: string }
   /** Terminal. UE must report this instead of reloading itself. */
   | { type: 'anify.scene.failed'; v: 1; code: SceneFailure };

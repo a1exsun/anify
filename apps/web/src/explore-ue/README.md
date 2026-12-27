@@ -12,6 +12,8 @@ The UE origin must send `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin
 
 `bridge.ts` is the message contract. UE receives display points only. Every `pointId` that comes back is checked against the current list and the current adapter before it reaches the shared game host.
 
+A room opens inside the scene instead. After `activate` with `room:<id>` the page downloads the model from `/r2/` and hands its bytes over; the scene keeps running meanwhile. A newer choice, another account or leaving the page drops the download. Engine lists the rooms at `GET /api/v1/rooms`.
+
 ## Isolation and sign-in
 
 UE needs shared memory, so a configured build isolates every document except `/login` and `/register`. `scripts/explore-ue-vite.ts` sends the headers locally and writes `_headers` for the Worker. Three rules keep sign-in working:

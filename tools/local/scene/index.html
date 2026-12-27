@@ -7,6 +7,7 @@
 <style>
   body { margin: 0; background: #1e3a5f; color: #fff; font: 16px/1.4 system-ui; }
   main { position: fixed; right: 8px; top: 25%; width: 60%; }
+  [hidden] { display: none !important; }
   button { display: block; width: 100%; min-height: 44px; margin-top: 8px; border: 0; border-radius: 8px; font: inherit; }
   #log { overflow-wrap: anywhere; opacity: .7; font-size: 13px; }
 </style>
@@ -17,6 +18,8 @@
   <p>Stand-in, not the real apartment. apps/ue/README.md</p>
   <p>共享内存 Shared memory: <span id="isolated"></span></p>
   <div id="points"></div>
+  <p id="place" role="status"></p>
+  <button id="leave" hidden>回公寓</button>
   <p id="log"></p>
 </main>
 <script type="module">
@@ -26,13 +29,28 @@ const channel = new MessageChannel();
 document.getElementById('isolated').textContent = String(crossOriginIsolated && new SharedArrayBuffer(8).byteLength === 8);
 window.received = [];
 window.send = (message) => channel.port1.postMessage({ v: 1, ...message });
+const [points, place, leave] = ['points', 'place', 'leave'].map((id) => document.getElementById(id));
+function enter(room) {
+  points.hidden = Boolean(room);
+  leave.hidden = !room;
+  place.textContent = room ? '在房间里' : '';
+  send({ type: 'anify.scene.anchor', anchorId: room ?? 'solace:rooms' });
+}
+leave.onclick = () => enter(null);
 channel.port1.onmessage = ({ data }) => {
   received.push(data);
   document.getElementById('log').textContent = received.map(({ type }) => type.slice(12)).join(' ');
-  if (data.points) document.getElementById('points').replaceChildren(...data.points.map(({ pointId, title }) => {
+  if (data.type === 'anify.scene.room') {
+    if (data.model?.byteLength) enter(data.pointId);
+    else place.textContent = '门打不开，请再试一次';
+  }
+  if (data.points) points.replaceChildren(...data.points.map(({ pointId, kind, title }) => {
     const button = document.createElement('button');
     button.textContent = title;
-    button.onclick = () => send({ type: 'anify.scene.activate', pointId });
+    button.onclick = () => {
+      if (kind === 'room') place.textContent = '正在打开…';
+      send({ type: 'anify.scene.activate', pointId });
+    };
     return button;
   }));
   if (data.type !== 'anify.scene.start' || window.behavior === 'loading') return;

@@ -107,6 +107,26 @@ test('forwards activation only for a listed point while the scene is running', a
   scene.close();
 });
 
+test('hands the model of a room over to the running scene only', async () => {
+  const scene = setup();
+  const { received } = scene.ready();
+  const room = { pointId: 'room:pink-room', spawn: { position: [0, 0, 1] as [number, number, number], yaw: 90 }, noCollision: ['rug'] };
+  const model = new Uint8Array([1, 2, 3]).buffer;
+  scene.connection.openRoom({ ...room, model });
+  assert.equal(model.byteLength, 0);
+  scene.connection.openRoom({ ...room, model: null });
+  await settle();
+  assert.deepEqual(received.slice(1), [
+    { type: 'anify.scene.room', v: 1, ...room, model: new Uint8Array([1, 2, 3]).buffer },
+    { type: 'anify.scene.room', v: 1, ...room, model: null },
+  ]);
+  scene.connection.dispose();
+  scene.connection.openRoom({ ...room, model: null });
+  await settle();
+  assert.equal(received.length, 3);
+  scene.close();
+});
+
 test('ends once on a reported failure, a second document or a flood', async () => {
   const reported = setup();
   reported.ready().port.postMessage({ type: 'anify.scene.failed', v: 1, code: 'gpu-lost' });

@@ -1,4 +1,4 @@
-import { isSceneReady, MAX_SCENE_POINTS, parseSceneMessage, SCENE_BRIDGE_VERSION, type HostToScene, type SceneFailure, type ScenePoint, type SceneProgress } from './bridge.ts';
+import { isSceneReady, MAX_SCENE_POINTS, parseSceneMessage, SCENE_BRIDGE_VERSION, type HostToScene, type SceneFailure, type ScenePoint, type SceneProgress, type SceneRoom } from './bridge.ts';
 
 export type SceneError = SceneFailure | 'timeout' | 'first-frame-timeout' | 'navigation' | 'protocol' | 'disconnected';
 
@@ -23,6 +23,8 @@ interface ConnectSceneOptions {
 export interface SceneConnection {
   setPoints: (points: ScenePoint[]) => void;
   setPaused: (paused: boolean) => void;
+  /** Hands the model over, so the caller cannot use it afterwards. */
+  openRoom: (room: Omit<SceneRoom, 'type' | 'v'>) => void;
   dispose: () => void;
 }
 
@@ -37,7 +39,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
   let messages = 0;
   let windowStartedAt = 0;
 
-  const send = (message: HostToScene) => port?.postMessage(message);
+  const send = (message: HostToScene, transfer: Transferable[] = []) => port?.postMessage(message, transfer);
   const dispose = () => {
     if (disposed) return;
     disposed = true;
@@ -123,6 +125,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
       paused = next;
       send({ type: next ? 'anify.scene.pause' : 'anify.scene.resume', v: SCENE_BRIDGE_VERSION });
     },
+    openRoom: (room) => send({ type: 'anify.scene.room', v: SCENE_BRIDGE_VERSION, ...room }, room.model ? [room.model] : []),
     dispose,
   };
 }

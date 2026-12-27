@@ -238,6 +238,7 @@ export class AdventureBackend {
     const player = this.player(uid);
     const metadata = /^\/worlds\/([^/]+)\/metadata$/u.exec(path);
     if (metadata) return this.unreadableWorlds.has(metadata[1]) ? [404, { error: 'World not found' }] : [200, worldMetadata(metadata[1])];
+    if (path === '/rooms') return [200, { rooms: [] }];
     if (path === '/worlds') {
       const language = query.get('language') === 'zh' ? 1 : 0;
       return [200, this.worlds.map((id) => ({

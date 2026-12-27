@@ -1,13 +1,19 @@
+import type { PublishedRoom } from '@anify/module-contract/room';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import useSWR from 'swr';
 
 import { dispatchPoint, isCurrentAdapter, useVisiblePoints, type GameHostAdapter } from '@/game-host';
 import { useAppI18n } from '@/i18n/useAppI18n';
+import { api } from '@/lib/api';
 
 import type { SceneProgress } from './bridge.ts';
 import { connectScene, type SceneConnection, type SceneError } from './connect.ts';
 
 // In memory only, so a reload starts at the UE spawn. UE checks the place again before using it.
 const lastAnchors = new Map<string, string>();
+const ROOM_TIMEOUT_MS = 60_000;
+const NO_ROOMS: { rooms: PublishedRoom[] } = { rooms: [] };
+const pointIdOf = (room: PublishedRoom) => `room:${room.id}`;
 
 interface UeSceneProps {
   /** One adapter is one exploration. Give this component a new `key` together with a new adapter. */
@@ -24,21 +30,36 @@ interface UeSceneProps {
 
 /** The only UE instance of the page. Mount it after GameHost; unmounting it ends UE. */
 export function UeScene({ adapter, url, games, paused, onFail, onProgress, onConnected, onPlayable }: UeSceneProps) {
-  const { t } = useAppI18n();
+  const { t, language } = useAppI18n();
   const [playable, setPlayable] = useState(false);
   const [dispatching, setDispatching] = useState(false);
   const suspended = paused || dispatching;
   const points = useVisiblePoints(adapter, games, suspended);
+  // Without an answer the door has no sign, and SWR asks again.
+  const { data: { rooms } = NO_ROOMS } = useSWR(['rooms', adapter], () =>
+    api.request('/v1/rooms', { cache: 'no-store', suppressGlobalError: true }) as Promise<{ rooms: PublishedRoom[] }>, { revalidateOnFocus: false });
   const frameRef = useRef<HTMLIFrameElement>(null);
   const connectionRef = useRef<SceneConnection | null>(null);
   const onFailRef = useRef(onFail);
+  const roomsRef = useRef(rooms);
   useEffect(() => {
     onFailRef.current = onFail;
+    roomsRef.current = rooms;
   });
 
   // Listening before paint guarantees that a cached page cannot announce itself unheard.
   useLayoutEffect(() => {
     const anchorKey = adapter.uid;
+    let download: AbortController | undefined;
+    // The player walks on meanwhile. Only the room that was chosen last arrives, and only in this scene.
+    const openRoom = async (room: PublishedRoom) => {
+      download?.abort();
+      const { signal } = download = new AbortController();
+      const model = await fetch(room.model, { signal: AbortSignal.any([signal, AbortSignal.timeout(ROOM_TIMEOUT_MS)]) })
+        .then((response) => response.ok ? response.arrayBuffer() : null).catch(() => null);
+      if (signal.aborted || !isCurrentAdapter(adapter)) return;
+      connection.openRoom({ pointId: pointIdOf(room), spawn: room.spawn, noCollision: room.noCollision ?? [], model });
+    };
     const connection = connectScene({
       frame: frameRef.current!,
       hostWindow: window,
@@ -49,6 +70,8 @@ export function UeScene({ adapter, url, games, paused, onFail, onProgress, onCon
       onPlayable: () => { setPlayable(true); onPlayable(); },
       onActivate: (pointId) => {
         if (!isCurrentAdapter(adapter)) return;
+        const room = roomsRef.current.find((candidate) => pointIdOf(candidate) === pointId);
+        if (room) return void openRoom(room);
         // UE must stop at once, not when the overlay appears after a request.
         connection.setPaused(true);
         setDispatching(true);
@@ -61,6 +84,7 @@ export function UeScene({ adapter, url, games, paused, onFail, onProgress, onCon
     connectionRef.current = connection;
     return () => {
       connectionRef.current = null;
+      download?.abort();
       connection.dispose();
     };
   }, [adapter, url, onProgress, onConnected, onPlayable]);
@@ -68,8 +92,9 @@ export function UeScene({ adapter, url, games, paused, onFail, onProgress, onCon
   useLayoutEffect(() => connectionRef.current?.setPaused(suspended), [suspended]);
 
   useEffect(() => {
-    if (!suspended && points && isCurrentAdapter(adapter)) connectionRef.current?.setPoints(points);
-  }, [adapter, points, suspended]);
+    if (suspended || !points || !isCurrentAdapter(adapter)) return;
+    connectionRef.current?.setPoints([...points, ...rooms.map((room) => ({ pointId: pointIdOf(room), kind: 'room' as const, title: room.name[language] }))]);
+  }, [adapter, points, rooms, language, suspended]);
 
   useEffect(() => {
     // Leave the focus alone when a closed overlay has already returned it to a control.

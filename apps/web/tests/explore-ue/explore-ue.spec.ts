@@ -109,6 +109,85 @@ test('the map has the places of the world of the save when the apartment is the 
   await expect(map).toContainText('Realm of sky');
 });
 
+const roomOf = (id: string, zh: string, en: string) => ({
+  schemaVersion: 1, id, name: { zh, en }, description: { zh, en }, author: 'Test', spawn: { position: [0, 0, 1], yaw: 0 },
+  model: `/r2/modules/rooms/${id}.glb`, preview: `/r2/modules/rooms/${id}.jpg`,
+});
+/** The rooms that arrived in the scene, each with the first byte of its model. */
+const rooms = async (page: Page) => ueFrame(page).locator('body').evaluate(() => (window as unknown as { received: { type: string; pointId: string; model: ArrayBuffer | null }[] }).received
+  .filter(({ type }) => type === 'anify.scene.room').map(({ pointId, model }) => [pointId, model && new Uint8Array(model)[0]]));
+
+test('opens a room inside the scene without a pause and leads back to the painting', async ({ page }) => {
+  await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [roomOf('attic', '阁楼', 'Attic'), roomOf('pink', '粉色房间', 'Pink room')] } }));
+  const waiting: Record<string, (answer: { status: number; body?: Buffer }) => void> = {};
+  await page.route('**/r2/modules/rooms/*.glb', async (route) => {
+    const id = /(\w+)\.glb$/.exec(route.request().url())![1];
+    const answer = await new Promise<{ status: number; body?: Buffer }>((resolve) => { waiting[id] = resolve; });
+    delete waiting[id];
+    // The page has given up on a request that a newer one replaced.
+    await route.fulfill(answer).catch(() => undefined);
+  });
+  await explore(page);
+  const scene = ueFrame(page);
+  const press = (name: string) => scene.getByRole('button', { name }).click();
+  const requested = (id: string) => expect.poll(() => id in waiting).toBe(true);
+
+  await press('Pink room');
+  await expect(scene.getByRole('status')).toHaveText('正在打开…');
+  await requested('pink');
+  await expect(ue(page)).toHaveAttribute('data-paused', 'false');
+  waiting.pink({ status: 500 });
+  await expect(scene.getByRole('status')).toHaveText('门打不开，请再试一次');
+  expect(await rooms(page)).toEqual([['room:pink', null]]);
+
+  // Only the last choice arrives, also when the first one is answered later.
+  await press('Attic');
+  await requested('attic');
+  await press('Pink room');
+  await requested('pink');
+  waiting.pink({ status: 200, body: Buffer.from([7]) });
+  await expect(scene.getByRole('status')).toHaveText('在房间里');
+  waiting.attic({ status: 200, body: Buffer.from([9]) });
+  await press('回公寓');
+  await press('Art adventure');
+  await expect(page.getByTestId('adventure-entry')).toBeVisible();
+  await expect(ue(page)).toHaveAttribute('data-paused', 'true');
+  expect(await rooms(page)).toEqual([['room:pink', null], ['room:pink', 7]]);
+});
+
+for (const [name, leave] of [
+  ['another account', (page: Page) => switchUser(page, 'player-b')],
+  ['a return to the page', async (page: Page) => {
+    await openRoute(page, '/settings');
+    await expect(page.locator('iframe')).toHaveCount(0);
+    await openRoute(page, '/explore');
+  }],
+] as const) test(`a room that was still on its way does not open for ${name}`, async ({ page, scene }) => {
+  await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [roomOf('pink', '粉色房间', 'Pink room')] } }));
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => {
+    void page.route('**/r2/modules/rooms/*.glb', async (route) => {
+      const answered = new Promise<void>((done) => { answer = done; });
+      resolve();
+      await answered;
+      await route.fulfill({ body: Buffer.from([7]) }).catch(() => undefined);
+    });
+  });
+  await explore(page);
+  const { opened } = await scene.control();
+  await ueFrame(page).getByRole('button', { name: 'Pink room' }).click();
+  await asked;
+  await leave(page);
+  await expect.poll(async () => (await scene.control()).opened).toBe(opened + 1);
+  await expect(ueFrame(page).getByRole('button', { name: 'Pink room' })).toBeVisible();
+  answer();
+  // A later message shows that nothing is still on its way.
+  await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
+  await expect(ue(page)).toHaveAttribute('data-paused', 'true');
+  await expect(ueFrame(page).locator('#log')).toHaveText(/pause$/);
+  expect(await rooms(page)).toEqual([]);
+});
+
 test('unloads on entry without loading a second time, and lets the painting resume the active save', async ({ page, scene }) => {
   await explore(page);
   const { opened } = await scene.control();
