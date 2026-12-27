@@ -60,6 +60,24 @@ test('entering an area and GM flags advance the static quest chain, and its rewa
   assert.deepEqual(reloaded.quests.completedQuests, ['welcome', 'meet-scout']);
 });
 
+test('side quests begin by themselves beside the one main quest, but not before what leads to them', async () => {
+  const quest = (id: string, category: string, target: string, extra: object = {}) => ({
+    id, name: id, description: id, category, level: 1, rewards: [], objectives: [{ id: 'talk', description: id, type: 'talk', target, count: 1 }], ...extra,
+  });
+  const engine = await createEngine(questWorld({ quests: [
+    quest('free', 'side', 'iris', { nextQuest: 'led-to' }), quest('led-to', 'side', 'nobody'),
+    quest('first', 'main', 'scout'), quest('second', 'main', 'smith'), quest('after-first', 'side', 'nobody', { prerequisites: ['first'] }),
+  ] as never }));
+  const quests = () => engine.getSave()!.quests;
+  assert.deepEqual(quests().activeQuests, ['free', 'first']);
+  engine.startAdventure('forest');
+  // An open side quest does not hold up the story.
+  resolveTurn(engine, { flags: ['talked:scout'] });
+  assert.deepEqual(quests().activeQuests, ['free', 'second', 'after-first']);
+  resolveTurn(engine, { flags: ['talked:iris'] });
+  assert.deepEqual([quests().activeQuests, quests().completedQuests], [['second', 'after-first', 'led-to'], ['first', 'free']]);
+});
+
 test('map commands expose the complete realm, region, and area hierarchy', async () => {
   const engine = await createEngine(questWorld());
 

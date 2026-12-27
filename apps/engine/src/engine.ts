@@ -223,17 +223,16 @@ export class GameEngine {
       }
     }
 
-    if (active.length === 0) {
-      const nextMain = this.world.quests.find((quest) => (
-        quest.category === 'main'
-        && !completed.has(quest.id)
-        && this.areQuestPrerequisitesMet(quest, completed)
-      ));
-      if (nextMain && !active.includes(nextMain.id)) {
-        (saveQuests.enemyDefeats ??= {})[nextMain.id] = {};
-        active.push(nextMain.id);
-        changed = true;
-      }
+    const { quests } = this.world;
+    for (const quest of quests) {
+      if (completed.has(quest.id) || active.includes(quest.id) || !this.areQuestPrerequisitesMet(quest, completed)) continue;
+      // One main quest at a time. A side quest that another quest leads to waits for that one.
+      if (quest.category === 'main'
+        ? quests.some(({ id, category }) => category === 'main' && active.includes(id))
+        : quests.some(({ id, nextQuest }) => nextQuest === quest.id && !completed.has(id))) continue;
+      (saveQuests.enemyDefeats ??= {})[quest.id] = {};
+      active.push(quest.id);
+      changed = true;
     }
 
     if (!changed) return false;
