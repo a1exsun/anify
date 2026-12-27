@@ -7,7 +7,7 @@ import {URL} from 'node:url';
 type Point = {pointId: string; kind: string; title: string};
 type Message = {type: string; v: number; [field: string]: unknown};
 type Canvas = {
-  focuses: number; focus(): void; cancelled: number; cancelSolaceTouches(): void;
+  focuses: number; focus(): void; cancelled: number; cancelSolaceTouches(): void; setSolaceTop?(top: number): void;
   solaceScene?: {bind(memory: SharedArrayBuffer, state: number, text: number, size: number): void; activate(id: string): boolean;
     take(memory: SharedArrayBuffer, plan: number, planSize: number, model: number, modelSize: number): boolean;
     staged(ok: boolean): void; pick(id: string): void; button(key: string): void; leave(): boolean};
@@ -229,6 +229,22 @@ test('a table or a show with anything off contract is refused as a whole', () =>
     ...[{hand: 14}, {hand: -1}, {hand: 1.5}, {hand: '1'}, {turn: [0, 0, 0]}, {scale: 1}, {raised: 1}].map(change => show([{...held, ...change}])),
     show([held, {...held, id: 'i'}]), {type: 'anify.scene.leave', v: 1, now: true},
   ]) assert.equal(parseHostMessage(bad), null, JSON.stringify(bad));
+});
+
+test('the height of the status bar passes on after start, also under a panel, and only as a number from 0 to 200', async () => {
+  const insets = (top: unknown, extra = {}) => ({type: 'anify.scene.insets', v: 1, top, ...extra});
+  for (const bad of [-1, 200.1, NaN, Infinity, '59', null, undefined]) assert.equal(parseHostMessage(insets(bad)), null);
+  assert.equal(parseHostMessage(insets(59, {bottom: 34})), null);
+  const p = await open(), tops: number[] = [];
+  page.canvas.setSolaceTop = top => { tops.push(top); };
+  await p.say(insets(10));
+  await p.say(start());
+  await p.say(insets(59));
+  await p.say({type: 'anify.scene.pause', v: 1});
+  await p.say(insets(0));
+  await p.say({type: 'anify.scene.resume', v: 1});
+  assert.deepEqual(tops, [59, 0]);
+  p.port.close();
 });
 
 test('activate carries a listed id only, once, and never while paused', async () => {

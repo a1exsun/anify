@@ -75,14 +75,14 @@ function startGate(embedded) {
     const probe = document.createElement('div');
     probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
     document.body.append(probe);
-    let lastHeight, insets;
+    let lastHeight, insets, hostTop = 0;
     const sync = () => {
       const style = getComputedStyle(probe);
       const height = canvas.clientHeight;
       if (insets && height) {
         const scale = canvas.height / height;
         const pixels = v => Math.round(parseFloat(v) * scale);
-        Atomics.store(insets, 0, pixels(style.paddingTop) | (pixels(style.paddingBottom) << 16));
+        Atomics.store(insets, 0, pixels(parseFloat(style.paddingTop) + hostTop) | (pixels(style.paddingBottom) << 16));
       }
       if (height !== lastHeight) {
         // WasmApplication resizes its backing buffer on window resize.
@@ -91,6 +91,8 @@ function startGate(embedded) {
       }
     };
     canvas.bindSolaceInsets = view => { insets = view; sync(); };
+    // The safe area of a frame is 0 even where the status bar covers it. Only the host can measure that.
+    canvas.setSolaceTop = top => { hostTop = top; sync(); };
     new MutationObserver(sync).observe(canvas, {attributes:true, attributeFilter:['height']});
     sync();
     const observer = new ResizeObserver(sync);

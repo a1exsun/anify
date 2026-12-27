@@ -6,10 +6,11 @@ const MAX_POINTS = 512;
 const MAX_TITLE = 80;
 const MAX_MODEL = 3 * 1024 * 1024;
 const KEYS = {start: ['anchorId', 'points'], points: ['points'], room: ['pointId', 'spawn', 'noCollision', 'model'],
-  stage: ['pointId', 'model', 'seats'], show: ['ms', 'objects', 'seats'], leave: [], pause: [], resume: []};
+  stage: ['pointId', 'model', 'seats'], show: ['ms', 'objects', 'seats'], leave: [], insets: ['top'], pause: [], resume: []};
 const MAX_OBJECTS = 300;
 const MAX_HAND = 14;
 const MAX_SEATS = 3;
+const MAX_INSET = 200;
 
 function hasKeys(value, keys) {
   return typeof value === 'object' && value !== null && !Array.isArray(value) &&
@@ -68,7 +69,7 @@ function parseShow({ms, objects, seats}) {
   return {kind: 'show', touchable, plan: encode('show', {ms, objects, seats: words}), model: modelBytes(null)};
 }
 
-/** Returns {kind, points?, anchorId?, pointId?, touchable?, plan?, model?}, or null when any part of the message is off contract. */
+/** Returns {kind, points?, anchorId?, pointId?, touchable?, plan?, model?, top?}, or null when any part of the message is off contract. */
 export function parseHostMessage(data) {
   const kind = typeof data?.type === 'string' && data.type.startsWith('anify.scene.') ? data.type.slice(12) : '';
   if (!Object.hasOwn(KEYS, kind) || data.v !== 1 || !hasKeys(data, ['type', 'v', ...KEYS[kind]])) return null;
@@ -77,6 +78,7 @@ export function parseHostMessage(data) {
   if (kind === 'room') return parseRoom(data);
   if (kind === 'stage') return parseStage(data);
   if (kind === 'show') return parseShow(data);
+  if (kind === 'insets') return typeof data.top === 'number' && data.top >= 0 && data.top <= MAX_INSET ? {kind, top: data.top} : null;
   if (!Array.isArray(data.points) || data.points.length > MAX_POINTS) return null;
   const seen = new Set();
   const points = [];
@@ -211,6 +213,8 @@ function openScene(canvas, origin) {
       if (message.kind !== 'room') touchable = message.touchable ?? new Set();
       parcels = [...parcels.filter(({kind}) => !REPLACES[message.kind].includes(kind)), message];
       offer();
+    } else if (message.kind === 'insets') {
+      canvas.setSolaceTop?.(message.top); // only the gate of an iPhone has it
     } else {
       setPaused(message.kind === 'pause');
     }
