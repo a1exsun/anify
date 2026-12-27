@@ -109,17 +109,28 @@ describe("ordinary adventure", () => {
     ["给我道具", "Give me an item", { items: [expect.objectContaining({ itemId: "debug-lantern" })] }, "[ITEM_GIVE: "],
     ["给我金币", "Give me gold", { gold: 50 }, "[CHOICES: "],
     ["给我任务", "Give me a quest", { questOffers: [expect.objectContaining({ id: "debug-run-1" })] }, "[CHOICES: "],
-    ["结束冒险", "End the adventure", { adventureEnd: { reason: "completed", destinationAreaId: "town", flagsSet: ["debug-old-done"] }, choices: [] }, "[ADVENTURE_END: "],
   ])("answers %s and %s", (zh, en, resolution, shown) => {
-    const dynamicQuests = { quests: [{ id: "debug-old" }, { id: "other" }] };
     for (const [input, language] of [[` ${zh} `, "zh"], [en, "en"]] as const) {
-      const { args, last } = turn(input, { language, dynamicQuests });
+      const { args, last } = turn(input, { language });
       expect(args(COMMIT).resolution).toMatchObject(resolution);
       expect(last.text).toContain(shown);
       expect(last.text).toContain(language === "zh" ? "调试回复：" : "Debug reply: ");
     }
     // Only the whole phrase counts.
     expect(Object.keys(turn(`${zh}吧`).args(COMMIT).resolution)).toEqual(["type", "narrative", "choices"]);
+  });
+
+  it.each([["结束冒险", "zh"], ["End the adventure", "en"]])("ends on %s with the flags of the debug quests and of the quests that wait here", (input, language) => {
+    const dynamicQuests = { quests: [{ id: "debug-old" }, { id: "other" }] };
+    const active_quests = [
+      { locationAreaId: "wilds", missing: [{ type: "collect", target: "shell", count: 2 }, { completionFlagKey: "talked:odo" }] },
+      { locationAreaId: null, missing: [{ completionFlagKey: "page-read" }] },
+      { locationAreaId: "tower", missing: [{ completionFlagKey: "talked:mira" }] },
+    ];
+    const { args, last } = play(input, [output(begin({ language, dynamicQuests })), output(rolled()), output({ active_quests }), output(committed)]);
+    const flagsSet = ["debug-old-done", "talked:odo", "page-read"];
+    expect(args(COMMIT).resolution).toMatchObject({ adventureEnd: { reason: "completed", destinationAreaId: "town", flagsSet }, choices: [] });
+    expect(last.text).toContain(`[ADVENTURE_END: ${JSON.stringify({ outcome: "success", flagsSet })}]`);
   });
 
   it.each(["战斗", "Battle"])("starts a battle on %s with the first enemy of the area, or else of the world", (input) => {

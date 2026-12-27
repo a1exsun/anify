@@ -11,6 +11,26 @@ import { resolveWorldDefaultAreaId } from './app/world/resolveWorldDefaultArea.t
 import { applyEngineEvent } from './state-machine.ts';
 import type { AdventureResolution } from './types.ts';
 
+/** What a world quest asks for: its completion conditions, or its objectives when it has none. */
+export function questSteps(quest: Quest, save: CoreSaveData) {
+  const defeats = save.quests.enemyDefeats?.[quest.id];
+  if (quest.completionConditions?.length) {
+    return quest.completionConditions.map((condition) => ({
+      ...condition,
+      done: evaluateCondition(condition, save, defeats),
+    }));
+  }
+  return quest.objectives.map(({ type, target, count }) => {
+    // Engine cannot see a conversation, so the GM sets this flag.
+    if (type === 'talk' && target) return { type: 'flag_set' as const, target: `talked:${target}`, done: save.flags[`talked:${target}`] === true };
+    return { type, target, count, done: Boolean(target) && (
+      type === 'collect' ? inventoryQuantity(save.inventory, target!) >= count
+        : type === 'explore' ? save.visitedAreas.includes(target!)
+          : type === 'kill' && (defeats?.[target!] ?? 0) >= count
+    ) };
+  });
+}
+
 export class GameEngine {
   private dataProvider: DataProvider;
   private stateStorage: StateStorage;
@@ -144,45 +164,6 @@ export class GameEngine {
     return result;
   }
 
-  private isStaticQuestObjectiveCompleted(objective: Quest['objectives'][number], questId: string): boolean {
-    if (!this.save) return false;
-
-    switch (objective.type) {
-      case 'collect': {
-        if (!objective.target) return false;
-        return inventoryQuantity(this.save.inventory, objective.target) >= objective.count;
-      }
-      case 'talk': {
-        if (!objective.target) return false;
-        return this.save.flags[`talked:${objective.target}`] === true;
-      }
-      case 'explore': {
-        if (!objective.target) return false;
-        return this.save.visitedAreas.includes(objective.target);
-      }
-      case 'kill': {
-        if (!objective.target) return false;
-        return (this.save.quests.enemyDefeats?.[questId]?.[objective.target] ?? 0) >= objective.count;
-      }
-      default:
-        return false;
-    }
-  }
-
-  private isStaticQuestCompletable(quest: Quest): boolean {
-    if (!this.save) return false;
-    const save = this.save;
-
-    if (quest.completionConditions && quest.completionConditions.length > 0) {
-      return quest.completionConditions.every((condition) => (
-        evaluateCondition(condition, save, save.quests.enemyDefeats?.[quest.id])
-      ));
-    }
-
-    return quest.objectives.length > 0
-      && quest.objectives.every((objective) => this.isStaticQuestObjectiveCompleted(objective, quest.id));
-  }
-
   private areQuestPrerequisitesMet(quest: Quest, completed: Set<string>): boolean {
     const prerequisites = quest.prerequisites ?? [];
     return prerequisites.every((questId) => completed.has(questId));
@@ -199,7 +180,8 @@ export class GameEngine {
 
     for (const quest of this.world.quests) {
       if (!active.includes(quest.id)) continue;
-      if (!this.isStaticQuestCompletable(quest)) continue;
+      const steps = questSteps(quest, this.save);
+      if (!steps.length || steps.some(({ done }) => !done)) continue;
 
       active = active.filter((questId) => questId !== quest.id);
       if (!completed.has(quest.id)) {

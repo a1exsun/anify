@@ -60,6 +60,11 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
       { story: "A copy turns up.", effects: { items: [{ itemId: "dry-copy", quantity: 1, name: "Dry Copy", description: "" }], gold: 30, flags: ["seen"] } },
     );
     world.world.prologue.steps.splice(-1, 0, { story: "A wolf.", effects: { battle: { enemyId: "corrupted-forest-wolf" } } });
+    // A new quest of the world begins by itself and ends with a flag that only the context names.
+    world.quests = [{
+      id: "ask-lynn", name: "Ask Lynn", description: "", category: "side", level: 1, location: "wilds", rewards: [],
+      objectives: [{ id: "ask", description: "Ask Lynn", type: "talk", target: "lynn_tale", count: 1 }],
+    }];
     world.campaigns = [{
       id: "lamp", title: "The Lamp", summary: "", worldview: "Fog fears light.", presetStory: "The oil is lost.", presetCharacters: [],
       tasks: [{ id: "oil", title: "The Oil", objective: "Find the oil.", locationAreaId: "wilds", completionFlagKey: "oil-found", gmGuidance: "A crab guards it." }],
@@ -200,6 +205,8 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     expect(end).toMatchObject({ adventure: null, currentAreaId: "town", battleState: null });
     expect(end.player.gold).toBeGreaterThanOrEqual(gold + 60);
     expect(end.dynamicQuests.completedQuestIds).toContain(offer.id);
+    expect(finished.quests.activeQuests).toEqual(["ask-lynn"]);
+    expect(end.quests).toMatchObject({ activeQuests: [], completedQuests: ["ask-lynn"] });
     expect(end.inventory).toContainEqual(expect.objectContaining({ itemId: "debug-lantern", quantity: 1 }));
     const { tasks } = await (await engine.request("C", "GET", `/api/v1/adventure-media?adventure_session_id=${ordinary}`)).json();
     expect(tasks).toHaveLength(2);

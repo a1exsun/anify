@@ -26,7 +26,7 @@ test('the context of an area names its own enemies first and then those near the
   world.enemies = [1, 9, 6, 5, 20].map((level) => ({ ...wolf!, id: `level-${level}`, level, abilities: ['bite'] }));
   const everyone = world.enemies;
   const area = (encounterEnemyIds: string[]) => ({ ...world.areas[2]!, encounterEnemyIds });
-  const game = { player: { level: 6 }, learnedSkills: ['bite'], flags: {}, storyProgress: createDefaultStoryProgress() } as any;
+  const game = { player: { level: 6 }, learnedSkills: ['bite'], flags: {}, quests: { activeQuests: [] }, storyProgress: createDefaultStoryProgress() } as any;
   const met = (local: string[]) => ids(storyContext(world, area(local), game).enemies);
   assert.deepEqual(met([]), ['level-6', 'level-5']);
   assert.deepEqual(met(['level-1']), ['level-1', 'level-6']);
@@ -47,11 +47,31 @@ test('the context offers only the campaigns open to the player: the active one, 
     tasks: [{ id: `${id}-task`, title: '', objective: '', locationAreaId, completionFlagKey: `${id}-done` }],
   });
   world.campaigns = [campaign('done', 'town'), campaign('active', 'far'), campaign('elsewhere', 'far'), campaign('here', world.areas[2]!.id), campaign('locked', 'far', ['here'])];
-  const game = { player: { level: 1 }, learnedSkills: [], flags: { 'done-done': true }, storyProgress: createDefaultStoryProgress() } as any;
+  const game = { player: { level: 1 }, learnedSkills: [], flags: { 'done-done': true }, quests: { activeQuests: [] }, storyProgress: createDefaultStoryProgress() } as any;
   const { campaigns, current_task } = storyContext(world, world.areas[2]!, game);
   assert.deepEqual(ids(campaigns), ['active', 'here', 'elsewhere']);
   assert.equal(current_task!.id, 'active-task');
   assert.deepEqual(game.storyProgress, createDefaultStoryProgress(), 'reading the context changes nothing');
+});
+
+test('the context names what each active quest still needs, and the flag to commit where only the GM can tell', () => {
+  const world = anthromyth();
+  const objective = (type: string, target: string, count = 1) => ({ id: target, description: `${type} ${target}`, type, target, count });
+  const quest = (id: string, objectives: object[], extra: object = {}) => ({ id, name: id, description: id, category: 'side', level: 1, objectives, rewards: [], ...extra });
+  world.quests = [
+    quest('ask', [objective('talk', 'odo'), objective('talk', 'mira'), objective('collect', 'shell', 2)], { location: 'marsh' }),
+    quest('read', [objective('custom', '')], { completionConditions: [{ type: 'flag_set', target: 'page-read' }, { type: 'enemy_defeated', target: 'crab', count: 2 }] }),
+    quest('later', [objective('talk', 'odo')]),
+  ] as typeof world.quests;
+  const game = {
+    player: { level: 1 }, learnedSkills: [], inventory: [], flags: { 'talked:mira': true }, storyProgress: createDefaultStoryProgress(),
+    quests: { activeQuests: ['ask', 'read'], enemyDefeats: { read: { crab: 1 } } },
+  } as any;
+  assert.deepEqual(storyContext(world, null, game).active_quests.map(({ id, locationAreaId, missing }) => [id, locationAreaId, missing]), [
+    ['ask', 'marsh', [{ completionFlagKey: 'talked:odo' }, { type: 'collect', target: 'shell', count: 2 }]],
+    ['read', null, [{ completionFlagKey: 'page-read' }, { type: 'enemy_defeated', target: 'crab', count: 2 }]],
+  ]);
+  assert.deepEqual(storyContext(world, null, null).active_quests, []);
 });
 
 test('the GM gets the current task of the save with the start and can read the whole campaign by its ID', async () => {

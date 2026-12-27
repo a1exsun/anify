@@ -35,6 +35,7 @@ type ToolResult = {
   enemies?: { id: string }[];
   active_area?: { encounterEnemyIds: string[] } | null;
   campaigns: { id: string }[];
+  active_quests: { locationAreaId: string | null; missing: { completionFlagKey?: string }[] }[];
   campaign: {
     title: string; worldview: string; presetStory: string;
     presetCharacters: { name: string; summary: string }[];
@@ -187,7 +188,8 @@ function* playerTurn(runId: string, game: Save["game"], adventure: Adventure, ph
   // A recovered check may be a fight, which Engine then insists on.
   let effect: Effect = step ? prologue(step)
     : check.actionKind === "combat" || phrase === "battle" ? yield* battle(game)
-      : phrase === "campaign" ? yield* campaign(game) : ordinary(phrase, runId, game, adventure);
+      : phrase === "campaign" ? yield* campaign(game)
+        : phrase === "end" ? yield* end(game, adventure) : ordinary(phrase, runId, game);
 
   if (step ? step.effects.picture : immersive) {
     yield {
@@ -232,6 +234,22 @@ function* campaign({ worldId, currentAreaId, language }: Save["game"]): Generato
   ].join("\n\n") };
 }
 
+/** Also completes the debug quests, and the quests of the world that wait here for a flag of the GM. */
+function* end({ worldId, currentAreaId, language, dynamicQuests }: Save["game"], { returnTownAreaId }: Adventure): Generator<DebugReply, Effect, ToolResult> {
+  const { active_quests = [] } = yield* call("anify_get_context", { world_id: worldId, area_id: currentAreaId, language });
+  const flagsSet = [...new Set([
+    ...(dynamicQuests?.quests ?? []).filter(({ id }) => id.startsWith("debug-")).map(({ id }) => `${id}-done`),
+    ...active_quests.filter(({ locationAreaId }) => locationAreaId === null || locationAreaId === currentAreaId)
+      .flatMap(({ missing }) => missing.flatMap(({ completionFlagKey }) => completionFlagKey ?? [])),
+  ])];
+  return {
+    story: language === "zh" ? "冒险到此结束。" : "The adventure ends here.",
+    commit: { adventureEnd: { reason: "completed", flagsSet, ...(returnTownAreaId ? { destinationAreaId: returnTownAreaId } : {}) } },
+    markers: [marker("ADVENTURE_END", { outcome: "success", flagsSet })],
+    ends: true,
+  };
+}
+
 function fight(enemyId: string, language: Language): Effect {
   return {
     story: language === "zh" ? "敌人出现，战斗开始。" : "An enemy appears and the battle begins.",
@@ -241,7 +259,7 @@ function fight(enemyId: string, language: Language): Effect {
   };
 }
 
-function ordinary(phrase: Phrase | undefined, runId: string, { dynamicQuests, language }: Save["game"], { returnTownAreaId }: Adventure): Effect {
+function ordinary(phrase: Phrase | undefined, runId: string, { language }: Save["game"]): Effect {
   const zh = language === "zh";
   if (phrase === "item") {
     return give("debug-lantern", zh ? "给你一盏调试提灯。" : "Here is a debug lantern.",
@@ -258,15 +276,6 @@ function ordinary(phrase: Phrase | undefined, runId: string, { dynamicQuests, la
         rewards: [{ type: "gold", amount: 10 }],
         completionConditions: [{ type: "flag_set", target: `${id}-done` }],
       }] },
-    };
-  }
-  if (phrase === "end") {
-    const flagsSet = (dynamicQuests?.quests ?? []).filter(({ id }) => id.startsWith("debug-")).map(({ id }) => `${id}-done`);
-    return {
-      story: zh ? "冒险到此结束。" : "The adventure ends here.",
-      commit: { adventureEnd: { reason: "completed", flagsSet, ...(returnTownAreaId ? { destinationAreaId: returnTownAreaId } : {}) } },
-      markers: [marker("ADVENTURE_END", { outcome: "success", flagsSet })],
-      ends: true,
     };
   }
   return { story: zh ? "你继续向前走。" : "You go on." };

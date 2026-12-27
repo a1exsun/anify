@@ -1,5 +1,6 @@
 import { getActiveCampaignTask, isCampaignUnlocked, tickCampaigns } from '../src/campaign-engine.ts';
 import { createDefaultStoryProgress } from '../src/campaign-types.ts';
+import { questSteps } from '../src/engine.ts';
 import { suitableEnemies } from '../src/state-machine.ts';
 import type { CoreSaveData } from '../src/types.ts';
 import type { Area, Campaign, Enemy, WorldMetadata } from '@anify/module-contract';
@@ -8,6 +9,7 @@ const LOCAL_ENEMIES = 8;
 /** An area with fewer enemies of its own also gets those of the world that are closest to the level of the player. */
 const MIN_ENEMIES = 2;
 const CAMPAIGNS = 5;
+const QUESTS_NOTE = 'Active quests complete by themselves once nothing is missing. When the fiction achieves an entry of missing that has a completionFlagKey, such as a real conversation with that character for talked:<character ID>, commit that exact flag in resolution.flags, or in flagsSet when the adventure ends in that turn, and never earlier. Engine sees every other entry itself. Read this context again when save.game.quests.activeQuests changes.';
 
 /** How far the player is in each campaign, and the tasks that are open to them now. */
 function openTasks(world: WorldMetadata, game: CoreSaveData | null) {
@@ -38,7 +40,19 @@ export function storyContext(world: WorldMetadata, area: Area | null, game: Core
       campaign_id: active.campaign.id, id: active.task.id, title: active.task.title, objective: active.task.objective,
       locationAreaId: active.task.locationAreaId, completionFlagKey: active.task.completionFlagKey,
     } : null,
+    active_quests: game ? activeQuests(world, game) : [],
+    active_quests_note: QUESTS_NOTE,
   };
+}
+
+/** The quests of the world that the player is on, with what each still needs. */
+function activeQuests(world: WorldMetadata, game: CoreSaveData) {
+  return world.quests.filter(({ id }) => game.quests.activeQuests.includes(id)).map((quest) => ({
+    id: quest.id, name: quest.name, description: quest.description, locationAreaId: quest.location ?? null,
+    objectives: quest.objectives.map(({ description }) => description),
+    missing: questSteps(quest, game).filter(({ done }) => !done)
+      .map(({ done: _, type, target, ...step }) => type === 'flag_set' ? { completionFlagKey: target } : { type, target, ...step }),
+  }));
 }
 
 /** Only enemies that Engine lets the player fight. */
