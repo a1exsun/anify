@@ -1,19 +1,16 @@
 import { Link } from '@tanstack/react-router';
-import { Check, ChevronLeft, DoorOpen, Hammer, Loader2, Pause, RotateCcw, Share2 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronLeft, DoorOpen, Share2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
-import { ChatInput } from '@/components/ChatInput';
-import { ChatHistoryGlassPanel } from '@/components/ChatHistoryGlassPanel';
-import { ChatBubble } from '@/components/chat/ChatBubble';
 import { GlassButton } from '@/components/ui/glass-card';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import { currentConnection, readConnections } from './connection';
 import { ConnectionLink } from './ConnectionLink';
-import type { Turn } from './converse';
+import { Conversation } from './Conversation';
 import { refusalOf, useDraft } from './drafts';
+import { INSTRUCTIONS, runTool } from './instructions';
 import { SubmitPanel } from './SubmitPanel';
 import { useConversation } from './useConversation';
 import { useRoom } from './useRoom';
@@ -30,16 +27,13 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
   const { t } = useAppI18n();
   const { data, error, mutate } = useDraft(draftId);
   const draft = data?.kind === 'room' ? data : undefined;
-  const connection = currentConnection(readConnections(uid));
   const { frameRef, frame, room, run } = useRoom();
-  const { turns, ready, working, failure, unfinished, elsewhere, takeOver, say, goOn, stop, startOver } = useConversation({ uid, draftId, guide: draft?.guide, run });
-  const [text, setText] = useState('');
+  const talk = useConversation({ uid, draftId, instructions: draft && INSTRUCTIONS + draft.guide, tools: { run: runTool(run) } });
+  const { turns, ready, connection, say } = talk;
   const [submitting, setSubmitting] = useState(false);
-  const endRef = useEnd(turns);
   const done = turns.filter((turn) => turn.from === 'step' && turn.ok).length;
   // The AI may have given the room a name or a picture.
   useEffect(() => { if (done) void mutate(); }, [done, mutate]);
-  const busy = turns.some((turn) => turn.from === 'step' && turn.ok === undefined);
 
   return (
     <div className="group absolute inset-0 mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-[var(--mobile-overlay-top)] pb-[calc(0.75rem+var(--mobile-safe-bottom)+var(--keyboard-inset-bottom))]">
@@ -81,49 +75,12 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
         </p>
       )}
 
-      <div className="min-h-24 flex-[6]">
-        <ChatHistoryGlassPanel>
-          {ready && turns.length === 0 && room && <ChatBubble icon={<AiIcon />} message={{ id: 'hello', sender: t('create.ai'), content: t(room.built ? 'create.lost' : 'create.hello') }} />}
-          {turns.map((turn) => <TurnLine key={turn.id} turn={turn} working={working} />)}
-          {working && !busy && <StepLine icon={<Loader2 className="animate-spin text-amber-200/80" size={16} />} text={t('create.working')} />}
-          {elsewhere && (
-            <div className="flex flex-wrap items-center justify-end gap-3 text-base leading-6 text-white/85" role="status">
-              <p className="min-w-40 flex-1">{t('create.elsewhere')}</p>
-              <GlassButton className="min-h-11 px-4" onClick={takeOver}>{t('create.takeOver')}</GlassButton>
-            </div>
-          )}
-          {unfinished && connection && (
-            <div className="flex flex-wrap items-center justify-end gap-3 text-base leading-6 text-white/85" role="status">
-              <p className="min-w-40 flex-1">
-                {t(!failure ? 'create.unfinished' : failure === 'limit' ? 'create.limit' : `create.failure.${failure}`)}
-                {failure === 'long' && ` ${t('create.startOverHint')}`}
-              </p>
-              <GlassButton className="min-h-11 px-4" onClick={failure === 'long' ? startOver : failure === 'limit' ? () => say(t('create.goOn')) : goOn}>
-                {t(failure === 'long' ? 'create.startOver' : !failure || failure === 'limit' ? 'create.goOn' : 'common.retry')}
-              </GlassButton>
-            </div>
-          )}
-          <div ref={endRef} className="h-px" />
-        </ChatHistoryGlassPanel>
-      </div>
-
-      <div className="pl-12 md:pl-0">
-        <ChatInput
-          bare
-          bottomInset={false}
-          disabled={!ready || !connection}
-          onChange={setText}
-          onSend={() => {
-            say(text.trim());
-            setText('');
-            // Puts the keyboard of a phone away, because now the room changes.
-            if (window.matchMedia('(pointer: coarse)').matches) (document.activeElement as HTMLElement | null)?.blur();
-          }}
-          onStop={working && !text.trim() ? stop : undefined}
-          placeholder={t(connection ? 'create.placeholder' : 'create.connectFirst')}
-          value={text}
-        />
-      </div>
+      <Conversation
+        hello={room && t(room.built ? 'create.lost' : 'create.hello')}
+        startOverHint={t('create.startOverHint')}
+        stepText={({ note }) => note || t('create.step')}
+        talk={talk}
+      />
 
       {submitting && draft && (
         <SubmitPanel
@@ -136,55 +93,4 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
       )}
     </div>
   );
-}
-
-const AiIcon = () => <span className="flex size-full items-center justify-center text-white/75"><Hammer aria-hidden size={20} strokeWidth={1.8} /></span>;
-
-function TurnLine({ turn, working }: { turn: Turn; working: boolean }) {
-  const { t } = useAppI18n();
-  if (turn.from !== 'step') return <ChatBubble icon={turn.from === 'ai' && <AiIcon />} message={{ id: turn.id, sender: turn.from === 'player' ? 'player' : t('create.ai'), content: turn.text }} />;
-  const note = turn.note || t('create.step');
-  if (turn.ok === undefined) return <StepLine icon={working ? <Loader2 className="animate-spin text-amber-200/80" size={16} /> : <Pause className="text-white/60" size={16} />} text={note} />;
-  return turn.ok ? <StepLine icon={<Check className="text-emerald-300" size={16} />} text={note} />
-    : <StepLine icon={<RotateCcw className="text-white/60" size={16} />} text={t('create.stepFailed', { note })} />;
-}
-
-function StepLine({ icon, text }: { icon: React.ReactNode; text: string }) {
-  return (
-    <p className="flex items-start gap-2 pl-[68px] text-base leading-6 text-white/85">
-      <span aria-hidden className="mt-1 shrink-0">{icon}</span>
-      <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
-    </p>
-  );
-}
-
-/** Keeps the newest line in sight, also when the keyboard makes the list small, unless the player has scrolled up. */
-function useEnd(turns: Turn[]) {
-  const endRef = useRef<HTMLDivElement>(null);
-  const atEndRef = useRef(true);
-  const last = turns.at(-1);
-  const follow = () => { if (atEndRef.current) endRef.current!.scrollIntoView({ block: 'end' }); };
-  useLayoutEffect(() => {
-    const list = endRef.current!.parentElement!;
-    const viewport = list.parentElement!;
-    let top = viewport.scrollTop;
-    const scrolled = () => {
-      // This is heard late, and the list may have grown since. So only a way up leaves the end.
-      if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 48) atEndRef.current = true;
-      else if (viewport.scrollTop < top) atEndRef.current = false;
-      top = viewport.scrollTop;
-    };
-    viewport.addEventListener('scroll', scrolled);
-    const sizes = new ResizeObserver(follow);
-    sizes.observe(viewport);
-    sizes.observe(list);
-    return () => { viewport.removeEventListener('scroll', scrolled); sizes.disconnect(); };
-  }, []);
-  // What the player says is always shown.
-  useLayoutEffect(() => {
-    if (last?.from !== 'player') return;
-    atEndRef.current = true;
-    follow();
-  }, [last?.id, last?.from]);
-  return endRef;
 }

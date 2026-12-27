@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import type { AgentTool } from './agent';
 import { currentConnection, readConnections } from './connection';
 import { converse, isUnfinished, NOTHING, said, turnsOf } from './converse';
 import { NEW_CONVERSATION, readConversation, storeConversation, type Conversation } from './conversations';
@@ -14,8 +15,10 @@ const untilVisible = () => new Promise<void>((resolve) => {
   document.addEventListener('visibilitychange', () => resolve(), { once: true });
 });
 
-/** The conversation about one draft, which goes on by itself when the player comes back. `guide` is missing until the draft is there. */
-export function useConversation({ uid, draftId, guide, run }: { uid: string; draftId: string; guide?: string; run: Parameters<typeof converse>[0]['run'] }) {
+/** The conversation about one draft, which goes on by itself when the player soon comes back. `instructions` are missing until the draft is there.
+ * The tools are taken when the AI begins to work, so what changes meanwhile must reach them through a ref. */
+export function useConversation({ uid, draftId, instructions, tools }: { uid: string; draftId: string; instructions?: string; tools: Record<string, AgentTool> }) {
+  const connection = currentConnection(readConnections(uid));
   const [conversation, setConversation] = useState<Conversation>();
   const [doing, setDoing] = useState(NOTHING);
   const [working, setWorking] = useState(false);
@@ -40,7 +43,7 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
 
   async function work() {
     const connection = currentConnection(readConnections(uid));
-    if (!heldRef.current || workRef.current || !guide || !connection) return;
+    if (!heldRef.current || workRef.current || !instructions || !connection) return;
     const mine = workRef.current = new AbortController();
     const { signal } = mine;
     // A phone cuts the requests of a page that is not on the screen.
@@ -53,7 +56,7 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
     let reason: FailureReason | 'limit' | null;
     for (;;) {
       try {
-        reason = await converse({ read: () => currentRef.current, keep, show: setDoing, run, model: await connect(connection), guide, signal });
+        reason = await converse({ read: () => currentRef.current, keep, show: setDoing, model: await connect(connection), instructions, tools, signal });
       } catch (error) {
         reason = failureOf(error);
       }
@@ -114,7 +117,7 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
     };
   }, [uid, draftId, claim]);
 
-  const ready = Boolean(conversation && guide);
+  const ready = Boolean(conversation && instructions);
   useEffect(() => {
     if (!ready) return;
     if (currentRef.current.working && isRecent()) void work();
@@ -124,7 +127,7 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
 
   return {
     turns: turnsOf(conversation ?? NEW_CONVERSATION, doing),
-    ready, working, failure, elsewhere,
+    connection, ready, working, failure, elsewhere,
     takeOver: () => setClaim({ steal: true }),
     unfinished: !working && Boolean(conversation && isUnfinished(conversation)),
     /** `detail` is for the AI alone. */
@@ -137,10 +140,12 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
       leave();
       void keep({ working: false });
     },
-    /** The room stays. */
+    /** The draft stays. */
     startOver() {
       setFailure(null);
       void keep(NEW_CONVERSATION);
     },
   };
 }
+
+export type Talk = ReturnType<typeof useConversation>;

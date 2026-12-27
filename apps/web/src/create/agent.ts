@@ -6,6 +6,8 @@ import type { Message, Model } from './model.ts';
 export interface AgentTool {
   description: string;
   parameters: JSONSchema7;
+  /** How many seconds it may take instead of the usual 40, or null when it ends by itself. */
+  patience?: number | null;
   run: (input: any, signal?: AbortSignal) => Promise<{ text: string; pictures?: { mediaType: string; base64: string }[] }>;
 }
 
@@ -42,7 +44,7 @@ export async function* runAgent({ model, instructions, messages, tools, signal }
       messages = [...messages, { role: 'assistant', content: reply }];
       if (calls.length > 0) {
         yield { type: 'reply', messages };
-        // One after another, and only once the whole reply is here: they change the same room.
+        // One after another, and only once the whole reply is here: they change the same draft.
         const results: Extract<Message, { role: 'tool' }>['content'] = [];
         for (const { toolCallId, toolName, input } of calls) {
           yield { type: 'tool', id: toolCallId, name: toolName, input: parse(input) };

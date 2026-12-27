@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import { countdown } from './countdown';
 import { readRoomMessage, type RoomMessage } from './room';
 
-/** How long code may run, in seconds. Only those count in which the page is on the screen, because a phone pauses the others. */
+/** How long code may run, in seconds. */
 const PATIENCE = 40;
 
 type Result = Extract<RoomMessage, { type: 'result' }>;
-interface Run { id: string; code: string; sent: boolean; clock?: number; finish: (result: Result | Error) => void }
+interface Run { id: string; code: string; sent: boolean; stopClock?: () => void; finish: (result: Result | Error) => void }
 
 /** The page of the room in its frame, which lives at another origin and runs the code of the AI. */
 export function useRoom() {
@@ -21,13 +22,11 @@ export function useRoom() {
     const run = runRef.current;
     if (!run || run.sent || !readyRef.current) return;
     run.sent = true;
-    let left = PATIENCE;
-    run.clock = window.setInterval(() => {
-      if (document.hidden || (left -= 1) > 0) return;
+    run.stopClock = countdown(PATIENCE, () => {
       readyRef.current = false;
       setFrame((current) => current + 1);
       run.finish(new Error(`The code did not end within ${PATIENCE} seconds, most likely because of an endless loop. The room is again as it was after the last run that ended.`));
-    }, 1000);
+    });
     // The frame has no origin that could be named.
     frameRef.current!.contentWindow!.postMessage({ type: 'anify.draft.run', id: run.id, code: run.code }, '*');
   }
@@ -56,7 +55,7 @@ export function useRoom() {
     runRef.current = {
       id: crypto.randomUUID(), code, sent: false,
       finish(result) {
-        window.clearInterval(this.clock);
+        this.stopClock?.();
         signal?.removeEventListener('abort', stop);
         runRef.current = null;
         if (result instanceof Error) reject(result);

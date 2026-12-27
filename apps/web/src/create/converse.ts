@@ -1,20 +1,14 @@
 import { runAgent, type AgentTool } from './agent.ts';
 import type { Conversation } from './conversations.ts';
+import { countdown } from './countdown.ts';
 import type { FailureReason } from './failure.ts';
 import type { Message, Model } from './model.ts';
-import type { RoomMessage } from './room.ts';
 
-const INSTRUCTIONS = `You build a room for the game Anify together with a player, who watches it change on a phone above this conversation. The player knows nothing about code. Speak the language of the player, in one or two short sentences, and never mention code, tools, coordinates, errors or issues.
+const BROKE_OFF = 'This broke off, but it may have happened already. So look first at how things are now, and do nothing twice.';
+/** How long a tool may take, in seconds. */
+const PATIENCE = 40;
 
-Call run to change the room. Work in small steps: change, look, change again. Its note tells the player what this step does, such as "Put in the bed and the rug", in the language of the player. The code is the body of an async function. Between two runs the room stays as it is, but variables do not. console.log and return give you any value. run answers with value, error, logs, ms, the pictures you looked at, and issues: what is missing before the player can share the room. Leave no issues behind when you finish, also none about the cover.
-
-Only the player can share the room with others, with a button on this page that also asks for the name of the author. Never write an email address into the room.
-
-`;
-
-const BROKE_OFF = 'This broke off, but the code may have run already. So look at what is in the scene first, and add nothing twice.';
-
-const FORGOTTEN = '(The pictures are no longer here. Call look to see the room.)';
+const FORGOTTEN = '(The pictures are no longer here. Look again if you need them.)';
 
 const callsOf = (message?: Message) => message?.role === 'assistant' ? message.content.filter((part) => part.type === 'tool-call') : [];
 
@@ -27,7 +21,7 @@ function answered(messages: Message[]): Message[] {
 
 export const said = (text: string, detail?: string): Message => ({ role: 'user', content: [text, ...detail ? [detail] : []].map((part) => ({ type: 'text' as const, text: part })) });
 
-/** Pictures would fill the storage of the phone, and an old one shows a room that has changed since. */
+/** Pictures would fill the storage of the phone, and an old one shows what has changed since. */
 const withoutPictures = (messages: Message[]): Message[] => messages.map((message) => message.role !== 'tool' ? message : {
   ...message,
   content: message.content.map((part) => part.type !== 'tool-result' || part.output.type !== 'content' || part.output.value.every(({ type }) => type === 'text') ? part : {
@@ -45,43 +39,50 @@ const noteOf = (input: unknown): string => {
   return typeof note === 'string' ? note : '';
 };
 
+/** Nobody waits for a tool longer than its time or after the player stopped it, also when it goes on by itself. */
+const inTime = ({ patience = PATIENCE, run }: AgentTool): AgentTool['run'] => (input, stopped) => {
+  if (patience === null) return run(input, stopped);
+  const given = new AbortController();
+  return new Promise<Awaited<ReturnType<AgentTool['run']>>>((resolve, reject) => {
+    const giveUp = (reason: string) => {
+      const error = new Error(reason);
+      given.abort(error);
+      reject(error);
+    };
+    const stop = () => giveUp('The player stopped this.');
+    const end = countdown(patience, () => giveUp(`This gave no answer within ${patience} seconds.`));
+    stopped?.addEventListener('abort', stop);
+    run(input, given.signal).then(resolve, reject).finally(() => {
+      end();
+      stopped?.removeEventListener('abort', stop);
+    });
+  });
+};
+
 /** Lets the AI go on from the last finished step until it has answered everything the player said. Gives what went wrong, or null. */
-export async function converse({ read, keep, show, run, model, guide, signal }: {
+export async function converse({ read, keep, show, model, instructions, tools, signal }: {
   read: () => Conversation;
   /** Resolves when it is stored. */
   keep: (change: Partial<Conversation>) => Promise<void>;
   show: (doing: Doing) => void;
-  run: (code: string, signal?: AbortSignal) => Promise<Extract<RoomMessage, { type: 'result' }>>;
   model: Model;
-  guide: string;
+  /** The same through the whole conversation, as the tools, because services remember a conversation by its beginning. */
+  instructions: string;
+  tools: Record<string, AgentTool>;
   signal: AbortSignal;
 }): Promise<FailureReason | 'limit' | null> {
-  const tool: AgentTool = {
-    description: 'Runs JavaScript in the room, which the player sees at once.',
-    parameters: {
-      type: 'object',
-      properties: { note: { type: 'string', description: 'What this step does, in a few words for the player.' }, code: { type: 'string' } },
-      required: ['note', 'code'],
-      additionalProperties: false,
-    },
-    async run({ code }, stopped) {
-      const { ok, text, pictures } = await run(String(code), stopped);
-      if (!ok) throw new Error(text);
-      return { text, pictures: pictures.map((base64) => ({ mediaType: 'image/jpeg', base64 })) };
-    },
-  };
-
+  const patient = Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, { ...tool, run: inTime(tool) }]));
   for (;;) {
     const { messages, waiting } = read();
     await keep({ messages: [...answered(messages), ...waiting], waiting: [] });
     let doing = NOTHING;
     const change = (next: Doing) => show(doing = next);
     change(NOTHING);
-    for await (const event of runAgent({ model, instructions: INSTRUCTIONS + guide, messages: read().messages, tools: { run: tool }, signal })) {
+    for await (const event of runAgent({ model, instructions, messages: read().messages, tools: patient, signal })) {
       if (signal.aborted) return null;
       if (event.type === 'text') change({ ...doing, text: doing.text + event.text });
       else if (event.type === 'reply') {
-        // An endless loop can freeze this page too, so this is stored before the code runs.
+        // The page can freeze or close while a tool works, so this is stored before.
         const stored = keep({ messages: withoutPictures(event.messages) });
         change(NOTHING);
         await stored;
@@ -101,7 +102,7 @@ export async function converse({ read, keep, show, run, model, guide, signal }: 
   }
 }
 
-export type Turn = { id: string } & ({ from: 'player' | 'ai'; text: string } | { from: 'step'; note: string; /** Missing until it ends. */ ok?: boolean });
+export type Turn = { id: string } & ({ from: 'player' | 'ai'; text: string } | { from: 'step'; tool: string; note: string; /** Missing until it ends. */ ok?: boolean });
 
 const textOf = (parts: readonly { type: string }[]) => parts.map((part) => part.type === 'text' ? (part as unknown as { text: string }).text : '').join('');
 
@@ -113,8 +114,8 @@ export function turnsOf({ messages, waiting }: Conversation, doing: Doing): Turn
     ...messages.flatMap((message, at) => {
       if (message.role !== 'assistant') return player(message, `${at}`);
       const results = messages[at + 1];
-      return [...ai(textOf(message.content), `${at}`), ...callsOf(message).map(({ toolCallId, input }, index): Turn => ({
-        id: `${at}-${index}`, from: 'step', note: noteOf(input),
+      return [...ai(textOf(message.content), `${at}`), ...callsOf(message).map(({ toolCallId, toolName, input }, index): Turn => ({
+        id: `${at}-${index}`, from: 'step', tool: toolName, note: noteOf(input),
         ok: results?.role !== 'tool' ? doing.results[index]
           : results.content.some((result) => result.type === 'tool-result' && result.toolCallId === toolCallId && result.output.type === 'content'),
       }))];
