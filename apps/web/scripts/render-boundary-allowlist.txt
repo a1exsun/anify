@@ -11,6 +11,7 @@ src/lib/account/profile.ts | Account display name and photo use the hosted Fireb
 src/lib/account/session.ts | Account session helpers depend on Firebase auth state and popup flows.
 src/lib/account/transport.ts | Account transport calls account endpoints with authenticated fetch requests.
 src/lib/auth/current-user.ts | Auth user adapter bridges Firebase auth and dev-only E2E auth state.
+src/dev/anify.ts | Dev-only debug tools talk to the gateway of the local start.
 src/lib/e2e-mode.ts | Dev-only E2E mode helper reads browser-local test flag for Playwright instrumentation.
 src/lib/player-avatar.ts | Player avatar helpers use Firebase Storage and browser image APIs.
 src/lib/resetWorldClientState.ts | World reset utility clears persisted localStorage keys for world-specific state.

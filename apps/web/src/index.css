@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "./styles/globals.css";
 
+/* The debug panel has a stylesheet of its own, which only it loads. */
+@source not "./dev";
+
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 /* The application type scale starts at Tailwind's default 1rem. */

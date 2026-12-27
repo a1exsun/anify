@@ -47,7 +47,8 @@ type Script = Generator<DebugReply, DebugReply, ToolResult>;
 /** What one turn adds to its commit and to the page. */
 type Effect = { story: string; commit?: object; markers?: string[]; ends?: true };
 
-const PHRASES: Record<Phrase, Record<Language, string>> = {
+/** @public The debug panel of apps/web sends them too. */
+export const PHRASES: Record<Phrase, Record<Language, string>> = {
   item: { zh: "给我道具", en: "Give me an item" },
   gold: { zh: "给我金币", en: "Give me gold" },
   quest: { zh: "给我任务", en: "Give me a quest" },

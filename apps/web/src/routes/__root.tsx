@@ -31,9 +31,12 @@ import { InteractionFeedback } from "@/components/ui/InteractionFeedback";
 import { isLoginPath } from "@/explore-ue/config";
 import { isolationConfigured } from "@/explore-ue/scenes";
 
+// A build replaces the condition and drops src/dev. scripts/check-build.ts proves it.
+const dev = import.meta.env.DEV ? await (await import("@/dev")).loadDevTools() : null;
+
 export const Route = createRootRoute({
-  component: RootComponent,
-  errorComponent: CrashPage,
+  component: dev?.withDevTools(RootComponent) ?? RootComponent,
+  errorComponent: dev?.withDevTools(CrashPage) ?? CrashPage,
   notFoundComponent: NotFound,
 });
 
@@ -76,7 +79,7 @@ function RootComponent() {
                 {/* Outside the GM session, which remounts with every save. */}
                 <AppNotices scrollAway={location.pathname === "/adventure"}>
                   {/* Login briefly signs an unverified account in and out, and its notice has to survive that. */}
-                  {isAuthPage ? layout : <GmConversationProvider>{layout}</GmConversationProvider>}
+                  {isAuthPage ? layout : <GmConversationProvider>{layout}{dev && <dev.DevSender />}</GmConversationProvider>}
                 </AppNotices>
               </GameDataProvider>
             </ChatModeProvider>

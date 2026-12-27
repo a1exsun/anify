@@ -59,6 +59,21 @@ VITE_E2E=1
 
 In development E2E mode, the app uses a deterministic auth user and Playwright route mocks for game/world/save APIs. The E2E mode is gated by `import.meta.env.DEV`, so production builds do not enable the fake auth path.
 
+## Debug Panel
+
+`node --run dev` in the root of the repository adds a panel to the page (`src/dev`). A phone-sized window has a yellow handle on its right edge; from 900 x 600 on, the panel stands beside a frame that is 390 px wide and holds the page. A script that presses controls of the page therefore uses a phone-sized window, or `page.frameLocator('iframe[name="anify-page"]')`.
+
+`window.__anify` offers the same in the console and to scripts, in both layouts:
+
+| Call | Result |
+| --- | --- |
+| `read()` | Page, state, account, save, apartment frame rate, recent tool calls and errors as plain data |
+| `jump(id)`, `again()`, `reset()` | Go to a state, back to the last one, or to a new player |
+| `signIn()` | Sign in to the test account |
+| `send('battle')` | Send a phrase of `phrases` by its name, or any text, in the open conversation |
+
+Every control has a fixed test id: `dev-panel-open`, `dev-panel-close`, `dev-jump-<state>`, `dev-again`, `dev-reset`, `dev-sign-in` and `dev-send-<phrase>`; every value is in `dev-<name>`. No build contains any of it, which `node --run check:local-code` checks.
+
 ## Mobile Launch Lane
 
 `e2e/mobile-layout.spec.ts` runs on three phones, the projects `iphone` (WebKit), `compact` (320 px wide) and `pixel` (both Chromium), as `web-e2e` does for every change:

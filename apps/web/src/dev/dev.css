@@ -1,0 +1,118 @@
+/* Plain rules: a utility class of Tailwind that only the panel uses would end up in the stylesheet of every player. */
+.dev-panel {
+  box-sizing: border-box;
+  padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #10131a;
+  color: #eef2ff;
+  color-scheme: dark;
+  font: 1rem/1.4 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+/* Over the page, above its notices and the debug badge. */
+.dev-panel:not(.dev-panel-beside > *) {
+  position: fixed;
+  inset: 50dvh 0 0;
+  z-index: 10070;
+  border-top: 1px solid #ffffff40;
+}
+
+/* On the right edge halfway up, where no page has a control. */
+.dev-panel-handle {
+  position: fixed;
+  top: calc(50dvh - 1.75rem);
+  right: 0;
+  z-index: 10070;
+  width: 14px;
+  height: 3.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px 0 0 8px;
+  background: #fcd34dcc;
+}
+
+.dev-panel-beside {
+  display: flex;
+  height: 100dvh;
+}
+
+.dev-panel-beside > iframe {
+  flex: none;
+  width: 390px;
+  height: min(100dvh, 844px);
+  border: 0;
+}
+
+.dev-panel-beside > .dev-panel {
+  flex: 1;
+}
+
+.dev-panel header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  background: inherit;
+}
+
+.dev-panel h2 {
+  flex: 1;
+  margin: 0;
+  font-weight: 600;
+}
+
+.dev-panel h3 {
+  margin: 0.75rem 0 0.25rem;
+  color: #fcd34d;
+}
+
+.dev-panel dl > div {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.dev-panel dt {
+  flex: 0 0 9rem;
+  color: #98a3b3;
+}
+
+.dev-panel dd {
+  margin: 0;
+}
+
+.dev-panel-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.dev-panel-buttons button {
+  min-height: 44px;
+}
+
+.dev-panel-buttons button:disabled {
+  opacity: 0.4;
+}
+
+.dev-panel-buttons button[aria-pressed="true"] {
+  border-color: #fcd34d;
+}
+
+.dev-panel ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dev-panel li {
+  padding: 0.125rem 0;
+}
+
+.dev-panel li[data-failed] {
+  color: #fca5a5;
+}
