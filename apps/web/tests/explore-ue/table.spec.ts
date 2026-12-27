@@ -136,6 +136,19 @@ test('plays a whole match of riichi at the table and returns to the apartment', 
   await standUp(page, /确认退出/);
 });
 
+for (const [width, height] of [[844, 390], [667, 375], [390, 844], [320, 454]] as const) test(`no button covers the hand at ${width} x ${height}`, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width, height });
+  await sitDown(page);
+  await button(page, '开始对局').click();
+  await expect(page.getByTestId('table-status')).toContainText('轮到你');
+  await ue(page).locator('#table button.hand').first().click();
+  await expect(ue(page).locator('#table button.hand[aria-pressed=true]')).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('hand.png') });
+  const top = Math.min(...await ue(page).locator('#table .hand').evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect().top)));
+  const { y, height: high } = (await page.getByTestId('table-choices').boundingBox())!;
+  expect(y + high).toBeLessThanOrEqual(top);
+});
+
 test.describe('the small example', () => {
   test.use({ game: 'tic-tac-toe', language: 'en', locale: 'zh-CN' });
   test('needs nothing new from the scene, and the way out asks first', async ({ page, warnings }, testInfo) => {

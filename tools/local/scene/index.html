@@ -58,7 +58,12 @@ function show({ objects, seats: said }) {
       element.className = 'hand';
       element.dataset.hand = hand;
       element.ariaPressed = String(Boolean(raised));
-      Object.assign(element.style, { left: `${2 + hand % 7 * 13.8}vw`, top: `calc(${hand < 7 ? 76 : 88}vh - ${raised ? 12 : 0}px)`, width: '13vw', height: '11vh' });
+      // As HandPlace in SceneStage.cpp of apps/ue does it for a tile 1.35 times as high as wide.
+      const wide = Math.min(Math.max(Math.min(innerWidth * .97 / 7, (innerHeight / 4 - 6) / 2.7), 44), innerWidth / 7), high = wide * 1.35;
+      Object.assign(element.style, {
+        left: `${innerWidth / 2 + (hand % 7 - 3.47) * wide}px`, top: `${innerHeight - 6 - high * ((hand < 7 ? 2 : 1) + (raised ? .25 : 0))}px`,
+        width: `${wide * .94}px`, height: `${high * .94}px`,
+      });
     }
     element.onclick = () => send({ type: 'anify.scene.pick', id });
     return element;

@@ -89,10 +89,10 @@ export function TableControls({ table, title, onChoose, onLeave }: {
           </div>
         </div>
       ) : choices && (
-        // Right above the hand, which the scene draws in the lowest quarter.
+        // Right above the hand. The scene draws it in the lowest quarter, but on a low screen two rows of tiles 44 points wide need more.
         <div
           className="absolute inset-x-0 px-3"
-          style={{ bottom: show.objects.some((object) => 'hand' in object) ? 'calc(25% + 0.5rem)' : 'var(--mobile-overlay-bottom)' }}
+          style={{ bottom: show.objects.some((object) => 'hand' in object) ? 'calc(max(25%, var(--mobile-safe-bottom) + 8.25rem) + 0.5rem)' : 'var(--mobile-overlay-bottom)' }}
         >
           {choices}
         </div>
