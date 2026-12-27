@@ -2,7 +2,7 @@
 
 [![Verify](https://github.com/a1exsun/anify/actions/workflows/verify.yml/badge.svg?branch=dev)](https://github.com/a1exsun/anify/actions/workflows/verify.yml)
 
-AI 陪伴与 AI 冒险游戏。`apps/web` 是线上产品的完整 Web 端和 Cloudflare Worker，[产品介绍](apps/web/README.md)在它自己的 README 里。
+AI 陪伴与 AI 冒险游戏。`apps/web` 是线上产品的完整 Web 端和 Cloudflare Worker，见它的 [README](apps/web/README.md)。
 
 ## 运行
 
@@ -65,6 +65,8 @@ claude mcp add --transport http anify-studio http://localhost:5174/mcp --header 
 - `tools/local`：上面的一条命令，在一个进程里启动各个 Worker、登录和网页
 
 ## 提交
+
+想参与，先看[参与 Anify](CONTRIBUTING.md)，不写代码也可以。
 
 ```sh
 git config core.hooksPath .githooks
