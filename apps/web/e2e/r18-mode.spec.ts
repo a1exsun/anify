@@ -9,11 +9,10 @@ async function readMode(page: Page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem('anify-settings') ?? '{}').state?.game?.nsfwEnabled ?? false);
 }
 
-for (const enabled of [false, true]) {
-  test(`R18 ${enabled ? 'disable' : 'enable'} waits for confirmed world reset and persists after reload`, async ({ page }) => {
-    await installGameApiMock(page);
-    if (enabled) await enableMode(page);
-    const deletes = deletesOf(page);
+test('turning R18 mode on and off again waits each time for the confirmed world reset and persists after a reload', async ({ page }) => {
+  await installGameApiMock(page);
+  const deletes = deletesOf(page);
+  for (const enabled of [false, true]) {
     const { promise: resetGate, resolve: releaseReset } = Promise.withResolvers<void>();
     await page.route('**/api/v1/player/save', async (route) => {
       if (route.request().method() === 'DELETE') await resetGate;
@@ -44,8 +43,13 @@ for (const enabled of [false, true]) {
     // Closing a page that still loads takes the browser five seconds.
     await expect(page.getByPlaceholder('Enter your name...')).toBeVisible();
     expect(await readMode(page)).toBe(!enabled);
-  });
-}
+    if (enabled) break;
+    deletes.length = 0;
+    await page.getByPlaceholder('Enter your name...').fill('Second life');
+    await page.getByRole('button', { name: 'Begin Adventure' }).click();
+    await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
+  }
+});
 
 for (const failurePath of ['/api/codex/v1/user-data', '/api/v1/player/save']) {
   test(`R18 mode remains unchanged when resetting ${failurePath} fails`, async ({ page }) => {

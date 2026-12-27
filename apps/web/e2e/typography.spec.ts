@@ -35,27 +35,29 @@ async function expectReadableAtBothWidths(page: Page) {
   }
 }
 
-for (const [path, ready] of [
-  ['/adventure', '[data-testid="adventure-choice-0"]'],
-  ['/me?cat=inventory&tab=consumable', '[data-testid="inventory-capacity"]'],
-  ['/settings', 'h3'],
-  ['/subscription-plans', 'h1'],
-  ['/token-usage', 'p'],
-  ['/admin/save', 'textarea'],
-  ['/admin/threads', 'h1'],
-  ['/login', 'input[type="email"]'],
-  ['/register', 'input[type="email"]'],
-]) {
-  test(`${path} renders no text below 16px`, async ({ page }) => {
-    await installGameApiMock(page, {
-      initialSave: createBaseSave({ currentAreaId: path === '/adventure' ? 'forest' : 'town' }),
-    });
+for (const [name, area, pages] of [
+  ['the adventure', 'forest', [['/adventure', '[data-testid="adventure-choice-0"]']]],
+  ['every other page', 'town', [
+    ['/me?cat=inventory&tab=consumable', '[data-testid="inventory-capacity"]'],
+    ['/settings', 'h3'],
+    ['/subscription-plans', 'h1'],
+    ['/token-usage', 'p'],
+    ['/admin/save', 'textarea'],
+    ['/admin/threads', 'h1'],
+    ['/login', 'input[type="email"]'],
+    ['/register', 'input[type="email"]'],
+  ]],
+] as const) {
+  test(`${name} renders no text below 16px`, async ({ page }) => {
+    await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: area }) });
     await page.route('**/api/codex/v1/threads', route => route.fulfill({ json: {
       threads: [{ id: 'typography-thread', title: 'Typography check', updatedAt: new Date(0).toISOString() }],
     } }));
-    await page.goto(path);
-    await expect(page.locator(ready).first()).toBeVisible();
-    await expectReadableAtBothWidths(page);
+    for (const [path, ready] of pages) await test.step(path, async () => {
+      await page.goto(path);
+      await expect(page.locator(ready).first()).toBeVisible();
+      await expectReadableAtBothWidths(page);
+    });
   });
 }
 

@@ -61,31 +61,3 @@ test.describe('in Safari on an iPhone', () => {
     await expect.poll(scrollY).toBe(62);
   });
 });
-
-test('on iOS no wide fixed layer lies at the top edge, and the Dock is not fixed at the bottom', async ({ page }) => {
-  // Only iOS knows the property that these rules ask for, so this makes them apply here.
-  let rewritten = 0;
-  await page.route(/\/src\/index\.css/u, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.text()).replace(/@supports \(-webkit-touch-callout:\s*none\)/u, () => { rewritten += 1; return '@supports (display: block)'; });
-    await route.fulfill({ response, body });
-  });
-  const wideLayersAtTheTop = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('body *')].filter((element) => {
-    const { left, right, top, height } = element.getBoundingClientRect();
-    return getComputedStyle(element).position === 'fixed' && height > 0 && top < 6 && left <= 0 && right >= innerWidth;
-  }).map((element) => element.dataset.testid ?? element.className));
-
-  await page.goto('/');
-  const dock = page.getByTestId('bottom-nav-root');
-  await expect(dock).toBeVisible();
-  expect(rewritten).toBe(1);
-  await expect(dock).toHaveCSS('position', 'absolute');
-  await expect.poll(wideLayersAtTheTop).toEqual([]);
-
-  await page.goto('/explore');
-  await expect(page.getByTestId('game-top-nav-root')).toBeVisible();
-  await expect.poll(wideLayersAtTheTop).toEqual([]);
-  await page.getByTestId('game-top-nav-root').getByRole('button').first().click();
-  await expect(page.getByTestId('game-overlay-panel')).toBeVisible();
-  await expect.poll(wideLayersAtTheTop).toEqual([]);
-});

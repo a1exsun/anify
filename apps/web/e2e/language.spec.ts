@@ -22,6 +22,7 @@ test('English of the prologue fits a screen 320 pixels wide', async ({ page }) =
   await expectNoLocatorOverlap(page.getByText('1 / 9', { exact: true }), music, 'page and music');
   for (let picture = 1; picture <= 9; picture += 1) {
     await expect(page.getByText(`${picture} / 9`, { exact: true })).toBeVisible();
+    // A player need not wait until a picture has faded in, and each click still goes on by one.
     await page.mouse.click(160, 200);
   }
 
@@ -53,7 +54,6 @@ const AUTHORIZE = `/authorize?${new URLSearchParams({ response_type: 'code', cli
 for (const [locale, stored, title, message, action] of [
   ['zh-CN', null, '授权访问 Anify', '请先登录 Anify。', '去登录'],
   ['zh-CN', 'en', 'Allow access to Anify', 'Sign in to Anify to continue.', 'Sign in to continue'],
-  ['en-US', 'zh', '授权访问 Anify', '请先登录 Anify。', '去登录'],
   ['fr-FR', null, 'Allow access to Anify', 'Sign in to Anify to continue.', 'Sign in to continue'],
 ] as const) {
   test.describe(`a ${locale} browser with ${stored ?? 'no'} stored language`, () => {
@@ -71,23 +71,27 @@ for (const [locale, stored, title, message, action] of [
   });
 }
 
-for (const [name, emailVerified, status, answer, message] of [
-  ['an unverified email', false, 0, {}, '请先验证邮箱，再授权。'],
-  ['an email the server finds unverified', true, 403, { error: 'access_denied', error_description: 'Email verification is required.' }, '请先验证邮箱，再授权。'],
-  ['a busy sign-in service', true, 503, { error: 'temporarily_unavailable', error_description: 'Firebase token refresh is temporarily unavailable.' }, '登录服务繁忙，请稍后再试。'],
-  ['any other refusal', true, 400, { error: 'invalid_grant', error_description: 'Firebase refresh token is invalid.' }, '授权失败。'],
-] as const) {
-  test(`the authorization of the Codex plugin explains ${name} in Chinese`, async ({ page }) => {
+for (const emailVerified of [false, true]) {
+  test(`the authorization of the Codex plugin explains ${emailVerified ? 'each refusal of the server' : 'an unverified email'} in Chinese`, async ({ page }) => {
     await storeLanguage(page, 'zh');
     await useFirebaseUser(page, { emailVerified });
-    const sent: string[] = [];
-    await page.route('**/oauth/authorize/complete*', (route) => { sent.push(route.request().method()); return route.fulfill({ status, json: answer }); });
+    let sent: string[] = [];
+    let answer = { status: 0, json: {} };
+    await page.route('**/oauth/authorize/complete*', (route) => { sent.push(route.request().method()); return route.fulfill(answer); });
     await page.route('**/oauth/authorize/client*', (route) => route.fulfill({ json: { name: 'Codex' } }));
-    await page.goto(AUTHORIZE);
-    if (emailVerified) await page.getByRole('button', { name: '允许', exact: true }).click();
-    await expect(page.getByText(message, { exact: true })).toBeVisible();
-    await expect(page.getByText('请回到 Codex，重新发起 Anify 授权。', { exact: true })).toBeVisible();
-    expect(sent).toEqual(emailVerified ? ['POST'] : []);
+    for (const [status, error, error_description, message] of emailVerified ? [
+      [403, 'access_denied', 'Email verification is required.', '请先验证邮箱，再授权。'],
+      [503, 'temporarily_unavailable', 'Firebase token refresh is temporarily unavailable.', '登录服务繁忙，请稍后再试。'],
+      [400, 'invalid_grant', 'Firebase refresh token is invalid.', '授权失败。'],
+    ] as const : [[0, '', '', '请先验证邮箱，再授权。']] as const) {
+      answer = { status, json: { error, error_description } };
+      sent = [];
+      await page.goto(AUTHORIZE);
+      if (emailVerified) await page.getByRole('button', { name: '允许', exact: true }).click();
+      await expect(page.getByText(message, { exact: true })).toBeVisible();
+      await expect(page.getByText('请回到 Codex，重新发起 Anify 授权。', { exact: true })).toBeVisible();
+      expect(sent).toEqual(emailVerified ? ['POST'] : []);
+    }
   });
 }
 

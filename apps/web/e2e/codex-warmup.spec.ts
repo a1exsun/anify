@@ -26,14 +26,7 @@ test('warms once on a signed-in settings visit without blocking navigation or re
 
   await page.reload();
   await expect.poll(() => requests).toBe(2);
-});
-
-test('also warms on routes outside the main authenticated layout', async ({ page }) => {
-  let requests = 0;
-  await page.route('**/api/codex/ready', route => {
-    requests += 1;
-    return route.fulfill({ json: { ok: true } });
-  });
+  // This page lies outside the main layout.
   await page.goto('/authorize');
-  await expect.poll(() => requests).toBe(1);
+  await expect.poll(() => requests).toBe(3);
 });

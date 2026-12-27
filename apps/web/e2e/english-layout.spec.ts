@@ -61,18 +61,6 @@ for (const [language, dock, menu] of [
   });
 }
 
-test('every tab of the inventory panel is in view', async ({ page }) => {
-  await installGameApiMock(page);
-  await page.goto('/adventure');
-  await page.getByRole('button', { name: 'Inventory' }).click();
-  const panel = page.getByTestId('game-overlay-panel');
-  await onBothPhones(page, async () => {
-    for (const tab of ['equipment', 'consumable', 'material', 'other']) {
-      await expect(panel.getByTestId(`inventory-panel-subtab-${tab}`)).toBeInViewport({ ratio: 1 });
-    }
-  });
-});
-
 test('a battle names the player and the enemy in full', async ({ page }) => {
   const initialSave = createBattleSave();
   initialSave.battleState!.enemies[0]!.name = 'Corrupted Forest Wolf';
@@ -93,7 +81,7 @@ test('a battle names the player and the enemy in full', async ({ page }) => {
   });
 });
 
-test('the label of a received item stays in one line', async ({ page }) => {
+test('the label of a received item, the tabs of the inventory panel and the title of the map fit both phones', async ({ page }) => {
   await installGameApiMock(page);
   await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { nextCursor: null, messages: [{
     id: 'gift', runId: 'gift', threadId: 'gm:e2e-adventure', role: 'assistant', createdAt: new Date(0).toISOString(),
@@ -106,26 +94,32 @@ test('the label of a received item stays in one line', async ({ page }) => {
     expect(await lines(label)).toBe(1);
     expect(await label.evaluate((element) => element.getBoundingClientRect().right <= element.parentElement!.getBoundingClientRect().right)).toBe(true);
   });
-});
 
-test('the title of the map stays in one line', async ({ page }) => {
-  await installGameApiMock(page);
-  await page.goto('/adventure');
+  await page.getByRole('button', { name: 'Inventory' }).click();
+  const panel = page.getByTestId('game-overlay-panel');
+  await onBothPhones(page, async () => {
+    for (const tab of ['equipment', 'consumable', 'material', 'other']) {
+      await expect(panel.getByTestId(`inventory-panel-subtab-${tab}`)).toBeInViewport({ ratio: 1 });
+    }
+  });
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Map' }).click();
   await onBothPhones(page, async () => {
     expect(await lines(page.getByTestId('map-panel').getByText('Map: Six Realms'))).toBe(1);
   });
 });
 
-for (const [width, height] of [[320, 568], [390, 720], [844, 390]] as const) {
+test('the whole sign-in card can be reached beside the music button on every size and with larger text', async ({ page }) => {
   for (const textSize of ['100%', '130%']) {
-    test(`the whole sign-in card can be reached beside the music button at ${width}x${height} with ${textSize} text`, async ({ page }) => {
+    await page.goto('/login');
+    await page.addStyleTag({ content: `html { font-size: ${textSize} !important; }` });
+    await page.locator('button[type="submit"]').click();
+    await expect(page.getByText('Please enter both email and password.')).toBeVisible();
+    const scroll = page.locator('.auth-page');
+    for (const [width, height] of [[320, 568], [390, 720], [844, 390]] as const) await test.step(`${width}x${height} with ${textSize} text`, async () => {
       await page.setViewportSize({ width, height });
-      await page.goto('/login');
-      await page.addStyleTag({ content: `html { font-size: ${textSize} !important; }` });
-      await page.locator('button[type="submit"]').click();
-      await expect(page.getByText('Please enter both email and password.')).toBeVisible();
-      const scroll = page.locator('.auth-page');
       await scroll.evaluate((element) => { element.scrollTop = 0; });
       await expectLocatorInViewport(page.locator('.auth-page__card-eyebrow'), 'first line');
       const create = page.getByText("Don't have an account?");
@@ -135,7 +129,7 @@ for (const [width, height] of [[320, 568], [390, 720], [844, 390]] as const) {
       await expectNoLocatorOverlap(create, page.getByTestId('background-music-button'), 'last line and music button');
     });
   }
-}
+});
 
 test('a new player sees how long a name can be once it is reached', async ({ page }) => {
   await installGameApiMock(page, { initialized: false });

@@ -71,7 +71,8 @@ test('no fixed layer spans the top or bottom edge or holds the dock on iOS in de
   await page.setViewportSize({ width: 402, height: 812 });
   await storeSettings(page, { debugMode: true });
   await installGameApiMock(page, { initialSave: choosing() });
-  for (const path of ['/', '/?mode=chat', '/me', '/settings', '/adventure']) {
+  await page.route(/^http:\/\/localhost:\d+\/index\.html$/u, (route) => route.abort());
+  for (const path of ['/', '/?mode=chat', '/me', '/settings', '/adventure', '/explore']) {
     await page.goto(path);
     await expect(badge(page)).toBeVisible();
     // Chromium does not know the property that marks iOS, so those styles are turned on here.
@@ -84,7 +85,7 @@ test('no fixed layer spans the top or bottom edge or holds the dock on iOS in de
       document.head.append(style);
       return rules.length;
     })).toBeGreaterThan(0);
-    if (path !== '/adventure') {
+    if (!['/adventure', '/explore'].includes(path)) {
       await expect(dock).toHaveCSS('position', 'absolute');
       // It stays where it is without these styles, also while it slides in.
       expect(await dock.evaluate((element) => {
@@ -97,10 +98,16 @@ test('no fixed layer spans the top or bottom edge or holds the dock on iOS in de
       await page.evaluate(() => { (document.head.lastElementChild as HTMLStyleElement).disabled = false; });
     }
     // Layers of the page stop 6px short of both edges. An empty layer has nothing to take a color from.
-    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('*')].filter((element) => {
+    const atTheEdges = () => page.evaluate(() => [...document.querySelectorAll('*')].filter((element) => {
       const { top, bottom, width } = element.getBoundingClientRect();
       return getComputedStyle(element).position === 'fixed' && width >= innerWidth && bottom > top && (top < 6 || bottom > innerHeight - 6);
-    }).map((element) => element.className)), path).toEqual([]);
+    }).map((element) => element.className));
+    await expect.poll(atTheEdges, path).toEqual([]);
+    if (path === '/explore') {
+      await page.getByTestId('game-top-nav-root').getByRole('button').first().click();
+      await expect(page.getByTestId('game-overlay-panel')).toBeVisible();
+      await expect.poll(atTheEdges, 'the panel of the apartment').toEqual([]);
+    }
     // The media query for the browser is copied too. A panel over the whole page, also a dark one inside it, stops short of both edges.
     const layer = page.locator(path === '/' ? 'body > .fixed.inset-0' : '.fixed.inset-0[class*="bg-black/"]');
     if (path === '/') await page.getByText('Contacts', { exact: true }).locator('..').click();

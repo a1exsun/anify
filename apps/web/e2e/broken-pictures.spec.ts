@@ -23,7 +23,7 @@ async function openWorld(page: Page, path: string) {
 
 const broken = (page: Page) => page.locator(`img[src="${GONE}"]`);
 
-test('a picture of the world that does not load looks like a missing one', async ({ page }) => {
+test('a picture of the world that does not load looks like a missing one, also beside a chat', async ({ page }) => {
   await openWorld(page, '/');
   await page.getByText('Contacts', { exact: true }).locator('..').click();
   await expect(page.getByTestId('game-overlay-panel').getByText('L', { exact: true })).toHaveCount(2);
@@ -33,19 +33,17 @@ test('a picture of the world that does not load looks like a missing one', async
   await expect(page.getByText('🧩', { exact: true })).toBeVisible();
   await expect(broken(page)).toHaveCount(0);
 
+  await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { nextCursor: null, messages: [
+    { id: 'reply', role: 'assistant', content: 'Lynn: Follow me.' },
+  ] } }));
   await page.goto('/adventure?world=e2e-world&area=forest');
   await expect(page.locator('div[aria-hidden="true"] > img[src="/background.webp"]')).toBeVisible();
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(page.getByTestId('map-panel').getByText('Training Realm')).toBeVisible();
   await expect(page.getByText(GONE)).toHaveCount(0);
   await expect(broken(page)).toHaveCount(0);
-});
 
-test('a chat shows the first letter of the name where the portrait does not load', async ({ page }) => {
-  await openWorld(page, '/adventure?world=e2e-world&area=forest');
-  await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { nextCursor: null, messages: [
-    { id: 'reply', role: 'assistant', content: 'Lynn: Follow me.' },
-  ] } }));
+  await page.getByTestId('map-panel-close').click();
   await page.getByText('Team Chat', { exact: true }).locator('..').click();
   const row = page.locator('div.flex.w-full.items-end.gap-3').filter({ hasText: 'Follow me.' });
   await expect(row.getByText('L', { exact: true })).toBeVisible();
