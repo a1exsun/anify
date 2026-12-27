@@ -178,7 +178,8 @@ test('code that never ends gives the room a new page, and the AI hears why', asy
   expect(asked[2].text).toContain('endless loop');
 });
 
-test('a request that the phone cut in the background is sent again when the player is back', async ({ page }) => {
+for (const minutes of [1, 11]) test(`a request that the phone cut in the background is ${minutes > 10 ? 'not ' : ''}sent again after ${minutes} minutes`, async ({ page }) => {
+  await page.clock.install();
   const { asked } = await open(page);
   await page.goto('/create/pink');
   const show = (hidden: boolean) => page.evaluate((hidden) => {
@@ -196,7 +197,12 @@ test('a request that the phone cut in the background is sent again when the play
   await expect.poll(() => cut).toBe(1);
   await expect(page.getByText('正在动手…')).toBeVisible();
   expect(asked).toEqual([]);
+  await page.clock.fastForward(minutes * 60_000);
   await show(false);
+  if (minutes > 10) {
+    await expect(page.getByRole('button', { name: '重试' })).toBeVisible();
+    return expect(asked).toEqual([]);
+  }
   await expect(page.getByText(/做好了。/)).toBeVisible();
   await expect(steps(page)).toHaveCount(4);
 });
