@@ -187,7 +187,7 @@ test("anify oauth sends the answer to this computer or to a listed AI, and the l
   }
 
   assert.equal(isSafeOAuthReturnPath("/authorize?client_id=client-1&state=1"), true);
-  for (const unsafe of ["/login", "https://evil.example/authorize", "//evil.example/authorize", "/\\evil.example/authorize"]) {
+  for (const unsafe of ["/login", "https://anify.ai/authorize", "https://evil.example/authorize", "//evil.example/authorize", "/\\evil.example/authorize"]) {
     assert.equal(isSafeOAuthReturnPath(unsafe), false, unsafe);
   }
 });

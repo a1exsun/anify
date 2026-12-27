@@ -313,8 +313,8 @@ export function unauthenticatedMcpResponse(request: Request): Response {
 
 export function isSafeOAuthReturnPath(value: string): boolean {
   try {
-    const url = new URL(value, "https://anify.ai");
-    return url.origin === "https://anify.ai" && url.pathname === "/authorize";
+    const url = new URL(value, "https://web.invalid");
+    return url.origin === "https://web.invalid" && url.pathname === "/authorize";
   } catch {
     return false;
   }
