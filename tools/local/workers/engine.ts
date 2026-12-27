@@ -23,7 +23,6 @@ export async function engineWorker({ projectId, homeWorldId, origins, secrets }:
     FIREBASE_PROJECT_ID: projectId,
     HOME_WORLD_ID: homeWorldId,
     CORS_ORIGIN: [origins.web, origins.studio].join(','),
-    GAME_ORIGIN: origins.games,
     // Web passes these on to Engine, so that its page may show them as its own.
     ANIFY_MEDIA_ORIGIN: origins.web,
     ANIFY_MEDIA_SIGNING_KEY: secrets.media,
@@ -32,10 +31,7 @@ export async function engineWorker({ projectId, homeWorldId, origins, secrets }:
   return {
     ...worker,
     name: 'engine',
-    serviceBindings: {
-      STUDIO_ADMIN_ACCESS: { name: 'studio', entrypoint: 'AdminAccess' },
-      GAME_STUDIO: { name: 'studio', entrypoint: 'GamePlayerEntrypoint' },
-    },
+    serviceBindings: { STUDIO_ADMIN_ACCESS: { name: 'studio', entrypoint: 'AdminAccess' } },
     outboundService: async (request: Request) => {
       const { origin, hostname, pathname } = new URL(request.url);
       if (origin === github) return askGitHub(request);

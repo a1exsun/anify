@@ -152,3 +152,23 @@ test('a world that a program writes on the phone is tried out, merged with its p
   await expect.poll(listed).not.toContain('moss-town');
   await phone.close();
 });
+
+test('every game of the repository is listed and runs in its sandbox on the page of Web', async () => {
+  const site = `http://127.0.0.1:${PORT + 4}`;
+  const { games } = await (await fetch(`${site}/games.json`)).json() as { games: { entry: string }[] };
+  assert.ok(games.length > 0);
+  const page = await browser.newPage();
+  await page.goto(`http://localhost:${PORT}/login`);
+  for (const { entry } of games) {
+    const message = await page.evaluate((url) => new Promise((resolve) => {
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts');
+      addEventListener('message', ({ source, origin, data, ports }) => { if (source === frame.contentWindow) resolve([origin, data, ports.length]); });
+      setTimeout(() => resolve('no message'), 10_000);
+      frame.src = url;
+      document.body.append(frame);
+    }), site + entry);
+    assert.deepEqual(message, ['null', { type: 'anify.game.ready', v: 1 }, 1], entry);
+  }
+  await page.close();
+});

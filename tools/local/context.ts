@@ -8,7 +8,7 @@ export type LocalContext = {
   root: string;
   /** The folder of this set of data. Everything that is written while playing belongs in it. */
   state: string;
-  /** Uploaded games need another site than every page, so `games` is on 127.0.0.1 and the others are on localhost. */
+  /** Games need another site than every page, so `games` is on 127.0.0.1 and the others are on localhost. */
   origins: { web: string; studio: string; api: string; ue: string; games: string };
   projectId: 'demo-anify';
   /** The world a new player starts in. */
@@ -16,7 +16,7 @@ export type LocalContext = {
   /** Starts without a world and without rooms, as the framework is on its own. */
   empty?: boolean;
   /** Random, made once for each set of data. */
-  secrets: { media: string; games: string; session: string };
+  secrets: { media: string; session: string };
   /** The account that exists from the start, with a verified address. */
   account: { uid: string; email: string; password: string };
 };
@@ -28,7 +28,7 @@ export function createContext(port: number, state = join(root, '.local', String(
   mkdirSync(state, { recursive: true });
   const file = join(state, 'secrets.json');
   const secret = () => randomBytes(32).toString('hex');
-  if (!existsSync(file)) writeFileSync(file, JSON.stringify({ media: secret(), games: secret(), session: secret() }), { mode: 0o600 });
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify({ media: secret(), session: secret() }), { mode: 0o600 });
   return {
     root, state,
     origins: {

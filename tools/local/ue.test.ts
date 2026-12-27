@@ -22,7 +22,7 @@ async function start(folder: string) {
   const origins = { web: `http://localhost:${webPort}`, ue: `http://localhost:${port}`, studio: '', api: '', games: '' };
   const engine = { name: 'engine', modules: true, compatibilityDate: '2026-07-16', script: `export default {
     fetch: (request) => Response.json({}, { status: request.headers.get('Authorization') === 'Bearer a.b.c' ? 200 : 401 }) }` };
-  const scene = await ueWorker({ root, origins, secrets: { media: '', games: '', session: 'test' } }, folder);
+  const scene = await ueWorker({ root, origins, secrets: { media: '', session: 'test' } }, folder);
   const runtime = new Miniflare(convertV4MiniflareOptions({ cf: false, host: '127.0.0.1', port, workers: [scene, engine] }));
   await runtime.ready;
   return { origins, async close() { await runtime.dispose(); web.close(); web.closeAllConnections(); } };

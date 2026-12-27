@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { buildPage, galleryFile } from '../../../apps/studio/module-page/build.ts';
 import { importWorldSql } from '../../../apps/studio/scripts/import-world.ts';
+import { buildGames } from '../../../apps/web/games/build.ts';
 import type { LocalContext } from '../context.ts';
 import type { Modules } from '../modules.ts';
 
@@ -26,7 +27,6 @@ async function worker({ root }: LocalContext, file: string) {
     script: bundle.outputFiles[0].text as string,
     compatibilityDate: '2026-07-16',
     compatibilityFlags: ['nodejs_compat'],
-    r2Buckets: { GAME_PACKAGES: 'local-games' },
   };
 }
 
@@ -34,7 +34,7 @@ export const studioWorker = async (context: LocalContext, modules?: Modules['bin
   ...await worker(context, 'index.ts'),
   name: 'studio',
   // The bucket of Engine with the public files.
-  r2Buckets: { GAME_PACKAGES: 'local-games', PUBLIC_FILES: 'local-public' },
+  r2Buckets: { PUBLIC_FILES: 'local-public' },
   bindings: {
     // Studio opens its administration only in this environment.
     ENVIRONMENT: 'preview',
@@ -42,7 +42,6 @@ export const studioWorker = async (context: LocalContext, modules?: Modules['bin
     HOME_WORLD_ID: context.homeWorldId,
     CORS_ORIGIN: context.origins.studio,
     GAME_ORIGIN: context.origins.games,
-    GAME_URL_SECRET: context.secrets.games,
     STUDIO_ORIGIN: context.origins.studio,
     ...modules,
   },
@@ -61,21 +60,32 @@ export const studioWorker = async (context: LocalContext, modules?: Modules['bin
   },
 });
 
-/** Listens on its own address, because it serves nothing under any other. */
-export const gamesWorker = async (context: LocalContext) => ({
-  ...await worker(context, 'game-packages/origin.ts'),
-  name: 'games',
-  bindings: {
-    GAME_ORIGIN: context.origins.games,
-    GAME_URL_SECRET: context.secrets.games,
-    GAME_PLAYER_ANCESTORS: context.origins.web,
-    GAME_AUTHOR_ANCESTORS: context.origins.studio,
-  },
-  serviceBindings: { GAME_TICKETS: { name: 'studio', entrypoint: 'GameTicketEntrypoint' } },
-  unsafeDirectSockets: [{ host: '127.0.0.1', port: Number(new URL(context.origins.games).port) }],
-});
+const GAME_FILE_TYPES: Record<string, string> = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json' };
 
-/** Creates the missing tables, lets the test account submit worlds, publish games and edit its own save, and gives it the home world to edit, unless it starts empty. */
+/** Listens on its own address, because it serves nothing under any other. Every read of the list builds the games again, so a changed one needs no restart. */
+export async function gamesWorker(context: LocalContext) {
+  let files = await buildGames();
+  return {
+    ...await worker(context, 'isolated.ts'),
+    name: 'games',
+    bindings: {
+      GAME_ORIGIN: context.origins.games,
+      WEB_ORIGIN: context.origins.web,
+    },
+    serviceBindings: {
+      DRAFTS: { name: 'studio', entrypoint: 'DraftEntrypoint' },
+      ASSETS: async ({ url }: Request) => {
+        const { pathname } = new URL(url);
+        if (pathname === '/games.json') files = await buildGames();
+        const file = files.get(pathname);
+        return new RuntimeResponse(file ?? null, file ? { headers: { 'Content-Type': `${GAME_FILE_TYPES[pathname.split('.').at(-1)!]}; charset=utf-8` } } : { status: 404 });
+      },
+    },
+    unsafeDirectSockets: [{ host: '127.0.0.1', port: Number(new URL(context.origins.games).port) }],
+  };
+}
+
+/** Creates the missing tables, lets the test account submit worlds and edit its own save, and gives it the home world to edit, unless it starts empty. */
 export async function fillStudio({ root, account, homeWorldId, empty }: LocalContext, runtime: any) {
   const db = await runtime.getD1Database('CONTENT_DB', 'studio');
   await db.prepare('CREATE TABLE IF NOT EXISTS d1_migrations (name TEXT PRIMARY KEY)').run();
@@ -87,7 +97,6 @@ export async function fillStudio({ root, account, homeWorldId, empty }: LocalCon
   }
   await db.batch([
     db.prepare("INSERT OR IGNORE INTO users (uid, email, role) VALUES (?, ?, 'admin')").bind(account.uid, account.email),
-    db.prepare('INSERT OR IGNORE INTO game_publisher_grants (uid) VALUES (?)').bind(account.uid),
     db.prepare('INSERT OR IGNORE INTO admin_test_players (uid) VALUES (?)').bind(account.uid),
   ]);
   if (empty || await db.prepare('SELECT 1 FROM worlds WHERE id = ?').bind(homeWorldId).first()) return;
@@ -97,7 +106,7 @@ export async function fillStudio({ root, account, homeWorldId, empty }: LocalCon
 
 /** The page of Studio, which reaches the API under its own address, as the deployed one does. Call it after the page of Web has set what both share. */
 export async function startStudioPage({ root, origins }: LocalContext) {
-  Object.assign(process.env, { VITE_STUDIO_API_URL: origins.studio, VITE_GAME_ORIGIN: origins.games });
+  Object.assign(process.env, { VITE_STUDIO_API_URL: origins.studio });
   const app = join(root, 'apps/studio');
   const port = Number(new URL(origins.studio).port);
   const page = await createServer({
