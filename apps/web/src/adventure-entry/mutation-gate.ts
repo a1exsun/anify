@@ -1,6 +1,6 @@
 import { ApiRequestError } from '../lib/api-error.ts';
 
-export type AdventureEntryErrorCode = 'busy' | 'turnRunning' | 'leaveFirst' | 'outOfSync' | 'invalidCompanion' | 'unavailable' | 'worldChanged'
+export type AdventureEntryErrorCode = 'busy' | 'turnRunning' | 'leaveFirst' | 'outOfSync' | 'invalidCompanion' | 'companionLimit' | 'unavailable' | 'worldChanged'
   | 'shellBusy' | 'bookmarkChanged' | 'sessionChanged' | 'mediaNotReady' | 'mediaMissing' | 'mediaUnavailable';
 
 export class AdventureEntryError extends Error {

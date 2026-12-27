@@ -125,6 +125,15 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.equal((await engine.request('A', 'GET', `${API}/companions`, undefined, { authorization: '' })).status, 401);
   });
 
+  test('an account keeps at most 20 companions, and a retry of the last one still answers', async () => {
+    const { companions } = await ok('C', 'GET', '/companions');
+    for (let count = companions.length; count < 19; count++) await companion('C', `Friend ${count}`);
+    const body = { name: 'Last', description: 'x' };
+    const last = await ok('C', 'POST', '/companions', body, 'create-last');
+    await rejected('C', 403, 'companion_limit', () => call('C', 'POST', '/companions', { name: 'Extra', description: 'x' }));
+    assert.deepEqual(await ok('C', 'POST', '/companions', body, 'create-last'), last);
+  });
+
   test('a second device with a stale view is refused with no side effect', async () => {
     const mo = await companion('A');
     const one = { worldId: 'world-one', companionId: mo.id };

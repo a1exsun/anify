@@ -32,7 +32,8 @@ const app = new Hono<PlayerEnv>();
 
 app.use('*', authMiddleware);
 app.onError((error, c) => {
-  if (error instanceof StateConflict) return c.json({ error: error.code }, 409);
+  // Not 409 for the limit: Web reads that as a save that changed elsewhere.
+  if (error instanceof StateConflict) return c.json({ error: error.code }, error.code === 'companion_limit' ? 403 : 409);
   if (error instanceof PublishedWorldNotFound) return c.json({ error: 'world_not_available' }, 404);
   if (error instanceof NotAvailable) return c.json({ error: error.code }, 404);
   console.error('[player-api] unhandled request error', {
@@ -218,6 +219,8 @@ app.get('/companions', async (c) => {
   return c.json(await readCompanions(c.env.USER_STATE, c.var.auth.uid));
 });
 
+const MAX_COMPANIONS = 20;
+
 app.post('/companions', async (c) => {
   const body = await c.req.json<{ name?: unknown; description?: unknown } | null>().catch(() => null);
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
@@ -233,6 +236,9 @@ app.post('/companions', async (c) => {
     scope: 'account',
     arguments: { name, description },
     execute: async (state) => {
+      if ((await state.getCompanions()).length >= MAX_COMPANIONS) {
+        throw new StateConflict('companion_limit', `An account has at most ${MAX_COMPANIONS} companions.`);
+      }
       const companion = { id: `companion-${crypto.randomUUID()}`, name, description };
       state.addCompanion(companion);
       return { companion };

@@ -28,7 +28,7 @@ All routes are under `/api/v1/player` and need a Firebase bearer. Writes need an
 | --- | --- | --- |
 | `POST /prologue` | `{ "active": null }` | Current player save envelope after opening the painting |
 | `GET /companions` | | `{ companions: [{ id, name, description }], active: { worldId, companionId } \| null }` |
-| `POST /companions` | `{ name, description }`, trimmed, 1-40 and 1-500 characters | `{ companion }` with an Engine-generated ID |
+| `POST /companions` | `{ name, description }`, trimmed, 1-40 and 1-500 characters | `{ companion }` with an Engine-generated ID; at most 20 for an account, and none can be deleted alone |
 | `POST /adventure/enter` | `{ worldId, companionId, language }` | Read `GET /save` and `GET /companions` again |
 | `POST /adventure/leave` | `{ worldId, companionId }` | Read `GET /save` and `GET /companions` again |
 
@@ -36,6 +36,7 @@ All routes are under `/api/v1/player` and need a Firebase bearer. Writes need an
 
 | Status | `error` | Meaning |
 | --- | --- | --- |
+| 403 | `companion_limit` | The account already has 20 companions. |
 | 404 | `companion_not_found` | Not this player's companion. Foreign and unknown IDs are indistinguishable. |
 | 404 | `world_not_available` | Entering: not published, malformed, closed or without a playable start. Inside an adventure: the publication no longer exists. Nothing is written and the player can leave. |
 | 409 | `active_slot_mismatch` | The request was made for a save that is no longer active. |

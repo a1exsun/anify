@@ -750,3 +750,14 @@ test('a panel keeps its height and the focused field in view when the phone keyb
   expect((await panel.boundingBox())!.height).toBe(609);
   expect(await field.boundingBox()).toEqual(before);
 });
+
+test('a player with too many companions reads the limit, and the page does not say that the save has changed', async ({ page }) => {
+  await openWithMira(page);
+  backend.refuse('POST /player/companions', 403, 'companion_limit');
+  await page.getByTestId('adventure-entry-create-open').click();
+  await page.getByRole('textbox').nth(0).fill('Extra');
+  await page.getByRole('textbox').nth(1).fill('One too many.');
+  await page.getByTestId('adventure-entry-create-submit').click();
+  await expect(page.getByRole('alert')).toContainText('You already have 20 companions');
+  await expect(page.getByTestId('adventure-refusal-notice')).toHaveCount(0);
+});

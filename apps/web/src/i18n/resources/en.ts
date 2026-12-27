@@ -572,6 +572,7 @@ export const en = {
       leaveFirst: 'Leave the current world before entering another one.',
       outOfSync: 'The adventure state changed. It was switched on another page or device. Check where you are now and try again.',
       invalidCompanion: 'Enter a name of 1-40 characters and a description of 1-500 characters.',
+      companionLimit: 'You already have 20 companions, which is the limit. Please choose one of them.',
       unavailable: 'This world or companion is not available.',
       worldChanged: 'The world was updated and no longer contains this save\'s location. Your save is unchanged.',
       shellBusy: 'Another reply, image or video is still being made. Nothing was sent. Please try again in a moment.',
