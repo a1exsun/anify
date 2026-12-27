@@ -61,6 +61,8 @@ export class ModuleDraft extends DurableObject<Env> {
   protected patience = 40_000
   /** How long a run may wait for those before it. By then the AI has most likely given up and sent it again. */
   protected queueing = 50_000
+  /** How long a run waits for a page, because an AI calls it right after open, while the app still loads the page. */
+  protected arrival = 15_000
   private tail: Promise<unknown> = Promise.resolve()
   private trying?: Promise<Trial | null>
   private waiting?: { job: string; resolve: (answer: Answer | 'unreadable') => void }
@@ -218,7 +220,11 @@ export class ModuleDraft extends DurableObject<Env> {
       const runs = (await this.ctx.storage.get<number>('runs')) ?? 0
       if (runs >= MAX_RUNS) return failed(`This draft has used all its ${MAX_RUNS} runs. Submit it, or call open without a draft to begin another one.`)
       const kind = (await this.kind())!
-      const phone = this.phones().at(-1)
+      let phone = this.phones().at(-1)
+      while (!phone && Date.now() - asked < this.arrival) {
+        await new Promise((resolve) => setTimeout(resolve, 250))
+        phone = this.phones().at(-1)
+      }
       if (!phone) return failed(`Nobody has the ${kind} open. Ask the user to open ${await this.link()} and to keep it on the screen, then call run again.`)
       await this.ctx.storage.put('runs', runs + 1)
       const answer = await this.ask(phone, code)

@@ -323,7 +323,13 @@ it('runs the code of the owner alone, on the page that came last', async () => {
   expect(nobody.isError).toBe(true)
   expect(textOf(nobody)).toContain(`Ask the user to open ${ISOLATED}/room/${keyOf(draft)}`)
 
-  const [first, second] = [await page(draft), await page(draft, () => ({ value: 7, logs: ['hi'], issues: ['room.glb: is empty'], pictures: ['/9j/AAAA'] }))]
+  // The page of a chat comes a moment after the call of open.
+  const early = call('owner', 'run', { draft, code: 'early' })
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  const first = await page(draft)
+  expect(textOf(await early)).toContain('"value":"early"')
+  expect(first.seen.splice(0)).toEqual(['early'])
+  const second = await page(draft, () => ({ value: 7, logs: ['hi'], issues: ['room.glb: is empty'], pictures: ['/9j/AAAA'] }))
   expect(textOf(await call('other', 'run', { draft, code: 'return 1' }))).toContain('no such draft')
   expect(textOf(await call('other', 'open', { draft }))).toContain('no such draft')
   expect(second.seen).toEqual([])

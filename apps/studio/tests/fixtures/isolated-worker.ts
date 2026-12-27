@@ -10,10 +10,11 @@ export class ObservedModulePublisher extends ModulePublisher {
   }
 }
 
-/** Gives a page two seconds instead of 40 and a waiting run three instead of 50, and lets a test end the 30 days of a draft. */
+/** Gives a page two seconds instead of 40 to answer and one instead of 15 to appear, a waiting run three instead of 50, and lets a test end the 30 days of a draft. */
 export class ImpatientModuleDraft extends ModuleDraft {
   protected patience = 2_000
   protected queueing = 3_000
+  protected arrival = 1_000
   expire() {
     return this.alarm()
   }
