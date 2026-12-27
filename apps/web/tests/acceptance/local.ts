@@ -20,6 +20,8 @@ export const test = base.extend<{ untrusted: string[]; player: Player; go: (stat
     });
     let output = '';
     for (const stream of [local.stdout, local.stderr]) stream.on('data', (chunk) => { output += chunk; });
+    // Says why a request failed on its way, such as an error of the proxy of Vite.
+    local.stderr.pipe(process.stderr);
     while (!output.includes('Ctrl+C')) {
       if (local.exitCode !== null) throw new Error(output);
       await new Promise((resolve) => setTimeout(resolve, 100));

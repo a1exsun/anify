@@ -3,6 +3,7 @@
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { setDefaultAutoSelectFamily } from 'node:net';
 import { join } from 'node:path';
 import { convertV4MiniflareOptions, Log, LogLevel, Miniflare } from '../../apps/engine/tests/helpers/local-engine.ts';
 import { createSigner, startAuth } from './auth.ts';
@@ -13,6 +14,10 @@ import { engineWorker, fillEngine } from './workers/engine.ts';
 import { shellWorker } from './workers/shell.ts';
 import { fillStudio, gamesWorker, startStudioPage, studioWorker } from './workers/studio.ts';
 import { ueWorker } from './workers/ue.ts';
+
+// localhost has two addresses, and the servers here listen on the first one. Node gives a connection 250 ms before it tries the
+// other one, and counts the time in which its own thread is busy. A start is that busy, and nobody listens on the other one.
+setDefaultAutoSelectFamily(false);
 
 export async function startLocal(context: LocalContext, print: (line: string) => void = console.log, pages = true) {
   const { origins, state } = context;
@@ -96,7 +101,7 @@ async function startWeb({ root, origins }: LocalContext) {
   const { port } = new URL(origins.web);
   // It ends with its input, and so with this process, however this one ends.
   const endWithInput = 'data:text/javascript,process.stdin.on("end",()=>process.exit()).resume()';
-  const child = spawn(process.execPath, ['--import', endWithInput, 'node_modules/vite/bin/vite.js', '--host', 'localhost', '--port', port, '--strictPort', '--logLevel', 'warn'], {
+  const child = spawn(process.execPath, ['--no-network-family-autoselection', '--import', endWithInput, 'node_modules/vite/bin/vite.js', '--host', 'localhost', '--port', port, '--strictPort', '--logLevel', 'warn'], {
     cwd: join(root, 'apps/web'),
     stdio: ['pipe', 'inherit', 'inherit'],
     env: {
