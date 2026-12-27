@@ -104,6 +104,19 @@ Studio takes any path under `/r2/` for a world. Web itself plays `web/v1/music/e
 Add a file to the list when a published world starts to use it. Give changed content a new path, because browsers
 keep a file for a year.
 
+## Rooms
+
+The door of the apartment leads to the published rooms. A room is a folder with `room.json`, `room.glb` and `preview.jpg`, such as
+[pink-room](../../rooms/pink-room); [room.ts](../../packages/module-contract/src/room.ts) describes the format.
+
+```sh
+node --run publish-room -- <folder>                              # checks the room and says what is wrong
+WORLD_DATA_ID=<ID> node --run publish-room -- <folder> --write   # uploads it, reads it back and lists it for players
+WORLD_DATA_ID=<ID> node --run publish-room -- --remove <id>      # takes it out of the list, the files stay in the bucket
+```
+
+The last two need a Wrangler login that can reach the bucket `anify` and the KV namespace for worlds.
+
 ## Adventure media MCP contract
 
 `anify_generate_adventure_image` and `anify_generate_adventure_video` accept

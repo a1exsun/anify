@@ -32,6 +32,7 @@ import gamePointRoutes from './routes/game-points.ts';
 import playerRoutes from './routes/v1/player.ts';
 import adminRoutes from './routes/v1/admin.ts';
 import worldsRoutes from './routes/v1/worlds.ts';
+import roomRoutes from './routes/v1/rooms.ts';
 import { stampTurnEntry, normalTurnEntry, openingTurnEntry, turnEntryErrors } from './turn-entry.ts';
 import { changedFields, type CanonicalSaveRecord } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
@@ -311,6 +312,10 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
 
   if (url.pathname === '/api/v1/worlds' || url.pathname.startsWith('/api/v1/worlds/')) {
     return withCors(await handleWorldsRoute(request, env), request, env);
+  }
+
+  if (url.pathname === '/api/v1/rooms') {
+    return withCors(await roomRoutes.fetch(request, env), request, env);
   }
 
   if (url.pathname.startsWith('/api/v1/prompts/')) {
@@ -2193,6 +2198,7 @@ function isCorsPath(pathname: string): boolean {
     || pathname === '/api/v1/adventure-media'
     || pathname.startsWith('/api/v1/adventure-media/')
     || pathname === '/api/v1/worlds'
+    || pathname === '/api/v1/rooms'
     || pathname.startsWith('/api/v1/prompts/')
     || pathname.startsWith('/api/v1/worlds/')
     || pathname.startsWith('/api/v1/player/')
