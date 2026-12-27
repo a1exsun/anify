@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium, expect, webkit, type Page } from '@playwright/test';
@@ -69,5 +71,44 @@ for (const engine of [chromium, webkit]) {
         assert.deepEqual(await page.frames()[1]!.evaluate(() => [crossOriginIsolated, new SharedArrayBuffer(8).byteLength]), [true, 8]);
       });
     } finally { await close(); }
+  });
+
+  test(`${engine.name()}: a built package is served instead, and Web hears how many frames its engine drew`, async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'anify-scene-'));
+    // This engine draws in every third frame of the page and asks for the texture twice.
+    writeFileSync(join(folder, 'index.html'), `<html><head></head><body><canvas id="canvas"></canvas><script>
+      const context = Object.create(GPUCanvasContext.prototype, { canvas: { value: document.getElementById('canvas') } });
+      let count = 0;
+      (function tick() {
+        if (!window.stopped && count++ % 3 === 0) { window.texture = {}; context.getCurrentTexture(); context.getCurrentTexture(); }
+        requestAnimationFrame(tick);
+      })();
+      setInterval(() => { window.pageFps = count; count = 0; }, 1000);
+    </script></body></html>`);
+    const { origins, close } = await start(folder);
+    try {
+      await browse(async (page) => {
+        // The browsers of the tests have no GPU.
+        await page.addInitScript(() => {
+          class GPUCanvasContext { getCurrentTexture() { return (window as unknown as { texture: object }).texture; } }
+          Object.defineProperty(window, 'GPUCanvasContext', { value: GPUCanvasContext, configurable: true });
+        });
+        await page.goto(origins.web);
+        await signIn(page, origins.ue, 'a.b.c');
+        await mount(page, origins.ue);
+        await expect.poll(async () => (await seen(page)).length).toBeGreaterThan(2);
+        const message = (await seen(page)).at(-1)!;
+        assert.deepEqual(message, { type: 'anify.scene.frames', fps: message.fps, longestMs: message.longestMs, origin: origins.ue });
+        const pageFps = await page.frames()[1]!.evaluate(() => (window as unknown as { pageFps: number }).pageFps);
+        expect(message.fps).toBeGreaterThan(0);
+        expect(message.fps).toBeLessThan(pageFps / 2);
+        await page.frames()[1]!.evaluate(() => { Object.assign(window, { stopped: true }); });
+        await expect.poll(async () => (await seen(page)).at(-1)!.fps).toBe(0);
+        expect((await seen(page)).at(-1)!.longestMs).toBeGreaterThan(900);
+      });
+    } finally {
+      await close();
+      rmSync(folder, { recursive: true });
+    }
   });
 }

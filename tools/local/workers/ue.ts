@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from '../../../apps/engine/tests/helpers/local-engine.ts';
 import { manifest } from '../../../apps/ue/host/release.ts';
@@ -24,7 +24,7 @@ export async function ueWorker({ root, origins, secrets }: UeContext, packaged =
     modules: true,
     script: outputFiles[0].text as string,
     compatibilityDate: '2026-07-16',
-    bindings: { WEB_ORIGIN: origins.web, SESSION_KEY: secrets.session },
+    bindings: { WEB_ORIGIN: origins.web, SESSION_KEY: secrets.session, FRAMES: readFileSync(join(scene, 'frames.js'), 'utf8') },
     serviceBindings: { ENGINE: 'engine', FOLDER: { disk: { path: folder } } },
   };
 }

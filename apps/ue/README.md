@@ -83,6 +83,8 @@ node host/release.ts pack      # 打 Shipping 包到 Saved/WebExport，再检查
 
 在仓库根目录运行 `node --run dev`，登录后打开探索页，就能在网站里看到 `Saved/WebExport/Wasm` 里的包。没有打过包时显示一个写明“替代画面”的简单页面，网站给出的挂画和小游戏入口都能从里面触发，所以不装 UE 也能开发网站。换了包要重新运行这条命令。两种情况都经过下面发布用的同一个 Worker，登录和会话也一样，见 [local.ts](host/local.ts)。
 
+本机的场景页每秒向网站报告引擎实际画出的帧数和最长的一次停顿（[frames.js](../../tools/local/scene/frames.js)）。这段代码由本机服务加进页面，包和线上场景里都没有。
+
 只看场景、不经过网站时运行 `sh Saved/WebExport/play-anifyue.sh`，局域网设备试玩运行 `./Tools/serve_web_lan.sh`。
 
 ## 发布到 Preview

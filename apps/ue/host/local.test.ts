@@ -10,5 +10,5 @@ test('the deployed Worker holds nothing of the local one', async () => {
   const main = /"main": "(.+)"/.exec(readFileSync(join(import.meta.dirname, 'wrangler.jsonc'), 'utf8'))![1]!
   const { metafile, outputFiles } = await build({ entryPoints: [join(import.meta.dirname, main)], absWorkingDir: import.meta.dirname, bundle: true, write: false, metafile: true, format: 'esm' })
   assert.deepEqual(Object.keys(metafile.inputs).sort(), ['release.json', 'scene.ts', 'session.ts'])
-  assert.doesNotMatch(outputFiles[0].text, /FOLDER/)
+  assert.doesNotMatch(outputFiles[0].text, /FRAMES|FOLDER|anify\.scene\.frames/)
 })
