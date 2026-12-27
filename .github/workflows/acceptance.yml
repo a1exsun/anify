@@ -18,7 +18,7 @@ jobs:
   preview:
     if: github.ref == 'refs/heads/preview'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     environment: preview
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,14 +37,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sleep 20
+          # The push started them together with this job, whose earlier steps take longer than their start.
           deployments() { gh run list -R "$GITHUB_REPOSITORY" --branch preview --commit "$GITHUB_SHA" --json name,status,conclusion --jq "[.[] | select(.name | startswith(\"Deploy\")) | select($1)] | length"; }
           until [ "$(deployments '.status != "completed"')" = 0 ]; do sleep 15; done
           [ "$(deployments '.conclusion != "success"')" = 0 ] || { echo "A deployment did not succeed." >&2; exit 1; }
-          # The Codex Shell containers roll over after its deployment. Each finishes its turn and refuses new ones, which wait for the next container.
-          sleep 120
+          # The Codex Shell containers roll over after its deployment, and nothing here can ask how far they are. Each finishes its turn and refuses new ones, which wait for the next container.
+          [ "$(deployments '.name == "Deploy Codex Shell"')" = 0 ] || sleep 120
 
-      - name: Play through Preview
+      - name: Check Preview
         working-directory: apps/web
         env:
           ACCEPTANCE_URL: https://${{ vars.WEB_HOST }}

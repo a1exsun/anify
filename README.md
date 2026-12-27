@@ -75,7 +75,7 @@ fix(web): Correct a typo on the login page, because the text there named a butto
 
 上面的检查由 [verify.yml](.github/workflows/verify.yml) 在 Pull Request 和推送到 `dev` 时跑一次，部署不再重跑。`dev` 上较新的推送会取消还没跑完的上一次；要发布被取消的提交，先在 Actions 里重跑它的 Verify。
 
-发布时先等 `dev` 上这个提交的 Verify 通过，再把 `preview` 快进到同一个提交。没有通过的 Verify，部署会在开头失败并写明原因。推送到 `preview` 后，只有文件有改动的应用会重新部署，各应用同时开始，由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)、[deploy-billing.yml](.github/workflows/deploy-billing.yml)、[deploy-studio.yml](.github/workflows/deploy-studio.yml) 和 [deploy-ue.yml](.github/workflows/deploy-ue.yml) 完成。全部成功后 [acceptance.yml](.github/workflows/acceptance.yml) 用验收账号在预览上走一遍。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布，同样要求这个提交的 Verify 已经通过。
+发布时先等 `dev` 上这个提交的 Verify 通过，再把 `preview` 快进到同一个提交。没有通过的 Verify，部署会在开头失败并写明原因。推送到 `preview` 后，只有文件有改动的应用会重新部署，各应用同时开始，由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)、[deploy-billing.yml](.github/workflows/deploy-billing.yml)、[deploy-studio.yml](.github/workflows/deploy-studio.yml) 和 [deploy-ue.yml](.github/workflows/deploy-ue.yml) 完成。全部成功后 [acceptance.yml](.github/workflows/acceptance.yml) 用验收账号在预览上做一次短检查：登录、重置存档、聊天、公寓、冒险走一步、登出。它只查部署和配置。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布，同样要求这个提交的 Verify 已经通过。
 
 fork 默认只会用到 Verify。推送 `preview` 需要先设好自己的变量和密钥，否则部署会列出缺少的名字并停下。要部署自己的一套，见 [Self-hosting](docs/self-hosting.md)。
 
