@@ -65,8 +65,9 @@ export function calculatePlayerCharacterStats(game: CoreSaveData): PlayerCharact
   return {
     nextLevelExperience,
     levelProgress: Math.min(100, Math.floor((game.player.exp / Math.max(1, nextLevelExperience)) * 100)),
-    effectiveMaxHp: game.player.maxHp + equippedStats.bonusHp,
-    effectiveMaxMp: game.player.maxMp + equippedStats.bonusMp,
+    // Equipment may take away more than the player has.
+    effectiveMaxHp: Math.max(1, game.player.maxHp + equippedStats.bonusHp),
+    effectiveMaxMp: Math.max(0, game.player.maxMp + equippedStats.bonusMp),
     attack: formulas.playerAttackBase + game.player.level * formulas.playerAttackPerLevel + equippedStats.atk,
     defense: formulas.playerDefenseBase + game.player.level * formulas.playerDefensePerLevel + equippedStats.def,
     speed: formulas.playerSpeedBase + game.player.level * formulas.playerSpeedPerLevel + equippedStats.spd,
@@ -83,7 +84,7 @@ export function resourceMax(game: CoreSaveData, resource: 'hp' | 'mp' | 'sp'): n
   return resource === 'hp' ? stats.effectiveMaxHp : stats.effectiveMaxMp;
 }
 
-/** Call it whenever equipment comes off, because its health and mana go with it. */
+/** Call it whenever the equipment changes, because health and mana go with what comes off, and some of it takes them away. */
 export function capResources(game: CoreSaveData): void {
   for (const resource of ['hp', 'mp'] as const) game.player[resource] = Math.min(game.player[resource], resourceMax(game, resource));
   const fighter = game.battleState?.playerCombatant;

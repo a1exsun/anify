@@ -19,7 +19,7 @@ const invalid: Record<string, (locale: LocaleSource) => void> = {
   'metadata.outfits["outfit"].live2d': l => { l.metadata.outfits = [{ id: 'outfit', live2d: 49 }] },
   'metadata.characters["actor"].role': l => { l.metadata.characters = [{ id: 'actor', role: 'invalid' }] },
   'metadata.outfits["outfit"].rarity': l => { l.metadata.outfits = [{ id: 'outfit', rarity: 'invalid' }] },
-  'metadata.equipment["sword"].stats[0].value': l => { l.metadata.equipment = [{ id: 'sword', stats: [{ name: 'ATK', value: '7' }] }] },
+  'metadata.equipment["sword"].stats[0].value': l => { l.metadata.equipment = [{ id: 'sword', stats: [{ name: 'HP', value: 0.5 }] }] },
   'metadata.equipment["sword"].level': l => { l.metadata.equipment = [{ id: 'sword', level: 1.5 }] },
   'metadata.grimoire["spell"].action.target': l => { l.metadata.grimoire = [{ id: 'spell', action: { target: 'invalid', conditions: [], effects: [] } }] },
   'metadata.grimoire["spell"].action.effects[0].type': l => { l.metadata.grimoire = [{ id: 'spell', action: { target: 'self', conditions: [], effects: [{ type: 'unknown' }] } }] },

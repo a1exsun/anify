@@ -11,7 +11,7 @@ const weapon = (id: string) => ({ id, name: id, type: 'weapon', rarity: 'common'
 const createEngine = () => startEngine(gameWorld({
   starterKit: { enabled: true, grants: [{ itemId: 'starter-sword', quantity: 1 }] },
   areas: [area('town', 'town', [], { shopItemIds: ['healing-potion'] })],
-  equipment: [weapon('starter-sword'), weapon('steel-broadsword'), { ...weapon('robe'), type: 'armor', stats: [{ name: 'HP', value: 30 }, { name: 'MP', value: 40 }] }],
+  equipment: [weapon('starter-sword'), weapon('steel-broadsword'), { ...weapon('robe'), type: 'armor', stats: [{ name: 'HP', value: 30 }, { name: 'MP', value: 40 }] }, { ...weapon('curse'), stats: [{ name: 'HP', value: -200 }, { name: 'MP', value: -200 }] }],
   items: [
     consumable('healing-potion', { price: 25, useAction: { target: 'self', conditions: [], effects: [{ type: 'heal', amount: 20, resource: 'hp' }] } }),
     consumable('elixir', { useAction: { target: 'self', conditions: [], effects: [{ type: 'heal', amount: 999, resource: 'hp' }, { type: 'heal', amount: 999, resource: 'mp' }] } }),
@@ -108,6 +108,20 @@ test('the health and mana of equipment can be filled and used, and go with it', 
   assert.match(engine.dispatch('battle.show').message, /HP 140\/140  MP 95\/95/);
   assert.equal(engine.dispatch('character.unequip robe').success, true);
   assert.match(engine.dispatch('battle.show').message, /HP 110\/110  MP 55\/55/, 'also in a battle');
+});
+
+test('equipment that takes health and mana away does so at once and leaves the player alive', async () => {
+  const engine = await createEngine();
+  const save = engine.getSave()!;
+  for (const id of ['curse', 'starter-sword']) grantItem(engine.getWorld()!, save, id, 1);
+  for (const before of ['character.unequip starter-sword', 'character.equip starter-sword']) {
+    engine.dispatch(before);
+    Object.assign(save.player, { hp: 100, mp: 50 });
+    assert.equal(engine.dispatch('character.equip curse').success, true);
+    assert.deepEqual([save.player.hp, save.player.mp], [1, 0], before);
+    engine.dispatch('character.unequip curse');
+    assert.deepEqual([save.player.hp, save.player.mp], [1, 0], 'taking it off gives nothing back');
+  }
 });
 
 test('a quest for more health or mana counts what the equipment adds', async () => {

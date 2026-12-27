@@ -197,7 +197,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         rarity,
         icon,
         level: integer,
-        stats: z.array(z.strictObject({ name: text, value: number })),
+        stats: z.array(z.strictObject({ name: text, value: integer })),
         description: translated,
       })),
       items: list(record({

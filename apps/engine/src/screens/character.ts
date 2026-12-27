@@ -109,6 +109,7 @@ function equip(ctx: GameContext, equipId: string | undefined): PlayerCommandResu
 
   equipped.push(equipId);
   save.equippedItems = equipped;
+  capResources(save);
 
   return {
     success: true,
