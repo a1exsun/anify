@@ -22,6 +22,7 @@ import {
   StateConflict,
 } from '../../operation-store.ts';
 import { projectPlayerRecord } from '../../player-projection.ts';
+import { languageArg } from '../../tool-args.ts';
 import type { AdventureSlot, UserStateSnapshot } from '../../user-state-do.ts';
 
 type PlayerEnv = { Bindings: Env; Variables: { auth: AuthPayload } };
@@ -130,7 +131,7 @@ app.post('/save', async (c) => {
     return c.json({ error: 'invalid_name' }, 400);
   }
   const worldId = body.worldId ?? c.env.HOME_WORLD_ID;
-  const language: 'en' | 'zh' = body.language === 'en' ? 'en' : 'zh';
+  const language = languageArg(body.language);
   const operationId = requestIdempotencyKey(c.req.header('Idempotency-Key'));
   if (!operationId) return c.json({ error: 'invalid_idempotency_key' }, 400);
   const envelope = await runOperationStage({
