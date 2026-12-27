@@ -218,7 +218,7 @@ it('lets later runs wait for the one before, gives up on a silent page and ignor
     call('patient', 'run', { draft, code: 'slow' }),
     new Promise((resolve) => setTimeout(resolve, 100)).then(() => call('patient', 'run', { draft, code: 'next' })),
   ])
-  expect(textOf(silent)).toContain('Ask the user to reload it')
+  expect(textOf(silent)).toContain('ask the user to bring it back')
   expect(JSON.parse(textOf(next)).value).toBe('next')
   await close()
 })

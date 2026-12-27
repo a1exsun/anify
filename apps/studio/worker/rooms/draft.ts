@@ -99,7 +99,7 @@ export class RoomDraft extends DurableObject<Env> {
       if (!phone) return failed(`Nobody has the room open. Ask the user to open ${link} and to keep it on the screen, then call run again.`)
       await this.ctx.storage.put('runs', runs + 1)
       const answer = await this.ask(phone, code)
-      if (!answer) return failed('The page did not answer within 40 seconds. It may be stuck in an endless loop. Ask the user to reload it. The room is then as it was after the last run that ended.')
+      if (!answer) return failed('The page did not answer within 40 seconds. Most likely it is not on the screen, where the phone pauses it: ask the user to bring it back. The code may still run then, so look at the room before you send it again. If that does not help, the page may be stuck in an endless loop: ask the user to reload it. The room is then as it was after the last run that ended.')
       if (answer === 'unreadable') return failed(`The page answered something that cannot be passed on. Return less, and take at most ${MAX_PICTURES} photos in one run.`)
       const { job: _, pictures, ...rest } = answer
       const text = JSON.stringify(rest)

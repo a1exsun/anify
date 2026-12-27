@@ -12,7 +12,7 @@ export const answered = (value: unknown): ToolResult => ({ isError: false, conte
 /** What the AI learns when it connects. */
 export const INSTRUCTIONS = `Build a room for Anify together with the user, live on the page they have open on their phone. Players later walk around in it. Speak the language of the user.
 
-1. Call open. Give the user the link, and ask them to open it and to keep it on the screen.
+1. Call open. Give the user the link, and ask them to open it and to keep it on the screen: in the background the page stands still.
 2. Call run to change the room. Work in small steps: change, look, change again. Five to ten runs are usually enough. Stop when the user is happy.
 3. Before submit, tell the user that the room, its texts and the author's name become public under CC BY 4.0, and submit only after they agree. Ask which name to use as author. Never use an email address.
 
