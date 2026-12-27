@@ -18,7 +18,8 @@ All subsequent runs adopt the latest published version, including existing threa
 and operation recovery. Engine resolves tool descriptions and recovery/rule advice
 from that version. The whole bundle leaves Engine only through the entrypoint `PublishedPrompts`,
 which has no public address and which Shell binds; it supports conditional requests. `anify_prompt_get` returns selected current documents that have a
-`filePath`, which are the instruction files of the plugins, and converts relative reference links into prompt IDs.
+`filePath`, which are the instruction files of the plugins, exactly as they were published.
+They name each other by ID, for example `gm.reference.orchestration`, because no reader opens files; publishing refuses relative links and file paths.
 Any other ID, such as `host.*`, is unknown to it. Direct plugins are only bootstrap entry points.
 Shell downloads the latest bundle, materializes native `.agents/skills` under an
 immutable hash directory, sets the run cwd, and explicitly attaches discovered skills.
@@ -39,5 +40,5 @@ Preview smoke tests verify the published registry after deployment. Studio migra
 supplies the users.role authorization schema and must be applied first.
 
 Prompt text is data, never executable template code. Publishing validates required
-slots, variables, skill names, file paths and Markdown references. Tool schemas,
+slots, variables, skill names, file paths and that no document links to a file. Tool schemas,
 authentication, state transitions, numerical rules and response validation remain code.

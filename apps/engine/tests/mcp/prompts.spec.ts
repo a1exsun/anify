@@ -54,7 +54,7 @@ test('immersive turns submit the next-scene illustration after the persisted che
 
 test('the prologue has its own short skill, which names what Engine sends and refuses and holds no story', () => {
   const routing = section(gmSkill, '## Prologue', '## Immersive next-scene illustrations');
-  assert.match(routing, /\(\.\.\/anify-prologue\/SKILL\.md\)/);
+  assert.match(routing, /Read `prologue` with `anify_prompt_get`/);
   assert.match(routing, /never author or commit another opening/);
   assert.match(gmSkill, /`save\.game\.adventure\.prologueStep` is a number/);
   assert.ok(prologueSkill.length <= 4000, String(prologueSkill.length));
@@ -70,7 +70,9 @@ test('published prompt contracts enforce slots, identities, references, paths an
     (docs: typeof promptDocuments) => { docs.push(docs[0]); },
     (docs: typeof promptDocuments) => { docs[0].filePath = 'skills/../../secret.md'; },
     (docs: typeof promptDocuments) => { docs.find(d => d.id === 'gm-adventure')!.filePath = 'skills/changed/SKILL.md'; },
-    (docs: typeof promptDocuments) => { docs.find(d => d.id === 'gm-adventure')!.content += '\n[Missing](references/missing.md)'; },
+    (docs: typeof promptDocuments) => { docs.find(d => d.id === 'gm-adventure')!.content += '\n[Reference](references/orchestration.md)'; },
+    (docs: typeof promptDocuments) => { docs.find(d => d.id === 'gm-adventure')!.content += '\nSee `references/orchestration.md`.'; },
+    (docs: typeof promptDocuments) => { docs.find(d => d.id === 'gm.reference.orchestration')!.content += '\n[Main](../SKILL.md#markers)'; },
     (docs: typeof promptDocuments) => { docs.find(d => d.id === 'host.turn')!.variables = []; },
     (docs: typeof promptDocuments) => { docs.find(d => d.id === 'gm-adventure')!.content = '---\nname: wrong\ndescription: Wrong\n---\nRules'; },
   ]) {
@@ -79,9 +81,16 @@ test('published prompt contracts enforce slots, identities, references, paths an
   }
   const documents = structuredClone(promptDocuments);
   documents.push({ id: 'gm.new-reference', title: 'New reference', category: 'gm', content: 'New rules', filePath: 'skills/anify-gm-adventure/references/new.md', variables: [] });
-  documents.find(d => d.id === 'gm-adventure')!.content += '\n[New reference](references/new.md)';
+  documents.find(d => d.id === 'gm-adventure')!.content += '\nNew reference: `gm.new-reference`. [Site](https://example.com/a)';
   assert.equal(validatePromptDocuments(documents, true).length, documents.length);
   assert.throws(() => renderPrompt(documents, 'host.turn', { plugins: 'gm' }));
+});
+
+test('every document that an instruction file names by ID is one that players can read', () => {
+  const files = promptDocuments.filter(({ filePath }) => filePath);
+  const named = files.flatMap(({ content }) => [...content.matchAll(/`((?:gm\.reference|persona)\.[a-z0-9-]+)`/gu)].map(([, id]) => id));
+  assert.ok(named.length > 5);
+  assert.deepEqual(named.filter((id) => !files.some((file) => file.id === id)), []);
 });
 
 test('players read the instruction files of the plugins, and every other prompt is unknown to them', async () => {

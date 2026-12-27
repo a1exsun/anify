@@ -1,6 +1,6 @@
 import promptRoutes from './routes/v1/prompts.ts';
 import type { PromptBundle } from './prompt-contract.ts';
-import { promptRef, loadLatestPrompts, resolvePromptReferences, remotePromptDocuments } from './prompt-runtime.ts';
+import { promptRef, loadLatestPrompts, resolvePromptReferences } from './prompt-runtime.ts';
 import { mediaResult, verifyMediaAsset } from './media-assets.ts';
 import type { MediaJob } from './media-model.ts';
 import { adventureMediaTools, generateAdventureMedia, adventureMediaStatus } from './adventure-media.ts';
@@ -505,7 +505,7 @@ async function handleJsonRpc(
     if (name === 'anify_prompt_get') {
       const ids = Array.isArray(args.ids) ? args.ids : [];
       if (!ids.length || ids.some(id => typeof id !== 'string' || !prompts!.documents.some(d => d.id === id && d.filePath))) throw new Error('Unknown prompt ID.');
-      result = { revision: prompts!.revision, documents: remotePromptDocuments(prompts!, ids as string[]) };
+      result = { revision: prompts!.revision, documents: prompts!.documents.filter(d => ids.includes(d.id)) };
     } else if (name === 'anify_auth_status') {
       result = authStatus(user, env);
     } else if (name === 'anify_begin_operation') {

@@ -44,15 +44,3 @@ export function resolvePromptReferences(value: Record<string, unknown>, bundle: 
   }
   return resolve(value) as Record<string, unknown>;
 }
-
-export function remotePromptDocuments(bundle: PromptBundle, ids: string[]) {
-  return bundle.documents.filter(d => ids.includes(d.id)).map(d => ({ ...d,
-    content: d.content.replace(/\[([^\]]+)\]\(([^\s)]+\.md)\)/g, (original, label: string, link: string) => {
-      if (!d.filePath) return original;
-      const parts = d.filePath.split('/').slice(0, -1);
-      for (const part of link.split('/')) { if (part === '..') parts.pop(); else if (part !== '.') parts.push(part); }
-      const target = bundle.documents.find(item => item.filePath === parts.join('/'));
-      return target ? `${label} (read through anify_prompt_get with ids: ["${target.id}"])` : original;
-    }),
-  }));
-}

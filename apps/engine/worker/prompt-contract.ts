@@ -73,11 +73,9 @@ export function validatePromptDocuments(value: unknown, publishing = false): Pro
         const expectedName = d.filePath.split('/').at(-2);
         if (!d.content.startsWith(`---\nname: ${expectedName}\n`)) throw new PromptValidationError(`${d.id}: skill name must match its directory.`);
       }
-      for (const match of d.content.matchAll(/\]\(([^\s)]+\.md)\)/g)) {
-        const parts = d.filePath.split('/').slice(0, -1);
-        for (const part of match[1].split('/')) { if (part === '..') parts.pop(); else if (part !== '.') parts.push(part); }
-        if (!paths.has(parts.join('/'))) throw new PromptValidationError(`${d.id}: missing reference ${match[1]}.`);
-      }
+      // No reader can open files, so another document is named by the ID that anify_prompt_get takes.
+      const path = d.content.match(/\]\((?!https?:\/\/)[^)]*\)|[\w./-]*\/[\w-]+\.md\b/)?.[0];
+      if (path) throw new PromptValidationError(`${d.id}: name the document by its ID instead of ${path}.`);
     }
   }
   return documents.sort((a, b) => a.id.localeCompare(b.id));
