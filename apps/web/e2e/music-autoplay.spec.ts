@@ -15,6 +15,8 @@ test('background music downloads nothing until the player starts it and never re
   silence.writeUInt16LE(1, 20); silence.writeUInt16LE(1, 22); silence.writeUInt32LE(8000, 24); silence.writeUInt32LE(8000, 28);
   silence.writeUInt16LE(1, 32); silence.writeUInt16LE(8, 34); silence.write('data', 36); silence.writeUInt32LE(800, 40); silence.fill(128, 44);
   await page.route('**/*.mp3', (route) => {
+    // The page asks once whether there is any music, which loads none.
+    if (route.request().method() === 'HEAD') return route.fulfill();
     downloads.push(new URL(route.request().url()).pathname);
     return route.fulfill({ contentType: 'audio/wav', body: silence });
   });

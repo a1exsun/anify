@@ -55,3 +55,18 @@ for (const [name, warns] of [['NotAllowedError', false], ['AbortError', false], 
     expect(logged.some((text) => text.includes('Failed to start playback'))).toBe(warns);
   });
 }
+
+test('an installation without music files shows no music button', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+  const button = page.getByTestId('background-music-button');
+  let status = 404;
+  await page.route('**/*.mp3', (route) => route.fulfill({ status }));
+  const asked = page.waitForResponse((response) => response.request().method() === 'HEAD');
+  await page.goto('/');
+  await asked;
+  await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
+  await expect(button).toHaveCount(0);
+  status = 200;
+  await page.reload();
+  await expect(button).toBeVisible();
+});

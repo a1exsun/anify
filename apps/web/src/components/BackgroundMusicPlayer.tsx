@@ -1,9 +1,11 @@
 import { useLocation } from "@tanstack/react-router";
 import { Volume2, VolumeX } from "lucide-react";
 import * as React from "react";
+import useSWR from "swr";
 
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { useAppI18n } from "@/i18n/useAppI18n";
+import { fetchFromServer } from "@/lib/fetchFromServer";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 const AUDIO_TRACKS = [
@@ -32,6 +34,9 @@ function isPlaybackInterruptedError(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
+/** Only a clear answer that the file is missing counts. An installation of its own may have no music. */
+const hasMusic = (track: string) => fetchFromServer(track, { method: "HEAD" }).then(({ status }) => status !== 404, () => true);
+
 export function BackgroundMusicPlayer() {
   const { t } = useAppI18n();
   const location = useLocation();
@@ -39,6 +44,7 @@ export function BackgroundMusicPlayer() {
   const musicEnabled = useSettingsStore((state) => state.audio.musicEnabled);
   const musicVolume = useSettingsStore((state) => state.audio.musicVolume);
   const updateAudio = useSettingsStore((state) => state.updateAudio);
+  const { data: musicExists = false } = useSWR(AUDIO_TRACKS[0], hasMusic, { revalidateIfStale: false, revalidateOnFocus: false, revalidateOnReconnect: false });
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const musicEnabledRef = React.useRef(musicEnabled);
   const hasInitializedPlaybackRef = React.useRef(false);
@@ -257,7 +263,7 @@ export function BackgroundMusicPlayer() {
           </div>
         </div>
       ) : null}
-      {location.pathname !== "/adventure" && <button
+      {musicExists && location.pathname !== "/adventure" && <button
         type="button"
         data-testid="background-music-button"
         aria-label={buttonLabel}

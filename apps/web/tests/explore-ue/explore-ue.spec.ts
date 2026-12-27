@@ -401,6 +401,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 852, height: 393 
 });
 
 test('keeps every entry of the scene page reachable', async ({ page }) => {
+  await page.route('**/*.mp3', (route) => route.fulfill());
   await explore(page);
   const entries = page.locator('[data-testid^="explore-point-"]');
   await expect(entries).toHaveCount(2);
