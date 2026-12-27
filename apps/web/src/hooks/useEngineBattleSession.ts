@@ -17,11 +17,11 @@ import type {
   BattleSkill,
 } from '@/lib/battle-view-model';
 import type { CoreSaveData } from '@/types/engine';
-import type { WorldMetadata } from '@anify/module-contract';
+import type { LoadedWorld } from '@/lib/worldApiResponse';
 import i18n from '@/i18n';
 
 interface UseEngineBattleSessionOptions {
-  world: WorldMetadata | null;
+  world: LoadedWorld | null;
 }
 
 export interface EngineBattleEndState {
@@ -50,7 +50,7 @@ function isEnemyTargetSelectionPending(
 }
 
 /** Quests that a battle completes, and the level their rewards bring, are only in the save. */
-function describeQuests(before: CoreSaveData, after: CoreSaveData, world: WorldMetadata): string[] {
+function describeQuests(before: CoreSaveData, after: CoreSaveData, world: LoadedWorld): string[] {
   const newIn = (now: string[] = [], then: string[] = []) => now.filter((id) => !then.includes(id));
   const names = [
     ...newIn(after.quests.completedQuests, before.quests.completedQuests)

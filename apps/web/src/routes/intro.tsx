@@ -4,51 +4,11 @@ import { useEffect, useState } from "react";
 import { useAppI18n } from "@/i18n/useAppI18n";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { canShowOpening, clearOpening } from '@/adventure-entry/painting';
+import { useCurrentWorld } from "@/contexts/WorldContext";
 import { useSave } from "@/hooks/useSave";
-import { getCurrentAccountSession } from "@/lib/account";
-import { useSettingsStore } from "@/stores/settingsStore";
+import type { OpeningPicture } from "@/lib/worldApiResponse";
 
 const MIN_VIEWPORT_COVERAGE_RATIO = 0.75;
-
-const INTRO_IMAGE_FILENAMES = [
-  "1.webp",
-  "2.webp",
-  "3.webp",
-  "4.webp",
-  "5.webp",
-  "6.webp",
-  "7.webp",
-  "8.webp",
-  "9.webp",
-] as const;
-
-const INTRO_IMAGE_URLS = INTRO_IMAGE_FILENAMES.map(
-  (filename) => `/r2/web/v1/prologue/${filename}`,
-);
-
-const INTRO_IMAGE_COPY_EN = [
-  "This was my homeland, the County of Mistfen—once the most prosperous city-state on the western reaches of the continent. The swirling mists that clung to our lands had been a blessing to our people for generations…",
-  "Until a plague swept through. A sickness that brought black, bloated affliction, snuffing out lives in mere days. The mists, once our sacred boon, twisted into a fatal accomplice, accelerating the spread of the pestilence. No one had time to mount a defense, and the city-state crumbled into ruin almost overnight.",
-  "The blight soon spilled over into the surrounding realms. Some city-states sealed off nearly all their roads, imposing ironclad controls on all movement in and out of their walls.",
-  "They clung to the protection of their land spirits within, chanting prayers without cease day and night in their temples, as if bidding a long, reluctant farewell to the world they had known.",
-  "The once-thriving trade hubs, where caravans had flowed north and south for decades…",
-  "ground to a dead halt.",
-  "The taverns still roared with round-the-clock revelry, yet it was no longer the ease of prosperity, but the desperate, final debauchery of a world staring down its end.",
-  "And of course, there were countless other horrors and hardships to come...",
-  "It is here, at this very moment, that my story truly begins.",
-] as const;
-
-const INTRO_IMAGE_COPY_ZH = [
-  "这里是我的故乡雾泽郡，那时大陆西侧最繁华的城邦，萦绕的薄雾曾是我们世代的福泽。",
-  "直到一场瘟疫席卷而来，黑肿的病症几天内就能夺人性命，而雾气反成了加速疫病传播的催命帮凶，没有人来得及做应对，城邦的衰败仿佛就在一夜之间。",
-  "消极的影响也很快外溢到了周边地区：有的城邦几乎封了所有的路，严格控制人员出入，",
-  "一心在城内守着地灵的庇护，在神殿里日夜不停的吟念祷文，像在做一场依依不舍的告别；",
-  "曾经南来北往的贸易枢纽，商队往来绵延数十年……",
-  "就此断了营生。",
-  "酒馆里仍持续着的日夜狂欢，不是富足的安逸，而是末日狂欢；",
-  "当然，还有不少其他的麻烦……",
-  "我的故事，就从此刻正式开始了。",
-] as const;
 
 export const Route = createFileRoute("/intro")({
   component: OpeningGuard,
@@ -93,37 +53,32 @@ function getIntroImageSize(viewportSize: Size, imageSize?: Size): Size | undefin
 function OpeningGuard() {
   const navigate = useNavigate();
   const { save, record } = useSave();
+  const world = useCurrentWorld();
   const allowed = canShowOpening(record?.uid, save);
+  const pictures = world?.world.prologue?.pictures ?? [];
+  const enterAdventure = (replace: boolean) =>
+    void navigate({ to: "/adventure", search: { area: save!.adventure!.areaId, world: save!.worldId }, replace });
+  const skipped = allowed && world !== null && pictures.length === 0;
   useEffect(() => {
     // Without a save the root route decides. A second redirect from here would cancel its own, over and over.
     if (save && !allowed) void navigate({ to: "/explore", replace: true });
-  }, [allowed, navigate, save]);
-  return allowed ? <IntroPage /> : null;
+    else if (skipped) enterAdventure(true);
+  }, [allowed, navigate, save, skipped]);
+  return allowed && pictures.length > 0 ? <IntroPage onEnd={() => enterAdventure(false)} pictures={pictures} /> : null;
 }
 
-function IntroPage() {
+function IntroPage({ onEnd, pictures }: { onEnd: () => void; pictures: OpeningPicture[] }) {
   const { t } = useAppI18n();
-  const navigate = useNavigate();
-  const { save } = useSave();
-  const displayLanguage = useSettingsStore((state) => state.display.language);
   const [activeIndex, setActiveIndex] = useState(0);
   const [viewportSize, setViewportSize] = useState<Size>(getViewportSize);
   const [imageSizes, setImageSizes] = useState<Record<string, Size>>({});
-  const introImageCopy = displayLanguage === "zh" ? INTRO_IMAGE_COPY_ZH : INTRO_IMAGE_COPY_EN;
-  const activeImageUrl = INTRO_IMAGE_URLS[activeIndex] ?? INTRO_IMAGE_URLS[0];
-  const activeImageCopy = introImageCopy[activeIndex] ?? introImageCopy[0];
+  const { image: activeImageUrl, text } = pictures[activeIndex]!;
   const activeImageSize = imageSizes[activeImageUrl];
   const activeImageDisplaySize = getIntroImageSize(viewportSize, activeImageSize);
-  const progressPercent = ((activeIndex + 1) / INTRO_IMAGE_URLS.length) * 100;
-
-  const enterAdventure = () => {
-    const accountUid = getCurrentAccountSession()?.uid;
-    if (!accountUid || !save?.adventure?.campaignZero || save.battleState || save.companion) return;
-    navigate({ to: "/adventure", search: { area: save.adventure.areaId, world: save.worldId } });
-  };
+  const progressPercent = ((activeIndex + 1) / pictures.length) * 100;
 
   const handleAdvance = () => {
-    if (activeIndex >= INTRO_IMAGE_URLS.length - 1) return enterAdventure();
+    if (activeIndex >= pictures.length - 1) return onEnd();
     setActiveIndex((current) => current + 1);
   };
 
@@ -161,7 +116,7 @@ function IntroPage() {
   }, []);
 
   useEffect(() => {
-    const nextImageUrl = INTRO_IMAGE_URLS[activeIndex + 1];
+    const nextImageUrl = pictures[activeIndex + 1]?.image;
     if (!nextImageUrl) {
       return;
     }
@@ -189,7 +144,7 @@ function IntroPage() {
     };
     image.crossOrigin = "anonymous";
     image.src = nextImageUrl;
-  }, [activeIndex]);
+  }, [activeIndex, pictures]);
 
   return (
     <div
@@ -223,7 +178,7 @@ function IntroPage() {
       <div className="absolute inset-0 z-10">
         <AnimatePresence mode="wait">
           <motion.div
-            key={activeImageUrl}
+            key={activeIndex}
             animate={{ opacity: 1, scale: 1 }}
             className="relative h-full w-full"
             exit={{ opacity: 0, scale: 0.985 }}
@@ -255,8 +210,8 @@ function IntroPage() {
               <img crossOrigin="anonymous"
                 alt=""
                 className="relative h-full w-full object-contain object-center"
-                // These pictures and their words tell the story of the official world. Where they are missing, another world is played.
-                onError={enterAdventure}
+                // A picture that does not load is passed over.
+                onError={handleAdvance}
                 onLoad={handleImageLoad(activeImageUrl)}
                 src={activeImageUrl}
               />
@@ -275,7 +230,7 @@ function IntroPage() {
                 textShadow: "0 2px 8px rgba(0,0,0,0.6)",
               }}
             >
-              {activeImageCopy}
+              {text}
             </p>
           </LiquidGlass>
         </div>
@@ -283,8 +238,8 @@ function IntroPage() {
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-5 pb-6 sm:px-8 sm:pb-8">
         <div className="mx-auto flex max-w-5xl items-center justify-end gap-6 whitespace-nowrap text-base uppercase tracking-[0.32em] text-white/55 max-[389px]:tracking-normal">
-          <span>{activeIndex + 1} / {INTRO_IMAGE_URLS.length}</span>
-          <span>{activeIndex >= INTRO_IMAGE_URLS.length - 1 ? t("intro.tapToEnter") : t("intro.tapToContinue")}</span>
+          <span>{activeIndex + 1} / {pictures.length}</span>
+          <span>{activeIndex >= pictures.length - 1 ? t("intro.tapToEnter") : t("intro.tapToContinue")}</span>
         </div>
       </div>
     </div>

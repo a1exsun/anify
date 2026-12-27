@@ -1,5 +1,6 @@
 import type { ActionResult, BattleState, CoreSaveData, BattleEvent } from '@/types/engine';
-import type { ActionRule, WorldMetadata } from '@anify/module-contract';
+import type { ActionRule } from '@anify/module-contract';
+import type { LoadedWorld } from './worldApiResponse.ts';
 
 import type { BattleCombatant, BattleItem, BattleSkill } from '@/lib/battle-view-model';
 
@@ -76,7 +77,7 @@ function parseBattleItemOption(value: unknown): EngineBattleItemOption | null {
 
 export function parseBattleShowData(
   result: ActionResult,
-  world: WorldMetadata | null,
+  world: LoadedWorld | null,
 ): ParsedBattleShowData {
   const data = asObject(result.data);
   const rawSkills = data && Array.isArray(data.skills) ? data.skills : [];

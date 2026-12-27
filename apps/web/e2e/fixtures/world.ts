@@ -13,6 +13,10 @@ export const e2eWorld = {
     available: true,
     defaultCharacter: 'lyra',
     initialPartyCharacterIds: ['lynn', 'lyra'],
+    prologue: { pictures: [
+      { image: '/opening/1.webp', text: 'The forest was quiet for a hundred years.' },
+      { image: '/opening/2.webp', text: 'Then the training wolves came back.' },
+    ] },
   },
   areas: [
     {
@@ -82,6 +86,7 @@ export const e2eWorld = {
       title: 'Trail Medic',
       description: 'A warm-hearted companion who keeps the party moving.',
       portrait: '/assets/characters/Lynn-Tale.webp',
+      battle: { front: '/assets/characters/Lynn-Tale.webp', back: '/assets/characters/Lynn-Tale_back.webp' },
       role: 'companion',
       personality: 'optimistic and attentive',
       location: 'town',
@@ -187,6 +192,7 @@ export const e2eWorld = {
       name: 'Training Realm',
       description: 'A single realm for deterministic E2E travel.',
       icon: '✨',
+      color: '#22d3ee',
       fogState: 'clear',
       accessible: true,
       requirements: [],

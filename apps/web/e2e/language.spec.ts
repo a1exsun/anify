@@ -13,15 +13,16 @@ test('English of the prologue fits a screen 320 pixels wide', async ({ page }) =
     initialSave: createBaseSave({ currentAreaId: 'town' }),
     prologue: createAdventureSession({ campaignZero: true, gmThreadId: null }),
   });
-  await page.route('**/prologue/*.webp', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"/>' }));
+  await page.route('**/opening/*.webp', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"/>' }));
   await page.goto('/explore');
   await openPainting(page);
   await page.getByTestId('adventure-entry-prologue').click();
 
   const music = page.getByRole('button', { name: /(Play|Mute) music/ });
-  await expectNoLocatorOverlap(page.getByText('1 / 9', { exact: true }), music, 'page and music');
-  for (let picture = 1; picture <= 9; picture += 1) {
-    await expect(page.getByText(`${picture} / 9`, { exact: true })).toBeVisible();
+  await expectNoLocatorOverlap(page.getByText('1 / 2', { exact: true }), music, 'page and music');
+  for (const [index, { text }] of e2eWorld.world.prologue.pictures.entries()) {
+    await expect(page.getByText(`${index + 1} / 2`, { exact: true })).toBeVisible();
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
     // A player need not wait until a picture has faded in, and each click still goes on by one.
     await page.mouse.click(160, 200);
   }
