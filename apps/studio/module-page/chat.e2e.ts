@@ -46,6 +46,7 @@ function show({ sandbox, contents: [{ text, _meta }], args, result, context, cap
     if (method === 'ui/notifications/initialized') {
       post({ method: 'ui/notifications/tool-input', params: { arguments: args } })
       post({ method: 'ui/notifications/tool-result', params: result })
+      post({ method: 'ui/notifications/tool-cancelled', params: { reason: 'late' } })
       post({ id: 'alive', method: 'ping' })
     }
     if (method === 'ui/notifications/size-changed') frame.style.height = params.height + 'px'

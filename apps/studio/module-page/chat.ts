@@ -95,8 +95,8 @@ addEventListener('message', ({ source, data }: MessageEvent<Message | undefined>
   if (method === undefined) waiting.get(id)?.(result)
   else if (id !== undefined) send(method === 'ping' || method === 'ui/resource-teardown' ? { id, result: {} } : { id, error: { code: -32601, message: `method not found: ${method}` } })
   else if (method === 'ui/notifications/host-context-changed') adapt(params)
-  else if (method === 'ui/notifications/tool-cancelled') void begin()
-  else if (method === 'ui/notifications/tool-result' && !received) {
+  else if ((method === 'ui/notifications/tool-cancelled' || method === 'ui/notifications/tool-result') && !received) {
+    // Only the first one counts, because the page is live after it.
     received = true
     void begin(params?.content?.[0]?.text)
   }
