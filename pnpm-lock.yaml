@@ -533,6 +533,10 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
 
+  apps/web/games/riichi-3d: {}
+
+  apps/web/games/tic-tac-toe: {}
+
   packages/firebase-auth:
     dependencies:
       jose:
