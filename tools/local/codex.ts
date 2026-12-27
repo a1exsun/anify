@@ -190,7 +190,7 @@ export function createCodex(webOrigin: string, [program, ...args]: string[] = ['
       known.calls.clear();
       return known;
     }
-    const started = await codex.ask('thread/start', { model, baseInstructions, dynamicTools, isolatedDynamicTools: true, ephemeral: true, environments: [] });
+    const started = await codex.ask('thread/start', { model, baseInstructions, developerInstructions: '', dynamicTools, isolatedDynamicTools: true, ephemeral: true, environments: [] });
     const session = createSession(started.thread.id, head, items);
     sessions.set(session.threadId, session);
     // Without this the model could use the tools of Codex, such as commands on this computer.
