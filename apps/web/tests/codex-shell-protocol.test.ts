@@ -266,7 +266,7 @@ test("partial streamed content never hides the terminal failure notice", () => {
   assert.equal(formatCodexRunFailure("", "RUN_TIMEOUT", "en"), "AI response timed out. Please retry.");
 });
 
-test("Battle projects canonical Lynn and Lyra party members as display-only plugin allies", () => {
+test("Battle shows the allies with the pictures the world has for it, or else with their portraits", () => {
   const allies = buildBattleDisplayAllies(
     ["lynn", "lyra"],
     [
@@ -275,6 +275,8 @@ test("Battle projects canonical Lynn and Lyra party members as display-only plug
         codexPluginId: "anify-lynn",
         name: "琳恩",
         description: "",
+        portrait: "/lynn.webp",
+        battle: { front: "/lynn-front.webp", back: "/lynn-back.webp" },
         role: "companion",
         baseFavorability: 0,
         attributes: { perception: 1, agility: 1, strength: 1, intelligence: 1, charisma: 1 },
@@ -284,15 +286,16 @@ test("Battle projects canonical Lynn and Lyra party members as display-only plug
         codexPluginId: "anify-lyra",
         name: "莱拉",
         description: "",
+        portrait: "/lyra.webp",
         role: "companion",
         baseFavorability: 0,
         attributes: { perception: 1, agility: 1, strength: 1, intelligence: 1, charisma: 1 },
       },
     ],
   );
-  assert.deepEqual(allies.map(({ id, pluginId }) => ({ id, pluginId })), [
-    { id: "lynn", pluginId: "anify-lynn" },
-    { id: "lyra", pluginId: "anify-lyra" },
+  assert.deepEqual(allies, [
+    { id: "lynn", name: "琳恩", pluginId: "anify-lynn", frontPortrait: "/lynn-front.webp", backPortrait: "/lynn-back.webp" },
+    { id: "lyra", name: "莱拉", pluginId: "anify-lyra", frontPortrait: "/lyra.webp", backPortrait: "/lyra.webp" },
   ]);
 });
 

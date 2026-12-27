@@ -112,12 +112,6 @@ interface PartyChatTab {
   icon: React.ReactNode;
 }
 
-const PLUGIN_REPLY_ALIASES: Record<string, string[]> = {
-  "anify-lynn": ["Lynn", "Lynn Tale", "Anify-Lynn"],
-  "anify-lyra": ["Lyra", "Lyra Oravia", "Anify-Lyra"],
-  "anify-thera": ["Thera", "Thera Valeria", "Anify-Thera"],
-};
-
 export const Route = createFileRoute("/_game/_trpg/adventure")({
   component: AdventurePage,
   validateSearch: (search: Record<string, unknown>): AdventureSearch => ({
@@ -125,11 +119,6 @@ export const Route = createFileRoute("/_game/_trpg/adventure")({
     world: typeof search.world === "string" ? search.world : undefined,
   }),
 });
-
-function buildReplyAliases(name: string, pluginId: string): string[] {
-  return [...new Set([name, pluginId, ...(PLUGIN_REPLY_ALIASES[pluginId] ?? [])])];
-}
-
 
 function buildItemGainMessage(
   id: string,
@@ -313,7 +302,7 @@ function AdventurePage() {
         id: character!.id,
         pluginId: character!.codexPluginId!,
         name: character!.name,
-        replyAliases: buildReplyAliases(character!.name, character!.codexPluginId!),
+        replyAliases: [character!.name, character!.codexPluginId!],
         avatar: character!.portrait,
       }));
   }, [canonicalSaveReady, currentWorld?.characters, currentWorld?.world.initialPartyCharacterIds, storyAdventure?.partyCharacterIds, save?.companion]);

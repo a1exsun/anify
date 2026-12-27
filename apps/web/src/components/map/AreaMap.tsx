@@ -14,7 +14,7 @@ type GraphEdge = {
   to: Location;
 };
 
-export function NoviceBranchFixedMap({ locations, currentLocationId }: Props) {
+export function AreaMap({ locations, currentLocationId }: Props) {
   const { t } = useAppI18n();
   const locationById = useMemo(
     () => new Map(locations.map((location) => [location.id, location])),

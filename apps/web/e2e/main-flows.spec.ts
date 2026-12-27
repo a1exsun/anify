@@ -317,8 +317,14 @@ test('the map opens from the dock, shows the places of the realm and closes agai
   await page.getByTestId('game-top-nav-root').locator('svg.lucide-map').click();
 
   const map = page.getByTestId('map-panel');
-  await expect(map.getByRole('button', { name: 'Closed Realm' })).toBeDisabled();
-  await map.getByRole('button', { name: 'Training Realm' }).click();
+  await expect(map.getByText('Map: E2E Training World')).toBeVisible();
+  const [open, closed] = ['Training Realm', 'Closed Realm'].map((name) => map.getByRole('button', { name }));
+  await expect(closed).toBeDisabled();
+  // One realm has a color of its own.
+  await expect(open).toHaveCSS('border-color', 'rgba(34, 211, 238, 0.45)');
+  await expect(closed).toHaveCSS('border-color', 'rgba(255, 255, 255, 0.45)');
+  await open.click();
+  await expect(map.getByText('Map: Training Realm')).toBeVisible();
   const places = map.getByRole('group', { name: 'Area graph' }).locator('[data-area-id]');
   await expect(places).toHaveText(['Training Town', '1', 'Training Gate', '2']);
   await expect(map.getByRole('listitem')).toHaveText(['1Practice Forest', '2Training Grove']);

@@ -5,7 +5,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 
 import type { Location } from '@/hooks/useLocations';
 import type { Realm, Region } from '@anify/module-contract';
-import { NoviceBranchFixedMap } from '@/components/map/NoviceBranchFixedMap';
+import { AreaMap } from '@/components/map/AreaMap';
 import { WorldIcon } from '@/components/ui/WorldPicture';
 
 interface RegionMapViewProps {
@@ -51,7 +51,7 @@ export function RegionMapView({
     panStartY: number;
   } | null>(null);
 
-  const noviceLocations = useMemo(() => {
+  const places = useMemo(() => {
     const regionIds = new Set(regions.map((region) => region.id));
     return locations.filter((location) => {
       if (location.type === 'town' || regions.length === 0) return true;
@@ -213,22 +213,7 @@ export function RegionMapView({
                   {realms.map((realm) => {
                     const blocked = realm.id !== worldId || realm.fogState === 'hidden' || !realm.accessible;
                     const isActive = selectedRealmId === realm.id;
-                    const edgeMap: Record<string, string> = {
-                      astraman: 'rgba(251,191,36,0.46)',
-                      luminia: 'rgba(52,211,153,0.44)',
-                      'dusk-shadow': 'rgba(192,132,252,0.42)',
-                      'rock-balance': 'rgba(214,211,209,0.34)',
-                      pyro: 'rgba(251,146,60,0.42)',
-                    };
-                    const glowMap: Record<string, string> = {
-                      astraman: 'rgba(251,191,36,0.18)',
-                      luminia: 'rgba(52,211,153,0.16)',
-                      'dusk-shadow': 'rgba(192,132,252,0.16)',
-                      'rock-balance': 'rgba(214,211,209,0.12)',
-                      pyro: 'rgba(251,146,60,0.16)',
-                    };
-                    const edge = realm.id === worldId ? 'rgba(34,211,238,0.48)' : edgeMap[realm.id] ?? 'rgba(255,255,255,0.25)';
-                    const glow = realm.id === worldId ? 'rgba(34,211,238,0.18)' : glowMap[realm.id] ?? 'rgba(255,255,255,0.12)';
+                    const color = realm.color ?? '#ffffff';
 
                     return (
                       <div key={realm.id}>
@@ -240,9 +225,9 @@ export function RegionMapView({
                             blocked ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:brightness-110 active:scale-[0.99]'
                           }`}
                           style={{
-                            borderColor: edge,
+                            borderColor: `${color}73`,
                             background: 'linear-gradient(165deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.06) 50%, rgba(255,255,255,0.03) 100%)',
-                            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.16), 0 0 14px ${glow}, 0 6px 16px rgba(0,0,0,0.08)`,
+                            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.16), 0 0 14px ${color}29, 0 6px 16px rgba(0,0,0,0.08)`,
                           }}
                         >
                           <div className="flex items-start gap-2.5 sm:gap-3">
@@ -269,8 +254,8 @@ export function RegionMapView({
 
             {zoomLevel === 'town' && (
               <div className="pointer-events-none absolute inset-0">
-                <NoviceBranchFixedMap
-                  locations={noviceLocations}
+                <AreaMap
+                  locations={places}
                   currentLocationId={currentLocationId ?? null}
                 />
               </div>

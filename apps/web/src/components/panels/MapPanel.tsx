@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 
@@ -32,13 +32,7 @@ export function MapPanel() {
   const singleRealm = realms.length <= 1;
   const mapBackgroundUrl = resolveAssetUrl(currentWorld?.world.coverImage);
   const selectedRealm = realms.find((realm) => realm.id === selectedRealmId) ?? null;
-  const panelTitle = useMemo(() => {
-    if (singleRealm) return t('panel.map.title', { name: currentWorld?.world.name ?? '' });
-    if (zoomLevel === 'town') {
-      return t('panel.map.title', { name: t('panel.map.noviceBranchTitle') });
-    }
-    return t('panel.map.title', { name: selectedRealm?.name ?? t('panel.map.realmRoot') });
-  }, [currentWorld?.world.name, singleRealm, zoomLevel, selectedRealm?.name, t]);
+  const panelTitle = t('panel.map.title', { name: selectedRealm?.name ?? currentWorld?.world.name ?? '' });
 
   // Gamebar map is always read-only and opens at the realm root.
   useEffect(() => {

@@ -241,6 +241,10 @@
             "title": "引路人",
             "description": "熟悉盐沼每一条干路的引路人，口袋里总有一卷备用的绳子。",
             "portrait": "/assets/characters/Lynn-Tale.webp",
+            "battle": {
+              "front": "/assets/characters/Lynn-Tale.webp",
+              "back": "/assets/characters/Lynn-Tale_back.webp"
+            },
             "role": "companion",
             "location": "lantern-harbor",
             "baseFavorability": 50,
@@ -754,6 +758,7 @@
             "defaultAreaId": "lantern-harbor",
             "connectedRealms": [],
             "requirements": [],
+            "color": "#fbbf24",
             "mapX": 50,
             "mapY": 50
           }
@@ -1064,6 +1069,10 @@
             "title": "Pathfinder",
             "description": "A pathfinder who knows every dry track through the marsh and always has a spare coil of rope in a pocket.",
             "portrait": "/assets/characters/Lynn-Tale.webp",
+            "battle": {
+              "front": "/assets/characters/Lynn-Tale.webp",
+              "back": "/assets/characters/Lynn-Tale_back.webp"
+            },
             "role": "companion",
             "location": "lantern-harbor",
             "baseFavorability": 50,
@@ -1577,6 +1586,7 @@
             "defaultAreaId": "lantern-harbor",
             "connectedRealms": [],
             "requirements": [],
+            "color": "#fbbf24",
             "mapX": 50,
             "mapY": 50
           }

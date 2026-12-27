@@ -753,8 +753,6 @@ export const en = {
     },
     map: {
       title: 'Map: {{name}}',
-      realmRoot: 'Six Realms',
-      noviceBranchTitle: 'Novice path',
       areaGraph: 'Area graph',
       adventureLegend: 'Adventure areas',
       aria: {

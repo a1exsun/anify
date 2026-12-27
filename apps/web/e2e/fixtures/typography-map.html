@@ -10,14 +10,14 @@
       import '/src/index.css';
       import React from 'react';
       import { createRoot } from 'react-dom/client';
-      import { NoviceBranchFixedMap } from '/src/components/map/NoviceBranchFixedMap.tsx';
+      import { AreaMap } from '/src/components/map/AreaMap.tsx';
 
       const locations = [
         { id: 'town', name: 'Training Town', type: 'town', mapX: 24, mapY: 48, unlocked: true, connectedAreas: ['forest'] },
         { id: 'forest', name: 'Practice Forest', type: 'adventure', mapX: 70, mapY: 42, unlocked: true, connectedAreas: ['town'] },
       ];
       createRoot(document.getElementById('map')).render(
-        React.createElement(NoviceBranchFixedMap, { locations, currentLocationId: 'town' }),
+        React.createElement(AreaMap, { locations, currentLocationId: 'town' }),
       );
     </script>
   </body>

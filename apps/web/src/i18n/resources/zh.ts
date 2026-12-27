@@ -753,8 +753,6 @@ export const zh = {
     },
     map: {
       title: '{{name}} 灵觉视界',
-      realmRoot: '六重界域',
-      noviceBranchTitle: '灵中启程',
       areaGraph: '区域关系图',
       adventureLegend: '冒险区域',
       aria: {
