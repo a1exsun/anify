@@ -20,6 +20,8 @@ import { createGameHostAdapter, GameHost, PointDirectory, useTable } from '@/gam
 import { useSave } from '@/hooks/useSave';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { getCurrentAuthUser } from '@/lib/auth/current-user';
+import { reportSceneFailure } from '@/lib/observability/reports';
+import { noteScene } from '@/lib/observability/sceneRecord';
 import { usePanelStore } from '@/stores/panelStore';
 
 export const Route = createFileRoute('/_game/_trpg/explore')({
@@ -110,6 +112,9 @@ function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forw
   const [menuOpen, setMenuOpen] = useState(false);
   // The table of a game takes the whole screen, and the game has buttons of its own.
   const seated = useTable() !== undefined;
+  const [opened] = useState(Date.now);
+  const step = seated ? 'table' : stage;
+  useEffect(() => { if (!error) return noteScene(step, opened); }, [step, opened, error]);
   const suspendInput = useCallback(() => {
     setOverlayOpen(true);
     return () => setOverlayOpen(false);
@@ -144,6 +149,7 @@ function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forw
 function Failure({ code, retry, stage, progress, compatible, openEntry }: { openEntry?: () => void; progress?: SceneProgress & { at: number }; compatible?: () => void; code: string; stage?: SceneStage; retry?: () => void }) {
   const { t } = useAppI18n();
   const navigate = useNavigate();
+  useEffect(() => reportSceneFailure(code, stage ?? 'check'), [code, stage]);
   return (
     <div className="absolute inset-0 flex items-center justify-center overflow-auto bg-black p-4 pt-[calc(1rem+var(--ios-scroll-target,0px))] pl-16 text-white sm:pl-4" data-code={code} data-testid="explore-ue-failed" role="alert">
       <div className="max-w-sm text-center">
