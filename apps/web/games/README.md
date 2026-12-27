@@ -20,9 +20,10 @@ node --run test
 ## 每个游戏要有的
 
 - 文件夹名只用小写字母、数字和 `-`，以字母开头。游戏的编号由它算出，上线后不要改名。
-- `package.json`，其中 `title` 写中英两个名字：`"title": { "zh": "井字棋", "en": "Tic-tac-toe" }`。
+- `package.json`，`name` 以 `@anify/game-` 开头，否则 CI 不装它的依赖；`title` 写中英两个名字：`"title": { "zh": "井字棋", "en": "Tic-tac-toe" }`。
 - `src/main.ts`，连同它引用的代码和 glb 模型打成一个 `game.js`。
-- `static/index.html`，用 `<script src="game.js">` 加载。有样式就放在 `static/game.css`。不能写内联的脚本和样式。
+- `static/index.html`，用 `<script src="game.js">` 加载。有样式就放在 `static/game.css`。`static/` 里不能有别的文件，图用代码画或做进 glb 模型。不能写内联的脚本和样式。
+- 不符合上面几条时，构建会报错并说明是哪一条。
 - `test/*.test.ts`，规则的测试。
 - 用到别人的代码时，把来源和许可全文写在 `THIRD-PARTY.txt`，构建时放在 `game.js` 开头。
 

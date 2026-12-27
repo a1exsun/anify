@@ -12,6 +12,8 @@ const hash = (content: string | Uint8Array) => createHash('sha256').update(conte
 /** The files of one game: its page, its script and maybe its style. */
 export async function buildGame(id: string): Promise<Map<string, Uint8Array>> {
   const folder = join(root, id);
+  const unknown = readdirSync(join(folder, 'static')).filter((name) => name !== 'index.html' && name !== 'game.css');
+  if (unknown.length) throw new Error(`games/${id}/static: only index.html and game.css reach the player, not ${unknown.join(', ')}.`);
   const files = new Map<string, Uint8Array>([['index.html', readFileSync(join(folder, 'static/index.html'))]]);
   const options = { absWorkingDir: folder, minify: true, write: false } as const;
   // The licenses of what the script contains, written by the game itself.
@@ -34,11 +36,14 @@ export async function buildGame(id: string): Promise<Map<string, Uint8Array>> {
 
 /** All files by their address on the isolated origin. */
 export async function buildGames(): Promise<Map<string, Uint8Array>> {
-  const ids = readdirSync(root).filter((name) => existsSync(join(root, name, 'package.json'))).sort();
+  const ids = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== 'node_modules').map(({ name }) => name).sort();
   const files = new Map<string, Uint8Array>();
   const games = await Promise.all(ids.map(async (id) => {
-    const { title } = JSON.parse(readFileSync(join(root, id, 'package.json'), 'utf8')) as { title?: { zh?: string; en?: string } };
+    if (!existsSync(join(root, id, 'package.json'))) throw new Error(`games/${id} has no package.json. Add one, or delete the folder.`);
+    const { name, title } = JSON.parse(readFileSync(join(root, id, 'package.json'), 'utf8')) as { name?: string; title?: { zh?: string; en?: string } };
     if (!/^[a-z][a-z0-9-]*$/.test(id) || !title?.zh || !title.en) throw new Error(`games/${id}: package.json needs a title with zh and en, and the folder a name of a-z, 0-9 and -.`);
+    // The workflows install the packages of this name.
+    if (!name?.startsWith('@anify/game-')) throw new Error(`games/${id}/package.json: the name has to start with @anify/game-.`);
     const built = await buildGame(id);
     const folder = `/${id}/${hash([...built].map(([name, content]) => `${name} ${hash(content)}`).join('\n'))}/`;
     for (const [name, content] of built) files.set(folder + name, content);

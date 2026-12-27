@@ -6,6 +6,8 @@ on:
     paths:
       - apps/studio/**
       - apps/web/games/**
+      # The only file outside that folder which the games are built from.
+      - apps/web/src/game-host/stage.ts
       - apps/engine/src/**
       - packages/**
       - pnpm-lock.yaml
