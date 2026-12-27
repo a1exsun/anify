@@ -117,6 +117,24 @@ describe("CodexShellCore public SSE", () => {
     await harness.drain();
   });
 
+  it("keeps the words written before the player stopped a run, and takes the next message at once", async () => {
+    const harness = createCoreHarness({ maxConcurrency: 1 });
+    const stream = harness.container.openRunStream();
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello")));
+    await stream.started;
+    stream.emit(agentEvent("item.updated", "The gate opens"), agentEvent("item.updated", 'The gate opens and\n\n[CHOICES: ["Go in","'));
+    await vi.waitFor(() => expect(harness.registry.getEventsAfter("run-1", 0).filter(({ event }) => event.type === "message.delta")).toHaveLength(2));
+    for (let press = 0; press < 2; press += 1) expect(await (await cancel(harness)).json()).toMatchObject({ status: "cancelled", finalResponse: "The gate opens and" });
+    const next = await harness.core.fetch(jsonRequest("/v1/runs", runBody("again"), "user-1", "next"));
+    expect(next.status).toBe(202);
+    // Stopped before its first word, a run leaves only the message of the player.
+    await harness.core.fetch(jsonRequest(`/v1/runs/${(await next.json() as { runId: string }).runId}/cancel`, {}));
+    await harness.drain();
+    const { threadId } = harness.registry.getEventsAfter("run-1", 0)[0]!.event.data as { threadId: string };
+    const { messages } = await (await harness.core.fetch(authedGet(`/v1/messages?threadId=${encodeURIComponent(threadId)}`))).json() as { messages: { role: string; content: string }[] };
+    expect(messages.map(({ role, content }) => [role, content])).toEqual([["user", "hello"], ["assistant", "The gate opens and"], ["user", "again"]]);
+  });
+
   it("lets eight pages follow one run, and gives a page that left room to another", async () => {
     const harness = createCoreHarness();
     await live(harness);

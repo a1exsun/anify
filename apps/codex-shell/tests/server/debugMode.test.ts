@@ -9,8 +9,24 @@ import { SessionSnapshotService } from "../../src/server/sessionSnapshots.js";
 import { createPluginContext } from "../../src/shared/pluginContext.js";
 import { createCodexHome } from "../helpers/codexHome.js";
 
-// The pauses between the pieces of a fixed reply are for people who watch it.
-vi.mock("node:timers/promises", async (original) => ({ ...await original<object>(), setTimeout: async () => {} }));
+// The pauses between the pieces of a fixed reply are for people who watch it. The wait of a slow one gives time to stop it.
+vi.mock("node:timers/promises", async (original) => {
+  const real = await original<typeof import("node:timers/promises")>();
+  return { ...real, setTimeout: async (ms: number, ...rest: []) => { if (ms > 1000) await real.setTimeout(ms, ...rest); } };
+});
+/** The model of a run that is to be stopped is slow once it has this many tool results. */
+const slow = vi.hoisted(() => ({ after: null as number | null, stop: () => {}, results: [] as string[] }));
+vi.mock("../../src/server/debugScript.js", async (original) => {
+  const { debugReply } = await original<typeof import("../../src/server/debugScript.js")>();
+  return { debugReply: ((turn, results) => {
+    const reply = debugReply(turn, results);
+    slow.results = results;
+    if (results.length !== slow.after) return reply;
+    slow.after = null;
+    slow.stop();
+    return { ...reply, waitMs: 20_000 };
+  }) satisfies typeof debugReply };
+});
 
 const ENGINE = new URL("../../../engine/tests/helpers", import.meta.url).pathname;
 const PLUGINS = ["anify-gm", "anify-lynn", "anify-lyra", "anify-thera"];
@@ -64,7 +80,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
   });
 
   /** One run in a conversation that Codex resumes from its snapshot, as the Shell does it. */
-  const send = async (account: Account, threadId: string, input: string, plugins = ["anify-gm"]) => {
+  const send = async (account: Account, threadId: string, input: string, plugins = ["anify-gm"], signal?: AbortSignal) => {
     const { archive, ...thread } = threads.get(threadId) ?? { codexThreadId: null, sessionSnapshot: null };
     if (archive) await snapshots.restoreSession(Readable.from([archive]), thread.sessionSnapshot);
     const uid = engine.uids[account];
@@ -74,7 +90,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
       uid, anifyAuth: { uid, firebaseIdToken: engine.tokens[account] }, runId: `run-${runs += 1}`, codexThreadId: thread.codexThreadId,
       input, nsfwEnabled: false, debug: true, runTimeoutMs: 60_000, pluginContext,
       thread: { uid, id: threadId, kind: threadId.startsWith("gm:") ? "gm" : "character", pluginKey: pluginContext.key, ...thread, createdAt: "", updatedAt: "" },
-    })) {
+    }, signal)) {
       if (event.type === "thread.started") thread.codexThreadId = event.thread_id;
       if (event.type === "turn.failed") seen.error = event.error.message;
       if (event.type === "item.updated") seen.updates += 1;
@@ -87,6 +103,16 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     const { stream, descriptor } = await snapshots.exportSession(thread.codexThreadId);
     threads.set(threadId, { codexThreadId: thread.codexThreadId, sessionSnapshot: descriptor, archive: await buffer(stream) });
     return seen;
+  };
+  /** Stops a run whose model is slow after this many tool results. The Shell takes the next run at once, while this one still ends. */
+  const stopped: Promise<unknown>[] = [];
+  const stop = async (account: Account, threadId: string, input: string, after: number) => {
+    const controller = new AbortController();
+    await new Promise<void>((resolve) => {
+      Object.assign(slow, { after, stop: () => { controller.abort(); resolve(); } });
+      stopped.push(send(account, threadId, input, ["anify-gm"], controller.signal).then(() => "finished", (error: Error) => error.message));
+    });
+    return slow.results.map((result) => JSON.parse(result.slice(result.indexOf("{"))));
   };
   const create = async (account: Account, language: string) => {
     const response = await engine.request(account, "POST", "/api/v1/player/save", { name: "Tester", worldId: "anthromyth", language });
@@ -170,4 +196,43 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     expect((await send("A", "character:anify-lynn", "what do I like: tea?", ["anify-lynn"])).text).toContain("I like tea");
     expect((await send("A", "character:anify-lynn+anify-lyra", "你好", ["anify-lynn", "anify-lyra"])).text).toMatch(/^Lynn:\n\[点头\] 调试回复：.*\n\nLyra:\n\[点头\] 调试回复：/su);
   }, 60_000);
+
+  it("leaves a whole save wherever the player stops a turn, and goes on at once", async () => {
+    // The account of the first test is past the prologue, whose steps leave no choice of what happens.
+    await act("C", "explore.enter wilds");
+    const gm = "gm:stopped";
+    await send("C", gm, "@anify-GM");
+    const game = async () => (await engine.save("C")).game;
+    const before = await game();
+
+    // Before the dice: nothing happened.
+    await stop("C", gm, "Simulate a slow reply", 0);
+    expect(await game()).toEqual(before);
+
+    // After the dice: nothing happened yet, and the next turn takes the same dice instead of new ones.
+    const roll = (await stop("C", gm, "Give me gold", 2))[1];
+    expect(roll.total).toBeGreaterThan(0);
+    expect((await game()).adventure).toEqual(before.adventure);
+    const next = await send("C", gm, "Give me an item");
+    expect(JSON.parse(slow.results[1]!.slice(slow.results[1]!.indexOf("{")))).toMatchObject({ operation_id: roll.operation_id, total: roll.total });
+    expect(next.text).toContain(`${roll.total} 对 DC ${roll.dc}`);
+    const after = await game();
+    expect(after.adventure.turnCount).toBe(before.adventure.turnCount + 1);
+    expect(after.player.gold).toBe(before.player.gold);
+
+    // After the save: the whole turn counts, although its story was never told.
+    await stop("C", gm, "Give me gold", 3);
+    const paid = await game();
+    expect(paid.adventure.turnCount).toBe(after.adventure.turnCount + 1);
+    expect(paid.player.gold).toBeGreaterThan(after.player.gold);
+    expect(paid.adventure.choices).toHaveLength(3);
+
+    // A fight that has begun is played to its end, and the adventure goes on behind it.
+    await stop("C", gm, "Battle", 4);
+    expect(await game()).toMatchObject({ battleState: { turn: 1 }, resumeCheckpoint: { stateNode: expect.stringMatching(/^battle/u) } });
+    await win("C");
+    expect((await send("C", gm, "Go on")).text).toMatch(/\[CHOICES: /u);
+    expect((await game()).adventure.turnCount).toBe(paid.adventure.turnCount + 2);
+    expect(new Set(await Promise.all(stopped))).toEqual(new Set(["RUN_CANCELLED"]));
+  }, 120_000);
 });

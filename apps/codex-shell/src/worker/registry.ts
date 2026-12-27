@@ -322,6 +322,22 @@ export class DurableObjectRuntimeRegistry {
         return run ? { run, events: [] } : null;
       }
       this.updateTerminalNoTransaction(runId, "cancelled", null, completedAt);
+      // The player has read these words, so the conversation keeps them.
+      const deltas = this.getEventsAfter(runId, 0).flatMap(({ event }) => event.type === "message.delta" ? [event.data] : []);
+      const messageId = deltas.at(-1)?.messageId;
+      const words = withoutCutMarker(deltas.filter((data) => data.messageId === messageId).map(({ delta }) => delta).join(""));
+      if (words) {
+        this.sql.exec("UPDATE runs SET final_response = ? WHERE run_id = ?", words, runId);
+        this.createMessageNoTransaction({
+          id: `assistant:${runId}:${messageId}`,
+          uid: run.uid,
+          runId,
+          threadId: run.thread.id,
+          role: "assistant",
+          content: words,
+          createdAt: completedAt,
+        });
+      }
       const event = this.appendEventNoTransaction(runId, {
         type: "run.cancelled",
         data: { version: 1, runId, status: "cancelled", completedAt },
@@ -717,6 +733,11 @@ function toPublicMessage(message: StoredMessage) {
     content: message.content,
     createdAt: message.createdAt,
   };
+}
+
+/** A last line such as `[CHOICES: ["Go` is for the page and means nothing before its end. */
+function withoutCutMarker(text: string): string {
+  return text.replace(/(?:^|\n)\[[A-Z_]*(?:$|:(?!.*[\]}]\]$).*$)/u, "").trim();
 }
 
 function mustRun(run: StoredRunRecord | null): StoredRunRecord {
