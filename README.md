@@ -42,7 +42,6 @@ node --run dev    # 约 5 秒后打开 http://localhost:5173
 - `apps/studio`：编辑和发布世界内容的创作后台，见它的 [README](apps/studio/README.md)
 - `apps/ue`：Unreal Engine 的公寓场景和人物框架，以及把网页包提供给探索页的 Worker，见它的 [README](apps/ue/README.md)
 - `tools/local`：上面的一条命令，在一个进程里启动各个 Worker、登录和网页
-- `tools/e2e-overlay`：UE 场景的调试面板，只用于开发
 
 ## 提交
 
