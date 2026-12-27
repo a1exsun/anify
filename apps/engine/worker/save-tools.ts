@@ -109,6 +109,9 @@ type CharacterMemoryInput = {
   limit?: unknown;
 };
 
+/** The form of a module ID in packages/module-contract, but longer, because the ID of a private companion holds a UUID. */
+const CHARACTER_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
+
 // 500 records of this length still fit in one 2 MB row.
 export const MAX_MEMORY_LENGTH = 1000;
 
@@ -128,10 +131,11 @@ export async function rememberCharacterMemory(
   env: Env,
   trustedOperationId: string | null,
   bindings: string[],
+  runCharacters: string[] | null,
 ): Promise<ToolResult> {
   const operationId = requireOperationId(args, trustedOperationId);
   const input = args as CharacterMemoryInput;
-  const character = requiredSafeName(input.character, 'character');
+  const character = memoryOwner(input.character, runCharacters);
   const memory = requiredString(input.memory, 'memory');
   const source = stringArg(input.source, 'codex');
   if (memory.length > MAX_MEMORY_LENGTH || source.length > MAX_MEMORY_SOURCE_LENGTH) {
@@ -164,9 +168,10 @@ export async function searchCharacterMemory(
   user: AuthPayload,
   env: Env,
   bindings: string[],
+  runCharacters: string[] | null,
 ): Promise<ToolResult> {
   const input = args as CharacterMemoryInput;
-  const character = requiredSafeName(input.character, 'character');
+  const character = memoryOwner(input.character, runCharacters);
   const query = stringArg(input.query, '');
   const limit = memoryLimit(input.limit);
   const records = await readUserCharacterMemories<CharacterMemoryRecord>(env.USER_STATE, user.uid, character, bindings);
@@ -177,12 +182,15 @@ export async function searchCharacterMemory(
   };
 }
 
-function requiredSafeName(value: unknown, name: string): string {
-  const cleaned = requiredString(value, name);
-  if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(cleaned)) {
-    throw new Error(`${name} must be a simple Anify identifier.`);
-  }
-  return cleaned;
+/**
+ * Shell names the characters of a run, and the run reaches the memories of nobody else, whatever the model asks for.
+ * In a group one model speaks for all, so a persona can reach the memories of everyone present. They all belong to this player.
+ */
+function memoryOwner(value: unknown, runCharacters: string[] | null): string {
+  const id = requiredString(value, 'character');
+  if (!CHARACTER_ID.test(id)) throw new Error('character must be a character ID, such as "tea-master", not a name.');
+  if (runCharacters && !runCharacters.includes(id)) throw new Error(`This run reaches only the memories of its characters: ${runCharacters.join(', ')}.`);
+  return id;
 }
 
 function memoryLimit(value: unknown): number {

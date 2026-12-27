@@ -117,7 +117,7 @@ export class Shell {
           error: 'A run is already active for this thread.', code: 'THREAD_RUN_ACTIVE', runId: active.runId, status: 'running', thread: { id: active.threadId },
         } });
       }
-      const run = this.start(thread?.id ?? (body.plugins.includes('anify-gm') ? 'gm:new' : `character:${body.plugins.join('+')}`), input);
+      const run = this.start(thread?.id ?? (body.gm ? 'gm:new' : `character:${body.characters.join('+')}`), input);
       if (!this.hold) run.finish();
       return route.fulfill({ status: 202, json: { runId: run.runId, status: 'queued', thread: { id: run.threadId } } });
     });

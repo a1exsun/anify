@@ -294,8 +294,8 @@ test("Battle shows the allies with the pictures the world has for it, or else wi
     ],
   );
   assert.deepEqual(allies, [
-    { id: "lynn", name: "琳恩", pluginId: "anify-lynn", frontPortrait: "/lynn-front.webp", backPortrait: "/lynn-back.webp" },
-    { id: "lyra", name: "莱拉", pluginId: "anify-lyra", frontPortrait: "/lyra.webp", backPortrait: "/lyra.webp" },
+    { id: "lynn", name: "琳恩", characterId: "lynn", frontPortrait: "/lynn-front.webp", backPortrait: "/lynn-back.webp" },
+    { id: "lyra", name: "莱拉", characterId: "lyra", frontPortrait: "/lyra.webp", backPortrait: "/lyra.webp" },
   ]);
 });
 

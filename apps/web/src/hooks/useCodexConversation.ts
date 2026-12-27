@@ -45,7 +45,10 @@ const NO_EARLIER = { cursor: null, loading: false, error: null };
 const PAGE_SIZE = 50;
 
 interface UseCodexConversationOptions {
-  plugins: string[];
+  /** Whether the GM speaks, alone or with the characters. */
+  gm?: boolean;
+  /** IDs of the chat service. */
+  characters?: string[];
   thread?: CodexThreadRef;
   historyThreadId?: string | null;
   enabled?: boolean;
@@ -85,7 +88,8 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
   const [nsfwEnabled] = useState(() => useSettingsStore.getState().game.nsfwEnabled);
   const enabled = options.enabled ?? true;
   const loadHistory = options.loadHistory ?? true;
-  const pluginKey = options.plugins.join("+");
+  const gm = options.gm ?? false;
+  const characterKey = (options.characters ?? []).join("+");
   const [messages, setMessages] = useState<CodexConversationMessage[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [earlier, setEarlier] = useState<Omit<EarlierHistory, "load">>(NO_EARLIER);
@@ -106,11 +110,11 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
   const onToolCompletedRef = useRef(options.onToolCompleted);
   onToolCompletedRef.current = options.onToolCompleted;
 
-  const plugins = useMemo(() => options.plugins.filter(Boolean), [pluginKey]);
+  const characters = useMemo(() => characterKey ? characterKey.split("+") : [], [characterKey]);
   const configuredThreadId = options.historyThreadId ?? options.thread?.id ?? null;
   // The thread of a character has the same name in every account.
   const uid = useAuth().user?.uid ?? "";
-  const conversationKey = `${uid}\0${pluginKey}\0${configuredThreadId ?? options.thread?.mode ?? "default"}\0${enabled ? "on" : "off"}`;
+  const conversationKey = `${uid}\0${gm ? "gm" : ""}\0${characterKey}\0${configuredThreadId ?? options.thread?.mode ?? "default"}\0${enabled ? "on" : "off"}`;
   const recovers = enabled && loadHistory && !!configuredThreadId;
   const renderedConversationKeyRef = useRef(conversationKey);
   const currentMessages = renderedConversationKeyRef.current === conversationKey ? messages : [];
@@ -352,7 +356,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     return () => {
       recoveryController.abort();
     };
-  }, [appendMessage, configuredThreadId, conversationKey, followRun, pluginKey, recovers, refreshHistory, replaceMessages]);
+  }, [appendMessage, configuredThreadId, conversationKey, followRun, gm, characterKey, recovers, refreshHistory, replaceMessages]);
 
   useEffect(() => () => {
     subscriptionRef.current?.abort();
@@ -378,7 +382,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
 
   const sendMessage = useCallback(async (input: string, sendOptions?: CodexSendOptions) => {
     const text = input.trim();
-    if (!enabled || !text || plugins.length === 0 || runBusyRef.current) return null;
+    if (!enabled || !text || (!gm && characters.length === 0) || runBusyRef.current) return null;
 
     runBusyRef.current = true;
     setCreatingRun(true);
@@ -395,7 +399,8 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       created = await createCodexRun({
         input: text,
         nsfwEnabled,
-        plugins,
+        gm,
+        characters,
         thread: options.thread,
       }, controller.signal, sendOptions?.idempotencyKey);
     } catch (error) {
@@ -425,7 +430,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       runId,
       thread: created.thread,
     });
-  }, [conversationKey, enabled, followRun, nsfwEnabled, options.thread, plugins]);
+  }, [conversationKey, enabled, followRun, nsfwEnabled, options.thread, gm, characters]);
 
   const shownEarlier = renderedConversationKeyRef.current === conversationKey ? earlier : NO_EARLIER;
   const earlierHistory = useMemo<EarlierHistory>(() => ({ ...shownEarlier, load: loadEarlier }), [shownEarlier, loadEarlier]);

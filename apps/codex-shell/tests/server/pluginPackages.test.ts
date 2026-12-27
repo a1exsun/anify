@@ -21,7 +21,7 @@ describe.each([
 
   it("are complete, point at the target and carry its dist-tag", () => {
     buildPluginPackages(target, output);
-    for (const { name, source, character } of plugins) {
+    for (const { name, source } of plugins) {
       const folder = join(output, name);
       const manifest = readJson(join(folder, ".codex-plugin/plugin.json"));
       const npm = readJson(join(folder, "package.json"));
@@ -39,7 +39,7 @@ describe.each([
         url: mcpUrl,
       });
       for (const path of [manifest.interface.composerIcon, manifest.interface.logo]) expect(existsSync(join(folder, path))).toBe(true);
-      expect(existsSync(join(folder, "skills/anify-character-chat/SKILL.md"))).toBe(character);
+      expect(existsSync(join(folder, "skills/anify-character-chat/SKILL.md"))).toBe(name === "anify-gm");
     }
   });
 
@@ -55,7 +55,7 @@ describe.each([
       const commands = /```bash\n(.*?)\n```/s.exec(readme)![1]!.split("\n");
       expect(commands.at(-1)).toBe("codex mcp login anify");
       expect(commands.filter((command) => command.startsWith("codex plugin add "))).toEqual(
-        ["anify-installer", name === "anify-installer" ? "anify-gm" : name].map((plugin) => `codex plugin add ${plugin}@${marketplace}`),
+        ["anify-installer", "anify-gm"].map((plugin) => `codex plugin add ${plugin}@${marketplace}`),
       );
       // The repository itself is the production marketplace; the other one is a folder of the clone.
       const source = commands.find((command) => command.startsWith("codex plugin marketplace add "))!.split(" ").at(-1)!;

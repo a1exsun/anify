@@ -11,10 +11,13 @@ import {
 import type { RuntimePrompts } from "../src/server/publishedPrompts.js";
 import hostPrompts from "../../engine/prompts/documents.json" with { type: "json" };
 import { SessionSnapshotService } from "../src/server/sessionSnapshots.js";
+import type { ShellThreadKind } from "../src/shared/types.js";
 import { serverConfig } from "./helpers/serverConfig.js";
 
 const ADULT_PLACEHOLDER = "Placeholder. The real text is only in the KV of an installation.";
-const loadPrompts = async (): Promise<RuntimePrompts> => ({ root: "/tmp/prompts", bundle: { hash: "0".repeat(64), documents: hostPrompts } });
+const loadPrompts = async (): Promise<RuntimePrompts> => ({
+  root: "/tmp/prompts", bundle: { hash: "0".repeat(64), documents: hostPrompts }, personas: { lynn: "I am Lynn.", lyra: "I am Lyra." },
+});
 
 const PROVIDER = { modelProvider: "gateway", modelProviderName: "Model gateway", modelProviderBaseUrl: "http://127.0.0.1:1/v1", modelProviderApiKey: "sk-test" };
 const config = serverConfig({ gatewayAdapter: PROVIDER, modelGateway: { origin: "https://gateway.example", model: "gateway-model" } as never });
@@ -22,32 +25,34 @@ beforeEach(() => { vi.spyOn(SessionSnapshotService.prototype, "verifyGatewaySnap
 
 describe("CodexRunner", () => {
   it("passes the login, the operation and the GM thread to Engine as headers of this run", () => {
-    const request = { ...baseRequest(null), thread: { id: "gm:adventure-1", kind: "gm" as const } };
+    const request = { ...baseRequest(null), thread: { id: "gm:adventure-1", kind: "gm" as const, characters: ["lynn"] } };
     const headers = (changes: object) => {
       const { mcp_servers } = codexConfigForRun({ ...config, ...PROVIDER }, { ...request, ...changes });
       return (mcp_servers as { anify: { http_headers: object } }).anify.http_headers;
     };
     const common = { authorization: "Bearer test-token", "x-anify-operation-id": "run-1" };
-    expect(headers({})).toEqual({ ...common, "x-anify-gm-thread-id": "gm:adventure-1" });
-    expect(headers({ thread: { id: "character:lynn", kind: "character" }, debug: true })).toEqual({ ...common, "x-anify-debug": "1" });
+    expect(headers({})).toEqual({ ...common, "x-anify-gm-thread-id": "gm:adventure-1", "x-anify-characters": "lynn" });
+    expect(headers({ thread: { ...request.thread, characters: [] } })).toMatchObject({ "x-anify-characters": "(none)" });
+    expect(headers({ thread: { id: "character:lynn+lyra", kind: "character", characters: ["lynn", "lyra"] }, debug: true })).toEqual({ ...common, "x-anify-characters": "lynn,lyra", "x-anify-debug": "1" });
     for (const id of ["character:lynn", "gm:bad id", "gm:" + "x".repeat(158)]) {
-      expect(() => headers({ thread: { id, kind: "gm" } })).toThrow("Invalid GM thread id");
+      expect(() => headers({ thread: { id, kind: "gm", characters: [] } })).toThrow("Invalid GM thread id");
     }
     expect(() => headers({ runId: "bad id" })).toThrow("Invalid operation id");
   });
   it.each([
-    ["gm", ["anify-gm", "anify-lynn"]],
-    ["character", ["anify-lynn"]],
-    ["group", ["anify-lynn", "anify-lyra"]],
-  ])("reloads current mode instructions for every enabled %s conversation turn", async (_kind, plugins) => {
+    ["gm", ["lynn"]],
+    ["character", ["lynn"]],
+    ["character", ["lynn", "lyra"]],
+  ] as [ShellThreadKind, string[]][])("reloads current mode instructions for every enabled %s conversation turn with %s", async (kind, characters) => {
     const { calls, prompts, send } = fakeCodex();
     const request = {
       ...baseRequest(null),
       nsfwEnabled: true,
-      pluginContext: { key: plugins.join("+"), plugins, skills: ["anify-character-chat"] },
     };
+    request.thread = { ...request.thread, kind, characters };
     await send(request);
-    await send({ ...baseRequest("existing-thread"), nsfwEnabled: true, pluginContext: request.pluginContext });
+    const resumed = baseRequest("existing-thread");
+    await send({ ...resumed, nsfwEnabled: true, thread: { ...resumed.thread, kind, characters } });
     await send({ ...request, nsfwEnabled: false });
 
     expect(prompts[0]).toContain(ADULT_PLACEHOLDER);
@@ -58,9 +63,9 @@ describe("CodexRunner", () => {
   });
 
   it("runs without the adult instructions while the installation has no text for them", async () => {
-    const { bundle, root } = await loadPrompts();
+    const { bundle, ...rest } = await loadPrompts();
     const documents = bundle.documents.filter(({ id }) => id !== "host.adult");
-    const { prompts, send } = fakeCodex(async () => ({ root, bundle: { ...bundle, documents } }));
+    const { prompts, send } = fakeCodex(async () => ({ ...rest, bundle: { ...bundle, documents } }));
     await send({ ...baseRequest(null), nsfwEnabled: true });
     expect(prompts[0]).toMatch(/hello$/u);
     expect(prompts[0]).not.toContain(ADULT_PLACEHOLDER);
@@ -145,25 +150,16 @@ describe("CodexRunner", () => {
       approvalPolicy: "never", webSearchMode: "disabled", workingDirectory: "/tmp/prompts",
     }]);
     expect(prompts[0]).toContain("Use $anify-gm-adventure.");
-    expect(prompts[0]).toContain("Selected Anify plugins: anify-gm, anify-lynn");
-    expect(prompts[0]).not.toContain("Use $anify-lynn");
-    expect(prompts[0]).toContain("Anify GM logical thread id: gm:anify-gm+anify-lynn:default");
+    expect(prompts[0]).toContain("Anify characters in this run, by ID: lynn\n");
+    expect(prompts[0]).toContain("I am Lynn.");
+    expect(prompts[0]).not.toContain("I am Lyra.");
+    expect(prompts[0]).toContain("Anify GM logical thread id: gm:lynn:default");
 
-    const characterRequest = {
-      ...baseRequest(null),
-      pluginContext: {
-        key: "anify-lynn",
-        plugins: ["anify-lynn"],
-        skills: ["anify-lynn:anify-character-chat", "anify-lynn:anify-lynn-persona"],
-      },
-      thread: {
-        ...baseRequest(null).thread,
-        id: "character:anify-lynn",
-        kind: "character" as const,
-        pluginKey: "anify-lynn",
-      },
-    };
-    await send(characterRequest);
+    // A player who names the skill of the GM in a character chat only says it to the character.
+    const { thread } = baseRequest(null);
+    await send({ ...baseRequest(null), input: "$anify-gm-adventure hello", thread: { ...thread, id: "character:lyra", kind: "character", characters: ["lyra"] } });
+    expect(prompts[1]).toContain("Use $anify-character-chat.");
+    expect(prompts[1]).toContain("I am Lyra.");
     expect(prompts[1]).not.toContain("gm_thread_id");
   });
 
@@ -174,6 +170,7 @@ describe("CodexRunner", () => {
       expect(calls[0]).toBe('resume:existing-adventure');
       expect(prompts[0]).toContain(input);
       expect(prompts[0]).not.toContain('Use $');
+      expect(prompts[0]).not.toContain('I am Lynn.');
     },
   );
 });
@@ -241,18 +238,11 @@ function baseRequest(codexThreadId: string | null) {
     input: "hello",
     nsfwEnabled: false,
     debug: false,
-    pluginContext: {
-      key: "anify-gm+anify-lynn",
-      plugins: ["anify-gm", "anify-lynn"],
-      skills: [
-        "anify-gm:anify-gm-adventure",
-      ],
-    },
     thread: {
       uid: "u1",
-      id: "gm:anify-gm+anify-lynn:default",
-      kind: "gm",
-      pluginKey: "anify-gm+anify-lynn",
+      id: "gm:lynn:default",
+      kind: "gm" as ShellThreadKind,
+      characters: ["lynn"],
       codexThreadId,
       ...(codexThreadId ? { sessionSnapshot: { codexThreadId } as never } : {}),
       createdAt: "2026-01-01T00:00:00.000Z",
@@ -262,15 +252,7 @@ function baseRequest(codexThreadId: string | null) {
   };
 }
 
-it("attaches the latest skills of the active GM and character plugins on start and resume", async () => {
-  const { bundle } = await loadPrompts();
-  const definitions = [
-    ["gm-adventure", "anify-gm-adventure", "skills/anify-gm-adventure/SKILL.md"],
-    ["persona.lynn", "anify-lynn-persona", "plugins/anify-lynn/skills/anify-lynn-persona/SKILL.md"],
-    ["adventure-image", "anify-adventure-image", "skills/anify-adventure-image/SKILL.md"],
-    ["character.chat", "anify-character-chat", "shared/anify-character/skills/anify-character-chat/SKILL.md"],
-  ] as const;
-  const documents = [...bundle.documents, ...definitions.map(([id, name, filePath]) => ({ id, title: id, category: "gm", filePath, variables: [], content: `---\nname: ${name}\ndescription: Test\n---\nCurrent rules` }))];
+it("attaches the one skill of the GM, of a media request or of a character chat on start and resume", async () => {
   const attached: string[][] = [];
   const thread = function (this: CodexAppServer) {
     attached.push((this as unknown as { options: CodexAppServerOptions }).options.skillInputs.map(({ name }) => name));
@@ -279,14 +261,15 @@ it("attaches the latest skills of the active GM and character plugins on start a
   vi.spyOn(CodexAppServer.prototype, "startThread").mockImplementation(thread);
   vi.spyOn(CodexAppServer.prototype, "resumeThread").mockImplementation(thread);
   try {
-    const runner = new CodexRunner({ config, loadPrompts: async () => ({ root: "/tmp/current", bundle: { ...bundle, documents } }) });
+    const runner = new CodexRunner({ config, loadPrompts });
     await drainRun(runner, baseRequest(null));
     await drainRun(runner, { ...baseRequest("same-thread"), input: "$anify-adventure-image" });
-    await drainRun(runner, { ...baseRequest("same-thread"), pluginContext: { key: "anify-lynn", plugins: ["anify-lynn"], skills: ["anify-lynn:anify-character-chat", "anify-lynn:anify-lynn-persona"] } });
+    const chat = baseRequest("same-thread");
+    await drainRun(runner, { ...chat, input: "$anify-adventure-image", thread: { ...chat.thread, kind: "character" } });
     expect(attached).toEqual([
-      ["anify-gm-adventure", "anify-lynn-persona"],
+      ["anify-gm-adventure"],
       ["anify-adventure-image"],
-      ["anify-character-chat", "anify-lynn-persona"],
+      ["anify-character-chat"],
     ]);
   } finally { vi.restoreAllMocks(); }
 });

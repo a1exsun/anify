@@ -38,8 +38,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("container process during
     const turn = (runId: string, input: string) => ({
       uid, runId, codexThreadId: null, input, nsfwEnabled: false, debug: true, runTimeoutMs: 60_000,
       anifyAuth: { uid, firebaseIdToken: engine.tokens.A },
-      pluginContext: { key: "anify-lynn", plugins: ["anify-lynn"], skills: ["anify-lynn:anify-character-chat"] },
-      thread: { uid, id: "character:anify-lynn", kind: "character", pluginKey: "anify-lynn", codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
+      thread: { uid, id: "character:lynn", kind: "character", characters: ["lynn"], codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
     });
     /** The Shell counts a turn only once it has stored the snapshot, which it fetches after the reply. */
     const expectWholeTurn = async (reply: string) => {

@@ -194,8 +194,8 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     const operation_id = run.operation ?? crypto.randomUUID();
     for (const [name, args] of [
       ['anify_save_get', {}], ['anify_pending_turn_get', {}], ['anify_begin_operation', {}],
-      ['anify_memory_search', { character: 'lynn_tale' }],
-      ['anify_memory_remember', { operation_id, character: 'lynn_tale', memory: 'Leaked.' }],
+      ['anify_memory_search', { character: 'lynn' }],
+      ['anify_memory_remember', { operation_id, character: 'lynn', memory: 'Leaked.' }],
       ['anify_start_adventure', { operation_id, session_intent: 'new', area_id: 'wilds' }],
       ['anify_start_adventure', { operation_id, session_intent: 'resume' }],
       ['roll_check', { adventure_session_id: 'stale', revision: 1, action: 'Act', action_kind: 'general', ability: 'INT', dc: 10, stakes: 'None' }],
@@ -338,16 +338,16 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
   test('character memories of the same character stay in the save they were made in', async () => {
     const twins = [await companion('A', 'Twin'), await companion('A', 'Twin')];
     const slots = [{ worldId: 'world-one', companionId: twins[0]!.id }, { worldId: 'world-one', companionId: twins[1]!.id }, { worldId: 'world-two', companionId: twins[0]!.id }];
-    const recall = async (character = 'lynn_tale') => (await engine.tool('A', 'anify_memory_search', { character })).memories.map(({ memory }: { memory: string }) => memory);
+    const recall = async (character = 'lynn') => (await engine.tool('A', 'anify_memory_search', { character })).memories.map(({ memory }: { memory: string }) => memory);
     const inReality = await recall();
     assert.deepEqual(inReality, ['Reality memory A.']);
     for (const [index, slot] of slots.entries()) {
       assert.equal((await enter('A', slot)).status, 200);
       assert.deepEqual(await recall(), []);
-      await engine.tool('A', 'anify_memory_remember', { operation_id: `twin-${index}`, character: 'lynn_tale', memory: `Memory ${index}.` });
+      await engine.tool('A', 'anify_memory_remember', { operation_id: `twin-${index}`, character: 'lynn', memory: `Memory ${index}.` });
       await engine.tool('A', 'anify_memory_remember', { operation_id: `twin-own-${index}`, character: slot.companionId, memory: `Own ${index}.` });
       assert.equal((await leave('A', slot)).status, 200);
-      await assert.rejects(engine.tool('A', 'anify_memory_remember', { operation_id: `twin-${index}`, character: 'lynn_tale', memory: `Memory ${index}.` }), /switched to another save/);
+      await assert.rejects(engine.tool('A', 'anify_memory_remember', { operation_id: `twin-${index}`, character: 'lynn', memory: `Memory ${index}.` }), /switched to another save/);
       assert.deepEqual(await recall(), inReality);
     }
     await engine.reload();
@@ -358,7 +358,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
       assert.equal((await leave('A', slot)).status, 200);
     }
     assert.deepEqual(await recall(), inReality);
-    const long = (length: number) => engine.tool('A', 'anify_memory_remember', { operation_id: `long-${length}`, character: 'lynn_tale', memory: '记'.repeat(length) });
+    const long = (length: number) => engine.tool('A', 'anify_memory_remember', { operation_id: `long-${length}`, character: 'lynn', memory: '记'.repeat(length) });
     await assert.rejects(long(1001), /memory holds at most 1000 characters/);
     assert.deepEqual(await recall(), inReality);
     await long(1000);

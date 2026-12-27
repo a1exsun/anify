@@ -8,10 +8,13 @@ All runs use the deployed prompts from their next turn on, including existing th
 leaves Engine only through the entrypoint `PublishedPrompts`, which has no public address and which Shell binds. Its ETag is the
 hash of the content. [Shell's side](../../codex-shell/docs/published-prompts.md) turns it into skills.
 
-`anify_prompt_get` returns selected documents that have a `filePath`, which are the instruction files of the plugins, exactly as
-they are in the file. They name each other by ID, for example `gm.reference.orchestration`, because no reader opens files; the
+`anify_prompt_get` returns the instruction files of the plugins, which are the documents with a `filePath`, and the personas, exactly
+as they are in the file. They name each other by ID, for example `gm.reference.orchestration`, because no reader opens files; the
 check refuses relative links and file paths. Any other ID, such as `host.*`, is unknown to it. Direct plugins are only bootstrap
 entry points.
+
+A persona is the document `persona.<character ID>`, for now. `personaDocument` in `worker/prompt-contract.ts` is the only code that
+knows this, and Shell asks `PublishedPrompts` for `/api/v1/personas/<character ID>`. No code lists the characters.
 
 Prompt text is data, never executable template code. The check covers required slots, variables, skill names and file paths. Tool
 schemas, authentication, state transitions, numerical rules and response validation remain code.

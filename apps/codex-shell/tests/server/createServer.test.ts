@@ -69,15 +69,11 @@ describe("createServer internal API", () => {
       ["thread.uid", "", "u2"],
       ["thread.id", ""],
       ["thread.kind", "invalid"],
-      ["thread.pluginKey", ""],
+      ["thread.characters", undefined, "lynn", [""], [42]],
       ["thread.codexThreadId", 42],
       ["input", ""],
       ["nsfwEnabled", undefined, null, "true", 1],
       ["debug", undefined, null, "true", 1],
-      ["pluginContext", null],
-      ["pluginContext.key", "", "anify-lynn"],
-      ["pluginContext.plugins", [], [""]],
-      ["pluginContext.skills", [], [42]],
       ["anifyAuth", null],
       ["anifyAuth.firebaseIdToken", ""],
       ["anifyAuth.uid", "", "u2"],
@@ -287,8 +283,6 @@ function fakeRunner(run: CodexRunner["run"]): CodexRunner {
 
 const eventsOf = ({ body }: { body: string }) => body.trim().split("\n").map((line) => JSON.parse(line));
 
-const pluginContext = () => ({ key: "anify-gm", plugins: ["anify-gm"], skills: ["anify-gm:anify-gm-adventure"] });
-
 function internalRunPayload() {
   return {
     uid: "u1",
@@ -297,12 +291,11 @@ function internalRunPayload() {
     input: "hello",
     nsfwEnabled: false,
     debug: false,
-    pluginContext: pluginContext(),
     thread: {
       uid: "u1",
-      id: "gm:anify-gm:default",
+      id: "gm:default",
       kind: "gm",
-      pluginKey: "anify-gm",
+      characters: [],
       codexThreadId: null,
       sessionSnapshot: null,
       createdAt: "2026-01-01T00:00:00.000Z",

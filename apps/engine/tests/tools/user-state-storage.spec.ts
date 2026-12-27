@@ -24,13 +24,13 @@ test('the save, the pending turn and character memories are kept apart', async (
   const pending = { kind: 'resolution', operation_id: 'prepare', check_result: { adventure_session_id: 'session-unchanged' } } as never;
   await run('create', async (state) => { state.save = save; return {}; });
   await run('prepare', async (state) => { state.pending = pending; return {}; });
-  await run('memory', async (state) => { state.setCharacterMemories('Lynn', [{ memory: 'An important promise.' }]); return {}; });
+  await run('memory', async (state) => { state.setCharacterMemories('lynn', [{ memory: 'An important promise.' }]); return {}; });
   let state = await readUserState(namespace, 'user');
   assert.deepEqual([state.save, state.pending], [save, pending]);
   await run('clear', async (context) => { context.pending = null; return {}; });
   state = await readUserState(namespace, 'user');
   assert.deepEqual([state.save, state.pending], [save, null]);
-  assert.equal(JSON.parse(await namespace.getByName('user').getCharacterMemories('Lynn'))[0].memory, 'An important promise.');
+  assert.equal(JSON.parse(await namespace.getByName('user').getCharacterMemories('lynn'))[0].memory, 'An important promise.');
 });
 
 test('a refresh that does not commit leaves no receipt, and a stale write changes nothing', async () => {
@@ -66,7 +66,7 @@ test('a write in flight while the player switches saves is refused instead of re
       attempts += 1;
       if (attempts === 1) await interfere();
       state.save = savedGame('overwritten');
-      state.setCharacterMemories('lynn_tale', [{ memory: 'overwritten' }]);
+      state.setCharacterMemories('lynn', [{ memory: 'overwritten' }]);
       return { attempts };
     } });
   };
@@ -105,12 +105,12 @@ test('operations, memories and bookmarks stay with their save, and clearing the 
   const { db, object } = userStateObject();
   const commit = (input: object) => assert.equal(JSON.parse(object.commitStageJson(JSON.stringify({ stage: 'test', input_json: '{}', result_json: '{}', memory_updates: [], ...input }))).status, 'committed');
   const save = savedGame('reality');
-  commit({ expected_version: 0, operation_id: 'play', save_json: JSON.stringify(save), bindings: ['op:play'], memory_updates: [{ character: 'Lynn', records_json: '[{"memory":"reality"}]' }] });
+  commit({ expected_version: 0, operation_id: 'play', save_json: JSON.stringify(save), bindings: ['op:play'], memory_updates: [{ character: 'lynn', records_json: '[{"memory":"reality"}]' }] });
   assert.equal(object.isBoundElsewhere('["op:play"]'), false);
   commit({ expected_version: 1, operation_id: 'enter', media_bookmark: { taskId: 'task', sourceSessionId: 'session-reality', kind: 'image', saved: true },
     switch_to: { slot: SLOT, world_revision: 1, save_json: JSON.stringify(savedGame('one')) } });
   assert.deepEqual(JSON.parse(object.getMediaBookmarksJson()), { active: SLOT, bookmarks: [] }, 'the bookmark stays with the save it was made in');
-  assert.equal(object.getCharacterMemories('Lynn'), '[]');
+  assert.equal(object.getCharacterMemories('lynn'), '[]');
   assert.equal(object.isBoundElsewhere('["op:play"]'), true, 'a receipt of reality cannot replay into an adventure');
   assert.equal((db.prepare('SELECT save_json FROM user_state').get() as { save_json: string }).save_json, JSON.stringify(save));
   object.clearUserData();

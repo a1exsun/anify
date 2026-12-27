@@ -8,7 +8,7 @@ Install it in Codex with these commands:
 ```bash
 {{marketplace}}
 codex plugin add anify-installer@{{marketplaceName}}
-codex plugin add {{other}}@{{marketplaceName}}
+codex plugin add anify-gm@{{marketplaceName}}
 codex mcp login anify
 ```
 

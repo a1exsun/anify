@@ -27,7 +27,7 @@ type TransactionalStorage = {
   transactionSync<T>(callback: () => T): T;
 };
 
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 const INTERNAL_TOKEN_KEY = "internal_control_token";
 
 export class DurableObjectRuntimeRegistry {
@@ -73,7 +73,7 @@ export class DurableObjectRuntimeRegistry {
         uid TEXT NOT NULL,
         thread_id TEXT NOT NULL,
         thread_kind TEXT NOT NULL,
-        plugin_key TEXT NOT NULL,
+        characters TEXT NOT NULL,
         codex_thread_id TEXT,
         session_snapshot_json TEXT,
         created_at TEXT NOT NULL,
@@ -87,9 +87,7 @@ export class DurableObjectRuntimeRegistry {
         uid TEXT NOT NULL,
         thread_id TEXT NOT NULL,
         thread_kind TEXT NOT NULL,
-        plugin_key TEXT NOT NULL,
-        plugins_json TEXT NOT NULL,
-        skills_json TEXT NOT NULL,
+        characters TEXT NOT NULL,
         status TEXT NOT NULL,
         codex_thread_id TEXT,
         session_snapshot_json TEXT,
@@ -227,11 +225,11 @@ export class DurableObjectRuntimeRegistry {
     ).toArray()[0]);
   }
 
-  getActiveNewRunForPluginContext(uid: string, pluginKey: string): StoredRunRecord | null {
+  getActiveNewRun(uid: string, characters: string[]): StoredRunRecord | null {
     return rowToRun(this.sql.exec(
-      "SELECT * FROM runs WHERE uid = ? AND plugin_key = ? AND created_new_thread = 1 AND status IN ('queued', 'running') ORDER BY created_at DESC LIMIT 1",
+      "SELECT * FROM runs WHERE uid = ? AND characters = ? AND created_new_thread = 1 AND status IN ('queued', 'running') ORDER BY created_at DESC LIMIT 1",
       uid,
-      pluginKey,
+      JSON.stringify(characters),
     ).toArray()[0]);
   }
 
@@ -479,12 +477,12 @@ export class DurableObjectRuntimeRegistry {
     this.sql.exec(
       `
         INSERT INTO threads(
-          uid, thread_id, thread_kind, plugin_key, codex_thread_id,
+          uid, thread_id, thread_kind, characters, codex_thread_id,
           session_snapshot_json, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(uid, thread_id) DO UPDATE SET
           thread_kind = excluded.thread_kind,
-          plugin_key = excluded.plugin_key,
+          characters = excluded.characters,
           codex_thread_id = excluded.codex_thread_id,
           session_snapshot_json = excluded.session_snapshot_json,
           updated_at = excluded.updated_at
@@ -492,7 +490,7 @@ export class DurableObjectRuntimeRegistry {
       thread.uid,
       thread.id,
       thread.kind,
-      thread.pluginKey,
+      JSON.stringify(thread.characters),
       thread.codexThreadId,
       thread.sessionSnapshot ? JSON.stringify(thread.sessionSnapshot) : null,
       thread.createdAt,
@@ -504,19 +502,17 @@ export class DurableObjectRuntimeRegistry {
     this.sql.exec(
       `
         INSERT INTO runs(
-          run_id, uid, thread_id, thread_kind, plugin_key, plugins_json, skills_json, status,
+          run_id, uid, thread_id, thread_kind, characters, status,
           codex_thread_id, session_snapshot_json, input, nsfw_enabled, debug, idempotency_key, idempotency_fingerprint,
           created_new_thread, engine_bearer_token, engine_bearer_expires_at,
           final_response, usage_json, error, created_at, updated_at, completed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       record.runId,
       record.uid,
       record.thread.id,
       record.thread.kind,
-      record.pluginContext.key,
-      JSON.stringify(record.pluginContext.plugins),
-      JSON.stringify(record.pluginContext.skills),
+      JSON.stringify(record.thread.characters),
       record.status,
       record.codexThreadId,
       record.thread.sessionSnapshot ? JSON.stringify(record.thread.sessionSnapshot) : null,
@@ -607,7 +603,7 @@ function rowToRun(row: Record<string, unknown> | undefined): StoredRunRecord | n
     uid: row.uid,
     thread_id: row.thread_id,
     thread_kind: row.thread_kind,
-    plugin_key: row.plugin_key,
+    characters: row.characters,
     codex_thread_id: row.codex_thread_id,
     session_snapshot_json: row.session_snapshot_json,
     created_at: row.created_at,
@@ -619,11 +615,6 @@ function rowToRun(row: Record<string, unknown> | undefined): StoredRunRecord | n
   return {
     runId: String(row.run_id),
     uid: String(row.uid),
-    pluginContext: {
-      key: String(row.plugin_key),
-      plugins: parseJsonArray(row.plugins_json),
-      skills: parseJsonArray(row.skills_json),
-    },
     thread,
     status: row.status as RunStatus,
     codexThreadId: typeof row.codex_thread_id === "string" ? row.codex_thread_id : null,
@@ -658,7 +649,7 @@ function rowToThread(row: Record<string, unknown> | undefined): ShellThread | nu
     uid: String(row.uid),
     id: String(row.thread_id),
     kind: kind as ShellThreadKind,
-    pluginKey: String(row.plugin_key),
+    characters: JSON.parse(String(row.characters)) as string[],
     codexThreadId: typeof row.codex_thread_id === "string" ? row.codex_thread_id : null,
     sessionSnapshot: parseSnapshot(row.session_snapshot_json),
     createdAt: String(row.created_at),
@@ -671,10 +662,6 @@ function parseSnapshot(value: unknown): SessionSnapshotPointer | null {
     return null;
   }
   return JSON.parse(value) as SessionSnapshotPointer;
-}
-
-function parseJsonArray(value: unknown): string[] {
-  return typeof value === "string" ? JSON.parse(value) as string[] : [];
 }
 
 function rowToEvent(row: Record<string, unknown>): StoredRunEvent | null {

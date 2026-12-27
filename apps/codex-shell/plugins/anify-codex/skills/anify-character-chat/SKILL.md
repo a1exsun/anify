@@ -1,6 +1,6 @@
 ---
 name: anify-character-chat
-description: "Shared workflow for actual private or group conversations with active Anify character plugins and their participation in Anify-GM player sessions. Do not use for generic chat, character-content authoring, code development, or reviewing these instructions."
+description: "Private or group conversations between a player and Anify characters, outside an adventure. Use when the player wants to talk to one or more characters. Do not use for generic chat, writing characters, code development, or reviewing these instructions."
 ---
 
 # Published Anify instructions

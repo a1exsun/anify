@@ -239,8 +239,8 @@ function BattlePage() {
   const [focusedAllyPortraitId, setFocusedAllyPortraitId] = useState<string | null>(null);
   const activeAllyCharacter = displayAllies.find((character) => character.id === focusedAllyPortraitId);
   const allyConversation = useCharacterChatSession({
-    characterId: activeAllyCharacter?.id,
-    pluginId: activeAllyCharacter?.pluginId,
+    senderId: activeAllyCharacter?.id,
+    characterId: activeAllyCharacter?.characterId,
     loadHistory: true,
   });
   const [viewportWidth, setViewportWidth] = useState(() => (typeof window === 'undefined' ? 1024 : window.innerWidth));

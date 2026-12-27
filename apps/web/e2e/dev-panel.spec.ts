@@ -38,13 +38,13 @@ test('on a phone the panel tells what happens, and the same is in window.__anify
     await expect(page.getByTestId(`dev-${fact}`)).toContainText(value);
   }
   // Every event once, although the panel asks again and again.
-  await expect(page.getByTestId('dev-calls').locator('li')).toHaveText([/anify_gm_commit · 133 ms/, /anify_begin_operation · 41 ms/, /anify-gm · 2210 ms/]);
+  await expect(page.getByTestId('dev-calls').locator('li')).toHaveText([/anify_gm_commit · 133 ms/, /anify_begin_operation · 41 ms/, /gm · 2210 ms/]);
   await expect(page.getByTestId('dev-errors')).toContainText('The world is not published.');
   await page.waitForResponse('**/__local/events?after=4');
   await expect(page.getByTestId('dev-calls').locator('li')).toHaveCount(3);
   expect(await page.evaluate(() => window.__anify!.read())).toMatchObject({
     state: 'prologue', world: 'e2e-world', phase: 'adventure.await_choice', prologueStep: 2, fps: null, canSend: true,
-    calls: [{ name: 'anify-gm' }, { name: 'anify_begin_operation', ms: 41 }, { name: 'anify_gm_commit', ok: false }],
+    calls: [{ name: 'gm' }, { name: 'anify_begin_operation', ms: 41 }, { name: 'anify_gm_commit', ok: false }],
     errors: [{ name: 'anify_gm_commit', detail: 'STALE_REVISION' }, { name: 'engine' }],
   });
 

@@ -8,6 +8,7 @@ import { useChatMode } from "./ChatModeContext";
 import { useWorld } from "./WorldContext";
 import { useCharacters } from "@/hooks/useCharacters";
 import { useSave } from "@/hooks/useSave";
+import { chatCharacterId } from "@/lib/chat-character";
 
 export interface GameCharacter {
   name: string;
@@ -124,8 +125,8 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     stop: stopChat,
     historyLoading: chatHistoryLoading,
   } = useCharacterChatSession({
-    characterId: activeCharacterId ?? undefined,
-    pluginId: activeCharacter?.codexPluginId,
+    senderId: activeCharacterId ?? undefined,
+    characterId: chatCharacterId(activeCharacter),
     enabled: isHomeChatSessionEnabled,
     loadHistory: true,
   });

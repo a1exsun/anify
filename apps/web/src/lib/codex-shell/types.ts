@@ -1,5 +1,3 @@
-type CodexPluginId = string;
-
 export interface CodexThreadRef {
   id?: string;
   mode?: "continue" | "new";
@@ -14,17 +12,14 @@ export interface CreateCodexRunRequest {
   input: string;
   nsfwEnabled?: boolean;
   debug?: boolean;
-  plugins: CodexPluginId[];
+  gm: boolean;
+  characters: string[];
   thread?: CodexThreadRef;
-}
-
-interface CodexPluginContext {
 }
 
 export interface CreateCodexRunResponse {
   runId: string;
   status: string;
-  pluginContext?: CodexPluginContext;
   thread?: CodexThread;
   attached?: boolean;
 }
@@ -32,7 +27,6 @@ export interface CreateCodexRunResponse {
 export interface CodexActiveRunConflict {
   runId: string;
   status?: string;
-  pluginContext?: CodexPluginContext;
   thread?: CodexThread;
 }
 

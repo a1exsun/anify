@@ -12,6 +12,7 @@ import { getRemoteSaveRecord, type RemoteSaveRecordV2 } from '@/lib/remote-save-
 import { formatItemUseInput } from '@/lib/item-use-input';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
+import { chatCharacterId } from '@/lib/chat-character';
 
 const MEDIA_TOOLS = ['anify_generate_adventure_image', 'anify_generate_adventure_video'];
 
@@ -61,15 +62,14 @@ function GmSession({ children }: { children: ReactNode }) {
   // A companion adventure only accepts the thread Engine reserved, so it never opens a new or shared one.
   const ready = !!save && !isLoading && !error && currentWorld?.world.id === save.worldId
     && (!save.companion || !!threadId);
-  const plugins = useMemo(() => {
-    // A private companion has no plugin; the GM voices it, so no public NPC may join instead.
+  const characters = useMemo(() => {
+    // A private companion has no persona; the GM voices it, so no public NPC may join instead.
     const party = save?.companion ? []
       : adventure?.partyCharacterIds ?? currentWorld?.world.initialPartyCharacterIds ?? [];
     const ids = party.flatMap(id => {
-      const plugin = currentWorld?.characters.find(character => character.id === id)?.codexPluginId;
-      return plugin ? [plugin] : [];
+      return chatCharacterId(currentWorld?.characters.find(character => character.id === id)) ?? [];
     });
-    return ['anify-gm', ...new Set(ids.sort())];
+    return [...new Set(ids.sort())];
   }, [currentWorld, adventure?.partyCharacterIds, save?.companion]);
   const thread = useMemo(() => threadId ? { id: threadId } : { mode: 'new' as const }, [threadId]);
   const onRunCompleted = useCallback(async (run: CodexRunRecord) => {
@@ -78,7 +78,7 @@ function GmSession({ children }: { children: ReactNode }) {
     setCompletion({ run, record: getRemoteSaveRecord() });
   }, []);
   const conversation = useCodexConversation({
-    plugins, thread, historyThreadId: threadId,
+    gm: true, characters, thread, historyThreadId: threadId,
     enabled: ready, onRunCompleted,
     onToolCompleted: (tool) => { if (MEDIA_TOOLS.includes(tool)) void refreshAdventureMedia(); },
   });

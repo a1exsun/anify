@@ -51,6 +51,6 @@ it("persists progress for replay while keeping private data and progress out of 
   expect(replay).toContain('"tool":"anify_save_get"');
   expect(replay).not.toContain('"phase":"thinking"');
   expect(replay).not.toMatch(/private-token|private-save|arguments|structured_content/u);
-  const history = await harness.core.fetch(authedGet("/v1/messages?threadId=gm%3Aanify-gm%3Adefault"));
+  const history = await harness.core.fetch(authedGet("/v1/messages?threadId=gm%3Adefault"));
   expect(await history.json()).toMatchObject({ messages: [{ role: "user", content: "Continue" }, { role: "assistant", content: "done" }] });
 });

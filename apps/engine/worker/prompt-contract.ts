@@ -12,25 +12,22 @@ const REQUIRED_FILES: Record<string, string> = {
   "adventure-image": "skills/anify-adventure-image/SKILL.md",
   "adventure-video": "skills/anify-adventure-video/SKILL.md",
   "prologue": "skills/anify-prologue/SKILL.md",
-  "character.chat": "shared/anify-character/skills/anify-character-chat/SKILL.md",
+  "character.chat": "skills/anify-character-chat/SKILL.md",
   "gm-adventure": "skills/anify-gm-adventure/SKILL.md",
   "gm.reference.authentication": "skills/anify-gm-adventure/references/authentication.md",
   "gm.reference.d20-mcp-contract": "skills/anify-gm-adventure/references/d20-mcp-contract.md",
   "gm.reference.engine-gameplay-commands": "skills/anify-gm-adventure/references/engine-gameplay-commands.md",
   "gm.reference.memory-and-consistency": "skills/anify-gm-adventure/references/memory-and-consistency.md",
   "gm.reference.orchestration": "skills/anify-gm-adventure/references/orchestration.md",
-  "installer": "plugins/anify-installer/skills/anify-installer/SKILL.md",
-  "persona.lynn": "plugins/anify-lynn/skills/anify-lynn-persona/SKILL.md",
-  "persona.lyra": "plugins/anify-lyra/skills/anify-lyra-persona/SKILL.md",
-  "persona.thera": "plugins/anify-thera/skills/anify-thera-persona/SKILL.md"
+  "installer": "plugins/anify-installer/skills/anify-installer/SKILL.md"
 };
 
 // Runtime slots are code contracts. Their wording is in prompts/documents.json.
 const REQUIRED_PROMPTS: Record<string, string[]> = {
   'host.base': [], 'host.adult': [], 'host.skill': ['skill'],
-  'host.turn': ['plugins', 'operationId'], 'host.gm': ['threadId'], 'host.revision': ['revision'],
+  'host.turn': ['characters', 'operationId'], 'host.persona': ['character', 'persona'], 'host.gm': ['threadId'], 'host.revision': ['revision'],
   'gm-adventure': [], 'prologue': [], 'character.chat': [], 'adventure-image': [], 'adventure-video': [],
-  'persona.lynn': [], 'persona.lyra': [], 'persona.thera': [], 'installer': [],
+  'installer': [],
   'engine.prompts.tool': [],
   ...Object.fromEntries(Array.from({ length: 29 }, (_, i) => [`engine.protocol.${String(i + 1).padStart(3, '0')}`, []])),
   ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`engine.media.${String(i + 1).padStart(3, '0')}`, i === 2 ? ['kind'] : []])),
@@ -49,7 +46,7 @@ export function validatePromptDocuments(value: unknown): PromptDocument[] {
     if (typeof d.title !== 'string' || !d.title.trim() || d.title.length > 160) throw new Error(`${d.id}: title is required.`);
     if (!['host', 'gm', 'character', 'media', 'engine'].includes(String(d.category))) throw new Error(`${d.id}: invalid category.`);
     if (typeof d.content !== 'string' || d.content.length > 64_000 || !d.content.trim()) throw new Error(`${d.id}: invalid content.`);
-    if (d.filePath !== null && (typeof d.filePath !== 'string' || !/^(?:skills|shared|plugins)\/[a-zA-Z0-9_./-]+\.md$/.test(d.filePath) || d.filePath.split('/').some(part => !part || part === '.' || part === '..') || paths.has(d.filePath))) throw new Error(`${d.id}: invalid or duplicate file path.`);
+    if (d.filePath !== null && (typeof d.filePath !== 'string' || !/^(?:skills|plugins)\/[a-zA-Z0-9_./-]+\.md$/.test(d.filePath) || d.filePath.split('/').some(part => !part || part === '.' || part === '..') || paths.has(d.filePath))) throw new Error(`${d.id}: invalid or duplicate file path.`);
     if (typeof d.filePath === 'string') {
       paths.add(d.filePath);
       const runtimePath = d.filePath.match(/(?:^|\/)skills\/(.+)$/)?.[1];
@@ -77,6 +74,14 @@ export function validatePromptDocuments(value: unknown): PromptDocument[] {
   }
   return documents.sort((a, b) => a.id.localeCompare(b.id));
 }
+
+// shortcut: the personas are prompts of Engine, until characters are modules. Nothing else knows where they come from.
+export function personaDocument(documents: PromptDocument[], characterId: string): PromptDocument | undefined {
+  return documents.find(({ id }) => id === `persona.${characterId}`);
+}
+
+/** The instruction files and the personas. Everything else is for hosts and tools. */
+export const isReadable = ({ id, filePath }: PromptDocument) => filePath !== null || id.startsWith('persona.');
 
 export function renderPrompt(documents: PromptDocument[], id: string, variables: Record<string, string> = {}): string {
   const document = documents.find(d => d.id === id);

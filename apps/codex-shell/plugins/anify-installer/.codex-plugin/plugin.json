@@ -18,7 +18,7 @@
   "interface": {
     "displayName": "Anify Installer",
     "shortDescription": "Connect Anify Engine and initialize a remote save.",
-    "longDescription": "Anify Installer performs first-run Codex client setup by verifying Engine MCP login, initializing the shared remote Anify save, and explaining how to install the GM and character plugins.",
+    "longDescription": "Anify Installer performs first-run Codex client setup by verifying Engine MCP login, initializing the shared remote Anify save, and explaining how to install Anify-GM, which also runs the characters.",
     "developerName": "Anify",
     "category": "Productivity",
     "capabilities": [
@@ -29,7 +29,7 @@
     "defaultPrompt": [
       "Connect my Codex client to Anify.",
       "Initialize my shared Anify save.",
-      "Prepare Anify-GM and character plugins."
+      "Prepare Anify-GM."
     ],
     "brandColor": "#14B8A6",
     "composerIcon": "./assets/icon-192x192.webp",

@@ -16,7 +16,7 @@ describe("bootstrap-codex-plugin", () => {
     await expect(readFile(join(home, "codex-home/auth.json"), "utf8")).rejects.toThrow();
     expect(await calls()).toEqual([
       `plugin marketplace add ${home}`,
-      ...["anify-gm", "anify-lynn"].flatMap((name) => [`plugin remove ${name}@anify-local`, `plugin add ${name}@anify-local`]),
+      "plugin remove anify-gm@anify-local", "plugin add anify-gm@anify-local",
     ]);
   });
 

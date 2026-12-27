@@ -29,45 +29,6 @@
         "authentication": "ON_USE"
       },
       "category": "Entertainment"
-    },
-    {
-      "name": "anify-lynn",
-      "source": {
-        "source": "npm",
-        "package": "@oiy-ai/anify-lynn",
-        "version": "preview"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_USE"
-      },
-      "category": "Entertainment"
-    },
-    {
-      "name": "anify-thera",
-      "source": {
-        "source": "npm",
-        "package": "@oiy-ai/anify-thera",
-        "version": "preview"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_USE"
-      },
-      "category": "Entertainment"
-    },
-    {
-      "name": "anify-lyra",
-      "source": {
-        "source": "npm",
-        "package": "@oiy-ai/anify-lyra",
-        "version": "preview"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_USE"
-      },
-      "category": "Entertainment"
     }
   ]
 }

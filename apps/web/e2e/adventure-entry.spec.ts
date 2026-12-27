@@ -101,11 +101,11 @@ test('creates a companion, enters once, recovers on reload, leaves and switches 
   expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('anify.adventure-run')))).toEqual([]);
   expect(backend.posts(ENTER).map(({ body }) => body)).toEqual([{ worldId: 'sky', companionId: 'companion-1', language: 'en' }]);
 
-  // Only the private companion joins: no public NPC tab and no NPC plugin.
+  // Only the private companion joins: no public NPC tab and no NPC in the run.
   await expect(page.getByTestId('adventure-companion')).toContainText('Mira');
   await expect(page.getByRole('button', { name: /Lynn|Lyra/u })).toHaveCount(0);
   const opening = backend.posts('/codex/v1/runs')[0].body!;
-  expect(opening.plugins).toEqual(['anify-gm']);
+  expect([opening.gm, opening.characters]).toEqual([true, []]);
   expect(opening.thread).toEqual({ id: expect.stringMatching(/^gm:reserved-/u) });
   const threads = backend.requests.filter(({ path }) => path === '/codex/v1/messages').map(({ query }) => query.get('threadId')!);
   expect(threads.filter((id) => !id.startsWith('gm:'))).toEqual([]);

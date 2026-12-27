@@ -15,8 +15,10 @@ export interface CharacterChatMessage {
 }
 
 interface UseCharacterChatSessionOptions {
+  /** The ID of the character in the world, which its messages name as their sender. */
+  senderId?: string;
+  /** The ID of the character in the chat service. */
   characterId?: string;
-  pluginId?: string;
   enabled?: boolean;
   loadHistory?: boolean;
 }
@@ -27,13 +29,13 @@ interface SendCharacterChatOptions {
 }
 
 export function useCharacterChatSession(options: UseCharacterChatSessionOptions) {
-  const pluginId = options.pluginId?.trim() ?? "";
+  const senderId = options.senderId?.trim() ?? "";
   const characterId = options.characterId?.trim() ?? "";
-  const sessionEnabled = (options.enabled ?? true) && !!pluginId;
-  const threadId = pluginId ? `character:${pluginId}` : null;
+  const sessionEnabled = (options.enabled ?? true) && !!characterId;
+  const threadId = characterId ? `character:${characterId}` : null;
 
   const conversation = useCodexConversation({
-    plugins: pluginId ? [pluginId] : [],
+    characters: characterId ? [characterId] : [],
     historyThreadId: threadId,
     enabled: sessionEnabled,
     loadHistory: options.loadHistory,
@@ -42,12 +44,12 @@ export function useCharacterChatSession(options: UseCharacterChatSessionOptions)
 
   const messages = useMemo<CharacterChatMessage[]>(() => conversation.messages.map((message) => ({
     id: message.id,
-    sender: message.role === "user" ? "player" : message.role === "assistant" ? characterId : "system",
+    sender: message.role === "user" ? "player" : message.role === "assistant" ? senderId : "system",
     content: message.content,
     systemType: message.status === "error" ? "error" : undefined,
     runId: message.runId,
     status: message.status === "streaming" ? "streaming" : "final",
-  })), [characterId, conversation.messages]);
+  })), [senderId, conversation.messages]);
 
   const sendMessage = useCallback(async (text: string, sendOptions?: SendCharacterChatOptions) => {
     if (!sessionEnabled) return;

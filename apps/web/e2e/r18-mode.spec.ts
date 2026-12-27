@@ -104,6 +104,6 @@ for (const [kind, enabled] of [['gm', true], ['character', false]] as const) {
     const body = (await requestPromise).postDataJSON();
     expect(body.input).toBe('Continue our story');
     expect(body.nsfwEnabled).toBe(enabled);
-    expect(body.plugins.includes('anify-gm')).toBe(kind === 'gm');
+    expect(body.gm).toBe(kind === 'gm');
   });
 }

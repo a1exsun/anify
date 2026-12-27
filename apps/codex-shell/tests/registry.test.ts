@@ -13,36 +13,36 @@ describe("DurableObjectRuntimeRegistry", () => {
 
   it("rolls back every queued-run write when the idempotency key already exists", () => {
     const registry = createRegistry();
-    const original = runAt("run-1", "gm:anify-gm:default", "2026-01-01T00:00:00.000Z");
+    const original = runAt("run-1", "gm:default", "2026-01-01T00:00:00.000Z");
     registry.createQueuedRun(original, userMessage(original));
     const duplicate = {
-      ...runAt("run-2", "gm:anify-gm:default", "2026-01-01T00:00:01.000Z"),
+      ...runAt("run-2", "gm:default", "2026-01-01T00:00:01.000Z"),
       idempotencyKey: original.idempotencyKey,
     };
 
     expect(() => registry.createQueuedRun(duplicate, userMessage(duplicate))).toThrow();
 
     expect(registry.getRun("run-2")).toBeNull();
-    expect(registry.getThread("user-1", "gm:anify-gm:default")?.updatedAt).toBe("2026-01-01T00:00:00.000Z");
-    expect(registry.listMessages("user-1", "gm:anify-gm:default", 10).messages.map((message) => message.id))
+    expect(registry.getThread("user-1", "gm:default")?.updatedAt).toBe("2026-01-01T00:00:00.000Z");
+    expect(registry.listMessages("user-1", "gm:default", 10).messages.map((message) => message.id))
       .toEqual(["user:run-1"]);
   });
 
   it("selects the newest active run", () => {
     const registry = createRegistry();
-    const earlier = runAt("run-1", "gm:anify-gm:default", "2026-01-01T00:00:00.000Z");
+    const earlier = runAt("run-1", "gm:default", "2026-01-01T00:00:00.000Z");
     const later = runAt("run-2", "gm:second", "2026-01-01T00:00:01.000Z");
-    const latest = runAt("run-3", "gm:anify-gm:default", "2026-01-01T00:00:02.000Z");
+    const latest = runAt("run-3", "gm:default", "2026-01-01T00:00:02.000Z");
     for (const run of [earlier, later, latest]) {
       registry.createQueuedRun(run, userMessage(run));
     }
 
-    expect(registry.getActiveRunForThread("user-1", "gm:anify-gm:default")?.runId).toBe("run-3");
-    expect(registry.getActiveNewRunForPluginContext("user-1", "anify-gm")?.runId).toBe("run-3");
+    expect(registry.getActiveRunForThread("user-1", "gm:default")?.runId).toBe("run-3");
+    expect(registry.getActiveNewRun("user-1", [])?.runId).toBe("run-3");
 
     registry.failRun("run-3", "TEST_FAILURE", "2026-01-01T00:00:03.000Z");
-    expect(registry.getActiveRunForThread("user-1", "gm:anify-gm:default")?.runId).toBe("run-1");
-    expect(registry.getActiveNewRunForPluginContext("user-1", "anify-gm")?.runId).toBe("run-2");
+    expect(registry.getActiveRunForThread("user-1", "gm:default")?.runId).toBe("run-1");
+    expect(registry.getActiveNewRun("user-1", [])?.runId).toBe("run-2");
   });
 
   it("records one terminal failure", () => {
@@ -65,20 +65,20 @@ describe("DurableObjectRuntimeRegistry", () => {
 
   it("creates idempotent messages with stable cursor pagination", () => {
     const registry = createRegistry();
-    const first = { ...runAt("run-1", "gm:anify-gm:default", "2026-01-01T00:00:01.000Z"), input: "first" };
-    const second = { ...runAt("run-2", "gm:anify-gm:default", "2026-01-01T00:00:02.000Z"), input: "second" };
-    const repeated = runAt("run-3", "gm:anify-gm:default", "2026-01-01T00:00:03.000Z");
+    const first = { ...runAt("run-1", "gm:default", "2026-01-01T00:00:01.000Z"), input: "first" };
+    const second = { ...runAt("run-2", "gm:default", "2026-01-01T00:00:02.000Z"), input: "second" };
+    const repeated = runAt("run-3", "gm:default", "2026-01-01T00:00:03.000Z");
 
     registry.createQueuedRun(first, userMessage(first));
     registry.createQueuedRun(second, userMessage(second));
     registry.createQueuedRun(repeated, { ...userMessage(first), content: "must-not-replace" });
 
-    const latest = registry.listMessages("user-1", "gm:anify-gm:default", 1);
+    const latest = registry.listMessages("user-1", "gm:default", 1);
     expect(latest).toMatchObject({
       messages: [{ id: "user:run-2", content: "second" }],
       nextCursor: "2",
     });
-    expect(registry.listMessages("user-1", "gm:anify-gm:default", 1, Number(latest.nextCursor)).messages)
+    expect(registry.listMessages("user-1", "gm:default", 1, Number(latest.nextCursor)).messages)
       .toMatchObject([{ id: "user:run-1", content: "first" }]);
   });
 
@@ -134,14 +134,14 @@ describe("DurableObjectRuntimeRegistry schema", () => {
 
     const reset = createRegistry(database);
     expect(reset.getRun("run-1")).toBeNull();
-    expect(reset.getThread("user-1", "gm:anify-gm:default")).toBeNull();
-    expect(reset.listMessages("user-1", "gm:anify-gm:default", 10).messages).toEqual([]);
+    expect(reset.getThread("user-1", "gm:default")).toBeNull();
+    expect(reset.listMessages("user-1", "gm:default", 10).messages).toEqual([]);
     expect(reset.getOrCreateInternalToken(() => "n".repeat(32))).toBe(token);
 
     reset.createQueuedRun(baseRun(), userMessage(baseRun()));
     const restarted = createRegistry(database);
     expect(restarted.getRun("run-1")).toMatchObject({ uid: "user-1", status: "queued" });
-    expect(restarted.listMessages("user-1", "gm:anify-gm:default", 10).messages).toHaveLength(1);
+    expect(restarted.listMessages("user-1", "gm:default", 10).messages).toHaveLength(1);
     database.close();
   });
 });

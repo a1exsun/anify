@@ -188,19 +188,14 @@ function validateRunRequest(body: InternalRunRequest, maxRunTimeoutMs: number): 
   if (typeof body.thread.uid !== "string" || body.thread.uid.trim() === "") return "thread.uid is required.";
   if (typeof body.thread.id !== "string" || body.thread.id.trim() === "") return "thread.id is required.";
   if (body.thread.kind !== "character" && body.thread.kind !== "gm") return "thread.kind must be character or gm.";
-  if (typeof body.thread.pluginKey !== "string" || body.thread.pluginKey.trim() === "") return "thread.pluginKey is required.";
+  const { characters } = body.thread;
+  if (!Array.isArray(characters) || !characters.every((id) => typeof id === "string" && id !== "")) return "thread.characters must contain non-empty strings.";
+  if (body.thread.kind === "character" && characters.length === 0) return "thread.characters is required.";
   if (body.thread.uid !== body.uid) return "thread.uid must match uid.";
   if (body.thread.codexThreadId !== null && typeof body.thread.codexThreadId !== "string") return "thread.codexThreadId must be a string or null.";
   if (typeof body.input !== "string" || body.input.trim() === "") return "input is required.";
   if (typeof body.nsfwEnabled !== "boolean") return "nsfwEnabled must be a boolean.";
   if (typeof body.debug !== "boolean") return "debug must be a boolean.";
-  if (!body.pluginContext || typeof body.pluginContext !== "object") return "pluginContext is required.";
-  if (typeof body.pluginContext.key !== "string" || body.pluginContext.key.trim() === "") return "pluginContext.key is required.";
-  if (body.thread.pluginKey !== body.pluginContext.key) return "thread.pluginKey must match pluginContext.key.";
-  if (!Array.isArray(body.pluginContext.plugins) || body.pluginContext.plugins.length === 0) return "pluginContext.plugins is required.";
-  if (!body.pluginContext.plugins.every((plugin) => typeof plugin === "string" && plugin.trim() !== "")) return "pluginContext.plugins must contain non-empty strings.";
-  if (!Array.isArray(body.pluginContext.skills) || body.pluginContext.skills.length === 0) return "pluginContext.skills is required.";
-  if (!body.pluginContext.skills.every((skill) => typeof skill === "string" && skill.trim() !== "")) return "pluginContext.skills must contain non-empty strings.";
   if (body.anifyAuth !== undefined) {
     if (!body.anifyAuth || typeof body.anifyAuth !== "object") return "anifyAuth must be an object.";
     if (typeof body.anifyAuth.firebaseIdToken !== "string" || body.anifyAuth.firebaseIdToken.trim() === "") return "anifyAuth.firebaseIdToken is required.";

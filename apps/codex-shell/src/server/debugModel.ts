@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { InternalRunRequest } from "../shared/types.js";
+import { castOf, type InternalRunRequest } from "../shared/types.js";
 import { debugReply, type DebugReply } from "./debugScript.js";
 import { startGatewayAdapter } from "./gatewayAdapter.js";
 
@@ -13,7 +13,7 @@ const PIECE_DELAY_MS = 120;
  * It uses the configured model name, because Codex resumes a thread only with the model that wrote it.
  */
 export async function startDebugModel(
-  { runId, input, pluginContext, runTimeoutMs }: Pick<InternalRunRequest, "runId" | "input" | "pluginContext" | "runTimeoutMs">,
+  { runId, input, thread, runTimeoutMs }: Pick<InternalRunRequest, "runId" | "input" | "thread" | "runTimeoutMs">,
   model = "anify-debug",
 ) {
   const upstream: typeof fetch = async (_url, init) => {
@@ -24,7 +24,7 @@ export async function startDebugModel(
     const results = messages.filter(({ role, tool_call_id }) => role === "tool" && tool_call_id?.startsWith(`${runId}:`));
     let reply: DebugReply;
     try {
-      reply = debugReply({ runId, input, plugins: pluginContext.plugins }, results.map(({ content }) => content ?? ""));
+      reply = debugReply({ runId, input, ...castOf(thread) }, results.map(({ content }) => content ?? ""));
     } catch (error) {
       console.error(JSON.stringify({ code: "DEBUG_REPLY_FAILED", runId, message: error instanceof Error ? error.message : String(error) }));
       return new Response(null, { status: 500 });

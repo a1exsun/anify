@@ -1,10 +1,10 @@
 import type { ThreadEvent } from "@openai/codex-sdk";
 import { anifyLoginRequiredPayload } from "../shared/anifyAuth.js";
-import { createPluginContext, type PluginContext } from "../shared/pluginContext.js";
 import { formatSseEvent, sseHeaders } from "../shared/sse.js";
 import { progressForSdkEvent } from "../shared/runProgress.js";
 import type {
   AnifyAuthContext,
+  Cast,
   CompletedTurnState,
   CreateRunResponse,
   FailedTurnEvent,
@@ -21,7 +21,7 @@ import type {
   ThreadRunRequest,
   ThreadSelection,
 } from "../shared/types.js";
-import { toPublicPluginContext, toPublicRunRecord, toPublicShellThread } from "../shared/types.js";
+import { castOf, toPublicRunRecord, toPublicShellThread } from "../shared/types.js";
 import type { DurableObjectRuntimeRegistry } from "../worker/registry.js";
 
 export type ShellCoreConfig = {
@@ -59,6 +59,8 @@ export type ShellCoreOptions = {
   snapshots: ShellCoreSnapshotBucket;
   shardForUid(uid: string): Promise<string>;
   internalToken: string;
+  /** Asks Engine, which alone knows the characters. */
+  characterExists(id: string): Promise<boolean>;
   randomUUID?: () => string;
 };
 
@@ -85,7 +87,10 @@ type RunSettlement = {
 };
 
 const encoder = new TextEncoder();
-const GM_PLUGIN = "anify-gm";
+/** The form of a module ID in packages/module-contract, because characters become modules. */
+const CHARACTER_ID = /^[a-z0-9][a-z0-9-]{1,39}$/u;
+// Every persona is part of the turn, and the IDs are part of the thread ID.
+const MAX_CHARACTERS = 8;
 const DEFAULT_MESSAGE_LIMIT = 50;
 const MAX_MESSAGE_LIMIT = 100;
 const MAX_INPUT_BYTES = 32 * 1024;
@@ -139,6 +144,9 @@ export class CodexShellCore {
       if (request.method === "POST" && url.pathname === "/v1/runs") {
         const body = sanitizeRunRequest(await readJson<unknown>(request, MAX_RUN_REQUEST_BYTES));
         const idempotencyKey = sanitizeIdempotencyKey(request.headers.get("idempotency-key"));
+        await Promise.all(body.characters.map(async (id) => {
+          if (!await this.options.characterExists(id)) throw new HttpError(`No character has the ID '${id}'.`, 404, "CHARACTER_NOT_FOUND");
+        }));
         return await this.serializeMutation(() => this.handleCreateRun(body, idempotencyKey, user, config));
       }
       if (request.method === "DELETE" && url.pathname === "/v1/user-data") {
@@ -308,7 +316,6 @@ export class CodexShellCore {
       input: run.input,
       nsfwEnabled: run.nsfwEnabled,
       debug: run.debug,
-      pluginContext: run.pluginContext,
       thread: run.thread,
       anifyAuth: authContextForRun(run),
       runTimeoutMs,
@@ -425,11 +432,10 @@ export class CodexShellCore {
         code: "USER_DATA_PURGE_IN_PROGRESS",
       }, 409);
     }
-    const pluginContext = sanitizePlugins(body.plugins);
     const threadSelection = sanitizeThreadSelection(body.thread);
     const nsfwEnabled = body.nsfwEnabled ?? false;
     const debug = body.debug ?? false;
-    const fingerprint = createIdempotencyFingerprint(body.input, pluginContext, nsfwEnabled, debug, threadSelection);
+    const fingerprint = createIdempotencyFingerprint(body.input, body, nsfwEnabled, debug, threadSelection);
     const auth = anifyAuthContextFromUser(user);
     if (!auth) {
       return json(anifyLoginRequiredPayload(config.webOrigin, "Anify Firebase login required."), 401);
@@ -455,13 +461,13 @@ export class CodexShellCore {
       return json(toCreateRunResponse(existing), 202);
     }
 
-    if (threadSelection?.mode === "new" && pluginContext.plugins.includes(GM_PLUGIN)) {
-      const activeNewRun = this.registry.getActiveNewRunForPluginContext(user.uid, pluginContext.key);
+    if (threadSelection?.mode === "new" && body.gm) {
+      const activeNewRun = this.registry.getActiveNewRun(user.uid, body.characters);
       if (activeNewRun) {
         return activeRunResponse(activeNewRun);
       }
     }
-    const thread = this.resolveThread(user.uid, pluginContext, threadSelection);
+    const thread = this.resolveThread(user.uid, body, threadSelection);
     const activeRun = this.registry.getActiveRunForThread(user.uid, thread.id);
     if (activeRun) {
       return activeRunResponse(activeRun);
@@ -478,7 +484,6 @@ export class CodexShellCore {
     const run: StoredRunRecord = {
       runId,
       uid: user.uid,
-      pluginContext,
       thread,
       status: "queued",
       codexThreadId: thread.codexThreadId,
@@ -576,14 +581,14 @@ export class CodexShellCore {
     }
   }
 
-  private resolveThread(uid: string, pluginContext: PluginContext, selection?: ThreadSelection): ShellThread {
-    const kind = pluginContext.plugins.includes(GM_PLUGIN) ? "gm" : "character";
+  private resolveThread(uid: string, { gm, characters }: Cast, selection?: ThreadSelection): ShellThread {
+    const kind = gm ? "gm" : "character";
     const now = new Date().toISOString();
     let threadId: string;
     if (kind === "character") {
-      threadId = `character:${pluginContext.key}`;
+      threadId = `character:${characters.join("+")}`;
       if (selection?.mode === "new" || (selection?.id && selection.id !== threadId)) {
-        throw new HttpError("Character plugin threads are fixed by plugin context.", 400);
+        throw new HttpError("The thread of a character chat follows from its characters.", 400);
       }
     } else if (selection?.mode === "new") {
       threadId = `gm:${this.options.randomUUID?.() ?? crypto.randomUUID()}`;
@@ -593,13 +598,13 @@ export class CodexShellCore {
         throw new HttpError("GM thread.id must start with gm:.", 400);
       }
     } else {
-      threadId = `gm:${pluginContext.key}:default`;
+      threadId = ["gm", ...characters, "default"].join(":");
     }
 
     const existing = this.registry.getThread(uid, threadId);
     if (existing) {
-      if (existing.pluginKey !== pluginContext.key) {
-        throw new HttpError("Thread belongs to a different plugin context.", 409);
+      if (existing.characters.join() !== characters.join()) {
+        throw new HttpError("Thread belongs to other characters.", 409);
       }
       return existing;
     }
@@ -607,7 +612,7 @@ export class CodexShellCore {
       uid,
       id: threadId,
       kind,
-      pluginKey: pluginContext.key,
+      characters,
       codexThreadId: null,
       sessionSnapshot: null,
       createdAt: now,
@@ -1058,7 +1063,7 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
     throw new HttpError("Expected a JSON object.", 400);
   }
   const raw = value as Record<string, unknown>;
-  const unknownFields = Object.keys(raw).filter((key) => !["input", "plugins", "thread", "nsfwEnabled", "debug"].includes(key));
+  const unknownFields = Object.keys(raw).filter((key) => !["input", "gm", "characters", "thread", "nsfwEnabled", "debug"].includes(key));
   if (unknownFields.length > 0) {
     throw new HttpError(`Unknown run field '${unknownFields[0]}'.`, 400);
   }
@@ -1068,13 +1073,7 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
   if (encoder.encode(raw.input).byteLength > MAX_INPUT_BYTES) {
     throw new HttpError(`input must not exceed ${MAX_INPUT_BYTES} UTF-8 bytes.`, 413);
   }
-  if (!Array.isArray(raw.plugins) || raw.plugins.length === 0) {
-    throw new HttpError("plugins must be a non-empty array.", 400);
-  }
-  if (!raw.plugins.every((plugin) => typeof plugin === "string" && plugin.trim() !== "")) {
-    throw new HttpError("plugins must contain non-empty strings.", 400);
-  }
-  const request: ThreadRunRequest = { input: raw.input, plugins: raw.plugins as string[] };
+  const request: ThreadRunRequest = { input: raw.input, ...sanitizeCast(raw) };
   for (const key of ["nsfwEnabled", "debug"] as const) {
     const value = raw[key];
     if (value === undefined) continue;
@@ -1092,12 +1091,18 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
   return request;
 }
 
-function sanitizePlugins(plugins: string[]): PluginContext {
-  try {
-    return createPluginContext(plugins);
-  } catch (error) {
-    throw new HttpError(error instanceof Error ? error.message : "Invalid plugins.", 400);
+function sanitizeCast({ gm, characters }: Record<string, unknown>): Cast {
+  if (typeof gm !== "boolean") {
+    throw new HttpError("gm must be a boolean.", 400);
   }
+  if (!Array.isArray(characters) || characters.length > MAX_CHARACTERS
+    || !characters.every((id) => typeof id === "string" && CHARACTER_ID.test(id)) || new Set(characters).size !== characters.length) {
+    throw new HttpError(`characters must be an array of at most ${MAX_CHARACTERS} different IDs of 2 to 40 lowercase letters, numbers and dashes.`, 400);
+  }
+  if (!gm && characters.length === 0) {
+    throw new HttpError("A run needs the GM or a character.", 400);
+  }
+  return { gm, characters: (characters as string[]).sort() };
 }
 
 function sanitizeIdempotencyKey(value: string | null): string {
@@ -1142,9 +1147,9 @@ function sanitizeThreadSelection(selection: unknown): ThreadSelection | undefine
   return sanitized;
 }
 
-function createIdempotencyFingerprint(input: string, pluginContext: PluginContext, nsfwEnabled: boolean, debug: boolean, selection?: ThreadSelection): string {
+function createIdempotencyFingerprint(input: string, { gm, characters }: Cast, nsfwEnabled: boolean, debug: boolean, selection?: ThreadSelection): string {
   const thread = selection?.mode === "new" ? { mode: "new" as const } : selection?.id ? { id: selection.id } : null;
-  return JSON.stringify({ input, pluginKey: pluginContext.key, thread, nsfwEnabled, debug });
+  return JSON.stringify({ input, gm, characters, thread, nsfwEnabled, debug });
 }
 
 function normalizeThreadId(value: string): string {
@@ -1152,7 +1157,7 @@ function normalizeThreadId(value: string): string {
   if (!id) {
     throw new HttpError("thread.id must be a non-empty string.", 400);
   }
-  if (!/^[a-zA-Z0-9:._+-]{1,160}$/u.test(id)) {
+  if (!/^[a-zA-Z0-9:._+-]{1,400}$/u.test(id)) {
     throw new HttpError("thread.id may only contain letters, numbers, colon, dot, underscore, plus, or dash.", 400);
   }
   return id;
@@ -1195,7 +1200,7 @@ function toCreateRunResponse(run: StoredRunRecord): CreateRunResponse {
   return {
     runId: run.runId,
     status: run.status,
-    pluginContext: toPublicPluginContext(run.pluginContext),
+    ...castOf(run.thread),
     thread: toPublicShellThread(run.thread),
   };
 }
@@ -1206,7 +1211,7 @@ function activeRunResponse(run: StoredRunRecord): Response {
     code: "THREAD_RUN_ACTIVE",
     runId: run.runId,
     status: run.status,
-    pluginContext: toPublicPluginContext(run.pluginContext),
+    ...castOf(run.thread),
     thread: toPublicShellThread(run.thread),
   }, 409);
 }

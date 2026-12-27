@@ -161,7 +161,7 @@ test('while the enemy speaks and skills are open, its line does not start again 
 test('a long answer of an ally leaves the button that resets the camera within reach', async ({ page }) => {
   await openBattle(page, '/assets/characters/odo.webp');
   await page.route('**/api/codex/v1/messages**', (route) => route.fulfill({ json: { nextCursor: null, messages: [
-    { id: 'long', runId: 'long', threadId: 'character:anify-lynn', role: 'assistant', content: 'Mind its left paw. '.repeat(40), createdAt: new Date(0).toISOString() },
+    { id: 'long', runId: 'long', threadId: 'character:lynn', role: 'assistant', content: 'Mind its left paw. '.repeat(40), createdAt: new Date(0).toISOString() },
   ] } }));
   await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
   await clickAlly(page);
@@ -187,7 +187,7 @@ for (const failed of [false, true]) {
         : sse(['message.completed', { text: 'I will go left.' }], ['run.completed', { status: 'completed' }]));
     });
     await page.route('**/api/codex/v1/runs/e2e-run', (route) => route.fulfill({ json: {
-      runId: 'e2e-run', thread: { id: 'character:anify-lynn', kind: 'character' },
+      runId: 'e2e-run', thread: { id: 'character:lynn', kind: 'character' },
       ...(failed ? { status: 'failed', error: 'RUN_TIMEOUT', finalResponse: null } : { status: 'completed', error: null, finalResponse: 'I will go left.' }),
     } }));
     await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 0.9, timeout: 30_000 });

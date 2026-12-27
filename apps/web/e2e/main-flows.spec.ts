@@ -56,7 +56,7 @@ test('home chat accepts a message only after the whole conversation has loaded',
 test('home chat reads back to its first message, stays there when a reply arrives, and starts anew with another character', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createTownSave(), codexEventsDelayMs: 1500 });
   const thread = (name: string) => Array.from({ length: 120 }, (_, index) => ({ id: `${name}-${index + 1}`, role: index % 2 ? 'assistant' : 'user', content: `${name} ${index + 1}.` }));
-  const threads = { 'character:anify-lyra': thread('Lyra'), 'character:anify-lynn': thread('Lynn') };
+  const threads = { 'character:lyra': thread('Lyra'), 'character:lynn': thread('Lynn') };
   let hold = false;
   let release = () => {};
   const reads = await servePagedMessages(page, threads, async (cursor) => {
@@ -69,7 +69,7 @@ test('home chat reads back to its first message, stays there when a reply arrive
   const toTop = () => viewport.evaluate((element) => { element.scrollTop = 0; });
   await expectFrom('Lyra', 71);
   await expect(page.getByText('Lyra 120.', { exact: true })).toBeInViewport();
-  expect(reads).toEqual(['character:anify-lyra@end']);
+  expect(reads).toEqual(['character:lyra@end']);
 
   hold = true;
   await toTop();
@@ -82,7 +82,7 @@ test('home chat reads back to its first message, stays there when a reply arrive
 
   // A page still on its way when the character changes belongs to nobody.
   await toTop();
-  await expect.poll(() => reads.at(-1)).toBe('character:anify-lyra@20');
+  await expect.poll(() => reads.at(-1)).toBe('character:lyra@20');
   await page.getByText('Contacts', { exact: true }).locator('..').click();
   await page.getByText('Lynn', { exact: true }).first().click();
   await expectFrom('Lynn', 71);
@@ -98,7 +98,7 @@ test('home chat reads back to its first message, stays there when a reply arrive
   }
   await toTop();
   await page.waitForTimeout(300);
-  expect(reads.slice(3)).toEqual(['character:anify-lynn@end', 'character:anify-lynn@70', 'character:anify-lynn@20']);
+  expect(reads.slice(3)).toEqual(['character:lynn@end', 'character:lynn@70', 'character:lynn@20']);
 
   // The player sees what they say, goes back up, and the reply leaves them there.
   // A reply can change the save, so it is read again.
@@ -131,7 +131,7 @@ test('home chat reads back to its first message, stays there when a reply arrive
 test('a reply that arrives before the page hears of the scroll up leaves the player there', async ({ page }) => {
   const reply = 'Sleep well.';
   await installGameApiMock(page, { initialSave: createTownSave(), codexOutput: reply });
-  await servePagedMessages(page, { 'character:anify-lyra': Array.from({ length: 40 }, (_, index) => ({ id: `line-${index + 1}`, role: index % 2 ? 'assistant' : 'user', content: `Line ${index + 1}.` })) });
+  await servePagedMessages(page, { 'character:lyra': Array.from({ length: 40 }, (_, index) => ({ id: `line-${index + 1}`, role: index % 2 ? 'assistant' : 'user', content: `Line ${index + 1}.` })) });
   let answer = () => {};
   const answered = new Promise<void>((resolve) => { answer = resolve; });
   await page.route('**/api/codex/v1/runs/e2e-run/events', async (route) => {

@@ -78,7 +78,7 @@ describe("CodexShellCore public SSE", () => {
     expect(text).toContain('"text":"Visible answer."');
     expect(text).not.toContain("Reading the workflow next.");
     expect(text.match(/event: message\.completed/gu)).toHaveLength(1);
-    const history = await harness.core.fetch(authedGet("/v1/messages?threadId=gm%3Aanify-gm%3Adefault"));
+    const history = await harness.core.fetch(authedGet("/v1/messages?threadId=gm%3Adefault"));
     await expect(history.json()).resolves.toMatchObject({
       messages: [
         { role: "user", content: "hello" },

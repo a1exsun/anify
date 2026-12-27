@@ -1,9 +1,11 @@
 import type { Character } from "@anify/module-contract";
+import { chatCharacterId } from "./chat-character.ts";
 
 export interface BattleDisplayAlly {
   id: string;
   name: string;
-  pluginId: string;
+  /** The ID in the chat service. */
+  characterId: string;
   frontPortrait?: string;
   backPortrait?: string;
 }
@@ -16,12 +18,12 @@ export function buildBattleDisplayAllies(
 
   return partyCharacterIds.flatMap((characterId) => {
     const character = charactersById.get(characterId);
-    const pluginId = character?.codexPluginId?.trim();
-    if (!character || !pluginId) return [];
+    const chatId = chatCharacterId(character);
+    if (!character || !chatId) return [];
     return [{
       id: character.id,
       name: character.name,
-      pluginId,
+      characterId: chatId,
       frontPortrait: character.battle?.front ?? character.portrait,
       backPortrait: character.battle?.back ?? character.portrait,
     }];

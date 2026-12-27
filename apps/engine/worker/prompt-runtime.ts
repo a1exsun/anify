@@ -1,6 +1,6 @@
 import repositoryDocuments from '../prompts/documents.json' with { type: 'json' };
 import { getKvText } from './kv-read.ts';
-import { promptHash, renderPrompt, validatePromptDocuments, type PromptBundle, type PromptDocument } from './prompt-contract.ts';
+import { personaDocument, promptHash, renderPrompt, validatePromptDocuments, type PromptBundle, type PromptDocument } from './prompt-contract.ts';
 
 const PREFIX = '@anify-prompt:';
 export function promptRef(id: string, variables: Record<string, string> = {}): string {
@@ -29,8 +29,18 @@ function withPrivateTexts(json: string): PromptDocument[] {
   }
 }
 
+const PERSONA_PATH = /^\/api\/v1\/personas\/([^/]+)$/;
+
+/** What Shell reads: the persona of one character, or 404 where nobody has this ID, and the whole bundle on every other path. */
+export async function publishedResponse(request: Request, env: Env): Promise<Response> {
+  const [, characterId] = PERSONA_PATH.exec(new URL(request.url).pathname) ?? [];
+  if (!characterId) return publishedPromptsResponse(request, env);
+  const persona = personaDocument((await loadPrompts(env)).documents, characterId);
+  return new Response(persona?.content ?? null, { status: persona ? 200 : 404, headers: { 'Cache-Control': 'private, no-store' } });
+}
+
 /** The whole bundle, or 304 while the caller has the current one. */
-export async function publishedPromptsResponse(request: Request, env: Env): Promise<Response> {
+async function publishedPromptsResponse(request: Request, env: Env): Promise<Response> {
   const bundle = await loadPrompts(env);
   const headers = { 'Cache-Control': 'private, no-store', ETag: `"${bundle.hash}"` };
   if (request.headers.get('If-None-Match') === headers.ETag) return new Response(null, { status: 304, headers });

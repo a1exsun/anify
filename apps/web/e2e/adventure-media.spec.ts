@@ -61,8 +61,8 @@ test('first media submissions never overlap in the Shell, use independent thread
   await expect(page.getByTestId(/^adventure-media-pending-(image|video)$/u)).toHaveCount(2);
   await expect(videoButton).toBeDisabled();
   await expect.poll(() => shell.posts.map(({ input, status }) => [input, status])).toEqual([['$anify-adventure-image', 200], ['$anify-adventure-video', 200]]);
-  for (const { input, plugins, thread } of shell.posts) {
-    expect(plugins).toContain('anify-gm');
+  for (const { input, gm, characters, thread } of shell.posts) {
+    expect([gm, characters]).toEqual([true, []]);
     expect(thread).toEqual({ id: `gm:media:${shell.save.adventure!.sessionId}:${input.split('-').at(-1)}` });
   }
   shell.active!.finish();

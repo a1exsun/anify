@@ -113,7 +113,6 @@ export async function createCodexRun(
     return {
       runId: conflict.runId,
       status: conflict.status ?? "running",
-      pluginContext: conflict.pluginContext,
       thread: conflict.thread,
       attached: true,
     };

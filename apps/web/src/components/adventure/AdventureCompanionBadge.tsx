@@ -1,7 +1,7 @@
 import { useAppI18n } from '@/i18n/useAppI18n';
 import type { AdventureCompanion } from '@/types/engine';
 
-/** The player's private teammate, whom the GM voices because it has no character plugin of its own. */
+/** The player's private teammate, whom the GM voices because it has no persona of its own. */
 export function AdventureCompanionBadge({ companion }: { companion: AdventureCompanion }) {
   const { t } = useAppI18n();
   return (

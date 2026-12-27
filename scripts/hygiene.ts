@@ -49,7 +49,7 @@ const officialNames = new RegExp([
   // The world, its realms, places and factions.
   'anthromyth', 'astraman', 'luminia', 'dusk-shadow', 'rock-balance', '(?<![a-z])pyro(?![a-z])', '六重界域', '灵中启程', '阿斯忒曼', 'mistfen', '雾泽', 'ansomis', '安索弥斯',
   'chaos space', '混沌空间', 'stargazer', '观星殿', 'arithane', '灵算阁', 'sancuria', '圣枢院', 'order sect', '守序宗', 'yingji', '应机宗', 'zenith domain', 'slit-of-light', 'glaux',
-  // Its people. The first three are also the characters with a plugin.
+  // Its people. The first three are also the characters with a persona.
   '(?<![a-z])lynn(?![a-z])', '(?<![a-z])lyra(?![a-z])', '(?<![a-z])thera(?![a-z])', '琳恩', '莱拉', 'oravia', '奥拉维亚', 'valeria', 'oravita', 'oratruth', '谕真',
   // Its prologue and the files of it.
   'campaign[ _-]?(zero|0)\\b', 'campaignzero', 'falling[ -]star', '坠星', '圣谕', 'doubt in the oracle', 'oracle-(doubt|decree)', '/r2/intro/', 'v1/prologue/',
@@ -59,11 +59,11 @@ const officialNames = new RegExp([
 ].join('|'), 'gi')
 const runs = /^(apps|packages|tools)\/(?!.*(\/(tests?|e2e|Tests)\/|\.(test|spec)\.\w+$|\.md$))/
 /** The personalities of three characters stay a part of the framework for now: only worlds, scenes and games become modules.
- * These files are the plugins themselves, register them, or list their public pictures, and may name the three but nothing else of that world. */
-const personalities = /^apps\/(codex-shell\/(plugins|marketplace)\/|codex-shell\/scripts\/build-plugin-packages\.ts$|codex-shell\/src\/shared\/pluginContext\.ts$|engine\/worker\/prompt-contract\.ts$|studio\/shared\/gallery\.ts$|web\/public\/assets\/characters\/(Lynn|Lyra)-)/
+ * These files are their public pictures or list them, and may name the three but nothing else of that world. */
+const personalities = /^apps\/(studio\/shared\/gallery\.ts$|web\/public\/assets\/characters\/(Lynn|Lyra)-)/
 const personality = /lynn|lyra|thera|oravia|valeria/i
 /** The line of a personality in the prompts, which says where that person comes from. */
-const personalityPrompt = /^.*(name: anify-(lynn|lyra|thera)-persona|"(id|title|filePath)": "(persona\.|plugins\/anify-)(lynn|lyra|thera)).*$/gm
+const personalityPrompt = /^.*("(id|title)": "persona\.(lynn|lyra|thera)"|"content": "# (Lynn|Lyra|Thera) \w+ Persona).*$/gm
 
 /** The names of the official world in the path or the text of a file that runs. */
 export function officialWorld(path: string, bytes: Buffer): string[] {

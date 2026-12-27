@@ -6,7 +6,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { serverConfigFromEnv } from "../../src/server/config.js";
 import { CodexRunner } from "../../src/server/codexRunner.js";
 import { SessionSnapshotService } from "../../src/server/sessionSnapshots.js";
-import { createPluginContext } from "../../src/shared/pluginContext.js";
 import { createCodexHome } from "../helpers/codexHome.js";
 
 // The pauses between the pieces of a fixed reply are for people who watch it. The wait of a slow one gives time to stop it.
@@ -29,7 +28,6 @@ vi.mock("../../src/server/debugScript.js", async (original) => {
 });
 
 const ENGINE = new URL("../../../engine/tests/helpers", import.meta.url).pathname;
-const PLUGINS = ["anify-gm", "anify-lynn", "anify-lyra", "anify-thera"];
 type Account = "A" | "C";
 
 // The template model, the real Codex and the Engine of this repository. It needs the packages of apps/engine.
@@ -99,16 +97,15 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
   });
 
   /** One run in a conversation that Codex resumes from its snapshot, as the Shell does it. */
-  const send = async (account: Account, threadId: string, input: string, plugins = ["anify-gm"], signal?: AbortSignal) => {
+  const send = async (account: Account, threadId: string, input: string, characters: string[] = [], signal?: AbortSignal) => {
     const { archive, ...thread } = threads.get(threadId) ?? { codexThreadId: null, sessionSnapshot: null };
     if (archive) await snapshots.restoreSession(Readable.from([archive]), thread.sessionSnapshot);
     const uid = engine.uids[account];
-    const pluginContext = createPluginContext(plugins);
     const seen = { text: "", commentary: [] as string[], updates: 0, error: undefined as string | undefined };
     for await (const event of runner.run({
       uid, anifyAuth: { uid, firebaseIdToken: engine.tokens[account] }, runId: `run-${runs += 1}`, codexThreadId: thread.codexThreadId,
-      input, nsfwEnabled: false, debug: true, runTimeoutMs: 60_000, pluginContext,
-      thread: { uid, id: threadId, kind: threadId.startsWith("gm:") ? "gm" : "character", pluginKey: pluginContext.key, ...thread, createdAt: "", updatedAt: "" },
+      input, nsfwEnabled: false, debug: true, runTimeoutMs: 60_000,
+      thread: { uid, id: threadId, kind: threadId.startsWith("gm:") ? "gm" : "character", characters, ...thread, createdAt: "", updatedAt: "" },
     }, signal)) {
       if (event.type === "thread.started") thread.codexThreadId = event.thread_id;
       if (event.type === "turn.failed") seen.error = event.error.message;
@@ -129,7 +126,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     const controller = new AbortController();
     await new Promise<void>((resolve) => {
       Object.assign(slow, { after, stop: () => { controller.abort(); resolve(); } });
-      stopped.push(send(account, threadId, input, ["anify-gm"], controller.signal).then(() => "finished", (error: Error) => error.message));
+      stopped.push(send(account, threadId, input, [], controller.signal).then(() => "finished", (error: Error) => error.message));
     });
     return slow.results.map((result) => JSON.parse(result.slice(result.indexOf("{"))));
   };
@@ -214,9 +211,9 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
 
   it("remembers in private and answers for each character of a group", async () => {
     await create("A", "en");
-    expect((await send("A", "character:anify-lynn", "remember that I like tea", ["anify-lynn"])).text).toMatch(/^\[nods\] Debug reply: I will remember/u);
-    expect((await send("A", "character:anify-lynn", "what do I like: tea?", ["anify-lynn"])).text).toContain("I like tea");
-    expect((await send("A", "character:anify-lynn+anify-lyra", "你好", ["anify-lynn", "anify-lyra"])).text).toMatch(/^Lynn:\n\[点头\] 调试回复：.*\n\nLyra:\n\[点头\] 调试回复：/su);
+    expect((await send("A", "character:lynn", "remember that I like tea", ["lynn"])).text).toMatch(/^\[nods\] Debug reply: I will remember/u);
+    expect((await send("A", "character:lynn", "what do I like: tea?", ["lynn"])).text).toContain("I like tea");
+    expect((await send("A", "character:lynn+lyra", "你好", ["lynn", "lyra"])).text).toMatch(/^lynn:\n\[点头\] 调试回复：.*\n\nlyra:\n\[点头\] 调试回复：/su);
   }, 60_000);
 
   it("leaves a whole save wherever the player stops a turn, and goes on at once", async () => {

@@ -41,7 +41,7 @@ export function describeExchange(method: string, worker: string, path: string, s
   if (status === 404 && path.startsWith('/r2/web/v1/music/')) return [];
   if (status >= 400) return [{ kind: 'error', name: `${method} /${worker}${path}`, ok: false, detail: `${status} ${received}` }];
   if (worker !== 'shell') return [];
-  if (method === 'POST' && path === '/v1/runs') return [{ kind: 'run', name: (body?.plugins ?? []).join(' '), ok: true, detail: String(body?.input) }];
+  if (method === 'POST' && path === '/v1/runs') return [{ kind: 'run', name: [...(body?.gm ? ['gm'] : []), ...(body?.characters ?? [])].join(' '), ok: true, detail: String(body?.input) }];
   const [, failure] = /^event: run\.failed\ndata: (.*)$/mu.exec(received) ?? [];
   return failure ? [{ kind: 'error', name: 'run.failed', ok: false, detail: String(parse(failure)?.error ?? failure) }] : [];
 }

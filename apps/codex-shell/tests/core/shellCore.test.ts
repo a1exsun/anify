@@ -11,7 +11,7 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.getRun("run-1")?.[mode]).toBe(value ?? false);
     expect((await harness.send(body, "user-1", "mode-retry")).status).toBe(202);
     expect(harness.container.runPayloads()).toMatchObject([{ input: "hello", nsfwEnabled: false, debug: false, [mode]: value ?? false }]);
-    expect(harness.registry.listMessages("user-1", "gm:anify-gm:default", 10).messages[0]?.content).toBe("hello");
+    expect(harness.registry.listMessages("user-1", "gm:default", 10).messages[0]?.content).toBe("hello");
     const changed = await harness.core.fetch(jsonRequest("/v1/runs", {
       ...body, [mode]: !(value ?? false),
     }, "user-1", "mode-retry"));
@@ -60,21 +60,21 @@ describe("CodexShellCore resource API", () => {
     ["/internal/sessions/restore", "SESSION_SNAPSHOT_INVALID"],
   ])("logs the status when the container refuses %s, without its answer", async (path, failureCode) => {
     const harness = createCoreHarness();
-    await harness.send(runBody("baseline", ["anify-lynn"]));
+    await harness.send(runBody("baseline", ["lynn"]));
     harness.container.setHandler(path, () => Response.json({ error: "private" }, { status: 503 }));
     const loggedErrors = captureErrors();
-    await harness.send(runBody("hello", ["anify-lynn"]));
+    await harness.send(runBody("hello", ["lynn"]));
     expect(harness.registry.getRun("run-2")).toMatchObject({ status: "failed", error: failureCode });
     expect(loggedErrors()).toEqual([{ code: "CODEX_RUN_FAILED", runId: "run-2", failureCode, status: 503 }]);
   });
 
   it("ends active executions when the container stops while retaining the last successful snapshot", async () => {
     const harness = createCoreHarness();
-    await harness.send(runBody("baseline", ["anify-lynn"]));
+    await harness.send(runBody("baseline", ["lynn"]));
     const baseline = structuredClone(harness.registry.getRun("run-1")!.thread);
     const savedObjects = harness.snapshots.keys();
     harness.container.openRunStream();
-    await harness.core.fetch(jsonRequest("/v1/runs", runBody("interrupt", ["anify-lynn"])));
+    await harness.core.fetch(jsonRequest("/v1/runs", runBody("interrupt", ["lynn"])));
     await vi.waitFor(() => expect(harness.registry.getRun("run-2")?.status).toBe("running"));
     const response = await harness.core.fetch(authedGet("/v1/runs/run-2/events"));
     const streamText = response.text();
@@ -86,7 +86,7 @@ describe("CodexShellCore resource API", () => {
     expect(harness.snapshots.keys()).toEqual(savedObjects);
     expect((await streamText).match(/event: run.failed/g)).toHaveLength(1);
     harness.container.resetHandler("/internal/run-stream");
-    await harness.send(runBody("retry", ["anify-lynn"]));
+    await harness.send(runBody("retry", ["lynn"]));
     expect(harness.registry.getRun("run-3")?.status).toBe("completed");
     expect(harness.registry.getRun("run-3")?.codexThreadId).toBe(baseline.codexThreadId);
     expect(harness.container.countCalls("/internal/sessions/restore")).toBe(2);
@@ -111,7 +111,7 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.getRun(queued.runId)?.status).toBe("queued");
   });
 
-  it("requires Firebase auth, Idempotency-Key, canonical plugins, and a narrow run body", async () => {
+  it("requires Firebase auth, Idempotency-Key and a narrow run body", async () => {
     const harness = createCoreHarness();
     const post = (headers: Record<string, string>) => harness.core.fetch(new Request("http://shell.test/v1/runs", {
       method: "POST",
@@ -124,8 +124,6 @@ describe("CodexShellCore resource API", () => {
 
     for (const [response, reason] of [
       [await post({ authorization: "Bearer user-1" }), "Idempotency-Key"],
-      [await harness.send(runBody("hello", ["GM"])), "Invalid plugin"],
-      [await harness.send(runBody("hello", ["anify-unknown"])), "Unknown plugin"],
       [await harness.send({ ...runBody("hello"), options: { model: "x" } }), "options"],
     ] as const) {
       expect(response.status).toBe(400);
@@ -149,7 +147,7 @@ describe("CodexShellCore resource API", () => {
       authedGet("/v1/runs/run-1/events", "user-2"),
       jsonRequest("/v1/runs/run-1/cancel", {}, "user-2"),
     ]) expect((await harness.core.fetch(request)).status).toBe(404);
-    expect(await (await harness.core.fetch(authedGet("/v1/messages?threadId=gm%3Aanify-gm%3Adefault", "user-2"))).json())
+    expect(await (await harness.core.fetch(authedGet("/v1/messages?threadId=gm%3Adefault", "user-2"))).json())
       .toEqual({ messages: [], nextCursor: null });
     expect((await harness.core.fetch(authedGet("/v1/runs/run-1"))).status).toBe(200);
     await harness.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}));
@@ -173,10 +171,10 @@ describe("CodexShellCore resource API", () => {
     await expect(response.text()).resolves.toBe("");
     expect(harness.registry.getRun("run-1")).toBeNull();
     expect(harness.registry.getEventsAfter("run-1", 0)).toEqual([]);
-    expect(harness.registry.getThread("user-1", "gm:anify-gm:default")).toBeNull();
-    expect(harness.registry.listMessages("user-1", "gm:anify-gm:default", 10).messages).toEqual([]);
+    expect(harness.registry.getThread("user-1", "gm:default")).toBeNull();
+    expect(harness.registry.listMessages("user-1", "gm:default", 10).messages).toEqual([]);
     expect(harness.registry.getRun("run-2")).toMatchObject({ uid: "user-2", status: "completed" });
-    expect(harness.registry.getThread("user-2", "gm:anify-gm:default")).not.toBeNull();
+    expect(harness.registry.getThread("user-2", "gm:default")).not.toBeNull();
     expect(harness.snapshots.keys()).toHaveLength(1);
 
     expect((await harness.core.fetch(authedDelete("/v1/user-data", "user-1"))).status).toBe(204);
@@ -213,7 +211,7 @@ describe("CodexShellCore resource API", () => {
     expect(harness.registry.getRun("run-1")?.status).toBe("cancelled");
     expect(purgeSettled).toBe(false);
     const createWhilePurging = await harness.core.fetch(
-      jsonRequest("/v1/runs", runBody("new", ["anify-lynn"]), "user-1", "during-purge"),
+      jsonRequest("/v1/runs", runBody("new", ["lynn"]), "user-1", "during-purge"),
     );
     expect(createWhilePurging.status).toBe(409);
     await expect(createWhilePurging.json()).resolves.toMatchObject({
@@ -231,9 +229,9 @@ describe("CodexShellCore resource API", () => {
     const harness = createCoreHarness();
     for (const key of ["first", "second"]) {
       expect((await harness.send(runBody("hello"), "user-1", key)).status).toBe(202);
-      expect(harness.registry.getThread("user-1", "gm:anify-gm:default")).not.toBeNull();
+      expect(harness.registry.getThread("user-1", "gm:default")).not.toBeNull();
       expect((await harness.core.fetch(authedDelete("/v1/user-data"))).status).toBe(204);
-      expect(harness.registry.getThread("user-1", "gm:anify-gm:default")).toBeNull();
+      expect(harness.registry.getThread("user-1", "gm:default")).toBeNull();
       expect(harness.snapshots.keys()).toEqual([]);
     }
   });
@@ -263,8 +261,8 @@ describe("CodexShellCore resource API", () => {
     const response = await harness.send(runBody("hello"));
 
     expect(response.status).toBe(202);
-    // Exact bodies: they must not carry the uid, the Codex thread, the skills or the token.
-    const shown = { runId: "run-1", pluginContext: { key: "anify-gm", plugins: ["anify-gm"] }, thread: { id: "gm:anify-gm:default", kind: "gm" } };
+    // Exact bodies: they must not carry the uid, the Codex thread, or the token.
+    const shown = { runId: "run-1", gm: true, characters: [], thread: { id: "gm:default", kind: "gm" } };
     expect(await response.json()).toEqual({ ...shown, status: "queued" });
     expect(harness.registry.getRun("run-1")).toMatchObject({
       status: "completed",
@@ -290,27 +288,27 @@ describe("CodexShellCore resource API", () => {
     const harness = createCoreHarness();
     harness.container.openRunStream();
 
-    const first = await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello", ["anify-lynn"]), "user-1", "one"));
-    const second = await harness.core.fetch(jsonRequest("/v1/runs", runBody("again", ["anify-lynn"]), "user-1", "two"));
+    const first = await harness.core.fetch(jsonRequest("/v1/runs", runBody("hello", ["lynn"]), "user-1", "one"));
+    const second = await harness.core.fetch(jsonRequest("/v1/runs", runBody("again", ["lynn"]), "user-1", "two"));
 
     expect(first.status).toBe(202);
     expect(second.status).toBe(409);
     await expect(second.json()).resolves.toMatchObject({
       code: "THREAD_RUN_ACTIVE",
       runId: "run-1",
-      thread: { id: "character:anify-lynn" },
+      thread: { id: "character:lynn" },
     });
     await harness.core.fetch(jsonRequest("/v1/runs/run-1/cancel", {}, "user-1", "cancel"));
     await harness.drain();
   });
 
-  it("reuses an active new-GM opening before allocating another thread, scoped by plugin context", async () => {
+  it("reuses an active new-GM opening before allocating another thread, for the same characters", async () => {
     const harness = createCoreHarness({ maxConcurrency: 3 });
     harness.container.openRunStream();
 
-    const lynn = { ...runBody("start", ["anify-gm", "anify-lynn"]), thread: { mode: "new" } };
-    const remount = { ...runBody("start again", ["anify-lynn", "anify-gm"]), thread: { mode: "new" } };
-    const lyra = { ...runBody("start", ["anify-gm", "anify-lyra"]), thread: { mode: "new" } };
+    const lynn = { ...runBody("start", ["lynn"], true), thread: { mode: "new" } };
+    const remount = { ...runBody("start again", ["lynn"], true), thread: { mode: "new" } };
+    const lyra = { ...runBody("start", ["lyra"], true), thread: { mode: "new" } };
     const first = await harness.core.fetch(jsonRequest("/v1/runs", lynn, "user-1", "opening-1"));
     const duplicate = await harness.core.fetch(jsonRequest("/v1/runs", remount, "user-1", "opening-2"));
     const otherContext = await harness.core.fetch(jsonRequest("/v1/runs", lyra, "user-1", "opening-3"));
@@ -329,14 +327,14 @@ describe("CodexShellCore resource API", () => {
 
   it("keeps character contexts fixed and supports new/resumed GM threads", async () => {
     const character = createCoreHarness();
-    const characterRun = await character.send(runBody("hello", ["anify-lyra", "anify-lynn"]));
+    const characterRun = await character.send(runBody("hello", ["lyra", "lynn"]));
     expect(characterRun.status).toBe(202);
     expect(character.container.runPayloads()[0]).toMatchObject({
-      thread: { id: "character:anify-lynn+anify-lyra", kind: "character" },
+      thread: { id: "character:lynn+lyra", kind: "character" },
     });
     const invalid = await character.core.fetch(
       jsonRequest("/v1/runs", {
-        ...runBody("new", ["anify-lynn"]),
+        ...runBody("new", ["lynn"]),
         thread: { mode: "new" },
       }),
     );
@@ -364,12 +362,26 @@ describe("CodexShellCore resource API", () => {
     });
   });
 
+  it("refuses a request that does not say who speaks, and characters nobody has, before a run exists", async () => {
+    const harness = createCoreHarness();
+    const refusal = async (cast: object) => {
+      const response = await harness.send({ input: "hello", ...cast });
+      return [response.status, (await response.json() as { code?: string }).code];
+    };
+    for (const cast of [{}, { gm: true }, { characters: ["ada"] }, { gm: "yes", characters: [] }, { gm: false, characters: [] }, { gm: true, characters: "ada" },
+      ...["a", "Ada", "ada_b", "ada+bo", "../ada", "a".repeat(41), 7].map((id) => ({ gm: false, characters: [id] })),
+      { gm: false, characters: ["ada", "ada"] }, { gm: false, characters: Array.from({ length: 9 }, (_, index) => `ada-${index}`) },
+      { gm: true, characters: [], plugins: ["anify-gm"] }]) expect(await refusal(cast), JSON.stringify(cast)).toEqual([400, undefined]);
+    for (const gm of [true, false]) expect(await refusal({ gm, characters: ["ada", "nobody"] })).toEqual([404, "CHARACTER_NOT_FOUND"]);
+    expect(harness.queued).toEqual([]);
+  });
+
   it("keeps a conversation with the characters it began with", async () => {
     const harness = createCoreHarness();
     const thread = { id: "gm:save-1" };
-    expect((await harness.send({ ...runBody("hello", ["anify-gm", "anify-lynn"]), thread })).status).toBe(202);
-    expect((await harness.send({ ...runBody("hello", ["anify-gm", "anify-thera"]), thread })).status).toBe(409);
-    expect((await harness.send({ ...runBody("hello"), thread: { id: "character:anify-lynn" } })).status).toBe(400);
+    expect((await harness.send({ ...runBody("hello", ["lynn"], true), thread })).status).toBe(202);
+    expect((await harness.send({ ...runBody("hello", ["thera"], true), thread })).status).toBe(409);
+    expect((await harness.send({ ...runBody("hello"), thread: { id: "character:lynn" } })).status).toBe(400);
     expect(harness.container.runPayloads()).toHaveLength(1);
   });
 
@@ -441,7 +453,7 @@ describe("CodexShellCore resource API", () => {
     });
 
     const response = await harness.core.fetch(
-      jsonRequest("/v1/runs", runBody("hello", ["anify-lynn"]), "user-1", "capacity"),
+      jsonRequest("/v1/runs", runBody("hello", ["lynn"]), "user-1", "capacity"),
     );
 
     expect(response.status).toBe(429);
@@ -451,15 +463,15 @@ describe("CodexShellCore resource API", () => {
   it("keeps nothing of a run that did not reach the queue, and runs the same request when it is sent again", async () => {
     const harness = createCoreHarness({ maxConcurrency: 1 });
     harness.failNextEnqueues();
-    const failed = await harness.send(runBody("hello", ["anify-lynn"]), "user-1", "opening");
+    const failed = await harness.send(runBody("hello", ["lynn"]), "user-1", "opening");
     expect(failed.status).toBe(503);
     await expect(failed.json()).resolves.toEqual({ error: "Run enqueue failed.", code: "RUN_ENQUEUE_FAILED" });
     expect(harness.registry.listActiveRuns("user-1")).toEqual([]);
-    expect(harness.registry.getThread("user-1", "character:anify-lynn")).toBeNull();
-    expect(harness.registry.listMessages("user-1", "character:anify-lynn", 10).messages).toEqual([]);
+    expect(harness.registry.getThread("user-1", "character:lynn")).toBeNull();
+    expect(harness.registry.listMessages("user-1", "character:lynn", 10).messages).toEqual([]);
 
-    expect((await harness.send(runBody("hi", ["anify-lyra"]), "user-1", "other")).status).toBe(202);
-    const again = await harness.send(runBody("hello", ["anify-lynn"]), "user-1", "opening");
+    expect((await harness.send(runBody("hi", ["lyra"]), "user-1", "other")).status).toBe(202);
+    const again = await harness.send(runBody("hello", ["lynn"]), "user-1", "opening");
     expect(again.status).toBe(202);
     const { runId } = await again.json() as { runId: string };
     expect(harness.registry.getRun(runId)?.status).toBe("completed");
@@ -488,7 +500,7 @@ describe("CodexShellCore resource API", () => {
     const harness = createCoreHarness();
     const queued = baseRun({
       idempotencyKey: "repeated",
-      idempotencyFingerprint: JSON.stringify({ input: "hello", pluginKey: "anify-gm", thread: null, nsfwEnabled: false, debug: false }),
+      idempotencyFingerprint: JSON.stringify({ input: "hello", gm: true, characters: [], thread: null, nsfwEnabled: false, debug: false }),
     });
     harness.registry.createQueuedRun(queued, userMessage(queued));
     const replay = await harness.send(runBody("hello"), "user-1", "repeated");
@@ -611,7 +623,7 @@ describe("CodexShellCore resource API", () => {
   it("ends the running turn that a restart left behind, even when its message is already acknowledged", async () => {
     const before = createCoreHarness({ maxConcurrency: 1 });
     const stream = before.container.openRunStream();
-    await before.core.fetch(jsonRequest("/v1/runs", runBody("hello", ["anify-lynn"])));
+    await before.core.fetch(jsonRequest("/v1/runs", runBody("hello", ["lynn"])));
     await stream.started;
     await before.core.executeQueuedRun("run-1");
     expect(before.registry.getRun("run-1")?.status).toBe("running");
@@ -708,11 +720,11 @@ describe("CodexShellCore resource API", () => {
 
   it("paginates chronological conversation messages by logical thread", async () => {
     const harness = createCoreHarness();
-    await harness.send(runBody("first", ["anify-lynn"]));
-    await harness.send(runBody("second", ["anify-lynn"]));
+    await harness.send(runBody("first", ["lynn"]));
+    await harness.send(runBody("second", ["lynn"]));
 
     const latest = await harness.core.fetch(
-      authedGet("/v1/messages?threadId=character%3Aanify-lynn&limit=2"),
+      authedGet("/v1/messages?threadId=character%3Alynn&limit=2"),
     );
     expect(latest.status).toBe(200);
     const latestPage = await latest.json() as {
@@ -726,7 +738,7 @@ describe("CodexShellCore resource API", () => {
     expect(latestPage.nextCursor).not.toBeNull();
 
     const older = await harness.core.fetch(
-      authedGet(`/v1/messages?threadId=character%3Aanify-lynn&limit=2&cursor=${latestPage.nextCursor}`),
+      authedGet(`/v1/messages?threadId=character%3Alynn&limit=2&cursor=${latestPage.nextCursor}`),
     );
     await expect(older.json()).resolves.toMatchObject({
       messages: [

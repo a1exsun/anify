@@ -178,7 +178,7 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
   });
   await page.route('**/api/codex/v1/user-data', (route) => json(route, { cleared: true }));
   await page.route('**/api/codex/v1/runs', (route) => {
-    const body = route.request().postDataJSON() as { input?: string; plugins?: string[] };
+    const body = route.request().postDataJSON() as { input?: string; gm?: boolean; characters?: string[] };
     if (options.commitOpeningBeforeFailure && currentSave.adventure) {
       Object.assign(currentSave.adventure, { phase: 'active', turnCount: 1, choices: ['Advance', 'Observe', 'Wait'] });
     }
@@ -206,7 +206,7 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
       codexOutput = 'The Training Wolf lunges into the clearing.\n[BATTLE: {"enemyId":"training-wolf"}]';
     } else {
       codexOutput = isOpening ? defaultCodexOutput.split('\n').filter(line => !line.startsWith('[SYSTEM_MESSAGE: ')).join('\n') : defaultCodexOutput;
-      if (!isOpening && body.plugins?.includes('anify-gm') && currentSave.adventure) {
+      if (!isOpening && body.gm && currentSave.adventure) {
         currentSave.adventure.turnCount++;
       }
     }
@@ -214,7 +214,7 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
     return json(route, {
       runId: 'e2e-run',
       status: 'queued',
-      pluginContext: { key: 'e2e', plugins: body.plugins ?? [] },
+      gm: body.gm, characters: body.characters,
       thread: { id: 'gm:e2e-adventure', kind: 'gm' },
     });
   });

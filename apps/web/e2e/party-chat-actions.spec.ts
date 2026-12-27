@@ -3,13 +3,13 @@ import { createRemoteRecord, installGameApiMock } from './fixtures/gameApiMock';
 import { createAdventureSession, createBaseSave } from './fixtures/save';
 import { streamRun } from './fixtures/stream';
 
-const groupThreadId = 'character:anify-lynn+anify-lyra';
+const groupThreadId = 'character:lynn+lyra';
 
 test('team history shares private-chat action rendering and preserves speakers and player text', async ({ page }) => {
   await installGameApiMock(page);
   await page.route('**/api/codex/v1/messages?**', route => {
     const threadId = new URL(route.request().url()).searchParams.get('threadId');
-    if (threadId !== groupThreadId && threadId !== 'character:anify-lynn') return route.fallback();
+    if (threadId !== groupThreadId && threadId !== 'character:lynn') return route.fallback();
     const content = threadId === groupThreadId
       ? 'Lynn Tale: [微笑] 跟我来。[举起提灯] 小心脚下。\nLyra: [点头] 我来殿后。'
       : '[靠近] 我在听。';

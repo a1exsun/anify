@@ -7,8 +7,7 @@ import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import hostPrompts from "../../../engine/prompts/documents.json" with { type: "json" };
 import { CODEX_RUNTIME_FEATURES, CodexRunner } from "../../src/server/codexRunner.js";
-import { createPluginContext } from "../../src/shared/pluginContext.js";
-import { PROMPTS_PATH } from "../../src/shared/promptsPath.js";
+import { PERSONAS_PATH, PROMPTS_PATH } from "../../src/shared/enginePaths.js";
 import { createCodexHome } from "../helpers/codexHome.js";
 import { serverConfig } from "../helpers/serverConfig.js";
 
@@ -51,8 +50,8 @@ describe("Codex execution security", () => {
         expect(found.map(({ tools }) => names(tools))).toEqual([[{ type: "namespace", name: "mcp__anify", tools: ["look"] }]]);
       }
       // The model reads the other documents by ID, but has these two from the start.
-      for (const id of ["gm-adventure", "persona.lynn"]) {
-        expect(JSON.stringify(requests[0])).toContain(JSON.stringify(hostPrompts.find((document) => document.id === id)!.content).slice(1, -1));
+      for (const text of [hostPrompts.find(({ id }) => id === "gm-adventure")!.content, persona("lynn")]) {
+        expect(JSON.stringify(requests[0])).toContain(JSON.stringify(text).slice(1, -1));
       }
       // The login reaches Engine and stays out of everything Codex writes down.
       expect([...logins]).toEqual([`Bearer ${token}`]);
@@ -103,19 +102,17 @@ describe("Codex execution security", () => {
   });
 });
 
+const persona = (id: string) => `You are ${id}, who collects stories.`;
+
 type Tool = { type: string; name?: string; tools?: Tool[] };
 const names = (tools: Tool[] = []): object[] => tools.map(({ type, name, tools: nested }) =>
   ({ type, ...(name ? { name } : {}), ...(nested ? { tools: nested.map((tool) => tool.name) } : {}) }));
 
-/** Installs the plugins as the image does, because they could bring tools too. */
+/** Installs the plugin as the image does, because it could bring tools too. */
 async function installPlugins(home: string) {
   const root = join(home, "marketplace");
-  const plugin = join(root, "plugins/anify-codex");
   await cp("marketplace/.agents", join(root, ".agents"), { recursive: true });
-  await cp("plugins/anify-codex", plugin, { recursive: true });
-  for (const name of ["anify-lynn", "anify-lyra", "anify-thera"]) {
-    await cp(join(plugin, "shared/anify-character/skills"), join(plugin, "plugins", name, "skills"), { recursive: true });
-  }
+  await cp("plugins/anify-codex", join(root, "plugins/anify-codex"), { recursive: true });
   execFileSync(process.execPath, ["scripts/bootstrap-codex-plugin.ts"], {
     env: { PATH: `${resolve("node_modules/.bin")}:${process.env.PATH}`, HOME: home, ANIFY_CODEX_HOME: home, ANIFY_MARKETPLACE_ROOT: root },
   });
@@ -152,6 +149,7 @@ async function openShell(model: string, { engineStatus = 200, kind = "gm" as "gm
       return;
     }
     if (request.url === PROMPTS_PATH) { response.end(JSON.stringify(prompts)); return; }
+    if (request.url?.startsWith(PERSONAS_PATH)) { response.end(persona(request.url.slice(PERSONAS_PATH.length))); return; }
     logins.add(request.headers.authorization);
     if (engineStatus !== 200) { response.writeHead(engineStatus).end(); return; }
     if (request.method !== "POST") { response.writeHead(405).end(); return; }
@@ -172,8 +170,7 @@ async function openShell(model: string, { engineStatus = 200, kind = "gm" as "gm
       const events: object[] = [];
       for await (const event of runner.run({
         uid: "u", anifyAuth: { uid: "u", firebaseIdToken: token }, runId: "run-1", codexThreadId: null, input: "hello", nsfwEnabled: false, debug: false, runTimeoutMs: 20_000,
-        pluginContext: createPluginContext(kind === "gm" ? ["anify-gm", "anify-lynn"] : ["anify-lynn"]),
-        thread: { uid: "u", id: `${kind}:tools`, kind, pluginKey: "anify-gm", codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
+        thread: { uid: "u", id: `${kind}:tools`, kind, characters: ["lynn"], codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
       })) events.push(event);
       return events;
     },

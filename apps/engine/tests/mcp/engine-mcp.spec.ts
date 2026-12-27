@@ -56,7 +56,7 @@ test('the tool list offers every tool the prompts name, and never the fields Eng
 // Each handler was read before its tool came into one of these lists. A tool that writes anything, even a receipt, is not read-only.
 const READ_ONLY: Record<string, object> = {
   anify_prompt_get: { ids: ['installer'] }, anify_auth_status: {}, anify_pending_turn_get: {}, anify_save_get: {},
-  anify_get_context: {}, anify_adventure_media_status: {}, anify_memory_search: { character: 'lynn_tale' },
+  anify_get_context: {}, anify_adventure_media_status: {}, anify_memory_search: { character: 'lynn' },
 };
 const ONLY_ADDS = ['anify_begin_operation', 'roll_check'];
 

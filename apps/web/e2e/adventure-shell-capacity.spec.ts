@@ -83,7 +83,7 @@ test('an unexpected 429 explains itself and keeps the choice and typed text with
   await page.clock.install();
   await page.goto('/adventure');
   // Another device holds the only slot, which this page cannot know.
-  const elsewhere = shell.start('character:anify-lynn', 'Hello');
+  const elsewhere = shell.start('character:lynn', 'Hello');
   await choices(page).nth(1).click();
   await expect(notice(page)).toContainText('Another reply, image or video is still being made');
   await expect(choices(page)).toHaveText(['Advance', 'Observe', 'Wait']);

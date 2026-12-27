@@ -34,16 +34,11 @@ export function baseRun(overrides: Partial<StoredRunRecord> = {}): StoredRunReco
   return {
     runId: "run-1",
     uid: "user-1",
-    pluginContext: {
-      key: "anify-gm",
-      plugins: ["anify-gm"],
-      skills: ["anify-gm:anify-gm-adventure"],
-    },
     thread: {
       uid: "user-1",
-      id: "gm:anify-gm:default",
+      id: "gm:default",
       kind: "gm",
-      pluginKey: "anify-gm",
+      characters: [],
       codexThreadId: null,
       sessionSnapshot: null,
       createdAt: now,

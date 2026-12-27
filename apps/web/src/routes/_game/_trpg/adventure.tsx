@@ -65,6 +65,7 @@ import { useMapStore } from "@/stores/mapStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useAdventureViewStore } from "@/stores/adventureViewStore";
 import { useMediaBookmarks } from "@/hooks/useMediaBookmarks";
+import { chatCharacterId } from "@/lib/chat-character";
 import type { Enemy } from "@anify/module-contract";
 import { ChoiceButtons } from "./adventure/-ChoiceButtons";
 
@@ -101,7 +102,8 @@ type PartyChatTabId = string;
 
 interface PartyChatNpc {
   id: string;
-  pluginId: string;
+  /** The ID in the chat service. */
+  characterId: string;
   name: string;
   replyAliases: string[];
   avatar?: string;
@@ -301,18 +303,18 @@ function AdventurePage() {
       .filter((character) => !!character?.codexPluginId)
       .map((character) => ({
         id: character!.id,
-        pluginId: character!.codexPluginId!,
+        characterId: chatCharacterId(character)!,
         name: character!.name,
-        replyAliases: [character!.name, character!.codexPluginId!, ...character!.aliases ?? []],
+        replyAliases: [character!.name, chatCharacterId(character)!, ...character!.aliases ?? []],
         avatar: character!.portrait,
       }));
   }, [canonicalSaveReady, currentWorld?.characters, currentWorld?.world.initialPartyCharacterIds, storyAdventure?.partyCharacterIds, save?.companion]);
 
-  const partyPluginIds = useMemo(
-    () => [...new Set(partyMembers.map((member) => member.pluginId))].sort(),
+  const partyChatIds = useMemo(
+    () => [...new Set(partyMembers.map((member) => member.characterId))].sort(),
     [partyMembers],
   );
-  const groupThreadId = partyPluginIds.length > 0 ? `character:${partyPluginIds.join("+")}` : null;
+  const groupThreadId = partyChatIds.length > 0 ? `character:${partyChatIds.join("+")}` : null;
   // Without the world of the save a turn would be dropped without a word.
   const gmChatAvailable = canonicalSaveReady && gmConversation.ready && !ended && (
     !!save?.adventure
@@ -379,9 +381,9 @@ function AdventurePage() {
     setActiveChatTab(GM_TAB_ID);
   }, [gmConversation.itemInputVersion]);
   const groupConversation = useCodexConversation({
-    plugins: partyPluginIds,
+    characters: partyChatIds,
     historyThreadId: groupThreadId,
-    enabled: partyPluginIds.length > 0,
+    enabled: partyChatIds.length > 0,
     onRunCompleted: refreshCanonicalSave,
   });
 
@@ -392,7 +394,7 @@ function AdventurePage() {
   const activeChatAvailable = isGMTab
     ? gmChatAvailable
     : isTeamChatTab
-      ? partyPluginIds.length > 0
+      ? partyChatIds.length > 0
       : !!activePrivateMember;
   const {
     messages: privateChatMessages,
@@ -402,8 +404,8 @@ function AdventurePage() {
     stop: stopPrivateChat,
     historyLoading: isPrivateChatHistoryLoading,
   } = useCharacterChatSession({
-    characterId: activePrivateMember?.id,
-    pluginId: activePrivateMember?.pluginId,
+    senderId: activePrivateMember?.id,
+    characterId: activePrivateMember?.characterId,
   });
   const adventureItemsById = useMemo(() => itemMetadataById(
     [...(currentWorld?.items ?? []), ...(currentWorld?.equipment ?? [])],

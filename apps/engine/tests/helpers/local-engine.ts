@@ -55,11 +55,11 @@ export function runtimeService(answer: (request: Request) => Promise<Response>) 
 /** The real Engine Worker, with an answer for every request it sends out. `node --run dev` of the repository runs the same one. */
 export async function engineWorker(bindings: Record<string, string>, jwk: object, refused: string[] = [], renders: Array<Record<string, any>> = []) {
   const bundle = await build({
-    // Shell runs here without its Worker, which answers this path through its binding to PublishedPrompts.
+    // Shell runs here without its Worker, which answers these paths through its binding to PublishedPrompts.
     stdin: { resolveDir: new URL('../../worker', import.meta.url).pathname, loader: 'ts', contents: `
       import engine, { PublishedPrompts } from './entrypoint.ts';
       export * from './entrypoint.ts';
-      export default { fetch: (request, env, ctx) => new URL(request.url).pathname === '/api/v1/prompts/latest'
+      export default { fetch: (request, env, ctx) => /^\\/api\\/v1\\/(prompts\\/latest$|personas\\/)/.test(new URL(request.url).pathname)
         ? new PublishedPrompts(ctx, env).fetch(request) : engine.fetch(request, env, ctx) };` },
     bundle: true, write: false, format: 'esm', target: 'es2022', conditions: ['workerd', 'worker', 'browser'],
     external: ['cloudflare:*', 'node:*'], jsx: 'automatic', jsxImportSource: 'hono/jsx', logLevel: 'error',
@@ -178,7 +178,7 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
       await tool(account, 'anify_start_adventure', { operation_id: `seed-start-${account}`, session_intent: 'new', area_id: 'wilds' }, { thread });
       await tool(account, 'anify_apply_gm_resolution', { operation_id: `seed-start-${account}`,
         resolution: { type: 'adventure', narrative: `Reality opening ${account}.`, choices: ['One', 'Two', 'Three'] } }, { thread });
-      await tool(account, 'anify_memory_remember', { operation_id: `seed-memory-${account}`, character: 'lynn_tale', memory: `Reality memory ${account}.` });
+      await tool(account, 'anify_memory_remember', { operation_id: `seed-memory-${account}`, character: 'lynn', memory: `Reality memory ${account}.` });
       return save(account);
     };
 

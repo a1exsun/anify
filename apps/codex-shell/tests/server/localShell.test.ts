@@ -113,7 +113,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("the Shell of this machin
   };
   const create = async (input: string, thread?: string, debug = true) => {
     const { status, body } = await call("POST", "/v1/runs", thread
-      ? { input, plugins: ["anify-gm"], thread: { id: thread }, debug } : { input, plugins: ["anify-lynn"], debug });
+      ? { input, gm: true, characters: [], thread: { id: thread }, debug } : { input, gm: false, characters: ["lynn"], debug });
     expect(status, JSON.stringify(body)).toBe(202);
     return body.runId as string;
   };
@@ -176,6 +176,6 @@ describe.skipIf(!existsSync("../engine/node_modules"))("the Shell of this machin
     expect((await engine.save("C")).game.adventure).toBeNull();
     expect((await send("你好")).status).toBe("completed");
 
-    expect([...paths].sort()).toEqual(["/engine/api/v1/prompts/latest", "/engine/mcp"]);
+    expect([...paths].sort()).toEqual(["/engine/api/v1/personas/lynn", "/engine/api/v1/prompts/latest", "/engine/mcp"]);
   }, 150_000);
 });

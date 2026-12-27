@@ -1,5 +1,4 @@
 import type { Usage } from "@openai/codex-sdk";
-import type { PluginContext } from "./pluginContext.js";
 
 /** What the container tells the Worker about a failed turn. Only the code goes on to the player and the save. */
 export type FailedTurnEvent = {
@@ -30,7 +29,8 @@ export type ShellThread = {
   uid: string;
   id: string;
   kind: ShellThreadKind;
-  pluginKey: string;
+  /** IDs, sorted and each once. */
+  characters: string[];
   codexThreadId: string | null;
   sessionSnapshot: SessionSnapshotPointer | null;
   createdAt: string;
@@ -39,23 +39,22 @@ export type ShellThread = {
 
 export type PublicShellThread = Pick<ShellThread, "id" | "kind">;
 
-export type PublicPluginContext = Pick<PluginContext, "key" | "plugins">;
+/** Who speaks in a run: the GM, the characters, or both. */
+export type Cast = { gm: boolean; characters: string[] };
 
 export type ThreadRunRequest = {
   input: string;
   nsfwEnabled?: boolean;
   /** Replaces the model with fixed template replies. */
   debug?: boolean;
-  plugins: string[];
   thread?: ThreadSelection;
-};
+} & Cast;
 
 export type CreateRunResponse = {
   runId: string;
   status: RunStatus;
-  pluginContext: PublicPluginContext;
   thread: PublicShellThread;
-};
+} & Cast;
 
 export type PublicRunRecord = {
   runId: string;
@@ -63,11 +62,10 @@ export type PublicRunRecord = {
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
-  pluginContext: PublicPluginContext;
   thread: PublicShellThread;
   finalResponse: string | null;
   error: string | null;
-};
+} & Cast;
 
 export type StoredRunRecord = {
   runId: string;
@@ -77,7 +75,6 @@ export type StoredRunRecord = {
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
-  pluginContext: PluginContext;
   thread: ShellThread;
   finalResponse: string | null;
   usage: Usage | null;
@@ -202,7 +199,6 @@ export type InternalRunRequest = {
   input: string;
   nsfwEnabled: boolean;
   debug: boolean;
-  pluginContext: PluginContext;
   thread: ShellThread;
   anifyAuth: AnifyAuthContext;
   runTimeoutMs: number;
@@ -237,11 +233,8 @@ export type FirebaseUser = {
   firebaseIdTokenExpiresAt: number;
 };
 
-export function toPublicPluginContext(context: PluginContext): PublicPluginContext {
-  return {
-    key: context.key,
-    plugins: context.plugins,
-  };
+export function castOf({ kind, characters }: Pick<ShellThread, "kind" | "characters">): Cast {
+  return { gm: kind === "gm", characters };
 }
 
 export function toPublicShellThread(thread: ShellThread): PublicShellThread {
@@ -263,7 +256,7 @@ export function toPublicRunRecord(record: StoredRunRecord): PublicRunRecord {
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     completedAt: record.completedAt,
-    pluginContext: toPublicPluginContext(record.pluginContext),
+    ...castOf(record.thread),
     thread: toPublicShellThread(record.thread),
     finalResponse: record.finalResponse,
     error: record.error,

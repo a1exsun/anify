@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import { glob, writeFile, readFile, rm } from "node:fs/promises";
+import { glob, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { connect } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { ThreadEvent, ThreadOptions } from "@openai/codex-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionSnapshotService } from "../../src/server/sessionSnapshots.js";
@@ -332,7 +332,7 @@ it("runs native Codex through multi-round MCP calls exactly once, resumes, fails
   const env = codexEnvFromConfig(config, { PATH: process.env.PATH, HOME: home, CODEX_API_KEY: "old-provider-key" });
   expect(env.CODEX_API_KEY).toBe(adapter.provider.modelProviderApiKey);
   const client = new CodexAppServer({ env, config: codexConfigForRun(config, {
-    anifyAuth: { uid: "u", firebaseIdToken: "synthetic" }, runId: "run-1", debug: false, thread: { id: "character:anify-lynn", kind: "character" },
+    anifyAuth: { uid: "u", firebaseIdToken: "synthetic" }, runId: "run-1", debug: false, thread: { id: "gm:tools", kind: "gm", characters: [] },
   }), skillInputs: [] });
   const options: ThreadOptions = { model: config.modelGateway!.model, modelReasoningEffort: "high", approvalPolicy: "never", webSearchMode: "disabled", workingDirectory: home };
   const run = async (threadId: string | null, input: string, signal = AbortSignal.timeout(20_000), onEvent?: (event: ThreadEvent) => void) => {
@@ -449,9 +449,13 @@ it("starts and resumes a character and the GM on the gateway and rejects foreign
     ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
     ANIFY_ENGINE_MCP_URL: mcpUrl, ...SETTINGS,
   });
+  for (const { filePath, content } of hostPrompts.filter(({ id }) => ["gm-adventure", "character.chat"].includes(id))) {
+    await mkdir(join(home, ".agents", dirname(filePath!)), { recursive: true });
+    await writeFile(join(home, ".agents", filePath!), content);
+  }
   const runner = new CodexRunner({
     config: { ...config, gatewayAdapter: adapter.provider },
-    loadPrompts: async () => ({ root: home, bundle: { hash: "0".repeat(64), documents: hostPrompts } }),
+    loadPrompts: async () => ({ root: home, bundle: { hash: "0".repeat(64), documents: hostPrompts }, personas: { lynn: "I am Lynn." } }),
   });
   const pathFor = async (id: string) => {
     for await (const path of glob(`sessions/**/*${id}.jsonl`, { cwd: home })) return path;
@@ -465,12 +469,11 @@ it("starts and resumes a character and the GM on the gateway and rejects foreign
   };
   const run = async (key: string, codexThreadId: string | null, pointer?: Awaited<ReturnType<typeof pointerFor>> | null) => {
     const sessionSnapshot = pointer === undefined && codexThreadId ? await pointerFor(codexThreadId) : pointer ?? null;
-    const gm = key === "anify-gm";
+    const gm = key === "gm";
     const seen: ThreadEvent[] = [];
     for await (const event of runner.run({
       uid: "u", anifyAuth: { uid: "u", firebaseIdToken: "synthetic" }, runId: "run-1", codexThreadId, input: "继续", nsfwEnabled: false, debug: false, runTimeoutMs: 20_000,
-      pluginContext: { key, plugins: [key], skills: [] },
-      thread: { uid: "u", id: gm ? "gm:synthetic" : `character:${key}`, kind: gm ? "gm" : "character", pluginKey: key, codexThreadId, sessionSnapshot, createdAt: "", updatedAt: "" },
+      thread: { uid: "u", id: gm ? "gm:synthetic" : `character:${key}`, kind: gm ? "gm" : "character", characters: gm ? [] : [key], codexThreadId, sessionSnapshot, createdAt: "", updatedAt: "" },
     })) seen.push(event);
     if (seen.at(-1)?.type === "turn.failed") throw new Error("Provider turn failed");
     expect(seen.at(-1)?.type).toBe("turn.completed");
@@ -479,7 +482,7 @@ it("starts and resumes a character and the GM on the gateway and rejects foreign
   try {
     upstream = () => sse(chunk({ content: "新站回复" }, "stop"), DONE);
     const snapshots = new SessionSnapshotService(home, 16 * 1024 * 1024);
-    for (const key of ["anify-lynn", "anify-gm"]) {
+    for (const key of ["lynn", "gm"]) {
       const id = await run(key, null);
       const file = join(home, await pathFor(id));
       const original = await readFile(file, "utf8");
@@ -510,7 +513,7 @@ it("starts and resumes a character and the GM on the gateway and rejects foreign
       expect(call.body).toMatchObject({ model: "gateway-model", stream: true });
     }
     upstream = () => new Response(null, { status: 503 });
-    await expect(run("anify-lynn", null)).rejects.toThrow("Provider turn failed");
+    await expect(run("lynn", null)).rejects.toThrow("Provider turn failed");
     expect(upstreamCalls).toHaveLength(5);
   } finally {
     mcp.closeAllConnections();

@@ -33,9 +33,9 @@ const media = (kind: string) => ({ task_id: "task-1", kind, status: "running", s
 const committed = { committed: true, operation_id: "run-1" };
 
 /** Plays one turn against fixed tool results and returns every step. */
-function play(input: string, results: string[], plugins = ["anify-gm"]) {
+function play(input: string, results: string[], characters: string[] = []) {
   const steps: DebugReply[] = [];
-  for (let count = 0; count <= results.length; count += 1) steps.push(debugReply({ runId: "run-1", input, plugins }, results.slice(0, count)));
+  for (let count = 0; count <= results.length; count += 1) steps.push(debugReply({ runId: "run-1", input, gm: characters.length === 0, characters }, results.slice(0, count)));
   const calls = steps.flatMap(({ call }) => call ? [call] : []);
   return { steps, names: calls.map(({ name }) => name), last: steps.at(-1)!, args: (name: string) => calls.findLast((call) => call.name === name)!.arguments as any };
 }
@@ -50,9 +50,9 @@ const step = (effects: { picture?: string } & Record<string, unknown> = {}, hint
 describe("home chat", () => {
   it("answers one character with an action and remembers a fact", () => {
     const { names, last, args } = play("记住：我喜欢喝茶", [output({ operation_id: "run-1", initialized: false, pending: false, turn: null, save: null }),
-      output({ character: "Lynn", query: "", memories: [{ memory: "[秘密] 怕黑" }] }), output({ stored: true })], ["anify-lynn"]);
+      output({ character: "lynn", query: "", memories: [{ memory: "[秘密] 怕黑" }] }), output({ stored: true })], ["lynn"]);
     expect(names).toEqual(["anify_begin_operation", "anify_memory_search", "anify_memory_remember"]);
-    expect(args("anify_memory_remember")).toEqual({ operation_id: "run-1", character: "Lynn", memory: "我喜欢喝茶" });
+    expect(args("anify_memory_remember")).toEqual({ operation_id: "run-1", character: "lynn", memory: "我喜欢喝茶" });
     expect(last.text).toBe("[点头] 调试回复：这件事我记住了。我还记得：秘密 怕黑");
   });
 });
@@ -188,8 +188,8 @@ describe("ordinary adventure", () => {
 });
 
 describe("failures", () => {
-  it.each([["模拟失败", "anify-gm"], ["Simulate a failure", "anify-lynn"], ['[ANIFY_IMMERSIVE_TURN: {"action":"模拟失败"}]', "anify-gm"]])("fails at once on %s", (input, plugin) => {
-    expect(debugReply({ runId: "run-1", input, plugins: [plugin] }, [])).toEqual({ fail: true });
+  it.each([["模拟失败", true], ["Simulate a failure", false], ['[ANIFY_IMMERSIVE_TURN: {"action":"模拟失败"}]', true]])("fails at once on %s", (input, gm) => {
+    expect(debugReply({ runId: "run-1", input, gm, characters: ["lynn"] }, [])).toEqual({ fail: true });
   });
 
   it("waits once on a slow reply and then plays the turn", () => {

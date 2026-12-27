@@ -220,6 +220,7 @@ export function createCoreHarness({ assertModelProvider = () => undefined, ...ov
     },
     snapshots,
     shardForUid: async () => `user-${"a".repeat(64)}`,
+    characterExists: async (id) => id !== "nobody",
     internalToken: "internal-test-token-0123456789abcdef",
     randomUUID: () => `run-${nextId++}`,
   });
@@ -249,8 +250,9 @@ export function createCoreHarness({ assertModelProvider = () => undefined, ...ov
   };
 }
 
-export function runBody(input: string, plugins: string[] = ["anify-gm"]) {
-  return { input, plugins };
+/** A message to the GM, or to the characters alone. */
+export function runBody(input: string, characters: string[] = [], gm = characters.length === 0) {
+  return { input, gm, characters };
 }
 
 export function jsonRequest(path: string, body: unknown, uid = "user-1", idempotencyKey = testIdempotencyKey(body)): Request {

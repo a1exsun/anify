@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { startServerProcess } from '../../../apps/codex-shell/tests/helpers/serverProcess.ts'
+import { runtimeService } from '../../../apps/engine/tests/helpers/local-engine.ts'
 import type { LocalContext } from '../context.ts'
 
 const NO_MODEL = '本机没有接入模型，只能用固定回复。请先打开调试模式，再发一次。\n\n'
@@ -86,7 +87,10 @@ export async function shellWorker({ root, state, origins, projectId }: Pick<Loca
       ANIFY_CODEX_SHELL_MODEL: 'none',
       OIY_PREVIEW_API_KEY: 'none',
     },
-    serviceBindings: { SERVER: { external: { address: `127.0.0.1:${port}`, http: {} } } },
+    serviceBindings: {
+      SERVER: { external: { address: `127.0.0.1:${port}`, http: {} } },
+      ENGINE_PROMPTS: runtimeService(({ url, method }) => fetch(`${origins.api}/engine${new URL(url).pathname}`, { method })),
+    },
     r2Buckets: { CODEX_SESSION_SNAPSHOTS: 'local-snapshots' },
     durableObjects: { CODEX_SHELL: { className: 'CodexShell', useSQLite: true } },
     queueProducers: { CODEX_RUN_QUEUE: { queueName: 'local-runs' } },

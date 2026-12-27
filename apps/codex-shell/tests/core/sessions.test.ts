@@ -54,10 +54,10 @@ describe("CodexShellCore stored sessions", () => {
 
   it("fails closed when the committed R2 snapshot object is missing", async () => {
     const harness = createCoreHarness();
-    await harness.send(runBody("first", ["anify-lynn"]));
+    await harness.send(runBody("first", ["lynn"]));
     await harness.snapshots.delete(harness.snapshots.keys());
 
-    await harness.send(runBody("second", ["anify-lynn"]));
+    await harness.send(runBody("second", ["lynn"]));
 
     expect(harness.registry.getRun("run-2")).toMatchObject({
       status: "failed",
@@ -68,12 +68,12 @@ describe("CodexShellCore stored sessions", () => {
 
   it("rejects tampered R2 snapshot metadata before resuming Codex", async () => {
     const harness = createCoreHarness();
-    await harness.send(runBody("first", ["anify-lynn"]));
+    await harness.send(runBody("first", ["lynn"]));
     const [key] = harness.snapshots.keys();
     if (!key) throw new Error("Expected the first turn to create a snapshot.");
     harness.snapshots.tamperMetadata(key, { sha256: "b".repeat(64) });
 
-    await harness.send(runBody("second", ["anify-lynn"]));
+    await harness.send(runBody("second", ["lynn"]));
 
     expect(harness.registry.getRun("run-2")).toMatchObject({
       status: "failed",
@@ -85,7 +85,7 @@ describe("CodexShellCore stored sessions", () => {
   it("completes a turn whose session cannot be stored and resumes the last stored session", async () => {
     const harness = createCoreHarness();
     const send = async (input: string) => {
-      await harness.send(runBody(input, ["anify-lynn"]));
+      await harness.send(runBody(input, ["lynn"]));
     };
     const refuse = () => harness.container.setHandler("/internal/sessions/export", () => Response.json({ error: "private" }, { status: 422 }));
     const loggedErrors = captureErrors();

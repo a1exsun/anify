@@ -75,8 +75,8 @@ async function signIn({ origins, account, homeWorldId }: LocalContext) {
   const action = async (command: string) => call('POST', `${engine}/player/action`, { command, active: await active() });
   const world = async (id: string) => call('GET', `${engine}/worlds/${id}/metadata?language=zh`);
 
-  const run = async (input: string, plugins: string[], thread?: object, wanted = 'completed') => {
-    const { runId } = await call('POST', '/shell/v1/runs', { input, plugins, thread, debug: true });
+  const run = async (input: string, cast: { gm: boolean; characters: string[] }, thread?: object, wanted = 'completed') => {
+    const { runId } = await call('POST', '/shell/v1/runs', { input, ...cast, thread, debug: true });
     for (;;) {
       const { status, error } = await call('GET', `/shell/v1/runs/${runId}`);
       if (status === wanted) return;
@@ -84,14 +84,15 @@ async function signIn({ origins, account, homeWorldId }: LocalContext) {
       await sleep(100);
     }
   };
-  /** Shell accepts a thread only with the plugins that opened it, so these are the ones that the page names. */
+  const chatId = (character?: { codexPluginId?: string }) => character?.codexPluginId?.replace(/^anify-/u, '');
+  /** Shell accepts a thread only with the characters that opened it, so these are the ones that the page names. */
   const say = async (input: string, wanted?: string) => {
     const { adventure, companion, pendingGmThreadId, worldId } = await game();
     const { characters, world: { initialPartyCharacterIds } } = await world(worldId);
     const party: string[] = companion ? [] : adventure?.partyCharacterIds ?? initialPartyCharacterIds ?? [];
-    const plugins = party.flatMap((id) => characters.find((character: { id: string }) => character.id === id)?.codexPluginId ?? []);
+    const speakers = party.flatMap((id) => chatId(characters.find((character: { id: string }) => character.id === id)) ?? []);
     const id = adventure?.gmThreadId ?? pendingGmThreadId;
-    await run(input, ['anify-gm', ...new Set(plugins.sort())], id ? { id } : { mode: 'new' }, wanted);
+    await run(input, { gm: true, characters: [...new Set(speakers.sort())] }, id ? { id } : { mode: 'new' }, wanted);
   };
   const open = () => say('@anify-GM');
 
@@ -101,7 +102,7 @@ async function signIn({ origins, account, homeWorldId }: LocalContext) {
     createSave: () => call('POST', `${engine}/player/save`, { name: '旅人', worldId: homeWorldId, language: 'zh' }),
     async chat(input: string) {
       const { characters, world: { defaultCharacter } } = await world(homeWorldId);
-      await run(input, [characters.find(({ id }: { id: string }) => id === defaultCharacter).codexPluginId]);
+      await run(input, { gm: false, characters: [chatId(characters.find(({ id }: { id: string }) => id === defaultCharacter))!] });
     },
     startPrologue: () => call('POST', `${engine}/player/prologue`, { active: null }),
     async turns(count: number) {
@@ -128,7 +129,7 @@ async function signIn({ origins, account, homeWorldId }: LocalContext) {
     /** Paints a picture or a video of the story and keeps it in the album. */
     async remember(kind: 'image' | 'video') {
       const { sessionId } = (await game()).adventure;
-      await run(`$anify-adventure-${kind}`, ['anify-gm'], { id: `gm:media:${sessionId}:${kind}` });
+      await run(`$anify-adventure-${kind}`, { gm: true, characters: [] }, { id: `gm:media:${sessionId}:${kind}` });
       for (;;) {
         const { tasks } = await call('GET', `/engine/api/v1/adventure-media?adventure_session_id=${sessionId}`);
         const task = tasks.find((task: { kind: string; illustration?: boolean }) => task.kind === kind && !task.illustration);

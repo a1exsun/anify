@@ -3,6 +3,7 @@ import { Container, ContainerProxy, getContainer, type StopParams } from "@cloud
 import { Hono } from "hono";
 import { CodexShellCore, configurationErrorResponse } from "./core/shellCore.js";
 import { anifyLoginRequiredPayload } from "./shared/anifyAuth.js";
+import { PERSONAS_PATH } from "./shared/enginePaths.js";
 import type { QueuedRunMessage } from "./shared/types.js";
 import {
   allowedContainerHosts,
@@ -42,6 +43,8 @@ export class CodexShell extends Container<WorkerEnv> {
       queue: env.CODEX_RUN_QUEUE,
       snapshots: env.CODEX_SESSION_SNAPSHOTS,
       shardForUid: userShardFromUid,
+      characterExists: async (id) =>
+        (await env.ENGINE_PROMPTS.fetch(new URL(PERSONAS_PATH + id, env.ANIFY_ENGINE_MCP_URL), { method: "HEAD" })).status !== 404,
       internalToken,
     });
   }

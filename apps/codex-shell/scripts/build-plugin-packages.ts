@@ -8,7 +8,6 @@ import { fillConfig } from "../../../scripts/fill-config.ts";
 
 const pluginRoot = fileURLToPath(new URL("../plugins", import.meta.url));
 const license = fileURLToPath(new URL("../../../LICENSE", import.meta.url));
-const sharedSkills = "anify-codex/shared/anify-character/skills";
 const files = [".codex-plugin", ".mcp.json", "assets", "skills"];
 
 export const targets = {
@@ -31,11 +30,8 @@ export const targets = {
 };
 
 export const plugins = [
-  { name: "anify-installer", source: "anify-installer", character: false, zh: "让 Codex 连接 Anify，并建立你的第一个云端存档。" },
-  { name: "anify-gm", source: "anify-codex", character: false, zh: "在 Codex 里玩 Anify 冒险，由 GM 主持，存档与网页版共用。" },
-  { name: "anify-lynn", source: "anify-codex/plugins/anify-lynn", character: true, zh: "和 Lynn Tale 聊天，她会长期记住你说过的话。" },
-  { name: "anify-thera", source: "anify-codex/plugins/anify-thera", character: true, zh: "和 Thera Valeria 聊天，她会长期记住你说过的话。" },
-  { name: "anify-lyra", source: "anify-codex/plugins/anify-lyra", character: true, zh: "和 Lyra Oravia 聊天，她会长期记住你说过的话。" },
+  { name: "anify-installer", source: "anify-installer", zh: "让 Codex 连接 Anify，并建立你的第一个云端存档。" },
+  { name: "anify-gm", source: "anify-codex", zh: "在 Codex 里玩 Anify 冒险，由 GM 主持，也能和人物聊天，存档与网页版共用。" },
 ];
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -47,12 +43,11 @@ export function buildPluginPackages(target: keyof typeof targets, output: string
   const build = `t${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}`;
   rmSync(output, { recursive: true, force: true });
 
-  for (const { name, source, character, zh } of plugins) {
+  for (const { name, source, zh } of plugins) {
     const folder = join(output, name);
     for (const file of files) cpSync(join(pluginRoot, source, file), join(folder, file), { recursive: true });
     cpSync(license, join(folder, "LICENSE"));
     cpSync(join(pluginRoot, "ASSETS-LICENSE.md"), join(folder, "assets/ASSETS-LICENSE.md"));
-    if (character) cpSync(join(pluginRoot, sharedSkills), join(folder, "skills"), { recursive: true });
 
     const manifest = readJson(join(folder, ".codex-plugin/plugin.json"));
     manifest.version = `${manifest.version.split(/[-+]/)[0]}-${target}.${build}`;
@@ -62,9 +57,7 @@ export function buildPluginPackages(target: keyof typeof targets, output: string
     mcp.mcpServers.anify.url = fillConfig(mcpUrl, process.env);
     writeJson(join(folder, ".mcp.json"), mcp);
 
-    // The installer and one more plugin are the least a player needs.
-    const other = name === "anify-installer" ? "anify-gm" : name;
-    const text: Record<string, string> = { name: `@oiy-ai/${name}`, en: manifest.description, zh, other, marketplaceName, marketplace, docs };
+    const text: Record<string, string> = { name: `@oiy-ai/${name}`, en: manifest.description, zh, marketplaceName, marketplace, docs };
     writeFileSync(join(folder, "README.md"), readFileSync(join(pluginRoot, "PACKAGE-README.md"), "utf8")
       .replace(/\{\{(\w+)\}\}/g, (_, key: string) => text[key]!));
 

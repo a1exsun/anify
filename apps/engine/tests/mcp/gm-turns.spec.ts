@@ -392,7 +392,7 @@ test('a checked turn commits once to the save as the player has changed it since
     ['companion chat', 20, () => true],
   ] as [string, number, (save: any) => boolean][]) {
     const { env, check, command, was } = await rollBeforeCommand(t, die);
-    if (change === 'companion chat') await tool(env, 'anify_memory_remember', { operation_id: 'chat', character: 'Lynn', memory: 'Mira likes tea.' });
+    if (change === 'companion chat') await tool(env, 'anify_memory_remember', { operation_id: 'chat', character: 'lynn', memory: 'Mira likes tea.' });
     else await command(change);
     const changed = (await state(env)).save!;
     assert.ok(holds(changed), change);

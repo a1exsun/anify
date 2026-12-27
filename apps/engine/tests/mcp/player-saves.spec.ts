@@ -4,7 +4,7 @@ import test from 'node:test';
 import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
 import {
   allowAdmin, anthromyth, CHECK, commit, createEnv, createSave, MemoryKV, openAdventure, PASSAGE, player, refusal, replaceSave,
-  start, state, tool, UID, WOLF,
+  send, start, state, tool, UID, WOLF,
 } from '../helpers/engine-env.ts';
 
 test('a player creates, reads and deletes one save, and deleting it removes everything about the player', async () => {
@@ -20,16 +20,16 @@ test('a player creates, reads and deletes one save, and deleting it removes ever
 
   await start(env);
   await commit(env, 'opening');
-  await tool(env, 'anify_memory_remember', { operation_id: 'tea', character: 'Lynn', memory: 'Mira likes quiet tea.' });
+  await tool(env, 'anify_memory_remember', { operation_id: 'tea', character: 'lynn', memory: 'Mira likes quiet tea.' });
   await tool(env, 'roll_check', { operation_id: 'pending', ...CHECK });
   const stub = env.USER_STATE.getByName(UID);
-  const receipts = () => Promise.all([['create', 'save'], ['tea', 'memory-remember-Lynn'], ['pending', 'roll-check']].map(([id, stage]) => stub.getReceiptJson(id!, stage!)));
+  const receipts = () => Promise.all([['create', 'save'], ['tea', 'memory-remember-lynn'], ['pending', 'roll-check']].map(([id, stage]) => stub.getReceiptJson(id!, stage!)));
   assert.ok((await receipts()).slice(1).every(Boolean));
   assert.deepEqual(await player(env, 'DELETE', 'save', undefined, ''), { status: 400, body: { error: 'invalid_idempotency_key' } });
   assert.deepEqual(await player(env, 'DELETE', 'save'), empty);
   const { save, pending } = await state(env);
   assert.deepEqual([save, pending, await receipts()], [null, null, [null, null, null]]);
-  assert.deepEqual((await tool(env, 'anify_memory_search', { character: 'Lynn', query: '' })).memories, []);
+  assert.deepEqual((await tool(env, 'anify_memory_search', { character: 'lynn', query: '' })).memories, []);
 });
 
 test('save read failures report unavailability without claiming corruption or deleting the save', async () => {
@@ -76,21 +76,39 @@ test('a command that no table of commands lists is refused, also when every obje
 
 test('concurrent mutations retry their compare-and-swap without losing data, and a repeated one is stored once', async () => {
   const env = createEnv();
-  const remember = (operation_id: string, memory: string) => tool(env, 'anify_memory_remember', { operation_id, character: 'Lynn', memory, source: 'test' });
+  const remember = (operation_id: string, memory: string) => tool(env, 'anify_memory_remember', { operation_id, character: 'lynn', memory, source: 'test' });
   const [first] = await Promise.all([remember('a', 'Mira prefers the eastern trail.'), remember('b', 'Mira carries a silver compass.')]);
   assert.equal(first.stored, true);
   assert.deepEqual(await remember('a', 'Mira prefers the eastern trail.'), first);
   await assert.rejects(remember('a', 'Something else.'), /different arguments/);
-  const search = async (query: string) => (await tool(env, 'anify_memory_search', { character: 'Lynn', query })).memories.map(({ memory }: { memory: string }) => memory).sort();
+  const search = async (query: string) => (await tool(env, 'anify_memory_search', { character: 'lynn', query })).memories.map(({ memory }: { memory: string }) => memory).sort();
   assert.deepEqual(await search(''), ['Mira carries a silver compass.', 'Mira prefers the eastern trail.']);
   assert.ok((await search('silver compass')).includes('Mira carries a silver compass.'));
+});
+
+test('a run of Shell reaches only the memories of its own characters, and memories have an ID as their owner', async () => {
+  const env = createEnv();
+  const call = async (characters: string | null, name: string, args: object) => {
+    const response = await send(env, '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, headers: characters ? { 'x-anify-characters': characters } : {} });
+    const { error, result } = await response.json() as any;
+    return error?.message ?? result.structuredContent;
+  };
+  const remember = (characters: string | null, character: string) => call(characters, 'anify_memory_remember', { operation_id: crypto.randomUUID(), character, memory: `Of ${character}.` });
+  const search = async (characters: string | null, character: string) => { const found = await call(characters, 'anify_memory_search', { character }); return found.memories?.map(({ memory }: { memory: string }) => memory) ?? found; };
+  assert.equal((await remember('ada', 'ada')).stored, true);
+  assert.equal((await remember('ada,bo', 'bo')).stored, true);
+  assert.deepEqual([await search('ada', 'ada'), await search('ada,bo', 'bo')], [['Of ada.'], ['Of bo.']]);
+  assert.deepEqual([await search('ada', 'bo'), await remember('ada', 'bo')], Array(2).fill('This run reaches only the memories of its characters: ada.'));
+  assert.equal(await search('(none)', 'ada'), 'This run reaches only the memories of its characters: (none).');
+  assert.deepEqual(await search(null, 'bo'), ['Of bo.'], 'a native client names nobody, and the refused call stored nothing');
+  for (const character of ['Ada', 'ada_b', '../ada']) assert.match(await remember(null, character), /must be a character ID/, character);
 });
 
 test('memories are found by the words of Chinese and English, the ones with most words first', async () => {
   const env = createEnv();
   const memories = ['玩家最喜欢的颜色是蓝色。', '我们去了北方的集市，我买了一把剑。', '玩家怕黑。', '玩家喜欢猫。', '玩家喜欢喝茶。', 'Mira likes the color blue.', 'Mira is afraid of the dark.'];
-  for (const [index, memory] of memories.entries()) await tool(env, 'anify_memory_remember', { operation_id: `memory-${index}`, character: 'Lynn', memory });
-  const found = async (query: string) => (await tool(env, 'anify_memory_search', { character: 'Lynn', query })).memories.map(({ memory }: { memory: string }) => memories.indexOf(memory));
+  for (const [index, memory] of memories.entries()) await tool(env, 'anify_memory_remember', { operation_id: `memory-${index}`, character: 'lynn', memory });
+  const found = async (query: string) => (await tool(env, 'anify_memory_search', { character: 'lynn', query })).memories.map(({ memory }: { memory: string }) => memories.indexOf(memory));
   assert.equal((await found('玩家喜欢的颜色'))[0], 0);
   assert.equal((await found('喜欢猫'))[0], 3, 'the character next to a word orders what the word found');
   assert.deepEqual((await found('玩家喜欢什么')).toSorted(), [0, 2, 3, 4], '的 and 我 bring in nothing');
@@ -169,7 +187,7 @@ async function twoSaves(active: 'reality' | 'adventure') {
     return answer.body;
   };
   await post('save', { name: 'Mira', language: 'en' });
-  await tool(env, 'anify_memory_remember', { operation_id: 'chat', character: 'Lynn', memory: 'Mira likes tea.' });
+  await tool(env, 'anify_memory_remember', { operation_id: 'chat', character: 'lynn', memory: 'Mira likes tea.' });
   const { companion } = await post('companions', { name: 'Mo', description: 'Quiet.' });
   const slot = { worldId: 'world-one', companionId: companion.id };
   const enter = () => post('adventure/enter', { ...slot, language: 'en' });
@@ -194,7 +212,7 @@ test('an unreadable reality save counts as none: the player starts anew and keep
   await reopenWith((save) => { save.game.version = 4; }, { pending_json: JSON.stringify({ operation_id: 'old', check_result: { adventure_session_id: 'old' } }) });
   assert.deepEqual(await player(env, 'GET', 'save'), { status: 200, body: { initialized: false, record: null } });
   assert.equal(JSON.parse(await env.USER_STATE.getByName(UID).getSnapshotJson()).pending, null);
-  assert.deepEqual((await tool(env, 'anify_memory_search', { character: 'Lynn', query: '' })).memories, []);
+  assert.deepEqual((await tool(env, 'anify_memory_search', { character: 'lynn', query: '' })).memories, []);
 
   assert.equal((await post('save', { name: 'Mira', language: 'en' })).record.game.version, 5);
   await post('action', { command: 'inventory.drop potion 1', active: null });
@@ -242,7 +260,7 @@ test('an unreadable companion save puts the player back into an untouched realit
   await reopenWith((save) => { delete save.game.pendingQuestOffers; });
   const now = await state(env);
   assert.deepEqual([now.active, now.save!.game.worldId], [null, 'anthromyth']);
-  assert.deepEqual((await tool(env, 'anify_memory_search', { character: 'Lynn', query: '' })).memories.length, 1);
+  assert.deepEqual((await tool(env, 'anify_memory_search', { character: 'lynn', query: '' })).memories.length, 1);
   await post('action', { command: 'inventory.drop potion 1', active: null });
 
   await enter();

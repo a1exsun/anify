@@ -13,7 +13,7 @@ const STATES = [
   { id: 'adventure', title: { zh: '冒险', en: 'Adventure' }, path: '/adventure' },
 ];
 const EVENTS = [
-  { n: 1, at: '2026-12-27T10:00:00.000Z', kind: 'run', name: 'anify-gm', ms: 2210, ok: true, detail: '' },
+  { n: 1, at: '2026-12-27T10:00:00.000Z', kind: 'run', name: 'gm', ms: 2210, ok: true, detail: '' },
   { n: 2, at: '2026-12-27T10:00:01.000Z', kind: 'tool', name: 'anify_begin_operation', ms: 41, ok: true, detail: '' },
   { n: 3, at: '2026-12-27T10:00:02.000Z', kind: 'tool', name: 'anify_gm_commit', ms: 133, ok: false, detail: 'STALE_REVISION' },
   { n: 4, at: '2026-12-27T10:00:03.000Z', kind: 'error', name: 'engine', ms: 0, ok: false, detail: 'The world is not published.' },

@@ -11,7 +11,6 @@ import { isPendingMediaTask } from '@/lib/adventure-media-list';
 import { useRecentAdventureMedia } from '@/lib/adventure-media-state';
 
 type MediaKind = 'image' | 'video';
-const MEDIA_PLUGINS = ['anify-gm'];
 
 function useMediaSubmission(sessionId: string | null, kind: MediaKind, refresh: () => void) {
   const { user } = useAuth();
@@ -20,7 +19,7 @@ function useMediaSubmission(sessionId: string | null, kind: MediaKind, refresh: 
   const [attempt, setAttempt] = useState<{ scope: string; startedAt: number | null; error: string | null } | null>(null);
   const thread = useMemo(() => ({ id: `gm:media:${sessionId}:${kind}` }), [sessionId, kind]);
   const conversation = useCodexConversation({
-    plugins: MEDIA_PLUGINS,
+    gm: true,
     thread,
     enabled: !!user && !!sessionId,
     onRunCompleted: () => {

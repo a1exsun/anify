@@ -1,4 +1,4 @@
-import { PublishedPrompts, renderPrompt, selectedPromptSkills, type RuntimePrompts } from "./publishedPrompts.js";
+import { PublishedPrompts, promptSkill, renderPrompt, type RuntimePrompts } from "./publishedPrompts.js";
 import type { CodexOptions, ThreadEvent, ThreadOptions, TurnOptions } from "@openai/codex-sdk";
 import { CodexAppServer, type CodexAppServerOptions, type CodexClientPort } from "./codexAppServer.js";
 import type { InternalRunRequest } from "../shared/types.js";
@@ -11,7 +11,7 @@ export type { CodexClientPort } from "./codexAppServer.js";
 export type CodexRunnerOptions = {
   config: ServerConfig;
   client?: CodexClientPort;
-  loadPrompts?: (signal: AbortSignal) => Promise<RuntimePrompts>;
+  loadPrompts?: (characters: string[], signal: AbortSignal) => Promise<RuntimePrompts>;
 };
 
 export type CodexRunFailureCode =
@@ -48,14 +48,15 @@ const CHARACTER_TOOLS = ["anify_prompt_get", "anify_begin_operation", "anify_mem
 
 const SAFE_OS_ENV = ["PATH", "HOME", "TZ", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR"] as const;
 
-function explicitSkillName(input: string): string | undefined {
-  return /^\$([a-z][a-z0-9:-]*)(?:\s|$)/u.exec(input.trim())?.[1];
+/** The skill that a message to the GM begins with, such as `$anify-adventure-image`. A character chat has only its own. */
+function namedSkill({ thread, input }: InternalRunRequest): string | undefined {
+  return thread.kind === "gm" ? /^\$(?:anify-gm:)?([a-z][a-z0-9-]*)(?:\s|$)/u.exec(input.trim())?.[1] : undefined;
 }
 
 export class CodexRunner {
   private readonly config: ServerConfig;
   private readonly client: CodexClientPort | undefined;
-  private readonly loadPrompts: (signal: AbortSignal) => Promise<RuntimePrompts>;
+  private readonly loadPrompts: (characters: string[], signal: AbortSignal) => Promise<RuntimePrompts>;
 
   constructor(options: CodexRunnerOptions) {
     this.config = options.config;
@@ -82,7 +83,7 @@ export class CodexRunner {
     try {
       if (request.debug) debugModel = await startDebugModel(request, this.config.modelGateway?.model);
       const route = await this.routeFor(request, debugModel);
-      const prompts = await this.loadPrompts(controller.signal);
+      const prompts = await this.loadPrompts(request.thread.characters, controller.signal);
       const client = this.clientFor(request, prompts, route);
       const threadOptions = { ...this.threadOptions(route), workingDirectory: prompts.root };
       const thread = request.codexThreadId ? client.resumeThread(request.codexThreadId, threadOptions) : client.startThread(threadOptions);
@@ -152,11 +153,14 @@ export class CodexRunner {
 
   private promptFor(request: InternalRunRequest, prompts: RuntimePrompts): string {
     const render = (id: string, variables: Record<string, string> = {}) => renderPrompt(prompts.bundle, id, variables);
+    const { kind, characters } = request.thread;
+    const named = namedSkill(request);
     return [
       render("host.revision", { revision: prompts.bundle.hash.slice(0, 12) }),
-      ...(explicitSkillName(request.input) ? [] : request.pluginContext.skills.map(skill => render("host.skill", { skill: skill.split(":").at(-1)! }))),
-      render("host.turn", { plugins: request.pluginContext.plugins.join(", "), operationId: request.runId }),
-      ...(request.pluginContext.plugins.includes("anify-gm") ? [render("host.gm", { threadId: request.thread.id })] : []),
+      ...(named ? [] : [render("host.skill", { skill: promptSkill(prompts, kind === "gm").name })]),
+      render("host.turn", { characters: characters.join(", ") || "none", operationId: request.runId }),
+      ...(kind === "gm" ? [render("host.gm", { threadId: request.thread.id })] : []),
+      ...(named ? [] : characters.map((character) => render("host.persona", { character, persona: prompts.personas[character]! }))),
       // Engine leaves this text out where the installation has none.
       ...(request.nsfwEnabled && prompts.bundle.documents.some(({ id }) => id === "host.adult") ? [render("host.adult")] : []),
       request.input,
@@ -171,11 +175,7 @@ export class CodexRunner {
       env: codexEnvFromConfig(config, process.env),
       config: codexConfigForRun(config, request),
       baseInstructions: renderPrompt(prompts.bundle, "host.base") + "\n" + renderPrompt(prompts.bundle, "host.revision", { revision: prompts.bundle.hash.slice(0, 12) }),
-      skillInputs: selectedPromptSkills(prompts,
-        explicitSkillName(request.input) ? [explicitSkillName(request.input)!] : [
-          ...request.pluginContext.skills,
-          ...(request.pluginContext.plugins.includes("anify-gm") ? request.pluginContext.plugins.filter(id => id !== "anify-gm").map(id => `${id}:${id}-persona`) : []),
-        ], request.pluginContext.plugins),
+      skillInputs: [promptSkill(prompts, request.thread.kind === "gm", namedSkill(request))],
     };
     return new CodexAppServer(options);
   }
@@ -201,7 +201,7 @@ export function codexEnvFromConfig(
 /** @internal Exported only for focused runtime configuration tests. */
 export function codexConfigForRun(
   config: Pick<ModelRoute, "engineMcpUrl" | "modelReasoningEffort" | "modelProvider" | "modelProviderBaseUrl" | "modelProviderName">,
-  { anifyAuth, runId, thread, debug }: Pick<InternalRunRequest, "anifyAuth" | "runId" | "debug"> & { thread: Pick<InternalRunRequest["thread"], "id" | "kind"> },
+  { anifyAuth, runId, thread, debug }: Pick<InternalRunRequest, "anifyAuth" | "runId" | "debug"> & { thread: Pick<InternalRunRequest["thread"], "id" | "kind" | "characters"> },
 ): NonNullable<CodexOptions["config"]> {
   if (!/^[A-Za-z0-9._:-]{1,128}$/u.test(runId)) throw new Error("Invalid operation id.");
   if (thread.kind === "gm" && !/^gm:[A-Za-z0-9:._+-]{1,157}$/u.test(thread.id)) throw new Error("Invalid GM thread id.");
@@ -229,6 +229,8 @@ export function codexConfigForRun(
         authorization: `Bearer ${anifyAuth.firebaseIdToken}`,
         "x-anify-operation-id": runId,
         ...(thread.kind === "gm" ? { "x-anify-gm-thread-id": thread.id } : {}),
+        // Engine opens only the memories of these. It opens all without the header, so a GM alone says so too.
+        "x-anify-characters": thread.characters.join(",") || "(none)",
         ...(debug ? { "x-anify-debug": "1" } : {}),
       },
       url: config.engineMcpUrl,

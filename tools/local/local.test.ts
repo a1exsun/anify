@@ -117,7 +117,7 @@ test('the test account signs in, creates a save and sees the home page, also aft
 test('a character answers with a fixed reply, through the chat service, Codex and the tools of Engine', { skip: empty }, async () => {
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${await signIn()}` };
   const started = await fetch(`${web}/api/codex/v1/runs`, {
-    method: 'POST', headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ input: '你好', plugins: ['anify-lynn'], debug: true }),
+    method: 'POST', headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ input: '你好', gm: false, characters: ['lynn'], debug: true }),
   });
   const { runId } = await started.json() as { runId: string };
   const run = async () => (await fetch(`${web}/api/codex/v1/runs/${runId}`, { headers })).json();

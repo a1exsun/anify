@@ -2,8 +2,8 @@
 
 `anify-codex-shell` is Anify's business-free, server-side Codex runtime. It uses the installed Codex App Server for native text deltas, plugins, tool execution, and resumable threads, and delegates all game state and rules to Engine MCP.
 
-Gameplay and persona workflows come from the same `anify-codex` plugins used directly in Codex.
-Shell supplies only plugin selection, tenant/thread/operation context, delivery, and persistence.
+The workflows of the GM and of character chat come from the same `anify-gm` plugin used directly in Codex.
+Shell supplies only the choice between them, the personas of the characters, tenant/thread/operation context, delivery, and persistence.
 Its App Server adapter exposes the native deltas omitted by the TypeScript SDK's exec stream;
 it does not implement another model or tool-execution loop.
 
@@ -17,7 +17,7 @@ Browser POST + SSE
   -> Cloudflare Queue (one run per message)
   -> typed RPC back to the owning Durable Object / Container
   -> @openai/codex app-server (native item/agentMessage/delta)
-  -> Anify plugins
+  -> the Anify plugin
   -> Engine MCP
 
 Successful turn
@@ -234,50 +234,45 @@ it to cover the 300-second execution envelope plus 30 seconds; otherwise the run
 `RUN_AUTH_EXPIRED` before Codex starts.
 
 Codex runs as the unprivileged container user with `approvalPolicy:never`.
-Selected workflows are resolved through native `skills/list` and attached as `skill` items
-in `turn/start`, alongside the text invocation. Missing, disabled, ambiguous or unselected-plugin skills are
+The one workflow of a turn is resolved through native `skills/list` and attached as a `skill` item
+in `turn/start`, alongside the text invocation. A missing or disabled skill is
 rejected; see the [native app-server skill contract](https://learn.chatgpt.com/docs/app-server#start-a-turn-invoke-a-skill).
 The model has the tools of Engine and a few harmless ones of Codex, such as updating its plan. It cannot run commands,
 read or write files, view images, edit code, search the Web or start agents: every turn runs without an
-environment (`environments: []`), and `CODEX_RUNTIME_FEATURES` switches off the rest. The bodies of the selected skills
+environment (`environments: []`), and `CODEX_RUNTIME_FEATURES` switches off the rest. The body of the skill and the personas
 are part of the turn, and the model reads any other document by its ID with `anify_prompt_get`.
 `tests/server/codexSecurity.test.ts` compares the whole tool list that the real Codex sends, so an update of `@openai/codex`
-that adds a tool fails there. Installed local plugins remain enabled. Container egress is default-deny and HTTPS inspection permits only the configured
+that adds a tool fails there. The installed local plugin remains enabled. Container egress is default-deny and HTTPS inspection permits only the configured
 model-provider and Engine hosts. Every internal HTTP route requires a per-shard control token that is generated once and persisted in
 Durable Object SQLite.
 In a character chat, `mcp_servers.anify.enabled_tools` leaves the model four Engine tools: read a prompt, begin an operation, search
 memories and store one. Codex refuses every other call before it reaches Engine, whatever the persona asks for.
 
-## Plugin and thread rules
+## Characters and threads
 
-Requests use canonical installed plugin ids, not marketplace package names or display aliases:
+A request says who speaks: `gm` is true for a turn of the GM, and `characters` names the characters by ID, with or without the GM.
+Characters are data, so no list of them exists here. An ID has the form of a module ID: 2 to 40 lowercase letters, numbers and
+dashes. The Worker asks Engine through `ENGINE_PROMPTS` whether each one exists, before it creates the run, and the container
+reads their personas the same way, one by one. Only Engine knows where a persona comes from.
 
-```text
-anify-gm
-anify-lynn
-anify-lyra
-anify-thera
-```
+The order of the IDs does not matter. At most 8 characters fit in one turn, because every persona is part of it.
 
-The Worker checks them against `PLUGINS` in `src/shared/pluginContext.ts` and accepts a message without asking the
-container, so a container that is being replaced refuses nobody. A new plugin goes there and into `marketplace.json`.
-
-The Shell normalizes plugin order with `anify-gm` first and character ids alphabetically.
-
-- Character-only contexts use the fixed thread `character:<plugin-key>` and cannot request `mode:new` or a different id.
-- A GM context defaults to `gm:<plugin-key>:default`.
+- A run without the GM uses the fixed thread `character:<id>`, or `character:<id>+<id>` for a group, and cannot request `mode:new` or a different id.
+- Shell names the characters of every run to Engine in the `x-anify-characters` header, and Engine opens only their memories. The model cannot change the header.
+  In a group one model speaks for all of them, so it reaches the memories of each.
+- A GM run without `thread` uses `gm:default`, or `gm:<id>:<id>:default` with characters.
 - `{ "thread": { "mode": "new" } }` creates `gm:<uuid>`.
-- `{ "thread": { "id": "gm:<id>" } }` resumes an existing GM logical thread with the same plugin context.
+- `{ "thread": { "id": "gm:<id>" } }` resumes an existing GM logical thread with the same characters.
 - Only one run may be active on a logical thread. Another one gets `409 THREAD_RUN_ACTIVE`.
 - Only one run may be active per user. A run on another thread meanwhile gets `429 RUN_CAPACITY_REACHED`.
-- Concurrent `mode:new` openings with the same user and GM plugin context return the first active run instead of allocating duplicate adventure threads.
+- Concurrent `mode:new` openings with the same user and characters return the first active run instead of allocating duplicate adventure threads.
 - Shell sends the resolved GM logical thread id to Engine in the `x-anify-gm-thread-id` header. The run instruction also names it, so the model may repeat it as `gm_thread_id` of `anify_start_adventure`; Engine accepts the call without it, binds the id when an adventure starts or an unbound one resumes, and refuses another id.
 
 ## Plugin packages on npm
 
 The plugins in `plugins/` are the only source of both this image and the npm packages that players install
-directly in Codex: `@oiy-ai/anify-installer`, `@oiy-ai/anify-gm`, `@oiy-ai/anify-lynn`, `@oiy-ai/anify-thera`, and
-`@oiy-ai/anify-lyra`. The image leaves out `anify-installer`, which guides a player through the first remote save.
+directly in Codex: `@oiy-ai/anify-installer` and `@oiy-ai/anify-gm`. `anify-gm` holds both the adventures and the chat with characters, who are
+data of Engine and need no plugin. The image leaves out `anify-installer`, which guides a player through the first remote save.
 
 ```bash
 codex plugin marketplace add a1exsun/anify
@@ -288,8 +283,8 @@ codex mcp login anify
 
 The last command opens the browser to sign in with an Anify account. Without it Codex starts, but has no Anify tools.
 Then start `codex` and send `$anify-installer:anify-installer set up my save`, and after that
-`$anify-gm:anify-gm-adventure start an adventure`. The characters `anify-lynn`, `anify-thera` and `anify-lyra` are
-added like `anify-gm`. Codex asks before an Anify tool changes the save or creates a picture or
+`$anify-gm:anify-gm-adventure start an adventure` or
+`$anify-gm:anify-character-chat` with the name of a character. Codex asks before an Anify tool changes the save or creates a picture or
 video; "Always allow" remembers the answer for that tool. `codex exec` cannot ask and cancels these calls.
 
 To update, run `codex plugin add` again for each plugin. To uninstall, sign out first, because Codex keeps the
@@ -324,12 +319,17 @@ Content-Type: application/json
 ```json
 {
   "input": "继续冒险",
-  "plugins": ["anify-gm", "anify-lynn", "anify-lyra"],
+  "gm": true,
+  "characters": ["lynn", "lyra"],
   "nsfwEnabled": false,
   "debug": false,
   "thread": { "mode": "new" }
 }
 ```
+
+`gm` and `characters` are required, see [Characters and threads](#characters-and-threads). `characters` may be empty for the GM alone.
+A malformed or repeated ID, or nobody to speak, gets `400`. A character that does not exist gets `404 CHARACTER_NOT_FOUND`, and no
+run is created.
 
 `nsfwEnabled` is an optional boolean (default `false`), persisted with the queued run.
 When enabled, Shell adds an explicit R18 (adults-only) narrative instruction to the first turn of a new
@@ -349,10 +349,8 @@ Accepted response:
 {
   "runId": "<uuid>",
   "status": "queued",
-  "pluginContext": {
-    "key": "anify-gm+anify-lynn+anify-lyra",
-    "plugins": ["anify-gm", "anify-lynn", "anify-lyra"]
-  },
+  "gm": true,
+  "characters": ["lynn", "lyra"],
   "thread": {
     "id": "gm:<uuid>",
     "kind": "gm"
@@ -382,12 +380,10 @@ If a different request targets a thread with an active run, the Shell returns `4
   "code": "THREAD_RUN_ACTIVE",
   "runId": "<active-run-id>",
   "status": "running",
-  "pluginContext": {
-    "key": "anify-lynn",
-    "plugins": ["anify-lynn"]
-  },
+  "gm": false,
+  "characters": ["lynn"],
   "thread": {
-    "id": "character:anify-lynn",
+    "id": "character:lynn",
     "kind": "character"
   }
 }
@@ -407,7 +403,7 @@ GET  /v1/runs/:runId
 POST /v1/runs/:runId/cancel
 ```
 
-Public run records contain the logical thread, normalized plugin context, status, timestamps, final response, and public error. They never contain Firebase uid, plugin skills, token usage, or the Codex SDK thread id.
+Public run records contain the logical thread, `gm`, `characters`, status, timestamps, final response, and public error. They never contain Firebase uid, token usage, or the Codex SDK thread id.
 
 Browser disconnection does not cancel a run. Only the explicit cancel route aborts the Codex SDK turn.
 
@@ -425,7 +421,7 @@ GET /v1/messages?threadId=<logical-thread-id>&limit=50&cursor=<cursor>
     {
       "id": "user:<run-id>",
       "runId": "<run-id>",
-      "threadId": "character:anify-lynn",
+      "threadId": "character:lynn",
       "role": "user",
       "content": "你好",
       "createdAt": "2026-07-10T00:00:00.000Z"

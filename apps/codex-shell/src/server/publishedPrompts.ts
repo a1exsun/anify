@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { PROMPTS_PATH } from "../shared/promptsPath.js";
+import { PERSONAS_PATH, PROMPTS_PATH } from "../shared/enginePaths.js";
 
 type PromptDocument = { id: string; title: string; category: string; content: string; filePath: string | null; variables: string[] };
 export type PromptBundle = { hash: string; documents: PromptDocument[] };
-export type RuntimePrompts = { bundle: PromptBundle; root: string };
+/** `personas` holds the text of each character of the run, by ID. */
+export type RuntimePrompts = { bundle: PromptBundle; root: string; personas: Record<string, string> };
 
 export function renderPrompt(bundle: PromptBundle, id: string, variables: Record<string, string> = {}): string {
   const doc = bundle.documents.find(item => item.id === id);
@@ -20,7 +21,18 @@ export class PublishedPrompts {
   private cached: PromptBundle | undefined;
   constructor(private readonly engineMcpUrl: string, private readonly codexHome: string) {}
 
-  async load(signal: AbortSignal): Promise<RuntimePrompts> {
+  async load(characters: string[], signal: AbortSignal): Promise<RuntimePrompts> {
+    const [published, personas] = await Promise.all([this.loadBundle(signal), Promise.all(characters.map(async (id) => [id, await this.loadPersona(id, signal)]))]);
+    return { ...published, personas: Object.fromEntries(personas) };
+  }
+
+  private async loadPersona(characterId: string, signal: AbortSignal): Promise<string> {
+    const response = await fetch(new URL(`.${PERSONAS_PATH}${characterId}`, this.engineMcpUrl), { signal });
+    if (!response.ok) throw new Error(`Persona of ${characterId} unavailable (${response.status}).`);
+    return response.text();
+  }
+
+  private async loadBundle(signal: AbortSignal): Promise<Omit<RuntimePrompts, "personas">> {
     const response = await fetch(new URL(`.${PROMPTS_PATH}`, this.engineMcpUrl), {
       headers: this.cached ? { 'if-none-match': `"${this.cached.hash}"` } : {}, signal,
     });
@@ -45,7 +57,7 @@ export class PublishedPrompts {
       try {
         for (const doc of bundle.documents) {
           if (!doc.filePath) continue;
-          if (!/^(?:skills|shared|plugins)\/[a-zA-Z0-9_./-]+\.md$/.test(doc.filePath) || doc.filePath.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Invalid prompt file path.');
+          if (!/^(?:skills|plugins)\/[a-zA-Z0-9_./-]+\.md$/.test(doc.filePath) || doc.filePath.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Invalid prompt file path.');
           const suffix = doc.filePath.startsWith('skills/') ? doc.filePath.slice(7) : doc.filePath.split('/skills/')[1];
           if (!suffix) throw new Error('Prompt files must belong to a skill.');
           const paths = [`.agents/skills/${suffix}`];
@@ -65,16 +77,11 @@ export class PublishedPrompts {
   }
 }
 
-export function selectedPromptSkills(prompts: RuntimePrompts, selectors: string[], plugins: string[]) {
-  const files = prompts.bundle.documents.filter(d => d.filePath?.endsWith('/SKILL.md'));
-  const skills = selectors.map(selector => {
-    const colon = selector.indexOf(':');
-    const name = colon < 0 ? selector : selector.slice(colon + 1);
-    const plugin = colon < 0 ? plugins.find(id => id === 'anify-gm') ?? plugins[0] : selector.slice(0, colon);
-    const doc = files.find(d => d.content.startsWith(`---\nname: ${name}\n`) && (d.id === 'character.chat' || (plugin === 'anify-gm' ? d.filePath!.startsWith('skills/') : d.filePath!.startsWith(`plugins/${plugin}/`))));
-    if (!plugin || !plugins.includes(plugin) || !doc?.filePath) throw new Error(`Published skill unavailable: ${selector}`);
-    const suffix = doc.filePath.startsWith('skills/') ? doc.filePath.slice(7) : doc.filePath.split('/skills/')[1]!;
-    return { name, path: join(prompts.root, '.agents/skills', suffix) };
-  });
-  return [...new Map(skills.map(skill => [skill.path, skill])).values()];
+/** The one skill of a turn: the workflow of the GM or of a character chat, or the skill with which a player begins a message to the GM. */
+export function promptSkill({ bundle, root }: Omit<RuntimePrompts, "personas">, gm: boolean, named?: string) {
+  const doc = bundle.documents.find(({ id, filePath, content }) => named
+    ? filePath?.startsWith("skills/") && content.startsWith(`---\nname: ${named}\n`)
+    : id === (gm ? "gm-adventure" : "character.chat"));
+  if (!doc?.filePath) throw new Error(`Published skill unavailable: ${named ?? (gm ? "gm-adventure" : "character.chat")}`);
+  return { name: doc.filePath.split("/").at(-2)!, path: join(root, ".agents", doc.filePath) };
 }

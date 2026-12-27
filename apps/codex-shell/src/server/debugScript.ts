@@ -1,7 +1,9 @@
 // The fixed replies of a debug run. They replace only the model: Codex, Engine and the save work as usual,
 // so every id, revision and die result comes from a tool result.
 
-export type DebugTurn = { runId: string; input: string; plugins: string[] };
+import type { Cast } from "../shared/types.js";
+
+export type DebugTurn = { runId: string; input: string } & Cast;
 export type DebugReply = { text?: string; call?: { name: string; arguments: object }; waitMs?: number; fail?: true };
 
 type Language = "zh" | "en";
@@ -75,13 +77,13 @@ const TIERS: Record<string, string> = { critical_success: "critical_success", su
 const OUTCOMES: Record<string, string> = { critical_success: "大成功", success: "成功", failure: "失败", critical_failure: "大失败" };
 
 /** The next step of a debug turn, from the results of the tools it has called so far. */
-export function debugReply({ runId, input: sent, plugins }: DebugTurn, results: string[]): DebugReply {
+export function debugReply({ runId, input: sent, gm, characters }: DebugTurn, results: string[]): DebugReply {
   const immersive = /^\[ANIFY_IMMERSIVE_TURN: (\{.*\})\]$/su.exec(sent.trim());
   const input = (immersive ? (JSON.parse(immersive[1]!) as { action: string }).action : sent).trim();
   const phrase = (Object.keys(PHRASES) as Phrase[]).find((key) => Object.values(PHRASES[key]).includes(input));
   if (phrase === "fail") return { fail: true };
 
-  const script = !plugins.includes("anify-gm") ? chat(input, plugins)
+  const script = !gm ? chat(input, characters)
     : input.startsWith("$anify-adventure-") ? media(runId, input.startsWith("$anify-adventure-video") ? "video" : "image")
       : adventure(runId, input, phrase, immersive !== null);
   // The script is a pure function of the results, so every request simply plays it again up to the current step.
@@ -90,14 +92,12 @@ export function debugReply({ runId, input: sent, plugins }: DebugTurn, results: 
   return phrase === "slow" && results.length === 0 ? { ...step.value, waitMs: SLOW_MS } : step.value;
 }
 
-function* chat(input: string, plugins: string[]): Script {
+function* chat(input: string, characters: string[]): Script {
   const zh = /\p{Script=Han}/u.test(input);
   const { operation_id } = yield* call("anify_begin_operation");
   const wanted = /^(?:请?记住|(?:please )?remember(?: that)?\b)[\s:：,，]*(.+)$/isu.exec(input)?.[1]?.slice(0, 200);
   const replies: string[] = [];
-  for (const plugin of plugins) {
-    // The plugin of a character is named after it.
-    const character = plugin.replace(/^anify-(.)/u, (_, first: string) => first.toUpperCase());
+  for (const character of characters) {
     const { memories } = yield* call("anify_memory_search", { character, query: input.slice(0, 200) });
     if (wanted) yield* call("anify_memory_remember", { operation_id, character, memory: wanted });
     // Square brackets would show as an action.
@@ -105,7 +105,7 @@ function* chat(input: string, plugins: string[]): Script {
     const reply = zh
       ? `[点头] ${LABEL.zh}${wanted ? "这件事我记住了。" : "你的话我收到了。"}${known ? `我还记得：${known}` : ""}`
       : `[nods] ${LABEL.en}${wanted ? "I will remember that." : "I got your message."}${known ? ` I also remember: ${known}` : ""}`;
-    replies.push(plugins.length > 1 ? `${character}:\n${reply}` : reply);
+    replies.push(characters.length > 1 ? `${character}:\n${reply}` : reply);
   }
   return { text: replies.join("\n\n") };
 }

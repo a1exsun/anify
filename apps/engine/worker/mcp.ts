@@ -1,4 +1,4 @@
-import type { PromptBundle } from './prompt-contract.ts';
+import { isReadable, type PromptBundle } from './prompt-contract.ts';
 import { promptRef, loadPrompts, resolvePromptReferences } from './prompt-runtime.ts';
 import { generateAdventureMedia, adventureMediaStatus } from './adventure-media.ts';
 import { bearerToken, resolveAuthPayloadFromToken, type AuthPayload } from './auth.ts';
@@ -75,6 +75,7 @@ export async function handleMcp(request: Request, env: Env): Promise<Response> {
       new URL(request.url).origin,
       request.headers.get('x-anify-gm-thread-id'),
       request.headers.get('x-anify-debug') === '1',
+      request.headers.get('x-anify-characters')?.split(',') ?? null,
       prompts,
     );
     return result ? json(result) : empty(202);
@@ -131,6 +132,7 @@ async function handleJsonRpc(
   origin: string,
   gmThreadHeader: string | null,
   debug: boolean,
+  runCharacters: string[] | null,
   prompts?: PromptBundle,
 ): Promise<Record<string, unknown> | null> {
   const requestId = message.id ?? null;
@@ -166,7 +168,7 @@ async function handleJsonRpc(
     let result: ToolResult | null = null;
     if (name === 'anify_prompt_get') {
       const ids = Array.isArray(args.ids) ? args.ids : [];
-      const unknown = ids.filter(id => !prompts!.documents.some(d => d.id === id && d.filePath));
+      const unknown = ids.filter(id => !prompts!.documents.some(d => d.id === id && isReadable(d)));
       if (!ids.length || unknown.length) throw new Error(`Unknown prompt ID ${unknown.map(id => JSON.stringify(id)).join(', ') || '(none given)'}.`);
       result = { documents: prompts!.documents.filter(d => ids.includes(d.id)) };
     } else if (name === 'anify_auth_status') {
@@ -194,9 +196,9 @@ async function handleJsonRpc(
     } else if (name === 'anify_save_get') {
       result = await getSave(user, env, bindings);
     } else if (name === 'anify_memory_remember') {
-      result = await rememberCharacterMemory(args, user, env, logicalTrustedOperationId, bindings);
+      result = await rememberCharacterMemory(args, user, env, logicalTrustedOperationId, bindings, runCharacters);
     } else if (name === 'anify_memory_search') {
-      result = await searchCharacterMemory(args, user, env, bindings);
+      result = await searchCharacterMemory(args, user, env, bindings, runCharacters);
     }
     if (result === null) {
       return jsonRpcError(requestId, -32602, `unknown tool: ${name}`);

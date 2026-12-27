@@ -3,8 +3,8 @@ import test from 'node:test';
 import { parseCodexOutput } from '../../../web/src/lib/codex-shell/output.ts';
 import { screens } from '../../src/screens/index.ts';
 import documentsFile from '../../prompts/documents.json' with { type: 'json' };
-import { validatePromptDocuments, renderPrompt } from '../../worker/prompt-contract.ts';
-import { publishedPromptsResponse, resolvePromptReferences } from '../../worker/prompt-runtime.ts';
+import { isReadable, validatePromptDocuments, renderPrompt } from '../../worker/prompt-contract.ts';
+import { publishedResponse, resolvePromptReferences } from '../../worker/prompt-runtime.ts';
 import { createEnv, MemoryKV, refusal, send, tool } from '../helpers/engine-env.ts';
 
 const promptDocuments = validatePromptDocuments(documentsFile);
@@ -84,21 +84,21 @@ test('prompt contracts enforce slots, identities, references, paths and variable
   documents.push({ id: 'gm.new-reference', title: 'New reference', category: 'gm', content: 'New rules', filePath: 'skills/anify-gm-adventure/references/new.md', variables: [] });
   documents.find(d => d.id === 'gm-adventure')!.content += '\nNew reference: `gm.new-reference`. [Site](https://example.com/a)';
   assert.equal(validatePromptDocuments(documents).length, documents.length);
-  assert.throws(() => renderPrompt(documents, 'host.turn', { plugins: 'gm' }));
+  assert.throws(() => renderPrompt(documents, 'host.turn', { characters: 'tea-master' }));
 });
 
 test('every document that an instruction file names by ID is one that players can read', () => {
-  const files = promptDocuments.filter(({ filePath }) => filePath);
+  const files = promptDocuments.filter(isReadable);
   const named = files.flatMap(({ content }) => [...content.matchAll(/`((?:gm\.reference|persona)\.[a-z0-9-]+)`/gu)].map(([, id]) => id));
   assert.ok(named.length > 5);
   assert.deepEqual(named.filter((id) => !files.some((file) => file.id === id)), []);
 });
 
-test('players read the instruction files of the plugins, and every other prompt is unknown to them', async () => {
+test('players read the instruction files of the plugins and the personas, and every other prompt is unknown to them', async () => {
   const env = createEnv();
-  const files = promptDocuments.filter(({ filePath }) => filePath).map(({ id }) => id);
+  const files = promptDocuments.filter(isReadable).map(({ id }) => id);
   assert.deepEqual((await tool(env, 'anify_prompt_get', { ids: files })).documents.map(({ id }: { id: string }) => id), files);
-  for (const { id } of promptDocuments.filter(({ filePath }) => !filePath)) {
+  for (const { id } of promptDocuments.filter((document) => !isReadable(document))) {
     await assert.rejects(tool(env, 'anify_prompt_get', { ids: ['installer', id] }), new RegExp(`Unknown prompt ID "${id}"\\.`, 'u'), id);
   }
   const prompts = { hash: '', documents: promptDocuments };
@@ -108,7 +108,7 @@ test('players read the instruction files of the plugins, and every other prompt 
 
 /** What Shell gets through its binding. */
 const bundle = async (env: Env, etag?: string) => {
-  const response = await publishedPromptsResponse(new Request('https://engine.internal/', { headers: etag ? { 'if-none-match': etag } : {} }), env);
+  const response = await publishedResponse(new Request('https://engine.internal/', { headers: etag ? { 'if-none-match': etag } : {} }), env);
   return { status: response.status, etag: response.headers.get('etag')!, documents: response.status === 200 ? (await response.json() as any).documents as typeof promptDocuments : null };
 };
 const withPrivate = (value: string) => createEnv({ worldData: new MemoryKV({ 'prompts:private': value }) });
@@ -119,6 +119,13 @@ test('Shell gets the documents of this repository without a placeholder, and not
   assert.deepEqual(documents, promptDocuments.filter(({ id }) => id !== 'host.adult'));
   assert.equal((await bundle(env, etag)).status, 304);
   for (const path of ['latest', 'admin/state']) assert.equal((await send(env, `/api/v1/prompts/${path}`)).status, 404);
+});
+
+test('Shell gets the persona of one character by ID, and learns when nobody has it', async () => {
+  const persona = (id: string) => publishedResponse(new Request(`https://engine.internal/api/v1/personas/${id}`), createEnv());
+  const known = promptDocuments.find(({ id }) => id.startsWith('persona.'))!;
+  assert.equal(await (await persona(known.id.slice('persona.'.length))).text(), known.content);
+  for (const id of ['nobody', 'constructor', '..%2Fprompts']) assert.equal((await persona(id)).status, 404, id);
 });
 
 test('a private text replaces its placeholder for Shell only, and never reaches a tool or a log', async (t) => {
