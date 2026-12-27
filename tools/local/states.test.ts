@@ -262,6 +262,7 @@ test('two sets of data that start together share one build, and the second takes
     try { await expect.poll(() => building().length, { timeout: 60_000 }).toBe(1); } finally { kill(services); }
     assert.deepEqual(await jumps, ['/battle?__state=battle', '/battle?__state=battle']);
     assert.equal(copies().length, 1);
+    assert.doesNotMatch(log(), /is not in worlds\//, 'no start may look at dev before it is filled');
   } catch (error) {
     console.error(log());
     throw error;

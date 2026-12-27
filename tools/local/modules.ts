@@ -12,6 +12,9 @@ const secret = 'local';
 
 export async function startModules() {
   const github = await startGitHub({ repo, secret });
+  // Data from before may hold a look at dev that is already due. On the empty branch it would take every room and world down while `fill` reads them.
+  const filled = Promise.withResolvers<void>();
+  github.hooks.before = () => filled.promise;
   return {
     origin: github.origin,
     bindings: { GITHUB_API: github.origin, MODULES_REPO: repo, GITHUB_APP_ID: github.app.id, GITHUB_APP_KEY: github.app.key, GITHUB_WEBHOOK_SECRET: secret },
@@ -40,6 +43,7 @@ export async function startModules() {
       }
       github.connect(new URL('/github', await runtime.unsafeGetDirectURL('studio')).href);
       await github.push(changes);
+      filled.resolve();
     },
     /** What a maintainer does on GitHub, with the number of a pull request or the ID of a room or world. False when there is nothing to do it to. */
     async change(action: string, name: string): Promise<boolean> {
