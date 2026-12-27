@@ -1,0 +1,223 @@
+import { createHash } from 'node:crypto';
+
+import { expect, test, type Page, type Request as PageRequest } from '@playwright/test';
+
+import { fakeModel } from '../../../tools/local/models';
+import { installGameApiMock } from './fixtures/gameApiMock';
+import { storeLanguage } from './fixtures/page';
+import { createBaseSave } from './fixtures/save';
+import { expectNoHorizontalOverflow } from './mobile-layout-assertions';
+
+const KEY = 'synthetic-key-for-tests-0001';
+const shots = process.env.ANIFY_CONNECTION_SCREENSHOTS;
+
+/** The fixed replies of the local start at the address of a service. */
+async function serve(page: Page, origin: string, models?: object[]): Promise<void> {
+  await page.route(`${origin}/**`, async (route) => {
+    const request = route.request();
+    if (models && request.method() === 'GET') return route.fulfill({ json: { data: models }, headers: { 'access-control-allow-origin': '*' } });
+    const answer = await fakeModel(new Request(request.url(), { method: request.method(), headers: request.headers(), body: request.postData() }));
+    try {
+      await route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: Buffer.from(await answer.arrayBuffer()) });
+    } catch {
+      await route.abort();
+    }
+  });
+}
+
+async function openSettings(page: Page, language = 'en'): Promise<void> {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language: language as 'en' }) });
+  await storeLanguage(page, language);
+  await page.goto('/settings');
+  await page.getByRole('button', { name: language === 'en' ? 'Creation AI' : '创作 AI' }).click();
+}
+
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('anify-create-connection') ?? 'null'));
+const testButton = (page: Page) => page.getByRole('button', { name: 'Test connection' });
+const useButton = (page: Page) => page.getByRole('button', { name: 'Save and use' });
+
+test('an own key reaches only the chosen service, and only in a header', async ({ page }) => {
+  const requests: PageRequest[] = [];
+  const said: string[] = [];
+  page.on('request', (request) => requests.push(request));
+  page.on('console', (message) => said.push(message.text()));
+  await serve(page, 'https://api.anthropic.com', [
+    { id: 'claude-sees', display_name: 'Claude Sees', capabilities: { image_input: { supported: true } } },
+    { id: 'claude-blind', display_name: 'Claude Blind', capabilities: { image_input: { supported: false } } },
+    { id: 'fail-401' }, { id: 'fail-402' }, { id: 'fail-404' }, { id: 'fail-429' }, { id: 'fail-500' },
+  ]);
+  await openSettings(page);
+  await expect(page.getByText('No connection yet.')).toBeVisible();
+  await expect(testButton(page)).toBeDisabled();
+
+  await page.getByRole('combobox', { name: 'Service' }).selectOption('Claude');
+  await expect(page.getByRole('link', { name: 'Get a key from Claude' })).toHaveAttribute('href', 'https://platform.claude.com/settings/keys');
+  const key = page.getByLabel('Key', { exact: true });
+  await expect(key).toHaveAttribute('type', 'password');
+  await key.fill(`${KEY} 密钥`);
+  await expect(page.getByRole('alert')).toContainText('does not belong');
+  await key.fill(` ${KEY}\n`);
+
+  const model = page.getByRole('combobox', { name: 'Model' });
+  for (const [name, answer] of [
+    ['fail-401', 'The key is wrong'], ['fail-402', 'not enough credit'], ['fail-404', 'no such model'], ['fail-429', 'too busy'], ['fail-500', 'failed at the service'],
+  ]) {
+    await model.selectOption(name);
+    await testButton(page).click();
+    await expect(page.getByText(answer)).toBeVisible();
+  }
+  await model.selectOption('claude-blind');
+  await expect(page.getByText(/no such model|failed at the service/)).toHaveCount(0);
+  await expect(page.getByText('Can not see pictures, so results are weaker', { exact: true })).toBeVisible();
+  await model.selectOption('Claude Sees');
+  await testButton(page).click();
+  await expect(page.getByText('It works.')).toBeVisible();
+  expect(await stored(page)).toBeNull();
+  await useButton(page).click();
+  await expect(page.getByText('In use: Claude · claude-sees')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Creation AI' }).click();
+  await expect(page.getByText('••••••••0001')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'In use' })).toBeDisabled();
+  await expect(model).toHaveValue('claude-sees');
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('No connection yet.')).toBeVisible();
+  expect(JSON.stringify(await stored(page))).not.toContain(KEY);
+
+  const withKey = [];
+  for (const request of requests) {
+    expect(request.url() + (request.postData() ?? '')).not.toContain(KEY);
+    if (JSON.stringify(await request.allHeaders()).includes(KEY)) withKey.push(new URL(request.url()).origin);
+  }
+  expect(new Set(withKey)).toEqual(new Set(['https://api.anthropic.com']));
+  expect(said.join('\n')).not.toContain(KEY);
+});
+
+test('a service of the player is tried in all three formats, with the name of a model that no list has', async ({ page }) => {
+  await serve(page, 'https://own.test');
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Custom address' }).click();
+  const address = page.getByLabel(/^Address/);
+  await address.fill('http://own.test/v1');
+  await expect(page.getByRole('alert')).toContainText('https://');
+  await address.fill('https://own.test/v1/');
+  await page.getByLabel(/^Key/).fill(KEY);
+  const model = page.getByRole('combobox', { name: 'Model' });
+  for (const format of ['OpenAI Chat Completions', 'OpenAI Responses', 'Anthropic Messages']) {
+    await page.getByRole('combobox', { name: 'Format' }).selectOption(format);
+    await model.selectOption('fail-cut');
+    await testButton(page).click();
+    await expect(page.getByText(/broke off|can not be reached/), format).toBeVisible();
+    await model.selectOption('fixed-reply');
+    await testButton(page).click();
+    await expect(page.getByText('It works.'), format).toBeVisible();
+  }
+  await model.selectOption('Not listed, enter it myself');
+  await page.getByLabel('Name of the model').fill('own-model');
+  await page.getByRole('button', { name: /Toggle Can look at pictures/ }).click();
+  await useButton(page).click();
+  await expect(page.getByText('In use: own.test · own-model')).toBeVisible();
+  expect((await stored(page)).custom).toEqual({ format: 'messages', baseUrl: 'https://own.test/v1', key: KEY, model: 'own-model', vision: false });
+});
+
+test('a service without a list takes a typed name', async ({ page }) => {
+  await page.route('https://api.deepseek.com/**', (route) => route.abort());
+  await openSettings(page);
+  await page.getByRole('combobox', { name: 'Service' }).selectOption('DeepSeek');
+  await page.getByLabel('Key', { exact: true }).fill(KEY);
+  await expect(page.getByText(/list of models could not be read.*can not be reached/)).toBeVisible();
+  await page.getByLabel(/^Name of the model/).fill('deepseek-chat');
+  await expect(useButton(page)).toBeEnabled();
+});
+
+/** OpenRouter approves at once and comes back like the real one. */
+async function serveOpenRouter(page: Page, answer: (state: string) => string) {
+  const seen = { challenge: '', exchange: null as { code: string; code_verifier: string } | null };
+  await serve(page, 'https://openrouter.ai');
+  await page.route('https://openrouter.ai/auth?**', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    seen.challenge = query.get('code_challenge')!;
+    // A script instead of a 302, which Playwright can not answer in WebKit.
+    return route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(query.get('callback_url') + answer(query.get('state')!))})</script>` });
+  });
+  await page.route('https://openrouter.ai/api/v1/auth/keys', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+    seen.exchange = route.request().postDataJSON();
+    return route.fulfill({ json: { key: KEY }, headers: { 'access-control-allow-origin': '*' } });
+  });
+  return seen;
+}
+
+async function signInWithOpenRouter(page: Page): Promise<void> {
+  await openSettings(page);
+  await page.getByRole('button', { name: 'OpenRouter sign-in' }).click();
+  const back = page.waitForRequest((request) => request.isNavigationRequest() && new URL(request.url()).pathname === '/settings');
+  await page.getByRole('button', { name: 'Sign in with OpenRouter' }).click();
+  await back;
+}
+
+test('a sign-in with OpenRouter comes back to the settings with a key and leaves no code behind', async ({ page }) => {
+  const seen = await serveOpenRouter(page, (state) => `?code=synthetic-code&state=${state}`);
+  await signInWithOpenRouter(page);
+  await expect(page.getByText('••••••••0001')).toBeInViewport();
+  await expect(page).toHaveURL(/\/settings$/u);
+  expect(await page.evaluate(() => sessionStorage.getItem('anify-openrouter-login'))).toBeNull();
+  expect(seen.exchange!.code).toBe('synthetic-code');
+  expect(createHash('sha256').update(seen.exchange!.code_verifier).digest('base64url')).toBe(seen.challenge);
+  await expect(page.getByText('No connection yet.')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Model' }).selectOption('fixed-reply');
+  await testButton(page).click();
+  await expect(page.getByText('It works.')).toBeVisible();
+  await useButton(page).click();
+  await expect(page.getByText('In use: OpenRouter · fixed-reply')).toBeVisible();
+});
+
+for (const [name, answer, failed] of [['an answer to another sign-in', '?code=synthetic-code&state=other', 1], ['a refusal', '', 0]] as const) {
+  test(`${name} of OpenRouter brings no key`, async ({ page }) => {
+    const seen = await serveOpenRouter(page, () => answer);
+    await signInWithOpenRouter(page);
+    await expect(page.getByRole('button', { name: 'Sign in with OpenRouter' })).toBeEnabled();
+    await expect(page.getByText('sign-in was not finished')).toHaveCount(failed);
+    await expect(page).toHaveURL(/\/settings$/u);
+    expect(seen.exchange).toBeNull();
+    expect(await stored(page)).toBeNull();
+  });
+}
+
+test('the keys of another account are gone once somebody else is signed in', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('anify-create-connection', JSON.stringify({ uid: 'somebody-else', using: 'openai', keys: { openai: { key: 'synthetic', model: 'm' } } })));
+  await openSettings(page);
+  await expect(page.getByText('No connection yet.')).toBeVisible();
+  expect(await stored(page)).toBeNull();
+});
+
+for (const language of ['zh', 'en']) {
+  for (const [width, height] of [[390, 844], [320, 568]] as const) {
+    test(`the connection fits a phone ${width} pixels wide in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await serve(page, 'https://api.openai.com', [{ id: 'gpt-model', input_modalities: ['text'] }]);
+      await openSettings(page, language);
+      const kinds = page.getByRole('group', { name: language === 'zh' ? '连接方式' : 'Connect with' }).getByRole('button');
+      const shot = async (name: string) => {
+        await expectNoHorizontalOverflow(page);
+        if (!shots) return;
+        // The page scrolls inside the window, so a tall window shows all of it.
+        await page.setViewportSize({ width, height: 1900 });
+        await page.screenshot({ path: `${shots}/${language}-${width}-${name}.png`, animations: 'disabled' });
+        await page.setViewportSize({ width, height });
+      };
+      await shot('empty');
+      await page.locator('input[type=password]').fill(KEY);
+      await page.getByRole('combobox', { name: language === 'zh' ? '模型' : 'Model' }).selectOption('gpt-model');
+      await page.getByRole('button', { name: language === 'zh' ? '测试连接' : 'Test connection' }).click();
+      await expect(page.getByText(language === 'zh' ? '可以用。' : 'It works.')).toBeVisible();
+      await shot('key');
+      await kinds.nth(1).click();
+      await shot('openrouter');
+      await kinds.nth(2).click();
+      await page.getByPlaceholder('https://').fill('http://');
+      await shot('custom');
+    });
+  }
+}

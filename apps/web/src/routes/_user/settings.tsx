@@ -35,6 +35,8 @@ import { deleteCodexUserData } from '@/lib/codex-shell/client';
 import { getRemoteSaveRecord, setRemoteSaveRecord } from '@/lib/remote-save-v2';
 import { AvatarCropModal } from '@/components/ui/AvatarCropModal';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
+import { ConnectionSettings } from '@/create/ConnectionSettings';
+import { openRouterLogin } from '@/create/openrouter';
 
 export const Route = createFileRoute('/_user/settings')({
   component: SettingsPage,
@@ -44,6 +46,7 @@ type SettingSectionId =
   | 'account'
   | 'display'
   | 'audio'
+  | 'connection'
   | 'developer'
   | 'about';
 
@@ -58,7 +61,7 @@ function SettingsPage() {
   const { t } = useAppI18n();
   const navigate = useNavigate();
   const { clearMessages } = useGameData();
-  const [activeSection, setActiveSection] = useState<SettingSectionId>('account');
+  const [activeSection, setActiveSection] = useState<SettingSectionId>(() => openRouterLogin() ? 'connection' : 'account');
   const [accountUser, setAccountUser] = useState(() => getCurrentAccountSession());
   const [playerState, setPlayerState] = useState<{
     isInitialized: boolean;
@@ -339,6 +342,7 @@ function SettingsPage() {
     { id: 'account', title: t('settings.sections.account'), icon: '👤' },
     { id: 'display', title: t('settings.sections.display'), icon: '🖥️' },
     { id: 'audio', title: t('settings.sections.audio'), icon: '🔊' },
+    { id: 'connection', title: t('settings.sections.connection'), icon: '✨' },
     { id: 'developer', title: t('settings.sections.developer'), icon: '🛠️' },
     { id: 'about', title: t('settings.sections.about'), icon: 'ℹ️' },
   ];
@@ -713,6 +717,9 @@ function SettingsPage() {
 
           </div>
         );
+
+      case 'connection':
+        return <ConnectionSettings />;
 
       case 'developer':
         return (

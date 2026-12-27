@@ -9,6 +9,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { catchOpenRouterReturn } from "./create/openrouter";
 // Import the route tree
 import { routeTree } from "./routeTree.gen";
 import { initSentry, SentryErrorBoundary } from "./lib/observability/sentry";
@@ -18,6 +19,7 @@ import { subscribeAuthState } from "./lib/auth/current-user";
 import { warmCodexShellForUser } from "./lib/codex-shell/warmup";
 import { warmCodexShell } from "./lib/codex-shell/client";
 
+catchOpenRouterReturn();
 initSentry();
 captureInstallPrompt();
 registerServiceWorker();

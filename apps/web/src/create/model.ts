@@ -1,6 +1,7 @@
 import type { LanguageModelV4, LanguageModelV4FunctionTool, LanguageModelV4Prompt, LanguageModelV4StreamPart } from '@ai-sdk/provider';
 
 import type { Connection } from './connection.ts';
+import { failureOf, type FailureReason } from './failure.ts';
 import { FROM_A_PAGE, PROVIDERS, sendToService, type Endpoint } from './providers.ts';
 
 export type Message = Exclude<LanguageModelV4Prompt[number], { role: 'system' }>;
@@ -68,4 +69,31 @@ export async function connect(connection: Connection): Promise<Model> {
     });
     return stream;
   };
+}
+
+/** Asks for one short answer and leaves at its first piece. Says what is wrong, or null when the connection works. */
+export async function tryConnection(connection: Connection): Promise<FailureReason | null> {
+  const stop = new AbortController();
+  const late = setTimeout(() => stop.abort(), 30_000);
+  try {
+    const model = await connect(connection);
+    const reader = (await model({
+      instructions: 'Answer with OK.',
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'OK?' }] }],
+      // Building needs a model that can use tools, and some services refuse the request for one that can not.
+      tools: [{ type: 'function', name: 'nothing', description: 'Does nothing.', inputSchema: { type: 'object', properties: {} } }],
+      signal: stop.signal,
+    })).getReader();
+    for (;;) {
+      const { done, value: part } = await reader.read();
+      if (done) return 'cut';
+      if (part.type === 'error') throw part.error;
+      if (['text-delta', 'reasoning-start', 'tool-input-start'].includes(part.type)) return null;
+    }
+  } catch (error) {
+    return stop.signal.aborted ? 'unreachable' : failureOf(error);
+  } finally {
+    clearTimeout(late);
+    stop.abort();
+  }
 }
