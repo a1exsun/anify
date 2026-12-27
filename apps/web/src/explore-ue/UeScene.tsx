@@ -6,8 +6,9 @@ import { dispatchPoint, isCurrentAdapter, useVisiblePoints, type GameHostAdapter
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { fetchFromServer } from '@/lib/fetchFromServer';
+import { usePanelStore } from '@/stores/panelStore';
 
-import type { SceneProgress } from './bridge.ts';
+import { BUILD_ROOM_POINT, type SceneProgress } from './bridge.ts';
 import { connectScene, type SceneConnection, type SceneError } from './connect.ts';
 
 // In memory only, so a reload starts at the UE spawn. UE checks the place again before using it.
@@ -84,6 +85,11 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
         if (!isCurrentAdapter(adapter)) return;
         const door = doorsRef.current.find((candidate) => candidate.pointId === pointId);
         if (door) return void openRoom(pointId, door.room);
+        if (pointId === BUILD_ROOM_POINT) {
+          // A room that is still on its way must not open behind the panel.
+          download?.abort();
+          return usePanelStore.getState().openPanel('buildRoom');
+        }
         // UE must stop at once, not when the overlay appears after a request.
         connection.setPaused(true);
         setDispatching(true);
@@ -105,8 +111,12 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
 
   useEffect(() => {
     if (suspended || !points || !isCurrentAdapter(adapter)) return;
-    connectionRef.current?.setPoints([...points, ...doors.map(({ pointId, title }) => ({ pointId, title, kind: 'room' as const }))]);
-  }, [adapter, points, doors, suspended]);
+    connectionRef.current?.setPoints([
+      ...points,
+      ...doors.map(({ pointId, title }) => ({ pointId, title, kind: 'room' as const })),
+      ...(import.meta.env.VITE_STUDIO_ORIGIN ? [{ pointId: BUILD_ROOM_POINT, title: t('exploreUe.buildRoom.title'), kind: 'room' as const }] : []),
+    ]);
+  }, [adapter, points, doors, suspended, t]);
 
   useEffect(() => {
     // Leave the focus alone when a closed overlay has already returned it to a control.

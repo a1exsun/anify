@@ -99,6 +99,7 @@ test('stops at 100 issues when a scene names the same node again and again', () 
 const invalid: [says: string, change: (parts: Parts) => void][] = [
   ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = 'Pink_Room' }],
   ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = '-room' }],
+  ['room.json: id: must not be "new"', ({ room }) => { room.id = 'new' }],
   ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = 'a'.repeat(41) }],
   ['room.json: name.en is required', ({ room }) => { delete room.name.en }],
   ['room.json: script is not part of the room format', ({ room }) => { room.script = 'alert(1)' }],

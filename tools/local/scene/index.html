@@ -48,7 +48,7 @@ channel.port1.onmessage = ({ data }) => {
     const button = document.createElement('button');
     button.textContent = title;
     button.onclick = () => {
-      if (kind === 'room') place.textContent = '正在打开…';
+      if (kind === 'room' && pointId !== 'room:new') place.textContent = '正在打开…';
       send({ type: 'anify.scene.activate', pointId });
     };
     return button;

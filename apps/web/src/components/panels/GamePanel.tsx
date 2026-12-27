@@ -4,6 +4,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 
 import { GameOverlayPanel } from '../GameOverlayPanel';
 
+import { BuildRoomPanel } from './BuildRoomPanel';
 import { CharacterPanel } from './CharacterPanel';
 import { InventoryPanel } from './InventoryPanel';
 import { ShopPanel } from './ShopPanel';
@@ -16,6 +17,7 @@ const PANEL_COMPONENTS: Partial<Record<PanelType, React.ComponentType>> = {
   tasks: TasksPanel,
   character: CharacterPanel,
   inventory: InventoryPanel,
+  buildRoom: BuildRoomPanel,
 };
 
 const PANEL_TITLE_KEYS: Partial<Record<PanelType, string>> = {
@@ -23,6 +25,7 @@ const PANEL_TITLE_KEYS: Partial<Record<PanelType, string>> = {
   tasks: 'panel.game.tasks',
   character: 'panel.game.character',
   inventory: 'panel.game.inventory',
+  buildRoom: 'exploreUe.buildRoom.title',
 };
 
 export function GamePanel() {

@@ -6,7 +6,7 @@ else. Worlds can also be written in the editor of Studio.
 
 | Address | For |
 | --- | --- |
-| `POST /mcp` of Studio | The tools `open`, `run` and `submit`, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp` |
+| `POST /mcp` of Studio | The tools `open`, `run` and `submit`, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp`, and the door of the apartment explains to players how to connect their AI |
 | `/room/<key>`, `/world/<key>` of the isolated origin | The page on the phone, the files of the draft, saving, and the WebSocket on which `run` sends its code. Studio answers 404 here |
 | `/room/<id>/…`, `/world/<id>/trial` of Studio | Only what a trial in the game reads. The trial of a world publishes the draft to try it out and names it, or answers 404 while it has issues |
 | `POST /github` of Studio | The webhook of the GitHub App |

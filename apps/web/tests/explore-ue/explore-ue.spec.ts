@@ -51,7 +51,7 @@ test('isolates the page and gives the scene display points only', async ({ page,
   await explore(page);
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   await expect(ueFrame(page).locator('#isolated')).toHaveText('true');
-  const points = [{ pointId: GAME, kind: 'game', title: '无包测试页' }, { pointId: 'adventure:worlds', kind: 'adventure', title: 'Art adventure' }];
+  const points = [{ pointId: GAME, kind: 'game', title: '无包测试页' }, { pointId: 'adventure:worlds', kind: 'adventure', title: 'Art adventure' }, { pointId: 'room:new', kind: 'room', title: 'Build a room of your own' }];
   // The list comes with the start message, or right after it when the scene was faster.
   const start = { type: 'anify.scene.start', v: 1, points, anchorId: null };
   expect([[start], [{ ...start, points: [] }, { type: 'anify.scene.points', v: 1, points }]]).toContainEqual(await received(page));
@@ -153,6 +153,36 @@ test('opens a room inside the scene without a pause and leads back to the painti
   await expect(page.getByTestId('adventure-entry')).toBeVisible();
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
   expect(await rooms(page)).toEqual([['room:pink', null], ['room:pink', 7]]);
+});
+
+for (const [language, title, copy, copied, close, prompt] of [
+  ['en', 'Build a room of your own', 'Copy', 'Copied', 'Close', 'Help me build a pink room in Anify.'],
+  ['zh', '做一间自己的房间', '复制', '已复制', '关闭', '帮我在 Anify 做一间粉色的房间。'],
+] as const) test(`the last entry at the door explains how to build a room in ${language}, without a room for the scene to wait for`, async ({ page, context, baseURL, backend }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 390, height: 844 });
+  backend.player('player-a').save.language = language;
+  await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [roomOf('pink', '粉色房间', 'Pink room')] } }));
+  await page.goto('/explore');
+  const scene = ueFrame(page);
+  await expect(scene.locator('#points button').last()).toHaveText(title);
+  await expect(scene.locator('#points button')).toHaveCount(4);
+  await scene.getByRole('button', { name: title }).click();
+  const panel = page.getByTestId('game-overlay-panel');
+  await expect(panel.getByText(title, { exact: true })).toBeVisible();
+  await expect(ue(page)).toHaveAttribute('data-paused', 'true');
+  for (const [index, text] of [`${baseURL}/studio/mcp`, prompt].entries()) {
+    await expect(panel.getByText(text, { exact: true })).toBeVisible();
+    await panel.getByRole('button', { name: copy, exact: true }).first().click();
+    await expect(panel.getByRole('button', { name: copied, exact: true })).toHaveCount(index + 1);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+  }
+  await expect(panel.getByRole('link')).toHaveAttribute('href', 'https://claude.ai/customize/connectors');
+  expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  await panel.getByRole('button', { name: close, exact: true }).click();
+  await expect(ue(page)).toHaveAttribute('data-paused', 'false');
+  await expect(scene.getByRole('status')).toHaveText('');
+  expect(await rooms(page)).toEqual([]);
 });
 
 const DRAFT = 'Ab-_'.repeat(8);
