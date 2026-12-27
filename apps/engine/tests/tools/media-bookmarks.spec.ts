@@ -3,7 +3,7 @@ import test from 'node:test';
 import { listMediaBookmarks, setMediaBookmark } from '../../worker/media-bookmarks.ts';
 import type { MediaJob } from '../../worker/media-model.ts';
 import { runOperationStage, withUserStateStub, type UserStateStageContext } from '../../worker/operation-store.ts';
-import { AdventureMediaBinding, UserStateBinding, userStateNamespace } from '../helpers/user-state-fixture.ts';
+import { userStateNamespace } from '../helpers/user-state-fixture.ts';
 
 // Interleavings that need an exact moment; the real Worker runs in tests/mcp/media-bookmarks.spec.ts.
 const SLOT = { worldId: 'world-one', companionId: 'companion-1' };
@@ -22,14 +22,12 @@ async function fixture(jobs: MediaJob[] = [job]) {
     await run?.();
     return result;
   };
-  // Both namespaces go through the RPC entrypoints local development uses, so a missing forward fails here.
-  const userState = new UserStateBinding({} as ExecutionContext, { USER_STATE: state } as never);
-  const adventureMedia = new AdventureMediaBinding({} as ExecutionContext, { ADVENTURE_MEDIA: { getByName: () => ({
+  const adventureMedia = { getByName: () => ({
     get: (id: string) => media(jobs.find((entry) => entry.task_id === id) ?? null),
     getMany: (ids: string[]) => media(jobs.filter((entry) => ids.includes(entry.task_id))),
-  }) } } as never);
+  }) };
   const env = {
-    USER_STATE: userState, ADVENTURE_MEDIA: adventureMedia, ANIFY_MEDIA_SIGNING_KEY: 'k'.repeat(32),
+    USER_STATE: state, ADVENTURE_MEDIA: adventureMedia, ANIFY_MEDIA_SIGNING_KEY: 'k'.repeat(32),
     ANIFY_MEDIA_ASSETS: { head: async () => ({}) }, GS_ASSETS: { head: async () => ({}) },
   } as unknown as Env;
   const stage = (execute: (context: UserStateStageContext) => void) => runOperationStage({ namespace: state, uid: 'user',

@@ -39,7 +39,7 @@ export interface UserStateStageContext {
 
 type UserStateStub = Pick<DurableObjectStub<UserStateDO>,
   'getSnapshotJson' | 'getReceiptJson' | 'getCharacterMemories' | 'clearUserData' | 'commitStageJson'
-  | 'isBoundElsewhere' | 'getCompanionsJson' | 'getSlotJson' | 'getMediaBookmarksJson'> & Partial<Disposable>;
+  | 'isBoundElsewhere' | 'getCompanionsJson' | 'getSlotJson' | 'getMediaBookmarksJson'>;
 
 export type UserStateNamespace = {
   getByName(uid: string): UserStateStub;
@@ -50,13 +50,7 @@ export async function withUserStateStub<T>(
   uid: string,
   execute: (stub: UserStateStub) => Promise<T>,
 ): Promise<T> {
-  const stub = await namespace.getByName(uid);
-  try {
-    return await execute(stub);
-  } finally {
-    // Remote service bindings return disposable RpcTargets; native DO stubs do not.
-    stub[Symbol.dispose]?.();
-  }
+  return execute(namespace.getByName(uid));
 }
 
 const OPERATION_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/u;

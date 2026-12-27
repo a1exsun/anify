@@ -6,15 +6,12 @@ import type { UserStateNamespace } from '../../worker/operation-store.ts';
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === 'cloudflare:workers') return {
-      url: 'data:text/javascript,export class DurableObject { constructor(ctx) { this.ctx = ctx; } }'
-        + 'export class RpcTarget {} export class WorkerEntrypoint { constructor(ctx, env) { this.env = env; } }', shortCircuit: true,
+      url: 'data:text/javascript,export class DurableObject { constructor(ctx) { this.ctx = ctx; } }', shortCircuit: true,
     };
     return nextResolve(specifier, context);
   },
 });
 const { UserStateDO } = await import('../../worker/user-state-do.ts');
-export const { UserStateBinding } = await import('../../worker/user-state-binding.ts');
-export const { AdventureMediaBinding } = await import('../../worker/adventure-media-binding.ts');
 hooks.deregister();
 
 /** The real UserStateDO on an in-memory SQLite database; pass an existing database to model an eviction and reload. */
