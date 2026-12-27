@@ -205,6 +205,14 @@ test('the scripts keep the copyright comment of GSAP', () => {
   expect(/@license Copyright [\d-]+, GreenSock\. All rights reserved\./.test(scripts)).toBe(true);
 });
 
+test('the source maps name no folder of the machine that built them, and the installed app does not store them', () => {
+  const build = 'node_modules/.cache/e2e-build/new';
+  const maps = readdirSync(build, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.map'));
+  expect(maps.length).toBeGreaterThan(0);
+  expect(maps.filter((name) => readFileSync(`${build}/${name}`, 'utf8').includes(process.cwd()))).toEqual([]);
+  expect(readFileSync(`${build}/sw.js`, 'utf8')).not.toContain('.map"');
+});
+
 // The development server covers the other sizes; only a build bundles the styles.
 test.describe('393x852', () => {
   const viewport = { width: 393, height: 852 };

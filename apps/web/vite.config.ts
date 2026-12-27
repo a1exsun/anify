@@ -269,6 +269,8 @@ export default defineConfig(({ command, mode }) => {
         workbox: {
           // Registration is app-owned, so the plugin does not apply its
           // autoUpdate defaults. Activate and claim clients explicitly.
+          // Its map would name folders of the machine that builds.
+          sourcemap: false,
           skipWaiting: true,
           clientsClaim: true,
           // The cached page carries the isolation headers, and sign-in needs the login page without them.
@@ -283,6 +285,8 @@ export default defineConfig(({ command, mode }) => {
       }),
     ],
     build: {
+      // The code is public, and a report of an error names a line of it. Browsers load these files only for their developer tools.
+      sourcemap: true,
       // Vite 8 starts at Safari 16.4 and writes media queries that an iPhone on iOS 16.0 to 16.3 ignores.
       target: ["chrome107", "edge107", "firefox104", "safari16"],
       // An inlined font travels with the stylesheet, which delays the first page, even when no text needs it.
