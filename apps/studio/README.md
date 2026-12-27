@@ -43,7 +43,7 @@ node --run dev
 Studio is on http://localhost:5174, one port above Web. With `-- --port 6100` it is on 6101.
 
 1. Sign in with the test account that the command prints. It is an [admin](#admin-test-save-editing), may publish games, and may edit its own save. A sign-in with Google or Apple is emulated and makes an ordinary member.
-2. Edit [Lantern Bay](../../worlds/lantern-bay.json), the published world in which new players start, or create a world and fill it in. The page names what is still missing.
+2. Edit [Lantern Bay](../../worlds/lantern-bay/world.json), the published world in which new players start, or create a world and fill it in. The page names what is still missing.
 3. Publish it. Engine and Web on the same machine read the same storage, so players can enter the world at once.
 4. Under Games, upload a ZIP and play it. It runs on `127.0.0.1`, another site than Studio, as when deployed.
 

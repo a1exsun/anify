@@ -10,7 +10,7 @@ Cloudflare account. Steps marked ⚠ have only been read in the documentation or
 
 ## What is not in this repository
 
-- The official world and the [public files](../apps/engine/README.md#public-files). You start with the [example world](../worlds/lantern-bay.json) and bring your own pictures and music.
+- The official world and the [public files](../apps/engine/README.md#public-files). You start with the [example world](../worlds/lantern-bay/world.json) and bring your own pictures and music.
 - The real text of the prompt `host.adult`, which is a placeholder here.
 - The extension that makes ComfyUI accept [Engine's media tasks](../apps/engine/README.md#adventure-media-mcp-contract). Without it, generated pictures and videos fail. Everything else works.
 - Unreal Engine. Building the apartment scene needs [your own engine](../apps/ue/README.md). Without it the explore page says that the scene is unavailable.
@@ -38,7 +38,7 @@ all others belong to the environment `preview`. Hosts have no `https://` and no 
 | `STUDIO_HOST` | Host of Studio |
 | `UE_HOST` | Host of the apartment scene, in the same zone as Web. Leave it out if you have no scene |
 | `WORKERS_SUBDOMAIN` | The part before `.workers.dev` in the addresses of your account |
-| `HOME_WORLD_ID` | ID of the world that new players enter. `lantern-bay` is the [example world](../worlds/lantern-bay.json) |
+| `HOME_WORLD_ID` | ID of the world that new players enter. `lantern-bay` is the [example world](../worlds/lantern-bay/world.json) |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_STORAGE_BUCKET` | From the settings of your Firebase web app |
 
 And these as secrets of the environment `preview`, because Actions hides only secrets in its public logs:
@@ -139,7 +139,7 @@ that, remove the line with `ANIFY_ENGINE` from Studio's filled configuration for
 ### 4. First world and prompts
 
 New players enter the world that the variable `HOME_WORLD_ID` names, and Studio refuses to delete that world. With `lantern-bay`
-that is the [example world](../worlds/lantern-bay.json) in this repository, a small world in Chinese and English: a town, two
+that is the [example world](../worlds/lantern-bay/world.json) in this repository, a small world in Chinese and English: a town, two
 places for adventures and a prologue. Change it in Studio as you like.
 To start with another world, import its file instead and use its ID. To start without any, leave out the import in step 2: the
 first world that an administrator creates in Studio gets the ID in `HOME_WORLD_ID`, and players can enter it once you publish it.
@@ -149,7 +149,7 @@ Until then the website says that there is no world yet.
 2. In `apps/studio`, import the world and the prompts of this repository as drafts. Replace `<your-uid>`:
 
    ```sh
-   node scripts/import-world.ts ../../worlds/lantern-bay.json <your-uid> > import.sql
+   node scripts/import-world.ts ../../worlds/lantern-bay/world.json <your-uid> > import.sql
    wrangler d1 execute CONTENT_DB --env preview --remote --file import.sql
 
    node -e '

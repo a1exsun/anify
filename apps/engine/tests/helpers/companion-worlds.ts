@@ -46,7 +46,7 @@ export function publishedWorld(world: WorldMetadata, revision = 1): [string, str
 }
 
 /** The world of `worlds/`, which a new installation starts with, as Studio publishes it. */
-export const exampleWorld = JSON.parse(readFileSync(new URL('../../../../worlds/lantern-bay.json', import.meta.url), 'utf8')) as {
+export const exampleWorld = JSON.parse(readFileSync(new URL('../../../../worlds/lantern-bay/world.json', import.meta.url), 'utf8')) as {
   worldId: string; locales: Record<'en' | 'zh', { metadata: WorldMetadata }>;
 };
 export const publishedExampleWorld = (): [string, string] => [`worlds:${exampleWorld.worldId}:published`, JSON.stringify({ ...exampleWorld, revision: 1 })];

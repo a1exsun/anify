@@ -76,7 +76,7 @@ test('code that runs names nothing of the official world, in its text or in its 
   const found = (path: string, text = '') => officialWorld(path, Buffer.from(text)).map((line) => line.split(': ').at(-1))
   assert.deepEqual(found('apps/web/src/a.ts', "'Anthromyth', campaignZero, Campaign 0, '六重界域', Lyra, 'anify-lynn'"), ['anthromyth', 'campaignzero', 'campaign 0', '六重界域', 'lyra', 'lynn'])
   assert.deepEqual(found('apps/web/public/worlds/anthromyth/cover.png', '\0'), ['anthromyth'])
-  for (const path of ['apps/web/tests/a.test.ts', 'apps/web/e2e/fixtures/a.ts', 'apps/engine/README.md', 'worlds/a.json', 'scripts/a.ts']) assert.deepEqual(found(path, 'anthromyth'), [], path)
+  for (const path of ['apps/web/tests/a.test.ts', 'apps/web/e2e/fixtures/a.ts', 'apps/engine/README.md', 'worlds/a/world.json', 'scripts/a.ts']) assert.deepEqual(found(path, 'anthromyth'), [], path)
   assert.deepEqual(found('apps/engine/src/a.ts', 'campaign, prologue, mythology, pyrotechnics, flynn'), [])
 })
 

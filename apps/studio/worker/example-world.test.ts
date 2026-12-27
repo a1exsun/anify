@@ -3,7 +3,7 @@ import { importWorldSql } from '../scripts/import-world.ts'
 import { contentDb } from '../tests/fixtures/content-db.ts'
 import { checkWorld } from '@anify/module-contract/check'
 
-const file = new URL('../../../worlds/lantern-bay.json', import.meta.url)
+const file = new URL('../../../worlds/lantern-bay/world.json', import.meta.url)
 
 it('imports the example world as a draft that can be published', () => {
   const { db } = contentDb('owner')

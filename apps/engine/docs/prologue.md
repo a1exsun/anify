@@ -1,6 +1,6 @@
 # Prologue
 
-A world may have a prologue: the fixed first adventure of every new save in it. It is content of the world, `world.prologue`, and no code or prompt knows its story. [lantern-bay.json](../../../worlds/lantern-bay.json) has a complete one, and [the contract](../../../packages/module-contract/src/world.ts) describes every field.
+A world may have a prologue: the fixed first adventure of every new save in it. It is content of the world, `world.prologue`, and no code or prompt knows its story. [Lantern Bay](../../../worlds/lantern-bay/world.json) has a complete one, and [the contract](../../../packages/module-contract/src/world.ts) describes every field.
 
 - `originAreaId`: a town that connects only to the area of the prologue.
 - `areaId`: the adventure area that hosts it.
