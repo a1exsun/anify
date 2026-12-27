@@ -2,6 +2,7 @@ packages:
   - apps/*
   - apps/web/games/*
   - tools/e2e-overlay
+  - tools/local
 
 # The one version of each package that several apps use.
 catalog:

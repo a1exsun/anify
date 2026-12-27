@@ -9,7 +9,7 @@
     "node": "24.14.1"
   },
   "scripts": {
-    "dev": "cd apps/web && node --run dev --",
+    "dev": "node --disable-warning=ExperimentalWarning --disable-warning=DEP0169 tools/local/main.ts",
     "check": "tsc",
     "test": "node --test 'scripts/*.test.ts' && node --conditions=anify-e2e --test 'tools/e2e-overlay/test/*.test.ts' && node --test 'apps/web/games/riichi/test/*.test.ts'",
     "hygiene": "node scripts/hygiene.ts",

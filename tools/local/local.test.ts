@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { after, before, test } from 'node:test';
+import { chromium, expect, type Browser, type Page } from '@playwright/test';
+
+const PORT = Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6110);
+const web = `http://localhost:${PORT}`;
+const api = `http://localhost:${PORT + 2}`;
+let output = '';
+let local: ChildProcess;
+let browser: Browser;
+
+function start(...args: string[]) {
+  const child = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url)), '--port', String(PORT), ...args]);
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { output += chunk; });
+  return child;
+}
+async function printed(pattern: RegExp): Promise<string> {
+  for (let attempt = 0; attempt < 150; attempt += 1) {
+    const found = pattern.exec(output);
+    if (found) return found[1] ?? found[0];
+    if (local.exitCode !== null) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Missing ${pattern} in:\n${output}`);
+}
+async function stop() {
+  local.kill('SIGINT');
+  if (local.exitCode === null) await once(local, 'exit');
+}
+
+before(async () => {
+  local = start('--reset');
+  browser = await chromium.launch({ args: ['--mute-audio'] });
+  await printed(/Ctrl\+C/);
+});
+after(async () => {
+  await browser?.close();
+  await stop();
+});
+
+async function openLogin(path = '/login'): Promise<Page> {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+  await page.goto(web + path);
+  await page.getByRole('button', { name: '中文', exact: true }).click();
+  return page;
+}
+async function submit(page: Page, fields: Record<string, string>) {
+  for (const [label, value] of Object.entries(fields)) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.locator('form button[type=submit]').click();
+}
+
+test('the test account signs in, creates a save and sees the home page, also after a restart', async () => {
+  const page = await openLogin();
+  await submit(page, { 邮箱: 'player@anify.test', 密码: 'anify-local' });
+  await page.waitForURL('**/landing');
+  await page.getByRole('button', { name: /中文/ }).click();
+  await page.getByRole('button', { name: '确认', exact: true }).click();
+  await page.getByRole('textbox').fill('旅人');
+  await page.locator('form button[type=submit]').click();
+  await expect(page.locator('.home-container')).toBeVisible();
+
+  await stop();
+  output = '';
+  local = start();
+  await printed(/Ctrl\+C/);
+  await page.reload();
+  await expect(page.locator('.home-container')).toBeVisible();
+  await page.close();
+});
+
+test('registering, confirming the address and resetting the password use the real pages', async () => {
+  const email = 'new@anify.test';
+  const page = await openLogin('/register');
+  await submit(page, { 邮箱: email, 密码: 'first-password' });
+  const verify = await printed(/验证邮箱：(\S+)/);
+
+  await page.goto(`${web}/login`);
+  await submit(page, { 邮箱: email, 密码: 'first-password' });
+  await expect(page.locator('form [aria-live]')).toContainText('验证');
+  assert.equal((await fetch(verify)).status, 200);
+
+  await page.getByRole('link', { name: /忘记密码/ }).click();
+  await submit(page, { 邮箱: email });
+  await page.goto(await printed(/重设密码：(\S+)/));
+  await submit(page, { 新密码: 'second-password', 确认密码: 'second-password' });
+  await page.waitForURL(`${web}/login`);
+  await submit(page, { 邮箱: email, 密码: 'second-password' });
+  await page.waitForURL('**/landing');
+  await page.close();
+});
+
+test('the gateway signs only tokens of the emulator, and Engine still refuses a damaged one', async () => {
+  const response = await fetch(`${api}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=local`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'player@anify.test', password: 'anify-local', returnSecureToken: true }),
+  });
+  const { idToken } = await response.json() as { idToken: string };
+  const status = async (token: string) => (await fetch(`${api}/engine/api/v1/player/save`, { headers: { Authorization: `Bearer ${token}` } })).status;
+  assert.equal(await status(idToken), 200);
+  assert.equal(await status('damaged'), 401);
+});
+
+test('a port in use is named', async () => {
+  const other = createServer().listen(PORT + 21, 'localhost');
+  await once(other, 'listening');
+  const child = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url)), '--port', String(PORT + 20)]);
+  let error = '';
+  child.stderr.on('data', (chunk) => { error += chunk; });
+  const [code] = await once(child, 'close');
+  other.close();
+  assert.equal(code, 1);
+  assert.match(error, new RegExp(`${PORT + 21}（Studio）`));
+});

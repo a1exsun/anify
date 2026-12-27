@@ -20,5 +20,5 @@
       "@anify/e2e-overlay/game": ["./tools/e2e-overlay/src/disabled.ts"]
     }
   },
-  "include": ["commitlint.config.ts", "scripts", "tools", "apps/web/games"]
+  "include": ["commitlint.config.ts", "scripts", "tools/e2e-overlay", "apps/web/games"]
 }

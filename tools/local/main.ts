@@ -1,0 +1,41 @@
+// node --run dev [-- --port 6100] [-- --reset]
+
+import { rmSync } from 'node:fs';
+import { connect } from 'node:net';
+import { parseArgs } from 'node:util';
+import { createContext } from './context.ts';
+import { startLocal } from './local.ts';
+
+const { values } = parseArgs({ options: { port: { type: 'string', default: '5173' }, reset: { type: 'boolean', default: false } } });
+const port = Number(values.port);
+if (!Number.isInteger(port) || port < 1024 || port > 65_531) fail('--port 需要 1024 到 65531 之间的数字。');
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
+/** A server on any address of this machine counts, also one that would not stop ours from listening next to it. */
+const taken = async (number: number) => (await Promise.all(['127.0.0.1', '::1'].map((host) => new Promise<boolean>((resolve) => {
+  const socket = connect(number, host, () => { socket.destroy(); resolve(true); }).once('error', () => resolve(false));
+})))).includes(true);
+
+const names = ['网页', 'Studio', '接口和登录', '公寓', '小游戏'];
+const busy = [];
+for (const [index, name] of names.entries()) if (await taken(port + index)) busy.push(`${port + index}（${name}）`);
+if (busy.length) fail(`端口已被别的程序占用：${busy.join('、')}。\n关掉它，或者换一套端口：node --run dev -- --port ${port + 1000}`);
+
+let context = createContext(port);
+if (values.reset) {
+  rmSync(context.state, { recursive: true });
+  context = createContext(port);
+}
+
+console.log('正在启动……');
+await startLocal(context);
+console.log(`
+  打开      ${context.origins.web}
+  测试账号  ${context.account.email}  密码 ${context.account.password}
+  数据      ${context.state}，加 --reset 清空
+  停止      Ctrl+C
+`);

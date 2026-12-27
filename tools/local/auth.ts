@@ -1,0 +1,75 @@
+// The sign-in of Firebase: its official emulator, inside this process. The command line of firebase-tools would add a second
+// process, a check for updates and usage statistics, so this takes the emulator from the pinned package directly.
+
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair, SignJWT } from 'jose';
+import type { LocalContext } from './context.ts';
+
+const { createApp } = createRequire(import.meta.url)('firebase-tools/lib/emulator/auth/server.js') as {
+  createApp(projectId: string): Promise<(request: IncomingMessage, response: ServerResponse) => void>;
+};
+
+/** Signs again what the emulator leaves unsigned, because the Workers accept only signed tokens. */
+export async function createSigner() {
+  const { publicKey, privateKey } = await generateKeyPair('RS256');
+  const header = { alg: 'RS256', kid: 'local' };
+  return {
+    jwk: { ...await exportJWK(publicKey), ...header, use: 'sig' },
+    sign: async (authorization: string): Promise<string> => {
+      const token = authorization.replace(/^Bearer\s+/iu, '');
+      try {
+        if (decodeProtectedHeader(token).alg !== 'none') return authorization;
+        return `Bearer ${await new SignJWT(decodeJwt(token)).setProtectedHeader(header).sign(privateKey)}`;
+      } catch {
+        return authorization; // Not a token. The Worker refuses it.
+      }
+    },
+  };
+}
+
+/** The emulator keeps its accounts in memory, so every change is also written to the folder of the data. */
+export async function startAuth({ state, origins, projectId, account }: LocalContext, print: (line: string) => void) {
+  const app = await createApp(projectId);
+  const file = join(state, 'accounts.json');
+  const call = async (path: string, body?: unknown) => {
+    const response = await fetch(origins.api + path, {
+      method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined,
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    });
+    if (!response.ok) throw new Error(`The login emulator answered ${response.status}: ${await response.text()}`);
+    return response.json() as Promise<any>;
+  };
+  const accounts = `/identitytoolkit.googleapis.com/v1/projects/${projectId}/accounts`;
+  const save = async () => {
+    const { users } = await call(`${accounts}:batchGet?maxResults=1000`);
+    writeFileSync(`${file}.new`, JSON.stringify({ users }), { mode: 0o600 });
+    renameSync(`${file}.new`, file);
+  };
+  const mail = async () => {
+    const { oobCodes } = await call(`/emulator/v1/projects/${projectId}/oobCodes`);
+    const { requestType, email, oobCode, oobLink } = oobCodes.at(-1);
+    print(requestType === 'PASSWORD_RESET'
+      ? `[邮件] 给 ${email} 重设密码：${origins.web}/login?oobCode=${oobCode}`
+      : `[邮件] 给 ${email} 验证邮箱：${oobLink}`);
+  };
+  let writing = Promise.resolve();
+  const later = (work: () => Promise<void>) => { writing = writing.then(work).catch((error: Error) => print(error.message)); };
+
+  return {
+    handle(request: IncomingMessage, response: ServerResponse) {
+      if (!['GET', 'OPTIONS'].includes(request.method!) && request.headers.authorization !== 'Bearer owner') response.once('finish', () => {
+        if (response.statusCode !== 200) return;
+        if (request.url!.includes('accounts:sendOobCode')) later(mail);
+        later(save);
+      });
+      app(request, response);
+    },
+    /** Call it when `handle` answers under the address of the gateway. */
+    load: () => call(`${accounts}:batchCreate`, existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {
+      users: [{ localId: account.uid, email: account.email, rawPassword: account.password, emailVerified: true }],
+    }),
+  };
+}
