@@ -93,7 +93,7 @@ corepack pnpm --filter './apps/web/games/*' --if-present --workspace-concurrency
 
 远程只有 `dev` 和 `preview` 两个长期分支，`dev` 与 `preview` 相同或领先于它。外部贡献先 fork，再向 `dev` 提 Pull Request。创作台提交的房间和世界用临时分支 `module/rooms/<编号>` 和 `module/worlds/<编号>`，PR 关闭后自动删除。它们合并进 `dev` 后几分钟内上线，不等发布。
 
-提交信息用英文 Conventional Commits。标题共 80 到 200 个字符，冒号后的首字母大写，并写清为什么改。运行过上面第一条命令并装好依赖后，不合规则的提交会被 `.githooks` 拦下；Verify 不检查提交信息。例如：
+提交信息用英文 Conventional Commits。标题共 80 到 200 个字符，冒号后的首字母大写，并写清为什么改。运行过上面第一条命令并装好依赖后，不合规则的提交会被 `.githooks` 拦下，带真实邮箱的提交会在推送时被拦下；Verify 不检查提交信息。例如：
 
 ```text
 fix(web): Correct a typo on the login page, because the text there named a button that does not exist

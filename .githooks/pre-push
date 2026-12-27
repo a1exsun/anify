@@ -1,4 +1,37 @@
 #!/bin/sh
+refs=$(cat)
+
+# A pushed email address is public for good.
+bad=$(printf '%s\n' "$refs" | while read -r _ new _; do
+  # Only zeros: the push deletes the branch. The bracket in front is for the sh of macOS.
+  case $new in (*[!0]*) git log --no-show-signature --format='%h %ae %ce' "$new" --not --remotes || echo "$new: git log failed" ;; esac
+done | grep -Eiv '^[0-9a-f]+( ([^ ]+@users\.noreply\.github\.com|noreply@github\.com)){2}$' | sort -u)
+if [ -n "$bad" ]; then
+  cat >&2 <<EOF
+推送已停下：下面的提交带有真实邮箱，推送后任何人都能看到。
+Push stopped: these commits carry a real email address, which anyone could read after the push.
+(commit, author, committer)
+
+$bad
+
+换成 GitHub 的 noreply 地址，在 https://github.com/settings/emails 可以找到你的：
+Use the noreply address of your GitHub account, which that page shows:
+
+  git config user.email '<ID>+<name>@users.noreply.github.com'
+  git commit --amend --reset-author --no-edit                                    # 只有最后一个提交 / the last commit only
+  git rebase origin/dev --exec 'git commit --amend --reset-author --no-edit'     # 几个自己的提交 / several commits of your own
+
+不介意公开邮箱，可以跳过这项检查，大文件也要自己上传：
+If you do not mind, skip this check. LFS files then need a push of their own:
+
+  git push --no-verify
+  git lfs push <remote> <branch>
+EOF
+  exit 1
+fi
+
 # Uploads the LFS files that the pushed commits add.
 command -v git-lfs >/dev/null || exit 0
-exec git lfs pre-push "$@"
+exec git lfs pre-push "$@" <<EOF
+$refs
+EOF
