@@ -9,7 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
 import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import {
@@ -28,7 +27,7 @@ import {
   type CharacterRecord,
   type CharacterSharedPatch,
 } from './character-editor-model'
-import { IdInput, NumberInput } from './draft-input'
+import { IdInput, ListField, NumberInput } from './draft-input'
 import { Field } from './editor-parts'
 import { isJsonObject } from './editor-values'
 import {
@@ -71,12 +70,8 @@ function stringListValue(character: CharacterRecord, key: string): string[] {
     : []
 }
 
-function parseReferenceList(value: string): string[] | undefined {
-  const entries = value
-    .split(/[\n,]/)
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-  return entries.length ? [...new Set(entries)] : undefined
+function optionalList(values: string[]): string[] | undefined {
+  return values.length ? values : undefined
 }
 
 export function CharacterVisualEditor({
@@ -187,8 +182,6 @@ function CharacterDetails({
 }) {
   const portrait = stringValue(zhCharacter, 'portrait')
   const battle = isJsonObject(zhCharacter.battle) ? zhCharacter.battle : {}
-  const aliases = stringListValue(zhCharacter, 'aliases')
-  const questIds = stringListValue(zhCharacter, 'quests')
 
   const changeShared = (patch: CharacterSharedPatch) => {
     onChange(updateCharacterPair(collection, zhCharacter.id, { shared: patch }))
@@ -262,25 +255,16 @@ function CharacterDetails({
                 }
               />
             </div>
-            <Field label='Aliases' className='md:col-span-2 xl:col-span-4'>
-              <Textarea
-                aria-label='Aliases'
-                value={aliases.join('\n')}
-                placeholder='One other name per line, in any language'
-                className='min-h-20'
-                onChange={({ target: { value } }) =>
-                  changeShared({
-                    aliases: value ? value.split('\n') : undefined,
-                  })
-                }
-                // Not while typing, which would take away every new line and space.
-                onBlur={({ target: { value } }) => {
-                  const cleaned = parseReferenceList(value)
-                  if (value !== (cleaned ?? []).join('\n'))
-                    changeShared({ aliases: cleaned })
-                }}
-              />
-            </Field>
+            <ListField
+              label='Aliases'
+              kind='text'
+              className='md:col-span-2 xl:col-span-4'
+              values={stringListValue(zhCharacter, 'aliases')}
+              placeholder='One other name per line, in any language'
+              onChange={(aliases) =>
+                changeShared({ aliases: optionalList(aliases) })
+              }
+            />
             <div className='md:col-span-2 xl:col-span-4'>
               <BilingualField
                 label='Description'
@@ -378,18 +362,15 @@ function CharacterDetails({
                 }
               />
             </Field>
-            <Field label='Quest IDs' className='md:col-span-2'>
-              <Textarea
-                value={questIds.join('\n')}
-                placeholder={'quest-one\nquest-two'}
-                className='min-h-20 font-mono text-xs'
-                onChange={(event) =>
-                  changeShared({
-                    quests: parseReferenceList(event.target.value),
-                  })
-                }
-              />
-            </Field>
+            <ListField
+              label='Quest IDs'
+              className='md:col-span-2'
+              values={stringListValue(zhCharacter, 'quests')}
+              placeholder={'quest-one\nquest-two'}
+              onChange={(quests) =>
+                changeShared({ quests: optionalList(quests) })
+              }
+            />
           </div>
           <div className='space-y-3 rounded-md border p-3'>
             <div>

@@ -3,10 +3,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput, NumberInput } from './draft-input'
+import {
+  BilingualListField,
+  IdInput,
+  ListField,
+  NumberInput,
+} from './draft-input'
 import { DeleteButton, ReferenceList, Field } from './editor-parts'
 import {
   DeleteEntryButton,
@@ -40,17 +44,6 @@ function optionalString(value: string): string | undefined {
 
 function nullableString(value: string): string | null {
   return value.trim() ? value.trim() : null
-}
-
-function parseStringList(value: string): string[] {
-  return [
-    ...new Set(
-      value
-        .split(/[\n,]/)
-        .map((entry) => entry.trim())
-        .filter(Boolean)
-    ),
-  ]
 }
 
 function stringValue(record: RealmRecord | RegionRecord, key: string): string {
@@ -405,23 +398,19 @@ function RealmDetails({
                 changeShared({ defaultAreaId: nullableString(defaultAreaId) })
               }
             />
-            <Field label='Connected realm IDs' className='md:col-span-2'>
-              <Textarea
-                value={zhRealm.connectedRealms.join('\n')}
-                className='min-h-24 font-mono text-xs'
-                placeholder='one Realm ID per line'
-                onChange={(event) =>
-                  changeShared({
-                    connectedRealms: parseStringList(event.target.value),
-                  })
-                }
-              />
+            <ListField
+              label='Connected realm IDs'
+              className='md:col-span-2'
+              values={zhRealm.connectedRealms}
+              placeholder='one Realm ID per line'
+              onChange={(connectedRealms) => changeShared({ connectedRealms })}
+            >
               {zhRealm.connectedRealms.some((id) => !realmIds.includes(id)) && (
                 <p className='text-xs text-destructive'>
                   One or more IDs are missing from Realms.
                 </p>
               )}
-            </Field>
+            </ListField>
             <div className='md:col-span-2'>
               <MapCoordinates
                 mapX={zhRealm.mapX}
@@ -437,24 +426,20 @@ function RealmDetails({
           <CardTitle className='text-base'>Access requirements</CardTitle>
         </CardHeader>
         <CardContent>
-          <BilingualField
+          <BilingualListField
             label='Requirements'
-            required={Boolean(
-              zhRealm.requirements.length || enRealm.requirements.length
-            )}
-            multiline
-            zhValue={zhRealm.requirements.join('\n')}
-            enValue={enRealm.requirements.join('\n')}
+            zhValues={zhRealm.requirements}
+            enValues={enRealm.requirements}
             zhPlaceholder='每行一条要求'
             enPlaceholder='One requirement per line'
             onZhChange={(requirements) =>
               changeLocalized('zh', {
-                requirements: parseStringList(requirements),
+                requirements,
               })
             }
             onEnChange={(requirements) =>
               changeLocalized('en', {
-                requirements: parseStringList(requirements),
+                requirements,
               })
             }
           />
@@ -689,24 +674,20 @@ function RegionDetails({
           <CardTitle className='text-base'>Access requirements</CardTitle>
         </CardHeader>
         <CardContent>
-          <BilingualField
+          <BilingualListField
             label='Requirements'
-            required={Boolean(
-              zhRegion.requirements.length || enRegion.requirements.length
-            )}
-            multiline
-            zhValue={zhRegion.requirements.join('\n')}
-            enValue={enRegion.requirements.join('\n')}
+            zhValues={zhRegion.requirements}
+            enValues={enRegion.requirements}
             zhPlaceholder='每行一条要求'
             enPlaceholder='One requirement per line'
             onZhChange={(requirements) =>
               changeLocalized('zh', {
-                requirements: parseStringList(requirements),
+                requirements,
               })
             }
             onEnChange={(requirements) =>
               changeLocalized('en', {
-                requirements: parseStringList(requirements),
+                requirements,
               })
             }
           />

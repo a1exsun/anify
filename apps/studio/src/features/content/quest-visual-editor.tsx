@@ -32,9 +32,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Textarea } from '@/components/ui/textarea'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput, NumberInput } from './draft-input'
+import { IdInput, ListField, NumberInput } from './draft-input'
 import { SortableHeader, ReferenceList, Field } from './editor-parts'
 import { EditorTablePagination } from './editor-table-pagination'
 import {
@@ -114,18 +113,6 @@ function stringArrayValue(record: QuestRecord, key: string): string[] {
     value.every((entry) => typeof entry === 'string')
     ? value
     : []
-}
-
-function parseReferenceList(value: string): string[] | undefined {
-  const entries = [
-    ...new Set(
-      value
-        .split(/[\n,]/)
-        .map((entry) => entry.trim())
-        .filter(Boolean)
-    ),
-  ]
-  return entries.length > 0 ? entries : undefined
 }
 
 function referencesForObjective(
@@ -787,17 +774,19 @@ function QuestDetails({
                 changeShared({ nextQuest: optionalString(nextQuest) })
               }
             />
-            <Field label='Prerequisite quest IDs' className='md:col-span-2'>
-              <Textarea
-                value={stringArrayValue(zhQuest, 'prerequisites').join('\n')}
-                className='min-h-24 font-mono text-xs'
-                placeholder='one Quest ID per line'
-                onChange={(event) =>
-                  changeShared({
-                    prerequisites: parseReferenceList(event.target.value),
-                  })
-                }
-              />
+            <ListField
+              label='Prerequisite quest IDs'
+              className='md:col-span-2'
+              values={stringArrayValue(zhQuest, 'prerequisites')}
+              placeholder='one Quest ID per line'
+              onChange={(prerequisites) =>
+                changeShared({
+                  prerequisites: prerequisites.length
+                    ? prerequisites
+                    : undefined,
+                })
+              }
+            >
               {stringArrayValue(zhQuest, 'prerequisites').some(
                 (id) => !questIds.includes(id)
               ) && (
@@ -805,7 +794,7 @@ function QuestDetails({
                   One or more IDs are missing from Quests.
                 </p>
               )}
-            </Field>
+            </ListField>
           </div>
         </CardContent>
       </Card>

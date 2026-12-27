@@ -250,16 +250,41 @@ test('text typed right after an ID is changed goes into the chosen field', async
   // The next objective moves up with its own ID.
   await page.getByRole('button', { name: 'Delete objective renamed' }).click()
   await expect(input('Objective ID')).not.toHaveValue('renamed')
-  page.once('dialog', (dialog) => void dialog.accept())
+})
 
-  // A list keeps its spaces and new lines while it is typed, and drops the empty ones afterwards.
-  await page.goto('/content?dimension=metadata:characters')
-  await page.getByRole('button', { name: 'Add Character' }).click()
-  const aliases = page.getByLabel('Aliases')
-  await aliases.pressSequentially('Old Tom \n\n老汤\n')
-  await expect(aliases).toHaveValue('Old Tom \n\n老汤\n')
-  await aliases.blur()
-  await expect(aliases).toHaveValue('Old Tom\n老汤')
+test('a list keeps its spaces and separators while it is typed, and is tidied when it is left', async ({ page }) => {
+  await open(page, '/worlds')
+  const lines = ['one \n\ntwo words\none\n', 'one\ntwo words']
+  const prose = ['one, two \n\n三\n', 'one, two\n三']
+  const commas = ['one , , two words, ', 'one, two words']
+  for (const [section, add, ...lists] of [
+    ['metadata:areas', ['Add Location'], ['Shop item IDs (towns only)', lines], ['Connected area IDs', lines], ['Encounter enemy IDs', lines]],
+    ['metadata:realms', ['Add Realm'], ['Connected realm IDs', lines], ['Requirements', prose]],
+    ['metadata:regions', ['Add Region'], ['Requirements', prose]],
+    ['metadata:characters', ['Add Character'], ['Quest IDs', lines], ['Aliases', prose]],
+    ['metadata:enemies', ['Add Enemy'], ['Ability IDs', lines]],
+    ['metadata:quests', ['Add Quest'], ['Prerequisite quest IDs', lines]],
+    ['campaigns', ['Add Campaign', 'Add task'], ['Prerequisite campaign IDs', commas], ['Prerequisite task IDs', commas]],
+    ['metadata:world', [], ['Initial adventure party', commas]],
+  ] as [string, string[], ...[string, string[]][]][]) {
+    await page.goto(`/content?dimension=${section}`)
+    for (const name of add) await page.getByRole('button', { name }).click()
+    for (const [label, [typed, tidied]] of lists) {
+      const list =
+        label === 'Requirements'
+          ? textField(page, label)
+          : page
+              .getByText(label, { exact: true })
+              .first()
+              .locator('xpath=following::*[self::input or self::textarea][1]')
+      await list.pressSequentially(typed)
+      await expect.soft(list, `${section} ${label}`).toHaveValue(typed)
+      await list.blur()
+      await expect.soft(list, `${section} ${label}`).toHaveValue(tidied)
+    }
+    // Nothing was saved, so the browser asks before the next section opens.
+    page.once('dialog', (dialog) => void dialog.accept())
+  }
 })
 
 test('a number can be cleared and typed again, and is corrected when it is left', async ({ page }) => {

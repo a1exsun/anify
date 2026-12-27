@@ -51,7 +51,7 @@ import {
   type CampaignTaskRecord,
   type CampaignTaskSharedPatch,
 } from './campaign-editor-model'
-import { IdInput, NumberInput } from './draft-input'
+import { IdInput, ListField, NumberInput } from './draft-input'
 import {
   DeleteButton,
   Empty,
@@ -529,12 +529,13 @@ function CampaignDetails({
               value={zh.order}
               onChange={(order) => changeShared({ order })}
             />
-            <CommaListField
+            <ListField
+              kind='inline-ids'
               label='Prerequisite campaign IDs'
-              value={zh.prerequisiteCampaignIds}
+              values={zh.prerequisiteCampaignIds ?? []}
               placeholder='campaign-one, campaign-two'
-              onChange={(prerequisiteCampaignIds) =>
-                changeShared({ prerequisiteCampaignIds })
+              onChange={(ids) =>
+                changeShared({ prerequisiteCampaignIds: optionalList(ids) })
               }
               className='md:col-span-2 xl:col-span-4'
             />
@@ -766,12 +767,13 @@ function TaskEditor({
           }
         />
       </div>
-      <CommaListField
+      <ListField
+        kind='inline-ids'
         label='Prerequisite task IDs'
-        value={zh.prerequisiteTaskIds}
+        values={zh.prerequisiteTaskIds ?? []}
         placeholder='task-one, task-two'
-        onChange={(prerequisiteTaskIds) =>
-          update({ shared: { prerequisiteTaskIds } })
+        onChange={(ids) =>
+          update({ shared: { prerequisiteTaskIds: optionalList(ids) } })
         }
       />
       <BilingualField
@@ -808,37 +810,6 @@ function TaskEditor({
   )
 }
 
-function CommaListField({
-  label,
-  value,
-  placeholder,
-  className,
-  onChange,
-}: {
-  label: string
-  value?: string[]
-  placeholder?: string
-  className?: string
-  onChange: (value: string[] | undefined) => void
-}) {
-  return (
-    <Field label={label} className={className}>
-      <Input
-        className='font-mono'
-        value={(value ?? []).join(', ')}
-        placeholder={placeholder}
-        onChange={(event) => {
-          const entries = event.target.value
-            .split(',')
-            .map((entry) => entry.trim())
-            .filter(Boolean)
-          onChange(entries.length ? entries : undefined)
-        }}
-      />
-    </Field>
-  )
-}
-
 function OptionalNumberField({
   label,
   value,
@@ -861,6 +832,10 @@ function OptionalNumberField({
       />
     </Field>
   )
+}
+
+function optionalList(values: string[]): string[] | undefined {
+  return values.length ? values : undefined
 }
 
 function optionalText(value: string): string | undefined {

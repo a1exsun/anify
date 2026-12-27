@@ -11,6 +11,7 @@ import {
 import { AssetImage, AssetInput } from './asset-field'
 import { resolveAnifyAssetUrl } from './asset-preview'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
+import { ListField } from './draft-input'
 import { Field, SwitchRow } from './editor-parts'
 import { PrologueEditor } from './prologue-editor'
 import {
@@ -32,17 +33,6 @@ function optionalString(value: string): string | undefined {
 
 function recordString(record: WorldPair['zh'], key: string): string {
   return typeof record[key] === 'string' ? record[key] : ''
-}
-
-function referenceList(value: string): string[] {
-  return [
-    ...new Set(
-      value
-        .split(/[\n,]/)
-        .map((entry) => entry.trim())
-        .filter(Boolean)
-    ),
-  ]
 }
 
 export function WorldVisualEditor({
@@ -150,22 +140,20 @@ export function WorldVisualEditor({
                 }
               />
             </Field>
-            <Field label='Initial adventure party' className='md:col-span-2'>
-              <Input
-                aria-label='Initial adventure party'
-                value={
-                  Array.isArray(world.initialPartyCharacterIds)
-                    ? world.initialPartyCharacterIds.join(', ')
-                    : ''
-                }
-                placeholder='Comma-separated character IDs; empty means solo'
-                onChange={(event) =>
-                  changeShared({
-                    initialPartyCharacterIds: referenceList(event.target.value),
-                  })
-                }
-              />
-            </Field>
+            <ListField
+              label='Initial adventure party'
+              kind='inline-ids'
+              className='md:col-span-2'
+              values={
+                Array.isArray(world.initialPartyCharacterIds)
+                  ? world.initialPartyCharacterIds.map(String)
+                  : []
+              }
+              placeholder='Comma-separated character IDs; empty means solo'
+              onChange={(initialPartyCharacterIds) =>
+                changeShared({ initialPartyCharacterIds })
+              }
+            />
           </div>
 
           <datalist id='world-character-ids'>

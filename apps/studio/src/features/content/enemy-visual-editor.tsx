@@ -4,10 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput, NumberInput } from './draft-input'
+import { IdInput, ListField, NumberInput } from './draft-input'
 import { Field } from './editor-parts'
 import {
   addEnemyPair,
@@ -51,17 +50,6 @@ function numberValue(
 
 function optionalString(value: string): string | undefined {
   return value.trim() ? value : undefined
-}
-
-function parseReferenceList(value: string): string[] {
-  return [
-    ...new Set(
-      value
-        .split(/[\n,]/)
-        .map((entry) => entry.trim())
-        .filter(Boolean)
-    ),
-  ]
 }
 
 export function EnemyVisualEditor({
@@ -292,23 +280,19 @@ function EnemyDetails({
                 />
               </Field>
             ))}
-            <Field label='Ability IDs' className='md:col-span-2 xl:col-span-4'>
-              <Textarea
-                value={zhEnemy.abilities.join('\n')}
-                className='min-h-24 font-mono text-xs'
-                placeholder='one Grimoire ability ID per line'
-                onChange={(event) =>
-                  changeShared({
-                    abilities: parseReferenceList(event.target.value),
-                  })
-                }
-              />
+            <ListField
+              label='Ability IDs'
+              className='md:col-span-2 xl:col-span-4'
+              values={zhEnemy.abilities}
+              placeholder='one Grimoire ability ID per line'
+              onChange={(abilities) => changeShared({ abilities })}
+            >
               {zhEnemy.abilities.some((id) => !abilityIds.includes(id)) && (
                 <p className='text-xs text-destructive'>
                   One or more IDs are missing from Grimoire.
                 </p>
               )}
-            </Field>
+            </ListField>
           </div>
           <div className='space-y-3 rounded-md border p-3'>
             <div>

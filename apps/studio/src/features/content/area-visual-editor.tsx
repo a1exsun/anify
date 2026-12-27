@@ -9,7 +9,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import {
   addAreaPair,
   AREA_TYPES,
@@ -24,7 +23,7 @@ import {
 } from './area-editor-model'
 import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput, NumberInput } from './draft-input'
+import { IdInput, ListField, NumberInput } from './draft-input'
 import { Field } from './editor-parts'
 import {
   DeleteEntryButton,
@@ -65,17 +64,6 @@ function stringListValue(area: AreaRecord, key: string): string[] {
 
 function optionalString(value: string): string | undefined {
   return value.trim() ? value : undefined
-}
-
-function parseReferenceList(value: string): string[] {
-  return [
-    ...new Set(
-      value
-        .split(/[\n,]/)
-        .map((entry) => entry.trim())
-        .filter(Boolean)
-    ),
-  ]
 }
 
 export function AreaVisualEditor({
@@ -348,22 +336,21 @@ function AreaDetails({
               ['Connected area IDs', 'connectedAreas'],
               ['Encounter enemy IDs', 'encounterEnemyIds'],
             ].map(([label, key]) => (
-              <Field key={key} label={label} className='md:col-span-2'>
-                <Textarea
-                  value={stringListValue(zhArea, key).join('\n')}
-                  className='min-h-20 font-mono text-xs'
-                  placeholder='one ID per line'
-                  onChange={(event) => {
-                    const values = parseReferenceList(event.target.value)
-                    changeShared({
-                      [key]:
-                        key === 'encounterEnemyIds' && values.length === 0
-                          ? undefined
-                          : values,
-                    })
-                  }}
-                />
-              </Field>
+              <ListField
+                key={key}
+                label={label}
+                className='md:col-span-2'
+                values={stringListValue(zhArea, key)}
+                placeholder='one ID per line'
+                onChange={(values) =>
+                  changeShared({
+                    [key]:
+                      key === 'encounterEnemyIds' && values.length === 0
+                        ? undefined
+                        : values,
+                  })
+                }
+              />
             ))}
           </div>
         </CardContent>
