@@ -69,7 +69,7 @@ export function BackgroundMusicPlayer() {
       showPromptOnBlock?: boolean;
     } = {}) => {
       const audio = audioRef.current;
-      if (!audio || !musicEnabledRef.current) {
+      if (!audio || !musicEnabledRef.current || document.hidden) {
         return false;
       }
 
@@ -117,10 +117,16 @@ export function BackgroundMusicPlayer() {
       void startPlayback({ forceNextTrack: true });
     };
     const handleError = () => undefined;
+    // A phone keeps playing for a page that is out of sight. `startPlayback` leaves music alone that the player turned off.
+    const handleVisibility = () => {
+      if (document.hidden) audio.pause();
+      else void startPlayback();
+    };
 
     audio.addEventListener("playing", handlePlaying);
     audio.addEventListener("ended", handleEnded);
     audio.addEventListener("error", handleError);
+    document.addEventListener("visibilitychange", handleVisibility);
 
     if (musicEnabled) {
       void startPlayback();
@@ -132,6 +138,7 @@ export function BackgroundMusicPlayer() {
       audio.removeEventListener("playing", handlePlaying);
       audio.removeEventListener("ended", handleEnded);
       audio.removeEventListener("error", handleError);
+      document.removeEventListener("visibilitychange", handleVisibility);
       audioRef.current = null;
     };
   }, [startPlayback]);

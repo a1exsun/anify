@@ -3,6 +3,33 @@ import { expect, test } from '@playwright/test';
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { createBaseSave } from './fixtures/save';
 
+test('music stops while the page is out of sight, and comes back only when the player has not turned it off', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+  await page.addInitScript(() => {
+    const calls: string[] = [];
+    Object.assign(window, { calls });
+    HTMLMediaElement.prototype.play = async () => { calls.push('play'); };
+    HTMLMediaElement.prototype.pause = () => { calls.push('pause'); };
+  });
+  await page.goto('/');
+  const button = page.getByTestId('background-music-button');
+  // A page without a window never becomes hidden for real.
+  const calls = (hidden: boolean) => page.evaluate((value) => {
+    const { calls } = window as unknown as { calls: string[] };
+    calls.length = 0;
+    Object.defineProperty(document, 'hidden', { configurable: true, value });
+    document.dispatchEvent(new Event('visibilitychange'));
+    return [...calls];
+  }, hidden);
+  await expect(button).toHaveAccessibleName('Mute music');
+  expect(await calls(true)).toEqual(['pause']);
+  expect(await calls(false)).toEqual(['play']);
+  await button.click();
+  await expect(button).toHaveAccessibleName('Play music');
+  await calls(true);
+  expect(await calls(false)).toEqual([]);
+});
+
 // NotSupportedError is a real failure. It shows that the warnings of the other two would be seen.
 for (const [name, warns] of [['NotAllowedError', false], ['AbortError', false], ['NotSupportedError', true]] as const) {
   test(`background music that stops with ${name} logs ${warns ? 'a warning' : 'nothing'}`, async ({ page }) => {
