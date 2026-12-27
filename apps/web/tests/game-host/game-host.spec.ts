@@ -16,9 +16,9 @@ const test = base.extend<{ backend: Backend; language: 'zh' | 'en' }>({
   language: ['zh', { option: true }],
   backend: async ({ request }, use, testInfo) => {
     const url = testInfo.config.metadata.gameControl as string;
-    const set = async (data: Record<string, unknown>) => { expect((await request.post(url, { data })).ok()).toBe(true); };
+    const set = async (data: Record<string, unknown>) => { expect((await request.post(url, { data, maxRetries: 1 })).ok()).toBe(true); };
     await set({ reset: true });
-    await use({ set, log: async () => (await request.get(url)).json() });
+    await use({ set, log: async () => (await request.get(url, { maxRetries: 1 })).json() });
     // The tests of the scene use the same server.
     await set({ reset: true });
   },

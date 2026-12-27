@@ -28,7 +28,7 @@ const test = base.extend<{ backend: AdventureBackend; scene: Scene }>({
   }, { auto: true }],
   scene: [async ({ request }, use, testInfo) => {
     const url = `${(testInfo.config.metadata as Record<string, string>).sceneOrigin}/control`;
-    const control: Scene['control'] = async (data) => (await request.post(url, { data })).json();
+    const control: Scene['control'] = async (data) => (await request.post(url, { data, maxRetries: 1 })).json();
     await control({ behavior: 'normal' });
     await use({ control });
   }, { auto: true }],

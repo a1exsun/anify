@@ -158,7 +158,7 @@ export class AdventureBackend {
     const url = new URL(request.url());
     // Media links name the media origin, and the Engine fixture has the files.
     if (this.engine && url.origin === MEDIA_ORIGIN) {
-      return route.fulfill({ response: await route.fetch({ url: this.engine.url + url.pathname + url.search }) });
+      return route.fulfill({ response: await route.fetch({ url: this.engine.url + url.pathname + url.search, maxRetries: 1 }) });
     }
     if (url.hostname !== '127.0.0.1') {
       this.remoteAttempts.push(url.origin);

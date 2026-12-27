@@ -78,7 +78,7 @@ test('a room that a program built is visited as a draft, stands at the door once
   const studio = `http://localhost:${Number(new URL(origin).port) + 1}`;
   const headers = { Authorization: 'Bearer local' };
   const call = async (name: string, args: object) => {
-    const answer = await request.post(`${studio}/mcp`, { headers, data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } } });
+    const answer = await request.post(`${studio}/mcp`, { headers, maxRetries: 1, data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } } });
     return (await answer.json()).result;
   };
   const tool = async (name: string, args: object) => {
@@ -86,7 +86,7 @@ test('a room that a program built is visited as a draft, stands at the door once
     expect(isError, content[0].text).toBe(false);
     return JSON.parse(content[0].text);
   };
-  const published = async () => (await (await request.get('/api/v1/rooms', { headers })).json()).rooms.map(({ id }: { id: string }) => id).sort();
+  const published = async () => (await (await request.get('/api/v1/rooms', { headers, maxRetries: 1 })).json()).rooms.map(({ id }: { id: string }) => id).sort();
   const doors = (visitor: Page) => visitor.frameLocator('[data-testid=explore-ue] iframe');
   const visit = async (visitor: Page, name: string) => {
     const scene = doors(visitor);
@@ -146,12 +146,12 @@ test('a room that a program built is visited as a draft, stands at the door once
 
   const { pullRequest } = await tool('submit', { draft, licence: 'CC-BY-4.0' });
   expect(await published()).toEqual(['pink-room']);
-  await expect(await request.get(`/__local/merge/${/\d+$/.exec(pullRequest)![0]}`)).toBeOK();
+  await expect(await request.get(`/__local/merge/${/\d+$/.exec(pullRequest)![0]}`, { maxRetries: 1 })).toBeOK();
   await expect.poll(published).toEqual(['night-room', 'pink-room']);
   await page.goto('/explore');
   await visit(page, '夜房间');
 
-  await expect(await request.get('/__local/revert/night-room')).toBeOK();
+  await expect(await request.get('/__local/revert/night-room', { maxRetries: 1 })).toBeOK();
   await expect.poll(published).toEqual(['pink-room']);
   await player.apartment(() => page.goto('/explore'));
   await expect(doors(page).getByRole('button', { name: /房间/ })).toHaveText(['粉色房间', '做一间自己的房间']);

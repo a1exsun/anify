@@ -27,7 +27,7 @@ async function signIn(page: Page) {
 
 const isolated = (page: Page) => page.evaluate(() => crossOriginIsolated);
 const navigate = (page: Page, path: string) => page.evaluate((to) => { history.pushState(null, '', to); }, path);
-const useBuild = async (page: Page, build: 'old' | 'new') => { expect((await page.request.post('/__build', { data: build })).ok()).toBe(true); };
+const useBuild = async (page: Page, build: 'old' | 'new') => { expect((await page.request.post('/__build', { data: build, maxRetries: 1 })).ok()).toBe(true); };
 
 for (const build of ['old', 'new'] as const) {
   test(`no other site can show a page of the ${build} build in a frame`, async ({ page, baseURL }, testInfo) => {

@@ -12,7 +12,8 @@ const json = (route: Route, body: object) => route.fulfill({ json: body });
 
 /** Serve the app with the host that stands in for the 3D apartment and mounts its painting. */
 export async function fulfillWithHost(route: Route): Promise<void> {
-  const response = await route.fetch();
+  // Node closes a connection that was idle for six seconds, maybe just when the next request takes it.
+  const response = await route.fetch({ maxRetries: 1 });
   const body = (await response.text()).replace(/\/src\/main\.tsx[^"]*/u, '/e2e/fixtures/adventure-entry-host.tsx');
   return route.fulfill({ response, body });
 }
