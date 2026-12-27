@@ -1,5 +1,5 @@
-// The files that the website shows from /r2/. public-files.json lists them by their name in the bucket behind GS_ASSETS.
-// node scripts/public-files.ts check <address of the website> | upload <folder> [--write]
+// The files that the website shows from /r2/. A list, kept with the world that uses them, names them as in the bucket behind GS_ASSETS.
+// node scripts/public-files.ts <list> check <address of the website> | <list> upload <folder> [--write]
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -10,7 +10,10 @@ import { describe, inParallel } from '../../ue/host/release.ts';
 
 const root = join(import.meta.dirname, '..');
 const bucket = 'anify';
-const files = JSON.parse(await readFile(join(root, 'public-files.json'), 'utf8')) as Record<string, { size: number; sha256: string; type: string }>;
+const [list, step, target, flag, ...rest] = process.argv.slice(2);
+const usage = 'Usage: node scripts/public-files.ts <list> check <address of the website> | <list> upload <folder> [--write]';
+if (!list || !target) throw new Error(usage);
+const files = JSON.parse(await readFile(list, 'utf8')) as Record<string, { size: number; sha256: string; type: string }>;
 const paths = Object.keys(files);
 const run = promisify(execFile);
 const wrangler = (...args: string[]) => run(join(root, 'node_modules/.bin/wrangler'), ['r2', 'object', ...args, '--remote'], { cwd: tmpdir() });
@@ -78,7 +81,6 @@ async function upload(folder: string, write: boolean) {
   }
 }
 
-const [step, target, flag, ...rest] = process.argv.slice(2);
-if (step === 'check' && target && !flag) await check(target);
-else if (step === 'upload' && target && (!flag || flag === '--write') && rest.length === 0) await upload(resolve(target), flag === '--write');
-else throw new Error('Usage: node scripts/public-files.ts check <address of the website> | upload <folder> [--write]');
+if (step === 'check' && !flag) await check(target);
+else if (step === 'upload' && (!flag || flag === '--write') && rest.length === 0) await upload(resolve(target), flag === '--write');
+else throw new Error(usage);

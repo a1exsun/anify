@@ -9,7 +9,6 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 const engine = join(import.meta.dirname, '../..');
-const listed = JSON.parse(readFileSync(join(engine, 'public-files.json'), 'utf8')) as Record<string, { type: string }>;
 const picture = 'gs/grand hall 印.png';
 const song = 'music/a.mp3';
 const content: Record<string, string> = { [picture]: 'picture', [song]: 'song' };
@@ -33,23 +32,17 @@ function workspace() {
   writeFileSync(wrangler, wranglerFor(root));
   chmodSync(wrangler, 0o755);
   for (const path of [picture, song]) writeFileSync(join(root, 'files', path), content[path]!);
-  writeFileSync(join(root, 'engine/public-files.json'), JSON.stringify(Object.fromEntries([picture, song].map((path) => [path, {
+  writeFileSync(join(root, 'list.json'), JSON.stringify(Object.fromEntries([picture, song].map((path) => [path, {
     size: content[path]!.length, sha256: createHash('sha256').update(content[path]!).digest('hex'), type: path === song ? 'audio/mpeg' : 'image/png',
   }]))));
   const step = (...args: string[]) => new Promise<string>((done) => {
-    const child = spawn(process.execPath, [join(root, 'engine/scripts/public-files.ts'), ...args]);
+    const child = spawn(process.execPath, [join(root, 'engine/scripts/public-files.ts'), join(root, 'list.json'), ...args]);
     let output = '';
     for (const stream of [child.stdout, child.stderr]) stream.on('data', (part) => { output += String(part); });
     child.on('close', (code) => done(`${code} ${output}`));
   });
   return { root, step };
 }
-
-test('the list names every file with a type that a browser shows', () => {
-  for (const [path, { type }] of Object.entries(listed)) assert.match(`${path} ${type}`, /\.(png image\/png|webp image\/webp|mp3 audio\/mpeg|mp4 video\/mp4)$/u);
-  // The files that the code names. The others come from the published world.
-  for (const path of ['web/v1/music/explore-04.mp3', 'web/v1/prologue/9.webp', 'intro/immersive-3.png', 'intro/gen-1.mp4']) assert.ok(listed[path], path);
-});
 
 test('check finds a missing file, a page in place of a picture and other content', async (t) => {
   const { root, step } = workspace();

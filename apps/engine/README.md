@@ -85,23 +85,23 @@ Set each one with `node_modules/.bin/wrangler secret put <name> --env preview`. 
 
 ## Public files
 
-Engine serves the bucket behind `GS_ASSETS` under `/r2/`: the background music, the files of the official
-prologue and the pictures of the published world. [public-files.json](public-files.json) lists all of them with their size,
-SHA-256 and content type. The files themselves are not in this repository, and its licence does not cover
-them. All rights are reserved; do not reuse any of them without permission.
+Engine serves the bucket behind `GS_ASSETS` under `/r2/`: the music, pictures and videos of the published worlds. The files
+belong to their worlds and are not in this repository. A list in JSON names each of them by its path in the bucket:
+
+```json
+{ "music/harbor.mp3": { "size": 1234, "sha256": "…", "type": "audio/mpeg" } }
+```
 
 ```sh
-node --run public-files -- check https://<WEB_HOST> # downloads every file and compares it
-node --run public-files -- upload <folder>                  # lists what the bucket lacks or holds differently
-node --run public-files -- upload <folder> --write          # uploads that, then reads everything back
+node --run public-files -- <list> check https://<WEB_HOST>    # downloads every file and compares it
+node --run public-files -- <list> upload <folder>             # lists what the bucket lacks or holds differently
+node --run public-files -- <list> upload <folder> --write     # uploads that, then reads everything back
 ```
 
 `upload` needs a Wrangler login that can reach the bucket `anify`. The folder holds the files under the paths of the list.
+Studio takes any path under `/r2/` for a world. Web itself plays `web/v1/music/explore-01.mp3` to `explore-04.mp3`.
 
-For an installation of your own, create a bucket named `anify` in your account, put your own files under the same paths, write
-their values into the list, and upload them. Your world may name other pictures: Studio takes any path under `/r2/`.
-
-Add a file to the list when the code or a published world starts to use it. Give changed content a new path, because browsers
+Add a file to the list when a published world starts to use it. Give changed content a new path, because browsers
 keep a file for a year.
 
 ## Adventure media MCP contract
