@@ -12,7 +12,7 @@ test('a Shell run binds the adventure it starts or resumes to its GM thread, and
   await assert.rejects(start(env, { gm_thread_id: 'gm:invented' }, 'start', 'gm:actual'), /does not match/);
   await assert.rejects(start(env, {}, 'start', 'character:wrong'), /Invalid Shell GM thread/);
   const started = await start(env, {}, 'start', 'gm:actual');
-  assert.equal(started.adventure.gmThreadId, 'gm:actual');
+  assert.equal(started.save.game.adventure.gmThreadId, 'gm:actual');
   assert.deepEqual([started.context.world_id, started.context.language, started.context.active_area.type], ['anthromyth', 'zh', 'adventure']);
   assert.deepEqual(await start(env, {}, 'start', 'gm:actual'), started);
   await assert.rejects(start(env, {}, 'start', 'gm:another'), /different arguments/);
@@ -21,10 +21,10 @@ test('a Shell run binds the adventure it starts or resumes to its GM thread, and
   const { adventure } = (await openAdventure(unbound)).game;
   assert.equal(adventure!.gmThreadId, null);
   const bound = { ...adventure, gmThreadId: 'gm:history' };
-  assert.deepEqual((await resume(unbound, 'resume', 'gm:history')).adventure, bound);
+  assert.deepEqual((await resume(unbound, 'resume', 'gm:history')).save.game.adventure, bound);
   assert.deepEqual((await state(unbound)).save!.game.adventure, bound);
   await assert.rejects(resume(unbound, 'wrong-resume', 'gm:replacement'), /does not match/);
-  assert.deepEqual((await resume(unbound)).adventure, bound, 'a native client resumes without a thread');
+  assert.deepEqual((await resume(unbound)).save.game.adventure, bound, 'a native client resumes without a thread');
   await assert.rejects(tool(unbound, 'roll_check', CHECK, 'wrong-turn', 'gm:other'), /does not match/);
   assert.equal((await tool(unbound, 'roll_check', CHECK, 'turn', 'gm:history')).status, 'resolved');
 });
@@ -61,7 +61,8 @@ test('an opening only opens: it takes an object, brings no effects, and commits 
     assert.deepEqual([code, next_step.tool], ['GM_OPENING_REQUIRED', 'anify_apply_gm_resolution']);
   }
   assert.deepEqual(await state(env), before);
-  const { save } = await tool(env, 'anify_apply_gm_resolution', { operation_id: 'opening', resolution: scene() });
+  await tool(env, 'anify_apply_gm_resolution', { operation_id: 'opening', resolution: scene() });
+  const save = (await state(env)).save as any;
   assert.deepEqual([save.game.adventure.phase, save.game.adventure.turnCount], ['active', 1]);
   assert.deepEqual(save.turn_log.map(({ turn }: any) => turn), [1]);
   assert.equal((await tool(env, 'anify_pending_turn_get')).pending, false);
@@ -76,6 +77,49 @@ test('roll_check keeps its bounds and rolls twice for advantage', async () => {
   assert.equal(roll.kept_roll, Math.max(...roll.rolls));
   assert.ok(['critical_success', 'success', 'failure', 'critical_failure'].includes(roll.outcome));
 });
+
+test('what the GM is sent adds up to the stored save, from the opening through a battle to the end', async () => {
+  const world = anthromyth();
+  world.enemies!.find(({ id }) => id === WOLF)!.health = 1;
+  const env = createEnv({ world });
+  await createSave(env);
+  let known = withoutNulls((await tool(env, 'anify_save_get')).save.game);
+  const read = async (result: any, narrative?: string) => {
+    known = result.save_note ? merge(known, result.save.game) : withoutNulls(result.save.game);
+    // The only field left out is the narration, because the GM has just written it.
+    if (narrative) known.narrative.adventureProgress[PASSAGE].lastNarrative = narrative;
+    assert.deepEqual(known, withoutNulls((await state(env)).save!.game));
+    return result;
+  };
+  const { narrative } = scene();
+  await read(await start(env));
+  await player(env, 'POST', 'action', { command: 'inventory.drop return-scroll 1', active: null });
+  const opened = await read(await commit(env, 'opening'), narrative);
+  assert.equal(opened.save_note, undefined, 'the player changed the save meanwhile, so the GM gets all of it');
+  const turn = async (extra: object) => read(await commit(env, (await tool(env, 'roll_check', CHECK)).operation_id, extra), narrative);
+  const item = await turn({ items: [{ itemId: 'healing-potion', quantity: 2 }], relationChanges: [{ characterId: 'lynn_tale', favorability: 5, event: 'Shared a map.' }] });
+  assert.deepEqual([item.save_note !== undefined, 'turn_log' in item.save, 'profile' in item.save, 'visitedAreas' in item.save.game], [true, false, false, false]);
+  await turn({ choices: [], battle: { enemyId: WOLF } });
+  for (let strike = 1; (await state(env)).save!.game.battleState; strike += 1) {
+    assert.ok(strike <= 20, 'A beast with one health must fall.');
+    await read(await tool(env, 'anify_game_action', { operation_id: `strike-${strike}`, command: `battle.attack ${WOLF}` }));
+  }
+  await turn({ choices: [], adventureEnd: { reason: 'completed', destinationAreaId: 'aurora-crystal-healer' } });
+  assert.equal(known.adventure, undefined);
+});
+
+/** The save without the fields that are null, which say the same as absent ones. */
+function withoutNulls(value: any): any {
+  if (Array.isArray(value) || value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== null).map(([key, entry]) => [key, withoutNulls(entry)]));
+}
+
+function merge(known: any, changes: any): any {
+  const isObject = (value: unknown) => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const merged = { ...known };
+  for (const [key, change] of Object.entries(changes)) merged[key] = isObject(change) && isObject(known[key]) ? merge(known[key], change) : change;
+  return withoutNulls(merged);
+}
 
 test('a complete turn commits its check, story, items and flags to the save, and refuses what the GM may not decide', async () => {
   const env = createEnv();
@@ -155,7 +199,7 @@ test('continuous native turns use one check and one commit each, and repeats ret
     const committed = await commit(env, check.operation_id);
     assert.deepEqual(committed.next_turn, { adventure_session_id: args.adventure_session_id, revision: args.revision + 1 });
     assert.deepEqual(await commit(env, check.operation_id), committed);
-    ({ save } = committed);
+    save = (await state(env)).save!;
   }
   const { pending, save: stored } = await state(env);
   assert.deepEqual([pending, stored!.turn_log.length], [null, 3]);
@@ -220,7 +264,7 @@ test('a later Shell run finishes a pending fight only under its original operati
   assert.deepEqual([now.save, now.pending], [before.save, before.pending]);
 
   const committed = await commit(env, 'original', battle, 'finalizer');
-  const { game, turn_log } = committed.save;
+  const { game, turn_log } = (await state(env)).save as any;
   assert.deepEqual([game.resumeCheckpoint.stateNode, game.battleState.enemies[0].id], ['battle.await_action', WOLF]);
   assert.deepEqual(turn_log.at(-1).options, []);
   assert.equal((await tool(env, 'anify_begin_operation', {}, 'finalizer')).operation_id, 'original');
@@ -233,7 +277,8 @@ test('in a world without enemies the story ends a fight, also for a player whose
   assert.equal((await tool(env, 'roll_check', { ...CHECK, action: 'Attack the beast' }, 'original')).actionKind, 'combat');
   assert.match((await refuseCommit(env, 'original', { choices: [], battle: { enemyId: WOLF } }, 'original')).message, /not found/);
   assert.equal((await tool(env, 'roll_check', CHECK, 'later')).status, 'recovered');
-  const { save } = await commit(env, 'original', {}, 'later');
+  await commit(env, 'original', {}, 'later');
+  const save = (await state(env)).save as any;
   assert.deepEqual([save.game.battleState, save.game.adventure.choices], [null, ['Follow', 'Inspect', 'Wait']]);
   assert.equal((await state(env)).pending, null);
   assert.equal((await tool(env, 'roll_check', CHECK, 'next')).status, 'resolved');
@@ -285,7 +330,8 @@ test('the die decides what a fight or a rest gives or takes, and a natural 20 or
     const check = await tool(env, 'roll_check', { ...CHECK, action, dc, modifier });
     random.mock.restore();
     assert.deepEqual([check.kept_roll, check.outcome], [die, outcome]);
-    const { player: now } = (await commit(env, check.operation_id, action.startsWith('Attack') ? battle : {})).save.game;
+    await commit(env, check.operation_id, action.startsWith('Attack') ? battle : {});
+    const { player: now } = (await state(env)).save!.game;
     const { player: was } = record.game;
     assert.deepEqual({ exp: now.exp - was.exp, gold: now.gold - was.gold, hp: now.hp - was.hp, mp: now.mp - was.mp }, gained, `${action}: ${outcome}`);
   }
@@ -333,7 +379,9 @@ test('a checked turn commits once to the save as the player has changed it since
     const committed = await commit(env, check.operation_id, battle);
     assert.deepEqual(await commit(env, check.operation_id, battle), committed, 'a repeat returns the first result');
     const { save, pending } = await state(env);
-    assert.deepEqual([save, pending, save!.turn_log.length], [committed.save, null, 2]);
+    assert.deepEqual([pending, save!.turn_log.length], [null, 2]);
+    if (change === 'companion chat') assert.ok(committed.save_note);
+    else assert.deepEqual(committed.save, save, 'the GM has not read what the player changed, so it gets the whole save');
     assert.ok(holds(save), `${change} is kept`);
     assert.deepEqual([save!.game.inventory, save!.game.equippedItems], [changed.game.inventory, changed.game.equippedItems]);
     const now = save!.game.player;

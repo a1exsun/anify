@@ -93,7 +93,8 @@ test('HTTP and MCP agree on post-acceptance kills, reward replay and origin retu
   const seeded = createEnv();
   await openAdventure(seeded);
   await tool(seeded, 'roll_check', { ...CHECK, operation_id: 'battle' });
-  const initial = structuredClone((await commit(seeded, 'battle', { choices: [], battle: { enemyId: WOLF } })).save);
+  await commit(seeded, 'battle', { choices: [], battle: { enemyId: WOLF } });
+  const initial = (await state(seeded)).save as any;
   Object.assign(initial.game.player, { gold: 500, exp: 0 });
   initial.game.inventory = [{ itemId: 'return-scroll', quantity: 1 }];
   initial.game.battleState.enemies[0].hp = 1;

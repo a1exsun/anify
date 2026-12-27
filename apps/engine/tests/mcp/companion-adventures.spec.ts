@@ -260,7 +260,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     const two = { worldId: 'world-two', companionId: mo.id };
     assert.equal((await enter('A', one)).status, 200);
     const { thread, operation, started } = await openAdventure('A', one);
-    assert.deepEqual(started.adventure.partyCharacterIds, [mo.id]);
+    assert.deepEqual(started.save.game.adventure.partyCharacterIds, [mo.id]);
     const party = { player: { name: 'Player A', gender: '', profession: '', other: '' },
       companion: { ...mo, relationship: 'private companion created by this player', relation: null } };
     assert.deepEqual(started.party, party);
@@ -272,7 +272,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     await rejected('A', 409, 'pending_turn', () => leave('A', one));
     const committed = await engine.tool('A', 'anify_apply_gm_resolution', { ...turn(checked.operation_id),
       resolution: { ...turn('').resolution, relationChanges: [{ characterId: mo.id, favorability: 12, summary: 'Trusts the player.' }] } }, { thread });
-    assert.equal(committed.party.companion.relation.favorability, 12);
+    assert.equal(committed.save.game.narrative.characterRelations[mo.id].favorability, 12);
     const played = await engine.save('A');
 
     assert.equal((await leave('A', one)).status, 200);

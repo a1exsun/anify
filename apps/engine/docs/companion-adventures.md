@@ -61,6 +61,10 @@ Reality exists only in `anthromyth`. Both entries default to it and refuse every
 
 Entering again restores the stored save. If the world was republished, Engine continues when the saved location still exists and otherwise reports `world_revision_conflict` without changing the save. Leaving does not need the world: if it was closed, republished or removed, even a pending turn does not hold the player, and it stays with that save. A failed KV read is not a removal: it answers 500 `internal_error` without writing, and a player with a pending turn retries leaving.
 
+## Tool results
+
+A tool that reads (`anify_begin_operation`, `anify_save_get`, a recovered or refused `roll_check`) returns the whole save. A tool that writes returns `save_note` and only the fields it changed, nested like the save: `null` means removed and a list is always complete. A commit leaves out the narration the GM has just sent. If the player changed the save between the check, or the start, and the commit, the commit returns the whole save without `save_note`. Results are sent only as `structuredContent`, which Codex gives to the model.
+
 ## Media bookmarks
 
 A player keeps finished images and videos per save at `/api/v1/player/media-bookmarks`. `UserStateDO` stores only the relation (save, task, source session, kind, time) in its own table. The task decides ownership, summary and link on every read; nothing is written to the save, the pending turn or character memories.
@@ -86,7 +90,7 @@ A run can outlive the save it was started for. Engine binds operation IDs, GM th
 
 To cover a run whose first call arrives late, `explore.enter` and an unbound Campaign 0 write `save.game.pendingGmThreadId`. A companion adventure that a client without a thread starts, such as native Codex, keeps it until a Shell run binds it. Web must start that run with `thread: { id: pendingGmThreadId }` instead of `mode: "new"`. A companion adventure accepts no other Shell thread.
 
-`save.game.companion` holds the companion and `adventure.partyCharacterIds` contains only its ID; the world's initial party does not join. MCP results add `party` with both identities, and Engine appends them to image and video prompts. World metadata never contains companions.
+`save.game.companion` holds the companion and `adventure.partyCharacterIds` contains only its ID; the world's initial party does not join. MCP results that carry the whole save, start an adventure or roll a check add `party` with both identities, and Engine appends them to image and video prompts. World metadata never contains companions.
 
 ## Isolated local fixture
 

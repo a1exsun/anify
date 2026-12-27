@@ -88,6 +88,18 @@ export function createCanonicalSaveRecord(input: {
   };
 }
 
+/** The fields of `after` that differ from `before`, nested like the save. A list is always complete. */
+export function changedFields(before: object, after: object): Record<string, unknown> {
+  const old = before as Record<string, unknown>;
+  const now = after as Record<string, unknown>;
+  return Object.fromEntries([...new Set([...Object.keys(old), ...Object.keys(now)])]
+    .filter((key) => JSON.stringify(old[key]) !== JSON.stringify(now[key]))
+    .map((key) => {
+      const [from, to] = [old[key], now[key]];
+      return [key, isObject(from) && isObject(to) ? changedFields(from, to) : to ?? null];
+    }));
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

@@ -35,7 +35,7 @@ import adminRoutes from './routes/v1/admin.ts';
 import worldsRoutes from './routes/v1/worlds.ts';
 import { stampTurnEntry, normalTurnEntry, openingTurnEntry, turnEntryErrors } from './turn-entry.ts';
 import { ENGINE_MCP_CONTRACT_VERSION } from './contract.ts';
-import type { CanonicalSaveRecord } from './canonical-save.ts';
+import { changedFields, type CanonicalSaveRecord } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
 
 const MCP_PATH = '/mcp';
@@ -78,6 +78,7 @@ class GmResolutionRejected extends Error {
 
 const AWAITING_PLAYER = 'The opening is saved and the player has not acted yet. Reply now with the saved narration and choices, then stop.';
 const ATTACHED_OPENING = 'The opening is saved. If the player has not acted yet, reply now with the saved narration and choices, then stop. Only a message with the player\'s own action is played as a turn.';
+const PARTIAL_SAVE = 'save lists only the fields this call changed, null for a removed one. Every other field of the last save you read still holds.';
 const OPENING_FIELDS = ['type', 'narrative', 'choices'];
 
 function awaitingPlayer(operationId: string, opening: 'opened' | 'attached' = 'opened'): GmResolutionRejected {
@@ -923,11 +924,12 @@ async function startAdventure(
             save.updated_at = new Date().toISOString();
           }
         }
+        const { adventure, resumeCheckpoint } = save.game;
         return {
           resumed: true,
           ...(presentsOpening ? { awaiting_player: ATTACHED_OPENING } : {}),
-          save,
-          adventure: save.game.adventure,
+          save_note: PARTIAL_SAVE,
+          save: { game: { resumeCheckpoint, adventure } },
         };
       }
       if (intent !== 'new') throw new Error('session_intent must be new or resume.');
@@ -942,6 +944,7 @@ async function startAdventure(
       if (shellGmThreadId && requestedGmThreadId && shellGmThreadId !== requestedGmThreadId) {
         throw new Error('gm_thread_id does not match the Shell GM thread.');
       }
+      const before = structuredClone(save.game);
       const enterResult = await startCanonicalAdventure({
         provider: new KvDataProvider(env.WORLD_DATA),
         record: save,
@@ -956,12 +959,16 @@ async function startAdventure(
       const now = new Date().toISOString();
       save.updated_at = now;
       state.save = save;
+      const opened = save.game.adventure?.phase === 'active';
+      const party = partyContext(save);
       return {
         started: true,
         operation_id: operationId,
-        ...(save.game.adventure?.phase === 'active' ? { awaiting_player: AWAITING_PLAYER } : {}),
-        adventure: save.game.adventure,
-        save,
+        ...(opened ? { awaiting_player: AWAITING_PLAYER } : {}),
+        ...(party ? { party } : {}),
+        save_note: PARTIAL_SAVE,
+        // Only Engine knows the opening it committed itself; the GM writes every other turn.
+        save: { game: changedFields(before, save.game), ...(opened ? { turn_log: save.turn_log.slice(-1) } : {}) },
         context,
       };
     },
@@ -1155,6 +1162,7 @@ async function applyGmResolution(
       }
       const openingPending = save.game.adventure.phase === 'opening';
       const revision = save.game.resumeCheckpoint.revision;
+      const turnAreaId = save.game.adventure.areaId;
       const narrative = requiredString(resolutionInput.narrative, 'resolution.narrative');
       const choices = Array.isArray(resolutionInput.choices)
         ? resolutionInput.choices.map(String).map((value) => value.trim()).filter(Boolean)
@@ -1295,6 +1303,8 @@ async function applyGmResolution(
           : undefined,
         adventureEnd: normalizedAdventureEnd,
       } as AdventureResolution;
+      const seenRevision = pending ? pending.check_result.revision : await revisionAtStart(user, env, operationId);
+      const before = structuredClone(save.game);
       const result = await applyCanonicalGmResolution({
         worldData: env.WORLD_DATA,
         record: save,
@@ -1306,6 +1316,8 @@ async function applyGmResolution(
       save.updated_at = new Date().toISOString();
       state.save = save;
       state.pending = null;
+      // The GM wrote this narration itself.
+      before.narrative.adventureProgress[turnAreaId]!.lastNarrative = narrative;
       return {
         committed: true,
         operation_id: operationId,
@@ -1314,11 +1326,21 @@ async function applyGmResolution(
           adventure_session_id: save.game.adventure.sessionId,
           revision: save.game.resumeCheckpoint.revision,
         } : null,
-        result,
-        save,
+        // A player command since the start or the check changed fields the GM has not read yet.
+        ...(seenRevision === revision
+          ? { save_note: PARTIAL_SAVE, save: { game: changedFields(before, save.game) } }
+          : { save }),
       };
     },
   });
+}
+
+/** The save revision this operation read when it started or resumed the adventure. */
+async function revisionAtStart(user: AuthPayload, env: Env, operationId: string): Promise<number | undefined> {
+  const receiptJson = await withUserStateStub(env.USER_STATE, user.uid, (stub) => stub.getReceiptJson(operationId, 'start-adventure'));
+  if (receiptJson === null) return undefined;
+  const { result_json } = JSON.parse(receiptJson) as { result_json: string };
+  return (JSON.parse(result_json) as { save: CanonicalSaveRecord }).save.game.resumeCheckpoint.revision;
 }
 
 async function gameAction(
@@ -1340,6 +1362,7 @@ async function gameAction(
     execute: async (state) => {
       const save = state.save;
       if (!save) throw new Error('Canonical save is not initialized.');
+      const before = structuredClone(save.game);
       const result = await dispatchCanonicalGameAction({
         worldData: env.WORLD_DATA,
         record: save,
@@ -1347,7 +1370,7 @@ async function gameAction(
       });
       if (!result.success) throw new Error(result.message);
       state.save = save;
-      return { operation_id: operationId, result, save };
+      return { operation_id: operationId, result, save_note: PARTIAL_SAVE, save: { game: changedFields(before, save.game) } };
     },
   });
 }
@@ -1763,7 +1786,7 @@ function toolResponse(result: ToolResult): ToolResult {
   // Hosts can truncate large tool responses. Keep the current state ahead of
   // growing narrative history so stale revisions cannot masquerade as current.
   const save = result.save as CanonicalSaveRecord | null | undefined;
-  if (save) {
+  if (save && !result.save_note) {
     const { resumeCheckpoint, currentAreaId, adventure, ...otherGameState } = save.game;
     const party = partyContext(save);
     result = { ...(party ? { party } : {}), ...result, save: { ...save, game: {
@@ -1774,7 +1797,8 @@ function toolResponse(result: ToolResult): ToolResult {
     } } };
   }
   return {
-    content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+    // Codex gives the model structuredContent alone, so a text copy would only send the same answer twice.
+    content: [],
     structuredContent: result,
     isError: false,
   };

@@ -25,7 +25,7 @@ type Save = {
     dynamicQuests?: { quests?: { id: string }[] };
     battleState?: { enemyId?: string } | null;
   };
-  turn_log?: { narration?: string }[];
+  turn_log?: { narration?: string }[] | undefined;
 };
 /** Only the fields the script reads. An error replaces them all. */
 type ToolResult = {
@@ -33,7 +33,6 @@ type ToolResult = {
   operation_id: string;
   initialized: boolean;
   save: Save;
-  adventure: Adventure;
   enemies?: { id: string }[];
   memories: { memory: string }[];
   status: string;
@@ -131,8 +130,10 @@ function* adventure(runId: string, input: string, phrase: Phrase | undefined, im
   if (!game.adventure) {
     const started = yield* attempt("anify_start_adventure", { operation_id, session_intent: "new", area_id: game.currentAreaId });
     if (started.error) return say(language, "这里不能开始冒险，请先进入一个冒险区域。", "No adventure can start here. Enter an adventure area first.");
-    if (started.adventure.phase === "opening") return yield* opening(operation_id, language);
-    return present(started.save, started.adventure);
+    // The result holds only what the start changed.
+    const { adventure } = started.save.game;
+    if (adventure!.phase === "opening") return yield* opening(operation_id, language);
+    return present({ ...save, turn_log: started.save.turn_log }, adventure!);
   }
   if (!game.adventure.gmThreadId) yield* call("anify_start_adventure", { operation_id, session_intent: "resume" });
   if (game.adventure.phase === "opening") return yield* opening(operation_id, language);

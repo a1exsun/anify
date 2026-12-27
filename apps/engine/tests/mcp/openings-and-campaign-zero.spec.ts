@@ -63,7 +63,8 @@ async function assertOpeningRunWaits(env: Env, run: string, thread: string) {
   // The player's own message arrives in a later run.
   const played = await tool(env, 'roll_check', CHECK, `${run}-player`, thread);
   assert.equal(played.status, 'resolved');
-  const { save } = await commit(env, played.operation_id, { gold: 5 }, `${run}-player`, thread);
+  await commit(env, played.operation_id, { gold: 5 }, `${run}-player`, thread);
+  const save = (await state(env)).save as any;
   assert.equal(save.turn_log.length, before.save!.turn_log.length + 1);
 }
 
@@ -91,7 +92,7 @@ test('a GM run that starts Campaign 0 only presents the opening Engine committed
 test('a GM run that attaches Campaign 0 is told to present the opening, never to roll for it', async () => {
   const { env } = await openPainting();
   const attached = await resume(env, 'attach-run', 'gm:intro');
-  assert.deepEqual([attached.adventure.gmThreadId, attached.adventure.phase], ['gm:intro', 'active']);
+  assert.deepEqual([attached.save.game.adventure.gmThreadId, attached.save.game.adventure.phase], ['gm:intro', 'active']);
   assert.match(attached.awaiting_player, /The opening is saved\. If the player has not acted yet, reply now/u);
   const before = await state(env);
   for (const operation_id of ['attach-run', 'made-up']) {
@@ -112,7 +113,8 @@ test('the player\'s choice is played when the run that presented Campaign 0 stop
     await resume(env, 'choice-run', thread);
     const check = await tool(env, 'roll_check', { ...CHECK, action: OPENING.choices[0] }, 'choice-run', thread);
     assert.equal(check.status, 'resolved');
-    assert.equal((await commit(env, check.operation_id, { gold: 5 }, 'choice-run', thread)).save.turn_log.at(-1).player_action.choice, 1);
+    await commit(env, check.operation_id, { gold: 5 }, 'choice-run', thread);
+    assert.equal(((await state(env)).save as any).turn_log.at(-1).player_action.choice, 1);
   }
 });
 
@@ -121,7 +123,8 @@ test('a run that attaches Campaign 0 while a check is unfinished still recovers 
   const { operation_id } = await tool(env, 'roll_check', CHECK);
   await resume(env, 'attach-run', 'gm:intro');
   assert.equal((await tool(env, 'roll_check', CHECK, 'attach-run', 'gm:intro')).status, 'recovered');
-  assert.equal((await commit(env, operation_id, { gold: 5 }, 'attach-run', 'gm:intro')).save.turn_log.length, 2);
+  await commit(env, operation_id, { gold: 5 }, 'attach-run', 'gm:intro');
+  assert.equal((await state(env)).save!.turn_log.length, 2);
 });
 
 test('a run that attaches an ordinary adventure plays the action it brought', async () => {
@@ -147,7 +150,8 @@ test('every Campaign 0 player turn must commit an Anify feature', async () => {
   }
   assert.deepEqual(await state(env), before);
   const seal = '/r2/web/v1/worlds/印章.png';
-  const { save } = await commit(env, operation_id, { items: [{ ...decree, icon: '📜' }, { ...decree, itemId: 'sealed-copy', icon: seal }] });
+  await commit(env, operation_id, { items: [{ ...decree, icon: '📜' }, { ...decree, itemId: 'sealed-copy', icon: seal }] });
+  const save = (await state(env)).save as any;
   assert.deepEqual(save.game.inventory.slice(-2).map(({ icon }: { icon: string }) => icon), ['📜', seal]);
   const quest = { id: 'oracle-doubt', name: 'Doubt in the Oracle', description: 'Trace the decree.', completionConditions: [{ type: 'flag_set', target: 'doubt-traced' }] };
   for (const feature of [{ gold: 120 }, { questOffers: [quest] }]) {
@@ -215,7 +219,8 @@ test('Campaign 0 delivers its ten steps in order with its prepared media, and co
     assert.ok(strike <= 20, 'A beast with one health must fall.');
     await tool(env, 'anify_game_action', { operation_id: `strike-${strike}`, command: `battle.attack ${WOLF}` });
   }
-  const { save } = await commit(env, await check(10, [{}, gold, battle]), finale);
+  await commit(env, await check(10, [{}, gold, battle]), finale);
+  const save = (await state(env)).save as any;
   assert.deepEqual([save.game.adventure, save.game.currentAreaId], [null, 'aurora-crystal-healer']);
 });
 
@@ -223,7 +228,9 @@ test('Campaign 0 restarts from its origin town with its opening, and its paintin
   const { env } = await openPainting();
   const { game } = (await tool(env, 'anify_game_action', { operation_id: 'home', command: 'adventure.return' })).save;
   assert.deepEqual([game.currentAreaId, game.adventure], ['chaos-space', null]);
-  const { save } = await start(env, { operation_id: 'restart' }, undefined, 'gm:restart');
+  const started = await start(env, { operation_id: 'restart' }, undefined, 'gm:restart');
+  assert.equal(started.save.turn_log[0].narration, OPENING.narrative, 'the GM presents the opening it did not write');
+  const save = (await state(env)).save as any;
   assert.deepEqual([save.game.adventure.campaignZero, save.game.adventure.gmThreadId, save.game.adventure.phase], [true, 'gm:restart', 'active']);
   assert.deepEqual([save.turn_log.length, save.turn_log.at(-1).narration], [2, OPENING.narrative]);
 
