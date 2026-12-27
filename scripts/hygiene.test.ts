@@ -61,6 +61,9 @@ test('large files and types that have no place here are refused, but a file in L
   for (const name of ['.DS_Store', 'backup.sqlite', 'export.zip', 'debug.log', 'notes']) assert.deepEqual(inspect(name, Buffer.from('')), [`${name}: file type is not in the list fileType of scripts/hygiene.ts`])
   assert.deepEqual(inspect('a.png', Buffer.alloc(2_000_001)), ['a.png: large file'])
   assert.deepEqual(inspect('a.uasset', Buffer.alloc(2_000_001), 130), [])
+  // The model of a room has the limit of the room format.
+  assert.deepEqual(inspect('rooms/attic/room.glb', Buffer.alloc(0), 3 * 1024 * 1024), [])
+  for (const [path, size] of [['rooms/attic/room.glb', 3 * 1024 * 1024 + 1], ['rooms/attic/preview.jpg', 2_000_001], ['rooms/attic/more/room.glb', 2_000_001], ['apps/rooms/attic/room.glb', 2_000_001]] as const) assert.deepEqual(inspect(path, Buffer.alloc(0), size), [`${path}: large file`])
 })
 
 test('a file without spaces is scanned once and not once per character', () => {

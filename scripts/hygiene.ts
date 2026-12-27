@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { MAX_MODEL_BYTES } from '../packages/module-contract/src/check.ts'
 
 const privateName = /(^|\/)(\.env[^/]*|\.dev\.vars[^/]*|\.npmrc|id_(rsa|ed25519)[^/]*|[^/]*\.(pem|key|p8|p12|pfx|keystore))$/i
 const content: [string, RegExp][] = [
@@ -20,6 +21,7 @@ const content: [string, RegExp][] = [
 ]
 const fileType = /(^|\/)(LICENSE[^/]*|Dockerfile|commit-msg|pre-push|\.(docker|git|prettier)ignore|\.gitattributes|\.lfsconfig|\.node-version|\.prettierrc)$|\.(ts|tsx|js|css|html|svg|py|sh|sql|json|jsonc|rules|yml|yaml|md|txt|png|jpg|webp|glb|mp4|sb|h|cpp|cs|ini|uproject|uasset|umap|blend|npy|mid|mei)$/
 const maxBytes = 2_000_000
+const roomModel = /^rooms\/[^/]+\/room\.glb$/
 // The look-behind starts one search per word, or a large file without spaces would take minutes.
 const email = /(?<![\w.+-])[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,}\b/gi
 // Also the address of a Git remote and the name of a picture for sharp screens.
@@ -85,7 +87,7 @@ export function inspect(path: string, bytes: Buffer, size = bytes.length): strin
   const addresses = path === 'pnpm-lock.yaml' ? [] : text.match(text.includes('\0') ? emailInBinary : email) ?? []
   return [
     ...(privateName.test(path) ? ['private file name'] : fileType.test(path) ? [] : ['file type is not in the list fileType of scripts/hygiene.ts']),
-    ...(size > maxBytes ? ['large file'] : []),
+    ...(size > (roomModel.test(path) ? MAX_MODEL_BYTES : maxBytes) ? ['large file'] : []),
     ...content.filter(([, pattern]) => pattern.test(text)).map(([label]) => label),
     ...(addresses.some((address) => !placeholder.test(address)) ? ['email address'] : []),
   ].map((label) => `${path}: ${label}`)

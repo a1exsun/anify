@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import test from 'node:test'
+import { changedRooms } from './check-rooms.ts'
+
+test('finds every room that a pull request adds or changes, whatever its files are called', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'anify-check-rooms-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+  const write = (...paths: string[]) => {
+    for (const path of paths) {
+      mkdirSync(join(root, dirname(path)), { recursive: true })
+      writeFileSync(join(root, path), String(Math.random()))
+    }
+  }
+  const room = (id: string) => ['room.json', 'room.glb', 'preview.jpg'].map((name) => `rooms/${id}/${name}`)
+  const commit = () => {
+    git('add', '-A')
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Change')
+  }
+  git('init', '-q', '-b', 'dev')
+  write('README.md', 'rooms/LICENSE', ...room('old'), ...room('kept'), ...room('gone'))
+  commit()
+  const base = git('rev-parse', 'HEAD')
+  /** What the merge of a branch with this change brings to dev. */
+  const found = (change: () => void) => {
+    git('checkout', '-q', '-B', 'change', base)
+    change()
+    commit()
+    git('checkout', '-q', '-B', 'dev', base)
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'merge', '-q', '--no-ff', '-m', 'Merge', 'change')
+    return Object.fromEntries(changedRooms(root))
+  }
+
+  assert.deepEqual(found(() => write(...room('new'))), { 'rooms/new': true })
+  assert.deepEqual(found(() => write('rooms/old/room.json')), { 'rooms/old': true })
+  assert.deepEqual(found(() => rmSync(join(root, 'rooms/gone'), { recursive: true })), {})
+  assert.deepEqual(found(() => write('rooms/old/room.glb', ...room('new'), 'README.md')), { 'rooms/new': true, 'rooms/old': true })
+  assert.deepEqual(found(() => write('README.md', 'rooms/LICENSE', 'rooms/note.md')), {})
+
+  assert.deepEqual(found(() => rmSync(join(root, 'rooms/old/preview.jpg'))), { 'rooms/old': false })
+  assert.deepEqual(found(() => write('rooms/old/more/room.json')), { 'rooms/old': false })
+  assert.deepEqual(found(() => write(...room('my room'), 'rooms/old/two words\nrooms/kept/房间.md', 'rooms/line\nbreak/"a"', 'rooms/--write/x')), {
+    'rooms/my room': true, 'rooms/old': false, 'rooms/line\nbreak': false, 'rooms/--write': false,
+  })
+  assert.deepEqual(found(() => {
+    rmSync(join(root, 'rooms/old/room.json'))
+    symlinkSync('../../README.md', join(root, 'rooms/old/room.json'))
+  }), { 'rooms/old': false })
+})
