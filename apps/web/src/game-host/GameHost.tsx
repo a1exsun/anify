@@ -172,12 +172,7 @@ function GameOverlay({ activityId, adapter, game: { entryUrl, pointId, title: ti
             paddingTop: 'var(--mobile-overlay-top)',
           }}
         >
-          <div className="min-w-0">
-            <div className="truncate text-base font-semibold">{title}</div>
-            <div className="truncate text-base text-white/70" data-testid="game-host-source">
-              {t('gameHost.source', { origin: new URL(entryUrl).origin })}
-            </div>
-          </div>
+          <div className="truncate text-base font-semibold">{title}</div>
           <button
             ref={exitRef}
             className="min-h-11 shrink-0 rounded-lg bg-white/15 px-4 text-base transition-colors hover:bg-white/25"

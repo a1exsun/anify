@@ -62,7 +62,6 @@ test('runs an isolated game, confirms every exit request and restores the scene'
   await expect(frame).toHaveAttribute('allow', /camera 'none'.*fullscreen 'none'/);
   await expect(frame).not.toHaveAttribute('allowfullscreen');
   await expect(frame).toBeFocused();
-  await expect(page.getByTestId('game-host-source')).toHaveText(`来源：${testInfo.config.metadata.gameOrigin as string}`);
   await expect(page.locator('#app-viewport-root')).toHaveAttribute('inert');
   expect(await inputDisabled(page)).toBe(true);
   await expect(game(page).locator('#blocked')).toHaveText('parent cookie storage');

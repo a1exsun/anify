@@ -762,7 +762,6 @@ export const zh = {
   },
   gameHost: {
     adventure: '绘画冒险',
-    source: '来源：{{origin}}',
     directory: '探索活动',
     exit: '退出游戏',
     frameTitle: '游戏：{{title}}',

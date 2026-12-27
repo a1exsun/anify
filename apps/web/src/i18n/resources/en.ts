@@ -762,7 +762,6 @@ export const en = {
   },
   gameHost: {
     adventure: 'Art adventure',
-    source: 'Source: {{origin}}',
     directory: 'Explore activities',
     exit: 'Exit game',
     frameTitle: 'Game: {{title}}',
