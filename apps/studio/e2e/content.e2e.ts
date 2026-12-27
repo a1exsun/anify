@@ -478,6 +478,8 @@ test('a picture is shown from the website, and a short path gets a hint while it
   for (const [section, add, label, alt] of [
     ['metadata:areas', 'Location', 'Background', 'Area background preview'],
     ['metadata:characters', 'Character', 'Portrait', 'Character portrait preview'],
+    ['metadata:characters', 'Character', 'Battle front', 'Battle front preview'],
+    ['metadata:characters', 'Character', 'Battle back', 'Battle back preview'],
     ['metadata:enemies', 'Enemy', 'Portrait', 'Enemy portrait preview'],
     ['metadata:items', 'Item', 'Icon', 'Item icon preview'],
     ['metadata:equipment', 'Equipment', 'Icon', 'Equipment icon preview'],

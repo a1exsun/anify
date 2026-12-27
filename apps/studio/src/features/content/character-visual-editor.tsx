@@ -14,6 +14,7 @@ import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import {
   addCharacterPair,
+  changeBattlePicture,
   CHARACTER_ATTRIBUTE_NAMES,
   CHARACTER_ROLES,
   deleteCharacterPair,
@@ -29,6 +30,7 @@ import {
 } from './character-editor-model'
 import { IdInput, NumberInput } from './draft-input'
 import { Field } from './editor-parts'
+import { isJsonObject } from './editor-values'
 import {
   DeleteEntryButton,
   EntityCollectionList,
@@ -184,6 +186,7 @@ function CharacterDetails({
   onSelect: (id: string) => void
 }) {
   const portrait = stringValue(zhCharacter, 'portrait')
+  const battle = isJsonObject(zhCharacter.battle) ? zhCharacter.battle : {}
   const aliases = stringListValue(zhCharacter, 'aliases')
   const questIds = stringListValue(zhCharacter, 'quests')
 
@@ -324,6 +327,23 @@ function CharacterDetails({
                 changeShared({ portrait: optionalString(portrait) })
               }
             />
+            {(['front', 'back'] as const).map((side) => (
+              <AssetField
+                key={side}
+                label={`Battle ${side}`}
+                value={typeof battle[side] === 'string' ? battle[side] : ''}
+                previewAlt={`Battle ${side} preview`}
+                onChange={(value) =>
+                  changeShared({
+                    battle: changeBattlePicture(battle, side, value),
+                  })
+                }
+              />
+            ))}
+            <p className='text-xs text-muted-foreground md:col-span-2 xl:col-span-4'>
+              The figure in battle, seen from the front and from behind. Fill in
+              both, or neither to use the portrait.
+            </p>
           </div>
         </CardContent>
       </Card>

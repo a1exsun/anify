@@ -10,6 +10,7 @@ import * as enemy from './enemy-editor-model'
 import * as equipment from './equipment-editor-model'
 import * as geography from './geography-editor-model'
 import * as grimoire from './grimoire-editor-model'
+import { issueText } from './issue-text'
 import * as item from './item-editor-model'
 import * as outfit from './outfit-editor-model'
 import * as quest from './quest-editor-model'
@@ -286,6 +287,30 @@ it.each<[(input: string) => number | undefined, Record<string, unknown>]>([
 ])('keeps a typed number in its range (%#)', (normalize, expected) => {
   for (const [input, value] of Object.entries(expected))
     expect(normalize(input), input).toBe(value)
+})
+
+it('keeps no empty battle picture, and the format asks for the other one', () => {
+  const front = character.changeBattlePicture(undefined, 'front', '/f.png')
+  expect(front).toEqual({ front: '/f.png' })
+  expect(character.changeBattlePicture(front, 'front', '')).toBeUndefined()
+
+  const { collection, id } = character.addCharacterPair({ zh: [], en: [] })
+  const issues = (battle: JsonObject | undefined) => {
+    const source = createEmptyWorldSource('test', 'Test')
+    const changed = character.updateCharacterPair(collection, id, {
+      shared: { battle },
+    })
+    for (const locale of ['zh', 'en'] as const)
+      source.locales[locale].metadata.characters = changed[locale]
+    return checkWorld(source, { publication: false }).map(issueText)
+  }
+  expect(issues(front)).toEqual([
+    'Characters › "new-character" › Battle › Back (Chinese): fill this in',
+    'Characters › "new-character" › Battle › Back (English): fill this in',
+  ])
+  expect(
+    issues(character.changeBattlePicture(front, 'back', '/b.png'))
+  ).toEqual([])
 })
 
 it('changes the references to a realm with its ID', () => {

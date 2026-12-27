@@ -42,6 +42,7 @@ export type CharacterSharedPatch = Partial<{
   codexPluginId: string | undefined
   aliases: string[] | undefined
   portrait: string | undefined
+  battle: JsonObject | undefined
   live2d: string | undefined
   role: string
   location: string | undefined
@@ -199,6 +200,20 @@ export function addCharacterPair(collection: CharacterCollection): {
       en: [...collection.en, emptyCharacter(id)],
     },
   }
+}
+
+/** The pictures without the empty ones, or nothing when both are empty. */
+export function changeBattlePicture(
+  battle: JsonValue | undefined,
+  side: 'front' | 'back',
+  value: string
+): JsonObject | undefined {
+  const pictures = {
+    ...(isJsonObject(battle) && battle),
+    [side]: value.trim(),
+  }
+  if (!pictures[side]) delete pictures[side]
+  return Object.keys(pictures).length ? pictures : undefined
 }
 
 function applyPatch(
