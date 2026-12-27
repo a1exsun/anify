@@ -1,4 +1,4 @@
-import type { ModelReasoningEffort, SandboxMode, WebSearchMode } from "@openai/codex-sdk";
+import type { ModelReasoningEffort, WebSearchMode } from "@openai/codex-sdk";
 import { hasOiyGateway, oiyGateway, type OiyGateway } from "../shared/oiyGateway.js";
 import { configuredRunTimeoutMs } from "../shared/runTimeout.js";
 
@@ -17,8 +17,6 @@ export type ServerConfig = {
   modelGateway?: OiyGateway;
   oiyAdapter?: ModelProvider;
   modelReasoningEffort?: ModelReasoningEffort;
-  sandboxMode: SandboxMode;
-  networkAccessEnabled: boolean;
   webSearchMode?: WebSearchMode;
 };
 
@@ -39,8 +37,6 @@ export function serverConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Serve
       16 * 1024 * 1024,
       "ANIFY_CODEX_SNAPSHOT_MAX_BYTES",
     ),
-    sandboxMode: "danger-full-access" as SandboxMode,
-    networkAccessEnabled: false,
     webSearchMode: "disabled" as WebSearchMode,
   };
 

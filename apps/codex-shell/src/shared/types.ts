@@ -98,7 +98,7 @@ export type StoredRunRecord = {
 };
 
 export type RunProgress = {
-  phase: "thinking" | "tool" | "working" | "searching" | "responding" | "finishing";
+  phase: "thinking" | "tool" | "searching" | "responding" | "finishing";
   state: "in_progress" | "completed" | "failed";
   tool?: string;
 };

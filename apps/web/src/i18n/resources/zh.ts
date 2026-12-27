@@ -610,7 +610,6 @@ export const zh = {
         queued: '等待 GM 接手',
         thinking: '构思剧情',
         tool: '处理冒险操作',
-        working: '处理冒险请求',
         searching: '查找资料',
         responding: '生成回复',
         finishing: '保存本轮会话',

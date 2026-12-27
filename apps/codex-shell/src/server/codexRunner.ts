@@ -38,9 +38,10 @@ export const ANIFY_GM_THREAD_ID_ENV = "ANIFY_GM_THREAD_ID";
 
 /** @internal Exported only for focused runtime configuration tests. */
 export const CODEX_RUNTIME_FEATURES = {
-  shell_tool: true,
-  unified_exec: true,
+  shell_tool: false,
+  unified_exec: false,
   multi_agent: false,
+  goals: false,
   apps: false,
   remote_plugin: false,
   tool_suggest: false,
@@ -150,9 +151,7 @@ export class CodexRunner {
   private threadOptions(config: ModelRoute): ThreadOptions {
     const options: ThreadOptions = {
       model: config.model,
-      sandboxMode: config.sandboxMode,
       skipGitRepoCheck: true,
-      networkAccessEnabled: config.networkAccessEnabled,
       approvalPolicy: "never",
     };
     const reasoning = config.modelReasoningEffort;
@@ -246,6 +245,9 @@ export function codexConfigForRun(
       ...CODEX_RUNTIME_FEATURES,
       plugins: true,
     },
+    // Both describe the files of the container, which the model cannot open.
+    include_permissions_instructions: false,
+    skills: { include_instructions: false },
   };
   if (config.modelReasoningEffort) {
     codexConfig.model_supports_reasoning_summaries = true;

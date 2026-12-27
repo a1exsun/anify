@@ -10,7 +10,6 @@ export function progressForSdkEvent(event: ThreadEvent): RunProgress | null {
     : "status" in item && item.status === "failed" ? "failed" : "completed";
   switch (item.type) {
     case "reasoning": return { phase: "thinking", state };
-    case "command_execution": return { phase: "working", state };
     case "web_search": return { phase: "searching", state };
     case "agent_message":
       return event.type === "item.started" ? { phase: "responding", state } : null;

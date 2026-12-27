@@ -181,8 +181,6 @@ describe("serverConfigFromEnv", () => {
     expect(config.host).toBe("0.0.0.0");
     expect(config.port).toBe(28787);
     expect(config.snapshotMaxBytes).toBe(16 * 1024 * 1024);
-    expect(config.sandboxMode).toBe("danger-full-access");
-    expect(config.networkAccessEnabled).toBe(false);
     expect(config.webSearchMode).toBe("disabled");
   });
 

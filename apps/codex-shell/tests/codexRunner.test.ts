@@ -141,7 +141,7 @@ describe("CodexRunner", () => {
     await send(baseRequest(null));
 
     expect(threadOptions).toMatchObject([{
-      approvalPolicy: "never", networkAccessEnabled: false, webSearchMode: "disabled", workingDirectory: "/tmp/prompts",
+      approvalPolicy: "never", webSearchMode: "disabled", workingDirectory: "/tmp/prompts",
     }]);
     expect(prompts[0]).toContain("Use $anify-gm-adventure.");
     expect(prompts[0]).toContain("Selected Anify plugins: anify-gm, anify-lynn");

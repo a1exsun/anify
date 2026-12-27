@@ -104,7 +104,7 @@ export interface CodexStreamEvent {
 }
 
 export interface CodexRunProgress {
-  phase: "preparing" | "queued" | "thinking" | "tool" | "working" | "searching" | "responding" | "finishing";
+  phase: "preparing" | "queued" | "thinking" | "tool" | "searching" | "responding" | "finishing";
   state: "in_progress" | "completed" | "failed";
   tool?: string;
 }

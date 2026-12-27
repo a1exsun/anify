@@ -610,7 +610,6 @@ export const en = {
         queued: 'Waiting for the GM',
         thinking: 'Thinking about the story',
         tool: 'Processing an adventure action',
-        working: 'Working on your request',
         searching: 'Looking up information',
         responding: 'Writing the reply',
         finishing: 'Saving this conversation turn',

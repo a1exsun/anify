@@ -43,7 +43,6 @@ RUN cd /opt/anify/plugins/anify-codex \
   && mkdir -p /home/codex/.codex \
   && chown -R codex:codex /home/codex \
   && chmod -R a+rX /opt/anify /app \
-  && chmod -R go-w /opt/anify /app \
   && chmod +x /app/scripts/start-container.sh
 
 EXPOSE 28787

@@ -89,6 +89,8 @@ export class CodexAppServer implements CodexClientPort {
     const send = (message: object) => child.stdin.write(`${JSON.stringify(message)}\n`);
     const startTurn = (skills: CodexSkillInput[]) => send({ id: 2, method: "turn/start", params: {
       threadId,
+      // Without an environment Codex offers no tool for commands, files or images. The field needs `experimentalApi`.
+      environments: [],
       input: [
         { type: "text", text: input, text_elements: [] },
         ...skills.map((skill) => ({ type: "skill", ...skill })),
@@ -96,7 +98,7 @@ export class CodexAppServer implements CodexClientPort {
       effort: options.modelReasoningEffort,
       outputSchema: turnOptions.outputSchema,
     } });
-    // Codex then stops the turn and its running commands, which would outlive a kill as they ignore SIGTERM too.
+    // Codex then stops the turn and ends in good order.
     const abort = () => child.stdin.end();
     const stop = async () => {
       child.stdin.end();
@@ -113,6 +115,7 @@ export class CodexAppServer implements CodexClientPort {
     try {
       send({ id: 0, method: "initialize", params: {
         clientInfo: { name: "anify_codex_shell", title: "Anify Codex Shell", version: "0.1.0" },
+        capabilities: { experimentalApi: true },
       } });
       for await (const line of lines) {
         signal?.throwIfAborted();
@@ -124,17 +127,18 @@ export class CodexAppServer implements CodexClientPort {
         if (message.error) throw new Error(message.error.message);
         if (message.id === 0) {
           send({ method: "initialized", params: {} });
+          // A turn without an environment does not see the skills of its working directory by itself.
+          send({ id: 5, method: "skills/extraRoots/set", params: { extraRoots: options.workingDirectory ? [join(options.workingDirectory, ".agents/skills")] : [] } });
+        } else if (message.id === 5) {
           send({ id: 1, method: threadId ? "thread/resume" : "thread/start", params: {
             ...(threadId ? { threadId } : {}),
             model: options.model,
             cwd: options.workingDirectory,
             baseInstructions: this.options.baseInstructions,
-            sandbox: options.sandboxMode,
             approvalPolicy: options.approvalPolicy,
             config: {
               ...this.options.config,
               web_search: options.webSearchMode,
-              "sandbox_workspace_write.network_access": options.networkAccessEnabled,
             },
           } });
         } else if (message.id === 1) {

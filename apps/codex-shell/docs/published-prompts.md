@@ -13,6 +13,8 @@ The host downloads and verifies one SHA-256 document bundle, writes native skill
 files under `CODEX_HOME/anify-prompts/<hash>/.agents/skills`, and makes that directory
 the thread's current working directory. It refreshes the native skill catalog and
 attaches the discovered paths, because Codex silently ignores a path it has not discovered.
+Only Codex reads these files. The model gets the attached skills as text and the other documents by ID through
+`anify_prompt_get`.
 Host rules and turn templates come from the same bundle. Existing Codex thread IDs
 and snapshots remain intact; a publication changes instructions on the next run.
 

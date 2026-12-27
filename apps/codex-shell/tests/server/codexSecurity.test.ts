@@ -1,11 +1,21 @@
-import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { createServer } from "node:http";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
-import { CODEX_RUNTIME_FEATURES } from "../../src/server/codexRunner.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import hostPrompts from "../../../engine/prompts/documents.json" with { type: "json" };
+import { CODEX_RUNTIME_FEATURES, CodexRunner } from "../../src/server/codexRunner.js";
+import { createPluginContext } from "../../src/shared/pluginContext.js";
+import { PROMPTS_PATH } from "../../src/shared/promptsPath.js";
+import { createCodexHome } from "../helpers/codexHome.js";
+import { serverConfig } from "../helpers/serverConfig.js";
+
+afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("Codex execution security", () => {
-  it("enables container-scoped shell execution while keeping unrelated runtime tools disabled", () => {
+  it("knows every feature that the Shell switches off", () => {
     const args = Object.entries(CODEX_RUNTIME_FEATURES)
       .flatMap(([feature, enabled]) => ["--config", `features.${feature}=${enabled}`]);
     const output = execFileSync(
@@ -25,7 +35,70 @@ describe("Codex execution security", () => {
     }
   });
 
-  it("keeps Container egress deny-by-default and its files out of the agent's reach", () => {
+  // Codex offers a model it knows more tools than one it does not know, so both are checked.
+  it.each([
+    ["an-unknown-model", { type: "namespace", name: "mcp__anify", tools: ["look"] }],
+    ["gpt-5.5", { type: "tool_search" }],
+  ])("offers %s the tools of Engine and nothing for commands, files, images, the web or agents", async (model, engineTools) => {
+    const home = await createCodexHome("anify-tools-");
+    vi.stubEnv("HOME", home);
+    const token = "login-of-the-player";
+    let offered: { type: string; name?: string; tools?: { name: string }[] }[] = [];
+    const logins = new Set<string | undefined>();
+    let asked = "";
+    const prompts = { revision: 1, documents: hostPrompts, hash: createHash("sha256").update(JSON.stringify(hostPrompts)).digest("hex") };
+    // Serves both the model and Engine.
+    const server = createServer(async (request, response) => {
+      let raw = "";
+      for await (const part of request) raw += part.toString();
+      if (request.url === "/responses") {
+        offered = JSON.parse(raw).tools;
+        asked = raw;
+        response.writeHead(200, { "content-type": "text/event-stream" });
+        for (const type of ["response.created", "response.completed"]) response.write(`event: ${type}\ndata: ${JSON.stringify({ type, response: { id: "r", usage: null } })}\n\n`);
+        response.end();
+        return;
+      }
+      if (request.url === PROMPTS_PATH) { response.end(JSON.stringify(prompts)); return; }
+      logins.add(request.headers.authorization);
+      if (request.method !== "POST") { response.writeHead(405).end(); return; }
+      const { id, method, params } = JSON.parse(raw);
+      if (id === undefined) { response.writeHead(202).end(); return; }
+      const result = method === "initialize" ? { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "engine", version: "1" } }
+        : { tools: [{ name: "look", inputSchema: { type: "object", properties: {} } }] };
+      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, result }));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as { port: number };
+    const url = `http://127.0.0.1:${port}`;
+    const runner = new CodexRunner({ config: serverConfig({ codexHome: home, engineMcpUrl: `${url}/mcp`, modelGateway: { origin: url, model } as never,
+        oiyAdapter: { modelProvider: "oiy", modelProviderName: "Oiy", modelProviderBaseUrl: url, modelProviderApiKey: "test" } }) });
+    try {
+      const events = [];
+      for await (const event of runner.run({
+        uid: "u", anifyAuth: { uid: "u", firebaseIdToken: token }, runId: "run-1", codexThreadId: null, input: "hello", nsfwEnabled: false, debug: false, runTimeoutMs: 20_000,
+        pluginContext: createPluginContext(["anify-gm", "anify-lynn"]),
+        thread: { uid: "u", id: "gm:tools", kind: "gm", pluginKey: "anify-gm", codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
+      })) events.push(event.type);
+      expect(events.at(-1)).toBe("turn.completed");
+      const builtIn = ["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource", "update_plan", "request_user_input"];
+      expect(offered.map(({ type, name, tools }) => ({ type, ...(name ? { name } : {}), ...(tools ? { tools: tools.map((tool) => tool.name) } : {}) })))
+        .toEqual([...builtIn.map((name) => ({ type: "function", name })), engineTools]);
+      // The model reads the other documents by ID, but has these two from the start.
+      for (const id of ["gm-adventure", "persona.lynn"]) {
+        expect(asked).toContain(JSON.stringify(hostPrompts.find((document) => document.id === id)!.content).slice(1, -1));
+      }
+      // The login reaches Engine and stays out of everything Codex writes down.
+      expect([...logins]).toEqual([`Bearer ${token}`]);
+      expect(spawnSync("grep", ["-rl", token, home], { encoding: "utf8" }).stdout).toBe("");
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((done) => server.close(() => done()));
+      await rm(home, { recursive: true, force: true, maxRetries: 5 });
+    }
+  }, 30_000);
+
+  it("keeps Container egress deny-by-default and runs without root", () => {
     const worker = readFileSync("src/index.ts", "utf8");
     const docker = readFileSync("Dockerfile", "utf8");
 
@@ -35,6 +108,5 @@ describe("Codex execution security", () => {
     expect(worker).toContain("export { ContainerProxy }");
     expect(docker).toContain("cloudflare-containers-ca.crt");
     expect(docker).toContain("USER codex");
-    expect(docker).toContain("chmod -R go-w /opt/anify /app");
   });
 });

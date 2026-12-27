@@ -120,7 +120,7 @@ A new image follows its own path: Cloudflare sends SIGTERM to each old container
 [15 minutes](https://developers.cloudflare.com/containers/configuration/rollouts/), which outlasts any turn. The container
 finishes the turn in progress, up to the export of its snapshot, refuses new ones with 503 and then exits;
 a run that it refuses waits in the Queue for the next container.
-Codex and the commands it runs ignore SIGTERM, so the turn also survives a signal to every process of the container.
+Codex ignores SIGTERM, so the turn also survives a signal to every process of the container.
 `rollout_active_grace_period` is not needed: it counts from the start of a container and does not know about turns.
 
 ## Debug mode
@@ -232,14 +232,16 @@ stages across retries. The verified JWT expiry is stored beside the queued beare
 it to cover the 300-second execution envelope plus 30 seconds; otherwise the run fails as
 `RUN_AUTH_EXPIRED` before Codex starts.
 
-Codex runs as the unprivileged container user with `approvalPolicy:never`, network access and Web search disabled.
+Codex runs as the unprivileged container user with `approvalPolicy:never`.
 Selected workflows are resolved through native `skills/list` and attached as `skill` items
 in `turn/start`, alongside the text invocation. Missing, disabled, ambiguous or unselected-plugin skills are
 rejected; see the [native app-server skill contract](https://learn.chatgpt.com/docs/app-server#start-a-turn-invoke-a-skill).
-Shell and unified-exec remain enabled for the skills' referenced files inside the container.
-Multi-agent, apps, the remote plugin catalog, tool suggestions, image generation,
-code mode, and dependency installation are disabled; installed local plugins and Engine MCP remain
-enabled. Container egress is default-deny and HTTPS inspection permits only the configured
+The model has the tools of Engine and a few harmless ones of Codex, such as updating its plan. It cannot run commands,
+read or write files, view images, edit code, search the Web or start agents: every turn runs without an
+environment (`environments: []`), and `CODEX_RUNTIME_FEATURES` switches off the rest. The bodies of the selected skills
+are part of the turn, and the model reads any other document by its ID with `anify_prompt_get`.
+`tests/server/codexSecurity.test.ts` compares the whole tool list that the real Codex sends, so an update of `@openai/codex`
+that adds a tool fails there. Installed local plugins remain enabled. Container egress is default-deny and HTTPS inspection permits only the configured
 model-provider and Engine hosts. Every internal HTTP route requires a per-shard control token that is generated once and persisted in
 Durable Object SQLite.
 
@@ -499,9 +501,9 @@ data: {"version":1,"runId":"run-1","status":"completed","completedAt":"2026-07-1
 ```
 
 `run.progress` carries `{ version: 1, runId, progress: { phase, state, tool? } }` from native
-turn/item lifecycle events. Phases are `thinking`, `tool`, `working`, `searching`, `responding`,
+turn/item lifecycle events. Phases are `thinking`, `tool`, `searching`, `responding`,
 and `finishing`; states are `in_progress`, `completed`, and `failed`. Only Anify tool identifiers
-may be included. Arguments, results, commands, paths, reasoning, and assistant text are never included in progress events.
+may be included. Arguments, results, reasoning, and assistant text are never included in progress events.
 Progress uses the same persisted SSE replay as text, without becoming conversation history.
 
 Completed native assistant messages with `phase: "commentary"` are sent as `message.commentary`

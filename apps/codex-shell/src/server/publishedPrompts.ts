@@ -52,7 +52,7 @@ export class PublishedPrompts {
           for (const path of paths) {
             const target = resolve(temporary, path);
             await mkdir(dirname(target), { recursive: true });
-            await writeFile(target, doc.content, { mode: 0o400 });
+            await writeFile(target, doc.content);
           }
         }
         await writeFile(join(temporary, '.complete'), bundle.hash);

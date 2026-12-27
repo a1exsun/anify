@@ -3,7 +3,7 @@ import { nativeProgressItem } from "../src/server/progressItems.js";
 import { progressForSdkEvent } from "../src/shared/runProgress.js";
 import { authedGet, createCoreHarness, defaultRunEvents, runBody } from "./helpers/coreHarness.js";
 
-it("projects native activity lifecycles without reasoning, commands, arguments, or results", () => {
+it("projects native activity lifecycles without reasoning, arguments, or results", () => {
   const item = {
     id: "tool-1", type: "mcpToolCall", server: "anify", tool: "anify_save_get", status: "inProgress",
     arguments: { token: "private-token" }, result: { save: "private-save" },
@@ -13,10 +13,10 @@ it("projects native activity lifecycles without reasoning, commands, arguments, 
   expect(progressForSdkEvent({ type: "item.started", item: started })).toEqual({ phase: "tool", state: "in_progress", tool: "anify_save_get" });
   const failed = nativeProgressItem({ ...item, status: "failed" }, true)!;
   expect(progressForSdkEvent({ type: "item.completed", item: failed })).toEqual({ phase: "tool", state: "failed", tool: "anify_save_get" });
-  for (const type of ["reasoning", "commandExecution", "webSearch"]) {
-    const native = { id: type, type, text: "private reasoning", command: "cat /secret", query: "private search" };
+  for (const type of ["reasoning", "webSearch"]) {
+    const native = { id: type, type, text: "private reasoning", query: "private search" };
     const projected = nativeProgressItem(native, false)!;
-    expect(JSON.stringify(projected)).not.toMatch(/private|secret/u);
+    expect(JSON.stringify(projected)).not.toMatch(/private/u);
     expect(progressForSdkEvent({ type: "item.started", item: projected })?.state).toBe("in_progress");
   }
   expect(nativeProgressItem({ id: "unknown", type: "newPrivateType" }, false)).toBeNull();
