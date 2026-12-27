@@ -1,33 +1,24 @@
 // Checks a room and publishes it, or takes one down. Players see the change with their next visit to the apartment.
 // node scripts/publish-room.ts <folder> [--write] | --remove <id>
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { checkRoom, previewIssues } from '@anify/module-contract/check';
-import type { PublishedRoom, Room } from '@anify/module-contract/room';
+import { publication, publicationIssues, ROOM_FILES, roomKey } from '@anify/module-contract/publish-room';
+import type { Room } from '@anify/module-contract/room';
 import { describe } from '../../ue/host/release.ts';
 
 const run = promisify(execFile);
 const wrangler = (...args: string[]) => run(join(import.meta.dirname, '../node_modules/.bin/wrangler'), [...args, '--remote'], { cwd: tmpdir() });
 
-/** What to store for the room in this folder: its files under a name that follows from their content, and its entry in WORLD_DATA. */
+/** What to store for the room in this folder. */
 export async function readRoom(folder: string) {
-  const [text, model, preview] = await Promise.all(['room.json', 'room.glb', 'preview.jpg'].map((name) => readFile(join(folder, name)))) as [Buffer, Buffer, Buffer];
+  const [text, model, preview] = await Promise.all(ROOM_FILES.map((name) => readFile(join(folder, name)))) as [Buffer<ArrayBuffer>, Buffer<ArrayBuffer>, Buffer<ArrayBuffer>];
   const room = JSON.parse(text.toString()) as Room;
-  const issues = checkRoom(room, model);
-  if (room.id !== basename(folder)) issues.push(`room.json: id must be the name of its folder, ${basename(folder)}`);
-  issues.push(...previewIssues(preview));
+  const issues = publicationIssues(basename(folder), room, model, preview);
   if (issues.length > 0) throw new Error(`${folder} cannot be published:\n${issues.join('\n')}`);
-  const fileOf = (name: string, bytes: Buffer, type: string) => {
-    const sha256 = createHash('sha256').update(bytes).digest('hex');
-    return { path: join(folder, name), bytes, type, sha256, key: `modules/rooms/${sha256}.${name.split('.')[1]}` };
-  };
-  const files = [fileOf('room.glb', model, 'model/gltf-binary'), fileOf('preview.jpg', preview, 'image/jpeg')] as const;
-  const value: PublishedRoom = { ...room, model: `/r2/${files[0].key}`, preview: `/r2/${files[1].key}` };
-  return { files, entry: { key: `rooms:${room.id}`, value: JSON.stringify(value) } };
+  return publication(room, model, preview);
 }
 
 function namespace(): string[] {
@@ -43,8 +34,8 @@ async function publish(folder: string, write: boolean) {
   const scratch = await mkdtemp(join(tmpdir(), 'anify-publish-room-'));
   try {
     const copy = join(scratch, 'copy');
-    for (const { path, key, type, sha256 } of files) {
-      await wrangler('r2', 'object', 'put', `anify/${key}`, '--file', path, '--content-type', type);
+    for (const { name, key, type, sha256 } of files) {
+      await wrangler('r2', 'object', 'put', `anify/${key}`, '--file', join(folder, name), '--content-type', type);
       await wrangler('r2', 'object', 'get', `anify/${key}`, '--file', copy);
       if ((await describe(copy)).sha256 !== sha256) throw new Error(`The bucket holds other content under ${key}. The room was not published.`);
     }
@@ -59,8 +50,8 @@ async function publish(folder: string, write: boolean) {
 if (import.meta.main) {
   const [first, second, ...rest] = process.argv.slice(2);
   if (first === '--remove' && /^[a-z0-9-]+$/.test(second ?? '') && rest.length === 0) {
-    await wrangler('kv', 'key', 'delete', `rooms:${second}`, ...namespace());
-    console.log(`rooms:${second} is removed.`);
+    await wrangler('kv', 'key', 'delete', roomKey(second!), ...namespace());
+    console.log(`${roomKey(second!)} is removed.`);
   } else if (first && !first.startsWith('--') && (!second || second === '--write') && rest.length === 0) await publish(resolve(first), second === '--write');
   else throw new Error('Usage: node scripts/publish-room.ts <folder> [--write] | --remove <id>');
 }
