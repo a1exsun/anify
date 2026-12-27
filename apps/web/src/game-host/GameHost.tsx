@@ -4,8 +4,11 @@ import { useStore } from 'zustand';
 
 import { useAppI18n } from '@/i18n/useAppI18n';
 
+import { GameHostError } from './contract.ts';
 import { connectGame, type GameConnection } from './handshake.ts';
-import { acceptNotice, closeActivity, hostStore, installGameHostAdapter, isCurrentAdapter, markStarted, reverifyGame, type GameHostAdapter } from './runtime.ts';
+import { acceptNotice, closeActivity, hostStore, installGameHostAdapter, isCurrentAdapter, markStarted, reverifyGame, updateTable, type GameHostAdapter, type HostTable } from './runtime.ts';
+import type { Show, Stage } from './stage.ts';
+import { TableControls } from './TableControls.tsx';
 
 const DENIED_FEATURES = [
   'camera', 'clipboard-read', 'clipboard-write', 'display-capture', 'encrypted-media', 'fullscreen', 'geolocation',
@@ -28,18 +31,20 @@ export function GameHost({ adapter }: GameHostProps) {
     const close = () => closeActivity(activity.id);
     const { AdventureEntry } = activity;
     return createPortal(
-      <SceneSuspension key={activity.id} adapter={adapter}>
-        {activity.point.kind === 'game' ? (
-          <GameOverlay
-            activityId={activity.id}
-            awaitingConsent={activity.awaitingConsent === true}
-            entryUrl={activity.entryUrl}
-            onExit={close}
-            started={activity.started}
-            title={activity.point.title}
-          />
-        ) : AdventureEntry && <AdventureEntry onClose={close} />}
-      </SceneSuspension>,
+      activity.point.kind === 'game' ? (
+        <GameOverlay
+          key={activity.id}
+          activityId={activity.id}
+          adapter={adapter}
+          awaitingConsent={activity.awaitingConsent === true}
+          entryUrl={activity.entryUrl}
+          onExit={close}
+          pointId={activity.point.pointId}
+          started={activity.started}
+          table={activity.table}
+          title={activity.point.title}
+        />
+      ) : AdventureEntry && <SceneSuspension key={activity.id} adapter={adapter}><AdventureEntry onClose={close} /></SceneSuspension>,
       document.body,
     );
   }
@@ -54,19 +59,26 @@ export function GameHost({ adapter }: GameHostProps) {
   );
 }
 
-/** Freezes the scene behind the overlay and gives input and focus back exactly once. */
-function SceneSuspension({ adapter, children }: { adapter: GameHostAdapter | null; children: ReactNode }) {
+/** Freezes the scene behind the overlay, except while the player sits at its table, and gives the focus back at the end. */
+function SceneSuspension({ adapter, atTable = false, children }: { adapter: GameHostAdapter | null; atTable?: boolean; children: ReactNode }) {
   // Captured while rendering, before any child moves focus, and bound to the adapter that opened the overlay.
   const [snapshot] = useState(() => ({ adapter, focus: document.activeElement }));
 
   useLayoutEffect(() => {
+    if (atTable) return;
     const scene = document.getElementById('app-viewport-root');
     const restoreInput = snapshot.adapter?.suspendInput();
     scene?.toggleAttribute('inert', true);
-
     return () => {
       scene?.toggleAttribute('inert', false);
       restoreInput?.();
+      // Nothing of the overlay keeps the keys from the table.
+      (document.activeElement as HTMLElement | null)?.blur();
+    };
+  }, [atTable, snapshot]);
+
+  useLayoutEffect(() => {
+    return () => {
       // A changed account or scene discards the snapshot instead of restoring into the wrong place.
       if (snapshot.adapter && isCurrentAdapter(snapshot.adapter) && snapshot.focus instanceof HTMLElement && snapshot.focus.isConnected) {
         snapshot.focus.focus({ preventScroll: true });
@@ -79,14 +91,17 @@ function SceneSuspension({ adapter, children }: { adapter: GameHostAdapter | nul
 
 interface GameOverlayProps {
   activityId: number;
+  adapter: GameHostAdapter | null;
   awaitingConsent: boolean;
   entryUrl?: string;
   onExit: () => void;
+  pointId: string;
   started: boolean;
+  table?: HostTable;
   title: string;
 }
 
-function GameOverlay({ activityId, awaitingConsent, entryUrl, onExit, started, title }: GameOverlayProps) {
+function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, pointId, started, table, title }: GameOverlayProps) {
   const { t } = useAppI18n();
   const [confirming, setConfirming] = useState(false);
   const connectionRef = useRef<GameConnection | null>(null);
@@ -95,10 +110,13 @@ function GameOverlay({ activityId, awaitingConsent, entryUrl, onExit, started, t
 
   useLayoutEffect(() => exitRef.current?.focus(), []);
 
+  const seated = table !== undefined;
+  const building = table?.ready === false;
   useLayoutEffect(() => {
-    if (started && !confirming) frameRef.current?.focus();
-    connectionRef.current?.setPaused(confirming);
-  }, [confirming, started]);
+    if (started && !confirming && !seated) frameRef.current?.focus();
+    // Nobody plays on while the player waits for the table.
+    connectionRef.current?.setPaused(confirming || building);
+  }, [building, confirming, seated, started]);
 
   useEffect(() => {
     const handleVisibility = () => {
@@ -113,16 +131,31 @@ function GameOverlay({ activityId, awaitingConsent, entryUrl, onExit, started, t
     void reverifyGame(activityId);
   };
 
+  // Read when a message arrives, so that a delayed one meets what the player sees now.
+  const canPick = (id: string) => {
+    const show = hostStore.getState().activity?.table?.show;
+    return show && !show.panel && show.objects.some((object) => object.id === id && object.touch);
+  };
+  const openTable = (stage: Stage) => updateTable(activityId, {
+    ...stage,
+    pointId,
+    ready: false,
+    onReady: (ok) => (ok ? updateTable(activityId, { ready: true }) : closeActivity(activityId, new GameHostError('request-failed'))),
+    onPick: (id) => { if (canPick(id)) connectionRef.current?.pick(id); },
+    onLeave: () => setConfirming(true),
+  });
+
   return (
+    <SceneSuspension adapter={adapter} atTable={seated && !confirming}>
     <div
       aria-label={title}
-      aria-modal="true"
-      className="fixed inset-0 z-[10000] flex flex-col bg-black text-white"
+      aria-modal={!seated}
+      className={`fixed inset-0 z-[10000] flex flex-col text-white ${seated ? 'pointer-events-none' : 'bg-black'}`}
       data-testid="game-host"
-      role="dialog"
+      role={seated ? 'region' : 'dialog'}
     >
       <div className="flex min-h-0 flex-1 flex-col" inert={confirming || awaitingConsent}>
-        <div
+        {!seated && <div
           className="flex shrink-0 items-center justify-between gap-3 pb-2"
           style={{
             paddingLeft: 'var(--mobile-control-side)',
@@ -146,8 +179,9 @@ function GameOverlay({ activityId, awaitingConsent, entryUrl, onExit, started, t
           >
             {t('gameHost.exit')}
           </button>
-        </div>
-        <div className="relative min-h-0 flex-1">
+        </div>}
+        {/* A game at the table runs on unseen. It stays inside the window, because WebKit runs the timers of a frame outside it once a second. */}
+        <div className={seated ? 'absolute left-0 top-0 size-px opacity-0' : 'relative min-h-0 flex-1'} inert={seated}>
           {entryUrl && (
             <GameFrame
               activityId={activityId}
@@ -155,6 +189,8 @@ function GameOverlay({ activityId, awaitingConsent, entryUrl, onExit, started, t
               entryUrl={entryUrl}
               frameRef={frameRef}
               onExitRequest={() => setConfirming(true)}
+              onShow={(show) => updateTable(activityId, { show })}
+              onStage={openTable}
               title={t('gameHost.frameTitle', { title })}
             />
           )}
@@ -164,6 +200,7 @@ function GameOverlay({ activityId, awaitingConsent, entryUrl, onExit, started, t
             </div>
           )}
         </div>
+        {table && <TableControls onChoose={(id) => connectionRef.current?.choose(id)} onLeave={() => setConfirming(true)} table={table} title={title} />}
       </div>
       {awaitingConsent && (
         <HostDialog
@@ -186,6 +223,7 @@ function GameOverlay({ activityId, awaitingConsent, entryUrl, onExit, started, t
         />
       )}
     </div>
+    </SceneSuspension>
   );
 }
 
@@ -203,7 +241,7 @@ function HostDialog({ body, cancelLabel, confirmLabel, onCancel, onConfirm, titl
   useLayoutEffect(() => cancelRef.current?.focus(), []);
 
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-black/60 p-4">
+    <div className="pointer-events-auto absolute inset-0 flex items-center justify-center bg-black/60 p-4">
       <div
         aria-describedby="game-host-dialog-body"
         aria-labelledby="game-host-dialog-title"
@@ -244,13 +282,15 @@ interface GameFrameProps {
   entryUrl: string;
   frameRef: RefObject<HTMLIFrameElement | null>;
   onExitRequest: () => void;
+  onShow: (show: Show) => void;
+  onStage: (stage: Stage) => void;
   title: string;
 }
 
-function GameFrame({ activityId, connectionRef, entryUrl, frameRef, onExitRequest, title }: GameFrameProps) {
-  const onExitRequestRef = useRef(onExitRequest);
+function GameFrame({ activityId, connectionRef, entryUrl, frameRef, title, ...handlers }: GameFrameProps) {
+  const handlersRef = useRef(handlers);
   useEffect(() => {
-    onExitRequestRef.current = onExitRequest;
+    handlersRef.current = handlers;
   });
 
   // Listening before paint guarantees that a cached game cannot announce itself unheard.
@@ -259,7 +299,9 @@ function GameFrame({ activityId, connectionRef, entryUrl, frameRef, onExitReques
       frame: frameRef.current!,
       hostWindow: window,
       onStart: () => markStarted(activityId),
-      onExitRequest: () => onExitRequestRef.current(),
+      onExitRequest: () => handlersRef.current.onExitRequest(),
+      onStage: (stage) => handlersRef.current.onStage(stage),
+      onShow: (show) => handlersRef.current.onShow(show),
       onFail: (error) => closeActivity(activityId, error),
     });
     connectionRef.current = connection;

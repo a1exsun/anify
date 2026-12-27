@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { createStore } from 'zustand/vanilla';
 
 import { ADVENTURE_POINT, GameHostError, parseEntryUrl, parseGamePoints, type VisiblePoint } from './contract.ts';
+import type { Show, Stage } from './stage.ts';
 
 /** One adapter instance stands for one exploration: one identity in one scene, valid only while it is installed. */
 export interface GameHostAdapter {
@@ -19,6 +20,17 @@ export interface GameHostAdapter {
   AdventureEntry?: ComponentType<{ onClose: () => void }>;
 }
 
+/** A game at the table of the scene. The scene shows it and hands back what the player does there. */
+export interface HostTable extends Stage {
+  pointId: string;
+  /** The scene has built the table. Until then the game is paused. */
+  ready: boolean;
+  show?: Show;
+  onReady: (ok: boolean) => void;
+  onPick: (id: string) => void;
+  onLeave: () => void;
+}
+
 interface HostActivity {
   id: number;
   /** Absent while the requested ID is still being checked. */
@@ -28,6 +40,7 @@ interface HostActivity {
   awaitingConsent?: boolean;
   entryUrl?: string;
   started: boolean;
+  table?: HostTable;
 }
 
 interface HostState {
@@ -129,6 +142,11 @@ function updateActivity(id: number, patch: Partial<HostActivity>): void {
 
 export function acceptNotice(id: number): void {
   if (hostStore.getState().activity?.id === id) pending?.consent?.();
+}
+
+export function updateTable(id: number, patch: Partial<HostTable>): void {
+  const { activity } = hostStore.getState();
+  if (activity?.id === id) updateActivity(id, { table: { ...activity.table, ...patch } as HostTable });
 }
 
 export function markStarted(id: number): void {

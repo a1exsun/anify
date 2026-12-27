@@ -769,6 +769,8 @@ export const zh = {
     exit: '退出游戏',
     frameTitle: '游戏：{{title}}',
     loading: '正在加载…',
+    tableLoading: '正在布置「{{title}}」…',
+    leaveTable: '离开',
     launchFailed: '暂时无法进入，请重试。',
     interrupted: '游戏已中断，已返回场景。',
     confirmTitle: '退出游戏？',

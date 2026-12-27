@@ -10,6 +10,8 @@ const config: KnipConfig = {
     'src/routes/**/*.tsx!',
     // The shop has no way in yet. The owner decides whether it gets one, so the panel and what it uses stay.
     'src/components/panels/ShopPanel.tsx!',
+    // Workspaces of their own, but the games at the table share the messages of src/game-host/stage.ts.
+    'games/*/src/*.ts!',
     'scripts/*.ts',
     'playwright.acceptance.config.ts',
     'tests/**/*.{test,spec}.ts',
@@ -21,7 +23,6 @@ const config: KnipConfig = {
     'tests/explore-ue-build/server.ts',
   ],
   project: ['{src,server,worker}/**/*.{ts,tsx}!', '{scripts,tests,e2e}/**/*.{ts,tsx}', '*.config.ts'],
-  // A workspace of its own.
   ignore: ['games/**'],
   // Built into the Workers runtime as cloudflare:workers.
   ignoreDependencies: ['cloudflare'],

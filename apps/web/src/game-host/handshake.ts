@@ -7,6 +7,7 @@ import {
   START_MESSAGE,
   isProtocolMessage,
 } from './contract.ts';
+import { CHOOSE_MESSAGE, parseShow, parseStage, PICK_MESSAGE, type Show, type Stage } from './stage.ts';
 
 const READY_TIMEOUT_MS = 15_000;
 const MAX_MESSAGES_PER_SECOND = 30;
@@ -17,22 +18,30 @@ interface ConnectGameOptions {
   onStart: () => void;
   /** The game only asks to exit; its frame and port stay alive until the host disposes them. */
   onExitRequest: () => void;
+  /** The game wants to be played at the table of the scene. Called at most once, before every show. */
+  onStage: (stage: Stage) => void;
+  onShow: (show: Show) => void;
   /** Called at most once, after every listener and the port are released. */
   onFail: (error: GameHostError) => void;
 }
 
 export interface GameConnection {
   setPaused: (paused: boolean) => void;
+  /** The player chose a piece on the table. */
+  pick: (id: string) => void;
+  /** The player pressed a button of the page. */
+  choose: (id: string) => void;
   dispose: () => void;
 }
 
 /** Binds one iframe instance to one port. */
-export function connectGame({ frame, hostWindow, onStart, onExitRequest, onFail }: ConnectGameOptions): GameConnection {
+export function connectGame({ frame, hostWindow, onStart, onExitRequest, onStage, onShow, onFail }: ConnectGameOptions): GameConnection {
   let port: MessagePort | null = null;
   let loads = 0;
   let paused = false;
   let disposed = false;
   let messages = 0;
+  let stage: ReturnType<typeof parseStage> = null;
   let windowStartedAt = 0;
 
   const dispose = () => {
@@ -81,7 +90,22 @@ export function connectGame({ frame, hostWindow, onStart, onExitRequest, onFail 
     }
     port = event.ports[0];
     port.onmessage = ({ data }) => {
-      if (!isFlooding() && isProtocolMessage(data, EXIT_MESSAGE)) onExitRequest();
+      if (isFlooding()) return;
+      if (isProtocolMessage(data, EXIT_MESSAGE)) return onExitRequest();
+      try {
+        const next = parseStage(data);
+        if (next) {
+          if (stage) throw new Error('stage may be sent only once');
+          stage = next;
+          return onStage({ model: next.model, seats: next.seats });
+        }
+        const show = stage && parseShow(data, stage);
+        if (show) onShow(show);
+      } catch (error) {
+        // The author of the game reads this in the console.
+        console.warn('[game-host] The game sent a wrong message:', error);
+        fail(new GameHostError('protocol', { cause: error }));
+      }
     };
     port.onmessageerror = () => fail(new GameHostError('protocol'));
     // Browsers that report it reveal a document that navigated away before its first load event.
@@ -101,6 +125,8 @@ export function connectGame({ frame, hostWindow, onStart, onExitRequest, onFail 
       paused = next;
       port.postMessage({ type: next ? PAUSE_MESSAGE : RESUME_MESSAGE, v: 1 });
     },
+    pick: (id) => port?.postMessage({ type: PICK_MESSAGE, v: 1, id }),
+    choose: (id) => port?.postMessage({ type: CHOOSE_MESSAGE, v: 1, id }),
     dispose,
   };
 }

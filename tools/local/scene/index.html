@@ -9,6 +9,11 @@
   main { position: fixed; right: 8px; top: 25%; bottom: 0; width: 60%; overflow-y: auto; }
   [hidden] { display: none !important; }
   button { display: block; width: 100%; min-height: 44px; margin-top: 8px; border: 0; border-radius: 8px; font: inherit; }
+  #table { position: fixed; inset: 0; background: #14342c; }
+  #table * { position: absolute; box-sizing: border-box; width: auto; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 1px solid #0006; border-radius: 3px; background: #efe6d2; color: #123; font-size: 9px; }
+  #table button { border-color: #fc5; }
+  #table .hand { border-width: 2px; font-size: 16px; }
+  #table p { border: 0; background: none; color: #fff; font-size: 13px; }
   #log { overflow-wrap: anywhere; opacity: .7; font-size: 13px; }
 </style>
 </head>
@@ -22,6 +27,7 @@
   <button id="leave" hidden>回公寓</button>
   <p id="log"></p>
 </main>
+<div id="table" hidden></div>
 <script type="module">
 // Speaks the contract of apps/web/src/explore-ue/bridge.ts without an engine. The browser tests of Web use this page too:
 // they set window.behavior, call send() and look at received.
@@ -29,12 +35,39 @@ const channel = new MessageChannel();
 document.getElementById('isolated').textContent = String(crossOriginIsolated && new SharedArrayBuffer(8).byteLength === 8);
 window.received = [];
 window.send = (message) => channel.port1.postMessage({ v: 1, ...message });
-const [points, place, leave] = ['points', 'place', 'leave'].map((id) => document.getElementById(id));
+const [points, place, leave, table] = ['points', 'place', 'leave', 'table'].map((id) => document.getElementById(id));
 function enter(room) {
   points.hidden = Boolean(room);
   leave.hidden = !room;
   place.textContent = room ? '在房间里' : '';
   send({ type: 'anify.scene.anchor', anchorId: room ?? 'solace:rooms' });
+}
+// The table of a game from above, 1.3 metres wide, and the hand in the lowest quarter as in the scene.
+let seats;
+function show({ objects, seats: said }) {
+  table.replaceChildren(...objects.map(({ id, piece, at, turn, scale = 1, hand, raised, touch }) => {
+    const element = document.createElement(touch ? 'button' : 'span');
+    element.textContent = piece;
+    element.dataset.id = id;
+    if (at) {
+      const across = Math.round(((turn?.[1] ?? 0) + (turn?.[2] ?? 0)) / 90) % 2;
+      const size = 2.6 * scale;
+      const wide = touch ? [12, 12] : across ? [size * 1.35, size] : [size, size * 1.35];
+      Object.assign(element.style, { left: `${50 + at[0] / 1.3 * 100 - wide[0] / 2}vw`, top: `calc(42vh + ${at[2] / 1.3 * 100 - wide[1] / 2}vw)`, width: `${wide[0]}vw`, height: `${wide[1]}vw`, zIndex: Math.round(at[1] * 1000) });
+    } else {
+      element.className = 'hand';
+      element.dataset.hand = hand;
+      element.ariaPressed = String(Boolean(raised));
+      Object.assign(element.style, { left: `${2 + hand % 7 * 13.8}vw`, top: `calc(${hand < 7 ? 76 : 88}vh - ${raised ? 12 : 0}px)`, width: '13vw', height: '11vh' });
+    }
+    element.onclick = () => send({ type: 'anify.scene.pick', id });
+    return element;
+  }), ...seats.map(({ name }, at) => {
+    const plate = document.createElement('p');
+    plate.textContent = [name, said[at]?.note, said[at]?.say].filter(Boolean).join(' · ');
+    Object.assign(plate.style, [{ right: 0, top: '20vh' }, { left: '35%', top: '13vh' }, { left: 0, top: '20vh' }][at]);
+    return plate;
+  }));
 }
 leave.onclick = () => enter(null);
 channel.port1.onmessage = ({ data }) => {
@@ -44,6 +77,15 @@ channel.port1.onmessage = ({ data }) => {
     if (data.model?.byteLength) enter(data.pointId);
     else place.textContent = '门打不开，请再试一次';
   }
+  if (data.type === 'anify.scene.stage') {
+    const ok = data.model.byteLength > 0 && window.behavior !== 'no-table';
+    seats = data.seats;
+    table.hidden = !ok;
+    table.replaceChildren();
+    send({ type: 'anify.scene.staged', ok });
+  }
+  if (data.type === 'anify.scene.show') show(data);
+  if (data.type === 'anify.scene.leave') table.hidden = true;
   if (data.points) points.replaceChildren(...data.points.map(({ pointId, kind, title }) => {
     const button = document.createElement('button');
     button.textContent = title;

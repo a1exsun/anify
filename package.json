@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "node --disable-warning=ExperimentalWarning --disable-warning=DEP0169 tools/local/main.ts",
     "check": "tsc",
-    "test": "node --test 'scripts/*.test.ts' 'packages/*/tests/*.test.ts' && node --test 'apps/web/games/riichi/test/*.test.ts'",
+    "test": "node --test 'scripts/*.test.ts' 'packages/*/tests/*.test.ts' && node --test 'apps/web/games/*/test/*.test.ts'",
     "hygiene": "node scripts/hygiene.ts"
   },
   "devDependencies": {

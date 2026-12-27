@@ -1,5 +1,6 @@
+import type { HostTable } from '../game-host/runtime.ts';
+import type { Show } from '../game-host/stage.ts';
 import type { AppLanguage } from '../i18n/types.ts';
-
 import { isSceneReady, MAX_SCENE_POINTS, parseSceneMessage, SCENE_BRIDGE_VERSION, type HostToScene, type SceneFailure, type ScenePoint, type SceneProgress, type SceneRoom } from './bridge.ts';
 
 export type SceneError = SceneFailure | 'timeout' | 'first-frame-timeout' | 'navigation' | 'protocol' | 'disconnected';
@@ -29,6 +30,9 @@ export interface SceneConnection {
   setLanguage: (language: AppLanguage) => void;
   /** Hands the model over, so the caller cannot use it afterwards. */
   openRoom: (room: Omit<SceneRoom, 'type' | 'v'>) => void;
+  /** Seats the player at the table of a game until the returned function is called. */
+  openTable: (table: HostTable) => () => void;
+  show: (show: Show) => void;
   dispose: () => void;
 }
 
@@ -40,6 +44,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
   let paused = false;
   let insetTop = 0;
   let language: AppLanguage = 'en';
+  let table: HostTable | null = null;
   let loads = 0;
   let disposed = false;
   let messages = 0;
@@ -90,9 +95,12 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
         return options.onPlayable();
       case 'anify.scene.anchor': return options.onAnchor(message.anchorId);
       case 'anify.scene.failed': return fail(message.code);
+      case 'anify.scene.staged': return table?.onReady(message.ok);
+      case 'anify.scene.pick': return paused ? undefined : table?.onPick(message.id);
+      case 'anify.scene.leave': return paused ? undefined : table?.onLeave();
       case 'anify.scene.activate':
         // A message sent before UE saw the pause or a shorter list must not open anything.
-        if (!paused && points.some(({ pointId }) => pointId === message.pointId)) options.onActivate(message.pointId);
+        if (!paused && !table && points.some(({ pointId }) => pointId === message.pointId)) options.onActivate(message.pointId);
     }
   };
   const handleReady = (event: MessageEvent) => {
@@ -144,6 +152,16 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
       send({ type: 'anify.scene.language', v: SCENE_BRIDGE_VERSION, language });
     },
     openRoom: (room) => send({ type: 'anify.scene.room', v: SCENE_BRIDGE_VERSION, ...room }, room.model ? [room.model] : []),
+    openTable: (next) => {
+      table = next;
+      const { pointId, model, seats } = next;
+      send({ type: 'anify.scene.stage', v: SCENE_BRIDGE_VERSION, pointId, model, seats });
+      return () => {
+        table = null;
+        send({ type: 'anify.scene.leave', v: SCENE_BRIDGE_VERSION });
+      };
+    },
+    show: ({ ms, objects, seats }) => send({ type: 'anify.scene.show', v: SCENE_BRIDGE_VERSION, ms, objects, seats }),
     dispose,
   };
 }

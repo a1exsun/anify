@@ -1,5 +1,6 @@
 import type { Room } from '@anify/module-contract/room';
 
+import type { Show, Stage } from '../game-host/stage.ts';
 import type { AppLanguage } from '../i18n/types.ts';
 
 /**
@@ -35,7 +36,12 @@ export type HostToScene =
   | { type: 'anify.scene.insets'; v: 1; top: number }
   /** The language of the scene's own texts. Sent after `start` and when the player changes it. */
   | { type: 'anify.scene.language'; v: 1; language: AppLanguage }
-  | SceneRoom;
+  | SceneRoom
+  /** Build the table of a game and seat the player there. `pointId` is the game. */
+  | ({ type: 'anify.scene.stage'; v: 1; pointId: string } & Stage)
+  | ({ type: 'anify.scene.show'; v: 1 } & Pick<Show, 'ms' | 'objects' | 'seats'>)
+  /** The game is over. Bring the player back to where they were. */
+  | { type: 'anify.scene.leave'; v: 1 };
 
 /** The answer to `activate` with a room. `model` is its glb, or null when the download failed. The scene trusts none of its bytes. */
 export interface SceneRoom {
@@ -67,17 +73,23 @@ export type SceneToHost =
   | { type: 'anify.scene.activate'; v: 1; pointId: string }
   /** The last named safe standing place the player reached, or `room:<id>` inside a room. A start with a room begins at the door that leads there. */
   | { type: 'anify.scene.anchor'; v: 1; anchorId: string }
+  /** The answer to `stage`. After false the scene is as it was before. */
+  | { type: 'anify.scene.staged'; v: 1; ok: boolean }
+  /** The player chose an object that has `touch`. */
+  | { type: 'anify.scene.pick'; v: 1; id: string }
+  /** The player wants to leave the table. The host asks first, and then sends its own `leave`. */
+  | { type: 'anify.scene.leave'; v: 1 }
   /** Terminal. UE must report this instead of reloading itself. */
   | { type: 'anify.scene.failed'; v: 1; code: SceneFailure };
 
 const FAILURES: readonly string[] = ['unsupported', 'load', 'gpu-lost', 'crashed'] satisfies SceneFailure[];
 const ANCHOR_ID = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 
-function hasShape(value: unknown, type: string, key?: string): value is Record<string, unknown> {
+function hasShape(value: unknown, type: string, key?: string, kind = 'string'): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) return false;
   const record = value as Record<string, unknown>;
   return record.type === type && record.v === SCENE_BRIDGE_VERSION
-    && Object.keys(record).length === (key ? 3 : 2) && (!key || typeof record[key] === 'string');
+    && Object.keys(record).length === (key ? 3 : 2) && (!key || typeof record[key] === kind);
 }
 
 export function isSceneReady(value: unknown): boolean {
@@ -92,7 +104,9 @@ export function parseSceneMessage(value: unknown): SceneToHost | null {
       && ['loading', 'engine', 'level', 'ready', 'click', 'lifted'].includes(p.cover ?? '')
       && ['unknown', 'desktop', 'deferred', 'mobile', 'forward'].includes(p.tier ?? '')) return p as SceneProgress;
   }
-  if (hasShape(value, 'anify.scene.playable') || hasShape(value, 'anify.scene.activate', 'pointId')) return value as SceneToHost;
+  if (hasShape(value, 'anify.scene.playable') || hasShape(value, 'anify.scene.leave')
+    || hasShape(value, 'anify.scene.activate', 'pointId') || hasShape(value, 'anify.scene.pick', 'id')
+    || hasShape(value, 'anify.scene.staged', 'ok', 'boolean')) return value as SceneToHost;
   if (hasShape(value, 'anify.scene.anchor', 'anchorId') && ANCHOR_ID.test(value.anchorId as string)) return value as SceneToHost;
   if (hasShape(value, 'anify.scene.failed', 'code') && FAILURES.includes(value.code as string)) return value as SceneToHost;
   return null;

@@ -2,7 +2,7 @@ import type { PublishedRoom } from '@anify/module-contract/room';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 
-import { dispatchPoint, isCurrentAdapter, useVisiblePoints, type GameHostAdapter } from '@/game-host';
+import { dispatchPoint, isCurrentAdapter, useTable, useVisiblePoints, type GameHostAdapter } from '@/game-host';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { fetchFromServer } from '@/lib/fetchFromServer';
@@ -51,6 +51,7 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
     ...(draft ? [{ pointId: `room:draft:${draft.id}`, title: t('exploreUe.draft', { name: draft.name[language] }), room: draft }] : []),
     ...rooms.map((room) => ({ pointId: `room:${room.id}`, title: room.name[language], room })),
   ], [draft, rooms, language, t]);
+  const table = useTable();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const connectionRef = useRef<SceneConnection | null>(null);
   const onFailRef = useRef(onFail);
@@ -124,10 +125,19 @@ export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgre
     ]);
   }, [adapter, points, doors, suspended, t]);
 
+  const seated = table !== undefined;
+  // After the layout effect above has let the scene go on. Every show makes a new table object, but its callbacks stay good.
+  useEffect(() => (seated ? connectionRef.current?.openTable(table) : undefined), [seated]);
+
+  const show = table?.ready ? table.show : undefined;
+  useEffect(() => {
+    if (show) connectionRef.current?.show(show);
+  }, [show]);
+
   useEffect(() => {
     // Leave the focus alone when a closed overlay has already returned it to a control.
     if (playable && !suspended && document.activeElement === document.body) frameRef.current?.focus();
-  }, [playable, suspended]);
+  }, [playable, suspended, show]);
 
   return (
     <div

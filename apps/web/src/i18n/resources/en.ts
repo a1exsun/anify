@@ -769,6 +769,8 @@ export const en = {
     exit: 'Exit game',
     frameTitle: 'Game: {{title}}',
     loading: 'Loading…',
+    tableLoading: 'Setting up “{{title}}”…',
+    leaveTable: 'Leave',
     launchFailed: 'This is unavailable right now. Please try again.',
     interrupted: 'The game was interrupted. You are back in the scene.',
     confirmTitle: 'Exit the game?',

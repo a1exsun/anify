@@ -54,11 +54,18 @@ An empty `VITE_GAME_ORIGINS` disables games: nothing is requested, shown or laun
 
 The game sends `anify.game.ready` with one `MessagePort` to its parent once. All other messages use that port: the host sends `start`, `pause` and `resume`; the game sends `exit`, which only asks the host to show its confirmation. More than 30 messages in a second end the session.
 
+### Games at the table
+
+A game that sends `stage` once is played on a table inside the scene. The host then shrinks its frame to one transparent pixel, keeps the scene running and draws the hint, the buttons, the panel and the way out for every game. A game that never sends `stage` stays a page in its frame. The game sends the whole table with each `show` and gets `pick` and `choose` back. `stage.ts` holds the messages with their limits, and `stage` or `show` with anything else in it ends the session; the console says which part was wrong.
+
+The frame must stay inside the window. WebKit runs the timers of a cross-site frame outside it only once per second, and with them every computer opponent.
+
 ## Tests
 
 ```sh
 node --experimental-strip-types --test tests/game-host.test.ts
 node --run test:e2e -- --project=scene game-host
+node --run test:e2e -- --project=scene --project=scene-webkit table # a whole match at the table
 ```
 
 The browser suite runs the Web app and a synthetic Engine on `127.0.0.1` and the game on `localhost`, so the game is another site for the browser.

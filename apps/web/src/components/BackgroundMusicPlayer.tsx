@@ -4,6 +4,7 @@ import * as React from "react";
 import useSWR from "swr";
 
 import { LiquidGlass } from "@/components/ui/liquid-glass";
+import { useTable } from "@/game-host/useTable";
 import { useAppI18n } from "@/i18n/useAppI18n";
 import { fetchFromServer } from "@/lib/fetchFromServer";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -203,6 +204,8 @@ export function BackgroundMusicPlayer() {
   const muteLabel = t("audioPlayer.backgroundMusic.keepMuted");
   const Icon = musicEnabled && !autoplayBlocked ? Volume2 : VolumeX;
   const exploring = location.pathname === "/explore";
+  // The hand of the player lies where the button is.
+  const atTable = useTable() !== undefined;
 
   const handlePromptPlay = async () => {
     musicEnabledRef.current = true;
@@ -263,7 +266,7 @@ export function BackgroundMusicPlayer() {
           </div>
         </div>
       ) : null}
-      {musicExists && location.pathname !== "/adventure" && <button
+      {musicExists && location.pathname !== "/adventure" && !atTable && <button
         type="button"
         data-testid="background-music-button"
         aria-label={buttonLabel}

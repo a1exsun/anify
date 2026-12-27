@@ -16,7 +16,7 @@ import { apartmentUrl } from '@/explore-ue/scenes';
 import { startApartmentSession } from '@/explore-ue/session';
 import { SceneStatus, type SceneStage } from '@/explore-ue/SceneStatus';
 import { UeScene } from '@/explore-ue/UeScene';
-import { createGameHostAdapter, GameHost, PointDirectory } from '@/game-host';
+import { createGameHostAdapter, GameHost, PointDirectory, useTable } from '@/game-host';
 import { useSave } from '@/hooks/useSave';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { getCurrentAuthUser } from '@/lib/auth/current-user';
@@ -83,6 +83,8 @@ function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forw
   const [error, fail] = useState<SceneError | `session-${string}` | null>(null);
   const panelOpen = usePanelStore((state) => state.activePanel !== null) || entryOpen;
   const [overlayOpen, setOverlayOpen] = useState(false);
+  // The table of a game takes the whole screen, and the game has buttons of its own.
+  const seated = useTable() !== undefined;
   const suspendInput = useCallback(() => {
     setOverlayOpen(true);
     return () => setOverlayOpen(false);
@@ -105,10 +107,10 @@ function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forw
       {stage !== 'session' && <>
         <GameHost adapter={adapter} />
         <UeScene adapter={adapter} draftId={draftId} onProgress={report} onConnected={connected} onPlayable={playable} games={games} onFail={fail} paused={overlayOpen || panelOpen} url={sceneUrl} />
-        <PointDirectory adapter={adapter} games={games} />
+        {!seated && <PointDirectory adapter={adapter} games={games} />}
       </>}
-      {!overlayOpen && !panelOpen && <SceneStatus progress={progress} samples={samples} start={start} stage={stage} retry={retry} />}
-      <GameDock />
+      {!overlayOpen && !panelOpen && !seated && <SceneStatus progress={progress} samples={samples} start={start} stage={stage} retry={retry} />}
+      {!seated && <GameDock />}
     </div>
   );
 }

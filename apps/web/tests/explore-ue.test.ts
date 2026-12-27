@@ -137,6 +137,38 @@ test('hands the model of a room over to the running scene only', async () => {
   scene.close();
 });
 
+test('seats the player at the table of a game until the game ends', async () => {
+  const scene = setup();
+  scene.connection.setPoints([WORLDS]);
+  const { port, received } = scene.ready();
+  const heard: unknown[] = [];
+  const table = { pointId: 'game:1', model: new ArrayBuffer(4), seats: [{ name: 'East' }], ready: false };
+  const leave = scene.connection.openTable({ ...table, onReady: (ok) => heard.push(ok), onPick: (id) => heard.push(id), onLeave: () => heard.push('leave') });
+  const show = { ms: 200, objects: [{ id: 'a', piece: 'x', at: [0, 0, 0] as [number, number, number] }], seats: [{}] };
+  scene.connection.show({ ...show, status: 'not for the scene', choices: [] });
+  const say = (type: string, body = {}) => port.postMessage({ type: `anify.scene.${type}`, v: 1, ...body });
+  say('staged', { ok: true });
+  say('staged', { ok: 'yes' });
+  say('pick', { id: 'a' });
+  say('activate', { pointId: WORLDS.pointId });
+  say('leave');
+  await settle();
+  // Whatever was on its way when the page covered the table is dropped.
+  scene.connection.setPaused(true);
+  say('pick', { id: 'late' });
+  await settle();
+  leave();
+  say('leave');
+  await settle();
+  assert.deepEqual([heard, scene.events], [[true, 'a', 'leave'], []]);
+  // After the start, the insets and the language.
+  assert.deepEqual(received.slice(3), [
+    { type: 'anify.scene.stage', v: 1, pointId: table.pointId, model: table.model, seats: table.seats },
+    { type: 'anify.scene.show', v: 1, ...show }, { type: 'anify.scene.pause', v: 1 }, { type: 'anify.scene.leave', v: 1 },
+  ]);
+  scene.close();
+});
+
 test('ends once on a reported failure, a second document or a flood', async () => {
   const reported = setup();
   reported.ready().port.postMessage({ type: 'anify.scene.failed', v: 1, code: 'gpu-lost' });

@@ -5,6 +5,8 @@ import { pagePolicyPlugin } from '../scripts/game-host-vite.ts';
 import { GameHostError, parseEntryUrl, parseGameOrigins, parseGamePoints, type GameHostErrorCode } from '../src/game-host/contract.ts';
 import { ApiRequestError } from '../src/lib/api-error.ts';
 import { connectGame } from '../src/game-host/handshake.ts';
+import { parseShow, parseStage } from '../src/game-host/stage.ts';
+import { model } from '../games/stage.ts';
 import {
   acceptNotice,
   closeActivity,
@@ -422,6 +424,8 @@ function connect() {
     hostWindow: hostWindow as never,
     onStart: () => events.push('start'),
     onExitRequest: () => events.push('exit'),
+    onStage: ({ seats }) => events.push(`stage ${seats.length}`),
+    onShow: ({ status }) => events.push(`show ${status}`),
     onFail: ({ code }) => events.push(code),
   });
   const send = (overrides: Record<string, unknown> = {}) => {
@@ -473,6 +477,56 @@ test('the handshake ignores forged messages, then starts once and keeps the port
   assert.equal(events.length, 3);
   assert.deepEqual([frame.listeners, hostWindow.listeners], [0, 0]);
   spare.port1.close();
+});
+
+const MODEL = model({ place: [{ size: [1, 1, 1], color: '#000000' }], tile: [{ size: [1, 1, 1], color: '#ffffff' }] });
+const STAGE = { type: 'anify.game.stage', v: 1, model: MODEL, seats: [{ name: 'East' }] };
+const SHOW = {
+  type: 'anify.game.show', v: 1, ms: 200, status: 'Your turn',
+  objects: [{ id: 'a', piece: 'tile', at: [0, 0.1, 0], turn: [-90, 0, 0], scale: 1.5, touch: true }, { id: 'b', piece: 'tile', hand: 13, raised: true }],
+  seats: [{ note: 'East 25000', say: 'Pon' }], choices: [{ id: 'pass', label: 'Pass', strong: true, pieces: ['tile'] }],
+  panel: { title: 'Result', text: 'A win', table: [['East', '25000']] },
+};
+
+test('the look of a table is copied part by part, and one wrong part refuses it with its place', () => {
+  const stage = parseStage(STAGE)!;
+  assert.deepEqual([...stage.pieces], ['tile']);
+  const { type: _type, v: _v, ...show } = SHOW;
+  assert.deepEqual(parseShow({ ...SHOW, extra: 1, objects: [{ ...SHOW.objects[0], url: 'x' }, SHOW.objects[1]] }, stage), show);
+  assert.equal(parseShow({ ...SHOW, v: 2 }, stage), null);
+
+  const [object, held] = SHOW.objects;
+  const [choice] = SHOW.choices;
+  const wrong: [Record<string, unknown>, RegExp][] = [
+    [{ ms: Number.NaN }, /^ms/], [{ ms: -1 }, /^ms/], [{ objects: {} }, /^objects/], [{ objects: Array(301).fill(object) }, /^objects/], [{ objects: [null] }, /objects\[0\]/],
+    [{ objects: [{ ...object, piece: 'place' }] }, /piece/], [{ objects: [{ ...object, at: [0, Infinity, 0] }] }, /at/], [{ objects: [{ ...object, at: [0, 0] }] }, /at/],
+    [{ objects: [{ ...object, turn: ['0', 0, 0] }] }, /turn/], [{ objects: [{ ...object, scale: 5 }] }, /scale/], [{ objects: [object, object] }, /twice/], [{ objects: [held, { ...held, id: 'c' }] }, /twice/],
+    [{ objects: [{ ...held, hand: 14 }] }, /hand/], [{ objects: [{ ...held, hand: 0.5 }] }, /hand/], [{ seats: [{}, {}] }, /^seats/], [{ seats: [{ note: 'n'.repeat(41) }] }, /note/],
+    [{ seats: [{ say: 1 }] }, /say/], [{ status: 's'.repeat(81) }, /^status/], [{ choices: Array.from({ length: 9 }, (_, id) => ({ id: String(id), label: 'x' })) }, /^choices/],
+    [{ choices: [choice, choice] }, /twice/], [{ choices: [{ ...choice, label: ' ' }] }, /label/], [{ choices: [{ ...choice, pieces: 'tile' }] }, /pieces/], [{ choices: [{ ...choice, pieces: ['none'] }] }, /pieces/],
+    [{ panel: null }, /panel/], [{ panel: { title: '' } }, /title/], [{ panel: { title: 'x', text: 't'.repeat(4001) } }, /text/], [{ panel: { title: 'x', table: ['row'] } }, /table/],
+  ];
+  for (const [patch, place] of wrong) assert.throws(() => parseShow({ ...SHOW, ...patch }, stage), { message: place }, JSON.stringify(patch).slice(0, 80));
+  for (const patch of [{ model: null }, { model: new ArrayBuffer(8) }, { model: new ArrayBuffer(3 * 1024 * 1024 + 1) }, { seats: Array(4).fill({ name: 'x' }) }, { seats: [{ name: 'n'.repeat(25) }] }]) {
+    assert.throws(() => parseStage({ ...STAGE, ...patch }));
+  }
+});
+
+test('a game may set up one table, then show it, and hears what the player did there', async (t) => {
+  t.mock.method(console, 'warn', () => undefined);
+  const { connection, events, send } = connect();
+  const game = send();
+  game.port.postMessage(SHOW);
+  game.port.postMessage(STAGE);
+  game.port.postMessage(SHOW);
+  await until(() => events.length === 3);
+  connection.pick('a');
+  connection.choose('pass');
+  await until(() => game.received.length === 3);
+  assert.deepEqual(game.received.slice(1), [{ type: 'anify.game.pick', v: 1, id: 'a' }, { type: 'anify.game.choose', v: 1, id: 'pass' }]);
+  game.port.postMessage(STAGE);
+  await until(() => events.length === 4);
+  assert.deepEqual(events, ['start', 'stage 1', 'show Your turn', 'protocol']);
 });
 
 test('a message flood from the frame or its port ends the session', async () => {

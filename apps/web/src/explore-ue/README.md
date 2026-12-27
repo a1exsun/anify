@@ -14,6 +14,8 @@ The UE origin must send `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin
 
 A room opens inside the scene instead. After `activate` with `room:<id>` the page downloads the model from `/r2/` and hands its bytes over; the scene keeps running meanwhile. A newer choice, another account or leaving the page drops the download. Engine lists the rooms at `GET /api/v1/rooms`. `/explore?room=<link ID>` puts a draft from Studio in front of them, as `room:draft:<id>`; without an answer of Studio the apartment opens as usual. `/explore?world=<link ID>` opens the painting over the page instead, with the draft of a world first in its list; it needs no scene, so it also works on a device that cannot run one. The last entry, `room:new`, opens a panel of Web that explains how to build a room.
 
+A game at the table works in the same way. `openTable` sends the model and the opponents, the scene answers `staged`, and from then on it gets each `show` and sends `pick`. A scene without `staged` or with `ok: false` gives the apartment back. `leave` from the scene only asks the page, which confirms with the player first.
+
 ## Isolation and sign-in
 
 UE needs shared memory, so a configured build isolates every document except `/login` and `/register`. `scripts/explore-ue-vite.ts` sends the headers locally and writes `_headers` for the Worker. Three rules keep sign-in working:
