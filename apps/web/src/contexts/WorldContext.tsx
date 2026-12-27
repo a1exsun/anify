@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import type { Character } from '@anify/module-contract';
+import { isDraftWorld } from '@/adventure-entry/painting';
+import { draftSearch } from '@/explore-ue/draft';
 import i18n from '@/i18n';
 import { loadWorldMetadata } from '@/lib/adapters/WebDataProvider';
 import type { LoadedWorld } from '@/lib/worldApiResponse';
@@ -87,6 +89,9 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
       }
       const error = cause instanceof Error ? cause : new Error(String(cause));
       setSnapshot((current) => ({ ...current, error, isLoading: false }));
+      // At the link of a draft the panel of the painting already says why its world is gone.
+      if (isDraftWorld(targetWorldId) && cause instanceof ApiRequestError && cause.status === 404
+        && draftSearch(Object.fromEntries(new URLSearchParams(window.location.search))).world) return;
       // The page may have asked for another world by the time the player presses the button.
       reportGlobalRequestError(error, { endpoint: WORLDS_ENDPOINT, retry: () => loadWorld(latestWorldIdRef.current!) });
     }

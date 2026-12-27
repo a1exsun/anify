@@ -76,6 +76,7 @@ test('the link of a draft leads into its world, after a change into the new vers
   await expect(page.getByTestId('adventure-destination-leave')).toBeEnabled();
   await openLink(page);
   await expect(page.getByTestId('adventure-entry-draft-missing')).toBeVisible();
+  await expect(page.getByTestId('global-request-error')).toHaveCount(0);
   await expect(page.getByTestId('adventure-entry-active')).toContainText('A draft world');
   await page.getByTestId('adventure-entry-leave').click();
   await expect(page.getByTestId('adventure-entry-world-world-one')).toBeVisible();
