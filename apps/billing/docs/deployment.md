@@ -14,7 +14,7 @@ Environment variables that are set on a function online stay as they are, as lon
 You need a Firebase project on the Blaze plan with Authentication, Firestore and Storage enabled, `gcloud`, and the Firebase
 CLI, which this folder installs as `node_modules/.bin/firebase`. Your own account needs the Owner role for this part.
 
-1. In your copy, replace the project ID in `deploy-billing.yml` and in the places where Engine, codex-shell and Web name it.
+1. Set the ID of the project as the variable `FIREBASE_PROJECT_ID` of the GitHub repository. All workflows read it from there.
 2. Create both secrets. [Stripe subscriptions](stripe-billing.md) explains the values. Without Stripe, enter
    the output of `openssl rand -hex 32`, a new one for each. The webhook accepts every event that is signed with its secret,
    so a word that can be guessed lets anyone forge events.

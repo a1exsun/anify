@@ -74,8 +74,10 @@ Raw Codex SDK events stay inside the Shell. Reasoning, tool calls, MCP arguments
 Local startup needs a running Docker engine, because `wrangler dev` builds the container image from
 `Dockerfile`. The checks and tests do not need Docker.
 
-For debug runs no model setting is needed; see [Debug mode](#debug-mode). For real replies, set `OIY_PREVIEW_API_KEY`, `ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL` and `ANIFY_CODEX_SHELL_MODEL` in the
-gitignored `.env`. Then:
+`wrangler.jsonc` holds a `${…}` placeholder for every value that differs between installations. Set `FIREBASE_PROJECT_ID`,
+`WEB_ORIGIN` (the address of Web) and `ANIFY_ENGINE_MCP_URL` (the address of Engine with `/mcp`) in the gitignored `.env`.
+For debug runs no model setting is needed; see [Debug mode](#debug-mode). For real replies, set `OIY_PREVIEW_API_KEY`, `ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL` and `ANIFY_CODEX_SHELL_MODEL` there
+too. Then:
 
 ```bash
 corepack pnpm install --frozen-lockfile --ignore-scripts
@@ -91,7 +93,7 @@ The Queue execution envelope adds 30 seconds. Containers sleep after four idle m
 container requests keep them awake, and the idle timer restarts after the last request completes. Timeout
 overrides are capped at 840 seconds to stay below the Queue consumer's 15-minute limit.
 
-The Engine URL is fixed in `wrangler.jsonc`. To use a local Engine, set `ANIFY_ENGINE_MCP_URL` in `.env`.
+For a local Engine, `ANIFY_ENGINE_MCP_URL` is `http://host.docker.internal:18787/mcp`.
 
 Other checks:
 
@@ -186,16 +188,8 @@ repository root, because the only lock file is there.
 
 ### First deployment
 
-A Service Binding cannot target a Worker that does not exist yet, so a new account needs this order:
-
-1. Studio, after its D1 migrations. Studio and Engine bind each other, so this first deployment leaves out its
-   `ANIFY_ENGINE` binding.
-2. Engine.
-3. Shell, once its queues, bucket and secret exist.
-4. Web.
-
-Finish with Engine `/health`, Web `/api/codex/ready`, and an authenticated SSE smoke test. Later pushes to `preview`
-deploy the changed apps at the same time, in no fixed order.
+A new account needs all Workers in a fixed order, see [Self-hosting](../../docs/self-hosting.md#3-deploy-in-this-order). Later pushes to
+`preview` deploy the changed apps at the same time, in no fixed order.
 
 ### Capacity
 

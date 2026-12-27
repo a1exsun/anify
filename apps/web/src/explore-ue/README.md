@@ -4,9 +4,9 @@ The player opens one apartment at `/explore`. Area, scene, world metadata and qu
 
 ## Configuration
 
-`VITE_UE_SCENE_URL` is one canonical URL. Preview accepts only `https://ue-preview.anify.ai/?sw=0` or an empty setting. The query disables the UE service worker. Empty configuration displays an unavailable message. Local fixtures may use HTTP loopback.
+`VITE_UE_SCENE_URL` is one canonical URL. A deployment sets it to `https://<UE_HOST>/?sw=0`, or leaves it empty without that variable. The query disables the UE service worker. Empty configuration displays an unavailable message. Local fixtures use HTTP loopback and need no session.
 
-Only `https://preview.anify.ai` can obtain an apartment session. The authenticated host posts a Firebase ID token to the fixed apartment session endpoint and waits for HTTP 204 before mounting. It renews every ten minutes. Once the apartment runs, a renewal without an answer keeps it open and is tried again after one minute. A refused renewal or another account tears down the frame. The host CSP restricts frames without setting a connection restriction.
+Only the page at `VITE_WEB_ORIGIN` can obtain an apartment session. The authenticated host posts a Firebase ID token to `/session` of the scene and waits for HTTP 204 before mounting. It renews every ten minutes. Once the apartment runs, a renewal without an answer keeps it open and is tried again after one minute. A refused renewal or another account tears down the frame. The host CSP restricts frames without setting a connection restriction.
 
 The UE origin must send `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`, `Cross-Origin-Resource-Policy: cross-origin` and `frame-ancestors` with the Web origin.
 

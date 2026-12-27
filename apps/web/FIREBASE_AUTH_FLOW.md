@@ -25,7 +25,7 @@ Anify 只用线上 Firebase Auth 作为身份源。Engine 在非生产环境另�
 | 验证邮箱 | 邮箱密码注册后。验证之前不能登录 | 不带返回地址 |
 | 重设密码 | 在登录页找回密码时 | Web 的 `/login`，Studio 的 `/sign-in`，域名是发出请求的那个页面 |
 
-`VITE_FIREBASE_AUTH_DOMAIN` 填 `<项目 ID>.firebaseapp.com`，登录弹窗从这里打开。Web 设了 `VITE_GAME_ORIGINS` 时，页面只允许嵌入列出的网站，还要把 `scripts/game-host-vite.ts` 里的 `FIREBASE_AUTH_ORIGIN` 改成这个域名；Studio 直接读变量，不用改。页面只从 `VITE_FIREBASE_STORAGE_BUCKET` 这个存储桶和 Google 账号加载头像。
+`VITE_FIREBASE_AUTH_DOMAIN` 填 `<项目 ID>.firebaseapp.com`，登录弹窗从这里打开。部署时由变量 `FIREBASE_PROJECT_ID` 得出，不用另填。页面只从 `VITE_FIREBASE_STORAGE_BUCKET` 这个存储桶和 Google 账号加载头像。
 
 ## Web 端流程
 
@@ -57,7 +57,7 @@ const headers = {
 - 服务端使用 Firebase/Google JWKS 验证 JWT 签名、issuer 和 audience。
 - 邮箱没有验证的 token 一律拒绝：Engine 和 codex-shell 都返回 403 和 `EMAIL_NOT_VERIFIED`，网页显示“请先验证邮箱，再重新登录”。
 - 校验通过后提取 `payload.sub` 作为 Firebase UID。
-- 换 Firebase 项目时，`apps/engine/wrangler.jsonc` 和 `apps/codex-shell/wrangler.jsonc` 里每一处 `FIREBASE_PROJECT_ID` 也要换成新的项目编号，否则服务端拒绝登录。
+- 网页和服务端必须用同一个 Firebase 项目，否则服务端拒绝登录。部署时它们都读变量 `FIREBASE_PROJECT_ID`。
 
 ### 会话绑定
 

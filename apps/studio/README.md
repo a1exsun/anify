@@ -34,7 +34,7 @@ Local Studio reaches them only through the deployed Preview API.
 
 ## Local development
 
-Create `apps/studio/.env.local`, which Git ignores, with the configuration of your own Firebase web app. Without the six Firebase values the development page stays blank and a build stops. Any value will do to see only the sign-in page. Your own Firebase project gets you no further than sign-in, because the Preview API refuses its tokens. For the content behind it, the Studio API must also be your own deployment, set to the same Firebase project:
+Create `apps/studio/.env.local`, which Git ignores, with the configuration of your own Firebase web app. Without the six Firebase values and the two addresses neither the development server nor a build starts. Any value will do to see only the sign-in page. Your own Firebase project gets you no further than sign-in, because the Preview API refuses its tokens. For the content behind it, the Studio API must also be your own deployment, set to the same Firebase project:
 
 ```dotenv
 VITE_FIREBASE_API_KEY=demo
@@ -43,7 +43,9 @@ VITE_FIREBASE_AUTH_DOMAIN=demo.firebaseapp.com
 VITE_FIREBASE_MESSAGING_SENDER_ID=demo
 VITE_FIREBASE_PROJECT_ID=demo
 VITE_FIREBASE_STORAGE_BUCKET=demo
-VITE_STUDIO_API_URL=https://studio.preview.anify.ai
+# Address of the deployed Studio, and of Web, which shows the pictures
+VITE_STUDIO_API_URL=https://studio.example.com
+VITE_WEB_ORIGIN=https://web.example.com
 # Exact origin of the isolated game site. Private play stays off while it is empty.
 # Locally, with scripts/isolated-games.ts: http://127.0.0.1:8790
 VITE_GAME_ORIGIN=
@@ -73,12 +75,12 @@ node --run build
 node --run worker:deploy:preview
 ```
 
-The `${…}` values in `wrangler.jsonc` and `wrangler.games.preview.jsonc` are filled in by `.github/workflows/deploy-studio.yml` at the repository root. Fill them in the same way before running a Wrangler command by hand, and do not commit the result.
+The `${…}` values in `wrangler.jsonc` and `wrangler.games.preview.jsonc` are filled in by the deployment. [Self-hosting](../../docs/self-hosting.md#2-fill-in-the-settings) tells how to do the same before running a Wrangler command by hand, and lists them. Do not commit the result.
 
 The Preview deployment serves both the Studio SPA and its API:
 
-- Studio: `https://studio.preview.anify.ai`
-- Health: `https://studio.preview.anify.ai/health`
+- Studio: `https://<STUDIO_HOST>`
+- Health: `https://<STUDIO_HOST>/health`
 
 Publication uses one `WorldPublisher` Durable Object per world. It serializes requests, checks the requested revision again inside the coordinator, and persists a small journal before writing KV. The journal references the immutable D1 source revision. If an external write fails, the publication stays pending and an alarm retries every minute; later publications first recover that entry. A matching KV bundle avoids a repeated write, and an already committed D1 publication avoids replaying KV after a lost acknowledgement. Only the final D1 batch marks the publication published. KV propagation to readers remains eventually consistent.
 
@@ -169,7 +171,7 @@ node_modules/.bin/wrangler d1 time-travel restore CONTENT_DB --env preview --boo
 ## Verification
 
 ```bash
-node --run verify      # lint, format, unused code, build and unit tests; needs the six Firebase values
+node --run verify      # lint, format, unused code, build and unit tests; needs the variables of .env.local
 ./node_modules/.bin/playwright install chromium    # once
 node --run test:e2e    # browser tests
 node scripts/isolated-games-smoke.ts    # uploaded games on a real local Worker

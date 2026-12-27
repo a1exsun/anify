@@ -34,9 +34,9 @@ node_modules/.bin/wrangler login
 node --run dev
 ```
 
-`wrangler.jsonc` holds placeholders for the preview resource IDs. Replace `WORLD_DATA_ID_VALUE` and
-`PROMPT_DB_ID_VALUE` locally and do not commit them. A deployment by hand also needs `IMAGE_MODEL_NAME_VALUE`.
-The deployment workflow writes all three from secrets.
+`wrangler.jsonc` holds a `${…}` placeholder for every value that differs between installations. For local development, replace
+`${FIREBASE_PROJECT_ID}`, `${ENGINE_HOST}`, `${WORLD_DATA_ID}` and `${PROMPT_DB_ID}`, and do not commit them. A deployment
+fills in all of them, see [Self-hosting](../../docs/self-hosting.md#settings).
 
 The local server listens on port `18787`, with its inspector on `9231`. It runs local Engine code
 against preview world metadata, assets, and player state, through a remote service binding
@@ -120,7 +120,7 @@ SHA-256 and content type. The files themselves are not in this repository, and i
 them. All rights are reserved; do not reuse any of them without permission.
 
 ```sh
-node --run public-files -- check https://preview.anify.ai   # downloads every file and compares it
+node --run public-files -- check https://<WEB_HOST> # downloads every file and compares it
 node --run public-files -- upload <folder>                  # lists what the bucket lacks or holds differently
 node --run public-files -- upload <folder> --write          # uploads that, then reads everything back
 ```

@@ -14,7 +14,7 @@ nvm install "$(cat .node-version)"    # 已经是这个版本时跳过
 corepack pnpm install --frozen-lockfile --ignore-scripts
 ```
 
-新建 `apps/web/.env.local`，填入你自己的 Firebase Web 应用配置。只看登录和注册页时，填任意值即可。要真的登录，先在你的 Firebase 项目里启用邮箱密码登录；注册后必须验证邮箱才能登录。
+新建 `apps/web/.env.local`，填入你自己的 Firebase Web 应用配置和三个网址，缺一个就无法启动。只看登录和注册页时，填任意值即可。要真的登录，先在你的 Firebase 项目里启用邮箱密码登录；注册后必须验证邮箱才能登录。
 
 ```sh
 VITE_FIREBASE_API_KEY=demo
@@ -23,6 +23,9 @@ VITE_FIREBASE_AUTH_DOMAIN=demo.firebaseapp.com
 VITE_FIREBASE_MESSAGING_SENDER_ID=demo
 VITE_FIREBASE_PROJECT_ID=demo
 VITE_FIREBASE_STORAGE_BUCKET=demo
+VITE_WEB_ORIGIN=https://web.example.com
+VITE_STUDIO_ORIGIN=https://studio.example.com
+VITE_ADVENTURE_MEDIA_ORIGIN=https://engine.example.com
 ```
 
 ```sh
@@ -59,14 +62,14 @@ node --run dev    # http://localhost:5173
 ```sh
 git config core.hooksPath .githooks
 node --run hygiene && node --run check && node --run test
-(cd apps/web && node --run ci:guard)     # 需要上面的 6 个 Firebase 变量
+(cd apps/web && node --run ci:guard)     # 需要上面的 9 个变量
 (cd apps/web && node --run test:e2e && node --run test:e2e:build)     # 首次先运行 ./node_modules/.bin/playwright install chromium webkit
 (cd apps/web/games/riichi && node --run build && node --run test:e2e)
 (cd apps/engine && node --run check && node --run test)
 (cd apps/codex-shell && node --run check && node --run test)
 (cd apps/ue && node --run check && node --run test)
 (cd apps/billing && node --run check && node --run test && node --run release)   # 需要 Java 25
-(cd apps/studio && node --run verify)    # 6 个变量也要写进 apps/studio/.env.local
+(cd apps/studio && node --run verify)    # 需要 apps/studio/README.md 里的变量
 (cd apps/studio && node --run test:e2e)  # Studio 的浏览器测试
 ```
 
@@ -80,9 +83,9 @@ fix(web): Correct a typo on the login page, because the text there named a butto
 
 上面的检查由 [verify.yml](.github/workflows/verify.yml) 在 Pull Request 和推送到 `dev` 时跑一次，部署不再重跑。`dev` 上较新的推送会取消还没跑完的上一次；要发布被取消的提交，先在 Actions 里重跑它的 Verify。
 
-发布时先等 `dev` 上这个提交的 Verify 通过，再把 `preview` 快进到同一个提交。没有通过的 Verify，部署会在开头失败并写明原因。推送到 `preview` 后，只有文件有改动的应用会重新部署，各应用同时开始，由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)、[deploy-billing.yml](.github/workflows/deploy-billing.yml)、[deploy-studio.yml](.github/workflows/deploy-studio.yml) 和 [deploy-ue.yml](.github/workflows/deploy-ue.yml) 完成。全部成功后 [acceptance.yml](.github/workflows/acceptance.yml) 用验收账号在预览上走一遍。全新环境的第一次部署有先后顺序，见 [codex-shell](apps/codex-shell/README.md#first-deployment)。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布，同样要求这个提交的 Verify 已经通过。
+发布时先等 `dev` 上这个提交的 Verify 通过，再把 `preview` 快进到同一个提交。没有通过的 Verify，部署会在开头失败并写明原因。推送到 `preview` 后，只有文件有改动的应用会重新部署，各应用同时开始，由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)、[deploy-billing.yml](.github/workflows/deploy-billing.yml)、[deploy-studio.yml](.github/workflows/deploy-studio.yml) 和 [deploy-ue.yml](.github/workflows/deploy-ue.yml) 完成。全部成功后 [acceptance.yml](.github/workflows/acceptance.yml) 用验收账号在预览上走一遍。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布，同样要求这个提交的 Verify 已经通过。
 
-fork 只会用到 Verify。推送 `preview` 需要维护者的密钥，在 fork 里会失败，不会部署到任何地方。
+fork 默认只会用到 Verify。推送 `preview` 需要先设好自己的变量和密钥，否则部署会列出缺少的名字并停下。要部署自己的一套，见 [Self-hosting](docs/self-hosting.md)。
 
 ## 许可
 

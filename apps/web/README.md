@@ -3,22 +3,29 @@
 > The images in `public/` are not covered by the code license. All rights reserved, see [ASSETS.md](ASSETS.md).
 
 > Default test entrypoint: run `node --run test` inside `apps/web`. It runs the Node tests in `tests/*.test.ts`.
-> Release/deploy guardrails live in `node --run ci:guard`: a check for unused code + Web tests + a check that the binding types match `wrangler.jsonc` (`node --run cf-typegen` updates them) + typechecks of the app, the tests and the browser tests + build + boundary lint. The build needs the six Firebase variables of the [root README](../../README.md#运行).
+> Release/deploy guardrails live in `node --run ci:guard`: a check for unused code + Web tests + a check that the binding types match `wrangler.jsonc` (`node --run cf-typegen` updates them) + typechecks of the app, the tests and the browser tests + build + boundary lint. The build needs the nine variables of the [root README](../../README.md#运行).
 
 > Guides: [sign-in and tokens](FIREBASE_AUTH_FLOW.md), [browser tests](docs/local-browser-e2e.md), [mobile release checks](docs/mobile-launch-readiness.md), [where text comes from](docs/text-source-contract.md).
 
-## Optional variables
+## Variables
 
-The six Firebase variables are required. Set the others in the shell or in `apps/web/.env.local`:
+The six Firebase variables and these three addresses are required, also for `node --run dev`. An address has no path and no slash at its end:
+
+| Variable | Purpose |
+| --- | --- |
+| `VITE_WEB_ORIGIN` | Address of the deployed Web, the only page that may open the deployed apartment scene |
+| `VITE_STUDIO_ORIGIN` | Studio, for the link on the save page |
+| `VITE_ADVENTURE_MEDIA_ORIGIN` | Engine origin that links pictures and videos (its `ANIFY_MEDIA_ORIGIN`). The page may load them only from there, and the intro files load through its own `/r2` |
+
+The others are optional. Set them in the shell or in `apps/web/.env.local`:
 
 | Variable | Purpose | When empty |
 | --- | --- | --- |
 | `VITE_DEV_PROXY_TARGET` | Engine for `node --run dev` | `http://localhost:18787` |
 | `VITE_CODEX_SHELL_PROXY_TARGET` | codex-shell for `node --run dev` | `http://127.0.0.1:28787` |
-| `VITE_WEB_WORKER_PROXY_TARGET` | Web Worker that answers `/mcp` and its sign-in for `node --run dev` | The deployed Preview |
+| `VITE_WEB_WORKER_PROXY_TARGET` | Web Worker that answers `/mcp` and its sign-in for `node --run dev` | `/mcp` and its sign-in are not available |
 | `VITE_GAME_ORIGINS` | Origins that may serve mini-games, separated by commas | No mini-games |
 | `VITE_UE_SCENE_URL` | Address of the apartment scene | The explore page says that the scene is unavailable |
-| `VITE_ADVENTURE_MEDIA_ORIGIN` | Engine origin that links pictures and videos (its `ANIFY_MEDIA_ORIGIN`). The page may load them from there, and the intro files load through its own `/r2` | They load from the address Engine gives. The page then allows pictures and videos of the Preview Engine only |
 | `VITE_SENTRY_DSN` | Error reports to Sentry | No reports |
 | `VITE_ENVIRONMENT` | Environment named in the reports | The Vite mode, such as `development` |
 | `VITE_RELEASE_SHA` | Commit named in the reports and in the scene diagnostics | No commit in the reports, `local` in the diagnostics |

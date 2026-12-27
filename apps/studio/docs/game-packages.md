@@ -130,9 +130,9 @@ Only Preview has the bindings for games. Without this configuration the author A
 - Its token cannot query D1, so an operator applies migrations with `db:migrate:preview` before the push.
 - `GAME_URL_SECRET` is a Worker secret set by hand. It must be the same on `anify-games-preview` and `anify-studio-preview`. A deployment fails while either lacks it.
 - The private bucket `anify-game-packages-preview` exists.
-- `VITE_GAME_ORIGIN` must match the workers.dev subdomain of the account.
+- The variable `WORKERS_SUBDOMAIN` is the workers.dev subdomain of the account. The address of the games follows from it.
 
-Only `https://preview.anify.ai` may frame player games and only `https://studio.preview.anify.ai` may frame author games. To stop every running ticket at once, disable the game origin Worker.
+Only Web (`WEB_HOST`) may frame player games and only Studio (`STUDIO_HOST`) may frame author games. To stop every running ticket at once, disable the game origin Worker.
 
 ### Studio page
 
