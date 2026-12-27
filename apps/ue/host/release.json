@@ -1,37 +1,37 @@
 {
-  "version": "fd5c880d874e",
+  "version": "287be5546f5b",
   "files": {
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.js": {
       "size": 258431,
-      "sha256": "fc1a0d6901e116810dcfc9970291c1036d2174c8cbacfa6c82c91fc2e4298963"
+      "sha256": "dfbf435c287876cd9d5e699d19173d7986588fc31787fca5d613ecc09b38ce92"
     },
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.js.br": {
-      "size": 51189,
-      "sha256": "bc2dfd4fc793c731b1fe282d67c146da1a83b96243e4f15021918860f907525b"
+      "size": 51175,
+      "sha256": "4acf49b645473e5e889a3a75b9fcd67718507db216cd0bbf12d8e61b5d2fa418"
     },
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.wasm": {
-      "size": 145055426,
-      "sha256": "363d565c61f74aadf6234e4cb939f8eafa2d0060efd83145fab243b1abbef1ec"
+      "size": 145056500,
+      "sha256": "b2b6ec5286e3da533575d1b1c4a91c8ce6428669c43aed946bfe508c3ec9a1c1"
     },
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.wasm.br": {
-      "size": 26689996,
-      "sha256": "7099a62eaeb5508336571fbe1dac469cd5f1ed948db6bbf14265da7b2725d3cb"
+      "size": 26694647,
+      "sha256": "26b682a60d6f7b79c0063eeb84dc8dc311481b64ed76090b75722725d89352b3"
     },
     "AnifyUE/Content/Paks/AnifyUE-Wasm.pak": {
-      "size": 9289533,
-      "sha256": "9f211d7419cc4b35815a9e5abd39c0b76cb220727f18e3b3f4cef8866ac35441"
+      "size": 9288006,
+      "sha256": "67b0054d69cf20d6ecdf4604b40f1809974178f0bfe769bb57e177a28d099d29"
     },
     "AnifyUE/Content/Paks/AnifyUE-Wasm.ucas": {
-      "size": 166627344,
-      "sha256": "34b5ba0d271996d4e29f8212ec5b97bcd902063214defb1d46207360feff8a37"
+      "size": 164528480,
+      "sha256": "ad816793c65180b6101303bc052ac0706399edc0f75459abc9da13e7f726462b"
     },
     "AnifyUE/Content/Paks/AnifyUE-Wasm.utoc": {
-      "size": 266373,
-      "sha256": "9be02fe9a243186dcf3c938852c3dbac0a1dc62c7189bcd3eaa0186be0f2e887"
+      "size": 262453,
+      "sha256": "ca24e105f1504dc4c993370dd0a853590f0557fa90c6c9ad076a96c0a4539dfa"
     },
     "AnifyUE/Content/Paks/AnifyUE-Wasm.utoc.br": {
-      "size": 123819,
-      "sha256": "0e42a7796c90cf03cbd248521a8562cd4d013d34648cab4ed3a45bb0c3dc54b7"
+      "size": 122452,
+      "sha256": "e43f34d985e59af3ad4c2235c38b010403968fcf64184093490c8cc5a126b84f"
     },
     "AnifyUE/Content/Paks/WasmPakLayout.json": {
       "size": 105,
@@ -46,12 +46,12 @@
       "sha256": "70864cfd7f419932f1f58bff706682b28cc392da3230f32797f9f3f775e6d5d5"
     },
     "AnifyUE/Content/ShaderArchive-AnifyUE-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode": {
-      "size": 2038852,
-      "sha256": "48cdc1b83888d45f608766e903682f4401daf89de8cbf01e913bd13e1e90cef2"
+      "size": 2031380,
+      "sha256": "b9bc127e6d957cd0995bc3cbfb5e2008166e7b2e67f74e4555d3f96cc3d4074f"
     },
     "AnifyUE/Content/ShaderArchive-AnifyUE-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode.br": {
-      "size": 1142657,
-      "sha256": "099f8be6c95c2e61cd7c3aca53eb7c21332a59d1a364bcb043eff22007f0bf89"
+      "size": 1141065,
+      "sha256": "85a94fb41c3e6c09d3dd63a96195dbca3717087e8450cb7a83cd92169028e27f"
     },
     "AnifyUE/Content/ShaderArchive-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode": {
       "size": 5651198,
@@ -62,12 +62,12 @@
       "sha256": "9d80a24ae3ba466eff65bcc4b003f480aacdc9bcfcb28a9ee06c67c948431315"
     },
     "AnifyUE/Content/ShaderTypeInfo-AnifyUE-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo": {
-      "size": 8112,
-      "sha256": "7979eda693dada275e2d493a4f1392e24f1389e34827c8ae513bf8e7ea339a13"
+      "size": 8064,
+      "sha256": "85eda19c42bfdb40f5a8171869f4e0dfd16002bf44843a3c2796f8357126d921"
     },
     "AnifyUE/Content/ShaderTypeInfo-AnifyUE-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo.br": {
-      "size": 957,
-      "sha256": "9c9c741e8ad56623248b1921f843cb6b61f8621bffdad8c9b652bf8ba61cef05"
+      "size": 954,
+      "sha256": "26e94aa7b9481eed7bb7d90978aa4ddc55c8db495f7974c7745699c257a16521"
     },
     "AnifyUE/Content/ShaderTypeInfo-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo": {
       "size": 23016,
@@ -155,7 +155,7 @@
     },
     "wasm-cache.json": {
       "size": 2280,
-      "sha256": "4742fb795dceeeaee1ecff31d0857b8b8e6334401bd14eb99c6dc8fdc4a14731"
+      "sha256": "8269dc7aef52cd479b1f7c377de31dbd01466907a5481c1e9100d8622c985361"
     },
     "wasm-compat.js": {
       "size": 104579,
@@ -199,11 +199,11 @@
     },
     "wasm-manifest.json": {
       "size": 2658,
-      "sha256": "a868c26a2c50515105a7aebe5b035c1eab90d5cb14018580e99d17a20a8a11ea"
+      "sha256": "1d75d4db1bcb7e695d3127c86a752c7eeaf5de10ca2f3634701862b2bec3d452"
     },
     "wasm-manifest.json.br": {
-      "size": 681,
-      "sha256": "c341910f60fa100fa027b1e228fbf73cfb824c9c7c57d33d6692253d38a5ed51"
+      "size": 666,
+      "sha256": "8f961d093abdfa871dfab3d446e04ade79768d551bce02d5bf5641db0c8ed949"
     },
     "wasm-memory.js": {
       "size": 10856,
