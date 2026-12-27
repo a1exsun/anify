@@ -41,6 +41,30 @@ Object.assign(room, { id: 'test-room', author: 'Somebody', name: { zh: '房间',
 room.spawn.position = [1.5, 0, 1.5]
 `
 
+test('the code of the AI gets no connection that the policy of the page does not limit, also not from a frame', async ({ page, draft }) => {
+  await open(page, draft)
+  const { value } = await draft.run(`
+    const say = "parent.postMessage({ inner: typeof RTCPeerConnection }, '*')"
+    const heard = []
+    addEventListener('message', ({ data }) => { if (data?.inner) heard.push(data.inner) })
+    const ways = {
+      srcdoc: (frame) => { frame.srcdoc = '<script>' + say + '<' + '/script>' },
+      attribute: (frame) => frame.setAttribute('srcdoc', '<script>' + say + '<' + '/script>'),
+      script: (frame) => { frame.src = 'javascript:' + say },
+      blob: (frame) => { frame.src = URL.createObjectURL(new Blob(['<script>' + say + '<' + '/script>'], { type: 'text/html' })) },
+      html: () => { document.body.insertAdjacentHTML('beforeend', '<iframe srcdoc="<script>' + say + '<' + '/script>"></iframe>') },
+      event: () => { document.body.insertAdjacentHTML('beforeend', '<img src="x:" onerror="' + say + '">') },
+    }
+    for (const way of Object.values(ways)) {
+      const frame = document.createElement('iframe')
+      way(frame)
+      document.body.append(frame)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    return { here: typeof RTCPeerConnection + typeof webkitRTCPeerConnection, heard }`)
+  expect(value).toEqual({ here: 'undefinedundefined', heard: [] })
+})
+
 test('a room is built, changed and still there after a reload', async ({ page, draft }) => {
   await open(page, draft)
   const visit = page.getByRole('link', { name: 'Try it in the apartment' })

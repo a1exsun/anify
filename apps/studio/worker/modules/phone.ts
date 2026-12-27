@@ -22,10 +22,18 @@ const KEY_OR_ID = '/:draft{[A-Za-z0-9_-]{32}(?:[A-Za-z0-9_-]{11})?}'
 const byKey = async (env: Env, key: string) => env.MODULE_DRAFT.getByName(await draftId(key))
 const byKeyOrId = async (env: Env, draft: string) => (draft.length === 32 ? env.MODULE_DRAFT.getByName(draft) : byKey(env, draft))
 
-const policy = (link: string) => [
+/** The name of the one script of a page in its policy. */
+async function hashOf(page: string): Promise<string> {
+  const [, script] = /<script>([\s\S]*?)<\/script>/.exec(page) ?? []
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script))
+  return `'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`
+}
+
+const policy = (link: string, script: string) => [
   'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox',
   "default-src 'none'",
-  "script-src 'unsafe-inline'",
+  // That script adds the code of the AI. Nothing else in the page runs, also not in a frame inside, whose own policy this becomes.
+  `script-src ${script} 'strict-dynamic'`,
   "style-src 'unsafe-inline'",
   // three.js reads the pictures inside a model through blob: and data:, which lead nowhere else.
   `img-src blob: data: ${link}/`,
@@ -85,10 +93,10 @@ function pages(kind: 'room' | 'world') {
   app.get(KEY, async (c) => {
     const key = c.req.param('draft')
     if ((await (await byKey(c.env, key)).kind()) !== kind) return c.text('这份草稿已经不在了。This draft is gone.', 404)
-    const page = await c.env.ASSETS.fetch(new URL(`/${kind}`, c.req.url))
+    const page = await (await c.env.ASSETS.fetch(new URL(`/${kind}`, c.req.url))).text()
     // The page leads to the trial with the ID and never passes on the key.
-    const body = new HTMLRewriter().on('#visit', { async element(link) { link.setAttribute('data-draft', await draftId(key)) } }).transform(page).body
-    return new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': policy(`${c.env.GAME_ORIGIN}/${kind}/${key}`) } })
+    const body = new HTMLRewriter().on('#visit', { async element(link) { link.setAttribute('data-draft', await draftId(key)) } }).transform(new Response(page)).body
+    return new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': policy(`${c.env.GAME_ORIGIN}/${kind}/${key}`, await hashOf(page)) } })
   })
   return app
 }

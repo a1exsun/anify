@@ -16,7 +16,8 @@ else. Worlds can also be written in the editor of Studio.
 
 The isolated origin is the [site](../README.md#isolated-site) that also serves the games, `GAME_ORIGIN`, so code that an AI wrote never runs on the site where people
 sign in. Its Worker passes the addresses with a key on to Studio through a binding. While
-`GAME_ORIGIN` is missing or on the site of Studio, the three tools say that rooms and worlds are off, and why.
+`GAME_ORIGIN` is missing or on the site of Studio, the three tools say that rooms and worlds are off, and why. The policy of a page reaches everything that its code asks for, except WebRTC, which
+the page takes away before any code runs. It names the one script of the page, so nothing runs in a frame that the code adds.
 
 A draft is one `ModuleDraft` object with two names. Whoever has the **key**, 43 characters, can change the draft and be the phone. The **ID**, 32
 characters of the SHA-256 of the key, only lets players try the draft out: the game, its saves, D1 and the tools know nothing else. The object
