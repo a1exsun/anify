@@ -30,7 +30,7 @@ jobs:
       run:
         working-directory: apps/billing
     env:
-      FIREBASE_PROJECT: anify-oiy-ai
+      FIREBASE_PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,7 +61,7 @@ jobs:
         env:
           # This check wants access to the App Engine account, which the functions do not run as. Google still checks every request.
           FIREBASE_SKIP_INFORMATIONAL_IAM: "1"
-        run: node_modules/.bin/firebase deploy --only functions,firestore,storage --project "$FIREBASE_PROJECT" --non-interactive
+        run: node_modules/.bin/firebase deploy --only functions,firestore,storage --project "${FIREBASE_PROJECT:?The variable FIREBASE_PROJECT_ID is not set}" --non-interactive
 
       - name: Check that both functions answer
         run: |
