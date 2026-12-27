@@ -1,4 +1,8 @@
+import { allowOpening } from '@/adventure-entry/painting';
+import { api } from '@/lib/api';
+import { parseRemoteSaveEnvelope } from '@/lib/remote-save-v2';
 import { resetWorldClientState } from '@/lib/resetWorldClientState';
+import { clearResetWorldOnboarding } from '@/lib/resetWorldFlow';
 import { useSettingsStore } from '@/stores/settingsStore';
 
 import { installAnify, JUMP_PARAMETER, readStates, signInToTestAccount } from './anify';
@@ -20,7 +24,15 @@ export async function loadDevTools() {
   const url = new URL(location.href);
   if (url.searchParams.has(JUMP_PARAMETER)) {
     resetWorldClientState();
+    clearResetWorldOnboarding();
+    // An open chat would cover the home page.
+    localStorage.removeItem('anify-home-chat-mode');
     await signInToTestAccount().catch(report);
+    // Only a prologue that this page has started shows its pictures.
+    if (url.pathname === '/intro') {
+      const { record } = parseRemoteSaveEnvelope(await api.request('/v1/player/save'));
+      if (record?.game.adventure) allowOpening(record.uid, record.game.adventure.sessionId);
+    }
     url.searchParams.delete(JUMP_PARAMETER);
     history.replaceState(history.state, '', url);
   }
