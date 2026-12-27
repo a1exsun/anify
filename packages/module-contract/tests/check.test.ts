@@ -154,3 +154,16 @@ test('refuses to publish a campaign that the game master could not read as a who
   assert.equal(publish(source('雾'.repeat(19_000))), '')
   assert.match(publish(source('雾'.repeat(20_000))), /^locales\.zh\.campaigns\["saga"\] is 60\d{3} bytes; maximum is 60000, because/)
 })
+
+test('refuses to publish a task whose flag never comes or that Engine sets by itself', () => {
+  const task = (completionFlagKey: string) => worldSource(({ metadata, campaigns }) => {
+    metadata.areas = [{ id: 'mine' }]
+    campaigns.push({ id: 'saga', tasks: [{ id: 'ore', locationAreaId: 'mine', completionFlagKey }] })
+  })
+  const issues = (key: string) => publish(completeReferenceFixture(task(key)))
+  for (const key of ['ore-found', 'arrived', 'the-clue-found']) assert.equal(issues(key), '')
+  for (const key of ['', ' ', ' ore', 'clue-found', 'recovered', 'arrived-mine', 'quest-offer-rejected:a']) {
+    assert.match(issues(key), /^campaigns\["saga"\]\.tasks\["ore"\]\.completionFlagKey must/, key)
+  }
+  assert.equal(draft(task('')), '', 'a draft may still leave it empty')
+})

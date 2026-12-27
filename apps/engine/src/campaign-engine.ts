@@ -110,7 +110,6 @@ export function tickCampaigns(
   const previouslyCompletedTasks = new Set(progress.completedTaskIds);
   const previousActiveCampaignId = progress.activeCampaignId;
   const now = new Date().toISOString();
-  const resolvedCompletedCampaignIds: string[] = [];
 
   for (const campaign of campaigns) {
     const campaignProgress = ensureCampaignProgress(progress, campaign);
@@ -128,14 +127,6 @@ export function tickCampaigns(
       advanced = true;
     }
 
-    const currentTask = (campaign.prerequisiteCampaignIds ?? []).every((campaignId) => resolvedCompletedCampaignIds.includes(campaignId))
-      ? resolveCurrentTask(campaign, campaignProgress)
-      : null;
-    if (campaignProgress.currentTaskId !== (currentTask?.id ?? null)) {
-      campaignProgress.currentTaskId = currentTask?.id ?? null;
-      advanced = true;
-    }
-
     const isCompleted = campaign.tasks.length > 0 && completedTaskIds.length === campaign.tasks.length;
     if (campaignProgress.completed !== isCompleted) {
       campaignProgress.completed = isCompleted;
@@ -143,7 +134,6 @@ export function tickCampaigns(
     }
     if (isCompleted) {
       campaignProgress.completedAt ??= new Date().toISOString();
-      resolvedCompletedCampaignIds.push(campaign.id);
     } else {
       delete campaignProgress.completedAt;
     }
@@ -156,6 +146,15 @@ export function tickCampaigns(
     .filter((campaign) => progress.campaigns[campaign.id]?.completed)
     .map((campaign) => campaign.id);
   progress.completedCampaignIds = completedCampaignIds;
+
+  // Only now is every completed campaign known, whatever the order of the list.
+  for (const campaign of campaigns) {
+    const campaignProgress = progress.campaigns[campaign.id]!;
+    const currentTaskId = isCampaignUnlocked(campaign, progress) ? resolveCurrentTask(campaign, campaignProgress)?.id ?? null : null;
+    if (campaignProgress.currentTaskId === currentTaskId) continue;
+    campaignProgress.currentTaskId = currentTaskId;
+    campaignProgress.lastAdvancedAt = now;
+  }
 
   const completedTaskIds = campaigns.flatMap((campaign) =>
     campaign.tasks

@@ -118,3 +118,11 @@ test('campaign lookup helpers expose only the active task context', () => {
   progress.activeCampaignId = null;
   assert.equal(getActiveCampaignTask(campaigns, progress), null);
 });
+
+test('a campaign opens once those before it are completed, whatever the order of the list', () => {
+  const [sequel, prologue] = campaigns;
+  const progress = createDefaultStoryProgress();
+  const flags = { 'story:find-gate': true, 'story:open-gate': true };
+  assert.deepEqual(tickCampaigns([{ ...sequel!, order: 1 }, { ...prologue!, order: 2 }], progress, flags).activated, ['sequel']);
+  assert.equal(progress.campaigns.sequel?.currentTaskId, 'sequel-arrival');
+});

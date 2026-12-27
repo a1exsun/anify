@@ -8,6 +8,9 @@ export { checkRoom, MAX_MODEL_BYTES, previewIssues } from './check-room.ts';
 const MAX_SOURCE_BYTES = 900_000;
 /** Shell lets the GM read about 80,000 bytes of a tool result and cuts the middle out of a longer one. */
 const MAX_CAMPAIGN_BYTES = 60_000;
+/** The flags that Engine sets by itself, on a check, an arrival or an answer to an offer. Any play would complete such a task. */
+const ENGINE_FLAG = /^(?:combat-progressed|combat-complication|recovered|clue-found|investigation-cost|action-progressed|action-complication|(?:arrived-|quest-offer-(?:rejected|shelved):).*)$/su;
+
 const bytesOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
 
 export type JsonValue = boolean | null | number | string | JsonValue[] | JsonObject;
@@ -150,6 +153,14 @@ function ruleIssues({ worldId, locales: { zh: { metadata, campaigns }, en } }: W
       if (bytes > MAX_CAMPAIGN_BYTES) issues.push(`locales.${locale}.campaigns["${campaign.id}"] is ${bytes} bytes; maximum is ${MAX_CAMPAIGN_BYTES}, because the game master could not read all of it`);
     }
   }
+  for (const { id, tasks } of campaigns) {
+    for (const { id: taskId, completionFlagKey: key } of tasks) {
+      const path = `campaigns["${id}"].tasks["${taskId}"].completionFlagKey`;
+      if (!key || key !== key.trim()) issues.push(`${path} must be a name without spaces around it`);
+      else if (ENGINE_FLAG.test(key)) issues.push(`${path} must not be "${key}", because Engine sets that flag by itself`);
+    }
+  }
+
   // The prologue starts in a town without a shop that only leads into its area, and ends in the one other town there.
   const origin = areas.find(({ id }) => id === world.prologue?.originAreaId);
   const area = areas.find(({ id }) => id === world.prologue?.areaId);

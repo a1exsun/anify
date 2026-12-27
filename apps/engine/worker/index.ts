@@ -1722,6 +1722,7 @@ async function requireCurrentOrPendingOperationId(
   return requireOperationId(args, trustedOperationId, resumableOperationId);
 }
 
+/** The publication check of worlds refuses these flags for a task (`ENGINE_FLAG` in module-contract), so add a new one there too. */
 function buildRuleDeltas(actionKind: string, outcome: string): AdventureRuleDelta {
   const success = outcome === 'success' || outcome === 'critical_success';
   const critical = outcome === 'critical_success';
