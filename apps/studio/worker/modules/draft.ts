@@ -175,9 +175,12 @@ export class ModuleDraft extends DurableObject<Env> {
     if (publicationIssues(saved.id, source, pictures).length > 0) return null
     // A new ID for every version, so no cache and no save of an earlier one gets in the way.
     const { files, entry } = await publication(trialWorld(source, `${TRIAL}${this.ctx.id.name}-${version}`), pictures, version)
-    await Promise.all(files.map(({ key, bytes, type, sha256 }) => this.env.PUBLIC_FILES.put(key, bytes, { httpMetadata: { contentType: type }, sha256 })))
-    await this.env.WORLD_DATA.put(entry.key, entry.value, { expirationTtl: LIFETIME / 1000 })
-    const { worldId, locales: { zh, en } } = JSON.parse(entry.value) as { worldId: string; locales: Record<'zh' | 'en', WorldLocale> }
+    // A place of their own, which a rule of the bucket empties after the same 30 days.
+    const place = (key: string) => key.replace('modules/worlds/', 'trials/worlds/')
+    const value = files.reduce((text, { key }) => text.replaceAll(`/r2/${key}`, `/r2/${place(key)}`), entry.value)
+    await Promise.all(files.map(({ key, bytes, type, sha256 }) => this.env.PUBLIC_FILES.put(place(key), bytes, { httpMetadata: { contentType: type }, sha256 })))
+    await this.env.WORLD_DATA.put(entry.key, value, { expirationTtl: LIFETIME / 1000 })
+    const { worldId, locales: { zh, en } } = JSON.parse(value) as { worldId: string; locales: Record<'zh' | 'en', WorldLocale> }
     const [inChinese, inEnglish] = [zh.metadata.world, en.metadata.world]
     const trial: Trial = {
       worldId,

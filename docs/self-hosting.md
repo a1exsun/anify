@@ -75,6 +75,7 @@ wrangler r2 bucket create anify                          # public files
 wrangler r2 bucket create oiy-ai-anify-media-preview     # generated pictures and videos
 wrangler r2 bucket create anify-game-packages-preview
 wrangler r2 bucket create anify-codex-shell-preview-session-snapshots
+wrangler r2 bucket lifecycle add anify trials trials/ --expire-days 30    # pictures of worlds that were only tried out
 wrangler queues create anify-codex-shell-preview-runs
 wrangler queues create anify-codex-shell-preview-runs-dlq
 ```

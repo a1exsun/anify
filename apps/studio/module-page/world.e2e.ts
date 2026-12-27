@@ -122,7 +122,7 @@ test('pictures from a canvas, an SVG and three.js are seen, saved and published'
   expect(Object.keys(pictures).sort()).toEqual(['pictures/noise.jpg', 'pictures/sun.jpg'])
   const files = new Map(await Promise.all(Object.keys(pictures).map(async (path) => [path, new Uint8Array(await (await get(draft, path)).arrayBuffer())] as const)))
   expect(publicationIssues('tide-town', world, files)).toEqual([])
-  expect((await (await get(draft, 'trial')).json()).coverImage).toMatch(/^\/r2\/modules\/worlds\/[0-9a-f]{64}\.jpg$/)
+  expect((await (await get(draft, 'trial')).json()).coverImage).toMatch(/^\/r2\/trials\/worlds\/[0-9a-f]{64}\.jpg$/)
 
   // They come back, and a picture with an old name is the new one.
   await page.reload()

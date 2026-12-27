@@ -22,8 +22,8 @@ so a page with an old one first reads the draft again, and Studio refuses to sav
 `open` begins a room or a world and returns the guide for this kind, so the instructions of the server stay short.
 
 A world is tried out as a world of its own: Studio stores the version without issues under `worlds:draft-<id>-<version>:published`, where it
-disappears after 30 days. Every version has another ID, so neither a cache nor a save of the last one gets in the way. Its pictures go into the
-bucket under the names that they keep when the world is published. Nobody deletes those of trials that were never submitted.
+disappears after 30 days. Every version has another ID, so neither a cache nor a save of the last one gets in the way. Its new pictures go into
+the bucket under `trials/`, which a rule of the bucket empties after 30 days too ([self-hosting](../../../docs/self-hosting.md#1-resources)).
 
 ## Submitted modules
 

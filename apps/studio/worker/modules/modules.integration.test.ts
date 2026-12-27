@@ -624,10 +624,12 @@ it('lets players try out a finished world under a new ID for every version', asy
   await saveWorld(draft, { world: withCover(), pictures: ['pictures/cover.jpg'] })
   const [first, same] = await Promise.all([trial(), trial()]) as { worldId: string; coverImage: string }[]
   const { name, description } = lanternBay.locales.en.metadata.world
-  const coverImage = `/r2/modules/worlds/${createHash('sha256').update(photo).digest('hex')}.jpg`
+  const coverImage = `/r2/trials/worlds/${createHash('sha256').update(photo).digest('hex')}.jpg`
   expect(first).toMatchObject({ worldId: `draft-${draft}-2`, name: { en: name }, description: { en: description }, coverImage })
   expect(same).toEqual(first)
   expect((await files.get(coverImage.slice('/r2/'.length)))?.httpMetadata?.contentType).toBe('image/jpeg')
+  // Only a merged world gets a place that lasts.
+  expect(await files.head(coverImage.replace('/r2/trials/', 'modules/'))).toBeNull()
 
   const { keys } = await kv.list({ prefix: `worlds:draft-${draft}` })
   expect(keys.map((key) => key.name)).toEqual([`worlds:draft-${draft}-2:published`])
