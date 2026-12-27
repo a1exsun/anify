@@ -1,5 +1,5 @@
 // Public hygiene: no tracked file may carry a secret, a private file name, a path of someone's machine,
-// a private or real address, a large file or a file type that has no place here.
+// a private or real address, a large file or a file type that has no place here, and no code a name of the official world.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -47,6 +47,37 @@ const allowed: Record<string, RegExp> = {
   'packages/firebase-auth/index.ts': googleSigner,
 }
 
+/** Names of the official world, which is a module of its own. The code that runs has to work for any world. Tests and documents may name them. */
+const officialNames = new RegExp([
+  // The world, its realms, places and factions.
+  'anthromyth', 'astraman', 'luminia', 'dusk-shadow', 'rock-balance', '(?<![a-z])pyro(?![a-z])', '六重界域', '灵中启程', '阿斯忒曼', 'mistfen', '雾泽', 'ansomis', '安索弥斯',
+  'chaos space', '混沌空间', 'stargazer', '观星殿', 'arithane', '灵算阁', 'sancuria', '圣枢院', 'order sect', '守序宗', 'yingji', '应机宗', 'zenith domain', 'slit-of-light', 'glaux',
+  // Its people. The first three are also the characters with a plugin.
+  '(?<![a-z])lynn(?![a-z])', '(?<![a-z])lyra(?![a-z])', '(?<![a-z])thera(?![a-z])', '琳恩', '莱拉', 'oravia', '奥拉维亚', 'valeria', 'oravita', 'oratruth', '谕真',
+  // Its prologue and the files of it.
+  'campaign[ _-]?(zero|0)\\b', 'campaignzero', 'falling[ -]star', '坠星', '圣谕', 'doubt in the oracle', 'oracle-(doubt|decree)', '/r2/intro/', 'v1/prologue/',
+  // Its enemies.
+  'corrupted-forest-wolf', 'abyss-(lizard|pirate)', 'crabman-deckhand', 'cursed-pirate', 'fire-demon-imp', 'forest-sprite', 'minotaur-berserker', 'swamp-slime', 'tentacle-corsair',
+  'toxic-goblin', 'undead-pirate', 'venom-lizard', 'woodling-guardian',
+].join('|'), 'gi')
+const runs = /^(apps|packages|tools)\/(?!.*(\/(tests?|e2e|Tests)\/|\.(test|spec)\.\w+$|\.md$))/
+/** The personalities of three characters stay a part of the framework for now: only worlds, scenes and games become modules.
+ * These files are the plugins themselves, or register them, and may name the three but nothing else of that world. */
+const personalities = /^apps\/(codex-shell\/(plugins|marketplace)\/|codex-shell\/scripts\/build-plugin-packages\.ts$|codex-shell\/src\/shared\/pluginContext\.ts$|engine\/worker\/prompt-contract\.ts$|web\/public\/assets\/characters\/(Lynn|Lyra)-)/
+const personality = /lynn|lyra|thera|oravia|valeria/i
+/** The line of a personality in the prompts, which says where that person comes from. */
+const personalityPrompt = /^.*(name: anify-(lynn|lyra|thera)-persona|"(id|title|filePath)": "(persona\.|plugins\/anify-)(lynn|lyra|thera)).*$/gm
+
+/** The names of the official world in the path or the text of a file that runs. */
+export function officialWorld(path: string, bytes: Buffer): string[] {
+  if (!runs.test(path)) return []
+  const text = bytes.includes(0) ? '' : bytes.toString('utf8').replace(path === 'apps/engine/prompts/documents.json' ? personalityPrompt : /$^/, '')
+    // The end of a line inside a JSON text, whose letter would join the next word.
+    .replaceAll('\\n', '\n')
+  const names = new Set(`${path}\n${text}`.match(officialNames)?.map((name) => name.toLowerCase()))
+  return [...names].filter((name) => !(personalities.test(path) && personality.test(name))).map((name) => `${path}: name of the official world: ${name}`)
+}
+
 /** `size` is what Git publishes: for a file in LFS that is its pointer, although `bytes` may be the whole file. */
 export function inspect(path: string, bytes: Buffer, size = bytes.length): string[] {
   const text = bytes.toString('latin1').replace(allowed[path] ?? /$^/, '')
@@ -65,7 +96,9 @@ function main() {
   const tracked = execFileSync('git', ['ls-files', '-z', '--format=%(objectsize) %(path)'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
   const problems = tracked.flatMap((entry) => {
     const [size, path] = [entry.slice(0, entry.indexOf(' ')), entry.slice(entry.indexOf(' ') + 1)]
-    return existsSync(root + path) ? inspect(path, readFileSync(root + path), Number(size)) : []
+    if (!existsSync(root + path)) return []
+    const bytes = readFileSync(root + path)
+    return [...inspect(path, bytes, Number(size)), ...officialWorld(path, bytes)]
   })
   if (tracked.length === 0) problems.push('no tracked files to inspect')
   if (problems.length > 0) {

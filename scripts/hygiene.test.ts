@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { inspect } from './hygiene.ts'
+import { inspect, officialWorld } from './hygiene.ts'
 
 // Samples are joined here so that this file passes its own scan.
 test('leaks are found without printing the value', () => {
@@ -67,4 +67,21 @@ test('a file without spaces is scanned once and not once per character', () => {
   const start = performance.now()
   assert.deepEqual(inspect('a.json', Buffer.alloc(200_000, 'x')), [])
   assert.ok(performance.now() - start < 1_000)
+})
+
+test('code that runs names nothing of the official world, in its text or in its path', () => {
+  const found = (path: string, text = '') => officialWorld(path, Buffer.from(text)).map((line) => line.split(': ').at(-1))
+  assert.deepEqual(found('apps/web/src/a.ts', "'Anthromyth', campaignZero, Campaign 0, '六重界域', Lyra, 'anify-lynn'"), ['anthromyth', 'campaignzero', 'campaign 0', '六重界域', 'lyra', 'lynn'])
+  assert.deepEqual(found('apps/web/public/worlds/anthromyth/cover.png', '\0'), ['anthromyth'])
+  for (const path of ['apps/web/tests/a.test.ts', 'apps/web/e2e/fixtures/a.ts', 'apps/engine/README.md', 'worlds/a.json', 'scripts/a.ts']) assert.deepEqual(found(path, 'anthromyth'), [], path)
+  assert.deepEqual(found('apps/engine/src/a.ts', 'campaign, prologue, mythology, pyrotechnics, flynn'), [])
+})
+
+test('the plugins of the three characters may name them, and nothing else of their world', () => {
+  const found = (path: string, text: string) => officialWorld(path, Buffer.from(text)).length
+  assert.equal(found('apps/codex-shell/src/shared/pluginContext.ts', '"anify-lynn", "Lyra Oravia"'), 0)
+  assert.equal(found('apps/codex-shell/src/shared/pluginContext.ts', 'anthromyth'), 1)
+  const prompts = 'apps/engine/prompts/documents.json'
+  assert.equal(found(prompts, '"id": "persona.lyra",\n"content": "---\\nname: anify-lyra-persona\\nLyra of the Yingji Sect",\n'), 0)
+  assert.equal(found(prompts, '"content": "---\\nname: anify-gm-adventure\\nLyra of the Yingji Sect"'), 2)
 })
