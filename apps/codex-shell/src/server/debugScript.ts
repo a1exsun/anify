@@ -5,7 +5,7 @@ export type DebugTurn = { runId: string; input: string; plugins: string[] };
 export type DebugReply = { text?: string; call?: { name: string; arguments: object }; waitMs?: number; fail?: true };
 
 type Language = "zh" | "en";
-type Phrase = "item" | "gold" | "quest" | "battle" | "end" | "fail" | "slow";
+type Phrase = "item" | "gold" | "quest" | "campaign" | "battle" | "end" | "fail" | "slow";
 type Adventure = {
   sessionId: string;
   returnTownAreaId?: string | null;
@@ -34,6 +34,12 @@ type ToolResult = {
   save: Save;
   enemies?: { id: string }[];
   active_area?: { encounterEnemyIds: string[] } | null;
+  campaigns: { id: string }[];
+  campaign: {
+    title: string; worldview: string; presetStory: string;
+    presetCharacters: { name: string; summary: string }[];
+    tasks: { title: string; objective: string; gmGuidance?: string }[];
+  };
   memories: { memory: string }[];
   status: string;
   total: number;
@@ -54,12 +60,13 @@ export const PHRASES: Record<Phrase, Record<Language, string>> = {
   item: { zh: "给我道具", en: "Give me an item" },
   gold: { zh: "给我金币", en: "Give me gold" },
   quest: { zh: "给我任务", en: "Give me a quest" },
+  campaign: { zh: "读战役", en: "Read the campaign" },
   battle: { zh: "战斗", en: "Battle" },
   end: { zh: "结束冒险", en: "End the adventure" },
   fail: { zh: "模拟失败", en: "Simulate a failure" },
   slow: { zh: "模拟慢回复", en: "Simulate a slow reply" },
 };
-/** The choices of an ordinary adventure lead to every phrase within three turns, and to a battle in each. */
+/** The choices of an ordinary adventure lead to every phrase but the campaign within three turns, and to a battle in each. */
 const CHOICE_ROUNDS: Phrase[][] = [["item", "battle", "slow"], ["gold", "battle", "fail"], ["quest", "battle", "end"]];
 const SLOW_MS = 20_000;
 const LABEL = { zh: "调试回复：", en: "Debug reply: " };
@@ -179,7 +186,8 @@ function* playerTurn(runId: string, game: Save["game"], adventure: Adventure, ph
   });
   // A recovered check may be a fight, which Engine then insists on.
   let effect: Effect = step ? prologue(step)
-    : check.actionKind === "combat" || phrase === "battle" ? yield* battle(game) : ordinary(phrase, runId, game, adventure);
+    : check.actionKind === "combat" || phrase === "battle" ? yield* battle(game)
+      : phrase === "campaign" ? yield* campaign(game) : ordinary(phrase, runId, game, adventure);
 
   if (step ? step.effects.picture : immersive) {
     yield {
@@ -210,6 +218,18 @@ function* battle({ worldId, currentAreaId, language }: Save["game"]): Generator<
   const enemyId = active_area?.encounterEnemyIds[0] ?? enemies[0]?.id;
   if (!enemyId) return { story: language === "zh" ? "这个世界没有敌人，打不了。" : "This world has no enemy to fight." };
   return fight(enemyId, language);
+}
+
+/** Shows everything the GM can read about the campaign, because a check needs to see that it arrived. */
+function* campaign({ worldId, currentAreaId, language }: Save["game"]): Generator<DebugReply, Effect, ToolResult> {
+  const { campaigns: [open] } = yield* call("anify_get_context", { world_id: worldId, area_id: currentAreaId, language });
+  if (!open) return { story: language === "zh" ? "现在没有能接的战役。" : "No campaign is open now." };
+  const { campaign: { title, worldview, presetStory, presetCharacters, tasks } } = yield* call("anify_get_context", { world_id: worldId, language, campaign_id: open.id });
+  return { story: [
+    title, worldview, presetStory,
+    ...presetCharacters.map(({ name, summary }) => `${name}: ${summary}`),
+    ...tasks.map((task) => [task.title, task.objective, task.gmGuidance].filter(Boolean).join("\n")),
+  ].join("\n\n") };
 }
 
 function fight(enemyId: string, language: Language): Effect {

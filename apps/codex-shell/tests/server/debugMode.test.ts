@@ -60,6 +60,10 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
       { story: "A copy turns up.", effects: { items: [{ itemId: "dry-copy", quantity: 1, name: "Dry Copy", description: "" }], gold: 30, flags: ["seen"] } },
     );
     world.world.prologue.steps.splice(-1, 0, { story: "A wolf.", effects: { battle: { enemyId: "corrupted-forest-wolf" } } });
+    world.campaigns = [{
+      id: "lamp", title: "The Lamp", summary: "", worldview: "Fog fears light.", presetStory: "The oil is lost.", presetCharacters: [],
+      tasks: [{ id: "oil", title: "The Oil", objective: "Find the oil.", locationAreaId: "wilds", completionFlagKey: "oil-found", gmGuidance: "A crab guards it." }],
+    }];
     const [key, value] = publishedWorld(world);
     engine = await startLocalEngine({ worlds: [{ key, value }] });
     home = await createCodexHome("anify-debug-mode-");
@@ -178,6 +182,8 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     const gold = finished.player.gold;
     expect((await send("C", trpg, "给我道具")).text).toContain('[ITEM_GIVE: {"itemId":"debug-lantern","quantity":1}]');
     expect((await send("C", trpg, " 给我金币 ")).text).toMatch(/50 金币.*\[CHOICES: /su);
+    // What only the author and the GM know went from the published world through Engine and Codex to the model.
+    expect((await send("C", trpg, "读战役")).text).toMatch(/The Lamp\n\nFog fears light\.\n\nThe oil is lost\.\n\nThe Oil\nFind the oil\.\nA crab guards it\./u);
     await send("C", trpg, "给我任务");
     const [offer] = (await engine.save("C")).game.pendingQuestOffers.filter(({ id }: { id: string }) => id.startsWith("debug-"));
     await act("C", `quest.offer-accept ${offer.id}`);

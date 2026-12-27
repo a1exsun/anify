@@ -139,6 +139,20 @@ describe("ordinary adventure", () => {
     expect(last.text).toMatch(/\[BATTLE: \{"enemyId":"crab"\}\]$/u);
   });
 
+  it.each([["读战役", "zh"], ["Read the campaign", "en"]])("reads the open campaign on %s and shows all of it", (input, language) => {
+    const campaign = {
+      id: "lamp", title: "T1", worldview: "W2", presetStory: "S3", presetCharacters: [{ name: "N4", summary: "C5" }],
+      tasks: [{ title: "T6", objective: "O7", gmGuidance: "G8" }],
+    };
+    const results = (campaigns: object[]) => [output(begin({ language })), output(rolled()), output({ campaigns }), ...(campaigns.length ? [output({ campaign })] : []), output(committed)];
+    const { args, last } = play(input, results([{ id: "lamp" }, { id: "other" }]));
+    expect(args("anify_get_context")).toEqual({ world_id: "anthromyth", language, campaign_id: "lamp" });
+    const { narrative } = args(COMMIT).resolution;
+    expect(narrative.match(/[A-Z]\d/gu)).toEqual(["T1", "W2", "S3", "N4", "C5", "T6", "O7", "G8"]);
+    expect(last.text).toContain(narrative);
+    expect(play(input, results([])).args("anify_get_context")).not.toHaveProperty("campaign_id");
+  });
+
   it("names the enemy of the save while a battle runs", () => {
     const { last } = play("走", [output(begin({ resumeCheckpoint: { revision: 7, stateNode: "battle.await_action" }, battleState: { enemies: [{ id: "crab" }] } }))]);
     expect(last.text).toMatch(/\[BATTLE: \{"enemyId":"crab"\}\]$/u);

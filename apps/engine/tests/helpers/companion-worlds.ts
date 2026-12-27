@@ -40,9 +40,10 @@ export function companionWorld(id: string, options: { prologue?: boolean } = {})
   };
 }
 
-export function publishedWorld(world: WorldMetadata, revision = 1): [string, string] {
-  const locale = { metadata: world, campaigns: [], documents: {} };
-  return [`worlds:${world.world.id}:published`, JSON.stringify({ schemaVersion: 1, worldId: world.world.id, revision, locales: { en: locale, zh: locale } })];
+export function publishedWorld({ campaigns = [], ...metadata }: WorldMetadata, revision = 1): [string, string] {
+  const locale = { metadata, campaigns, documents: {} };
+  const { id } = metadata.world;
+  return [`worlds:${id}:published`, JSON.stringify({ schemaVersion: 1, worldId: id, revision, locales: { en: locale, zh: locale } })];
 }
 
 /** The world of `worlds/`, which a new installation starts with, as Studio publishes it. */

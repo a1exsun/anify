@@ -143,6 +143,7 @@ phrases starts the feature directly:
 | 给我道具 | Give me an item | One item |
 | 给我金币 | Give me gold | Gold |
 | 给我任务 | Give me a quest | A quest to accept, completed when the adventure ends |
+| 读战役 | Read the campaign | The GM reads the campaign open to the player and shows its whole text. Only typed, never a choice |
 | 战斗 | Battle | A battle |
 | 结束冒险 | End the adventure | The regular end |
 | 模拟失败 | Simulate a failure | The run fails like a failed model call, and the save stays as it is |
