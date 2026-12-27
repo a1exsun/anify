@@ -3,9 +3,10 @@ import { serveKeys } from './serve-keys.ts'
 
 export { ModuleDraft, ModulePublisher } from '../../worker/index.ts'
 
-/** Gives a page two seconds instead of 40, and lets a test end the 30 days of a draft. */
+/** Gives a page two seconds instead of 40 and a waiting run three instead of 50, and lets a test end the 30 days of a draft. */
 export class ImpatientModuleDraft extends ModuleDraft {
   protected patience = 2_000
+  protected queueing = 3_000
   expire() {
     return this.alarm()
   }

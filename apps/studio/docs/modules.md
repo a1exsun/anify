@@ -17,7 +17,8 @@ keeps the key, so that `open` can give the link to the owner again. Only the own
 a draft at most 200 runs, and one that nobody changes for 30 days is deleted. Never write the key into a log or a pull request.
 
 A draft has a version, which rises with every save. Several pages may show the same draft, but only the last one runs code. `run` sends it the version,
-so a page with an old one first reads the draft again, and Studio refuses to save over a version that the page has not seen.
+so a page with an old one first reads the draft again, and Studio refuses to save over a version that the page has not seen. A run that waited
+more than 50 seconds for the ones before it is not executed, because its AI has most likely given up and sent it again.
 
 `open` begins a room or a world and returns the guide for this kind, so the instructions of the server stay short.
 

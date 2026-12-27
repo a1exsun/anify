@@ -59,6 +59,8 @@ const stored = (path: string) => `file:${path}`
 /** One draft of a room or a world, named by its ID. It keeps the files and passes code to the page that shows them. */
 export class ModuleDraft extends DurableObject<Env> {
   protected patience = 40_000
+  /** How long a run may wait for those before it. By then the AI has most likely given up and sent it again. */
+  protected queueing = 50_000
   private tail: Promise<unknown> = Promise.resolve()
   private trying?: Promise<Trial | null>
   private waiting?: { job: string; resolve: (answer: Answer | 'unreadable') => void }
@@ -209,8 +211,10 @@ export class ModuleDraft extends DurableObject<Env> {
 
   /** Runs the code of the owner's AI on the page, one after the other. */
   run(uid: string, code: string): Promise<ToolResult> {
+    const asked = Date.now()
     const result = this.tail.then(async () => {
       if (!(await this.isOwnedBy(uid))) return failed('There is no such draft in this account. Call open.')
+      if (Date.now() - asked > this.queueing) return failed('This code did not run, because the runs before it took too long. Send it again if it is still needed.')
       const runs = (await this.ctx.storage.get<number>('runs')) ?? 0
       if (runs >= MAX_RUNS) return failed(`This draft has used all its ${MAX_RUNS} runs. Submit it, or call open without a draft to begin another one.`)
       const kind = (await this.kind())!

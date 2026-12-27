@@ -313,6 +313,19 @@ it('lets later runs wait for the one before, gives up on a silent page and ignor
   await close()
 })
 
+it('forgets a run that waited longer than an AI does', async () => {
+  const draft = await begin('waiting')
+  const { seen, close } = await page(draft, (code) => code !== 'silent' && { value: code })
+  const [, , late] = await Promise.all(['silent', 'silent', 'late'].map(async (code, at) => {
+    await new Promise((resolve) => setTimeout(resolve, at * 200))
+    return call('waiting', 'run', { draft, code })
+  }))
+  expect([late.isError, textOf(late)]).toEqual([true, expect.stringContaining('This code did not run')])
+  expect(JSON.parse(textOf(await call('waiting', 'run', { draft, code: 'again' }))).value).toBe('again')
+  expect(seen).toEqual(['silent', 'silent', 'again'])
+  await close()
+}, 15_000)
+
 it('limits the runs of a draft and the drafts of an account, and forgets a draft after its time', async () => {
   const draft = await begin('busy')
   await save(draft)
