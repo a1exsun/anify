@@ -3,10 +3,10 @@
   "id": "pink-room",
   "name": { "zh": "粉色房间", "en": "Pink room" },
   "description": {
-    "zh": "一间小卧室，有拱形床头、一串小灯和一块圆地毯。",
-    "en": "A small bedroom with an arched headboard, a string of lights and a round rug."
+    "zh": "一间粉色小卧室，有拱形床头、一串小灯、圆地毯、梳妆台和衣柜，窗外看得见樱花和云。",
+    "en": "A pink bedroom with an arched headboard, a string of lights, a round rug, a dressing table and a wardrobe. The window looks out on clouds and cherry blossoms."
   },
   "author": "Anify",
-  "spawn": { "position": [0.6, 0, 1.6], "yaw": 20 },
+  "spawn": { "position": [0.75, 0, 1.35], "yaw": 12 },
   "noCollision": ["rug"]
 }
