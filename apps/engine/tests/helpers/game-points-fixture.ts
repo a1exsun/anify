@@ -19,12 +19,10 @@ export async function isolateIdentity() {
     blocked.push(url);
     throw new Error('Outbound requests are disabled in isolated tests');
   };
-  const token = (uid: string, options: { key?: CryptoKey; projectId?: string; expires?: string; emailVerified?: boolean } = {}) => {
-    const projectId = options.projectId ?? PROJECT_ID;
-    return new SignJWT({ email_verified: options.emailVerified ?? true }).setProtectedHeader({ alg: 'RS256', kid: 'isolated' }).setSubject(uid)
-      .setIssuer(`https://securetoken.google.com/${projectId}`).setAudience(projectId)
-      .setIssuedAt().setExpirationTime(options.expires ?? '10m').sign(options.key ?? privateKey);
-  };
+  const token = (uid: string, { emailVerified = true } = {}) =>
+    new SignJWT({ email: 'player@fixture.invalid', email_verified: emailVerified }).setProtectedHeader({ alg: 'RS256', kid: 'isolated' }).setSubject(uid)
+      .setIssuer(`https://securetoken.google.com/${PROJECT_ID}`).setAudience(PROJECT_ID)
+      .setIssuedAt().setExpirationTime('10m').sign(privateKey);
   return { projectId: PROJECT_ID, blocked, token };
 }
 

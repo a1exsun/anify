@@ -123,10 +123,10 @@ importers:
       hono:
         specifier: 'catalog:'
         version: 4.13.28
-      jose:
-        specifier: 6.2.3
-        version: 6.2.3
     devDependencies:
+      '@anify/firebase-auth':
+        specifier: workspace:*
+        version: link:../../packages/firebase-auth
       '@cloudflare/vitest-pool-workers':
         specifier: 0.18.6
         version: 0.18.6(@cloudflare/workers-types@5.20260721.1)(@types/node@24.19.5)(@vitest/runner@4.1.12)(@vitest/snapshot@4.1.12)(vitest@4.1.12)
@@ -142,6 +142,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 4.1.12
         version: 4.1.12(vitest@4.1.12)
+      jose:
+        specifier: 6.2.3
+        version: 6.2.3
       knip:
         specifier: 'catalog:'
         version: 6.27.0
@@ -160,6 +163,9 @@ importers:
 
   apps/engine:
     devDependencies:
+      '@anify/firebase-auth':
+        specifier: workspace:*
+        version: link:../../packages/firebase-auth
       '@anify/module-contract':
         specifier: workspace:*
         version: link:../../packages/module-contract
@@ -187,6 +193,9 @@ importers:
 
   apps/studio:
     dependencies:
+      '@anify/firebase-auth':
+        specifier: workspace:*
+        version: link:../../packages/firebase-auth
       '@anify/module-contract':
         specifier: workspace:*
         version: link:../../packages/module-contract
@@ -265,9 +274,6 @@ importers:
       hono:
         specifier: 'catalog:'
         version: 4.13.28
-      jose:
-        specifier: 6.2.3
-        version: 6.2.3
       lucide-react:
         specifier: 'catalog:'
         version: 0.561.0(@types/react@19.2.8)(react@19.2.3)
@@ -344,6 +350,9 @@ importers:
       globals:
         specifier: 16.5.0
         version: 16.5.0
+      jose:
+        specifier: 6.2.3
+        version: 6.2.3
       knip:
         specifier: 'catalog:'
         version: 6.27.0
@@ -514,6 +523,12 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+
+  packages/firebase-auth:
+    dependencies:
+      jose:
+        specifier: 6.2.3
+        version: 6.2.3
 
   packages/module-contract:
     dependencies:

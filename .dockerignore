@@ -6,6 +6,7 @@
 !pnpm-workspace.yaml
 !apps/codex-shell/package.json
 !apps/codex-shell/tsconfig.json
+!apps/codex-shell/tsconfig.build.json
 !apps/codex-shell/worker-configuration.d.ts
 !apps/codex-shell/src
 !apps/codex-shell/scripts

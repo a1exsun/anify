@@ -1,7 +1,9 @@
 // worker/auth.ts — Shared Firebase auth middleware for Hono routes
 
 import { createMiddleware } from 'hono/factory';
-import { jwtVerify, createRemoteJWKSet } from 'jose';
+import { EMAIL_NOT_VERIFIED, verifyFirebaseToken } from '@anify/firebase-auth';
+
+export { EMAIL_NOT_VERIFIED };
 
 // ---------------------------------------------------------------------------
 // Types
@@ -13,35 +15,11 @@ export interface AuthPayload {
   emailVerified: boolean;
 }
 
-/** Anybody can register the address of somebody else. Web shows its own text for this code. */
-export const EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED';
-
 type AuthEnv = { Bindings: Env; Variables: { auth: AuthPayload } };
-type AuthVerifier = (token: string, projectId: string) => Promise<AuthPayload>;
 
 // ---------------------------------------------------------------------------
-// Firebase JWT verification
+// Token verification
 // ---------------------------------------------------------------------------
-
-const GOOGLE_JWKS = createRemoteJWKSet(
-  new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'),
-);
-
-async function verifyFirebaseToken(token: string, projectId: string): Promise<AuthPayload> {
-  const { payload } = await jwtVerify(token, GOOGLE_JWKS, {
-    issuer: `https://securetoken.google.com/${projectId}`,
-    audience: projectId,
-  });
-
-  const uid = payload.sub;
-  if (!uid) throw new Error('Missing sub claim');
-
-  return {
-    uid,
-    email: payload.email as string | undefined,
-    emailVerified: payload.email_verified === true,
-  };
-}
 
 function isE2EAuthEnabled(env: Pick<Env, 'ENVIRONMENT' | 'ANIFY_ENABLE_E2E_AUTH'>): boolean {
   if (env.ENVIRONMENT === 'production') return false;
@@ -60,11 +38,7 @@ function resolveLocalE2EAuth(token: string, env: Env): AuthPayload | null {
   };
 }
 
-export async function resolveAuthPayloadFromToken(
-  token: string,
-  env: Env,
-  verifier: AuthVerifier = verifyFirebaseToken,
-): Promise<AuthPayload> {
+export async function resolveAuthPayloadFromToken(token: string, env: Env): Promise<AuthPayload> {
   if (env.ENVIRONMENT === 'production' && env.ANIFY_E2E_AUTH_TOKEN && token === env.ANIFY_E2E_AUTH_TOKEN) {
     throw new Error('E2E auth is disabled in production');
   }
@@ -73,9 +47,8 @@ export async function resolveAuthPayloadFromToken(
   if (!isE2EAuthEnabled(env) && env.ANIFY_E2E_AUTH_TOKEN && token === env.ANIFY_E2E_AUTH_TOKEN) {
     throw new Error('E2E auth is disabled');
   }
-  const user = await verifier(token, env.FIREBASE_PROJECT_ID);
-  if (!user.emailVerified) throw new Error(EMAIL_NOT_VERIFIED);
-  return user;
+  const { uid, email } = await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID);
+  return { uid, email, emailVerified: true };
 }
 
 export function bearerToken(value: string | null | undefined): string | null {

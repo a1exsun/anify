@@ -7,9 +7,9 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/codex-shell/package.json apps/codex-shell/
 RUN corepack pnpm install --frozen-lockfile --ignore-scripts --config.engine-strict=false --filter anify-codex-shell
 
-COPY apps/codex-shell/tsconfig.json apps/codex-shell/worker-configuration.d.ts apps/codex-shell/
+COPY apps/codex-shell/tsconfig.json apps/codex-shell/tsconfig.build.json apps/codex-shell/worker-configuration.d.ts apps/codex-shell/
 COPY apps/codex-shell/src apps/codex-shell/src
-RUN cd apps/codex-shell && node_modules/.bin/tsc -p tsconfig.json
+RUN cd apps/codex-shell && node_modules/.bin/tsc -p tsconfig.build.json
 
 RUN corepack pnpm --config.engine-strict=false --filter anify-codex-shell --config.inject-workspace-packages=true deploy --prod --ignore-scripts /prod
 

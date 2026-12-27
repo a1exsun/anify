@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { verifyFirebaseToken } from '@anify/firebase-auth'
 import { createMiddleware } from 'hono/factory'
 
 interface AuthUser {
@@ -9,29 +9,6 @@ interface AuthUser {
 export type StudioWorkerContext = {
   Bindings: Env
   Variables: { auth: AuthUser }
-}
-
-const GOOGLE_JWKS = createRemoteJWKSet(
-  new URL(
-    'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
-  )
-)
-
-async function verifyFirebaseToken(
-  token: string,
-  projectId: string
-): Promise<AuthUser> {
-  const { payload } = await jwtVerify(token, GOOGLE_JWKS, {
-    issuer: `https://securetoken.google.com/${projectId}`,
-    audience: projectId,
-  })
-  if (!payload.sub || typeof payload.email !== 'string') {
-    throw new Error('Firebase token must include uid and email')
-  }
-  if (payload.email_verified !== true) {
-    throw new Error('Verified email is required')
-  }
-  return { uid: payload.sub, email: payload.email }
 }
 
 async function upsertUser(db: D1Database, user: AuthUser): Promise<void> {

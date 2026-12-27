@@ -33,20 +33,18 @@ const allowed: Record<string, RegExp> = {
   'apps/codex-shell/scripts/bootstrap-codex-plugin.ts': containerHome,
   'apps/codex-shell/src/server/config.ts': containerHome,
   'apps/codex-shell/src/worker/env.ts': containerHome,
-  'apps/codex-shell/src/worker/firebaseJwt.ts': googleSigner,
   'apps/codex-shell/tests/env.test.ts': /\/home\/codex\b|password@host\.docker\.internal/g,
   'apps/codex-shell/tests/worker-runtime/workerRuntime.test.ts': /Bearer header\.\w+\.signature/g,
   'apps/engine/tests/helpers/game-points-fixture.ts': googleSigner,
   'apps/engine/tests/helpers/local-engine.ts': googleSigner,
   'apps/engine/tests/mcp/engine-mcp.spec.ts': /sk-super[-]secret-provider-key/g,
-  'apps/engine/worker/auth.ts': googleSigner,
   // Part of a copyright line that has to stay as it is.
   'apps/studio/THIRD_PARTY_NOTICES.md': /thekashey@gmail\.com/g,
-  'apps/studio/worker/auth.ts': googleSigner,
   // Refused media addresses.
   'apps/web/tests/adventure-media-display.test.ts': /192\.168\.\d+\.\d+/g,
   // Part of a copyright line that has to stay as it is.
   'apps/web/src/components/ui/THIRD_PARTY_LICENSES.md': /team@latofonts\.com/g,
+  'packages/firebase-auth/index.ts': googleSigner,
 }
 
 /** `size` is what Git publishes: for a file in LFS that is its pointer, although `bytes` may be the whole file. */

@@ -14,8 +14,7 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "outDir": "dist",
-    "rootDir": "src"
+    "noEmit": true
   },
   "include": ["worker-configuration.d.ts", "src/**/*.ts"],
   "exclude": ["dist", "node_modules", "tests"]

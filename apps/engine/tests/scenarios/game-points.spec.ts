@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
-import { generateKeyPair } from 'jose';
 import type { CanonicalSaveRecord } from '../../worker/canonical-save.ts';
 import workerHandler from '../../worker/index.ts';
 import { explorationSave, explorationWorld, isolateIdentity } from '../helpers/game-points-fixture.ts';
@@ -118,13 +117,10 @@ test('every door of Engine tells a player without a verified email to verify it 
   assert.deepEqual([reads, launches], [[], []]);
 });
 
-test('missing, forged, foreign, expired, nameless and synthetic identities never reach player state or Studio', async () => {
+test('missing, refused and synthetic identities never reach player state or Studio', async () => {
   const { env, list, launch, launches, reads } = fixture();
-  const { privateKey } = await generateKeyPair('RS256');
-  const tokens = [null, 'garbage', await identity.token('account-a', { key: privateKey }),
-    await identity.token('account-a', { projectId: 'another-project' }), await identity.token('account-a', { expires: '-1m' }),
-    await identity.token('')];
-  for (const token of tokens) {
+  // packages/firebase-auth tests what else is refused.
+  for (const token of [null, 'garbage']) {
     assert.equal((await list(token)).status, 401);
     assert.equal((await launch(token)).status, 401);
   }

@@ -54,7 +54,7 @@ const headers = {
 ### Token 校验
 
 - Worker 从 `Authorization` 头读取 token。
-- 服务端使用 Firebase/Google JWKS 验证 JWT 签名、issuer 和 audience。
+- Engine、codex-shell 和 Studio 用同一个函数（`packages/firebase-auth`）验证 JWT：Google 的签名、issuer、audience、过期时间、UID 和邮箱，缺一不可。
 - 邮箱没有验证的 token 一律拒绝：Engine 和 codex-shell 都返回 403 和 `EMAIL_NOT_VERIFIED`，网页显示“请先验证邮箱，再重新登录”。
 - 校验通过后提取 `payload.sub` 作为 Firebase UID。
 - 网页和服务端必须用同一个 Firebase 项目，否则服务端拒绝登录。部署时它们都读变量 `FIREBASE_PROJECT_ID`。
@@ -75,5 +75,6 @@ const headers = {
 - 登录跳转：`src/routes/__root.tsx`
 - 共享 API 封装：`src/lib/api.ts`、`src/lib/codex-shell/client.ts`、`src/lib/account/transport.ts`
 - 插件 OAuth：`src/routes/authorize.tsx`、`server/anify-oauth.ts`、`worker/anify-worker.ts`
+- 三个服务共用的 token 检查：`packages/firebase-auth/index.ts`
 - Engine 鉴权：`apps/engine/worker/auth.ts`
 - codex-shell 鉴权：`apps/codex-shell/src/worker/firebaseJwt.ts`

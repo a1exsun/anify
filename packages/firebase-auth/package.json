@@ -1,0 +1,11 @@
+{
+  "name": "@anify/firebase-auth",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {
+    "jose": "6.2.3"
+  }
+}

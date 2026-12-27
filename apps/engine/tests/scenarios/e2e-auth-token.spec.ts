@@ -25,13 +25,3 @@ test('the local E2E token opens its account only where E2E auth is enabled and c
     await assert.rejects(resolveAuthPayloadFromToken('local-e2e-token', { ...enabled, ...change } as unknown as Env), error);
   }
 });
-
-test('enabled E2E auth leaves every other token to the Firebase verification', async () => {
-  const player = { uid: 'firebase-user', email: 'firebase@anify.local', emailVerified: true };
-  const auth = await resolveAuthPayloadFromToken('firebase-token', enabled, async (token, projectId) => {
-    assert.deepEqual([token, projectId], ['firebase-token', 'anify-oiy-ai']);
-    return player;
-  });
-  assert.deepEqual(auth, player);
-  await assert.rejects(resolveAuthPayloadFromToken('firebase-token', enabled, async () => ({ ...player, emailVerified: false })), { message: 'EMAIL_NOT_VERIFIED' });
-});
