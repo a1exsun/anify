@@ -172,8 +172,14 @@ it('keeps a model of 3 MB and gives it back, and replaces all files or none', as
     expect(refused.status).toBe(400)
     expect((await refused.json() as { issues: string[] }).issues.join()).toContain(issue)
   }
-  expect((await save(draft, { model: Buffer.alloc(4 * 1024 * 1024) })).status).toBe(413)
-  expect(await kept()).toEqual(before)
+  // The answer comes before the whole body is read, so the connection may close while this still writes.
+  const tooLarge = await save(draft, { model: Buffer.alloc(4 * 1024 * 1024) }).then(({ status }) => status, (error) => error.cause?.code)
+  expect([413, 'ECONNRESET', 'EPIPE']).toContain(tooLarge)
+  const still = await kept()
+  expect(still.room).toEqual(before.room)
+  // toEqual would take seconds for 3 MB.
+  expect(still.model.equals(large)).toBe(true)
+  expect(still.cover.equals(before.cover)).toBe(true)
 
   // A smaller model leaves nothing of the larger one, and the cover stays.
   expect((await save(draft, { room: { ...renamed, author: '' } })).status).toBe(200)
