@@ -4,6 +4,7 @@ import type { WorldMetadata } from '@anify/module-contract';
 export function companionWorld(id: string, options: { prologue?: boolean } = {}): WorldMetadata {
   const area = { mapX: 0, mapY: 0, icon: '', unlocked: true };
   return {
+    author: `Author of ${id}`,
     world: {
       id, name: `World ${id}`, description: `Synthetic world ${id}.`, version: '1.0.0', type: 'campaign', available: true,
       initialPartyCharacterIds: ['lynn_tale'],
@@ -39,8 +40,8 @@ export function companionWorld(id: string, options: { prologue?: boolean } = {})
   };
 }
 
-export function publishedWorld({ campaigns = [], ...metadata }: WorldMetadata, revision = 1): [string, string] {
+export function publishedWorld({ campaigns = [], author, ...metadata }: WorldMetadata, revision = 1): [string, string] {
   const locale = { metadata, campaigns, documents: {} };
   const { id } = metadata.world;
-  return [`worlds:${id}:published`, JSON.stringify({ schemaVersion: 1, worldId: id, revision, locales: { en: locale, zh: locale } })];
+  return [`worlds:${id}:published`, JSON.stringify({ schemaVersion: 1, worldId: id, author, revision, locales: { en: locale, zh: locale } })];
 }

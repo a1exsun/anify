@@ -77,7 +77,7 @@ function createBundle() {
   const zh = structuredClone(en);
   zh.world.name = 'Studio 中文世界';
   zh.areas[0]!.name = 'Studio 中文城镇';
-  return { schemaVersion: 1, worldId: 'anthromyth', revision: 10, locales: {
+  return { schemaVersion: 1, worldId: 'anthromyth', author: 'Anify', revision: 10, locales: {
     en: { metadata: en, campaigns: [] }, zh: { metadata: zh, campaigns: [] },
   } };
 }
@@ -109,7 +109,7 @@ test('published Studio content survives exactly: fourteen towns, stock, starter 
   const reads: string[] = [];
   const provider = providerFor(bundle, reads);
   const world = await provider.loadWorld('anthromyth', 'en');
-  assert.deepEqual(world, { ...bundle.locales.en.metadata, campaigns: [] });
+  assert.deepEqual(world, { ...bundle.locales.en.metadata, author: 'Anify', campaigns: [] });
   assert.equal(world.areas.length, 14);
   assert.equal(world.items.some((item) => item.id === 'return-scroll'), false);
   assert.deepEqual(await provider.listWorlds(), ['anthromyth']);
@@ -122,7 +122,8 @@ test('language selection and campaigns come from the same cached published revis
   const provider = providerFor(bundle, reads);
   assert.equal((await provider.loadWorld('anthromyth', 'zh')).areas[0]?.name, 'Studio 中文城镇');
   assert.equal((await provider.loadWorldMeta('anthromyth', 'zh')).name, 'Studio 中文世界');
-  assert.equal((await provider.loadWorldMeta('anthromyth', 'en')).name, bundle.locales.en.metadata.world.name);
+  const { name, author } = await provider.loadWorldMeta('anthromyth', 'en');
+  assert.deepEqual([name, author], [bundle.locales.en.metadata.world.name, 'Anify']);
   assert.deepEqual((await provider.loadWorld('anthromyth', 'zh')).campaigns, bundle.locales.zh.campaigns);
   assert.deepEqual(reads, ['worlds:anthromyth:published']);
 });

@@ -22,6 +22,8 @@ import {
 
 type WorldVisualEditorProps = {
   pair: WorldPair
+  author: string
+  onAuthorChange: (author: string) => void
   areaIds: string[]
   characterIds: string[]
   onChange: (pair: WorldPair) => void
@@ -37,6 +39,8 @@ function recordString(record: WorldPair['zh'], key: string): string {
 
 export function WorldVisualEditor({
   pair,
+  author,
+  onAuthorChange,
   areaIds,
   characterIds,
   onChange,
@@ -57,9 +61,17 @@ export function WorldVisualEditor({
           <CardTitle className='text-base'>World details</CardTitle>
         </CardHeader>
         <CardContent className='space-y-5'>
-          <div className='max-w-2xl'>
+          <div className='grid max-w-2xl gap-4 sm:grid-cols-2'>
             <Field label='ID'>
               <Input className='font-mono' value={world.id} readOnly />
+            </Field>
+            <Field label='Author'>
+              <Input
+                value={author}
+                maxLength={80}
+                placeholder='Public name, no email address'
+                onChange={(event) => onAuthorChange(event.target.value)}
+              />
             </Field>
           </div>
           <BilingualField

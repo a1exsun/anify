@@ -1,6 +1,7 @@
 // The format of a world, written once. Every app takes its types from here, and Studio checks drafts and publications with it.
 import { z } from 'zod';
 import { ASSET_HINT, isWrongAsset, type AssetKind } from './asset.ts';
+import { author, draftAuthor } from './room.ts';
 
 export { ASSET_HINT, isAssetPath, isPicturePath, isWrongAsset, type AssetKind } from './asset.ts';
 
@@ -119,7 +120,7 @@ export const prologue = z.strictObject({
 });
 
 /** `record` decides whether an entry must be complete. */
-function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
+function worldFormat(record: typeof z.strictObject, worldId: z.ZodString, author: z.ZodString) {
   const attributes = record({ perception: number, agility: number, strength: number, intelligence: number, charisma: number }).catchall(number);
   const list = <T extends z.ZodType<{ id?: string }>>(entry: T) => z.array(entry)
     .refine((entries) => new Set(entries.map(({ id }) => id)).size === entries.length, 'contains duplicate ids');
@@ -308,23 +309,23 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
     })),
     documents: z.record(text, z.unknown()),
   });
-  return z.strictObject({ schemaVersion: z.literal(1), worldId, locales: z.strictObject({ zh: locale, en: locale }) })
+  return z.strictObject({ schemaVersion: z.literal(1), worldId, author, locales: z.strictObject({ zh: locale, en: locale }) })
     .refine(({ worldId: id, locales }) => Object.values(locales).every(({ metadata }) => metadata.world.id === id), { path: ['worldId'], error: 'must equal metadata.world.id in both languages' });
 }
 
 /** A world that can be published. Engine finds the ID in the key worlds:<worldId>:published. */
-export const publishedWorld = worldFormat(z.strictObject, text.regex(/^[A-Za-z0-9_-]{1,128}$/, 'must be 1-128 letters, digits, hyphens or underscores'));
+export const publishedWorld = worldFormat(z.strictObject, text.regex(/^[A-Za-z0-9_-]{1,128}$/, 'must be 1-128 letters, digits, hyphens or underscores'), author);
 /** The same for a draft, whose entries only need an ID. */
 export const draftWorld = worldFormat(((shape: z.core.$ZodShape) => {
   const { id } = shape;
   return z.strictObject({ ...z.strictObject(shape).partial().shape, ...(id && { id }) });
-}) as typeof z.strictObject, id);
+}) as typeof z.strictObject, id, draftAuthor);
 
 export type WorldLocale = z.infer<typeof publishedWorld>['locales']['zh'];
 type Metadata = WorldLocale['metadata'];
-/** A world in one language as Engine loads it, with its campaigns. */
-export interface WorldMetadata extends Metadata { campaigns?: WorldLocale['campaigns'] }
-export type WorldSummary = Pick<Metadata['world'], 'id' | 'name' | 'description' | 'type' | 'coverImage' | 'available'>;
+/** A world in one language as Engine loads it, with its author and its campaigns. */
+export interface WorldMetadata extends Metadata { author: string; campaigns?: WorldLocale['campaigns'] }
+export type WorldSummary = Pick<Metadata['world'], 'id' | 'name' | 'description' | 'type' | 'coverImage' | 'available'> & { author: string };
 export type Prologue = z.infer<typeof prologue>;
 export type PrologueEffects = z.infer<typeof prologueEffects>;
 export type Area = Metadata['areas'][number];

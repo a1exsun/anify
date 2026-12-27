@@ -127,6 +127,12 @@ test('pictures from a canvas, an SVG and three.js are seen, saved and published'
   expect(publicationIssues('tide-town', world, files)).toEqual([])
   expect((await (await get(draft, 'trial')).json()).coverImage).toMatch(/^\/r2\/trials\/worlds\/[0-9a-f]{64}\.jpg$/)
 
+  // Without an author it can be tried out, but not submitted.
+  expect((await draft.run(`world.author = ''`)).issues).toEqual(['world.json: author must not be empty. Submit needs it'])
+  await expect(page.getByRole('link', { name: 'Try it' })).toBeVisible()
+  expect((await get(draft, 'trial')).status).toBe(200)
+  await draft.run(`world.author = 'Anify'`)
+
   // They come back, and a picture with an old name is the new one.
   await page.reload()
   await expect(page.getByRole('status')).toHaveText('Connected, waiting for the AI')
@@ -152,7 +158,7 @@ test('mistakes are told, also those that nobody waited for', async ({ page, draf
   expect(lost.issues[0]).toContain('This state was not saved')
   await page.reload()
   await expect(page.getByRole('status')).toHaveText('Connected, waiting for the AI')
-  expect((await draft.run('return Object.keys(world)')).value).toEqual(['schemaVersion', 'worldId', 'locales'])
+  expect((await draft.run('return Object.keys(world)')).value).toEqual(['schemaVersion', 'worldId', 'author', 'locales'])
 })
 
 test('a fight follows the rules of the game', async ({ page, draft }) => {

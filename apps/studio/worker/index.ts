@@ -351,8 +351,8 @@ app.get('/api/worlds/:worldId/published', async (c) => {
   if (!(await accessFor(c.env.CONTENT_DB, worldId, c.get('auth').uid))) return c.json({ error: 'World not found' }, 404)
   const published = await c.env.WORLD_DATA.get<WorldSource>(worldKey(worldId), 'json')
   if (!published) return c.json({ error: 'Players do not have this world yet' }, 404)
-  const { schemaVersion, locales } = published
-  return c.json({ source: { schemaVersion, worldId, locales } satisfies WorldSource })
+  const { schemaVersion, author, locales } = published
+  return c.json({ source: { schemaVersion, worldId, author, locales } satisfies WorldSource })
 })
 
 app.post('/api/worlds/:worldId/submit', async (c) => {

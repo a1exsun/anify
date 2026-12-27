@@ -59,5 +59,9 @@ function readableLine(line: string): string {
   return `${issuePlace(line)}${language}: ${advice}`
 }
 
+/** The author stands beside the languages, and its field is in the section of the world. */
 export const issueText = (message: string) =>
-  message.split('\n').map(readableLine).join('\n')
+  message
+    .split('\n')
+    .map((line) => readableLine(line.replace(/^author\b/, 'world.author')))
+    .join('\n')

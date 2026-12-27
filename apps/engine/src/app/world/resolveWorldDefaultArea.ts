@@ -1,6 +1,6 @@
 import type { WorldMetadata } from '@anify/module-contract';
 
-export function resolveWorldDefaultAreaId(world: WorldMetadata): string {
+export function resolveWorldDefaultAreaId(world: Pick<WorldMetadata, 'world' | 'areas' | 'realms'>): string {
   const realms = world.realms ?? [];
   const resolveAreaId = (candidateId: string | null | undefined): string | undefined => {
     const normalizedId = candidateId?.trim();

@@ -158,6 +158,7 @@ test('a world that is written, submitted and merged in Studio can be played at o
   await page.goto(`${studio}/content?dimension=metadata:world`);
   await both('Description');
   await page.getByRole('switch', { name: 'Available' }).click();
+  await page.getByPlaceholder('Public name, no email address').fill('Tester');
   const worldId = await form.locator('input').first().inputValue();
   await save();
   for (const [id, type, other] of [['town', 'town', 'woods'], ['woods', 'adventure', 'town']] as const) {
@@ -174,6 +175,7 @@ test('a world that is written, submitted and merged in Studio can be played at o
   await page.getByRole('alertdialog').getByRole('button', { name: 'Agree and submit' }).click();
   await maintain(`merge/${(await page.getByRole('link', { name: /\/pull\/\d+$/ }).textContent())!.split('/').at(-1)}`);
   await expect.poll(listed).toContain(worldId);
+  assert.equal((await engine('GET', `worlds/${worldId}/metadata`)).body.author, 'Tester');
   await page.close();
 
   const active = { worldId, companionId };

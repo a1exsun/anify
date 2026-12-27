@@ -17,7 +17,7 @@ export type JsonValue = boolean | null | number | string | JsonValue[] | JsonObj
 export type JsonObject = { [key: string]: JsonValue };
 type LocaleSource = { metadata: JsonObject; campaigns: JsonValue[]; documents: JsonObject };
 /** A world as Studio edits it. Only `checkWorld` says whether its content has the right form. */
-export interface WorldSource { schemaVersion: 1; worldId: string; locales: Record<'zh' | 'en', LocaleSource> }
+export interface WorldSource { schemaVersion: 1; worldId: string; author: string; locales: Record<'zh' | 'en', LocaleSource> }
 type World = z.infer<typeof publishedWorld>;
 
 function shapeIssues(input: unknown, publication: boolean): string[] {
@@ -228,5 +228,5 @@ export function createEmptyWorldSource(worldId: string, name: string): WorldSour
     campaigns: [],
     documents: {},
   });
-  return { schemaVersion: 1, worldId, locales: { zh: locale(), en: locale() } };
+  return { schemaVersion: 1, worldId, author: '', locales: { zh: locale(), en: locale() } };
 }

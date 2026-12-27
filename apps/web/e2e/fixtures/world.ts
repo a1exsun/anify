@@ -2,6 +2,7 @@ import type { LoadedWorld } from '@/lib/worldApiResponse';
 
 export const e2eWorld = {
   isHome: true as boolean,
+  author: 'Anify',
   defaultAreaId: 'town',
   characterAffection: { lynn: { level: 6, progress: 0 }, lyra: { level: 6, progress: 0 } },
   world: {

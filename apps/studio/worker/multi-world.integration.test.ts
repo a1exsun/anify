@@ -166,7 +166,7 @@ it('stores the pictures of a world, gives it back to the editor and removes from
   expect(Buffer.from(await stored.arrayBuffer()).equals(cover)).toBe(true)
 
   const { source } = (await api('owner', `/worlds/${id}/published`)).body
-  expect(Object.keys(source)).toEqual(['schemaVersion', 'worldId', 'locales'])
+  expect(Object.keys(source)).toEqual(['schemaVersion', 'worldId', 'author', 'locales'])
   for (const { metadata } of Object.values((source as WorldSource).locales)) (metadata.world as JsonObject).version = '2.0.0'
   expect((await api('owner', `/worlds/${id}/source`, 'PUT', { baseRevision: 2, source })).status).toBe(200)
   const sent = () => github.requests.filter((request) => request === `POST /repos/${REPO}/git/blobs`).length

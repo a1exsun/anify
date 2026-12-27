@@ -1,6 +1,6 @@
 // The page of a room on the phone of the user.
 import { checkRoom, MAX_MODEL_BYTES } from '@anify/module-contract/check'
-import type { DraftRoom } from '@anify/module-contract/room'
+import { signed, type DraftRoom } from '@anify/module-contract/room'
 import { address, chinese, inWeb, reserve, start, store, unsaved, visit } from './live.ts'
 import { around, emptyScene, load, prepare, save } from './model.ts'
 import { draw, photograph, show, type View } from './stage.ts'
@@ -38,7 +38,7 @@ const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (letter) => le
 async function examine() {
   const model = await save(scene)
   // In Web the player gives the name of the author with the submission.
-  const issues = checkRoom(JSON.parse(JSON.stringify({ ...room, ...(inWeb && { author: room.author || '-' }) })), model)
+  const issues = checkRoom(JSON.parse(JSON.stringify(inWeb ? signed(room) : room)), model)
   if (issues.length === 0) issues.push(...around(scene, room))
   // Whoever submits in Web is no AI that could still take it.
   if (inWeb && !cover && !hasCover) issues.push('preview.jpg is missing. Take a photo of the room with look({ from, to, cover: true })')

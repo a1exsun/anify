@@ -104,5 +104,5 @@ export function sampleWorld() {
       documents: {},
     }
   }
-  return { schemaVersion: 1, worldId: 'test-bay', locales: { zh: locale((zh) => zh), en: locale((_, en) => en) } } satisfies WorldSource
+  return { schemaVersion: 1, worldId: 'test-bay', author: 'Anify', locales: { zh: locale((zh) => zh), en: locale((_, en) => en) } } satisfies WorldSource
 }

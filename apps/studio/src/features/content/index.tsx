@@ -301,6 +301,7 @@ function DimensionWorkspace({
   const [enText, setEnText] = useState(() =>
     formatJson(dimension.read(response.source, 'en'))
   )
+  const [author, setAuthor] = useState(response.source.author)
   const isAreasDimension = dimension.id === 'metadata:areas'
   const isWorldDimension = dimension.id === 'metadata:world'
   const isItemsDimension = dimension.id === 'metadata:items'
@@ -493,7 +494,7 @@ function DimensionWorkspace({
     try {
       const zhValue = JSON.parse(zhText) as JsonValue
       const enValue = JSON.parse(enText) as JsonValue
-      const nextSource = structuredClone(response.source)
+      const nextSource = { ...structuredClone(response.source), author }
       dimension.write(nextSource, 'zh', zhValue)
       dimension.write(nextSource, 'en', enValue)
       const { revision } = await saveMutation.mutateAsync({
@@ -804,6 +805,11 @@ function DimensionWorkspace({
             isWorldDimension && parsedWorld?.pair ? (
               <WorldVisualEditor
                 pair={parsedWorld.pair}
+                author={author}
+                onAuthorChange={(name) => {
+                  setAuthor(name)
+                  setDirty(true)
+                }}
                 areaIds={availableAreaIds}
                 characterIds={availableCharacterIds}
                 onChange={updateWorld}

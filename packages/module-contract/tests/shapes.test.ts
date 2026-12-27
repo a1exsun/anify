@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { draft, worldSource, type LocaleSource } from './fixtures.ts'
+import { draft, publish, worldSource, type LocaleSource } from './fixtures.ts'
+import { sampleWorld } from './sample.ts'
 
 // A value of the wrong kind is refused in completeness.test.ts, for every field at once.
 // Each is named by the place that the error must name.
@@ -44,6 +45,18 @@ for (const [place, mutate] of Object.entries(invalid)) {
     assert.ok(issues.includes(`${place}`), issues)
   })
 }
+
+test('a draft may lack the name of its author, and a world for players may not', () => {
+  const named = (author: unknown) => ({ ...sampleWorld(), author })
+  assert.equal(draft(named('')), '')
+  assert.equal(publish(named('x'.repeat(80))), '')
+  for (const author of ['', '  ']) assert.equal(publish(named(author)), 'author: must not be empty')
+  for (const check of [draft, publish]) {
+    assert.equal(check(named(undefined)), 'author is required')
+    assert.equal(check(named('x'.repeat(81))), 'author: must have at most 80 characters')
+    assert.match(check(named(7)), /^author: /)
+  }
+})
 
 test('accepts the pictures of the main world, which the website itself serves', () => {
   const source = worldSource(({ metadata }) => {

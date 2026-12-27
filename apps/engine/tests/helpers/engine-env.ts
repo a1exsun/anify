@@ -103,7 +103,7 @@ export function createEnv({ world = anthromyth(), files, worldData }: { world?: 
     GS_ASSETS: files,
     ANIFY_MEDIA_SIGNING_KEY: 'test-only-signing-key-with-32-characters',
     ADVENTURE_MEDIA: memoryMediaNamespace(),
-    WORLD_DATA: worldData ?? new MemoryKV({ 'worlds:anthromyth:published': JSON.stringify({ schemaVersion: 1, worldId: 'anthromyth', revision: 1, locales: { en: locale, zh: locale } }) }),
+    WORLD_DATA: worldData ?? new MemoryKV({ 'worlds:anthromyth:published': JSON.stringify({ schemaVersion: 1, worldId: 'anthromyth', author: 'Anify', revision: 1, locales: { en: locale, zh: locale } }) }),
     USER_STATE: userStateNamespace(),
     FIREBASE_PROJECT_ID: identity.projectId,
     CORS_ORIGIN: 'https://engine.test',

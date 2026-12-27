@@ -3,7 +3,7 @@ import type { WorldSource } from '@anify/module-contract/check'
 import { written, type Kind } from '@anify/module-contract/modules'
 import { publication, publicationIssues, type Pictures } from '@anify/module-contract/publish-world'
 import { TRIAL } from '@anify/module-contract/trial'
-import type { DraftRoom } from '@anify/module-contract/room'
+import { signed, type DraftRoom } from '@anify/module-contract/room'
 import { DurableObject } from 'cloudflare:workers'
 import { z } from 'zod'
 import { MAX_PICTURES, type ToolResult, failed } from './tools.ts'
@@ -185,7 +185,7 @@ export class ModuleDraft extends DurableObject<Env> {
     const { 'world.json': world, ...others } = Object.fromEntries(saved.files)
     const source = JSON.parse(new TextDecoder().decode(world)) as WorldSource
     const pictures = new Map(Object.entries(others))
-    if (publicationIssues(saved.id, source, pictures).length > 0) return null
+    if (publicationIssues(saved.id, signed(source), pictures).length > 0) return null
     // A new ID for every version, so no cache and no save of an earlier one gets in the way.
     const { files, entry } = await publication(trialWorld(source, `${TRIAL}${this.ctx.id.name}-${version}`), pictures, version)
     // A place of their own, which a rule of the bucket empties after the same 30 days.

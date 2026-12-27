@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "worldId": "lantern-bay",
+  "author": "Anify",
   "locales": {
     "zh": {
       "metadata": {

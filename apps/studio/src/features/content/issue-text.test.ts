@@ -7,7 +7,7 @@ import { expect, test } from 'vitest'
 import { issueText } from './issue-text'
 
 test('names the section and what to do instead of the internal path', () => {
-  const source = createEmptyWorldSource('test', 'Test')
+  const source = { ...createEmptyWorldSource('test', 'Test'), author: 'Test' }
   for (const { metadata } of Object.values(source.locales))
     metadata.starterKit = {
       enabled: true,
@@ -41,6 +41,8 @@ test.each([
     'metadata.grimoire must have the same number of entries in both languages',
     'Abilities: must have the same number of entries in both languages',
   ],
+  ['author is required', 'World Definition › Author: fill this in'],
+  ['author: must not be empty', 'World Definition › Author: must not be empty'],
   ['World content validation failed', 'World content validation failed'],
 ])('%s', (message, text) => {
   expect(issueText(message)).toBe(text)

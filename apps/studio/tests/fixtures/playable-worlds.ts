@@ -6,7 +6,7 @@ type Texts = { name: string; description: string; town: string; wilds: string }
 // so that a publication that loses a kind is visible.
 // Area IDs repeat across worlds on purpose, so any cross-world mix-up is visible.
 export function playableWorldSource(worldId: string, texts: Record<'zh' | 'en', Texts>): WorldSource {
-  const source = createEmptyWorldSource(worldId, texts.zh.name)
+  const source = { ...createEmptyWorldSource(worldId, texts.zh.name), author: 'Test' }
   for (const locale of ['zh', 'en'] as const) {
     const { name, description, town, wilds } = texts[locale]
     const { metadata, campaigns, documents } = source.locales[locale]

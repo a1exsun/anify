@@ -13,7 +13,7 @@ type Refused = {
 }
 const incomplete = (text: string, issues = [text]): Refused => ({ refused: { code: 'issues', text, issues } })
 
-/** Offers a draft to the repository, after its owner agreed to the licence. Players get it when somebody merges it. A player names the author of a room only now. */
+/** Offers a draft to the repository, after its owner agreed to the licence. Players get it when somebody merges it. A player in the game names the author only now. */
 export async function submit(env: ModulesEnv, uid: string, draft: string, author?: string): Promise<Refused | { state: 'live' | 'submitted'; pullRequest: string | null }> {
   const stub = env.MODULE_DRAFT.getByName(draft)
   if (!(await stub.isOwnedBy(uid))) return { refused: { code: 'not_found', text: 'There is no such draft in this account. Call open.' } }
@@ -21,7 +21,8 @@ export async function submit(env: ModulesEnv, uid: string, draft: string, author
   if (!module) return incomplete('This draft is still empty. Fill it with run first.')
   const { kind, id, files } = module
   if (kind === 'room' && !files.has('preview.jpg')) return incomplete('preview.jpg is missing. Take a photo of the room with look({ from, to, cover: true }) first.')
-  if (kind === 'room' && author) files.set('room.json', written({ ...JSON.parse(new TextDecoder().decode(files.get('room.json'))), author }))
+  const name = `${kind}.json`
+  if (author) files.set(name, written({ ...JSON.parse(new TextDecoder().decode(files.get(name))), author }))
   const issues = moduleIssues(kind, id, files)
   if (issues.length > 0) return incomplete(`The ${kind} cannot be submitted yet:\n${issues.join('\n')}`, issues)
 

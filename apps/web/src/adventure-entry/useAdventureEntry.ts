@@ -233,6 +233,8 @@ export function useAdventureEntry(draftId?: string): AdventureEntryState {
     coverImage: trial.data.coverImage,
     type: 'campaign' as const,
     available: true,
+    // The player signs only when submitting.
+    author: '',
   };
   return {
     worlds: [...(draft ? [draft] : []), ...(worlds.data ?? [])],

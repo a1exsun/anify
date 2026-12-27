@@ -2,10 +2,11 @@
 import { publishedWorld } from '@anify/module-contract'
 import { createEmptyWorldSource, type WorldSource } from '@anify/module-contract/check'
 import { pictureIssues, publicationIssues } from '@anify/module-contract/publish-world'
+import { signed } from '@anify/module-contract/room'
 import { z } from 'zod'
 import { GALLERY } from '../shared/gallery.ts'
 import { fight } from './fight.ts'
-import { address, chinese, inTurn, reserve, start, store, unsaved, visit } from './live.ts'
+import { address, chinese, inTurn, inWeb, reserve, start, store, unsaved, visit } from './live.ts'
 import { base64, bytesOf, jpeg, type Source } from './pictures.ts'
 import { show } from './view.ts'
 
@@ -63,8 +64,9 @@ function unknownPictures(value: unknown, found = new Set<string>()): Set<string>
   } else if (value !== null && typeof value === 'object') Object.values(value).forEach((entry) => unknownPictures(entry, found))
   return found
 }
+/** What keeps the world from being tried out. That needs no author yet. */
 const issuesOf = (source: WorldSource) => [
-  ...publicationIssues(source.worldId, source, pictures),
+  ...publicationIssues(source.worldId, signed(source), pictures),
   ...[...unknownPictures(source)].map((path) => `world.json: names ${path}, which is not in the gallery`),
 ]
 
@@ -90,6 +92,8 @@ async function keep(): Promise<string[]> {
     issues.unshift(unsaved(String(error)))
   }
   tell(issues.length)
+  // In Web the player gives the name of the author with the submission.
+  if (!inWeb && !world.author) issues.push('world.json: author must not be empty. Submit needs it')
   try {
     show(world, addressOf, true)
   } catch (error) {

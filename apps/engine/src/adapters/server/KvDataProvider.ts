@@ -8,6 +8,7 @@ import { getKvText } from '../../../worker/kv-read.ts';
 interface PublishedWorld {
   schemaVersion: 1;
   worldId: string;
+  author: string;
   revision: number;
   locales: Record<SaveLanguage, WorldLocale>;
 }
@@ -25,7 +26,7 @@ export class PublishedWorldNotFound extends Error {
 }
 
 /** A new save must start in a town from which the player can reach a playable adventure area. */
-function isEnterable(metadata: WorldMetadata): boolean {
+function isEnterable(metadata: WorldLocale['metadata']): boolean {
   const { world, areas } = metadata;
   if (world.available !== true) return false;
   if (![world.name, world.description, world.type].every((value) => typeof value === 'string') || !world.name.trim()) return false;
@@ -63,9 +64,9 @@ export class KvDataProvider implements DataProvider {
     try {
       const bundle = await this.loadPublished(worldId);
       if (!bundle) return null;
-      const locales = [bundle.locales.en.metadata, bundle.locales.zh.metadata];
-      return locales.every(isEnterable)
-        ? { revision: bundle.revision, world: bundle.locales[language].metadata }
+      const { author, revision, locales } = bundle;
+      return [locales.en.metadata, locales.zh.metadata].every(isEnterable)
+        ? { revision, world: { ...locales[language].metadata, author } }
         : null;
     } catch (error) {
       // Malformed content surfaces as a rejected snapshot or a missing field.
@@ -101,7 +102,7 @@ export class KvDataProvider implements DataProvider {
     const bundle = await this.loadPublished(worldId);
     if (!bundle) return null;
     const locale = bundle.locales[language];
-    return { ...locale.metadata, campaigns: locale.campaigns };
+    return { ...locale.metadata, author: bundle.author, campaigns: locale.campaigns };
   }
 
   async loadWorld(worldId: string, language: SaveLanguage = 'en'): Promise<WorldMetadata> {
@@ -111,7 +112,7 @@ export class KvDataProvider implements DataProvider {
   }
 
   async loadWorldMeta(worldId: string, language: SaveLanguage = 'en'): Promise<WorldSummary> {
-    const { id, name, description, type, coverImage, available } = (await this.loadWorld(worldId, language)).world;
-    return { id, name, description, type, coverImage, available };
+    const { author, world: { id, name, description, type, coverImage, available } } = await this.loadWorld(worldId, language);
+    return { id, name, description, type, coverImage, available, author };
   }
 }

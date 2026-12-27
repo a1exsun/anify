@@ -50,7 +50,7 @@ function describe({ kind, id, files }: Module, repo: string, commit: string): { 
     const { name, description, author } = data as Room
     return write(name.en, picture('preview.jpg'), quoted(name.zh, description.zh), quoted(name.en, description.en), quoted(`Author: ${author}`), `License: ${licence}`)
   }
-  const { zh, en } = (data as WorldSource).locales
+  const { author, locales: { zh, en } } = data as WorldSource
   const [chinese, english] = [zh, en].map(({ metadata }) => metadata.world as { name: string; description: string; coverImage?: string })
   const cover = chinese.coverImage ?? ''
   const counts = Object.entries({ ...zh.metadata, campaigns: zh.campaigns }).flatMap(([name, list]) => (Array.isArray(list) ? `${name}: ${list.length}` : []))
@@ -60,6 +60,7 @@ function describe({ kind, id, files }: Module, repo: string, commit: string): { 
     quoted(chinese.name, chinese.description),
     quoted(english.name, english.description),
     quoted(counts.join(', '), `pictures: ${files.size - 1}`),
+    quoted(`Author: ${author}`),
     `License: ${licence}, unless [worlds/LICENSE](https://github.com/${repo}/blob/${BRANCH}/worlds/LICENSE) names this world`
   )
 }

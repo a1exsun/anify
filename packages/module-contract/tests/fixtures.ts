@@ -7,7 +7,7 @@ export const publish = (source: unknown) => checkWorld(source, { publication: tr
 
 /** A new world with the same change in both languages. */
 export function worldSource(change: (data: LocaleSource) => void = () => {}): WorldSource {
-  const source = createEmptyWorldSource('test', 'Test')
+  const source = { ...createEmptyWorldSource('test', 'Test'), author: 'Test' }
   for (const locale of ['zh', 'en'] as const) change(source.locales[locale])
   return source
 }

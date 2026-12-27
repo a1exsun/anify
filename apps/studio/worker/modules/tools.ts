@@ -39,9 +39,9 @@ const ROOM = `In scope of run:
 Five to ten runs are usually enough. If you have the tool submit, ask which name to use as author. Otherwise the user gives it when submitting, so leave author empty. Limits: 3 MB, 100,000 triangles, 25 materials, 4 lights, no transparency, no animation.`
 
 const WORLD = `In scope of run:
-- world: the whole world.json { schemaVersion: 1, worldId, locales: { zh, en } }. Change it directly. Both languages have the same form { metadata, campaigns, documents } and the same IDs, numbers and pictures; only the texts differ, and every text is needed in both. worldId is lowercase words with hyphens and equals metadata.world.id in both languages. No ID contains a space.
+- world: the whole world.json { schemaVersion: 1, worldId, author, locales: { zh, en } }. Change it directly. Both languages have the same form { metadata, campaigns, documents } and the same IDs, numbers and pictures; only the texts differ, and every text is needed in both. worldId is lowercase words with hyphens and equals metadata.world.id in both languages. No ID contains a space.
 - format: the JSON Schema of one language. "translated" marks the texts, and "refersTo" the list that an ID must come from. Read the part you need, such as format.properties.metadata.properties.areas.
-- example: a finished world, or undefined if this installation has none. Read how it is done, or begin with a copy: Object.assign(world, example). Then replace its worldId, both metadata.world.id, its stories and its names.
+- example: a finished world, or undefined if this installation has none. Read how it is done, or begin with a copy: Object.assign(world, example). Then replace its worldId, its author, both metadata.world.id, its stories and its names.
 - gallery: pictures of the website that every world may use, each with its path and what it shows. They belong to Anify and keep their copyright, while the world becomes CC BY 4.0: write their path into the world, and never copy one with picture().
 - await picture(name, source): keeps a canvas, the text of an SVG or a Blob as pictures/<name>.jpg and returns that path, which you write into the world. A picture that has the name already is replaced; picture(name, null) removes it. At most ${MAX_WORLD_PICTURES}, and all must be used. Draw on a canvas, write an SVG, or render with THREE (all of three.js; RoundedBoxGeometry and mergeGeometries are there too).
 - await look(path, …): shows you pictures/… or a picture of the gallery, at most ${MAX_PICTURES} in one run. Look at everything you draw.
@@ -53,7 +53,7 @@ A world that players can enter needs:
 - people with a personality and a backstory (the game master reads the first 400 characters), enemies that a fight shows to be fair, quests with rewards, and a coverImage.
 A prologue is optional: a first adventure in fixed steps. The example has one, if there is an example.
 
-Fill in one part per run: the idea and the map first, then the people, the enemies and items, the quests, the pictures. Generate both languages in one go, from a list with the texts of both. The user sees each change at once and can add photos of their own, which appear in issues as unused pictures; look at them and find them a place. The user can try the world in the game as soon as there are no issues. Limits: 900 KB of text, 200 KB for each picture.`
+Fill in one part per run: the idea and the map first, then the people, the enemies and items, the quests, the pictures. Generate both languages in one go, from a list with the texts of both. The user sees each change at once and can add photos of their own, which only they can choose. Each becomes pictures/photo-<number>.jpg and appears in issues as an unused picture; look at it and find it a place. The user can try the world in the game as soon as there are no issues but a missing author. If you have the tool submit, ask which name to use as author. Otherwise the user gives it when submitting, so leave author empty. Limits: 900 KB of text, 200 KB for each picture.`
 
 /** How to build one of each kind, which open returns. */
 export const GUIDES: Record<Kind, string> = { room: ROOM, world: WORLD }

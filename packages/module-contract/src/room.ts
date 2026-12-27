@@ -8,6 +8,13 @@ export const MODULE_ID_HINT = 'must be 2-40 lowercase letters, digits or hyphens
 const text = (length: number) => z.string().max(length, `must have at most ${length} characters`);
 const word = (length: number) => text(length).refine((value) => value.trim() !== '', 'must not be empty');
 const [NAME, DESCRIPTION] = [80, 500];
+/** Who made a room or a world, whom the licence CC BY 4.0 wants named. */
+export const author = word(NAME);
+/** The same in a draft, where it may still be empty. */
+export const draftAuthor = text(NAME);
+
+/** For a check before the player signs: whoever submits in the game gives the name only then. */
+export const signed = <T extends object>(module: T) => ({ ...module, author: (module as { author?: unknown }).author || '-' });
 
 export const room = z.strictObject({
   schemaVersion: z.literal(1),
@@ -15,7 +22,7 @@ export const room = z.strictObject({
   id: z.string().regex(MODULE_ID, MODULE_ID_HINT).refine((id) => id !== 'new', 'must not be "new"'),
   name: z.strictObject({ zh: word(NAME), en: word(NAME) }),
   description: z.strictObject({ zh: word(DESCRIPTION), en: word(DESCRIPTION) }),
-  author: word(NAME),
+  author,
   /** Where the player's feet are on entering, as in glTF: metres, Y up. The yaw turns around Y in degrees: 0 looks to -Z and 90 to -X. */
   spawn: z.strictObject({ position: z.tuple([z.number(), z.number(), z.number()]), yaw: z.number() }),
   /** Players walk through the nodes whose names start with one of these. */
@@ -26,7 +33,7 @@ export const room = z.strictObject({
 export const draftRoom = room.extend({
   name: z.strictObject({ zh: text(NAME), en: text(NAME) }),
   description: z.strictObject({ zh: text(DESCRIPTION), en: text(DESCRIPTION) }),
-  author: text(NAME),
+  author: draftAuthor,
 });
 
 export type DraftRoom = z.infer<typeof draftRoom>;
