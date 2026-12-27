@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
 
 import { ACCOUNT, expect, test } from './local.ts';
-import { path } from './player.ts';
+import { createPlayer, path } from './player.ts';
 
 // The whole game on this machine, as `node --run dev` starts it. Each test begins in the state nearest to what it checks,
 // so none needs another. They stand in the order in which the states are made.
@@ -71,50 +71,84 @@ test('the apartment opens from the home page, its four panels work, a room can b
 test('a room that a program built is visited as a draft, stands at the door once it is merged and is gone after a revert', async ({ page, player, go, origin, request }) => {
   const studio = `http://localhost:${Number(new URL(origin).port) + 1}`;
   const headers = { Authorization: 'Bearer local' };
-  const tool = async (name: string, args: object) => {
+  const call = async (name: string, args: object) => {
     const answer = await request.post(`${studio}/mcp`, { headers, data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } } });
-    const { result } = await answer.json();
-    expect(result.isError, result.content[0].text).toBe(false);
-    return JSON.parse(result.content[0].text);
+    return (await answer.json()).result;
+  };
+  const tool = async (name: string, args: object) => {
+    const { isError, content } = await call(name, args);
+    expect(isError, content[0].text).toBe(false);
+    return JSON.parse(content[0].text);
   };
   const published = async () => (await (await request.get('/api/v1/rooms', { headers })).json()).rooms.map(({ id }: { id: string }) => id).sort();
-  const scene = page.frameLocator('[data-testid=explore-ue] iframe');
-  const visit = async (address: string, name: string) => {
-    await player.apartment(() => page.goto(address));
+  const doors = (visitor: Page) => visitor.frameLocator('[data-testid=explore-ue] iframe');
+  const visit = async (visitor: Page, name: string) => {
+    const scene = doors(visitor);
+    await createPlayer(visitor).apartment(() => visitor.waitForURL(path('/explore')));
     await scene.getByRole('button', { name, exact: true }).click();
     await expect(scene.getByRole('status')).toHaveText('在房间里');
   };
   await go('home');
 
   const { draft, link } = await tool('open', {});
-  await test.step('the page on the phone saves the room', async () => {
-    const phone = await page.context().newPage();
-    await phone.goto(link);
-    const file = (name: string) => readFileSync(new URL(`../../../../rooms/pink-room/${name}`, import.meta.url));
-    const room = { ...JSON.parse(file('room.json').toString()), id: 'night-room', name: { zh: '夜房间', en: 'Night room' } };
-    const status = await phone.evaluate(async ({ link, room, model, cover }) => {
-      const blob = (text: string) => new Blob([Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))]);
-      const form = new FormData();
-      form.set('room', room);
-      form.set('model', blob(model));
-      form.set('cover', blob(cover));
-      return (await fetch(`${link}/draft`, { method: 'PUT', body: form })).status;
-    }, { link, room: JSON.stringify(room), model: file('room.glb').toString('base64'), cover: file('preview.jpg').toString('base64') });
-    expect(status).toBe(204);
+  const phone = await page.context().newPage();
+  await phone.goto(link);
+  await expect(phone.getByRole('status')).toHaveText('已连接，等 AI 动手');
+  /** What the AI reads after a run, and how many photos it got. */
+  const run = async (code: string) => {
+    const { content } = await call('run', { draft, code });
+    return { ...JSON.parse(content[0].text), photos: content.length - 1 };
+  };
+  await test.step('the program builds, makes a mistake, corrects it and takes the cover', async () => {
+    const built = await run(`
+      const add = (name, geometry, color, ...at) => {
+        const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color }))
+        mesh.name = name
+        mesh.position.set(...at)
+        scene.add(mesh)
+      }
+      add('floor', new THREE.BoxGeometry(4, 0.1, 4), '#445', 0, -0.05, 0)
+      add('wall back', new THREE.BoxGeometry(4, 2.8, 0.1), '#223', 0, 1.4, -2)
+      add('bed', new RoundedBoxGeometry(1.5, 0.5, 2, 4, 0.1), '#88a', 0, 0.25, -0.9)
+      Object.assign(room, { id: 'night-room', author: '旅人', name: { zh: '夜房间', en: 'Night room' }, description: { zh: '测试', en: 'Test' } })
+      room.spawn.position = [1.5, 0, 1.5]
+      look({ from: [2.6, 2.5, 3.6], to: [0, 0.7, -0.6] })`);
+    expect(built).toMatchObject({ issues: [], photos: 1 });
+
+    expect((await run(`const bed = scene.getObjectByName('bed')\nbed.position.x = -1\nscene.getObjectByName('lamp').position.y = 1`)).error).toMatch(/^line 3: TypeError: /);
+    await expect(phone.getByRole('status')).toHaveText('AI 写错了一处，正在改');
+
+    const corrected = await run(`
+      const lamp = new THREE.PointLight('#ffd9b0', 6)
+      lamp.name = 'lamp'
+      lamp.position.y = 1
+      scene.add(lamp)
+      look({ from: [2.6, 2.5, 3.6], to: [0, 0.7, -0.6], cover: true })
+      return scene.children.map(({ name }) => name)`);
+    expect(corrected).toMatchObject({ value: ['floor', 'wall back', 'bed', 'lamp'], issues: [], photos: 1 });
+    expect(corrected.error).toBeUndefined();
+    await expect(phone.getByRole('status')).toHaveText('已更新');
+  });
+  await test.step('the button of the page leads into the draft', async () => {
+    const opened = phone.waitForEvent('popup');
+    await phone.getByRole('link', { name: '进公寓试玩' }).click();
+    const trial = await opened;
+    await visit(trial, '草稿：夜房间');
+    await trial.close();
     await phone.close();
   });
-  await visit(`/explore?room=${draft}`, '草稿：夜房间');
 
   const { pullRequest } = await tool('submit', { draft, licence: 'CC-BY-4.0' });
   expect(await published()).toEqual(['pink-room']);
   await expect(await request.get(`/__local/merge/${/\d+$/.exec(pullRequest)![0]}`)).toBeOK();
   await expect.poll(published).toEqual(['night-room', 'pink-room']);
-  await visit('/explore', '夜房间');
+  await page.goto('/explore');
+  await visit(page, '夜房间');
 
   await expect(await request.get('/__local/revert/night-room')).toBeOK();
   await expect.poll(published).toEqual(['pink-room']);
   await player.apartment(() => page.goto('/explore'));
-  await expect(scene.getByRole('button', { name: /房间/ })).toHaveText(['粉色房间']);
+  await expect(doors(page).getByRole('button', { name: /房间/ })).toHaveText(['粉色房间']);
 });
 
 test('the prologue goes through the seven steps of its world to its ending', async ({ page, player, go }) => {
