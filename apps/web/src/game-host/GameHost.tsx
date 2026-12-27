@@ -267,6 +267,7 @@ interface HostDialogProps {
 
 function HostDialog({ body, cancelLabel, confirmLabel, marked, onCancel, onConfirm, title }: HostDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => cancelRef.current?.focus(), []);
 
   return (
@@ -278,6 +279,8 @@ function HostDialog({ body, cancelLabel, confirmLabel, marked, onCancel, onConfi
         className="w-full max-w-sm rounded-2xl border border-white/15 bg-neutral-900 p-5 text-center shadow-lg"
         onKeyDown={(event) => {
           if (event.key === 'Escape') onCancel();
+          // As at the table. Safari does not take Tab to a button.
+          if (event.key.startsWith('Arrow')) (document.activeElement === cancelRef.current ? confirmRef : cancelRef).current?.focus();
         }}
         role="alertdialog"
       >
@@ -285,6 +288,7 @@ function HostDialog({ body, cancelLabel, confirmLabel, marked, onCancel, onConfi
         <p className="mt-2 text-base text-white/70" id="game-host-dialog-body">{body}</p>
         <div className="mt-5 flex gap-3">
           <button
+            ref={confirmRef}
             aria-current={marked === 'exit' || undefined}
             className={`min-h-11 flex-1 rounded-lg bg-red-600 px-3 text-base transition-colors hover:bg-red-500 ${MARKED}`}
             onClick={onConfirm}

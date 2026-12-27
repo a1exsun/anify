@@ -182,10 +182,17 @@ test('a whole hand of riichi with nothing but the keyboard, up to the next one a
   await press('Enter', 'Enter');
   await expect(panel).toHaveCount(0);
 
-  // The gamepad reaches the question before leaving through the paused scene.
   const send = (message: object) => ue(page).locator('body').evaluate((_, sent) => (window as unknown as { send: (message: object) => void }).send(sent), message);
-  await send({ type: 'anify.scene.leave' });
   const dialog = page.getByRole('alertdialog');
+  await send({ type: 'anify.scene.leave' });
+  await expect(dialog).toBeVisible();
+  await press('ArrowLeft');
+  await expect(dialog.getByRole('button', { name: '确认退出' })).toBeFocused();
+  await press('ArrowRight', 'Enter');
+  await expect(dialog).toHaveCount(0);
+
+  // The gamepad reaches the question before leaving through the paused scene.
+  await send({ type: 'anify.scene.leave' });
   await expect(dialog).toBeVisible();
   await send({ type: 'anify.scene.button', key: 'press' });
   await expect(marked).toHaveText('继续游戏');
