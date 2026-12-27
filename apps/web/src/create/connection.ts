@@ -1,0 +1,68 @@
+import type { Endpoint, ProviderId } from './providers.ts';
+
+interface Chosen {
+  key: string;
+  /** Empty after a sign-in with OpenRouter, until the player chooses one. */
+  model: string;
+  /** Whether the model can look at pictures. Missing when nobody knows. */
+  vision?: boolean;
+}
+
+/** Who answers while the player creates. */
+export type Connection =
+  | { kind: 'key'; provider: ProviderId } & Chosen
+  | { kind: 'custom' } & Endpoint & Chosen;
+
+export interface Connections {
+  /** Missing until the player has set one up. Anify offers none of its own. */
+  using?: 'custom' | ProviderId;
+  keys: Partial<Record<ProviderId, Chosen>>;
+  custom?: Endpoint & Chosen;
+}
+
+/** The only place that keeps the keys of the player. They stay in this browser and belong to one account. */
+const STORAGE_KEY = 'anify-create-connection';
+
+export function readConnections(uid: string): Connections {
+  const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Connections & { uid: string } | null;
+  return stored?.uid === uid ? { using: stored.using, keys: stored.keys, custom: stored.custom } : { keys: {} };
+}
+
+export function currentConnection({ using, keys, custom }: Connections): Connection | undefined {
+  if (using === 'custom') return { kind: 'custom', ...custom! };
+  return using && { kind: 'key', provider: using, ...keys[using]! };
+}
+
+function write(uid: string, connections: Connections): Connections {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ uid, ...connections }));
+  return connections;
+}
+
+/** Keeps the connection, and uses it once it has a model. */
+export function saveConnection(uid: string, connection: Connection): Connections {
+  const stored = readConnections(uid);
+  const { kind, ...chosen } = connection;
+  if (kind === 'custom') return write(uid, { ...stored, using: 'custom', custom: chosen as Endpoint & Chosen });
+  const { provider, key, model, vision } = connection;
+  return write(uid, { using: model ? provider : stored.using, keys: { ...stored.keys, [provider]: { key, model, vision } }, custom: stored.custom });
+}
+
+export function removeConnection(uid: string, which: 'custom' | ProviderId): Connections {
+  const { using, keys, custom } = readConnections(uid);
+  const { [which as ProviderId]: _removed, ...rest } = keys;
+  return write(uid, { using: using === which ? undefined : using, keys: rest, custom: which === 'custom' ? undefined : custom });
+}
+
+/** After a sign-out, or when somebody else signs in. */
+export function forgetConnectionsOfOthers(uid: string | undefined): void {
+  const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as { uid: string } | null;
+  if (stored && stored.uid !== uid) localStorage.removeItem(STORAGE_KEY);
+}
+
+/** Only https, so that nobody on the way reads the key. The local start also serves http. */
+export function isServiceUrl(text: string): boolean {
+  if (!URL.canParse(text)) return false;
+  const { protocol, hostname, username, search, hash } = new URL(text);
+  if (username || search || hash) return false;
+  return protocol === 'https:' || (Boolean(import.meta.env?.DEV) && protocol === 'http:' && ['localhost', '127.0.0.1'].includes(hostname));
+}

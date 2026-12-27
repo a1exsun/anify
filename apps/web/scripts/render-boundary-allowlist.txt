@@ -17,3 +17,5 @@ src/lib/e2e-mode.ts | Dev-only E2E mode helper reads browser-local test flag for
 src/lib/player-avatar.ts | Player avatar helpers use Firebase Storage and browser image APIs.
 src/lib/resetWorldClientState.ts | World reset utility clears persisted localStorage keys for world-specific state.
 src/lib/account/billing.ts | Billing adapter reads the plan catalog and talks to the Stripe extension through Firestore.
+src/create/connection.ts | The keys of the player for creation services stay in browser storage and nowhere else.
+src/create/providers.ts | Creation requests go from the browser straight to the service of the player, never through Anify.

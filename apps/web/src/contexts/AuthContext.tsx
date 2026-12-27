@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
+import { forgetConnectionsOfOthers } from "@/create/connection";
 import { getCurrentAuthUser, subscribeAuthState } from "@/lib/auth/current-user";
 
 interface User {
@@ -30,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => subscribeAuthState((currentUser) => {
+    forgetConnectionsOfOthers(currentUser?.uid);
     setUser(toUser(currentUser));
     setIsLoading(false);
   }), []);

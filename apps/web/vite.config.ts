@@ -276,6 +276,8 @@ export default defineConfig(({ command, mode }) => {
           navigateFallbackDenylist: [/^\/(login|register)([/?]|$)/, /^\/licenses\.txt$/, /^\/(api|r2)\//],
           // Only the app shell. Pictures load when a page shows them, and the small icons come from the list above.
           globPatterns: ["**/*.{js,css,html,svg,woff2}"],
+          // Large, and only for players who create, which needs the network anyway.
+          globIgnores: ["assets/ai-sdk-*"],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         },
       }),
@@ -286,7 +288,10 @@ export default defineConfig(({ command, mode }) => {
       // An inlined font travels with the stylesheet, which delays the first page, even when no text needs it.
       assetsInlineLimit: (file) => (/\.woff2?$/u.test(file) ? false : undefined),
       // Keeps the @license comments, which GSAP forbids to remove.
-      rolldownOptions: { output: { comments: { legal: true } } },
+      rolldownOptions: { output: {
+        comments: { legal: true },
+        chunkFileNames: ({ moduleIds }) => `assets/${moduleIds.some((id) => id.includes("/@ai-sdk/")) ? "ai-sdk-" : ""}[name]-[hash].js`,
+      } },
     },
     resolve: {
       alias: {
