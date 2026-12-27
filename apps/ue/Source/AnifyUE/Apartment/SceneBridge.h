@@ -25,6 +25,7 @@ namespace SceneBridge
 {
 	void Open();
 	bool IsPaused();
+	bool IsEnglish();
 	/** Takes the latest list. Anchor is empty except for the first list of a session. */
 	bool Receive(TArray<FScenePoint>& Points, FString& Anchor);
 	void Parse(const FString& Text, TArray<FScenePoint>& Points, FString& Anchor);
@@ -52,5 +53,6 @@ namespace SceneBridge
 	extern FString LastActivated;
 	extern FString LastPicked;
 	extern FString LastButton;
+	extern bool bEnglish;
 #endif
 }

@@ -20,10 +20,10 @@ public:
 	TSharedPtr<SWidget> GetFirstChoice() const { return FirstChoice; }
 
 private:
-	TSharedRef<SWidget> MakeChoice(const FText& Text, EHorizontalAlignment Align, TFunction<void(AAnifyApartmentPlayerController&)> Action);
+	TSharedRef<SWidget> MakeChoice(const TAttribute<FText>& Text, EHorizontalAlignment Align, TFunction<void(AAnifyApartmentPlayerController&)> Action);
 
 	TWeakObjectPtr<AAnifyApartmentPlayerController> OwnerPC;
-	FText Title;
+	TAttribute<FText> Title;
 	TSharedPtr<class SScrollBox> List;
 	TSharedPtr<SWidget> FirstChoice;
 };

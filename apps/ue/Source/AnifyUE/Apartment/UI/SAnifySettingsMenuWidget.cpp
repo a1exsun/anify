@@ -3,6 +3,7 @@
 #include "SAnifySettingsMenuWidget.h"
 #include "AnifyApartmentPlayerController.h"
 #include "AnifySuite.h"
+#include "SceneText.h"
 
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
@@ -87,7 +88,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 							.AutoHeight()
 							[
 								SNew(STextBlock)
-								.Text(FText::FromString(TEXT("Solace · 设置与控制")))
+								.Text(SceneText::Live(TEXT("Solace · 设置与控制")))
 								.Font(FCoreStyle::GetDefaultFontStyle("Bold", 18))
 								.ColorAndOpacity(AnifyMenuStyle::TextPrimary)
 							]
@@ -117,7 +118,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 							})
 							[
 								SNew(STextBlock)
-								.Text(FText::FromString(TEXT("继续游玩")))
+								.Text(SceneText::Live(TEXT("继续游玩")))
 								.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
 								.ColorAndOpacity(AnifyMenuStyle::TextPrimary)
 							]
@@ -154,7 +155,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 							[
 								SNew(STextBlock)
 								.Visibility_Lambda([this]() { return IsTouchInput() ? EVisibility::Visible : EVisibility::Collapsed; })
-								.Text(FText::FromString(TEXT("左杆移动，右杆转向。点“回到起点”找公寓里的角色。")))
+								.Text(SceneText::Live(TEXT("左杆移动，右杆转向。点“回到起点”找公寓里的角色。")))
 								.AutoWrapText(true)
 								.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
 								.ColorAndOpacity(AnifyMenuStyle::TextMuted)
@@ -185,7 +186,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 									.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
 									[
 										SNew(STextBlock)
-										.Text(FText::FromString(TEXT("视角与操控  ·  CAMERA & CONTROLS")))
+										.Text(SceneText::Live(TEXT("视角与操控  ·  CAMERA & CONTROLS")))
 										.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
 										.ColorAndOpacity(AnifyMenuStyle::AccentCyan)
 									]
@@ -258,7 +259,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 									.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
 									[
 										SNew(STextBlock)
-										.Text(FText::FromString(TEXT("画面  ·  DISPLAY")))
+										.Text(SceneText::Live(TEXT("画面  ·  DISPLAY")))
 										.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
 										.ColorAndOpacity(AnifyMenuStyle::AccentCyan)
 									]
@@ -272,7 +273,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 										+ SHorizontalBox::Slot().FillWidth(0.36f).VAlign(VAlign_Center)
 										[
 											SNew(STextBlock)
-											.Text(FText::FromString(TEXT("画质预设")))
+											.Text(SceneText::Live(TEXT("画质预设")))
 											.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
 											.ColorAndOpacity(AnifyMenuStyle::TextPrimary)
 										]
@@ -291,7 +292,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 										+ SHorizontalBox::Slot().FillWidth(0.36f).VAlign(VAlign_Center)
 										[
 											SNew(STextBlock)
-											.Text(FText::FromString(TEXT("帧率上限")))
+											.Text(SceneText::Live(TEXT("帧率上限")))
 											.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
 											.ColorAndOpacity(AnifyMenuStyle::TextPrimary)
 										]
@@ -352,7 +353,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 								.Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
 								[
 									SNew(STextBlock)
-									.Text(FText::FromString(TEXT("操控键位参考  ·  KBM & GAMEPAD")))
+									.Text(SceneText::Live(TEXT("操控键位参考  ·  KBM & GAMEPAD")))
 									.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
 									.ColorAndOpacity(AnifyMenuStyle::AccentCyan)
 								]
@@ -417,7 +418,7 @@ TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildQuickAction(const TCHAR* Labe
 		})
 		[
 			SNew(STextBlock)
-			.Text(FText::FromString(Label))
+			.Text(SceneText::Live(Label))
 			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
 			.ColorAndOpacity(AnifyMenuStyle::TextPrimary)
 		];
@@ -450,7 +451,7 @@ FReply SAnifySettingsMenuWidget::OnKeyDown(const FGeometry& MyGeometry, const FK
 }
 
 TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildSliderRow(
-	const FString& Label,
+	const TCHAR* Label,
 	TAttribute<FText> ValueText,
 	TAttribute<float> NormalizedValue,
 	TFunction<void(float)> OnChanged)
@@ -462,7 +463,7 @@ TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildSliderRow(
 		.Padding(FMargin(0.0f, 5.0f))
 		[
 			SNew(STextBlock)
-			.Text(FText::FromString(Label))
+			.Text(SceneText::Live(Label))
 			.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
 			.ColorAndOpacity(AnifyMenuStyle::TextPrimary)
 		]
@@ -488,7 +489,7 @@ TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildSliderRow(
 }
 
 TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildToggleRow(
-	const FString& Label,
+	const TCHAR* Label,
 	TAttribute<bool> IsEnabledAttr,
 	TFunction<void()> OnToggled)
 {
@@ -499,7 +500,7 @@ TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildToggleRow(
 		.Padding(FMargin(0.0f, 5.0f))
 		[
 			SNew(STextBlock)
-			.Text(FText::FromString(Label))
+			.Text(SceneText::Live(Label))
 			.Font(FCoreStyle::GetDefaultFontStyle("Regular", 10))
 			.ColorAndOpacity(AnifyMenuStyle::TextPrimary)
 		]
@@ -524,7 +525,7 @@ TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildToggleRow(
 				SNew(STextBlock)
 				.Text_Lambda([IsEnabledAttr]()
 				{
-					return IsEnabledAttr.Get(false) ? FText::FromString(TEXT("开启 ON")) : FText::FromString(TEXT("关闭 OFF"));
+					return IsEnabledAttr.Get(false) ? SceneText::Get(TEXT("开启 ON")) : SceneText::Get(TEXT("关闭 OFF"));
 				})
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 9))
 				.ColorAndOpacity(AnifyMenuStyle::TextPrimary)
@@ -533,7 +534,7 @@ TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildToggleRow(
 }
 
 TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildSegmentedOptionButton(
-	const FString& Label,
+	const TCHAR* Label,
 	TAttribute<bool> IsSelectedAttr,
 	TFunction<void()> OnClickedFn)
 {
@@ -551,33 +552,33 @@ TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildSegmentedOptionButton(
 		})
 		[
 			SNew(STextBlock)
-			.Text(FText::FromString(Label))
+			.Text(SceneText::Live(Label))
 			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 9))
 			.ColorAndOpacity(AnifyMenuStyle::TextPrimary)
 		];
 }
 
-TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildControlGuideRow(const FString& Action, const FString& KBMKey, const FString& PadKey)
+TSharedRef<SWidget> SAnifySettingsMenuWidget::BuildControlGuideRow(const TCHAR* Action, const TCHAR* KBMKey, const TCHAR* PadKey)
 {
 	return SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().FillWidth(0.38f).Padding(FMargin(0.0f, 4.0f))
 		[
 			SNew(STextBlock)
-			.Text(FText::FromString(Action))
+			.Text(SceneText::Live(Action))
 			.Font(FCoreStyle::GetDefaultFontStyle("Regular", 9))
 			.ColorAndOpacity(AnifyMenuStyle::TextMuted)
 		]
 		+ SHorizontalBox::Slot().FillWidth(0.32f).Padding(FMargin(0.0f, 4.0f))
 		[
 			SNew(STextBlock)
-			.Text(FText::FromString(KBMKey))
+			.Text(SceneText::Live(KBMKey))
 			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 9))
 			.ColorAndOpacity(AnifyMenuStyle::TextPrimary)
 		]
 		+ SHorizontalBox::Slot().FillWidth(0.30f).Padding(FMargin(0.0f, 4.0f))
 		[
 			SNew(STextBlock)
-			.Text(FText::FromString(PadKey))
+			.Text(SceneText::Live(PadKey))
 			.Font(FCoreStyle::GetDefaultFontStyle("Bold", 9))
 			.ColorAndOpacity(AnifyMenuStyle::AccentCyan)
 		];

@@ -2,6 +2,7 @@
 
 #include "SAnifyApartmentTouchWidget.h"
 #include "AnifyApartmentPlayerController.h"
+#include "SceneText.h"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Styling/CoreStyle.h"
@@ -57,7 +58,7 @@ void SAnifyApartmentTouchWidget::Construct(const FArguments& InArgs)
 				SNew(SBox).MinDesiredWidth(34.0f).MinDesiredHeight(48.0f)
 				.HAlign(HAlign_Center).VAlign(VAlign_Center)
 				[
-					SNew(STextBlock).Text(FText::FromString(Label))
+					SNew(STextBlock).Text(SceneText::Live(Label))
 					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
 					.ColorAndOpacity(FLinearColor::White)
 				]
@@ -92,7 +93,7 @@ void SAnifyApartmentTouchWidget::Construct(const FArguments& InArgs)
 				SNew(SBox).WidthOverride(72.0f).HeightOverride(56.0f)
 				.HAlign(HAlign_Center).VAlign(VAlign_Center)
 				[
-					SNew(STextBlock).Text(FText::FromString(Label))
+					SNew(STextBlock).Text(SceneText::Live(Label))
 					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))
 					.ColorAndOpacity(FLinearColor::White)
 				]

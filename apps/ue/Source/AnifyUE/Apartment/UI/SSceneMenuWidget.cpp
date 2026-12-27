@@ -1,6 +1,7 @@
 // Copyright Anify. All Rights Reserved.
 #include "SSceneMenuWidget.h"
 #include "AnifyApartmentPlayerController.h"
+#include "SceneText.h"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Styling/CoreStyle.h"
@@ -29,7 +30,7 @@ namespace SceneMenu
 	}
 }
 
-TSharedRef<SWidget> SSceneMenuWidget::MakeChoice(const FText& Text, EHorizontalAlignment Align, TFunction<void(AAnifyApartmentPlayerController&)> Action)
+TSharedRef<SWidget> SSceneMenuWidget::MakeChoice(const TAttribute<FText>& Text, EHorizontalAlignment Align, TFunction<void(AAnifyApartmentPlayerController&)> Action)
 {
 	const auto Button = SNew(SButton).ButtonStyle(&SceneMenu::ChoiceStyle).ContentPadding(FMargin(16, 0)).HAlign(Align)
 		.OnClicked_Lambda([this, Action = MoveTemp(Action)]()
@@ -71,7 +72,7 @@ void SSceneMenuWidget::Construct(const FArguments& InArgs)
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SceneMenu::Label(TAttribute<FText>::CreateLambda([this] { return Title; }), 17, FSlateColor(FLinearColor(.99f, .86f, .6f)))
+						SceneMenu::Label(TAttribute<FText>::CreateLambda([this] { return Title.Get(); }), 17, FSlateColor(FLinearColor(.99f, .86f, .6f)))
 					]
 					+ SVerticalBox::Slot().FillHeight(1)
 					[
@@ -79,7 +80,7 @@ void SSceneMenuWidget::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0, 10, 0, 0))
 					[
-						MakeChoice(FText::FromString(TEXT("返回")), HAlign_Center, [](auto& PC) { PC.SetGameMenuOpen(false); })
+						MakeChoice(SceneText::Live(TEXT("返回")), HAlign_Center, [](auto& PC) { PC.SetGameMenuOpen(false); })
 					]
 				]
 			]
@@ -91,7 +92,7 @@ void SSceneMenuWidget::SetPoints(const TArray<FScenePoint>& Points)
 {
 	List->ClearChildren();
 	FirstChoice.Reset();
-	Title = FText::FromString(!Points.IsEmpty() && Points[0].IsRoom() ? TEXT("房间") : TEXT("游戏柜"));
+	Title = SceneText::Live(!Points.IsEmpty() && Points[0].IsRoom() ? TEXT("房间") : TEXT("游戏柜"));
 	for (const FScenePoint& Point : Points)
 	{
 		const auto Choice = MakeChoice(Point.Title, HAlign_Fill, [Id = Point.Id](auto& PC) { PC.OpenScenePoint(Id); });

@@ -1,5 +1,6 @@
 // Copyright Anify. All Rights Reserved.
 #include "MeridianShuttle.h"
+#include "SceneText.h"
 
 #include "Components/BoxComponent.h"
 #include "GameFramework/Character.h"
@@ -49,8 +50,8 @@ FText AMeridianShuttle::Prompt(const ACharacter& Visitor) const
 {
 	switch (Action(Visitor))
 	{
-	case EAction::Call: return FText::FromString(Line.Call);
-	case EAction::Boarded: return FText::FromString(bAtEnd ? Line.Inbound : Line.Outbound);
+	case EAction::Call: return SceneText::Get(Line.Call);
+	case EAction::Boarded: return SceneText::Get(bAtEnd ? Line.Inbound : Line.Outbound);
 	default: return FText::GetEmpty();
 	}
 }

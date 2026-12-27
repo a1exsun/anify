@@ -17,13 +17,13 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	void Dress(const TCHAR* Name, TAttribute<float> Scale);
-	/** An entrance without points is inert and unmarked. */
+	/** An entrance without points is inert and unmarked. A point without an id leads back to the apartment. */
 	void Offer(TArray<FScenePoint> InPoints);
 	const TArray<FScenePoint>& GetPoints() const { return Points; }
 	bool CanUse(const APawn& Visitor) const;
 	FText Prompt() const;
-	/** Said instead of the usual prompt while a room is on its way or has failed. */
-	void SetStatus(const TCHAR* Text) { Status = FText::FromString(Text); }
+	/** Said instead of the usual prompt while a room is on its way or has failed. Takes a literal. */
+	void SetStatus(const TCHAR* Text) { Status = Text; }
 
 protected:
 	UPROPERTY()
@@ -31,7 +31,7 @@ protected:
 
 private:
 	TArray<FScenePoint> Points;
-	FText Status;
+	const TCHAR* Status = TEXT("");
 };
 
 /** The door between the apartment and the rooms. Its origin is the middle of the threshold. */

@@ -12,14 +12,15 @@ namespace SceneBridge
 	FString LastActivated;
 	FString LastPicked;
 	FString LastButton;
+	bool bEnglish = false;
 #endif
 
 #if defined(__EMSCRIPTEN__)
 	namespace
 	{
 		// The page writes these from the browser thread: pause flag, the unread byte count of Inbox, and those of the next
-		// parcel's text and model.
-		std::atomic<int32> State[4]{};
+		// parcel's text and model. The last one is 1 when the page speaks English.
+		std::atomic<int32> State[5]{};
 		// 512 points of at most 51 ASCII and 320 title bytes each, plus the anchor line.
 		ANSICHAR Inbox[196608];
 	}
@@ -38,6 +39,17 @@ namespace SceneBridge
 	{
 #if defined(__EMSCRIPTEN__)
 		return State[0].load() != 0;
+#else
+		return false;
+#endif
+	}
+
+	bool IsEnglish()
+	{
+#if defined(__EMSCRIPTEN__)
+		return State[4].load() != 0;
+#elif WITH_DEV_AUTOMATION_TESTS
+		return bEnglish;
 #else
 		return false;
 #endif

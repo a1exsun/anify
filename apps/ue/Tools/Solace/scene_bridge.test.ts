@@ -69,9 +69,9 @@ async function open() {
   assert.deepEqual([message, origin], [{type: 'anify.scene.ready', v: 1}, HOST]);
   const inbox: Message[] = [], progress: Message[] = [];
   port.onmessage = ({data}: MessageEvent) => (data.type === 'anify.scene.progress' ? progress : inbox).push(data);
-  const memory = new SharedArrayBuffer(40000), state = new Int32Array(memory, 0, 4);
+  const memory = new SharedArrayBuffer(40000), state = new Int32Array(memory, 0, 5);
   const read = () => {
-    const text = new TextDecoder().decode(new Uint8Array(memory, 16, state[1]).slice());
+    const text = new TextDecoder().decode(new Uint8Array(memory, 20, state[1]).slice());
     state[1] = 0;
     return text;
   };
@@ -84,7 +84,7 @@ async function open() {
       const [kind, json] = new TextDecoder().decode(new Uint8Array(memory, 33000, planSize).slice()).split('\n');
       return [kind, JSON.parse(json!), modelSize];
     },
-    bind() { page.canvas.solaceScene!.bind(memory, 0, 16, 32768); },
+    bind() { page.canvas.solaceScene!.bind(memory, 0, 20, 32768); },
     async say(data: Message) { port.postMessage(data); await settle(); }};
 }
 
@@ -244,6 +244,19 @@ test('the height of the status bar passes on after start, also under a panel, an
   await p.say(insets(0));
   await p.say({type: 'anify.scene.resume', v: 1});
   assert.deepEqual(tops, [59, 0]);
+  p.port.close();
+});
+
+test('the language of the page reaches UE, also when it comes before UE binds', async () => {
+  const say = (language: unknown) => ({type: 'anify.scene.language', v: 1, language});
+  for (const bad of ['fr', 'EN', '', null, undefined, ['en']]) assert.equal(parseHostMessage(say(bad)), null);
+  const p = await open();
+  await p.say(start());
+  await p.say(say('en'));
+  p.bind();
+  assert.equal(p.state[4], 1);
+  await p.say(say('zh'));
+  assert.equal(p.state[4], 0);
   p.port.close();
 });
 

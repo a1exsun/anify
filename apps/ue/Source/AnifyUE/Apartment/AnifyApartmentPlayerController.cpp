@@ -11,6 +11,7 @@
 #include "SceneEntrance.h"
 #include "SceneRoom.h"
 #include "SceneStage.h"
+#include "SceneText.h"
 #include "UI/SAnifyApartmentTouchWidget.h"
 #include "UI/SAnifySettingsMenuWidget.h"
 #include "UI/SSceneMenuWidget.h"
@@ -627,9 +628,9 @@ FText AAnifyApartmentPlayerController::GetInteractionPrompt() const
 			const FText Prompt = Shuttle->Prompt(*Character);
 			if (!Prompt.IsEmpty()) return Prompt;
 		}
-		if (Wheel.IsValid() && Wheel->CanRide(*Character)) return FText::FromString(TEXT("乘坐摩天轮"));
-		if (Chime.IsValid() && Chime->CanRing(*Character)) return FText::FromString(TEXT("敲钟"));
-		if (Roller.IsValid() && Roller->CanRoll(*Character)) return FText::FromString(TEXT("放球"));
+		if (Wheel.IsValid() && Wheel->CanRide(*Character)) return SceneText::Get(TEXT("乘坐摩天轮"));
+		if (Chime.IsValid() && Chime->CanRing(*Character)) return SceneText::Get(TEXT("敲钟"));
+		if (Roller.IsValid() && Roller->CanRoll(*Character)) return SceneText::Get(TEXT("放球"));
 		for (const ASceneEntrance* Entrance : {Painting.Get(), Cabinet.Get(), Door.Get(), Exit.Get()})
 		{
 			if (Entrance && Entrance->CanUse(*Character)) return Entrance->Prompt();
@@ -799,7 +800,7 @@ bool AAnifyApartmentPlayerController::EnterRoom(const FSceneRoomPlan& Plan, TCon
 	}
 	Exit = Suite->GetRoom()->GetExit();
 	Exit->Dress(TEXT("回公寓"), TAttribute<float>::Create(TAttribute<float>::FGetter::CreateUObject(this, &AAnifyApartmentPlayerController::GetUIScale)));
-	Exit->Offer({{FString(), FText::FromString(TEXT("回公寓"))}});
+	Exit->Offer({FScenePoint()});
 	return true;
 }
 

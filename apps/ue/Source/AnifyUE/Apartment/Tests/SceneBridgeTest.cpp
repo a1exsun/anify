@@ -65,6 +65,10 @@ bool FSceneBridgeTest::RunTest(const FString& Parameters)
 
 	Stand(TEXT("solace:cabinet"));
 	TestTrue(TEXT("Cabinet names its only game"), PC->GetInteractionPrompt().ToString().Contains(TEXT("星海")));
+	SceneBridge::bEnglish = true;
+	const FString English = PC->GetInteractionPrompt().ToString();
+	SceneBridge::bEnglish = false;
+	TestEqual(TEXT("Cabinet in English"), English, FString(TEXT("Play  ·  星海")));
 	Points.Add({B, FText::FromString(TEXT("山径"))});
 	PC->OfferScenePoints(Points);
 	PC->SetGameMenuOpen(true);

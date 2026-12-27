@@ -1,5 +1,6 @@
 // Copyright Anify. All Rights Reserved.
 #include "SolaceTransit.h"
+#include "SceneText.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -110,8 +111,8 @@ FText ASolaceTransit::Prompt(const APawn& Visitor) const
 {
 	switch (Action(Visitor.GetActorLocation()))
 	{
-	case EAction::Call: return FText::FromString(TEXT("呼叫电梯"));
-	case EAction::Board: return FText::FromString(bAtHome ? TEXT("1F  ·  一楼大堂") : TEXT("12F  ·  回家"));
+	case EAction::Call: return SceneText::Get(TEXT("呼叫电梯"));
+	case EAction::Board: return SceneText::Get(bAtHome ? TEXT("1F  ·  一楼大堂") : TEXT("12F  ·  回家"));
 	default: return FText::GetEmpty();
 	}
 }

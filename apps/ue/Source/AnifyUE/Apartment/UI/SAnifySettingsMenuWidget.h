@@ -30,22 +30,22 @@ private:
 	TSharedRef<SWidget> BuildQuickAction(const TCHAR* Label, FLinearColor Color,
 		void (AAnifyApartmentPlayerController::*Action)());
 	TSharedRef<SWidget> BuildSliderRow(
-		const FString& Label,
+		const TCHAR* Label,
 		TAttribute<FText> ValueText,
 		TAttribute<float> NormalizedValue,
 		TFunction<void(float)> OnChanged);
 
 	TSharedRef<SWidget> BuildToggleRow(
-		const FString& Label,
+		const TCHAR* Label,
 		TAttribute<bool> IsEnabledAttr,
 		TFunction<void()> OnToggled);
 
 	TSharedRef<SWidget> BuildSegmentedOptionButton(
-		const FString& Label,
+		const TCHAR* Label,
 		TAttribute<bool> IsSelectedAttr,
 		TFunction<void()> OnClickedFn);
 
-	TSharedRef<SWidget> BuildControlGuideRow(const FString& Action, const FString& KBMKey, const FString& PadKey);
+	TSharedRef<SWidget> BuildControlGuideRow(const TCHAR* Action, const TCHAR* KBMKey, const TCHAR* PadKey);
 
 	void PushSettings();
 

@@ -1,5 +1,6 @@
 // Copyright Anify. All Rights Reserved.
 #include "SceneEntrance.h"
+#include "SceneText.h"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/StaticMeshComponent.h"
@@ -40,7 +41,7 @@ void ASceneEntrance::Dress(const TCHAR* Name, TAttribute<float> Scale)
 			.Padding(FMargin(14, 7))
 			[
 				SNew(STextBlock)
-				.Text(FText::FromString(Name))
+				.Text(SceneText::Live(Name))
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
 				.ColorAndOpacity(FLinearColor(.99f, .86f, .6f))
 			]
@@ -64,12 +65,12 @@ bool ASceneEntrance::CanUse(const APawn& Visitor) const
 
 FText ASceneEntrance::Prompt() const
 {
-	if (!Status.IsEmpty()) return Status;
+	if (*Status) return SceneText::Get(Status);
 	const FScenePoint& First = Points[0];
 	if (Points.Num() > 1)
-		return FText::Format(FText::FromString(First.IsRoom() ? TEXT("挑选房间  ·  {0} 间") : TEXT("挑选游戏  ·  {0} 款")), FText::AsNumber(Points.Num()));
-	if (First.Id.IsEmpty()) return First.Title;
-	return FText::Format(FText::FromString(First.IsRoom() ? TEXT("进入房间  ·  {0}") : First.IsGame() ? TEXT("开始游戏  ·  {0}") : TEXT("进入画中  ·  {0}")), First.Title);
+		return FText::Format(SceneText::Get(First.IsRoom() ? TEXT("挑选房间  ·  {0} 间") : TEXT("挑选游戏  ·  {0} 款")), FText::AsNumber(Points.Num()));
+	if (First.Id.IsEmpty()) return SceneText::Get(TEXT("回公寓"));
+	return FText::Format(SceneText::Get(First.IsRoom() ? TEXT("进入房间  ·  {0}") : First.IsGame() ? TEXT("开始游戏  ·  {0}") : TEXT("进入画中  ·  {0}")), First.Title);
 }
 
 ASceneDoor::ASceneDoor()

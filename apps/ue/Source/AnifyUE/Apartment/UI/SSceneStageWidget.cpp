@@ -1,6 +1,7 @@
 // Copyright Anify. All Rights Reserved.
 #include "SSceneStageWidget.h"
 #include "AnifyApartmentPlayerController.h"
+#include "SceneText.h"
 #include "SceneStage.h"
 
 #include "Blueprint/WidgetLayoutLibrary.h"
@@ -73,7 +74,7 @@ void SSceneStageWidget::Construct(const FArguments& InArgs)
 				[
 					SNew(SBox).MinDesiredWidth(72).MinDesiredHeight(62).HAlign(HAlign_Center).VAlign(VAlign_Center)
 					[
-						SNew(STextBlock).Text(FText::FromString(TEXT("回正面")))
+						SNew(STextBlock).Text(SceneText::Live(TEXT("回正面")))
 						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13)).ColorAndOpacity(FLinearColor::White)
 					]
 				]
