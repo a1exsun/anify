@@ -9,8 +9,38 @@ export type Backend = {
   auth(request: IncomingMessage, response: ServerResponse): void;
 };
 
+/** What the page of a developer shows: each tool call of Codex, each started run and everything that failed. */
+type LocalEvent = { n: number; at: string; kind: 'tool' | 'run' | 'error'; name: string; ms: number; ok: boolean; detail: string };
+const KEPT_EVENTS = 500;
+
+const keep = (stream: IncomingMessage) => {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  stream.on('data', (chunk: Buffer) => { if ((size += chunk.length) < 2_000_000) chunks.push(chunk); });
+  return () => Buffer.concat(chunks).toString();
+};
+const parse = (text: string): any => { try { return JSON.parse(text); } catch { return null; } };
+
+/** Reads one finished exchange. Tokens are in headers, which never get here. */
+export function describeExchange(method: string, worker: string, path: string, status: number, sent: string, received: string): Array<Pick<LocalEvent, 'kind' | 'name' | 'ok' | 'detail'>> {
+  const body = parse(sent);
+  if (worker === 'engine' && path === '/mcp' && body?.method === 'tools/call') {
+    const answer = parse(received);
+    const ok = status < 400 && !answer?.error && !answer?.result?.isError;
+    const reason = answer?.error?.message ?? answer?.result?.content?.[0]?.text ?? received;
+    return [{ kind: 'tool', name: String(body.params?.name), ok, detail: ok ? JSON.stringify(body.params?.arguments ?? {}) : reason }];
+  }
+  if (status >= 400) return [{ kind: 'error', name: `${method} /${worker}${path}`, ok: false, detail: `${status} ${received}` }];
+  if (worker !== 'shell') return [];
+  if (method === 'POST' && path === '/v1/runs') return [{ kind: 'run', name: (body?.plugins ?? []).join(' '), ok: true, detail: String(body?.input) }];
+  const [, failure] = /^event: run\.failed\ndata: (.*)$/mu.exec(received) ?? [];
+  return failure ? [{ kind: 'error', name: 'run.failed', ok: false, detail: String(parse(failure)?.error ?? failure) }] : [];
+}
+
 export function createGateway(sign: (authorization: string) => Promise<string>, account: { email: string; password: string }) {
   let backend: Backend | null = null;
+  const events: LocalEvent[] = [];
+  let count = 0;
 
   const json = (response: ServerResponse, status: number, body: unknown) =>
     void response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(body));
@@ -19,16 +49,27 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
     const target = backend?.workers[worker];
     if (!target) return json(response, 503, { error: `${worker} is not running here.` });
     const { authorization } = request.headers;
+    const started = performance.now();
+    const at = new Date().toISOString();
     const upstream = send(target, {
       method: request.method, path,
       headers: { ...request.headers, ...(authorization && { authorization: await sign(authorization) }) },
     }, (answer) => {
       response.writeHead(answer.statusCode!, answer.rawHeaders);
+      const received = /json|event-stream|text\/plain/u.test(answer.headers['content-type'] ?? '') ? keep(answer) : () => '';
       answer.pipe(response);
       answer.once('error', () => response.destroy());
+      answer.once('close', () => {
+        for (const event of describeExchange(request.method!, worker, path.split('?')[0]!, answer.statusCode!, sent(), received())) {
+          events.push({ n: count += 1, at, ms: Math.round(performance.now() - started), ...event, detail: event.detail.slice(0, 500) });
+        }
+        events.splice(0, events.length - KEPT_EVENTS);
+      });
     });
     upstream.once('error', () => { if (response.headersSent) response.destroy(); else json(response, 502, { error: `${worker} did not answer.` }); });
     response.once('close', () => upstream.destroy());
+    // Only from here on, because reading starts the stream.
+    const sent = keep(request);
     request.pipe(upstream);
   }
 
@@ -44,6 +85,10 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
       const [, worker, path] = /^\/(engine|shell|studio)(\/.*)$/.exec(request.url!) ?? [];
       if (worker) return void forward(request, response, worker, path!);
       if (request.url === '/__local/account') return json(response, 200, { email: account.email, password: account.password });
+      if (request.url!.startsWith('/__local/events')) {
+        const after = Number(new URL(request.url!, origin).searchParams.get('after') ?? 0);
+        return json(response, 200, { next: count, events: events.filter(({ n }) => n > after) });
+      }
       if (request.url!.startsWith('/__local/')) return json(response, 404, { error: 'Not found' });
       if (!backend) return json(response, 503, { error: 'Restarting.' });
       backend.auth(request, response);

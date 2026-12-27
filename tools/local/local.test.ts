@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
+import { describeExchange } from './gateway.ts';
 
 const PORT = Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6110);
 const web = `http://localhost:${PORT}`;
@@ -112,6 +113,28 @@ test('the gateway signs only tokens of the emulator, and Engine still refuses a 
   const status = async (token: string) => (await fetch(`${api}/engine/api/v1/player/save`, { headers: { Authorization: `Bearer ${token}` } })).status;
   assert.equal(await status(idToken), 200);
   assert.equal(await status('damaged'), 401);
+
+  // The page of a developer sees both the tool call and the refusal, without any token.
+  const call = (name: string) => fetch(`${api}/engine/mcp`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } }),
+  }).then((answer) => answer.text());
+  await call('anify_save_get');
+  await call('no_such_tool');
+  const summary = await fetch(`${api}/engine/api/account/usage/summary`, { headers: { Authorization: `Bearer ${idToken}` } });
+  assert.equal((await summary.json() as { entitlement: { topupRemainingTokens: number } }).entitlement.topupRemainingTokens, 5000);
+  const text = await (await fetch(`${web}/__local/events?after=0`)).text();
+  const { events, next } = JSON.parse(text) as { next: number; events: Array<{ kind: string; name: string; ok: boolean }> };
+  assert.deepEqual(events.slice(-3).map(({ kind, name, ok }) => [kind, name, ok]), [
+    ['error', 'GET /engine/api/v1/player/save', false], ['tool', 'anify_save_get', true], ['tool', 'no_such_tool', false],
+  ]);
+  assert.ok(!text.includes(idToken));
+  assert.deepEqual((await (await fetch(`${web}/__local/events?after=${next}`)).json() as { events: unknown[] }).events, []);
+});
+
+test('a failed run in the stream of the chat service becomes an event with its reason', () => {
+  assert.deepEqual(describeExchange('GET', 'shell', '/v1/runs/1/events', 200, '', 'id: 1\nevent: run.failed\ndata: {"status":"failed","error":"RUN_PROVIDER_UNAVAILABLE"}\n\n'),
+    [{ kind: 'error', name: 'run.failed', ok: false, detail: 'RUN_PROVIDER_UNAVAILABLE' }]);
 });
 
 test('a port in use is named', async () => {
