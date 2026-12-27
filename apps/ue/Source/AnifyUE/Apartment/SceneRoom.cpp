@@ -66,6 +66,63 @@ namespace
 	}
 }
 
+FRoomMaker::FRoomMaker(AActor& InOwner, FRoomGlb& Source, UMaterialInterface* InMaster) : Owner(InOwner), Master(InMaster)
+{
+	for (FImage& Image : Source.Images) Textures.Add(Image.RawData.Num() ? MakeTexture(Image) : nullptr);
+}
+
+UStaticMesh* FRoomMaker::Mesh(const FMeshDescription& Description, const TArray<FRoomMaterial>& Materials)
+{
+	UStaticMesh* Mesh = NewObject<UStaticMesh>(&Owner);
+	Mesh->bSupportRayTracing = false;
+	for (const FRoomMaterial& Material : Materials)
+	{
+		UMaterialInstanceDynamic*& Instance = Paints.FindOrAdd(Material.Slot);
+		if (!Instance)
+		{
+			Instance = UMaterialInstanceDynamic::Create(Master, &Owner);
+			Instance->SetVectorParameterValue(TEXT("Color"), Material.Color);
+			Instance->SetVectorParameterValue(TEXT("Glow"), Material.Emissive);
+			Instance->SetScalarParameterValue(TEXT("Roughness"), Material.Roughness);
+			Instance->SetScalarParameterValue(TEXT("Metallic"), Material.Metallic);
+			if (Material.Image != INDEX_NONE) Instance->SetTextureParameterValue(TEXT("Paint"), Textures[Material.Image]);
+			if (Material.GlowImage != INDEX_NONE) Instance->SetTextureParameterValue(TEXT("GlowPaint"), Textures[Material.GlowImage]);
+		}
+		Mesh->GetStaticMaterials().Emplace(Instance, Material.Slot);
+	}
+	UStaticMesh::FBuildMeshDescriptionsParams Params;
+	Params.bFastBuild = true;
+	Params.bCommitMeshDescription = false;
+	Params.bMarkPackageDirty = false;
+	Mesh->BuildFromMeshDescriptions({&Description}, Params);
+	return Mesh;
+}
+
+void FRoomMaker::Light(const FRoomGlb& Source, const FVector& LampAt, float LampCandela) const
+{
+	for (const FRoomLight& Light : Source.Lights)
+	{
+		UPointLightComponent* Lamp = Add<UPointLightComponent>(&Owner);
+		const float Candela = FMath::Clamp(Light.Candela, 0.f, 100.f);
+		Lamp->SetRelativeLocation(Light.At);
+		Lamp->SetIntensityUnits(ELightUnits::Candelas);
+		Lamp->SetIntensity(Candela);
+		Lamp->SetLightColor(Light.Color);
+		Lamp->SetAttenuationRadius(FMath::Clamp(FMath::Sqrt(Candela / .01f), 2.f, 8.f) * 100);
+		Lamp->SetSourceRadius(10);
+		Lamp->SetCastShadows(false);
+	}
+	// A wide lamp under the ceiling.
+	USpotLightComponent* Base = Add<USpotLightComponent>(&Owner);
+	Base->SetRelativeLocationAndRotation(LampAt, FRotator(-90, 0, 0));
+	Base->SetIntensityUnits(ELightUnits::Candelas);
+	Base->SetIntensity(LampCandela);
+	Base->SetOuterConeAngle(80);
+	Base->SetInnerConeAngle(20);
+	Base->SetAttenuationRadius(900);
+	Base->SetSourceRadius(60);
+}
+
 bool FSceneRoomPlan::Parse(const FString& Text)
 {
 	TSharedPtr<FJsonObject> Root;
@@ -95,27 +152,8 @@ ASceneRoom::ASceneRoom()
 
 bool ASceneRoom::Build(FRoomGlb& Source, const FSceneRoomPlan& Plan, UMaterialInterface* Master, const ACharacter& Visitor)
 {
-	TArray<UTexture2D*> Textures;
-	for (FImage& Image : Source.Images) Textures.Add(Image.RawData.Num() ? MakeTexture(Image) : nullptr);
-
-	UStaticMesh* Mesh = NewObject<UStaticMesh>(this);
-	Mesh->bSupportRayTracing = false;
-	for (const FRoomMaterial& Material : Source.Materials)
-	{
-		UMaterialInstanceDynamic* Instance = UMaterialInstanceDynamic::Create(Master, Mesh);
-		Instance->SetVectorParameterValue(TEXT("Color"), Material.Color);
-		Instance->SetVectorParameterValue(TEXT("Glow"), Material.Emissive);
-		Instance->SetScalarParameterValue(TEXT("Roughness"), Material.Roughness);
-		Instance->SetScalarParameterValue(TEXT("Metallic"), Material.Metallic);
-		if (Material.Image != INDEX_NONE) Instance->SetTextureParameterValue(TEXT("Paint"), Textures[Material.Image]);
-		if (Material.GlowImage != INDEX_NONE) Instance->SetTextureParameterValue(TEXT("GlowPaint"), Textures[Material.GlowImage]);
-		Mesh->GetStaticMaterials().Emplace(Instance, Material.Slot);
-	}
-	UStaticMesh::FBuildMeshDescriptionsParams Params;
-	Params.bFastBuild = true;
-	Params.bCommitMeshDescription = false;
-	Params.bMarkPackageDirty = false;
-	Mesh->BuildFromMeshDescriptions({&Source.Mesh}, Params);
+	FRoomMaker Maker(*this, Source, Master);
+	UStaticMesh* Mesh = Maker.Mesh(Source.Mesh, Source.Materials);
 
 	UBodySetup* Body = Mesh->GetBodySetup();
 	Body->CollisionTraceFlag = CTF_UseSimpleAsComplex;
@@ -148,27 +186,7 @@ bool ASceneRoom::Build(FRoomGlb& Source, const FSceneRoomPlan& Plan, UMaterialIn
 	Shell->SetStaticMesh(Mesh);
 	Shell->SetCollisionProfileName(TEXT("BlockAll"));
 
-	for (const FRoomLight& Light : Source.Lights)
-	{
-		UPointLightComponent* Lamp = Add<UPointLightComponent>(this);
-		const float Candela = FMath::Clamp(Light.Candela, 0.f, 100.f);
-		Lamp->SetRelativeLocation(Light.At);
-		Lamp->SetIntensityUnits(ELightUnits::Candelas);
-		Lamp->SetIntensity(Candela);
-		Lamp->SetLightColor(Light.Color);
-		Lamp->SetAttenuationRadius(FMath::Clamp(FMath::Sqrt(Candela / .01f), 2.f, 8.f) * 100);
-		Lamp->SetSourceRadius(10);
-		Lamp->SetCastShadows(false);
-	}
-	// The scene's own light, so that every room is lit: a wide lamp under the ceiling. It is the only one with shadows.
-	USpotLightComponent* Base = Add<USpotLightComponent>(this);
-	Base->SetRelativeLocationAndRotation(FVector(Extent.GetCenter().X, Extent.GetCenter().Y, FMath::Min(Extent.Max.Z, Plan.Spawn.Z + 280) - 12), FRotator(-90, 0, 0));
-	Base->SetIntensityUnits(ELightUnits::Candelas);
-	Base->SetIntensity(22);
-	Base->SetOuterConeAngle(80);
-	Base->SetInnerConeAngle(20);
-	Base->SetAttenuationRadius(900);
-	Base->SetSourceRadius(60);
+	Maker.Light(Source, FVector(Extent.GetCenter().X, Extent.GetCenter().Y, FMath::Min(Extent.Max.Z, Plan.Spawn.Z + 280) - 12), 22);
 	RegisterAllComponents();
 
 	// The way back: a door behind the visitor, on the first wall there.

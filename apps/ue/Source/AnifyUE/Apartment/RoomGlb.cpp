@@ -20,6 +20,7 @@ namespace
 	constexpr int32 MaxNodes = 4096;
 	constexpr int32 MaxLights = 4;
 	constexpr int32 MaxDepth = 64; // the reader frees each level inside the one before, so a deep file ends the stack
+	constexpr int32 MaxPieces = 128;
 	constexpr double MaxReach = 20000; // cm from the room's origin
 	constexpr double MaxNumber = 1e9; // keeps every value finite as a float
 
@@ -150,7 +151,7 @@ namespace
 	}
 }
 
-FString FRoomGlb::Load(TConstArrayView<uint8> File)
+FString FRoomGlb::Load(TConstArrayView<uint8> File, bool bTable)
 {
 	auto Word = [&](int64 At) { uint32 V = 0; if (At + 4 <= File.Num()) FMemory::Memcpy(&V, File.GetData() + At, 4); return V; };
 	const uint32 JsonSize = Word(12);
@@ -202,17 +203,10 @@ FString FRoomGlb::Load(TConstArrayView<uint8> File)
 	}
 	Materials.AddDefaulted_GetRef().Slot = FName(TEXT("Room"), MaterialList.Num() + 1); // glTF's default material
 
-	FStaticMeshAttributes Attributes(Mesh);
-	Attributes.Register();
-	auto Positions = Attributes.GetVertexPositions();
-	auto Normals = Attributes.GetVertexInstanceNormals();
-	auto Tangents = Attributes.GetVertexInstanceTangents();
-	auto Signs = Attributes.GetVertexInstanceBinormalSigns();
-	auto UVs = Attributes.GetVertexInstanceUVs();
+	FStaticMeshAttributes(Mesh).Register();
 	// Materials in the order of the mesh's sections: the editor build drew section N with material N whatever the slot names said.
-	TArray<FRoomMaterial> Used;
-	TArray<FPolygonGroupID> Groups;
-	Groups.Init(INDEX_NONE, Materials.Num());
+	TArray<FRoomMaterial> RoomUsed;
+	TBitArray<> ImageUsed(false, ImageList.Num());
 
 	const FArray& Nodes = List(Root, TEXT("nodes"));
 	const FObject LightRoot = Child(Child(Root, TEXT("extensions")), TEXT("KHR_lights_punctual"));
@@ -221,8 +215,16 @@ FString FRoomGlb::Load(TConstArrayView<uint8> File)
 	if (Nodes.Num() > MaxNodes) return TEXT("too many nodes");
 	int32 Triangles = 0, Vertices = 0;
 
-	auto AddNode = [&](const FObject& Node, const FMatrix& ToWorld) -> FString
+	auto AddNode = [&](const FObject& Node, const FMatrix& ToWorld, FRoomPiece* Piece) -> FString
 	{
+		FMeshDescription& Target = Piece ? Piece->Mesh : Mesh;
+		TArray<FRoomMaterial>& Used = Piece ? Piece->Materials : RoomUsed;
+		FStaticMeshAttributes Attributes(Target);
+		auto Positions = Attributes.GetVertexPositions();
+		auto Normals = Attributes.GetVertexInstanceNormals();
+		auto Tangents = Attributes.GetVertexInstanceTangents();
+		auto Signs = Attributes.GetVertexInstanceBinormalSigns();
+		auto UVs = Attributes.GetVertexInstanceUVs();
 		const FObject Source = At(Meshes, Int(Node, TEXT("mesh"), -1));
 		if (!Source) return TEXT("a node names a missing mesh");
 		// Swapping Y and Z mirrors the mesh, which already turns glTF's winding into Unreal's. A mirrored node turns it back.
@@ -250,17 +252,18 @@ FString FRoomGlb::Load(TConstArrayView<uint8> File)
 
 			const int32 MaterialIndex = Int(Primitive, TEXT("material"), MaterialList.Num());
 			if (!Materials.IsValidIndex(MaterialIndex)) return TEXT("a mesh names a missing material");
-			FPolygonGroupID& Group = Groups[MaterialIndex];
-			if (Group == INDEX_NONE)
+			int32 Section = Used.IndexOfByPredicate([&](const FRoomMaterial& Material) { return Material.Slot == Materials[MaterialIndex].Slot; });
+			if (Section == INDEX_NONE)
 			{
-				Group = Mesh.CreatePolygonGroup();
-				Attributes.GetPolygonGroupMaterialSlotNames()[Group] = Materials[MaterialIndex].Slot;
-				Used.Add(Materials[MaterialIndex]);
+				Section = Used.Add(Materials[MaterialIndex]);
+				Attributes.GetPolygonGroupMaterialSlotNames()[Target.CreatePolygonGroup()] = Used[Section].Slot;
+				for (const int32 Image : {Used[Section].Image, Used[Section].GlowImage}) if (Image != INDEX_NONE) ImageUsed[Image] = true;
 			}
+			const FPolygonGroupID Group(Section);
 
-			Mesh.ReserveNewVertices(Position.Count);
-			Mesh.ReserveNewVertexInstances(Position.Count);
-			Mesh.ReserveNewTriangles(Index.Count / 3);
+			Target.ReserveNewVertices(Position.Count);
+			Target.ReserveNewVertexInstances(Position.Count);
+			Target.ReserveNewTriangles(Index.Count / 3);
 			TArray<FVertexInstanceID> Corners;
 			Corners.Reserve(Position.Count);
 			for (int32 i = 0; i < Position.Count; ++i)
@@ -268,9 +271,9 @@ FString FRoomGlb::Load(TConstArrayView<uint8> File)
 				const FVector Local(Read<FVector3f>(Position, i));
 				if (Local.ContainsNaN() || Local.GetAbsMax() > 1e4) return TEXT("a position is out of range");
 				Bounds += Local;
-				const FVertexID Vertex = Mesh.CreateVertex();
+				const FVertexID Vertex = Target.CreateVertex();
 				Positions[Vertex] = FVector3f(ToUnreal(ToWorld.TransformPosition(Local)) * 100);
-				const FVertexInstanceID Corner = Mesh.CreateVertexInstance(Vertex);
+				const FVertexInstanceID Corner = Target.CreateVertexInstance(Vertex);
 				FVector N = ToUnreal(ForNormals.TransformVector(FVector(Read<FVector3f>(Normal, i))));
 				if (N.ContainsNaN() || !N.Normalize()) N = FVector::UpVector;
 				FVector T, B;
@@ -292,10 +295,11 @@ FString FRoomGlb::Load(TConstArrayView<uint8> File)
 				if (V[0] == V[1] || V[1] == V[2] || V[2] == V[0]) continue;
 				if (bFlip) Swap(V[1], V[2]);
 				const FVertexInstanceID Triangle[] = {Corners[V[0]], Corners[V[1]], Corners[V[2]]};
-				Mesh.CreateTriangle(Group, Triangle);
+				Target.CreateTriangle(Group, Triangle);
 			}
 		}
 		if (!Bounds.IsValid) return TEXT("a mesh is empty");
+		if (Piece) return {};
 
 		const FVector Half = Bounds.GetExtent();
 		const FVector X = ToUnreal(ToWorld.TransformVector(FVector(Half.X, 0, 0))) * 100;
@@ -312,25 +316,27 @@ FString FRoomGlb::Load(TConstArrayView<uint8> File)
 		return {};
 	};
 
-	TArray<TPair<int32, FMatrix>> Stack;
+	struct FItem { int32 Node; FMatrix Parent; int32 Piece; bool bRoot; };
+	TArray<FItem> Stack;
 	const FObject Scene = At(List(Root, TEXT("scenes")), Int(Root, TEXT("scene"), 0));
-	auto Push = [&](const FArray& Items, const FMatrix& Parent)
+	auto Push = [&](const FArray& Items, const FMatrix& Parent, int32 Piece, bool bRoot)
 	{
 		for (const TSharedPtr<FJsonValue>& Item : Items)
 		{
 			double Index = -1;
 			if (Item) Item->TryGetNumber(Index);
-			Stack.Emplace(Index >= 0 && Index < Nodes.Num() ? int32(Index) : -1, Parent);
+			Stack.Add({Index >= 0 && Index < Nodes.Num() ? int32(Index) : -1, Parent, Piece, bRoot});
 		}
 	};
-	Push(List(Scene, TEXT("nodes")), FMatrix::Identity);
+	Push(List(Scene, TEXT("nodes")), FMatrix::Identity, INDEX_NONE, true);
+	if (bTable) Pieces.Reserve(MaxPieces); // a mesh description must not move while it is filled
 	TBitArray<> Seen(false, Nodes.Num());
 	while (Stack.Num())
 	{
-		const TPair<int32, FMatrix> Item = Stack.Pop();
-		const FObject Node = At(Nodes, Item.Key);
-		if (!Node || Seen[Item.Key]) return TEXT("the node tree is damaged");
-		Seen[Item.Key] = true;
+		FItem Item = Stack.Pop();
+		const FObject Node = At(Nodes, Item.Node);
+		if (!Node || Seen[Item.Node]) return TEXT("the node tree is damaged");
+		Seen[Item.Node] = true;
 		double T[3] = {0, 0, 0}, R[4] = {0, 0, 0, 1}, S[3] = {1, 1, 1}, M[16];
 		FMatrix Local;
 		if (Numbers(Node, TEXT("matrix"), M))
@@ -344,34 +350,53 @@ FString FRoomGlb::Load(TConstArrayView<uint8> File)
 			Numbers(Node, TEXT("scale"), S);
 			Local = FTransform(FQuat(R[0], R[1], R[2], R[3]).GetNormalized(), FVector(T[0], T[1], T[2]), FVector(S[0], S[1], S[2])).ToMatrixWithScale();
 		}
-		const FMatrix World = Local * Item.Value;
+		if (FString Name; bTable && Item.bRoot && (!Node->TryGetStringField(TEXT("name"), Name) || Name != TEXT("place")))
+		{
+			if (Name.IsEmpty() || Pieces.ContainsByPredicate([&](const FRoomPiece& Other) { return Other.Name.Equals(Name, ESearchCase::CaseSensitive); }))
+				return TEXT("two pieces have the same name, or one has none: ") + Name;
+			if (Pieces.Num() == MaxPieces) return FString::Printf(TEXT("more than %d pieces"), MaxPieces);
+			Item.Piece = Pieces.AddDefaulted();
+			Pieces[Item.Piece].Name = Name;
+			FStaticMeshAttributes(Pieces[Item.Piece].Mesh).Register();
+			Local.SetOrigin(FVector::ZeroVector); // the author may have laid the pieces out side by side
+		}
+		const FMatrix World = Local * Item.Parent;
 		if (World.ContainsNaN() || FMath::IsNearlyZero(World.Determinant(), 1e-12)) return TEXT("a node transform is not usable");
 		if (Node->HasField(TEXT("mesh")))
 		{
-			if (FString Error = AddNode(Node, World); !Error.IsEmpty()) return Error;
+			if (FString Error = AddNode(Node, World, Item.Piece == INDEX_NONE ? nullptr : &Pieces[Item.Piece]); !Error.IsEmpty()) return Error;
 		}
 		if (const FObject Use = Child(Child(Node, TEXT("extensions")), TEXT("KHR_lights_punctual")))
 		{
 			const FObject Light = At(LightList, Int(Use, TEXT("light"), -1));
 			FString Type;
+			if (Item.Piece != INDEX_NONE) return TEXT("a light is not below the node named place");
 			if (!Light || !Light->TryGetStringField(TEXT("type"), Type)) return TEXT("a node names a missing light");
 			if (Type != TEXT("point") || Lights.Num() == MaxLights) return FString::Printf(TEXT("only %d point lights are supported"), MaxLights);
 			double C[3] = {1, 1, 1};
 			Numbers(Light, TEXT("color"), C);
 			Lights.Add({ToUnreal(World.GetOrigin()) * 100, FLinearColor(C[0], C[1], C[2]), Number(Light, TEXT("intensity"), 1)});
 		}
-		Push(List(Node, TEXT("children")), World);
+		Push(List(Node, TEXT("children")), World, Item.Piece, false);
 	}
 	if (!Mesh.Triangles().Num()) return TEXT("the room is empty");
-	const FBoxSphereBounds Extent = Mesh.GetBounds();
-	if (!(Extent.Origin.GetAbsMax() + Extent.BoxExtent.GetMax() < MaxReach)) return TEXT("the room is too large or too far from its origin");
-	Materials = MoveTemp(Used);
+	auto Reaches = [](const FMeshDescription& Part)
+	{
+		const FBoxSphereBounds Extent = Part.GetBounds();
+		return Extent.Origin.GetAbsMax() + Extent.BoxExtent.GetMax() < MaxReach;
+	};
+	if (!Reaches(Mesh)) return TEXT("the room is too large or too far from its origin");
+	for (const FRoomPiece& Piece : Pieces)
+	{
+		if (!Piece.Mesh.Triangles().Num() || !Reaches(Piece.Mesh)) return TEXT("a piece is empty or too large: ") + Piece.Name;
+	}
+	Materials = MoveTemp(RoomUsed);
 
 	int64 Texels = 0;
 	Images.SetNum(ImageList.Num());
 	for (int32 i = 0; i < ImageList.Num(); ++i)
 	{
-		if (!Materials.ContainsByPredicate([i](const FRoomMaterial& Material) { return Material.Image == i || Material.GlowImage == i; })) continue;
+		if (!ImageUsed[i]) continue;
 		const TConstArrayView<uint8> Bytes = Reader.BufferView(Int(At(ImageList, i), TEXT("bufferView"), -1));
 		if (FString Error = DecodeImage(Bytes, Texels, Images[i]); !Error.IsEmpty()) return Error;
 	}

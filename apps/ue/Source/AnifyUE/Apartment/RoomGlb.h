@@ -30,6 +30,14 @@ struct FRoomLight
 	float Candela;
 };
 
+/** What a table game lays on the table: one root node of its file, with the node's place in the file as its origin. */
+struct FRoomPiece
+{
+	FString Name;
+	FMeshDescription Mesh;
+	TArray<FRoomMaterial> Materials;
+};
+
 struct FRoomGlb
 {
 	/** One polygon group per used material, so the whole room draws in as many calls as it has materials. */
@@ -39,7 +47,12 @@ struct FRoomGlb
 	/** One box per mesh node, named after the node. */
 	TArray<TPair<FString, FKBoxElem>> Boxes;
 	TArray<FRoomLight> Lights;
+	/** Empty for a room. */
+	TArray<FRoomPiece> Pieces;
 
-	/** Returns an empty string, or why the file was refused. */
-	FString Load(TConstArrayView<uint8> File);
+	/**
+	 * Returns an empty string, or why the file was refused.
+	 * In the file of a table game the root node "place" holds the surroundings, and every other root node is a piece.
+	 */
+	FString Load(TConstArrayView<uint8> File, bool bTable = false);
 };
