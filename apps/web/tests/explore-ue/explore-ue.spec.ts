@@ -505,7 +505,7 @@ for (const language of ['zh', 'en'] as const) test(`shows whole names in the lis
   });
 });
 
-test('a menu of the scene takes the list and the diagnostics button away, and the focus with them', async ({ page }) => {
+test('a menu of the scene and every panel take the list and the diagnostics button away, and a menu the focus with them', async ({ page }) => {
   await explore(page);
   const list = page.locator('[data-testid^="explore-point-"]');
   const diagnostics = page.getByRole('button', { name: 'Scene diagnostics' });
@@ -535,6 +535,18 @@ test('a menu of the scene takes the list and the diagnostics button away, and th
   await page.getByRole('button', { name: /^(Close|关闭)$/ }).click();
   await expect(ue(page)).toHaveAttribute('data-paused', 'false');
   await shown(1);
+  const dock = page.getByTestId('game-top-nav-root');
+  for (const open of [
+    ...['Character', 'Inventory', 'Quests', 'Map'].map((name) => dock.getByRole('button', { name })),
+    ueFrame(page).getByRole('button', { name: 'Build a room of your own' }),
+  ]) {
+    await open.click();
+    await expect(page.getByTestId('game-overlay-panel').or(page.getByTestId('map-panel')).first()).toBeVisible();
+    await shown(0);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await shown(1);
+    await expect.poll(focused).toBe('IFRAME');
+  }
 });
 
 test.describe('in Safari on an iPhone', () => {

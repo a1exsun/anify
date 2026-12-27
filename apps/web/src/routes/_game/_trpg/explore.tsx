@@ -103,7 +103,8 @@ function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forw
     setStage('playable');
   }, [historyKey]);
   const [error, fail] = useState<SceneError | `session-${string}` | null>(null);
-  const panelOpen = usePanelStore((state) => state.activePanel !== null) || entryOpen;
+  const gamePanelOpen = usePanelStore((state) => state.activePanel !== null);
+  const panelOpen = gamePanelOpen || entryOpen;
   const [overlayOpen, setOverlayOpen] = useState(false);
   // A menu of the scene covers the picture, and the buttons of the page would lie on it.
   const [menuOpen, setMenuOpen] = useState(false);
@@ -131,7 +132,8 @@ function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forw
       {stage !== 'session' && <>
         <GameHost adapter={adapter} />
         <UeScene adapter={adapter} draftId={draftId} onProgress={report} onConnected={connected} onPlayable={playable} menuOpen={menuOpen} onMenu={setMenuOpen} games={games} onFail={fail} paused={overlayOpen || panelOpen} url={sceneUrl} />
-        {!seated && !menuOpen && <PointDirectory adapter={adapter} games={games} />}
+        {/* Stays behind the painting, which gives the focus back to its button. */}
+        {!seated && !menuOpen && !gamePanelOpen && <PointDirectory adapter={adapter} games={games} />}
       </>}
       {!overlayOpen && !panelOpen && !seated && !menuOpen && <SceneStatus progress={progress} samples={samples} start={start} stage={stage} retry={retry} />}
       {!seated && <GameDock />}
