@@ -53,9 +53,11 @@ async function chatPage(env: Env & { ASSETS: Fetcher }, url: string) {
 export const mcp = new Hono<StudioWorkerContext & { Bindings: { ASSETS: Fetcher } }>()
 
 mcp.post('/', authMiddleware, bodyLimit({ maxSize: 1024 * 1024 }), async (c) => {
-  const message = record(await c.req.json().catch(() => null))
+  const body: unknown = await c.req.json().catch(() => undefined)
+  const message = record(body)
   const { id, method } = message
-  const answer = (body: { result: unknown } | { error: { code: number; message: string } }) => c.json({ jsonrpc: '2.0', id: id ?? null, ...body })
+  const answer = (outcome: { result: unknown } | { error: { code: number; message: string } }) => c.json({ jsonrpc: '2.0', id: id ?? null, ...outcome })
+  if (body === undefined) return answer({ error: { code: -32700, message: 'This is no JSON.' } })
   if (typeof method !== 'string') return answer({ error: { code: -32600, message: 'This is no JSON-RPC request.' } })
   if (id === undefined) return c.body(null, 202)
   if (method === 'initialize') {
@@ -64,8 +66,10 @@ mcp.post('/', authMiddleware, bodyLimit({ maxSize: 1024 * 1024 }), async (c) => 
   if (method === 'ping') return answer({ result: {} })
   if (method === 'tools/list') return answer({ result: { tools: TOOLS } })
   if (method === 'resources/list') return answer({ result: { resources: [CHAT_PAGE] } })
+  if (method === 'resources/templates/list') return answer({ result: { resourceTemplates: [] } })
   const params = record(message.params)
   if (method === 'resources/read') {
+    if (typeof params.uri !== 'string') return answer({ error: { code: -32602, message: 'uri must name a resource' } })
     const page = params.uri === CHAT_PAGE.uri && (await chatPage(c.env, c.req.url))
     return answer(page ? { result: { contents: [page] } } : { error: { code: -32002, message: 'Resource not found' } })
   }

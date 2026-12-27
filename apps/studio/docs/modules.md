@@ -30,6 +30,7 @@ An app that supports [MCP Apps](https://github.com/modelcontextprotocol/ext-apps
 `ui://anify/live.html`, the same page for both kinds. It has no address of its own, so it takes the link from the answer of `open` and then uses
 the same files and the same WebSocket as the page on the phone. `chatPage` in `worker/modules/mcp.ts` writes the only address into it whose drafts it
 accepts, and declares the same one to the app, which blocks all others. In other apps `open` just gives the link.
+Apps may keep the page, so give it a new `ui://` address whenever the page and the Worker stop understanding their older versions.
 
 `open` begins a room or a world and returns the guide for this kind, so the instructions of the server stay short.
 

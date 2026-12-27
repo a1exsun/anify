@@ -151,7 +151,11 @@ it('introduces itself to an MCP client and refuses everybody without a token', a
     _meta: { ui: { csp: { connectDomains: [ISOLATED, ISOLATED.replace('http', 'ws')], resourceDomains: [ISOLATED] }, prefersBorder: true } },
   })])
   expect((await rpc('a', 'resources/read', { uri: 'ui://anify/other.html' })).error?.code).toBe(-32002)
+  expect((await rpc('a', 'resources/read')).error?.code).toBe(-32602)
+  expect((await rpc('a', 'resources/templates/list')).result).toEqual({ resourceTemplates: [] })
   expect((await rpc('a', 'other')).error?.code).toBe(-32601)
+  const garbled = await onStudio('/mcp', { method: 'POST', body: '{"jsonrpc":', headers: { Authorization: `Bearer ${await firebaseToken('a')}` } })
+  expect(await garbled.json()).toMatchObject({ id: null, error: { code: -32700 } })
   expect((await onStudio('/mcp', { method: 'POST', body: '{}' })).status).toBe(401)
   expect((await onStudio('/mcp')).status).toBe(405)
 })
