@@ -35,6 +35,8 @@ const gameServer = {
   env: { ANIFY_GAME_PORT: String(port + 2000), ANIFY_GAME_WEB_ORIGIN: baseURL },
   url: gameControl,
 };
+// Only Chromium can be muted, so a test in WebKit must never turn the sound on.
+const muted = { launchOptions: { args: ['--mute-audio'] } };
 const mobile = { testDir: './e2e', testMatch: /mobile-layout\.spec\.ts/ };
 
 // `test:e2e:build` runs production builds with the real Firebase SDK, everything else runs the development server.
@@ -65,7 +67,7 @@ const onBuild = {
       testDir: './tests/explore-ue-build',
       use: {
         ...devices['Desktop Chrome'],
-        launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost'] },
+        launchOptions: { args: ['--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost'] },
       },
     },
     { name: 'build-webkit', testDir: './tests/explore-ue-build', testMatch: /reports\.spec\.ts/, use: { ...devices['iPhone 15'] } },
@@ -93,20 +95,20 @@ const onDevServer = {
     },
   ],
   projects: [
-    { name: 'chromium', testDir: './e2e', testIgnore: mobile.testMatch, use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', testDir: './e2e', testIgnore: mobile.testMatch, use: { ...devices['Desktop Chrome'], ...muted } },
     {
       name: 'scene',
       testDir: './tests',
       testMatch: /(explore-ue|game-host)\/[^/]+\.spec\.ts/,
       // The synthetic scene and games keep one state for everybody.
       workers: 1,
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], ...muted },
     },
     { name: 'scene-webkit', testDir: './tests/explore-ue', testMatch: /table\.spec\.ts/, workers: 1, use: { ...devices['iPhone 15'] } },
     { name: 'iphone', ...mobile, use: { ...devices['iPhone 15'], viewport: { width: 390, height: 844 } } },
     // The tests with sizes of their own need one phone only, and the others have run on the smallest one.
-    { name: 'compact', ...mobile, grepInvert: /@own-size/, use: { ...devices['Pixel 7'], viewport: { width: 320, height: 568 } } },
-    { name: 'pixel', ...mobile, grep: /@own-size/, use: { ...devices['Pixel 7'] } },
+    { name: 'compact', ...mobile, grepInvert: /@own-size/, use: { ...devices['Pixel 7'], ...muted, viewport: { width: 320, height: 568 } } },
+    { name: 'pixel', ...mobile, grep: /@own-size/, use: { ...devices['Pixel 7'], ...muted } },
   ],
 };
 

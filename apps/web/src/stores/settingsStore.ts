@@ -13,7 +13,6 @@ interface DisplaySettings {
 
 interface AudioSettings {
   masterVolume: number;
-  musicEnabled: boolean;
   musicVolume: number;
 }
 
@@ -25,6 +24,8 @@ interface SettingsState {
   display: DisplaySettings;
   audio: AudioSettings;
   game: GameSettings;
+  /** The music and the sounds of the apartment. Nothing sounds before the player turns it on. */
+  soundEnabled: boolean;
   /** Runs ask for fixed replies instead of a model. */
   debugMode: boolean;
   /** The stored language came from the save of the signed-in player, so a page may show before the save is read again. */
@@ -35,6 +36,7 @@ interface SettingsActions {
   updateDisplay: (settings: Partial<DisplaySettings>) => void;
   updateAudio: (settings: Partial<AudioSettings>) => void;
   updateGame: (settings: Partial<GameSettings>) => void;
+  setSoundEnabled: (soundEnabled: boolean) => void;
   setDebugMode: (debugMode: boolean) => void;
   resetSettings: () => void;
 }
@@ -49,12 +51,12 @@ const defaultSettings: SettingsState = {
   },
   audio: {
     masterVolume: 80,
-    musicEnabled: true,
     musicVolume: 70,
   },
   game: {
     nsfwEnabled: false,
   },
+  soundEnabled: false,
   debugMode: false,
   languageFromSave: false,
 };
@@ -78,6 +80,8 @@ export const useSettingsStore = create<SettingsStore>()(
         set((state) => ({
           game: { ...state.game, ...settings },
         })),
+
+      setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
 
       setDebugMode: (debugMode) => set({ debugMode }),
 

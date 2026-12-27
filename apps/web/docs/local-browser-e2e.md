@@ -82,6 +82,7 @@ It verifies:
 
 - No horizontal overflow on launch-critical routes.
 - Dock, input, music button and scene status stay inside the viewport. On `/explore` the dock, music button and status never cover each other.
+- Nothing sounds until the player turns the sound on. A test that does so runs only in Chromium with `--mute-audio`, because WebKit cannot be muted.
 - Bottom inputs remain visible after focus.
 - Character, inventory, task and map panels open from the top dock, fit and close.
 - A phone without WebGPU gets a notice with a way home.

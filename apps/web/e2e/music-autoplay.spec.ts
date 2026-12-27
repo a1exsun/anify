@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
+import { storeSettings } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
 
 // For Chrome the snapshots of a trace are actions of the player, which let music start by itself.
 test.use({ trace: 'off' });
 
-test('background music downloads nothing until the player starts it and never repeats a track', async ({ page }) => {
+test('a player who left the sound on hears nothing before the first touch of a new visit, and no track twice in a row', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'] }) });
+  await storeSettings(page, { soundEnabled: true });
   const downloads: string[] = [];
   // A tenth of a second of silence, so that one track soon follows another.
   const silence = Buffer.alloc(844);
@@ -41,7 +43,7 @@ test('background music downloads nothing until the player starts it and never re
   await page.goto('/');
   await settled;
   const button = page.getByTestId('background-music-button');
-  await expect(button).toHaveAccessibleName('Play music');
+  await expect(button).toHaveAccessibleName('Turn on sound');
   const attempts = (await played()).length;
   expect(attempts).toBeGreaterThan(0);
   expect(downloads).toEqual([]);

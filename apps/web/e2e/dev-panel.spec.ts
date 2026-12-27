@@ -138,7 +138,7 @@ test('without a session a first visit stays at the login page, and a press signs
 
 test('a link to a state signs in, forgets what belonged to the data before and keeps the settings', async ({ page, context }) => {
   await page.setViewportSize(PHONE);
-  await storeSettings(page, { audio: { masterVolume: 12, musicEnabled: false, musicVolume: 34 } });
+  await storeSettings(page, { audio: { masterVolume: 12, musicVolume: 34 } });
   await useRealAccounts(page);
   await installAccounts(context);
   await installLocalGateway(page, { current: 'home', account: { email: 'player@example.test', password: 'synthetic' } });

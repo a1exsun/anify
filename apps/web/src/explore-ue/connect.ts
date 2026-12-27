@@ -29,6 +29,7 @@ export interface SceneConnection {
   setPaused: (paused: boolean) => void;
   setInsetTop: (top: number) => void;
   setLanguage: (language: AppLanguage) => void;
+  setSound: (on: boolean) => void;
   /** Hands the model over, so the caller cannot use it afterwards. */
   openRoom: (room: Omit<SceneRoom, 'type' | 'v'>) => void;
   /** Seats the player at the table of a game until the returned function is called. */
@@ -45,6 +46,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
   let paused = false;
   let insetTop = 0;
   let language: AppLanguage = 'en';
+  let sound = false;
   let table: HostTable | null = null;
   let loads = 0;
   let disposed = false;
@@ -125,6 +127,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
     send({ type: 'anify.scene.start', v: SCENE_BRIDGE_VERSION, points, anchorId });
     send({ type: 'anify.scene.insets', v: SCENE_BRIDGE_VERSION, top: insetTop });
     send({ type: 'anify.scene.language', v: SCENE_BRIDGE_VERSION, language });
+    if (sound) send({ type: 'anify.scene.sound', v: SCENE_BRIDGE_VERSION, on: true });
     if (paused) send({ type: 'anify.scene.pause', v: SCENE_BRIDGE_VERSION });
   };
 
@@ -154,6 +157,11 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
       if (language === next) return;
       language = next;
       send({ type: 'anify.scene.language', v: SCENE_BRIDGE_VERSION, language });
+    },
+    setSound: (next) => {
+      if (sound === next) return;
+      sound = next;
+      send({ type: 'anify.scene.sound', v: SCENE_BRIDGE_VERSION, on: next });
     },
     openRoom: (room) => send({ type: 'anify.scene.room', v: SCENE_BRIDGE_VERSION, ...room }, room.model ? [room.model] : []),
     openTable: (next) => {

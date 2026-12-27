@@ -65,12 +65,13 @@ test('accepts ready only from the exact frame, origin, version and one port', as
   scene.close();
 });
 
-test('sends display points, the stored anchor and each change of the pause, the inset and the language once', async () => {
+test('sends display points, the stored anchor and each change of the pause, the inset, the language and the sound once', async () => {
   const scene = setup('balcony');
   scene.connection.setPoints([WORLDS]);
   scene.connection.setPaused(true);
   scene.connection.setInsetTop(62);
   scene.connection.setLanguage('zh');
+  scene.connection.setSound(true);
   const { received } = scene.ready();
   scene.connection.setInsetTop(62);
   scene.connection.setPaused(true);
@@ -78,19 +79,23 @@ test('sends display points, the stored anchor and each change of the pause, the 
   scene.connection.setInsetTop(122);
   scene.connection.setLanguage('zh');
   scene.connection.setLanguage('en');
+  scene.connection.setSound(true);
+  scene.connection.setSound(false);
   scene.connection.setPoints([...Array.from({ length: 520 }, (_, i) => ({ kind: 'game' as const, title: 'Game', pointId: String(i) })), WORLDS]);
   await settle();
-  assert.deepEqual(received.slice(0, 7), [
+  assert.deepEqual(received.slice(0, 9), [
     { type: 'anify.scene.start', v: 1, points: [WORLDS], anchorId: 'balcony' },
     { type: 'anify.scene.insets', v: 1, top: 62 },
     { type: 'anify.scene.language', v: 1, language: 'zh' },
+    { type: 'anify.scene.sound', v: 1, on: true },
     { type: 'anify.scene.pause', v: 1 },
     { type: 'anify.scene.resume', v: 1 },
     { type: 'anify.scene.insets', v: 1, top: 122 },
     { type: 'anify.scene.language', v: 1, language: 'en' },
+    { type: 'anify.scene.sound', v: 1, on: false },
   ]);
-  assert.equal((received[7] as { points: unknown[] }).points.length, 512);
-  assert.deepEqual((received[7] as { points: unknown[] }).points.at(-1), WORLDS);
+  assert.equal((received[9] as { points: unknown[] }).points.length, 512);
+  assert.deepEqual((received[9] as { points: unknown[] }).points.at(-1), WORLDS);
   scene.close();
 });
 

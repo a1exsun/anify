@@ -359,7 +359,7 @@ export const en = {
     },
     audio: {
       groupVolume: 'Volume settings',
-      bgm: 'Music',
+      sound: 'Sound',
       masterVolume: 'Master volume',
       music: 'Music volume',
     },
@@ -632,15 +632,9 @@ export const en = {
       typingAria: 'Typing',
     },
   },
-  audioPlayer: {
-    backgroundMusic: {
-      mute: 'Mute music',
-      play: 'Play music',
-      promptTitle: 'Play music?',
-      promptDescription: 'Your browser blocked autoplay. Choose whether to play music.',
-      playAction: 'Play music',
-      keepMuted: 'Keep muted',
-    },
+  sound: {
+    turnOn: 'Turn on sound',
+    turnOff: 'Turn off sound',
   },
   battle: {
     loadingScene: 'Loading battle scene...',
@@ -810,8 +804,6 @@ export const en = {
         returnScroll: 'Return Scroll',
         image: 'Generate album memory',
         video: 'Generate video memory',
-        mute: 'Turn off music',
-        play: 'Turn on music',
         enableImmersiveMode: 'Enable immersive mode',
         disableImmersiveMode: 'Disable immersive mode',
       },

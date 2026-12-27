@@ -24,6 +24,7 @@ import {
 import { saveAccountProfile } from '@/lib/account/profile';
 import { useGameData } from '../../contexts/GameDataContext';
 import { useSettingsStore, type Language } from '../../stores/settingsStore';
+import { setSound, useSound } from '../../stores/sound';
 import { formatDate, formatDateTime, formatNumber } from '@/i18n/format';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
@@ -103,6 +104,7 @@ function SettingsPage() {
     setDebugMode,
     resetSettings,
   } = useSettingsStore();
+  const sound = useSound();
 
   const avatarDisplayUrl = customAvatarUrl ?? accountUser?.photoURL;
 
@@ -696,9 +698,9 @@ function SettingsPage() {
           <div className="space-y-6">
             <SettingsGroup title={t('settings.audio.groupVolume')} icon="🔊">
               <SettingsToggle
-                label={t('settings.audio.bgm')}
-                value={audio.musicEnabled}
-                onChange={(value) => updateAudio({ musicEnabled: value })}
+                label={t('settings.audio.sound')}
+                value={sound}
+                onChange={setSound}
               />
               {canSetVolume && (
                 <>

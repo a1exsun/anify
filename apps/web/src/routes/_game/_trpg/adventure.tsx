@@ -62,7 +62,7 @@ import { isPendingMediaTask } from "@/lib/adventure-media-list";
 import { getRemoteSaveRecord } from "@/lib/remote-save-v2";
 import { reportGlobalRequestError } from "@/lib/reportGlobalRequestError";
 import { useMapStore } from "@/stores/mapStore";
-import { useSettingsStore } from "@/stores/settingsStore";
+import { setSound, useSound } from "@/stores/sound";
 import { useAdventureViewStore } from "@/stores/adventureViewStore";
 import { useMediaBookmarks } from "@/hooks/useMediaBookmarks";
 import { chatCharacterId } from "@/lib/chat-character";
@@ -276,8 +276,7 @@ function AdventurePage() {
   const immersiveModeEnabled = useAdventureViewStore((state) => state.immersiveModeEnabled);
   const setImmersiveModeEnabled = useAdventureViewStore((state) => state.setImmersiveModeEnabled);
   useEffect(() => () => setImmersiveModeEnabled(false), [setImmersiveModeEnabled]);
-  const musicEnabled = useSettingsStore((state) => state.audio.musicEnabled);
-  const updateAudio = useSettingsStore((state) => state.updateAudio);
+  const sound = useSound();
   const [activeChatTab, setActiveChatTab] = useState<PartyChatTabId>(GM_TAB_ID);
   const [inputValue, setInputValue] = useState("");
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -1262,13 +1261,13 @@ function AdventurePage() {
                   <button
                     onClick={() => {
                       setShowQuickActions(false);
-                      updateAudio({ musicEnabled: !musicEnabled });
+                      setSound(!sound);
                     }}
                     className="flex min-h-14 shrink-0 cursor-pointer items-center gap-4 rounded-xl px-3 py-4 text-left text-base text-white/90 transition hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none"
                     type="button"
                   >
-                    {musicEnabled ? <Volume2 className="shrink-0 text-amber-200" size={22} /> : <VolumeX className="shrink-0 text-amber-200" size={22} />}
-                    {t(musicEnabled ? 'adventure.page.quickActions.mute' : 'adventure.page.quickActions.play')}
+                    {sound ? <Volume2 className="shrink-0 text-amber-200" size={22} /> : <VolumeX className="shrink-0 text-amber-200" size={22} />}
+                    {t(sound ? 'sound.turnOff' : 'sound.turnOn')}
                   </button>
                   <button
                     aria-label={t("common.close")}

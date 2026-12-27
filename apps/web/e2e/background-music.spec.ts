@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
+import { storeSettings } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
 
-test('music stops while the page is out of sight, and comes back only when the player has not turned it off', async ({ page }) => {
+test('music stops while the page is out of sight, and comes back only when the player has it on', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
   await page.addInitScript(() => {
     const calls: string[] = [];
@@ -21,13 +22,20 @@ test('music stops while the page is out of sight, and comes back only when the p
     document.dispatchEvent(new Event('visibilitychange'));
     return [...calls];
   }, hidden);
-  await expect(button).toHaveAccessibleName('Mute music');
+  await expect(button).toHaveAccessibleName('Turn on sound');
+  expect(await calls(false)).toEqual([]);
+  await button.click();
+  await expect(button).toHaveAccessibleName('Turn off sound');
   expect(await calls(true)).toEqual(['pause']);
   expect(await calls(false)).toEqual(['play']);
   await button.click();
-  await expect(button).toHaveAccessibleName('Play music');
+  await expect(button).toHaveAccessibleName('Turn on sound');
   await calls(true);
   expect(await calls(false)).toEqual([]);
+  // The next visit starts with the last choice.
+  await button.click();
+  await page.reload();
+  await expect(button).toHaveAccessibleName('Turn off sound');
 });
 
 // NotSupportedError is a real failure. It shows that the warnings of the other two would be seen.
@@ -36,19 +44,13 @@ for (const [name, warns] of [['NotAllowedError', false], ['AbortError', false], 
     const logged: string[] = [];
     page.on('console', (message) => { if (message.text().includes('[BackgroundMusicPlayer]')) logged.push(message.text()); });
     await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+    await storeSettings(page, { soundEnabled: true });
     await page.addInitScript((errorName) => {
       HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('No playback.', errorName));
     }, name);
     await page.goto('/');
-    const button = page.getByTestId('background-music-button');
-    const blocked = name === 'NotAllowedError';
-    await expect(button).toHaveAccessibleName(blocked ? 'Play music' : 'Mute music');
-
-    // A blocked player offers to play. Otherwise the first click mutes and the second one plays again.
-    await button.click();
-    if (!blocked) await button.click();
-    await expect(page.getByText('Play music?')).toHaveCount(blocked ? 1 : 0);
-    await expect(button).toHaveAccessibleName(blocked ? 'Play music' : 'Mute music');
+    // Only a browser that refuses changes the button, and it stays quiet until the next touch.
+    await expect(page.getByTestId('background-music-button')).toHaveAccessibleName(name === 'NotAllowedError' ? 'Turn on sound' : 'Turn off sound');
     // The console arrives in order, so nothing is still on its way after this.
     await page.evaluate(() => console.info('[BackgroundMusicPlayer] end'));
     await expect.poll(() => logged.at(-1)).toContain('end');
@@ -57,6 +59,7 @@ for (const [name, warns] of [['NotAllowedError', false], ['AbortError', false], 
 }
 
 test('an installation without music files shows no music button and asks for no track', async ({ page }) => {
+  await storeSettings(page, { soundEnabled: true });
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
   const button = page.getByTestId('background-music-button');
   let status = 404;

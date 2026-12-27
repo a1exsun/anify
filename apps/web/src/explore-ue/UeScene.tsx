@@ -7,6 +7,7 @@ import { dispatchPoint, isCurrentAdapter, useTable, useVisiblePoints, type GameH
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { fetchFromServer } from '@/lib/fetchFromServer';
+import { useSound } from '@/stores/sound';
 
 import { BUILD_ROOM_POINT, type SceneProgress } from './bridge.ts';
 import { connectScene, type SceneConnection, type SceneError } from './connect.ts';
@@ -38,6 +39,7 @@ interface UeSceneProps {
 export function UeScene({ adapter, url, draftId, games, paused, menuOpen, onMenu, onFail, onProgress, onConnected, onPlayable }: UeSceneProps) {
   const { t, language } = useAppI18n();
   const navigate = useNavigate();
+  const sound = useSound();
   const [playable, setPlayable] = useState(false);
   const [dispatching, setDispatching] = useState(false);
   const suspended = paused || dispatching;
@@ -118,6 +120,7 @@ export function UeScene({ adapter, url, draftId, games, paused, menuOpen, onMenu
 
   useLayoutEffect(() => connectionRef.current?.setPaused(suspended), [suspended]);
   useLayoutEffect(() => connectionRef.current?.setLanguage(language), [language]);
+  useLayoutEffect(() => connectionRef.current?.setSound(sound), [sound]);
 
   useEffect(() => {
     if (suspended || !points || !isCurrentAdapter(adapter)) return;

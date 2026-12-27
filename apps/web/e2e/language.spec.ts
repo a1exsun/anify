@@ -18,7 +18,7 @@ test('English of the prologue fits a screen 320 pixels wide', async ({ page }) =
   await openPainting(page);
   await page.getByTestId('adventure-entry-prologue').click();
 
-  const music = page.getByRole('button', { name: /(Play|Mute) music/ });
+  const music = page.getByRole('button', { name: 'Turn on sound' });
   await expectNoLocatorOverlap(page.getByText('1 / 2', { exact: true }), music, 'page and music');
   for (const [index, { text }] of e2eWorld.world.prologue.pictures.entries()) {
     await expect(page.getByText(`${index + 1} / 2`, { exact: true })).toBeVisible();

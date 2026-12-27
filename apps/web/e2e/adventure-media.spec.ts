@@ -34,11 +34,11 @@ test('first media submissions never overlap in the Shell, use independent thread
   await quickActions.click();
   await expect(page.getByTestId('adventure-history')).toBeVisible();
   await quickActions.click();
-  await panel.getByRole('button', { name: 'Turn off music' }).click();
+  await panel.getByRole('button', { name: 'Turn on sound' }).click();
   await expect(panel).toBeHidden();
   await expect(quickActions).toHaveAttribute('aria-pressed', 'false');
   await quickActions.click();
-  await panel.getByRole('button', { name: 'Turn on music' }).click();
+  await panel.getByRole('button', { name: 'Turn off sound' }).click();
   await expect(page.getByTestId('adventure-history')).toBeVisible();
   await quickActions.click();
   await expect(imageButton).toBeEnabled();

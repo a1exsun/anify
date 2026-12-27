@@ -359,7 +359,7 @@ export const zh = {
     },
     audio: {
       groupVolume: '音量设置',
-      bgm: '背景音乐',
+      sound: '声音',
       masterVolume: '主音量',
       music: '音乐音量',
     },
@@ -632,15 +632,9 @@ export const zh = {
       typingAria: '输入中',
     },
   },
-  audioPlayer: {
-    backgroundMusic: {
-      mute: '静音背景音乐',
-      play: '播放背景音乐',
-      promptTitle: '是否播放背景音乐？',
-      promptDescription: '浏览器拦截了自动播放，请手动选择是否开启背景音乐。',
-      playAction: '播放背景音乐',
-      keepMuted: '保持静音',
-    },
+  sound: {
+    turnOn: '打开声音',
+    turnOff: '关闭声音',
   },
   battle: {
     loadingScene: '加载战斗场景中...',
@@ -810,8 +804,6 @@ export const zh = {
         returnScroll: '回程卷轴',
         image: '生成画册回忆',
         video: '生成视频回忆',
-        mute: '关闭背景音乐',
-        play: '打开背景音乐',
         enableImmersiveMode: '开启沉浸模式',
         disableImmersiveMode: '关闭沉浸模式',
       },

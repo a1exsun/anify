@@ -30,6 +30,8 @@ export type HostToScene =
   /** `anchorId` is a place this scene reported earlier. UE checks it against its own table and falls back to its spawn. */
   | { type: 'anify.scene.start'; v: 1; points: ScenePoint[]; anchorId: string | null }
   | { type: 'anify.scene.points'; v: 1; points: ScenePoint[] }
+  /** The scene is silent until it hears `true`. A pause silences it too. */
+  | { type: 'anify.scene.sound'; v: 1; on: boolean }
   /** Release held keys, touches and the pointer lock, stop game input and mute sound. */
   | { type: 'anify.scene.pause'; v: 1 }
   | { type: 'anify.scene.resume'; v: 1 }
