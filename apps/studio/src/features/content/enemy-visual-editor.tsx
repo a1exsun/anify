@@ -5,8 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { AssetField } from './asset-field'
-import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput, ListField, NumberInput } from './draft-input'
+import { BilingualRequirement } from './bilingual-field'
+import { ListField, NumberInput } from './draft-input'
 import { Field } from './editor-parts'
 import {
   addEnemyPair,
@@ -27,6 +27,7 @@ import {
   EntityCollectionList,
   EntityEditorHeader,
 } from './entity-collection-layout'
+import { EntryDescriptionField, EntryNameFields } from './entry-fields'
 
 type EnemyVisualEditorProps = {
   collection: EnemyCollection
@@ -206,40 +207,20 @@ function EnemyDetails({
         </CardHeader>
         <CardContent className='space-y-5'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
-            <Field label='ID' className='md:col-span-2'>
-              <IdInput
-                id={zhEnemy.id}
-                onRename={(nextId) => {
-                  onChange(renameEnemyPair(collection, zhEnemy.id, nextId))
-                  onSelect(nextId)
-                }}
-              />
-            </Field>
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Name'
-                required
-                zhValue={stringValue(zhEnemy, 'name')}
-                enValue={stringValue(enEnemy, 'name')}
-                onZhChange={(name) => changeLocalized('zh', { name })}
-                onEnChange={(name) => changeLocalized('en', { name })}
-              />
-            </div>
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Description'
-                required
-                multiline
-                zhValue={stringValue(zhEnemy, 'description')}
-                enValue={stringValue(enEnemy, 'description')}
-                onZhChange={(description) =>
-                  changeLocalized('zh', { description })
-                }
-                onEnChange={(description) =>
-                  changeLocalized('en', { description })
-                }
-              />
-            </div>
+            <EntryNameFields
+              zh={zhEnemy}
+              en={enEnemy}
+              onRename={(nextId) => {
+                onChange(renameEnemyPair(collection, zhEnemy.id, nextId))
+                onSelect(nextId)
+              }}
+              onChange={changeLocalized}
+            />
+            <EntryDescriptionField
+              zh={zhEnemy}
+              en={enEnemy}
+              onChange={changeLocalized}
+            />
             <AssetField
               label='Portrait'
               value={portrait}

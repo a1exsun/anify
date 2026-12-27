@@ -11,14 +11,15 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { AssetField } from './asset-field'
-import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput, NumberInput } from './draft-input'
+import { BilingualRequirement } from './bilingual-field'
+import { NumberInput } from './draft-input'
 import { Field } from './editor-parts'
 import {
   DeleteEntryButton,
   EntityCollectionList,
   EntityEditorHeader,
 } from './entity-collection-layout'
+import { EntryDescriptionField, EntryNameFields } from './entry-fields'
 import { ActionEditor } from './grimoire-visual-editor'
 import {
   addItemPair,
@@ -148,40 +149,21 @@ export function ItemsVisualEditor({
             />
           </CardHeader>
           <CardContent className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>
-            <Field label='ID'>
-              <IdInput
-                id={zhItem.id}
-                onRename={(nextId) => {
-                  onChange(renameItemPair(collection, selectedId, nextId))
-                  setSelectedId(nextId)
-                }}
-              />
-            </Field>
-            <div className='md:col-span-2 xl:col-span-3'>
-              <BilingualField
-                label='Name'
-                required
-                zhValue={stringValue(zhItem, 'name')}
-                enValue={stringValue(enItem, 'name')}
-                onZhChange={(name) => changeLocalized('zh', { name })}
-                onEnChange={(name) => changeLocalized('en', { name })}
-              />
-            </div>
-            <div className='md:col-span-2 xl:col-span-3'>
-              <BilingualField
-                label='Description'
-                required
-                multiline
-                zhValue={stringValue(zhItem, 'description')}
-                enValue={stringValue(enItem, 'description')}
-                onZhChange={(description) =>
-                  changeLocalized('zh', { description })
-                }
-                onEnChange={(description) =>
-                  changeLocalized('en', { description })
-                }
-              />
-            </div>
+            <EntryNameFields
+              zh={zhItem}
+              en={enItem}
+              idClassName=''
+              onRename={(nextId) => {
+                onChange(renameItemPair(collection, selectedId, nextId))
+                setSelectedId(nextId)
+              }}
+              onChange={changeLocalized}
+            />
+            <EntryDescriptionField
+              zh={zhItem}
+              en={enItem}
+              onChange={changeLocalized}
+            />
             <Field label='Type'>
               <Select
                 value={stringValue(zhItem, 'type', 'other')}

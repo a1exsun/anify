@@ -9,14 +9,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { AssetField } from './asset-field'
-import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput } from './draft-input'
+import { BilingualRequirement } from './bilingual-field'
 import { Field } from './editor-parts'
 import {
   DeleteEntryButton,
   EntityCollectionList,
   EntityEditorHeader,
 } from './entity-collection-layout'
+import { EntryDescriptionField, EntryNameFields } from './entry-fields'
 import { Live2dAssetField } from './live2d-asset-field'
 import {
   addOutfitPair,
@@ -168,40 +168,20 @@ function OutfitDetails({
         </CardHeader>
         <CardContent>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
-            <Field label='ID' className='md:col-span-2'>
-              <IdInput
-                id={zhOutfit.id}
-                onRename={(nextId) => {
-                  onChange(renameOutfitPair(collection, zhOutfit.id, nextId))
-                  onSelect(nextId)
-                }}
-              />
-            </Field>
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Name'
-                required
-                zhValue={stringValue(zhOutfit, 'name')}
-                enValue={stringValue(enOutfit, 'name')}
-                onZhChange={(name) => changeLocalized('zh', { name })}
-                onEnChange={(name) => changeLocalized('en', { name })}
-              />
-            </div>
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Description'
-                required
-                multiline
-                zhValue={stringValue(zhOutfit, 'description')}
-                enValue={stringValue(enOutfit, 'description')}
-                onZhChange={(description) =>
-                  changeLocalized('zh', { description })
-                }
-                onEnChange={(description) =>
-                  changeLocalized('en', { description })
-                }
-              />
-            </div>
+            <EntryNameFields
+              zh={zhOutfit}
+              en={enOutfit}
+              onRename={(nextId) => {
+                onChange(renameOutfitPair(collection, zhOutfit.id, nextId))
+                onSelect(nextId)
+              }}
+              onChange={changeLocalized}
+            />
+            <EntryDescriptionField
+              zh={zhOutfit}
+              en={enOutfit}
+              onChange={changeLocalized}
+            />
             <Field label='Character ID'>
               <Input
                 value={stringValue(zhOutfit, 'characterId')}

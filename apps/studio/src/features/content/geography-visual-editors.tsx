@@ -5,18 +5,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
-import {
-  BilingualListField,
-  IdInput,
-  ListField,
-  NumberInput,
-} from './draft-input'
+import { BilingualListField, ListField, NumberInput } from './draft-input'
 import { DeleteButton, ReferenceList, Field } from './editor-parts'
 import {
   DeleteEntryButton,
   EntityCollectionList,
   EntityEditorHeader,
 } from './entity-collection-layout'
+import { EntryDescriptionField, EntryNameFields } from './entry-fields'
 import {
   addRealmPair,
   addRegionPair,
@@ -306,40 +302,20 @@ function RealmDetails({
         </CardHeader>
         <CardContent className='space-y-5'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
-            <Field label='ID' className='md:col-span-2'>
-              <IdInput
-                id={zhRealm.id}
-                onRename={(nextId) => {
-                  onChange(renameRealmPair(collection, zhRealm.id, nextId))
-                  onSelect(nextId)
-                }}
-              />
-            </Field>
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Name'
-                required
-                zhValue={zhRealm.name}
-                enValue={enRealm.name}
-                onZhChange={(name) => changeLocalized('zh', { name })}
-                onEnChange={(name) => changeLocalized('en', { name })}
-              />
-            </div>
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Description'
-                required
-                multiline
-                zhValue={zhRealm.description}
-                enValue={enRealm.description}
-                onZhChange={(description) =>
-                  changeLocalized('zh', { description })
-                }
-                onEnChange={(description) =>
-                  changeLocalized('en', { description })
-                }
-              />
-            </div>
+            <EntryNameFields
+              zh={zhRealm}
+              en={enRealm}
+              onRename={(nextId) => {
+                onChange(renameRealmPair(collection, zhRealm.id, nextId))
+                onSelect(nextId)
+              }}
+              onChange={changeLocalized}
+            />
+            <EntryDescriptionField
+              zh={zhRealm}
+              en={enRealm}
+              onChange={changeLocalized}
+            />
             <Field label='Fog state'>
               <Choice
                 value={stringValue(zhRealm, 'fogState')}
@@ -583,25 +559,15 @@ function RegionDetails({
         </CardHeader>
         <CardContent className='space-y-5'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
-            <Field label='ID' className='md:col-span-2'>
-              <IdInput
-                id={zhRegion.id}
-                onRename={(nextId) => {
-                  onChange(renameRegionPair(collection, zhRegion.id, nextId))
-                  onSelect(nextId)
-                }}
-              />
-            </Field>
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Name'
-                required
-                zhValue={zhRegion.name}
-                enValue={enRegion.name}
-                onZhChange={(name) => changeLocalized('zh', { name })}
-                onEnChange={(name) => changeLocalized('en', { name })}
-              />
-            </div>
+            <EntryNameFields
+              zh={zhRegion}
+              en={enRegion}
+              onRename={(nextId) => {
+                onChange(renameRegionPair(collection, zhRegion.id, nextId))
+                onSelect(nextId)
+              }}
+              onChange={changeLocalized}
+            />
             <div className='md:col-span-2 xl:col-span-4'>
               <BilingualField
                 label='Description'

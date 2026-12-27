@@ -197,6 +197,48 @@ test('saving keeps the open entry, and the next save builds on it', async ({ pag
   await expect(page.getByRole('button', { name: 'Second' })).toBeVisible()
 })
 
+test('the ID, name and description of every kind of entry are saved in their own language', async ({ page, backend }) => {
+  test.slow()
+  backend.acceptSaves = true
+  await open(page, '/worlds')
+  for (const [section, name] of [
+    ['areas', 'Location'],
+    ['realms', 'Realm'],
+    ['regions', 'Region'],
+    ['characters', 'Character'],
+    ['enemies', 'Enemy'],
+    ['grimoire', 'Ability'],
+    ['items', 'Item'],
+    ['equipment', 'Equipment'],
+    ['outfits', 'Outfit'],
+  ]) {
+    await page.goto(`/content?dimension=metadata:${section}`)
+    await page.getByRole('button', { name: `Add ${name}` }).click()
+    const id = page.getByText('ID', { exact: true }).first().locator('xpath=following::input[1]')
+    await id.fill('chosen')
+    await id.press('Enter')
+    // Locations have no description.
+    const fields = section === 'areas' ? ['Name'] : ['Name', 'Description']
+    for (const field of fields) {
+      await textField(page, field).fill(` ${field} 中 `)
+      await page.getByRole('tablist', { name: `${field} language` }).getByRole('tab', { name: 'EN' }).click()
+      await textField(page, field, 'English').fill(` ${field} en `)
+    }
+    const revision = backend.revision
+    await page.getByRole('button', { name: 'Save draft' }).click()
+    await expect.poll(() => backend.revision, { message: section }).toBe(revision + 1)
+    const { locales } = backend.saved as WorldSource
+    for (const [locale, text] of [['zh', '中'], ['en', 'en']] as const) {
+      const [entry] = (locales[locale].metadata as unknown as Record<string, Record<string, unknown>[]>)[section]
+      // Only the description of a region may be left out, and it is tidied.
+      const written = (field: string) => (section === 'regions' && field === 'Description' ? `${field} ${text}` : ` ${field} ${text} `)
+      expect(entry, `${section} ${locale}`).toMatchObject(
+        Object.fromEntries([['id', 'chosen'], ...fields.map((field) => [field.toLowerCase(), written(field)])])
+      )
+    }
+  }
+})
+
 test('an expired session leaves unsaved edits until the writer lets them go', async ({ page, backend }) => {
   await page.clock.install()
   await open(page, '/content?dimension=metadata:world')

@@ -22,14 +22,15 @@ import {
   type AreaSharedPatch,
 } from './area-editor-model'
 import { AssetField } from './asset-field'
-import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput, ListField, NumberInput } from './draft-input'
+import { BilingualRequirement } from './bilingual-field'
+import { ListField, NumberInput } from './draft-input'
 import { Field } from './editor-parts'
 import {
   DeleteEntryButton,
   EntityCollectionList,
   EntityEditorHeader,
 } from './entity-collection-layout'
+import { EntryNameFields } from './entry-fields'
 
 type AreaVisualEditorProps = {
   collection: AreaCollection
@@ -207,25 +208,15 @@ function AreaDetails({
         </CardHeader>
         <CardContent className='space-y-4'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
-            <Field label='ID' className='md:col-span-2'>
-              <IdInput
-                id={zhArea.id}
-                onRename={(nextId) => {
-                  onChange(renameAreaPair(collection, zhArea.id, nextId))
-                  onSelect(nextId)
-                }}
-              />
-            </Field>
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Name'
-                required
-                zhValue={stringValue(zhArea, 'name')}
-                enValue={stringValue(enArea, 'name')}
-                onZhChange={(name) => changeLocalized('zh', { name })}
-                onEnChange={(name) => changeLocalized('en', { name })}
-              />
-            </div>
+            <EntryNameFields
+              zh={zhArea}
+              en={enArea}
+              onRename={(nextId) => {
+                onChange(renameAreaPair(collection, zhArea.id, nextId))
+                onSelect(nextId)
+              }}
+              onChange={changeLocalized}
+            />
             <Field label='Type'>
               <Select
                 value={stringValue(zhArea, 'type', 'town')}

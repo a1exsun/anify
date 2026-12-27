@@ -6,14 +6,15 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { AssetField } from './asset-field'
-import { BilingualField, BilingualRequirement } from './bilingual-field'
-import { IdInput, NumberInput } from './draft-input'
+import { BilingualRequirement } from './bilingual-field'
+import { NumberInput } from './draft-input'
 import { DeleteButton, Empty, Field } from './editor-parts'
 import {
   DeleteEntryButton,
   EntityCollectionList,
   EntityEditorHeader,
 } from './entity-collection-layout'
+import { EntryDescriptionField, EntryNameFields } from './entry-fields'
 import {
   ABILITY_ELEMENTS,
   ABILITY_TYPES,
@@ -177,40 +178,20 @@ function AbilityDetails({
         </CardHeader>
         <CardContent className='space-y-5'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
-            <Field label='ID' className='md:col-span-2'>
-              <IdInput
-                id={zhAbility.id}
-                onRename={(nextId) => {
-                  onChange(renameAbilityPair(collection, zhAbility.id, nextId))
-                  onSelect(nextId)
-                }}
-              />
-            </Field>
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Name'
-                required
-                zhValue={zhAbility.name}
-                enValue={enAbility.name}
-                onZhChange={(name) => changeLocalized('zh', { name })}
-                onEnChange={(name) => changeLocalized('en', { name })}
-              />
-            </div>
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Description'
-                required
-                multiline
-                zhValue={zhAbility.description}
-                enValue={enAbility.description}
-                onZhChange={(description) =>
-                  changeLocalized('zh', { description })
-                }
-                onEnChange={(description) =>
-                  changeLocalized('en', { description })
-                }
-              />
-            </div>
+            <EntryNameFields
+              zh={zhAbility}
+              en={enAbility}
+              onRename={(nextId) => {
+                onChange(renameAbilityPair(collection, zhAbility.id, nextId))
+                onSelect(nextId)
+              }}
+              onChange={changeLocalized}
+            />
+            <EntryDescriptionField
+              zh={zhAbility}
+              en={enAbility}
+              onChange={changeLocalized}
+            />
             <Field label='Type'>
               <Choice
                 value={zhAbility.type}

@@ -27,7 +27,7 @@ import {
   type CharacterRecord,
   type CharacterSharedPatch,
 } from './character-editor-model'
-import { IdInput, ListField, NumberInput } from './draft-input'
+import { ListField, NumberInput } from './draft-input'
 import { Field } from './editor-parts'
 import { isJsonObject } from './editor-values'
 import {
@@ -35,6 +35,7 @@ import {
   EntityCollectionList,
   EntityEditorHeader,
 } from './entity-collection-layout'
+import { EntryDescriptionField, EntryNameFields } from './entry-fields'
 import { Live2dAssetField } from './live2d-asset-field'
 
 type CharacterVisualEditorProps = {
@@ -217,27 +218,17 @@ function CharacterDetails({
         </CardHeader>
         <CardContent className='space-y-4'>
           <div className='grid gap-4 md:grid-cols-2 xl:grid-cols-4'>
-            <Field label='ID' className='md:col-span-2'>
-              <IdInput
-                id={zhCharacter.id}
-                onRename={(nextId) => {
-                  onChange(
-                    renameCharacterPair(collection, zhCharacter.id, nextId)
-                  )
-                  onSelect(nextId)
-                }}
-              />
-            </Field>
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Name'
-                required
-                zhValue={stringValue(zhCharacter, 'name')}
-                enValue={stringValue(enCharacter, 'name')}
-                onZhChange={(name) => changeLocalized('zh', { name })}
-                onEnChange={(name) => changeLocalized('en', { name })}
-              />
-            </div>
+            <EntryNameFields
+              zh={zhCharacter}
+              en={enCharacter}
+              onRename={(nextId) => {
+                onChange(
+                  renameCharacterPair(collection, zhCharacter.id, nextId)
+                )
+                onSelect(nextId)
+              }}
+              onChange={changeLocalized}
+            />
             <div className='md:col-span-2 xl:col-span-4'>
               <BilingualField
                 label='Title'
@@ -265,21 +256,11 @@ function CharacterDetails({
                 changeShared({ aliases: optionalList(aliases) })
               }
             />
-            <div className='md:col-span-2 xl:col-span-4'>
-              <BilingualField
-                label='Description'
-                required
-                multiline
-                zhValue={stringValue(zhCharacter, 'description')}
-                enValue={stringValue(enCharacter, 'description')}
-                onZhChange={(description) =>
-                  changeLocalized('zh', { description })
-                }
-                onEnChange={(description) =>
-                  changeLocalized('en', { description })
-                }
-              />
-            </div>
+            <EntryDescriptionField
+              zh={zhCharacter}
+              en={enCharacter}
+              onChange={changeLocalized}
+            />
             <Field label='Role'>
               <Select
                 value={stringValue(zhCharacter, 'role', 'npc')}
