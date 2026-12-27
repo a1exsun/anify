@@ -1,0 +1,186 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+import { expect, test as base, type Page } from '@playwright/test';
+
+import { AdventureBackend } from '../../e2e/fixtures/adventureEntryMock.ts';
+import { storeLanguage } from '../../e2e/fixtures/page.ts';
+
+// The real page and the real packages of the games. Only the scene is the stand-in.
+const GAMES = new URL('../../games/', import.meta.url);
+const ID = 'a'.repeat(32);
+const folder = `/player/${ID}.00000000-0000-4000-8000-000000000000.1.1999999999.${'S'.repeat(43)}/${'c'.repeat(64)}/`;
+
+// The same short match every time. Only the clock of the game runs faster, and not so fast that its messages count as a flood.
+// It goes into the file of the game, because an init script does not reach a sandboxed frame in WebKit.
+const FAST = `{ const wait = setTimeout;
+  window.setTimeout = (run, delay) => wait(run, delay / 6);
+  crypto.getRandomValues = (values) => values.fill(62); }\n`;
+
+const test = base.extend<{ game: string; script: string | undefined; language: 'zh' | 'en'; warnings: string[] }>({
+  viewport: { width: 390, height: 844 },
+  game: ['riichi-3d', { option: true }],
+  script: [undefined, { option: true }],
+  language: ['zh', { option: true }],
+  warnings: [async ({ context, page, game, script, language }, use, testInfo) => {
+    const { sceneOrigin, sceneGameOrigin: gameOrigin } = testInfo.config.metadata as Record<string, string>;
+    const backend = new AdventureBackend();
+    backend.player('player-a').save.language = language;
+    await backend.install(context);
+    await context.route((url) => url.origin === sceneOrigin, (route) => route.continue());
+    await context.route((url) => url.hostname === '127.0.0.1' && !/\.\w+$|^\/(api|r2|@)/.test(url.pathname), (route) => (
+      route.request().isNavigationRequest() ? route.continue() : route.fallback()
+    ));
+    await context.route('**/api/game-points', (route) => route.fulfill({ json: { points: [{ pointId: `game:${ID}`, kind: 'game', title: '桌上的游戏' }] } }));
+    await context.route('**/api/game-points/launch', (route) => route.fulfill({ json: { entryUrl: `${gameOrigin}${folder}index.html` } }));
+    // The files and headers as the game origin of Studio sends them.
+    await context.route(`${gameOrigin}${folder}*`, (route) => {
+      const file = route.request().url().split('/').at(-1)!;
+      return route.fulfill({
+        headers: {
+          'content-security-policy': `sandbox allow-scripts; default-src 'none'; script-src ${gameOrigin}${folder}; img-src ${gameOrigin}${folder}; connect-src 'none'`,
+          'content-type': file === 'index.html' ? 'text/html' : 'text/javascript',
+          'cross-origin-embedder-policy': 'require-corp', 'cross-origin-resource-policy': 'cross-origin',
+        },
+        body: file === 'game.js' ? script ?? FAST + readFileSync(new URL(`${game}/dist/package/${file}`, GAMES), 'utf8') : readFileSync(new URL(`${game}/dist/package/${file}`, GAMES)),
+      });
+    });
+    await page.addInitScript(() => { if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} }); });
+    await storeLanguage(page, language);
+    const warnings: string[] = [];
+    page.on('console', (message) => { if (/game-host/.test(message.text())) warnings.push(message.text()); });
+    await use(warnings);
+    backend.assertIsolated();
+  }, { auto: true }],
+});
+
+test.beforeAll(() => {
+  for (const game of ['riichi-3d', 'tic-tac-toe']) execFileSync(process.execPath, ['--run', 'build'], { cwd: new URL(game, GAMES) });
+});
+
+const ue = (page: Page) => page.frameLocator('[data-testid="explore-ue"] iframe');
+const button = (page: Page, name: string | RegExp) => page.getByTestId('game-host').getByRole('button', { name });
+const received = (page: Page, type: string) => ue(page).locator('body').evaluate((_, name) => (
+  window as unknown as { received: { type: string }[] }).received.filter((message) => message.type === `anify.scene.${name}`).length, type);
+
+async function sitDown(page: Page) {
+  await page.goto('/explore');
+  await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
+  await ue(page).getByRole('button', { name: '桌上的游戏' }).click();
+  await page.getByRole('alertdialog').getByRole('button').first().click();
+  await expect(page.getByTestId('game-host')).toHaveAttribute('role', 'region');
+}
+
+async function standUp(page: Page, confirm: RegExp) {
+  await page.getByRole('alertdialog').getByRole('button', { name: confirm }).click();
+  await expect(page.getByTestId('game-host')).toHaveCount(0);
+  await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-paused', 'false');
+  await expect(ue(page).locator('#table')).toBeHidden();
+  await expect(page.getByTestId('game-top-nav-root')).toBeVisible();
+}
+
+test('plays a whole match of riichi at the table and returns to the apartment', async ({ page, warnings }, testInfo) => {
+  await sitDown(page);
+  await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-paused', 'false');
+  await expect(page.getByTestId('table-panel')).toContainText('一局东风');
+  await page.screenshot({ path: testInfo.outputPath('welcome.png') });
+  await button(page, '规则').click();
+  await expect(page.getByTestId('table-panel')).toContainText('再点一次就打出');
+  await button(page, '关闭规则').click();
+  await button(page, '开始对局').click();
+
+  const hand = ue(page).locator('#table button.hand');
+  await expect(button(page, /^不鸣牌/)).toBeVisible();
+  await button(page, /^不鸣牌/).click();
+  await expect(button(page, '不鸣牌：开')).toBeVisible();
+  // The table gets every touch that no button of the page takes, at the real place on the screen.
+  await expect(page.getByTestId('table-status')).toContainText('轮到你');
+  const tile = (await hand.last().boundingBox())!;
+  await page.mouse.click(tile.x + tile.width / 2, tile.y + tile.height / 2);
+  await expect(ue(page).locator('#table button.hand[aria-pressed=true]')).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('table.png') });
+  for (const box of await Promise.all((await page.getByTestId('game-host').getByRole('button').all()).map((each) => each.boundingBox()))) {
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  }
+
+  // From here on the player always discards the tile that was drawn, and goes on after each hand.
+  await ue(page).locator('#table').evaluate((table) => {
+    let last = '';
+    setInterval(() => {
+      const drawn = table.querySelector<HTMLElement>('button[data-hand="13"]');
+      const now = drawn ? `${drawn.dataset.id} ${drawn.ariaPressed}` : '';
+      if (now !== last) drawn?.click();
+      last = now;
+    }, 40);
+  });
+  const panel = page.getByTestId('table-panel');
+  const final = panel.getByRole('heading', { name: /^终局：你是第 [1-4] 名$/ });
+  for (let hand = 1; hand <= 4; hand += 1) {
+    await expect(panel).toBeVisible({ timeout: 40_000 });
+    await expect(panel.getByRole('row')).toHaveCount(5);
+    if (hand === 1) await page.screenshot({ path: testInfo.outputPath('result.png') });
+    await button(page, '继续').click();
+    if (hand < 4) await expect(panel).toHaveCount(0);
+  }
+  await expect(final).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('final.png') });
+  expect(warnings).toEqual([]);
+  await button(page, /^离开$/).last().click();
+  await standUp(page, /确认退出/);
+});
+
+test.describe('the small example', () => {
+  test.use({ game: 'tic-tac-toe', language: 'en', locale: 'en-US' });
+  test('needs nothing new from the scene, and the way out asks first', async ({ page, warnings }, testInfo) => {
+    await sitDown(page);
+    const cells = ue(page).locator('#table button');
+    await expect(cells).toHaveCount(9);
+    await cells.first().click();
+    // The computer answers on the clock of a frame that nobody sees.
+    await expect(cells).toHaveCount(7);
+    await page.screenshot({ path: testInfo.outputPath('table.png') });
+    await ue(page).locator('body').evaluate(() => (window as unknown as { send: (message: object) => void }).send({ type: 'anify.scene.leave' }));
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText('Your progress in this game will be lost.');
+    await page.screenshot({ path: testInfo.outputPath('leave.png') });
+    await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-paused', 'true');
+    await dialog.getByRole('button', { name: 'Continue playing' }).click();
+    await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-paused', 'false');
+    await expect(async () => {
+      if (await button(page, 'Play again').isVisible()) return;
+      await cells.first().click({ timeout: 500 });
+      throw new Error('The game goes on.');
+    }).toPass({ timeout: 30_000, intervals: [100] });
+    await button(page, 'Play again').click();
+    await expect(cells).toHaveCount(9);
+    expect(warnings).toEqual([]);
+    await button(page, 'Leave').click();
+    await standUp(page, /Confirm exit/);
+    expect(await received(page, 'leave')).toBe(1);
+  });
+
+  test('a scene that cannot build the table gives the apartment back', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { behavior: string }).behavior = 'no-table'; });
+    await page.goto('/explore');
+    await ue(page).locator('body').evaluate(() => { (window as unknown as { behavior: string }).behavior = 'no-table'; });
+    await ue(page).getByRole('button', { name: '桌上的游戏' }).click();
+    await page.getByRole('alertdialog').getByRole('button').first().click();
+    await expect(page.getByRole('alert')).toContainText('interrupted');
+    await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-paused', 'false');
+  });
+});
+
+test.describe('a game that breaks the contract', () => {
+  test.use({ script: `const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => { if (data.type === 'anify.game.start') port1.postMessage({ type: 'anify.game.stage', v: 1, model: new ArrayBuffer(8), seats: [] }); };
+    parent.postMessage({ type: 'anify.game.ready', v: 1 }, '*', [port2]);` });
+  test('ends, and tells its author why', async ({ page, warnings }) => {
+    await page.goto('/explore');
+    await ue(page).getByRole('button', { name: '桌上的游戏' }).click();
+    await page.getByRole('alertdialog').getByRole('button').first().click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    expect(await received(page, 'stage')).toBe(0);
+    expect(warnings.join()).toContain('model is not a glb');
+  });
+});

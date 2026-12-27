@@ -53,7 +53,7 @@ claude mcp add --transport http anify-studio http://localhost:5174/mcp --header 
 
 ## 目录
 
-- `apps/web`：产品，`games/riichi` 是其中的立直麻将小游戏
+- `apps/web`：产品，`games/` 是小游戏：网页版立直麻将 `riichi`、在公寓桌子上玩的 `riichi-3d` 和示例 `tic-tac-toe`。自己做一个见[说明](apps/web/games/README.md)
 - `apps/engine`：游戏规则、存档和内容接口，跑在 Cloudflare Workers
 - `apps/codex-shell`：运行 Codex 对话的 Worker 和容器
 - `apps/billing`：账户用量、月卡兑换和订阅计费，跑在 Firebase Functions，见它的 [README](apps/billing/README.md)

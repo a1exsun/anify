@@ -54,7 +54,7 @@ jobs:
         working-directory: apps/web
         env:
           ANIFY_E2E_PLAIN_BUILD: dist
-      # The riichi game. Its unit tests are part of the root test script above. Its browser tests use the Chromium installed above and have no WebKit project.
+      # The riichi game. The unit tests of all games are part of the root test script above, and the games at the table are built and played in web-e2e. Its browser tests use the Chromium installed above and have no WebKit project.
       - run: node --run build
         working-directory: apps/web/games/riichi
       - run: node --run test:e2e
@@ -73,7 +73,7 @@ jobs:
           - --project=chromium --shard=3/4
           - --project=chromium --shard=4/4
           # The page around the UE scene and the mini-game frame.
-          - --project=scene
+          - --project=scene --project=scene-webkit
           # The layout on an iPhone, a small phone and an Android phone.
           - --project=iphone --project=compact --project=pixel
     defaults:
@@ -87,8 +87,8 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '@anify/web...' --filter 'anify-engine...'
-      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium ${{ contains(matrix.tests, 'iphone') && 'webkit' || '' }}
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter '@anify/web...' --filter '@anify/game-*' --filter 'anify-engine...'
+      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium ${{ (contains(matrix.tests, 'iphone') || contains(matrix.tests, 'webkit')) && 'webkit' || '' }}
       - run: node --run test:e2e -- ${{ matrix.tests }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

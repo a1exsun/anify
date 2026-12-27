@@ -96,6 +96,7 @@ const onDevServer = {
       workers: 1,
       use: { ...devices['Desktop Chrome'] },
     },
+    { name: 'scene-webkit', testDir: './tests/explore-ue', testMatch: /table\.spec\.ts/, workers: 1, use: { ...devices['iPhone 15'] } },
     { name: 'iphone', ...mobile, use: { ...devices['iPhone 15'], viewport: { width: 390, height: 844 } } },
     // The tests with sizes of their own need one phone only, and the others have run on the smallest one.
     { name: 'compact', ...mobile, grepInvert: /@own-size/, use: { ...devices['Pixel 7'], viewport: { width: 320, height: 568 } } },
