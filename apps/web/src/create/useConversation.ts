@@ -6,6 +6,8 @@ import { NEW_CONVERSATION, readConversation, storeConversation, type Conversatio
 import { failureOf, type FailureReason } from './failure';
 import { connect } from './model';
 
+/** So long after the last step the AI still goes on by itself. Later the player decides, because each request costs their money. */
+const RECENT = 10 * 60_000;
 
 const untilVisible = () => new Promise<void>((resolve) => {
   if (!document.hidden) return resolve();
@@ -26,10 +28,11 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
   /** Another page has the conversation. */
   const [elsewhere, setElsewhere] = useState(false);
   const [claim, setClaim] = useState({ steal: false });
+  const isRecent = () => Date.now() - currentRef.current.changedAt < RECENT;
 
   function keep(change: Partial<Conversation>): Promise<void> {
     if (!heldRef.current) return storedRef.current;
-    const next = currentRef.current = { ...currentRef.current, ...change };
+    const next = currentRef.current = { ...currentRef.current, ...change, changedAt: Date.now() };
     setConversation(next);
     // One after the other. The conversation also goes on in a browser that stores nothing.
     return storedRef.current = storedRef.current.then(() => storeConversation(uid, draftId, next)).then(() => undefined, (error) => console.error('The conversation was not stored', error));
@@ -56,6 +59,7 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
       }
       if (signal.aborted || !wasHidden || (reason !== 'cut' && reason !== 'unreachable')) break;
       await untilVisible();
+      if (!isRecent()) break;
       wasHidden = false;
     }
     document.removeEventListener('visibilitychange', notice);
@@ -113,8 +117,8 @@ export function useConversation({ uid, draftId, guide, run }: { uid: string; dra
   const ready = Boolean(conversation && guide);
   useEffect(() => {
     if (!ready) return;
-    if (currentRef.current.working) void work();
-    // It is still marked as working, so it goes on when the player comes back.
+    if (currentRef.current.working && isRecent()) void work();
+    // It is still marked as working, so it goes on when the player soon comes back.
     return leave;
   }, [ready]);
 

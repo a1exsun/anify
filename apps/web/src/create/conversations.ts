@@ -6,11 +6,13 @@ export interface Conversation {
   messages: Message[];
   /** What the player said while a step was still going on. */
   waiting: Message[];
-  /** The AI goes on by itself when the player comes back. */
+  /** The AI goes on by itself when the player soon comes back. */
   working: boolean;
+  /** When anything here last changed. */
+  changedAt: number;
 }
 
-export const NEW_CONVERSATION: Conversation = { messages: [], waiting: [], working: false };
+export const NEW_CONVERSATION: Conversation = { messages: [], waiting: [], working: false, changedAt: 0 };
 
 const STORE = 'conversations';
 

@@ -120,6 +120,21 @@ test('of two pages with one conversation only one asks the AI, and the other say
   expect(first.asked).toHaveLength(2);
 });
 
+test('a conversation that broke off long ago waits for the player before it costs anything', async ({ page }) => {
+  await page.clock.install();
+  const { asked } = await open(page, { hold: true });
+  await page.goto('/create/pink');
+  await say(page, '做一间粉色的卧室');
+  await expect(page.getByText('摆上床和地毯', { exact: true })).toBeVisible();
+  await page.goto('/create');
+  await page.clock.fastForward(11 * 60_000);
+  await page.goto('/create/pink');
+  await expect(page.getByText('先停在这里了。')).toBeVisible();
+  expect(asked).toHaveLength(2);
+  await page.getByRole('button', { name: '接着做' }).click();
+  await expect.poll(() => asked.length).toBe(3);
+});
+
 test('the player can stop at any time and go on, and a sentence in between is heard after the step', async ({ page }) => {
   const { asked } = await open(page, { hold: true });
   await page.goto('/create/pink');
