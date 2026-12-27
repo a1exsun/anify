@@ -41,7 +41,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     const config = serverConfigFromEnv({
       ANIFY_CODEX_SHELL_INTERNAL_TOKEN: "internal", ANIFY_CODEX_HOME: home,
       ANIFY_ENGINE_MCP_URL: new URL("/mcp", engine.url).href,
-      ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "MODEL_GATEWAY_URL_VALUE", ANIFY_CODEX_SHELL_MODEL: "MODEL_NAME_VALUE",
+      ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "${MODEL_GATEWAY_URL}", ANIFY_CODEX_SHELL_MODEL: "${MODEL_NAME}",
     });
     runner = new CodexRunner({ config });
     snapshots = new SessionSnapshotService(home, config.snapshotMaxBytes);

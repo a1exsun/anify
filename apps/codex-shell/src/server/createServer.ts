@@ -1,7 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { ThreadEvent } from "@openai/codex-sdk";
-import { anifyLoginRequiredPayload } from "../shared/anifyAuth.js";
 import type { FailedTurnEvent, InternalRunRequest } from "../shared/types.js";
 import {
   CodexRunError,
@@ -78,7 +77,7 @@ export function createServer(options: CreateServerOptions): FastifyInstance {
       return;
     }
     if (!request.body.anifyAuth) {
-      await reply.code(401).send(anifyLoginRequiredPayload("Anify Firebase bearer required."));
+      await reply.code(401).send({ error: "Anify Firebase bearer required.", code: "ANIFY_LOGIN_REQUIRED" });
       return;
     }
     if (!beginRequest("run", reply)) return reply;

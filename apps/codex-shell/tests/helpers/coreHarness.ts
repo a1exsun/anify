@@ -178,6 +178,7 @@ export function createCoreHarness({ assertModelProvider = () => undefined, ...ov
   let core: CodexShellCore;
   const config: ShellCoreConfig = {
     firebaseProjectId: "demo-project",
+    webOrigin: "https://web.test",
     maxConcurrency: 2,
     runTimeoutMs: 270_000,
     queueExecutionTimeoutMs: 300_000,

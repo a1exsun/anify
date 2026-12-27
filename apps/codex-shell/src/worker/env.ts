@@ -10,6 +10,7 @@ export type WorkerEnv = Env & {
 
 export type WorkerConfig = {
   firebaseProjectId: string;
+  webOrigin: string;
   maxConcurrency: number;
   runTimeoutMs: number;
   queueExecutionTimeoutMs: number;
@@ -33,6 +34,7 @@ export function workerConfigFromEnv(env: WorkerEnv): WorkerConfig {
   const runTimeoutMs = configuredRunTimeoutMs(env.ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS);
   return {
     firebaseProjectId,
+    webOrigin: requiredString(env.WEB_ORIGIN, "WEB_ORIGIN"),
     maxConcurrency: requiredPositiveInteger(
       env.CODEX_SHELL_MAX_CONCURRENCY,
       "CODEX_SHELL_MAX_CONCURRENCY",

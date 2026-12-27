@@ -120,7 +120,7 @@ describe("CodexShellCore resource API", () => {
     }));
     const unauthenticated = await post({ "idempotency-key": "request-1" });
     expect(unauthenticated.status).toBe(401);
-    await expect(unauthenticated.json()).resolves.toMatchObject({ code: "ANIFY_LOGIN_REQUIRED" });
+    await expect(unauthenticated.json()).resolves.toMatchObject({ code: "ANIFY_LOGIN_REQUIRED", loginUrl: "https://web.test/login" });
 
     for (const [response, reason] of [
       [await post({ authorization: "Bearer user-1" }), "Idempotency-Key"],

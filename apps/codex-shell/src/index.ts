@@ -96,7 +96,7 @@ app.all("*", async (c) => {
       c.env.FIREBASE_PROJECT_ID,
     );
   } catch {
-    return c.json(anifyLoginRequiredPayload("Anify Firebase login required."), 401);
+    return c.json(anifyLoginRequiredPayload(c.env.WEB_ORIGIN, "Anify Firebase login required."), 401);
   }
   try {
     assertStartable(c.env);

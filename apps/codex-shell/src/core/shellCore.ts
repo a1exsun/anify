@@ -27,6 +27,7 @@ import type { DurableObjectRuntimeRegistry } from "../worker/registry.js";
 
 export type ShellCoreConfig = {
   firebaseProjectId: string;
+  webOrigin: string;
   maxConcurrency: number;
   runTimeoutMs: number;
   queueExecutionTimeoutMs: number;
@@ -165,7 +166,7 @@ export class CodexShellCore {
       }
       return json({ error: "Not found." }, 404);
     } catch (error) {
-      return errorResponse(error);
+      return errorResponse(error, () => this.options.getConfig().webOrigin);
     }
   }
 
@@ -435,7 +436,7 @@ export class CodexShellCore {
     const fingerprint = createIdempotencyFingerprint(body.input, pluginContext, nsfwEnabled, debug, threadSelection);
     const auth = anifyAuthContextFromUser(user);
     if (!auth) {
-      return json(anifyLoginRequiredPayload("Anify Firebase login required."), 401);
+      return json(anifyLoginRequiredPayload(config.webOrigin, "Anify Firebase login required."), 401);
     }
 
     if (!debug) {
@@ -1451,10 +1452,10 @@ function json(payload: unknown, status = 200): Response {
   });
 }
 
-function errorResponse(error: unknown): Response {
+function errorResponse(error: unknown, webOrigin: () => string): Response {
   if (error instanceof HttpError || isStatusError(error)) {
     if (error.statusCode === 401) {
-      return json(anifyLoginRequiredPayload("Anify Firebase login required."), 401);
+      return json(anifyLoginRequiredPayload(webOrigin(), "Anify Firebase login required."), 401);
     }
     return json({
       error: error.message,

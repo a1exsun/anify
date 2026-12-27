@@ -5,7 +5,7 @@ export type OiyGateway = { host: string; endpoint: string; model: string };
 
 /** Without an address, whether empty or still the placeholder of wrangler.jsonc, only debug runs work. */
 export function hasOiyGateway(env: { ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL?: string }): boolean {
-  return !["", "MODEL_GATEWAY_URL_VALUE"].includes(env.ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL ?? "");
+  return !["", "${MODEL_GATEWAY_URL}"].includes(env.ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL ?? "");
 }
 
 /** Worker and Container read the same two settings. Neither has a default, so a malformed one stops Preview. */

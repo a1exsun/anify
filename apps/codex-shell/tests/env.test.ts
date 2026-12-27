@@ -17,6 +17,7 @@ describe("workerConfigFromEnv", () => {
   it("keeps local ten-minute turns inside the Queue and container execution budgets", () => {
     const env = {
       FIREBASE_PROJECT_ID: "demo-project",
+      WEB_ORIGIN: "https://web.test",
       CODEX_SHELL_MAX_CONCURRENCY: "1",
       ANIFY_CODEX_SHELL_RUN_TIMEOUT_MS: "600000",
     } as WorkerEnv;
@@ -33,9 +34,10 @@ describe("workerConfigFromEnv", () => {
   });
 
   it("reads required shell runtime configuration", () => {
-    const env = { FIREBASE_PROJECT_ID: "demo-project", CODEX_SHELL_MAX_CONCURRENCY: "3" };
+    const env = { FIREBASE_PROJECT_ID: "demo-project", WEB_ORIGIN: "https://web.test", CODEX_SHELL_MAX_CONCURRENCY: "3" };
     expect(workerConfigFromEnv(env as WorkerEnv)).toEqual({
       firebaseProjectId: "demo-project",
+      webOrigin: "https://web.test",
       maxConcurrency: 3,
       runTimeoutMs: 270_000,
       queueExecutionTimeoutMs: 300_000,
@@ -101,8 +103,8 @@ describe("Preview Oiy gateway", () => {
     expect(() => serverConfigFromEnv({ ...SERVER_ENV, ...(env as object) })).toThrow(reason);
   });
 
-  it.each([undefined, "", "MODEL_GATEWAY_URL_VALUE"])("starts for debug runs only when the gateway address is %j", (url) => {
-    const env = { ...preview, ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: url, ANIFY_CODEX_SHELL_MODEL: "MODEL_NAME_VALUE", OIY_PREVIEW_API_KEY: undefined } as unknown as WorkerEnv;
+  it.each([undefined, "", "${MODEL_GATEWAY_URL}"])("starts for debug runs only when the gateway address is %j", (url) => {
+    const env = { ...preview, ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: url, ANIFY_CODEX_SHELL_MODEL: "${MODEL_NAME}", OIY_PREVIEW_API_KEY: undefined } as unknown as WorkerEnv;
     expect(() => assertStartable(env)).not.toThrow();
     expect(allowedContainerHosts(env)).toEqual(["engine.example"]);
     expect(modelEgress(env)).toEqual({});
@@ -140,8 +142,8 @@ describe("Preview deployment", () => {
   it("keeps the account, the gateway address and the model name out of the public config", () => {
     expect(JSON.stringify(config)).not.toContain("account_id");
     // The workflow replaces both placeholders with secrets.
-    expect(preview.vars.ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL).toBe("MODEL_GATEWAY_URL_VALUE");
-    expect(preview.vars.ANIFY_CODEX_SHELL_MODEL).toBe("MODEL_NAME_VALUE");
+    expect(preview.vars.ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL).toBe("${MODEL_GATEWAY_URL}");
+    expect(preview.vars.ANIFY_CODEX_SHELL_MODEL).toBe("${MODEL_NAME}");
   });
 
   it("deploys only from the preview branch, without a public address, against the preview Engine", () => {

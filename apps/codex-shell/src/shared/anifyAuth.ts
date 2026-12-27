@@ -1,4 +1,3 @@
-const ANIFY_LOGIN_URL = "https://preview.anify.ai/login";
 const ANIFY_LOGIN_REQUIRED_CODE = "ANIFY_LOGIN_REQUIRED";
 
 export type AnifyLoginRequiredResponse = {
@@ -9,12 +8,13 @@ export type AnifyLoginRequiredResponse = {
 };
 
 export function anifyLoginRequiredPayload(
+  webOrigin: string,
   error = "Anify login required.",
 ): AnifyLoginRequiredResponse {
   return {
     error,
     code: ANIFY_LOGIN_REQUIRED_CODE,
     action: "open_login_url",
-    loginUrl: ANIFY_LOGIN_URL,
+    loginUrl: `${webOrigin}/login`,
   };
 }

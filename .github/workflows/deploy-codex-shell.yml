@@ -43,13 +43,15 @@ jobs:
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter anify-codex-shell
 
-      # Secrets rather than variables, because Actions masks only secrets in public logs.
-      - name: Write model gateway settings
+      # The gateway and the model are secrets rather than variables, because Actions masks only secrets in public logs.
+      - name: Write the deployment settings
         env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          WEB_HOST: ${{ vars.WEB_HOST }}
+          WORKERS_SUBDOMAIN: ${{ vars.WORKERS_SUBDOMAIN }}
           MODEL_GATEWAY_URL: ${{ secrets.MODEL_GATEWAY_URL }}
           MODEL_NAME: ${{ secrets.MODEL_NAME }}
-        run: |
-          sed -i "s|MODEL_GATEWAY_URL_VALUE|${MODEL_GATEWAY_URL:?}|; s|MODEL_NAME_VALUE|${MODEL_NAME:?}|" wrangler.jsonc
+        run: node ../../scripts/fill-config.ts wrangler.jsonc
 
       - name: Validate deployment credentials
         env: &cloudflare
