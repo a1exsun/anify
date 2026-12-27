@@ -14,7 +14,7 @@ const complete = () => completeReferenceFixture(worldSource(({ metadata, campaig
   campaigns.push({ id: 'campaign', presetCharacters: [{ name: 'Guide', summary: 'Guide' }], tasks: [{ id: 'task', locationAreaId: 'entity' }] })
 }))
 
-/** The same with the optional parts that Engine carries out: actions, drops, rewards, conditions, Campaign 0 and the prologue. */
+/** The same with the optional parts that Engine carries out: actions, drops, rewards, conditions and the prologue. */
 function detailed() {
   const source = complete()
   for (const locale of ['zh', 'en'] as const) {
@@ -41,7 +41,6 @@ function detailed() {
         quest: { id: 'read', name: 'Read', description: 'Read', category: 'main', objectives: [{ id: 'read', description: 'Read' }], rewards: [{ type: 'gold', amount: 1 }], completionConditions: [{ type: 'flag_set', target: 'read' }] },
       } }],
     }
-    ;(source.locales[locale].metadata.world as JsonObject).campaignZero = { originAreaId: 'entity', areaId: 'entity', opening: { narrative: 'Dark', choices: ['a', 'b', 'c'] } }
   }
   return source
 }

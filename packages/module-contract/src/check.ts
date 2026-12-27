@@ -3,8 +3,6 @@ import { z } from 'zod';
 import { draftWorld, publishedWorld, type FieldMeta } from './world.ts';
 
 const MAX_SOURCE_BYTES = 900_000;
-// Step 9 of Campaign 0 in Engine is always a battle with this enemy.
-const CAMPAIGN_ZERO_ENEMY_ID = 'corrupted-forest-wolf';
 
 export type JsonValue = boolean | null | number | string | JsonValue[] | JsonObject;
 export type JsonObject = { [key: string]: JsonValue };
@@ -156,16 +154,11 @@ function ruleIssues({ worldId, locales: { zh: { metadata, campaigns }, en } }: W
     ...campaigns.map(({ id, tasks }) => [`campaigns["${id}"].tasks`, blockedIds(tasks, ({ prerequisiteTaskIds }) => prerequisiteTaskIds)] as const),
   ] as const) if (blocked.length) issues.push(`${path} contains a prerequisite cycle; blocked IDs: ${blocked.join(', ')}`);
 
-  if (world.campaignZero && !metadata.enemies.some(({ id }) => id === CAMPAIGN_ZERO_ENEMY_ID)) {
-    issues.push(`metadata.world.campaignZero needs the enemy "${CAMPAIGN_ZERO_ENEMY_ID}", which the player fights near its end`);
-  }
   // The prologue starts in a town without a shop that only leads into its area, and ends in the one other town there.
-  for (const key of ['campaignZero', 'prologue'] as const) {
-    const start = world[key];
-    const origin = areas.find(({ id }) => id === start?.originAreaId);
-    const area = areas.find(({ id }) => id === start?.areaId);
-    if (!origin || !area) continue;
-    const path = `metadata.world.${key}`;
+  const origin = areas.find(({ id }) => id === world.prologue?.originAreaId);
+  const area = areas.find(({ id }) => id === world.prologue?.areaId);
+  if (origin && area) {
+    const path = 'metadata.world.prologue';
     if (origin.type !== 'town' || !origin.unlocked) issues.push(`${path}.originAreaId must reference an unlocked town`);
     if (origin.shopItemIds?.length) issues.push(`${path}.originAreaId must not sell items`);
     if (area.type !== 'adventure' || !area.unlocked) issues.push(`${path}.areaId must reference an unlocked adventure area`);
@@ -178,7 +171,7 @@ function ruleIssues({ worldId, locales: { zh: { metadata, campaigns }, en } }: W
     if (last !== Boolean(effects?.end)) issues.push(last ? `${path}.end is required in the last step` : `${path}.end belongs only in the last step`);
     if (effects?.battle && Object.keys(effects).length > 1) issues.push(`${path}.battle must be the only effect of its step`);
   }
-  if (world.campaignZero || world.prologue) return issues;
+  if (world.prologue) return issues;
 
   // As Engine places a new save: the starting town must lead into an adventure and back.
   const areaOf = (realm?: typeof realms[number]) => areas.find(({ id }) => id === realm?.defaultAreaId);

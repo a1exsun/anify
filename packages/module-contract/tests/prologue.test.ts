@@ -7,9 +7,8 @@ const texts = {
   zh: { narrative: '圣枢院的密档阁在夜里只剩下烛火。', choices: ['调阅深层档案架', '独自越过铁栅', '先誊抄时间戳'] },
   en: { narrative: 'Only candlelight remains in the sealed archive.', choices: ['Request the deep stacks', 'Slip past the grille', 'Copy the timestamps'] },
 }
-type Start = 'campaignZero' | 'prologue'
 
-function startSource(key: Start): WorldSource {
+function startSource(): WorldSource {
   const source = worldSource(({ metadata }) => {
     metadata.areas = [
       { id: 'chaos-space', type: 'town', connectedAreas: ['sancuria'] },
@@ -20,79 +19,75 @@ function startSource(key: Start): WorldSource {
   })
   for (const locale of ['zh', 'en'] as const) {
     const said = (text: string) => `${locale} ${text}`
-    ;(source.locales[locale].metadata.world as JsonObject)[key] = {
+    ;(source.locales[locale].metadata.world as JsonObject).prologue = {
       originAreaId: 'chaos-space', areaId: 'sancuria', opening: structuredClone(texts[locale]),
-      ...(key === 'prologue' && {
-        pictures: [{ image: '/worlds/gate.webp', text: said('gate') }],
-        guide: said('guide'),
-        steps: [
-          { story: said('letter'), hint: said('open the bag'), effects: { items: [{ itemId: 'sealed-letter', quantity: 1, name: said('Letter'), description: said('Letter') }], gold: 5, picture: '/worlds/letter.webp' } },
-          { story: said('quest'), effects: {
-            quest: { id: 'read-letter', name: said('Read'), description: said('Read'), category: 'main', objectives: [{ id: 'read', description: said('Read') }], rewards: [{ type: 'gold', amount: 5 }], completionConditions: [{ type: 'item_acquired', target: 'sealed-letter' }] },
-            memory: { kind: 'video', asset: '/worlds/letter.mp4' }, flags: ['letter-read'],
-          } },
-          { story: said('wolf'), effects: { battle: { enemyId: 'corrupted-forest-wolf' } } },
-          { story: said('home'), effects: { end: true } },
-        ],
-      }),
+      pictures: [{ image: '/worlds/gate.webp', text: said('gate') }],
+      guide: said('guide'),
+      steps: [
+        { story: said('letter'), hint: said('open the bag'), effects: { items: [{ itemId: 'sealed-letter', quantity: 1, name: said('Letter'), description: said('Letter') }], gold: 5, picture: '/worlds/letter.webp' } },
+        { story: said('quest'), effects: {
+          quest: { id: 'read-letter', name: said('Read'), description: said('Read'), category: 'main', objectives: [{ id: 'read', description: said('Read') }], rewards: [{ type: 'gold', amount: 5 }], completionConditions: [{ type: 'item_acquired', target: 'sealed-letter' }] },
+          memory: { kind: 'video', asset: '/worlds/letter.mp4' }, flags: ['letter-read'],
+        } },
+        { story: said('wolf'), effects: { battle: { enemyId: 'corrupted-forest-wolf' } } },
+        { story: said('home'), effects: { end: true } },
+      ],
     }
   }
   return completeReferenceFixture(source)
 }
 
 type Prologue = JsonObject & { opening: { narrative: string; choices: string[] }; steps: { story: string; hint?: string; effects?: JsonObject }[] }
-const startOf = (metadata: JsonObject, key: Start = 'prologue') => (metadata.world as JsonObject)[key] as Prologue
+const startOf = (metadata: JsonObject) => (metadata.world as JsonObject).prologue as Prologue
 const area = (metadata: JsonObject, id: string) => (metadata.areas as JsonObject[]).find((entry) => entry.id === id)!
 
-function edit(mutate: (zh: JsonObject, en: JsonObject) => void, key: Start = 'prologue'): WorldSource {
-  const source = startSource(key)
+function edit(mutate: (zh: JsonObject, en: JsonObject) => void): WorldSource {
+  const source = startSource()
   mutate(source.locales.zh.metadata, source.locales.en.metadata)
   return source
 }
-const both = (mutate: (metadata: JsonObject) => void, key?: Start) => edit((zh, en) => { mutate(zh); mutate(en) }, key)
+const both = (mutate: (metadata: JsonObject) => void) => edit((zh, en) => { mutate(zh); mutate(en) })
 
-for (const key of ['campaignZero', 'prologue'] as const) {
-  test(`${key}: publishes a localized opening with a dedicated origin town`, () => {
-    assert.equal(publish(startSource(key)), '')
-  })
+test('publishes a localized opening with a dedicated origin town', () => {
+  assert.equal(publish(startSource()), '')
+})
 
-  test(`${key}: requires both languages for the opening and exactly three choices`, () => {
-    assert.match(publish(edit((zh) => { startOf(zh, key).opening.narrative = '' }, key)), new RegExp(`${key}\\.opening\\.narrative requires both Chinese and English`))
-    assert.match(publish(edit((_, en) => { startOf(en, key).opening.choices[1] = ' ' }, key)), /choices\[1\] requires both Chinese and English/)
-    assert.match(draft(both((metadata) => { startOf(metadata, key).opening.choices.pop() }, key)), /choices/)
-  })
+test('requires both languages for the opening and exactly three choices', () => {
+  assert.match(publish(edit((zh) => { startOf(zh).opening.narrative = '' })), /prologue\.opening\.narrative requires both Chinese and English/)
+  assert.match(publish(edit((_, en) => { startOf(en).opening.choices[1] = ' ' })), /choices\[1\] requires both Chinese and English/)
+  assert.match(draft(both((metadata) => { startOf(metadata).opening.choices.pop() })), /choices/)
+})
 
-  test(`${key}: keeps the origin and area identical across locales`, () => {
-    assert.match(draft(edit((_, en) => { startOf(en, key).areaId = 'plaza' }, key)), /areaId must be the same in both languages/)
-  })
+test('keeps the origin and area identical across locales', () => {
+  assert.match(draft(edit((_, en) => { startOf(en).areaId = 'plaza' })), /areaId must be the same in both languages/)
+})
 
-  test(`${key}: rejects worlds that would leak players out of it or stop them in it`, () => {
-    const cases: [(metadata: JsonObject) => void, RegExp][] = [
-      [(metadata) => { (area(metadata, 'chaos-space').connectedAreas as string[]).push('plaza') }, /origin town must connect only to the adventure area/],
-      [(metadata) => { area(metadata, 'chaos-space').shopItemIds = ['potion']; metadata.items = [{ id: 'potion', name: 'Potion', description: 'Potion', type: 'consumable', rarity: 'common', icon: '', stackable: true, maxStack: 10, price: 1 }] }, /must not sell items/],
-      [(metadata) => { area(metadata, 'chaos-space').unlocked = false }, /originAreaId must reference an unlocked town/],
-      [(metadata) => { area(metadata, 'chaos-space').type = 'adventure' }, /originAreaId must reference an unlocked town/],
-      [(metadata) => { area(metadata, 'sancuria').connectedAreas = ['plaza'] }, /in both directions/],
-      [(metadata) => { area(metadata, 'sancuria').unlocked = false }, /areaId must reference an unlocked adventure area/],
-      [(metadata) => { area(metadata, 'plaza').type = 'adventure' }, /exactly one other unlocked town/],
-      [(metadata) => { area(metadata, 'sancuria').type = 'town' }, /areaId must reference an unlocked adventure area/],
-      [(metadata) => { area(metadata, 'plaza').unlocked = false }, /exactly one other unlocked town/],
-      [(metadata) => { startOf(metadata, key).areaId = 'missing' }, new RegExp(`${key}\\.areaId references unknown ID missing`)],
-      // Without the enemy of its battle no player could go on.
-      [(metadata) => { metadata.enemies = [] }, /corrupted-forest-wolf/],
-    ]
-    for (const [mutate, error] of cases) assert.match(publish(both(mutate, key)), error)
-  })
+test('rejects worlds that would leak players out of it or stop them in it', () => {
+  const cases: [(metadata: JsonObject) => void, RegExp][] = [
+    [(metadata) => { (area(metadata, 'chaos-space').connectedAreas as string[]).push('plaza') }, /origin town must connect only to the adventure area/],
+    [(metadata) => { area(metadata, 'chaos-space').shopItemIds = ['potion']; metadata.items = [{ id: 'potion', name: 'Potion', description: 'Potion', type: 'consumable', rarity: 'common', icon: '', stackable: true, maxStack: 10, price: 1 }] }, /must not sell items/],
+    [(metadata) => { area(metadata, 'chaos-space').unlocked = false }, /originAreaId must reference an unlocked town/],
+    [(metadata) => { area(metadata, 'chaos-space').type = 'adventure' }, /originAreaId must reference an unlocked town/],
+    [(metadata) => { area(metadata, 'sancuria').connectedAreas = ['plaza'] }, /in both directions/],
+    [(metadata) => { area(metadata, 'sancuria').unlocked = false }, /areaId must reference an unlocked adventure area/],
+    [(metadata) => { area(metadata, 'plaza').type = 'adventure' }, /exactly one other unlocked town/],
+    [(metadata) => { area(metadata, 'sancuria').type = 'town' }, /areaId must reference an unlocked adventure area/],
+    [(metadata) => { area(metadata, 'plaza').unlocked = false }, /exactly one other unlocked town/],
+    [(metadata) => { startOf(metadata).areaId = 'missing' }, /prologue\.areaId references unknown ID missing/],
+    // Without the enemy of its battle no player could go on.
+    [(metadata) => { metadata.enemies = [] }, /corrupted-forest-wolf/],
+  ]
+  for (const [mutate, error] of cases) assert.match(publish(both(mutate)), error)
+})
 
-  test(`${key}: lets drafts keep missing references until publication`, () => {
-    const source = both((metadata) => { startOf(metadata, key).areaId = 'not-authored-yet' }, key)
-    assert.equal(draft(source), '')
-    assert.match(publish(source), /references unknown ID not-authored-yet/)
-    const empty = both((metadata) => { startOf(metadata, key).areaId = '' }, key)
-    assert.equal(draft(empty), '')
-    assert.match(publish(empty), /areaId requires a reference ID/)
-  })
-}
+test('lets drafts keep missing references until publication', () => {
+  const source = both((metadata) => { startOf(metadata).areaId = 'not-authored-yet' })
+  assert.equal(draft(source), '')
+  assert.match(publish(source), /references unknown ID not-authored-yet/)
+  const empty = both((metadata) => { startOf(metadata).areaId = '' })
+  assert.equal(draft(empty), '')
+  assert.match(publish(empty), /areaId requires a reference ID/)
+})
 
 test('refuses steps that Engine could not carry out', () => {
   const step = (index: number, effects: JsonObject | undefined) => (metadata: JsonObject) => { startOf(metadata).steps[index]!.effects = effects }

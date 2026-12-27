@@ -133,7 +133,6 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         available: z.boolean(),
         defaultCharacter: ref('characters').nullish(),
         initialPartyCharacterIds: refs('characters').optional(),
-        campaignZero: z.strictObject({ originAreaId: ref('areas'), areaId: ref('areas'), opening }).optional(),
         prologue: prologue.optional(),
         createdAt: text.optional(),
         updatedAt: text.optional(),
