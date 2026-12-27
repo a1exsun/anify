@@ -115,7 +115,6 @@ interface InstallGameApiMockOptions {
   /** The Campaign 0 session Engine commits when the player starts the prologue; without it none is offered. */
   prologue?: AdventureSession;
   commitOpeningBeforeFailure?: boolean;
-  commitNewAdventure?: boolean;
   codexEventsDelayMs?: number;
   codexRunDelayMs?: number;
   codexOutput?: string;
@@ -191,7 +190,7 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
       Object.assign(currentSave.adventure, { phase: 'active', turnCount: 1, choices: ['Advance', 'Observe', 'Wait'] });
     }
     const isOpening = !currentSave.adventure && !!currentSave.pendingAdventureOriginAreaId;
-    if (isOpening && options.commitNewAdventure !== false) {
+    if (isOpening) {
       const marker = defaultCodexOutput.split('\n').find(line => line.startsWith('[CHOICES: '));
       const choices = marker ? JSON.parse(marker.slice('[CHOICES: '.length, -1)) as string[] : [];
       currentSave.adventure = createAdventureSession({ choices, sessionId: 'e2e-session-1', areaId: currentSave.currentAreaId!, returnTownAreaId: currentSave.pendingAdventureOriginAreaId! });
@@ -218,7 +217,7 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
         currentSave.adventure.turnCount++;
       }
     }
-    if (options.commitNewAdventure !== false) latestOutput = codexOutput;
+    latestOutput = codexOutput;
     return json(route, {
       runId: 'e2e-run',
       status: 'queued',

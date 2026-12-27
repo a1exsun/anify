@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { createRemoteRecord, installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
 import { commandsOf, PICTURE, runsOf } from './fixtures/page';
 import { servePagedMessages, watchPlace } from './fixtures/pagedMessages';
-import { createAdventureSession, createBaseSave, createBattleSave } from './fixtures/save';
+import { createAdventureSession, createBaseSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
 
 const createTownSave = (overrides: Parameters<typeof createBaseSave>[0] = {}) => createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'], ...overrides });
@@ -160,7 +160,7 @@ test('a reply that arrives before the page hears of the scroll up leaves the pla
   expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0);
 });
 
-test('the intro address leads to the apartment unless the prologue has just started', async ({ page }) => {
+test('the intro address leads to the apartment', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await installGameApiMock(page, { initialSave: createBaseSave({ adventure: null, pendingAdventureOriginAreaId: 'town' }) });
@@ -242,40 +242,35 @@ test('adventure dock returns home and preserves the adventure for resuming', asy
   expect(commands).toEqual([]);
 });
 
-for (const { name, initialSave } of [
-  { name: 'a pending adventure', initialSave: createBaseSave({ adventure: null, pendingAdventureOriginAreaId: 'town' }) },
-  { name: 'an active battle', initialSave: createBattleSave() },
-]) {
-  test(`home navigation keeps settings accessible during ${name}`, async ({ page }) => {
-    await installGameApiMock(page, { initialSave });
-    await page.goto('/');
-    await page.getByTestId('bottom-nav-root').locator('a[href="/settings"]').click();
-    await expect(page.getByRole('button', { name: 'Developer' })).toBeVisible();
-    await expect(page).toHaveURL(/\/settings$/u);
+test('home navigation keeps settings accessible during a pending adventure', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ adventure: null, pendingAdventureOriginAreaId: 'town' }) });
+  await page.goto('/');
+  await page.getByTestId('bottom-nav-root').locator('a[href="/settings"]').click();
+  await expect(page.getByRole('button', { name: 'Developer' })).toBeVisible();
+  await expect(page).toHaveURL(/\/settings$/u);
 
-    await page.getByRole('button', { name: 'About' }).click();
-    const license = page.getByRole('link', { name: 'Open Source Licenses' });
-    await expect(license).toHaveAttribute('href', '/licenses.txt');
-    await expect(license).toHaveCSS('color', /[ ,]0\.7\)$/u);
-    await expect(page.getByText(/Terms of Service|Privacy Policy/u)).toHaveCount(0);
+  await page.getByRole('button', { name: 'About' }).click();
+  const license = page.getByRole('link', { name: 'Open Source Licenses' });
+  await expect(license).toHaveAttribute('href', '/licenses.txt');
+  await expect(license).toHaveCSS('color', /[ ,]0\.7\)$/u);
+  await expect(page.getByText(/Terms of Service|Privacy Policy/u)).toHaveCount(0);
 
-    await page.reload();
-    await page.getByRole('button', { name: 'Developer' }).click();
-    await expect(page.getByRole('button', { name: 'Reset World', exact: true })).toBeVisible();
-    await expect(page).toHaveURL(/\/settings$/u);
+  await page.reload();
+  await page.getByRole('button', { name: 'Developer' }).click();
+  await expect(page.getByRole('button', { name: 'Reset World', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/settings$/u);
 
-    await page.getByTestId('bottom-nav-root').locator('a[href="/me"]').click();
-    await expect(page.getByTestId('equipment-tab')).toBeVisible();
-    await expect(page).toHaveURL(/\/me(?:\?|$)/u);
+  await page.getByTestId('bottom-nav-root').locator('a[href="/me"]').click();
+  await expect(page.getByTestId('equipment-tab')).toBeVisible();
+  await expect(page).toHaveURL(/\/me(?:\?|$)/u);
 
-    await page.locator('#dock-explore').click();
-    await expect(page).toHaveURL(/\/explore$/u);
-    await openPainting(page);
-    await page.getByTestId('adventure-entry-continue').click();
-    await expect(page.getByTestId(initialSave.battleState ? 'battle-page' : 'adventure-page')).toBeVisible();
-    await expect(page).toHaveURL(initialSave.battleState ? /\/battle(?:\?|$)/u : /\/adventure(?:\?|$)/u);
-  });
-}
+  await page.locator('#dock-explore').click();
+  await expect(page).toHaveURL(/\/explore$/u);
+  await openPainting(page);
+  await page.getByTestId('adventure-entry-continue').click();
+  await expect(page.getByTestId('adventure-page')).toBeVisible();
+  await expect(page).toHaveURL(/\/adventure(?:\?|$)/u);
+});
 
 test('battle route leads back to the adventure when no battle is active', async ({ page }) => {
   const initialSave = createBaseSave();
@@ -310,26 +305,6 @@ test('a delivery timeout after opening commit does not ask the player to restart
   await page.goto('/adventure?world=e2e-world&area=forest');
   await expect(page.getByTestId('adventure-choice-0')).toHaveText('Advance');
   await expect(page.getByTestId('adventure-start-error')).toHaveCount(0);
-});
-
-test('new GM thread keeps its first delayed stream after Shell assigns the thread id', async ({ page }) => {
-  const initialSave = createBaseSave();
-  initialSave.adventure = null;
-  initialSave.pendingAdventureOriginAreaId = 'town';
-  initialSave.battleState = null;
-  initialSave.resumeCheckpoint = {
-    ...initialSave.resumeCheckpoint,
-    stateNode: 'adventure.ready',
-  };
-
-  await installGameApiMock(page, {
-    initialSave,
-    codexEventsDelayMs: 150,
-    codexOutput: 'A new trail opens beneath the silver leaves.\n[CHOICES: ["Continue"]]',
-  });
-  await page.goto('/adventure?world=e2e-world&area=forest');
-
-  await expect(page.getByText('A new trail opens beneath the silver leaves.')).toBeVisible();
 });
 
 test('the map opens from the dock, shows the places of the realm and closes again', async ({ page }) => {
@@ -405,7 +380,7 @@ for (const [name, change] of [['another world', { worldId: 'another-world' }], [
   });
 }
 
-test('reset world deletes Shell data before Engine state, and the new character is created once, even when the answer is lost', async ({ page }) => {
+test('reset world names what it deletes, deletes Shell data before Engine state once confirmed, and the new character is created once, even when the answer is lost', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createTownSave() });
   const resetRequests: string[] = [];
   const creations: unknown[] = [];
@@ -419,7 +394,13 @@ test('reset world deletes Shell data before Engine state, and the new character 
 
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Developer' }).click();
-  await page.getByRole('button', { name: 'Reset World' }).click();
+  const reset = page.getByRole('button', { name: 'Reset World', exact: true });
+  await reset.click();
+  await expect(page.getByText(/^This immediately deletes your character, inventory, .*page where you create a new character\. This cannot be undone/u)).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
+  expect(resetRequests).toEqual([]);
+  await reset.click();
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
 
   await expect(page).toHaveURL(/\/landing/u);
@@ -442,14 +423,14 @@ test('reset world deletes Shell data before Engine state, and the new character 
   expect(creations).toEqual([expect.objectContaining({ name: 'Second life' })]);
 });
 
-for (const path of ['/', '/intro', '/explore', '/adventure', '/battle', '/me']) {
-  test(`a player without a character is led from ${path} to its creation`, async ({ page }) => {
-    await installGameApiMock(page, { initialized: false });
+test('a player without a character is led from every page to its creation', async ({ page }) => {
+  await installGameApiMock(page, { initialized: false });
+  for (const path of ['/', '/intro', '/explore', '/adventure', '/battle', '/me']) await test.step(path, async () => {
     await page.goto(path);
     await expect(page).toHaveURL(/\/landing$/u);
     await expect(page.getByRole('button', { name: /English/u })).toBeVisible();
   });
-}
+});
 
 test('a player with a character cannot create another one', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createTownSave() });

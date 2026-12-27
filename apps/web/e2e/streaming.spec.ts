@@ -10,7 +10,7 @@ test('the first streamed character is visible before the server completes the tu
   initialSave.battleState = null;
   initialSave.resumeCheckpoint = { ...initialSave.resumeCheckpoint, stateNode: 'adventure.ready' };
   const output = '首字流式验证。\n[CHOICES: ["前进","观察","等待"]]';
-  await installGameApiMock(page, { initialSave, codexOutput: output, commitNewAdventure: false });
+  await installGameApiMock(page, { initialSave, codexOutput: output });
   const { promise: rest, resolve: release } = Promise.withResolvers<void>();
   let completed = false;
   await streamRun(page, async (send) => {

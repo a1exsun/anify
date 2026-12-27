@@ -1,28 +1,10 @@
 import { expect, test, type Locator } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
-import { deletesOf, storeSettings, useFirebaseUser } from './fixtures/page';
+import { storeSettings, useFirebaseUser } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
 
 test.use({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, launchOptions: { args: ['--mute-audio'] } });
-
-test('a world reset names what it deletes and waits for the confirmation', async ({ page }) => {
-  await installGameApiMock(page);
-  const deletes = deletesOf(page);
-  await page.goto('/settings');
-  await page.getByRole('button', { name: /Developer/u }).tap();
-  const reset = page.getByRole('button', { name: 'Reset World', exact: true });
-  await reset.tap();
-  await expect(page.getByText(/^This immediately deletes your character, inventory, .*page where you create a new character\. This cannot be undone/u)).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel', exact: true }).tap();
-  await expect(page.getByTestId('game-overlay-panel')).toHaveCount(0);
-  expect(deletes).toEqual([]);
-
-  await reset.tap();
-  await page.getByRole('button', { name: 'Confirm', exact: true }).tap();
-  await expect(page).toHaveURL(/\/landing$/u);
-  expect(deletes).toEqual(['/api/codex/v1/user-data', '/api/v1/player/save']);
-});
 
 test('a switch keeps its size beside a long description', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
