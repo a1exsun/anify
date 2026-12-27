@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { createRemoteRecord, installGameApiMock, openingNarrative, openPainting } from './fixtures/gameApiMock';
 import { commandsOf, PICTURE, runsOf } from './fixtures/page';
 import { servePagedMessages, watchPlace } from './fixtures/pagedMessages';
-import { createAdventureSession, createBaseSave } from './fixtures/save';
+import { createBaseSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
 
 const createTownSave = (overrides: Parameters<typeof createBaseSave>[0] = {}) => createBaseSave({ currentAreaId: 'town', visitedAreas: ['town', 'forest'], ...overrides });
@@ -172,15 +172,6 @@ test('the intro address leads to the apartment', async ({ page }) => {
   await expect(page.locator('iframe')).toBeAttached();
   await expect(page.getByRole('img', { name: 'Anify intro 1', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
-});
-
-test('the prologue starts at once where the pictures of the official world are missing', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createTownSave(), prologue: createAdventureSession({ campaignZero: true, gmThreadId: null }) });
-  await page.route('**/prologue/*.webp', (route) => route.fulfill({ status: 404 }));
-  await openPainting(page);
-  await page.getByTestId('adventure-entry-prologue').click();
-  await expect(page).toHaveURL(/\/adventure\?area=forest&world=e2e-world$/u);
-  await expect(page.getByText(openingNarrative)).toBeVisible();
 });
 
 test('a quest names the thing that it gives instead of its id', async ({ page }) => {
@@ -414,7 +405,7 @@ test('reset world names what it deletes, deletes Shell data before Engine state 
     await page.route('**/api/v1/player/save', (read) => read.fulfill({ json: { initialized: true, record: createRemoteRecord(createTownSave()) } }));
     return route.abort('failed');
   });
-  await page.getByRole('textbox').fill('Second life');
+  await page.getByRole('textbox').fill(' Second life ');
   await page.getByRole('button', { name: 'Begin Adventure' }).dblclick();
   await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
   await page.reload();

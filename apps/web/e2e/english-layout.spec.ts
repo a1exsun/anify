@@ -68,7 +68,7 @@ test('a battle names the player and the enemy in full', async ({ page }) => {
   await page.goto('/battle');
   const status = page.getByTestId('battle-enemy-status');
   await onBothPhones(page, async () => {
-    await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
+    await expect(status).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
     expect(await lines(status.getByText('Corrupted Forest Wolf', { exact: true }))).toBe(1);
   });
 

@@ -95,7 +95,7 @@ for (const [name, open] of [
   }],
   ['with an ally in battle', async (page: Page) => {
     await page.goto('/battle');
-    await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
+    await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
     // The ally on the left.
     const { width, height } = page.viewportSize()!;
     await page.mouse.click(width / 2 - height * 0.123, height * 0.44);

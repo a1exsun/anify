@@ -46,7 +46,7 @@ test('turning R18 mode on and off again waits each time for the confirmed world 
     if (enabled) break;
     deletes.length = 0;
     await page.getByPlaceholder('Enter your name...').fill('Second life');
-    await page.getByRole('button', { name: 'Begin Adventure' }).click();
+    await page.getByPlaceholder('Enter your name...').press('Enter');
     await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
   }
 });

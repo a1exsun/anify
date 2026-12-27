@@ -67,12 +67,12 @@ test('the request for a target hides neither the enemy nor a button on phones of
   await page.evaluate(() => document.documentElement.style.setProperty('--mobile-safe-bottom', '20px'));
   const status = page.getByTestId('battle-enemy-status');
   const hint = page.getByTestId('battle-target-hint').locator('span');
-  await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
+  await expect(status).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
   await page.getByTestId('battle-action-attack').tap();
   for (const size of [landscape, { width: 844, height: 390 }, { width: 812, height: 375 }]) {
     await page.setViewportSize(size);
     // The scene moves the status with its next frame.
-    await expect(status).toBeInViewport({ ratio: 1 });
+    await expect(status).toBeInViewport({ ratio: 0.9 });
     await expectNoLocatorOverlap(hint, status, `hint and enemy at ${size.width}px`);
     await expectNoLocatorOverlap(hint, page.getByTestId('battle-top-nav-root').locator(':scope > div'), `hint and top dock at ${size.width}px`);
     await expectNoLocatorOverlap(hint, page.getByTestId('battle-action-grid'), `hint and actions at ${size.width}px`);

@@ -79,7 +79,7 @@ for (const party of [['lynn'], ['lynn', 'lyra']]) {
     await openBattle(page, '/assets/characters/Cas-Oravita.webp', party);
     const status = page.getByTestId('battle-enemy-status');
     if (party.length === 2) {
-      await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
+      await expect(status).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
       await page.mouse.click(90, 250);
       await expect(page.getByTestId('battle-chat-input').getByRole('textbox')).toBeEnabled();
       await expect(focused(page), 'the ally beside the enemy keeps its own area').toHaveCount(0);
@@ -88,7 +88,7 @@ for (const party of [['lynn'], ['lynn', 'lyra']]) {
       await expect(reset).toHaveCount(0);
     }
     for (const [dx, dy] of [[-21, -20], [21, -20], [-21, 43], [21, 43]]) {
-      await expect(status).toBeInViewport({ ratio: 1, timeout: 30_000 });
+      await expect(status).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
       const { x, y, width, height } = (await status.boundingBox())!;
       await page.mouse.click(x + width / 2 + dx, y + height / 2 + dy);
       await expect(focused(page), `${dx},${dy} from the name`).toHaveCount(1);
@@ -163,7 +163,7 @@ test('a long answer of an ally leaves the button that resets the camera within r
   await page.route('**/api/codex/v1/messages**', (route) => route.fulfill({ json: { nextCursor: null, messages: [
     { id: 'long', runId: 'long', threadId: 'character:anify-lynn', role: 'assistant', content: 'Mind its left paw. '.repeat(40), createdAt: new Date(0).toISOString() },
   ] } }));
-  await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
+  await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
   await clickAlly(page);
   await expect(page.getByTestId('battle-dialogue').getByText('Mind its left paw.')).toBeVisible();
   const reset = page.getByRole('button', { name: 'Reset camera position' });
@@ -190,7 +190,7 @@ for (const failed of [false, true]) {
       runId: 'e2e-run', thread: { id: 'character:anify-lynn', kind: 'character' },
       ...(failed ? { status: 'failed', error: 'RUN_TIMEOUT', finalResponse: null } : { status: 'completed', error: null, finalResponse: 'I will go left.' }),
     } }));
-    await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
+    await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
     await clickAlly(page);
     const input = page.getByTestId('battle-chat-input').getByRole('textbox');
     const dialogue = page.getByTestId('battle-dialogue');

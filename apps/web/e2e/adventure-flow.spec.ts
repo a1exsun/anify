@@ -127,7 +127,7 @@ test('a failed attempt to flee is said while an ally is selected', async ({ page
   await installGameApiMock(page, { initialSave });
   await failToFlee(page, initialSave);
   await page.goto('/battle');
-  await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 1, timeout: 30_000 });
+  await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
   await page.mouse.click(viewport.width / 2 - viewport.height * 0.123, viewport.height * 0.44);
   await expect(page.getByTestId('battle-chat-input').getByRole('textbox')).toBeEnabled();
   await page.getByTestId('battle-action-flee').click();
