@@ -19,7 +19,7 @@ async function expectClearOfNotch(control: Locator, label: string) {
 test('the notch of a phone on its side covers no button of the home page and its chat', async ({ page }) => {
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
   await page.goto('/');
-  const menu = page.locator('[data-ui-surface]:has(> * .sr-only), [data-ui-surface]:has(> .sr-only)');
+  const menu = page.getByTestId('home-action-menu').locator('..').locator('[data-ui-surface]');
   const chat = page.getByTestId('chat-input-root');
   for (const count of [3, 4]) {
     await expect(menu).toHaveCount(count);

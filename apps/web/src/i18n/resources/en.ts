@@ -449,6 +449,7 @@ export const en = {
     sp: 'SP',
   },
   home: {
+    dock: { home: 'Home', memories: 'Album', explore: 'Play', me: 'Me', settings: 'Settings' },
     unselectedCharacter: 'No character selected',
     characterImageAlt: 'Character portrait',
     syncingConversation: 'Syncing conversation...',

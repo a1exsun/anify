@@ -3,17 +3,23 @@ import { CircleUserRound, Gamepad2, Home, Images, Settings } from "lucide-react"
 import { motion } from "motion/react";
 import { useState } from "react";
 
+import { useAppI18n } from "@/i18n/useAppI18n";
 import { Dock, DockIcon } from "./ui/dock";
 
 // NavLink component for active state detection
 interface NavLinkProps extends Omit<LinkProps, "children"> {
   children: (isActive: boolean) => React.ReactNode;
+  label: string;
 }
 
-function NavLink({ children, ...props }: NavLinkProps) {
+// The names are wider than the round icons, so the five share the width of the Dock by their own width.
+const ICON = "aspect-auto w-auto! flex-auto rounded-xl p-0! [&>div]:w-full";
+const ITEM = "flex w-full cursor-pointer flex-col items-center whitespace-nowrap text-base leading-[18px]";
+
+function NavLink({ children, label, ...props }: NavLinkProps) {
   return (
-    <Link className="flex size-full items-center justify-center" {...props}>
-      {({ isActive }: { isActive: boolean }) => children(isActive)}
+    <Link className={ITEM} {...props}>
+      {({ isActive }: { isActive: boolean }) => <>{children(isActive)}<span className={isActive ? "text-amber-300" : "text-white/80"}>{label}</span></>}
     </Link>
   );
 }
@@ -50,6 +56,7 @@ function getIconStroke(isActive: boolean) {
 
 export function AppDock() {
   const navigate = useNavigate();
+  const { t } = useAppI18n();
   const [isExiting, setIsExiting] = useState(false);
 
   const handleGoExplore = () => {
@@ -76,26 +83,29 @@ export function AppDock() {
       <DockGradientDefs />
 
       <Dock clickFeedback>
-        <DockIcon>
-          <NavLink activeOptions={{ exact: true }} to="/">
+        <DockIcon className={ICON}>
+          <NavLink activeOptions={{ exact: true }} to="/" label={t("home.dock.home")}>
             {(isActive) => <Home style={{ stroke: getIconStroke(isActive) }} />}
           </NavLink>
         </DockIcon>
-        <DockIcon>
-          <NavLink to="/memories">
+        <DockIcon className={ICON}>
+          <NavLink to="/memories" label={t("home.dock.memories")}>
             {(isActive) => <Images style={{ stroke: getIconStroke(isActive) }} />}
           </NavLink>
         </DockIcon>
-        <DockIcon id="dock-explore" className="scale-130" onClick={handleGoExplore}>
-          <Gamepad2 style={{ stroke: `url(#${GRADIENT_ID})` }} />
+        <DockIcon id="dock-explore" className={ICON} onClick={handleGoExplore}>
+          <button className={ITEM} type="button">
+            <Gamepad2 className="origin-bottom scale-130" style={{ stroke: `url(#${GRADIENT_ID})` }} />
+            <span className="text-white/80">{t("home.dock.explore")}</span>
+          </button>
         </DockIcon>
-        <DockIcon id="dock-me">
-          <NavLink to="/me">
+        <DockIcon id="dock-me" className={ICON}>
+          <NavLink to="/me" label={t("home.dock.me")}>
             {(isActive) => <CircleUserRound style={{ stroke: getIconStroke(isActive) }} />}
           </NavLink>
         </DockIcon>
-        <DockIcon>
-          <NavLink to="/settings">
+        <DockIcon className={ICON}>
+          <NavLink to="/settings" label={t("home.dock.settings")}>
             {(isActive) => <Settings style={{ stroke: getIconStroke(isActive) }} />}
           </NavLink>
         </DockIcon>

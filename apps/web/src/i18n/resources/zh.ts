@@ -449,6 +449,7 @@ export const zh = {
     sp: 'SP',
   },
   home: {
+    dock: { home: '首页', memories: '回忆', explore: '游玩', me: '我的', settings: '设置' },
     unselectedCharacter: '未选择角色',
     characterImageAlt: '角色展示',
     syncingConversation: '正在同步对话记录...',

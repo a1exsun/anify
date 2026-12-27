@@ -214,9 +214,13 @@ function Dashboard() {
             key={key}
             id={id}
             onClick={action}
+            fullWidth
+            padding="8px 12px"
           >
-            <Icon size={24} strokeWidth={2} />
-            <span className="sr-only">{label}</span>
+            <span className="flex flex-col items-center gap-0.5 whitespace-nowrap text-base leading-5">
+              <Icon size={24} strokeWidth={2} />
+              <span>{label}</span>
+            </span>
           </LiquidGlass>
         ))}
       </div>
