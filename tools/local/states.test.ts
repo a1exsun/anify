@@ -162,6 +162,13 @@ test('every state opens its page for a browser that has never been here, and the
   });
 });
 
+test('the opening also shows beside the panel of a wide screen, where the page starts once more in a frame', async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: 'zh-CN' });
+  await page.goto(`${web}/__local/go/prologue`);
+  await expect(page.frameLocator('iframe[name=anify-page]').getByText('1 / 2', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.close();
+});
+
 test('a jump replaces what was played, keeps the browser signed in, and is told as the current state', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(`${web}/__local/go/adventure`);

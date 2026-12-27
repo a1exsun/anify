@@ -5,7 +5,13 @@ import { resetWorldClientState } from '@/lib/resetWorldClientState';
 import { clearResetWorldOnboarding } from '@/lib/resetWorldFlow';
 import { useSettingsStore } from '@/stores/settingsStore';
 
-import { installAnify, JUMP_PARAMETER, readStates, signInToTestAccount } from './anify';
+import { installAnify, JUMP_PARAMETER, PAGE_FRAME, readStates, signInToTestAccount } from './anify';
+
+/** Only a prologue that this page has started shows its pictures. */
+async function showOpening() {
+  const { record } = parseRemoteSaveEnvelope(await api.request('/v1/player/save'));
+  if (record?.game.adventure) allowOpening(record.uid, record.game.adventure.sessionId);
+}
 
 /** The debug tools, or null without the gateway of the local start. Vite alone answers this address with the page itself. */
 export async function loadDevTools() {
@@ -28,13 +34,12 @@ export async function loadDevTools() {
     // An open chat would cover the home page.
     localStorage.removeItem('anify-home-chat-mode');
     await signInToTestAccount().catch(report);
-    // Only a prologue that this page has started shows its pictures.
-    if (url.pathname === '/intro') {
-      const { record } = parseRemoteSaveEnvelope(await api.request('/v1/player/save'));
-      if (record?.game.adventure) allowOpening(record.uid, record.game.adventure.sessionId);
-    }
+    if (url.pathname === '/intro') await showOpening();
     url.searchParams.delete(JUMP_PARAMETER);
     history.replaceState(history.state, '', url);
+  } else if (url.pathname === '/intro' && window.name === PAGE_FRAME) {
+    // On a wide screen the page of the jump starts once more, in the frame beside the panel.
+    await signInToTestAccount().then(showOpening).catch(report);
   }
   return import('./DevTools');
 }
