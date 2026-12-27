@@ -1,4 +1,4 @@
-import { AudioLines, Mic, MicOff, Phone, Send } from "lucide-react";
+import { AudioLines, Mic, MicOff, Phone, Send, Square } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 
@@ -15,6 +15,8 @@ interface ChatInputProps {
   onSend?: () => void;
   /** Uncontrolled callback (home page). ChatInput manages its own state and keeps the text until `onAccepted`. */
   onSendMessage?: (message: string, onAccepted: () => void) => void;
+  /** Ends the reply that is being written. While it is given, its button takes the place of the one that sends. */
+  onStop?: () => void;
   disabled?: boolean;
   className?: string;
   /** Render without the animated bottom-bar wrapper */
@@ -28,6 +30,7 @@ export function ChatInput({
   onChange: controlledOnChange,
   onSend,
   onSendMessage,
+  onStop,
   disabled = false,
   className = "",
   bare = false,
@@ -40,7 +43,9 @@ export function ChatInput({
   const inputValue = isControlled ? controlledValue : internalValue;
   const setInputValue = isControlled ? controlledOnChange! : setInternalValue;
 
-  const canSend = !disabled && inputValue.trim().length > 0;
+  const canSend = !onStop && !disabled && inputValue.trim().length > 0;
+
+  const active = canSend || !!onStop;
 
   const handleSend = () => {
     if (!canSend) return;
@@ -79,23 +84,23 @@ export function ChatInput({
       </LiquidGlass>
 
       <button
-        aria-label={t("adventure.input.sendAria")}
+        aria-label={t(onStop ? "adventure.input.stopAria" : "adventure.input.sendAria")}
         className={`transition-transform duration-200 ${
-          canSend ? "cursor-pointer hover:scale-[1.03] active:scale-[0.98]" : "cursor-default"
+          active ? "cursor-pointer hover:scale-[1.03] active:scale-[0.98]" : "cursor-default"
         }`}
-        disabled={!canSend}
-        onClick={handleSend}
+        disabled={!active}
+        onClick={onStop ?? handleSend}
         type="button"
       >
         <LiquidGlass
-          backgroundColor={canSend ? "rgba(125, 211, 252, 0.24)" : undefined}
-          className={canSend ? "shadow-[0_0_0_1px_rgba(186,230,253,0.18),0_16px_36px_rgba(14,165,233,0.22)]" : ""}
+          backgroundColor={active ? "rgba(125, 211, 252, 0.24)" : undefined}
+          className={active ? "shadow-[0_0_0_1px_rgba(186,230,253,0.18),0_16px_36px_rgba(14,165,233,0.22)]" : ""}
         >
-          <Send
+          {onStop ? <Square size={24} strokeWidth={2} fill="currentColor" className="text-sky-100" /> : <Send
             size={24}
             strokeWidth={2}
             className={canSend ? "text-sky-100" : "text-white/55"}
-          />
+          />}
         </LiquidGlass>
       </button>
     </div>

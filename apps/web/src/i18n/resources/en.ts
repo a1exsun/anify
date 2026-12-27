@@ -619,6 +619,7 @@ export const en = {
     },
     input: {
       sendAria: 'Send message',
+      stopAria: 'Stop the reply',
     },
     media: {
       setImageBackground: 'Set image as chat background',

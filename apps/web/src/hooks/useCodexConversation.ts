@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  cancelCodexRun,
   createCodexRun,
   getCodexMessages,
   getCodexRun,
@@ -267,9 +268,10 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
         if (!controller.signal.aborted) showFailure(finalTextRef.current, error.message);
         throw error;
       });
-      const finalText = record.finalResponse || finalTextRef.current;
+      // Shell keeps the words of a stopped run without a marker that was cut off.
+      const finalText = record.finalResponse || (record.status === "cancelled" ? "" : finalTextRef.current);
       threadIdRef.current = record.thread?.id ?? thread?.id ?? configuredThreadId ?? threadIdRef.current;
-      if (record.status === "completed") updateMessage(finalText, "final");
+      if (record.status === "completed" || (record.status === "cancelled" && finalText)) updateMessage(finalText, "final");
       else showFailure(finalText, codexRunError(record));
       await onRunCompletedRef.current?.(record, finalText);
       return record;
@@ -369,6 +371,11 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     setProgress(null);
   }, []);
 
+  // The run ends for every page that follows it, and its events tell this one.
+  const stop = useMemo(() => activeRunId
+    ? () => void cancelCodexRun(activeRunId).catch((error) => reportGlobalRequestError(error, { endpoint: "/api/codex/v1/runs" }))
+    : undefined, [activeRunId]);
+
   const sendMessage = useCallback(async (input: string, sendOptions?: CodexSendOptions) => {
     const text = input.trim();
     if (!enabled || !text || plugins.length === 0 || runBusyRef.current) return null;
@@ -427,6 +434,8 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     messages: visibleMessages,
     earlier: earlierHistory,
     abortActiveRun,
+    /** Ends the run of this conversation; undefined while there is none. */
+    stop,
     commentaryMessages: activeRunId && renderedConversationKeyRef.current === conversationKey ? commentary : [],
     appendMessage,
     clearMessages,

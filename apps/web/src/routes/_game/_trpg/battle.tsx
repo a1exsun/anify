@@ -1147,6 +1147,7 @@ function BattlePage() {
               disabled={!focusedAllyPortraitId || allyConversation.streaming}
               onChange={setBattleInput}
               onSend={handleBattleDialogueSend}
+              onStop={allyConversation.stop}
               bottomInset
             />
           </div>

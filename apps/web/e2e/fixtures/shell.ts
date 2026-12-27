@@ -19,6 +19,8 @@ export interface ShellRun {
   done: boolean;
   finished: Promise<void>;
   finish: () => void;
+  /** Ends the run with the text it has, as the player does. */
+  stop: () => void;
 }
 
 /** Codex Shell as shipped, with CODEX_SHELL_MAX_CONCURRENCY=1: a busy thread answers 409, any other thread 429. */
@@ -75,6 +77,10 @@ export class Shell {
       this.play(run);
       run.done = true;
       resolve();
+    }, stop: () => {
+      run.cancelled = true;
+      run.done = true;
+      resolve();
     } };
     this.runs.push(run);
     return run;
@@ -86,10 +92,10 @@ export class Shell {
     await page.route('**/api/v1/adventure-media?**', (route) => route.fulfill({ json: { tasks: this.tasks } }));
     await page.route('**/api/codex/v1/messages?**', (route) => {
       const threadId = new URL(route.request().url()).searchParams.get('threadId');
-      // Only a completed run leaves a reply in the history.
+      // A failed run leaves no reply in the history, and a stopped one the words it had.
       const messages = this.runs.filter((run) => run.threadId === threadId).flatMap(({ runId, createdAt, input, done, text, error, cancelled }) => [
         { id: `${runId}:u`, runId, role: 'user', content: input, createdAt: new Date(createdAt).toISOString() },
-        ...(done && !error && !cancelled ? [{ id: `${runId}:a`, runId, role: 'assistant', content: text, createdAt: new Date(createdAt + 5000).toISOString() }] : []),
+        ...(done && !error && (!cancelled || text) ? [{ id: `${runId}:a`, runId, role: 'assistant', content: text, createdAt: new Date(createdAt + 5000).toISOString() }] : []),
       ]);
       const opening = this.opening && threadId === this.save.adventure?.gmThreadId ? [{ id: 'opening', role: 'assistant', content: this.opening, createdAt: new Date(0).toISOString() }] : [];
       return route.fulfill({ json: { messages: [...opening, ...messages], nextCursor: null } });
@@ -115,6 +121,11 @@ export class Shell {
       if (!this.hold) run.finish();
       return route.fulfill({ status: 202, json: { runId: run.runId, status: 'queued', thread: { id: run.threadId } } });
     });
+    await page.route(/\/api\/codex\/v1\/runs\/run-\d+\/cancel$/u, (route) => {
+      const run = this.runs.find(({ runId }) => runId === new URL(route.request().url()).pathname.split('/').at(-2))!;
+      if (!run.done) run.stop();
+      return route.fulfill({ json: { runId: run.runId, status: 'cancelled' } });
+    });
     await page.route(/\/api\/codex\/v1\/runs\/run-\d+(?:\/events)?$/u, async (route) => {
       const [, runId, events] = /runs\/(run-\d+)(\/events)?$/u.exec(new URL(route.request().url()).pathname)!;
       const run = this.runs.find((item) => item.runId === runId)!;
@@ -124,7 +135,7 @@ export class Shell {
       // A page that has moved on no longer waits for the answer.
       return route.fulfill(events ? sse(['run.started', { runId, startedAt: new Date(createdAt).toISOString() }],
         ...(tool ? [['run.progress', { runId, progress: { phase: 'tool', state: 'completed', tool } }] as [string, object]] : []), [`run.${status}`, { runId, status, error, text }])
-        : { json: { runId, status, error, finalResponse: status === 'completed' ? text : null, thread: { id: threadId } } }).catch(() => undefined);
+        : { json: { runId, status, error, finalResponse: status === 'completed' || (cancelled && text) ? text : null, thread: { id: threadId } } }).catch(() => undefined);
     });
   }
 }

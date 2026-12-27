@@ -619,6 +619,7 @@ export const zh = {
     },
     input: {
       sendAria: '发送消息',
+      stopAria: '停止回复',
     },
     media: {
       setImageBackground: '将图片设为聊天背景',

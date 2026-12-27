@@ -79,6 +79,7 @@ export function useCharacterChatSession(options: UseCharacterChatSessionOptions)
     sendMessage,
     clearMessages: conversation.clearMessages,
     streaming: conversation.streaming,
+    stop: conversation.stop,
     // Loading starts one render late and pauses between two reads; recovering covers both gaps.
     historyLoading: conversation.historyLoading || conversation.recovering,
   };

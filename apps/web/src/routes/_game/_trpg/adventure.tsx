@@ -395,6 +395,7 @@ function AdventurePage() {
     earlier: privateChatEarlier,
     sendMessage: sendPrivateChatMessage,
     streaming: isPrivateChatStreaming,
+    stop: stopPrivateChat,
     historyLoading: isPrivateChatHistoryLoading,
   } = useCharacterChatSession({
     characterId: activePrivateMember?.id,
@@ -462,7 +463,8 @@ function AdventurePage() {
   const battleReplyId = battleMarker && replyId;
   const canonicalBattle = save?.battleState ?? null;
   // A turn that starts a battle has no choices of its own, so after the battle the player needs a way on.
-  const battleIsOver = !!battleMarker && !canonicalBattle
+  // Its marker may be missing, because the player can stop the turn before it.
+  const battleIsOver = !canonicalBattle
     && save?.adventure?.phase === "active" && activeAdventureChoices.length === 0;
   const offeredChoices = battleIsOver ? [t("adventure.page.goOn")] : activeAdventureChoices;
   // Hide the choices belonging to the submitted turn, and those of an opening the player has not seen yet.
@@ -1336,6 +1338,7 @@ function AdventurePage() {
                     ))}
                   onChange={setInputValue}
                   onSend={() => void handleSend()}
+                  onStop={isGMTab ? gmConversation.stop : isTeamChatTab ? groupConversation.stop : stopPrivateChat}
                 />
               </div>
             </div>

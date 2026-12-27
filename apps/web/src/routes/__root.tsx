@@ -138,7 +138,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   const initialSession = React.useMemo(() => getCurrentAccountSession(), []);
   const [isAuthenticated, setIsAuthenticated] = React.useState<boolean | null>(initialSession ? true : null);
   const { chatMode, isChatMode } = useChatMode();
-  const { chatStreaming, chatReady, sendMessage } = useGameData();
+  const { chatStreaming, stopChat, chatReady, sendMessage } = useGameData();
   const { currentWorld, loadWorld } = useWorld();
   const applyBootstrapRuntimeState = useAccountBootstrapStore((state) => state.applyRuntimeState);
   const bootstrapProfileInitialized = useAccountBootstrapStore((state) => state.profileInitialized);
@@ -362,6 +362,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
                     mode={chatInputMode}
                     disabled={chatStreaming || !chatReady}
                     onSendMessage={handleSendMessage}
+                    onStop={stopChat}
                   />
                 )}
               </AnimatePresence>

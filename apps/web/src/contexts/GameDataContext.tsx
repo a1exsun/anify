@@ -35,6 +35,7 @@ interface GameDataContextType {
   messages: CharacterChatMessage[];
   earlier: EarlierHistory;
   chatStreaming: boolean;
+  stopChat: (() => void) | undefined;
   chatReady: boolean;
   chatHistoryLoading: boolean;
   character: GameCharacter | null;
@@ -120,6 +121,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     sendMessage: sendSessionMessage,
     clearMessages,
     streaming: chatStreaming,
+    stop: stopChat,
     historyLoading: chatHistoryLoading,
   } = useCharacterChatSession({
     characterId: activeCharacterId ?? undefined,
@@ -146,13 +148,14 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
       messages,
       earlier,
       chatStreaming,
+      stopChat,
       chatReady,
       chatHistoryLoading,
       character,
       sendMessage,
       clearMessages,
     }),
-    [messages, earlier, chatStreaming, chatReady, chatHistoryLoading, character, sendMessage, clearMessages]
+    [messages, earlier, chatStreaming, stopChat, chatReady, chatHistoryLoading, character, sendMessage, clearMessages]
   );
 
   return (
