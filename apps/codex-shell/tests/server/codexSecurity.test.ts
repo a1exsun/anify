@@ -62,6 +62,18 @@ describe("Codex execution security", () => {
     }
   }, 30_000);
 
+  it.each([401, 500])("fails the turn before the model speaks when Engine answers %i", async (status) => {
+    const { token, requests, run, close } = await openShell("an-unknown-model", status);
+    try {
+      const failure = await run().then(() => undefined, (error: Error) => error);
+      expect(failure).toMatchObject({ code: "RUN_EXECUTION_FAILED", cause: { message: expect.stringContaining("required MCP servers failed to initialize") } });
+      expect(String(failure!.cause)).not.toContain(token);
+      expect(requests).toEqual([]);
+    } finally {
+      await close();
+    }
+  }, 30_000);
+
   it("keeps Container egress deny-by-default and runs without root", () => {
     const worker = readFileSync("src/index.ts", "utf8");
     const docker = readFileSync("Dockerfile", "utf8");

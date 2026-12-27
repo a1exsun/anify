@@ -218,6 +218,8 @@ export function codexConfigForRun(
   codexConfig.mcp_servers = {
     anify: {
       default_tools_approval_mode: "approve",
+      // Without Engine the turn fails, because the model would tell a story that nobody saves.
+      required: true,
       http_headers: {
         authorization: `Bearer ${anifyAuth.firebaseIdToken}`,
         "x-anify-operation-id": runId,
