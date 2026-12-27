@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
+import { clickEnemy } from '../../e2e/fixtures/battle.ts';
+
 export const path = (pathname: string) => (url: URL) => url.pathname === pathname;
 const FAILED = /AI (服务|响应).*(请重试|已取消)/;
 
@@ -164,11 +166,7 @@ export function createPlayer(page: Page) {
     const attack = page.locator('[data-testid=battle-action-attack]:not(.pointer-events-none)');
     await attack.click();
     await expect(hint).toBeVisible();
-    // Just below its name, because a companion may stand in front of the rest.
-    const enemy = page.getByTestId('battle-enemy-status');
-    await expect(enemy).toBeInViewport({ ratio: 1 });
-    const { x, y, width, height } = (await enemy.boundingBox())!;
-    await page.mouse.click(x + width / 2, y + height + 8);
+    await clickEnemy(page);
     await expect(hint).toHaveCount(0);
     // The enemy stays selected, so every further round is one press.
     const victory = page.getByTestId('battle-victory');
