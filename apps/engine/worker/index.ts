@@ -34,7 +34,7 @@ import roomRoutes from './routes/v1/rooms.ts';
 import { stampTurnEntry, normalTurnEntry, openingTurnEntry, turnEntryErrors } from './turn-entry.ts';
 import { changedFields, type CanonicalSaveRecord } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
-import { findCampaign, refuseOtherTasks, storyContext } from './story-context.ts';
+import { CHARACTERS_NOTE, findCampaign, MAX_CHARACTER_TEXT, refuseOtherTasks, storyContext } from './story-context.ts';
 import { calculatePlayerCharacterStats } from '../src/character-stats.ts';
 
 const MCP_PATH = '/mcp';
@@ -1006,6 +1006,7 @@ async function getContext(args: Record<string, unknown>, save: CanonicalSaveReco
     active_area: area ? { ...projectArea(area), encounterEnemyIds: area.encounterEnemyIds ?? [] } : null,
     connected_areas: area ? projectConnectedAreas(world, area.connectedAreas ?? []) : [],
     characters: world.characters.slice(0, 12).map(projectCharacter),
+    characters_note: CHARACTERS_NOTE,
     quests: world.quests.slice(0, 12).map(projectQuest),
     ...storyContext(world, area, game),
     catalog_matches: catalogQuery ? searchCatalog(world, catalogQuery) : [],
@@ -1642,6 +1643,12 @@ function projectConnectedAreas(world: WorldMetadata, ids: string[]): ToolResult[
     .map(projectArea);
 }
 
+/** The author may write any length, and up to 12 characters are in every context. */
+function shortened(text = ''): string {
+  const letters = [...text];
+  return letters.length > MAX_CHARACTER_TEXT ? `${letters.slice(0, MAX_CHARACTER_TEXT).join('')}…` : text;
+}
+
 function projectCharacter(character: WorldMetadata['characters'][number]): ToolResult {
   return {
     id: character.id,
@@ -1650,6 +1657,9 @@ function projectCharacter(character: WorldMetadata['characters'][number]): ToolR
     role: character.role ?? '',
     location: character.location ?? '',
     personality: character.personality ?? '',
+    description: shortened(character.description),
+    backstory: shortened(character.backstory),
+    greeting: shortened(character.greeting),
   };
 }
 

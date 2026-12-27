@@ -50,7 +50,7 @@ const WORLD = `In scope of run:
 A world that players can enter needs:
 - a starting town and an adventure area, both unlocked, that name each other in connectedAreas. mapX and mapY go from 0 to 100, with y down.
 - a realm whose id is the worldId and whose defaultAreaId is the starting town.
-- people with a personality and a backstory, enemies that a fight shows to be fair, quests with rewards, and a coverImage.
+- people with a personality and a backstory (the game master reads the first 400 characters), enemies that a fight shows to be fair, quests with rewards, and a coverImage.
 A prologue is optional: a first adventure in fixed steps. The example has one, if there is an example.
 
 Fill in one part per run: the idea and the map first, then the people, the enemies and items, the quests, the pictures. Generate both languages in one go, from a list with the texts of both. The user sees each change at once and can add photos of their own, which appear in issues as unused pictures; look at them and find them a place. The user can try the world in the game as soon as there are no issues. Limits: 900 KB of text, 200 KB for each picture.`

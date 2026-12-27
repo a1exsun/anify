@@ -126,3 +126,16 @@ test('Engine takes only the flags of open tasks, one after another, and names th
   // A completed campaign can still be read, and the next one is open now.
   for (const campaign_id of ['dark-lamp', 'next-lamp']) assert.equal((await tool(env, 'anify_get_context', { campaign_id })).campaign.id, campaign_id);
 });
+
+test('the context gives the GM what the author wrote about each character, up to a limit and marked as not for the player', async () => {
+  const world = { ...sampleWorld(), revision: 1 };
+  for (const { metadata } of Object.values(world.locales)) Object.assign(metadata.characters[0], { greeting: 'Two boats are still out.', backstory: '雾'.repeat(401) });
+  const env = createEnv({ worldData: new MemoryKV({ 'worlds:test-bay:published': JSON.stringify(world) }) });
+  const { characters, characters_note } = await tool(env, 'anify_get_context', { world_id: 'test-bay', language: 'en' });
+  assert.deepEqual(characters[0], {
+    id: 'keeper', name: 'Keeper', title: '', role: 'npc', location: 'harbor', personality: '',
+    description: 'A small bay.', backstory: `${'雾'.repeat(400)}…`, greeting: 'Two boats are still out.',
+  });
+  assert.deepEqual([characters[1].backstory, characters[1].greeting], ['', '']);
+  assert.match(characters_note, /for you alone.*never reveal/u);
+});

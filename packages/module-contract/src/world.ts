@@ -168,6 +168,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         battle: z.strictObject({ front: image, back: image }).optional(),
         role: z.enum(['guide', 'companion', 'merchant', 'quest-giver', 'enemy', 'npc']),
         personality: translated.optional(),
+        /** Only for the GM, who gets the first 400 characters of this text, of the greeting and of the description. */
         backstory: translated.optional(),
         location: ref('areas').nullish(),
         baseFavorability: number,
