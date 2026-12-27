@@ -374,7 +374,7 @@ const wrongText = (game: Frame, language: string) => game.evaluate((language) =>
   return wrong;
 }, language);
 
-for (const [language, width, height] of [["zh", 390, 844], ["en", 390, 844], ["en", 844, 390]] as const) {
+for (const [language, width, height] of [["zh", 390, 844], ["en", 390, 844], ["en", 375, 667], ["en", 360, 640], ["en", 844, 390]] as const) {
   test(`${language} at ${width}x${height}: every page of a match is in that language and no text is cut off`, async ({ page, servers }, info) => {
     test.skip(info.project.name !== "phone", "viewport is set here");
     await page.setViewportSize({ width, height });
@@ -384,8 +384,10 @@ for (const [language, width, height] of [["zh", 390, 844], ["en", 390, 844], ["e
     await settle(page);
     const game = page.frames()[1]!;
     const seen = new Set<string>();
+    let othersInRiichi = 0;
     const look = async (name: string) => {
       expect(await wrongText(game, language), name).toEqual([]);
+      othersInRiichi += await game.locator("#felt .zone:not(.self) em").count();
       if (seen.has(name)) return;
       seen.add(name);
       await page.screenshot({ path: path.join(EVIDENCE, `${language}-${width}-${name}.png`) });
@@ -438,5 +440,6 @@ for (const [language, width, height] of [["zh", 390, 844], ["en", 390, 844], ["e
     }
     await look("final");
     expect([...seen]).toEqual(expect.arrayContaining(["turn", "calls", "strong", "waiting-others", "result-win", "replay", "final"]));
+    expect(othersInRiichi, "a name stood beside the riichi mark").toBeGreaterThan(0);
   });
 }

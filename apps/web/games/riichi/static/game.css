@@ -184,6 +184,13 @@ thead { color: var(--muted); font-size: 14px; }
   #replay-position { height: 24px; }
 }
 
+/* English names are longer: a seat keeps its name whole beside the riichi mark. */
+@media (max-width: 389px) {
+  :root[lang="en"] .zone header { font-size: 12px; gap: 3px; }
+  :root[lang="en"] .zone em { font-size: 11px; padding: 0 2px; }
+  :root[lang="en"] .zone .wind { width: 18px; }
+}
+
 @media (max-width: 359px) {
   .bar { gap: 4px; padding: 2px 5px; }
   .bar p { font-size: 12px; }
