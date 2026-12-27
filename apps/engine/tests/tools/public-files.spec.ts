@@ -28,7 +28,7 @@ function workspace() {
   const root = mkdtempSync(join(tmpdir(), 'anify-public-files-test-'));
   for (const folder of ['engine/scripts', 'engine/node_modules/.bin', 'ue/host', 'files/gs', 'files/music']) mkdirSync(join(root, folder), { recursive: true });
   cpSync(join(engine, 'scripts/public-files.ts'), join(root, 'engine/scripts/public-files.ts'));
-  cpSync(join(engine, '../ue/host/release.ts'), join(root, 'ue/host/release.ts'));
+  for (const file of ['release.ts', 'notices.ts']) cpSync(join(engine, '../ue/host', file), join(root, 'ue/host', file));
   const wrangler = join(root, 'engine/node_modules/.bin/wrangler');
   writeFileSync(wrangler, wranglerFor(root));
   chmodSync(wrangler, 0o755);
