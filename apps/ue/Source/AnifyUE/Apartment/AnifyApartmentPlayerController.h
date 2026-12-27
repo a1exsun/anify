@@ -91,6 +91,10 @@ private:
 	void SetActiveInputDevice(EAnifyInputDeviceType Device);
 	FMargin GetWebSafeArea() const;
 	float GetUIScale() const;
+	/** A touch screen gives the canvas two pixels per point, also while the player uses a keyboard. */
+	bool HasTouchCanvas() const;
+	/** The words over a table keep their size when the player changes from touch to keys. */
+	float GetStageScale() const;
 	void ApplyMove(FVector2D Direction);
 	void ApplyLook(FVector2D Delta);
 

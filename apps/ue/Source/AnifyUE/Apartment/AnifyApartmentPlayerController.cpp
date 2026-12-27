@@ -529,8 +529,7 @@ void AAnifyApartmentPlayerController::FrameStage() const
 #if defined(__EMSCRIPTEN__)
 	Inset = WebInsets.load() >> 16;
 #endif
-	// A touch canvas has two pixels per point.
-	Stage->Frame(FVector2D(Width, Height), IsTouchInput() ? 2 : 1, Inset);
+	Stage->Frame(FVector2D(Width, Height), HasTouchCanvas() ? 2 : 1, Inset);
 }
 
 FString AAnifyApartmentPlayerController::OpenStage(const TArray<FString>& Names, TConstArrayView<uint8> Glb)
@@ -550,7 +549,7 @@ FString AAnifyApartmentPlayerController::OpenStage(const TArray<FString>& Names,
 	{
 		TouchWidget->ResetInput();
 		StageWidget = SNew(SSceneStageWidget).PlayerController(this).Stage(Suite->GetStage())
-			.Scale_UObject(this, &AAnifyApartmentPlayerController::GetUIScale);
+			.Scale_UObject(this, &AAnifyApartmentPlayerController::GetStageScale);
 		GEngine->GameViewport->AddViewportWidgetContent(StageWidget.ToSharedRef(), 15);
 	}
 	RefreshInputMode();
@@ -1042,10 +1041,17 @@ FMargin AAnifyApartmentPlayerController::GetWebSafeArea() const
 
 float AAnifyApartmentPlayerController::GetUIScale() const
 {
-	if (!IsTouchInput())
-	{
-		return 1.0f;
-	}
+	return IsTouchInput() ? GetStageScale() : 1.f;
+}
+
+bool AAnifyApartmentPlayerController::HasTouchCanvas() const
+{
+	return IsTouchInput() || SVirtualJoystick::ShouldDisplayTouchInterface();
+}
+
+float AAnifyApartmentPlayerController::GetStageScale() const
+{
+	if (!HasTouchCanvas()) return 1.f;
 	if (const ULocalPlayer* LocalPlayer = GetLocalPlayer(); LocalPlayer && LocalPlayer->ViewportClient)
 	{
 		FVector2D Size = FVector2D::ZeroVector;
