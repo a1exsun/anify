@@ -44,7 +44,7 @@ test('the check of a deployment passes on a working Engine and leaves no save be
 for (const [fault, change, message] of [
   ['the old version still answers', { CF_VERSION_METADATA: { id: '0', tag: 'abc-0', timestamp: '' } }, /deployed version/],
   ['the worlds are missing', { WORLD_DATA: new MemoryKV(promptValues) }, /worlds\/anthromyth\/metadata answered 404/],
-  ['the prompt migrations are missing', { PROMPT_DB: { withSession: () => { throw new Error('no such table: prompt_registry'); } } }, /prompts\/latest answered 503/],
+  ['the prompt migrations are missing', { PROMPT_DB: { withSession: () => { throw new Error('no such table: prompt_registry'); } } }, /first tool call failed: .*prompt_registry/],
   ['the token is not the one of this Worker', { ANIFY_E2E_AUTH_TOKEN: 'other' }, /answered 401/],
   ['the signing key is missing', { ANIFY_MEDIA_SIGNING_KEY: undefined }, /adventure-media.* answered 503/],
   ['the media storage is missing', { ADVENTURE_MEDIA: undefined }, /adventure-media.* answered 503/],

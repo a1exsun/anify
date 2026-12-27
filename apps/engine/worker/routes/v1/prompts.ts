@@ -2,20 +2,12 @@ import { HTTPException } from 'hono/http-exception';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { authMiddleware, bearerToken, type AuthPayload } from '../../auth.ts';
-import { loadLatestPrompts, promptDatabase } from '../../prompt-runtime.ts';
+import { promptDatabase } from '../../prompt-runtime.ts';
 import { PromptValidationError, promptHash, validatePromptDocuments } from '../../prompt-contract.ts';
 
 const app = new Hono<{ Bindings: Env; Variables: { auth: AuthPayload } }>();
 app.use('*', authMiddleware);
 app.use('*', bodyLimit({ maxSize: 600_000 }));
-app.get('/latest', async c => {
-  const bundle = await loadLatestPrompts(c.env);
-  c.header('Cache-Control', 'private, no-store');
-  c.header('ETag', `"${bundle.revision}-${bundle.hash}"`);
-  if (c.req.header('If-None-Match') === `"${bundle.revision}-${bundle.hash}"`) return c.body(null, 304);
-  return c.json(bundle);
-});
-
 app.use('/admin/*', async (c, next) => {
   if (c.env.ENVIRONMENT !== 'preview' && c.env.ENVIRONMENT !== 'development') return c.json({ error: 'Not found' }, 404);
   if (bearerToken(c.req.header('Authorization')) === c.env.ANIFY_E2E_AUTH_TOKEN) return c.json({ error: 'Firebase admin authentication required' }, 403);

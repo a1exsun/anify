@@ -16,8 +16,8 @@ can briefly delay availability of a newly published object.
 
 All subsequent runs adopt the latest published version, including existing threads
 and operation recovery. Engine resolves tool descriptions and recovery/rule advice
-from that version. The authenticated `GET /api/v1/prompts/latest` supports conditional
-requests; `anify_prompt_get` returns selected current documents and converts relative
+from that version. The whole bundle leaves Engine only through the entrypoint `PublishedPrompts`,
+which has no public address and which Shell binds; it supports conditional requests. `anify_prompt_get` returns selected current documents and converts relative
 reference links into prompt IDs. Direct plugins are only bootstrap entry points.
 Shell downloads the latest bundle, materializes native `.agents/skills` under an
 immutable hash directory, sets the run cwd, and explicitly attaches discovered skills.

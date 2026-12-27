@@ -137,6 +137,7 @@ test('prompt edits stay drafts until one atomic publication, for admins with the
   const host = (documents: typeof promptDocuments) => documents.find(({ id }) => id === 'host.base')!;
   assert.equal((await request('admin/state', 'GET', undefined, TOKEN)).status, 403);
   assert.equal((await request('admin/state', 'GET', undefined, 'invalid')).status, 401);
+  for (const token of [TOKEN, ADMIN_TOKEN]) assert.equal((await send(env, '/api/v1/prompts/latest', { token })).status, 404);
   const { body: draft } = await request('admin/state');
   assert.equal(draft.revision, 1);
   host(draft.documents).content = 'Updated host instructions.';
