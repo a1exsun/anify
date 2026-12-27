@@ -46,10 +46,10 @@ async function inAdventure(language: 'en' | 'zh' = 'en') {
 }
 
 /** Start a battle whose enemy falls to the first hit. */
-function defeat(engine: GameEngine, enemyId: string) {
+function defeat(engine: GameEngine, enemyId: string, action = 'attack') {
   startBattle(engine, enemyId);
   engine.getSave()!.battleState!.enemies[0]!.hp = 1;
-  const result = withRandom(0.5, () => engine.dispatch(`battle.attack ${enemyId}`));
+  const result = withRandom(0.5, () => engine.dispatch(`battle.${action} ${enemyId}`));
   assert.equal(result.success, true, result.message);
   return result;
 }
@@ -317,9 +317,12 @@ test('static kill objectives count separately and chained quests exclude the pre
   const save = engine.getSave()!;
   assert.equal(engine.startAdventure('road').success, true);
   assert.deepEqual(save.quests.activeQuests, ['hunt']);
-  defeat(engine, 'slime');
+  grantSkill(battleWorld(), save, 'fireball');
+  grantItem(battleWorld(), save, 'battle-bomb', 1);
+  // Skills and items count like attacks.
+  defeat(engine, 'slime', 'skill fireball');
   assert.deepEqual(save.quests.completedQuests, []);
-  defeat(engine, 'slime');
+  defeat(engine, 'slime', 'item battle-bomb');
   assert.deepEqual([save.quests.completedQuests, save.quests.activeQuests, save.quests.enemyDefeats?.['follow-up']], [['hunt'], ['follow-up'], {}]);
   defeat(engine, 'slime');
   assert.deepEqual(save.quests.completedQuests, ['hunt', 'follow-up']);

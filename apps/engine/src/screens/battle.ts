@@ -1,7 +1,7 @@
 import { inventoryQuantity, removeInventory } from '../app/actions/inventory.ts';
 // src/screens/battle.ts — Battle screen: start, show, attack, skill, item, flee
 
-import type { BattleEvent } from '../types.ts';
+import type { BattleCombatant, BattleEvent } from '../types.ts';
 import type { Screen } from './base.ts';
 import type { ActionResult, GameContext, PlayerCommandResult } from '../interfaces.ts';
 import type { Ability } from '@anify/module-contract';
@@ -90,12 +90,14 @@ function handleDefeat(
 function executeTurnFlow(
   ctx: GameContext,
   grimoire: Ability[],
+  /** Taken before the player acts, so that an enemy killed by a skill or an item counts as defeated. */
+  enemiesBefore: BattleCombatant[],
   playerActionFn: () => { logs: string[]; events: BattleEvent[]; data: ActionResultData },
 ): PlayerCommandResult {
   const { save } = ctx;
   const battle = save.battleState!;
 
-  const livingEnemies = new Set(battle.enemies.filter((enemy) => enemy.hp > 0));
+  const livingEnemies = new Set(enemiesBefore);
   const recordNewDefeats = () => {
     const defeated = [...livingEnemies].filter((enemy) => enemy.hp <= 0);
     recordEnemyDefeats(save, defeated.map((enemy) => enemy.id));
@@ -343,7 +345,7 @@ function attack(ctx: GameContext, targetId: string | undefined): PlayerCommandRe
     };
   }
 
-  return executeTurnFlow(ctx, grimoire, () => {
+  return executeTurnFlow(ctx, grimoire, battle.enemies.filter((enemy) => enemy.hp > 0), () => {
     const result = playerAttack(battle, effectiveTarget, save.language);
     return { ...result, data: null };
   });
@@ -403,6 +405,7 @@ function useSkill(ctx: GameContext, skillRef: string | undefined, targetId: stri
     };
   }
 
+  const enemiesBefore = battle.enemies.filter((enemy) => enemy.hp > 0);
   const actionResult = executePlayerAction({
     ctx,
     battle,
@@ -429,7 +432,7 @@ function useSkill(ctx: GameContext, skillRef: string | undefined, targetId: stri
     };
   }
 
-  return executeTurnFlow(ctx, grimoire, () => ({
+  return executeTurnFlow(ctx, grimoire, enemiesBefore, () => ({
     logs: [...actionResult.logs],
     events: actionResult.battleEvents,
     data: {
@@ -480,6 +483,7 @@ function useBattleItem(ctx: GameContext, itemId: string | undefined, targetId: s
     };
   }
 
+  const enemiesBefore = battle.enemies.filter((enemy) => enemy.hp > 0);
   const actionResult = executePlayerAction({
     ctx,
     battle,
@@ -516,7 +520,7 @@ function useBattleItem(ctx: GameContext, itemId: string | undefined, targetId: s
     battleEvents: actionResult.battleEvents,
   };
 
-  return executeTurnFlow(ctx, grimoire, () => ({
+  return executeTurnFlow(ctx, grimoire, enemiesBefore, () => ({
     logs: actionLogs,
     events: actionResult.battleEvents,
     data: actionData,
