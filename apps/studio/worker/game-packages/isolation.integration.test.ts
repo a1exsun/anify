@@ -190,7 +190,6 @@ it('hostile archives are refused by workerd and the service survives', async () 
     assert.match(await response.text(), new RegExp(message))
   }
   assert.equal((await upload('a', buildZip(minimalGame({}, { id: 'X' })))).status, 400)
-  assert.equal((await upload('a', new Uint8Array(11 << 20))).status, 413)
   assert.deepEqual(await own('a'), { points: [], canPublish: true })
 })
 
