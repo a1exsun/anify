@@ -40,6 +40,7 @@ export type CharacterCollection = {
 
 export type CharacterSharedPatch = Partial<{
   codexPluginId: string | undefined
+  aliases: string[] | undefined
   portrait: string | undefined
   live2d: string | undefined
   role: string

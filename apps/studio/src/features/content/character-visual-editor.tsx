@@ -184,6 +184,7 @@ function CharacterDetails({
   onSelect: (id: string) => void
 }) {
   const portrait = stringValue(zhCharacter, 'portrait')
+  const aliases = stringListValue(zhCharacter, 'aliases')
   const questIds = stringListValue(zhCharacter, 'quests')
 
   const changeShared = (patch: CharacterSharedPatch) => {
@@ -258,6 +259,25 @@ function CharacterDetails({
                 }
               />
             </div>
+            <Field label='Aliases' className='md:col-span-2 xl:col-span-4'>
+              <Textarea
+                aria-label='Aliases'
+                value={aliases.join('\n')}
+                placeholder='One other name per line, in any language'
+                className='min-h-20'
+                onChange={({ target: { value } }) =>
+                  changeShared({
+                    aliases: value ? value.split('\n') : undefined,
+                  })
+                }
+                // Not while typing, which would take away every new line and space.
+                onBlur={({ target: { value } }) => {
+                  const cleaned = parseReferenceList(value)
+                  if (value !== (cleaned ?? []).join('\n'))
+                    changeShared({ aliases: cleaned })
+                }}
+              />
+            </Field>
             <div className='md:col-span-2 xl:col-span-4'>
               <BilingualField
                 label='Description'

@@ -132,7 +132,7 @@ const action = {
 }
 /** What an entry can hold besides the fields that a new one has. */
 const details: Record<string, JsonObject> = {
-  characters: { attributes: attributes },
+  characters: { attributes: attributes, aliases: ['Old Tom', '老汤'] },
   items: { useAction: action },
   equipment: { stats: [{ name: 'ATK', value: 8 }] },
   enemies: {

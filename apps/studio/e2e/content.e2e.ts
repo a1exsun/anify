@@ -241,6 +241,16 @@ test('text typed right after an ID is changed goes into the chosen field', async
   // The next objective moves up with its own ID.
   await page.getByRole('button', { name: 'Delete objective renamed' }).click()
   await expect(input('Objective ID')).not.toHaveValue('renamed')
+  page.once('dialog', (dialog) => void dialog.accept())
+
+  // A list keeps its spaces and new lines while it is typed, and drops the empty ones afterwards.
+  await page.goto('/content?dimension=metadata:characters')
+  await page.getByRole('button', { name: 'Add Character' }).click()
+  const aliases = page.getByLabel('Aliases')
+  await aliases.pressSequentially('Old Tom \n\n老汤\n')
+  await expect(aliases).toHaveValue('Old Tom \n\n老汤\n')
+  await aliases.blur()
+  await expect(aliases).toHaveValue('Old Tom\n老汤')
 })
 
 test('a number can be cleared and typed again, and is corrected when it is left', async ({ page }) => {
