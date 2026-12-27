@@ -133,16 +133,22 @@ for (const [language, allow, cancel, read] of [
   });
 }
 
-test('the authorization page says whether a program wants to play or to build rooms', async ({ page }) => {
+test('the authorization page says whether a program wants to play, to build or both', async ({ page }) => {
   await storeLanguage(page, 'zh');
   await useFirebaseUser(page, { emailVerified: true });
   await page.route('**/oauth/authorize/client*', (route) => route.fulfill({ json: { name: 'Codex' } }));
-  const [play, build] = ['替你进行游戏，并修改存档和记忆', '替你造房间，并修改你的房间草稿'];
+  const [play, build] = ['替你进行游戏，并修改存档和记忆', '替你造房间和世界，并修改你的草稿'];
   // The path alone decides, as it does for the token.
   for (const [resource, shown, hidden] of [['/studio/mcp', build, play], ['/mcp', play, build], ['/mcp?/studio/mcp', play, build]]) {
     await page.goto(`${AUTHORIZE}&resource=${encodeURIComponent(`https://anify.test${resource}`)}`);
     await expect(page.getByText(shown, { exact: true })).toBeVisible();
     await expect(page.getByText(hidden, { exact: true })).toHaveCount(0);
+  }
+  // Its token opens both.
+  for (const resource of ['', '&resource=https%3A%2F%2Fanify.test', '&resource=https%3A%2F%2Fanify.test%2Fmcp&resource=https%3A%2F%2Fanify.test%2Fstudio%2Fmcp']) {
+    await page.goto(AUTHORIZE + resource);
+    for (const text of [play, build]) await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await expect(page.getByText('允许后 30 天内有效', { exact: true })).toHaveCount(1);
   }
 });
 

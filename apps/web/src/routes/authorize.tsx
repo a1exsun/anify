@@ -14,9 +14,10 @@ import {
 
 type AuthorizeFailure = "emailUnverified" | "invalid" | "unavailable" | "failed";
 
-/** What a program may do afterwards. A token for the address of the room tools opens nothing else. */
-const ADVENTURE_ACCESS = [[BookOpen, "read"], [Swords, "play"], [ImagePlus, "media"], [CalendarClock, "duration"]] as const;
-const ROOM_ACCESS = [[Box, "build"], [Send, "submit"], [CalendarClock, "duration"]] as const;
+/** What a program may do afterwards. A token for one of the two addresses opens nothing else, and one for neither opens both. */
+const ADVENTURE_ACCESS = [[BookOpen, "read"], [Swords, "play"], [ImagePlus, "media"]] as const;
+const MODULE_ACCESS = [[Box, "build"], [Send, "submit"]] as const;
+const DURATION = [CalendarClock, "duration"] as const;
 
 /** What to tell the player for the error codes of the authorization endpoint. */
 const FAILURES: Record<string, AuthorizeFailure> = {
@@ -135,7 +136,7 @@ function AuthorizePage() {
               {t("authorize.request", { name: state.clientName, email: state.user.email })}
             </p>
             <ul className="auth-page__guide-steps">
-              {(isForRooms(search.resource) ? ROOM_ACCESS : ADVENTURE_ACCESS).map(([Icon, key]) => (
+              {accessTo(search.resource).map(([Icon, key]) => (
                 <li key={key}>
                   <span className="auth-page__guide-icon"><Icon aria-hidden="true" size={20} /></span>
                   {t(`authorize.access.${key}`)}
@@ -181,8 +182,9 @@ function AuthorizePage() {
   );
 }
 
-function isForRooms(resource = ""): boolean {
-  return URL.canParse(resource) && new URL(resource).pathname === "/studio/mcp";
+function accessTo(resource = "") {
+  const path = URL.canParse(resource) ? new URL(resource).pathname : "";
+  return [...(path === "/studio/mcp" ? [] : ADVENTURE_ACCESS), ...(path === "/mcp" ? [] : MODULE_ACCESS), DURATION];
 }
 
 function addressOf(redirectUri: string): string {
