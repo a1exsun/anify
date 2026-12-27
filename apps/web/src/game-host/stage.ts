@@ -38,7 +38,8 @@ export interface Show {
 
 const MAX_STAGE_MODEL = 3 * 1024 * 1024;
 export const MAX_CHOICES = 8;
-const MAX_ID = 64;
+/** The same rule for every ID and piece as in scene-bridge.js of apps/ue. The scene also tells two of them apart only by more than their case. */
+const ID = /^\P{Cc}{1,64}$/u;
 
 type Fields = Record<string, unknown>;
 
@@ -56,6 +57,10 @@ function name(value: unknown, max: number, what: string): string {
   check(text(value, max, what).trim() !== '', `${what} is empty`);
   return value as string;
 }
+function identifier(value: unknown, what: string): string {
+  check(typeof value === 'string' && ID.test(value), `${what} must be 1 to 64 characters without control characters`);
+  return value;
+}
 function number(value: unknown, min: number, max: number, what: string): number {
   check(typeof value === 'number' && value >= min && value <= max, `${what} must be a number from ${min} to ${max}`);
   return value;
@@ -71,6 +76,9 @@ const entries = <T>(value: unknown, max: number, what: string, read: (entry: Fie
 function triple(value: unknown, limit: number, what: string): Triple {
   check(Array.isArray(value) && value.length === 3, `${what} must be three numbers`);
   return value.map((part) => number(part, -limit, limit, what)) as Triple;
+}
+function uniqueIds(ids: string[], what: string) {
+  unique(ids.map((id) => id.toLowerCase()), what);
 }
 function unique(values: unknown[], what: string) {
   check(new Set(values).size === values.length, `${what} appear twice`);
@@ -110,11 +118,14 @@ function readPieces(model: ArrayBuffer): string[] {
     check(!/Texture$/i.test(key) || key === 'baseColorTexture' || key === 'emissiveTexture', `model has a ${key}, and only baseColorTexture and emissiveTexture are used`);
     return value;
   });
+  let names: string[];
   try {
-    return scenes[scene]!.nodes.map((at) => nodes[at]!.name ?? '').filter((piece) => piece && piece !== 'place');
+    names = scenes[scene]!.nodes.map((at) => nodes[at]!.name ?? '').filter(Boolean);
   } catch {
     throw new StageError('model has no scene');
   }
+  uniqueIds(names.map((piece) => identifier(piece, 'the name of a piece')), 'pieces with one name');
+  return names.filter((piece) => piece !== 'place');
 }
 
 const isMessage = (value: unknown, type: string): value is Fields => isFields(value) && value.type === type && value.v === 1;
@@ -139,7 +150,7 @@ export function parseShow(message: unknown, stage: Pick<Stage, 'seats'> & { piec
   };
   const objects = entries(message.objects, 300, 'objects', (object, what): StageObject => {
     const base = {
-      id: name(object.id, MAX_ID, `${what}.id`),
+      id: identifier(object.id, `${what}.id`),
       piece: known(object.piece, `${what}.piece`),
       ...(object.touch === true && { touch: true as const }),
     };
@@ -154,17 +165,17 @@ export function parseShow(message: unknown, stage: Pick<Stage, 'seats'> & { piec
     check(Number.isInteger(object.hand), `${what}.hand must be a whole number`);
     return { ...base, hand: number(object.hand, 0, 13, `${what}.hand`), ...(object.raised === true && { raised: true as const }) };
   });
-  unique(objects.map(({ id }) => id), 'objects with one id');
+  uniqueIds(objects.map(({ id }) => id), 'objects with one id');
   unique(objects.flatMap((object) => 'hand' in object ? [object.hand] : []), 'places in the hand');
   const choices = entries(message.choices, MAX_CHOICES, 'choices', (choice, what): StageChoice => ({
-    id: name(choice.id, MAX_ID, `${what}.id`),
+    id: identifier(choice.id, `${what}.id`),
     label: name(choice.label, 24, `${what}.label`),
     ...(choice.strong === true && { strong: true as const }),
     ...(choice.pieces !== undefined && {
       pieces: list(choice.pieces, 4, `${what}.pieces`, known),
     }),
   }));
-  unique(choices.map(({ id }) => id), 'choices with one id');
+  uniqueIds(choices.map(({ id }) => id), 'choices with one id');
   const { panel } = message;
   check(panel === undefined || isFields(panel), 'panel must be an object');
   return {

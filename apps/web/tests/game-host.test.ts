@@ -501,10 +501,10 @@ test('the look of a table is copied part by part, and one wrong part refuses it 
   const wrong: [Record<string, unknown>, RegExp][] = [
     [{ ms: Number.NaN }, /^ms/], [{ ms: -1 }, /^ms/], [{ objects: {} }, /^objects/], [{ objects: Array(301).fill(object) }, /^objects/], [{ objects: [null] }, /objects\[0\]/],
     [{ objects: [{ ...object, piece: 'place' }] }, /piece/], [{ objects: [{ ...object, at: [0, Infinity, 0] }] }, /at/], [{ objects: [{ ...object, at: [0, 0] }] }, /at/],
-    [{ objects: [{ ...object, turn: ['0', 0, 0] }] }, /turn/], [{ objects: [{ ...object, scale: 5 }] }, /scale/], [{ objects: [object, object] }, /twice/], [{ objects: [held, { ...held, id: 'c' }] }, /twice/],
+    [{ objects: [{ ...object, turn: ['0', 0, 0] }] }, /turn/], [{ objects: [{ ...object, scale: 5 }] }, /scale/], [{ objects: [object, object] }, /twice/], [{ objects: [object, { ...held, id: 'A' }] }, /twice/], [{ objects: [{ ...object, id: 'a\nb' }] }, /id must be/], [{ objects: [{ ...object, id: 'a'.repeat(65) }] }, /id must be/], [{ objects: [held, { ...held, id: 'c' }] }, /twice/],
     [{ objects: [{ ...held, hand: 14 }] }, /hand/], [{ objects: [{ ...held, hand: 0.5 }] }, /hand/], [{ seats: [{}, {}] }, /^seats/], [{ seats: [{ note: 'n'.repeat(41) }] }, /note/],
     [{ seats: [{ say: 1 }] }, /say/], [{ status: 's'.repeat(161) }, /^status/], [{ choices: Array.from({ length: 9 }, (_, id) => ({ id: String(id), label: 'x' })) }, /^choices/],
-    [{ choices: [choice, choice] }, /twice/], [{ choices: [{ ...choice, label: ' ' }] }, /label/], [{ choices: [{ ...choice, pieces: 'tile' }] }, /pieces/], [{ choices: [{ ...choice, pieces: ['none'] }] }, /pieces/],
+    [{ choices: [choice, choice] }, /twice/], [{ choices: [{ ...choice, id: '' }] }, /id must be/], [{ choices: [{ ...choice, label: ' ' }] }, /label/], [{ choices: [{ ...choice, pieces: 'tile' }] }, /pieces/], [{ choices: [{ ...choice, pieces: ['none'] }] }, /pieces/],
     [{ panel: null }, /panel/], [{ panel: { title: '' } }, /title/], [{ panel: { title: 'x', text: 't'.repeat(4001) } }, /text/], [{ panel: { title: 'x', table: ['row'] } }, /table/],
   ];
   for (const [patch, place] of wrong) assert.throws(() => parseShow({ ...SHOW, ...patch }, stage), { message: place }, JSON.stringify(patch).slice(0, 80));
@@ -529,6 +529,8 @@ test('a model brings all its data along, and only what a table shows', () => {
   const wrong: [Record<string, unknown>, RegExp][] = [
     [{ images: [picture, { uri: 'a.png' }] }, /outside/], [{ images: [{ uri: 'data:image/png;base64,' }] }, /outside/], [{ images: { 0: { uri: 'a.png' } } }, /images/], [{ buffers: [{ byteLength: 4, uri: 'a.bin' }] }, /outside/],
     [{ buffers: [{ byteLength: 4 }, { byteLength: 4 }] }, /one buffer/], [{ buffers: { 0: {} } }, /buffers/], [{ animations: [] }, /animations/], [{ scenes: [] }, /scene/],
+    ...[['tile', 'Tile'], ['place', 'Place']].map((names): [Record<string, unknown>, RegExp] => [{ nodes: names.map((name, mesh) => ({ name, mesh })) }, /twice/]),
+    ...['t'.repeat(65), 'a\tb'].map((name): [Record<string, unknown>, RegExp] => [{ nodes: [{ name: 'place', mesh: 0 }, { name, mesh: 1 }] }, /name of a piece/]),
     ...['normalTexture', 'occlusionTexture'].map((key): [Record<string, unknown>, RegExp] => [{ materials: [{ [key]: { index: 0 } }] }, new RegExp(key)]),
     [{ materials: [{ pbrMetallicRoughness: { metallicRoughnessTexture: { index: 0 } } }] }, /metallicRoughnessTexture/],
     [{ materials: [{ extensions: { KHR_materials_clearcoat: { clearcoatTexture: { index: 0 } } } }] }, /clearcoatTexture/],
