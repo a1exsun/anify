@@ -2,6 +2,7 @@
 import { isPicturePath } from './asset.ts';
 import { MAX_MODEL_BYTES } from './check-room.ts';
 import type { WorldSource } from './check.ts';
+import { holdsEmail } from './email.ts';
 import { MAX_DEPTH, readJson } from './json.ts';
 import { publicationIssues as roomIssues, publication as roomPublication, ROOM_FILES, roomKey } from './publish-room.ts';
 import { MAX_PICTURE_BYTES, MAX_PICTURES, publicationIssues as worldIssues, publication as worldPublication, worldKey } from './publish-world.ts';
@@ -47,7 +48,11 @@ export function moduleIssues(kind: Kind, id: string, files: Files): string[] {
   const name = `${kind}.json`;
   const data = readJson(files.get(name)!);
   if (data === undefined) return [`${name}: is not JSON or nests more than ${MAX_DEPTH} levels`];
-  return kind === 'room' ? roomIssues(id, data, files.get('room.glb')!, files.get('preview.jpg')!) : worldIssues(id, data, picturesOf(files));
+  return [
+    ...(kind === 'room' ? roomIssues(id, data, files.get('room.glb')!, files.get('preview.jpg')!) : worldIssues(id, data, picturesOf(files))),
+    // The checks of the repository would refuse the pull request, which the author does not see.
+    ...[...files].flatMap(([path, bytes]) => holdsEmail(new TextDecoder('latin1').decode(bytes)) ? [`${path}: holds an email address; remove it, because everybody could read it`] : []),
+  ];
 }
 
 /** What to store for a folder without issues. Only worlds count their revisions. */

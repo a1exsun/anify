@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { holdsEmail } from '../packages/module-contract/src/email.ts'
 
 const privateName = /(^|\/)(\.env[^/]*|\.dev\.vars[^/]*|\.npmrc|id_(rsa|ed25519)[^/]*|[^/]*\.(pem|key|p8|p12|pfx|keystore))$/i
 const content: [string, RegExp][] = [
@@ -23,13 +24,6 @@ const maxBytes = 2_000_000
 const roomModel = /^rooms\/[^/]+\/room\.glb$/
 // MAX_MODEL_BYTES of packages/module-contract, whose packages may not be installed where this runs.
 const maxModelBytes = 3 * 1024 * 1024
-// The look-behind starts one search per word, or a large file without spaces would take minutes.
-const email = /(?<![\w.+-])[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,}\b/gi
-// Also the address of a Git remote and the name of a picture for sharp screens.
-const placeholder = /^git@github\.com$|@\dx\.(png|jpg|webp)$|@((.+\.)?example\.(com|net|org)|.+\.(example|test|invalid|local|localhost)|users\.noreply\.github\.com)$/i
-/** Compressed bytes look like short addresses by chance, so a binary file must show a longer one. */
-const emailInBinary = /(?<![\w.+-])[\w.+-]{4,}@[\w-]{4,}(?:\.[\w-]+)*\.(?:com|net|org|edu|io|ai|dev|app|work|cn|au)\b/gi
-
 /** Harmless text that looks like a leak, allowed only in the files that need it. */
 const containerHome = /\/home\/codex\b/g
 const googleSigner = /securetoken@system\.gserviceaccount\.com/g
@@ -84,13 +78,12 @@ export function officialWorld(path: string, bytes: Buffer): string[] {
 /** `size` is what Git publishes: for a file in LFS that is its pointer, although `bytes` may be the whole file. */
 export function inspect(path: string, bytes: Buffer, size = bytes.length): string[] {
   const text = bytes.toString('latin1').replace(allowed[path] ?? /$^/, '')
-  // The lock file quotes deprecation notices of npm packages, which name their authors.
-  const addresses = path === 'pnpm-lock.yaml' ? [] : text.match(text.includes('\0') ? emailInBinary : email) ?? []
   return [
     ...(privateName.test(path) ? ['private file name'] : fileType.test(path) ? [] : ['file type is not in the list fileType of scripts/hygiene.ts']),
     ...(size > (roomModel.test(path) ? maxModelBytes : maxBytes) ? ['large file'] : []),
     ...content.filter(([, pattern]) => pattern.test(text)).map(([label]) => label),
-    ...(addresses.some((address) => !placeholder.test(address)) ? ['email address'] : []),
+    // The lock file quotes deprecation notices of npm packages, which name their authors.
+    ...(path !== 'pnpm-lock.yaml' && holdsEmail(text) ? ['email address'] : []),
   ].map((label) => `${path}: ${label}`)
 }
 

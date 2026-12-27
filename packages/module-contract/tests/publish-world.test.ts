@@ -77,6 +77,12 @@ test('refuses folders by their names and sizes before anything is read', () => {
   }
 })
 
+test('refuses an email address in a text, which would be public', () => {
+  const world = withPictures()
+  world.locales.zh.metadata.world.description = `写信到 somebody${'@'}mail.org，或 me@example.com`
+  assert.deepEqual(moduleIssues('world', 'lantern-bay', new Map([['world.json', written(world)]])), ['world.json: holds an email address; remove it, because everybody could read it'])
+})
+
 test('publishes the pictures of a world under the names of their content', async () => {
   const files: Files = new Map([['world.json', written(withPictures('pictures/cover.jpg'))], ['pictures/cover.jpg', jpeg(8, 8)]])
   assert.deepEqual(moduleIssues('world', 'lantern-bay', files), [])
