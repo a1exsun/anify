@@ -112,12 +112,16 @@ def shell():
     architecture()
     export("SM_SolaceShell")
     reset()
-    box((-3.61, 0, 1.45), (0.02, 5, 2.9), "M_SolaceWest")
-    box((-3.61, 5.51, 1.45), (0.02, 6.02, 2.9), "M_SolaceBreakfast")
-    box((-3.61, 11.62, 1.45), (0.02, 6.24, 2.9), "M_SolaceLibrary")
     box((5.7, SOUTH + 0.01, 1.45), (18.6, 0.02, 2.9), "M_SolacePrivacy")
-    box((15.01, 4.925, 1.45), (0.02, 2.41, 2.9), "M_SolaceBay")
     export("SM_SolaceLight")
+    # Clear panes toward the harbour. The game draws the city only while one of them is on screen,
+    # so each side of the home keeps its own bounds.
+    reset()
+    box((-3.61, 6.12, 1.45), (0.02, 17.24, 2.9), "M_SolaceGlazing")
+    export("SM_SolaceWestGlazing")
+    reset()
+    box((15.01, 4.925, 1.45), (0.02, 2.41, 2.9), "M_SolaceGlazing")
+    export("SM_SolaceBayGlazing")
 
 
 def lounge():

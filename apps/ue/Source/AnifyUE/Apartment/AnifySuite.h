@@ -56,8 +56,12 @@ private:
 	TArray<TWeakObjectPtr<AActor>> Contents;
 	bool bContentsVisible = true;
 	TArray<TWeakObjectPtr<AActor>> Upstairs;
-	TArray<TWeakObjectPtr<AActor>> Street;
+	TArray<TWeakObjectPtr<AActor>> Tower;
+	TArray<TWeakObjectPtr<AActor>> Windows;
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> Street;
 	bool bHomeVisible = true;
+	bool bTowerVisible = true;
 	bool bStreetVisible = true;
 	void SelectFloor();
 	TArray<TWeakObjectPtr<AActor>> Trains;

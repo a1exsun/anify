@@ -204,10 +204,6 @@ def import_texture(label, clamp=False):
     task = u.AssetImportTask()
     if (MODEL_DIR / "Meridian" / (texture_name + ".png")).is_file():
         task.filename = str(MODEL_DIR / "Meridian" / (texture_name + ".png"))
-    elif label in ("Far", "Near"):
-        task.filename = str(MODEL_DIR / "Harbour" / (texture_name + ".png"))
-    elif label in ("S9Hills", "S9Depot"):
-        task.filename = str(MODEL_DIR / "Depot" / (texture_name + ".png"))
     elif label == "S9Fresco":
         task.filename = str(MODEL_DIR / "Fresco" / (texture_name + ".png"))
     elif label == "Quartersawn":
@@ -220,9 +216,6 @@ def import_texture(label, clamp=False):
     task.automated = task.replace_existing = True
     tools.import_asset_tasks([task])
     texture = assets.load_asset(DEST + "/" + texture_name)
-    if label in ("Near", "S9Hills"):
-        # Keep the original 2K artwork. Limit the west foreground and east horizon to 11 mips.
-        texture.set_editor_property("max_texture_size", 1024)
     if clamp:
         texture.set_editor_property("address_x", u.TextureAddress.TA_CLAMP)
         texture.set_editor_property("address_y", u.TextureAddress.TA_CLAMP)
@@ -249,13 +242,11 @@ def glass(label, center, sign, depth, bounds, roughness):
     shader = mel.create_material_expression(mat, u.MaterialExpressionCustom, -270, 0)
     pins = []
     sources = {}
-    sky = label in ("West", "Breakfast", "Library", "Bay")
     for key, kind in [
         ("UV", u.MaterialExpressionTextureCoordinate),
         ("EyeDir", u.MaterialExpressionCameraVectorWS),
         ("Probe", u.MaterialExpressionTextureObjectParameter),
         ("Rough", u.MaterialExpressionScalarParameter),
-        *([(p, u.MaterialExpressionTextureObjectParameter) for p in ("Distant", "Nearby")] if sky else []),
     ]:
         pin = u.CustomInput()
         pin.set_editor_property("input_name", key)
@@ -265,10 +256,6 @@ def glass(label, center, sign, depth, bounds, roughness):
     sources["Probe"].set_editor_property("texture", texture)
     sources["Rough"].set_editor_property("parameter_name", "Roughness")
     sources["Rough"].set_editor_property("default_value", roughness)
-    if sky:
-        for param, image in (east_skyline if label == "Bay" else skyline).items():
-            sources[param].set_editor_property("parameter_name", param)
-            sources[param].set_editor_property("texture", image)
     shader.set_editor_property("inputs", pins)
     shader.set_editor_property("output_type", u.CustomMaterialOutputType.CMOT_FLOAT3)
     # Vertical faces use the in-plane horizontal coordinate and 1-Z in metres.
@@ -305,34 +292,6 @@ float edgeLight = grazing * grazing * (1.0 - Rough);
         code += "return float3(.009,.016,.021) + bounce * (.082 + .24 * edgeLight);"
     elif label == "Oven":
         code += "return float3(.005,.007,.009) + bounce * (.12 + .32 * edgeLight);"
-    elif sky:
-        # Position is expressed in the window plane, so the X origin
-        # cancels. Both banks use +Y toward the south in source metres.
-        origin_y, radius = (4.925, 32.) if label == "Bay" else (3., 24.)
-        code += f"""
-float3 D = -EyeDir;
-D.x *= {-sign}.0;
-float3 O = float3(0.0, P.x - {origin_y}, P.y - 1.60);
-float A = max(dot(D.xy,D.xy), .000001);
-float B = dot(O.xy,D.xy);
-float T = (sqrt(B*B + A*({radius*radius} - dot(O.xy,O.xy))) - B)/A;
-float3 Q = O + T*D;
-float2 farUV = .5 + float2(atan2(D.y,D.x), -atan2(D.z,length(D.xy)))*.318309886;
-float2 nearUV = .5 + float2(atan2(Q.y,Q.x), -atan2(Q.z,length(Q.xy)))*.318309886;
-float3 skyColor = Texture2DSample(Distant, DistantSampler, farUV).rgb;
-// Aerial perspective belongs to the distant shore, not the trees outside.
-skyColor = lerp(skyColor, float3(.77, .88, 1.), .12);
-float4 city = Texture2DSample(Nearby, NearbySampler, nearUV);
-float3 outside = lerp(skyColor, city.rgb, city.a);
-"""
-        if label == "West":
-            code += """
-float blinds = smoothstep(2.22,2.42,P.y) * (.5 + .5*cos(91.06 * (P.y - 2.234)));
-outside *= 1.0 - .10*blinds;
-"""
-        code += """
-return lerp(outside, bounce, .10 + .32*edgeLight);
-"""
     shader.set_editor_property("code", code)
     for key, node in sources.items():
         assert mel.connect_material_expressions(node, "", shader, key)
@@ -616,8 +575,6 @@ def import_surfaces():
 
 if __name__ == "__main__":
     import_surfaces()
-    skyline = {"Distant": import_texture("Far", clamp=True), "Nearby": import_texture("Near", clamp=True)}
-    east_skyline = {"Distant": import_texture("S9Hills", clamp=True), "Nearby": import_texture("S9Depot", clamp=True)}
     finishes_textures = {
         **{name: import_texture(name, clamp=True) for name in MODEL_TEXTURES},
         "Quartersawn": import_texture("Quartersawn"),

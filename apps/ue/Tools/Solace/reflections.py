@@ -2,10 +2,6 @@
 
 # Glass centre, sign along the normal axis, room depth, in-plane bounds, roughness.
 PROBES = {
-    "West": ((-3.60, 0, 1.45), 1, 6.62, (-2.5, 2.5), 0.24),
-    "Bay": ((15, 4.925, 1.45), -1, 6.8, (3.72, 6.13), 0.28),
-    "Breakfast": ((-3.60, 5.51, 1.45), 1, 7.18, (2.52, 8.50), 0.26),
-    "Library": ((-3.60, 11.62, 1.45), 1, 7.18, (8.50, 14.74), 0.29),
     "Oven": ((2.961, 0.355, 1.463), -1, 6.50, (-2.5, 2.5), 0.15),
     "Display": ((-0.4, 11.014, 1.239), 1, 3.3, (-3.6, 3.6), 0.284),
     "Pearl": ((3.8305, 8.49, 1.649), 1, 6.27, (6.25, 14.74), 0.11),
@@ -109,11 +105,11 @@ def bake(scene, directory):
         colors[key] = Vector(tuple(c**2.2 for c in rgb)) * REFLECTANCE.get(key, 1.)
 
     for label, (center, sign, depth, bounds, roughness) in PROBES.items():
-        size = {"Breakfast": 256, "Library": 256, "Display": 128, "Pearl": 512}.get(label, 512)
+        size = {"Display": 128}.get(label, 512)
         axis = normal_axis(label)
         origin = Vector(center)
         # Start inside the room, beyond blinds, hardware and tap spouts.
-        origin[axis] += sign * {"Bay": 0.28, "Oven": 0.08, "Mirror": 0.21, "Pearl": 0.21, "Display": 0.02}.get(label, 0.26)
+        origin[axis] += sign * {"Oven": 0.08, "Mirror": 0.21, "Pearl": 0.21, "Display": 0.02}[label]
         # Mirror mullions should remain vertical in texture space. Supersample offline
         # to avoid shimmering high-contrast edges without extra runtime lookups.
         mirror = label in ("Mirror", "Pearl")

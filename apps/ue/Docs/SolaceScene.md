@@ -47,14 +47,6 @@ python3 "$H/afterrain.py" && python3 "$H/vesper.py" && python3 "$H/sprays.py"
 
 - 港城：`python3 "$H/<名字>_art.py"`，以及 `fenestra.py`、`leaded.py`、`paint.py`、`pavers.py`、`pilot.py`、`tideprint.py`、`weather.py`。结果直接写到 `Models/Meridian/`。
 - 家具：绘图脚本把 PNG 写在自己旁边，确认后复制到 `Models/`，对应的文件见 `studio/pigments.json`。三张要先有中间图：`pantry/enamel.py` 之前用 Blender 运行 `flute.py`，`laundry/spin.py` 之前用 Blender 运行 `drum.py`，`nocturne/keys.py` 之前运行 `python3 ferry.py`。
-- 窗外的远近景：两个街区各渲染一张远景和一张近景，再转成 UE 用的贴图，写到 `Models/Harbour/` 和 `Models/Depot/`：
-
-```bash
-S=Tools/Solace/studio
-"$BL" -b --factory-startup --python-exit-code 1 -P "$S/harbour/build.py"
-"$BL" -b --factory-startup --python-exit-code 1 -P "$S/depot/east.py"
-python3 "$S/skyline.py"
-```
 
 ## 家具
 
@@ -63,6 +55,7 @@ python3 "$S/skyline.py"
 重新生成沙发或绿植后，还要用 `remap.py` 重排贴图坐标，否则和定稿不一致。它读取 `Tools/Solace/Models/` 里的 `Sofa` 和 `Conservatory`，结果写到 `Tools/Solace/revision/`，不改形状：
 
 ```bash
+S=Tools/Solace/studio
 python3 "$S/pigments.py"
 "$BL" -b --factory-startup --python-exit-code 1 -P "$S/loam/drape.py"
 "$BL" -b --factory-startup --python-exit-code 1 -P "$S/botany/botany.py"

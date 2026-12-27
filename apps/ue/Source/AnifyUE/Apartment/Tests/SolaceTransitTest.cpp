@@ -96,7 +96,8 @@ namespace
 						if (It->ActorHasTag(TEXT("SolaceStreet")))
 						{
 							++StreetActorCount;
-							Test.TestEqual(TEXT("Street visibility"), It->IsHidden(), !bDown);
+							const bool bTower = It->ActorHasTag(TEXT("Meridian_Promenade"));
+							Test.TestEqual(TEXT("Street visibility"), bTower ? It->IsHidden() : PC->HiddenActors.Contains(*It), !bDown);
 						}
 						if (It->ActorHasTag(TEXT("SolaceHome")))
 							Test.TestEqual(TEXT("Apartment visibility"), It->IsHidden(), bDown);

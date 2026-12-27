@@ -309,7 +309,7 @@ def zones():
                 part.set_editor_property("ld_max_draw_distance", radius)
         if key in ("Stairwell", "Flight"):
             continue
-        zone = "SolaceHome" if key in (None, "Landing") else "SolaceStreet"
+        zone = "SolaceHome" if key in (None, "Landing", "Glazing") else "SolaceStreet"
         if (
             key is None
             and isinstance(actor, u.StaticMeshActor)
@@ -366,6 +366,17 @@ def populate():
         u.log(f"[meridian] {label} {mesh.get_num_sections(0)} sections, {len(r['actors'])} locations")
         install(r, mesh)
     meshes["HomeLeaf"] = import_piece("HomeLeaf", resolve)
+    for part in ("WestGlazing", "BayGlazing"):
+        window = spawn(u.StaticMeshActor, part)
+        window.set_editor_property("tags", ["Meridian_Glazing"])
+        window.set_actor_enable_collision(False)
+        pane = window.static_mesh_component
+        pane.set_static_mesh(import_piece(part, lambda _: finishes["MI_MeridianPane"]))
+        pane.set_collision_profile_name("NoCollision")
+        pane.set_cast_shadow(False)
+        # The game learns a frame or two late that a window is on screen, so let the bounds arrive before the glass.
+        # More would push the bay through its wall and draw the city from the entrance hall.
+        pane.set_editor_property("bounds_scale", 1.1)
     transit(meshes)
     # Axle position in the poured truss supports, 17.48 m above grade.
     attraction(u.SolaceWheel, "Halo", (120.5, 63.4, -35.64 + 17.48), meshes)

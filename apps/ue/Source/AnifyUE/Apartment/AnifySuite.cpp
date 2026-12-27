@@ -160,9 +160,12 @@ void AAnifySuiteMode::StartPlay()
 		if (auto* Lift = Cast<ASolaceTransit>(*It)) Transit = Lift;
 		if (It->ActorHasTag(TEXT("SolaceContents"))) Contents.Add(*It);
 		if (It->ActorHasTag(TEXT("SolaceHome"))) Upstairs.Add(*It);
+		if (It->ActorHasTag(TEXT("Meridian_Glazing"))) Windows.Add(*It);
 		if (It->ActorHasTag(TEXT("SolaceStreet")))
 		{
-			Street.Add(*It);
+			// The tower encloses the apartment and has no openings for its windows.
+			if (It->ActorHasTag(TEXT("Meridian_Promenade"))) Tower.Add(*It);
+			else Street.Add(*It);
 			if (It->ActorHasTag(TEXT("Meridian_SunsetCoach"))) Trains.Add(*It);
 			if (It->ActorHasTag(TEXT("Meridian_PortLoop"))) Buses.Add(*It);
 			if (It->ActorHasTag(TEXT("Meridian_ShortHand"))) HourHands.Add(*It);
@@ -240,7 +243,7 @@ void AAnifySuiteMode::UpdateContact()
 
 void AAnifySuiteMode::SelectFloor()
 {
-	const auto* PC = GetWorld()->GetFirstPlayerController();
+	auto* PC = GetWorld()->GetFirstPlayerController();
 	const APawn* Player = PC ? PC->GetPawn() : nullptr;
 	if (!Player) return;
 
@@ -264,7 +267,17 @@ void AAnifySuiteMode::SelectFloor()
 	// until the floor transition, but retire the obscured furniture sooner.
 	const bool bOutside = P.X > 1512 && Transit.IsValid() && Transit->IsFrontDoorClosed();
 	Show(Contents, bContentsVisible, bHomeVisible && !bOutside);
-	Show(Street, bStreetVisible, bBeyondTower || P.Z < (bStreetVisible ? -2300 : -2400));
+	const bool bDown = bBeyondTower || P.Z < (bTowerVisible ? -2300 : -2400);
+	Show(Tower, bTowerVisible, bDown);
+	// Upstairs the city is drawn only while one of the windows is. It is left out of the view and
+	// not hidden, because rebuilding its render state stalls a frame whenever the player turns.
+	const bool bStreet = bDown || Windows.ContainsByPredicate([](const auto& Window) { return Window.IsValid() && Window->WasRecentlyRendered(); });
+	if (bStreetVisible != bStreet)
+	{
+		bStreetVisible = bStreet;
+		if (bStreet) PC->HiddenActors.Reset();
+		else PC->HiddenActors = Street;
+	}
 }
 
 void AAnifySuiteMode::Tick(float DeltaSeconds)
