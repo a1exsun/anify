@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { NEW_CONVERSATION, type Conversation } from '../src/create/conversations.ts';
+import { converse, isUnfinished, said, turnsOf, type Doing } from '../src/create/converse.ts';
+import { connect, type Model } from '../src/create/model.ts';
+import { problemsOf, readRoomMessage, type RoomMessage } from '../src/create/room.ts';
+import { fakeModel } from '../../../tools/local/models.ts';
+
+globalThis.fetch = async (input, init) => fakeModel(new Request(input as string, init));
+const model = (name = 'fixed-reply') => connect({ kind: 'custom', format: 'responses', baseUrl: 'https://service.test/v1', key: 'synthetic-key-0001', model: name });
+const IDLE: Doing = { text: '', steps: [] };
+
+function begin(...waiting: Conversation['waiting']) {
+  let current: Conversation = { ...NEW_CONVERSATION, waiting };
+  const stored: Conversation[] = [];
+  return {
+    stored, read: () => current,
+    keep: async (change: Partial<Conversation>) => { stored.push(current = { ...current, ...change }); },
+    show: () => undefined, guide: 'GUIDE', signal: new AbortController().signal,
+  };
+}
+const answer: Extract<RoomMessage, { type: 'result' }> = { type: 'result', id: '1', ok: true, text: '{"issues":[]}', pictures: ['/9j/AAAA'], issues: [] };
+
+test('every step is stored without its pictures, and a run is noted before its code is on the way', async () => {
+  const conversation = begin(said('做一间粉色的卧室'));
+  const notes: boolean[] = [];
+  assert.equal(await converse({ ...conversation, model: await model(), run: async () => { notes.push(conversation.stored.at(-1)!.unsure); return answer; } }), null);
+  assert.deepEqual(notes, [true, true, true, true]);
+  const { messages, waiting, unsure } = conversation.read();
+  assert.deepEqual([waiting, unsure, messages.length], [[], false, 10]);
+  assert.deepEqual([...new Set(conversation.stored.map((kept) => kept.messages.length))], [1, 3, 5, 7, 9, 10]);
+  assert.doesNotMatch(JSON.stringify(conversation.stored), /9j\/AAAA/);
+  const turns = turnsOf(conversation.read(), IDLE);
+  assert.deepEqual(turns.map(({ from }) => from), ['player', ...Array(4).fill(['ai', 'step']).flat(), 'ai']);
+  assert.ok(turns.every((turn) => turn.from !== 'step' || (turn.ok && turn.note)));
+  assert.equal(isUnfinished(conversation.read()), false);
+});
+
+test('a conversation that broke off in a run goes on after the last stored step, and the AI hears that the code may have run', async () => {
+  const conversation = begin(said('做一间粉色的卧室'));
+  const stop = new AbortController();
+  let runs = 0;
+  const run = async () => { if ((runs += 1) === 3) stop.abort(); return { ...answer, pictures: [] }; };
+  assert.equal(await converse({ ...conversation, signal: stop.signal, model: await model(), run }), null);
+  assert.deepEqual([conversation.read().messages.length, conversation.read().unsure, isUnfinished(conversation.read())], [5, true, true]);
+
+  const told: string[] = [];
+  const real = await model();
+  const listening: Model = (request) => { told.push(request.instructions + JSON.stringify(request.messages.at(-1))); return real(request); };
+  assert.equal(await converse({ ...conversation, model: listening, run }), null);
+  assert.equal(runs, 5, 'the third run again, and the fourth');
+  assert.match(told[0]!, /GUIDE\{"role":"tool".*broke off/s);
+  assert.doesNotMatch(told[1]!.split('GUIDE')[1]!, /broke off/);
+  assert.equal(conversation.read().messages.length, 10);
+});
+
+test('what the player says meanwhile is heard after the step, and a failed run is a step that is tried again', async () => {
+  const conversation = begin(said('做一间粉色的卧室'));
+  let runs = 0;
+  await converse({ ...conversation, model: await model(), run: async () => {
+    if ((runs += 1) > 1) return { ...answer, pictures: [] };
+    void conversation.keep({ waiting: [said('灯光暖一点', 'only for the AI')] });
+    return { ...answer, ok: false, text: '{"error":"bed is not defined"}', pictures: [] };
+  } });
+  const turns = turnsOf(conversation.read(), IDLE);
+  assert.deepEqual(turns.slice(0, 4).map((turn) => turn.from === 'step' ? turn.ok : turn.from), ['player', 'ai', false, 'player']);
+  assert.equal(turns[3]!.from === 'player' && turns[3]!.text, '灯光暖一点');
+  assert.equal(runs, 2);
+});
+
+test('a failure of the service is named, and nothing of the player is lost', async () => {
+  const conversation = begin(said('hello'));
+  assert.equal(await converse({ ...conversation, model: await model('fail-402'), run: async () => ({ ...answer, pictures: [] }) }), 'credit');
+  assert.deepEqual(turnsOf(conversation.read(), IDLE).map(({ from }) => from), ['player']);
+  assert.ok(isUnfinished(conversation.read()));
+});
+
+test('nothing in a message of the room is trusted', () => {
+  for (const nothing of [null, 'text', {}, { type: 'other' }, { type: 'anify.draft.result' }, { type: 'anify.draft.result', id: 1 }]) assert.equal(readRoomMessage(nothing), undefined);
+  assert.deepEqual(readRoomMessage({ type: 'anify.draft.ready', version: '1', issues: ['a', 1, null] }), { type: 'ready', built: false, issues: ['a'] });
+  const result = readRoomMessage({
+    type: 'anify.draft.result', id: 'x', logs: ['l'.repeat(200_000), {}], issues: 'none', ms: 'fast',
+    pictures: ['https://example.com/a.jpg', 'iVBORw0KGgo=', '/9j/AA"onload="', ...Array(6).fill('/9j/AAAA'), `/9j/${'A'.repeat(700_000)}`],
+  });
+  assert.ok(result?.type === 'result' && result.ok);
+  assert.deepEqual([result.pictures, result.issues], [Array(4).fill('/9j/AAAA'), []]);
+  assert.ok(result.text.length < 100_100);
+  const circle: { self?: object } = {};
+  circle.self = circle;
+  for (const value of [circle, 1n]) assert.match((readRoomMessage({ type: 'anify.draft.result', id: 'x', value }) as { text: string }).text, /can not be passed on/);
+});
+
+test('the player reads each kind of problem once, in words without files and numbers', () => {
+  assert.deepEqual(problemsOf([
+    'room.json: name.zh: Too small', 'room.json: description.en is required', 'preview.jpg is missing. Take a photo', 'room.json: spawn.position: x is 9, outside the room',
+    'room.glb: has 200000 triangles; the maximum is 100000', 'room.glb: materials[0] "glass" is transparent', 'This draft is still empty. Fill it with run first.',
+  ]), ['name', 'cover', 'place', 'size', 'detail', 'empty']);
+});
