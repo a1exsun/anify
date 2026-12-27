@@ -178,7 +178,7 @@ function* playerTurn(runId: string, game: Save["game"], adventure: Adventure, ph
       : `${check.total} vs DC ${check.dc} — ${check.outcome.replace("_", " ")}.`,
   });
   // A recovered check may be a fight, which Engine then insists on.
-  const effect: Effect = step ? prologue(step)
+  let effect: Effect = step ? prologue(step)
     : check.actionKind === "combat" || phrase === "battle" ? yield* battle(game) : ordinary(phrase, runId, game, adventure);
 
   if (step ? step.effects.picture : immersive) {
@@ -194,7 +194,14 @@ function* playerTurn(runId: string, game: Save["game"], adventure: Adventure, ph
   const choices = effect.ends ? [] : step
     ? zh ? ["小心地继续", "大胆地继续", "和同伴商量"] : ["Go on carefully", "Go on boldly", "Ask the others"]
     : nextChoices(adventure.turnCount, language);
-  yield* call("anify_apply_gm_resolution", { operation_id, resolution: { type: "adventure", narrative, choices, ...effect.commit } });
+  const commit = () => ({ operation_id, resolution: { type: "adventure", narrative, choices, ...effect.commit } });
+  const { error } = yield* attempt("anify_apply_gm_resolution", commit());
+  // An enemy too strong for the player comes back with the ones that are not.
+  const weaker = error && /instead: "([^"]+)"/u.exec(error)?.[1];
+  if (weaker) {
+    effect = fight(weaker, language);
+    yield* call("anify_apply_gm_resolution", commit());
+  } else if (error) throw new Error(`anify_apply_gm_resolution: ${error}`);
   return { text: [card, narrative, ...(effect.markers ?? []), ...(effect.ends ? [] : [marker("CHOICES", choices)])].join("\n\n") };
 }
 

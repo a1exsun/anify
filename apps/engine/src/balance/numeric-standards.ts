@@ -29,6 +29,8 @@ export const numericStandards = {
     defaultSellPrice: 10,
     levelUpHpGain: 10,
     levelUpMpGain: 5,
+    /** How far above the player an enemy may be. One level more, and basic attacks alone lose most battles with some enemies. */
+    maxEnemyLevelGap: 2,
     levelSuppression: {
       severeGap: 10,
       majorGap: 5,

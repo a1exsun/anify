@@ -132,6 +132,13 @@ describe("ordinary adventure", () => {
     expect(play(input, results([])).last.text).toContain("没有敌人");
   });
 
+  it("fights the enemy that Engine names instead of one too strong for the player", () => {
+    const refused = refusal('Enemy "ogre" has level 9, and a player of level 1 would lose. Fight one of these instead: "crab" (level 2), "slime" (level 1).');
+    const { args, last } = play("战斗", [output(begin()), output(rolled()), output({ enemies: [{ id: "ogre" }] }), refused, output(committed)]);
+    expect(args(COMMIT).resolution).toMatchObject({ battle: { enemyId: "crab" }, choices: [] });
+    expect(last.text).toMatch(/\[BATTLE: \{"enemyId":"crab"\}\]$/u);
+  });
+
   it("names the enemy of the save while a battle runs", () => {
     const { last } = play("走", [output(begin({ resumeCheckpoint: { revision: 7, stateNode: "battle.await_action" }, battleState: { enemies: [{ id: "crab" }] } }))]);
     expect(last.text).toMatch(/\[BATTLE: \{"enemyId":"crab"\}\]$/u);

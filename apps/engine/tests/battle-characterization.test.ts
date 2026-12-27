@@ -76,6 +76,27 @@ test('a GM turn starts a battle only with a known enemy, without choices and wit
   assert.equal(save.resumeCheckpoint.revision, revision + 1);
 });
 
+test('a GM turn cannot start a battle with an enemy too strong for the player, and is told whom to take', async () => {
+  const { engine, save } = await inAdventure();
+  const world = engine.getWorld()!;
+  const [goblin, slime] = world.enemies!;
+  world.enemies = [goblin!, { ...goblin!, id: 'ogre', level: 4 }, slime!];
+  const fight = (enemyId: string) => resolveTurn(engine, { choices: [], battle: { enemyId } });
+  const refused = fight('ogre');
+  assert.deepEqual([refused.success, save.battleState], [false, null]);
+  assert.match(refused.message, /"ogre" has level 4, and a player of level 1 .*instead: "goblin" \(level 3\), "slime" \(level 1\)\./);
+  world.areas.find(({ id }) => id === save.currentAreaId)!.encounterEnemyIds = ['ogre', 'slime'];
+  assert.match(fight('ogre').message, /instead: "slime" \(level 1\)\./, 'the enemies of the place come first');
+
+  // The weakest enemy of a world is always allowed, and so is the battle of a prologue.
+  save.adventure!.prologueStep = 0;
+  assert.equal(fight('ogre').success, true);
+  save.battleState = null;
+  save.adventure!.prologueStep = null;
+  world.enemies = [{ ...goblin!, level: 9 }];
+  assert.equal(fight('goblin').success, true);
+});
+
 test('an attack and its counterattack report the damage that the save lost, in the language of the save', async () => {
   for (const language of ['en', 'zh'] as const) {
     const { engine, save } = await inAdventure(language);

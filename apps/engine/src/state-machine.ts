@@ -1,3 +1,4 @@
+import type { Enemy, WorldMetadata } from '@anify/module-contract';
 import type { ActionResult, GameContext } from './interfaces.ts';
 import type { Refusal } from './refusal.ts';
 import { screens } from './screens/index.ts';
@@ -222,6 +223,18 @@ function validateQuestOffers(ctx: GameContext, save: CoreSaveData, offers: Quest
   return null;
 }
 
+/** The weakest enemy of a world is never too strong, so that a player of any level finds a battle. */
+function refuseStrongEnemy(world: WorldMetadata, save: CoreSaveData, enemy: Enemy): string | null {
+  const enemies = world.enemies!;
+  const highest = Math.max(save.player.level + numericStandards.formulas.maxEnemyLevelGap, Math.min(...enemies.map(({ level }) => level)));
+  if (enemy.level <= highest) return null;
+  const suitable = enemies.filter(({ level }) => level <= highest).sort((left, right) => right.level - left.level);
+  const localIds = world.areas.find(({ id }) => id === save.currentAreaId)?.encounterEnemyIds ?? [];
+  const local = suitable.filter(({ id }) => localIds.includes(id));
+  const offers = (local.length ? local : suitable).slice(0, 5).map(({ id, level }) => `"${id}" (level ${level})`).join(', ');
+  return `Enemy "${enemy.id}" has level ${enemy.level}, and a player of level ${save.player.level} would lose. Fight one of these instead: ${offers}. The story can also keep "${enemy.id}" for later.`;
+}
+
 function validateGmResolution(ctx: GameContext, save: CoreSaveData, resolution: AdventureResolution): string | null {
   if (!save.adventure || save.battleState) {
     return `Adventure resolution requires an active adventure without a battle, received ${deriveStateNode(save)}.`;
@@ -255,6 +268,9 @@ function validateGmResolution(ctx: GameContext, save: CoreSaveData, resolution: 
     const enemyId = resolution.battle.enemyId;
     const enemy = ctx.world.enemies?.find((entry) => entry.id === enemyId);
     if (!enemy) return `Enemy "${resolution.battle.enemyId}" not found.`;
+    // Nobody can choose another enemy for the battle that a prologue holds.
+    const tooStrong = save.adventure.prologueStep === null && refuseStrongEnemy(ctx.world, save, enemy);
+    if (tooStrong) return tooStrong;
   }
   const endsTurn = Boolean(resolution.adventureEnd || resolution.battle);
   if ((!endsTurn && resolution.choices.length !== 3) || (endsTurn && resolution.choices.length !== 0)) {
