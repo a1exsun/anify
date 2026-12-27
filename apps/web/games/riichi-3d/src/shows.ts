@@ -1,9 +1,11 @@
 // What the player sees at each moment of a match. The match itself is the one of the flat game.
 import type { Show, StageChoice, StagePanel, StageSeat } from "../../../src/game-host/stage.ts";
 import { MAX_CHOICES } from "../../../src/game-host/stage.ts";
+import { Majiang } from "../../riichi/src/engine.ts";
 import { type Action, callOut, type Entry, finalResult, type Match, roundResult } from "../../riichi/src/match.ts";
 import { say } from "../../riichi/src/language.ts";
-import { roundName, tileName, windName } from "../../riichi/src/names.ts";
+import { splitHand } from "../../riichi/src/hand.ts";
+import { meldKind, meldTiles, roundName, tileName, windName } from "../../riichi/src/names.ts";
 import { prompt } from "../../riichi/src/prompt.ts";
 import RULES, { RULES_EN } from "../../riichi/src/rules.ts";
 import { Tiles } from "./layout.ts";
@@ -23,13 +25,28 @@ export const welcome = (): StagePanel => say({ title: "一局东风，四家同�
   { title: "Riichi for four", text: "Play an east-only match against three computers. Everybody starts with 25000 points, and whoever has the most after East 4 wins.\n\nTap a tile to raise it, and tap it again to discard it. When you leave, the match is gone." });
 export const rulesPanel = (): StagePanel => ({ title: say("对局规则", "Rules"), text: rulesText() });
 
+const names = (tiles: string[]) => tiles.map(tileName).join(" ");
+
+/** The hand that won, which the panel covers on the table: the closed tiles, the winning one, and the melds. */
+function handText(paistr: string) {
+  const hand = Majiang.Shoupai.fromString(paistr);
+  const { tiles, drawn } = splitHand(hand);
+  return [names(tiles), ...(drawn ? [names([drawn])] : []), ...hand._fulou.map((meld) => `${meldKind(meld)} ${names(meldTiles(meld))}`)].join(say("｜", " | "));
+}
+
 export function roundPanel(match: Match): StagePanel {
   const { title, draw, wins, scores } = roundResult(match);
   const { model } = match.human;
   const ready = draw?.shoupai.flatMap((hand, l) => (hand ? [model.player[model.player_id[l]!]!] : [])) ?? [];
   const text = draw
     ? draw.name === "荒牌平局" ? ready.length ? say(`听牌：${ready.join("、")}`, `Waiting: ${ready.join(", ")}`) : say("四家均未听牌。", "Nobody was waiting.") : ""
-    : wins.map((win) => [win.title, ...win.yaku.map((line) => line.join("　")), win.total].join("\n")).join("\n\n");
+    : wins.map((win) => [
+      win.title,
+      `${say("手牌：", "Hand: ")}${handText(win.hule.shoupai)}`,
+      `${say("宝牌指示：", "Dora indicators: ")}${names(model.shan.baopai)}`,
+      ...(win.hule.fubaopai ? [`${say("里宝牌指示：", "Ura dora indicators: ")}${names(win.hule.fubaopai)}`] : []),
+      ...win.yaku.map((line) => line.join("　")), win.total,
+    ].join("\n")).join("\n\n");
   return { title, text, table: scores };
 }
 

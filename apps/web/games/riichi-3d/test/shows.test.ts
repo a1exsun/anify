@@ -113,6 +113,19 @@ test("in English no word of a match is left in Chinese, and every text fits the 
   accept(shows.empty(rulesPanel(), []));
 });
 
+test("the result of a win names the whole hand and the indicators, as the flat game shows them", () => {
+  const texts = ["a", "b", "c", "e"].flatMap((seed) => play(seed, seed !== "a")).flatMap(({ panel }) => (panel?.text?.includes("手牌：") ? [panel.text] : []));
+  assert.ok(texts.length > 3);
+  for (const text of texts) for (const win of text.split("\n\n")) {
+    const [, hand, dora, ura] = win.split("\n");
+    const tiles = hand!.match(/赤五[万筒索]|[一二三四五六七八九][万筒索]|[东南西北白发中](?= |｜|$)/g)!;
+    // Fourteen tiles, and one more for each kan.
+    assert.equal(tiles.length, 14 + (hand!.match(/杠/g)?.length ?? 0), hand);
+    assert.match(dora!, /^宝牌指示：./);
+    assert.equal(/^里宝牌指示：./.test(ura!), /立直/.test(win), win);
+  }
+});
+
 test("the longest hint, with thirteen waits, fits the page in both languages", (t) => {
   t.after(() => setLanguage("zh"));
   const waits = ["m1", "m9", "p1", "p9", "s1", "s9", "z1", "z2", "z3", "z4", "z5", "z6", "z7"];
