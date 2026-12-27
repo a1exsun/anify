@@ -33,7 +33,8 @@ export async function publishedPromptsResponse(request: Request, env: Env): Prom
 
 export function resolvePromptReferences(value: Record<string, unknown>, bundle: PromptBundle): Record<string, unknown> {
   function resolve(item: unknown): unknown {
-    if (typeof item === 'string' && item.startsWith(PREFIX)) {
+    // Results also carry words of players, which must not name any other prompt.
+    if (typeof item === 'string' && item.startsWith(`${PREFIX}{"id":"engine.`)) {
       const { id, variables } = JSON.parse(item.slice(PREFIX.length)) as { id: string; variables: Record<string, string> };
       return renderPrompt(bundle.documents, id, variables);
     }

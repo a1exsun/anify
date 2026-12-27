@@ -502,7 +502,7 @@ async function handleJsonRpc(
     let result: ToolResult | null = null;
     if (name === 'anify_prompt_get') {
       const ids = Array.isArray(args.ids) ? args.ids : [];
-      if (!ids.length || ids.some(id => typeof id !== 'string' || !prompts!.documents.some(d => d.id === id))) throw new Error('Unknown prompt ID.');
+      if (!ids.length || ids.some(id => typeof id !== 'string' || !prompts!.documents.some(d => d.id === id && d.filePath))) throw new Error('Unknown prompt ID.');
       result = { revision: prompts!.revision, documents: remotePromptDocuments(prompts!, ids as string[]) };
     } else if (name === 'anify_auth_status') {
       result = authStatus(user, env);

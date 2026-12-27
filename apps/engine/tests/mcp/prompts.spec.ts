@@ -5,6 +5,8 @@ import { zh } from '../../../web/src/i18n/resources/zh.ts';
 import { parseCodexOutput } from '../../../web/src/lib/codex-shell/output.ts';
 import { screens } from '../../src/screens/index.ts';
 import { validatePromptDocuments, renderPrompt } from '../../worker/prompt-contract.ts';
+import { resolvePromptReferences } from '../../worker/prompt-runtime.ts';
+import { createEnv, tool } from '../helpers/engine-env.ts';
 import { promptDocuments } from '../helpers/prompt-fixture.ts';
 
 // Studio owns the wording. These tests hold only what Engine and Web depend on, and mistakes GMs have made before.
@@ -89,4 +91,16 @@ test('published prompt contracts enforce slots, identities, references, paths an
   documents.find(d => d.id === 'gm-adventure')!.content += '\n[New reference](references/new.md)';
   assert.equal(validatePromptDocuments(documents, true).length, documents.length);
   assert.throws(() => renderPrompt(documents, 'host.turn', { plugins: 'gm' }));
+});
+
+test('players read the instruction files of the plugins, and every other prompt is unknown to them', async () => {
+  const env = createEnv();
+  const files = promptDocuments.filter(({ filePath }) => filePath).map(({ id }) => id);
+  assert.deepEqual((await tool(env, 'anify_prompt_get', { ids: files })).documents.map(({ id }: { id: string }) => id), files);
+  for (const { id } of promptDocuments.filter(({ filePath }) => !filePath)) {
+    await assert.rejects(tool(env, 'anify_prompt_get', { ids: ['installer', id] }), /Unknown prompt ID/u, id);
+  }
+  const bundle = { revision: 1, hash: '', documents: promptDocuments };
+  const words = { memory: '@anify-prompt:{"id":"host.base","variables":{}}' };
+  assert.deepEqual(resolvePromptReferences(words, bundle), words);
 });

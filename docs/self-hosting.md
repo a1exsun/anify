@@ -126,7 +126,7 @@ that, remove the line with `ANIFY_ENGINE` from Studio's filled configuration for
    ```
 
 5. **Engine**: `node --run deploy:preview` in `apps/engine`.
-6. **Shell**, with Docker running, in `apps/codex-shell`: `wrangler secret put OIY_PREVIEW_API_KEY --env preview` with the key of the
+6. **Shell**, after Engine, because it reads the prompts through a binding to Engine's entrypoint `PublishedPrompts`. With Docker running, in `apps/codex-shell`: `wrangler secret put OIY_PREVIEW_API_KEY --env preview` with the key of the
    model gateway, then `node --run deploy:preview`.
 7. **Scene**, only if you have one: build and upload it as in its [README](../apps/ue/README.md#发布到-preview), run
    `node scripts/fill-config.ts apps/ue/host/wrangler.jsonc`, set `SESSION_KEY`, and run
@@ -174,5 +174,6 @@ Web and Engine expect a world with the ID `anthromyth`, and Studio gives new wor
 ## Later deployments
 
 Set the variables and secrets in GitHub. Then push to `dev`, wait for Verify, and move `preview` to the same commit. Only the apps
-with changed files are deployed, in no fixed order. The workflows cannot apply a database migration, and those of the other apps than
+with changed files are deployed, in no fixed order. If Shell's deployment fails because it needs an entrypoint of Engine that is not
+there yet, run its workflow again once Engine is deployed. The workflows cannot apply a database migration, and those of the other apps than
 Shell cannot apply a new Durable Object migration or change a route. Do that by hand as above, before the push.

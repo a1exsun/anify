@@ -149,8 +149,7 @@ test('prompt edits stay drafts until one atomic publication, for admins with the
   const second = await latest(first.etag);
   assert.deepEqual([second.body.revision, host(second.body.documents).content], [2, 'Updated host instructions.']);
   assert.equal((await latest(second.etag)).status, 304);
-  const read = await tool(env, 'anify_prompt_get', { ids: ['gm-adventure', 'host.base'] });
-  assert.deepEqual([read.revision, host(read.documents).content], [2, 'Updated host instructions.']);
+  assert.equal((await tool(env, 'anify_prompt_get', { ids: ['gm-adventure'] })).revision, 2);
   assert.notEqual(host((await request('admin/history/1')).body.documents).content, 'Updated host instructions.');
   assert.deepEqual([(await request('admin/history')).status, (await request('admin/history/999')).status], [200, 404]);
 

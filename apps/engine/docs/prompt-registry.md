@@ -17,8 +17,9 @@ can briefly delay availability of a newly published object.
 All subsequent runs adopt the latest published version, including existing threads
 and operation recovery. Engine resolves tool descriptions and recovery/rule advice
 from that version. The whole bundle leaves Engine only through the entrypoint `PublishedPrompts`,
-which has no public address and which Shell binds; it supports conditional requests. `anify_prompt_get` returns selected current documents and converts relative
-reference links into prompt IDs. Direct plugins are only bootstrap entry points.
+which has no public address and which Shell binds; it supports conditional requests. `anify_prompt_get` returns selected current documents that have a
+`filePath`, which are the instruction files of the plugins, and converts relative reference links into prompt IDs.
+Any other ID, such as `host.*`, is unknown to it. Direct plugins are only bootstrap entry points.
 Shell downloads the latest bundle, materializes native `.agents/skills` under an
 immutable hash directory, sets the run cwd, and explicitly attaches discovered skills.
 Old local directories do not select old releases and are not an authoring source.
