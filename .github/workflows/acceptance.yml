@@ -47,6 +47,7 @@ jobs:
       - name: Play through Preview
         working-directory: apps/web
         env:
+          ACCEPTANCE_URL: https://${{ vars.WEB_HOST }}
           ACCEPTANCE_EMAIL: ${{ secrets.ACCEPTANCE_EMAIL }}
           ACCEPTANCE_PASSWORD: ${{ secrets.ACCEPTANCE_PASSWORD }}
         run: xvfb-run -a node_modules/.bin/playwright test -c playwright.acceptance.config.ts

@@ -457,7 +457,7 @@ test('Web save inspector stays open during an adventure, is read-only and direct
   await expect(editor).toHaveAttribute('readonly', '');
   await expect(page.getByRole('button', { name: '保存修改' })).toHaveCount(0);
   await expect(page).toHaveURL(/\/admin\/save$/u);
-  await expect(page.getByRole('link', { name: '前往 Studio' })).toHaveAttribute('href', 'https://studio.preview.anify.ai/player-saves');
+  await expect(page.getByRole('link', { name: '前往 Studio' })).toHaveAttribute('href', 'https://studio.test/player-saves');
 });
 
 test('admin threads page shows selectable read-only codex-shell history', async ({ page }) => {

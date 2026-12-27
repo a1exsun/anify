@@ -525,10 +525,10 @@ test('a second ready, a second load, a closed port and a timeout each end the se
 });
 
 test('the page may frame only configured game origins and Firebase sign-in', () => {
-  const policy = (frameOrigins?: string, mediaOrigin?: string) => (pagePolicyPlugin({ frameOrigins, mediaOrigin, avatarBucket: 'bucket' })
+  const policy = (frameOrigins?: string) => (pagePolicyPlugin({ frameOrigins, authDomain: 'auth.test', mediaOrigin: 'https://engine.test', avatarBucket: 'bucket' })
     .transformIndexHtml as unknown as () => { attrs: { content: string } }[])()[0].attrs.content;
-  const sources = (engine: string) => `img-src 'self' data: blob: ${engine} https://firebasestorage.googleapis.com/v0/b/bucket/ https://lh3.googleusercontent.com; media-src 'self' data: blob: ${engine}`;
-  assert.equal(policy(), sources('https://api.preview.anify.ai'));
-  assert.equal(policy(`${ORIGIN},https://evil.example; script-src *`, 'https://engine.test/'),
-    `frame-src https://anify-oiy-ai.firebaseapp.com ${ORIGIN}; ${sources('https://engine.test')}`);
+  const sources = `img-src 'self' data: blob: https://engine.test https://firebasestorage.googleapis.com/v0/b/bucket/ https://lh3.googleusercontent.com; media-src 'self' data: blob: https://engine.test`;
+  assert.equal(policy(), sources);
+  assert.equal(policy(`${ORIGIN},https://evil.example; script-src *`),
+    `frame-src https://auth.test ${ORIGIN}; ${sources}`);
 });

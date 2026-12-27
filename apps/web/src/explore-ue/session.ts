@@ -1,19 +1,17 @@
-const PRIVATE_APARTMENT = 'https://ue-preview.anify.ai/?sw=0';
-const PREVIEW = 'https://preview.anify.ai';
-
 type User = { uid: string; getIdToken(): Promise<string> };
 
 /** One lease per mounted apartment. A stale token must never authorize the next player. */
 export function startApartmentSession(
-  pageOrigin: string, url: string, uid: string, currentUser: () => User | null,
+  pageOrigin: string, webOrigin: string, url: string, uid: string, currentUser: () => User | null,
   ready: () => void, failed: (reason: string) => void, request = fetch,
 ) {
-  if (url !== PRIVATE_APARTMENT) {
-    if (pageOrigin === PREVIEW || new URL(url).origin === new URL(PRIVATE_APARTMENT).origin) failed('origin');
-    else ready();
+  const scene = new URL(url);
+  // Only a local fixture may use HTTP, and it asks for no session.
+  if (scene.protocol === 'http:') {
+    ready();
     return () => {};
   }
-  if (pageOrigin !== PREVIEW) {
+  if (pageOrigin !== webOrigin) {
     failed('origin');
     return () => {};
   }
@@ -48,7 +46,7 @@ export function startApartmentSession(
       if (signal.aborted) return;
       if (!token || currentUser()?.uid !== uid) return fail();
       stage = 'network';
-      const response = await request('https://ue-preview.anify.ai/session', {
+      const response = await request(scene.origin + '/session', {
         method: 'POST', credentials: 'include', cache: 'no-store', redirect: 'error', signal,
         headers: { Authorization: `Bearer ${token}` },
       });

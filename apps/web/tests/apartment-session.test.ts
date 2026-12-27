@@ -2,24 +2,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { startApartmentSession } from '../src/explore-ue/session.ts';
 
-const page = 'https://preview.anify.ai';
-const apartment = 'https://ue-preview.anify.ai/?sw=0';
+const page = 'https://web.test';
+const apartment = 'https://scene.test/?sw=0';
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-test('only the exact Preview pair can request a token, while a local fixture mounts directly', () => {
+test('only the page of the deployed Web can request a token, while a local fixture mounts directly', () => {
   let reads = 0;
   const user = () => { reads++; return null; };
-  for (const [parent, url, allowed] of [
-    [page, 'https://ue-preview.anify.ai/', false],
-    [page, apartment + '&x=1', false],
-    ['https://anify.ai', apartment, false],
-    [page + '.example', apartment, false],
-    ['http://localhost:5173', 'http://127.0.0.1:8080/index.html', true],
-    [page, 'https://ue-preview.anify.ai.example/?sw=0', false],
+  for (const [parent, url, allowed, code] of [
+    ['https://other.test', apartment, false, 'origin'],
+    [page + '.example', apartment, false, 'origin'],
+    ['http://localhost:5173', 'http://127.0.0.1:8080/index.html', true, undefined],
   ] as const) {
     let mounted = false;
-    startApartmentSession(parent, url, 'a', user, () => { mounted = true; }, () => {})();
-    assert.equal(mounted, allowed);
+    let failure: string | undefined;
+    startApartmentSession(parent, page, url, 'a', user, () => { mounted = true; }, (reason) => { failure = reason; })();
+    assert.deepEqual([mounted, failure], [allowed, code]);
   }
   assert.equal(reads, 0);
 });
@@ -29,7 +27,7 @@ test('204 opens the apartment, renewal uses a fresh token and rejection ends the
   let reads = 0;
   const events: string[] = [];
   const requests: Request[] = [];
-  const stop = startApartmentSession(page, apartment, 'a', () => ({ uid: 'a', getIdToken: async () => String(++reads) }),
+  const stop = startApartmentSession(page, page, apartment, 'a', () => ({ uid: 'a', getIdToken: async () => String(++reads) }),
     () => events.push('ready'), reason => events.push(reason), async (url, init) => {
       requests.push(new Request(url, init));
       return new Response(null, { status: reads === 1 ? 204 : 200 });
@@ -44,7 +42,7 @@ test('204 opens the apartment, renewal uses a fresh token and rejection ends the
   assert.deepEqual(events, ['ready', 'http-200']);
   assert.equal(requests.length, 2);
   for (const [i, req] of requests.entries()) {
-    assert.equal(req.url, 'https://ue-preview.anify.ai/session');
+    assert.equal(req.url, 'https://scene.test/session');
     assert.equal(req.headers.get('Authorization'), `Bearer ${i + 1}`);
     assert.deepEqual([req.method, req.credentials, req.cache, req.redirect], ['POST', 'include', 'no-store', 'error']);
   }
@@ -65,7 +63,7 @@ test('a missing answer ends only the first session, and a running apartment asks
       let broken = !running;
       let sent: AbortSignal | null | undefined;
       const events: string[] = [];
-      const stop = startApartmentSession(page, apartment, 'a', () => ({ uid, getIdToken: () => (broken ? getIdToken : token)() }),
+      const stop = startApartmentSession(page, page, apartment, 'a', () => ({ uid, getIdToken: () => (broken ? getIdToken : token)() }),
         () => events.push('ready'), (code) => events.push(code), (_, init) => { sent = init?.signal; return (broken ? request : answer)(); });
       await flush();
       if (running) {
@@ -102,7 +100,7 @@ test('a player who leaves during a renewal ends the apartment at once, with and 
   for (const [answered, reason] of [[true, 'identity'], [false, 'network']] as const) {
     let uid = 'a';
     const events: string[] = [];
-    startApartmentSession(page, apartment, 'a', () => ({ uid, getIdToken: async () => 'fixture' }),
+    startApartmentSession(page, page, apartment, 'a', () => ({ uid, getIdToken: async () => 'fixture' }),
       () => events.push('ready'), (code) => events.push(code), async () => {
         if (events.length > 0) uid = 'b';
         if (uid === 'b' && !answered) throw new TypeError();
@@ -119,7 +117,7 @@ test('leaving or switching accounts while Firebase resolves prevents the POST', 
   for (const leave of [true, false]) {
     let uid = 'a';
     const events: string[] = [];
-    const stop = startApartmentSession(page, apartment, uid, () => ({ uid, getIdToken: async () => 'fixture' }),
+    const stop = startApartmentSession(page, page, apartment, uid, () => ({ uid, getIdToken: async () => 'fixture' }),
       () => events.push('ready'), () => events.push('failed'), async () => { events.push('sent'); return new Response(); });
     if (leave) stop();
     else uid = 'b';
@@ -133,7 +131,7 @@ test('unmount aborts an in-flight request and ignores a late 204', async () => {
   let signal: AbortSignal | null | undefined;
   let finish!: (response: Response) => void;
   const events: string[] = [];
-  const stop = startApartmentSession(page, apartment, 'a', () => ({ uid: 'a', getIdToken: async () => 'fixture' }),
+  const stop = startApartmentSession(page, page, apartment, 'a', () => ({ uid: 'a', getIdToken: async () => 'fixture' }),
     () => events.push('ready'), () => events.push('failed'), async (_, init) => {
       signal = init?.signal;
       return new Promise<Response>((resolve) => { finish = resolve; });

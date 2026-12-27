@@ -194,18 +194,19 @@ async function* readWebStream(stream: globalThis.ReadableStream<Uint8Array>): As
 }
 
 // https://vite.dev/config/
-export default defineConfig(({ command, mode }) => {
-  if (command === "build") {
-    const firebase = loadEnv(mode, process.cwd(), "VITE_FIREBASE_");
-    const missing = ["API_KEY", "APP_ID", "AUTH_DOMAIN", "MESSAGING_SENDER_ID", "PROJECT_ID", "STORAGE_BUCKET"]
-      .map((name) => `VITE_FIREBASE_${name}`).filter((name) => !firebase[name]?.trim());
-    if (missing.length > 0) throw new Error(`Missing build variables: ${missing.join(", ")}`);
-  }
+export default defineConfig(({ mode }) => {
+  const settings = loadEnv(mode, process.cwd());
+  const missing = [
+    ...["API_KEY", "APP_ID", "AUTH_DOMAIN", "MESSAGING_SENDER_ID", "PROJECT_ID", "STORAGE_BUCKET"]
+      .map((name) => `VITE_FIREBASE_${name}`).filter((name) => !settings[name]?.trim()),
+    ...["VITE_WEB_ORIGIN", "VITE_STUDIO_ORIGIN", "VITE_ADVENTURE_MEDIA_ORIGIN"]
+      .filter((name) => !URL.canParse(settings[name]) || new URL(settings[name]).origin !== settings[name]),
+  ];
+  if (missing.length > 0) throw new Error(`Missing or invalid variables: ${missing.join(", ")}. README.md explains them.`);
   const env = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
-const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost:18787";
+  const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost:18787";
   const codexShellProxyTarget = env.VITE_CODEX_SHELL_PROXY_TARGET?.trim() || "http://127.0.0.1:28787";
-  const webWorkerProxyTarget = env.VITE_WEB_WORKER_PROXY_TARGET?.trim()
-    || "https://anify-web-preview.xsun.workers.dev";
+  const webWorkerProxyTarget = env.VITE_WEB_WORKER_PROXY_TARGET?.trim();
 
   return {
     cacheDir: process.env.ANIFY_VITE_CACHE_DIR,
@@ -213,11 +214,12 @@ const engineProxyTarget = env.VITE_DEV_PROXY_TARGET?.trim() || "http://localhost
       // Only the frame policy lists UE. The game host keeps trusting VITE_GAME_ORIGINS alone.
       pagePolicyPlugin({
         frameOrigins: [env.VITE_GAME_ORIGINS, ...ueOrigins(env.VITE_UE_SCENE_URL)].join(","),
+        authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
         mediaOrigin: env.VITE_ADVENTURE_MEDIA_ORIGIN,
         avatarBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
       }),
       isolatedDocumentsPlugin(env.VITE_UE_SCENE_URL, env.VITE_GAME_ORIGINS),
-      workerDevProxyPlugin(webWorkerProxyTarget),
+      ...(webWorkerProxyTarget ? [workerDevProxyPlugin(webWorkerProxyTarget)] : []),
       // The Firebase packages ship no license text. The one of TypeScript is the Apache License that they are under.
       noticesPlugin(["THIRD_PARTY_NOTICES.md", "src/components/ui/THIRD_PARTY_LICENSES.md", "node_modules/tailwindcss/LICENSE", "node_modules/typescript/LICENSE.txt"]),
       tanstackRouter({ autoCodeSplitting: true }),

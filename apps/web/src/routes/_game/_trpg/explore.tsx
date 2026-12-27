@@ -80,7 +80,7 @@ function Apartment({ uid, url, retry, games, forward, retryForward }: { forward:
   }), [uid, suspendInput]);
   useEffect(() => {
     if (error) return;
-    return startApartmentSession(window.location.origin, url, uid, getCurrentAuthUser, () => setStage(current => current === 'session' ? 'connecting' : current), reason => fail(`session-${reason}`));
+    return startApartmentSession(window.location.origin, import.meta.env.VITE_WEB_ORIGIN, url, uid, getCurrentAuthUser, () => setStage(current => current === 'session' ? 'connecting' : current), reason => fail(`session-${reason}`));
   }, [uid, url, error]);
   if (error) return <Failure progress={progress} compatible={!forward && ['first-frame-timeout', 'gpu-lost', 'load'].includes(error) ? retryForward : undefined} stage={stage} code={error} retry={error === 'unsupported' ? undefined : retry} />;
   return (

@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+if (!process.env.ACCEPTANCE_URL) throw new Error('ACCEPTANCE_URL is required, the address of the deployed Web.');
+
 /** The Linux runners of GitHub draw the scene in software, where one frame can take seconds. */
 const noGpu = process.platform === 'linux';
 
@@ -22,7 +24,7 @@ export default defineConfig({
     launchOptions: { args: ['--mute-audio', ...(noGpu ? [
       '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader',
     ] : [])] },
-    baseURL: 'https://preview.anify.ai',
+    baseURL: process.env.ACCEPTANCE_URL,
     // A click waits until its target has kept its place for two frames.
     actionTimeout: noGpu ? 60_000 : 20_000,
     navigationTimeout: 30_000,

@@ -222,17 +222,17 @@ test('leaving the route destroys the running game without asking', async ({ page
 
 test('the isolated page allows the game and apartment but excludes the sign-in frame', async ({ page }, testInfo) => {
   const otherOrigin = testInfo.config.metadata.engineOrigin as string;
-  await page.route('https://anify-oiy-ai.firebaseapp.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'auth' }));
+  await page.route('https://placeholder.firebaseapp.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'auth' }));
   await page.goto(EXPLORE);
   const violations = await page.evaluateHandle((other) => {
     const origins: string[] = [];
     document.addEventListener('securitypolicyviolation', (event) => origins.push(new URL(event.blockedURI).origin));
-    for (const src of ['https://anify-oiy-ai.firebaseapp.com/__/auth/iframe', `${other}/`, `${location.origin}/`]) {
+    for (const src of ['https://placeholder.firebaseapp.com/__/auth/iframe', `${other}/`, `${location.origin}/`]) {
       document.body.append(Object.assign(document.createElement('iframe'), { src }));
     }
     return origins;
   }, otherOrigin);
-  await expect.poll(async () => new Set(await violations.jsonValue())).toEqual(new Set([new URL(page.url()).origin, otherOrigin, 'https://anify-oiy-ai.firebaseapp.com']));
+  await expect.poll(async () => new Set(await violations.jsonValue())).toEqual(new Set([new URL(page.url()).origin, otherOrigin, 'https://placeholder.firebaseapp.com']));
 });
 
 test('the test gateway forwards two exact routes and never rewrites another identity', async ({ playwright, backend }, testInfo) => {

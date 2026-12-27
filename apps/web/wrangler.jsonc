@@ -14,13 +14,12 @@
       "name": "anify-web-preview",
       "workers_dev": true,
       "routes": [
-        { "pattern": "preview.anify.ai/*", "zone_name": "anify.ai" }
+        { "pattern": "${WEB_HOST}/*", "zone_name": "${WEB_ZONE}" }
       ],
       "kv_namespaces": [
         {
           "binding": "OAUTH_KV",
-          // The deploy workflow writes the real id from the secret OAUTH_KV_ID.
-          "id": "OAUTH_KV_ID"
+          "id": "${OAUTH_KV_ID}"
         }
       ],
       "services": [

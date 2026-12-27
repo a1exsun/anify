@@ -27,7 +27,7 @@ export function SceneStatus({ stage, code, retry, progress, samples = [], start 
 
   const action = 'rounded-lg bg-white/15 px-3 py-2 text-base hover:bg-white/25';
   if (playable && !code && !expanded) {
-    return window.location.hostname === 'preview.anify.ai' ? (
+    return window.location.origin === import.meta.env.VITE_WEB_ORIGIN ? (
       <button className="absolute right-3 top-24 z-10 rounded-full bg-black/65 px-3 py-2 text-base text-white" onClick={() => expand(true)} type="button">
         {t('exploreUe.diagnostics')}
       </button>

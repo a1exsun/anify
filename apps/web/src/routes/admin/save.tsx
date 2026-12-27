@@ -57,7 +57,7 @@ function AdminSavePage() {
             <RefreshCw className={isLoading ? styles.spinning : undefined} size={17} />
             重新加载
           </button>
-          <a className={styles.primaryLink} href="https://studio.preview.anify.ai/player-saves">前往 Studio</a>
+          <a className={styles.primaryLink} href={`${import.meta.env.VITE_STUDIO_ORIGIN}/player-saves`}>前往 Studio</a>
         </div>
       </header>
 

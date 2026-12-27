@@ -166,13 +166,13 @@ test('ignores scene messages with extra keys or unknown values', () => {
 });
 
 test('one exact apartment URL or a clear unavailable state', () => {
-  const url = 'https://ue-preview.anify.ai/?sw=0';
+  const url = 'https://scene.test/?sw=0';
   assert.equal(parseUeSceneUrl(url), url);
   assert.equal(parseUeSceneUrl(''), undefined);
   assert.equal(apartmentIssue(undefined, ORIGIN, false, false), 'unconfigured');
   assert.equal(apartmentIssue(url, ORIGIN, true, false), 'unsupported');
   assert.equal(apartmentIssue(url, ORIGIN, false, true), 'isolation');
-  assert.equal(apartmentIssue(url, 'https://ue-preview.anify.ai', true, true), 'isolation');
+  assert.equal(apartmentIssue(url, 'https://scene.test', true, true), 'isolation');
   assert.equal(apartmentIssue(url, ORIGIN, true, true), null);
   for (const value of ['town=https://x.example/', 'http://example.com/', 'https://ue.example', 'https://u:p@ue.example/', 'javascript:alert(1)', 'https://x.example/,https://y.example/']) {
     assert.throws(() => parseUeSceneUrl(value), /Invalid VITE_UE_SCENE_URL/);

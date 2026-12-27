@@ -19,6 +19,10 @@ const appEnv = {
   VITE_FIREBASE_MESSAGING_SENDER_ID: 'placeholder',
   VITE_FIREBASE_PROJECT_ID: 'placeholder',
   VITE_FIREBASE_STORAGE_BUCKET: 'placeholder',
+  VITE_WEB_ORIGIN: 'https://web.test',
+  VITE_STUDIO_ORIGIN: 'https://studio.test',
+  // The synthetic pictures and videos of Engine. The page may load from no other site.
+  VITE_ADVENTURE_MEDIA_ORIGIN: 'https://assets.test',
   VITE_GAME_ORIGINS: `${sceneGameOrigin},${gameOrigin}`,
   VITE_UE_SCENE_URL: `${sceneOrigin}/index.html`,
 };
@@ -70,8 +74,6 @@ const onDevServer = {
       command: `./node_modules/.bin/vite --host 127.0.0.1 --port ${port} --strictPort`,
       env: {
         ...appEnv,
-        // The synthetic pictures and videos of Engine. The page may load from no other site.
-        VITE_ADVENTURE_MEDIA_ORIGIN: 'https://assets.test',
         // Vite refuses a second server on one dependency cache, because each may replace the files of the other.
         ANIFY_VITE_CACHE_DIR: `node_modules/.cache/e2e-vite/${port}`,
         // An API call that a test does not answer must fail instead of leaving this machine. The scene server refuses it, as Vite logs every call to a closed port.
