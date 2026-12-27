@@ -16,6 +16,7 @@ export type Backend = {
 
 /** What the page of a developer shows: each tool call of Codex, each started run and everything that failed. */
 type LocalEvent = { n: number; at: string; kind: 'tool' | 'run' | 'error'; name: string; ms: number; ok: boolean; detail: string };
+type Model = (request: Request) => Promise<Response>;
 const KEPT_EVENTS = 500;
 const WORKER_PATH = /^\/(engine|shell|studio)(\/.*)$/;
 
@@ -48,6 +49,7 @@ export function describeExchange(method: string, worker: string, path: string, s
 export function createGateway(sign: (authorization: string) => Promise<string>, account: { email: string; password: string }) {
   let backend: Backend | null = null;
   let states: RequestListener | null = null;
+  let codex: Model | null = null;
   const events: LocalEvent[] = [];
   let count = 0;
 
@@ -82,12 +84,12 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
     request.pipe(upstream);
   }
 
-  /** The provider of fixed replies for the creation page, below /__local/models/v1. */
-  async function serveModel(request: IncomingMessage, response: ServerResponse) {
+  /** A model for the creation page. */
+  async function serveModel(answerTo: Model, request: IncomingMessage, response: ServerResponse) {
     const gone = new AbortController();
     response.once('close', () => gone.abort());
     try {
-      const answer = await fakeModel(new Request(new URL(request.url!, 'http://localhost'), {
+      const answer = await answerTo(new Request(new URL(request.url!, 'http://localhost'), {
         method: request.method, headers: request.headers as Record<string, string>, signal: gone.signal,
         ...(request.method === 'POST' && { body: Readable.toWeb(request) as ReadableStream, duplex: 'half' }),
       } as RequestInit));
@@ -131,12 +133,15 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
     connect(next: Backend | null) { backend = next; },
     /** Answers /__local/states and /__local/go. */
     serveStates(listener: RequestListener) { states = listener; },
+    /** Answers /__local/codex/v1. */
+    serveCodex(model: Model) { codex = model; },
     listen: (origin: string) => listen(origin, (request, response) => {
       const [, worker, path] = WORKER_PATH.exec(request.url!) ?? [];
       if (worker) return void forward(request, response, worker, path!);
       if (request.url === '/__local/account') return json(response, 200, { email: account.email, password: account.password });
       if (states && /^\/__local\/(states|go)\b/.test(request.url!)) return states(request, response);
-      if (request.url!.startsWith('/__local/models/')) return void serveModel(request, response);
+      if (request.url!.startsWith('/__local/models/')) return void serveModel(fakeModel, request, response);
+      if (codex && request.url!.startsWith('/__local/codex/')) return void serveModel(codex, request, response);
       if (request.url!.startsWith('/__local/events')) {
         const after = Number(new URL(request.url!, origin).searchParams.get('after') ?? 0);
         return json(response, 200, { next: count, events: events.filter(({ n }) => n > after) });

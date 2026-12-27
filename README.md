@@ -45,6 +45,8 @@ node --run dev    # 几秒后打开 http://localhost:5173
 
 创作 AI 在本机也只有固定回复：`http://localhost:5173/__local/models/v1` 是一个假服务商，支持 OpenAI Responses、Chat Completions 和 Anthropic Messages，密钥填任意值。它按 `tools/local/room-script.ts` 分几次搭一间卧室。要看出错的样子，把模型选成 `fail-401`、`fail-402`、`fail-404`、`fail-429`、`fail-500`、`fail-cut`（中途断开）或 `fail-slow`（20 秒后才回）。
 
+有 ChatGPT 订阅的开发者可以不用 API Key 就试真的模型：装好 [Codex CLI](https://github.com/openai/codex)，运行一次 `codex login`，再用 `node --run dev -- --codex` 启动。然后在创作 AI 的连接里选“自定义地址”，填 `http://localhost:5173/__local/codex/v1`，格式选 Responses，密钥填任意值，模型选 `gpt-6.3-astra`。它只启动本机的 `codex app-server`，模型碰不到这台电脑上的文件和命令，但**每次对话都会用掉你订阅的额度**。不带 `--codex` 就没有这个地址。
+
 `rooms/` 里的房间每次启动都会检查并发布，可以从公寓进去。改了房间的文件，重新运行这条命令就能看到；没通过检查时，启动会停下并写明原因。自己加一间，见[不用 AI 加房间或世界](CONTRIBUTING.md#不用-ai-加房间或世界)。
 
 创作台在 http://localhost:5174 ，用同一个账号登录。在那里提交一个世界，再像下面的房间一样合并它的 PR，就能在本机的冒险里选到。
