@@ -1,5 +1,6 @@
 // The repository that takes the modules, which is the one of the framework. Studio reaches it as a GitHub App that is installed there alone.
 import { isPicturePath } from '@anify/module-contract'
+import type { Character } from '@anify/module-contract/character'
 import type { WorldSource } from '@anify/module-contract/check'
 import { moduleFolder, type Files, type Kind } from '@anify/module-contract/modules'
 import type { Room } from '@anify/module-contract/room'
@@ -45,10 +46,17 @@ function describe({ kind, id, files }: Module, repo: string, commit: string): { 
   const data: unknown = JSON.parse(new TextDecoder().decode(files.get(`${kind}.json`)))
   const picture = (path: string) => `![${path}](https://raw.githubusercontent.com/${repo}/${commit}/${moduleFolder(kind, id)}/${path})`
   const licence = '[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)'
-  const write = (name: string, ...parts: string[]) => ({ title: `${kind === 'room' ? 'Room' : 'World'}: ${plain(name)}`, body: `${parts.join('\n\n')}\n` })
+  const write = (name: string, ...parts: string[]) => ({ title: `${kind[0].toUpperCase()}${kind.slice(1)}: ${plain(name)}`, body: `${parts.join('\n\n')}\n` })
   if (kind === 'room') {
     const { name, description, author } = data as Room
     return write(name.en, picture('preview.jpg'), quoted(name.zh, description.zh), quoted(name.en, description.en), quoted(`Author: ${author}`), `License: ${licence}`)
+  }
+  /** Ours keep their copyright. */
+  const unless = `License: ${licence}, unless [${kind}s/LICENSE](https://github.com/${repo}/blob/${BRANCH}/${kind}s/LICENSE) names this ${kind}`
+  if (kind === 'character') {
+    const { name, title, description, greeting, age, persona, author } = data as Character
+    const [chinese, english] = (['zh', 'en'] as const).map((language) => quoted(...[name, title, description, greeting].map((text) => text[language])))
+    return write(name.en, picture('portrait.webp'), quoted(`Age: ${age}`), chinese, english, quoted(persona), quoted(`Author: ${author}`), unless)
   }
   const { author, locales: { zh, en } } = data as WorldSource
   const [chinese, english] = [zh, en].map(({ metadata }) => metadata.world as { name: string; description: string; coverImage?: string })
@@ -61,7 +69,7 @@ function describe({ kind, id, files }: Module, repo: string, commit: string): { 
     quoted(english.name, english.description),
     quoted(counts.join(', '), `pictures: ${files.size - 1}`),
     quoted(`Author: ${author}`),
-    `License: ${licence}, unless [worlds/LICENSE](https://github.com/${repo}/blob/${BRANCH}/worlds/LICENSE) names this world`
+    unless
   )
 }
 

@@ -1,4 +1,5 @@
-import type { Kind } from '@anify/module-contract/modules'
+import { CHARACTER_LIMITS as LIMITS, MAX_PORTRAIT_HEIGHT, MIN_AGE } from '@anify/module-contract/character-limits'
+import { KINDS, type Kind } from '@anify/module-contract/modules'
 import { MAX_PICTURES as MAX_WORLD_PICTURES } from '@anify/module-contract/publish-world'
 
 /** That the AI gets to see in one run. */
@@ -19,7 +20,7 @@ export type ToolResult = {
 export const failed = (text: string): ToolResult => ({ isError: true, content: [{ type: 'text', text }] })
 export const answered = (value: unknown): ToolResult => ({ isError: false, content: [{ type: 'text', text: JSON.stringify(value) }] })
 
-export const isKind = (value: unknown): value is Kind => value === 'room' || value === 'world'
+export const isKind = (value: unknown): value is Kind => KINDS.some((kind) => kind === value)
 
 /** In both guides, because an AI that keeps its helpers as a text loses its first run. */
 const HELPERS = 'eval and new Function do not work here. To use a function of yours again, put it on globalThis, such as globalThis.addBox = (…) => { … }: it is still there in the next run, until the page is opened anew.'
@@ -62,8 +63,39 @@ A prologue is optional: a first adventure in fixed steps. The example has one, i
 
 Fill in one part per run: the idea and the map first, then the people, the enemies and items, the quests, the pictures. Generate both languages in one go, from a list with the texts of both. The user sees each change at once and can add photos of their own, which only they can choose. Each becomes pictures/photo-<number>.jpg and appears in issues as an unused picture; look at it and find it a place. The user can try the world in the game as soon as there are no issues but a missing author. If you have the tool submit, ask which name to use as author. Otherwise the user gives it when submitting, so leave author empty. Limits: 900 KB of text, 200 KB for each picture.`
 
-/** How to build one of each kind, which open returns. */
-export const GUIDES: Record<Kind, string> = { room: ROOM, world: WORLD }
+// Web has these two tools. Nothing here runs code, and nobody but Web offers them.
+const CHARACTER = `You make one character with the player, whom players then talk to. You have two tools:
+- edit_card({ ... }): changes the fields you name and leaves the others. Give both languages of a text together, as { zh, en }. It returns issues: what submitting would still refuse. Whoever submits names the author, so leave that out.
+- draw_portrait({ description }): draws the whole person from head to feet on an empty background and puts the picture on the card, which also sets face and figure. Describe in English the build, the face, the hair, the clothes, the pose and the style. It costs the player money: say what you will draw before the first one, draw one at a time, and draw again only when the player asks.
+
+The card:
+- id: lowercase words with hyphens, such as lamp-keeper. It cannot begin with draft-.
+- name and title (each up to ${LIMITS.name} characters): the title says in a few words who this is, such as "Keeper of the last lighthouse".
+- age: a whole number, at least ${MIN_AGE}.
+- description (up to ${LIMITS.description}): what players read before they choose the character. Say what makes them curious, not everything you know.
+- greeting (up to ${LIMITS.greeting}): the first words to a player, in the voice of the character, with something to answer to.
+- persona (up to ${LIMITS.persona}): the character as the model that plays it reads it. Players of the game never see it there, but it is a public file. One language is enough: the character answers in that of the player.
+Write name, title, description and greeting in Chinese and in English. Each should sound natural, not translated.
+
+A persona is a person and not a list of virtues. Write to the character, "You are ...", in plain sentences:
+- one thing they want now, one thing they are afraid of, and where the two get in each other's way.
+- what they do all day, whom they know, and two or three small things that happened to them. A detail such as "still keeps the key of a house that burned down" does more than "melancholic".
+- how they speak: long or short sentences, what they joke about, what they avoid. Add three to five lines they would say. Never describe a voice only as warm, witty or mysterious.
+- where they disagree, get tired or say no. Whoever agrees with everything is nobody.
+- how they are with a stranger, and what has to happen before they open up.
+- what they do not know. They are no assistant: they do not explain themselves, offer help in lists or speak of a prompt.
+Leave out rules about tools, saves and formats: the game has its own, and those of a persona do not count.
+
+Never:
+- anybody under ${MIN_AGE}, or an adult who looks, acts or is described as a child, also not in the portrait.
+- a real person, living or dead, under their own name or so that one recognizes them.
+- a character, a name or a design from a book, a film, a game or a series that belongs to others. If the player asks for one, find out what they like about it and make somebody new.
+- an email address, a telephone number or anything else about the player.
+
+Begin with one question or one idea of who this could be, not with a form to fill in. Then put a whole first version on the card, so that the player sees something at once, and change it with them. Once nothing but the portrait and the author is missing, the player can already talk to the character to try it out: suggest it, and let what sounded wrong there change the persona. Portraits are at most ${MAX_PORTRAIT_HEIGHT} pixels high, which the tool sees to. Submitting makes everything public under CC BY 4.0, and only the player does it.`
+
+/** How to make one of each kind. open returns the first two, and Web gives all to its own AI. */
+export const GUIDES: Record<Kind, string> = { room: ROOM, world: WORLD, character: CHARACTER }
 
 const draft = { type: 'string', description: 'The ID that open returned.' }
 

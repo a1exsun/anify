@@ -1,11 +1,11 @@
-// Checks a room or a world and publishes it, or takes one down. Players see the change with their next visit.
-// node scripts/publish-module.ts <…/rooms/id or …/worlds/id> [--write] | --remove <rooms/id or worlds/id>
+// Checks a room, a world or a character and publishes it, or takes one down. Players see the change with their next visit.
+// node scripts/publish-module.ts <…/rooms/id, …/worlds/id or …/characters/id> [--write] | --remove <rooms/id, worlds/id or characters/id>
 import { execFile } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { entryKey, moduleIssues, modulePublication, type Files, type Kind } from '@anify/module-contract/modules';
+import { entryKey, KINDS, moduleIssues, modulePublication, type Files, type Kind } from '@anify/module-contract/modules';
 import { describe } from '../../ue/host/release.ts';
 
 const run = promisify(execFile);
@@ -13,8 +13,9 @@ const wrangler = (...args: string[]) => run(join(import.meta.dirname, '../node_m
 
 function split(folder: string): [Kind, string] {
   const [all, id] = folder.split(sep).slice(-2);
-  if ((all !== 'rooms' && all !== 'worlds') || !id) throw new Error(`${folder} must be a folder in rooms/ or worlds/.`);
-  return [all === 'rooms' ? 'room' : 'world', id];
+  const kind = KINDS.find((one) => `${one}s` === all);
+  if (!kind || !id) throw new Error(`${folder} must be a folder in rooms/, worlds/ or characters/.`);
+  return [kind, id];
 }
 
 /** The checked files of the module in this folder. */
@@ -62,10 +63,10 @@ async function publish(folder: string, write: boolean) {
 
 if (import.meta.main) {
   const [first, second, ...rest] = process.argv.slice(2);
-  if (first === '--remove' && /^(rooms|worlds)\/[A-Za-z0-9_-]+$/.test(second ?? '') && rest.length === 0) {
+  if (first === '--remove' && /^(rooms|worlds|characters)\/[A-Za-z0-9_-]+$/.test(second ?? '') && rest.length === 0) {
     const key = entryKey(...split(second!));
     await wrangler('kv', 'key', 'delete', key, ...namespace());
     console.log(`${key} is removed.`);
   } else if (first && !first.startsWith('--') && (!second || second === '--write') && rest.length === 0) await publish(resolve(first), second === '--write');
-  else throw new Error('Usage: node scripts/publish-module.ts <rooms/id or worlds/id> [--write] | --remove <rooms/id or worlds/id>');
+  else throw new Error('Usage: node scripts/publish-module.ts <rooms/id, worlds/id or characters/id> [--write] | --remove <rooms/id, worlds/id or characters/id>');
 }

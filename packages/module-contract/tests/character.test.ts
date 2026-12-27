@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { emptyCharacter } from '../src/character.ts'
-import { chatIssues, draftIssues, portraitIssues, publicationIssues } from '../src/publish-character.ts'
-import { jpeg, testCharacter, webp } from './sample.ts'
+import { emptyCharacter, type PublishedCharacter } from '../src/character.ts'
+import { entryKey, moduleIssues, modulePublication } from '../src/modules.ts'
+import { chatIssues, draftIssues, portraitIssues, publication, publicationIssues } from '../src/publish-character.ts'
+import { jpeg, sampleCharacter, testCharacter, webp } from './sample.ts'
 
 const issuesOf = (change: Record<string, unknown>, id = 'test-friend') => publicationIssues(id, { ...testCharacter(), ...change }, webp(600, 900))
 
@@ -52,4 +53,22 @@ test('a portrait is a transparent WebP of a small size', () => {
     [Buffer.from('text'), 'is no picture; it must be a WebP'],
     [Buffer.concat([webp(600, 900), Buffer.alloc(1_000_000)]), 'is 1000030 bytes; the maximum is 1000000'],
   ] as const) assert.deepEqual(portraitIssues(bytes), [`portrait.webp: ${issue}`])
+})
+
+test('a folder is published as one entry with the text for the model', async () => {
+  const files = new Map(Object.entries(sampleCharacter()).map(([name, bytes]) => [name, new Uint8Array(bytes)]))
+  assert.deepEqual(moduleIssues('character', 'test-friend', files), [])
+  const { files: stored, entry } = await modulePublication('character', files, 1)
+  const portrait = stored[0]!
+  assert.match(portrait.key, /^modules\/characters\/[0-9a-f]{64}\.webp$/)
+  assert.equal(portrait.type, 'image/webp')
+  assert.equal(entry.key, entryKey('character', 'test-friend'))
+  const value = JSON.parse(entry.value) as PublishedCharacter
+  assert.deepEqual(value, { ...testCharacter(), portrait: `/r2/${portrait.key}` })
+  assert.equal(JSON.parse((await publication({ ...testCharacter(), face: null })).entry.value).portrait, null)
+
+  files.set('character.json', new TextEncoder().encode(JSON.stringify({ ...testCharacter(), persona: `Write to ${['somebody', 'players.dev'].join('@')}` })))
+  assert.deepEqual(moduleIssues('character', 'test-friend', files), ['character.json: holds an email address; remove it, because everybody could read it'])
+  files.delete('portrait.webp')
+  assert.deepEqual(moduleIssues('character', 'test-friend', files), ['must hold exactly character.json, portrait.webp'])
 })

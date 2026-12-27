@@ -151,7 +151,7 @@ async function signIn({ origins, account, homeWorldId }: LocalContext) {
 
 /** The copies belong to the code and the world that made them. Any change there gives them another folder. */
 const SOURCES = ['apps/engine/src', 'apps/engine/worker', 'apps/engine/prompts', 'apps/engine/tests/helpers',
-  'apps/codex-shell/src', 'apps/codex-shell/tests/helpers', 'apps/studio/migrations', 'apps/studio/scripts', 'apps/studio/shared', 'apps/studio/worker', 'packages', 'rooms', 'worlds', 'tools/local'];
+  'apps/codex-shell/src', 'apps/codex-shell/tests/helpers', 'apps/studio/migrations', 'apps/studio/scripts', 'apps/studio/shared', 'apps/studio/worker', 'packages', 'rooms', 'worlds', 'characters', 'tools/local'];
 function copiesFolder({ root, state, homeWorldId }: LocalContext): string {
   const hash = createHash('sha256').update(readFileSync(join(root, 'pnpm-lock.yaml'))).update(homeWorldId);
   for (const source of SOURCES.filter((folder) => existsSync(join(root, folder)))) {

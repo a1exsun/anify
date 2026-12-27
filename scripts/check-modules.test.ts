@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { changedModules } from './check-modules.ts'
 
-test('finds every room and world that a pull request adds or changes, whatever its files are called', (t) => {
+test('finds every room, world and character that a pull request adds or changes, whatever its files are called', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'anify-check-modules-'))
   t.after(() => rmSync(root, { recursive: true }))
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
@@ -40,7 +40,7 @@ test('finds every room and world that a pull request adds or changes, whatever i
   assert.deepEqual(found(() => rmSync(join(root, 'rooms/gone'), { recursive: true })), {})
   assert.deepEqual(found(() => write('rooms/old/room.glb', ...room('new'), 'README.md')), { 'rooms/new': true, 'rooms/old': true })
   assert.deepEqual(found(() => write('README.md', 'rooms/LICENSE', 'worlds/LICENSE', 'rooms/note.md')), {})
-  assert.deepEqual(found(() => write('worlds/new/world.json', 'worlds/new/pictures/a.jpg', 'rooms/old/room.json')), { 'rooms/old': true, 'worlds/new': true })
+  assert.deepEqual(found(() => write('worlds/new/world.json', 'worlds/new/pictures/a.jpg', 'rooms/old/room.json', 'characters/new/character.json', 'characters/LICENSE')), { 'characters/new': true, 'rooms/old': true, 'worlds/new': true })
   assert.deepEqual(found(() => rmSync(join(root, 'rooms/old/preview.jpg'))), { 'rooms/old': true })
   assert.deepEqual(found(() => write(...room('my room'), 'rooms/old/two words\nrooms/kept/房间.md', 'rooms/line\nbreak/"a"', 'rooms/--write/x')), {
     'rooms/my room': true, 'rooms/old': true, 'rooms/line\nbreak': true, 'rooms/--write': true,

@@ -1,10 +1,12 @@
-// The repository on GitHub, inside this process. Its branch dev holds the rooms and worlds that players get, so a merge adds one
+// The repository on GitHub, inside this process. Its branch dev holds the rooms, worlds and characters that players get, so a merge adds one
 // and a revert takes it down, as on the real one. Pull requests last until the next start; what was merged stays.
 import { startGitHub } from '../../apps/studio/tests/fixtures/github.ts';
-import { moduleFolder, written } from '../../packages/module-contract/src/modules.ts';
+import { KINDS, moduleFolder, written } from '../../packages/module-contract/src/modules.ts';
 import { roomKey } from '../../packages/module-contract/src/publish-room.ts';
 import { worldKey } from '../../packages/module-contract/src/publish-world.ts';
-import { isDraftWorld } from '../../packages/module-contract/src/trial.ts';
+import { characterKey } from '../../packages/module-contract/src/publish-character.ts';
+import type { PublishedCharacter } from '../../packages/module-contract/src/character.ts';
+import { isDraftWorld, TRIAL } from '../../packages/module-contract/src/trial.ts';
 import type { PublishedRoom } from '../../packages/module-contract/src/room.ts';
 
 const repo = 'local/anify';
@@ -41,18 +43,24 @@ export async function startModules() {
         changes[`worlds/${worldId}/world.json`] = written(JSON.parse(text));
         for (const [path, address] of pictures) changes[`worlds/${worldId}/${path}`] = await bytes(address);
       }
+      for (const { name } of (await entries.list({ prefix: characterKey('') })).keys) {
+        if (name.startsWith(characterKey(TRIAL))) continue;
+        const { portrait, ...character } = await entries.get(name, 'json') as PublishedCharacter;
+        changes[`characters/${character.id}/character.json`] = written(character);
+        changes[`characters/${character.id}/portrait.webp`] = await bytes(portrait!);
+      }
       github.connect(new URL('/github', await runtime.unsafeGetDirectURL('studio')).href);
       await github.push(changes);
       filled.resolve();
     },
-    /** What a maintainer does on GitHub, with the number of a pull request or the ID of a room or world. False when there is nothing to do it to. */
+    /** What a maintainer does on GitHub, with the number of a pull request or the ID of a module. False when there is nothing to do it to. */
     async change(action: string, name: string): Promise<boolean> {
       if (action === 'merge') {
         if (github.pulls[Number(name) - 1]?.state !== 'open') return false;
         await github.merge(Number(name));
         return true;
       }
-      const kind = (['room', 'world'] as const).find((one) => github.read('dev').has(`${moduleFolder(one, name)}/${one}.json`));
+      const kind = KINDS.find((one) => github.read('dev').has(`${moduleFolder(one, name)}/${one}.json`));
       if (kind) await github.revert(name, `${kind}s`);
       return kind !== undefined;
     },

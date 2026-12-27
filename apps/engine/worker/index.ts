@@ -2,7 +2,7 @@ import { isFirebaseFunctionsApiPath, proxyFirebaseFunctionsRequest } from './fir
 import playerRoutes from './routes/v1/player.ts';
 import adminRoutes from './routes/v1/admin.ts';
 import worldsRoutes from './routes/v1/worlds.ts';
-import roomRoutes from './routes/v1/rooms.ts';
+import moduleRoutes from './routes/v1/modules.ts';
 import { json, empty, corsHeaders, withCors } from './http.ts';
 import { adventureMediaRoute, serveAsset } from './routes/media.ts';
 import { handleMcp } from './mcp.ts';
@@ -45,8 +45,8 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     return withCors(await handleWorldsRoute(request, env), request, env);
   }
 
-  if (url.pathname === '/api/v1/rooms') {
-    return withCors(await roomRoutes.fetch(request, env), request, env);
+  if (url.pathname === '/api/v1/rooms' || url.pathname === '/api/v1/characters') {
+    return withCors(await moduleRoutes.fetch(request, env), request, env);
   }
 
   if (url.pathname.startsWith('/api/v1/admin/')) {
@@ -87,6 +87,7 @@ function isCorsPath(pathname: string): boolean {
     || pathname.startsWith('/api/v1/adventure-media/')
     || pathname === '/api/v1/worlds'
     || pathname === '/api/v1/rooms'
+    || pathname === '/api/v1/characters'
     || pathname.startsWith('/api/v1/worlds/')
     || pathname.startsWith('/api/v1/player/')
     || isFirebaseFunctionsApiPath(pathname);

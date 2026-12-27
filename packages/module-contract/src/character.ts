@@ -58,9 +58,6 @@ export interface PublishedCharacter extends ChatCharacter { portrait: string | n
 /** The same as Engine lists it, without the long text for the model. */
 export type ListedCharacter = Omit<PublishedCharacter, 'persona'>;
 
-/** Drops the text for the model. */
-export const listedCharacter = ({ persona: _, ...listed }: PublishedCharacter): ListedCharacter => listed;
-
 const none = () => ({ zh: '', en: '' });
 export const emptyCharacter = (): DraftCharacter => ({
   schemaVersion: 1, id: '', author: '', age: null, name: none(), title: none(), description: none(), greeting: none(), persona: '', face: null, figure: null,

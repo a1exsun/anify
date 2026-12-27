@@ -4,8 +4,9 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rm
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import type { PublishedCharacter } from '@anify/module-contract/character';
 import type { PublishedRoom } from '@anify/module-contract/room';
-import { sampleRoom, sampleWorld } from '../../../../packages/module-contract/tests/sample.ts';
+import { sampleCharacter, sampleRoom, sampleWorld } from '../../../../packages/module-contract/tests/sample.ts';
 import { createEnv, MemoryKV, send } from '../helpers/engine-env.ts';
 
 const engine = join(import.meta.dirname, '../..');
@@ -17,9 +18,10 @@ function workspace() {
   cpSync(join(engine, 'scripts/publish-module.ts'), join(root, 'engine/scripts/publish-module.ts'));
   symlinkSync(join(engine, 'node_modules/@anify'), join(root, 'engine/node_modules/@anify'));
   for (const file of ['release.ts', 'notices.ts']) cpSync(join(engine, '../ue/host', file), join(root, 'ue/host', file));
-  for (const folder of ['rooms/test-room', 'worlds/test-bay']) mkdirSync(join(root, folder), { recursive: true });
+  for (const folder of ['rooms/test-room', 'worlds/test-bay', 'characters/test-friend']) mkdirSync(join(root, folder), { recursive: true });
   for (const [name, bytes] of Object.entries(sampleRoom())) writeFileSync(join(root, 'rooms/test-room', name), bytes);
   writeFileSync(join(root, 'worlds/test-bay/world.json'), JSON.stringify(sampleWorld()));
+  for (const [name, bytes] of Object.entries(sampleCharacter())) writeFileSync(join(root, 'characters/test-friend', name), bytes);
   const wrangler = join(root, 'engine/node_modules/.bin/wrangler');
   writeFileSync(wrangler, `#!${process.execPath}
 const { appendFileSync, copyFileSync, writeFileSync } = require('node:fs'), root = ${JSON.stringify(root)}
@@ -35,6 +37,7 @@ if (step === 'get') process.env.DAMAGED ? writeFileSync(file, 'other') : copyFil
   return {
     room: join(root, 'rooms/test-room'),
     world: join(root, 'worlds/test-bay'),
+    character: join(root, 'characters/test-friend'),
     calls: () => existsSync(join(root, 'calls')) ? readFileSync(join(root, 'calls'), 'utf8').trim().split('\n') : [],
     kept: (key: string) => readFileSync(join(root, 'kept', encodeURIComponent(key)), 'utf8'),
     step: (args: string[], env: Record<string, string> = { WORLD_DATA_ID: 'worlds' }) => {
@@ -101,6 +104,25 @@ test('a world is stored with its pictures and the next revision', async (t) => {
   assert.deepEqual(worlds.map(({ id }) => id), ['test-bay']);
 });
 
+test('a character is stored with its persona, and the list for players leaves that out', async (t) => {
+  const { character, step, calls, kept, remove } = workspace();
+  t.after(remove);
+  assert.match(step([character, '--write']), /^0 characters:test-friend is published\.\n$/u);
+  const published = JSON.parse(kept('characters:test-friend')) as PublishedCharacter;
+  assert.match(published.portrait!, /^\/r2\/modules\/characters\/[0-9a-f]{64}\.webp$/u);
+  assert.deepEqual(published, { ...JSON.parse(readFileSync(join(character, 'character.json'), 'utf8')), portrait: published.portrait });
+
+  const { persona, ...listed } = published;
+  assert.notEqual(persona, '');
+  const tried = { ...published, id: 'draft-x-1', author: '', portrait: null };
+  const env = createEnv({ worldData: new MemoryKV({ 'characters:test-friend': JSON.stringify(published), 'characters:draft-x-1': JSON.stringify(tried), 'rooms:attic': '{}' }) });
+  assert.equal((await send(env, '/api/v1/characters', { token: null })).status, 401);
+  assert.deepEqual(await (await send(env, '/api/v1/characters')).json(), { characters: [listed] });
+
+  assert.match(step(['--remove', 'characters/test-friend']), /^0 characters:test-friend is removed\.\n$/u);
+  assert.equal(calls().at(-1), 'kv key delete characters:test-friend --namespace-id worlds --remote');
+});
+
 test('nothing is published from a wrong room, a damaged upload or a wrong command', (t) => {
   const { room, step, calls, remove } = workspace();
   t.after(remove);
@@ -110,7 +132,7 @@ test('nothing is published from a wrong room, a damaged upload or a wrong comman
   assert.match(step([room, '--wirte']), /^1 [\s\S]*Usage/u);
   assert.match(step(['--remove']), /^1 [\s\S]*Usage/u);
   assert.match(step(['--remove', 'test-room']), /^1 [\s\S]*Usage/u);
-  assert.match(step([join(room, '..')]), /^1 [\s\S]*must be a folder in rooms\/ or worlds\//u);
+  assert.match(step([join(room, '..')]), /^1 [\s\S]*must be a folder in rooms\/, worlds\/ or characters\//u);
   writeFileSync(join(room, 'preview.jpg'), Buffer.alloc(100_001));
   writeFileSync(join(room, 'room.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(room, 'room.json'), 'utf8')), id: 'attic', author: '' }));
   assert.match(step([room, '--write']), /^1 [\s\S]*author: must not be empty[\s\S]*id must be the name[\s\S]*not a JPEG[\s\S]*is 100001 bytes; the maximum is 100000/u);

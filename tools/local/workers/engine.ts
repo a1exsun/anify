@@ -41,12 +41,12 @@ export async function engineWorker({ projectId, homeWorldId, origins, secrets }:
   };
 }
 
-/** Every start publishes the rooms and worlds of this checkout again, so a changed file needs only a restart. */
+/** Every start publishes the rooms, worlds and characters of this checkout again, so a changed file needs only a restart. */
 export async function fillEngine({ root, empty }: LocalContext, runtime: any) {
   await seedEngine(runtime, 'engine');
   if (empty) return;
   const [assets, data] = [await runtime.getR2Bucket('GS_ASSETS', 'engine'), await runtime.getKVNamespace('WORLD_DATA', 'engine')];
-  const folders = globSync('{rooms,worlds}/*/', { cwd: root }).map((folder) => join(root, folder));
+  const folders = globSync('{rooms,worlds,characters}/*/', { cwd: root }).map((folder) => join(root, folder));
   for (const folder of folders) {
     const module = await readModule(folder);
     const { files, entry } = await modulePublication(module.kind, module.files, 1);

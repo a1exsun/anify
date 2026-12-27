@@ -163,7 +163,7 @@ export async function startGitHub({ repo, secret, port = 0 }: { repo: string; se
       await closePull(number)
       return status
     },
-    /** Takes a room or a world out of dev again. */
+    /** Takes a module out of dev again. */
     revert: (id: string, all = 'rooms') => push(Object.fromEntries([...filesOf('dev').keys()].filter((path) => path.startsWith(`${all}/${id}/`)).map((path) => [path, null]))),
     close: () => { server.close(); server.closeAllConnections() },
   }

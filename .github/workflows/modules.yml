@@ -1,9 +1,9 @@
-# Checks the rooms and worlds of a pull request. Strangers write them, so this gets no secret and may only read.
+# Checks the rooms, worlds and characters of a pull request. Strangers write them, so this gets no secret and may only read.
 name: Modules
 
 on:
   pull_request:
-    paths: [rooms/**, worlds/**]
+    paths: [rooms/**, worlds/**, characters/**]
 
 permissions:
   contents: read

@@ -1,4 +1,4 @@
-import { entryKey, folderIssues, moduleFolder, moduleIssues, modulePublication, type Files, type Kind } from '@anify/module-contract/modules'
+import { entryKey, folderIssues, KINDS, moduleFolder, moduleIssues, modulePublication, type Files, type Kind } from '@anify/module-contract/modules'
 import { TRIAL } from '@anify/module-contract/trial'
 import { DurableObject } from 'cloudflare:workers'
 import { Hono } from 'hono'
@@ -13,7 +13,7 @@ type Published = { tree?: string; revision?: number; refused?: string }
 /** Before the key of a module: the names of all its files in the bucket. */
 const FILES = 'files:'
 
-/** Gives players exactly the rooms and worlds on dev of the repository. There is one instance. */
+/** Gives players exactly the rooms, worlds and characters on dev of the repository. There is one instance. */
 export class ModulePublisher extends DurableObject<ModulesEnv> {
   /** The runtime runs one alarm at a time, and one that is set meanwhile afterwards. So no push is missed. */
   async request(): Promise<void> {
@@ -36,7 +36,7 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
   private async publish(modules: Modules): Promise<void> {
     const commit = await modules.head(BRANCH)
     const wanted = new Map<string, { kind: Kind; id: string; sha: string }>()
-    for (const kind of ['room', 'world'] as const) {
+    for (const kind of KINDS) {
       for (const [id, sha] of await modules.list(commit, kind)) wanted.set(entryKey(kind, id), { kind, id, sha })
     }
     // KV may answer with what it held a minute ago, so what was done here counts as well.
@@ -105,7 +105,7 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
     const down = records.filter(({ up }) => !up)
     if (down.length === 0) return
     const used = new Set(records.flatMap(({ up, files }) => (up ? files : [])))
-    // Worlds that somebody tries out, and what was published otherwise, have no record.
+    // What somebody tries out, and what was published otherwise, have no record.
     for (const key of [...(await this.listed(true)).keys()].filter((key) => !records.some(({ name }) => name === FILES + key))) {
       for (const [, file] of (await this.env.WORLD_DATA.get(key) ?? '').matchAll(/"\/r2\/(modules\/[^"]+)"/g)) used.add(file)
     }
@@ -115,12 +115,12 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
     for (const { name } of down) await this.ctx.storage.delete(name)
   }
 
-  /** What players get now, by its key. Worlds that somebody tries out are none of this, unless `trials` asks for them. */
+  /** What players get now, by its key. What somebody tries out is none of this, unless `trials` asks for them. */
   private async listed(trials = false): Promise<Map<string, Published>> {
     const found = new Map<string, Published>()
-    for (const kind of ['room', 'world'] as const) {
+    for (const kind of KINDS) {
       const [prefix, end] = entryKey(kind, '*').split('*')
-      const hidden = kind === 'world' && !trials ? prefix + TRIAL : undefined
+      const hidden = kind !== 'room' && !trials ? prefix + TRIAL : undefined
       let cursor: string | undefined
       do {
         const page: KVNamespaceListResult<Published> = await this.env.WORLD_DATA.list({ prefix, cursor })
