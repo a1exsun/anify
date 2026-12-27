@@ -441,9 +441,13 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.equal(await potions(), 5, 'the changed world begins anew');
     await assert.rejects(engine.tool('A', 'anify_apply_gm_resolution', turn(checked.operation_id), { thread }), /switched to another save/);
 
-    // The same draft goes on with its save, and the save of the one before is gone.
+    // The same draft goes on with its save, also when the player left in the middle of a turn, and the save of the one before is gone.
     await drop(second);
+    const { thread: secondThread } = await openAdventure('A', second);
+    const late = await check('A', { thread: secondThread });
     assert.equal((await leave('A', second)).status, 200);
+    await assert.rejects(engine.tool('A', 'anify_apply_gm_resolution', turn(late.operation_id), { thread: secondThread }), /switched to another save/);
+    assert.deepEqual(await engine.save('A'), reality.A);
     assert.equal((await enter('A', second)).status, 200);
     assert.equal(await potions(), 4);
     assert.equal((await leave('A', second)).status, 200);

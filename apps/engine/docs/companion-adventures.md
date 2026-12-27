@@ -20,7 +20,7 @@ Each world is published as `worlds:<id>:published`. Engine pages the KV listing 
 
 `GET /api/v1/worlds?language=zh|en` returns a `WorldSummary[]`, or `[]`. A world is listed only when both locales are `available` and its starting town connects to an unlocked adventure area. `POST /adventure/enter`, `POST /save` and `anify_save_initialize` apply the same check, so hiding a world also closes direct entry.
 
-A world ID that begins with `draft-` is a world that is still being built. Studio writes it for the link of the draft, under a new ID after every change, and KV drops it after 30 days. It is entered, read and left like any world, but never listed. Entering one deletes the player's saves in all other drafts. A draft does not hold the player: from inside one, `POST /adventure/enter` leads straight into another world, also during a turn or a battle.
+A world ID that begins with `draft-` is a world that is still being built. Studio writes it for the link of the draft, under a new ID after every change, and KV drops it after 30 days. It is entered, read and left like any world, but never listed. Entering one deletes the player's saves in all other drafts. A draft does not hold the player: from inside one, `POST /adventure/enter` leads straight into another world and `POST /adventure/leave` leads out, also during a turn or a battle.
 
 ## Player API
 
@@ -44,7 +44,7 @@ All routes are under `/api/v1/player` and need a Firebase bearer. Writes need an
 | 409 | `active_slot_mismatch` | The request was made for a save that is no longer active. |
 | 409 | `slot_changed` | The key, operation, thread or session belongs to another save, or the player switched while the request ran. |
 | 409 | `adventure_active`, `adventure_mismatch` | Leave the current adventure first, unless it is in a draft; the adventure to leave is not the active one. |
-| 409 | `pending_turn` | Finish the checked GM turn before switching. |
+| 409 | `pending_turn` | Finish the checked GM turn before switching. A draft never answers it. |
 | 409 | `world_revision_conflict` | The republished world no longer contains the saved location. |
 | 409 | `world_switch_requires_enter` | `POST /save` creates reality only in the world of `HOME_WORLD_ID`. |
 | 409 | `save_already_initialized` | `POST /save` never replaces reality. Reset it with `DELETE /save` first. |

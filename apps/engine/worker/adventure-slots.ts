@@ -81,7 +81,7 @@ export async function leaveAdventureSlot(input: SlotRequest): Promise<{ active: 
       await requireOwnedCompanion(state, slot.companionId);
       if (!state.active && await state.getSlot(slot)) return { active: null };
       if (!sameSlot(state.active, slot)) throw new StateConflict('adventure_mismatch', 'This companion adventure is not active.');
-      if (state.pending) {
+      if (state.pending && !isDraftWorld(slot.worldId)) {
         // A turn checked against a world that has since changed may never commit, so it cannot hold the player here.
         const published = await new KvDataProvider(input.worldData).findEnterableWorld(slot.worldId);
         if (published?.revision === state.worldRevision) {
