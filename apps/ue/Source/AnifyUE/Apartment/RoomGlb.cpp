@@ -21,6 +21,7 @@ namespace
 	constexpr int32 MaxLights = 4;
 	constexpr int32 MaxDepth = 64; // the reader frees each level inside the one before, so a deep file ends the stack
 	constexpr int32 MaxPieces = 128;
+	constexpr double MinSide = .01; // cm
 	constexpr double MaxReach = 20000; // cm from the room's origin
 	constexpr double MaxNumber = 1e9; // keeps every value finite as a float
 
@@ -389,6 +390,8 @@ FString FRoomGlb::Load(TConstArrayView<uint8> File, bool bTable)
 	for (const FRoomPiece& Piece : Pieces)
 	{
 		if (!Piece.Mesh.Triangles().Num() || !Reaches(Piece.Mesh)) return TEXT("a piece is empty or too large: ") + Piece.Name;
+		// The hand makes every piece as wide as its place, so no side may be nothing.
+		if (Piece.Mesh.GetBounds().BoxExtent.GetMin() * 2 < MinSide) return TEXT("a piece is thinner than 0.01 cm: ") + Piece.Name;
 	}
 	Materials = MoveTemp(RoomUsed);
 

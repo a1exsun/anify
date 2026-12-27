@@ -17,6 +17,7 @@
 namespace
 {
 	constexpr int32 MaxObjects = 300;
+	constexpr int32 MaxTriangles = 300000; // of all objects together
 	constexpr int32 HandRow = 7;
 	constexpr int32 MaxHand = 2 * HandRow;
 	constexpr double MaxAway = 1000; // cm from the middle of the table
@@ -121,6 +122,7 @@ void ASceneStage::Build(FRoomGlb& Source, UMaterialInterface* Master, const TArr
 	{
 		Names.Add(Piece.Name);
 		Meshes.Add(Maker.Mesh(Piece.Mesh, Piece.Materials));
+		Triangles.Add(Piece.Mesh.Triangles().Num());
 	}
 	Groups.SetNum(2 * Meshes.Num());
 	RegisterAllComponents();
@@ -153,6 +155,9 @@ FString ASceneStage::Show(const FString& Text)
 {
 	FStageShow Next;
 	if (FString Error = Next.Parse(Text, Names); !Error.IsEmpty()) return Error;
+	int32 Total = 0;
+	for (const FStageObject& Object : Next.Objects) Total += Triangles[Object.Piece];
+	if (Total > MaxTriangles) return FString::Printf(TEXT("more than %d triangles on the table"), MaxTriangles);
 	TMap<FString, int32> Known;
 	for (int32 i = 0; i < Objects.Num(); ++i) Known.Add(Objects[i].Id, i);
 	for (FStageObject& Object : Next.Objects)

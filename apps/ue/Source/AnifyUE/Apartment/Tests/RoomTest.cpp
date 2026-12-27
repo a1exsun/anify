@@ -151,7 +151,7 @@ bool FStageTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("Player"), PC)) return false;
 	// The surroundings, and one piece that lies 5 m away in the file.
 	const FString Table = Good.Replace(TEXT("\"nodes\":[0]"), TEXT("\"nodes\":[0,1]")).Replace(TEXT("\"name\":\"floor\""), TEXT("\"name\":\"place\""))
-		.Replace(TEXT("[0,2,0]}"), TEXT("[0,-1,0]},{\"name\":\"tile\",\"mesh\":0,\"translation\":[5,0,0],\"scale\":[0.05,0.05,0.05]}"));
+		.Replace(TEXT("[0,2,0]}"), TEXT("[0,-1,0]},{\"name\":\"tile\",\"mesh\":0,\"translation\":[5,0,0],\"rotation\":[0.0015,0,0,1],\"scale\":[0.05,0.05,0.05]}"));
 	const TArray<uint8> Glb = Build(Table, 2);
 	FRoomGlb Source;
 	TestEqual(TEXT("The file is a table"), Source.Load(Glb, true), FString());
@@ -159,6 +159,8 @@ bool FStageTest::RunTest(const FString& Parameters)
 		Source.Mesh.Triangles().Num() == 1 && Source.Pieces[0].Mesh.GetBounds().Origin.Equals(FVector(2.5, -2.5, 0), .01));
 	TestFalse(TEXT("Two pieces of one name"), FRoomGlb().Load(Build(Table.Replace(TEXT("[0,1]"), TEXT("[0,1,2]"))
 		.Replace(TEXT("],\n\t\t\"meshes\""), TEXT(",{\"name\":\"tile\",\"mesh\":0}],\"meshes\"")), 2), true).IsEmpty());
+
+	TestFalse(TEXT("A piece without thickness"), FRoomGlb().Load(Build(Table.Replace(TEXT("0.0015"), TEXT("0")), 2), true).IsEmpty());
 
 	const TArray<FString> Pieces = {TEXT("tile")};
 	const FString Show = TEXT(R"({"ms":100,"objects":[{"id":"a","piece":"tile","at":[0.1,0,0.2],"turn":[0,90,0],"scale":2,"touch":true},
@@ -262,9 +264,23 @@ bool FStageTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Back in the apartment"), !PC->GetStage() && !PC->IsInputBlocked() && PC->GetViewTarget() == PC->GetPawn() && SunShines());
 	TestFalse(TEXT("Nor afterwards"), PC->GetInteractionPrompt().ToString().Contains(TEXT("正在打开")));
 
+	// A piece of 1001 triangles.
+	const FString Triangle = TEXT("{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"indices\":2}");
+	FString Triangles = Triangle;
+	for (int32 i = 0; i < 1000; ++i) Triangles += TEXT(",") + Triangle;
+	const TArray<uint8> Heavy = Build(Table.Replace(*Triangle, *Triangles), 2);
+	const auto Many = [](int32 Count)
+	{
+		FString Objects;
+		for (int32 i = 0; i < Count; ++i) Objects += FString::Printf(TEXT("%s{\"id\":\"%d\",\"piece\":\"tile\",\"at\":[0,0,0]}"), i ? TEXT(",") : TEXT(""), i);
+		return TEXT("{\"ms\":0,\"objects\":[") + Objects + TEXT("]}");
+	};
 	TestTrue(TEXT("In a room"), PC->EnterRoom(Plan, Room));
 	const FVector There = PC->GetPawn()->GetActorLocation();
-	TestTrue(TEXT("The table opens there too, away from the room"), PC->OpenStage({}, Glb).IsEmpty() && PC->GetStage() && FVector::Dist(PC->GetStage()->GetActorLocation(), There) > 50000);
+	TestTrue(TEXT("The table opens there too, away from the room"), PC->OpenStage({}, Heavy).IsEmpty() && PC->GetStage() && FVector::Dist(PC->GetStage()->GetActorLocation(), There) > 50000);
+	PC->ShowStage(Many(299));
+	PC->ShowStage(Many(300));
+	TestEqual(TEXT("More than 300000 triangles are refused"), PC->GetStage()->GetObjects().Num(), 299);
 	PC->CloseStage();
 	TestTrue(TEXT("And the player is back in the room, without the sun"), PC->IsInRoom() && !SunShines() && PC->GetViewTarget() == PC->GetPawn() && PC->GetPawn()->GetActorLocation().Equals(There, 1.));
 	PC->LeaveRoom();

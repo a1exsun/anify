@@ -99,6 +99,7 @@ private:
 	TArray<FString> Names;
 	UPROPERTY()
 	TArray<TObjectPtr<class UStaticMesh>> Meshes;
+	TArray<int32> Triangles;
 	/** Two per piece: on the table and in the hand. Few pieces are of one kind in a hand, but only those on the table cast shadows. */
 	TArray<FGroup> Groups;
 	TArray<FStageObject> Objects;
