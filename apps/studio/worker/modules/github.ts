@@ -1,14 +1,17 @@
 // The repository that takes the modules, which is the one of the framework. Studio reaches it as a GitHub App that is installed there alone.
-import { ROOM_FILES } from '@anify/module-contract/publish-room'
+import { isPicturePath } from '@anify/module-contract'
+import type { WorldSource } from '@anify/module-contract/check'
+import { moduleFolder, type Files, type Kind } from '@anify/module-contract/modules'
 import type { Room } from '@anify/module-contract/room'
 import { importPKCS8, SignJWT } from 'jose'
 
-/** The three secrets are missing where nobody can submit a room. */
+/** The three secrets are missing where nobody can submit a module. */
 export type ModulesEnv = Env & { GITHUB_APP_ID?: string; GITHUB_APP_KEY?: string; GITHUB_WEBHOOK_SECRET?: string }
-/** The branch that players get the rooms of. */
+/** The branch that players get the modules of. */
 export const BRANCH = 'dev'
-const ROOM_BRANCH = 'module/rooms/'
-type Entry = { path: string; type: string; sha: string; size?: number }
+const PREFIX = 'module/'
+type Entry = { path: string; mode: string; type: string; sha: string; size?: number }
+export type Module = { kind: Kind; id: string; files: Files }
 export type PullRequest = { number: number; html_url: string; head: { ref: string; sha: string; repo: { full_name: string } | null } }
 
 class GitHubError extends Error {
@@ -34,16 +37,38 @@ function base64(bytes: Uint8Array): string {
 /** An indented block, in which GitHub neither notifies @names nor closes issues. */
 const quoted = (...lines: string[]) => lines.join('\n').split(/\r?\n/).map((line) => `    ${line}`).join('\n')
 
-const describe = ({ id, name, description, author }: Room, repo: string, commit: string) => `![preview.jpg](https://raw.githubusercontent.com/${repo}/${commit}/rooms/${id}/preview.jpg)
+/** What the reviewer reads. The texts come from strangers. */
+function describe({ kind, id, files }: Module, repo: string, commit: string): { title: string; body: string } {
+  const data: unknown = JSON.parse(new TextDecoder().decode(files.get(`${kind}.json`)))
+  const picture = (path: string) => `![${path}](https://raw.githubusercontent.com/${repo}/${commit}/${moduleFolder(kind, id)}/${path})`
+  const licence = '[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)'
+  const write = (name: string, ...parts: string[]) => ({ title: name.trim().replace(/\s+/g, ' '), body: `${parts.join('\n\n')}\n` })
+  if (kind === 'room') {
+    const { name, description, author } = data as Room
+    return write(name.en, picture('preview.jpg'), quoted(name.zh, description.zh), quoted(name.en, description.en), quoted(`Author: ${author}`), `License: ${licence}`)
+  }
+  const { zh, en } = (data as WorldSource).locales
+  const [chinese, english] = [zh, en].map(({ metadata }) => metadata.world as { name: string; description: string; coverImage?: string })
+  const cover = chinese.coverImage ?? ''
+  const counts = Object.entries({ ...zh.metadata, campaigns: zh.campaigns }).flatMap(([name, list]) => (Array.isArray(list) ? `${name}: ${list.length}` : []))
+  return write(
+    english.name,
+    isPicturePath(cover) ? picture(cover) : quoted(`Cover: ${cover || 'none'}`),
+    quoted(chinese.name, chinese.description),
+    quoted(english.name, english.description),
+    quoted(counts.join(', '), `pictures: ${files.size - 1}`),
+    `License: ${licence}, unless [worlds/LICENSE](https://github.com/${repo}/blob/${BRANCH}/worlds/LICENSE) names this world`
+  )
+}
 
-${quoted(name.zh, description.zh)}
-
-${quoted(name.en, description.en)}
-
-${quoted(`Author: ${author}`)}
-
-License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-`
+/** The name that Git gives to a file of this content. */
+async function blobSha(bytes: Uint8Array): Promise<string> {
+  const head = new TextEncoder().encode(`blob ${bytes.length}\0`)
+  const whole = new Uint8Array(head.length + bytes.length)
+  whole.set(head)
+  whole.set(bytes, head.length)
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', whole)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
 
 /** Signs in to the repository, or gives null when this deployment has none. */
 export async function connectModules({ GITHUB_API, MODULES_REPO, GITHUB_APP_ID, GITHUB_APP_KEY }: ModulesEnv) {
@@ -77,15 +102,22 @@ export async function connectModules({ GITHUB_API, MODULES_REPO, GITHUB_APP_ID, 
   /** What is in a folder. A commit stands for its whole content. */
   async function folder(sha: string): Promise<Entry[]> {
     const { tree, truncated } = await call<{ tree: Entry[]; truncated: boolean }>(`/git/trees/${sha}`)
-    // The missing entries would look like rooms that were removed.
+    // The missing entries would look like modules that were removed.
     if (truncated) throw new Error(`GitHub did not list all of ${sha}`)
     return tree
   }
 
-  /** The rooms at a commit, each with the version of its folder. */
-  async function rooms(commit: string): Promise<Map<string, string>> {
-    const all = (await folder(commit)).find(({ path, type }) => path === 'rooms' && type === 'tree')
+  /** The modules of a kind at a commit, each with the version of its folder. */
+  async function list(commit: string, kind: Kind): Promise<Map<string, string>> {
+    const all = (await folder(commit)).find(({ path, type }) => path === `${kind}s` && type === 'tree')
     return new Map((all ? await folder(all.sha) : []).filter(({ type }) => type === 'tree').map(({ path, sha }) => [path, sha]))
+  }
+
+  /** Everything in a folder but the folders in it, whose names are part of the paths. */
+  async function files(sha: string): Promise<Entry[]> {
+    const inside = await Promise.all((await folder(sha)).map(async (entry) =>
+      entry.type === 'tree' ? (await files(entry.sha)).map(({ path, ...rest }) => ({ ...rest, path: `${entry.path}/${path}` })) : [entry]))
+    return inside.flat()
   }
 
   // A fork can give its branch the same name.
@@ -93,24 +125,24 @@ export async function connectModules({ GITHUB_API, MODULES_REPO, GITHUB_APP_ID, 
 
   return {
     head,
-    folder,
-    rooms,
+    list,
+    files,
 
     async file(sha: string): Promise<Uint8Array<ArrayBuffer>> {
       return new Uint8Array(await (await send(`${repo}/git/blobs/${sha}`, 'GET', undefined, 'application/vnd.github.raw+json')).arrayBuffer())
     },
 
-    /** Shows at the commit why a room in it was not published. */
-    refuse: (commit: string, id: string, issue: string) =>
-      call(`/statuses/${commit}`, 'POST', { state: 'failure', context: `rooms/${id}`, description: issue.slice(0, 140) }),
+    /** Shows at the commit why a module in it was not published. */
+    refuse: (commit: string, folder: string, issue: string) =>
+      call(`/statuses/${commit}`, 'POST', { state: 'failure', context: folder, description: issue.slice(0, 140) }),
 
-    /** The open pull requests of Studio, by the ID of their room. */
+    /** The open pull requests of Studio, by the folder of their module. */
     async pullRequests(): Promise<Map<string, PullRequest>> {
       const found = new Map<string, PullRequest>()
       for (let page = 1; ; page += 1) {
         const pulls = await call<PullRequest[]>(`/pulls?state=open&per_page=100&page=${page}`)
         for (const pull of pulls) {
-          if (isOwn(pull) && pull.head.ref.startsWith(ROOM_BRANCH)) found.set(pull.head.ref.slice(ROOM_BRANCH.length), pull)
+          if (isOwn(pull) && pull.head.ref.startsWith(PREFIX)) found.set(pull.head.ref.slice(PREFIX.length), pull)
         }
         if (pulls.length < 100) return found
       }
@@ -119,7 +151,7 @@ export async function connectModules({ GITHUB_API, MODULES_REPO, GITHUB_APP_ID, 
     /** Removes the branch of a closed pull request that Studio made, unless something newer is on it. */
     async clean(pull: PullRequest): Promise<void> {
       const { ref, sha } = pull.head
-      if (!isOwn(pull) || !ref.startsWith('module/')) return
+      if (!isOwn(pull) || !ref.startsWith(PREFIX)) return
       const branch = ref.split('/').map(encodeURIComponent).join('/')
       try {
         if (await head(branch) === sha) await send(`${repo}/git/refs/heads/${branch}`, 'DELETE')
@@ -129,24 +161,33 @@ export async function connectModules({ GITHUB_API, MODULES_REPO, GITHUB_APP_ID, 
       }
     },
 
-    /** Puts the room into one commit on top of dev and opens a pull request or renews the open one. Null when dev already has exactly this room. */
-    async propose(room: Room, model: Uint8Array, preview: Uint8Array, open?: PullRequest): Promise<string | null> {
-      const contents = [new TextEncoder().encode(`${JSON.stringify(room, null, 2)}\n`), model, preview]
+    /** Puts the module into one commit on top of dev and opens a pull request or renews the open one. Null when dev already has exactly this module. */
+    async propose(module: Module, open?: PullRequest): Promise<string | null> {
+      const { kind, id } = module
+      const place = moduleFolder(kind, id)
       const parent = await head(BRANCH)
       const base = (await call<{ tree: { sha: string } }>(`/git/commits/${parent}`)).tree.sha
-      const files = await Promise.all(ROOM_FILES.map(async (name, at) => ({
-        path: `rooms/${room.id}/${name}`,
-        mode: '100644',
-        type: 'blob',
-        sha: (await call<{ sha: string }>('/git/blobs', 'POST', { content: base64(contents[at]), encoding: 'base64' })).sha,
-      })))
-      const tree = (await call<{ sha: string }>('/git/trees', 'POST', { base_tree: base, tree: files })).sha
+      const filesAt = async (commit: string) => {
+        const sha = (await list(commit, kind)).get(id)
+        return sha ? await files(sha) : []
+      }
+      const before = await filesAt(parent)
+      // GitHub takes about 80 new files a minute, so what it has already is not sent again.
+      const known = new Set([...before, ...(open ? await filesAt(open.head.sha) : [])].map(({ sha }) => sha))
+      const entry = (path: string, sha: string | null) => ({ path: `${place}/${path}`, mode: '100644', type: 'blob', sha })
+      const changed = await Promise.all([...module.files].map(async ([path, bytes]) => {
+        const sha = await blobSha(bytes)
+        if (!known.has(sha)) await call('/git/blobs', 'POST', { content: base64(bytes), encoding: 'base64' })
+        return entry(path, sha)
+      }))
+      const gone = before.filter(({ path }) => !module.files.has(path)).map(({ path }) => entry(path, null))
+      const tree = (await call<{ sha: string }>('/git/trees', 'POST', { base_tree: base, tree: [...changed, ...gone] })).sha
       if (tree === base) return null
-      const message = (await rooms(parent)).has(room.id)
-        ? `feat(rooms): Update the room ${room.id}, because its author changed it in Studio and wants every player to get the new version`
-        : `feat(rooms): Add the room ${room.id}, because its author built it in Studio and wants to share it with every player`
+      const message = before.length
+        ? `feat(${kind}s): Update the ${kind} ${id}, because its author changed it in Studio and wants every player to get the new version`
+        : `feat(${kind}s): Add the ${kind} ${id}, because its author built it in Studio and wants to share it with every player`
       const commit = (await call<{ sha: string }>('/git/commits', 'POST', { message, tree, parents: [parent] })).sha
-      const branch = `${ROOM_BRANCH}${room.id}`
+      const branch = `${PREFIX}${place}`
       try {
         await call(`/git/refs/heads/${branch}`, 'PATCH', { sha: commit, force: true })
       } catch (error) {
@@ -154,7 +195,7 @@ export async function connectModules({ GITHUB_API, MODULES_REPO, GITHUB_APP_ID, 
         if (!(error instanceof GitHubError) || ![404, 422].includes(error.status)) throw error
         await call('/git/refs', 'POST', { ref: `refs/heads/${branch}`, sha: commit })
       }
-      const text = { title: room.name.en.trim().replace(/\s+/g, ' '), body: describe(room, MODULES_REPO, commit) }
+      const text = describe(module, MODULES_REPO, commit)
       const { html_url } = open
         ? await call<PullRequest>(`/pulls/${open.number}`, 'PATCH', text)
         : await call<PullRequest>('/pulls', 'POST', { ...text, head: branch, base: BRANCH })

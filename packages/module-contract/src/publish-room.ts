@@ -17,7 +17,7 @@ export function publicationIssues(folder: string, room: unknown, model: Uint8Arr
 
 /** What to store for a room without issues: its files under a name that follows from their content, and its entry in WORLD_DATA. */
 export async function publication(room: Room, model: Uint8Array<ArrayBuffer>, preview: Uint8Array<ArrayBuffer>) {
-  const files = [await storedFile('rooms', 'room.glb', model), await storedFile('rooms', 'preview.jpg', preview)] as const;
+  const files = [await storedFile('room', 'room.glb', model), await storedFile('room', 'preview.jpg', preview)] as const;
   const value: PublishedRoom = { ...room, model: `/r2/${files[0].key}`, preview: `/r2/${files[1].key}` };
   return { files, entry: { key: roomKey(room.id), value: JSON.stringify(value) } };
 }

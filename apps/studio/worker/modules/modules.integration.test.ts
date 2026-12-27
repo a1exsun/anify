@@ -344,7 +344,7 @@ it('opens one pull request for a room, renews it, and gives players the room whi
   expect(await kv.get('rooms:blue-room', 'json')).toEqual({
     ...pinkRoom, id: 'blue-room', name: { zh: '蓝', en: 'Bluer' }, model: `/r2/${key('room.glb')}`, preview: `/r2/${key('preview.jpg')}`,
   })
-  expect((await kv.getWithMetadata('rooms:blue-room')).metadata).toEqual({ tree: expect.stringMatching(/^[0-9a-f]{40}$/) })
+  expect((await kv.getWithMetadata('rooms:blue-room')).metadata).toEqual({ tree: expect.stringMatching(/^[0-9a-f]{40}$/), revision: 1 })
   const stored = (await files.get(key('room.glb')))!
   expect(stored.httpMetadata?.contentType).toBe('model/gltf-binary')
   expect(Buffer.from(await stored.arrayBuffer()).equals(pinkModel)).toBe(true)
@@ -376,7 +376,7 @@ it('lets an account have three open pull requests', async () => {
   for (const id of ids) own.push(await finished('eager', `room-${id}`))
   for (const draft of own.slice(0, 3)) expect((await submit('eager', draft)).isError).toBe(false)
   const before = github.pulls.length
-  expect(textOf(await submit('eager', own[3]))).toContain('already has 3 rooms')
+  expect(textOf(await submit('eager', own[3]))).toContain('already has 3 rooms or worlds')
   // What is refused takes no ID, and an open one can still be renewed.
   expect((await submit('eager', own[0])).isError).toBe(false)
   expect(github.pulls).toHaveLength(before)

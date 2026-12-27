@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { ASSET_HINT, isWrongAsset, type AssetKind } from './asset.ts';
 
-export { ASSET_HINT, isAssetPath, isWrongAsset, type AssetKind } from './asset.ts';
+export { ASSET_HINT, isAssetPath, isPicturePath, isWrongAsset, type AssetKind } from './asset.ts';
 
 type List = 'areas' | 'characters' | 'items' | 'equipment' | 'quests' | 'enemies' | 'grimoire' | 'realms' | 'regions' | 'campaigns';
 /** What a reference points to: an entry of a list, of `items` and `equipment` together, or of the tasks beside it. */

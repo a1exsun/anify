@@ -57,7 +57,7 @@ export function publicationIssues(folder: string, world: unknown, pictures: Pict
 
 /** What to store for a world without issues: its pictures under names that follow from their content, and its entry in WORLD_DATA. */
 export async function publication(world: WorldSource, pictures: Pictures, revision: number) {
-  const files = await Promise.all([...pictures].map(([path, bytes]) => storedFile('worlds', path, bytes)));
+  const files = await Promise.all([...pictures].map(([path, bytes]) => storedFile('world', path, bytes)));
   const addresses = new Map(files.map(({ name, key }) => [name, `/r2/${key}`]));
   const value = JSON.stringify({ ...world, revision }, (_, entry: unknown) => typeof entry === 'string' ? addresses.get(entry) ?? entry : entry);
   return { files, entry: { key: worldKey(world.worldId), value } };

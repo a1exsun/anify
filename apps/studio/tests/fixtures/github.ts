@@ -73,7 +73,14 @@ export async function startGitHub({ repo, secret, port = 0 }: { repo: string; se
     }
     if (path === '/git/refs') return refs.set(body.ref.slice('refs/heads/'.length), body.sha) && {}
     if (path === '/git/blobs') return { sha: addBlob(Buffer.from(body.content, body.encoding)) }
-    if (path === '/git/trees') return { sha: addTree(new Map([...trees.get(body.base_tree)!, ...body.tree.map((entry: { path: string; sha: string }) => [entry.path, entry.sha])])) }
+    if (path === '/git/trees') {
+      // An entry without a content removes the file.
+      const files = new Map<string, string | null>(trees.get(body.base_tree)!)
+      for (const { path, sha } of body.tree) files.set(path, sha)
+      const missing = [...files.values()].find((sha) => sha !== null && !blobs.has(sha))
+      if (missing) throw new Error(`${missing} is not a blob`)
+      return { sha: addTree(new Map([...files].flatMap(([path, sha]) => (sha === null ? [] : [[path, sha]])))) }
+    }
     if (path === '/git/commits') return { sha: addCommit(body.tree, body.parents, body.message) }
     if (name === '/git/commits') return { sha: last, tree: { sha: commits.get(last)!.tree } }
     if (name === '/git/trees') return { truncated: false, tree: entriesOf(trees.get(commits.get(last)?.tree ?? last)!) }
@@ -149,12 +156,14 @@ export async function startGitHub({ repo, secret, port = 0 }: { repo: string; se
     async merge(number: number) {
       const { head } = pulls[number - 1]
       const folder = `${head.ref.slice('module/'.length)}/`
-      const status = await push(Object.fromEntries([...filesOf(head.ref)].filter(([path]) => path.startsWith(folder)).map(([path, sha]) => [path, blobs.get(sha)!])), `Merge ${head.ref}`)
+      const before = [...filesOf('dev').keys()].filter((path) => path.startsWith(folder)).map((path) => [path, null] as const)
+      const after = [...filesOf(head.ref)].filter(([path]) => path.startsWith(folder)).map(([path, sha]) => [path, blobs.get(sha)!] as const)
+      const status = await push(Object.fromEntries([...before, ...after]), `Merge ${head.ref}`)
       await closePull(number)
       return status
     },
-    /** Takes a room out of dev again. */
-    revert: (id: string) => push(Object.fromEntries([...filesOf('dev').keys()].filter((path) => path.startsWith(`rooms/${id}/`)).map((path) => [path, null]))),
+    /** Takes a room or a world out of dev again. */
+    revert: (id: string, all = 'rooms') => push(Object.fromEntries([...filesOf('dev').keys()].filter((path) => path.startsWith(`${all}/${id}/`)).map((path) => [path, null]))),
     close: () => { server.close(); server.closeAllConnections() },
   }
 }

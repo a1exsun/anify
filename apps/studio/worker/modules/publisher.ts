@@ -1,6 +1,5 @@
-import { MAX_MODEL_BYTES } from '@anify/module-contract/check'
-import { publication, publicationIssues, ROOM_FILES, roomKey } from '@anify/module-contract/publish-room'
-import type { Room } from '@anify/module-contract/room'
+import { entryKey, folderIssues, moduleFolder, moduleIssues, modulePublication, type Files, type Kind } from '@anify/module-contract/modules'
+import { TRIAL } from '@anify/module-contract/publish-world'
 import { DurableObject } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -8,7 +7,10 @@ import { BRANCH, connectModules, isSigned, type ModulesEnv, type PullRequest } f
 
 type Modules = NonNullable<Awaited<ReturnType<typeof connectModules>>>
 
-/** Gives players exactly the rooms on dev of the repository. There is one instance. */
+/** What players get of a module: the version of its folder in Git, which is missing when it was published otherwise, and how often it was published. */
+type Published = { tree?: string; revision?: number }
+
+/** Gives players exactly the rooms and worlds on dev of the repository. There is one instance. */
 export class ModulePublisher extends DurableObject<ModulesEnv> {
   /** The runtime runs one alarm at a time, and one that is set meanwhile afterwards. So no push is missed. */
   async request(): Promise<void> {
@@ -20,73 +22,77 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
       const modules = await connectModules(this.env)
       if (modules) await this.publish(modules)
     } catch (error) {
-      console.error('The rooms could not be published', error)
+      console.error('The modules could not be published', error)
       if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + 60_000)
     }
   }
 
   private async publish(modules: Modules): Promise<void> {
     const commit = await modules.head(BRANCH)
-    const rooms = await modules.rooms(commit)
+    const wanted = new Map<string, { kind: Kind; id: string; sha: string }>()
+    for (const kind of ['room', 'world'] as const) {
+      for (const [id, sha] of await modules.list(commit, kind)) wanted.set(entryKey(kind, id), { kind, id, sha })
+    }
     // KV may answer with what it held a minute ago, so what was done here counts as well.
-    const done = (await this.ctx.storage.get<Map<string, string>>('done')) ?? new Map<string, string>()
+    const done = (await this.ctx.storage.get<Map<string, Published>>('done')) ?? new Map<string, Published>()
     const listed = await this.listed()
 
-    const refused: Array<[id: string, issue: string]> = []
-    for (const [id, sha] of rooms) {
-      if (listed.get(id) === sha && done.get(id) === sha) continue
-      const { issues, room, model, preview } = await this.read(modules, id, sha)
+    const refused: Array<[folder: string, issue: string]> = []
+    for (const [key, { kind, id, sha }] of wanted) {
+      const [last, shown] = [done.get(key), listed.get(key)]
+      if (shown?.tree === sha && last?.tree === sha) continue
+      const { issues, files } = await this.read(modules, kind, id, sha)
       if (issues.length > 0) {
-        refused.push([id, issues[0]])
+        refused.push([moduleFolder(kind, id), issues[0]])
         continue
       }
-      const { files, entry } = await publication(room as Room, model, preview)
-      for (const { key, bytes, type, sha256 } of files) {
-        await this.env.PUBLIC_FILES.put(key, bytes, { httpMetadata: { contentType: type }, sha256 })
+      const published = { tree: sha, revision: Math.max(last?.revision ?? 0, shown?.revision ?? 0) + 1 }
+      const { files: stored, entry } = await modulePublication(kind, files, published.revision)
+      for (const { key: name, bytes, type, sha256 } of stored) {
+        await this.env.PUBLIC_FILES.put(name, bytes, { httpMetadata: { contentType: type }, sha256 })
       }
-      await this.ctx.storage.put('done', done.set(id, sha))
-      await this.env.WORLD_DATA.put(entry.key, entry.value, { metadata: { tree: sha } })
+      await this.ctx.storage.put('done', done.set(key, published))
+      await this.env.WORLD_DATA.put(entry.key, entry.value, { metadata: published })
     }
-    for (const id of new Set([...listed.keys(), ...done.keys()])) {
-      if (rooms.has(id)) continue
-      await this.env.WORLD_DATA.delete(roomKey(id))
-      done.delete(id)
-      await this.ctx.storage.put('done', done)
+
+    const home = entryKey('world', this.env.HOME_WORLD_ID)
+    // Every new player starts there, so whatever is on dev, it stays.
+    if (!wanted.has(home)) console.error(`The home world ${this.env.HOME_WORLD_ID} is not in worlds/ on ${BRANCH}. Players keep the one that is published.`)
+    for (const key of new Set([...listed.keys(), ...done.keys()])) {
+      if (wanted.has(key) || key === home || (!listed.has(key) && !done.get(key)?.tree)) continue
+      await this.env.WORLD_DATA.delete(key)
+      // Engine tells by the revision whether a world changed, so one that comes back goes on counting.
+      await this.ctx.storage.put('done', done.set(key, { revision: done.get(key)?.revision ?? listed.get(key)?.revision }))
     }
-    // Last, so that a wrong room does not keep the others waiting.
-    for (const [id, issue] of refused) await modules.refuse(commit, id, issue)
+    // Last, so that a wrong module does not keep the others waiting.
+    for (const [folder, issue] of refused) await modules.refuse(commit, folder, issue)
   }
 
-  /** The rooms that players get, each with the version of its folder in Git. */
-  private async listed(): Promise<Map<string, string | undefined>> {
-    const rooms = new Map<string, string | undefined>()
-    const prefix = roomKey('')
-    let cursor: string | undefined
-    do {
-      const page: KVNamespaceListResult<{ tree?: string }> = await this.env.WORLD_DATA.list({ prefix, cursor })
-      for (const { name, metadata } of page.keys) rooms.set(name.slice(prefix.length), metadata?.tree)
-      cursor = page.list_complete ? undefined : page.cursor
-    } while (cursor)
-    return rooms
+  /** What players get now, by its key. Worlds that somebody tries out are none of this. */
+  private async listed(): Promise<Map<string, Published>> {
+    const found = new Map<string, Published>()
+    for (const kind of ['room', 'world'] as const) {
+      const [prefix, end] = entryKey(kind, '*').split('*')
+      const trials = kind === 'world' ? prefix + TRIAL : undefined
+      let cursor: string | undefined
+      do {
+        const page: KVNamespaceListResult<Published> = await this.env.WORLD_DATA.list({ prefix, cursor })
+        for (const { name, metadata } of page.keys) {
+          if (name.endsWith(end) && !(trials && name.startsWith(trials))) found.set(name, metadata ?? {})
+        }
+        cursor = page.list_complete ? undefined : page.cursor
+      } while (cursor)
+    }
+    return found
   }
 
-  private async read(modules: Modules, id: string, sha: string) {
-    const none = new Uint8Array()
-    const wrong = (issue: string) => ({ issues: [issue], room: undefined, model: none, preview: none })
-    const entries = await modules.folder(sha)
-    const found = ROOM_FILES.map((name) => entries.find(({ path, type }) => path === name && type === 'blob'))
-    if (entries.length !== ROOM_FILES.length || found.includes(undefined)) return wrong(`must hold exactly ${ROOM_FILES.join(', ')}`)
-    // Before anything is downloaded.
-    const large = found.find((entry) => entry!.size! > MAX_MODEL_BYTES)
-    if (large) return wrong(`${large.path}: is ${large.size} bytes; the maximum is ${MAX_MODEL_BYTES}`)
-    const [text, model, preview] = await Promise.all(found.map((entry) => modules.file(entry!.sha)))
-    let room: unknown
-    try {
-      room = JSON.parse(new TextDecoder().decode(text))
-    } catch {
-      return wrong('room.json: is not JSON')
-    }
-    return { issues: publicationIssues(id, room, model, preview), room, model, preview }
+  private async read(modules: Modules, kind: Kind, id: string, sha: string): Promise<{ issues: string[]; files: Files }> {
+    const entries = await modules.files(sha)
+    const wrong = entries.find(({ mode }) => mode !== '100644')
+    const issues = wrong ? [`${wrong.path}: is not an ordinary file`] : folderIssues(kind, new Map(entries.map(({ path, size }) => [path, size!])))
+    if (issues.length > 0) return { issues, files: new Map() }
+    const files = new Map(await Promise.all(entries.map(async (entry) => [entry.path, await modules.file(entry.sha)] as const)))
+    return { issues: moduleIssues(kind, id, files), files }
   }
 }
 

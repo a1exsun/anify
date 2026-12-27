@@ -1,7 +1,7 @@
-import { publicationIssues, ROOM_FILES, roomKey } from '@anify/module-contract/publish-room'
-import type { Room } from '@anify/module-contract/room'
+import type { WorldSource } from '@anify/module-contract/check'
+import { entryKey, moduleFolder, moduleIssues, written, type Files, type Kind } from '@anify/module-contract/modules'
 import { draftLink } from './draft.ts'
-import { connectModules, type ModulesEnv } from './github.ts'
+import { connectModules, type Module, type ModulesEnv } from './github.ts'
 import { answered, failed, LICENCE, type ToolResult } from './tools.ts'
 
 const MAX_OPEN = 3
@@ -13,36 +13,62 @@ export async function submit(env: ModulesEnv, uid: string, draft: string, licenc
   if (!(await stub.isOwnedBy(uid))) return failed('There is no such draft in this account. Call open.')
   const saved = await stub.read()
   if (!saved) return failed('This draft is still empty. Build the room with run first.')
-  const { model, cover } = saved
+  const { room, model, cover } = saved
   if (!cover) return failed('preview.jpg is missing. Take a photo of the room with look({ from, to, cover: true }) first.')
-  const issues = publicationIssues(saved.room.id, saved.room, model, cover)
-  if (issues.length > 0) return failed(`The room cannot be submitted yet:\n${issues.join('\n')}`)
-  const room = saved.room as Room
+  const module: Module = { kind: 'room', id: room.id, files: new Map([['room.json', written(room)], ['room.glb', model], ['preview.jpg', cover]]) }
+  const { kind, id, files } = module
+  const issues = moduleIssues(kind, id, files)
+  if (issues.length > 0) return failed(`The ${kind} cannot be submitted yet:\n${issues.join('\n')}`)
 
-  const modules = await connectModules(env)
-  if (!modules) {
-    const files = ROOM_FILES.map((name) => `${draftLink(env, draft)}/${name}`)
-    return failed(`This deployment has no repository for rooms, so nothing was submitted. The room is fine. The user can download its files here:\n${files.join('\n')}`)
+  // A published module without an owner did not come from here.
+  const isForeign = async () => await ownerOf(env, kind, id) === null && await env.WORLD_DATA.get(entryKey(kind, id)) !== null
+  const result = await isForeign() ? taken(kind, id) : await offer(env, uid, module)
+  if (!result) {
+    const links = [...files.keys()].map((name) => `${draftLink(env, draft)}/${name}`)
+    return failed(`This deployment has no repository for modules, so nothing was submitted. The ${kind} is fine. The user can download its files here:\n${links.join('\n')}`)
   }
+  if ('refused' in result) return failed(result.refused)
+  return result.pullRequest
+    ? answered({ pullRequest: result.pullRequest, next: `Give the user this address. The ${kind} appears in the game after a review.` })
+    : answered({ next: `Nothing was submitted, because exactly this ${kind} is already in the game.` })
+}
 
-  const ownerOf = () => env.CONTENT_DB.prepare("SELECT owner_uid FROM module_owners WHERE kind = 'room' AND module_id = ?1").bind(room.id).first<string>('owner_uid')
-  const taken = failed(`The id ${room.id} belongs to another room. Set room.id to a different one with run, then submit again.`)
-  const owner = await ownerOf()
-  // A published room without an owner did not come from here.
-  if (owner === null ? await env.WORLD_DATA.get(roomKey(room.id)) !== null : owner !== uid) return taken
+const ownerOf = (env: Env, kind: Kind, id: string) =>
+  env.CONTENT_DB.prepare('SELECT owner_uid FROM module_owners WHERE kind = ?1 AND module_id = ?2').bind(kind, id).first<string>('owner_uid')
+const taken = (kind: Kind, id: string) => ({ refused: `The id ${id} belongs to another ${kind}. Choose a different one, then submit again.` })
+
+/** Opens a pull request for a checked module, or renews the open one. Its address is null when dev has exactly this module, and all is null where no repository is set up. */
+export async function offer(env: ModulesEnv, uid: string, module: Module): Promise<{ refused: string } | { pullRequest: string | null } | null> {
+  const { kind, id } = module
+  const modules = await connectModules(env)
+  if (!modules) return null
+  const owner = await ownerOf(env, kind, id)
+  if (owner !== null && owner !== uid) return taken(kind, id)
 
   const pulls = await modules.pullRequests()
-  if (!pulls.has(room.id)) {
-    const { results } = await env.CONTENT_DB.prepare("SELECT module_id FROM module_owners WHERE kind = 'room' AND owner_uid = ?1").bind(uid).all<{ module_id: string }>()
-    const waiting = results.flatMap(({ module_id }) => pulls.get(module_id)?.html_url ?? [])
-    if (waiting.length >= MAX_OPEN) return failed(`This account already has ${MAX_OPEN} rooms that wait for a review. Submit this one when one of them is done:\n${waiting.join('\n')}`)
+  const open = pulls.get(moduleFolder(kind, id))
+  if (!open) {
+    const { results } = await env.CONTENT_DB.prepare('SELECT kind, module_id AS id FROM module_owners WHERE owner_uid = ?1').bind(uid).all<{ kind: Kind; id: string }>()
+    const waiting = results.flatMap((own) => pulls.get(moduleFolder(own.kind, own.id))?.html_url ?? [])
+    if (waiting.length >= MAX_OPEN) return { refused: `This account already has ${MAX_OPEN} rooms or worlds that wait for a review. Submit this one when one of them is done:\n${waiting.join('\n')}` }
   }
-  await env.CONTENT_DB.prepare("INSERT OR IGNORE INTO module_owners (kind, module_id, owner_uid) VALUES ('room', ?1, ?2)").bind(room.id, uid).run()
+  await env.CONTENT_DB.prepare('INSERT OR IGNORE INTO module_owners (kind, module_id, owner_uid) VALUES (?1, ?2, ?3)').bind(kind, id, uid).run()
   // Another account may have been faster.
-  if (await ownerOf() !== uid) return taken
+  if (await ownerOf(env, kind, id) !== uid) return taken(kind, id)
+  return { pullRequest: await modules.propose(module, open) }
+}
 
-  const url = await modules.propose(room, model, cover, pulls.get(room.id))
-  return url
-    ? answered({ pullRequest: url, next: 'Give the user this address. The room appears in the game after a review.' })
-    : answered({ next: 'Nothing was submitted, because exactly this room is already in the game.' })
+/** The files of a world from the editor. One that was published names its own pictures by their addresses in the bucket, so they come back from there. */
+export async function worldFiles(env: Env, source: WorldSource): Promise<Files> {
+  const pictures = new Map<string, Uint8Array<ArrayBuffer>>()
+  const paths = new Map<string, string>()
+  for (const address of new Set(JSON.stringify(source).match(/(?<=")\/r2\/modules\/worlds\/[0-9a-f]{64}\.(?:jpg|webp)(?=")/g))) {
+    const stored = await env.PUBLIC_FILES.get(address.slice('/r2/'.length))
+    if (!stored) continue
+    const [, name, ending] = /(\w{16})\w*\.(\w+)$/.exec(address)!
+    paths.set(address, `pictures/${name}.${ending}`)
+    pictures.set(paths.get(address)!, new Uint8Array(await stored.arrayBuffer()))
+  }
+  const world: unknown = JSON.parse(JSON.stringify(source), (_, value: unknown) => (typeof value === 'string' ? paths.get(value) ?? value : value))
+  return new Map([['world.json', written(world)], ...pictures])
 }

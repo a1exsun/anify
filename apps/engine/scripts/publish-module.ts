@@ -12,9 +12,9 @@ const run = promisify(execFile);
 const wrangler = (...args: string[]) => run(join(import.meta.dirname, '../node_modules/.bin/wrangler'), [...args, '--remote'], { cwd: tmpdir() });
 
 function split(folder: string): [Kind, string] {
-  const [kind, id] = folder.split(sep).slice(-2);
-  if ((kind !== 'rooms' && kind !== 'worlds') || !id) throw new Error(`${folder} must be a folder in rooms/ or worlds/.`);
-  return [kind, id];
+  const [all, id] = folder.split(sep).slice(-2);
+  if ((all !== 'rooms' && all !== 'worlds') || !id) throw new Error(`${folder} must be a folder in rooms/ or worlds/.`);
+  return [all === 'rooms' ? 'room' : 'world', id];
 }
 
 /** The checked files of the module in this folder. */
@@ -49,7 +49,7 @@ async function publish(folder: string, write: boolean) {
     for (const { name, key: stored, type, sha256 } of files) {
       await wrangler('r2', 'object', 'put', `anify/${stored}`, '--file', join(folder, name), '--content-type', type);
       await wrangler('r2', 'object', 'get', `anify/${stored}`, '--file', copy);
-      if ((await describe(copy)).sha256 !== sha256) throw new Error(`The bucket holds other content under ${stored}. ${kind}/${id} was not published.`);
+      if ((await describe(copy)).sha256 !== sha256) throw new Error(`The bucket holds other content under ${stored}. The ${kind} ${id} was not published.`);
     }
     await writeFile(copy, entry.value);
     await wrangler('kv', 'key', 'put', entry.key, '--path', copy, '--metadata', JSON.stringify({ revision }), ...target);

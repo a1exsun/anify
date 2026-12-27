@@ -65,20 +65,20 @@ test('refuses a world whose ID is no name for its folder or belongs to a trial',
 })
 
 test('refuses folders by their names and sizes before anything is read', () => {
-  const world = (...others: [string, number][]) => folderIssues('worlds', new Map([['world.json', 10], ...others]))
+  const world = (...others: [string, number][]) => folderIssues('world', new Map([['world.json', 10], ...others]))
   assert.deepEqual(world(['pictures/a.jpg', 200_000]), [])
   assert.match(world(['pictures/a.jpg', 200_001]).join(), /pictures\/a\.jpg: is 200001 bytes/)
   assert.match(world(['pictures/a.svg', 1], ['run.js', 1]).join(), /not "pictures\/a\.svg", "run\.js"$/)
   assert.match(world(...Array.from({ length: 61 }, (_, at): [string, number] => [`pictures/${at}.jpg`, 1])).join(), /holds 61 pictures; the maximum is 60/)
-  assert.deepEqual(folderIssues('worlds', new Map([['room.json', 1]])), ['must hold world.json'])
-  assert.deepEqual(folderIssues('rooms', new Map([['world.json', 1]])), ['must hold exactly room.json, room.glb, preview.jpg'])
-  assert.deepEqual(moduleIssues('worlds', 'lantern-bay', new Map([['world.json', new Uint8Array([0x7b])]])), ['world.json: is not JSON'])
+  assert.deepEqual(folderIssues('world', new Map([['room.json', 1]])), ['must hold world.json'])
+  assert.deepEqual(folderIssues('room', new Map([['world.json', 1]])), ['must hold exactly room.json, room.glb, preview.jpg'])
+  assert.deepEqual(moduleIssues('world', 'lantern-bay', new Map([['world.json', new Uint8Array([0x7b])]])), ['world.json: is not JSON'])
 })
 
 test('publishes the pictures of a world under the names of their content', async () => {
   const files: Files = new Map([['world.json', written(withPictures('pictures/cover.jpg'))], ['pictures/cover.jpg', jpeg(8, 8)]])
-  assert.deepEqual(moduleIssues('worlds', 'lantern-bay', files), [])
-  const { files: [cover, ...others], entry } = await modulePublication('worlds', files, 7)
+  assert.deepEqual(moduleIssues('world', 'lantern-bay', files), [])
+  const { files: [cover, ...others], entry } = await modulePublication('world', files, 7)
   assert.deepEqual(others, [])
   assert.match(cover!.key, /^modules\/worlds\/[0-9a-f]{64}\.jpg$/)
   assert.equal(cover!.type, 'image/jpeg')
@@ -86,10 +86,10 @@ test('publishes the pictures of a world under the names of their content', async
   assert.deepEqual(JSON.parse(entry.value), { ...withPictures(`/r2/${cover!.key}`), revision: 7 })
 })
 
-for (const kind of ['rooms', 'worlds'] as const) {
-  const all = join(import.meta.dirname, '../../..', kind)
+for (const kind of ['room', 'world'] as const) {
+  const all = join(import.meta.dirname, '../../..', `${kind}s`)
   for (const { name } of readdirSync(all, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
-    test(`${kind}/${name} of this repository can be published`, () => {
+    test(`the ${kind} ${name} of this repository can be published`, () => {
       const root = join(all, name)
       const files = readdirSync(root, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
       assert.deepEqual(moduleIssues(kind, basename(root), new Map(files.map((file) => {
