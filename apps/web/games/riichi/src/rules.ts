@@ -58,7 +58,7 @@ export const RULES_EN: Rules = [
     "An east-only match of four hands. Everybody starts with 25000 points, and the target is 30000.",
     "The dealer stays after winning, or after a draw while waiting, and adds a honba. An abortive draw also keeps the dealer. Each honba is worth 300 points to the winner.",
     "The match ends after East 4 without extra hands. In East 4 it also ends when the dealer would stay but leads with 30000 or more, except after an abortive draw.",
-    "It ends at once when somebody falls below 0. Riichi sticks left over go to first place. Placement adds +20, +10, −10 and −20.",
+    "It ends at once when somebody falls below 0. Riichi sticks left over go to first place, and of equal scores the one closest to the first dealer ranks higher. Placement adds +20, +10, −10 and −20, and first place also takes the rest of the points below the target.",
   ]],
   ["Chi, pon and kan", [
     "Chi only takes the discard of the player to your left. Pon and kan take it from anybody. Ron comes before pon and kan, and those before chi.",

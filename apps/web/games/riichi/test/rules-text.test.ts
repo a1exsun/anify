@@ -29,7 +29,7 @@ test("the English rules have the same sections and the same facts", () => {
   assert.equal(RULES_EN.length, RULES.length);
   const english = JSON.stringify(RULES_EN);
   for (const phrase of [
-    "starts with 25000 points", "match of four hands", "without extra hands", "after a draw while waiting", "Two players can win on one discard", "falls below 0",
+    "starts with 25000 points", "match of four hands", "without extra hands", "after a draw while waiting", "Two players can win on one discard", "falls below 0", "closest to the first dealer ranks higher", "first place also takes the rest",
     "leads with 30000 or more", "Tanyao counts with open sets", "may not discard the same tile", "double wind is 4 fu", "is not rounded up", "pays for it",
     "nine terminals", "nagashi mangan", "only if the waits stay the same", "other kans at the next discard", "4 tiles left in the wall", "are double",
   ]) assert.ok(english.includes(phrase), phrase);
