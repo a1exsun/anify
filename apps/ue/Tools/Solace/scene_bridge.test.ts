@@ -10,7 +10,7 @@ type Canvas = {
   focuses: number; focus(): void; cancelled: number; cancelSolaceTouches(): void;
   solaceScene?: {bind(memory: SharedArrayBuffer, state: number, text: number, size: number): void; activate(id: string): boolean;
     take(memory: SharedArrayBuffer, plan: number, planSize: number, model: number, modelSize: number): boolean;
-    staged(ok: boolean): void; pick(id: string): void; leave(): boolean};
+    staged(ok: boolean): void; pick(id: string): void; button(key: string): void; leave(): boolean};
 };
 type Bridge = {
   connect(canvas: Canvas): Promise<boolean>;
@@ -198,6 +198,19 @@ test('a table, its latest show and the end of the game reach UE in order, also w
   p.scene.pick('t1');
   await settle();
   assert.deepEqual(p.inbox, [{type: 'anify.scene.staged', v: 1, ok: true}, {type: 'anify.scene.pick', v: 1, id: 't1'}, {type: 'anify.scene.leave', v: 1}]);
+  p.port.close();
+});
+
+test('keys for the buttons of the host pass also under its panel, and a held one no faster than 20 times a second', async () => {
+  const p = await open();
+  await p.say(start([game]));
+  p.bind();
+  await p.say({type: 'anify.scene.pause', v: 1});
+  for (const key of ['next', 'next', 'press', 'away']) p.scene.button(key);
+  await new Promise(resolve => setTimeout(resolve, 60));
+  p.scene.button('previous');
+  await p.say({type: 'anify.scene.resume', v: 1});
+  assert.deepEqual(p.inbox, ['next', 'press', 'away', 'previous'].map(key => ({type: 'anify.scene.button', v: 1, key})));
   p.port.close();
 });
 

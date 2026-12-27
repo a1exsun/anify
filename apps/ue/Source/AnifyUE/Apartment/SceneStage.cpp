@@ -357,6 +357,11 @@ FString ASceneStage::Pick(FVector2D Screen) const
 	return Best ? Best->Id : FString();
 }
 
+bool ASceneStage::HasChoice() const
+{
+	return Objects.ContainsByPredicate([](const FStageObject& Object) { return Object.bTouch; });
+}
+
 void ASceneStage::FocusNext(int32 Step)
 {
 	TArray<FString> Ids;
@@ -368,7 +373,7 @@ void ASceneStage::FocusNext(int32 Step)
 
 bool ASceneStage::GetFocusBox(FBox2D& Out) const
 {
-	const FStageObject* Object = Focused.IsEmpty() ? nullptr : Objects.FindByPredicate([&](const FStageObject& Each) { return Each.Id == Focused; });
+	const FStageObject* Object = Focused.IsEmpty() || bOnButtons ? nullptr : Objects.FindByPredicate([&](const FStageObject& Each) { return Each.Id == Focused; });
 	if (Object) Out = ProjectBox(*Object);
 	return Object != nullptr;
 }

@@ -407,11 +407,21 @@ void AAnifyApartmentPlayerController::PlayerTick(float DeltaTime)
 	}
 }
 
+static int32 Sideways(const FKey& Key)
+{
+	return Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left ? -1 : Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right ? 1 : 0;
+}
+
 bool AAnifyApartmentPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+	// A held key moves on, but it never chooses twice.
+	const bool bStageKey = GetStage() && !Params.Key.IsAxis1D() && !Params.Key.IsAxis2D() &&
+		(Params.Event == IE_Pressed || (Params.Event == IE_Repeat && Sideways(Params.Key)));
 	// Releases still pass, so a key held into the pause cannot stay down.
 	if (bScenePaused && Params.Event != IE_Released)
 	{
+		// The page reads the keyboard itself while it covers the table, but only the scene hears the gamepad.
+		if (bStageKey && Params.Key.IsGamepadKey()) StageKey(Params.Key);
 		return true;
 	}
 
@@ -453,7 +463,7 @@ bool AAnifyApartmentPlayerController::InputKey(const FInputKeyEventArgs& Params)
 	// The stick axes still pass, for the right stick.
 	if (GetStage() && !Params.Key.IsAxis1D() && !Params.Key.IsAxis2D() && Params.Event != IE_Released)
 	{
-		if (Params.Event == IE_Pressed || Params.Event == IE_Repeat) StageKey(Params.Key);
+		if (bStageKey) StageKey(Params.Key);
 		return true;
 	}
 
@@ -463,11 +473,39 @@ bool AAnifyApartmentPlayerController::InputKey(const FInputKeyEventArgs& Params)
 void AAnifyApartmentPlayerController::StageKey(const FKey& Key)
 {
 	ASceneStage* Stage = GetStage();
-	if (Key == EKeys::Left || Key == EKeys::Gamepad_DPad_Left) Stage->FocusNext(-1);
-	else if (Key == EKeys::Right || Key == EKeys::Gamepad_DPad_Right) Stage->FocusNext(1);
-	else if (Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom) PickPiece(Stage->GetFocus());
+	const int32 Step = Sideways(Key);
+	const bool bPress = Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom;
+	const bool bUp = Key == EKeys::Up || Key == EKeys::Gamepad_DPad_Up, bDown = Key == EKeys::Down || Key == EKeys::Gamepad_DPad_Down;
+	// The page draws the buttons of a game and marks one of them. Under its panel, and without a piece to choose, there is nothing else.
+	const bool bPieces = Stage->HasChoice();
+	if (bScenePaused)
+	{
+		if (Step || bUp || bDown) SceneBridge::Button(Step < 0 || bUp ? TEXT("previous") : TEXT("next"));
+		else if (bPress) SceneBridge::Button(TEXT("press"));
+	}
+	else if ((Step || bPress) && (Stage->bOnButtons || !bPieces))
+	{
+		Stage->bOnButtons = true;
+		SceneBridge::Button(bPress ? TEXT("press") : Step < 0 ? TEXT("previous") : TEXT("next"));
+	}
+	else if (Step) Stage->FocusNext(Step);
+	else if (bPress) PickPiece(Stage->GetFocus());
+	else if (bDown && bPieces && !Stage->bOnButtons)
+	{
+		Stage->bOnButtons = true;
+		SceneBridge::Button(TEXT("next"));
+	}
+	else if (bUp) LeaveButtons();
 	else if (Key == EKeys::R || Key == EKeys::Gamepad_RightThumbstick) Stage->FaceFront();
 	else if ((Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Gamepad_Special_Right) && !SceneBridge::AskToLeave()) CloseStage();
+}
+
+void AAnifyApartmentPlayerController::LeaveButtons()
+{
+	ASceneStage* Stage = GetStage();
+	if (!Stage->bOnButtons || !Stage->HasChoice()) return;
+	Stage->bOnButtons = false;
+	SceneBridge::Button(TEXT("away"));
 }
 
 void AAnifyApartmentPlayerController::PickPiece(const FString& Id)
@@ -523,7 +561,8 @@ void AAnifyApartmentPlayerController::ShowStage(const FString& Show)
 {
 	ASceneStage* Stage = GetStage();
 	const FString Error = Stage ? Stage->Show(Show) : TEXT("there is no table");
-	if (!Error.IsEmpty()) UE_LOG(LogTemp, Warning, TEXT("Show refused: %s"), *Error);
+	if (Error.IsEmpty()) LeaveButtons();
+	else UE_LOG(LogTemp, Warning, TEXT("Show refused: %s"), *Error);
 }
 
 void AAnifyApartmentPlayerController::CloseStage()

@@ -102,7 +102,7 @@ export function encodeScene(points, anchorId) {
 function openScene(canvas, origin) {
   const {port1: port, port2} = new MessageChannel();
   let started = false, paused = false, playable = false, ended = false, frame = false;
-  let allowed = new Set(), touchable = new Set(), parcels = [], mailbox, pending, failure, lastUse = -Infinity;
+  let allowed = new Set(), touchable = new Set(), parcels = [], mailbox, pending, failure, lastUse = -Infinity, lastButton = -Infinity;
   let muted, muteTimer;
 
   // The engine page focuses the canvas as soon as it can play, without any gesture, and Chrome reports that as a policy
@@ -287,6 +287,13 @@ function openScene(canvas, origin) {
     /** Only a piece that the latest show lets the player choose. */
     pick(id) {
       if (!paused && touchable.has(id)) send('pick', {id});
+    },
+    /** For the buttons that the host draws. A key held down repeats faster than the host takes messages. */
+    button(key) {
+      const now = performance.now();
+      if ((key === 'previous' || key === 'next') && now - lastButton < 50) return;
+      lastButton = now;
+      send('button', {key});
     },
     /** The host asks the player before it sends leave back. */
     leave() {

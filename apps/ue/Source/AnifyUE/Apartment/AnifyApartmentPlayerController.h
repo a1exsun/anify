@@ -84,6 +84,8 @@ private:
 	friend class SSceneStageWidget;
 
 	void StageKey(const FKey& Key);
+	/** Back to the pieces, if there is one to choose. */
+	void LeaveButtons();
 	void FrameStage() const;
 
 	void SetActiveInputDevice(EAnifyInputDeviceType Device);

@@ -39,6 +39,8 @@ namespace SceneBridge
 	bool ReceiveParcel(FString& Kind, FString& Text, TArray<uint8>& Model);
 	void ReportStaged(bool bOk);
 	void Pick(const FString& Id);
+	/** Hands a key to the buttons that the page draws for a game: "previous", "next", "press", or "away" when the player goes back to the pieces. */
+	void Button(const TCHAR* Key);
 	/** Asks the page to end the game. False when there is no page to ask. */
 	bool AskToLeave();
 
@@ -49,5 +51,6 @@ namespace SceneBridge
 #if WITH_DEV_AUTOMATION_TESTS
 	extern FString LastActivated;
 	extern FString LastPicked;
+	extern FString LastButton;
 #endif
 }

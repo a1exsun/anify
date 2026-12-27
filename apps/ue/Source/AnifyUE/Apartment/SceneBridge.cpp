@@ -11,6 +11,7 @@ namespace SceneBridge
 #if WITH_DEV_AUTOMATION_TESTS
 	FString LastActivated;
 	FString LastPicked;
+	FString LastButton;
 #endif
 
 #if defined(__EMSCRIPTEN__)
@@ -132,6 +133,20 @@ namespace SceneBridge
 		}, double(UPTRINT(TCHAR_TO_UTF8(*Id))));
 #elif !UE_BUILD_SHIPPING
 		UE_LOG(LogTemp, Display, TEXT("Stage pick: %s"), *Id);
+#endif
+	}
+
+	void Button(const TCHAR* Key)
+	{
+#if WITH_DEV_AUTOMATION_TESTS
+		LastButton = Key;
+#endif
+#if defined(__EMSCRIPTEN__)
+		MAIN_THREAD_EM_ASM({
+			Module['canvas'].solaceScene?.button(UTF8ToString($0));
+		}, double(UPTRINT(TCHAR_TO_UTF8(Key))));
+#elif !UE_BUILD_SHIPPING
+		UE_LOG(LogTemp, Display, TEXT("Stage button: %s"), Key);
 #endif
 	}
 

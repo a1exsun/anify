@@ -218,6 +218,36 @@ bool FStageTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("It is on its way"), Objects[1].Now.GetLocation().Equals(Held, .5) || Objects[1].Now.GetLocation().IsNearlyZero(.5));
 	Stage->Tick(.06f);
 	TestTrue(TEXT("It arrives"), Objects[1].Now.GetLocation().IsNearlyZero(.01) && Objects[1].Now.GetScale3D().Equals(FVector::OneVector, .001));
+
+	// The keys of the page's buttons.
+	const auto Press = [PC](const FKey& Key, EInputEvent Event = IE_Pressed)
+	{
+		SceneBridge::LastButton.Empty();
+		SceneBridge::LastPicked.Empty();
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, Event, 1.f));
+		return SceneBridge::LastButton;
+	};
+	PC->ShowStage(Show);
+	Stage->Focus(TEXT("a"));
+	Press(EKeys::Enter, IE_Repeat);
+	TestTrue(TEXT("A held key does not choose"), SceneBridge::LastPicked.IsEmpty());
+	Press(EKeys::Right, IE_Repeat);
+	TestEqual(TEXT("But it moves on"), Stage->GetFocus(), FString(TEXT("b")));
+	TestTrue(TEXT("Down goes to the buttons"), Press(EKeys::Gamepad_DPad_Down) == TEXT("next") && !Stage->GetFocusBox(First));
+	TestTrue(TEXT("Where sideways and choose belong to them"), Press(EKeys::Left) == TEXT("previous") && Press(EKeys::Right) == TEXT("next") &&
+		Press(EKeys::Enter) == TEXT("press") && SceneBridge::LastPicked.IsEmpty());
+	TestTrue(TEXT("Up goes back to the piece"), Press(EKeys::Up) == TEXT("away") && Stage->GetFocusBox(First) && Press(EKeys::Right).IsEmpty());
+	Press(EKeys::Down);
+	SceneBridge::LastButton.Empty();
+	PC->ShowStage(Show);
+	TestEqual(TEXT("So does a show with a piece to choose"), SceneBridge::LastButton, FString(TEXT("away")));
+	PC->ShowStage(TEXT(R"({"ms":0,"objects":[]})"));
+	TestTrue(TEXT("Without one there are only buttons"), Press(EKeys::Right) == TEXT("next") && Press(EKeys::Gamepad_FaceButton_Bottom) == TEXT("press") && Press(EKeys::Up).IsEmpty());
+	PC->SetScenePaused(true);
+	TestTrue(TEXT("Under a panel the page hears the gamepad and has the keyboard itself"),
+		Press(EKeys::Gamepad_DPad_Right) == TEXT("next") && Press(EKeys::Gamepad_FaceButton_Bottom) == TEXT("press") && Press(EKeys::Enter).IsEmpty());
+	PC->SetScenePaused(false);
+
 	PC->CloseStage();
 	TestTrue(TEXT("Back in the apartment"), !PC->GetStage() && !PC->IsInputBlocked() && PC->GetViewTarget() == PC->GetPawn());
 	return true;

@@ -66,6 +66,9 @@ public:
 	void Focus(const FString& Id) { Focused = Id; }
 	void FocusNext(int32 Step);
 	const FString& GetFocus() const { return Focused; }
+	bool HasChoice() const;
+	/** The keys have gone to the buttons of the page, so no piece is marked. */
+	bool bOnButtons = false;
 	/** The screen rectangle of the marked piece. */
 	bool GetFocusBox(FBox2D& Out) const;
 
