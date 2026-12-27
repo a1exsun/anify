@@ -39,7 +39,7 @@ const ROOM = `In scope of run:
 Five to ten runs are usually enough. Ask which name to use as author. Limits: 3 MB, 100,000 triangles, 25 materials, 4 lights, no transparency, no animation.`
 
 const WORLD = `In scope of run:
-- world: the whole world.json { schemaVersion: 1, worldId, locales: { zh, en } }. Change it directly. Both languages have the same form { metadata, campaigns, documents } and the same IDs, numbers and pictures; only the texts differ, and every text is needed in both. worldId is lowercase words with hyphens and equals metadata.world.id in both languages.
+- world: the whole world.json { schemaVersion: 1, worldId, locales: { zh, en } }. Change it directly. Both languages have the same form { metadata, campaigns, documents } and the same IDs, numbers and pictures; only the texts differ, and every text is needed in both. worldId is lowercase words with hyphens and equals metadata.world.id in both languages. No ID contains a space.
 - format: the JSON Schema of one language. "translated" marks the texts, and "refersTo" the list that an ID must come from. Read the part you need, such as format.properties.metadata.properties.areas.
 - example: a finished world, or undefined if this installation has none. Read how it is done, or begin with a copy: Object.assign(world, example). Then replace its worldId, both metadata.world.id, its stories and its names.
 - gallery: pictures of the website that every world may use, each with its path and what it shows. They belong to Anify and keep their copyright, while the world becomes CC BY 4.0: write their path into the world, and never copy one with picture().

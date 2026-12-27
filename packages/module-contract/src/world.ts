@@ -20,11 +20,14 @@ const text = z.string();
 const word = text.refine((value) => value.trim() !== '', 'must not be empty');
 const words = z.array(word).refine((values) => new Set(values).size === values.length, 'contains duplicates');
 const translated = text.meta({ translated: true } satisfies FieldMeta);
-const reference = text.refine((value) => value === value.trim(), 'must be an ID without spaces around it');
+/** The commands of Engine separate their words with spaces, so no ID may contain one. */
+const reference = text.regex(/^\S*$/, 'must be an ID without spaces, for example old-lamp');
+const id = reference.refine((value) => value !== '', 'must not be empty');
+/** What a condition or an objective is about: by its type an ID, which must exist, or the name of a flag, which may contain spaces. */
+const target = text.refine((value) => value === value.trim(), 'must not have spaces around it');
 /** Drafts may leave a reference empty. */
-const ref = (refersTo: FieldMeta['refersTo'], id = reference) => id.meta({ refersTo } satisfies FieldMeta);
-const filled = reference.refine((id) => id !== '', 'must not be empty');
-const refs = (refersTo: Target) => z.array(ref(refersTo, filled))
+const ref = (refersTo: FieldMeta['refersTo'], value = reference) => value.meta({ refersTo } satisfies FieldMeta);
+const refs = (refersTo: Target) => z.array(ref(refersTo, id))
   .refine((ids) => new Set(ids).size === ids.length, 'contains duplicate IDs');
 const asset = (kind: AssetKind) => text.refine((value) => !isWrongAsset(value, kind), ASSET_HINT);
 const [image, icon, rig] = [asset('image'), asset('icon'), asset('rig')];
@@ -64,7 +67,7 @@ const reward = z.strictObject({
 const completionCondition = z.strictObject({
   type: z.enum(['item_acquired', 'stat_condition', 'adventure_completed', 'enemy_defeated', 'flag_set']),
   /** The ID of an item, enemy or area, a field of the player such as "level", or a flag. */
-  target: ref({ item_acquired: 'catalog', enemy_defeated: 'enemies', adventure_completed: 'areas' }),
+  target: ref({ item_acquired: 'catalog', enemy_defeated: 'enemies', adventure_completed: 'areas' }, target),
   /** For stat_condition, >= when missing. */
   operator: operator.optional(),
   value: number.optional(),
@@ -75,14 +78,14 @@ const opening = z.strictObject({ narrative: translated, choices: z.array(transla
 
 /** What Engine does by itself when the player finishes a step of the prologue. */
 export const prologueEffects = z.strictObject({
-  items: z.array(z.strictObject({ itemId: word, quantity: count, name: translated, description: translated })).optional(),
+  items: z.array(z.strictObject({ itemId: id, quantity: count, name: translated, description: translated })).optional(),
   gold: count.optional(),
   quest: z.strictObject({
-    id: word,
+    id,
     name: translated,
     description: translated,
     category: z.enum(['main', 'side']),
-    objectives: z.array(z.strictObject({ id: word, description: translated })),
+    objectives: z.array(z.strictObject({ id, description: translated })),
     rewards: z.array(reward),
     completionConditions: z.array(completionCondition).min(1),
   }).optional(),
@@ -123,7 +126,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
   const locale = z.strictObject({
     metadata: z.strictObject({
       world: z.strictObject({
-        id: word,
+        id,
         name: word.meta({ translated: true } satisfies FieldMeta),
         description: translated,
         version: word,
@@ -138,7 +141,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         updatedAt: text.optional(),
       }),
       areas: list(record({
-        id: word,
+        id,
         name: translated,
         type: z.enum(['town', 'adventure']),
         ...position,
@@ -155,7 +158,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         encounterEnemyIds: refs('enemies').optional(),
       }).refine(({ type, shopItemIds }) => type === 'town' || !shopItemIds?.length, { path: ['shopItemIds'], error: 'only towns can sell items' })),
       characters: list(record({
-        id: word,
+        id,
         codexPluginId: text.optional(),
         name: translated,
         /** Other names that this character goes by in a group chat, in any language. */
@@ -177,7 +180,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         quests: refs('quests').optional(),
       })),
       outfits: list(record({
-        id: word,
+        id,
         characterId: ref('characters').nullish(),
         name: translated,
         description: translated,
@@ -188,11 +191,11 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
       })),
       starterKit: z.strictObject({
         enabled: z.boolean(),
-        grants: z.array(z.strictObject({ itemId: ref('catalog', filled), quantity: count }))
+        grants: z.array(z.strictObject({ itemId: ref('catalog', id), quantity: count }))
           .refine((grants) => new Set(grants.map(({ itemId }) => itemId)).size === grants.length, 'contains duplicate itemIds'),
       }).refine(({ enabled, grants }) => !enabled || grants.length > 0, { path: ['grants'], error: 'must not be empty when enabled' }),
       equipment: list(record({
-        id: word,
+        id,
         name: translated,
         type: itemType,
         rarity,
@@ -202,7 +205,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         description: translated,
       })),
       items: list(record({
-        id: word,
+        id,
         name: translated,
         type: itemType,
         rarity,
@@ -214,7 +217,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         useAction: action.optional(),
       })),
       quests: list(record({
-        id: word,
+        id,
         name: translated,
         description: translated,
         category: z.enum(['main', 'side']),
@@ -222,10 +225,10 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         giver: ref('characters').nullish(),
         location: ref('areas').nullish(),
         objectives: list(record({
-          id: word,
+          id,
           description: translated,
           type: z.enum(['kill', 'collect', 'talk', 'explore', 'custom']),
-          target: ref({ kill: 'enemies', collect: 'catalog', talk: 'characters', explore: 'areas' }).nullish(),
+          target: ref({ kill: 'enemies', collect: 'catalog', talk: 'characters', explore: 'areas' }, target).nullish(),
           count,
         })),
         rewards: z.array(reward),
@@ -234,7 +237,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         nextQuest: ref('quests').nullish(),
       })),
       enemies: list(record({
-        id: word,
+        id,
         name: translated,
         description: translated,
         portrait: image.optional(),
@@ -248,7 +251,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
       })),
       /** Abilities of players and enemies. */
       grimoire: list(record({
-        id: word,
+        id,
         name: translated,
         description: translated,
         icon,
@@ -260,7 +263,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         action: action.optional(),
       })),
       realms: list(record({
-        id: word,
+        id,
         name: translated,
         description: translated,
         icon,
@@ -273,7 +276,7 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
         ...position,
       })),
       regions: list(record({
-        id: word,
+        id,
         name: translated,
         description: translated.optional(),
         realmId: ref('realms'),
@@ -285,16 +288,16 @@ function worldFormat(record: typeof z.strictObject, worldId: z.ZodString) {
       })),
     }),
     campaigns: list(record({
-      id: word,
+      id,
       title: translated,
       summary: translated,
       worldview: translated,
       presetStory: translated,
       order: number.optional(),
       prerequisiteCampaignIds: refs('campaigns').optional(),
-      presetCharacters: z.array(record({ id: text.optional(), name: translated, summary: translated, role: translated.optional() })),
+      presetCharacters: z.array(record({ id: reference.optional(), name: translated, summary: translated, role: translated.optional() })),
       tasks: list(record({
-        id: word,
+        id,
         title: translated,
         objective: translated,
         locationAreaId: ref('areas'),
@@ -315,7 +318,7 @@ export const publishedWorld = worldFormat(z.strictObject, text.regex(/^[A-Za-z0-
 export const draftWorld = worldFormat(((shape: z.core.$ZodShape) => {
   const { id } = shape;
   return z.strictObject({ ...z.strictObject(shape).partial().shape, ...(id && { id }) });
-}) as typeof z.strictObject, word);
+}) as typeof z.strictObject, id);
 
 export type WorldLocale = z.infer<typeof publishedWorld>['locales']['zh'];
 type Metadata = WorldLocale['metadata'];

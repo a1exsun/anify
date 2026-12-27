@@ -33,6 +33,26 @@ test('validates the stock and prices of town shops', () => {
   }), /^metadata\.items\["potion"\]\.price is required, because a shop sells it$/)
 })
 
+test('refuses an ID with a space wherever it is written, but not the name of a flag', () => {
+  const lamp = (id: string) => worldSource(({ metadata, campaigns }) => {
+    metadata.items = [{ id }]
+    metadata.starterKit = { enabled: true, grants: [{ itemId: id, quantity: 1 }] }
+    metadata.quests = [{ id: 'light', completionConditions: [{ type: 'item_acquired', target: id }, { type: 'flag_set', target: 'lamp is lit' }] }]
+    campaigns.push({ id: 'saga', tasks: [] })
+  })
+  assert.equal(publish(completeReferenceFixture(lamp('旧灯'))), '')
+  for (const id of ['old lamp', '旧\u3000灯', ' lamp', 'lamp\n']) {
+    for (const issues of [draft(lamp(id)), publish(completeReferenceFixture(lamp(id)))]) {
+      assert.match(issues, /items\[.*\]\.id: must be an ID without spaces, for example old-lamp/, id)
+      assert.match(issues, /grants\[0\]\.itemId: must be an ID without spaces/, id)
+    }
+  }
+  for (const list of ['areas', 'characters', 'outfits', 'equipment', 'quests', 'enemies', 'grimoire', 'realms', 'regions']) {
+    assert.match(draft(worldSource(({ metadata }) => { metadata[list] = [{ id: 'a b' }] })), new RegExp(`${list}.*without spaces`))
+  }
+  assert.match(draft(worldSource(({ campaigns }) => { campaigns.push({ id: 'a b', tasks: [{ id: 'c d' }] }) })), /campaigns.*without spaces[^]*tasks.*without spaces/)
+})
+
 test('validates the enemies that an area can meet', () => {
   const encounters = (encounterEnemyIds: JsonValue) => publishWith(({ metadata }) => {
     metadata.enemies = [{ id: 'wolf' }]
