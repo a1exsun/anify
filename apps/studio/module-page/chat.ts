@@ -17,7 +17,7 @@ interface Message {
   id?: number | string
   method?: string
   params?: Context & { content?: { text?: string }[] }
-  result?: { hostContext?: Context; hostCapabilities?: { openLinks?: object }; mode?: string }
+  result?: { hostContext?: Context; hostCapabilities?: { openLinks?: object }; mode?: string; isError?: boolean }
 }
 
 /** Written into the page by the Worker. Without it, as when somebody opens the bare file, the page shows no draft at all. */
@@ -73,10 +73,14 @@ async function begin(answer = '') {
   document.documentElement.innerHTML = kind === 'room' ? room : world
   const visit = document.querySelector<HTMLAnchorElement>('#visit')!
   Object.assign(visit.dataset, { draft, address: link })
-  visit.addEventListener('click', (event) => {
-    if (!canOpenLinks) return
+  visit.addEventListener('click', async (event) => {
     event.preventDefault()
-    void ask('ui/open-link', { url: visit.href })
+    const answer = canOpenLinks ? await ask('ui/open-link', { url: visit.href }) : undefined
+    if (answer && !answer.isError) return
+    // The page may open nothing itself. The address holds only the ID, which changes nothing.
+    const note = document.querySelector<HTMLElement>('#note')!
+    note.textContent = `${chinese ? '请复制到浏览器打开：' : 'Copy this into your browser: '}${visit.href}`
+    note.style.cssText = 'pointer-events: auto; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere'
   })
   await (kind === 'room' ? import('./room.ts') : import('./world.ts'))
   document.body.append(full)

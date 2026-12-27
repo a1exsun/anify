@@ -49,7 +49,7 @@ function show({ sandbox, contents: [{ text, _meta }], args, result, context, cap
       post({ id: 'alive', method: 'ping' })
     }
     if (method === 'ui/notifications/size-changed') frame.style.height = params.height + 'px'
-    if (method === 'ui/open-link') post({ id, result: {} })
+    if (method === 'ui/open-link') post(capabilities.refuses ? { id, error: { code: -32000, message: 'Denied' } } : { id, result: {} })
     if (method === 'ui/request-display-mode') {
       frame.className = params.mode === 'fullscreen' ? 'full' : ''
       post({ id, result: { mode: params.mode } })
@@ -224,6 +224,16 @@ for (const kind of ['room', 'world'] as const) {
     await expect(newer.getByRole('status')).toHaveText(elsewhere)
     await draft.run('window.ran = "second"')
     expect([await ranHere(view), await ranHere(newer)]).toEqual(['second', 'first'])
+  })
+
+  test('the address of the trial can be copied where the app opens no links', async ({ draft, chat }) => {
+    for (const capabilities of [{}, { openLinks: {}, refuses: true }]) {
+      const view = await chat(draft, { capabilities })
+      await expect(view.getByRole('status')).toHaveText('Connected, waiting for the AI')
+      await draft.run(ROOM)
+      await view.getByRole('link', { name: 'Try it in the apartment' }).click()
+      await expect(view.locator('#note')).toHaveText(`Copy this into your browser: https://web.test/explore?room=${draft.id}`)
+    }
   })
 
   test('only a draft of this Studio is shown, and one that is gone is named', async ({ draft, chat }) => {
