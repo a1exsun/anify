@@ -8,9 +8,10 @@ export interface PictureConnection extends Drawing {
   key: string;
 }
 
+/** The reason webp means that the service drew in another format. Its words are create.portrait.webp. */
 export class PictureError extends Error {
-  readonly reason: FailureReason;
-  constructor(reason: FailureReason) { super(reason); this.reason = reason; }
+  readonly reason: FailureReason | 'webp';
+  constructor(reason: FailureReason | 'webp') { super(reason); this.reason = reason; }
 }
 
 /** The models of OpenAI that draw on a transparent background, as its documentation said on 2026-12-28. Its list of models does not tell. */
@@ -69,7 +70,7 @@ export async function drawPicture({ connection: { using, model, baseUrl, key }, 
     const picture = body.data?.[0]?.b64_json;
     if (!picture) throw new PictureError('service');
     // Another service may ignore the format, and only a webp can be kept. This is how each begins.
-    if (!picture.startsWith('UklGR')) throw new PictureError('request');
+    if (!picture.startsWith('UklGR')) throw new PictureError('webp');
     return new Blob([Uint8Array.from(atob(picture), (byte) => byte.charCodeAt(0))], { type: 'image/webp' });
   } catch (error) {
     signal?.throwIfAborted();

@@ -316,6 +316,9 @@ export const en = {
       use: 'Save and use',
       used: 'In use',
     },
+    portrait: {
+      webp: 'This service does not draw pictures in the webp format, so this one can not be kept. It may have been charged. Please choose another drawing model or service.',
+    },
     failure: {
       key: 'The key is wrong or lacks permission.',
       credit: 'There is not enough credit or quota. Please top up with the service first.',

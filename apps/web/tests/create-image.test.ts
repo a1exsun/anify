@@ -62,7 +62,7 @@ test('every failure has its reason, and none is asked for twice', async () => {
     [Response.json({ error: { code: 403, message: 'Input was flagged', metadata: { reasons: ['violence'], flagged_input: '…' } } }, { status: 403 }), 'refused'],
     [Response.json({ error: { message: 'Unknown parameter for this image endpoint.' } }, { status: 400 }), 'request'],
     [Response.json({ data: [{ url: 'https://elsewhere.test/picture' }] }), 'service'],
-    [Response.json({ data: [{ b64_json: 'iVBORw0KGgo=' }] }), 'request'],
+    [Response.json({ data: [{ b64_json: 'iVBORw0KGgo=' }] }), 'webp'],
     [new Response('{"data": [{"b64_'), 'cut'],
   ] as const) {
     answer = () => response;
