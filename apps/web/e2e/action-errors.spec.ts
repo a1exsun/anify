@@ -70,6 +70,19 @@ test('a rejected claim of waiting items tells the player why', async ({ page }) 
   await expect(page.getByText('Your inventory is full. Make some room before claiming.')).toBeVisible();
 });
 
+test('an empty slot offers what fits it', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: town() });
+  await page.goto(EQUIPMENT);
+  await page.getByTestId('equipment-slot-helm').getByRole('button').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Nothing in your backpack fits this slot.');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByTestId('equipment-slot-weapon').getByRole('button').click();
+  await dialog.getByTestId('equipment-equip-iron-sword').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('equipment-slot-weapon')).toContainText('Iron Sword');
+});
+
 test('a rejected battle command tells the player why', async ({ page }) => {
   await refuse(page, { code: 'targetGone' }, createBattleSave(), /^battle\.attack/u);
   await page.goto('/battle');

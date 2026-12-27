@@ -389,6 +389,7 @@ export const en = {
       },
     },
     equipment: {
+      noneForSlot: 'Nothing in your backpack fits this slot.',
       loading: 'Loading equipment...',
       availableHeading: 'Available Equipment',
       slot: {

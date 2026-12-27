@@ -389,6 +389,7 @@ export const zh = {
       },
     },
     equipment: {
+      noneForSlot: '背包里没有能装在这一格的物品。',
       loading: '加载装备中...',
       availableHeading: '可用装备',
       slot: {
