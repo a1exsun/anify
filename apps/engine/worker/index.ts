@@ -1804,8 +1804,8 @@ function toolResponse(result: ToolResult): ToolResult {
     } } };
   }
   return {
-    // Codex gives the model structuredContent alone, so a text copy would only send the same answer twice.
-    content: [],
+    // MCP asks for this copy because some clients read only text; Codex gives the model structuredContent alone.
+    content: [{ type: 'text', text: JSON.stringify(result) }],
     structuredContent: result,
     isError: false,
   };

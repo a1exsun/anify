@@ -20,6 +20,7 @@ export function engineClient(url: URL, tokens: Record<Account, string>) {
     });
     const payload = await response.json() as any;
     if (payload.error || payload.result?.isError) throw new Error(payload.error?.message ?? payload.result.structuredContent.error.message);
+    assert.deepEqual(JSON.parse(payload.result.content[0].text), payload.result.structuredContent);
     return payload.result.structuredContent as Record<string, any>;
   };
   const save = async (account: Account) => (await (await request(account, 'GET', '/api/v1/player/save')).json() as { record: any }).record;
