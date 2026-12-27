@@ -577,7 +577,7 @@ export const zh = {
     draftWorld: '草稿世界',
     draftMissing: '这个草稿现在不能试玩：它还有问题没改好，或者已经不存在了。请回到做世界的页面，改好后再点“试玩”。',
     draftWaiting: '“{{world}}”可以试玩了。先继续或离开正在进行的冒险，再打开这个链接。',
-    draftReplaces: '这个草稿已经改过了。进入新的一版会从头开始，旧的一版和它的存档会删除。',
+    draftReplaces: '进入后，你在其他草稿和这个草稿旧版本里的试玩进度会删除。',
     chooseArea: '选择要前往的区域',
     chooseAreaHint: '你和{{companion}}正在{{area}}。',
     refused: '刚才的操作没有生效',

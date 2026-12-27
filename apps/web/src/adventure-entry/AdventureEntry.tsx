@@ -82,7 +82,7 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
   const world = worlds.find(({ id }) => id === worldId);
   const companion = companions.find(({ id }) => id === companionId);
   useEffect(clearAdventureEntryError, []);
-  // The next version of a draft ends the trial of the one before.
+  // Another draft, or the next version of this one, ends the trial that is running.
   const replaces = !!draft && !!active && isDraftWorld(active.worldId) && active.worldId !== draft.id;
   const choosing = replaces || (!active && !!actions?.canSwitch);
   const showForm = formOpen || companions.length === 0;
@@ -184,7 +184,7 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
             <button className={SECONDARY_BUTTON} data-testid="adventure-entry-leave" disabled={loading} onClick={() => void leave().catch(() => undefined)} type="button">
               {t('adventureEntry.leave')}
             </button>
-            <p className="text-base leading-6 text-white/70">{t(replaces ? 'adventureEntry.draftReplaces' : 'adventureEntry.leaveHint')}</p>
+            {!replaces && <p className="text-base leading-6 text-white/70">{t('adventureEntry.leaveHint')}</p>}
           </section>
         )}
         {choosing && (
@@ -234,6 +234,10 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
               )}
             </fieldset>
 
+            {/* Also without a trial that is running: Engine does not say whether an earlier one left a save. */}
+            {draft && worldId === draft.id && (
+              <p className="text-base leading-6 text-amber-100" data-testid="adventure-entry-draft-replaces">{t('adventureEntry.draftReplaces')}</p>
+            )}
             <button
               className={PRIMARY_BUTTON}
               data-testid="adventure-entry-enter"

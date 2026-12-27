@@ -63,7 +63,12 @@ test('the link of a draft leads into its world, after a change into the new vers
   version = 2;
   await engine.republish('draft-lamp-2', 'draft');
   await openLink(page);
-  await expect(page.getByTestId('adventure-entry-active')).toContainText('The draft has changed.');
+  const deletes = page.getByTestId('adventure-entry-draft-replaces');
+  await expect(deletes).toContainText('every other draft');
+  await page.getByTestId('adventure-entry-world-world-one').click();
+  await expect(deletes).toHaveCount(0);
+  await page.getByTestId('adventure-entry-world-draft-lamp-2').click();
+  await expect(deletes).toBeVisible();
   await enterWithMira(page);
   await expect(page.getByText('Mira opens draft-lamp-2.')).toBeVisible();
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
@@ -102,6 +107,7 @@ test('a draft waits for the adventure that is running in a published world', asy
   await expect(page.getByTestId('adventure-entry-enter')).toHaveCount(0);
   await page.getByTestId('adventure-entry-leave').click();
   await expect(page.getByRole('radio', { name: 'Draft: Lamp world' })).toBeChecked();
+  await expect(page.getByTestId('adventure-entry-draft-replaces')).toBeVisible();
   await enterWithMira(page);
   await expect(page.getByText('Mira opens draft-lamp-1.')).toBeVisible();
 });
