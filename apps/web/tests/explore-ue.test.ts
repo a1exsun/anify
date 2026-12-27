@@ -71,14 +71,14 @@ test('sends display points, the stored anchor and each pause change once', async
   const { received } = scene.ready();
   scene.connection.setPaused(true);
   scene.connection.setPaused(false);
-  scene.connection.setPoints([...Array.from({ length: 70 }, (_, i) => ({ kind: 'game' as const, title: 'Game', pointId: String(i) })), WORLDS]);
+  scene.connection.setPoints([...Array.from({ length: 520 }, (_, i) => ({ kind: 'game' as const, title: 'Game', pointId: String(i) })), WORLDS]);
   await settle();
   assert.deepEqual(received.slice(0, 3), [
     { type: 'anify.scene.start', v: 1, points: [WORLDS], anchorId: 'balcony' },
     { type: 'anify.scene.pause', v: 1 },
     { type: 'anify.scene.resume', v: 1 },
   ]);
-  assert.equal((received[3] as { points: unknown[] }).points.length, 64);
+  assert.equal((received[3] as { points: unknown[] }).points.length, 512);
   assert.deepEqual((received[3] as { points: unknown[] }).points.at(-1), WORLDS);
   scene.close();
 });

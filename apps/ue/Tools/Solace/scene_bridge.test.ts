@@ -101,15 +101,15 @@ test('host messages are refused as a whole when any field is off contract', () =
     {type: 'anify.scene.pause', v: 1, token: 'x'}, {type: 'anify.scene.constructor', v: 1},
     {...start(), save: {}}, start([game, game]), start([{...game, token: 'x'}]), start([{...game, kind: 'adventure'}]),
     start([{...game, pointId: 'game:XYZ'}]), start([{...game, title: ' \n '}]), start([], 5),
-    start(Array.from({length: 65}, (_, i) => ({...game, pointId: 'game:' + String(i).padStart(32, '0')}))),
+    start(Array.from({length: 513}, (_, i) => ({...game, pointId: 'game:' + String(i).padStart(32, '0')}))),
   ]) assert.equal(parseHostMessage(bad), null);
 });
 
 test('titles cannot forge records and the largest list fits the mailbox', () => {
   const [point] = parseHostMessage(start([{...game, title: 'a\nadventure:worlds\tb\u0000c'}]))!.points;
   assert.equal(point!.title, 'a adventure:worlds b c');
-  const points = Array.from({length: 64}, (_, i) => ({...game, pointId: 'game:' + String(i).padStart(32, '0'), title: '😀'.repeat(200)}));
-  assert.ok(encodeScene(parseHostMessage(start(points))!.points, 'a'.repeat(64)).length <= 32768);
+  const points = Array.from({length: 512}, (_, i) => ({...game, pointId: 'game:' + String(i).padStart(32, '0'), title: '😀'.repeat(200)}));
+  assert.ok(encodeScene(parseHostMessage(start(points))!.points, 'a'.repeat(64)).length <= 196608);
 });
 
 test('start comes first and once, lists queue until UE reads them', async () => {

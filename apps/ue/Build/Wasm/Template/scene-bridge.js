@@ -2,7 +2,7 @@
 // src/explore-ue/bridge.ts in apps/web: this page hands its parent one port, and everything else uses it.
 const POINT_ID = {adventure: /^adventure:worlds$/, game: /^game:[0-9a-f]{32}$/, room: /^room:(draft:)?[a-z0-9][a-z0-9-]{1,39}$/};
 const ANCHOR_ID = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
-const MAX_POINTS = 64;
+const MAX_POINTS = 512;
 const MAX_TITLE = 80;
 const MAX_MODEL = 3 * 1024 * 1024;
 const KEYS = {start: ['anchorId', 'points'], points: ['points'], room: ['pointId', 'spawn', 'noCollision', 'model'], pause: [], resume: []};

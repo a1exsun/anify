@@ -18,8 +18,8 @@ namespace SceneBridge
 		// The page writes these from the browser thread: pause flag, the unread byte count of Inbox, and those of a waiting
 		// room's plan and model.
 		std::atomic<int32> State[4]{};
-		// 64 points of at most 51 ASCII and 320 title bytes each, plus the anchor line.
-		ANSICHAR Inbox[32768];
+		// 512 points of at most 51 ASCII and 320 title bytes each, plus the anchor line.
+		ANSICHAR Inbox[196608];
 	}
 #endif
 

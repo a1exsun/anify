@@ -11,8 +11,8 @@ import type { Room } from '@anify/module-contract/room';
 export const SCENE_BRIDGE_VERSION = 1;
 /** Stands last at the door and opens a panel that explains how to build a room. No room may have this ID. */
 export const BUILD_ROOM_POINT = 'room:new';
-/** UE ignores a longer list as a whole. */
-export const MAX_SCENE_POINTS = 64;
+/** UE ignores a longer list as a whole. The same number is in scene-bridge.js and SceneBridge.cpp of apps/ue. */
+export const MAX_SCENE_POINTS = 512;
 
 export interface ScenePoint {
   pointId: string;

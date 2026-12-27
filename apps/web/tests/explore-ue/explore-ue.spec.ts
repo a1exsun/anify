@@ -185,6 +185,19 @@ for (const [language, title, copy, copied, close, prompt] of [
   expect(await rooms(page)).toEqual([]);
 });
 
+test('the door lists every one of a hundred rooms and opens the last', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const names = Array.from({ length: 100 }, (_, index) => `Room ${index + 1}`);
+  await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: names.map((name, index) => roomOf(`room-${index + 1}`, `房间 ${index + 1}`, name)) } }));
+  await page.route('**/r2/modules/rooms/room-100.glb', (route) => route.fulfill({ body: Buffer.from([7]) }));
+  await explore(page);
+  const scene = ueFrame(page);
+  await expect(scene.getByRole('button', { name: /^Room \d+$/u })).toHaveText(names);
+  await scene.getByRole('button', { name: 'Room 100', exact: true }).click();
+  await expect(scene.getByRole('status')).toHaveText('在房间里');
+  expect(await rooms(page)).toEqual([['room:room-100', 7]]);
+});
+
 const DRAFT = 'Ab-_'.repeat(8);
 
 test('the link of a draft puts its room first at the door, beside the published room with the same ID', async ({ page }) => {
