@@ -322,10 +322,11 @@ void AAnifySuiteMode::LeaveRoom()
 
 FString AAnifySuiteMode::OpenStage(TConstArrayView<uint8> Glb, const TArray<FString>& Names)
 {
-	if (Room || Stage) return TEXT("the visitor is not in the apartment");
+	if (Stage) return TEXT("there is a table already");
 	FRoomGlb Source;
 	if (const FString Error = Source.Load(Glb, true); !Error.IsEmpty()) return Error;
-	Stage = GetWorld()->SpawnActor<ASceneStage>(FVector(0, 0, -200000), FRotator::ZeroRotator);
+	// Below any room, which may be the place that the visitor came from.
+	Stage = GetWorld()->SpawnActor<ASceneStage>(FVector(0, 0, -300000), FRotator::ZeroRotator);
 	Stage->Build(Source, RoomMaterial, Names);
 	if (Sun.IsValid()) Sun->SetActorHiddenInGame(true);
 	GetWorld()->GetFirstPlayerController()->SetViewTarget(Stage);
@@ -339,7 +340,7 @@ void AAnifySuiteMode::CloseStage()
 	Stage->Destroy();
 	Stage = nullptr;
 	GEngine->ForceGarbageCollection(true);
-	if (Sun.IsValid()) Sun->SetActorHiddenInGame(false);
+	if (Sun.IsValid()) Sun->SetActorHiddenInGame(Room != nullptr);
 }
 
 void AAnifySuiteMode::InviteResident()

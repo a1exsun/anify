@@ -779,7 +779,8 @@ void AAnifyApartmentPlayerController::ReceiveRoom(const FSceneRoomPlan& Plan, TC
 	if (Opening.IsEmpty() || Plan.PointId != Opening || !Visitor) return;
 	Opening.Empty();
 	// Whoever has left the home in the meantime, perhaps on a ride, is not pulled into the room. The lift is 16 m from the door.
-	const bool bWaiting = FVector::Dist(Visitor->GetActorLocation(), Door->GetActorLocation()) < 1550;
+	// Whoever plays at a table stays there too.
+	const bool bWaiting = !GetStage() && FVector::Dist(Visitor->GetActorLocation(), Door->GetActorLocation()) < 1550;
 	Door->SetStatus(!bWaiting || EnterRoom(Plan, Glb) ? TEXT("") : TEXT("房间没能打开，再试一次"));
 	if (!IsInRoom()) return;
 	LastStand = nullptr;

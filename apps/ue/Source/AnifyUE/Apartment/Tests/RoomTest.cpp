@@ -248,8 +248,28 @@ bool FStageTest::RunTest(const FString& Parameters)
 		Press(EKeys::Gamepad_DPad_Right) == TEXT("next") && Press(EKeys::Gamepad_FaceButton_Bottom) == TEXT("press") && Press(EKeys::Enter).IsEmpty());
 	PC->SetScenePaused(false);
 
+	const auto SunShines = [World] { TActorIterator<ADirectionalLight> Sun(World); return Sun && !Sun->IsHidden(); };
+	FSceneRoomPlan Plan;
+	Plan.Parse(TEXT(R"({"pointId":"room:test","spawn":{"position":[5,0,-5],"yaw":90},"noCollision":[]})"));
+	const TArray<uint8> Room = Build(Good.Replace(TEXT("\"nodes\":[0]"), TEXT("\"nodes\":[0,1]"))
+		.Replace(TEXT("\"translation\":[0,2,0]}"), TEXT("\"scale\":[10,1,10]},{\"name\":\"ceiling\",\"mesh\":0,\"translation\":[0,3,0]}")), 2);
+	PC->EnterAt(TEXT("solace:rooms"));
+	PC->OfferScenePoints({{TEXT("room:test"), FText::FromString(TEXT("粉色房间"))}});
+	PC->OpenScenePoint(TEXT("room:test"));
+	PC->ReceiveRoom(Plan, Room);
+	TestFalse(TEXT("A room that comes late does not pull the player from the table"), PC->IsInRoom());
 	PC->CloseStage();
-	TestTrue(TEXT("Back in the apartment"), !PC->GetStage() && !PC->IsInputBlocked() && PC->GetViewTarget() == PC->GetPawn());
+	TestTrue(TEXT("Back in the apartment"), !PC->GetStage() && !PC->IsInputBlocked() && PC->GetViewTarget() == PC->GetPawn() && SunShines());
+	TestFalse(TEXT("Nor afterwards"), PC->GetInteractionPrompt().ToString().Contains(TEXT("正在打开")));
+
+	TestTrue(TEXT("In a room"), PC->EnterRoom(Plan, Room));
+	const FVector There = PC->GetPawn()->GetActorLocation();
+	TestTrue(TEXT("The table opens there too, away from the room"), PC->OpenStage({}, Glb).IsEmpty() && PC->GetStage() && FVector::Dist(PC->GetStage()->GetActorLocation(), There) > 50000);
+	PC->CloseStage();
+	TestTrue(TEXT("And the player is back in the room, without the sun"), PC->IsInRoom() && !SunShines() && PC->GetViewTarget() == PC->GetPawn() && PC->GetPawn()->GetActorLocation().Equals(There, 1.));
+	PC->LeaveRoom();
+	PC->OfferScenePoints({});
+	PC->ResetPlayerPosition();
 	return true;
 }
 #endif
