@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/world.ts",
     "./check": "./src/check.ts",
+    "./email": "./src/email.ts",
     "./modules": "./src/modules.ts",
     "./publish-room": "./src/publish-room.ts",
     "./publish-world": "./src/publish-world.ts",

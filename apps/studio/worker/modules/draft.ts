@@ -41,11 +41,18 @@ function readAnswer(data: string | ArrayBuffer): Answer | undefined {
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 
 /** What the link that changes a draft ends with: 43 characters. */
-export const newKey = () => base64url(crypto.getRandomValues(new Uint8Array(32)))
+const newKey = () => base64url(crypto.getRandomValues(new Uint8Array(32)))
 
 /** The ID of a draft, 32 characters that follow from its key but do not lead back to it. Whoever has it can only try the draft out. */
 export async function draftId(key: string): Promise<string> {
   return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))).slice(0, 32)
+}
+
+/** The ID of a new empty draft, or null when the account has too many. */
+export async function beginDraft(env: Env, uid: string, kind: Kind): Promise<string | null> {
+  const key = newKey()
+  const id = await draftId(key)
+  return await env.MODULE_DRAFT.getByName(id).create(uid, kind, key) ? id : null
 }
 
 /** What Web shows of a world before the player enters it to try it out. */
@@ -114,7 +121,7 @@ export class ModuleDraft extends DurableObject<Env> {
       model2: model.slice(HALF_MODEL),
       ...(cover && { cover }),
     })
-    await this.changed(room.name.zh || room.name.en)
+    await this.changed(room.name.zh || room.name.en, cover !== undefined)
     return { version }
   }
 
@@ -198,9 +205,9 @@ export class ModuleDraft extends DurableObject<Env> {
     return trial
   }
 
-  private async changed(name: string): Promise<void> {
+  private async changed(name: string, hasCover = false): Promise<void> {
     await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
-    await this.env.CONTENT_DB.prepare('UPDATE module_drafts SET name = ?2, updated_at = CURRENT_TIMESTAMP WHERE id = ?1').bind(this.ctx.id.name, name).run()
+    await this.env.CONTENT_DB.prepare('UPDATE module_drafts SET name = ?2, has_cover = has_cover OR ?3, updated_at = CURRENT_TIMESTAMP WHERE id = ?1').bind(this.ctx.id.name, name, Number(hasCover)).run()
   }
 
   async read(): Promise<{ version: number; room: DraftRoom; model: Uint8Array<ArrayBuffer>; cover?: Uint8Array<ArrayBuffer> } | null> {
@@ -274,6 +281,17 @@ export class ModuleDraft extends DurableObject<Env> {
   async alarm(): Promise<void> {
     // Comes again when D1 fails for longer than the runtime retries. deleteAll also ends it.
     await this.ctx.storage.setAlarm(Date.now() + 60 * 60 * 1000)
+    // The author goes on with what was submitted once. Only its trial ends by itself.
+    if (await this.env.CONTENT_DB.prepare("SELECT 1 FROM module_drafts WHERE id = ?1 AND state <> 'draft'").bind(this.ctx.id.name).first()) {
+      await this.ctx.storage.delete('trial')
+      return this.ctx.storage.setAlarm(Date.now() + LIFETIME)
+    }
+    await this.remove()
+  }
+
+  /** What was submitted stays in the repository. */
+  async remove(): Promise<void> {
+    for (const page of this.phones()) page.close()
     await this.env.CONTENT_DB.prepare('DELETE FROM module_drafts WHERE id = ?1').bind(this.ctx.id.name).run()
     await this.ctx.storage.deleteAll()
   }

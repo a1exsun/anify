@@ -154,6 +154,9 @@ pushes.post('/', bodyLimit({ maxSize: 25 * 1024 * 1024 }), async (c) => {
   const event = c.req.header('X-GitHub-Event')
   const { ref, action, pull_request } = JSON.parse(new TextDecoder().decode(body)) as { ref?: string; action?: string; pull_request: PullRequest }
   if (event === 'push' && ref === `refs/heads/${BRANCH}`) await c.env.MODULE_PUBLISHER.getByName('modules').request()
-  if (event === 'pull_request' && action === 'closed') await (await connectModules(c.env))?.clean(pull_request)
+  if (event === 'pull_request' && action === 'closed') {
+    await c.env.CONTENT_DB.prepare('UPDATE module_drafts SET state = ?2 WHERE pull_request = ?1').bind(pull_request.html_url, pull_request.merged ? 'live' : 'declined').run()
+    await (await connectModules(c.env))?.clean(pull_request)
+  }
   return c.body(null, 202)
 })

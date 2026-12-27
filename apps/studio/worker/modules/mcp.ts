@@ -3,9 +3,9 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { authMiddleware, type StudioWorkerContext } from '../auth.ts'
 import { separateOrigin } from '../../shared/isolated-origin.ts'
-import { draftId, newKey } from './draft.ts'
+import { beginDraft } from './draft.ts'
 import { submit } from './submit.ts'
-import { answered, CHAT_PAGE, failed, GUIDES, INSTRUCTIONS, isKind, record, TOOLS, type ToolResult } from './tools.ts'
+import { answered, CHAT_PAGE, failed, GUIDES, INSTRUCTIONS, isKind, LICENCE, record, TOOLS, type ToolResult } from './tools.ts'
 
 const isDraftId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{32}$/.test(value)
 
@@ -14,9 +14,7 @@ async function open(env: Env, uid: string, wanted: unknown, wantedKind: unknown)
   let kind = wantedKind
   if (draft === undefined) {
     if (!isKind(kind)) return failed('Say with kind whether to begin a "room" or a "world".')
-    const key = newKey()
-    const id = await draftId(key)
-    if (await env.MODULE_DRAFT.getByName(id).create(uid, kind, key)) draft = id
+    draft = await beginDraft(env, uid, kind) ?? undefined
   } else if (!isDraftId(draft) || !(await env.MODULE_DRAFT.getByName(draft).isOwnedBy(uid))) {
     return failed('There is no such draft in this account. Leave draft out to begin a new one.')
   } else kind = await env.MODULE_DRAFT.getByName(draft).kind()
@@ -28,12 +26,21 @@ async function open(env: Env, uid: string, wanted: unknown, wantedKind: unknown)
     : failed(`This account already has ${results.length} drafts, which is the limit. Continue one of them: ${JSON.stringify(results)}`)
 }
 
+async function offerDraft(env: Env, uid: string, draft: string, licence: unknown): Promise<ToolResult> {
+  if (licence !== LICENCE) return failed(`Tell the user that everything in the draft becomes public under CC BY 4.0, also the name of the author. If they agree, call submit with licence "${LICENCE}".`)
+  const result = await submit(env, uid, draft)
+  if ('refused' in result) return failed(result.refused.text)
+  return result.pullRequest
+    ? answered({ pullRequest: result.pullRequest, next: 'Give the user this address. The draft appears in the game after a review.' })
+    : answered({ next: 'Nothing was submitted, because exactly this is already in the game.' })
+}
+
 async function call(env: Env, uid: string, name: unknown, { draft, kind, code, licence }: Record<string, unknown>): Promise<ToolResult | null> {
   if (name !== 'open' && name !== 'run' && name !== 'submit') return null
   if (!separateOrigin(env)) return failed('Rooms and worlds are off, because this Studio has no separate address for their pages. Whoever runs it has to set GAME_ORIGIN.')
   if (name === 'open') return open(env, uid, draft, kind)
   if (!isDraftId(draft)) return failed('draft must be the ID that open returned.')
-  if (name === 'submit') return submit(env, uid, draft, licence)
+  if (name === 'submit') return offerDraft(env, uid, draft, licence)
   if (typeof code !== 'string' || !code.trim()) return failed('code must be JavaScript.')
   return env.MODULE_DRAFT.getByName(draft).run(uid, code)
 }

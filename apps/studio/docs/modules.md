@@ -9,6 +9,7 @@ else. Worlds can also be written in the editor of Studio.
 | `POST /mcp` of Studio | The tools `open`, `run` and `submit` and the page for chats, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp`, and the door of the apartment explains to players how to connect their AI |
 | `/room/<key>`, `/world/<key>` of the isolated origin | The page on the phone, the files of the draft, saving, and the WebSocket on which `run` sends its code. Studio answers 404 here |
 | `/room/<id>/…`, `/world/<id>/trial` of Studio | Only what a trial in the game reads. The trial of a world publishes the draft to try it out and names it, or answers 404 while it has issues |
+| `/api/drafts` of Studio | The drafts of a player for the page in the game, with a Firebase token: list, begin a room, open, submit and delete. Web passes on `/api/studio/drafts` and nothing else of Studio. A refusal is a code in `error`, listed in `worker/modules/drafts.ts` and `submit.ts` |
 | `POST /github` of Studio | The webhook of the GitHub App |
 
 The isolated origin is the [site](../README.md#isolated-site) that also serves the games, `GAME_ORIGIN`, so code that an AI wrote never runs on the site where people
@@ -17,8 +18,8 @@ sign in. Its Worker passes the addresses with a key on to Studio through a bindi
 
 A draft is one `ModuleDraft` object with two names. Whoever has the **key**, 43 characters, can change the draft and be the phone. The **ID**, 32
 characters of the SHA-256 of the key, only lets players try the draft out: the game, its saves, D1 and the tools know nothing else. The object
-keeps the key, so that `open` can give the link to the owner again. Only the owner can call `run` and `submit`. An account has at most 20 drafts,
-a draft at most 200 runs, and one that nobody changes for 30 days is deleted. Never write the key into a log or a pull request; the Worker
+keeps the key, so that `open` can give the link to the owner again. Only the owner can call `run` and `submit`, and Studio answers for a draft of somebody else as for one that does not exist. An account has at most 20 drafts,
+a draft at most 200 runs over the MCP. One that was never submitted is deleted after 30 days without a change; the others stay until their owner deletes them in the game, which takes nothing out of the repository. Never write the key into a log or a pull request; the Worker
 keeps no log of the requests themselves, because their addresses hold it.
 
 A draft has a version, which rises with every save. Several pages may show the same draft, but only the last one runs code. The
@@ -54,7 +55,7 @@ player names when submitting.
 `submit` puts the files of a draft into `rooms/<id>/` or `worlds/<id>/` of this repository, in one commit on the branch `module/rooms/<id>` or
 `module/worlds/<id>`, and opens a pull request to `dev`. **Submit to repository** in the editor does the same with a world of the editor, and only its
 owner can. Submitting again renews both, and removes the pictures that a world no longer uses. When the pull request is merged or closed, Studio
-removes the branch. An account has at most three open pull requests, submits one thing at a time and at most ten in an hour.
+removes the branch and notes at the draft whether it is live or was declined. An account has at most three open pull requests, submits one thing at a time and at most ten in an hour.
 [modules.yml](../../../.github/workflows/modules.yml) checks every pull request that touches `rooms/` or `worlds/`.
 
 After each push to `dev`, the one `ModulePublisher` object compares `rooms/` and `worlds/` on `dev` with the entries `rooms:*` and

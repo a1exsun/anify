@@ -36,7 +36,7 @@ const ROOM = `In scope of run:
 - room: its room.json { schemaVersion: 1, id, name: {zh, en}, description: {zh, en}, author, spawn: {position: [x, y, z], yaw}, noCollision }. Change its fields directly. id is lowercase words with hyphens. Write name (up to 80 characters) and description (up to 500) in Chinese and in English. The spawn is where the player's feet are; yaw 0 looks to -Z and 90 to -X. noCollision lists the first letters of the names of objects that players walk through.
 - look({ from: [x, y, z], to: [x, y, z], fov, cover }): takes a photo for you, at most ${MAX_PICTURES} in one run. From outside the room, the walls and the ceiling on that side are left out. With cover: true it also becomes the picture of the room in the game, which submit needs.
 
-Five to ten runs are usually enough. Ask which name to use as author. Limits: 3 MB, 100,000 triangles, 25 materials, 4 lights, no transparency, no animation.`
+Five to ten runs are usually enough. If you have the tool submit, ask which name to use as author. Otherwise the user gives it when submitting, so leave author empty. Limits: 3 MB, 100,000 triangles, 25 materials, 4 lights, no transparency, no animation.`
 
 const WORLD = `In scope of run:
 - world: the whole world.json { schemaVersion: 1, worldId, locales: { zh, en } }. Change it directly. Both languages have the same form { metadata, campaigns, documents } and the same IDs, numbers and pictures; only the texts differ, and every text is needed in both. worldId is lowercase words with hyphens and equals metadata.world.id in both languages. No ID contains a space.
@@ -68,7 +68,7 @@ const HARMLESS = { readOnlyHint: false, destructiveHint: false, openWorldHint: f
 export const TOOLS = [
   {
     name: 'open',
-    description: 'Begin a new empty room or world, or continue a draft. Returns the draft, the link with which the user sees and changes it, the other drafts of the account and a guide to building one of this kind. Drafts disappear after 30 days without a change.',
+    description: 'Begin a new empty room or world, or continue a draft. Returns the draft, the link with which the user sees and changes it, the other drafts of the account and a guide to building one of this kind. Drafts that were never submitted disappear after 30 days without a change.',
     inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['room', 'world'], description: 'What to begin. Required without a draft.' }, draft: { type: 'string', description: 'A draft to continue. Leave it out to begin a new one.' } }, additionalProperties: false },
     annotations: HARMLESS,
     _meta: { ui: { resourceUri: CHAT_PAGE.uri, visibility } },

@@ -158,6 +158,7 @@ export async function startGitHub({ repo, secret, port = 0 }: { repo: string; se
       const folder = `${head.ref.slice('module/'.length)}/`
       const before = [...filesOf('dev').keys()].filter((path) => path.startsWith(folder)).map((path) => [path, null] as const)
       const after = [...filesOf(head.ref)].filter(([path]) => path.startsWith(folder)).map(([path, sha]) => [path, blobs.get(sha)!] as const)
+      Object.assign(pulls[number - 1], { merged: true })
       const status = await push(Object.fromEntries([...before, ...after]), `Merge ${head.ref}`)
       await closePull(number)
       return status

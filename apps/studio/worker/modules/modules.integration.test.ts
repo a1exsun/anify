@@ -28,7 +28,7 @@ const worker = (name: string, vars = {}) => ({
     main: 'tests/fixtures/isolated-worker.ts',
     compatibility_date: '2026-07-16',
     compatibility_flags: ['nodejs_compat'],
-    assets: { directory: assets, binding: 'ASSETS', not_found_handling: 'single-page-application' as const, run_worker_first: ['/mcp', '/room*', '/world', '/world.html', '/world/*', '/github'] },
+    assets: { directory: assets, binding: 'ASSETS', not_found_handling: 'single-page-application' as const, run_worker_first: ['/api/*', '/mcp', '/room*', '/world', '/world.html', '/world/*', '/github'] },
     vars: { ENVIRONMENT: 'test', CORS_ORIGIN: 'http://localhost', FIREBASE_PROJECT_ID: PROJECT, HOME_WORLD_ID: 'default-world', TEST_KEYS: keySet, GITHUB_API: github.origin, MODULES_REPO: REPO, ...vars },
     d1_databases: [{ binding: 'CONTENT_DB', database_name: name, database_id: name, migrations_dir: 'migrations' }],
     kv_namespaces: [{ binding: 'WORLD_DATA', id: name }],
@@ -822,4 +822,128 @@ it('gives the page the pictures of the website, and no private file', async () =
   await files.put(published, 'public')
   expect(await site(`/r2/${published}`)).toBe(200)
   for (const path of ['/r2/private-adventure-media/x.jpg', '/index.html', '/gallery/background.webp', `/r2/modules/worlds/..%2F..%2Fprivate-adventure-media%2Fx.jpg`]) expect(await site(path), path).toBe(404)
+})
+
+/** What Web asks for a player. */
+async function ask(uid: string, path = '', method = 'GET', body?: unknown) {
+  const response = await onStudio(`/api/drafts${path}`, { method, headers: { Authorization: `Bearer ${await firebaseToken(uid)}` }, ...(body !== undefined && { body: JSON.stringify(body) }) })
+  expect(response.headers.get('Cache-Control')).toBe('no-store')
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: response.status, body: (response.status === 204 ? null : await response.json()) as any }
+}
+/** A new draft of a player, with what a page has saved in it. */
+async function made(uid: string, room?: object) {
+  const { id, link } = (await ask(uid, '', 'POST', { kind: 'room' })).body
+  keys.set(id, link.split('/').pop())
+  if (room) expect((await save(id, { room: { ...testRoom, author: '', ...room }, cover: photo })).status).toBe(200)
+  return id as string
+}
+
+it('gives a player their own drafts in the game, and the key to nobody else', async () => {
+  expect((await onStudio('/api/drafts')).status).toBe(401)
+  expect(await ask('player-1')).toEqual({ status: 200, body: { drafts: [] } })
+  expect(await ask('player-1', '', 'POST', { kind: 'world' })).toEqual({ status: 400, body: { error: 'kind' } })
+  const { status, body: draft } = await ask('player-1', '', 'POST', { kind: 'room' })
+  keys.set(draft.id, draft.link.split('/').pop())
+  const { link, guide, ...listed } = draft
+  expect(status).toBe(201)
+  expect(listed).toEqual({ id: expect.stringMatching(/^[\w-]{32}$/), kind: 'room', name: '', changedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/), preview: null, state: 'draft', pullRequest: null })
+  expect(link).toMatch(new RegExp(`^${ISOLATED}/room/[\\w-]{43}$`))
+  expect(guide).toContain('leave author empty')
+  expect((await ask('player-1', `/${draft.id}`)).body).toEqual(draft)
+
+  await save(draft.id)
+  expect((await (await read(draft.id, 'room.json')).json() as { preview: unknown }).preview).toBeNull()
+  expect((await ask('player-1')).body.drafts[0].preview).toBeNull()
+  await save(draft.id, { cover: photo })
+  await save(draft.id)
+  const { drafts: [shown] } = (await ask('player-1')).body
+  expect(shown).toMatchObject({ id: draft.id, name: testRoom.name.zh, preview: `${STUDIO}/room/${draft.id}/preview.jpg` })
+  expect((await fetch(shown.preview)).status).toBe(200)
+  expect(JSON.stringify(shown)).not.toContain(keyOf(draft.id))
+
+  // The answer for a draft of somebody else is the one for none.
+  for (const id of [draft.id, 'x'.repeat(32), 'short', keyOf(draft.id)]) {
+    for (const [path, method] of [[`/${id}`, 'GET'], [`/${id}`, 'DELETE'], [`/${id}/submit`, 'POST']]) {
+      expect(await ask('player-2', path, method, method === 'POST' ? { licence, author: 'Thief' } : undefined), `${method} ${path}`).toEqual({ status: 404, body: { error: 'not_found' } })
+    }
+  }
+  expect((await ask('player-2')).body.drafts).toEqual([])
+  expect((await ask('player-1', `/${draft.id}`)).status).toBe(200)
+})
+
+it('deletes a draft at once, also in the page that shows it, and makes room for another', async () => {
+  const draft = await made('cleaner', {})
+  for (let count = 1; count < 20; count += 1) await made('cleaner')
+  expect(await ask('cleaner', '', 'POST', { kind: 'room' })).toEqual({ status: 409, body: { error: 'too_many_drafts' } })
+  const socket = new WebSocket(`${ISOLATED.replace('http', 'ws')}/room/${keyOf(draft)}/socket`)
+  await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }))
+  const closed = new Promise((resolve) => { socket.onclose = resolve })
+  expect(await ask('cleaner', `/${draft}`, 'DELETE')).toEqual({ status: 204, body: null })
+  // The runtime takes some seconds to end the connection.
+  await closed
+  expect((await onIsolated(`/room/${keyOf(draft)}`)).status).toBe(404)
+  expect((await onStudio(`/room/${draft}/room.json`)).status).toBe(404)
+  expect((await save(draft, { version: 1 })).status).toBe(404)
+  expect((await ask('cleaner', `/${draft}`, 'DELETE')).status).toBe(404)
+  expect((await ask('cleaner', '', 'POST', { kind: 'room' })).status).toBe(201)
+}, 15_000)
+
+it('submits a room with the name that the player gives, and says what became of it', async () => {
+  const draft = await made('creator', { id: 'player-room' })
+  const send = (id: string, body: object = {}) => ask('creator', `/${id}/submit`, 'POST', { licence, author: ' Lin ', ...body })
+  expect(await send(draft, { licence: 'other' })).toEqual({ status: 400, body: { error: 'licence' } })
+  for (const author of ['', '  ', 7, 'x'.repeat(81), ['lin', 'players.dev'].join('@')]) expect(await send(draft, { author }), `${author}`).toEqual({ status: 400, body: { error: 'author' } })
+  expect(await send(await made('creator'))).toEqual({ status: 422, body: { error: 'issues', issues: [expect.stringContaining('still empty')] } })
+  expect(await send(await made('creator', { id: 'bad-room', name: { zh: '', en: '' } }))).toEqual({ status: 422, body: { error: 'issues', issues: [expect.stringContaining('name.zh'), expect.stringContaining('name.en')] } })
+
+  const { status, body } = await send(draft)
+  const pull = github.pulls.at(-1)!
+  expect([status, body]).toEqual([200, { state: 'submitted', pullRequest: pull.html_url }])
+  expect(JSON.parse(github.read('module/rooms/player-room').get('rooms/player-room/room.json')!.toString()).author).toBe('Lin')
+  const state = async () => {
+    const { drafts: all } = (await ask('creator')).body
+    const { state, pullRequest } = all.find(({ id }: { id: string }) => id === draft)
+    return [state, pullRequest]
+  }
+  expect(await state()).toEqual(['submitted', pull.html_url])
+  const taken = await made('rival', { id: 'player-room' })
+  expect(await ask('rival', `/${taken}/submit`, 'POST', { licence, author: 'Rival' })).toEqual({ status: 409, body: { error: 'id_taken' } })
+
+  await github.closePull(pull.number)
+  expect(await state()).toEqual(['declined', pull.html_url])
+  await save(draft, { room: { ...testRoom, id: 'player-room', name: { zh: '新', en: 'New' } } })
+  const again = (await send(draft)).body.pullRequest
+  expect(again).not.toBe(pull.html_url)
+  await github.merge(github.pulls.length)
+  expect(await state()).toEqual(['live', again])
+  expect((await send(draft)).body).toEqual({ state: 'live', pullRequest: null })
+
+  // It stays for its author, and a draft that was never submitted does not.
+  await drafts.getByName(draft).expire()
+  expect((await ask('creator', `/${draft}`)).body.state).toBe('live')
+  expect((await read(draft, 'room.glb')).status).toBe(200)
+  expect((await server.getWorker().getDurableObjectStorage('MODULE_DRAFT', { name: draft }))).toBeTruthy()
+  await github.revert('player-room')
+  await db.prepare("UPDATE module_submits SET busy_until = unixepoch() + 60 WHERE owner_uid = 'creator'").run()
+  expect(await send(draft)).toEqual({ status: 429, body: { error: 'busy' } })
+  // What was submitted stays when the draft goes.
+  expect((await ask('creator', `/${draft}`, 'DELETE')).status).toBe(204)
+})
+
+it('says to a player when three rooms wait already, and where nothing can be made or submitted', async () => {
+  const waiting: string[] = []
+  for (const id of ['wait-one', 'wait-two', 'wait-three']) waiting.push((await ask('keen', `/${await made('keen', { id })}/submit`, 'POST', { licence, author: 'Keen' })).body.pullRequest)
+  expect(await ask('keen', `/${await made('keen', { id: 'wait-four' })}/submit`, 'POST', { licence, author: 'Keen' })).toEqual({ status: 409, body: { error: 'too_many_open', pullRequests: expect.arrayContaining(waiting) } })
+  github.pulls.forEach((pull) => { pull.state = 'closed' })
+
+  const on = async (name: string, path: string, method: string, body: object) => {
+    const response = await server.getWorker(name).fetch(`/api/drafts${path}`, { method, headers: { Authorization: `Bearer ${await firebaseToken('keen')}` }, body: JSON.stringify(body) })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return [response.status, await response.json() as any] as const
+  }
+  expect(await on('closed', '', 'POST', { kind: 'room' })).toEqual([503, { error: 'off' }])
+  const [, { id }] = await on('alone', '', 'POST', { kind: 'room' })
+  await (await server.getWorker('alone').getEnv()).MODULE_DRAFT.getByName(id).save(0, { ...testRoom, author: '' }, new Uint8Array(roomModel), new Uint8Array(photo))
+  expect(await on('alone', `/${id}/submit`, 'POST', { licence, author: 'Keen' })).toEqual([503, { error: 'no_repository' }])
 })

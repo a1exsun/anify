@@ -12,7 +12,7 @@ export const BRANCH = 'dev'
 const PREFIX = 'module/'
 type Entry = { path: string; mode: string; type: string; sha: string; size?: number }
 export type Module = { kind: Kind; id: string; files: Files }
-export type PullRequest = { number: number; state: string; html_url: string; head: { ref: string; sha: string; repo: { full_name: string } | null } }
+export type PullRequest = { number: number; state: string; merged?: boolean; html_url: string; head: { ref: string; sha: string; repo: { full_name: string } | null } }
 
 class GitHubError extends Error {
   constructor(readonly status: number, path: string, answer: string) {

@@ -10,6 +10,7 @@ import {
 } from './content-contract.ts'
 import { validateStackableItems } from './stackable-items.ts'
 import { isStudioAdmin } from './admin-access.ts'
+import { drafts } from './modules/drafts.ts'
 import { mcp } from './modules/mcp.ts'
 import { KEY, rooms, worlds } from './modules/phone.ts'
 import { pushes } from './modules/publisher.ts'
@@ -81,6 +82,7 @@ app.get('/health', async (c) => {
 app.route('/mcp', mcp)
 app.route('/github', pushes)
 app.use('/api/*', authMiddleware)
+app.route('/api/drafts', drafts)
 
 app.get('/api/session', async (c) => {
   const user = c.get('auth')
@@ -370,7 +372,7 @@ app.post('/api/worlds/:worldId/submit', async (c) => {
   if (issues.length > 0) throw new ContentValidationError(issues)
   const result = await offer(c.env, uid, { kind: 'world', id: worldId, files }, true)
   if (!result) return c.json({ error: 'This Studio has no repository. Publish the world with the command publish-module.' }, 422)
-  return 'refused' in result ? c.json({ error: result.refused }, 422) : c.json(result)
+  return 'refused' in result ? c.json({ error: result.refused.text }, 422) : c.json(result)
 })
 
 app.get('/api/worlds/:worldId/members', async (c) => {
