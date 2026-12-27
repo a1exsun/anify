@@ -1,9 +1,9 @@
 name: Verify
 
 on:
-  # rooms.yml checks a pull request that brings nothing but rooms.
+  # modules.yml checks a pull request that brings nothing but rooms and worlds.
   pull_request:
-    paths-ignore: [rooms/**]
+    paths-ignore: [rooms/**, worlds/**]
   push:
     branches: [dev]
 

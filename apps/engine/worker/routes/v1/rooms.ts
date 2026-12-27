@@ -1,4 +1,4 @@
-// The rooms that the door of the apartment leads to. scripts/publish-room.ts writes them.
+// The rooms that the door of the apartment leads to. Studio and scripts/publish-module.ts write them.
 import { Hono } from 'hono';
 import type { PublishedRoom } from '@anify/module-contract/room';
 import { authMiddleware, type AuthPayload } from '../../auth.ts';

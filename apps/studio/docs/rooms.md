@@ -17,11 +17,11 @@ for 30 days is deleted. Never write the link into a log or a pull request.
 
 `submit` puts the three files into `rooms/<id>/` of this repository, in one commit on the branch `module/rooms/<id>`, and opens a pull
 request to `dev`. Submitting again renews both. When the pull request is merged or closed, Studio removes the branch.
-[rooms.yml](../../../.github/workflows/rooms.yml) checks every pull request that touches `rooms/`.
+[modules.yml](../../../.github/workflows/modules.yml) checks every pull request that touches `rooms/` or `worlds/`.
 
 After each push to `dev`, the one `ModulePublisher` object compares `rooms/` on `dev` with the entries `rooms:*` in KV. It checks and
 publishes what is new or changed and deletes what is gone. So a merged room reaches players within minutes, without a release, and
-**reverting the merge takes it down**. A room that only [`publish-room.ts`](../../engine/scripts/publish-room.ts) published is deleted too.
+**reverting the merge takes it down**. A room that only [`publish-module.ts`](../../engine/scripts/publish-module.ts) published is deleted too.
 A room that fails the check keeps its last version and gets a failed status at the commit. The check is that of the deployed Studio: a room
 that needs a newer one is published with the first push to `dev` after the release.
 

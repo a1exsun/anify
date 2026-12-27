@@ -1,15 +1,15 @@
-# Checks the rooms of a pull request. Strangers write them, so this gets no secret and may only read.
-name: Rooms
+# Checks the rooms and worlds of a pull request. Strangers write them, so this gets no secret and may only read.
+name: Modules
 
 on:
   pull_request:
-    paths: [rooms/**]
+    paths: [rooms/**, worlds/**]
 
 permissions:
   contents: read
 
 jobs:
-  rooms:
+  modules:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -24,4 +24,4 @@ jobs:
           package-manager-cache: false
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts --filter 'anify-engine...'
       - run: node --run hygiene
-      - run: node scripts/check-rooms.ts
+      - run: node scripts/check-modules.ts

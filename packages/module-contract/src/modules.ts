@@ -2,8 +2,8 @@
 import { isPicturePath } from './asset.ts';
 import { MAX_MODEL_BYTES } from './check-room.ts';
 import type { WorldSource } from './check.ts';
-import { publicationIssues as roomIssues, publication as roomPublication, ROOM_FILES } from './publish-room.ts';
-import { MAX_PICTURE_BYTES, MAX_PICTURES, publicationIssues as worldIssues, publication as worldPublication } from './publish-world.ts';
+import { publicationIssues as roomIssues, publication as roomPublication, ROOM_FILES, roomKey } from './publish-room.ts';
+import { MAX_PICTURE_BYTES, MAX_PICTURES, publicationIssues as worldIssues, publication as worldPublication, worldKey } from './publish-world.ts';
 import type { Room } from './room.ts';
 import type { StoredFile } from './stored-file.ts';
 
@@ -11,6 +11,9 @@ export type Kind = 'rooms' | 'worlds';
 /** The files of a module by their paths in its folder. */
 export type Files = ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
 export interface Publication { files: readonly StoredFile[]; entry: { key: string; value: string } }
+
+/** The entry of a module in WORLD_DATA. */
+export const entryKey = (kind: Kind, id: string) => kind === 'rooms' ? roomKey(id) : worldKey(id);
 
 /** The form in which a module keeps its data in the repository, easy to compare line by line. */
 export const written = (data: unknown): Uint8Array<ArrayBuffer> => new TextEncoder().encode(`${JSON.stringify(data, null, 2)}\n`);

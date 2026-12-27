@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
-import { changedRooms } from './check-rooms.ts'
+import { changedModules } from './check-modules.ts'
 
-test('finds every room that a pull request adds or changes, whatever its files are called', (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'anify-check-rooms-'))
+test('finds every room and world that a pull request adds or changes, whatever its files are called', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'anify-check-modules-'))
   t.after(() => rmSync(root, { recursive: true }))
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
   const write = (...paths: string[]) => {
@@ -32,22 +32,25 @@ test('finds every room that a pull request adds or changes, whatever its files a
     commit()
     git('checkout', '-q', '-B', 'dev', base)
     git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'merge', '-q', '--no-ff', '-m', 'Merge', 'change')
-    return Object.fromEntries(changedRooms(root))
+    return Object.fromEntries(changedModules(root))
   }
 
   assert.deepEqual(found(() => write(...room('new'))), { 'rooms/new': true })
   assert.deepEqual(found(() => write('rooms/old/room.json')), { 'rooms/old': true })
   assert.deepEqual(found(() => rmSync(join(root, 'rooms/gone'), { recursive: true })), {})
   assert.deepEqual(found(() => write('rooms/old/room.glb', ...room('new'), 'README.md')), { 'rooms/new': true, 'rooms/old': true })
-  assert.deepEqual(found(() => write('README.md', 'rooms/LICENSE', 'rooms/note.md')), {})
-
-  assert.deepEqual(found(() => rmSync(join(root, 'rooms/old/preview.jpg'))), { 'rooms/old': false })
-  assert.deepEqual(found(() => write('rooms/old/more/room.json')), { 'rooms/old': false })
+  assert.deepEqual(found(() => write('README.md', 'rooms/LICENSE', 'worlds/LICENSE', 'rooms/note.md')), {})
+  assert.deepEqual(found(() => write('worlds/new/world.json', 'worlds/new/pictures/a.jpg', 'rooms/old/room.json')), { 'rooms/old': true, 'worlds/new': true })
+  assert.deepEqual(found(() => rmSync(join(root, 'rooms/old/preview.jpg'))), { 'rooms/old': true })
   assert.deepEqual(found(() => write(...room('my room'), 'rooms/old/two words\nrooms/kept/房间.md', 'rooms/line\nbreak/"a"', 'rooms/--write/x')), {
-    'rooms/my room': true, 'rooms/old': false, 'rooms/line\nbreak': false, 'rooms/--write': false,
+    'rooms/my room': true, 'rooms/old': true, 'rooms/line\nbreak': true, 'rooms/--write': true,
   })
   assert.deepEqual(found(() => {
     rmSync(join(root, 'rooms/old/room.json'))
     symlinkSync('../../README.md', join(root, 'rooms/old/room.json'))
   }), { 'rooms/old': false })
+  assert.deepEqual(found(() => {
+    write('worlds/new/world.json')
+    chmodSync(join(root, 'worlds/new/world.json'), 0o755)
+  }), { 'worlds/new': false })
 })
