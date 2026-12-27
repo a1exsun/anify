@@ -94,6 +94,31 @@ test('the link of a draft leads into its world, after a change into the new vers
   await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-paused', 'false');
 });
 
+test('a draft is entered on a phone that cannot run the scene, also after the panel was closed', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { configurable: true, value: undefined }));
+  await engine.republish('draft-lamp-1', 'draft');
+  await openLink(page);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(entry(page)).toHaveCount(0);
+  await page.getByTestId('explore-ue-failed').getByRole('button', { name: 'Worlds and companions' }).click();
+  await createCompanion(page, 'Mira');
+  await page.getByTestId('adventure-entry-enter').click();
+  await expect(page.getByText('Mira opens draft-lamp-1.')).toBeVisible();
+});
+
+test('a scene that fails behind the panel leaves what the player is writing', async ({ page }) => {
+  await engine.republish('draft-lamp-1', 'draft');
+  await openLink(page);
+  await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
+  await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-paused', 'true');
+  const name = page.getByTestId('adventure-entry-create').getByRole('textbox').first();
+  await name.fill('Mira');
+  await page.frameLocator('iframe').locator('body').evaluate(() => (
+    (window as unknown as { send: (message: unknown) => void }).send({ type: 'anify.scene.failed', code: 'gpu-lost' })));
+  await expect(page.getByTestId('explore-ue-failed')).toHaveAttribute('data-code', 'gpu-lost');
+  await expect(name).toHaveValue('Mira');
+});
+
 test('a draft waits for the adventure that is running in a published world', async ({ page }) => {
   await engine.republish('draft-lamp-1', 'draft');
   await openLink(page);

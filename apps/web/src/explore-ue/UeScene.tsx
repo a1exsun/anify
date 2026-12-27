@@ -2,7 +2,7 @@ import type { PublishedRoom } from '@anify/module-contract/room';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 
-import { ADVENTURE_POINT, dispatchPoint, isCurrentAdapter, useVisiblePoints, type GameHostAdapter } from '@/game-host';
+import { dispatchPoint, isCurrentAdapter, useVisiblePoints, type GameHostAdapter } from '@/game-host';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { fetchFromServer } from '@/lib/fetchFromServer';
@@ -22,8 +22,6 @@ interface UeSceneProps {
   url: string;
   /** A room that is still being built in Studio. Its door comes first. */
   draftId?: string;
-  /** A world that is still being built in Studio. The painting, which has it in its list, opens at once. */
-  draftWorldId?: string;
   games: boolean;
   /** True while anything in React covers the scene. */
   paused: boolean;
@@ -34,7 +32,7 @@ interface UeSceneProps {
 }
 
 /** The only UE instance of the page. Mount it after GameHost; unmounting it ends UE. */
-export function UeScene({ adapter, url, draftId, draftWorldId, games, paused, onFail, onProgress, onConnected, onPlayable }: UeSceneProps) {
+export function UeScene({ adapter, url, draftId, games, paused, onFail, onProgress, onConnected, onPlayable }: UeSceneProps) {
   const { t, language } = useAppI18n();
   const [playable, setPlayable] = useState(false);
   const [dispatching, setDispatching] = useState(false);
@@ -113,11 +111,6 @@ export function UeScene({ adapter, url, draftId, draftWorldId, games, paused, on
       connection.dispose();
     };
   }, [adapter, url, onProgress, onConnected, onPlayable]);
-
-  useEffect(() => {
-    // It can already be used while the scene loads.
-    if (draftWorldId) dispatchPoint(ADVENTURE_POINT.pointId).catch(() => undefined);
-  }, [adapter, draftWorldId]);
 
   useLayoutEffect(() => connectionRef.current?.setPaused(suspended), [suspended]);
   useLayoutEffect(() => connectionRef.current?.setLanguage(language), [language]);

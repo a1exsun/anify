@@ -12,7 +12,7 @@ The UE origin must send `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin
 
 `bridge.ts` is the message contract. UE receives display points only. Every `pointId` that comes back is checked against the current list and the current adapter before it reaches the shared game host.
 
-A room opens inside the scene instead. After `activate` with `room:<id>` the page downloads the model from `/r2/` and hands its bytes over; the scene keeps running meanwhile. A newer choice, another account or leaving the page drops the download. Engine lists the rooms at `GET /api/v1/rooms`. `/explore?room=<link ID>` puts a draft from Studio in front of them, as `room:draft:<id>`; without an answer of Studio the apartment opens as usual. `/explore?world=<link ID>` opens the painting instead, with the draft of a world first in its list. The last entry, `room:new`, opens a panel of Web that explains how to build a room.
+A room opens inside the scene instead. After `activate` with `room:<id>` the page downloads the model from `/r2/` and hands its bytes over; the scene keeps running meanwhile. A newer choice, another account or leaving the page drops the download. Engine lists the rooms at `GET /api/v1/rooms`. `/explore?room=<link ID>` puts a draft from Studio in front of them, as `room:draft:<id>`; without an answer of Studio the apartment opens as usual. `/explore?world=<link ID>` opens the painting over the page instead, with the draft of a world first in its list; it needs no scene, so it also works on a device that cannot run one. The last entry, `room:new`, opens a panel of Web that explains how to build a room.
 
 ## Isolation and sign-in
 

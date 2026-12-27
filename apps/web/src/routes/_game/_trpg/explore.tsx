@@ -36,16 +36,28 @@ function ExplorePage() {
   const [forward, setForward] = useState(false);
   const entering = useEntering();
   const [mountedByEntry] = useState(entering);
+  const [closedEntry, closeEntry] = useState<string>();
   if (!active || !user) return null;
-  const issue = apartmentIssue(apartmentUrl, window.location.origin, window.crossOriginIsolated, Boolean(navigator.gpu));
-  if (issue || !apartmentUrl) return <Failure code={issue ?? 'unconfigured'} />;
-  if (!save) return isLoading ? <SceneStatus stage="save" /> : <Failure stage="save" code="save" retry={() => void mutate().catch(() => {})} />;
   // The new save remounts this page just before it moves on to /adventure. Only a failed entry needs the scene again.
   if (mountedByEntry && entering) return <SceneStatus stage="save" />;
-  return <Apartment key={`${user.uid}:${attempt}`} uid={user.uid} draftId={draftId} draftWorldId={draftWorldId} url={apartmentUrl} forward={forward} retryForward={() => { setForward(true); retry(attempt + 1); }} games={paintingActions(save, getPaintingState()).canSwitch} retry={() => retry(attempt + 1)} />;
+  // The link of a draft world opens the painting over the page and not from the scene, because it needs no scene and a failure of one must not take what the player is writing.
+  const entry = save && draftWorldId && `${user.uid}:${draftWorldId}`;
+  const entryOpen = !!entry && entry !== closedEntry;
+  const openEntry = entry ? () => closeEntry(undefined) : undefined;
+  const issue = apartmentIssue(apartmentUrl, window.location.origin, window.crossOriginIsolated, Boolean(navigator.gpu));
+  return (
+    <>
+      <div className="contents" inert={entryOpen}>
+        {issue || !apartmentUrl ? <Failure code={issue ?? 'unconfigured'} openEntry={openEntry} />
+          : save ? <Apartment key={`${user.uid}:${attempt}`} uid={user.uid} draftId={draftId} entryOpen={entryOpen} openEntry={openEntry} url={apartmentUrl} forward={forward} retryForward={() => { setForward(true); retry(attempt + 1); }} games={paintingActions(save, getPaintingState()).canSwitch} retry={() => retry(attempt + 1)} />
+            : isLoading ? <SceneStatus stage="save" /> : <Failure stage="save" code="save" retry={() => void mutate().catch(() => {})} />}
+      </div>
+      {entryOpen && <AdventureEntry key={entry} onClose={() => closeEntry(entry)} />}
+    </>
+  );
 }
 
-function Apartment({ uid, draftId, draftWorldId, url, retry, games, forward, retryForward }: { forward: boolean; retryForward: () => void; games: boolean; uid: string; draftId?: string; draftWorldId?: string; url: string; retry: () => void }) {
+function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forward, retryForward }: { forward: boolean; retryForward: () => void; games: boolean; uid: string; draftId?: string; entryOpen: boolean; openEntry?: () => void; url: string; retry: () => void }) {
   const [stage, setStage] = useState<SceneStage>('session');
   const [progress, setProgress] = useState<(SceneProgress & { at: number })>();
   const report = useCallback((p: SceneProgress) => setProgress({ ...p, at: performance.now() }), []);
@@ -69,7 +81,7 @@ function Apartment({ uid, draftId, draftWorldId, url, retry, games, forward, ret
     setStage('playable');
   }, [historyKey]);
   const [error, fail] = useState<SceneError | `session-${string}` | null>(null);
-  const panelOpen = usePanelStore((state) => state.activePanel !== null);
+  const panelOpen = usePanelStore((state) => state.activePanel !== null) || entryOpen;
   const [overlayOpen, setOverlayOpen] = useState(false);
   const suspendInput = useCallback(() => {
     setOverlayOpen(true);
@@ -87,12 +99,12 @@ function Apartment({ uid, draftId, draftWorldId, url, retry, games, forward, ret
     if (error) return;
     return startApartmentSession(window.location.origin, import.meta.env.VITE_WEB_ORIGIN, url, uid, getCurrentAuthUser, () => setStage(current => current === 'session' ? 'connecting' : current), reason => fail(`session-${reason}`));
   }, [uid, url, error]);
-  if (error) return <Failure progress={progress} compatible={!forward && ['first-frame-timeout', 'gpu-lost', 'load'].includes(error) ? retryForward : undefined} stage={stage} code={error} retry={error === 'unsupported' ? undefined : retry} />;
+  if (error) return <Failure openEntry={openEntry} progress={progress} compatible={!forward && ['first-frame-timeout', 'gpu-lost', 'load'].includes(error) ? retryForward : undefined} stage={stage} code={error} retry={error === 'unsupported' ? undefined : retry} />;
   return (
     <div className="relative size-full overflow-hidden bg-black">
       {stage !== 'session' && <>
         <GameHost adapter={adapter} />
-        <UeScene adapter={adapter} draftId={draftId} draftWorldId={draftWorldId} onProgress={report} onConnected={connected} onPlayable={playable} games={games} onFail={fail} paused={overlayOpen || panelOpen} url={sceneUrl} />
+        <UeScene adapter={adapter} draftId={draftId} onProgress={report} onConnected={connected} onPlayable={playable} games={games} onFail={fail} paused={overlayOpen || panelOpen} url={sceneUrl} />
         <PointDirectory adapter={adapter} games={games} />
       </>}
       {!overlayOpen && !panelOpen && <SceneStatus progress={progress} samples={samples} start={start} stage={stage} retry={retry} />}
@@ -101,7 +113,7 @@ function Apartment({ uid, draftId, draftWorldId, url, retry, games, forward, ret
   );
 }
 
-function Failure({ code, retry, stage, progress, compatible }: { progress?: SceneProgress & { at: number }; compatible?: () => void; code: string; stage?: SceneStage; retry?: () => void }) {
+function Failure({ code, retry, stage, progress, compatible, openEntry }: { openEntry?: () => void; progress?: SceneProgress & { at: number }; compatible?: () => void; code: string; stage?: SceneStage; retry?: () => void }) {
   const { t } = useAppI18n();
   const navigate = useNavigate();
   return (
@@ -111,6 +123,7 @@ function Failure({ code, retry, stage, progress, compatible }: { progress?: Scen
         <p className="mt-2 text-base text-white/80">{t([`exploreUe.${code.startsWith('session-') ? 'session' : code}`, 'exploreUe.failedBody'])}</p>
         <SceneStatus progress={progress} stage={stage ?? 'check'} code={code} />
         {compatible && <button className="mt-4 min-h-11 w-full rounded-lg bg-white px-4 text-black" onClick={compatible} type="button">{t('exploreUe.forward')}</button>}
+        {openEntry && <button className="mt-4 min-h-11 w-full rounded-lg bg-white px-4 text-black" onClick={openEntry} type="button">{t('adventureEntry.title')}</button>}
         <div className="mt-5 flex gap-3">
           {retry && <button className="min-h-11 flex-1 rounded-lg bg-white/25 px-3" onClick={retry} type="button">{t('exploreUe.retry')}</button>}
           <button className="min-h-11 flex-1 rounded-lg bg-white/15 px-3" onClick={() => void navigate({ to: '/' })} type="button">{t('exploreUe.home')}</button>
