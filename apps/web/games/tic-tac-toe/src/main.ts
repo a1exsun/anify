@@ -2,13 +2,17 @@
 import { type Box, connect, model } from "../../stage.ts";
 import { type Board, emptyCells, reply, winner } from "./rules.ts";
 
-const TEXT = navigator.language.startsWith("zh") ? {
-  computer: "电脑", turn: "轮到你：点一个空格。", wait: "电脑在想…", again: "再来一局", leave: "离开",
-  result: { x: "你赢了", o: "电脑赢了", draw: "平局" },
-} : {
-  computer: "Computer", turn: "Your turn: tap an empty square.", wait: "The computer is thinking…", again: "Play again", leave: "Leave",
-  result: { x: "You win", o: "The computer wins", draw: "A draw" },
+const TEXTS = {
+  zh: {
+    computer: "电脑", turn: "轮到你：点一个空格。", wait: "电脑在想…", again: "再来一局", leave: "离开",
+    result: { x: "你赢了", o: "电脑赢了", draw: "平局" },
+  },
+  en: {
+    computer: "Computer", turn: "Your turn: tap an empty square.", wait: "The computer is thinking…", again: "Play again", leave: "Leave",
+    result: { x: "You win", o: "The computer wins", draw: "A draw" },
+  },
 };
+let TEXT = TEXTS.en;
 
 const CELL = 0.16; // metres
 const ring: Box[] = Array.from({ length: 12 }, (_, at) => {
@@ -51,7 +55,8 @@ function begin() {
 }
 
 const table = connect({
-  onStart() {
+  onStart(language) {
+    TEXT = TEXTS[language];
     table.stage({ model: model(parts), seats: [{ name: TEXT.computer }] });
     begin();
   },

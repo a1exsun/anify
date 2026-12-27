@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MAX_RECORDED_ROUNDS, RULE } from "../src/engine.ts";
-import RULES from "../src/rules.ts";
+import RULES, { RULES_EN } from "../src/rules.ts";
 
 const text = JSON.stringify(RULES);
 
@@ -23,4 +23,14 @@ test("the rules page describes the configured rules", () => {
 
 test("the rules page says that a second press on the chosen tile discards it", () => {
   assert.ok(text.includes("再点一下已选中的牌会直接打出"));
+});
+
+test("the English rules have the same sections and the same facts", () => {
+  assert.equal(RULES_EN.length, RULES.length);
+  const english = JSON.stringify(RULES_EN);
+  for (const phrase of [
+    "starts with 25000 points", "match of four hands", "without extra hands", "after a draw while waiting", "Two players can win on one discard", "falls below 0",
+    "leads with 30000 or more", "Tanyao counts with open sets", "may not discard the same tile", "double wind is 4 fu", "is not rounded up", "pays for it",
+    "nine terminals", "nagashi mangan", "only if the waits stay the same", "other kans at the next discard", "4 tiles left in the wall", "are double",
+  ]) assert.ok(english.includes(phrase), phrase);
 });

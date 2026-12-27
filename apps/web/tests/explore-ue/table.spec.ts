@@ -135,11 +135,14 @@ test('plays a whole match of riichi at the table and returns to the apartment', 
 });
 
 test.describe('the small example', () => {
-  test.use({ game: 'tic-tac-toe', language: 'en', locale: 'en-US' });
+  test.use({ game: 'tic-tac-toe', language: 'en', locale: 'zh-CN' });
   test('needs nothing new from the scene, and the way out asks first', async ({ page, warnings }, testInfo) => {
     await sitDown(page);
     const cells = ue(page).locator('#table button');
     await expect(cells).toHaveCount(9);
+    // The words follow the page, not the browser. A single opponent sits opposite.
+    await expect(page.getByTestId('table-status')).toHaveText('Your turn: tap an empty square.');
+    expect((await ue(page).getByText('Computer', { exact: true }).boundingBox())!.y).toBeLessThan(844 * 0.15);
     await cells.first().click();
     // The computer answers on the clock of a frame that nobody sees.
     await expect(cells).toHaveCount(7);

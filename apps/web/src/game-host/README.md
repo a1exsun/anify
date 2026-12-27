@@ -52,7 +52,7 @@ An empty `VITE_GAME_ORIGINS` disables games: nothing is requested, shown or laun
 
 ## Protocol v1
 
-The game sends `anify.game.ready` with one `MessagePort` to its parent once. All other messages use that port: the host sends `start`, `pause` and `resume`; the game sends `exit`, which only asks the host to show its confirmation. More than 30 messages in a second end the session.
+The game sends `anify.game.ready` with one `MessagePort` to its parent once. All other messages use that port: the host sends `start` with the `language` of the page (`zh` or `en`), `pause` and `resume`; the game sends `exit`, which only asks the host to show its confirmation. More than 30 messages in a second end the session.
 
 ### Games at the table
 

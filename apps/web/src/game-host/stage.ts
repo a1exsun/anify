@@ -12,7 +12,7 @@ type Triple = [number, number, number];
 /** Sent once. `model` is a glb: its root node `place` is the surroundings, and every other root node is a piece. */
 export interface Stage {
   model: ArrayBuffer;
-  /** The opponents: right, opposite, left. */
+  /** The opponents: right, opposite, left. A single one sits opposite. */
   seats: { name: string }[];
 }
 

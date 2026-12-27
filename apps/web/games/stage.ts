@@ -2,7 +2,8 @@
 import type { Show, Stage } from "../src/game-host/stage.ts";
 
 interface Player {
-  onStart: () => void;
+  /** `language` is the one that the page is in. */
+  onStart: (language: "zh" | "en") => void;
   onPick: (id: string) => void;
   onChoose: (id: string) => void;
   onPause?: (paused: boolean) => void;
@@ -11,9 +12,9 @@ interface Player {
 /** Connects to the page around the game. Nothing may be sent before `onStart`. */
 export function connect({ onStart, onPick, onChoose, onPause }: Player) {
   const { port1, port2 } = new MessageChannel();
-  port1.onmessage = ({ data }: MessageEvent<{ type: string; id: string }>) => {
+  port1.onmessage = ({ data }: MessageEvent<{ type: string; id: string; language: "zh" | "en" }>) => {
     switch (data.type) {
-      case "anify.game.start": return onStart();
+      case "anify.game.start": return onStart(data.language);
       case "anify.game.pick": return onPick(data.id);
       case "anify.game.choose": return onChoose(data.id);
       case "anify.game.pause": return onPause?.(true);

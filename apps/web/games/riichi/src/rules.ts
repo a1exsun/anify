@@ -1,5 +1,6 @@
 // Player-facing rules. test/rules-text.test.ts keeps the numbers in step with the engine configuration.
-const RULES: [title: string, items: string[]][] = [
+type Rules = [title: string, items: string[]][];
+const RULES: Rules = [
   ["怎样获胜", [
     "四人轮流摸一张、打一张，先凑成四组面子加一对雀头者和牌。面子是三张连续的同花色数牌，或三张、四张相同的牌。七对子和国士无双是例外牌型。",
     "和牌必须至少有一个役。宝牌、赤宝牌和里宝牌只加番，不算役。没有役时不会出现和牌按钮。",
@@ -45,3 +46,44 @@ const RULES: [title: string, items: string[]][] = [
   ]],
 ];
 export default RULES;
+
+/** In the same order, so that the table can put its own words in the place of a section. */
+export const RULES_EN: Rules = [
+  ["How to win", [
+    "Four players draw and discard in turn. The first to hold four sets and a pair wins. A set is three tiles in sequence of one suit, or three or four equal tiles. Seven pairs and kokushi musou are exceptions.",
+    "A win needs at least one yaku. Dora, red dora and ura dora add han but are no yaku. Without a yaku there is no button to win.",
+  ]],
+  ["How to discard", []],
+  ["Match and ending", [
+    "An east-only match of four hands. Everybody starts with 25000 points, and the target is 30000.",
+    "The dealer stays after winning, or after a draw while waiting, and adds a honba. An abortive draw also keeps the dealer. Each honba is worth 300 points to the winner.",
+    "The match ends after East 4 without extra hands. In East 4 it also ends when the dealer would stay but leads with 30000 or more, except after an abortive draw.",
+    "It ends at once when somebody falls below 0. Riichi sticks left over go to first place. Placement adds +20, +10, −10 and −20.",
+  ]],
+  ["Chi, pon and kan", [
+    "Chi only takes the discard of the player to your left. Pon and kan take it from anybody. Ron comes before pon and kan, and those before chi.",
+    "After chi or pon you may not discard the same tile, or the other end of the same sequence.",
+    "A closed kan turns a new dora at once, other kans at the next discard or kan. An added kan can be robbed.",
+    "After riichi a closed kan is allowed only if the waits stay the same.",
+  ]],
+  ["Riichi and furiten", [
+    "Riichi needs a closed waiting hand, 1000 points and 4 tiles left in the wall. It costs 1000 points, and from then on drawn tiles are discarded for you.",
+    "A win within one turn of riichi without a call adds ippatsu. A win after riichi turns the ura dora.",
+    "You are furiten, and cannot win by ron, if you discarded one of your waits or passed a win. The first lasts until the waits change, the second until your next discard, or for the whole hand after riichi. Tsumo is always allowed.",
+  ]],
+  ["Scoring", [
+    "Each suit has one red five, worth one han. Tanyao counts with open sets. A pair of double wind is 4 fu, seven pairs are 25 fu.",
+    "Mangan is 5 han, haneman 6, baiman 8, sanbaiman 11 and counted yakuman 13. 4 han 30 fu is not rounded up.",
+    "Yakuman add up. Kokushi with 13 waits, suuankou tanki, daisuushii and junsei chuuren are double. Whoever feeds the last set of daisangen or daisuushii pays for it.",
+    "Two players can win on one discard. Sticks and honba go to the one next in turn.",
+  ]],
+  ["Draws", [
+    "When the wall is empty, those not waiting pay 3000 points in total to those who are.",
+    "Whoever discarded only terminals and honors, and had none called, scores a mangan instead (nagashi mangan).",
+    "Abortive draws: nine terminals, four winds, four kans by several players, four riichi, triple ron.",
+  ]],
+  ["Computers", []],
+  ["Open source", [
+    "Wins, points and turns come from @kobalab/majiang-core 1.4.1, © Satoshi Kobayashi, MIT license. The full license is at the start of game.js.",
+  ]],
+];

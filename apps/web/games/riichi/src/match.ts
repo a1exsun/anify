@@ -3,11 +3,12 @@ import type { Board, Events, Message } from "@kobalab/majiang-core";
 import { Cpu } from "./ai.ts";
 import type { Options, Reply } from "./engine.ts";
 import { entryOf, Human, randomSeed, Table } from "./engine.ts";
+import { say } from "./language.ts";
 import { drawName, limitName, meldKind, meldTiles, roundName, seatName, tileName, yakuName } from "./names.ts";
 import type { Pacer } from "./pacer.ts";
 import { splitHand } from "./hand.ts";
 
-export const NAMES = ["你", "听竹", "松涛", "云栖"];
+export const playerNames = () => say(["你", "听竹", "松涛", "云栖"], ["You", "Tingzhu", "Songtao", "Yunqi"]);
 const DELAY: Partial<Record<keyof Events, number>> = { qipai: 700, zimo: 260, gangzimo: 320, dapai: 420, fulou: 750, gang: 750, hule: 1700, pingju: 1300 };
 
 export type Entry = ReturnType<typeof entryOf>;
@@ -40,7 +41,7 @@ export class Match {
     this.#shown = shown;
     this.human = new Human((message) => this.#receive(message));
     this.human.skipCalls = skipCalls;
-    this.table = new Table([this.human, new Cpu(), new Cpu(), new Cpu()], { seed, names: NAMES });
+    this.table = new Table([this.human, new Cpu(), new Cpu(), new Cpu()], { seed, names: playerNames() });
   }
 
   /** Goes on until the player or the end of a hand has to be waited for. */
@@ -122,15 +123,15 @@ export class Match {
 function actionsFor(options: Options | null, riichi: boolean): Action[] {
   if (!options) return [];
   const meld = (m: string): Action => ({ label: meldKind(m), reply: options.turn ? { gang: m } : { fulou: m }, tiles: meldTiles(m) });
-  const list: Action[] = options.hule ? [{ label: options.turn ? "自摸" : "荣和", reply: { hule: "-" }, strong: true }] : [];
-  if (!options.turn) return [...list, ...[...options.gang, ...options.peng, ...options.chi].map(meld), { label: "过", reply: {} }];
-  if (options.lizhi.length) list.push({ label: "立直", strong: true, pressed: riichi });
+  const list: Action[] = options.hule ? [{ label: options.turn ? say("自摸", "Tsumo") : say("荣和", "Ron"), reply: { hule: "-" }, strong: true }] : [];
+  if (!options.turn) return [...list, ...[...options.gang, ...options.peng, ...options.chi].map(meld), { label: say("过", "Pass"), reply: {} }];
+  if (options.lizhi.length) list.push({ label: say("立直", "Riichi"), strong: true, pressed: riichi });
   list.push(...options.gang.map(meld));
-  if (options.daopai) list.push({ label: "九种九牌流局", reply: { daopai: "-" } });
+  if (options.daopai) list.push({ label: say("九种九牌流局", "Nine terminals draw"), reply: { daopai: "-" } });
   return list;
 }
 
-/** One line of table talk for an event, from what `board` shows. */
+/** One line of table talk for an event, from what `board` shows. Only the flat page has it, and only in Chinese. */
 export function describe(board: Board, [type, data]: Entry) {
   const who = "l" in data ? seatName(board, data.l) : "";
   switch (type) {
@@ -149,9 +150,9 @@ export function describe(board: Board, [type, data]: Entry) {
 /** What is called out over a seat. */
 export function callOut([type, data]: Entry) {
   switch (type) {
-    case "dapai": return data.p.includes("*") ? "立直" : "";
-    case "fulou": case "gang": return meldKind(data.m).slice(-1);
-    case "hule": return data.baojia == null ? "自摸" : "荣";
+    case "dapai": return data.p.includes("*") ? say("立直", "Riichi") : "";
+    case "fulou": case "gang": return say(meldKind(data.m).slice(-1), meldKind(data.m).split(" ").at(-1)!);
+    case "hule": return data.baojia == null ? say("自摸", "Tsumo") : say("荣", "Ron");
     default: return "";
   }
 }
@@ -165,22 +166,23 @@ const signed = (n: number) => (n > 0 ? `+${n}` : String(n).replace("-", "−"));
 export function roundResult({ table, human: { model: board } }: Match) {
   const { start, result } = table.record().rounds.at(-1)!;
   const draw = result.events[0]!.pingju;
-  const rows = NAMES.map((name, id): Row => [name, String(start.defen[id]), signed(result.defen[id]! - start.defen[id]!), String(result.defen[id])]);
+  const rows = playerNames().map((name, id): Row => [name, String(start.defen[id]), signed(result.defen[id]! - start.defen[id]!), String(result.defen[id])]);
   return {
-    title: `${roundName(start)} ${start.changbang} 本场：${draw ? drawName(draw.name) : "和牌"}`,
+    title: `${say(`${roundName(start)} ${start.changbang} 本场：`, `${roundName(start)}, ${start.changbang} honba: `)}${draw ? drawName(draw.name) : say("和牌", "Win")}`,
     draw,
     wins: result.events.flatMap(({ hule }) => (hule ? [{ hule, ...winText(hule, board) }] : [])),
-    scores: [["玩家", "局前", "增减", "局后"], ...rows] as Row[],
+    scores: [say(["玩家", "局前", "增减", "局后"], ["Player", "Before", "Change", "After"]), ...rows] as Row[],
   };
 }
 
 function winText(win: Events["hule"], board: Board) {
   const { hupai = [], fu, fanshu, damanguan, defen } = win;
-  const limit = limitName(win);
+  const limit = limitName(win), winner = seatName(board, win.l);
+  const loser = win.baojia == null ? undefined : seatName(board, win.baojia);
   return {
-    title: win.baojia == null ? `${seatName(board, win.l)} 自摸` : `${seatName(board, win.l)} 荣和，${seatName(board, win.baojia)} 放铳`,
-    yaku: hupai.map(({ name, fanshu: worth }): [string, string] => [yakuName(name), typeof worth === "number" ? `${worth} 番` : worth.length > 1 ? "两倍役满" : "役满"]),
-    total: `${damanguan ? limit : `${fanshu} 番 ${fu} 符${limit ? ` ${limit}` : ""}`}，${defen} 点`,
+    title: loser == null ? say(`${winner} 自摸`, `Tsumo: ${winner}`) : say(`${winner} 荣和，${loser} 放铳`, `Ron: ${winner}, on a tile of ${loser === "You" ? "yours" : loser}`),
+    yaku: hupai.map(({ name, fanshu: worth }): [string, string] => [yakuName(name), typeof worth === "number" ? say(`${worth} 番`, `${worth} han`) : worth.length > 1 ? say("两倍役满", "Double yakuman") : say("役满", "Yakuman")]),
+    total: `${damanguan ? limit : `${say(`${fanshu} 番 ${fu} 符`, `${fanshu} han ${fu} fu`)}${limit ? ` ${limit}` : ""}`}${say(`，${defen} 点`, `, ${defen} points`)}`,
   };
 }
 
@@ -188,7 +190,7 @@ export function finalResult({ table }: Match) {
   const final = table.record().final!;
   const order = [0, 1, 2, 3].sort((a, b) => final.rank[a]! - final.rank[b]!);
   return {
-    title: `终局：你是第 ${final.rank[0]} 名`,
-    scores: [["名次", "点数", "终局得分"], ...order.map((id): Row => [`${final.rank[id]}. ${NAMES[id]}`, String(final.defen[id]), signed(Number(final.point[id]))])] as Row[],
+    title: say(`终局：你是第 ${final.rank[0]} 名`, `Match over: you finish ${["1st", "2nd", "3rd", "4th"][final.rank[0]! - 1]}`),
+    scores: [say(["名次", "点数", "终局得分"], ["Place", "Points", "Score"]), ...order.map((id): Row => [`${final.rank[id]}. ${playerNames()[id]}`, String(final.defen[id]), signed(Number(final.point[id]))])] as Row[],
   };
 }

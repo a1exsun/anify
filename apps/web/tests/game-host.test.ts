@@ -422,6 +422,7 @@ function connect() {
   const connection = connectGame({
     frame: frame as never,
     hostWindow: hostWindow as never,
+    language: 'zh',
     onStart: () => events.push('start'),
     onExitRequest: () => events.push('exit'),
     onStage: ({ seats }) => events.push(`stage ${seats.length}`),
@@ -467,7 +468,7 @@ test('the handshake ignores forged messages, then starts once and keeps the port
   }
   await until(() => events.length === 3 && game.received.length === 3);
   assert.deepEqual(events, ['start', 'exit', 'exit']);
-  assert.deepEqual(game.received, ['start', 'pause', 'resume'].map((name) => ({ type: `anify.game.${name}`, v: 1 })));
+  assert.deepEqual(game.received, [{ type: 'anify.game.start', v: 1, language: 'zh' }, { type: 'anify.game.pause', v: 1 }, { type: 'anify.game.resume', v: 1 }]);
 
   connection.dispose();
   connection.dispose();

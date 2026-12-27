@@ -1,7 +1,7 @@
 import type { Board, He } from "@kobalab/majiang-core";
 import { isClosedKan, Majiang } from "./engine.ts";
 import { splitHand } from "./hand.ts";
-import { meldKind, meldTiles, tileName, WINDS } from "./names.ts";
+import { meldKind, meldTiles, tileName, windName } from "./names.ts";
 import { tileImage } from "./tiles.ts";
 
 type Child = Node | string | null;
@@ -54,7 +54,7 @@ export function createFelt(root: HTMLElement, { open = false } = {}) {
         const zone = parts[id]!;
         const shown = open || (id !== 0 && hand._bingpai._ === 0);
         zone.classList.toggle("active", board.lunban === l);
-        zone.setAttribute("aria-label", `${name}，${WINDS[l]}家，${board.defen[id]} 点`);
+        zone.setAttribute("aria-label", `${name}，${windName(l)}家，${board.defen[id]} 点`);
         const laid = el("div", { className: "laid" },
           shown ? el("div", { className: "reveal", role: "group", ariaLabel: `${name}的手牌` },
             ...tiles.map((p) => tileImage(p)), drawn ? tileImage(drawn, { className: "just-drawn" }) : null) : null,
@@ -62,7 +62,7 @@ export function createFelt(root: HTMLElement, { open = false } = {}) {
           el("ol", { className: "river", ariaLabel: `${name}的牌河` }, ...riverView(board.he[l]!, fresh === l)));
         zone.replaceChildren(
           el("header", {},
-            el("b", { className: l === 0 ? "wind dealer" : "wind", title: l === 0 ? "庄家" : "" }, WINDS[l]!),
+            el("b", { className: l === 0 ? "wind dealer" : "wind", title: l === 0 ? "庄家" : "" }, windName(l)),
             el("span", { className: "name" }, name),
             hand.lizhi ? el("em", {}, "立直") : null,
             id === 0 ? null : el("small", {}, `手牌 ${tiles.length + (drawn ? 1 : 0)}`),

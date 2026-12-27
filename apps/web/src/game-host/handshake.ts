@@ -1,3 +1,4 @@
+import type { AppLanguage } from '../i18n/types.ts';
 import {
   EXIT_MESSAGE,
   GameHostError,
@@ -15,6 +16,8 @@ const MAX_MESSAGES_PER_SECOND = 30;
 interface ConnectGameOptions {
   frame: Pick<HTMLIFrameElement, 'contentWindow' | 'addEventListener' | 'removeEventListener'>;
   hostWindow: Pick<Window, 'addEventListener' | 'removeEventListener'>;
+  /** Told to the game at the start. A later change of the page does not reach it. */
+  language: AppLanguage;
   onStart: () => void;
   /** The game only asks to exit; its frame and port stay alive until the host disposes them. */
   onExitRequest: () => void;
@@ -35,7 +38,7 @@ export interface GameConnection {
 }
 
 /** Binds one iframe instance to one port. */
-export function connectGame({ frame, hostWindow, onStart, onExitRequest, onStage, onShow, onFail }: ConnectGameOptions): GameConnection {
+export function connectGame({ frame, hostWindow, language, onStart, onExitRequest, onStage, onShow, onFail }: ConnectGameOptions): GameConnection {
   let port: MessagePort | null = null;
   let loads = 0;
   let paused = false;
@@ -111,7 +114,7 @@ export function connectGame({ frame, hostWindow, onStart, onExitRequest, onStage
     // Browsers that report it reveal a document that navigated away before its first load event.
     port.addEventListener('close', handleDisconnect);
     clearTimeout(timer);
-    port.postMessage({ type: START_MESSAGE, v: 1 });
+    port.postMessage({ type: START_MESSAGE, v: 1, language });
     onStart();
   };
 

@@ -1,24 +1,23 @@
 import type { StageChoice, StagePanel } from "../../../src/game-host/stage.ts";
-import { Match, NAMES } from "../../riichi/src/match.ts";
+import { say, setLanguage } from "../../riichi/src/language.ts";
+import { Match, playerNames } from "../../riichi/src/match.ts";
 import { Pacer } from "../../riichi/src/pacer.ts";
 import { connect } from "../../stage.ts";
 import riichi from "../model/riichi.glb";
-import { finalPanel, idOf, roundPanel, RULES_PANEL, Shows, WELCOME } from "./shows.ts";
+import { finalPanel, idOf, roundPanel, rulesPanel, Shows, welcome } from "./shows.ts";
 
-const START: StageChoice[] = [{ id: "begin", label: "开始对局", strong: true }, { id: "rules", label: "规则" }];
-const CLOSE: StageChoice[] = [{ id: "close", label: "关闭规则", strong: true }];
 
 const pacer = new Pacer();
 const shows = new Shows();
 let match: Match | undefined;
 /** What covers the table, or nothing while it is played. */
-let over: { panel: StagePanel; choices: StageChoice[] } | undefined = { panel: WELCOME, choices: START };
+let over: { panel: StagePanel; choices: StageChoice[] } | undefined;
 let reading = false;
 let hostPaused = false;
 
 function render() {
   pacer.setPaused(hostPaused || document.hidden || reading);
-  const shown = reading ? { panel: RULES_PANEL, choices: CLOSE } : over;
+  const shown = reading ? { panel: rulesPanel(), choices: [{ id: "close", label: say("关闭规则", "Close"), strong: true as const }] } : over;
   if (match) table.show(shows.table(match, shown));
   else if (shown) table.show(shows.empty(shown.panel, shown.choices));
 }
@@ -29,11 +28,11 @@ function begin() {
     onEvent: (entry, player) => { shows.hear(entry, player); render(); },
     onHand: render,
     onRoundEnd() {
-      over = { panel: roundPanel(match!), choices: [{ id: "next", label: "继续", strong: true }] };
+      over = { panel: roundPanel(match!), choices: [{ id: "next", label: say("继续", "Continue"), strong: true }] };
       render();
     },
     onFinish() {
-      over = { panel: finalPanel(match!), choices: [{ id: "begin", label: "再来一场", strong: true }, { id: "leave", label: "离开" }] };
+      over = { panel: finalPanel(match!), choices: [{ id: "begin", label: say("再来一场", "Play again"), strong: true }, { id: "leave", label: say("离开", "Leave") }] };
       render();
     },
   }, { skipCalls: match?.human.skipCalls });
@@ -57,8 +56,10 @@ function choose(id: string) {
 }
 
 const table = connect({
-  onStart() {
-    table.stage({ model: riichi.buffer as ArrayBuffer, seats: NAMES.slice(1).map((name) => ({ name })) });
+  onStart(language) {
+    setLanguage(language);
+    over = { panel: welcome(), choices: [{ id: "begin", label: say("开始对局", "Start"), strong: true }, { id: "rules", label: say("规则", "Rules") }] };
+    table.stage({ model: riichi.buffer as ArrayBuffer, seats: playerNames().slice(1).map((name) => ({ name })) });
     render();
   },
   onPick(id) {

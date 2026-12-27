@@ -65,7 +65,7 @@ function show({ objects, seats: said }) {
   }), ...seats.map(({ name }, at) => {
     const plate = document.createElement('p');
     plate.textContent = [name, said[at]?.note, said[at]?.say].filter(Boolean).join(' · ');
-    Object.assign(plate.style, [{ right: 0, top: '20vh' }, { left: '35%', top: '13vh' }, { left: 0, top: '20vh' }][at]);
+    Object.assign(plate.style, [{ right: 0, top: '20vh' }, { left: '35%', top: '13vh' }, { left: 0, top: '20vh' }][seats.length === 1 ? 1 : at]);
     return plate;
   }));
 }

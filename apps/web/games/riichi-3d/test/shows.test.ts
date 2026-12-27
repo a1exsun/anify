@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseShow, type Show, type StageObject } from "../../../src/game-host/stage.ts";
 import { Majiang } from "../../riichi/src/engine.ts";
+import { setLanguage } from "../../riichi/src/language.ts";
 import { Match } from "../../riichi/src/match.ts";
 import type { Pacer } from "../../riichi/src/pacer.ts";
 import { layTable } from "../src/layout.ts";
-import { finalPanel, roundPanel, RULES_PANEL, Shows, WELCOME } from "../src/shows.ts";
+import { finalPanel, roundPanel, rulesPanel, Shows, welcome } from "../src/shows.ts";
 
 const stage = {
   seats: [{ name: "a" }, { name: "b" }, { name: "c" }],
@@ -34,7 +35,7 @@ function play(seed: string, eager: boolean) {
       continue;
     }
     const { actions } = match;
-    const action = eager ? actions.find(({ label }) => label !== "立直" && label !== "过") : actions.find(({ label }) => label === "过");
+    const action = eager ? actions.find(({ label }) => !["立直", "过", "Riichi", "Pass"].includes(label)) : actions.find(({ label }) => label === "过" || label === "Pass");
     if (action) match.act(action);
     else {
       const slot = match.slots.findLastIndex((_, at) => match.canDiscard(at));
@@ -51,7 +52,7 @@ for (const [seed, eager] of [["a", false], ["b", true], ["c", true], ["d", false
   const seen = play(seed, eager);
   let last = seen[0]!;
   for (const show of seen) {
-    if (!show.panel && show.seats.every(({ say }) => !say || !["荣", "自摸"].includes(say))) {
+    if (!show.panel && show.seats.every(({ say }) => !say || !["荣", "自摸", "Ron", "Tsumo"].includes(say))) {
       const standing = show.objects.filter((object) => "at" in object && object.turn![0] === 0);
       assert.ok(standing.every(({ piece }) => piece === "back"));
     }
@@ -101,8 +102,18 @@ for (const [name, melds, hand] of [
   });
 });
 
+test("in English no word of a match is left in Chinese, and every text fits the page", (t) => {
+  setLanguage("en");
+  t.after(() => setLanguage("zh"));
+  const shows = new Shows();
+  const texts = JSON.stringify([shows.empty(welcome(), []), shows.empty(rulesPanel(), []), ...["a", "b", "c", "e"].flatMap((seed) => play(seed, seed !== "a"))]);
+  assert.doesNotMatch(texts, /[\u4e00-\u9fff，。：、「」【】]/);
+  accept(shows.empty(welcome(), []));
+  accept(shows.empty(rulesPanel(), []));
+});
+
 test("the panels before the first hand fit the page", () => {
   const shows = new Shows();
-  for (const panel of [WELCOME, RULES_PANEL]) accept(shows.empty(panel, []));
-  assert.doesNotMatch(RULES_PANEL.text!, /「出牌」|逐步回放/);
+  for (const panel of [welcome(), rulesPanel()]) accept(shows.empty(panel, []));
+  assert.doesNotMatch(rulesPanel().text!, /「出牌」|逐步回放/);
 });

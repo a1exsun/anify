@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { createPortal } from 'react-dom';
 import { useStore } from 'zustand';
 
+import type { AppLanguage } from '@/i18n/types';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
 import { GameHostError } from './contract.ts';
@@ -102,7 +103,7 @@ interface GameOverlayProps {
 }
 
 function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, pointId, started, table, title }: GameOverlayProps) {
-  const { t } = useAppI18n();
+  const { language, t } = useAppI18n();
   const [confirming, setConfirming] = useState(false);
   const connectionRef = useRef<GameConnection | null>(null);
   const exitRef = useRef<HTMLButtonElement>(null);
@@ -184,6 +185,7 @@ function GameOverlay({ activityId, adapter, awaitingConsent, entryUrl, onExit, p
         <div className={seated ? 'absolute left-0 top-0 size-px opacity-0' : 'relative min-h-0 flex-1'} inert={seated}>
           {entryUrl && (
             <GameFrame
+              language={language}
               activityId={activityId}
               connectionRef={connectionRef}
               entryUrl={entryUrl}
@@ -281,6 +283,7 @@ interface GameFrameProps {
   connectionRef: RefObject<GameConnection | null>;
   entryUrl: string;
   frameRef: RefObject<HTMLIFrameElement | null>;
+  language: AppLanguage;
   onExitRequest: () => void;
   onShow: (show: Show) => void;
   onStage: (stage: Stage) => void;
@@ -298,6 +301,7 @@ function GameFrame({ activityId, connectionRef, entryUrl, frameRef, title, ...ha
     const connection = connectGame({
       frame: frameRef.current!,
       hostWindow: window,
+      language: handlersRef.current.language,
       onStart: () => markStarted(activityId),
       onExitRequest: () => handlersRef.current.onExitRequest(),
       onStage: (stage) => handlersRef.current.onStage(stage),
