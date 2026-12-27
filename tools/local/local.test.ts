@@ -70,7 +70,7 @@ async function signIn(): Promise<string> {
 }
 const playerSave = async () => (await fetch(`${api}/engine/api/v1/player/save`, { headers: { Authorization: `Bearer ${await signIn()}` } })).text();
 
-test('the test account signs in, creates a save and sees the home page, also after a restart', async () => {
+test('the test account signs in, creates a save and sees the home page, also after a restart, and enters the apartment', async () => {
   const page = await openLogin();
   await submit(page, { 邮箱: 'player@anify.test', 密码: 'anify-local' });
   await page.waitForURL('**/landing');
@@ -90,6 +90,11 @@ test('the test account signs in, creates a save and sees the home page, also aft
   assert.equal(await playerSave(), saved);
   await page.reload();
   await expect(page.locator('#dock-explore')).toBeVisible();
+
+  // The page only asks whether the browser has WebGPU, and the stand-in page draws nothing with it.
+  await page.addInitScript(() => { if (!navigator.gpu) Object.defineProperty(navigator, 'gpu', { value: {} }); });
+  await page.goto(`${web}/explore`);
+  await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable', { timeout: 30_000 });
   await page.close();
 });
 

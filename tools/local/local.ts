@@ -11,6 +11,7 @@ import { createGateway } from './gateway.ts';
 import { engineWorker, fillEngine } from './workers/engine.ts';
 import { shellWorker } from './workers/shell.ts';
 import { fillStudio, gamesWorker, startStudioPage, studioWorker } from './workers/studio.ts';
+import { ueWorker } from './workers/ue.ts';
 
 export async function startLocal(context: LocalContext, print: (line: string) => void = console.log) {
   const { origins, state } = context;
@@ -20,7 +21,7 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
   async function startBackend() {
     const engine = await engineWorker(context, signer.jwk);
     const { close: closeShell, ...shell } = await shellWorker(context);
-    const workers = [engine, shell, await studioWorker(context), await gamesWorker(context)].map((worker) => ({
+    const workers = [engine, shell, await studioWorker(context), await gamesWorker(context), await ueWorker(context)].map((worker) => ({
       unsafeDirectSockets: [{ host: '127.0.0.1', port: 0 }],
       ...worker,
       outboundService: engine.outboundService,
@@ -45,6 +46,7 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
   }
 
   const closeGateway = await gateway.listen(origins.api);
+  const closeScene = await gateway.listenFor('ue', origins.ue);
   let stopBackend = await startBackend();
   Object.assign(process.env, sharedVariables(context));
   const closeWeb = await startWeb(context);
@@ -60,6 +62,7 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
       await closeWeb();
       await closeStudio();
       closeGateway();
+      closeScene();
       await stopBackend();
     },
   };
@@ -90,7 +93,7 @@ async function startWeb({ root, origins }: LocalContext) {
       VITE_STUDIO_ORIGIN: origins.studio,
       VITE_ADVENTURE_MEDIA_ORIGIN: origins.web,
       VITE_GAME_ORIGINS: origins.games,
-      VITE_UE_SCENE_URL: '',
+      VITE_UE_SCENE_URL: `${origins.ue}/?sw=0`,
       VITE_DEV_PROXY_TARGET: `${origins.api}/engine`,
       VITE_CODEX_SHELL_PROXY_TARGET: `${origins.api}/shell`,
       VITE_WEB_WORKER_PROXY_TARGET: '',
