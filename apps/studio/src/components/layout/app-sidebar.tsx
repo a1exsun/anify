@@ -1,6 +1,5 @@
 import { Shield, ScrollText } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth-store'
-import { useLayout } from '@/context/layout-provider'
 import {
   Sidebar,
   SidebarContent,
@@ -22,11 +21,10 @@ const defaultUser = {
 
 export function AppSidebar() {
   const session = useStudioSession()
-  const { collapsible, variant } = useLayout()
   const user = useAuthStore((state) => state.user)
 
   return (
-    <Sidebar collapsible={collapsible} variant={variant}>
+    <Sidebar collapsible='icon' variant='inset'>
       <SidebarHeader>
         <WorldSwitcher />
       </SidebarHeader>

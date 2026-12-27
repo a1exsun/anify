@@ -133,15 +133,17 @@ test('an unknown address says so and shows the way back', async ({ page }) => {
   await expect(page).toHaveURL(/\/worlds$/)
 })
 
-test('the theme settings open with their description and without a warning', async ({ page }) => {
-  const messages: string[] = []
-  await open(page, '/content?dimension=metadata:world')
-  page.on('console', (message) => messages.push(message.text()))
-  await page.getByRole('button', { name: 'Open theme settings' }).click()
-  await expect(
-    page.getByRole('dialog', { name: 'Theme Settings' })
-  ).toHaveAccessibleDescription(/^Adjust the appearance/)
-  expect(messages).toEqual([])
+test('the appearance page and the theme switch change the theme', async ({ page }) => {
+  const root = page.locator('html')
+  await open(page, '/settings/appearance')
+  await page.getByText('Dark', { exact: true }).click()
+  await page.getByRole('button', { name: 'Update preferences' }).click()
+  await expect(root).toHaveClass(/dark/)
+  await page.reload()
+  await expect(root).toHaveClass(/dark/)
+  await page.getByRole('button', { name: 'Toggle theme' }).click()
+  await page.getByRole('menuitem', { name: 'Light' }).click()
+  await expect(root).toHaveClass(/light/)
 })
 
 test('an expired session leads to the sign-in page and back', async ({ page, backend }) => {

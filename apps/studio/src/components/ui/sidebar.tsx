@@ -255,11 +255,6 @@ function SidebarRail({ className, ...props }: React.ComponentProps<'button'>) {
         '[[data-side=left][data-state=collapsed]_&]:cursor-e-resize',
         'group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:start-full hover:group-data-[collapsible=offcanvas]:bg-sidebar',
         '[[data-side=left][data-collapsible=offcanvas]_&]:-end-2',
-
-        // RTL support
-        'rtl:translate-x-1/2',
-        'rtl:in-data-[side=left]:cursor-e-resize',
-        'rtl:[[data-side=left][data-state=collapsed]_&]:cursor-w-resize',
         className
       )}
       {...props}

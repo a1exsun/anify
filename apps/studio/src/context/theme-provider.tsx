@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useMemo } from 'react'
-import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
+import { getCookie, setCookie } from '@/lib/cookies'
 
 type Theme = 'dark' | 'light' | 'system'
 type ResolvedTheme = Exclude<Theme, 'system'>
@@ -13,17 +13,13 @@ type ThemeProviderProps = {
 }
 
 type ThemeProviderState = {
-  defaultTheme: Theme
   theme: Theme
   setTheme: (theme: Theme) => void
-  resetTheme: () => void
 }
 
 const initialState: ThemeProviderState = {
-  defaultTheme: DEFAULT_THEME,
   theme: DEFAULT_THEME,
   setTheme: () => null,
-  resetTheme: () => null,
 }
 
 const ThemeContext = createContext<ThemeProviderState>(initialState)
@@ -71,17 +67,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     _setTheme(theme)
   }
 
-  const resetTheme = () => {
-    removeCookie(THEME_COOKIE_NAME)
-    _setTheme(DEFAULT_THEME)
-  }
-
-  const contextValue = {
-    defaultTheme: DEFAULT_THEME,
-    resetTheme,
-    theme,
-    setTheme,
-  }
+  const contextValue = { theme, setTheme }
 
   return <ThemeContext value={contextValue}>{children}</ThemeContext>
 }

@@ -9,7 +9,6 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { auth } from '@/firebase'
 import { toast } from 'sonner'
 import { StudioApiError } from './api/studio-api'
-import { DirectionProvider } from './context/direction-provider'
 import { FontProvider } from './context/font-provider'
 import { ThemeProvider } from './context/theme-provider'
 import { initSentry } from './lib/observability/sentry'
@@ -73,9 +72,7 @@ if (!rootElement.innerHTML) {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <FontProvider>
-            <DirectionProvider>
-              <RouterProvider router={router} />
-            </DirectionProvider>
+            <RouterProvider router={router} />
           </FontProvider>
         </ThemeProvider>
       </QueryClientProvider>
