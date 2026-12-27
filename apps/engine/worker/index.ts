@@ -33,7 +33,6 @@ import playerRoutes from './routes/v1/player.ts';
 import adminRoutes from './routes/v1/admin.ts';
 import worldsRoutes from './routes/v1/worlds.ts';
 import { stampTurnEntry, normalTurnEntry, openingTurnEntry, turnEntryErrors } from './turn-entry.ts';
-import { ENGINE_MCP_CONTRACT_VERSION } from './contract.ts';
 import { changedFields, type CanonicalSaveRecord } from './canonical-save.ts';
 import { partyContext } from './party-context.ts';
 
@@ -182,7 +181,6 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     return json({
       status: 'ok',
       service: 'anify-engine-mcp',
-      contract_version: ENGINE_MCP_CONTRACT_VERSION,
       version: env.CF_VERSION_METADATA?.tag,
     });
   }

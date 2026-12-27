@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ENGINE_MCP_CONTRACT_VERSION } from '../../worker/contract.ts';
 import { runOperationStage } from '../../worker/operation-store.ts';
 import { anthromyth, createEnv, MemoryKV, memoryR2, openAdventure, PASSAGE, refusal, send, state, tool, UID, WOLF } from '../helpers/engine-env.ts';
 import { promptDocuments, promptValues } from '../helpers/prompt-fixture.ts';
 
-test('health exposes the exact MCP contract version, which the check of a deployment compares with its own', async () => {
+test('health answers without a sign-in and names the service', async () => {
   const response = await send(createEnv(), '/health', { token: null });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: 'ok', service: 'anify-engine-mcp', contract_version: ENGINE_MCP_CONTRACT_VERSION });
+  assert.deepEqual(await response.json(), { status: 'ok', service: 'anify-engine-mcp' });
 });
 
 test('Engine MCP accepts only a Firebase bearer', async () => {

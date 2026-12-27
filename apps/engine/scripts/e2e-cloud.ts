@@ -2,8 +2,6 @@
 // The rules of the game are covered by the tests that run before a deployment.
 import assert from 'node:assert/strict';
 
-import { ENGINE_MCP_CONTRACT_VERSION } from '../worker/contract.ts';
-
 type Target = { baseUrl: string; token: string; versionTag: string };
 
 export async function checkEngine({ baseUrl, token, versionTag }: Target): Promise<void> {
@@ -22,7 +20,6 @@ export async function checkEngine({ baseUrl, token, versionTag }: Target): Promi
 
   const health = await call('GET', '/health');
   assert.equal(health.version, versionTag, 'the deployed version does not answer yet');
-  assert.equal(health.contract_version, ENGINE_MCP_CONTRACT_VERSION);
 
   await call('GET', '/api/v1/worlds/home/metadata'); // WORLD_DATA
 
