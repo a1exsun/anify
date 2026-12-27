@@ -155,7 +155,7 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: placeholder
           VITE_STUDIO_API_URL: https://studio.test
           VITE_WEB_ORIGIN: https://web.test
-      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium webkit
       - run: node --run test:e2e
 
   # The whole product as `node --run dev` starts it.

@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 const port = Number(process.env.ANIFY_STUDIO_E2E_PORT ?? 5176)
 const baseURL = `http://127.0.0.1:${port}`
+// Drawn without a graphics card in CI, which is slow.
+const roomPage = { testDir: './room-page', use: devices['iPhone 15'], timeout: 90_000 }
 const outDir = `node_modules/.cache/e2e-dist-${port}`
 
 export default defineConfig({
@@ -12,11 +14,15 @@ export default defineConfig({
   reporter: 'list',
   outputDir: 'node_modules/.cache/e2e-results',
   use: {
-    ...devices['Desktop Chrome'],
     baseURL,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
+  projects: [
+    { name: 'studio', use: devices['Desktop Chrome'] },
+    { ...roomPage, name: 'room-webkit' },
+    { ...roomPage, name: 'room-chromium', use: { ...roomPage.use, browserName: 'chromium' } },
+  ],
   webServer: {
     // The built app, because the development server never reads data again when the window regains focus.
     command: `./node_modules/.bin/vite build --outDir ${outDir} && ./node_modules/.bin/vite preview --outDir ${outDir} --host 127.0.0.1 --port ${port} --strictPort`,
