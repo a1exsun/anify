@@ -806,8 +806,6 @@ function listTools(): ToolResult {
               required: ['type', 'narrative', 'choices'],
               additionalProperties: false,
             },
-            gm_memory: { type: 'array', items: { type: 'string' } },
-            party_memory: { type: 'array', items: { type: 'string' } },
           },
           required: ['operation_id', 'resolution'],
           additionalProperties: false,
@@ -1136,7 +1134,7 @@ async function applyGmResolution(
       throw awaitingPlayer(operationId);
     },
     execute: async (state) => {
-      const supportedFields = new Set(['operation_id', 'resolution', 'gm_memory', 'party_memory']);
+      const supportedFields = new Set(['operation_id', 'resolution']);
       const unsupportedFields = Object.keys(args).filter((field) => !supportedFields.has(field));
       if (unsupportedFields.length > 0) {
         throw new Error(`anify_apply_gm_resolution contains unsupported fields: ${unsupportedFields.join(', ')}.`);
@@ -1306,12 +1304,6 @@ async function applyGmResolution(
       if (!result.success) throw new Error(result.message);
 
       save.turn_log = [...save.turn_log, turnEntry].slice(-200);
-      if (Array.isArray(args.gm_memory)) {
-        save.gm_memory = [...save.gm_memory, ...args.gm_memory.map(String)].slice(-500);
-      }
-      if (Array.isArray(args.party_memory)) {
-        save.party_memory = [...save.party_memory, ...args.party_memory.map(String)].slice(-500);
-      }
       save.updated_at = new Date().toISOString();
       state.save = save;
       state.pending = null;

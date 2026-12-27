@@ -56,7 +56,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.equal(fresh.game.worldId, 'world-one');
     assert.equal(fresh.profile.name, 'Player A');
     assert.equal(fresh.game.adventure, null, 'the player still chooses a playable area from the server save');
-    assert.deepEqual([fresh.gm_memory, fresh.party_memory, fresh.turn_log, fresh.game.narrative.characterRelations], [[], [], [], {}]);
+    assert.deepEqual([fresh.turn_log, fresh.game.narrative.characterRelations], [[], {}]);
 
     await ok('A', 'POST', '/action', { command: 'inventory.drop potion 3', active: one });
     const progressOne = await engine.save('A');
@@ -271,15 +271,14 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     await engine.reload();
     await rejected('A', 409, 'pending_turn', () => leave('A', one));
     const committed = await engine.tool('A', 'anify_apply_gm_resolution', { ...turn(checked.operation_id),
-      resolution: { ...turn('').resolution, relationChanges: [{ characterId: mo.id, favorability: 12, summary: 'Trusts the player.' }] },
-      gm_memory: ['World one secret.'], party_memory: ['We found the log.'] }, { thread });
+      resolution: { ...turn('').resolution, relationChanges: [{ characterId: mo.id, favorability: 12, summary: 'Trusts the player.' }] } }, { thread });
     assert.equal(committed.party.companion.relation.favorability, 12);
     const played = await engine.save('A');
 
     assert.equal((await leave('A', one)).status, 200);
     assert.equal((await enter('A', two)).status, 200);
     const other = await engine.save('A');
-    assert.deepEqual([other.gm_memory, other.party_memory, other.game.narrative.characterRelations], [[], [], {}]);
+    assert.deepEqual(other.game.narrative.characterRelations, {});
     // Native Codex sends no thread header; its operation and session still belong to world one.
     await assertRunRefusedWithout(checked.operation_id, operation, played.game.adventure.sessionId);
     assert.equal((await leave('A', two)).status, 200);

@@ -247,7 +247,6 @@ export function createDefaultSave(
       lastUpdated: now,
       characterRelations: {},
       adventureProgress: {},
-      gmMemory: [],
       narrativeFlags: {},
       transcript: [],
       areaSummaries: {},

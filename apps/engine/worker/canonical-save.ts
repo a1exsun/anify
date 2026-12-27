@@ -15,8 +15,6 @@ export interface CanonicalSaveRecord {
   slot: 'GM';
   profile: CanonicalPlayerProfile;
   game: CoreSaveData;
-  gm_memory: string[];
-  party_memory: string[];
   turn_log: StoredTurnEntry[];
   created_at: string;
   updated_at: string;
@@ -64,8 +62,6 @@ export function isCanonicalSave(value: unknown): value is CanonicalSaveRecord {
     && value.slot === 'GM'
     && isPlayerProfile(value.profile)
     && isCoreSave(value.game)
-    && isStringArray(value.gm_memory)
-    && isStringArray(value.party_memory)
     && Array.isArray(value.turn_log)
     && isDateTime(value.created_at)
     && isDateTime(value.updated_at);
@@ -86,8 +82,6 @@ export function createCanonicalSaveRecord(input: {
       ...input.profile,
     },
     game: input.game,
-    gm_memory: [],
-    party_memory: [],
     turn_log: [],
     created_at: now,
     updated_at: now,

@@ -48,8 +48,6 @@ export function createRemoteRecord(save: CoreSaveData): Record<string, unknown> 
     slot: 'GM',
     profile: { isInitialized: true, name: 'E2E Player', profession: '', gender: '', other: '' },
     game: { ...structuredClone(save), mediaUnlocked: mediaUnlocked(save) },
-    gm_memory: [],
-    party_memory: [],
     turn_log: [],
     created_at: new Date(0).toISOString(),
     updated_at: new Date(0).toISOString(),

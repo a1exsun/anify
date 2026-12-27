@@ -24,7 +24,7 @@ const begin = ({ adventure = {}, ...game }: { adventure?: object | null } & Reco
       currentAreaId: "wilds", adventure: adventure && { ...ADVENTURE, ...adventure }, version: 5, worldId: "anthromyth", language: "zh",
       dynamicQuests: { quests: [], activeQuestIds: [], completedQuestIds: [], trackedQuestId: null }, battleState: null, ...game,
     },
-    gm_memory: [], party_memory: [], turn_log: [{ turn: 1, narration: "上一幕。" }],
+    turn_log: [{ turn: 1, narration: "上一幕。" }],
   },
 });
 const rolled = (extra: object = {}) => ({

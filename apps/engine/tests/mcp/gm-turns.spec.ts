@@ -61,8 +61,8 @@ test('an opening only opens: it takes an object, brings no effects, and commits 
     assert.deepEqual([code, next_step.tool], ['GM_OPENING_REQUIRED', 'anify_apply_gm_resolution']);
   }
   assert.deepEqual(await state(env), before);
-  const { save } = await tool(env, 'anify_apply_gm_resolution', { operation_id: 'opening', resolution: scene(), gm_memory: ['The compass reacts to mist.'] });
-  assert.deepEqual([save.game.adventure.phase, save.game.adventure.turnCount, save.gm_memory], ['active', 1, ['The compass reacts to mist.']]);
+  const { save } = await tool(env, 'anify_apply_gm_resolution', { operation_id: 'opening', resolution: scene() });
+  assert.deepEqual([save.game.adventure.phase, save.game.adventure.turnCount], ['active', 1]);
   assert.deepEqual(save.turn_log.map((entry: any) => [entry.schema_version, entry.turn, entry._validation.valid]), [['anify-turn-entry-v1', 1, true]]);
   assert.equal((await tool(env, 'anify_pending_turn_get')).pending, false);
 });

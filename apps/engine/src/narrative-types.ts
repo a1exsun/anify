@@ -41,7 +41,6 @@ export interface NarrativeState {
   activeCampaignPhase?: string;      // human-readable active campaign description for GM
   characterRelations: Record<string, CharacterRelation>;
   adventureProgress: Record<string, AreaProgress>;
-  gmMemory: string[];                // last 20 GM summaries
   narrativeFlags: Record<string, string>;
   transcript: NarrativeTranscriptEntry[];
   areaSummaries: Record<string, NarrativeScopeSummary>;
