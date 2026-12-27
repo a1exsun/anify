@@ -22,7 +22,7 @@ Cloudflare account. Steps marked ⚠ have only been read in the documentation or
 - **Firebase** on the Blaze plan. [Sign-in](../apps/web/FIREBASE_AUTH_FLOW.md#用自己的-firebase-项目) and
   [Billing](../apps/billing/docs/deployment.md) describe its setup.
 - **A model gateway** with an HTTPS address that offers [streaming Chat Completions](../apps/codex-shell/README.md#model-gateway), and its key.
-- **GitHub**, for the later deployments, and for rooms that players submit to your fork with [a GitHub App](../apps/studio/docs/rooms.md#submitted-rooms). Docker, for the first one of Shell.
+- **GitHub**, for the later deployments, and for rooms and worlds that are submitted to your fork with [a GitHub App](../apps/studio/docs/modules.md#submitted-modules). Docker, for the first one of Shell.
 
 ## Settings
 
@@ -141,8 +141,8 @@ that, remove the line with `ANIFY_ENGINE` from Studio's filled configuration for
 New players enter the world that the variable `HOME_WORLD_ID` names, and Studio refuses to delete that world. With `lantern-bay`
 that is the [example world](../worlds/lantern-bay/world.json) in this repository, a small world in Chinese and English: a town, two
 places for adventures and a prologue. Change it in Studio as you like.
-To start with another world, import its file instead and use its ID. To start without any, leave out the import in step 2: the
-first world that an administrator creates in Studio gets the ID in `HOME_WORLD_ID`, and players can enter it once you publish it.
+To start with another world, put it into `worlds/<id>/` and use its ID. To start without any, leave out the world in the steps 2 and 4: the
+first world that an administrator creates in Studio gets the ID in `HOME_WORLD_ID`, and players can enter it once it is published.
 Until then the website says that there is no world yet.
 
 1. Sign in to Studio once, and [make yourself an administrator](../apps/studio/README.md#admin-test-save-editing). Its `SELECT` also shows your `uid`.
@@ -161,11 +161,17 @@ Until then the website says that there is no world yet.
    ```
 
 3. In Studio, open Administration → Prompts, write your own `host.adult`, save and publish. Until then every prompt read fails.
-4. Open the world in Studio and publish it.
+4. Publish the world, in `apps/engine`. `<ID>` is that of the KV namespace for worlds:
 
-### 5. Submitted rooms
+   ```sh
+   WORLD_DATA_ID=<ID> node --run publish-module -- ../../worlds/lantern-bay --write
+   ```
 
-Players can build rooms without this, but not submit them. [Set up the GitHub App](../apps/studio/docs/rooms.md#submitted-rooms) of your
+   A world that you changed in Studio needs its new file first. The button **Publish with a command** there gives it to you.
+
+### 5. Submitted rooms and worlds
+
+People can build rooms and write worlds without this, but not submit them. [Set up the GitHub App](../apps/studio/docs/modules.md#submitted-modules) of your
 fork. ⚠ First protect `dev` and `preview` from it as described there, because the App can write to the repository.
 
 ## Check it

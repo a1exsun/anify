@@ -1,28 +1,29 @@
 # Anify Studio
 
-Anify Studio is the creator workspace for Engine world content. It owns world drafts, bilingual content, collaborators, revision history, and publication. Engine never reads Studio D1 directly.
+Anify Studio is the creator workspace for Engine world content. It owns world drafts, bilingual content, collaborators and revision history, and submits finished worlds to this repository. Engine never reads Studio D1 directly.
 
 ## Content architecture
 
 ```mermaid
 flowchart LR
   Creator["Creator in Studio"] -->|save revision| D1["D1 authoring source"]
-  D1 -->|publish and compile| Bundle["Complete bilingual world bundle"]
-  Bundle -->|single atomic KV put| KV["Engine runtime KV"]
+  D1 -->|submit| PR["Pull request to worlds/ on dev"]
+  PR -->|merge, check and publish| KV["Engine runtime KV"]
   KV --> Engine["Engine"]
 ```
 
-- D1 is the only authoring source of truth.
+- D1 holds the drafts, and `worlds/` on `dev` what players get. [docs/modules.md](docs/modules.md) describes the way from one to the other.
 - Every save creates an immutable D1 revision. Saving does not change Engine runtime content.
-- An account owns at most 20 worlds, and a world keeps at most 500 revisions. A full world can still be published.
-- Publishing validates the current revision and writes one complete bundle to `worlds:<worldId>:published`.
+- An account owns at most 20 worlds, and a world keeps at most 500 revisions. A full world can still be submitted.
+- Submitting validates the current revision. After the merge the Worker checks it again and writes one complete bundle to `worlds:<worldId>:published`. Without a repository, [a command](../engine/README.md#rooms-and-worlds) does that.
+- **Restore published** saves what players get now as the newest draft.
 - KV is the Engine runtime source.
-- Only a Studio [admin](#admin-test-save-editing) can publish, and only a world they own or edit, so the owner adds one as an editor. A published world reaches every player, and its texts reach the GM. Engine discovers published worlds by paging through the `worlds:` KV prefix; Studio never writes a shared `worlds:index`.
-- Published content is public; drafts stay visible only to the owner and editors. `available: true` lists the world for adventures and lets players enter it. `available: false` hides it from that list and blocks entry, but does not make it private or undo publication. Changes take effect on the next publication.
+- Only the owner can submit a world, because that puts it under [a public license](../../worlds/LICENSE). A maintainer reviews the pull request: a published world reaches every player, and its texts reach the GM. Engine discovers published worlds by paging through the `worlds:` KV prefix; Studio never writes a shared `worlds:index`.
+- Submitted content is public; drafts stay visible only to the owner and editors. `available: true` lists the world for adventures and lets players enter it. `available: false` hides it from that list and blocks entry, but does not make it private or undo publication. Changes take effect on the next publication.
 - Publication requires a playable entry: new saves must start in an unlocked town connected in both directions to an unlocked adventure area. Every enemy needs health above zero and no negative reward, and only the last step of a prologue ends it. The format and all its checks are in `packages/module-contract`.
-- Drafts can be deleted. The default world, published worlds, and worlds with a pending publication cannot.
+- A world can be deleted in Studio, except the default one. Players keep what is published.
 - Every world maintains exactly two structurally aligned locales: `zh` and `en`.
-- R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields, which are paths of the website such as `/r2/…`; it uploads nothing to R2 but the files of [submitted rooms](docs/rooms.md). [Public files](../engine/README.md#public-files) tells how they get there.
+- R2 assets are shared across environments. Studio reads existing assets and stores manually supplied asset fields, which are paths of the website such as `/r2/…`; it uploads nothing to R2 but the files of [submitted rooms and worlds](docs/modules.md). [Public files](../engine/README.md#public-files) tells how they get there.
 
 ## Environments
 
@@ -43,11 +44,11 @@ node --run dev
 Studio is on http://localhost:5174, one port above Web. With `-- --port 6100` it is on 6101.
 
 1. Sign in with the test account that the command prints. It is an [admin](#admin-test-save-editing), may publish games, and may edit its own save. A sign-in with Google or Apple is emulated and makes an ordinary member.
-2. Edit [Lantern Bay](../../worlds/lantern-bay/world.json), the published world in which new players start, or create a world and fill it in. The page names what is still missing.
-3. Publish it. Engine and Web on the same machine read the same storage, so players can enter the world at once.
+2. Edit [Lantern Bay](../../worlds/lantern-bay/world.json), the world in which new players start, or create a world and fill it in. The page names what is still missing.
+3. Submit it. A stand-in for GitHub gives the address of a pull request, and `http://localhost:5173/__local/merge/<number>` merges it. Then players can enter the world.
 4. Under Games, upload a ZIP and play it. It runs on `127.0.0.1`, another site than Studio, as when deployed.
 
-The API, `WorldPublisher` and the game origin are the deployed Workers, started by [`tools/local/workers/studio.ts`](../../tools/local/workers/studio.ts) on local storage. They reach no network. After a change in `worker/`, start the command again; the page updates by itself. `-- --reset` empties the data. The avatar in the profile settings cannot be uploaded locally, because Firebase Storage is not emulated.
+The API, `ModulePublisher` and the game origin are the deployed Workers, started by [`tools/local/workers/studio.ts`](../../tools/local/workers/studio.ts) on local storage. They reach no network. After a change in `worker/`, start the command again; the page updates by itself. `-- --reset` empties the data. The avatar in the profile settings cannot be uploaded locally, because Firebase Storage is not emulated.
 
 Firebase authenticates users. The API verifies Firebase ID tokens, records the authenticated user in D1, and enforces world owner/editor access.
 
@@ -57,7 +58,7 @@ Creators can upload small static games as ZIP files. They run on an isolated ori
 
 ## Rooms
 
-Users build rooms for the apartment with their own AI, on their phone. [docs/rooms.md](docs/rooms.md) describes the addresses, the drafts and how finished rooms become pull requests to this repository.
+Users build rooms for the apartment with their own AI, on their phone. [docs/modules.md](docs/modules.md) describes the addresses, the drafts and how finished rooms become pull requests to this repository.
 
 ### The page on the phone
 
@@ -87,8 +88,6 @@ The Preview deployment serves both the Studio SPA and its API:
 - Studio: `https://<STUDIO_HOST>`
 - Health: `https://<STUDIO_HOST>/health`
 
-Publication uses one `WorldPublisher` Durable Object per world. It serializes requests, checks the requested revision again inside the coordinator, and persists a small journal before writing KV. The journal references the immutable D1 source revision. If an external write fails, the publication stays pending and an alarm retries every minute; later publications first recover that entry. A matching KV bundle avoids a repeated write, and an already committed D1 publication avoids replaying KV after a lost acknowledgement. Only the final D1 batch marks the publication published. KV propagation to readers remains eventually consistent.
-
 ## Backup and recovery
 
 Everything a creator writes is in one D1 database, bound here as `CONTENT_DB` and in Engine as `PROMPT_DB`:
@@ -98,7 +97,7 @@ Everything a creator writes is in one D1 database, bound here as `CONTENT_DB` an
 | Worlds  | `world_revisions`, one complete bilingual JSON per revision | KV `worlds:<worldId>:published` |
 | Prompts | `prompt_revisions`                                          | KV `prompts:release:<hash>`     |
 
-Publishing writes the KV value again from D1, so a backup of D1 is enough. Pictures and music are separate, see
+The published worlds are also in `worlds/` of the repository. Prompts are written to KV again from D1. Pictures and music are separate, see
 [Public files](../engine/README.md#public-files).
 
 The commands run in `apps/studio` with a Wrangler login that can reach the database and with the IDs filled in as above.
@@ -107,10 +106,10 @@ world and the same prompts as Preview.
 
 ### Back up
 
-Both commands only read. They save the draft and the published revision of every world and of the prompts:
+Both commands only read. They save the draft of every world, and the draft and the published revision of the prompts:
 
 ```bash
-node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --json --command "SELECT w.id, w.owner_uid, w.display_name, r.revision, r.source_json FROM worlds w JOIN world_revisions r ON r.world_id = w.id AND r.revision IN (w.current_revision, w.published_revision)" > worlds.json
+node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --json --command "SELECT w.id, w.owner_uid, w.display_name, r.revision, r.source_json FROM worlds w JOIN world_revisions r ON r.world_id = w.id AND r.revision = w.current_revision" > worlds.json
 node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --json --command "SELECT revision, source_json FROM prompt_revisions WHERE revision IN (SELECT revision FROM prompt_registry UNION SELECT published_revision FROM prompt_registry)" > prompts.json
 ```
 
@@ -141,8 +140,7 @@ UPDATE worlds SET current_revision = current_revision + 1, updated_at = CURRENT_
 node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --file back.sql
 ```
 
-Then reload Studio, look at the draft and publish it. The same steps with the current revision bring back a lost KV value,
-because Studio does not publish a revision twice. An old revision in which an item was not yet stackable is refused.
+Then reload Studio, look at the draft and submit it. A lost KV value of a world comes back with the next push to `dev`. An old revision in which an item was not yet stackable is refused.
 
 ### Restore from a backup
 
@@ -158,13 +156,13 @@ because Studio does not publish a revision twice. An old revision in which an it
    node_modules/.bin/wrangler d1 execute CONTENT_DB --env preview --remote --file restore.sql
    ```
 
-3. Publish the world and the prompts in Studio as an [admin](#admin-test-save-editing). `/api/v1/worlds/<world-id>/metadata` of the website then shows the world.
+3. Submit the world, and publish the prompts in Studio as an [admin](#admin-test-save-editing). `/api/v1/worlds/<world-id>/metadata` of the website then shows the world.
 
 ### Damaged database
 
 D1 can also return to a point in time, up to 30 days back, or 7 on the free plan. This exists only on Cloudflare, so it was
 **not** rehearsed. It overwrites the whole database in place, including accounts, uploaded games and prompts, but not KV, so
-publish the worlds and prompts again afterwards. Read
+publish the prompts again afterwards. Read
 [Cloudflare's guide](https://developers.cloudflare.com/d1/reference/time-travel/) and make a backup first. The first command
 only shows the bookmark of that time, the second restores it and prints the bookmark that undoes it:
 
@@ -204,7 +202,7 @@ file in `migrations/` is applied to the Preview database, and the game origin an
 ### Multi-world integration test
 
 `worker/multi-world.integration.test.ts` runs the real Worker and Durable Object on
-temporary local D1 and KV, with synthetic users and no remote bindings.
+temporary local D1, KV and R2 and a stand-in for GitHub, with synthetic users and no remote bindings.
 
 ## Admin test-save editing
 

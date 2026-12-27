@@ -119,7 +119,7 @@ WORLD_DATA_ID=<ID> node --run publish-module -- --remove rooms/<id>        # tak
 ```
 
 The last two need a Wrangler login that can reach the bucket `anify` and the KV namespace for worlds. Use them only without the
-[GitHub App of Studio](../studio/docs/rooms.md#submitted-rooms). With it, the rooms and worlds on `dev` are the published ones, and the next push undoes any
+[GitHub App of Studio](../studio/docs/modules.md#submitted-modules). With it, the rooms and worlds on `dev` are the published ones, and the next push undoes any
 other change. Never remove the world of `HOME_WORLD_ID`, in which every new player starts.
 
 ## Adventure media MCP contract

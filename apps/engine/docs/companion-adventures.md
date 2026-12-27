@@ -16,7 +16,7 @@ The apartment can list and launch games from a reality town or an active reality
 
 ## Worlds
 
-Studio publishes each world as `worlds:<id>:published`. Engine pages the KV listing for exactly that key shape and ignores `worlds:index`, older key shapes and malformed snapshots.
+Each world is published as `worlds:<id>:published`. Engine pages the KV listing for exactly that key shape and ignores `worlds:index`, older key shapes and malformed snapshots.
 
 `GET /api/v1/worlds?language=zh|en` returns a `WorldSummary[]`, or `[]`. A world is listed only when both locales are `available` and its starting town connects to an unlocked adventure area. `POST /adventure/enter`, `POST /save` and `anify_save_initialize` apply the same check, so hiding a world also closes direct entry.
 
