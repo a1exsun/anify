@@ -39,6 +39,7 @@ export type RegionCollection = {
 
 export type RealmSharedPatch = Partial<{
   icon: string
+  color: string | undefined
   fogState: string | undefined
   accessible: boolean
   defaultAreaId: string | null

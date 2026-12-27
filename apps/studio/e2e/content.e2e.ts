@@ -116,6 +116,10 @@ test('saving keeps the open entry, and the next save builds on it', async ({ pag
       .click()
     await textField(page, field, 'English').fill('en')
   }
+  const color = page.getByLabel('Color', { exact: true })
+  const savedRealm = () =>
+    (backend.saved as WorldSource).locales.en.metadata.realms
+  await color.fill('#7fb8a4')
   const name = textField(page, 'Name', 'English')
   const save = page.getByRole('button', { name: 'Save draft' })
   for (const [text, revision] of [
@@ -131,6 +135,11 @@ test('saving keeps the open entry, and the next save builds on it', async ({ pag
     await expect(save).toBeDisabled()
     await expect(name).toHaveValue(text)
     await expect(name).toBeEnabled()
+    if (revision === 2) {
+      expect(savedRealm()).toMatchObject([{ color: '#7fb8a4' }])
+      await page.getByRole('button', { name: 'Remove color' }).click()
+      await expect(page.getByText('Not set', { exact: true }).last()).toBeVisible()
+    } else expect(savedRealm()).not.toMatchObject([{ color: expect.anything() }])
   }
   await page.reload()
   await expect(page.getByRole('button', { name: 'Second' })).toBeVisible()

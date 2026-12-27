@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { AssetField } from './asset-field'
 import { BilingualField, BilingualRequirement } from './bilingual-field'
 import { IdInput, NumberInput } from './draft-input'
-import { ReferenceList, Field } from './editor-parts'
+import { DeleteButton, ReferenceList, Field } from './editor-parts'
 import {
   DeleteEntryButton,
   EntityCollectionList,
@@ -288,6 +288,7 @@ function RealmDetails({
   onSelect: (id: string) => void
 }) {
   const realmIds = collection.zh.map((realm) => realm.id)
+  const color = stringValue(zhRealm, 'color')
   const changeShared = (patch: RealmSharedPatch) =>
     onChange(updateRealmPair(collection, zhRealm.id, { shared: patch }))
   const changeLocalized = (locale: 'zh' | 'en', patch: RealmLocalizedPatch) =>
@@ -370,6 +371,29 @@ function RealmDetails({
               previewAlt='Realm icon preview'
               onChange={(icon) => changeShared({ icon })}
             />
+            <Field label='Color'>
+              <div className='flex items-center gap-2'>
+                <Input
+                  type='color'
+                  aria-label='Color'
+                  className='w-16'
+                  // The browser has no empty color. The map shows white without one.
+                  value={color || '#ffffff'}
+                  onChange={(event) =>
+                    changeShared({ color: event.target.value })
+                  }
+                />
+                <span className='text-sm text-muted-foreground'>
+                  {color || 'Not set'}
+                </span>
+                {color && (
+                  <DeleteButton
+                    label='Remove color'
+                    onClick={() => changeShared({ color: undefined })}
+                  />
+                )}
+              </div>
+            </Field>
             <ReferenceField
               label='Default area ID'
               value={zhRealm.defaultAreaId ?? ''}

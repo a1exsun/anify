@@ -147,7 +147,11 @@ const details: Record<string, JsonObject> = {
     rewards: [{ type: 'item', id: 'potion', amount: 2 }],
     completionConditions: [{ type: 'enemy_defeated', target: 'wolf' }],
   },
-  realms: { connectedRealms: ['sky'], requirements: ['x'] },
+  realms: {
+    color: '#7fb8a4',
+    connectedRealms: ['sky'],
+    requirements: ['x'],
+  },
   regions: { requirements: ['x'] },
   campaigns: {
     presetCharacters: [{ id: 'guide', name: 'x', summary: 'x', role: 'x' }],
