@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { companionWorld, exampleWorld, publishedExampleWorld, publishedWorld } from '../helpers/companion-worlds.ts';
+import { sampleWorld } from '../../../../packages/module-contract/tests/sample.ts';
+import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
 import { anthromyth, CHECK, commit, createEnv, createSave, MemoryKV, player, refusal, refuseCommit, replaceSave, allowAdmin, start, state, tool } from '../helpers/engine-env.ts';
 import { storyContext } from '../../worker/story-context.ts';
 import { createDefaultStoryProgress } from '../../src/campaign-types.ts';
 
-/** With a second campaign that opens after the one of the example world, and another world with its own. */
-function exampleEnv() {
-  const [key, value] = publishedExampleWorld();
-  const world = JSON.parse(value);
+/** With a second campaign that opens after the one of the sample world, and another world with its own. */
+function sampleEnv() {
+  const world = { ...sampleWorld(), revision: 1 };
   for (const locale of Object.values<any>(world.locales)) {
     const [first] = locale.campaigns;
     locale.campaigns.push({ ...first, id: 'next-lamp', order: 2, prerequisiteCampaignIds: [first.id], tasks: [{ ...first.tasks[0], id: 'next-oil', completionFlagKey: 'next-oil-found' }] });
   }
   const other = publishedWorld({ ...companionWorld('elsewhere'), campaigns: world.locales.en.campaigns });
-  return createEnv({ world: exampleWorld.locales.en.metadata, worldData: new MemoryKV({ [key]: JSON.stringify(world), ...Object.fromEntries([other]) }) });
+  return createEnv({ world: world.locales.en.metadata as any, worldData: new MemoryKV({ 'worlds:test-bay:published': JSON.stringify(world), ...Object.fromEntries([other]) }) });
 }
 const ids = (entries: { id: string }[]) => entries.map(({ id }) => id);
 
@@ -74,24 +74,24 @@ test('the context names what each active quest still needs, and the flag to comm
 });
 
 test('the GM gets the current task of the save with the start and can read the whole campaign by its ID', async () => {
-  const env = exampleEnv();
+  const env = sampleEnv();
   await createSave(env);
   allowAdmin(env);
   const { save } = await state(env);
   const { game } = save!;
   assert.equal((await replaceSave(env, { ...save, game: {
-    ...game, currentAreaId: 'lantern-harbor', learnedSkills: ['lamp-flare'], flags: { ...game.flags, 'lamp-oil-found': true },
+    ...game, currentAreaId: 'harbor', learnedSkills: ['flare'], flags: { ...game.flags, 'oil-found': true },
   } })).status, 200);
-  assert.equal((await player(env, 'POST', 'action', { command: 'explore.enter old-lighthouse', active: null })).status, 200);
-  const { context } = await start(env, { area_id: 'old-lighthouse' });
+  assert.equal((await player(env, 'POST', 'action', { command: 'explore.enter tower', active: null })).status, 200);
+  const { context } = await start(env, { area_id: 'tower' });
   await commit(env, 'opening');
-  const { campaigns, metadata } = (exampleWorld.locales as any)[game.language];
+  const { campaigns, metadata } = sampleWorld().locales[game.language as 'en' | 'zh'];
   // Without arguments the tool answers for the world, place and language of the save.
   const now = await tool(env, 'anify_get_context');
   assert.deepEqual(now, context);
   assert.deepEqual([now.active_area.id, now.enemies[0].id, now.current_task.id, now.player_skills],
-    ['old-lighthouse', 'ember-wisp', 'light-the-lamp', [{ id: 'lamp-flare', name: metadata.grimoire[0].name }]]);
-  assert.deepEqual(await tool(env, 'anify_get_context', { campaign_id: 'dark-lamp' }), { world_id: 'lantern-bay', language: game.language, campaign: campaigns[0] });
+    ['tower', 'wisp', 'light-lamp', [{ id: 'flare', name: metadata.grimoire[0].name }]]);
+  assert.deepEqual(await tool(env, 'anify_get_context', { campaign_id: 'dark-lamp' }), { world_id: 'test-bay', language: game.language, campaign: campaigns[0] });
   assert.match((await refusal(env, 'anify_get_context', { campaign_id: 'lamp' })).message, /Unknown campaign_id "lamp".*Available: dark-lamp\./u);
   // Neither a campaign that is still closed nor one of another world.
   assert.match((await refusal(env, 'anify_get_context', { campaign_id: 'next-lamp' })).message, /Available: dark-lamp\./u);
@@ -99,30 +99,30 @@ test('the GM gets the current task of the save with the start and can read the w
 });
 
 test('Engine takes only the flags of open tasks, one after another, and names those that are open', async () => {
-  const env = exampleEnv();
+  const env = sampleEnv();
   await createSave(env);
   allowAdmin(env);
   const { save } = await state(env);
-  await replaceSave(env, { ...save, game: { ...save!.game, currentAreaId: 'lantern-harbor' } });
-  assert.equal((await player(env, 'POST', 'action', { command: 'explore.enter salt-marsh', active: null })).status, 200);
-  await start(env, { area_id: 'salt-marsh' });
+  await replaceSave(env, { ...save, game: { ...save!.game, currentAreaId: 'harbor' } });
+  assert.equal((await player(env, 'POST', 'action', { command: 'explore.enter marsh', active: null })).status, 200);
+  await start(env, { area_id: 'marsh' });
   await commit(env, 'opening');
   const check = async () => (await tool(env, 'roll_check', CHECK)).operation_id;
   const done = async () => (await state(env)).save!.game.storyProgress.completedTaskIds;
 
   const first = await check();
   for (const extra of [
-    { flags: ['lamp-lit'] }, { flags: ['lamp-oil-found', 'lamp-lit'] }, { flags: ['next-oil-found'] },
+    { flags: ['lamp-lit'] }, { flags: ['oil-found', 'lamp-lit'] }, { flags: ['next-oil-found'] },
     { choices: [], adventureEnd: { reason: 'completed', flagsSet: ['lamp-lit'] } },
   ]) {
-    assert.match((await refuseCommit(env, first, extra)).message, /not a current task\. Current: "find-the-oil" of campaign "dark-lamp" with the flag "lamp-oil-found"\./u);
+    assert.match((await refuseCommit(env, first, extra)).message, /not a current task\. Current: "find-oil" of campaign "dark-lamp" with the flag "oil-found"\./u);
   }
   assert.deepEqual(await done(), []);
-  await commit(env, first, { flags: ['lamp-oil-found', 'met-a-crab'] });
-  assert.deepEqual(await done(), ['find-the-oil']);
+  await commit(env, first, { flags: ['oil-found', 'met-a-crab'] });
+  assert.deepEqual(await done(), ['find-oil']);
   // The flag of a completed task changes nothing, so it does not hold up the turn.
-  await commit(env, await check(), { flags: ['lamp-oil-found', 'lamp-lit'] });
-  assert.deepEqual(await done(), ['find-the-oil', 'light-the-lamp']);
+  await commit(env, await check(), { flags: ['oil-found', 'lamp-lit'] });
+  assert.deepEqual(await done(), ['find-oil', 'light-lamp']);
   // A completed campaign can still be read, and the next one is open now.
   for (const campaign_id of ['dark-lamp', 'next-lamp']) assert.equal((await tool(env, 'anify_get_context', { campaign_id })).campaign.id, campaign_id);
 });

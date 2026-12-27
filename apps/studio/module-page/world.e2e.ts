@@ -1,12 +1,13 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { publicationIssues } from '@anify/module-contract/publish-world'
+import { sampleWorld } from '../../../packages/module-contract/tests/sample.ts'
 import { draftTest, goOn, open, openNewer, type Draft } from './harness.ts'
 
 const test = draftTest('world')
 
 const COPY = `
-Object.assign(world, example)
+Object.assign(world, ${JSON.stringify(sampleWorld())})
 world.worldId = 'tide-town'
 for (const [language, name] of [['zh', '潮镇'], ['en', 'Tide Town']]) {
   const { metadata } = world.locales[language]
@@ -21,8 +22,9 @@ const cover = (path: string) => `for (const { metadata } of Object.values(world.
 test('a world grows from nothing, shows what is missing and can be tried out when nothing is', async ({ page, draft }) => {
   await open(page, draft)
   const trial = page.getByRole('link', { name: 'Try it' })
-  const empty = await draft.run('return [world.worldId, Object.keys(format.properties), gallery.length, typeof THREE.Mesh]')
-  expect(empty.value).toEqual(['my-world', ['metadata', 'campaigns', 'documents'], 9, 'function'])
+  const empty = await draft.run('return [world.worldId, Object.keys(format.properties), gallery.length, typeof THREE.Mesh, example?.worldId ?? null]')
+  const example = existsSync(new URL('../../../worlds/lantern-bay/world.json', import.meta.url)) ? 'lantern-bay' : null
+  expect(empty.value).toEqual(['my-world', ['metadata', 'campaigns', 'documents'], 9, 'function', example])
   expect(empty.issues.join()).toContain('name: must not be empty')
   await expect(trial).toBeHidden()
   await expect(page.getByText('2 to fix before you can try it')).toBeVisible()

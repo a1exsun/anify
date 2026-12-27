@@ -41,7 +41,7 @@ Five to ten runs are usually enough. Ask which name to use as author. Limits: 3 
 const WORLD = `In scope of run:
 - world: the whole world.json { schemaVersion: 1, worldId, locales: { zh, en } }. Change it directly. Both languages have the same form { metadata, campaigns, documents } and the same IDs, numbers and pictures; only the texts differ, and every text is needed in both. worldId is lowercase words with hyphens and equals metadata.world.id in both languages.
 - format: the JSON Schema of one language. "translated" marks the texts, and "refersTo" the list that an ID must come from. Read the part you need, such as format.properties.metadata.properties.areas.
-- example: a finished world. Read how it is done, or begin with a copy: Object.assign(world, example). Then replace its worldId, both metadata.world.id, its stories and its names.
+- example: a finished world, or undefined if this installation has none. Read how it is done, or begin with a copy: Object.assign(world, example). Then replace its worldId, both metadata.world.id, its stories and its names.
 - gallery: pictures of the website that every world may use, each with its path and what it shows. They belong to Anify and keep their copyright, while the world becomes CC BY 4.0: write their path into the world, and never copy one with picture().
 - await picture(name, source): keeps a canvas, the text of an SVG or a Blob as pictures/<name>.jpg and returns that path, which you write into the world. A picture that has the name already is replaced; picture(name, null) removes it. At most ${MAX_WORLD_PICTURES}, and all must be used. Draw on a canvas, write an SVG, or render with THREE (all of three.js; RoundedBoxGeometry and mergeGeometries are there too).
 - await look(path, …): shows you pictures/… or a picture of the gallery, at most ${MAX_PICTURES} in one run. Look at everything you draw.
@@ -51,7 +51,7 @@ A world that players can enter needs:
 - a starting town and an adventure area, both unlocked, that name each other in connectedAreas. mapX and mapY go from 0 to 100, with y down.
 - a realm whose id is the worldId and whose defaultAreaId is the starting town.
 - people with a personality and a backstory, enemies that a fight shows to be fair, quests with rewards, and a coverImage.
-A prologue is optional: a first adventure in fixed steps. The example has one.
+A prologue is optional: a first adventure in fixed steps. The example has one, if there is an example.
 
 Fill in one part per run: the idea and the map first, then the people, the enemies and items, the quests, the pictures. Generate both languages in one go, from a list with the texts of both. The user sees each change at once and can add photos of their own, which appear in issues as unused pictures; look at them and find them a place. The user can try the world in the game as soon as there are no issues. Limits: 900 KB of text, 200 KB for each picture.`
 

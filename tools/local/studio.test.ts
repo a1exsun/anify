@@ -6,16 +6,22 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { chromium, expect, type Browser } from '@playwright/test';
+import { sampleWorld } from '../../packages/module-contract/tests/sample.ts';
+import { homeWorld } from './context.ts';
 
 const PORT = Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6110) + 30;
 const studio = `http://localhost:${PORT + 1}`;
 const api = `http://localhost:${PORT + 2}`;
 const account = { email: 'player@anify.test', password: 'anify-local' };
 
+/** A save begins in a world. */
+const skip = homeWorld().empty;
+
 let local: ChildProcess;
 let browser: Browser;
 let companionId: string;
 before(async () => {
+  if (skip) return;
   local = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url)), '--port', String(PORT), '--reset'], { stdio: ['ignore', 'pipe', 'inherit'] });
   for await (const line of createInterface(local.stdout!)) if (line.includes('Ctrl+C')) break;
   browser = await chromium.launch({ args: ['--mute-audio'] });
@@ -23,6 +29,7 @@ before(async () => {
   companionId = (await play('POST', 'companions', { name: 'Friend', description: 'Comes along.' })).companion.id;
 });
 after(async () => {
+  if (skip) return;
   await browser?.close();
   local.kill('SIGINT');
   if (local.exitCode === null) await once(local, 'exit');
@@ -45,7 +52,7 @@ async function play(method: string, path: string, body?: unknown) {
 const listed = async () => (await engine('GET', 'worlds')).body.map(({ id }: { id: string }) => id);
 
 // First, because the games are open only while the player is on no adventure.
-test('every game in the folder can be opened from the apartment', async () => {
+test('every game in the folder can be opened from the apartment', { skip }, async () => {
   const folders = globSync('*/package.json', { cwd: new URL('../../apps/web/games/', import.meta.url) }).length;
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.addInitScript(() => { if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} }); });
@@ -72,7 +79,7 @@ test('every game in the folder can be opened from the apartment', async () => {
   await page.close();
 });
 
-test('a world that is written, submitted and merged in Studio can be played at once', async () => {
+test('a world that is written, submitted and merged in Studio can be played at once', { skip }, async () => {
   const page = await browser.newPage();
   await page.goto(`${studio}/sign-in`);
   await page.getByLabel('Email').fill(account.email);
@@ -123,7 +130,7 @@ test('a world that is written, submitted and merged in Studio can be played at o
   await play('POST', 'adventure/leave', active);
 });
 
-test('a world that a program writes on the phone is tried out, merged with its picture and taken down again', async () => {
+test('a world that a program writes on the phone is tried out, merged with its picture and taken down again', { skip }, async () => {
   const call = async (name: string, args: object) => {
     const response = await fetch(`${studio}/mcp`, {
       method: 'POST', headers: { Authorization: 'Bearer local', 'Content-Type': 'application/json' },
@@ -140,7 +147,7 @@ test('a world that a program writes on the phone is tried out, merged with its p
   await expect(phone.getByRole('status')).toHaveText('已连接，等 AI 动手');
 
   const begun = await call('run', { draft, code: `
-    Object.assign(world, example)
+    Object.assign(world, ${JSON.stringify(sampleWorld())})
     world.worldId = 'moss-town'
     for (const [language, name] of [['zh', '苔镇'], ['en', 'Moss Town']]) {
       const { metadata } = world.locales[language]

@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+
 import type { Page } from '@playwright/test';
 
 import { ACCOUNT, expect, test } from './local.ts';
@@ -5,6 +7,9 @@ import { createPlayer, path } from './player.ts';
 
 // The whole game on this machine, as `node --run dev` starts it. Each test begins in the state nearest to what it checks,
 // so none needs another. They stand in the order in which the states are made.
+// They play the example world and enter the example room by name, so an installation without these has nothing to check here.
+const has = (file: string) => existsSync(new URL(`../../../../${file}`, import.meta.url));
+test.skip(!has('worlds/lantern-bay/world.json'), 'The example world is not in this checkout.');
 
 test('a wrong password is explained, and the right one leads to a new save that begins in debug mode', async ({ page, player, request }) => {
   // Without opening its page, which would sign the account in.
@@ -54,7 +59,7 @@ test('the apartment opens from the home page, its four panels work, a room can b
     await opened.getByRole('button', { name: '关闭', exact: true }).click();
     await expect(opened).toHaveCount(0);
   }
-  await test.step('into a room and back', async () => {
+  if (has('rooms/pink-room/room.json')) await test.step('into a room and back', async () => {
     const scene = page.frameLocator('[data-testid=explore-ue] iframe');
     const model = page.waitForResponse(/\/r2\/modules\/rooms\/[0-9a-f]{64}\.glb$/);
     await scene.getByRole('button', { name: '粉色房间' }).click();
@@ -69,6 +74,7 @@ test('the apartment opens from the home page, its four panels work, a room can b
 });
 
 test('a room that a program built is visited as a draft, stands at the door once it is merged and is gone after a revert', async ({ page, player, go, origin, request }) => {
+  test.skip(!has('rooms/pink-room/room.json'), 'The example room is not in this checkout.');
   const studio = `http://localhost:${Number(new URL(origin).port) + 1}`;
   const headers = { Authorization: 'Bearer local' };
   const call = async (name: string, args: object) => {

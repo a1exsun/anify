@@ -1,8 +1,9 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { sampleRoom } from '../../../packages/module-contract/tests/sample.ts'
 import { firebaseToken, keySet, PROJECT } from '../tests/fixtures/firebase.ts'
 import { STAR_PEAK, TIDE_HARBOR, playableWorldSource } from '../tests/fixtures/playable-worlds.ts'
 import { startGitHub } from '../tests/fixtures/github.ts'
@@ -68,7 +69,7 @@ function folder(id: string, texts: typeof TIDE_HARBOR, picture: Uint8Array, name
   for (const { metadata } of Object.values(source.locales)) (metadata.world as JsonObject).coverImage = `pictures/${name}.jpg`
   return { [`worlds/${id}/world.json`]: Buffer.from(JSON.stringify(source)), [`worlds/${id}/pictures/${name}.jpg`]: picture }
 }
-const cover = readFileSync(new URL('../../../rooms/pink-room/preview.jpg', import.meta.url))
+const cover = sampleRoom()['preview.jpg']
 const address = `/r2/modules/worlds/${createHash('sha256').update(cover).digest('hex')}.jpg`
 
 beforeAll(async () => {

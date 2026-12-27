@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, type Frame, type Page } from '@playwright/test'
+import { sampleWorld } from '../../../packages/module-contract/tests/sample.ts'
 import { draftTest, goOn, open, type Draft } from './harness.ts'
 
 /** Puts the page into a frame of its own and passes on every message. */
@@ -91,7 +92,7 @@ Object.assign(room, { id: 'chat-room', author: 'Somebody', name: { zh: '粉色�
 room.spawn.position = [1.5, 0, 1.4]
 look({ from: [1.6, 1.6, 1.6], to: [0, 0.8, -1], cover: true })`
 const WORLD = `
-Object.assign(world, example)
+Object.assign(world, ${JSON.stringify(sampleWorld())})
 world.worldId = 'chat-world'
 const drawn = await picture('sun', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="20" height="10" fill="#e84"/></svg>')
 for (const { metadata } of Object.values(world.locales)) {

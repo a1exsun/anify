@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { globSync } from 'node:fs';
 import { join } from 'node:path';
 import { readModule } from '../../../apps/engine/scripts/publish-module.ts';
 import { engineWorker as sharedWorker, RuntimeResponse, runtimeService, seedEngine } from '../../../apps/engine/tests/helpers/local-engine.ts';
@@ -46,7 +46,7 @@ export async function fillEngine({ root, empty }: LocalContext, runtime: any) {
   await seedEngine(runtime, 'engine');
   if (empty) return;
   const [assets, data] = [await runtime.getR2Bucket('GS_ASSETS', 'engine'), await runtime.getKVNamespace('WORLD_DATA', 'engine')];
-  const folders = ['rooms', 'worlds'].flatMap((kind) => readdirSync(join(root, kind), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => join(root, kind, name)));
+  const folders = globSync('{rooms,worlds}/*/', { cwd: root }).map((folder) => join(root, folder));
   for (const folder of folders) {
     const module = await readModule(folder);
     const { files, entry } = await modulePublication(module.kind, module.files, 1);

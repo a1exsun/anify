@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import type { WorldMetadata } from '@anify/module-contract';
 import { en } from '../../../web/src/i18n/resources/en.ts';
 import { zh } from '../../../web/src/i18n/resources/zh.ts';
-import { exampleWorld, publishedExampleWorld } from '../helpers/companion-worlds.ts';
 import { CHECK, commit, createEnv, createSave, MemoryKV, player, send, start, state, tool } from '../helpers/engine-env.ts';
 
-test('the example world is played from its prologue through every battle and quest to its ending', async () => {
+/** The world that a new installation starts with. An installation with other worlds does not need it. */
+const file = new URL('../../../../worlds/lantern-bay/world.json', import.meta.url);
+const skip = !existsSync(file);
+const exampleWorld = skip ? undefined! : JSON.parse(readFileSync(file, 'utf8')) as { worldId: string; locales: Record<'en' | 'zh', { metadata: WorldMetadata }> };
+
+test('the example world is played from its prologue through every battle and quest to its ending', { skip }, async () => {
   const env = createEnv({
     world: exampleWorld.locales.en.metadata,
-    worldData: new MemoryKV(Object.fromEntries([publishedExampleWorld()])),
+    worldData: new MemoryKV(Object.fromEntries([[`worlds:${exampleWorld.worldId}:published`, JSON.stringify({ ...exampleWorld, revision: 1 })]])),
   });
   const home = await (await send(env, '/api/v1/worlds/home/metadata?language=zh')).json() as any;
   assert.deepEqual([home.isHome, home.world.id, home.world.name, home.defaultAreaId], [true, 'lantern-bay', '灯湾', 'lantern-harbor']);
@@ -80,7 +85,7 @@ test('the example world is played from its prologue through every battle and que
   for (const reward of ['boat-hook', 'keeper-ring']) assert.ok(inventory.some(({ itemId }) => itemId === reward), reward);
 });
 
-test('the prologue of the example world shows every effect and sends the player to buttons by their names', () => {
+test('the prologue of the example world shows every effect and sends the player to buttons by their names', { skip }, () => {
   for (const [language, texts] of [['en', en], ['zh', zh]] as const) {
     const { metadata } = exampleWorld.locales[language];
     const { steps } = metadata.world.prologue!;

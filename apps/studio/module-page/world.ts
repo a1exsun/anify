@@ -3,7 +3,6 @@ import { publishedWorld } from '@anify/module-contract'
 import { createEmptyWorldSource, type WorldSource } from '@anify/module-contract/check'
 import { pictureIssues, publicationIssues } from '@anify/module-contract/publish-world'
 import { z } from 'zod'
-import example from '../../../worlds/lantern-bay/world.json'
 import { GALLERY } from '../shared/gallery.ts'
 import { fight } from './fight.ts'
 import { address, chinese, inTurn, reserve, start, store, unsaved, visit } from './live.ts'
@@ -11,6 +10,8 @@ import { base64, bytesOf, jpeg, type Source } from './pictures.ts'
 import { show } from './view.ts'
 
 const MAX_ISSUES = 40
+/** The finished world of this repository, which an installation may have replaced by its own worlds. */
+const [example] = Object.values(import.meta.glob<WorldSource>('../../../worlds/lantern-bay/world.json', { eager: true, import: 'default' }))
 const format = z.toJSONSchema(publishedWorld.shape.locales.shape.zh, { unrepresentable: 'any' })
 
 let world: WorldSource = createEmptyWorldSource('my-world', '')

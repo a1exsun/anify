@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { chromium, expect, webkit, type Browser, type Page } from '@playwright/test';
 import { withDescendants } from '../../apps/codex-shell/tests/helpers/serverProcess.ts';
+import { sampleWorld } from '../../packages/module-contract/tests/sample.ts';
+import { homeWorld } from './context.ts';
 import { describeExchange } from './gateway.ts';
 
 const PORT = Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6110);
 const web = `http://localhost:${PORT}`;
 const api = `http://localhost:${PORT + 2}`;
+const { empty } = homeWorld();
 let output = '';
 let local: ChildProcess;
 let browser: Browser;
@@ -74,7 +77,7 @@ async function signIn(): Promise<string> {
 }
 const playerSave = async () => (await fetch(`${api}/engine/api/v1/player/save`, { headers: { Authorization: `Bearer ${await signIn()}` } })).text();
 
-test('the test account signs in, creates a save and sees the home page, also after a restart, and enters the apartment', async () => {
+test('the test account signs in, creates a save and sees the home page, also after a restart, and enters the apartment', { skip: empty }, async () => {
   const page = await openLogin();
   await submit(page, { 邮箱: 'player@anify.test', 密码: 'anify-local' });
   await page.waitForURL('**/landing');
@@ -111,7 +114,7 @@ test('the test account signs in, creates a save and sees the home page, also aft
   await page.close();
 });
 
-test('a character answers with a fixed reply, through the chat service, Codex and the tools of Engine', async () => {
+test('a character answers with a fixed reply, through the chat service, Codex and the tools of Engine', { skip: empty }, async () => {
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${await signIn()}` };
   const started = await fetch(`${web}/api/codex/v1/runs`, {
     method: 'POST', headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ input: '你好', plugins: ['anify-lynn'], debug: true }),
@@ -249,7 +252,9 @@ test('without the example world the page says that there is none, until the firs
     return answer.json() as Promise<{ world: { id: string }; pullRequest: string }>;
   };
   const { world } = await studio('POST', '', { name: '第一个世界' });
-  const source = JSON.parse(readFileSync(new URL(`../../worlds/${world.id}/world.json`, import.meta.url), 'utf8'));
+  // The first world gets the ID of the home world.
+  const source = { ...sampleWorld(), worldId: world.id };
+  for (const { metadata } of Object.values(source.locales)) metadata.world.id = world.id;
   await studio('PUT', `/${world.id}/source`, { baseRevision: 1, source });
   const { pullRequest } = await studio('POST', `/${world.id}/submit`, { expectedRevision: 2, licence: 'CC-BY-4.0' });
   assert.equal((await fetch(`${web}/__local/merge/${pullRequest.split('/').at(-1)}`)).status, 200);

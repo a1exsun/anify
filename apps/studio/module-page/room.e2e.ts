@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { checkRoom } from '@anify/module-contract/check'
 import { expect } from '@playwright/test'
@@ -6,7 +6,8 @@ import { draftTest, goOn, open, openNewer, type Draft } from './harness.ts'
 
 const test = draftTest('room')
 
-const file = (name: string) => readFileSync(new URL(`../../../rooms/pink-room/${name}`, import.meta.url))
+const room = new URL('../../../rooms/pink-room/', import.meta.url)
+const file = (name: string) => readFileSync(new URL(name, room))
 
 async function save({ link }: Draft, room: string, model: Uint8Array) {
   const form = new FormData()
@@ -134,6 +135,7 @@ test('a photo from outside looks into the room, and one mesh with all the walls 
 })
 
 test('the room of the repository comes back as it was', async ({ page, draft }) => {
+  test.skip(!existsSync(room), 'This installation has other rooms.')
   await save(draft, file('room.json').toString(), file('room.glb'))
   await open(page, draft)
   for (let round = 0; round < 3; round += 1) {

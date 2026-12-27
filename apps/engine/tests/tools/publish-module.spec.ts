@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import type { PublishedRoom } from '@anify/module-contract/room';
+import { sampleRoom, sampleWorld } from '../../../../packages/module-contract/tests/sample.ts';
 import { createEnv, MemoryKV, send } from '../helpers/engine-env.ts';
 
 const engine = join(import.meta.dirname, '../..');
@@ -16,8 +17,9 @@ function workspace() {
   cpSync(join(engine, 'scripts/publish-module.ts'), join(root, 'engine/scripts/publish-module.ts'));
   symlinkSync(join(engine, 'node_modules/@anify'), join(root, 'engine/node_modules/@anify'));
   for (const file of ['release.ts', 'notices.ts']) cpSync(join(engine, '../ue/host', file), join(root, 'ue/host', file));
-  cpSync(join(engine, '../../rooms/pink-room'), join(root, 'rooms/pink-room'), { recursive: true });
-  cpSync(join(engine, '../../worlds/lantern-bay'), join(root, 'worlds/lantern-bay'), { recursive: true });
+  for (const folder of ['rooms/test-room', 'worlds/test-bay']) mkdirSync(join(root, folder), { recursive: true });
+  for (const [name, bytes] of Object.entries(sampleRoom())) writeFileSync(join(root, 'rooms/test-room', name), bytes);
+  writeFileSync(join(root, 'worlds/test-bay/world.json'), JSON.stringify(sampleWorld()));
   const wrangler = join(root, 'engine/node_modules/.bin/wrangler');
   writeFileSync(wrangler, `#!${process.execPath}
 const { appendFileSync, copyFileSync, writeFileSync } = require('node:fs'), root = ${JSON.stringify(root)}
@@ -31,8 +33,8 @@ if (step === 'get') process.env.DAMAGED ? writeFileSync(file, 'other') : copyFil
 `);
   chmodSync(wrangler, 0o755);
   return {
-    room: join(root, 'rooms/pink-room'),
-    world: join(root, 'worlds/lantern-bay'),
+    room: join(root, 'rooms/test-room'),
+    world: join(root, 'worlds/test-bay'),
     calls: () => existsSync(join(root, 'calls')) ? readFileSync(join(root, 'calls'), 'utf8').trim().split('\n') : [],
     kept: (key: string) => readFileSync(join(root, 'kept', encodeURIComponent(key)), 'utf8'),
     step: (args: string[], env: Record<string, string> = { WORLD_DATA_ID: 'worlds' }) => {
@@ -54,26 +56,26 @@ test('a checked room is stored under the names of its content, listed for player
   assert.match(step([room, '--write'], {}), /^1 [\s\S]*Set WORLD_DATA_ID/u);
   assert.deepEqual(calls(), []);
 
-  assert.match(step([room, '--write']), /^0 rooms:pink-room is published\.\n$/u);
-  const published = JSON.parse(kept('rooms:pink-room')) as PublishedRoom;
+  assert.match(step([room, '--write']), /^0 rooms:test-room is published\.\n$/u);
+  const published = JSON.parse(kept('rooms:test-room')) as PublishedRoom;
   assert.match(published.model, /^\/r2\/modules\/rooms\/[0-9a-f]{64}\.glb$/u);
   assert.match(published.preview, /^\/r2\/modules\/rooms\/[0-9a-f]{64}\.jpg$/u);
   assert.deepEqual(published, { ...JSON.parse(readFileSync(join(room, 'room.json'), 'utf8')), model: published.model, preview: published.preview });
   const [model, preview] = [published.model, published.preview].map((path) => path.replace('/r2/', 'anify/'));
   assert.deepEqual(calls(), [
-    'kv key list --prefix rooms:pink-room --namespace-id worlds --remote',
+    'kv key list --prefix rooms:test-room --namespace-id worlds --remote',
     `r2 object put ${model} --content-type model/gltf-binary --remote`, `r2 object get ${model} --remote`,
     `r2 object put ${preview} --content-type image/jpeg --remote`, `r2 object get ${preview} --remote`,
-    'kv key put rooms:pink-room --metadata {"revision":1} --namespace-id worlds --remote',
+    'kv key put rooms:test-room --metadata {"revision":1} --namespace-id worlds --remote',
   ]);
 
   const other = { ...published, id: 'attic' };
-  const env = createEnv({ worldData: new MemoryKV({ 'rooms:pink-room': JSON.stringify(published), 'rooms:attic': JSON.stringify(other), 'worlds:x:published': '{}' }) });
+  const env = createEnv({ worldData: new MemoryKV({ 'rooms:test-room': JSON.stringify(published), 'rooms:attic': JSON.stringify(other), 'worlds:x:published': '{}' }) });
   assert.equal((await send(env, '/api/v1/rooms', { token: null })).status, 401);
   assert.deepEqual(await (await send(env, '/api/v1/rooms')).json(), { rooms: [other, published] });
 
-  assert.match(step(['--remove', 'rooms/pink-room']), /^0 rooms:pink-room is removed\.\n$/u);
-  assert.equal(calls().at(-1), 'kv key delete rooms:pink-room --namespace-id worlds --remote');
+  assert.match(step(['--remove', 'rooms/test-room']), /^0 rooms:test-room is removed\.\n$/u);
+  assert.equal(calls().at(-1), 'kv key delete rooms:test-room --namespace-id worlds --remote');
 });
 
 test('a world is stored with its pictures and the next revision', async (t) => {
@@ -81,22 +83,22 @@ test('a world is stored with its pictures and the next revision', async (t) => {
   t.after(remove);
   const file = join(world, 'world.json');
   mkdirSync(join(world, 'pictures'));
-  cpSync(join(engine, '../../rooms/pink-room/preview.jpg'), join(world, 'pictures/cover.jpg'));
+  writeFileSync(join(world, 'pictures/cover.jpg'), sampleRoom()['preview.jpg']);
   assert.match(step([world]), /^1 [\s\S]*pictures\/cover\.jpg: is not used in world\.json/u);
   const source = JSON.parse(readFileSync(file, 'utf8'));
   for (const { metadata } of Object.values<any>(source.locales)) metadata.world.coverImage = 'pictures/cover.jpg';
   writeFileSync(file, JSON.stringify(source));
 
-  const LISTED = JSON.stringify([{ name: 'worlds:lantern-bay:published', metadata: { revision: 4 } }]);
-  assert.match(step([world, '--write'], { WORLD_DATA_ID: 'worlds', LISTED }), /^0 worlds:lantern-bay:published is published\.\n$/u);
-  const published = JSON.parse(kept('worlds:lantern-bay:published'));
+  const LISTED = JSON.stringify([{ name: 'worlds:test-bay:published', metadata: { revision: 4 } }]);
+  assert.match(step([world, '--write'], { WORLD_DATA_ID: 'worlds', LISTED }), /^0 worlds:test-bay:published is published\.\n$/u);
+  const published = JSON.parse(kept('worlds:test-bay:published'));
   assert.match(published.locales.en.metadata.world.coverImage, /^\/r2\/modules\/worlds\/[0-9a-f]{64}\.jpg$/u);
   assert.equal(published.revision, 5);
-  assert.equal(calls().at(-1), 'kv key put worlds:lantern-bay:published --metadata {"revision":5} --namespace-id worlds --remote');
+  assert.equal(calls().at(-1), 'kv key put worlds:test-bay:published --metadata {"revision":5} --namespace-id worlds --remote');
 
-  const env = createEnv({ worldData: new MemoryKV({ 'worlds:lantern-bay:published': JSON.stringify(published) }) });
+  const env = createEnv({ worldData: new MemoryKV({ 'worlds:test-bay:published': JSON.stringify(published) }) });
   const worlds = await (await send(env, '/api/v1/worlds')).json() as { id: string }[];
-  assert.deepEqual(worlds.map(({ id }) => id), ['lantern-bay']);
+  assert.deepEqual(worlds.map(({ id }) => id), ['test-bay']);
 });
 
 test('nothing is published from a wrong room, a damaged upload or a wrong command', (t) => {
@@ -107,7 +109,7 @@ test('nothing is published from a wrong room, a damaged upload or a wrong comman
   assert.equal(before.some((call) => call.startsWith('kv key put')), false);
   assert.match(step([room, '--wirte']), /^1 [\s\S]*Usage/u);
   assert.match(step(['--remove']), /^1 [\s\S]*Usage/u);
-  assert.match(step(['--remove', 'pink-room']), /^1 [\s\S]*Usage/u);
+  assert.match(step(['--remove', 'test-room']), /^1 [\s\S]*Usage/u);
   assert.match(step([join(room, '..')]), /^1 [\s\S]*must be a folder in rooms\/ or worlds\//u);
   writeFileSync(join(room, 'preview.jpg'), Buffer.alloc(100_001));
   writeFileSync(join(room, 'room.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(room, 'room.json'), 'utf8')), id: 'attic', author: '' }));

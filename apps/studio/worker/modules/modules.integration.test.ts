@@ -1,10 +1,11 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { sampleRoom, sampleWorld } from '../../../../packages/module-contract/tests/sample.ts'
 import { buildPage } from '../../module-page/build.ts'
 import { firebaseToken, keySet, PROJECT } from '../../tests/fixtures/firebase.ts'
 import { startGitHub } from '../../tests/fixtures/github.ts'
@@ -48,9 +49,8 @@ let files: R2Bucket
 let drafts: DurableObjectNamespace<ImpatientModuleDraft>
 let publisher: DurableObjectStub<ObservedModulePublisher>
 
-const file = (name: string) => readFileSync(new URL(`../../../../rooms/pink-room/${name}`, import.meta.url))
-const pinkRoom = JSON.parse(file('room.json').toString())
-const pinkModel = file('room.glb')
+const { 'room.json': roomText, 'room.glb': roomModel, 'preview.jpg': photo } = sampleRoom()
+const testRoom = JSON.parse(roomText.toString())
 
 async function rpc(uid: string, method: string, params: object = {}) {
   const response = await onStudio('/mcp', {
@@ -79,7 +79,7 @@ async function versionOf(path: string): Promise<number> {
   const response = await onIsolated(path)
   return response.ok ? (await response.json() as { version: number }).version : 0
 }
-async function save(draft: string, { room = pinkRoom, model = pinkModel, cover, version }: { room?: unknown; model?: Uint8Array; cover?: Uint8Array; version?: number | string } = {}) {
+async function save(draft: string, { room = testRoom, model = roomModel, cover, version }: { room?: unknown; model?: Uint8Array; cover?: Uint8Array; version?: number | string } = {}) {
   const form = new FormData()
   form.set('version', String(version ?? await versionOf(`/room/${keyOf(draft)}/room.json`)))
   form.set('room', JSON.stringify(room))
@@ -165,18 +165,18 @@ it('keeps a model of 3 MB and gives it back, and replaces all files or none', as
   expect((await read(draft, 'room.json')).status).toBe(404)
   const large = new Uint8Array(3 * 1024 * 1024).map((_, at) => at % 251)
   large.set(new TextEncoder().encode('glTF'))
-  expect((await save(draft, { model: large, cover: file('preview.jpg') })).status).toBe(200)
+  expect((await save(draft, { model: large, cover: photo })).status).toBe(200)
   const kept = async () => ({
     room: await (await read(draft, 'room.json')).json() as Record<string, unknown>,
     model: Buffer.from(await (await read(draft, 'room.glb')).arrayBuffer()),
     cover: Buffer.from(await (await read(draft, 'preview.jpg')).arrayBuffer()),
   })
   const before = await kept()
-  expect(before.room).toEqual({ ...pinkRoom, version: 1, model: `${ISOLATED}/room/${keyOf(draft)}/room.glb`, preview: `${ISOLATED}/room/${keyOf(draft)}/preview.jpg` })
+  expect(before.room).toEqual({ ...testRoom, version: 1, model: `${ISOLATED}/room/${keyOf(draft)}/room.glb`, preview: `${ISOLATED}/room/${keyOf(draft)}/preview.jpg` })
   expect(before.model.equals(large)).toBe(true)
-  expect(before.cover.equals(file('preview.jpg'))).toBe(true)
+  expect(before.cover.equals(photo)).toBe(true)
 
-  const renamed = { ...pinkRoom, name: { zh: '新', en: 'New' } }
+  const renamed = { ...testRoom, name: { zh: '新', en: 'New' } }
   for (const [wrong, issue] of [
     [{ room: renamed, cover: Buffer.alloc(100_001, 0xff) }, 'preview.jpg: is not a JPEG'],
     [{ room: renamed, model: Buffer.concat([large, Buffer.alloc(1)]) }, 'the maximum is 3145728'],
@@ -203,7 +203,7 @@ it('keeps a model of 3 MB and gives it back, and replaces all files or none', as
   expect((await save(draft, { room: { ...renamed, author: '' } })).status).toBe(200)
   const after = await kept()
   expect(after.room.name).toEqual(renamed.name)
-  expect(after.model.equals(pinkModel)).toBe(true)
+  expect(after.model.equals(roomModel)).toBe(true)
   expect(after.cover.equals(before.cover)).toBe(true)
 })
 
@@ -241,7 +241,7 @@ it('opens the address of a draft, and no other, to every origin', async () => {
   expect(policy).toContain(`connect-src blob: data: ${ISOLATED}/room/${keyOf(draft)} ${ISOLATED}/room/${keyOf(draft)}/ ${ISOLATED.replace('http', 'ws')}/room/${keyOf(draft)}/;`)
   expect(policy).not.toMatch(/unsafe-eval|allow-same-origin/)
 
-  await save(draft, { cover: file('preview.jpg') })
+  await save(draft, { cover: photo })
   for (const name of ['room.json', 'room.glb', 'preview.jpg']) {
     const { status, headers } = await onStudio(`/room/${draft}/${name}`, { headers: { Origin: 'https://web.test' } })
     expect([status, headers.get('Access-Control-Allow-Origin'), headers.get('Cache-Control')], name).toEqual([200, '*', 'no-store'])
@@ -273,7 +273,7 @@ async function expectClosed(origin: string, room: string, world: string) {
 
 it('serves what can change a draft only on the isolated origin, and there nothing else', async () => {
   const [room, world] = [await begin('mover'), await begin('mover', 'world')]
-  await save(room, { cover: file('preview.jpg') })
+  await save(room, { cover: photo })
   await saveWorld(world)
   await expectClosed(STUDIO, keyOf(room), keyOf(world))
   for (const path of [`/room/${keyOf(room)}/room.json`, `/room/${keyOf(room)}/room.glb`, `/world/${keyOf(world)}/trial`, `/room/%${keyOf(room).charCodeAt(0).toString(16)}${keyOf(room).slice(1)}/room.json`]) {
@@ -299,7 +299,7 @@ it('says why rooms and worlds are off where the isolated origin is missing or on
 
 it('lets the ID of a draft only try it out, and gives the key to the owner alone', async () => {
   const [room, world] = [await begin('sharer'), await begin('sharer', 'world')]
-  await save(room, { cover: file('preview.jpg') })
+  await save(room, { cover: photo })
   await saveWorld(world)
   expect([room, world].map((id) => [id.length, keyOf(id).length])).toEqual([[32, 43], [32, 43]])
 
@@ -421,7 +421,7 @@ it('limits the runs of a draft and the drafts of an account, and forgets a draft
   const again = JSON.parse(textOf(await call('busy', 'open', { draft })))
   expect(again).toMatchObject({ draft, link: `${ISOLATED}/room/${keyOf(draft)}` })
   expect(again.otherDrafts.map((other: { draft: string }) => other.draft).sort()).toEqual(others.sort())
-  expect(JSON.parse(textOf(await call('busy', 'open', { draft: others[0] }))).otherDrafts).toContainEqual({ draft, kind: 'room', name: pinkRoom.name.zh, changed: expect.any(String) })
+  expect(JSON.parse(textOf(await call('busy', 'open', { draft: others[0] }))).otherDrafts).toContainEqual({ draft, kind: 'room', name: testRoom.name.zh, changed: expect.any(String) })
 
   await drafts.getByName(draft).expire()
   expect((await read(draft, 'room.glb')).status).toBe(404)
@@ -434,14 +434,14 @@ const licence = 'CC-BY-4.0'
 /** A finished draft of the pink room under another ID. */
 async function finished(uid: string, id: string, change = {}) {
   const draft = await begin(uid)
-  expect((await save(draft, { room: { ...pinkRoom, id, ...change }, cover: file('preview.jpg') })).status).toBe(200)
+  expect((await save(draft, { room: { ...testRoom, id, ...change }, cover: photo })).status).toBe(200)
   return draft
 }
 const submit = (uid: string, draft: string) => call(uid, 'submit', { draft, licence })
-const roomFiles = (id: string, room: object = { ...pinkRoom, id }) => ({
+const roomFiles = (id: string, room: object = { ...testRoom, id }) => ({
   [`rooms/${id}/room.json`]: Buffer.from(JSON.stringify(room)),
-  [`rooms/${id}/room.glb`]: pinkModel,
-  [`rooms/${id}/preview.jpg`]: file('preview.jpg'),
+  [`rooms/${id}/room.glb`]: roomModel,
+  [`rooms/${id}/preview.jpg`]: photo,
 })
 const listed = async () => (await kv.list({ prefix: 'rooms:' })).keys.map(({ name }) => name.slice('rooms:'.length)).sort()
 const eventually = (check: () => Promise<void>) => vi.waitFor(check, { timeout: 4_000, interval: 50 })
@@ -472,7 +472,7 @@ it('names the files of a room where no repository is set up', async () => {
   }
   const { draft, link } = JSON.parse(await tool('open', { kind: 'room' }))
   const stub = (await alone.getEnv()).MODULE_DRAFT.getByName(draft)
-  await stub.save(0, pinkRoom, new Uint8Array(pinkModel), new Uint8Array(file('preview.jpg')))
+  await stub.save(0, testRoom, new Uint8Array(roomModel), new Uint8Array(photo))
   const answer = await tool('submit', { draft, licence })
   for (const name of ['room.json', 'room.glb', 'preview.jpg']) expect(answer).toContain(`${link}/${name}`)
   expect((await alone.fetch('/github', { method: 'POST', body: '{}' })).status).toBe(401)
@@ -484,7 +484,7 @@ it('opens one pull request for a room, renews it, and gives players the room whi
   expect(github.pulls).toHaveLength(1)
   const [pull] = github.pulls
   expect(pull).toMatchObject({ html_url: pullRequest, title: 'Room: Fixes ＃1, ＠a／b＃2, ／／github.com and GH 3', base: { ref: 'dev' }, head: { ref: 'module/rooms/blue-room' } })
-  for (const text of ['蓝', '蓝色', `Author: ${pinkRoom.author}`, `/rooms/blue-room/preview.jpg`, 'CC BY 4.0']) expect(pull.body).toContain(text)
+  for (const text of ['蓝', '蓝色', `Author: ${testRoom.author}`, `/rooms/blue-room/preview.jpg`, 'CC BY 4.0']) expect(pull.body).toContain(text)
   expect(pull.body).toContain('\n    @everyone closes #1')
   const { message } = github.commitOf('module/rooms/blue-room')
   expect(message).toMatch(/^feat\(rooms\): Add the room blue-room, because .{20,}$/)
@@ -492,9 +492,9 @@ it('opens one pull request for a room, renews it, and gives players the room whi
   for (const secret of [draft, keyOf(draft), 'author@test.invalid', STUDIO]) expect(`${pull.body}${pull.title}${message}`).not.toContain(secret)
   const branch = github.read('module/rooms/blue-room')
   expect([...branch.keys()]).toEqual(['README.md', 'rooms/blue-room/room.json', 'rooms/blue-room/room.glb', 'rooms/blue-room/preview.jpg'])
-  expect(branch.get('rooms/blue-room/room.glb')!.equals(pinkModel)).toBe(true)
+  expect(branch.get('rooms/blue-room/room.glb')!.equals(roomModel)).toBe(true)
 
-  await save(draft, { room: { ...pinkRoom, id: 'blue-room', name: { zh: '蓝', en: 'Bluer' } } })
+  await save(draft, { room: { ...testRoom, id: 'blue-room', name: { zh: '蓝', en: 'Bluer' } } })
   expect(JSON.parse(textOf(await submit('author', draft))).pullRequest).toBe(pullRequest)
   expect(github.pulls.map(({ title }) => title)).toEqual(['Room: Bluer'])
   // One commit on top of dev, also after the second time.
@@ -505,19 +505,19 @@ it('opens one pull request for a room, renews it, and gives players the room whi
   expect(await github.merge(1)).toBe(202)
   await eventually(async () => expect(await listed()).toEqual(['blue-room']))
   // The addresses that the command of Engine writes too, which its own test checks.
-  const key = (name: string) => `modules/rooms/${createHash('sha256').update(file(name)).digest('hex')}.${name.split('.')[1]}`
+  const key = (name: 'room.glb' | 'preview.jpg') => `modules/rooms/${createHash('sha256').update(sampleRoom()[name]).digest('hex')}.${name.split('.')[1]}`
   expect(await kv.get('rooms:blue-room', 'json')).toEqual({
-    ...pinkRoom, id: 'blue-room', name: { zh: '蓝', en: 'Bluer' }, model: `/r2/${key('room.glb')}`, preview: `/r2/${key('preview.jpg')}`,
+    ...testRoom, id: 'blue-room', name: { zh: '蓝', en: 'Bluer' }, model: `/r2/${key('room.glb')}`, preview: `/r2/${key('preview.jpg')}`,
   })
   expect((await kv.getWithMetadata('rooms:blue-room')).metadata).toEqual({ tree: expect.stringMatching(/^[0-9a-f]{40}$/), revision: 1 })
   const stored = (await files.get(key('room.glb')))!
   expect(stored.httpMetadata?.contentType).toBe('model/gltf-binary')
-  expect(Buffer.from(await stored.arrayBuffer()).equals(pinkModel)).toBe(true)
+  expect(Buffer.from(await stored.arrayBuffer()).equals(roomModel)).toBe(true)
 
   expect(textOf(await submit('author', draft))).toContain('already in the game')
   // The merge also removed the branch. A change of the room on dev is a new pull request, and its commit says so.
   expect([...github.refs.keys()]).toEqual(['dev'])
-  await save(draft, { room: { ...pinkRoom, id: 'blue-room' } })
+  await save(draft, { room: { ...testRoom, id: 'blue-room' } })
   expect((await submit('author', draft)).isError).toBe(false)
   expect(github.pulls).toHaveLength(2)
   const update = github.commitOf('module/rooms/blue-room').message
@@ -539,7 +539,7 @@ it('opens another pull request on the new dev when the last one is merged while 
   const draft = await finished('late', 'late-room')
   await submit('late', draft)
   const first = github.pulls.at(-1)!
-  await save(draft, { room: { ...pinkRoom, id: 'late-room', name: { zh: '晚', en: 'Later' } } })
+  await save(draft, { room: { ...testRoom, id: 'late-room', name: { zh: '晚', en: 'Later' } } })
   github.hooks.before = async (path) => {
     if (!path.endsWith('/git/refs/heads/module/rooms/late-room')) return
     github.hooks.before = async () => {}
@@ -667,7 +667,7 @@ it('skips a wrong room, says so at the commit, and removes every room that is no
   expect(textOf(await submit('calm', await finished('calm', 'by-hand')))).toContain('belongs to another room')
   const before = await kv.get('rooms:first')
   await github.push({
-    ...roomFiles('first', { ...pinkRoom, id: 'other' }),
+    ...roomFiles('first', { ...testRoom, id: 'other' }),
     ...roomFiles('Wrong'),
     ...roomFiles('extra'), 'rooms/extra/run.js': Buffer.from('1'),
     ...roomFiles('fourth'),
@@ -708,9 +708,8 @@ it('takes rooms down although another one fails, and looks again without a messa
   expect(github.requests.slice(length).filter((request) => /blobs|statuses/.test(request))).toEqual([])
 })
 
-const lanternBay = JSON.parse(readFileSync(new URL('../../../../worlds/lantern-bay/world.json', import.meta.url), 'utf8'))
-const photo = file('preview.jpg')
-async function saveWorld(draft: string, { world = lanternBay, pictures = [], files = {}, version }: { world?: unknown; pictures?: unknown; files?: Record<string, Uint8Array>; version?: number | string } = {}) {
+const testBay = sampleWorld()
+async function saveWorld(draft: string, { world = testBay, pictures = [], files = {}, version }: { world?: unknown; pictures?: unknown; files?: Record<string, Uint8Array>; version?: number | string } = {}) {
   const form = new FormData()
   form.set('version', String(version ?? await versionOf(`/world/${keyOf(draft)}/draft`)))
   form.set('world', typeof world === 'string' ? world : JSON.stringify(world))
@@ -719,10 +718,10 @@ async function saveWorld(draft: string, { world = lanternBay, pictures = [], fil
   return onIsolated(`/world/${keyOf(draft)}/draft`, { method: 'PUT', body: form, headers: { Origin: 'null' } })
 }
 const readWorld = (draft: string, name: string) => onIsolated(`/world/${keyOf(draft)}/${name}`)
-/** Lantern Bay with one picture of its own as the cover. */
+/** The sample world with one picture of its own as the cover. */
 const withCover = (path = 'pictures/cover.jpg') => {
-  const world = structuredClone(lanternBay)
-  for (const { metadata } of Object.values(world.locales) as (typeof lanternBay.locales.zh)[]) metadata.world.coverImage = path
+  const world = structuredClone(testBay)
+  for (const { metadata } of Object.values(world.locales) as (typeof testBay.locales.zh)[]) metadata.world.coverImage = path
   return world
 }
 
@@ -793,7 +792,7 @@ it('lets players try out a finished world under a new ID for every version', asy
   expect(await trial()).toBe(404)
   await saveWorld(draft, { world: withCover(), pictures: ['pictures/cover.jpg'] })
   const [first, same] = await Promise.all([trial(), trial()]) as { worldId: string; coverImage: string }[]
-  const { name, description } = lanternBay.locales.en.metadata.world
+  const { name, description } = testBay.locales.en.metadata.world
   const coverImage = `/r2/trials/worlds/${createHash('sha256').update(photo).digest('hex')}.jpg`
   expect(first).toMatchObject({ worldId: `draft-${draft}-2`, name: { en: name }, description: { en: description }, coverImage })
   expect(same).toEqual(first)
@@ -804,12 +803,12 @@ it('lets players try out a finished world under a new ID for every version', asy
   const { keys } = await kv.list({ prefix: `worlds:draft-${draft}` })
   expect(keys.map((key) => key.name)).toEqual([`worlds:draft-${draft}-2:published`])
   expect(Math.abs(keys[0].expiration! - Date.now() / 1000 - 30 * 24 * 60 * 60)).toBeLessThan(60)
-  const { worldId, revision, locales } = await kv.get(keys[0].name, 'json') as { worldId: string; revision: number; locales: typeof lanternBay.locales }
+  const { worldId, revision, locales } = await kv.get(keys[0].name, 'json') as { worldId: string; revision: number; locales: typeof testBay.locales }
   expect([worldId, revision, locales.zh.metadata.world.id, locales.zh.metadata.realms[0].id]).toEqual([first.worldId, 2, first.worldId, first.worldId])
 
   await saveWorld(draft)
   expect(await trial()).toMatchObject({ worldId: `draft-${draft}-3`, coverImage: '/background.webp' })
-  await saveWorld(draft, { world: { ...lanternBay, worldId: 'other' } })
+  await saveWorld(draft, { world: { ...testBay, worldId: 'other' } })
   expect(await trial()).toBe(404)
 })
 

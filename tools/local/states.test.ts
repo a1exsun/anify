@@ -14,10 +14,13 @@ import { createStates, STATES } from './states.ts';
 
 const PORT = Number(process.env.ANIFY_STATES_TEST_PORT ?? 6160);
 const web = `http://localhost:${PORT}`;
+// The steps below are told in the words of the example world. An installation may have other worlds.
+const skip = !existsSync(new URL('../../worlds/lantern-bay/world.json', import.meta.url));
 let local: ChildProcess;
 let browser: Browser;
 
 before(async () => {
+  if (skip) return;
   // Starting inside a state, before any copy may exist.
   local = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url)), '--port', String(PORT), '--reset', '--at', 'home'], {
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -30,6 +33,7 @@ before(async () => {
   assert.match(output, /打开 {6}\S+\/\?__state=home/);
 });
 after(async () => {
+  if (skip) return;
   await browser?.close();
   local.kill('SIGINT');
   if (local.exitCode === null) await once(local, 'exit');
@@ -139,7 +143,7 @@ const STEPS: Record<string, { page: string; go: (page: Page) => Promise<void> }>
   } },
 };
 
-test('every state opens its page for a browser that has never been here, and the game goes on from it', async (suite) => {
+test('every state opens its page for a browser that has never been here, and the game goes on from it', { skip }, async (suite) => {
   assert.deepEqual(Object.keys(STEPS).sort(), STATES.map(({ id }) => id).sort());
   for (const { id } of STATES) await suite.test(id, async (each) => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
@@ -163,7 +167,7 @@ test('every state opens its page for a browser that has never been here, and the
   });
 });
 
-test('a won battle and a quest bring a level that teaches a skill, and the next battle uses it', async () => {
+test('a won battle and a quest bring a level that teaches a skill, and the next battle uses it', { skip }, async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
   page.setDefaultTimeout(15_000);
   await page.goto(`${web}/__local/go/adventure`);
@@ -210,14 +214,14 @@ test('a won battle and a quest bring a level that teaches a skill, and the next 
   await page.close();
 });
 
-test('the opening also shows beside the panel of a wide screen, where the page starts once more in a frame', async () => {
+test('the opening also shows beside the panel of a wide screen, where the page starts once more in a frame', { skip }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: 'zh-CN' });
   await page.goto(`${web}/__local/go/prologue`);
   await expect(page.frameLocator('iframe[name=anify-page]').getByText('1 / 2', { exact: true })).toBeVisible({ timeout: 15_000 });
   await page.close();
 });
 
-test('a jump replaces what was played, keeps the browser signed in, and is told as the current state', async () => {
+test('a jump replaces what was played, keeps the browser signed in, and is told as the current state', { skip }, async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(`${web}/__local/go/adventure`);
   await canChoose(page);
@@ -232,7 +236,7 @@ test('a jump replaces what was played, keeps the browser signed in, and is told 
   await page.close();
 });
 
-test('two sets of data that start together share one build, and the second takes over when the first is killed', async () => {
+test('two sets of data that start together share one build, and the second takes over when the first is killed', { skip }, async () => {
   const folder = mkdtempSync(join(tmpdir(), 'anify-states-'));
   const processes = () => execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8' }).split('\n')
     .map((line) => /^ *(\d+) +(\d+) (.*)$/.exec(line)).filter((found) => found !== null).map(([, pid, parent, command]) => ({ pid: Number(pid), parent: Number(parent), command: command! }));

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test, { after, before, describe } from 'node:test';
 import type { Account } from '../helpers/engine-client.ts';
 import { assertLocalOnly, startLocalEngine } from '../helpers/local-engine.ts';
-import { companionWorld, exampleWorld, publishedExampleWorld, publishedWorld } from '../helpers/companion-worlds.ts';
+import { sampleWorld } from '../../../../packages/module-contract/tests/sample.ts';
+import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
 
 // Everything here runs the real Worker and Durable Objects in workerd, on temporary storage with outbound requests refused.
 describe('companion adventures on isolated storage', { concurrency: false }, () => {
@@ -466,11 +467,11 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.equal((await leave('A', formal)).status, 200);
   });
 
-  test('the example world is listed in both languages and played with a companion', async () => {
+  test('a world of the repository is listed in both languages and played with a companion', async () => {
     const mo = await companion('A');
-    const [key, value] = publishedExampleWorld();
-    await engine.publish(key, value);
-    const { worldId, locales } = exampleWorld;
+    const { worldId, locales } = sampleWorld();
+    const key = `worlds:${worldId}:published`;
+    await engine.publish(key, JSON.stringify({ ...sampleWorld(), revision: 1 }));
     for (const language of ['zh', 'en'] as const) {
       const listed = await (await engine.request('A', 'GET', `/api/v1/worlds?language=${language}`)).json() as Array<{ id: string; name: string }>;
       assert.equal(listed.find(({ id }) => id === worldId)?.name, locales[language].metadata.world.name);
@@ -479,7 +480,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.equal((await enter('A', slot)).status, 200);
     // Its prologue opens on entry, so there is an adventure to resume and none to start.
     const thread = (await engine.save('A')).game.pendingGmThreadId as string;
-    await engine.tool('A', 'anify_start_adventure', { operation_id: 'example-opening', session_intent: 'resume' }, { thread });
+    await engine.tool('A', 'anify_start_adventure', { operation_id: 'sample-opening', session_intent: 'resume' }, { thread });
     const { operation_id } = await check('A', { thread });
     await engine.tool('A', 'anify_apply_gm_resolution', turn(operation_id), { thread });
     assert.deepEqual((await engine.save('A')).game.pendingQuestOffers.map(({ id }: { id: string }) => id), ['cut-page'], 'Engine itself gives the quest of the first step');

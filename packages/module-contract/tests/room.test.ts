@@ -1,42 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { checkRoom } from '../src/check.ts'
-
-const LIGHTS = 'KHR_lights_punctual'
-const good = () => ({
-  room: {
-    schemaVersion: 1, id: 'test-room', name: { zh: '房间', en: 'Room' }, description: { zh: '测试', en: 'Test' }, author: 'Anify',
-    spawn: { position: [0, 0, 1], yaw: 0 }, noCollision: ['rug'],
-  } as Record<string, any>,
-  // A floor of 4 by 4 metres, lifted by 2 and lowered by 2 again, so that a mistake in either matrix shows.
-  gltf: {
-    scenes: [{ nodes: [0] }],
-    nodes: [{ children: [1, 2, 3], translation: [0, 2, 0] }, { name: 'floor', mesh: 0, translation: [0, -2, 0], scale: [2, 1, 2] }, { name: 'rug', mesh: 0, translation: [0, -1, 0] }, { name: 'lamp', extensions: { [LIGHTS]: { light: 0 } } }],
-    meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }] }],
-    materials: [{ name: 'wood' }],
-    accessors: [
-      { bufferView: 0, componentType: 5126, count: 4, type: 'VEC3' },
-      { bufferView: 1, componentType: 5126, count: 4, type: 'VEC3' },
-      { bufferView: 2, componentType: 5123, count: 6, type: 'SCALAR' },
-    ],
-    bufferViews: [{ buffer: 0, byteLength: 48 }, { buffer: 0, byteOffset: 48, byteLength: 48 }, { buffer: 0, byteOffset: 96, byteLength: 12 }],
-    buffers: [{ byteLength: 108 }],
-    extensionsUsed: [LIGHTS],
-    extensions: { [LIGHTS]: { lights: [{ type: 'point' }] } },
-  } as Record<string, any>,
-  binary: Buffer.concat([
-    Buffer.from(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]).buffer),
-    Buffer.from(new Uint16Array([0, 2, 1, 0, 3, 2]).buffer),
-  ]),
-})
-type Parts = ReturnType<typeof good>
-
-function pack({ gltf, binary }: Parts): Uint8Array {
-  const json = Buffer.from(JSON.stringify(gltf))
-  const text = Buffer.concat([json, Buffer.alloc(-json.length & 3, ' ')])
-  const word = (...values: number[]) => Buffer.from(new Uint32Array(values).buffer)
-  return Buffer.concat([word(0x46546c67, 2, 28 + text.length + binary.length, text.length, 0x4e4f534a), text, word(binary.length, 0x004e4942), binary])
-}
+import { jpeg, LIGHTS, pack, roomParts, type RoomParts } from './sample.ts'
 
 /** The headers of pictures, which are all that the check reads. */
 function png(width: number, height: number): Buffer {
@@ -46,17 +11,16 @@ function png(width: number, height: number): Buffer {
   bytes.writeUInt32BE(height, 20)
   return bytes
 }
-const jpeg = (width: number, height: number) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc2, 0, 11, 8, height >> 8, height & 255, width >> 8, width & 255, 1, 0, 0, 0])
 
-function addImages(parts: Parts, ...images: Buffer[]) {
+function addImages(parts: RoomParts, ...images: Buffer[]) {
   parts.gltf.images = images.map((image, index) => {
     parts.gltf.bufferViews.push({ buffer: 0, byteOffset: parts.binary.length, byteLength: image.length })
     parts.binary = Buffer.concat([parts.binary, image])
     return { name: `picture ${index}`, bufferView: parts.gltf.bufferViews.length - 1 }
   })
 }
-const issuesOf = (change: (parts: Parts) => void) => {
-  const parts = good()
+const issuesOf = (change: (parts: RoomParts) => void) => {
+  const parts = roomParts()
   change(parts)
   return checkRoom(parts.room, pack(parts))
 }
@@ -87,7 +51,7 @@ test('places nodes by a matrix as by its parts', () => {
 })
 
 test('takes 64 levels of JSON, and brackets inside a text are none', () => {
-  const nested = (levels: number) => ({ gltf }: Parts) => { gltf.extras = ['[\\"[', JSON.parse('['.repeat(levels) + ']'.repeat(levels))] }
+  const nested = (levels: number) => ({ gltf }: RoomParts) => { gltf.extras = ['[\\"[', JSON.parse('['.repeat(levels) + ']'.repeat(levels))] }
   assert.deepEqual(issuesOf(nested(62)), [])
   assert.match(issuesOf(nested(63)).join(), /nests more than 64 levels/)
 })
@@ -96,7 +60,7 @@ test('stops at 100 issues when a scene names the same node again and again', () 
   assert.equal(issuesOf(({ gltf }) => { gltf.scenes[0].nodes = Array(1000).fill(0) }).length, 100)
 })
 
-const invalid: [says: string, change: (parts: Parts) => void][] = [
+const invalid: [says: string, change: (parts: RoomParts) => void][] = [
   ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = 'Pink_Room' }],
   ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = '-room' }],
   ['room.json: id: must not be "new"', ({ room }) => { room.id = 'new' }],
@@ -172,6 +136,6 @@ for (const [says, change] of invalid) {
 }
 
 test('refuses a file cut off at any byte', () => {
-  const glb = pack(good())
-  for (let length = 0; length < glb.length; length += 1) assert.notDeepEqual(checkRoom(good().room, glb.subarray(0, length)), [], `${length} bytes`)
+  const glb = pack(roomParts())
+  for (let length = 0; length < glb.length; length += 1) assert.notDeepEqual(checkRoom(roomParts().room, glb.subarray(0, length)), [], `${length} bytes`)
 })
