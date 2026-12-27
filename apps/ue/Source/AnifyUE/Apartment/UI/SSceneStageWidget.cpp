@@ -116,7 +116,7 @@ TSharedRef<SWidget> SSceneStageWidget::MakeSeat(int32 Seat, TAttribute<float> Sc
 FReply SSceneStageWidget::OnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event)
 {
 	auto* PC = OwnerPC.Get();
-	if (!PC || !Stage.IsValid() || Finger != INDEX_NONE || (!Event.IsTouchEvent() && Event.GetEffectingButton() != EKeys::LeftMouseButton)) return FReply::Handled();
+	if (!PC || PC->bScenePaused || !Stage.IsValid() || Finger != INDEX_NONE || (!Event.IsTouchEvent() && Event.GetEffectingButton() != EKeys::LeftMouseButton)) return FReply::Handled();
 	PC->SetActiveInputDevice(Event.IsTouchEvent() ? EAnifyInputDeviceType::Touch : EAnifyInputDeviceType::KeyboardMouse);
 	Finger = Event.GetPointerIndex();
 	Start = Event.GetScreenSpacePosition();

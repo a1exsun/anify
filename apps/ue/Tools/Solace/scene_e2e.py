@@ -6,6 +6,7 @@ side by side with different --host-port values, all of which the server has to a
 
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
 from pathlib import Path
 import threading
 import time
@@ -50,6 +51,12 @@ async function openRoom(pointId) {
   const model = broken ? null : await (await fetch('/room.glb')).arrayBuffer();
   port.postMessage({type: 'anify.scene.room', v: 1, pointId, spawn, noCollision, model}, model ? [model] : []);
 }
+async function openTable() {
+  const [model, {seats}, show] = await Promise.all([fetch('/stage.glb').then(r => r.arrayBuffer()),
+    fetch('/stage.json').then(r => r.json()), fetch('/show.json').then(r => r.json())]);
+  port.postMessage({type: 'anify.scene.stage', v: 1, pointId: log.findLast(m => m.type === 'anify.scene.activate').pointId, model, seats}, [model]);
+  say('show', show);
+}
 function leave() { port?.close(); port = undefined; frame.remove(); log.length = 0; cover.hidden = true; }
 const close = document.getElementById('close');
 close.onclick = () => { cover.hidden = true; say('resume'); };
@@ -58,7 +65,9 @@ close.onclick = () => { cover.hidden = true; say('resume'); };
 
 class HostPage(BaseHTTPRequestHandler):
     def do_GET(self):
-        file = self.server.room / self.path[1:] if self.path in ("/room.json", "/room.glb") else None
+        folder = self.server.table if self.path in ("/stage.glb", "/stage.json", "/show.json", "/next.json") else \
+            self.server.room if self.path in ("/room.json", "/room.glb") else None
+        file = folder and folder / self.path[1:]
         body = file.read_bytes() if file else HOST.encode()
         self.send_response(200)
         for name, value in (("Content-Type", "application/octet-stream" if file else "text/html"), ("Content-Length", str(len(body))),
@@ -268,6 +277,7 @@ def room(play):
     play.page.wait_for_timeout(800)
     inside = play.shot("inside")
     assert difference(door, inside) > 5
+    play.stick(True, 1, 0, 1.55)  # past the resident, who stands before the player and sways
     play.stick(False, 0, -1, 3)
     wall = play.shot("wall")
     assert difference(inside, wall) > 2, "the player did not walk"
@@ -290,6 +300,63 @@ def room(play):
     assert play.wait("anchor", 5)["anchorId"] == "solace:rooms"
     play.page.wait_for_timeout(500)
     play.shot("home")
+
+
+def table(play):
+    """Open a game at the shelves, choose by touch, turn the view, move pieces, and leave the table."""
+    show = json.loads((play.args.table / "show.json").read_text())
+    held = [o["id"] for o in show["objects"] if "hand" in o]
+    play.enter(GAMES[:1], "solace:cabinet")
+    shelves = play.shot("shelves")
+    play.tap_prompt()
+    play.wait("activate")
+    play.page.evaluate("openTable()")  # the scene is paused and covered, as while the game loads
+    assert play.wait("staged") == {"type": "anify.scene.staged", "v": 1, "ok": True}
+    play.page.click("#close")
+    play.page.wait_for_timeout(1500)
+    front = play.shot("front")
+    assert difference(shelves, front) > 5
+
+    def hand(n):
+        return play.width * (.5 + (n % 7 - 3) * .97 / 7), play.height * (.86 if n < 7 else .95)
+    for count, n in enumerate((0, 6, 7, 13), 1):
+        play.tap(*hand(n))
+        assert play.wait("pick", count)["id"] == held[n]
+    counter = play.width * .53, play.height * .474
+    play.tap(*counter)
+    assert play.wait("pick", 5)["id"].startswith("c")
+    play.tap(play.width / 2, play.height * .2)  # the opposite player is no piece
+    x, y = play.width * .8, play.height * .5
+    play.touch("Start", [(x, y)])
+    for step in range(1, 11):
+        play.touch("Move", [(x - play.width * .05 * step, y)])
+        play.page.wait_for_timeout(16)
+    play.touch("End")
+    play.page.wait_for_timeout(500)
+    turned = difference(front, play.shot("turned"))
+    assert turned > 5, f"the drag did not turn the view: {turned}"
+    play.tap(play.width * .92, play.height * .115)
+    play.page.wait_for_timeout(1200)
+    back = difference(front, play.shot("front-again"))
+    assert back < 1.5, f"the button did not bring the front back: {back}"
+    assert len(play.log("pick")) == 5, "a drag or a tap beside the pieces chose something"
+
+    play.page.evaluate("fetch('/next.json').then(r => r.json()).then(next => say('show', next))")
+    play.page.wait_for_timeout(300)
+    play.shot("moving")
+    play.page.wait_for_timeout(900)
+    play.shot("moved")
+    play.tap(*hand(13))  # that piece is on the table now
+    play.page.wait_for_timeout(300)
+    assert len(play.log("pick")) == 5
+    play.page.evaluate("say('leave')")
+    play.page.wait_for_timeout(1500)
+    left = difference(shelves, play.shot("left"))
+    assert left < 2, f"the player is not at the shelves: {left}"
+    play.tap_prompt()
+    play.wait("activate", 2)
+    play.page.evaluate("openTable()")
+    assert play.wait("staged", 2)["ok"], "a second game does not open"
 
 
 def desktop(play):
@@ -374,7 +441,7 @@ def guard(play):
     assert difference(start, play.shot("standalone-walk")) > 2
 
 
-SCENARIOS = dict(painting=painting, cabinet=cabinet, room=room, desktop=desktop, guard=guard)
+SCENARIOS = dict(painting=painting, cabinet=cabinet, room=room, table=table, desktop=desktop, guard=guard)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -383,14 +450,15 @@ if __name__ == "__main__":
     parser.add_argument("--scene", default="http://127.0.0.1:19178")
     parser.add_argument("--host-port", type=int, default=19179)
     parser.add_argument("--room", type=Path, default=Path(__file__).resolve().parents[4] / "rooms/pink-room")
+    parser.add_argument("--table", type=Path, help="folder from stage_sample.py, for the table scenario")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     host = ThreadingHTTPServer(("127.0.0.1", args.host_port), HostPage)
-    host.room = args.room
+    host.room, host.table = args.room, args.table
     threading.Thread(target=host.serve_forever, daemon=True).start()
     with sync_playwright() as pw:
         # Emulated density breaks the size of a cross-process frame, so the browser itself runs at double density.
-        phone = args.scenario in ("painting", "cabinet", "room")
+        phone = args.scenario in ("painting", "cabinet", "room", "table")
         args.size, args.density = ((430, 932), 2) if phone else ((1280, 800), 1)
         chrome = pw.chromium.launch(channel="chrome", args=["--no-proxy-server", "--mute-audio"] + (
             ["--force-device-scale-factor=2", "--window-size=520,1100", "--touch-events=enabled"] if phone else []))

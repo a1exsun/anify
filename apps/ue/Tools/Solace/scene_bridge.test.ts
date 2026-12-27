@@ -203,7 +203,7 @@ test('a table, its latest show and the end of the game reach UE in order, also w
 
 test('a table or a show with anything off contract is refused as a whole', () => {
   const many = (count: number) => Array.from({length: count}, (_, i) => ({...tile, id: 't' + i}));
-  for (const good of [stage({seats: []}), show([]), show(many(300)), show([{id: 'a', piece: 'x', at: [0, 0, 0]}], {seats: [{}, {say: ''}, {note: 'n'}]})])
+  for (const good of [stage({seats: []}), show([]), show(many(300)), show([{id: 'a', piece: 'x', at: [0, 0, 0], scale: 0.25}], {seats: [{}, {say: ''}, {note: 'n'}]})])
     assert.ok(parseHostMessage(good));
   const held = {id: 'h', piece: 'tile-1', hand: 0};
   for (const bad of [
@@ -211,9 +211,9 @@ test('a table or a show with anything off contract is refused as a whole', () =>
     stage({seats: [{name: 'a', url: 'x'}]}), stage({rules: 1}),
     show(many(301)), show('x'), show([null]), show([tile, tile]), show([tile, {...tile, id: 'T1'}]), show([tile], {ms: -1}), show([tile], {ms: NaN}), show([tile], {ms: 1e9}),
     show([tile], {status: 'x'}), show([tile], {seats: [{say: 1}]}), show([tile], {seats: [{html: ''}]}), show([tile], {seats: [{}, {}, {}, {}]}),
-    ...[{id: ''}, {id: 'a\nb'}, {id: 'x'.repeat(65)}, {piece: 5}, {at: [0, 0]}, {at: [0, 0, Infinity]}, {at: [0, 0, 11]}, {at: undefined}, {turn: [0, 0, '1']}, {touch: false}, {raised: true}, {hand: 1}]
+    ...[{id: ''}, {id: 'a\nb'}, {id: 'x'.repeat(65)}, {piece: 5}, {at: [0, 0]}, {at: [0, 0, Infinity]}, {at: [0, 0, 11]}, {at: undefined}, {turn: [0, 0, '1']}, {scale: 0.2}, {scale: 4.1}, {scale: NaN}, {scale: '1'}, {scale: null}, {touch: false}, {raised: true}, {hand: 1}]
       .map(change => show([{...tile, ...change}])),
-    ...[{hand: 14}, {hand: -1}, {hand: 1.5}, {hand: '1'}, {turn: [0, 0, 0]}, {raised: 1}].map(change => show([{...held, ...change}])),
+    ...[{hand: 14}, {hand: -1}, {hand: 1.5}, {hand: '1'}, {turn: [0, 0, 0]}, {scale: 1}, {raised: 1}].map(change => show([{...held, ...change}])),
     show([held, {...held, id: 'i'}]), {type: 'anify.scene.leave', v: 1, now: true},
   ]) assert.equal(parseHostMessage(bad), null, JSON.stringify(bad));
 });

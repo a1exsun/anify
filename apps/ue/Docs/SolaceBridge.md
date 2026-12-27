@@ -58,7 +58,7 @@
 
 `objects` 最多 300 个，分两种：
 
-- 桌上的：`{id, piece, at: [x, y, z], turn?: [rx, ry, rz], touch?: true}`。单位是米和度，每个数在 ±10 米内。桌面中心是原点，y 向上，玩家在 +z。`turn` 依次绕棋子自己的 z、x、y 轴转，所以 `[-90, 90, 0]` 是先放平，再转向右边的座位。
+- 桌上的：`{id, piece, at: [x, y, z], turn?: [rx, ry, rz], scale?: 0.25 到 4, touch?: true}`。单位是米和度，每个数在 ±10 米内。桌面中心是原点，y 向上，玩家在 +z。`turn` 依次绕棋子自己的 z、x、y 轴转，所以 `[-90, 90, 0]` 是先放平，再转向右边的座位。
 - 手里的：`{id, piece, hand: 0 到 13, raised?: true, touch?: true}`，固定在屏幕底部，两排各 7 个，棋子的 +z 面朝着玩家。
 
 同一个 `id` 用 `ms`（0 到 10000）毫秒移到新的位置。比较 `id` 时不分大小写。字段多了、少了、类型不对或 `piece` 不在模型里，整条 `show` 作废，桌面保持原样。名字、第二行和说的话分别截到 24、40、60 个字。
@@ -133,10 +133,12 @@ python3 -B Tools/Solace/scene_server.py <导出目录>/Wasm --host-origin http:/
 node --run test
 "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/AnifyUE.uproject" /Game/Solace/Lvl_Solace -game -nullrhi \
   -unattended -nop4 -nosplash -ExecCmds="Automation RunTests Anify.Apartment.SceneBridge; Quit"
-# 服务需另外允许各场景所用的宿主端口，例如 19179 到 19181 和 19183。guard 使用未列入的端口。
+# 服务需另外允许各场景所用的宿主端口，例如 19179 到 19181、19183 和 19184。guard 使用未列入的端口。
 python Tools/Solace/scene_e2e.py painting <输出目录> --host-port 19179
 python Tools/Solace/scene_e2e.py cabinet <输出目录> --host-port 19180
 python Tools/Solace/scene_e2e.py room <输出目录> --host-port 19183
+python Tools/Solace/stage_sample.py <样例目录>
+python Tools/Solace/scene_e2e.py table <输出目录> --host-port 19184 --table <样例目录>
 python Tools/Solace/scene_e2e.py desktop <输出目录> --host-port 19181
 python Tools/Solace/scene_e2e.py guard <输出目录> --host-port 19182
 ```

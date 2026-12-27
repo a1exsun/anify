@@ -161,7 +161,7 @@ bool FStageTest::RunTest(const FString& Parameters)
 		.Replace(TEXT("],\n\t\t\"meshes\""), TEXT(",{\"name\":\"tile\",\"mesh\":0}],\"meshes\"")), 2), true).IsEmpty());
 
 	const TArray<FString> Pieces = {TEXT("tile")};
-	const FString Show = TEXT(R"({"ms":100,"objects":[{"id":"a","piece":"tile","at":[0.1,0,0.2],"turn":[0,90,0],"touch":true},
+	const FString Show = TEXT(R"({"ms":100,"objects":[{"id":"a","piece":"tile","at":[0.1,0,0.2],"turn":[0,90,0],"scale":2,"touch":true},
 		{"id":"b","piece":"tile","hand":0,"touch":true},{"id":"c","piece":"tile","hand":13}],"seats":[{"note":"n","say":"s"}]})");
 	const auto Refused = [&](const TCHAR* What, const TCHAR* From, const TCHAR* To)
 	{
@@ -173,6 +173,7 @@ bool FStageTest::RunTest(const FString& Parameters)
 	Refused(TEXT("Same id"), TEXT("\"b\""), TEXT("\"a\""));
 	Refused(TEXT("Same place in the hand"), TEXT("13"), TEXT("0"));
 	Refused(TEXT("No such place in the hand"), TEXT("13"), TEXT("14"));
+	Refused(TEXT("Too large"), TEXT("\"scale\":2"), TEXT("\"scale\":5"));
 	Refused(TEXT("Far away"), TEXT("[0.1,"), TEXT("[11,"));
 	Refused(TEXT("Not a number"), TEXT("[0.1,"), TEXT("[null,"));
 
@@ -188,7 +189,7 @@ bool FStageTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The seat speaks"), Stage->GetSeats()[0].Name == TEXT("阿澄") && Stage->GetSeats()[0].Say == TEXT("s"));
 	// x stays, z becomes Y, y becomes Z. A quarter turn about y takes the piece's right side away from the player.
 	TestTrue(TEXT("The piece lies where the game says"), Objects[0].Now.GetLocation().Equals(FVector(10, 20, 0), .01) &&
-		Objects[0].Now.TransformVector(FVector::XAxisVector).Equals(FVector(0, -1, 0), .01));
+		Objects[0].Now.TransformVector(FVector::XAxisVector).Equals(FVector(0, -2, 0), .01));
 
 	FBox2D First, Last;
 	Stage->Focus(TEXT("b"));

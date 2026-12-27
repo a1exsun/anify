@@ -49,12 +49,13 @@ function parseShow({ms, objects, seats}) {
       !Array.isArray(seats) || seats.length > MAX_SEATS) return null;
   const ids = new Set(), held = new Set(), touchable = new Set();
   for (const object of objects) {
+    const {touch = true, raised = true, turn = [0, 0, 0], scale = 1} = Object(object);
     const inHand = Object.hasOwn(Object(object), 'hand');
-    if (!hasOnly(object, ['id', 'piece', inHand ? 'hand' : 'at'], inHand ? ['raised', 'touch'] : ['turn', 'touch']) ||
+    if (!hasOnly(object, ['id', 'piece', inHand ? 'hand' : 'at'], inHand ? ['raised', 'touch'] : ['turn', 'scale', 'touch']) ||
         !isName(object.id) || ids.has(object.id.toLowerCase()) || !isName(object.piece) ||
-        (object.touch ?? true) !== true || (object.raised ?? true) !== true) return null;
+        touch !== true || raised !== true) return null;
     if (inHand ? !Number.isInteger(object.hand) || object.hand < 0 || object.hand >= MAX_HAND || held.has(object.hand)
-      : !isTriple(object.at, 10) || !isTriple(object.turn ?? [0, 0, 0], 3600)) return null;
+      : !isTriple(object.at, 10) || !isTriple(turn, 3600) || typeof scale !== 'number' || !(scale >= 0.25 && scale <= 4)) return null;
     ids.add(object.id.toLowerCase());
     if (inHand) held.add(object.hand);
     if (object.touch) touchable.add(object.id);

@@ -71,7 +71,7 @@ FString FStageShow::Parse(const FString& Text, const TArray<FString>& Pieces)
 		if (Object.Piece == INDEX_NONE) return TEXT("the model has no piece ") + Name;
 		(*Source)->TryGetBoolField(TEXT("touch"), Object.bTouch);
 		(*Source)->TryGetBoolField(TEXT("raised"), Object.bRaised);
-		double Slot, At[3], Degrees[3] = {0, 0, 0};
+		double Slot, Scale = 1, At[3], Degrees[3] = {0, 0, 0};
 		if ((*Source)->TryGetNumberField(TEXT("hand"), Slot))
 		{
 			if (!(Slot >= 0 && Slot < MaxHand) || Slot != FMath::FloorToDouble(Slot) || Held[int32(Slot)]) return TEXT("a wrong place in the hand: ") + Object.Id;
@@ -81,7 +81,9 @@ FString FStageShow::Parse(const FString& Text, const TArray<FString>& Pieces)
 		}
 		if (!Triple(**Source, TEXT("at"), MaxAway / 100, At)) return TEXT("a wrong place on the table: ") + Object.Id;
 		if ((*Source)->HasField(TEXT("turn")) && !Triple(**Source, TEXT("turn"), 3600, Degrees)) return TEXT("a wrong turn: ") + Object.Id;
-		Object.Place = FTransform(ToTurn(Degrees), FVector(At[0], At[2], At[1]) * 100);
+		if ((*Source)->HasField(TEXT("scale")) && (!(*Source)->TryGetNumberField(TEXT("scale"), Scale) || !(Scale >= .25 && Scale <= 4)))
+			return TEXT("a wrong scale: ") + Object.Id;
+		Object.Place = FTransform(ToTurn(Degrees), FVector(At[0], At[2], At[1]) * 100, FVector(Scale));
 	}
 	if (Root->TryGetArrayField(TEXT("seats"), List))
 	{
