@@ -1,5 +1,6 @@
 import { getActiveCampaignTask, tickCampaigns } from '../src/campaign-engine.ts';
 import { createDefaultStoryProgress } from '../src/campaign-types.ts';
+import { suitableEnemies } from '../src/state-machine.ts';
 import type { CoreSaveData } from '../src/types.ts';
 import type { Area, Campaign, Enemy, WorldMetadata } from '@anify/module-contract';
 
@@ -34,7 +35,9 @@ export function storyContext(world: WorldMetadata, area: Area | null, game: Core
   };
 }
 
-function nearbyEnemies(enemies: Enemy[], localIds: string[], level: number): Enemy[] {
+/** Only enemies that Engine lets the player fight. */
+function nearbyEnemies(all: Enemy[], localIds: string[], level: number): Enemy[] {
+  const enemies = suitableEnemies(all, level);
   const local = localIds.flatMap((id) => enemies.find((enemy) => enemy.id === id) ?? []).slice(0, LOCAL_ENEMIES);
   const others = enemies.filter(({ id }) => !localIds.includes(id)).sort((left, right) => Math.abs(left.level - level) - Math.abs(right.level - level));
   return [...local, ...others.slice(0, Math.max(0, MIN_ENEMIES - local.length))];

@@ -223,12 +223,15 @@ function validateQuestOffers(ctx: GameContext, save: CoreSaveData, offers: Quest
   return null;
 }
 
-/** The weakest enemy of a world is never too strong, so that a player of any level finds a battle. */
+/** The enemies that are not too strong for the player. The weakest of a world never is, so that a player of any level finds a battle. */
+export function suitableEnemies(enemies: Enemy[], playerLevel: number): Enemy[] {
+  const highest = Math.max(playerLevel + numericStandards.formulas.maxEnemyLevelGap, Math.min(...enemies.map(({ level }) => level)));
+  return enemies.filter(({ level }) => level <= highest);
+}
+
 function refuseStrongEnemy(world: WorldMetadata, save: CoreSaveData, enemy: Enemy): string | null {
-  const enemies = world.enemies!;
-  const highest = Math.max(save.player.level + numericStandards.formulas.maxEnemyLevelGap, Math.min(...enemies.map(({ level }) => level)));
-  if (enemy.level <= highest) return null;
-  const suitable = enemies.filter(({ level }) => level <= highest).sort((left, right) => right.level - left.level);
+  const suitable = suitableEnemies(world.enemies!, save.player.level).sort((left, right) => right.level - left.level);
+  if (suitable.includes(enemy)) return null;
   const localIds = world.areas.find(({ id }) => id === save.currentAreaId)?.encounterEnemyIds ?? [];
   const local = suitable.filter(({ id }) => localIds.includes(id));
   const offers = (local.length ? local : suitable).slice(0, 5).map(({ id, level }) => `"${id}" (level ${level})`).join(', ');

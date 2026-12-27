@@ -17,12 +17,18 @@ test('the context of an area names its own enemies first and then those near the
   const [wolf] = world.enemies;
   world.grimoire = [{ id: 'bite', name: 'Bite', description: '', icon: '', type: 'active', element: 'dark', playerLearnable: false }];
   world.enemies = [1, 9, 6, 5, 20].map((level) => ({ ...wolf!, id: `level-${level}`, level, abilities: ['bite'] }));
+  const everyone = world.enemies;
   const area = (encounterEnemyIds: string[]) => ({ ...world.areas[2]!, encounterEnemyIds });
   const game = { player: { level: 6 }, learnedSkills: ['bite'], flags: {}, storyProgress: createDefaultStoryProgress() } as any;
   const met = (local: string[]) => ids(storyContext(world, area(local), game).enemies);
   assert.deepEqual(met([]), ['level-6', 'level-5']);
-  assert.deepEqual(met(['level-20']), ['level-20', 'level-6']);
-  assert.deepEqual(met(['level-20', 'level-1', 'level-9']), ['level-20', 'level-1', 'level-9']);
+  assert.deepEqual(met(['level-1']), ['level-1', 'level-6']);
+  assert.deepEqual(met(['level-5', 'level-1', 'level-6']), ['level-5', 'level-1', 'level-6']);
+  // Engine refuses a battle with an enemy more than two levels above the player, but never with the weakest.
+  assert.deepEqual(met(['level-20', 'level-9', 'level-1']), ['level-1', 'level-6']);
+  world.enemies = world.enemies.filter(({ level }) => level >= 9);
+  assert.deepEqual(met(['level-20', 'level-9']), ['level-9']);
+  world.enemies = everyone;
   const { enemies, player_skills } = storyContext(world, area([]), game);
   assert.deepEqual([enemies[0]!.skills, player_skills], [[{ id: 'bite', name: 'Bite' }], [{ id: 'bite', name: 'Bite' }]]);
 });
