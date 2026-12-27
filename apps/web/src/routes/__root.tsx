@@ -102,7 +102,7 @@ function LightweightPublicLayout() {
   );
 }
 
-const SCENE_BACKGROUND_PATHS = ["/", "/me", "/memories", "/cg", "/settings"] as const;
+const SCENE_BACKGROUND_PATHS = ["/", "/me", "/memories", "/cg", "/settings", "/create"] as const;
 const WORLD_DATA_PATHS = ["/", "/landing", "/intro", "/me", "/memories", "/cg", "/explore", "/battle", "/adventure"] as const;
 const LIGHTWEIGHT_PUBLIC_PATHS = ["/authorize"] as const;
 const PUBLIC_PATHS = ["/authorize", "/login", "/register"] as const;
@@ -308,7 +308,8 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
 
   React.useEffect(() => installMobileViewportMetrics(), []);
 
-  const showAppDock = isSceneBackgroundRoute;
+  // The page of a draft has its input there.
+  const showAppDock = isSceneBackgroundRoute && !location.pathname.startsWith("/create/");
 
   // Show ChatInput on home page when in voice or text mode
   const showChatInput = isHomePage && isChatMode;

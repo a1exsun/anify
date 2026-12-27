@@ -18,6 +18,7 @@ interface ChatInputProps {
   /** Ends the reply that is being written. While it is given, its button takes the place of the one that sends. */
   onStop?: () => void;
   disabled?: boolean;
+  placeholder?: string;
   className?: string;
   /** Render without the animated bottom-bar wrapper */
   bare?: boolean;
@@ -32,6 +33,7 @@ export function ChatInput({
   onSendMessage,
   onStop,
   disabled = false,
+  placeholder,
   className = "",
   bare = false,
   bottomInset = true,
@@ -77,7 +79,7 @@ export function ChatInput({
               handleSend();
             }
           }}
-          placeholder={t("chat.placeholder")}
+          placeholder={placeholder ?? t("chat.placeholder")}
           type="text"
           value={inputValue}
         />

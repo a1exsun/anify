@@ -22,12 +22,13 @@ test('the notch of a phone on its side covers no button of the home page and its
   await page.goto('/');
   const menu = page.getByTestId('home-action-menu').locator('..').locator('[data-ui-surface]');
   const chat = page.getByTestId('chat-input-root');
-  for (const count of [3, 4]) {
-    await expect(menu).toHaveCount(count);
+  // The one before the last opens the chat, and there the last one closes it.
+  for (const [open, at] of [[0, -2], [1, -1]]) {
+    await expect(chat).toHaveCount(open);
+    await expect(menu).toHaveCount(4);
     for (const button of await menu.all()) await expectClearOfNotch(button, (await button.textContent())!);
-    // The last one opens the chat, and then closes it.
-    await menu.last().tap();
-    await expect(chat).toHaveCount(count === 3 ? 1 : 0);
+    await menu.nth(at).tap();
+    await expect(chat).toHaveCount(1 - open);
   }
 });
 
