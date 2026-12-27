@@ -47,16 +47,15 @@ jobs:
           VITE_ADVENTURE_MEDIA_ORIGIN: https://assets.test
           # Only for check:local-code, which proves that no build uses it.
           VITE_AUTH_EMULATOR: http://localhost:5175
-      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+      - run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium webkit
         working-directory: apps/web
       # Uses the build of the step above as the one without a scene.
       - run: node --run test:e2e:build
         working-directory: apps/web
         env:
           ANIFY_E2E_PLAIN_BUILD: dist
-      # The riichi game. The unit tests of all games are part of the root test script above, and the games at the table are built and played in web-e2e. Its browser tests use the Chromium installed above and have no WebKit project.
-      - run: node --run test:e2e
-        working-directory: apps/web/games/riichi
+      # The browser tests of every game in apps/web/games that has the script test:e2e, one after another because they share a port. Their unit tests are part of the root test script above.
+      - run: corepack pnpm --filter './apps/web/games/*' --if-present --workspace-concurrency=1 run test:e2e
 
   # The browser tests of apps/web, against its development server and the Engine of this repository.
   web-e2e:
