@@ -25,7 +25,7 @@ Cloudflare account. Steps marked ⚠ have only been read in the documentation or
 - **Firebase** on the Blaze plan. [Sign-in](../apps/web/FIREBASE_AUTH_FLOW.md#用自己的-firebase-项目) and
   [Billing](../apps/billing/docs/deployment.md) describe its setup.
 - **A model gateway** with an HTTPS address that offers [streaming Chat Completions](../apps/codex-shell/README.md#model-gateway), and its key.
-- **GitHub**, for the later deployments, and for rooms and worlds that are submitted to your fork with [a GitHub App](../apps/studio/docs/modules.md#submitted-modules). Docker, for the first one of Shell.
+- **GitHub**, for the later deployments, and for rooms, worlds and characters that are submitted to your fork with [a GitHub App](../apps/studio/docs/modules.md#submitted-modules). Docker, for the first one of Shell.
 
 ## Settings
 
@@ -79,7 +79,7 @@ wrangler r2 bucket create anify                          # public files
 wrangler r2 bucket create oiy-ai-anify-media-preview     # generated pictures and videos
 wrangler r2 bucket create anify-ue-preview               # only with an apartment scene
 wrangler r2 bucket create anify-codex-shell-preview-session-snapshots
-wrangler r2 bucket lifecycle add anify trials trials/ --expire-days 30    # pictures of worlds that were only tried out
+wrangler r2 bucket lifecycle add anify trials trials/ --expire-days 30    # pictures of worlds and characters that were only tried out
 wrangler queues create anify-codex-shell-preview-runs
 wrangler queues create anify-codex-shell-preview-runs-dlq
 ```
@@ -160,9 +160,9 @@ Until then the website says that there is no world yet.
 
    A world that you changed in Studio needs its new file first. The button **Publish with a command** there gives it to you.
 
-### 5. Submitted rooms and worlds
+### 5. Submitted rooms, worlds and characters
 
-People can build rooms and write worlds without this, but not submit them. [Set up the GitHub App](../apps/studio/docs/modules.md#submitted-modules) of your
+People can build rooms, write worlds and make characters without this, but not submit them. [Set up the GitHub App](../apps/studio/docs/modules.md#submitted-modules) of your
 fork. ⚠ First protect `dev` and `preview` from it as described there, because the App can write to the repository.
 
 ### 6. Other AIs

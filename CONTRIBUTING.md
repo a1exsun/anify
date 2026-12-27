@@ -31,7 +31,7 @@ Anify 是一个免费、源码公开的游戏：和 AI 同伴一起逛公寓、�
 2. 程序自动检查格式和大小，维护者再审核。要改的话，让 AI 改好再提交一次，更新的是同一个 Pull Request。
 3. 合并后几分钟内上线。房间多在公寓的门上，世界多在冒险的选择里，不替换别人的内容。撤回合并就会下架。
 
-提交的内容以 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 公开：任何人都可以使用和修改，但要署名。房间里填的作者名也会公开，可以用化名。只提交你有权公开的内容，不要写进个人信息。细节见[房间](rooms/LICENSE)和[世界](worlds/LICENSE)的许可，以及[提交的流程](apps/studio/docs/modules.md#submitted-modules)。
+提交的内容以 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 公开：任何人都可以使用和修改，但要署名。房间里填的作者名也会公开，可以用化名。只提交你有权公开的内容，不要写进个人信息。细节见[房间](rooms/LICENSE)、[世界](worlds/LICENSE)和[人物](characters/LICENSE)的许可，以及[提交的流程](apps/studio/docs/modules.md#submitted-modules)。
 
 ## 写代码：框架
 

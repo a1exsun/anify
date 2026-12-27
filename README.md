@@ -35,7 +35,7 @@ node --run dev    # 几秒后打开 http://localhost:5173
 
 - `apps/web/src` 和创作台的页面：马上生效，浏览器自己刷新。
 - 小游戏和 `apps/studio/module-page`：重新打开那个游戏或页面。
-- `apps/engine`（含提示词）、`apps/codex-shell`、`apps/studio/worker`、`packages`、`rooms/`、`worlds/` 和 `tools/local`：按 Ctrl+C 停止，再运行一次 `node --run dev`。存档还在，只有改动让旧数据不能用时才加 `--reset`。
+- `apps/engine`（含提示词）、`apps/codex-shell`、`apps/studio/worker`、`packages`、`rooms/`、`worlds/`、`characters/` 和 `tools/local`：按 Ctrl+C 停止，再运行一次 `node --run dev`。存档还在，只有改动让旧数据不能用时才加 `--reset`。
 
 背景音乐和正式世界 `anthromyth` 的大部分图片、视频不在仓库里。没有音乐时页面不显示音乐按钮，人物缺图时显示名字的首字，这都是正常的。怎样放自己的，见[公开文件](apps/engine/README.md#public-files)。
 
@@ -74,6 +74,7 @@ claude mcp add --transport http anify-studio http://localhost:5174/mcp --header 
 - `packages/module-contract`：世界和房间的格式，类型和发布检查都由它得出，各应用直接引用源文件
 - `rooms`：玩家能进的房间，每个文件夹一个，大多由作者的 AI 通过创作台提交，见[说明](apps/studio/docs/modules.md)。`pink-room` 是由代码生成的示例，规格写在 `packages/module-contract/src/room.ts`
 - `worlds`：玩家能进的冒险世界，每个文件夹一个，里面是 `world.json` 和自带的图片。`lantern-bay` 是示例，规格写在 `packages/module-contract/src/world.ts`
+- `characters`：玩家能聊天的人物，每个文件夹一个，里面是 `character.json` 和透明背景的立绘。`lynn`、`lyra`、`thera` 是官方的三个，规格写在 `packages/module-contract/src/character.ts`
 - `tools/local`：上面的一条命令，在一个进程里启动各个 Worker、登录和网页
 
 ## 提交
@@ -95,7 +96,7 @@ corepack pnpm --filter './apps/web/games/*' --if-present --workspace-concurrency
 (cd apps/studio && node --run test:e2e)  # Studio 的浏览器测试
 ```
 
-远程只有 `dev` 和 `preview` 两个长期分支，`dev` 与 `preview` 相同或领先于它。外部贡献先 fork，再向 `dev` 提 Pull Request。创作台提交的房间和世界用临时分支 `module/rooms/<编号>` 和 `module/worlds/<编号>`，PR 关闭后自动删除。它们合并进 `dev` 后几分钟内上线，不等发布。
+远程只有 `dev` 和 `preview` 两个长期分支，`dev` 与 `preview` 相同或领先于它。外部贡献先 fork，再向 `dev` 提 Pull Request。创作台提交的房间、世界和人物用临时分支 `module/rooms/<编号>`、`module/worlds/<编号>` 和 `module/characters/<编号>`，PR 关闭后自动删除。它们合并进 `dev` 后几分钟内上线，不等发布。
 
 提交信息用英文 Conventional Commits。标题共 80 到 200 个字符，冒号后的首字母大写，并写清为什么改。运行过上面第一条命令并装好依赖后，不合规则的提交会被 `.githooks` 拦下，带真实邮箱的提交会在推送时被拦下；Verify 不检查提交信息。例如：
 
@@ -103,7 +104,7 @@ corepack pnpm --filter './apps/web/games/*' --if-present --workspace-concurrency
 fix(web): Correct a typo on the login page, because the text there named a button that does not exist
 ```
 
-上面的检查由 [verify.yml](.github/workflows/verify.yml) 在 Pull Request 和推送到 `dev` 时跑一次，部署不再重跑。改了 `rooms/` 或 `worlds/` 的 Pull Request 由 [modules.yml](.github/workflows/modules.yml) 检查，只改这两处时不跑 Verify。其中 `play` 用本机的启动方式玩游戏，在本机跑它：`cd apps/web && node_modules/.bin/playwright test -c playwright.acceptance.config.ts`。`dev` 上较新的推送会取消还没跑完的上一次；要发布被取消的提交，先在 Actions 里重跑它的 Verify。
+上面的检查由 [verify.yml](.github/workflows/verify.yml) 在 Pull Request 和推送到 `dev` 时跑一次，部署不再重跑。改了 `rooms/`、`worlds/` 或 `characters/` 的 Pull Request 由 [modules.yml](.github/workflows/modules.yml) 检查，只改这三处时不跑 Verify。其中 `play` 用本机的启动方式玩游戏，在本机跑它：`cd apps/web && node_modules/.bin/playwright test -c playwright.acceptance.config.ts`。`dev` 上较新的推送会取消还没跑完的上一次；要发布被取消的提交，先在 Actions 里重跑它的 Verify。
 
 发布时先等 `dev` 上这个提交的 Verify 通过，再把 `preview` 快进到同一个提交。没有通过的 Verify，部署会在开头失败并写明原因。推送到 `preview` 后，只有文件有改动的应用会重新部署，各应用同时开始，由 [deploy-web.yml](.github/workflows/deploy-web.yml)、[deploy-engine.yml](.github/workflows/deploy-engine.yml)、[deploy-codex-shell.yml](.github/workflows/deploy-codex-shell.yml)、[deploy-billing.yml](.github/workflows/deploy-billing.yml)、[deploy-studio.yml](.github/workflows/deploy-studio.yml) 和 [deploy-ue.yml](.github/workflows/deploy-ue.yml) 完成。全部成功后 [acceptance.yml](.github/workflows/acceptance.yml) 用验收账号在预览上做一次短检查：登录、重置存档、聊天、公寓、冒险走一步、登出。它只查部署和配置。npm 上的 Codex 插件包由 [publish-codex-plugins.yml](.github/workflows/publish-codex-plugins.yml) 手动发布，同样要求这个提交的 Verify 已经通过。
 
@@ -111,4 +112,4 @@ fork 默认只会用到 Verify。推送 `preview` 需要先设好自己的变量
 
 ## 许可
 
-原创代码采用 [MITNC-1.0](LICENSE)。它是源码可用许可，不是 OSI 认可的开源许可，被排除的主体以正文为准。图片素材、UE 资产和生成它们的家具脚本保留所有权利，不在授权范围内，见[素材版权](docs/provenance.md)。`rooms/` 里的房间和 `worlds/` 里的世界是例外，采用 CC BY 4.0，见[房间](rooms/LICENSE)和[世界](worlds/LICENSE)的许可，作者写在各自的 `room.json` 或 `world.json` 里。正式世界 `worlds/anthromyth` 不在此列，它的文字和引用的图片保留所有权利。第三方代码保留各自的许可，见[清单](docs/provenance.md)。
+原创代码采用 [MITNC-1.0](LICENSE)。它是源码可用许可，不是 OSI 认可的开源许可，被排除的主体以正文为准。图片素材、UE 资产和生成它们的家具脚本保留所有权利，不在授权范围内，见[素材版权](docs/provenance.md)。`rooms/` 里的房间、`worlds/` 里的世界和 `characters/` 里的人物是例外，采用 CC BY 4.0，见[房间](rooms/LICENSE)、[世界](worlds/LICENSE)和[人物](characters/LICENSE)的许可，作者写在各自的 `room.json`、`world.json` 或 `character.json` 里。正式世界 `worlds/anthromyth` 和人物 `lynn`、`lyra`、`thera` 不在此列，它们的文字和图片保留所有权利。第三方代码保留各自的许可，见[清单](docs/provenance.md)。

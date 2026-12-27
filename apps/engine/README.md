@@ -104,22 +104,24 @@ Studio takes any path under `/r2/` for a world. Web itself plays `web/v1/music/e
 Add a file to the list when a published world starts to use it. Give changed content a new path, because browsers
 keep a file for a year.
 
-## Rooms and worlds
+## Rooms, worlds and characters
 
-The door of the apartment leads to the published rooms, and an adventure starts in a published world. Each is a folder of this repository:
+The door of the apartment leads to the published rooms, an adventure starts in a published world, and players talk to the published characters. Each is a folder of this repository:
 
 - `rooms/<id>/` with `room.json`, `room.glb` and `preview.jpg`, such as [pink-room](../../rooms/pink-room), in the format of [room.ts](../../packages/module-contract/src/room.ts).
 - `worlds/<id>/` with `world.json`, such as [lantern-bay](../../worlds/lantern-bay), in the format of [world.ts](../../packages/module-contract/src/world.ts), and up to
   60 pictures `pictures/<name>.jpg` or `.webp` of its own, each at most 200,000 bytes and 1536 pixels a side. `world.json` names them by that path. Other paths start with `/` and are files of the website.
+- `characters/<id>/` with `character.json` and `portrait.webp`, such as [lynn](../../characters/lynn), in the format of [character.ts](../../packages/module-contract/src/character.ts).
+  `/api/v1/characters` lists them without the persona, which only the entry in KV holds.
 
 ```sh
-node --run publish-module -- ../../rooms/<id>                              # checks the folder and says what is wrong, for worlds the same
+node --run publish-module -- ../../rooms/<id>                              # checks the folder and says what is wrong, for worlds and characters the same
 WORLD_DATA_ID=<ID> node --run publish-module -- ../../worlds/<id> --write  # uploads it, reads it back and gives it to players
 WORLD_DATA_ID=<ID> node --run publish-module -- --remove rooms/<id>        # takes it away from players, the files stay in the bucket
 ```
 
 The last two need a Wrangler login that can reach the bucket `anify` and the KV namespace for worlds. Use them only without the
-[GitHub App of Studio](../studio/docs/modules.md#submitted-modules). With it, the rooms and worlds on `dev` are the published ones, and the next push undoes any
+[GitHub App of Studio](../studio/docs/modules.md#submitted-modules). With it, the rooms, worlds and characters on `dev` are the published ones, and the next push undoes any
 other change. Never remove the world of `HOME_WORLD_ID`, in which every new player starts.
 
 ## Adventure media MCP contract
