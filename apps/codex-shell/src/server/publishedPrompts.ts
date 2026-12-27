@@ -21,7 +21,7 @@ export class PublishedPrompts {
   constructor(private readonly engineMcpUrl: string, private readonly codexHome: string) {}
 
   async load(signal: AbortSignal): Promise<RuntimePrompts> {
-    const response = await fetch(new URL(PROMPTS_PATH, this.engineMcpUrl), {
+    const response = await fetch(new URL(`.${PROMPTS_PATH}`, this.engineMcpUrl), {
       headers: this.cached ? { 'if-none-match': `"${this.cached.revision}-${this.cached.hash}"` } : {}, signal,
     });
     if (response.status !== 304) {
