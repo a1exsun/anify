@@ -38,6 +38,30 @@ Anify 是一个免费、源码公开的游戏：和 AI 同伴一起逛公寓、�
 
 较大的改动先开一个 Issue 说明想法。安全漏洞不要公开，见 [SECURITY.md](SECURITY.md)。代码采用 [MITNC-1.0](LICENSE)，第三方代码和素材要写进[清单](docs/provenance.md)。想运行自己的一套，见 [Self-hosting](docs/self-hosting.md)。
 
+### 不用 AI 加房间或世界
+
+自己建模、自己写故事也可以。从示例复制一份，改完直接提 Pull Request，不经过创作台。
+
+房间：
+
+1. 把 `rooms/pink-room` 复制成 `rooms/<编号>`。编号用小写字母、数字和 `-`，把 `room.json` 的 `id` 改成它，再写中英文的名字、介绍和作者名。
+2. 用 Blender 等工具导出 glTF 二进制文件，替换 `room.glb`，单位是米，地面朝上是 +Y；换掉 `preview.jpg`。`spawn` 是玩家进门站的地方。`noCollision` 写玩家能穿过的物件，例如地毯，按物件名字的开头匹配。
+
+世界：
+
+1. 把 `worlds/lantern-bay` 复制成 `worlds/<编号>`。`world.json` 里有三处要改成新编号：最外面的 `worldId`，以及 `zh`、`en` 各一处 `metadata.world.id`。
+2. 改地点、人物、任务和故事。中英两份的编号和数字必须一样，只有文字不同。自己的图片放在 `pictures/`，用 `pictures/<名字>.jpg` 引用。
+3. 不想改 JSON，也可以在创作台点 Create world，用表单填写并提交。
+
+检查并试玩，在仓库根目录运行：
+
+```sh
+node apps/engine/scripts/publish-module.ts rooms/<编号>     # 世界写 worlds/<编号>，它会逐条说明哪里不对
+node --run dev                                              # 已经在运行时，先按 Ctrl+C 停止
+```
+
+房间会出现在公寓的门上，世界会出现在冒险的选择里。全部字段和上限写在[房间](packages/module-contract/src/room.ts)、[模型](packages/module-contract/src/check-room.ts)和[世界](packages/module-contract/src/world.ts)的格式里，许可和创作台提交的一样，是 CC BY 4.0。
+
 ### 小游戏
 
 加一个小游戏，就是在 `apps/web/games` 里加一个文件夹，写代码并提 Pull Request。合并并发布后，它自动出现在公寓的游戏柜里，不用上传，也不用登记。

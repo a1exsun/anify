@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 安全漏洞
+    url: https://github.com/a1exsun/anify/security/advisories/new
+    about: 请私下报告，不要公开发 Issue
+  - name: 做房间或冒险世界
+    url: https://github.com/a1exsun/anify/blob/dev/CONTRIBUTING.md
+    about: 不用写代码，也不用开 Issue
