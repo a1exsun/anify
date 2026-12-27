@@ -17,6 +17,8 @@ const MAX_LIGHTS = 4;
 const MAX_CANDELA = 100;
 const MAX_IMAGE_SIDE = 2048;
 const MAX_PIXELS = 2048 * 2048;
+/** In metres: how far the room may reach from its origin, and a position from that of its node. */
+const [MAX_REACH, MAX_POSITION] = [200, 10_000];
 const LIGHTS = 'KHR_lights_punctual';
 /** How far the floor may be below the spawn, and above it because of rounding. */
 const [MAX_DROP, MAX_SINK] = [0.5, 0.1];
@@ -27,7 +29,7 @@ const numbers = (length: number) => z.array(z.number()).length(length).optional(
 const extensions = z.record(z.string(), z.unknown()).optional();
 const name = z.string().optional();
 const list = <T extends z.ZodType>(entry: T) => z.array(entry).default([]);
-const textureInfo = z.object({ extensions }).optional();
+const textureInfo = z.object({ extensions, index: index.optional() }).optional();
 
 /** The part of glTF that matters here. Fields that are not listed are ignored, as in the scene. */
 const gltf = z.object({
@@ -93,7 +95,11 @@ function fileIssues(file: Gltf, binary: Uint8Array): string[] {
   file.nodes.forEach((node, at) => use(called('nodes', at, node), node));
   file.meshes.forEach(({ primitives }, at) => primitives.forEach((primitive) => use(called('meshes', at), primitive)));
   file.materials.forEach((material, at) => {
-    for (const holder of [material, material.emissiveTexture, material.pbrMetallicRoughness?.baseColorTexture]) use(called('materials', at, material), holder);
+    use(called('materials', at, material), material);
+    for (const texture of [material.emissiveTexture, material.pbrMetallicRoughness?.baseColorTexture]) {
+      use(called('materials', at, material), texture);
+      if (texture && !file.images[file.textures[texture.index ?? -1]?.source ?? -1]) issues.push(`${called('materials', at, material)} uses textures[${texture.index}], which does not exist or has no image`);
+    }
     if (material.alphaMode !== 'OPAQUE') issues.push(`${called('materials', at, material)} is transparent (alphaMode ${material.alphaMode}); only OPAQUE is allowed`);
   });
   file.textures.forEach((texture, at) => use(called('textures', at), texture));
@@ -159,6 +165,7 @@ function readMesh(file: Gltf, binary: Uint8Array, at: number): Shape[] | string 
     const normals = read(file, binary, attributes.NORMAL, 'VEC3');
     const indices = read(file, binary, indicesAt, 'SCALAR');
     if (!positions || !normals || !indices) return 'has damaged positions, normals or indices; the first two must be floats';
+    if (positions.some((value) => Math.abs(value) > MAX_POSITION)) return `has a position more than ${MAX_POSITION} m away`;
     if (attributes.TEXCOORD_0 !== undefined && !read(file, binary, attributes.TEXCOORD_0, 'VEC2')) return 'has damaged texture coordinates; they must be floats';
     if (indices.length % 3) return `has ${indices.length} indices, which is not a multiple of 3`;
     const points = Array.from({ length: positions.length / 3 }, (_, point) => positions.slice(point * 3, point * 3 + 3) as Point);
@@ -243,7 +250,8 @@ function placeNodes(file: Gltf, binary: Uint8Array): { issues: string[]; placed:
   return { issues, placed };
 }
 
-function spawnIssues({ spawn: { position: [x, y, z] }, noCollision = [] }: Room, placed: Placed[]): string[] {
+/** Whether the room fits into the scene and the player can stand at the spawn. */
+function spaceIssues({ spawn: { position: [x, y, z] }, noCollision = [] }: Room, placed: Placed[]): string[] {
   const low: Point = [Infinity, Infinity, Infinity];
   const high: Point = [-Infinity, -Infinity, -Infinity];
   let floor = -Infinity;
@@ -266,10 +274,13 @@ function spawnIssues({ spawn: { position: [x, y, z] }, noCollision = [] }: Room,
       }
     }
   }
+  // As RoomGlb.cpp measures it.
+  const reach = Math.max(...low.map((from, axis) => Math.abs(from + high[axis]!) / 2)) + Math.max(...low.map((from, axis) => high[axis]! - from)) / 2;
+  if (!(reach < MAX_REACH)) return [`room.glb: reaches ${reach.toFixed(0)} m from its origin; it must be less than ${MAX_REACH} m`];
   const outside = ([['x', x, 0], ['y', y, 1], ['z', z, 2]] as const).filter(([, value, axis]) => value < low[axis] - MAX_SINK || value > high[axis] + MAX_SINK);
-  if (outside.length) return outside.map(([axis, value, at]) => `spawn.position: ${axis} is ${value}, outside the room, which reaches from ${low[at].toFixed(2)} to ${high[at].toFixed(2)}`);
-  if (floor === -Infinity) return ['spawn.position has nothing below it that a player can stand on'];
-  return y - floor > MAX_DROP ? [`spawn.position is ${(y - floor).toFixed(2)} m above the floor; the maximum is ${MAX_DROP} m`] : [];
+  if (outside.length) return outside.map(([axis, value, at]) => `room.json: spawn.position: ${axis} is ${value}, outside the room, which reaches from ${low[at].toFixed(2)} to ${high[at].toFixed(2)}`);
+  if (floor === -Infinity) return ['room.json: spawn.position has nothing below it that a player can stand on'];
+  return y - floor > MAX_DROP ? [`room.json: spawn.position is ${(y - floor).toFixed(2)} m above the floor; the maximum is ${MAX_DROP} m`] : [];
 }
 
 /** What is wrong with a room, or nothing. Each sentence names the place and the limit, because an AI repairs the room with it. */
@@ -289,7 +300,7 @@ export function checkRoom(source: unknown, glb: Uint8Array): string[] {
   if (tooMany.length) return refuse(tooMany);
   const { issues: nodeIssues, placed } = placeNodes(parsed.data, opened.binary);
   const found = refuse([...fileIssues(parsed.data, opened.binary), ...nodeIssues]);
-  return found.length || !room ? found : spawnIssues(room, placed).map((issue) => `room.json: ${issue}`);
+  return found.length || !room ? found : spaceIssues(room, placed);
 }
 
 /** What is wrong with the picture of a room, or nothing. */
