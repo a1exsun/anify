@@ -31,7 +31,8 @@ export function AdventureDestination({ save, ended }: { save: CoreSaveData; ende
   const busy = loading || entering || streaming;
 
   return (
-    <div className="absolute inset-0 z-[7] flex items-center justify-center overflow-y-auto px-4 py-[var(--mobile-dock-top)]" data-testid="adventure-destination">
+    // Begins below the 58px of the Dock, which stays in use: this is the place to shop before an adventure.
+    <div className="absolute inset-x-0 bottom-0 top-[calc(var(--mobile-dock-top)+58px)] z-[7] flex items-center justify-center overflow-y-auto px-4 pt-2 pb-[var(--mobile-dock-top)]" data-testid="adventure-destination">
       <LiquidGlass className="w-full max-w-lg" cornerRadius={24} fullWidth padding="20px">
         <section aria-busy={busy} className="max-h-[80dvh] w-full space-y-4 overflow-y-auto text-white">
           <h1 className="text-xl font-semibold">{t('adventureEntry.chooseArea')}</h1>
