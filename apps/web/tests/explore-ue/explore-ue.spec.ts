@@ -1,8 +1,9 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import { devices, expect, test as base, type Page } from '@playwright/test';
 
 import { createCompanion, enterWorld, openRoute, switchUser } from '../../e2e/fixtures/adventureEntry.ts';
 import { AdventureBackend } from '../../e2e/fixtures/adventureEntryMock.ts';
 import { e2eWorld } from '../../e2e/fixtures/world.ts';
+import { expectNoLocatorOverlap } from '../../e2e/mobile-layout-assertions.ts';
 
 const GAME = `game:${'a'.repeat(32)}`;
 const WORLDS = 'explore-point-adventure:worlds';
@@ -428,6 +429,26 @@ test('keeps every entry of the scene page reachable', async ({ page }) => {
         expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
       }
     }
+  });
+});
+
+test.describe('in Safari on an iPhone', () => {
+  // The size inside the page of an app on the home screen, measured on a phone of 402x874.
+  test.use({ userAgent: devices['iPhone 15'].userAgent, viewport: { width: 402, height: 812 }, hasTouch: true });
+
+  test('the scene ends at the lower edge of the screen, where its sticks are, and the diagnostics button is below the Dock', async ({ page }) => {
+    await explore(page);
+    await expect(page.locator('html')).toHaveClass(/is-iphone-safari.*scroll-locked/u);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(62);
+    const edges = () => page.locator('[data-testid="explore-ue"] iframe').evaluate((frame) => {
+      const { top, bottom } = frame.getBoundingClientRect();
+      return [top, bottom - innerHeight];
+    });
+    await expect.poll(edges).toEqual([-62, 0]);
+    const diagnostics = page.getByRole('button', { name: 'Scene diagnostics' });
+    await expectNoLocatorOverlap(diagnostics, page.getByTestId('game-top-nav-root').locator(':scope > div'), 'diagnostics button and top dock');
+    await diagnostics.tap();
+    await expect(page.getByTestId('scene-status')).toBeInViewport({ ratio: 1 });
   });
 });
 

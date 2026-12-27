@@ -351,7 +351,8 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
         <>
           {isExploreLike ? (
             <div
-              className="explore-content"
+              // The picture of a battle also stays behind the toolbar of Safari.
+              className={`explore-content ${location.pathname === "/battle" ? "h-full!" : ""}`}
             >
               <Outlet />
               <BackgroundMusicPlayer />

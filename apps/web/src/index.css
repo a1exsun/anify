@@ -192,7 +192,7 @@ html .notice-frame--scroll > .notice-column {
 .explore-content {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: calc(var(--ios-scroll-target, 0px) + 100dvh); /* Behind the status bar, but not below the screen, where the sticks of the scene would be. */
   left: 0;
   overflow: hidden;
   position: absolute;
