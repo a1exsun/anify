@@ -39,7 +39,7 @@ test('Web reads every marker the GM skill shows, with the check result in the la
 test('the GM never rolls for an opening or an item, and never plays a companion or shows NO_REPLY', () => {
   assert.match(gmSkill, /Do not roll a D20 for this opening-only turn/);
   assert.match(gmSkill, /Use item:.*使用道具：.*require no D20/u);
-  assert.match(gmSkill, /do not fabricate Lynn, Lyra/);
+  assert.match(gmSkill, /do not fabricate any party member's speech/);
   assert.match(gmSkill, /Never print `NO_REPLY`/);
 });
 
