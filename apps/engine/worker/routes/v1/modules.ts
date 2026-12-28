@@ -17,8 +17,17 @@ async function published<T>(kv: KVNamespace, prefix: 'rooms:' | 'characters:'): 
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
   const entries = await Promise.all(keys.sort().map((key) => getKvText(kv, key)));
-  // One that was just removed may still be in the list of keys.
-  return entries.flatMap((entry) => entry === null ? [] : JSON.parse(entry) as T);
+  return entries.flatMap((entry, index) => {
+    // One that was just removed may still be in the list of keys.
+    if (entry === null) return [];
+    try {
+      return JSON.parse(entry) as T;
+    } catch {
+      // The others still reach the players.
+      console.error(JSON.stringify({ code: 'ANIFY_MODULE_UNREADABLE', key: keys[index] }));
+      return [];
+    }
+  });
 }
 
 app.get('/api/v1/rooms', authMiddleware, async (c) => c.json({ rooms: await published<PublishedRoom>(c.env.WORLD_DATA, 'rooms:') }));

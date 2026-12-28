@@ -115,9 +115,13 @@ test('a character is stored with its persona, and the list for players leaves th
   const { persona, ...listed } = published;
   assert.notEqual(persona, '');
   const tried = { ...published, id: 'draft-x-1', author: '', portrait: null };
-  const env = createEnv({ worldData: new MemoryKV({ 'characters:test-friend': JSON.stringify(published), 'trials:characters:draft-x-1': JSON.stringify(tried), 'rooms:attic': '{}' }) });
+  const env = createEnv({ worldData: new MemoryKV({ 'characters:test-friend': JSON.stringify(published), 'trials:characters:draft-x-1': JSON.stringify(tried), 'characters:broken': '{', 'rooms:broken': '{', 'rooms:attic': '{}' }) });
+  const errors = t.mock.method(console, 'error', () => {});
   assert.equal((await send(env, '/api/v1/characters', { token: null })).status, 401);
+  // One that nobody can read is left out and named.
   assert.deepEqual(await (await send(env, '/api/v1/characters')).json(), { characters: [listed] });
+  assert.deepEqual(await (await send(env, '/api/v1/rooms')).json(), { rooms: [{}] });
+  assert.deepEqual(errors.mock.calls.map(({ arguments: [line] }) => JSON.parse(line).key), ['characters:broken', 'rooms:broken']);
 
   assert.match(step(['--remove', 'characters/test-friend']), /^0 characters:test-friend is removed\.\n$/u);
   assert.equal(calls().at(-1), 'kv key delete characters:test-friend --namespace-id worlds --remote');
