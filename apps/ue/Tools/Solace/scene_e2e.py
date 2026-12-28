@@ -23,13 +23,13 @@ GAMES = [dict(pointId=SEA, kind="game", title="星海拾贝"), dict(pointId=HILL
 HOST = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <style>html,body{margin:0;height:100%;background:#000}iframe{position:fixed;inset:0;width:min(100%,var(--w));height:min(100%,var(--h));border:0}
 #cover{position:fixed;inset:0;width:min(100%,var(--w));height:min(100%,var(--h));z-index:2;background:#123c;color:#fff;font:24px system-ui;display:grid;place-items:center}
-#cover[hidden]{display:none}</style><div id=cover hidden><button id=close>返回探索</button></div><script>
+#cover[hidden]{display:none}#site{position:fixed;left:8px;top:8px;z-index:3}</style><button id=site hidden onclick="hits++">网站按钮</button><div id=cover hidden><button id=close>返回探索</button></div><script>
 const log = [];
-let port, frame, broken = false;
+let port, frame, broken = false, hits = 0;
 function enter(scene, points, anchorId) {
   frame = document.createElement('iframe');
   frame.allow = 'cross-origin-isolated; autoplay; gamepad';
-  frame.sandbox = 'allow-scripts allow-same-origin allow-pointer-lock';
+  frame.sandbox = 'allow-scripts allow-same-origin';
   frame.referrerPolicy = 'origin';
   frame.src = scene + '/index.html';
   onmessage = event => {
@@ -60,8 +60,41 @@ async function openTable() {
 }
 function leave() { port?.close(); port = undefined; frame.remove(); log.length = 0; cover.hidden = true; }
 const close = document.getElementById('close');
-close.onclick = () => { cover.hidden = true; say('resume'); };
+close.onclick = () => { cover.hidden = true; say('resume'); frame.focus(); };
 </script>"""
+
+
+# In every frame. A stand-in for pointer lock, because a real one takes the mouse from whoever works on this computer, even from a
+# browser without a window. It follows Chrome: a lock needs a gesture unless the page itself ended the last one, and for 1.3 seconds after
+# the player's Escape there is none. Then a gamepad for the test to hold, and a list of each time the layer that asks for the mouse came.
+WATCH = """{
+  let element = null, freed = false, refusedUntil = 0;
+  const set = next => { element = next; document.dispatchEvent(new Event('pointerlockchange')); };
+  const soon = () => new Promise(resolve => setTimeout(resolve, 10));
+  window.standIn = {log: [],
+    async request() {
+      const why = performance.now() < refusedUntil ? 'SecurityError' : !freed && !navigator.userActivation.isActive ? 'NotAllowedError' : '';
+      standIn.log.push(why || 'given');
+      await soon();
+      if (!why) return set(this);
+      document.dispatchEvent(new Event('pointerlockerror'));
+      throw new DOMException('The stand-in refuses.', why);
+    },
+    async exit() { if (element) { freed = true; await soon(); set(null); } },
+    escape() { freed = false; refusedUntil = performance.now() + 1300; set(null); },
+    isIn: () => Element.prototype.requestPointerLock === standIn.request && Document.prototype.exitPointerLock === standIn.exit &&
+      Object.getOwnPropertyDescriptor(Document.prototype, 'pointerLockElement').get === standIn.element,
+    element: () => element};
+  Element.prototype.requestPointerLock = standIn.request;
+  Document.prototype.exitPointerLock = standIn.exit;
+  Object.defineProperty(Document.prototype, 'pointerLockElement', {configurable: true, get: standIn.element});
+}
+window.pad = null; window.layers = [];
+navigator.getGamepads = () => [window.pad];
+addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
+  const text = document.getElementById('ask-mouse')?.textContent ?? '';
+  if (text && text !== layers.at(-1)?.text) layers.push({text, cover: document.body.dataset.cover, wanted: Module.ueWebPageWanted});
+}).observe(document.body, {childList: true, subtree: true}));"""
 
 
 class HostPage(BaseHTTPRequestHandler):
@@ -90,6 +123,9 @@ class Play:
                       "s.setProperty('--w', w + 'px'); s.setProperty('--h', h + 'px'); }", args.size)
         self.unit = .856  # CSS pixels per HUD unit on a 430-pixel phone at double density
 
+    def check_stand_in(self, frame):
+        assert frame.evaluate("window.standIn?.isIn() ?? false"), "no stand-in for pointer lock: a click could take the real mouse"
+
     def page_text(self, frame):
         """The engine page's own text that would show: start-up steps, title and bar, sound prompt and notes."""
         return frame.evaluate("['steps', 'art', 'corner'].filter(id => getComputedStyle(document.getElementById(id)).visibility !== 'hidden')")
@@ -98,11 +134,24 @@ class Play:
         self.page.evaluate("([s, p, a]) => enter(s, p, a)", [self.args.scene, points, anchor])
         self.wait("ready", timeout=20)
         loading = next(f for f in self.page.frames if f.url.startswith(self.args.scene))
+        self.check_stand_in(loading)
         assert self.page_text(loading) == [], "the page shows its own text under the host's"
         self.shot("loading")
         self.wait("playable", timeout=90)
         self.scene = next(f for f in self.page.frames if f.url.startswith(self.args.scene))
         self.page.wait_for_timeout(900)  # the cover fades for 0.6 s
+
+    def locked(self):
+        return self.scene.evaluate("!!document.pointerLockElement")
+
+    def layer(self):
+        return self.scene.evaluate("document.getElementById('ask-mouse').innerText")
+
+    def until(self, check, what, timeout=5):
+        end = time.time() + timeout
+        while not check():
+            assert time.time() < end, what
+            self.page.wait_for_timeout(30)
 
     def log(self, kind):
         return [m for m in self.page.evaluate("log") if m["type"] == "anify.scene." + kind]
@@ -364,16 +413,18 @@ def desktop(play):
     """Keyboard and mouse: pointer lock, menu keys, and a lift that waits for the pause."""
     keys = play.page.keyboard
     play.enter([ADVENTURE, *GAMES], "solace:painting")
-    facing = play.shot("entered")
     play.page.mouse.click(640, 400)
     play.page.wait_for_timeout(500)
-    assert play.scene.evaluate("!!document.pointerLockElement")
+    assert play.locked()
+    facing = play.shot("entered")
+    play.page.mouse.move(641, 400)
+    play.page.wait_for_timeout(300)
     turned = difference(facing, play.shot("painting"))
     assert turned < 2, f"the first mouse move threw the view: {turned}"
     keys.press("f")
     assert play.wait("activate")["pointId"] == "adventure:worlds"
     play.page.wait_for_timeout(300)
-    assert not play.scene.evaluate("!!document.pointerLockElement"), "the mouse is still captured"
+    assert not play.locked(), "the mouse is still captured"
     play.page.click("#close")
     play.page.wait_for_timeout(600)
     resumed = play.shot("resumed")
@@ -394,6 +445,7 @@ def desktop(play):
     play.page.mouse.move(60, 60)  # off the card, so only the keyboard focus is marked
     play.page.wait_for_timeout(400)
     play.shot("menu")
+    assert not play.layer(), "the layer lies over the menu of games"
     keys.press("Escape")
     play.page.wait_for_timeout(400)
     play.shot("menu-escaped")
@@ -422,6 +474,174 @@ def desktop(play):
     assert opened > 4, f"the lift never came after the pause: {opened}"
 
 
+def capture(play):
+    """A key takes the mouse, the layer that asks for it, and the lock that comes back by itself without a flash of the layer."""
+    keys, page = play.page.keyboard, play.page
+    play.enter([ADVENTURE, *GAMES], "solace:painting")
+    play.until(play.layer, "no layer over a scene without the mouse")
+    assert play.layer().split() == "点击画面或按 WASD 继续 按住 Left Alt 显示鼠标 · Esc 打开菜单".split(), play.layer()
+    first = play.scene.evaluate("layers[0]")
+    assert first["cover"] == "lifted" and first["wanted"], f"the layer came too early: {first}"
+    page.evaluate("frame.focus()")
+    page.wait_for_timeout(200)
+    asked = play.shot("zh")
+    for key in ("f", "h", "Tab", "Escape", "Control"):
+        keys.press(key)
+    page.mouse.move(200, 200)
+    page.mouse.move(1000, 600, steps=5)
+    page.mouse.wheel(0, 200)
+    page.wait_for_timeout(500)
+    through = difference(asked, play.shot("zh-after-input"))
+    assert through < .5 and not play.locked() and not play.log("activate") and not play.log("menu"), f"the layer let something through: {through}"
+    page.evaluate("say('language', {language: 'en'})")
+    play.until(lambda: play.layer().startswith("Click the scene or press WASD"), "no English")
+    play.shot("en")
+    for width, language in ((320, "en"), (320, "zh")):
+        page.evaluate("([w, l]) => { document.documentElement.style.setProperty('--w', w + 'px'); say('language', {language: l}); }", [width, language])
+        page.wait_for_timeout(700)
+        wide = play.scene.evaluate("Array.from(document.querySelectorAll('#ask-mouse p'), p => { const {left, right} = p.getBoundingClientRect(); return [left, right, innerWidth]; })")
+        assert all(left >= 0 and right <= inner == width for left, right, inner in wide), wide
+        play.shot(f"narrow-{language}")
+    page.evaluate("document.documentElement.style.setProperty('--w', '1280px')")
+    page.wait_for_timeout(700)
+
+    # Walk back from the painting with the key that took the mouse, and stand still when it is up.
+    keys.down("s")
+    play.until(play.locked, "a walking key did not take the mouse")
+    page.wait_for_timeout(100)
+    assert not play.layer()
+    start = play.shot("captured")
+    page.wait_for_timeout(500)
+    keys.up("s")
+    page.wait_for_timeout(500)
+    walked = play.shot("walked")
+    assert difference(start, walked) > 2, "the key that took the mouse did not walk"
+    page.wait_for_timeout(500)
+    stuck = difference(walked, play.shot("stopped"))
+    assert stuck < .5, f"the key stayed down: {stuck}"
+
+    # The browser ends the lock on Escape, and UE opens the menu, which needs no mouse. Closed at once, the browser still refuses.
+    play.scene.evaluate("layers.length = 0; standIn.escape()")
+    play.wait("menu")
+    keys.press("Escape")
+    play.wait("menu", 2)
+    keys.press("s")
+    play.until(play.layer, "no layer after a refusal")
+    assert play.scene.evaluate("standIn.log.at(-1)") == "SecurityError" and not play.locked()
+    # A button of the host takes the focus. That is no lost lock, so no menu opens and the host keeps its button.
+    page.evaluate("site.hidden = false")
+    page.click("#site")
+    page.wait_for_timeout(600)
+    assert page.evaluate("hits") == 1 and len(play.log("menu")) == 2, "the scene opened its menu when the player used the host"
+    page.evaluate("frame.focus()")
+    page.wait_for_timeout(1300)
+    keys.press("ArrowUp")
+    play.until(play.locked, "the next key did not take the mouse")
+    page.wait_for_timeout(300)
+    assert not play.layer()
+    play.scene.evaluate("layers.length = 0; standIn.escape()")
+    play.wait("menu", 3)
+    page.wait_for_timeout(600)
+    play.shot("settings")
+    assert not play.scene.evaluate("layers.length"), "the layer lies over the menu"
+    page.wait_for_timeout(800)
+    keys.press("Escape")
+    play.wait("menu", 4)
+    keys.press("w")
+    play.until(play.locked, "no lock after the menu was closed")
+
+    # The lock comes back by itself after a panel of the host.
+    play.scene.evaluate("layers.length = 0")
+    page.evaluate("say('pause'); cover.hidden = false")
+    page.wait_for_timeout(700)
+    assert not play.locked()
+    page.click("#close")
+    play.until(play.locked, "the lock did not come back after a panel of the host")
+    page.wait_for_timeout(500)
+    assert not play.scene.evaluate("layers.length"), "the layer flashed around a panel of the host"
+
+
+def pointer(play):
+    """Left Alt frees the mouse for the scene and for the host, and a gamepad or a table needs none."""
+    keys, page = play.page.keyboard, play.page
+    play.enter(GAMES[:1], "solace:cabinet")
+    page.mouse.click(640, 400)
+    play.until(play.locked, "a click did not take the mouse")
+    page.wait_for_timeout(500)
+    play.scene.evaluate("layers.length = 0")
+    keys.down("Alt")
+    play.until(lambda: not play.locked(), "Left Alt did not free the mouse", 1)
+    page.wait_for_timeout(200)
+    still = play.shot("alt")
+    assert play.scene.evaluate("canvas.style.cursor") != "none", "no pointer while Left Alt is held"
+    page.mouse.move(200, 300)
+    page.mouse.move(1000, 600, steps=8)
+    page.mouse.click(1000, 600)
+    page.wait_for_timeout(500)
+    turned = difference(still, play.shot("alt-after-mouse"))
+    assert turned < 1 and not play.locked(), f"the view turned while Left Alt was held: {turned}"
+    keys.up("Alt")
+    play.until(play.locked, "the mouse was not captured again")
+    page.wait_for_timeout(500)
+    assert not play.scene.evaluate("layers.length"), "the layer flashed around Left Alt"
+
+    # A click in the host takes the focus along, and the frame never sees the key come up.
+    page.evaluate("site.hidden = false")
+    keys.down("Alt")
+    play.until(lambda: not play.locked(), "Left Alt did not free the mouse", 1)
+    page.click("#site")
+    play.until(play.layer, "no layer after the focus went to the host")
+    assert page.evaluate("hits") == 1 and not play.locked(), "the scene took the mouse away from the host"
+    keys.up("Alt")
+    play.shot("alt-host")
+    page.mouse.click(640, 400)
+    play.until(play.locked, "a click did not take the mouse back")
+    page.wait_for_timeout(400)
+    before = play.shot("alt-over")
+    page.mouse.move(900, 400, steps=5)
+    page.wait_for_timeout(500)
+    turned = difference(before, play.shot("alt-over-mouse"))
+    assert turned > 2, f"the scene stayed in pointer mode: {turned}"
+    page.mouse.move(640, 400, steps=5)
+
+    # Whoever plays with a gamepad has no use for the layer, until they take the mouse or the keyboard again.
+    keys.down("Alt")
+    play.until(lambda: not play.locked(), "Left Alt did not free the mouse", 1)
+    page.click("#site")
+    keys.up("Alt")
+    play.until(play.layer, "no layer before the gamepad")
+    push = """([axis, button]) => { window.pad = {id: 'test', index: 0, connected: true, mapping: 'standard', axes: [0, axis, 0, 0],
+        buttons: Array.from({length: 17}, (_, i) => ({pressed: i === button, value: +(i === button)}))}; }"""
+    play.scene.evaluate(push, [1, -1])
+    play.until(lambda: not play.layer(), "the layer stays for a gamepad")
+    here = play.shot("gamepad")
+    page.wait_for_timeout(700)
+    assert difference(here, play.shot("gamepad-walked")) > 2, "the gamepad did not walk"
+    play.scene.evaluate(push, [0, -1])
+    page.wait_for_timeout(700)
+    assert not play.layer()
+    page.evaluate("frame.focus()")
+    keys.press("Shift")
+    play.until(play.layer, "no layer after the gamepad was put down")
+    keys.press("w")
+    play.until(play.locked, "no lock after the gamepad was put down")
+
+    page.evaluate("leave()")
+    play.enter(GAMES[:1], "solace:cabinet")
+    page.evaluate("frame.focus()")
+    keys.press("ArrowUp")
+    play.until(play.locked, "a walking key did not take the mouse")
+    play.scene.evaluate("layers.length = 0")
+    keys.press("f")
+    play.wait("activate")
+    page.evaluate("openTable()")
+    assert play.wait("staged")["ok"]
+    page.click("#close")
+    page.wait_for_timeout(1500)
+    play.shot("table")
+    assert not play.locked() and not play.scene.evaluate("layers.length"), "the layer lies over the table"
+
+
 def guard(play):
     """Without a listed host nothing changes: no bridge, no entrances, the normal game."""
     page, scene = play.page, play.args.scene
@@ -434,6 +654,7 @@ def guard(play):
     page.wait_for_timeout(900)
     assert page.evaluate("canvas.solaceScene === undefined && window.parent === window")
     assert play.page_text(page) == ["steps", "art", "corner"], "the page on its own lost its text"
+    play.check_stand_in(page)
     start = play.shot("standalone")
     play.page.mouse.click(640, 400)
     play.page.keyboard.down("w")
@@ -442,7 +663,7 @@ def guard(play):
     assert difference(start, play.shot("standalone-walk")) > 2
 
 
-SCENARIOS = dict(painting=painting, cabinet=cabinet, room=room, table=table, desktop=desktop, guard=guard)
+SCENARIOS = dict(painting=painting, cabinet=cabinet, room=room, table=table, desktop=desktop, capture=capture, pointer=pointer, guard=guard)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -451,7 +672,7 @@ if __name__ == "__main__":
     parser.add_argument("--scene", default="http://127.0.0.1:19178")
     parser.add_argument("--host-port", type=int, default=19179)
     parser.add_argument("--room", type=Path, default=Path(__file__).resolve().parents[4] / "rooms/pink-room")
-    parser.add_argument("--table", type=Path, help="folder from stage_sample.py, for the table scenario")
+    parser.add_argument("--table", type=Path, help="folder from stage_sample.py, for the table and pointer scenarios")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     host = ThreadingHTTPServer(("127.0.0.1", args.host_port), HostPage)
@@ -465,6 +686,7 @@ if __name__ == "__main__":
             ["--force-device-scale-factor=2", "--window-size=520,1100", "--touch-events=enabled"] if phone else []))
         context = chrome.new_context(no_viewport=True, has_touch=True) if phone else \
             chrome.new_context(viewport=dict(width=1280, height=800))
+        context.add_init_script(WATCH)
         page = context.new_page()
         messages = []
         page.on("console", lambda m: messages.append(m.text))
@@ -472,12 +694,16 @@ if __name__ == "__main__":
         page.goto(f"http://localhost:{args.host_port}/")
         started = time.time()
         try:
-            SCENARIOS[args.scenario](Play(page, args))
+            play = Play(page, args)
+            SCENARIOS[args.scenario](play)
+            assert not phone or not play.scene.evaluate("layers.length"), "the layer that asks for a mouse came on a phone"
             assert not [m for m in messages if m.startswith("PAGEERROR")], messages
             print(f"PASS {args.scenario} {time.time() - started:.0f}s")
         except BaseException:
             page.screenshot(path=args.output / f"{args.scenario}-failure.png")
             raise
         finally:
+            for frame in page.frames:
+                messages.append(f"STANDIN {frame.url} {frame.evaluate('window.standIn?.log')}")
             (args.output / f"{args.scenario}.log").write_text("\n".join(messages))
             chrome.close()
