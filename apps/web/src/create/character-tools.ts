@@ -44,7 +44,7 @@ export const characterTools = ({ edit, draw }: {
   draw: (description: string, signal?: AbortSignal) => Promise<string>;
 }): Record<string, AgentTool> => ({
   edit_card: {
-    description: 'Changes the named fields of the card and leaves the others. Returns the issues that still keep the player from submitting, and the whole card when somebody else changed it or when no field is named.',
+    description: 'Changes the named fields of the card and leaves the others. What the player changed since you last saw it stays, and you get it back. Returns the issues that still keep the player from submitting, and the whole card when somebody else changed it or when no field is named.',
     parameters: { type: 'object', properties: FIELDS, additionalProperties: false },
     run: async (input) => ({ text: await edit(changesOf(input)) }),
   },

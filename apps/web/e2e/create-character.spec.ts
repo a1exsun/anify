@@ -34,13 +34,13 @@ async function open(page: Page, { language = 'zh', model = 'fixed-reply' as stri
 
   const asked: string[] = [];
   const drawn: string[] = [];
-  /** Until the test lets it go, a drawing waits. */
-  const held = { drawing: Promise.resolve() };
+  /** Until the test lets it go, a drawing or an answer waits. */
+  const held = { drawing: Promise.resolve(), answer: Promise.resolve() };
   await page.route('https://service.test/**', async (route) => {
     const request = route.request();
     const isDrawing = request.url().endsWith('/images/generations');
     if (request.method() === 'POST') (isDrawing ? drawn : asked).push(request.postData()!);
-    if (isDrawing) await held.drawing;
+    await (isDrawing ? held.drawing : held.answer);
     const answer = await fakeModel(new Request(request.url(), { method: request.method(), headers: request.headers(), body: request.postData() }));
     // The player may have stopped it meanwhile.
     await answer.arrayBuffer().then((body) => route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: Buffer.from(body) })).catch(() => route.abort().catch(() => undefined));
@@ -346,6 +346,27 @@ test('what somebody wrote elsewhere into the same field stays until the player s
   await persona.fill('half and whole');
   await expect.poll(() => studio.character.persona).toBe('half and whole');
   await expect(panel(page).getByRole('alert')).toHaveCount(0);
+});
+
+test('the AI does not write over what the player wrote while it was thinking', async ({ page }) => {
+  const { asked, held, studio } = await open(page, { character: { ...MO, greeting: { zh: '你好。', en: 'Hello.' } } });
+  const release = Promise.withResolvers<void>();
+  held.answer = release.promise;
+  await page.goto('/create/mo');
+  // The first script writes the whole card.
+  await say(page, '做一个灯塔看守');
+  await expect.poll(() => asked.length).toBe(1);
+  await openCard(page);
+  await panel(page).getByLabel('见面第一句（中文）').fill('这句是我写的。');
+  await panel(page).getByLabel('性格', { exact: true }).fill('你是沈灯。');
+  await expect.poll(() => studio.character.persona).toBe('你是沈灯。');
+  release.resolve();
+  await expect(page.getByText(/做好了。/)).toBeVisible();
+  expect(studio.character.greeting).toEqual({ zh: '这句是我写的。', en: MO.greeting!.en });
+  expect(studio.character.persona).toBe('你是沈灯。');
+  // It hears what stayed and what the player wrote.
+  expect(asked[1]).toContain('greeting.zh, persona changed since you last saw the card');
+  expect(asked[1]).toContain('这句是我写的。');
 });
 
 test('a drawing of the AI goes on when the player leaves, and is neither lost nor paid for twice', async ({ page }) => {

@@ -38,8 +38,8 @@ function createWork() {
     shown: { pending: { changes: {}, before: {} }, refused: {}, saving: false } as Shown,
     /** As Studio last gave it. */
     card: undefined as Card | undefined,
-    /** The version that the AI has seen. */
-    seen: undefined as number | undefined,
+    /** The card as the AI last saw it. */
+    seen: undefined as Card | undefined,
     /** Whether a page shows it. */
     isOpen: false,
     /** The AI had a portrait drawn, and was stopped before it heard that it is there. */

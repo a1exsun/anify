@@ -4,7 +4,7 @@ import useSWR from 'swr';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
 import { useCardWork, type Pending } from './card-work';
-import { cardProblemsOf, ChangedElsewhere, fieldOf, saveChanges, valuesOf, withChanges, type Card, type Changes, type Field } from './character';
+import { cardProblemsOf, ChangedElsewhere, clashesOf, fieldOf, saveChanges, valuesOf, withChanges, type Card, type Changes, type Field } from './character';
 import { characterTools, written } from './character-tools';
 import { readConnections } from './connection';
 import { readCard, refusalOf, writeCard } from './drafts';
@@ -16,6 +16,14 @@ const PAUSE = 1000;
 
 /** Studio does not take the picture, so it is gone. */
 class PortraitRefused extends Error {}
+
+function reasonForAi(error: unknown): Error {
+  const { error: code, issues = [] } = refusalOf(error);
+  return new Error(code === 'character' ? `Nothing was saved, because:\n${issues.join('\n')}`
+    : code === 'stale' || error instanceof ChangedElsewhere ? 'Nothing was saved, because somebody changes this card on another page right now. Try again.'
+      : code === 'busy' ? 'Nothing was saved, because this account saved too often within a minute. Ask the player to go on in a minute.'
+        : code === 'not_found' ? 'Nothing was saved, because the player deleted this card. Stop here.' : 'Nothing was saved, because Anify could not be reached. Try once more, then tell the player.');
+}
 
 const isEmpty = ({ changes, portrait }: Pick<Pending, 'changes' | 'portrait'>) => portrait === undefined && Object.keys(changes).length === 0;
 
@@ -171,26 +179,40 @@ export function useCharacter(uid: string, draftId: string) {
     quietly(flush());
   }
 
-  /** For the AI, whose changes stand or fall at once: it can try again by itself. */
+  /** What the AI hears of the card, with the words that the player could not save yet. */
+  function tell(card: Card): string {
+    work.seen = card;
+    work.unheard = false;
+    return written({ ...card, character: withChanges(card.character, work.shown.pending.changes) });
+  }
+
+  /** For the AI, whose changes stand or fall at once: it can try again by itself. What somebody wrote since the AI last saw the card stays. */
   async function edit(changes: Changes): Promise<string> {
     // What the player just typed comes first. If that fails, the player hears of it.
     await flush().catch(() => undefined);
     return work.inTurn(async () => {
-      const isLook = Object.keys(changes).length === 0;
+      const read = () => readCard(draftId).catch((error) => { throw reasonForAi(error); });
+      const fields = Object.keys(changes);
+      if (fields.length === 0) return tell(await read());
       const { seen } = work;
-      let saved: Card;
-      try {
-        saved = isLook ? await readCard(draftId) : await save(changes, [valuesOf((work.card ??= await readCard(draftId)).character, Object.keys(changes))]);
-      } catch (error) {
-        const { error: code, issues = [] } = refusalOf(error);
-        throw new Error(code === 'character' ? `Nothing was saved, because:\n${issues.join('\n')}`
-          : code === 'stale' || error instanceof ChangedElsewhere ? 'Nothing was saved, because somebody changes this card on another page right now. Try again.'
-            : code === 'busy' ? 'Nothing was saved, because this account saved too often within a minute. Ask the player to go on in a minute.'
-              : code === 'not_found' ? 'Nothing was saved, because the player deleted this card. Stop here.' : 'Nothing was saved, because Anify could not be reached. Try once more, then tell the player.');
+      work.card ??= await read();
+      for (let isLate = false; ; isLate = true) {
+        const { card, shown: { pending } } = work;
+        const clashes: string[] = seen ? clashesOf(card.character, changes, valuesOf(seen.character, fields)) : card.version > 0 ? fields : [];
+        const kept = fields.filter((field) => field in pending.changes || clashes.includes(field));
+        const mine = Object.fromEntries(Object.entries(changes).filter(([field]) => !kept.includes(field)));
+        const why = `${kept.join(', ')} changed since you last saw the card, so that stays as it is now, unless the player asks for something else.`;
+        if (Object.keys(mine).length === 0) throw new Error(`Nothing was saved. ${why} ${tell(card)}`);
+        try {
+          const saved = await save(mine, [valuesOf(card.character, fields)]);
+          const isNews = saved.version !== (seen?.version ?? 0) + 1;
+          const told = tell(saved);
+          return kept.length ? `The rest is saved. ${why} ${told}` : isNews ? told : JSON.stringify({ issues: saved.issues });
+        } catch (error) {
+          if (isLate || !(error instanceof ChangedElsewhere)) throw reasonForAi(error);
+          work.card = error.card;
+        }
       }
-      work.seen = saved.version;
-      work.unheard = false;
-      return !isLook && saved.version === seen! + 1 ? JSON.stringify({ issues: saved.issues }) : written(saved);
     });
   }
 
@@ -244,10 +266,9 @@ export function useCharacter(uid: string, draftId: string) {
     /** The card for the next message to the AI, when it has not seen this version. */
     news(): string | undefined {
       const { card } = work;
-      if (!card?.version || card.version === work.seen) return undefined;
-      work.seen = card.version;
-      work.unheard = false;
-      return `The card is now: ${written(card)}`;
+      const isNews = card && card.version > 0 && card.version !== work.seen?.version;
+      if (card && !isNews) work.seen = card;
+      return isNews ? `The card is now: ${tell(card)}` : undefined;
     },
   };
 }

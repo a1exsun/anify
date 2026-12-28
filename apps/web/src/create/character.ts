@@ -38,7 +38,7 @@ export const valuesOf = (character: DraftCharacter, fields: string[]): Changes =
 const plain = (value: unknown) => value !== null && typeof value === 'object' ? Object.entries(value).sort().join() : value;
 const isSame = (one: unknown, other: unknown) => plain(one) === plain(other);
 /** Which of the changes are for fields that hold something new to whoever made them. The same change in both places is not. */
-const clashesOf = (character: DraftCharacter, changes: Changes, ...known: Changes[]): Field[] => (Object.keys(changes) as Field[])
+export const clashesOf = (character: DraftCharacter, changes: Changes, ...known: Changes[]): Field[] => (Object.keys(changes) as Field[])
   .filter((field) => ![changes, ...known].some((values) => field in values && isSame(at(character, field), values[field])));
 
 /** Somebody else changed the same fields. Nothing is saved, and the card is as it is now. */
