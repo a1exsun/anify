@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ReadableStream as WebStream } from 'node:stream/web';
 import { setTimeout as wait } from 'node:timers/promises';
+import { debugReply } from '../../apps/codex-shell/src/server/debugScript.ts';
 import { CARDS, type Call } from './character-script.ts';
 import { RUNS as ROOM, type Run } from './room-script.ts';
 import { RUNS as WORLD } from './world-script.ts';
@@ -67,6 +68,22 @@ function replyTo(history: Item[], script?: Call[][]): Reply {
   if (next) return { text: `${next[chinese ? 'zh' : 'en']}${say('。', '.')}`, call: { name: next.name, input: next.name === 'run' ? { note: next[chinese ? 'zh' : 'en'], ...next.input } : next.input } };
   const pictures = since.reduce((sum, item) => sum + item.pictures, 0);
   return { text: say(`做好了。${pictures ? `我一共看了 ${pictures} 张照片，` : ''}还想改哪里就告诉我。`, `Done. ${pictures ? `I looked at ${pictures} photos. ` : ''}Tell me what else to change.`) };
+}
+
+/** A turn of the game: the same fixed replies as in debug mode, read from nothing but the request, as a real model has to. */
+function playOn(history: Item[]) {
+  const at = history.findLastIndex(({ kind, text }) => kind === 'user' && text.includes('Anify current run operation id: '));
+  const results = history.slice(at).filter(({ kind }) => kind === 'result').map(({ text }) => text);
+  // Codex adds the skills to the message, and a service may take both as one.
+  const prompt = history[at]!.text.replace(/<skill>.*?<\/skill>/gsu, '').trim();
+  const characters = /characters in this run, by ID: (.*)/u.exec(prompt)![1]!;
+  return debugReply({
+    runId: /current run operation id: (\S+)/u.exec(prompt)![1]!,
+    // shortcut: only the last paragraph of what the player said, until a test says more.
+    input: prompt.split('\n\n').at(-1)!,
+    gm: prompt.includes('GM logical thread id'),
+    characters: characters === 'none' ? [] : characters.split(', '),
+  }, results);
 }
 
 /** Whole characters, so that no emoji is cut in two. */
@@ -196,7 +213,14 @@ export async function fakeModel(request: Request): Promise<Response> {
   const run = tools.find(({ name }) => name === 'run');
   // What the page says about its tool tells a world from a room.
   const script = run ? callsOf(/\bworld\b/.test(run.description) ? WORLD : ROOM) : tools.some(({ name }) => name === 'edit_card') ? CARDS : undefined;
-  const events = ENCODERS[format](replyTo(history, script), body.model);
+  let reply = replyTo(history, script);
+  if (tools.some(({ name }) => name === 'mcp__anify__anify_begin_operation')) {
+    const { text = '', call, fail: fails, waitMs } = playOn(history);
+    if (fails) return fail(503, 'The player asked for a failure.');
+    if (waitMs) await wait(waitMs, undefined, { signal: request.signal });
+    reply = { text, call: call && { name: `mcp__anify__${call.name}`, input: call.arguments } };
+  }
+  const events = ENCODERS[format](reply, body.model);
   // Not the generator itself: Node ends the whole process when the page leaves during the last piece of one.
   return new Response(WebStream.from(stream(events, failure === 'cut')) as ReadableStream, { headers: { ...headers, 'content-type': 'text/event-stream' } });
 }
