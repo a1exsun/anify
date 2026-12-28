@@ -265,6 +265,7 @@ export class AdventureBackend {
       const record: Record<string, unknown> = { ...createRemoteRecord(player.save), uid };
       return [200, { success: true, message: 'Done.', stateChanged: true, data: { record, save: record.game } }];
     }
+    if (path === '/characters') return [200, { characters: [] }];
     if (path === '/player/media-bookmarks' && method === 'GET') {
       return [200, { active: this.companionState(player).active, items: this.bookmarks(player).map((item) => {
         const { kind, summary, url } = this.media(item.sourceSessionId)[0];

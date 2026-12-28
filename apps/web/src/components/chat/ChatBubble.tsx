@@ -1,9 +1,11 @@
 import { Fragment, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { useAppI18n } from "@/i18n/useAppI18n";
-import { useCharacters } from "@/hooks/useCharacters";
+import { useWorld } from "@/contexts/WorldContext";
 import { usePlayerAvatar } from "@/hooks/usePlayerAvatar";
 import { parseChatContent, type ChatSegment } from "@/lib/parseChatSegments";
+import type { Contact } from "@/lib/contacts";
+import { CharacterPortrait } from "@/components/ui/CharacterPortrait";
 import { InlineMarkdownText } from "@/components/ui/InlineMarkdownText";
 import { PlayerAvatar } from "@/components/ui/PlayerAvatar";
 import { NameInitial, WorldPicture } from "@/components/ui/WorldPicture";
@@ -37,10 +39,12 @@ interface ChatBubbleProps {
   message: ChatBubbleMessage;
   /** For a speaker who is nobody of the story: stands in place of the portrait, and brackets are no actions. */
   icon?: ReactNode;
+  /** Who answers on the home page, also somebody who is not in the world. */
+  contact?: Contact;
 }
 
-export function ChatBubble({ message, icon }: ChatBubbleProps) {
-  const { getCharacter } = useCharacters();
+export function ChatBubble({ message, icon, contact }: ChatBubbleProps) {
+  const { getCharacter } = useWorld();
   const playerAvatarUrl = usePlayerAvatar();
   const bubbleBaseClass = "inline-block max-w-2xl rounded-2xl px-4 py-3";
   const playerBubbleClass = `${bubbleBaseClass} rounded-br-md bg-emerald-500 text-white`;
@@ -48,7 +52,7 @@ export function ChatBubble({ message, icon }: ChatBubbleProps) {
   const systemBubbleClass = "rounded-2xl border border-sky-300/18 bg-sky-400/10 px-4 py-3 text-sky-50";
   const errorBubbleClass = "bg-red-500/10 border border-red-500/20 rounded-2xl p-4 text-red-300/90";
 
-  const senderCharacter = getCharacter(message.sender);
+  const senderCharacter = contact ?? getCharacter(message.sender);
   const senderDisplayName = message.speakerName ?? senderCharacter?.name ?? message.sender;
   const isPlayer = message.sender === "player";
   const isSystemMessage = message.sender === "system";
@@ -56,6 +60,19 @@ export function ChatBubble({ message, icon }: ChatBubbleProps) {
   const isStreaming = message.status === "streaming";
   const segments: ChatSegment[] = isPlayer || isSystemMessage ? [] : icon ? [{ type: "dialogue", text: message.content }] : parseChatContent(message.content, isStreaming);
   const isTypingPlaceholder = !isPlayer && !isSystemMessage && isStreaming && segments.length === 0;
+
+  const initial = icon ?? <NameInitial name={senderDisplayName} />;
+  const head = contact?.portrait && (contact.face || contact.figure) ? (
+    <CharacterPortrait alt={senderDisplayName} face={contact.face} fallback={initial} figure={contact.figure} show="head" src={contact.portrait} />
+  ) : (
+    <WorldPicture
+      alt={senderDisplayName}
+      className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
+      src={senderCharacter?.portrait}
+      style={{ transformOrigin: "center top" }}
+      fallback={initial}
+    />
+  );
 
   const renderNarrativeSegment = (segment: ChatSegment, key: string) => (
     <motion.div
@@ -84,13 +101,7 @@ export function ChatBubble({ message, icon }: ChatBubbleProps) {
       <div className="flex w-full items-end gap-3">
         <div className="w-14 shrink-0">
           <div className="relative h-12 w-12 overflow-hidden rounded-full border border-white/20 bg-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.28)]">
-            <WorldPicture
-              alt={senderDisplayName}
-              className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
-              src={senderCharacter?.portrait}
-              style={{ transformOrigin: "center top" }}
-              fallback={icon ?? <NameInitial name={senderDisplayName} />}
-            />
+            {head}
           </div>
           {message.speakerName && (
             <p className="mt-1 text-center text-base leading-4 text-white/75">{senderDisplayName}</p>
@@ -117,13 +128,7 @@ export function ChatBubble({ message, icon }: ChatBubbleProps) {
       <div className="flex w-full items-end gap-3">
         <div className="w-14 shrink-0">
           <div className="relative h-12 w-12 overflow-hidden rounded-full border border-white/20 bg-white/10 shadow-[0_8px_20px_rgba(0,0,0,0.28)]">
-            <WorldPicture
-              alt={senderDisplayName}
-              className="absolute inset-0 h-full w-full object-cover object-top scale-[3.5]"
-              src={senderCharacter?.portrait}
-              style={{ transformOrigin: "center top" }}
-              fallback={<NameInitial name={senderDisplayName} />}
-            />
+            {head}
           </div>
           {message.speakerName && (
             <p className="mt-1 text-center text-base leading-4 text-white/75">{senderDisplayName}</p>

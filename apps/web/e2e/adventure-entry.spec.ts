@@ -182,7 +182,8 @@ test('an adventure the GM ends returns to the one reality and keeps home usable'
   await openEntry(page);
   await expect(page.getByTestId('adventure-entry-world-sky')).toBeVisible();
   await expect(page.getByTestId('adventure-entry-active')).toHaveCount(0);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anify-active-character')!).state.activeCharacterId)).toBe('lyra');
+  await page.goto('/');
+  await expect(page.getByText('Lyra', { exact: true })).toBeVisible();
 });
 
 test('a bookmark still being saved when the player leaves is cancelled and never reaches reality', async ({ page }) => {

@@ -3,6 +3,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { storeSettings, useFirebaseUser } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
+import { e2eWorld } from './fixtures/world';
 
 test.use({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, launchOptions: { args: ['--mute-audio'] } });
 
@@ -46,8 +47,8 @@ for (const height of [874, 568]) {
   });
 }
 
-test('an empty chat invites the player to write, until there is a message', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }) });
+test('an empty chat with somebody who has no greeting invites the player to write, until there is a message', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town' }), world: { ...e2eWorld, characters: e2eWorld.characters.map((character) => ({ ...character, greeting: '' })) } });
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route('**/api/codex/v1/messages?**', async (route) => {

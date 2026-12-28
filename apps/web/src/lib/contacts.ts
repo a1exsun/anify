@@ -1,0 +1,52 @@
+import type { Character } from '@anify/module-contract';
+import type { Area, ListedCharacter } from '@anify/module-contract/character';
+import { TRIAL } from '@anify/module-contract/trial';
+
+import type { AppLanguage } from '@/i18n/types';
+
+/** Somebody who can stand on the home page: a person of the world, a published character or a draft of the player. */
+export interface Contact {
+  /** What the choice of the player is remembered by. */
+  key: string;
+  /** The ID in the chat service; without it nobody can talk to them. */
+  characterId?: string;
+  name: string;
+  greeting?: string;
+  portrait?: string | null;
+  figure: Area | null;
+  face: Area | null;
+  /** Who this is in the world, with the outfits and the affection there. */
+  person?: Character;
+  /** Only for a draft, which its author can go on with. */
+  draftId?: string;
+}
+
+/** How the draft of a character is remembered as the one on the home page. Every version of it has an ID that begins like this. */
+export const draftKey = (draftId: string): string => `${TRIAL}${draftId}`;
+export const draftOf = (key: string | null): string | undefined => key?.startsWith(TRIAL) ? key.slice(TRIAL.length) : undefined;
+
+type Card = Pick<ListedCharacter, 'name' | 'greeting' | 'portrait' | 'figure' | 'face'>;
+
+export const cardContact = (key: string, { name, greeting, portrait, figure, face }: Card, language: AppLanguage): Contact =>
+  ({ key, name: name[language], greeting: greeting[language], portrait, figure, face });
+
+/** The world names a person, and the character who speaks for them brings the picture and the first words. */
+export function personContact(person: Character, published: readonly ListedCharacter[], language: AppLanguage): Contact {
+  const { id, characterId, name, greeting, portrait } = person;
+  const character = published.find((candidate) => candidate.id === characterId);
+  return {
+    ...(character ? cardContact(id, character, language) : { greeting, portrait, figure: null, face: null }),
+    key: characterId ?? id, characterId, name, person,
+  };
+}
+
+/** Everybody but the drafts. Who speaks for a person of the world is listed there alone. */
+export function listContacts(people: readonly Character[], published: readonly ListedCharacter[], language: AppLanguage) {
+  const world = people
+    .filter(({ characterId }, index) => characterId && people.findIndex((other) => other.characterId === characterId) === index)
+    .map((person) => personContact(person, published, language));
+  const others = published
+    .filter(({ id }) => !world.some(({ characterId }) => characterId === id))
+    .map((character) => ({ ...cardContact(character.id, character, language), characterId: character.id }));
+  return { world, published: others };
+}

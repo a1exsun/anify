@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BookUser, Hammer, Heart, MessageCircle, Phone, Shirt, Sparkles, Star, X } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { BookUser, Hammer, Heart, MessageCircle, PencilLine, Phone, Shirt, Sparkles, Star, X } from "lucide-react";
 
 import { ContactsModal } from "@/components/ContactsModal";
 import { OutfitModal } from "@/components/OutfitModal";
 import { CharacterChatTranscript } from "@/components/CharacterChatTranscript";
 import { ChatPanelLayout } from "@/components/ChatPanelLayout";
+import { CharacterPortrait } from "@/components/ui/CharacterPortrait";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { WorldPicture } from "@/components/ui/WorldPicture";
 import { useChatMode } from "@/contexts/ChatModeContext";
 import { useGameData } from "@/contexts/GameDataContext";
 import { useCurrentWorld } from "@/contexts/WorldContext";
-import { useCharacters } from "@/hooks/useCharacters";
 import { useCharacterStore } from "@/stores/characterStore";
 import { characterPortraitOptions, selectedCharacterPortrait } from "@/lib/characterPortraits";
 import { useOutfitStore } from "@/stores/outfitStore";
@@ -38,15 +38,21 @@ function Dashboard() {
   const isMobileLaunchDevice = isMobileDevice();
   const [showContacts, setShowContacts] = useState(false);
   const [showOutfits, setShowOutfits] = useState(false);
-  const { messages, earlier, chatHistoryLoading: isHistoryLoading, chatReady } = useGameData();
-  const { activeCharacterId } = useCharacterStore();
-  const { getCharacter, defaultCharacter } = useCharacters();
+  const { messages, earlier, chatHistoryLoading: isHistoryLoading, chatReady, contact, draftGone } = useGameData();
+  const setActiveCharacter = useCharacterStore((state) => state.setActiveCharacter);
+  const [showDraftGone, setShowDraftGone] = useState(false);
   const currentWorld = useCurrentWorld();
   const { getEquippedOutfitId } = useOutfitStore();
-  const activeCharacter = activeCharacterId ? getCharacter(activeCharacterId) : null;
-  const displayedCharacter = activeCharacter ?? defaultCharacter;
-  const equippedOutfitId = displayedCharacter ? getEquippedOutfitId(displayedCharacter.id) : undefined;
+  // The world names its outfits after the person there.
+  const outfitOwner = contact?.person?.id ?? contact?.key;
+  const equippedOutfitId = outfitOwner ? getEquippedOutfitId(outfitOwner) : undefined;
 
+  useEffect(() => {
+    if (!draftGone) return;
+    setActiveCharacter(null);
+    setShowDraftGone(true);
+    setShowContacts(true);
+  }, [draftGone, setActiveCharacter]);
 
   // Track whether URL mode has been processed to avoid overriding manual mode changes
   const processedModeRef = useRef<string | undefined>(undefined);
@@ -105,15 +111,23 @@ function Dashboard() {
   const scopedMenuItems = chatMode === "off" ? normalModeMenuItems.filter((item) => !(isMobileLaunchDevice && item.key === "voice")) : baseMenuItems;
 
   // Character data from store (with fallbacks)
-  const characterName = displayedCharacter?.name ?? t("home.unselectedCharacter");
-  const portraitOptions = characterPortraitOptions(displayedCharacter, currentWorld?.outfits ?? [], t("overlay.outfit.defaultName"));
+  const characterName = contact?.name ?? t("home.unselectedCharacter");
+  const person = contact?.person;
+  const portraitOptions = characterPortraitOptions(
+    contact && { id: person?.id ?? contact.key, live2d: person?.live2d, portrait: contact.portrait },
+    person ? currentWorld?.outfits ?? [] : [],
+    t("overlay.outfit.defaultName"),
+    person?.portrait === contact?.portrait ? undefined : person?.portrait,
+  );
   const portrait = selectedCharacterPortrait(portraitOptions, equippedOutfitId);
   const poster = (
     <div className="character-wrapper">
-      <WorldPicture alt={t("home.characterImageAlt")} src={portrait?.imageUrl} />
+      {portrait && !portrait.id && contact?.figure
+        ? <CharacterPortrait alt={t("home.characterImageAlt")} className="h-full" face={contact.face} figure={contact.figure} src={portrait.imageUrl} />
+        : <WorldPicture alt={t("home.characterImageAlt")} src={portrait?.imageUrl} />}
     </div>
   );
-  const affection = displayedCharacter ? currentWorld?.characterAffection[displayedCharacter.id] : undefined;
+  const affection = person ? currentWorld?.characterAffection[person.id] : undefined;
   const affectionLevel = affection?.level ?? '—';
   const affectionProgress = affection?.progress ?? 0;
   // Engine projections supply all status values; empty bars indicate loading.
@@ -136,7 +150,8 @@ function Dashboard() {
             />
           </div>
           <span
-            className="text-lg italic font-bold tracking-wider text-white"
+            // Players give long names, which stay beside the buttons on the right.
+            className="line-clamp-2 max-w-[calc(100vw-11rem)] text-lg italic font-bold tracking-wider text-white [overflow-wrap:anywhere]"
             style={{
               fontFamily: 'Georgia, serif',
               WebkitTextStroke: '0.5px rgba(180, 180, 180, 0.6)',
@@ -206,6 +221,16 @@ function Dashboard() {
             />
           </div>
         </div>
+
+        {/* What a draft says is not public yet, and its author can go on with it. */}
+        {contact?.draftId && (
+          <div className="flex flex-col items-start gap-1 text-white" data-testid="home-draft">
+            <span className="rounded-full border border-amber-300/40 bg-amber-500/60 px-3 text-base">{t("home.draft.badge")}</span>
+            <Link className="flex min-h-11 items-center gap-1.5 rounded-xl border border-white/30 bg-black/45 px-3 text-base backdrop-blur-md" params={{ draftId: contact.draftId }} to="/create/$draftId">
+              <PencilLine aria-hidden size={18} />{t("home.draft.edit")}
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Right side menu buttons. A row on a phone on its side, where the notch takes the touches in the middle of the edge. */}
@@ -240,15 +265,16 @@ function Dashboard() {
             earlier={earlier}
             loading={isHistoryLoading}
             ready={chatReady}
+            contact={contact}
           />
         </ChatPanelLayout>
       )}
 
       {showContacts && (
-        <ContactsModal onClose={() => setShowContacts(false)} />
+        <ContactsModal draftGone={showDraftGone} onClose={() => { setShowContacts(false); setShowDraftGone(false); }} />
       )}
-      {showOutfits && displayedCharacter && (
-        <OutfitModal characterId={displayedCharacter.id} onClose={() => setShowOutfits(false)} />
+      {showOutfits && outfitOwner && (
+        <OutfitModal characterId={outfitOwner} options={portraitOptions} onClose={() => setShowOutfits(false)} />
       )}
     </div>
   );

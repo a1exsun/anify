@@ -622,6 +622,7 @@ export const zh = {
     syncingConversation: '正在同步对话记录...',
     loadingEarlier: '正在加载更早的内容...',
     earlierFailed: '没能加载更早的内容：{{reason}}',
+    draft: { badge: '草稿 · 未提交', edit: '接着改' },
     menu: {
       create: '创作',
       contacts: '通讯录',
@@ -634,10 +635,15 @@ export const zh = {
   overlay: {
     contacts: {
       title: '通讯录',
+      world: '这个世界的人',
+      published: '大家做的人物',
+      drafts: '我的草稿',
+      draft: '草稿',
+      draftGone: '这份草稿现在不能聊了：可能已经删掉，或者还缺必填的内容。可以去“创作”接着改，也可以先换一位聊。',
+      failed: '有些人物没能读出来，稍后再打开看看。',
     },
     outfit: {
       title: '换装',
-      loading: '加载服装中...',
       empty: '暂无可用服装',
       defaultName: '原始立绘',
     },

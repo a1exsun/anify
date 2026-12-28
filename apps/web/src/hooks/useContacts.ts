@@ -1,0 +1,116 @@
+import type { DraftCharacter, ListedCharacter } from '@anify/module-contract/character';
+import { useEffect, useMemo, useState } from 'react';
+import useSWR from 'swr';
+
+import { useAuth } from '@/contexts/AuthContext';
+import { useWorld } from '@/contexts/WorldContext';
+import { useDrafts } from '@/create/drafts';
+import { useAppI18n } from '@/i18n/useAppI18n';
+import { api } from '@/lib/api';
+import { ApiRequestError, describeApiError } from '@/lib/api-error';
+import { cardContact, draftKey, draftOf, listContacts, personContact, type Contact } from '@/lib/contacts';
+import { fetchFromServer } from '@/lib/fetchFromServer';
+import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
+import { useCharacterStore } from '@/stores/characterStore';
+import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
+
+const NOBODY: never[] = [];
+
+/** The people of the world and the published characters. */
+function useListedContacts(enabled: boolean) {
+  const uid = useAuth().user?.uid;
+  const { language } = useAppI18n();
+  const { currentWorld } = useWorld();
+  const { data, error } = useSWR(enabled && uid ? ['characters', uid] : null, async () =>
+    (await api.request('/v1/characters', { cache: 'no-store', suppressGlobalError: true }) as { characters: ListedCharacter[] }).characters, { revalidateOnFocus: false });
+  const people = currentWorld?.characters ?? NOBODY;
+  const published = data ?? NOBODY;
+  const contacts = useMemo(() => listContacts(people, published, language), [people, published, language]);
+  return { ...contacts, people, characters: published, failed: !!error && !data, settled: !!currentWorld && (!!data || !!error) };
+}
+
+/** The drafts of the player that can already talk. A published one stands among the characters, so it is not listed twice. */
+function useDraftContacts() {
+  const uid = useAuth().user?.uid;
+  const { language } = useAppI18n();
+  const drafts = useDrafts();
+  const wanted = drafts.data?.filter(({ kind, state }) => kind === 'character' && state !== 'live');
+  const cards = useSWR(uid && wanted?.length ? ['draft-characters', uid, ...wanted.map(({ id, changedAt }) => `${id} ${changedAt}`)] : null, () =>
+    Promise.all(wanted!.map(async ({ id }) => {
+      try {
+        return { id, ...await api.request(`/studio/drafts/${id}/character`, { suppressGlobalError: true }) as { character: DraftCharacter; portrait: string | null; trial: boolean } };
+      } catch (error) {
+        // Another device may have deleted it just now.
+        if (error instanceof ApiRequestError && error.status === 404) return null;
+        throw error;
+      }
+    })), { keepPreviousData: true });
+  const contacts = (cards.data ?? NOBODY).flatMap((card): Contact[] =>
+    card?.trial ? [{ ...cardContact(draftKey(card.id), { ...card.character, portrait: card.portrait }, language), draftId: card.id }] : []);
+  return { contacts, failed: !!(drafts.error ?? cards.error) };
+}
+
+export function useContacts() {
+  const listed = useListedContacts(true);
+  const drafts = useDraftContacts();
+  return { world: listed.world, published: listed.published, drafts: drafts.contacts, failed: listed.failed || drafts.failed };
+}
+
+type Trial = ListedCharacter & { characterId: string };
+
+/** The newest version of a draft; null when nobody can talk to it. */
+async function askTrial(draftId: string, signal: AbortSignal): Promise<Trial | null> {
+  const response = await fetchFromServer(`${import.meta.env.VITE_STUDIO_ORIGIN}/character/${draftId}/trial`, { cache: 'no-store', signal });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new ApiRequestError(describeApiError(null, response.status), response.status, null);
+  return await response.json() as Trial;
+}
+
+const TRIAL_ENDPOINT = '/character/trial';
+
+/** Asks for the version of a draft anew whenever the player comes to it or opens the chat, because it may have changed since. */
+function useTrial(draftId: string | undefined, home: boolean, chatting: boolean) {
+  const [attempt, setAttempt] = useState(0);
+  const question = home && draftId ? `${draftId} ${chatting} ${attempt}` : null;
+  const [answer, setAnswer] = useState<{ question: string | null; draftId: string; trial: Trial | null | undefined }>();
+  useEffect(() => {
+    if (!question || !draftId) return;
+    const controller = new AbortController();
+    const { notice, dismiss } = useGlobalRequestErrorStore.getState();
+    askTrial(draftId, controller.signal).then((trial) => {
+      if (controller.signal.aborted) return;
+      if (notice?.endpoint === TRIAL_ENDPOINT) dismiss();
+      setAnswer({ question, draftId, trial });
+    }, (error: unknown) => {
+      if (controller.signal.aborted) return;
+      reportGlobalRequestError(error, { endpoint: TRIAL_ENDPOINT, retry: () => setAttempt((count) => count + 1) });
+      setAnswer({ question, draftId, trial: undefined });
+    });
+    return () => {
+      controller.abort();
+      // The picture may stay, but the next chat needs a new answer.
+      setAnswer((last) => last && { ...last, question: null });
+    };
+  }, [draftId, question]);
+  const asking = question !== null && answer?.question !== question;
+  const trial = answer?.draftId === draftId ? answer?.trial : undefined;
+  return { asking, trial: trial ?? undefined, gone: !asking && trial === null };
+}
+
+/** The one on the home page. Without a choice, or when the chosen one has left, it is the first person of the world. */
+export function useActiveContact(home: boolean, chatting: boolean): { contact: Contact | undefined; asking: boolean; gone: boolean } {
+  const key = useCharacterStore((state) => state.activeCharacterId);
+  const { language } = useAppI18n();
+  const { currentWorld } = useWorld();
+  const { world, published, people, characters, settled } = useListedContacts(home);
+  const draftId = draftOf(key);
+  const { trial, asking, gone } = useTrial(draftId, home, chatting);
+  const contact = useMemo((): Contact | undefined => {
+    if (draftId) return trial && { ...cardContact(draftKey(draftId), trial, language), characterId: asking ? undefined : trial.characterId, draftId };
+    if (!settled) return undefined;
+    const first = people.find(({ id }) => id === currentWorld?.world.defaultCharacter);
+    return [...world, ...published].find((candidate) => candidate.key === key)
+      ?? world.find(({ person }) => person === first) ?? world[0] ?? (first ? personContact(first, characters, language) : published[0]);
+  }, [asking, characters, currentWorld, draftId, key, language, people, published, settled, trial, world]);
+  return { contact, asking, gone };
+}

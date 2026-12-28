@@ -39,3 +39,8 @@ test('an equipped static outfit does not borrow the default rig even when it sha
   assert.equal(selectedCharacterPortrait(choices, 'dynamic')?.live2d, '/dynamic/rig.json');
   assert.equal(selectedCharacterPortrait(choices, 'removed')?.live2d, '/original/rig.json');
 });
+
+test('the picture of the character takes the place of the one in the world, which no outfit offers again', () => {
+  const choices = characterPortraitOptions({ id: 'lynn', portrait: '/own.webp' }, [outfit('default', 'lynn', '/original.png'), outfit('uniform', 'lynn', '/uniform.png')], 'Original', '/original.png');
+  assert.deepEqual(choices.map(({ id, imageUrl }) => [id, imageUrl]), [['', '/own.webp'], ['uniform', '/uniform.png']]);
+});

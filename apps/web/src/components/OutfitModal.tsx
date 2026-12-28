@@ -1,28 +1,26 @@
 import { Check } from 'lucide-react';
 
-import { useWorld } from '@/contexts/WorldContext';
 import { useAppI18n } from '@/i18n/useAppI18n';
-import { characterPortraitOptions, selectedCharacterPortrait } from '@/lib/characterPortraits';
+import { selectedCharacterPortrait, type CharacterPortraitOption } from '@/lib/characterPortraits';
 import { useOutfitStore } from '@/stores/outfitStore';
 import { GameOverlayPanel } from './GameOverlayPanel';
 import { NameInitial, WorldPicture } from './ui/WorldPicture';
 
 interface OutfitModalProps {
   characterId: string;
+  options: readonly CharacterPortraitOption[];
   onClose: () => void;
 }
 
-export function OutfitModal({ characterId, onClose }: OutfitModalProps) {
+export function OutfitModal({ characterId, options, onClose }: OutfitModalProps) {
   const { t } = useAppI18n();
-  const { currentWorld, isLoading, getCharacter } = useWorld();
   const selectedId = useOutfitStore((state) => state.equippedByCharacter[characterId]);
   const setEquippedOutfit = useOutfitStore((state) => state.setEquippedOutfit);
-  const options = characterPortraitOptions(getCharacter(characterId), currentWorld?.outfits ?? [], t('overlay.outfit.defaultName'));
   const selected = selectedCharacterPortrait(options, selectedId);
 
   return (
     <GameOverlayPanel onClose={onClose} title={t('overlay.outfit.title')} widthClass="w-[95vw] max-w-[800px]">
-      {isLoading ? <p className="py-12 text-center text-white/60">{t('overlay.outfit.loading')}</p> : options.length === 0 ? (
+      {options.length === 0 ? (
         <p className="py-12 text-center text-white/60">{t('overlay.outfit.empty')}</p>
       ) : (
         <div className="max-h-full overflow-y-auto overscroll-contain">

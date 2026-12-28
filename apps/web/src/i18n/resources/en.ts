@@ -622,6 +622,7 @@ export const en = {
     syncingConversation: 'Syncing conversation...',
     loadingEarlier: 'Loading earlier messages...',
     earlierFailed: 'Could not load earlier messages: {{reason}}',
+    draft: { badge: 'Draft · not submitted', edit: 'Edit' },
     menu: {
       create: 'Create',
       contacts: 'Contacts',
@@ -634,10 +635,15 @@ export const en = {
   overlay: {
     contacts: {
       title: 'Contacts',
+      world: 'In this world',
+      published: 'Made by players',
+      drafts: 'My drafts',
+      draft: 'Draft',
+      draftGone: 'You cannot talk to this draft any more. It was deleted, or something it needs is missing. Go on with it under Create, or talk to somebody else.',
+      failed: 'Some characters could not be loaded. Open this again later.',
     },
     outfit: {
       title: 'Outfits',
-      loading: 'Loading outfits...',
       empty: 'No outfits available',
       defaultName: 'Default',
     },

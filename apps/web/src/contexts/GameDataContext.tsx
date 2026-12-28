@@ -3,11 +3,10 @@ import { useLocation } from "@tanstack/react-router";
 
 import type { EarlierHistory } from "@/hooks/useCodexConversation";
 import { useCharacterChatSession, type CharacterChatMessage } from "@/hooks/useCharacterChatSession";
-import { useCharacterStore } from "@/stores/characterStore";
 import { useChatMode } from "./ChatModeContext";
-import { useWorld } from "./WorldContext";
-import { useCharacters } from "@/hooks/useCharacters";
+import { useActiveContact } from "@/hooks/useContacts";
 import { useSave } from "@/hooks/useSave";
+import type { Contact } from "@/lib/contacts";
 
 export interface GameCharacter {
   name: string;
@@ -31,6 +30,10 @@ export interface GameCharacter {
 }
 
 interface GameDataContextType {
+  /** The one on the home page. */
+  contact: Contact | undefined;
+  /** Whether nobody can talk to the chosen draft any more. */
+  draftGone: boolean;
   /** Current chat session messages */
   messages: CharacterChatMessage[];
   earlier: EarlierHistory;
@@ -48,42 +51,10 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const { chatMode } = useChatMode();
 
-  const { currentWorld } = useWorld();
-  const { characters: worldCharacters } = useCharacters();
-
-  // Get active character for responses
-  const { activeCharacterId, setActiveCharacter } = useCharacterStore();
-  
   const { save, record } = useSave();
-
-  // Track previous character to detect switches
-  const isHomeChatSessionEnabled = location.pathname === "/" && chatMode !== "off";
-  const chatCharacters = React.useMemo(
-    () => worldCharacters.filter((character) => !!character.characterId),
-    [worldCharacters],
-  );
-  const activeCharacter = chatCharacters.find((character) => character.id === activeCharacterId);
-
-  React.useEffect(() => {
-    // Only the home world offers home characters; visiting another world must not replace the choice.
-    if (chatCharacters.length === 0 || !currentWorld?.isHome) {
-      return;
-    }
-
-    const hasActiveCharacter = activeCharacterId
-      ? chatCharacters.some((character) => character.id === activeCharacterId)
-      : false;
-
-    if (!hasActiveCharacter) {
-      const configuredDefaultId = currentWorld?.world.defaultCharacter;
-      const fallbackCharacterId = chatCharacters.some((character) => character.id === configuredDefaultId)
-        ? configuredDefaultId
-        : chatCharacters[0]?.id;
-      if (fallbackCharacterId) {
-        setActiveCharacter(fallbackCharacterId);
-      }
-    }
-  }, [activeCharacterId, chatCharacters, currentWorld, setActiveCharacter]);
+  const isHome = location.pathname === "/";
+  const isHomeChatSessionEnabled = isHome && chatMode !== "off";
+  const { contact, asking, gone: draftGone } = useActiveContact(isHome, isHomeChatSessionEnabled);
 
   const character = React.useMemo<GameCharacter | null>(() => {
     const playerStats = save?.player;
@@ -122,14 +93,15 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     clearMessages,
     streaming: chatStreaming,
     stop: stopChat,
-    historyLoading: chatHistoryLoading,
+    historyLoading,
   } = useCharacterChatSession({
-    senderId: activeCharacterId ?? undefined,
-    characterId: activeCharacter?.characterId,
+    senderId: contact?.key,
+    characterId: contact?.characterId,
     enabled: isHomeChatSessionEnabled,
     loadHistory: true,
   });
-  const chatReady = isHomeChatSessionEnabled && Boolean(activeCharacter?.characterId) && !chatHistoryLoading;
+  const chatReady = isHomeChatSessionEnabled && Boolean(contact?.characterId) && !historyLoading;
+  const chatHistoryLoading = historyLoading || (isHomeChatSessionEnabled && asking);
 
   const sendMessage = React.useCallback(
     async (content: string, onAccepted: () => void) => {
@@ -145,6 +117,8 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
 
   const value = React.useMemo(
     () => ({
+      contact,
+      draftGone,
       messages,
       earlier,
       chatStreaming,
@@ -155,7 +129,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
       sendMessage,
       clearMessages,
     }),
-    [messages, earlier, chatStreaming, stopChat, chatReady, chatHistoryLoading, character, sendMessage, clearMessages]
+    [contact, draftGone, messages, earlier, chatStreaming, stopChat, chatReady, chatHistoryLoading, character, sendMessage, clearMessages]
   );
 
   return (

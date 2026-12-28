@@ -7,7 +7,7 @@ import { fetchFromServer } from '@/lib/fetchFromServer';
 
 export interface ListedDraft {
   id: string;
-  kind: 'room' | 'world';
+  kind: 'room' | 'world' | 'character';
   /** Empty until the AI has given one. */
   name: string;
   changedAt: string;

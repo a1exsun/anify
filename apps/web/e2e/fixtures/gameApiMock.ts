@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import type { ListedCharacter } from '@anify/module-contract/character';
 import type { ActionResult, AdventureSession, CoreSaveData } from '@/types/engine';
 
 import { e2eUser } from './auth.ts';
@@ -119,6 +120,8 @@ interface InstallGameApiMockOptions {
   codexEventsDelayMs?: number;
   codexRunDelayMs?: number;
   codexOutput?: string;
+  /** The published characters. */
+  characters?: ListedCharacter[];
 }
 
 export async function installGameApiMock(page: Page, options: InstallGameApiMockOptions = {}): Promise<void> {
@@ -141,6 +144,8 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
   });
   await page.route((url) => /^\/api\/v1\/worlds\/[^/]+$/u.test(routePath(url)), (route) => json(route, { data: world.world }));
   await page.route((url) => /^\/api\/v1\/worlds\/[^/]+\/metadata$/u.test(routePath(url)), (route) => json(route, { ...world, isHome: route.request().url().includes('/worlds/home/') }));
+  await page.route('**/api/v1/characters', (route) => json(route, { characters: options.characters ?? [] }));
+  await page.route('**/api/studio/drafts', (route) => json(route, { drafts: [] }));
   await page.route('**/api/v1/player/save', (route) => {
     if (route.request().method() === 'DELETE') {
       worldReset = true;

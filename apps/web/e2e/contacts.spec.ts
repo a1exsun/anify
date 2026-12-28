@@ -1,0 +1,168 @@
+import { readFileSync } from 'node:fs';
+
+import type { ListedCharacter } from '@anify/module-contract/character';
+import { expect, test, type Page } from '@playwright/test';
+
+import { installGameApiMock } from './fixtures/gameApiMock';
+import { runsOf, storeLanguage } from './fixtures/page';
+import { createBaseSave } from './fixtures/save';
+import { expectLocatorInViewport, expectNoHorizontalOverflow, expectNoLocatorOverlap } from './mobile-layout-assertions';
+
+const shots = process.env.ANIFY_CONTACTS_SCREENSHOTS;
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+const official = (id: string): ListedCharacter => {
+  const { persona: _, ...card } = JSON.parse(readFileSync(new URL(`../../../characters/${id}/character.json`, import.meta.url), 'utf8')) as ListedCharacter & { persona: string };
+  return { ...card, portrait: `/r2/${id}.webp` };
+};
+const DRAFT = 'A'.repeat(32);
+const DRAFT_NAME = { zh: '雾里的灯塔看守人', en: 'The Keeper of the Lighthouse in the Fog' };
+const WORDS = {
+  zh: { contacts: '通讯录', groups: ['这个世界的人', '大家做的人物', '我的草稿'], badge: '草稿 · 未提交', edit: '接着改', hello: '灯还亮着，进来吧。', gone: '这份草稿现在不能聊了' },
+  en: { contacts: 'Contacts', groups: ['In this world', 'Made by players', 'My drafts'], badge: 'Draft · not submitted', edit: 'Edit', hello: 'The light is still on. Come in.', gone: 'You cannot talk to this draft any more' },
+};
+
+/** Lyra speaks for a person of the world, Thera is published only, and one of three drafts can talk. */
+async function open(page: Page, { language = 'en' as 'zh' | 'en', path = '/' } = {}) {
+  await storeLanguage(page, language);
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language }), characters: [official('lyra'), official('thera')], codexOutput: 'Mind the stairs.' });
+  await page.route('**/r2/*.webp', (route) => route.fulfill({ contentType: 'image/webp', body: readFileSync(new URL(`../../../characters/${new URL(route.request().url()).pathname.slice(4, -5)}/portrait.webp`, import.meta.url)) }));
+  const card = { ...official('thera'), id: '', author: '', name: DRAFT_NAME, greeting: { zh: WORDS.zh.hello, en: WORDS.en.hello } };
+  const drafts = [[DRAFT, 'character', 'draft'], ['unfinished', 'character', 'draft'], ['published', 'character', 'live'], ['room', 'room', 'draft']]
+    .map(([id, kind, state]) => ({ id, kind, state, name: 'x', changedAt: '2026-12-28T04:00:00Z', preview: null, pullRequest: null }));
+  const read: string[] = [];
+  await page.route('**/api/studio/drafts', (route) => route.fulfill({ json: { drafts } }));
+  await page.route('**/api/studio/drafts/*/character', (route) => {
+    const id = route.request().url().split('/').at(-2)!;
+    read.push(id);
+    return route.fulfill({ json: { version: 1, character: card, portrait: '/r2/thera.webp', issues: [], trial: id === DRAFT } });
+  });
+  const studio = { version: 1, status: 200, asked: 0, read };
+  await page.route(`https://studio.test/character/${DRAFT}/trial`, (route) => {
+    studio.asked++;
+    const characterId = `draft-${DRAFT}-${studio.version}`;
+    const headers = { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' };
+    return studio.status === 200 ? route.fulfill({ json: { characterId, ...card, id: characterId, portrait: '/r2/thera.webp' }, headers }) : route.fulfill({ status: studio.status, json: { error: 'Not found' }, headers });
+  });
+  const threads: string[] = [];
+  await page.route('**/api/codex/v1/messages?**', (route) => {
+    threads.push(new URL(route.request().url()).searchParams.get('threadId')!);
+    return route.fulfill({ json: { messages: [], nextCursor: null } });
+  });
+  await page.goto(path);
+  return { studio, threads };
+}
+
+const panel = (page: Page) => page.getByTestId('game-overlay-panel');
+const openContacts = (page: Page, language: 'zh' | 'en' = 'en') => page.getByText(WORDS[language].contacts, { exact: true }).locator('..').tap();
+
+for (const [language, width, height] of [['zh', 390, 844], ['en', 390, 844], ['zh', 320, 568], ['en', 320, 568]] as const) {
+  test(`three groups of contacts and a draft on the home page fit in ${language} on ${width} pixels`, async ({ page }) => {
+    const words = WORDS[language];
+    await page.setViewportSize({ width, height });
+    const { studio } = await open(page, { language });
+    const shot = async (name: string) => { if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/${name}-${language}-${width}.png` }); } };
+    await expect(page.locator('.character-wrapper img')).toHaveAttribute('src', '/r2/lyra.webp');
+    await shot('home');
+    await openContacts(page, language);
+    await expect(panel(page).getByRole('heading')).toHaveText(words.groups);
+    // Lynn has no published character here, so the world shows her; nobody comes twice.
+    await expect(panel(page).locator('img')).toHaveCount(4);
+    await expect(panel(page).locator('img[src="/r2/lyra.webp"]')).toHaveCount(1);
+    expect(studio.read.sort()).toEqual([DRAFT, 'unfinished']);
+    await shot('contacts');
+    const draft = panel(page).getByText(DRAFT_NAME[language], { exact: true });
+    await draft.scrollIntoViewIfNeeded();
+    expect(await draft.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    await shot('contacts-draft');
+    await draft.tap();
+    const mark = page.getByTestId('home-draft');
+    await expect(mark).toContainText(words.badge);
+    await expect(page.locator('.character-wrapper img')).toHaveAttribute('src', '/r2/thera.webp');
+    await expectLocatorInViewport(mark, 'mark of the draft');
+    await expectNoLocatorOverlap(page.locator('.home-container').getByText(DRAFT_NAME[language], { exact: true }), page.getByTestId('home-action-menu'), 'name and the menu');
+    await expectNoLocatorOverlap(mark, page.getByTestId('home-action-menu'), 'mark of the draft and the menu');
+    await expectNoHorizontalOverflow(page);
+    await shot('draft');
+    await page.locator('.home-container').getByText(language === 'zh' ? '对话' : 'Dialogue', { exact: true }).tap();
+    await expect(page.getByText(words.hello, { exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox')).toBeEnabled();
+    await expectNoLocatorOverlap(mark, page.getByTestId('home-action-menu'), 'mark of the draft and the menu');
+    await shot('draft-chat');
+    await expect(mark.getByRole('link', { name: words.edit })).toHaveAttribute('href', `/create/${DRAFT}`);
+  });
+}
+
+test('a published character says the first words and answers in a conversation of its own', async ({ page }) => {
+  const { threads } = await open(page, { path: '/?mode=chat' });
+  const runs = runsOf(page);
+  // The person of the world greets with the words of the character who speaks for them.
+  await expect(page.getByText(official('lyra').greeting.en, { exact: true })).toBeVisible();
+  await openContacts(page);
+  await panel(page).getByText('Thera', { exact: false }).first().tap();
+  await expect(page.getByText(official('thera').greeting.en, { exact: true })).toBeVisible();
+  await expect(page.getByText(official('lyra').greeting.en, { exact: true })).toHaveCount(0);
+  await page.getByRole('textbox').fill('Is anybody here?');
+  await page.getByRole('textbox').press('Enter');
+  await expect(page.getByText('Mind the stairs.', { exact: true })).toBeVisible();
+  await expect(page.getByText(official('thera').greeting.en, { exact: true })).toHaveCount(1);
+  expect(runs[0]!.characters).toEqual(['thera']);
+  expect([...new Set(threads)]).toEqual(['character:lyra', 'character:thera']);
+  await page.reload();
+  await expect(page.getByText(official('thera').greeting.en, { exact: true })).toBeVisible();
+});
+
+test('a draft that changed starts a new conversation, and one that cannot talk leads back to the contacts', async ({ page }) => {
+  const { studio, threads } = await open(page);
+  const runs = runsOf(page);
+  const close = () => page.locator('.home-container').getByText('Close', { exact: true }).tap();
+  const chat = () => page.locator('.home-container').getByText('Dialogue', { exact: true }).tap();
+  await openContacts(page);
+  await panel(page).getByText(DRAFT_NAME.en, { exact: true }).tap();
+  await expect(page.getByTestId('home-draft')).toBeVisible();
+  await chat();
+  await page.getByRole('textbox').fill('Hello');
+  await page.getByRole('textbox').press('Enter');
+  await expect(page.getByText('Mind the stairs.', { exact: true })).toBeVisible();
+  expect(runs[0]!.characters).toEqual([`draft-${DRAFT}-1`]);
+
+  await close();
+  studio.version = 2;
+  const asked = studio.asked;
+  await chat();
+  await expect(page.getByRole('textbox')).toBeEnabled();
+  expect(studio.asked).toBeGreaterThan(asked);
+  await expect(page.getByText('Mind the stairs.', { exact: true })).toHaveCount(0);
+  expect([...new Set(threads)]).toEqual([`character:draft-${DRAFT}-1`, `character:draft-${DRAFT}-2`]);
+
+  await close();
+  studio.status = 500;
+  await chat();
+  await expect(page.getByTestId('global-request-error')).toBeVisible();
+  await expect(page.getByRole('textbox')).toBeDisabled();
+  studio.status = 200;
+  await page.getByTestId('global-request-error').getByRole('button', { name: 'Retry' }).tap();
+  await expect(page.getByRole('textbox')).toBeEnabled();
+  await expect(page.getByTestId('global-request-error')).toHaveCount(0);
+
+  studio.status = 404;
+  await page.reload();
+  await expect(panel(page).getByRole('alert')).toContainText(WORDS.en.gone);
+  await expect(page.getByTestId('home-draft')).toHaveCount(0);
+  // It can be chosen again once its author has mended it.
+  studio.status = 200;
+  await panel(page).getByText(DRAFT_NAME.en, { exact: true }).tap();
+  await expect(page.getByTestId('home-draft')).toBeVisible();
+  await expect(page.getByRole('textbox')).toBeEnabled();
+});
+
+test('without the published characters the people of the world are still there, and the contacts say that some are missing', async ({ page }) => {
+  await open(page);
+  await page.route('**/api/v1/characters', (route) => route.fulfill({ status: 503, json: {} }));
+  await page.reload();
+  await expect(page.locator('.character-wrapper img')).toHaveAttribute('src', '/assets/characters/Lyra-Oravia.webp');
+  await openContacts(page);
+  await expect(panel(page).getByRole('status')).toHaveText('Some characters could not be loaded. Open this again later.');
+  await expect(panel(page).getByRole('heading')).toHaveText(['In this world', 'My drafts']);
+});

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import type { EarlierHistory } from "@/hooks/useCodexConversation";
 import { useAppI18n } from "@/i18n/useAppI18n";
+import type { Contact } from "@/lib/contacts";
 
 import { ChatBubble, type ChatBubbleMessage } from "./chat/ChatBubble";
 import { EarlierMessages, messageViewport } from "./EarlierMessages";
@@ -15,6 +16,8 @@ interface CharacterChatTranscriptProps {
   loading: boolean;
   /** Whether the player can write here. */
   ready: boolean;
+  /** Who answers here. Their greeting begins the conversation. */
+  contact?: Contact;
 }
 
 export function CharacterChatTranscript({
@@ -22,8 +25,10 @@ export function CharacterChatTranscript({
   earlier,
   loading,
   ready,
+  contact,
 }: CharacterChatTranscriptProps) {
   const { t } = useAppI18n();
+  const greeting = earlier.cursor === null && (ready || messages.length > 0) ? contact?.greeting : undefined;
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   // False from the moment the player scrolls up until they are back at the end or say something.
   const followRef = useRef(true);
@@ -68,11 +73,12 @@ export function CharacterChatTranscript({
             {t("home.syncingConversation")}
           </div>
         </div>
-      ) : ready && <p className="p-4 text-center text-base italic text-white/60">{t("chat.empty")}</p>)}
+      ) : ready && !greeting && <p className="p-4 text-center text-base italic text-white/60">{t("chat.empty")}</p>)}
       <div className="flex flex-col gap-3">
+        {greeting && <ChatBubble contact={contact} message={{ id: "greeting", sender: contact!.key, content: greeting }} />}
         <EarlierMessages earlier={earlier} onShift={onShift} />
         {messages.map((message) => (
-          <ChatBubble key={message.id} message={message} />
+          <ChatBubble key={message.id} contact={contact} message={message} />
         ))}
         <div ref={messagesEndRef} />
       </div>
