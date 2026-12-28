@@ -34,7 +34,8 @@ test('another character can be chosen on the home page, answers in chat and reme
   await go('home');
   await player.menu('通讯录').click();
   const card = player.panel().locator('[data-ui-feedback=glass]').last();
-  const name = (await card.innerText()).trim();
+  // The author stands under it.
+  const [name] = (await card.innerText()).trim().split('\n');
   await card.click();
   await expect(page.locator('.home-container').getByText(name, { exact: true })).toBeVisible();
 

@@ -737,6 +737,7 @@ export const zh = {
       published: '大家做的人物',
       drafts: '我的草稿',
       draft: '草稿',
+      author: '作者：{{name}}',
       draftGone: '这份草稿现在不能聊了：可能已经删掉，或者还缺必填的内容。可以去“创作”接着改，也可以先换一位聊。',
       failed: '有些人物没能读出来，稍后再打开看看。',
     },

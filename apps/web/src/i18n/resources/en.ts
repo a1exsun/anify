@@ -737,6 +737,7 @@ export const en = {
       published: 'Made by players',
       drafts: 'My drafts',
       draft: 'Draft',
+      author: 'By {{name}}',
       draftGone: 'You cannot talk to this draft any more. It was deleted, or something it needs is missing. Go on with it under Create, or talk to somebody else.',
       failed: 'Some characters could not be loaded. Open this again later.',
     },

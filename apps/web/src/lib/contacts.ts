@@ -19,6 +19,8 @@ export interface Contact {
   person?: Character;
   /** Whether the world names a character who is not published, so that only the earlier chat can be read. */
   offline?: boolean;
+  /** Who made a character that is not of this world: anybody can use the name and the picture of somebody else. */
+  author?: string;
   /** Only for a draft, which its author can go on with. */
   draftId?: string;
 }
@@ -53,7 +55,7 @@ export function listContacts(people: readonly Character[], published: readonly L
     .map((person) => personContact(person, published, language));
   const others = (published ?? [])
     .filter(({ id }) => !world.some(({ characterId }) => characterId === id))
-    .map((character) => ({ ...cardContact(character.id, character, language), characterId: character.id }));
+    .map((character) => ({ ...cardContact(character.id, character, language), characterId: character.id, author: character.author }));
   return { world, published: others };
 }
 

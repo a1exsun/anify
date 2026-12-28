@@ -290,3 +290,20 @@ for (const [language, width, height] of [['zh', 568, 320], ['en', 568, 320], ['e
     if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/side-${language}-${width}.png` }); }
   });
 }
+
+for (const [language, width, height] of [['zh', 390, 844], ['en', 320, 568]] as const) {
+  test(`the contacts name who made a character, in ${language} on ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, { language });
+    const author = 'Somebody with a very long name of eighty characters, the most that a name can be';
+    await page.route('**/api/v1/characters', (route) => route.fulfill({ json: { characters: [official('lyra'), official('lynn'), { ...official('thera'), id: 'other-lyra', name: official('lyra').name, author }] } }));
+    await page.reload();
+    await openContacts(page, language);
+    const by = panel(page).getByText(language === 'zh' ? /^作者：/u : /^By /u);
+    await expect(by).toHaveText([`${language === 'zh' ? '作者：' : 'By '}${author}`]);
+    await by.scrollIntoViewIfNeeded();
+    // One line, or a long one would push the name out of the card.
+    expect((await by.boundingBox())!.height).toBeLessThan(30);
+    if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/author-${language}-${width}.png` }); }
+  });
+}
