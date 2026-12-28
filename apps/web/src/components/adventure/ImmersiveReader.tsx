@@ -23,14 +23,14 @@ export function ImmersiveReader({ narrative, onExit, children }: {
         <div className="flex justify-end gap-2">
           {index > 0 && (
             <button type="button" onClick={() => setIndex((current) => current - 1)} aria-label={t('adventure.page.previousParagraph')}
-              className="flex items-center gap-1 rounded-full bg-black/40 px-4 py-1.5 text-base text-white/70 backdrop-blur-sm transition-colors hover:bg-black/60 hover:text-white">
-              <ChevronUp size={14} />{t('adventure.page.previousParagraph')}
+              className="flex size-11 items-center justify-center rounded-full bg-black/40 text-white/70 backdrop-blur-sm transition-colors hover:bg-black/60 hover:text-white">
+              <ChevronUp aria-hidden size={20} />
             </button>
           )}
           {index < paragraphs.length - 1 && (
             <button type="button" onClick={() => setIndex((current) => current + 1)} aria-label={t('adventure.page.nextParagraph')}
-              className="flex items-center gap-1 rounded-full bg-black/40 px-4 py-1.5 text-base text-white/70 backdrop-blur-sm transition-colors hover:bg-black/60 hover:text-white">
-              {t('adventure.page.nextParagraph')}<ChevronDown size={14} />
+              className="flex size-11 items-center justify-center rounded-full bg-black/40 text-white/70 backdrop-blur-sm transition-colors hover:bg-black/60 hover:text-white">
+              <ChevronDown aria-hidden size={20} />
             </button>
           )}
           <button type="button" onClick={onExit} aria-label={t('adventure.page.returnToChat')}
