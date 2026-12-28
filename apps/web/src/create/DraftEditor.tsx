@@ -39,6 +39,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
   // Without its page the AI can only wait, or pay for more tries.
   useEffect(() => { if (unopened && working) stop(); }, [unopened]);
 
+  const enter = <OnPage Icon={kind === 'room' ? DoorOpen : Play} text={t(`create.${kind}.try`)} />;
   return (
     <div className="group absolute inset-0 mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-[var(--mobile-overlay-top)] pb-[calc(0.75rem+var(--mobile-safe-bottom)+var(--keyboard-inset-bottom))]">
       <div className="flex items-center gap-1">
@@ -62,7 +63,9 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
         {page && ready && (
           <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-between gap-2 whitespace-nowrap pointer-coarse:group-has-[input:focus]:hidden [&>*]:pointer-events-auto">
             {(page.built || done > 0) && <button onClick={() => setSubmitting(true)} type="button"><OnPage Icon={Share2} text={t('create.share')} /></button>}
-            {page.trial && <Link className="ml-auto" search={{ [kind]: draftId }} to="/explore"><OnPage Icon={kind === 'room' ? DoorOpen : Play} text={t(`create.${kind}.try`)} /></Link>}
+            {page.trial ? <Link className="ml-auto" search={{ [kind]: draftId }} to="/explore">{enter}</Link>
+              // The panel says what is still missing.
+              : (page.built || done > 0) && <button className="ml-auto" onClick={() => setSubmitting(true)} type="button">{enter}</button>}
           </div>
         )}
       </div>
