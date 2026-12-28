@@ -8,6 +8,7 @@ import { AdventureDestination, AdventureEntry } from "@/adventure-entry";
 import { dismissRefusal, showRefusal } from "@/adventure-entry/refusal-notice";
 import { AdventureBackground } from "@/components/AdventureBackground";
 import { ChatInput } from "@/components/ChatInput";
+import { PlayingPlanLine } from "@/create/ChatGPT";
 import { CharacterChatTranscript } from "@/components/CharacterChatTranscript";
 import { EarlierMessages } from "@/components/EarlierMessages";
 import type { ChatBubbleMessage } from "@/components/chat/ChatBubble";
@@ -1355,6 +1356,7 @@ function AdventurePage() {
             {immersiveModeEnabled && media.illustrationTask?.status === 'failed' && (
               <p role="alert" className="px-4 text-base text-red-300">{t('adventure.media.illustrationFailed')}</p>
             )}
+            <PlayingPlanLine />
             <div className="flex items-center gap-2">
               <button
                 aria-label={t(immersiveModeEnabled ? "adventure.page.quickActions.disableImmersiveMode" : "adventure.page.quickActions.title")}

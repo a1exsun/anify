@@ -10,7 +10,7 @@ import { installGameApiMock } from './fixtures/gameApiMock';
 import { runsOf, storeLanguage, storeSettings } from './fixtures/page';
 import { createBaseSave, createBattleSave } from './fixtures/save';
 import { Shell } from './fixtures/shell';
-import { expectNoHorizontalOverflow } from './mobile-layout-assertions';
+import { expectNoHorizontalOverflow, expectNoLocatorOverlap, expectOnTop } from './mobile-layout-assertions';
 
 const KEY = 'synthetic-key-0001';
 const MODEL = 'model-of-the-player';
@@ -22,7 +22,7 @@ const ask = (...rest: ModelQuestion['messages']): ModelQuestion => ({ messages: 
 test.use({ viewport: { width: 390, height: 844 } });
 
 /** The service of the player on a real connection. Each request waits after some words until the test lets it go or cuts it. */
-async function serve(context: BrowserContext, { hold = false, speaker = '', playing = true } = {}) {
+async function serve(context: BrowserContext, { hold = false, speaker = '', playing = true, using = 'custom' as 'custom' | 'chatgpt' } = {}) {
   const service = { hold, requests: [] as { body: any; authorization?: string; left: boolean; go: () => void; cut: () => void }[], url: '' };
   const server = createServer(async (request, response) => {
     const chunks: Buffer[] = [];
@@ -48,9 +48,9 @@ async function serve(context: BrowserContext, { hold = false, speaker = '', play
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   context.once('close', () => { server.close(); server.closeAllConnections(); });
   service.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-  await context.addInitScript(({ uid, custom, playing }) => {
-    if (window === window.top && !localStorage.getItem('anify-create-connection')) localStorage.setItem('anify-create-connection', JSON.stringify({ uid, using: 'custom', keys: {}, custom, playing }));
-  }, { uid: e2eUser.uid, playing, custom: { format: 'chat', baseUrl: service.url, key: KEY, model: MODEL } });
+  await context.addInitScript(({ uid, own, playing, using }) => {
+    if (window === window.top && !localStorage.getItem('anify-create-connection')) localStorage.setItem('anify-create-connection', JSON.stringify({ uid, using, keys: {}, [using]: own, playing }));
+  }, { uid: e2eUser.uid, playing, using, own: { format: 'chat', baseUrl: service.url, key: KEY, model: MODEL } });
   return service;
 }
 
@@ -291,17 +291,24 @@ for (const [name, open] of [
     const { width, height } = page.viewportSize()!;
     await page.mouse.click(width / 2 - height * 0.123, height * 0.44);
   }],
-] as const) test(`the own AI also answers ${name}`, async ({ page, context }) => {
+] as const) test(`the own AI also answers ${name}, and a ChatGPT plan says so beside the input`, async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   // Words without a speaker have no place in the chat of the party.
-  await serve(context, { speaker: 'Lynn: ' });
+  await serve(context, { speaker: 'Lynn: ', using: 'chatgpt' });
   const shell = new Shell(name === 'at home' ? createBaseSave({ currentAreaId: 'town' }) : name.endsWith('battle') ? createBattleSave() : createBaseSave(), () => undefined);
   shell.question = (answers) => answers.length === 0 ? ask() : undefined;
   await shell.install(page);
   await open(page);
+  const usage = page.getByRole('link', { name: 'Manage usage' });
+  await expect(page.getByText('Using ChatGPT plan')).toBeInViewport({ ratio: 1 });
+  await expect(usage).toHaveAttribute('href', 'https://chatgpt.com/settings/usage');
+  await expectOnTop(usage, 'the link to the usage');
+  await expectNoLocatorOverlap(usage, page.getByRole('textbox'), 'the link to the usage and the input');
+  await expectNoHorizontalOverflow(page);
   await page.getByRole('textbox').fill('Hello');
   await page.getByRole('textbox').press('Enter');
   await expect(page.getByText('the connection works.').last()).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/chatgpt-${name.replaceAll(' ', '-')}.png`, animations: 'disabled' });
   expect(shell.posts).toMatchObject([{ ownModel: true }]);
   await expect.poll(() => shell.answers.length).toBe(1);
 });

@@ -122,8 +122,8 @@ test('a player builds a room by talking, walks in, comes back, shares it and fin
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(/\/room\/[\w-]{43}/);
 });
 
-test('a player signs in with ChatGPT, builds a room with the plan, and signs out again', async ({ page, go }) => {
-  await go('home');
+/** Chooses the plan in the settings and stays there. */
+async function connectChatGPT(page: Page) {
   await page.goto('/settings?section=connection');
   await button(page, 'ChatGPT').click();
   await button(page, '用 ChatGPT 继续').click();
@@ -133,6 +133,19 @@ test('a player signs in with ChatGPT, builds a room with the plan, and signs out
   await button(page, '测试连接').click();
   await expect(page.getByText('可以用。')).toBeVisible();
   await button(page, '保存并使用').click();
+}
+
+/** It ends the plan too, so that the next test finds nobody signed in. */
+async function leaveChatGPT(page: Page) {
+  await page.goto('/settings?section=connection');
+  await button(page, '退出登录').click();
+  await expect(button(page, '用 ChatGPT 继续')).toBeVisible();
+  await expect(page.getByText('还没有连接')).toBeVisible();
+}
+
+test('a player signs in with ChatGPT, builds a room with the plan, and signs out again', async ({ page, go }) => {
+  await go('home');
+  await connectChatGPT(page);
   await page.goto('/create');
   await page.getByRole('button', { name: /做一间新房间/ }).click();
   await expect(page.getByText('正在用 ChatGPT 套餐')).toBeVisible();
@@ -140,11 +153,37 @@ test('a player signs in with ChatGPT, builds a room with the plan, and signs out
   await expect(page.getByText(/做好了。/)).toBeVisible({ timeout: 60_000 });
   await expect(steps(page)).toHaveCount(4);
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(/access-|refresh-/);
+  await leaveChatGPT(page);
+});
 
-  await page.goto('/settings?section=connection');
-  await button(page, '退出登录').click();
-  await expect(button(page, '用 ChatGPT 继续')).toBeVisible();
-  await expect(page.getByText('还没有连接')).toBeVisible();
+test('a ChatGPT plan also speaks for a companion, who remembers with a tool, and plays a turn of the adventure', async ({ page, go }) => {
+  const runs: { ownModel?: boolean }[] = [];
+  const asked: number[] = [];
+  page.on('response', (answer) => {
+    if (answer.url().endsWith('/v1/runs') && answer.request().method() === 'POST') runs.push(answer.request().postDataJSON());
+    if (answer.url().endsWith('/__local/chatgpt/v1/responses')) asked.push(answer.status());
+  });
+  const player = createPlayer(page, { ownAi: true });
+  await go('adventure');
+  await connectChatGPT(page);
+  await page.getByRole('button', { name: '聊天和冒险也用这个连接' }).click();
+  await player.button(/开发/).click();
+  await page.getByTestId('debug-mode-switch').click();
+
+  await page.goto('/?mode=chat');
+  await expect(page.getByText('正在用 ChatGPT 套餐')).toBeVisible();
+  await player.chat('请记住我喜欢雨天');
+  expect(await (await player.chat('我喜欢雨天吗？')).innerText()).toContain('我还记得：我喜欢雨天');
+  await page.goto('/adventure');
+  await player.canChoose();
+  await expect(page.getByText('正在用 ChatGPT 套餐')).toBeVisible();
+  await player.turn();
+  expect(runs).toHaveLength(3);
+  for (const run of runs) expect(run).toMatchObject({ ownModel: true });
+  // One answer of the plan more than its tools need, and none refused.
+  expect(asked.length).toBeGreaterThan(8);
+  expect(new Set(asked)).toEqual(new Set([200]));
+  await leaveChatGPT(page);
 });
 
 test('a player makes a character by talking, chats with it, shares it, and finds it in the contacts and beside a world that still plays', async ({ page, go, origin, request }) => {

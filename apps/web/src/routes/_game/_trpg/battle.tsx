@@ -12,6 +12,7 @@ import type { BattlePortrait } from '@/components/battle/types';
 import { AdventureCompanionBadge } from '@/components/adventure/AdventureCompanionBadge';
 import { TypingIndicator } from '@/components/chat/ChatBubble';
 import { ChatInput } from '@/components/ChatInput';
+import { PlayingPlanLine } from '@/create/ChatGPT';
 import { TwoByTwoActionGrid } from '@/components/TwoByTwoActionGrid';
 import { GlassProgressBar } from '@/components/ui/glass-card';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
@@ -1147,6 +1148,7 @@ function BattlePage() {
             />
           </div>
 
+          <PlayingPlanLine />
           <div className="pl-12 lg:pl-0" data-testid="battle-chat-input">
             <ChatInput
               bare

@@ -469,7 +469,7 @@ export const en = {
       used: 'In use',
     },
     chatgpt: {
-      about: 'Create with the usage included in your ChatGPT plan. It needs no key, and Anify charges nothing. The local service on this computer keeps the sign-in, and the page never gets it.',
+      about: 'Use what is included in your ChatGPT plan. It needs no key, and Anify charges nothing. The local service on this computer keeps the sign-in, and the page never gets it.',
       account: 'ChatGPT account',
       other: 'Another account',
       login: 'Continue with ChatGPT',
@@ -478,7 +478,7 @@ export const en = {
       using: 'Using ChatGPT plan',
       manage: 'Manage usage',
       welcomeTitle: "You're using your ChatGPT plan",
-      welcome: 'When you create on this computer, the answers of the AI use your ChatGPT plan. See and limit the usage in the settings of ChatGPT.',
+      welcome: 'Once you choose it on this computer, the answers of the AI use your ChatGPT plan. See and limit the usage in the settings of ChatGPT.',
       gotIt: 'Got it',
       failed: 'The local service did not answer. Please try again.',
       problem: {

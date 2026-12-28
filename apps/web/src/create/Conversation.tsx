@@ -59,8 +59,8 @@ export function Conversation({ talk, hello, startOverHint, stepText }: Conversat
         </ChatHistoryGlassPanel>
       </div>
 
+      {connection?.kind === 'chatgpt' && <PlanLine />}
       <div className="pl-12 md:pl-0">
-        {connection?.kind === 'chatgpt' && <PlanLine />}
         <ChatInput
           bare
           bottomInset={false}

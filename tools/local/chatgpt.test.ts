@@ -145,7 +145,11 @@ test('the request has the form that a plan takes, and a tool goes there and back
   assert.match(reply, /"namespace":"anify"/);
   const next = await ask('build', { tools, input: [user('build'), { type: 'function_call', call_id: id, name: 'run', arguments: '{}' }, { type: 'function_call_output', call_id: id, output: 'ok' }] });
   assert.equal(next.status, 200, await next.text());
-  const [first, second] = openai.seen.responses;
+  // Codex asks for a summary of a long conversation without any tools.
+  const summary = await ask('build', { tools: [], input: [user('build'), { type: 'function_call', call_id: id, name: 'mcp__anify__roll_check', arguments: '{}' }, { type: 'function_call_output', call_id: id, output: 'ok' }, user('Summarize.')] });
+  assert.equal(summary.status, 200, await summary.text());
+  const [first, second, third] = openai.seen.responses;
+  assert.deepEqual([third.tools, third.input[1].namespace, third.input[1].name], [undefined, 'anify', 'mcp__anify__roll_check']);
   assert.deepEqual([first.store, first.input[0].role, first.tools], [false, 'developer', [{ type: 'namespace', name: 'anify', description: 'The tools of Anify.', tools }]]);
   assert.equal(second.input[1].namespace, 'anify');
 });

@@ -469,7 +469,7 @@ export const zh = {
       used: '正在使用',
     },
     chatgpt: {
-      about: '用你 ChatGPT 套餐里包含的额度来创作，不用密钥，Anify 也不收费。登录凭证只存在这台电脑的本机服务里，网页拿不到。',
+      about: '用你 ChatGPT 套餐里包含的额度，不用密钥，Anify 也不收费。登录凭证只存在这台电脑的本机服务里，网页拿不到。',
       account: 'ChatGPT 账号',
       other: '换一个账号',
       login: '用 ChatGPT 继续',
@@ -478,7 +478,7 @@ export const zh = {
       using: '正在用 ChatGPT 套餐',
       manage: '管理用量',
       welcomeTitle: '你正在用自己的 ChatGPT 套餐',
-      welcome: '在这台电脑上创作时，AI 的回答会用掉你 ChatGPT 套餐的额度。用了多少、要不要设上限，在 ChatGPT 的设置里管理。',
+      welcome: '在这台电脑上选用它以后，AI 的回答会用掉你 ChatGPT 套餐的额度。用了多少、要不要设上限，在 ChatGPT 的设置里管理。',
       gotIt: '知道了',
       failed: '没能连上本机服务，请再试一次。',
       problem: {

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 
 import { ChatHistoryGlassPanel } from "./ChatHistoryGlassPanel";
 import { LiquidGlass } from "./ui/liquid-glass";
+import { PlayingPlanLine } from "@/create/ChatGPT";
 import { useAppI18n } from "@/i18n/useAppI18n";
 
 interface ChatPanelLayoutProps {
@@ -47,6 +48,7 @@ export function ChatPanelLayout({ children, onClose }: ChatPanelLayoutProps) {
           {children}
         </ChatHistoryGlassPanel>
       </div>
+      <div className="pointer-events-auto mx-4 pt-1 empty:hidden sm:mx-8 md:mx-16 lg:mx-40 xl:mx-60"><PlayingPlanLine /></div>
     </div>
   );
 }

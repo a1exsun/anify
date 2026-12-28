@@ -3,8 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { GameOverlayPanel } from '@/components/GameOverlayPanel';
 import { SettingsSelect } from '@/components/settings';
 import { GlassButton } from '@/components/ui/glass-card';
+import { useAuth } from '@/contexts/AuthContext';
 import { useAppI18n } from '@/i18n/useAppI18n';
+import { useSettingsStore } from '@/stores/settingsStore';
 
+import { currentConnection, playsWithOwnModel, readConnections } from './connection';
 import { isWelcomed, keepWelcomed, loginAddress, logout as leave, type Account } from './plan';
 
 export function ChatGPTAccount({ account: { email, problem, accounts }, onChange, onLogout }: { account: Account; onChange: () => void; onLogout: () => void }) {
@@ -87,9 +90,16 @@ export function ManageUsage({ className = '' }: { className?: string }) {
 export function PlanLine() {
   const { t } = useAppI18n();
   return (
-    <p className="flex flex-wrap justify-between gap-x-3 px-1 pb-1 text-base leading-6 text-white/75">
+    <p className="flex shrink-0 flex-wrap justify-between gap-x-3 rounded-2xl bg-black/55 px-3 text-base leading-6 text-white/85">
       {t('create.chatgpt.using')}
       <a className="!text-white !underline underline-offset-4" {...USAGE}>{t('create.chatgpt.manage')}</a>
     </p>
   );
+}
+
+/** The same in the chats and the adventures, where fixed replies or the AI of Anify may answer instead. */
+export function PlayingPlanLine() {
+  const { user } = useAuth();
+  const debugMode = useSettingsStore((state) => state.debugMode);
+  return user && !debugMode && playsWithOwnModel(user.uid) && currentConnection(readConnections(user.uid))?.kind === 'chatgpt' ? <PlanLine /> : null;
 }
