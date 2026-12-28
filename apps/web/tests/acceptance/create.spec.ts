@@ -284,3 +284,51 @@ test('a player writes a world by talking, adds a photo, plays it, comes back, sh
     await expect(entry.getByTestId('adventure-entry-world-windmill-valley')).toBeVisible({ timeout: 3000 });
   }).toPass();
 });
+
+test('the AI of the player speaks for a companion and tells the story, also after a reload, until it is switched off', async ({ page, go, origin }) => {
+  const leaks: string[] = [];
+  const runs: { debug?: boolean; ownModel?: boolean }[] = [];
+  page.on('request', (sent) => {
+    if (!sent.url().includes('/__local/models/') && (sent.url() + (sent.postData() ?? '') + JSON.stringify(sent.headers())).includes(KEY)) leaks.push(new URL(sent.url()).pathname);
+    if (sent.method() === 'POST' && sent.url().endsWith('/v1/runs')) runs.push(sent.postDataJSON());
+  });
+  const player = createPlayer(page, { ownAi: true });
+  const own = page.getByRole('button', { name: '聊天和冒险也用这个连接' });
+  const talk = async (line: string) => {
+    await page.goto('/?mode=chat');
+    return (await player.chat(line)).innerText();
+  };
+
+  await go('adventure');
+  await connect(page, origin);
+  await own.click();
+  await expect(own).toHaveAttribute('aria-pressed', 'true');
+  await player.button(/开发/).click();
+  await page.getByTestId('debug-mode-switch').click();
+  await expect(page.getByTestId('debug-mode-badge')).toHaveCount(0);
+
+  await test.step('a companion, who remembers with a tool', async () => { await talk('请记住我喜欢雨天'); });
+  await test.step('a turn of the adventure, with a reload in the middle', async () => {
+    await page.goto('/adventure');
+    await player.canChoose();
+    await player.turn();
+    await player.act('模拟慢回复');
+    await page.reload();
+    await expect(player.words()).toBeDisabled();
+    await player.answered(60_000);
+    await expect(player.story().getByText('模拟慢回复', { exact: true })).toHaveCount(1);
+  });
+  expect(runs).toHaveLength(3);
+  for (const run of runs) expect(run).toMatchObject({ ownModel: true });
+
+  await page.goto('/settings');
+  await player.button(/创作 AI/).click();
+  await own.click();
+  await expect(own).toHaveAttribute('aria-pressed', 'false');
+  // The local start turns debug mode on again by itself, because no other AI is here.
+  expect(await talk('我喜欢雨天吗？')).toContain('我还记得：我喜欢雨天');
+  await expect(page.getByText('请记住我喜欢雨天', { exact: true })).toBeVisible();
+  expect(runs[3]).toMatchObject({ debug: true });
+  expect(runs[3]).not.toHaveProperty('ownModel');
+  expect(leaks).toEqual([]);
+});

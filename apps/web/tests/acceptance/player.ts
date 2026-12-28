@@ -15,7 +15,7 @@ function sceneError(line: string) {
 }
 
 /** What a player does and sees, the same on Preview and on this machine. */
-export function createPlayer(page: Page) {
+export function createPlayer(page: Page, { ownAi = false } = {}) {
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
   const menu = (name: string) => page.locator('.home-container').getByText(name, { exact: true }).locator('xpath=..');
   const panel = () => page.getByTestId('game-overlay-panel');
@@ -107,7 +107,8 @@ export function createPlayer(page: Page) {
 
   /** Says something, or takes the first choice. The player's line appears once the run is accepted. */
   async function act(said?: string) {
-    await expect(page.getByTestId('debug-mode-badge')).toBeVisible();
+    // Here the own AI of the player gives the same replies as debug mode.
+    await expect(page.getByTestId('debug-mode-badge')).toBeVisible({ visible: !ownAi });
     const before = await story().count();
     if (said) {
       await words().fill(said);

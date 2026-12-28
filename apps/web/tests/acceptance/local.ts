@@ -49,7 +49,8 @@ export const test = base.extend<{ untrusted: string[]; player: Player; go: (stat
       noteOutside(request.url());
       if (request.method() !== 'POST' || !new URL(request.url()).pathname.endsWith('/v1/runs')) return;
       const run = request.postDataJSON();
-      if (run?.debug !== true) untrusted.push(`no fixed reply: ${run?.input}`);
+      // The own AI of the player is the fixed one of the local start: any other address counts as outside.
+      if (run?.debug !== true && run?.ownModel !== true) untrusted.push(`no fixed reply: ${run?.input}`);
     });
     page.on('websocket', (socket) => noteOutside(socket.url()));
 
