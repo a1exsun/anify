@@ -327,7 +327,8 @@ export default defineConfig(({ command, mode }) => {
           changeOrigin: true,
           secure: true,
         },
-        ...(localGateway && { "/__local": localGateway }),
+        // Keeps the Host of the browser, by which the gateway knows a page of another name that leads here.
+        ...(localGateway && { "/__local": { target: localGateway } }),
         "/health": {
           target: engineProxyTarget,
           changeOrigin: true,

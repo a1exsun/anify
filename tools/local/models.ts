@@ -12,7 +12,7 @@ import { RUNS as WORLD } from './world-script.ts';
 
 type Format = 'responses' | 'chat' | 'messages';
 type Item = { kind: 'user' | 'call' | 'result'; id?: string; text: string; pictures: number };
-type Reply = { text: string; call?: { name: string; input: object } };
+type Reply = { text: string; call?: { name: string; input: object; namespace?: string } };
 const callsOf = (script: Run[][]) => script.map((runs): Call[] => runs.map(({ zh, en, code }) => ({ zh, en, name: 'run', input: { code } })));
 type Event = [name: string, data: Record<string, unknown> | string];
 
@@ -92,7 +92,7 @@ const pieces = (text: string, size: number) => Array.from({ length: Math.ceil([.
 const ENCODERS: Record<Format, (reply: Reply, model: string) => Event[]> = {
   responses({ text, call }, model) {
     const message = { type: 'message', id: `msg_${randomUUID()}`, role: 'assistant' };
-    const item = { type: 'function_call', id: `fc_${randomUUID()}`, call_id: `call_${randomUUID()}`, name: call?.name };
+    const item = { type: 'function_call', id: `fc_${randomUUID()}`, call_id: `call_${randomUUID()}`, name: call?.name, namespace: call?.namespace };
     const input = JSON.stringify(call?.input);
     const part = { type: 'output_text', text, annotations: [] };
     const output = [{ ...message, status: 'completed', content: [part] }, ...(call ? [{ ...item, status: 'completed', arguments: input }] : [])];
@@ -209,7 +209,8 @@ export async function fakeModel(request: Request): Promise<Response> {
   if (Number(failure)) return fail(Number(failure), `The fixed reply ${failure} from ${body.model}.`);
   if (failure === 'slow') await wait(20_000, undefined, { signal: request.signal });
 
-  const tools = list(body.tools).map((tool) => tool.function ?? tool);
+  // A ChatGPT plan takes tools only inside a namespace, which their calls then name.
+  const tools = list(body.tools).flatMap((tool) => tool.type === 'namespace' ? tool.tools.map((inner: object) => ({ ...inner, namespace: tool.name })) : [tool.function ?? tool]);
   const run = tools.find(({ name }) => name === 'run');
   // What the page says about its tool tells a world from a room.
   const script = run ? callsOf(/\bworld\b/.test(run.description) ? WORLD : ROOM) : tools.some(({ name }) => name === 'edit_card') ? CARDS : undefined;
@@ -220,6 +221,7 @@ export async function fakeModel(request: Request): Promise<Response> {
     if (waitMs) await wait(waitMs, undefined, { signal: request.signal });
     reply = { text, call: call && { name: `mcp__anify__${call.name}`, input: call.arguments } };
   }
+  if (reply.call) reply.call.namespace = tools.find(({ name }) => name === reply.call!.name)?.namespace;
   const events = ENCODERS[format](reply, body.model);
   // Not the generator itself: Node ends the whole process when the page leaves during the last piece of one.
   return new Response(WebStream.from(stream(events, failure === 'cut')) as ReadableStream, { headers: { ...headers, 'content-type': 'text/event-stream' } });

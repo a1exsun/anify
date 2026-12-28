@@ -49,7 +49,7 @@ export function describeExchange(method: string, worker: string, path: string, s
 export function createGateway(sign: (authorization: string) => Promise<string>, account: { email: string; password: string }) {
   let backend: Backend | null = null;
   let states: RequestListener | null = null;
-  let codex: Model | null = null;
+  let chatgpt: Model | null = null;
   const events: LocalEvent[] = [];
   let count = 0;
 
@@ -133,15 +133,15 @@ export function createGateway(sign: (authorization: string) => Promise<string>, 
     connect(next: Backend | null) { backend = next; },
     /** Answers /__local/states and /__local/go. */
     serveStates(listener: RequestListener) { states = listener; },
-    /** Answers /__local/codex/v1. */
-    serveCodex(model: Model) { codex = model; },
+    /** Answers /__local/chatgpt. */
+    serveChatGPT(model: Model) { chatgpt = model; },
     listen: (origin: string) => listen(origin, (request, response) => {
       const [, worker, path] = WORKER_PATH.exec(request.url!) ?? [];
       if (worker) return void forward(request, response, worker, path!);
       if (request.url === '/__local/account') return json(response, 200, { email: account.email, password: account.password });
       if (states && /^\/__local\/(states|go)\b/.test(request.url!)) return states(request, response);
       if (request.url!.startsWith('/__local/models/')) return void serveModel(fakeModel, request, response);
-      if (codex && request.url!.startsWith('/__local/codex/')) return void serveModel(codex, request, response);
+      if (chatgpt && request.url!.startsWith('/__local/chatgpt/')) return void serveModel(chatgpt, request, response);
       if (request.url!.startsWith('/__local/events')) {
         const after = Number(new URL(request.url!, origin).searchParams.get('after') ?? 0);
         return json(response, 200, { next: count, events: events.filter(({ n }) => n > after) });

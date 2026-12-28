@@ -25,7 +25,7 @@ node --run dev    # 几秒后打开 http://localhost:5173
 | 参数 | 作用 |
 | --- | --- |
 | `node --run dev -- --port 6100` | 换一整套端口，从这个数字起连续五个。每套端口有自己的数据，可以同时开几套 |
-| `node --run dev -- --reset` | 清空这套数据再启动 |
+| `node --run dev -- --reset` | 清空这套数据再启动，ChatGPT 的登录会留下 |
 | `node --run dev -- --at battle` | 直接从某个状态开始，这里是序章的战斗。启动后也可以打开 `/__local/go/battle`，状态的名字会印在终端里。它们按示例世界写成，换成别的世界后有些到不了，会写明日志在哪里 |
 | `node --run dev -- --empty` | 不带示例世界和示例房间，只有框架。登录后页面会说明还没有世界，去创作台新建一个，提交并合并后刷新就能开始。这套数据里已经有世界时，加上 `--reset`。`worlds/` 里没有世界时自动这样启动 |
 
@@ -44,8 +44,6 @@ node --run dev    # 几秒后打开 http://localhost:5173
 本机没有接入模型：Codex、规则和存档都是真的，只有模型的回复是固定的。页面为此自动打开调试模式，旁边或底部有开发者用的调试面板。新存档从 `apps/engine/wrangler.jsonc` 的 `HOME_WORLD_ID` 开始，现在是示例世界[灯湾](worlds/lantern-bay/world.json)；它不在 `worlds/` 里时用按名字排第一个的世界。
 
 创作 AI 在本机也只有固定回复：`http://localhost:5173/__local/models/v1` 是一个假服务商，支持 OpenAI Responses、Chat Completions 和 Anthropic Messages，密钥填任意值。它按 `tools/local/room-script.ts` 分几次搭一间卧室，按 `tools/local/world-script.ts` 写一个风停了的山谷，加了照片就把照片用进去。在设置里打开“聊天和冒险也用这个连接”再关掉调试模式，它也扮演主持人和人物，回复和调试模式一样。要看出错的样子，把模型选成 `fail-401`、`fail-402`、`fail-404`、`fail-429`、`fail-500`、`fail-cut`（中途断开）或 `fail-slow`（20 秒后才回）。它也画图，每次都是同一个占位小人；画图的模型另有 `fail-refused`（以违反规则为由拒绝）和 `fail-opaque`（背景不透明）。
-
-有 ChatGPT 订阅的开发者可以不用 API Key 就试真的模型：装好 [Codex CLI](https://github.com/openai/codex)，运行一次 `codex login`，再用 `node --run dev -- --codex` 启动。然后在创作 AI 的连接里选“自定义地址”，填 `http://localhost:5173/__local/codex/v1`，格式选 Responses，密钥填任意值，模型选 `gpt-6.3-astra`。它只启动本机的 `codex app-server`，模型碰不到这台电脑上的文件和命令，但**每次对话都会用掉你订阅的额度**。不带 `--codex` 就没有这个地址。
 
 `rooms/` 里的房间每次启动都会检查并发布，可以从公寓进去。改了房间的文件，重新运行这条命令就能看到；没通过检查时，启动会停下并写明原因。自己加一间，见[不用 AI 加房间或世界](CONTRIBUTING.md#不用-ai-加房间或世界)。
 

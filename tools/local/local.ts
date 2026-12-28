@@ -67,7 +67,7 @@ export async function startLocal(context: LocalContext, print: (line: string) =>
   const closeStudio = pages ? await startStudioPage(context) : undefined;
   return {
     serveStates: gateway.serveStates,
-    serveCodex: gateway.serveCodex,
+    serveChatGPT: gateway.serveChatGPT,
     /** Stops everything that has files open in the folder of the data, lets `change` replace them, and starts again. */
     async restart(change: () => Promise<void>) {
       await stopBackend();
