@@ -1,9 +1,12 @@
+import type { DraftCharacter } from '@anify/module-contract/character';
 import useSWR from 'swr';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { ApiRequestError } from '@/lib/api-error';
 import { fetchFromServer } from '@/lib/fetchFromServer';
+
+import type { Card } from './character';
 
 export interface ListedDraft {
   id: string;
@@ -27,9 +30,9 @@ export interface Draft extends ListedDraft {
 export const refusalOf = (error: unknown): { error?: string; issues?: string[]; pullRequests?: string[] } =>
   error instanceof ApiRequestError && error.payload !== null && typeof error.payload === 'object' ? error.payload : {};
 
-const request = (path: string, method = 'GET', body?: object) => api.request(`/studio/drafts${path}`, { method, body: body && JSON.stringify(body), suppressGlobalError: true });
+const request = (path: string, method = 'GET', body?: object) => api.request(`/studio/drafts${path}`, { method, body: body instanceof FormData ? body : body && JSON.stringify(body), suppressGlobalError: true });
 
-export const beginRoom = () => request('', 'POST', { kind: 'room' }) as Promise<Draft>;
+export const beginDraft = (kind: 'room' | 'character') => request('', 'POST', { kind }) as Promise<Draft>;
 export const deleteDraft = (id: string) => request(`/${id}`, 'DELETE');
 export const submitDraft = (id: string, author: string) => request(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author }) as Promise<Pick<Draft, 'state' | 'pullRequest'>>;
 
@@ -43,10 +46,20 @@ export function useDraft(id: string) {
   return useSWR(uid ? ['drafts', uid, id] : null, () => request(`/${id}`) as Promise<Draft>);
 }
 
+export const readCard = (id: string) => request(`/${id}/character`) as Promise<Card>;
+/** Without a portrait the old one stays, and null deletes it. */
+export function writeCard(id: string, version: number, character: DraftCharacter, portrait?: Blob | null) {
+  const form = new FormData();
+  form.set('version', String(version));
+  form.set('character', JSON.stringify(character));
+  if (portrait !== undefined) form.set('portrait', portrait ?? '');
+  return request(`/${id}/character`, 'PUT', form) as Promise<Card>;
+}
+
 type Both = Record<'zh' | 'en', string>;
 /** What the AI wrote as the name and the description, which become public. From Studio, because the page of the draft runs the code of the AI. */
-export function useTexts({ id, changedAt }: Draft) {
-  return useSWR(['draft-texts', id, changedAt], async () => {
+export function useTexts({ id, kind, changedAt }: Draft) {
+  return useSWR(kind === 'room' && ['draft-texts', id, changedAt], async () => {
     const response = await fetchFromServer(`${import.meta.env.VITE_STUDIO_ORIGIN}/room/${id}/room.json`, { cache: 'no-store' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await response.json() as { name: Both; description: Both };

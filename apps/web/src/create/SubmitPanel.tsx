@@ -2,29 +2,36 @@ import { useState } from 'react';
 
 import { GameOverlayPanel } from '@/components/GameOverlayPanel';
 import { SettingsInput, SettingsToggle } from '@/components/settings';
+import { CharacterPortrait } from '@/components/ui/CharacterPortrait';
 import { GlassButton } from '@/components/ui/glass-card';
 import { WorldPicture } from '@/components/ui/WorldPicture';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
+import { cardProblemsOf, PAIRS, type Card } from './character';
 import { refusalOf, submitDraft, useTexts, type Draft } from './drafts';
 import { problemsOf } from './room';
 
 const FAILURES = ['author', 'too_many_open', 'busy', 'no_repository', 'off'] as const;
-const TAKEN = 'The id in room.json belongs to a room of somebody else. Choose another id.';
+const TAKEN = 'The id belongs to a work of somebody else. Choose another id.';
 
 interface SubmitPanelProps {
   draft: Draft;
-  /** What the page of the room finds missing. */
+  /** Of a character, whose texts become public with it. */
+  card?: Card;
+  /** What the draft still lacks. */
   issues: string[];
   onClose: () => void;
   /** Tells the AI what is missing. */
-  onFix: (issues: string[]) => void;
+  onFix?: (issues: string[]) => void;
+  /** Lets the player fill in what is missing. */
+  onEdit?: () => void;
   onSubmitted: () => void;
 }
 
-/** Only the player hands a room over: the AI has no tool for it. */
-export function SubmitPanel({ draft, issues: known, onClose, onFix, onSubmitted }: SubmitPanelProps) {
-  const { t } = useAppI18n();
+/** Only the player hands a draft over: the AI has no tool for it. */
+export function SubmitPanel({ draft, card, issues: known, onClose, onFix, onEdit, onSubmitted }: SubmitPanelProps) {
+  const { t, language } = useAppI18n();
+  const words = card ? 'create.character.submit' : 'create.submit';
   const { data: texts, error: unread, mutate } = useTexts(draft);
   const [author, setAuthor] = useState('');
   const [agreed, setAgreed] = useState(false);
@@ -53,7 +60,7 @@ export function SubmitPanel({ draft, issues: known, onClose, onFix, onSubmitted 
       <div className="space-y-4 text-base leading-6 text-white/80">
         {result ? (
           <>
-            <p role="status">{t(result.pullRequest ? 'create.submit.sent' : 'create.submit.same')}</p>
+            <p role="status">{t(`${words}.${result.pullRequest ? 'sent' : 'same'}`)}</p>
             <div className="flex items-center justify-end gap-4">
               {result.pullRequest && <a className="min-h-11 content-center text-white underline" href={result.pullRequest} rel="noreferrer" target="_blank">{t('create.submit.progress')}</a>}
               <GlassButton className="min-h-11 px-4" onClick={onClose}>{t('common.close')}</GlassButton>
@@ -63,21 +70,26 @@ export function SubmitPanel({ draft, issues: known, onClose, onFix, onSubmitted 
           <>
             <p>{t('create.submit.notYet')}</p>
             <ul className="list-disc space-y-1 pl-5 text-white">
-              {(issues[0] === TAKEN ? ['id_taken' as const] : problemsOf(issues)).map((problem) => <li key={problem}>{t(`create.submit.problem.${problem}`)}</li>)}
+              {(issues[0] === TAKEN ? [t(`${words}.problem.id_taken`)]
+                : card ? cardProblemsOf(issues).map((problem) => t(`create.character.submit.problem.${problem}`))
+                  : problemsOf(issues).map((problem) => t(`create.submit.problem.${problem}`))).map((problem) => <li key={problem}>{problem}</li>)}
             </ul>
-            <div className="flex justify-end gap-3">
+            <div className="flex flex-wrap justify-end gap-3">
               <GlassButton className="min-h-11 px-4" onClick={onClose} variant="secondary">{t('common.cancel')}</GlassButton>
-              <GlassButton className="min-h-11 px-4" onClick={() => onFix(issues)}>{t('create.submit.fix')}</GlassButton>
+              {onEdit && <GlassButton className="min-h-11 px-4" onClick={onEdit}>{t('create.character.submit.edit')}</GlassButton>}
+              {onFix && <GlassButton className="min-h-11 px-4" onClick={() => onFix(issues)}>{t('create.submit.fix')}</GlassButton>}
             </div>
           </>
         ) : (
           <>
             <div className="flex items-center gap-3">
-              <WorldPicture alt="" className="aspect-4/3 w-24 shrink-0 rounded-lg border border-white/10 object-cover" src={draft.preview} />
-              <p className="min-w-0 text-lg font-semibold text-white">{draft.name}</p>
+              {card ? card.portrait && <CharacterPortrait alt="" className="w-20 shrink-0 rounded-full border border-white/20 bg-white/10" face={card.character.face} figure={card.character.figure} show="head" src={card.portrait} />
+                : <WorldPicture alt="" className="aspect-4/3 w-24 shrink-0 rounded-lg border border-white/10 object-cover" src={draft.preview} />}
+              <p className="min-w-0 text-lg font-semibold text-white">{card ? card.character.name[language] : draft.name}</p>
             </div>
-            <p>{t('create.submit.body')}</p>
-            {texts ? (
+            <p>{t(`${words}.body`)}</p>
+            {card && <ul className="list-disc space-y-1 pl-5 text-white">{(['adult', 'invented', 'own'] as const).map((rule) => <li key={rule}>{t(`create.character.submit.rule.${rule}`)}</li>)}</ul>}
+            {card ? <PublicCard character={card.character} /> : texts ? (
               <dl className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3">
                 {(['zh', 'en'] as const).map((language) => (
                   <div key={language} lang={language}>
@@ -93,14 +105,34 @@ export function SubmitPanel({ draft, issues: known, onClose, onFix, onSubmitted 
               </div>
             ) : <p role="status">{t('common.loading')}</p>}
             <SettingsInput error={failure && t(`create.submit.failed.${failure}`)} label={t('create.submit.author')} onChange={setAuthor} placeholder={t('create.submit.authorHint')} value={author} />
-            <SettingsToggle label={t('create.submit.agree')} onChange={setAgreed} value={agreed} />
+            <SettingsToggle label={t(`${words}.agree`)} onChange={setAgreed} value={agreed} />
             <div className="flex justify-end gap-3">
               <GlassButton className="min-h-11 px-4" onClick={onClose} variant="secondary">{t('common.cancel')}</GlassButton>
-              <GlassButton className="min-h-11 px-4 disabled:opacity-40" disabled={!texts || !agreed || !author.trim() || sending} onClick={() => void submit()}>{t(sending ? 'create.submit.sending' : 'create.submit.send')}</GlassButton>
+              <GlassButton className="min-h-11 px-4 disabled:opacity-40" disabled={!(card || texts) || !agreed || !author.trim() || sending} onClick={() => void submit()}>{t(sending ? 'create.submit.sending' : 'create.submit.send')}</GlassButton>
             </div>
           </>
         )}
       </div>
     </GameOverlayPanel>
+  );
+}
+
+/** Everything that becomes public with a character, also the text that players otherwise never see. */
+function PublicCard({ character }: { character: Card['character'] }) {
+  const { t } = useAppI18n();
+  const entries = [
+    ...PAIRS.flatMap((name) => (['zh', 'en'] as const).map((language) => ({ name: `${name}.${language}` as const, language, text: character[name][language] }))),
+    { name: 'age' as const, language: undefined, text: String(character.age) },
+    { name: 'persona' as const, language: undefined, text: character.persona },
+  ];
+  return (
+    <dl className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-3" tabIndex={0}>
+      {entries.map(({ name, language, text }) => (
+        <div key={name}>
+          <dt className="text-white/60">{t(`create.character.field.${name}`)}</dt>
+          <dd className="whitespace-pre-line text-white [overflow-wrap:anywhere]" lang={language}>{text}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

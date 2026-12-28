@@ -249,7 +249,7 @@ test('a draft is deleted only after a question, which says what stays of a room 
   await press(0, true);
   await expect(page.getByRole('link', { name: /粉色小卧室/ })).toHaveCount(0);
   await press(0, true);
-  await expect(page.getByText('你做的房间会出现在这里。')).toBeVisible();
+  await expect(page.getByText('你的作品会出现在这里。')).toBeVisible();
   expect(deleted).toEqual(['/api/studio/drafts/pink', '/api/studio/drafts/sea']);
   expect(asked[0]).toContain('找不回来');
   expect(asked[2]).toContain('已经交出去的房间不受影响');

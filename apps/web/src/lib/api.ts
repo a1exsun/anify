@@ -18,7 +18,8 @@ const request = async (endpoint: string, options: ApiOptions = {}) => {
         const user = getCurrentAuthUser();
 
         const headers: Record<string, string> = {
-            'Content-Type': 'application/json',
+            // The browser names the type of a form itself, with the border between its parts.
+            ...!(options.body instanceof FormData) && { 'Content-Type': 'application/json' },
             ...options.headers,
         };
 
