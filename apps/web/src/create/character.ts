@@ -14,7 +14,7 @@ export interface Card {
 
 export const PAIRS = ['name', 'title', 'description', 'greeting'] as const;
 type Pair = typeof PAIRS[number];
-export type Field = 'id' | 'age' | 'persona' | 'face' | 'figure' | `${Pair}.${'zh' | 'en'}`;
+export type Field = 'id' | 'age' | 'adult' | 'persona' | 'face' | 'figure' | `${Pair}.${'zh' | 'en'}`;
 /** Only what somebody changed, one language at a time, so that saving it leaves alone what others changed meanwhile. */
 export type Changes = Partial<Record<Field, unknown>>;
 

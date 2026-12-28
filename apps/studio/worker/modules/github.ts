@@ -54,9 +54,9 @@ function describe({ kind, id, files }: Module, repo: string, commit: string): { 
   /** Ours keep their copyright. */
   const unless = `License: ${licence}, unless [${kind}s/LICENSE](https://github.com/${repo}/blob/${BRANCH}/${kind}s/LICENSE) names this ${kind}`
   if (kind === 'character') {
-    const { name, title, description, greeting, age, persona, author } = data as Character
+    const { name, title, description, greeting, age, persona, adult, author } = data as Character
     const [chinese, english] = (['zh', 'en'] as const).map((language) => quoted(...[name, title, description, greeting].map((text) => text[language])))
-    return write(name.en, picture('portrait.webp'), quoted(`Age: ${age}`), chinese, english, quoted(persona), quoted(`Author: ${author}`), unless)
+    return write(name.en, picture('portrait.webp'), quoted(`Age: ${age}`, `R18: ${adult ? 'on' : 'off'}`), chinese, english, quoted(persona), quoted(`Author: ${author}`), unless)
   }
   const { author, locales: { zh, en } } = data as WorldSource
   const [chinese, english] = [zh, en].map(({ metadata }) => metadata.world as { name: string; description: string; coverImage?: string })

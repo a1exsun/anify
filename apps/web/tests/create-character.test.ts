@@ -68,7 +68,7 @@ test('the AI reaches only the fields of the card that are its own', async () => 
   assert.deepEqual(await changesOf({ age: 20, name: { zh: '灯', en: 'Lamp' } }), { age: 20, 'name.zh': '灯', 'name.en': 'Lamp' });
   const saved: Changes[] = [];
   const { edit_card: edit } = characterTools({ edit: async (changes) => { saved.push(changes); return 'ok'; }, draw: async () => 'ok' });
-  for (const field of ['author', 'figure', 'schemaVersion', 'portrait', 'toString']) await assert.rejects(async () => edit!.run({ age: 20, [field]: 'x' }), new RegExp(`^Error: ${field} is not a field`));
+  for (const field of ['author', 'adult', 'figure', 'schemaVersion', 'portrait', 'toString']) await assert.rejects(async () => edit!.run({ age: 20, [field]: 'x' }), new RegExp(`^Error: ${field} is not a field`));
   assert.deepEqual(saved, []);
   // Whatever else is wrong with a value, Studio refuses it.
   for (const wrong of [{ name: 'Lamp' }, { name: null }, { name: { fr: 'Lampe' } }, { name: ['Lamp'] }, { age: '20' }, { age: 17 }, { id: 'draft-lamp' }]) {

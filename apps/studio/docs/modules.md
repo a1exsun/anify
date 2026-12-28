@@ -73,6 +73,9 @@ A character can be tried out as soon as nothing is missing but the portrait, its
 `trials:characters:draft-<id>-<version>` for 30 days, with a new ID for every version, and names it. It asks for no sign-in: whoever has the ID can talk to the character and so notices what its
 persona does, but can neither read the draft itself nor change it.
 
+`adult` in a character opens it for R18; without it, the character is closed. Only the player switches it, so `edit_card` refuses the field. The panel that submits and the pull request
+both say whether it is on, because the review allows it only when the portrait and the age both look like an adult.
+
 `characters:<id>` in KV holds the character with its persona, which the chat reads. Engine lists all of them without the persona at `/api/v1/characters`.
 
 ## Submitted modules

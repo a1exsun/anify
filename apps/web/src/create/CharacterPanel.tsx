@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { GameOverlayPanel } from '@/components/GameOverlayPanel';
+import { SettingsToggle } from '@/components/settings';
 import { CharacterPortrait } from '@/components/ui/CharacterPortrait';
 import { GlassButton } from '@/components/ui/glass-card';
 import { useAppI18n } from '@/i18n/useAppI18n';
@@ -52,6 +53,7 @@ export function CharacterPanel({ uid, card, character, wish, onWish, onClose }: 
         <Portrait card={card} character={character} onWish={onWish} uid={uid} wish={wish} />
         {PAIRS.slice(0, 2).map((name) => (['zh', 'en'] as const).map((language) => field(`${name}.${language}`, character[name][language])))}
         {field('age', character.age?.toString() ?? '')}
+        <SettingsToggle description={t('create.character.hint.adult')} label={t('create.character.field.adult')} onChange={(adult) => card.change({ adult })} value={character.adult ?? false} />
         {PAIRS.slice(2).map((name) => (['zh', 'en'] as const).map((language) => field(`${name}.${language}`, character[name][language], 3)))}
         {field('persona', character.persona, 10)}
         {field('id', character.id)}

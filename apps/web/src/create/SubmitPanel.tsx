@@ -154,6 +154,8 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
 function PublicCard({ character }: { character: Card['character'] }) {
   const { t } = useAppI18n();
   const entries = [
+    // First, so that nobody has to scroll to it.
+    { name: 'adult' as const, language: undefined, text: t(`create.character.submit.r18.${character.adult ? 'on' : 'off'}`) },
     ...PAIRS.flatMap((name) => (['zh', 'en'] as const).map((language) => ({ name: `${name}.${language}` as const, language, text: character[name][language] }))),
     { name: 'age' as const, language: undefined, text: String(character.age) },
     { name: 'persona' as const, language: undefined, text: character.persona },

@@ -180,6 +180,14 @@ test('without a connection the player fills in the card, chooses a portrait and 
   await field('编号').fill('lamp-keeper');
   await expect.poll(() => [studio.character.age, studio.character.id]).toEqual([34, 'lamp-keeper']);
   await expect(panel(page).getByRole('alert')).toHaveCount(0);
+  const r18 = panel(page).getByRole('button', { name: /开放 R18/ });
+  await expect(r18).toHaveAttribute('aria-pressed', 'false');
+  await expect(panel(page).getByText('只有立绘和年龄看上去都是成年人，才可以打开；审核时会看。')).toBeVisible();
+  for (const open of [true, false, true]) {
+    await r18.click();
+    await expect(r18).toHaveAttribute('aria-pressed', String(open));
+    await expect.poll(() => studio.character.adult).toBe(open);
+  }
 
   await panel(page).getByRole('button', { name: '关闭' }).click();
   await page.getByRole('button', { name: '交给大家用' }).click();
@@ -201,6 +209,7 @@ test('without a connection the player fills in the card, chooses a portrait and 
   await page.getByRole('button', { name: '交给大家用' }).click();
   for (const text of [MO.name!.en, MO.description!.zh, MO.description!.en, MO.greeting!.zh, MO.greeting!.en, MO.persona!]) await expect(panel(page).getByText(text, { exact: true })).toBeAttached();
   await expect(panel(page).getByRole('listitem')).toHaveText([/成年人/, /不是真实存在/, /不是照搬/]);
+  await expect(panel(page).getByRole('definition').first()).toHaveText('已打开');
   await panel(page).getByLabel('署名').fill('旅人');
   const send = panel(page).getByRole('button', { name: '提交', exact: true });
   await expect(send).toBeDisabled();
@@ -590,6 +599,11 @@ for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['e
   await panel(page).getByRole('button', { name: en ? 'Adjust the round picture' : '调整头像' }).click();
   await expect(panel(page).getByRole('slider')).toBeVisible();
   await shot('head');
+  const r18 = panel(page).getByRole('button', { name: en ? /Open for R18/ : /开放 R18/ });
+  await r18.scrollIntoViewIfNeeded();
+  await expect(r18).toHaveAttribute('aria-pressed', 'false');
+  await expectNoHorizontalOverflow(page);
+  await shot('r18');
   await panel(page).getByLabel(en ? 'Personality' : '性格').scrollIntoViewIfNeeded();
   await shot('fields');
   await panel(page).getByRole('button', { name: en ? 'Close' : '关闭' }).click();
@@ -597,6 +611,10 @@ for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['e
   await expect(panel(page).getByRole('listitem')).toHaveCount(3);
   await expectNoHorizontalOverflow(page);
   await shot('submit');
+  const opened = panel(page).getByRole('definition').first();
+  await expect(opened).toHaveText(en ? 'Off' : '没有打开');
+  await opened.scrollIntoViewIfNeeded();
+  await shot('submit-r18');
 });
 
 for (const [language, width, height] of [['zh', 568, 320], ['en', 568, 320], ['en', 844, 390]] as const) test(`the portrait and the conversation both fit a phone on its side of ${width} in ${language}`, async ({ page }) => {

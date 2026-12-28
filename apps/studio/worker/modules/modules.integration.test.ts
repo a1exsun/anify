@@ -1148,7 +1148,7 @@ it('takes a character from a player, publishes it when it is merged and takes it
   const pull = github.pulls.at(-1)!
   expect(body).toEqual({ state: 'submitted', pullRequest: pull.html_url })
   expect(pull.title).toBe('Character: Keeper')
-  for (const text of ['/characters/test-friend/portrait.webp)', 'Age: 30', friend.persona, 'Author: Lin', 'characters/LICENSE']) expect(pull.body).toContain(text)
+  for (const text of ['/characters/test-friend/portrait.webp)', 'Age: 30\n    R18: off', friend.persona, 'Author: Lin', 'characters/LICENSE']) expect(pull.body).toContain(text)
   const branch = github.read('module/characters/test-friend')
   expect(JSON.parse(branch.get('characters/test-friend/character.json')!.toString())).toEqual({ ...friend, author: 'Lin' })
 
