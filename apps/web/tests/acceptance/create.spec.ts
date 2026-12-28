@@ -14,6 +14,20 @@ async function visit(page: Page, name: string) {
   await expect(doors(page).getByRole('status')).toHaveText('在房间里');
 }
 
+/** From the page for creating to the settings, where the fixed replies become the AI of the player. */
+async function connect(page: Page, origin: string) {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.goto('/create');
+  await expect(page.getByText('先选好由谁来帮你做')).toBeVisible();
+  await button('去设置').click();
+  await button('自定义地址').click();
+  await page.getByLabel('地址', { exact: true }).fill(`${new URL(origin).origin}/__local/models/v1`);
+  await page.getByLabel('密钥（没有就空着）').fill(KEY);
+  await button('读取模型').click();
+  await page.getByRole('combobox', { name: '模型' }).selectOption('fixed-reply');
+  await button('保存并使用').click();
+}
+
 test('a player builds a room by talking, walks in, comes back, shares it and finds it at the door', async ({ page, go, origin, request, browserName }) => {
   // Without it the page of the apartment refuses, and the stand-in needs none.
   await page.addInitScript(() => { if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} }); });
@@ -31,15 +45,7 @@ test('a player builds a room by talking, walks in, comes back, shares it and fin
   const say = async (text: string) => { await words.fill(text); await words.press('Enter'); };
 
   await go('home');
-  await page.goto('/create');
-  await expect(page.getByText('先选好由谁来帮你做')).toBeVisible();
-  await button('去设置').click();
-  await button('自定义地址').click();
-  await page.getByLabel('地址', { exact: true }).fill(`${new URL(origin).origin}/__local/models/v1`);
-  await page.getByLabel('密钥（没有就空着）').fill(KEY);
-  await button('读取模型').click();
-  await page.getByRole('combobox', { name: '模型' }).selectOption('fixed-reply');
-  await button('保存并使用').click();
+  await connect(page, origin);
   await page.getByRole('link', { name: '回到创作' }).click();
 
   await page.getByRole('button', { name: /做一间新房间/ }).click();
@@ -104,4 +110,101 @@ test('a player builds a room by talking, walks in, comes back, shares it and fin
   expect(said.filter((line) => line.includes(KEY))).toEqual([]);
   // The link that changes the draft ends with a key of its own.
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(/\/room\/[\w-]{43}/);
+});
+
+test('a player makes a character by talking, chats with it, shares it, and finds it in the contacts and beside a world that still plays', async ({ page, go, origin, request }) => {
+  const shot = async (name: string) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const player = createPlayer(page);
+  const panel = player.panel();
+  const steps = page.locator('p:has(.lucide-check)');
+  const say = async (text: string) => { const words = page.getByPlaceholder('想改哪里，直接说'); await words.fill(text); await words.press('Enter'); };
+
+  await go('home');
+  await connect(page, origin);
+  await button(new URL(origin).host).click();
+  await page.getByLabel('画图的模型').fill('fixed-figure');
+  await page.getByRole('link', { name: '回到创作' }).click();
+  await page.getByRole('button', { name: /做一个人物/ }).click();
+  await page.waitForURL(({ pathname }) => /^\/create\/[\w-]{32}$/.test(pathname));
+
+  await test.step('the first sentence makes a card and a portrait', async () => {
+    await say('做一个灯塔看守');
+    await expect(page.getByText(/做好了。/)).toBeVisible();
+    await expect(steps).toHaveText(['改了名片', '画立绘']);
+    await expect.poll(() => page.getByAltText('立绘').evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1024);
+    await shot('character-1-made');
+  });
+  await test.step('by hand and with another sentence', async () => {
+    await button('打开名片').click();
+    await panel.getByLabel('名字（中文）').fill('沈小灯');
+    await panel.getByRole('button', { name: '关闭' }).click();
+    await expect(page.getByRole('heading', { name: '沈小灯' })).toBeVisible();
+    await say('见面第一句冷淡一点');
+    await expect(steps).toHaveCount(3);
+    await expect(page.getByText(/做好了。/)).toHaveCount(2);
+  });
+  await test.step('a chat with the draft, and a new one after the card has changed', async () => {
+    await button('和 TA 聊聊').click();
+    await page.waitForURL(path('/'));
+    await expect(page.getByTestId('home-draft')).toBeVisible();
+    await expect(page.locator('.home-container').getByText('沈小灯', { exact: true }).first()).toBeVisible();
+    await expect.poll(() => page.locator('.character-stage img').evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1024);
+    await expect(page.getByText('灯九点亮，不等人。')).toBeVisible();
+    await expect(await player.chat('记住我喜欢热可可')).toContainText('这件事我记住了');
+    await shot('character-3-chat');
+    await page.getByTestId('home-draft').getByRole('link').click();
+    await page.waitForURL(({ pathname }) => /^\/create\/[\w-]{32}$/.test(pathname));
+    await button('打开名片').click();
+    await panel.getByLabel('一句话身份（中文）').fill('不肯下班的灯塔看守');
+    await panel.getByRole('button', { name: '关闭' }).click();
+    await button('和 TA 聊聊').click();
+    await page.waitForURL(path('/'));
+    await expect(page.getByText('灯九点亮，不等人。')).toBeVisible();
+    await player.chat('换了身份还在吗');
+    await page.getByTestId('home-draft').getByRole('link').click();
+    await page.waitForURL(({ pathname }) => /^\/create\/[\w-]{32}$/.test(pathname));
+  });
+  await test.step('sharing', async () => {
+    await page.reload();
+    await expect(steps).toHaveCount(3);
+    await button('交给大家用').click();
+    await expect(panel.getByText('灯九点亮，不等人。')).toBeAttached();
+    await panel.getByLabel('署名').fill('旅人');
+    await panel.getByRole('switch').or(panel.getByRole('button', { name: /CC BY 4.0/ })).first().click();
+    await shot('character-2-sharing');
+    await panel.getByRole('button', { name: '提交', exact: true }).click();
+    const review = panel.getByRole('link', { name: '看审核进度' });
+    await expect(review).toHaveAttribute('href', /\/pull\/\d+$/);
+    await expect(await request.get(`/__local/merge/${/\d+$/.exec((await review.getAttribute('href'))!)![0]}`, { maxRetries: 1 })).toBeOK();
+  });
+  await expect(async () => {
+    await page.goto('/create');
+    await expect(page.getByText('已上线')).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await expect(page.getByRole('link', { name: /沈小灯/ })).toBeVisible();
+  await expect.poll(() => page.locator('img[src*="portrait.webp"]').evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1024);
+
+  await test.step('published, it stands in the contacts and talks', async () => {
+    await page.goto('/');
+    await player.menu('通讯录').click();
+    const card = panel.locator('[data-ui-feedback=glass]').filter({ hasText: '沈小灯' });
+    // Waits until the panel stands still.
+    await card.click({ trial: true });
+    await shot('character-4-contacts');
+    await card.click();
+    await expect(page.getByTestId('home-draft')).toHaveCount(0);
+    await expect(page.locator('.home-container').getByText('沈小灯', { exact: true }).first()).toBeVisible();
+    // The chat with the draft was open, and stays open for whoever is chosen.
+    await player.chat('你好');
+    await shot('character-5-published');
+    await player.menu('关闭').click();
+  });
+  await test.step('the adventure of the world goes on as ever', async () => {
+    await page.goto('/explore');
+    await button('绘画冒险').click();
+    await button('开始序章').click();
+    await player.watchOpening();
+    await player.turn();
+  });
 });
