@@ -73,7 +73,7 @@ Raw Codex SDK events stay inside the Shell. Reasoning, tool calls, MCP arguments
 
 `node --run dev` in the repository root starts the Shell with everything else, without an account or Docker.
 `tools/local/workers/shell.ts` runs `src/index.ts` as it is and replaces only the container library: the server of the
-container runs as a process of this machine, with its own Codex home. There is no model, so only debug runs work, and any
+container runs as a process of this machine, with its own Codex home. There is no model, so only debug runs and those with the [own model of the player](#the-model-of-the-player) work, and any
 other message is answered with a hint to turn on debug mode. `tests/server/localShell.test.ts` covers it.
 
 The Worker with its real container is needed only for real replies and for changes of the image. This needs a running Docker engine, because `wrangler dev` builds the container image from
@@ -149,7 +149,7 @@ phrases starts the feature directly:
 | 模拟失败 | Simulate a failure | The run fails like a failed model call, and the save stays as it is |
 | 模拟慢回复 | Simulate a slow reply | The reply starts after about 20 seconds |
 
-The last two also work in the prologue and in home chat. Without the gateway address the Shell still starts, and any other run is
+The last two also work in the prologue and in home chat. Without the gateway address the Shell still starts, and any run that needs the gateway is
 refused with `503 SHELL_CONFIGURATION_ERROR`. A conversation started that way cannot continue once a real
 model is configured, because Codex resumes a conversation only with the model name that wrote it.
 
@@ -176,7 +176,7 @@ follows redirects, or falls back to another provider, and Codex's own retries ar
 The gateway origin `ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL` and the model name `ANIFY_CODEX_SHELL_MODEL`
 have no default. `wrangler.jsonc` holds placeholders, which the workflow replaces from the secrets
 `MODEL_GATEWAY_URL` and `MODEL_NAME`; set both in `.env` for local development. The egress allowlist is
-derived from the origin. A malformed value stops the Worker and the Container; without one, only debug runs are accepted.
+derived from the origin. A malformed value stops the Worker and the Container; without one, only runs with `debug` or `ownModel` are accepted.
 
 The gateway key is a separate Worker secret:
 
@@ -184,7 +184,7 @@ The gateway key is a separate Worker secret:
 node_modules/.bin/wrangler secret put OIY_PREVIEW_API_KEY --env preview
 ```
 
-Only the Preview Worker holds the key. The Container can reach only the Engine and the configured gateway.
+Only the Preview Worker holds the key. The Container can reach only the Engine, the configured gateway and `phone.model`, which exists nowhere else; see [The model of the player](#the-model-of-the-player).
 The Worker accepts only streaming POSTs for the configured model, replaces caller headers and rejects
 redirects. Before a resume the server verifies the snapshot path, length, digest, thread, provider and
 model. Missing or foreign history fails closed, as does removing the gateway setting.
@@ -325,6 +325,7 @@ Content-Type: application/json
   "characters": ["lynn", "lyra"],
   "nsfwEnabled": false,
   "debug": false,
+  "ownModel": false,
   "thread": { "mode": "new" }
 }
 ```
@@ -340,6 +341,8 @@ reinserting the instruction. Web requires a world reset, including deletion of a
 threads, before changing this preference. The instruction is not added to visible user messages.
 
 `debug` is an optional boolean (default `false`) that replaces the model with fixed replies; see [Debug mode](#debug-mode).
+
+`ownModel` is an optional boolean (default `false`) for [the model of the player](#the-model-of-the-player). Together with `debug` it gets `400`.
 
 Accepted response:
 
@@ -442,6 +445,30 @@ DELETE /v1/user-data
 Cancels the user's runs, deletes their threads, messages and snapshots, and returns `204`. A new run meanwhile gets
 `409 USER_DATA_PURGE_IN_PROGRESS`.
 
+### The model of the player
+
+A run with `ownModel: true` does not use the gateway. Its page asks the provider that the player has connected, so the key, the
+address and the name of that model never reach the server. The player's provider reads the whole conversation, so the R18
+instruction is left out, also where earlier turns of the thread had it (`src/server/ownModel.ts`).
+
+```text
+GET  /v1/runs/:runId/model/:callId
+POST /v1/runs/:runId/model/:callId
+```
+
+1. Codex asks as usual, through an adapter of this run. It calls `http://phone.model/<runId>`, and the Worker hands the
+   question to the Durable Object of the same container.
+2. Every page on the event stream gets `model.asked` with `{ version: 1, runId, callId }`. It has no `id` and is not stored. A page that
+   connects before the answer gets it at once.
+3. `GET` returns `{ messages, tools }` in the form of Chat Completions, as often as asked until the answer.
+4. `POST` takes the complete reply, at most 1 MiB: `{ text, calls: [{ id, name, arguments }], finish }` with `finish` as `stop`, `length` or
+   `tool-calls`, or `{ failed: true }`, which fails the run as `RUN_PROVIDER_UNAVAILABLE`. The first answer gets `204`. Any other form gets
+   `400` and leaves the question open.
+
+A question that is answered or gone gets `409 MODEL_CALL_ANSWERED`, and the run of somebody else `404`. The time limit of the run is the only one for an answer, but
+a question during which no page is on the event stream for 60 seconds fails the run as `RUN_PHONE_AWAY`. Another model never steps in.
+The same thread can change between this model and the usual one with every run.
+
 ## Public SSE protocol
 
 ```http
@@ -451,7 +478,7 @@ Accept: text/event-stream
 Last-Event-ID: <optional sequence>
 ```
 
-Every event is persisted before delivery. Its monotonic `id` supports replay after `Last-Event-ID`; duplicate ids can be discarded by the browser. Active streams receive `: heartbeat` every 15 seconds.
+Every event except `model.asked` is persisted before delivery. Its monotonic `id` supports replay after `Last-Event-ID`; duplicate ids can be discarded by the browser. Active streams receive `: heartbeat` every 15 seconds.
 
 The version 1 event names are the complete public allow-list:
 
@@ -464,6 +491,7 @@ message.completed
 run.completed
 run.failed
 run.cancelled
+model.asked
 ```
 
 Examples:
