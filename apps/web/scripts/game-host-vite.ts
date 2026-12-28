@@ -10,12 +10,12 @@ export function pagePolicyPlugin({ frameOrigins: frames, authDomain, mediaOrigin
   const media = ["'self'", "data:", "blob:", mediaOrigin];
   // Uploaded avatars, then the pictures of Google accounts.
   const avatars = [`https://firebasestorage.googleapis.com/v0/b/${avatarBucket}/`, "https://lh3.googleusercontent.com"];
-  // The covers of the rooms that the player is still making.
-  const drafts = `${studioOrigin}/room/`;
+  // The covers of the rooms and the portraits of the characters that the player is still making.
+  const drafts = [`${studioOrigin}/room/`, `${studioOrigin}/character/`];
   const policy = (local: boolean) => [
     // Firebase sign-in opens a hidden frame on its own domain. The debug panel of the local start frames the page itself.
     ...(frames.length ? [["frame-src", ...(local ? ["'self'"] : []), `https://${authDomain}`, ...frames]] : []),
-    ["img-src", ...media, ...avatars, drafts],
+    ["img-src", ...media, ...avatars, ...drafts],
     ["media-src", ...media],
   ];
   return {
