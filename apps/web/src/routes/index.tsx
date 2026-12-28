@@ -222,6 +222,10 @@ function Dashboard() {
           </div>
         </div>
 
+        {contact?.offline && (
+          <span className="rounded-full border border-white/30 bg-black/60 px-3 text-base text-white" data-testid="home-offline">{t("home.offline")}</span>
+        )}
+
         {/* What a draft says is not public yet, and its author can go on with it. */}
         {contact?.draftId && (
           <div className="flex flex-col items-start gap-1 text-white" data-testid="home-draft">

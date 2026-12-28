@@ -6,7 +6,7 @@ import { createRemoteRecord, fulfillWithHost } from './gameApiMock.ts';
 import { MEDIA_ORIGIN } from './page.ts';
 import { createAdventureSession, createBaseSave } from './save.ts';
 import { sse } from './stream.ts';
-import { e2eWorld } from './world.ts';
+import { e2eWorld, speakersOf } from './world.ts';
 
 interface Player {
   save: CoreSaveData;
@@ -265,7 +265,7 @@ export class AdventureBackend {
       const record: Record<string, unknown> = { ...createRemoteRecord(player.save), uid };
       return [200, { success: true, message: 'Done.', stateChanged: true, data: { record, save: record.game } }];
     }
-    if (path === '/characters') return [200, { characters: [] }];
+    if (path === '/characters') return [200, { characters: speakersOf(e2eWorld) }];
     if (path === '/player/media-bookmarks' && method === 'GET') {
       return [200, { active: this.companionState(player).active, items: this.bookmarks(player).map((item) => {
         const { kind, summary, url } = this.media(item.sourceSessionId)[0];

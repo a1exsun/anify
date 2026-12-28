@@ -88,6 +88,7 @@ function CharacterCard({
         >
           {name}
         </span>
+        {contact.offline && <span className="block text-base leading-6 text-white/80">{t("home.offline")}</span>}
       </div>
     </div>
   );

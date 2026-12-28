@@ -8,7 +8,7 @@ import { useDrafts } from '@/create/drafts';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { ApiRequestError, describeApiError } from '@/lib/api-error';
-import { cardContact, draftKey, draftOf, listContacts, personContact, type Contact } from '@/lib/contacts';
+import { cardContact, defaultContact, draftKey, draftOf, listContacts, personContact, type Contact } from '@/lib/contacts';
 import { fetchFromServer } from '@/lib/fetchFromServer';
 import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
 import { useCharacterStore } from '@/stores/characterStore';
@@ -16,17 +16,21 @@ import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
 
 const NOBODY: never[] = [];
 
+/** `data` stays undefined when the list could not be read, which says nothing about anybody. */
+function usePublishedCharacters(enabled: boolean) {
+  const uid = useAuth().user?.uid;
+  return useSWR(enabled && uid ? ['characters', uid] : null, async () =>
+    (await api.request('/v1/characters', { cache: 'no-store', suppressGlobalError: true }) as { characters: ListedCharacter[] }).characters, { revalidateOnFocus: false });
+}
+
 /** The people of the world and the published characters. */
 function useListedContacts(enabled: boolean) {
-  const uid = useAuth().user?.uid;
   const { language } = useAppI18n();
   const { currentWorld } = useWorld();
-  const { data, error } = useSWR(enabled && uid ? ['characters', uid] : null, async () =>
-    (await api.request('/v1/characters', { cache: 'no-store', suppressGlobalError: true }) as { characters: ListedCharacter[] }).characters, { revalidateOnFocus: false });
+  const { data, error } = usePublishedCharacters(enabled);
   const people = currentWorld?.characters ?? NOBODY;
-  const published = data ?? NOBODY;
-  const contacts = useMemo(() => listContacts(people, published, language), [people, published, language]);
-  return { ...contacts, people, characters: published, failed: !!error && !data, settled: !!currentWorld && (!!data || !!error) };
+  const contacts = useMemo(() => listContacts(people, data, language), [people, data, language]);
+  return { ...contacts, people, characters: data, failed: !!error && !data, settled: !!currentWorld && (!!data || !!error) };
 }
 
 /** The drafts of the player that can already talk. A published one stands among the characters, so it is not listed twice. */
@@ -97,7 +101,7 @@ function useTrial(draftId: string | undefined, home: boolean, chatting: boolean)
   return { asking, trial: trial ?? undefined, gone: !asking && trial === null };
 }
 
-/** The one on the home page. Without a choice, or when the chosen one has left, it is the first person of the world. */
+/** The one on the home page. Without a choice, or when the chosen one has left, somebody who can talk stands there. */
 export function useActiveContact(home: boolean, chatting: boolean): { contact: Contact | undefined; asking: boolean; gone: boolean } {
   const key = useCharacterStore((state) => state.activeCharacterId);
   const { language } = useAppI18n();
@@ -109,8 +113,9 @@ export function useActiveContact(home: boolean, chatting: boolean): { contact: C
     if (draftId) return trial && { ...cardContact(draftKey(draftId), trial, language), characterId: asking ? undefined : trial.characterId, draftId };
     if (!settled) return undefined;
     const first = people.find(({ id }) => id === currentWorld?.world.defaultCharacter);
-    return [...world, ...published].find((candidate) => candidate.key === key)
-      ?? world.find(({ person }) => person === first) ?? world[0] ?? (first ? personContact(first, characters, language) : published[0]);
+    const contacts = [...world, ...published];
+    return contacts.find((candidate) => candidate.key === key)
+      ?? defaultContact(contacts, first) ?? (first ? personContact(first, characters, language) : contacts[0]);
   }, [asking, characters, currentWorld, draftId, key, language, people, published, settled, trial, world]);
   return { contact, asking, gone };
 }

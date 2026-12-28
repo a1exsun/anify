@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { Character } from '@anify/module-contract';
 import type { ListedCharacter } from '@anify/module-contract/character';
 
-import { draftKey, draftOf, listContacts } from '../src/lib/contacts.ts';
+import { defaultContact, draftKey, draftOf, listContacts } from '../src/lib/contacts.ts';
 
 const person = (id: string, characterId?: string) => ({ id, characterId, name: `World ${id}`, greeting: 'From the world.', portrait: `/world/${id}.png` }) as Character;
 const area = { x: 0, y: 0, width: 1, height: 1 };
@@ -27,4 +27,16 @@ test('only the choice of a draft leads to one', () => {
   assert.equal(draftOf(draftKey('abc')), 'abc');
   assert.equal(draftOf('lynn'), undefined);
   assert.equal(draftOf(null), undefined);
+});
+
+test('a person whose character is not published is offline, but nobody is while the list is unknown', () => {
+  const people = [person('lynn_tale', 'gone'), person('lyra_oravia', 'lyra')];
+  const { world, published } = listContacts(people, [character('lyra'), character('odo')], 'en');
+  assert.deepEqual(world.map(({ key, offline }) => [key, offline]), [['gone', true], ['lyra', false]]);
+  assert.equal(defaultContact([...world, ...published], people[0])?.key, 'lyra');
+  assert.equal(defaultContact(listContacts([people[0]!], [character('odo')], 'en').published, people[0])?.key, 'odo');
+  assert.equal(defaultContact(world.slice(0, 1), people[0]), undefined);
+  const unknown = listContacts(people, undefined, 'en');
+  assert.deepEqual(unknown.world.map(({ offline }) => offline), [false, false]);
+  assert.equal(defaultContact(unknown.world, people[0])?.key, 'gone');
 });

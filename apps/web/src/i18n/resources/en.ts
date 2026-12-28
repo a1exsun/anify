@@ -622,6 +622,7 @@ export const en = {
     syncingConversation: 'Syncing conversation...',
     loadingEarlier: 'Loading earlier messages...',
     earlierFailed: 'Could not load earlier messages: {{reason}}',
+    offline: 'Cannot chat now',
     draft: { badge: 'Draft · not submitted', edit: 'Edit' },
     menu: {
       create: 'Create',

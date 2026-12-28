@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { runsOf, storeLanguage } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
+import { e2eWorld } from './fixtures/world';
 import { expectLocatorInViewport, expectNoHorizontalOverflow, expectNoLocatorOverlap } from './mobile-layout-assertions';
 
 const shots = process.env.ANIFY_CONTACTS_SCREENSHOTS;
@@ -23,10 +24,10 @@ const WORDS = {
   en: { contacts: 'Contacts', groups: ['In this world', 'Made by players', 'My drafts'], badge: 'Draft · not submitted', edit: 'Edit', hello: 'The light is still on. Come in.', gone: 'You cannot talk to this draft any more' },
 };
 
-/** Lyra speaks for a person of the world, Thera is published only, and one of three drafts can talk. */
-async function open(page: Page, { language = 'en' as 'zh' | 'en', path = '/' } = {}) {
+/** Lyra and Lynn speak for people of the world, Thera is published only, and one of three drafts can talk. */
+async function open(page: Page, { language = 'en' as 'zh' | 'en', path = '/', world = e2eWorld, published = ['lyra', 'lynn', 'thera'] } = {}) {
   await storeLanguage(page, language);
-  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language }), characters: [official('lyra'), official('thera')], codexOutput: 'Mind the stairs.' });
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language }), world, characters: published.map(official), codexOutput: 'Mind the stairs.' });
   await page.route('**/r2/*.webp', (route) => route.fulfill({ contentType: 'image/webp', body: readFileSync(new URL(`../../../characters/${new URL(route.request().url()).pathname.slice(4, -5)}/portrait.webp`, import.meta.url)) }));
   const card = { ...official('thera'), id: '', author: '', name: DRAFT_NAME, greeting: { zh: WORDS.zh.hello, en: WORDS.en.hello } };
   const drafts = [[DRAFT, 'character', 'draft'], ['unfinished', 'character', 'draft'], ['published', 'character', 'live'], ['room', 'room', 'draft']]
@@ -67,7 +68,7 @@ for (const [language, width, height] of [['zh', 390, 844], ['en', 390, 844], ['z
     await shot('home');
     await openContacts(page, language);
     await expect(panel(page).getByRole('heading')).toHaveText(words.groups);
-    // Lynn has no published character here, so the world shows her; nobody comes twice.
+    // Nobody comes twice.
     await expect(panel(page).locator('img')).toHaveCount(4);
     await expect(panel(page).locator('img[src="/r2/lyra.webp"]')).toHaveCount(1);
     expect(studio.read.sort()).toEqual([DRAFT, 'unfinished']);
@@ -157,12 +158,51 @@ test('a draft that changed starts a new conversation, and one that cannot talk l
   await expect(page.getByRole('textbox')).toBeEnabled();
 });
 
+for (const [language, width, height] of [['zh', 390, 844], ['en', 390, 844], ['zh', 320, 568], ['en', 320, 568]] as const) {
+  test(`somebody who is not published cannot be written to, but the earlier chat stays, in ${language} on ${width} pixels`, async ({ page }) => {
+    const offline = language === 'zh' ? '现在不能聊天' : 'Cannot chat now';
+    await page.setViewportSize({ width, height });
+    // Lyra is the default of the world.
+    await open(page, { language, path: '/?mode=chat', published: ['lynn', 'thera'] });
+    await page.route('**/api/codex/v1/messages?**', (route) => route.fulfill({ json: { nextCursor: null, messages: new URL(route.request().url()).searchParams.get('threadId') === 'character:lyra'
+      ? [{ id: 'old', runId: 'old', role: 'assistant', content: 'See you tomorrow.', createdAt: new Date(0).toISOString() }] : [] } }));
+    const shot = async (name: string) => { if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/${name}-${language}-${width}.png` }); } };
+    await expect(page.locator('.character-wrapper img')).toHaveAttribute('src', '/r2/lynn.webp');
+    await expect(page.getByRole('textbox')).toBeEnabled();
+    await expect(page.getByTestId('home-offline')).toHaveCount(0);
+    await openContacts(page, language);
+    await expect(panel(page).getByText(offline, { exact: true })).toHaveCount(1);
+    await shot('contacts-offline');
+    await panel(page).getByText('Lyra', { exact: true }).tap();
+    await expect(page.getByText('See you tomorrow.', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('home-offline')).toHaveText(offline);
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+    await expect(page.locator('#dock-explore')).toBeVisible();
+    await expectNoLocatorOverlap(page.getByTestId('home-offline'), page.getByTestId('home-action-menu'), 'mark and the menu');
+    await expectNoHorizontalOverflow(page);
+    await shot('offline-chat');
+    // Somebody else can be written to again.
+    await openContacts(page, language);
+    await panel(page).getByText('Lynn', { exact: true }).tap();
+    await expect(page.getByRole('textbox')).toBeEnabled();
+  });
+}
+
+test('the default of the world stands there when nobody can talk', async ({ page }) => {
+  await open(page, { path: '/?mode=chat', published: [] });
+  await expect(page.locator('.home-container').getByText('Lyra', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('home-offline')).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+});
+
 test('without the published characters the people of the world are still there, and the contacts say that some are missing', async ({ page }) => {
   await open(page);
   await page.route('**/api/v1/characters', (route) => route.fulfill({ status: 503, json: {} }));
   await page.reload();
   await expect(page.locator('.character-wrapper img')).toHaveAttribute('src', '/assets/characters/Lyra-Oravia.webp');
+  await expect(page.getByTestId('home-offline')).toHaveCount(0);
   await openContacts(page);
+  await expect(panel(page).getByText('Cannot chat now')).toHaveCount(0);
   await expect(panel(page).getByRole('status')).toHaveText('Some characters could not be loaded. Open this again later.');
   await expect(panel(page).getByRole('heading')).toHaveText(['In this world', 'My drafts']);
 });

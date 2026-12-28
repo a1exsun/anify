@@ -4,7 +4,7 @@ import type { ActionResult, AdventureSession, CoreSaveData } from '@/types/engin
 
 import { e2eUser } from './auth.ts';
 import { sse } from './stream.ts';
-import { e2eWorld } from './world.ts';
+import { e2eWorld, speakersOf } from './world.ts';
 import { createAdventureSession, createBaseSave, createBattleSave } from './save.ts';
 
 export const openingNarrative = 'Lyra points out fresh tracks near the practice clearing.';
@@ -120,7 +120,7 @@ interface InstallGameApiMockOptions {
   codexEventsDelayMs?: number;
   codexRunDelayMs?: number;
   codexOutput?: string;
-  /** The published characters. */
+  /** The published characters. Without them, those who speak for the people of the world. */
   characters?: ListedCharacter[];
 }
 
@@ -144,7 +144,7 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
   });
   await page.route((url) => /^\/api\/v1\/worlds\/[^/]+$/u.test(routePath(url)), (route) => json(route, { data: world.world }));
   await page.route((url) => /^\/api\/v1\/worlds\/[^/]+\/metadata$/u.test(routePath(url)), (route) => json(route, { ...world, isHome: route.request().url().includes('/worlds/home/') }));
-  await page.route('**/api/v1/characters', (route) => json(route, { characters: options.characters ?? [] }));
+  await page.route('**/api/v1/characters', (route) => json(route, { characters: options.characters ?? speakersOf(world) }));
   await page.route('**/api/studio/drafts', (route) => json(route, { drafts: [] }));
   await page.route('**/api/v1/player/save', (route) => {
     if (route.request().method() === 'DELETE') {

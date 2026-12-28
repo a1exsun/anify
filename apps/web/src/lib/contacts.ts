@@ -17,6 +17,8 @@ export interface Contact {
   face: Area | null;
   /** Who this is in the world, with the outfits and the affection there. */
   person?: Character;
+  /** Whether the world names a character who is not published, so that only the earlier chat can be read. */
+  offline?: boolean;
   /** Only for a draft, which its author can go on with. */
   draftId?: string;
 }
@@ -30,23 +32,29 @@ type Card = Pick<ListedCharacter, 'name' | 'greeting' | 'portrait' | 'figure' | 
 export const cardContact = (key: string, { name, greeting, portrait, figure, face }: Card, language: AppLanguage): Contact =>
   ({ key, name: name[language], greeting: greeting[language], portrait, figure, face });
 
-/** The world names a person, and the character who speaks for them brings the picture and the first words. */
-export function personContact(person: Character, published: readonly ListedCharacter[], language: AppLanguage): Contact {
+/** The world names a person, and the character who speaks for them brings the picture and the first words. Nobody is offline while `published` is not known. */
+export function personContact(person: Character, published: readonly ListedCharacter[] | undefined, language: AppLanguage): Contact {
   const { id, characterId, name, greeting, portrait } = person;
-  const character = published.find((candidate) => candidate.id === characterId);
+  const character = published?.find((candidate) => candidate.id === characterId);
   return {
     ...(character ? cardContact(id, character, language) : { greeting, portrait, figure: null, face: null }),
-    key: characterId ?? id, characterId, name, person,
+    key: characterId ?? id, characterId, name, person, offline: !!published && !!characterId && !character,
   };
 }
 
 /** Everybody but the drafts. Who speaks for a person of the world is listed there alone. */
-export function listContacts(people: readonly Character[], published: readonly ListedCharacter[], language: AppLanguage) {
+export function listContacts(people: readonly Character[], published: readonly ListedCharacter[] | undefined, language: AppLanguage) {
   const world = people
     .filter(({ characterId }, index) => characterId && people.findIndex((other) => other.characterId === characterId) === index)
     .map((person) => personContact(person, published, language));
-  const others = published
+  const others = (published ?? [])
     .filter(({ id }) => !world.some(({ characterId }) => characterId === id))
     .map((character) => ({ ...cardContact(character.id, character, language), characterId: character.id }));
   return { world, published: others };
+}
+
+/** Without a choice: the default of the world, or else the first who can talk. Only when nobody can, the default stands there anyway. */
+export function defaultContact(contacts: readonly Contact[], defaultPerson: Character | undefined): Contact | undefined {
+  const talking = contacts.filter(({ offline }) => !offline);
+  return talking.find(({ person }) => person && person === defaultPerson) ?? talking[0];
 }

@@ -142,7 +142,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   const initialSession = React.useMemo(() => getCurrentAccountSession(), []);
   const [isAuthenticated, setIsAuthenticated] = React.useState<boolean | null>(initialSession ? true : null);
   const { chatMode, isChatMode } = useChatMode();
-  const { chatStreaming, stopChat, chatReady, sendMessage } = useGameData();
+  const { chatStreaming, contact, stopChat, chatReady, sendMessage } = useGameData();
   const { currentWorld, loadWorld, noWorld } = useWorld();
   const applyBootstrapRuntimeState = useAccountBootstrapStore((state) => state.applyRuntimeState);
   const bootstrapProfileInitialized = useAccountBootstrapStore((state) => state.profileInitialized);
@@ -311,8 +311,8 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   // The page of a draft has its input there.
   const showAppDock = isSceneBackgroundRoute && !location.pathname.startsWith("/create/");
 
-  // Show ChatInput on home page when in voice or text mode
-  const showChatInput = isHomePage && isChatMode;
+  // Show ChatInput on home page when in voice or text mode, unless nobody would answer
+  const showChatInput = isHomePage && isChatMode && !contact?.offline;
   const shouldShowAppDock = showAppDock && !showChatInput;
   const chatInputMode = chatMode === "off" ? "text" : chatMode;
 

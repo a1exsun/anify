@@ -1,3 +1,5 @@
+import type { ListedCharacter } from '@anify/module-contract/character';
+
 import type { LoadedWorld } from '@/lib/worldApiResponse';
 
 export const e2eWorld = {
@@ -265,3 +267,9 @@ export const e2eWorld = {
     },
   ],
 } satisfies LoadedWorld;
+
+/** The published characters who speak for the people of a world, and look and greet the same. */
+export const speakersOf = ({ characters }: typeof e2eWorld): ListedCharacter[] => characters.map(({ characterId, name, title, description, greeting, portrait }) => {
+  const both = (text: string) => ({ zh: text, en: text });
+  return { schemaVersion: 1, id: characterId, author: 'Anify', age: 20, name: both(name), title: both(title), description: both(description), greeting: both(greeting), portrait, face: null, figure: null };
+});

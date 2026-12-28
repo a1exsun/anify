@@ -100,7 +100,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     enabled: isHomeChatSessionEnabled,
     loadHistory: true,
   });
-  const chatReady = isHomeChatSessionEnabled && Boolean(contact?.characterId) && !historyLoading;
+  const chatReady = isHomeChatSessionEnabled && Boolean(contact?.characterId) && !contact?.offline && !historyLoading;
   const chatHistoryLoading = historyLoading || (isHomeChatSessionEnabled && asking);
 
   const sendMessage = React.useCallback(
