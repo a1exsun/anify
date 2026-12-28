@@ -7,6 +7,8 @@ import type { drawPortrait, measurePortrait } from '../src/create/portrait';
 
 const file = (name: string) => readFileSync(new URL(`../../../tools/local/${name}.webp`, import.meta.url));
 const figure = { x: expect.closeTo(300 / 1024, 2), y: expect.closeTo(180 / 1536, 2), width: expect.closeTo(424 / 1024, 2), height: expect.closeTo(1200 / 1536, 2) };
+/** In the middle of the upper quarter of the figure. */
+const face = { x: expect.closeTo(418 / 1024, 2), y: expect.closeTo(236 / 1536, 2), width: expect.closeTo(187.5 / 1024, 2), height: expect.closeTo(187.5 / 1536, 2) };
 
 /** A page of nothing, because each of the real ones plays music. */
 async function openBlank(page: Page): Promise<void> {
@@ -20,9 +22,9 @@ test('a portrait tells where its figure is and why it can not stay', async ({ pa
     const path = '/src/create/portrait.ts';
     const { measurePortrait: measure } = await import(path) as { measurePortrait: typeof measurePortrait };
     const webp = (base64: string, more = 0) => new Blob([Uint8Array.from(atob(base64), (byte) => byte.charCodeAt(0)), new Uint8Array(more)], { type: 'image/webp' });
-    const drawn = async (height: number, ...box: [number, number, number, number]) => {
+    const drawn = async (height: number, box: [number, number, number, number], width = 100) => {
       const canvas = document.createElement('canvas');
-      Object.assign(canvas, { width: 100, height });
+      Object.assign(canvas, { width, height });
       canvas.getContext('2d')!.fillRect(...box);
       const result = await measure(await new Promise<Blob>((resolve) => { canvas.toBlob((blob) => resolve(blob!)); }));
       return 'failed' in result ? result.failed : result.flaw;
@@ -31,17 +33,18 @@ test('a portrait tells where its figure is and why it can not stay', async ({ pa
       good: await measure(webp(good!)),
       opaque: await measure(webp(opaque!)),
       heavy: await measure(webp(good!, 1_000_000)),
-      high: await drawn(1537, 10, 10, 50, 1000),
-      small: await drawn(150, 10, 10, 50, 74),
-      half: await drawn(150, 10, 10, 50, 75),
-      empty: await drawn(150, 0, 0, 0, 0),
-      left: await drawn(150, 0, 10, 50, 100),
-      right: await drawn(150, 50, 10, 50, 100),
+      high: await drawn(1537, [10, 10, 50, 1000]),
+      wide: await drawn(150, [10, 10, 50, 100], 1537),
+      small: await drawn(150, [10, 10, 50, 74]),
+      half: await drawn(150, [10, 10, 50, 75]),
+      empty: await drawn(150, [0, 0, 0, 0]),
+      left: await drawn(150, [0, 10, 50, 100]),
+      right: await drawn(150, [50, 10, 50, 100]),
     };
   }, [file('figure').toString('base64'), file('figure-opaque').toString('base64')]);
   expect(measured).toEqual({
-    good: { figure, flaw: null },
-    opaque: { failed: 'opaque' }, heavy: { failed: 'large' }, high: 'large', small: 'small', half: null, empty: 'empty', left: 'cropped', right: 'cropped',
+    good: { figure, face, flaw: null },
+    opaque: { failed: 'opaque' }, heavy: { failed: 'large' }, high: 'large', wide: 'large', small: 'small', half: null, empty: 'empty', left: 'cropped', right: 'cropped',
   });
 });
 
@@ -67,7 +70,7 @@ test('one drawing sends one request with the rules of a portrait, and ends with 
     }
     return results;
   }, models);
-  expect(drawn).toEqual([{ picture: file('figure').length, figure, flaw: null }, { failed: 'credit' }, { failed: 'refused' }, { failed: 'opaque' }, { failed: 'service' }]);
+  expect(drawn).toEqual([{ picture: file('figure').length, figure, face, flaw: null }, { failed: 'credit' }, { failed: 'refused' }, { failed: 'opaque' }, { failed: 'service' }]);
   expect(prompts).toHaveLength(models.length);
   expect(prompts[0]).toMatch(/^A sailor with a red scarf\.\n\nDraw exactly one person.*adult.*full body.*fully transparent/u);
 });

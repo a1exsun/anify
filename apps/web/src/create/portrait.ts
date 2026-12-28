@@ -1,6 +1,7 @@
 import type { Area } from '@anify/module-contract/character';
-import { MAX_PORTRAIT_BYTES, MAX_PORTRAIT_HEIGHT } from '@anify/module-contract/character-limits';
+import { MAX_PORTRAIT_BYTES, MAX_PORTRAIT_HEIGHT, MAX_PORTRAIT_WIDTH } from '@anify/module-contract/character-limits';
 
+import { faceIn, portraitPart } from '../lib/portrait-part.ts';
 import { drawPicture, PictureError, type PictureConnection } from './image.ts';
 
 /** What the picture still is good for. The figure is less than half as high as the picture, or goes on beyond the left or right edge. */
@@ -8,8 +9,11 @@ type Flaw = 'small' | 'cropped';
 /** Why the picture can not be used. Its background is not transparent, it is over the limits of a portrait, or nobody is in it. */
 type Defect = 'opaque' | 'large' | 'empty';
 
+/** Where the person is, and the face as long as the player has not moved it. */
+interface MeasuredPortrait { figure: Area; face: Area; flaw: Flaw | null }
+
 /** Each reason has its words under create.portrait. */
-export type DrawnPortrait = { picture: Blob; figure: Area; flaw: Flaw | null } | { failed: PictureError['reason'] | Defect };
+export type DrawnPortrait = { picture: Blob } & MeasuredPortrait | { failed: PictureError['reason'] | Defect };
 
 /** Follows every description, so that each portrait stands free and whole. */
 const RULES = 'Draw exactly one person, who is an adult of at least 18 years. Show the full body from head to feet, standing upright and facing the viewer, '
@@ -32,10 +36,12 @@ export async function drawPortrait({ connection, description, signal }: { connec
 const CLEAR = 16;
 
 /** Looks at a new portrait. It stays as the service made it, because an iPhone can not write a webp, and pages leave out what is around the figure. */
-export async function measurePortrait(picture: Blob): Promise<{ figure: Area; flaw: Flaw | null } | { failed: Defect }> {
+export async function measurePortrait(picture: Blob): Promise<MeasuredPortrait | { failed: Defect }> {
+  // A photo of a phone may be too much to decode.
+  if (picture.size > MAX_PORTRAIT_BYTES) return { failed: 'large' };
   const image = await createImageBitmap(picture);
   const { width, height } = image;
-  if (picture.size > MAX_PORTRAIT_BYTES || height > MAX_PORTRAIT_HEIGHT) return { failed: 'large' };
+  if (width > MAX_PORTRAIT_WIDTH || height > MAX_PORTRAIT_HEIGHT) return { failed: 'large' };
   const canvas = document.createElement('canvas');
   Object.assign(canvas, { width, height });
   const context = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -55,8 +61,10 @@ export async function measurePortrait(picture: Blob): Promise<{ figure: Area; fl
     }
   }
   if (!right) return { failed: 'empty' };
+  const figure = { x: left / width, y: top / height, width: (right - left) / width, height: (bottom - top) / height };
   return {
-    figure: { x: left / width, y: top / height, width: (right - left) / width, height: (bottom - top) / height },
+    figure,
+    face: faceIn(image, portraitPart(image, 'head', figure, null)),
     flaw: left === 0 || right === width ? 'cropped' : bottom - top < height / 2 ? 'small' : null,
   };
 }
