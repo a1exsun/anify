@@ -286,7 +286,7 @@ export const en = {
     },
     photos: {
       title: 'Add photos',
-      rights: 'The photos are made smaller and become part of this world. Once it is submitted, everybody can see and use them (CC BY 4.0). Choose only photos that you may publish, and ask the people in them.',
+      rights: 'The photos are made smaller, saved in the draft of this world and sent to the AI you connected. Once it is submitted, everybody can see and use them (CC BY 4.0). Choose only photos that you may publish, and ask the people in them.',
       choose: 'I have the right, choose',
       adding: 'Adding the photos…',
       say: 'I added photos ({{count}}). Please use them in the world.',
