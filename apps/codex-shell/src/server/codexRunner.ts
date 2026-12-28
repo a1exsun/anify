@@ -4,7 +4,7 @@ import { CodexAppServer, type CodexAppServerOptions, type CodexClientPort } from
 import type { InternalRunRequest } from "../shared/types.js";
 import type { ModelProvider, ServerConfig } from "./config.js";
 import { startDebugModel } from "./debugModel.js";
-import { asPrivate, startOwnModel, withoutMarks } from "./ownModel.js";
+import { asPrivate, startOwnModel, startWithoutPrivate, withoutMarks } from "./ownModel.js";
 import { SessionSnapshotService } from "./sessionSnapshots.js";
 
 export type { CodexClientPort } from "./codexAppServer.js";
@@ -82,10 +82,13 @@ export class CodexRunner {
     let runModel: Awaited<ReturnType<typeof startDebugModel>> | undefined;
 
     try {
-      const start = request.debug ? startDebugModel : request.ownModel ? startOwnModel : undefined;
-      runModel = await start?.(request, this.config.modelGateway?.model);
-      const route = await this.routeFor(request, runModel);
       const prompts = await this.loadPrompts(request.thread.characters, controller.signal);
+      const { modelGateway } = this.config;
+      const start = request.debug ? startDebugModel : request.ownModel ? startOwnModel : undefined;
+      // Others may have spoken in the earlier turns, or the author has closed the character since, and Codex sends those turns again.
+      const mustForget = request.nsfwEnabled && !prompts.adult && request.codexThreadId !== null;
+      runModel = start ? await start(request, modelGateway?.model) : mustForget && modelGateway ? await startWithoutPrivate({ runTimeoutMs: request.runTimeoutMs }, modelGateway) : undefined;
+      const route = await this.routeFor(request, runModel);
       const client = this.clientFor(request, prompts, route);
       const threadOptions = { ...this.threadOptions(route), workingDirectory: prompts.root };
       const thread = request.codexThreadId ? client.resumeThread(request.codexThreadId, threadOptions) : client.startThread(threadOptions);
@@ -160,8 +163,8 @@ export class CodexRunner {
       render("host.revision", { revision: prompts.bundle.hash.slice(0, 12) }),
       render("host.turn", { characters: characters.join(", ") || "none", operationId: request.runId }),
       ...(kind === "gm" ? [render("host.gm", { threadId: request.thread.id })] : []),
-      // Engine leaves this text out where the installation has none.
-      ...(request.nsfwEnabled && !request.ownModel && prompts.bundle.documents.some(({ id }) => id === "host.adult") ? [asPrivate(render("host.adult"))] : []),
+      // One character who is not open for R18 is enough to leave it out. Engine leaves it out where the installation has none.
+      ...(request.nsfwEnabled && prompts.adult && !request.ownModel && prompts.bundle.documents.some(({ id }) => id === "host.adult") ? [asPrivate(render("host.adult"))] : []),
       withoutMarks(request.input),
     ].join("\n\n");
   }

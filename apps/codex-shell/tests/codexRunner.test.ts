@@ -16,7 +16,7 @@ import { serverConfig } from "./helpers/serverConfig.js";
 
 const ADULT_PLACEHOLDER = "Placeholder. The real text is only in the KV of an installation.";
 const loadPrompts = async (): Promise<RuntimePrompts> => ({
-  root: "/tmp/prompts", bundle: { hash: "0".repeat(64), documents: hostPrompts }, personas: { lynn: "I am Lynn.", lyra: "I am Lyra." },
+  root: "/tmp/prompts", bundle: { hash: "0".repeat(64), documents: hostPrompts }, personas: { lynn: "I am Lynn.", lyra: "I am Lyra." }, adult: true,
 });
 
 const PROVIDER = { modelProvider: "gateway", modelProviderName: "Model gateway", modelProviderBaseUrl: "http://127.0.0.1:1/v1", modelProviderApiKey: "sk-test" };
@@ -61,6 +61,17 @@ describe("CodexRunner", () => {
     expect(prompts[2]).not.toContain(ADULT_PLACEHOLDER);
     expect(calls).toEqual(["start", "resume:existing-thread", "start"]);
   });
+
+  it.each([["gm", ["lynn", "lyra"]], ["character", ["lynn"]], ["character", ["lynn", "lyra"]]] as [ShellThreadKind, string[]][])(
+    "leaves the private text out of a %s turn with %s when one of them is not open for R18", async (kind, characters) => {
+      const { prompts, send } = fakeCodex(async () => ({ ...await loadPrompts(), adult: false }));
+      for (const codexThreadId of [null, "existing-thread"]) {
+        const request = baseRequest(codexThreadId);
+        await send({ ...request, nsfwEnabled: true, thread: { ...request.thread, kind, characters } });
+      }
+      expect(prompts).toHaveLength(2);
+      expect(prompts.join()).not.toContain(ADULT_PLACEHOLDER);
+    });
 
   it("lets the GM go on without the voice of a character whom Engine does not know, but no chat", async () => {
     const { prompts, send } = fakeCodex();

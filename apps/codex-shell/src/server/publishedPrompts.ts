@@ -5,8 +5,8 @@ import { PERSONAS_PATH, PROMPTS_PATH } from "../shared/enginePaths.js";
 
 type PromptDocument = { id: string; title: string; category: string; content: string; filePath: string | null; variables: string[] };
 export type PromptBundle = { hash: string; documents: PromptDocument[] };
-/** `personas` holds the text of each character of the run whom Engine knows, by ID. */
-export type RuntimePrompts = { bundle: PromptBundle; root: string; personas: Record<string, string> };
+/** `personas` holds the text of each character of the run whom Engine knows, by ID. `adult` says whether the authors of all of them opened them for R18. */
+export type RuntimePrompts = { bundle: PromptBundle; root: string; personas: Record<string, string>; adult: boolean };
 
 export function renderPrompt(bundle: PromptBundle, id: string, variables: Record<string, string> = {}): string {
   const doc = bundle.documents.find(item => item.id === id);
@@ -23,17 +23,21 @@ export class PublishedPrompts {
 
   async load(characters: string[], signal: AbortSignal): Promise<RuntimePrompts> {
     const [published, personas] = await Promise.all([this.loadBundle(signal), Promise.all(characters.map(async (id) => [id, await this.loadPersona(id, signal)] as const))]);
-    return { ...published, personas: Object.fromEntries(personas.filter((entry): entry is [string, string] => entry[1] !== null)) };
+    return {
+      ...published,
+      personas: Object.fromEntries(personas.flatMap(([id, persona]) => persona ? [[id, persona.text]] : [])),
+      adult: personas.every(([, persona]) => persona?.adult),
+    };
   }
 
-  private async loadPersona(characterId: string, signal: AbortSignal): Promise<string | null> {
+  private async loadPersona(characterId: string, signal: AbortSignal): Promise<{ text: string; adult: boolean } | null> {
     const response = await fetch(new URL(`.${PERSONAS_PATH}${characterId}`, this.engineMcpUrl), { signal });
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`Persona of ${characterId} unavailable (${response.status}).`);
-    return response.text();
+    return { text: await response.text(), adult: response.headers.get("x-anify-adult") === "true" };
   }
 
-  private async loadBundle(signal: AbortSignal): Promise<Omit<RuntimePrompts, "personas">> {
+  private async loadBundle(signal: AbortSignal): Promise<Pick<RuntimePrompts, "bundle" | "root">> {
     const response = await fetch(new URL(`.${PROMPTS_PATH}`, this.engineMcpUrl), {
       headers: this.cached ? { 'if-none-match': `"${this.cached.hash}"` } : {}, signal,
     });
@@ -79,7 +83,7 @@ export class PublishedPrompts {
 }
 
 /** The one skill of a turn: the workflow of the GM or of a character chat, or the skill with which a player begins a message to the GM. */
-export function promptSkill({ bundle, root }: Omit<RuntimePrompts, "personas">, gm: boolean, named?: string) {
+export function promptSkill({ bundle, root }: Pick<RuntimePrompts, "bundle" | "root">, gm: boolean, named?: string) {
   const doc = bundle.documents.find(({ id, filePath, content }) => named
     ? filePath?.startsWith("skills/") && content.startsWith(`---\nname: ${named}\n`)
     : id === (gm ? "gm-adventure" : "character.chat"));

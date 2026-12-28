@@ -53,7 +53,7 @@ it('gives a character chat its own skill and the persona of each character, whic
     { ...doc(''), id: 'character.chat', filePath: 'skills/anify-character-chat/SKILL.md', content: '---\nname: anify-character-chat\ndescription: Chat\n---\nShared chat' }];
   vi.stubGlobal('fetch', vi.fn(async (url: URL) => {
     const id = /^\/api\/v1\/personas\/(.+)$/.exec(url.pathname)?.[1];
-    return !id ? Response.json(bundle(documents)) : id === 'nobody' ? new Response(null, { status: 404 }) : id === 'broken' ? new Response(null, { status: 500 }) : new Response(`I am ${id}.`);
+    return !id ? Response.json(bundle(documents)) : id === 'nobody' ? new Response(null, { status: 404 }) : id === 'broken' ? new Response(null, { status: 500 }) : new Response(`I am ${id}.`, { headers: id === 'bo' ? {} : { 'x-anify-adult': String(id !== 'closed') } });
   }));
   const source = new PublishedPrompts('https://engine.test/mcp', await home());
   const { signal } = new AbortController();
@@ -63,5 +63,8 @@ it('gives a character chat its own skill and the persona of each character, whic
   expect(await readFile(promptSkill(first, false).path, 'utf8')).toContain('Shared chat');
   expect(promptSkill(first, true).name).toBe('anify-gm-adventure');
   expect((await source.load(['ada', 'nobody'], signal)).personas).toEqual({ ada: 'I am ada.' });
+  // Everybody must be open for R18. Who is unknown or says nothing is not, and the GM alone has nobody to ask.
+  const adult = async (...ids: string[]) => (await source.load(ids, signal)).adult;
+  expect(await Promise.all([adult(), adult('ada'), adult('ada', 'cy'), adult('bo'), adult('closed'), adult('ada', 'closed'), adult('ada', 'nobody')])).toEqual([true, true, true, false, false, false, false]);
   await expect(source.load(['broken'], signal)).rejects.toThrow('Persona of broken unavailable (500)');
 });

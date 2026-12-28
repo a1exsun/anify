@@ -453,9 +453,10 @@ it("starts and resumes a character and the GM on the gateway and rejects foreign
     await mkdir(join(home, ".agents", dirname(filePath!)), { recursive: true });
     await writeFile(join(home, ".agents", filePath!), content);
   }
+  let isAdult = true;
   const runner = new CodexRunner({
     config: { ...config, gatewayAdapter: adapter.provider },
-    loadPrompts: async () => ({ root: home, bundle: { hash: "0".repeat(64), documents: hostPrompts }, personas: { lynn: "I am Lynn." } }),
+    loadPrompts: async () => ({ root: home, bundle: { hash: "0".repeat(64), documents: hostPrompts }, personas: { lynn: "I am Lynn." }, adult: isAdult }),
   });
   const pathFor = async (id: string) => {
     for await (const path of glob(`sessions/**/*${id}.jsonl`, { cwd: home })) return path;
@@ -467,12 +468,12 @@ it("starts and resumes a character and the GM on the gateway and rejects foreign
     return { relativeRolloutPath, codexThreadId, objectKey: "test", sourceRunId: "test", formatVersion: 1 as const,
       byteLength: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
   };
-  const run = async (key: string, codexThreadId: string | null, pointer?: Awaited<ReturnType<typeof pointerFor>> | null) => {
+  const run = async (key: string, codexThreadId: string | null, pointer?: Awaited<ReturnType<typeof pointerFor>> | null, nsfwEnabled = false) => {
     const sessionSnapshot = pointer === undefined && codexThreadId ? await pointerFor(codexThreadId) : pointer ?? null;
     const gm = key === "gm";
     const seen: ThreadEvent[] = [];
     for await (const event of runner.run({
-      uid: "u", anifyAuth: { uid: "u", firebaseIdToken: "synthetic" }, runId: "run-1", codexThreadId, input: "继续", nsfwEnabled: false, debug: false, ownModel: false, runTimeoutMs: 20_000,
+      uid: "u", anifyAuth: { uid: "u", firebaseIdToken: "synthetic" }, runId: "run-1", codexThreadId, input: "继续", nsfwEnabled, debug: false, ownModel: false, runTimeoutMs: 20_000,
       thread: { uid: "u", id: gm ? "gm:synthetic" : `character:${key}`, kind: gm ? "gm" : "character", characters: gm ? [] : [key], codexThreadId, sessionSnapshot, createdAt: "", updatedAt: "" },
     })) seen.push(event);
     if (seen.at(-1)?.type === "turn.failed") throw new Error("Provider turn failed");
@@ -512,6 +513,17 @@ it("starts and resumes a character and the GM on the gateway and rejects foreign
       expect(call.url).toBe("https://gateway.example/api/v1/chat/completions");
       expect(call.body).toMatchObject({ model: "gateway-model", stream: true });
     }
+    // The private text of earlier turns stays away while somebody takes part who is not open for R18, and counts again without them.
+    const adult = hostPrompts.find(({ id }) => id === "host.adult")!.content;
+    let id: string | null = null;
+    for (const [open, copies] of [[true, 1], [false, 0], [true, 2]] as const) {
+      isAdult = open;
+      id = await run("gm", id, undefined, true);
+      const { url, body } = upstreamCalls.at(-1)!;
+      expect(url).toBe("https://gateway.example/api/v1/chat/completions");
+      expect(JSON.stringify(body).split(adult)).toHaveLength(copies + 1);
+    }
+    upstreamCalls.length = 4;
     upstream = () => new Response(null, { status: 503 });
     await expect(run("lynn", null)).rejects.toThrow("Provider turn failed");
     expect(upstreamCalls).toHaveLength(5);
