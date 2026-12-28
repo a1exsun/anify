@@ -261,6 +261,7 @@ one by one. The GM goes on without the voice of a character whom Engine does not
 The order of the IDs does not matter. At most 8 characters fit in one turn, because every persona is part of it.
 
 - A run without the GM uses the fixed thread `character:<id>`, or `character:<id>+<id>` for a group, and cannot request `mode:new` or a different id.
+  An adventure with a character has a conversation of its own, whose id also ends with the ID of the world: `character:<id>:<world>`.
 - Shell names the characters of every run to Engine in the `x-anify-characters` header, and Engine opens only their memories. The model cannot change the header.
   In a group one model speaks for all of them, so it reaches the memories of each.
 - A GM run without `thread` uses `gm:default`, or `gm:<id>:<id>:default` with characters.

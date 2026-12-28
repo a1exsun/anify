@@ -343,6 +343,17 @@ describe("CodexShellCore resource API", () => {
     );
     expect(invalid.status).toBe(400);
 
+    // The same character has another conversation in the adventure of each world, and only the ID of a world can name one.
+    const trial = `draft-${"Ab-_".repeat(8)}-3`;
+    const adventures = createCoreHarness();
+    for (const [id, status] of [["character:lynn", 202], ["character:lynn:lantern-bay", 202], [`character:lynn:${trial}`, 202], ["character:lyra:lantern-bay", 400],
+      ["character:lynn:", 400], ["character:lynn:A.b", 400], ["character:lynn:draft-1", 400], ["character:lynn:a1:b1", 400]] as const) {
+      expect((await adventures.send({ ...runBody("hello", ["lynn"]), thread: { id } })).status, id).toBe(status);
+      await adventures.drain();
+    }
+    expect((adventures.container.runPayloads() as { codexThreadId: string | null; thread: { id: string } }[]).map(({ codexThreadId, thread }) => [thread.id, codexThreadId]))
+      .toEqual([["character:lynn", null], ["character:lynn:lantern-bay", null], [`character:lynn:${trial}`, null]]);
+
     const gm = createCoreHarness();
     const created = await gm.send({ ...runBody("start"), thread: { mode: "new" } });
     const createdBody = await created.json() as { thread: { id: string } };

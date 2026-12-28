@@ -100,7 +100,7 @@ type RunSettlement = {
 };
 
 const encoder = new TextEncoder();
-// The ID of a published character is a module ID as in packages/module-contract. The other form is one that Studio lets somebody try out.
+// The ID of a published character or world is a module ID as in packages/module-contract. The other form is one that Studio lets somebody try out.
 const TRIAL_ID = /^draft-[A-Za-z0-9_-]{32}-\d{1,9}$/u;
 const CHARACTER_ID = /^(?!draft-)[a-z0-9][a-z0-9-]{1,39}$/u;
 // Every persona is part of the turn, and the IDs are part of the thread ID.
@@ -618,6 +618,9 @@ export class CodexShellCore {
     let threadId: string;
     if (kind === "character") {
       threadId = `character:${characters.join("+")}`;
+      // What is said in an adventure with a character stays out of the chat at home.
+      const world = selection?.id?.startsWith(`${threadId}:`) && selection.id.slice(threadId.length + 1);
+      if (world && (CHARACTER_ID.test(world) || TRIAL_ID.test(world))) threadId = `${threadId}:${world}`;
       if (selection?.mode === "new" || (selection?.id && selection.id !== threadId)) {
         throw new HttpError("The thread of a character chat follows from its characters.", 400);
       }
