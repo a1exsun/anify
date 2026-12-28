@@ -19,6 +19,7 @@ const ENGINE = new URL("../../../engine/tests/helpers", import.meta.url).pathnam
 const SETTINGS = { ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example", ANIFY_CODEX_SHELL_MODEL: "gateway-model" };
 const SUMMARY = "SUMMARY of the lamp";
 const ADULT = "Text for adults only.";
+const WHO = "may take part in adult content: ";
 /** The limit for the model of the player. Codex gets the same one from its settings here for the usual model, whose real one is above 240000. */
 const LIMIT = 80_000;
 type Chat = { messages: { role: string; content: string | null; tool_call_id?: string }[]; tools?: object[] };
@@ -49,10 +50,10 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a conversation that Code
   };
 
   beforeAll(async () => {
-    const [{ startLocalEngine }, { companionWorld, publishedWorld }] = await Promise.all([
+    const [{ startLocalEngine }, { companionWorld, publishedCharacter, publishedWorld }] = await Promise.all([
       import(`${ENGINE}/local-engine.ts`), import(`${ENGINE}/companion-worlds.ts`)]);
-    const [key, value] = publishedWorld(companionWorld("anthromyth"));
-    engine = await startLocalEngine({ worlds: [{ key, value }] });
+    const entries: [string, string][] = [publishedWorld(companionWorld("anthromyth")), publishedCharacter("thera", { adult: true }), publishedCharacter("lyra")];
+    engine = await startLocalEngine({ worlds: entries.map(([key, value]) => ({ key, value })) });
     home = await createCodexHome("anify-compaction-");
     vi.stubEnv("HOME", home);
     await writeFile(join(home, "config.toml"), `model_auto_compact_token_limit = ${LIMIT}\n`);
@@ -69,13 +70,14 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a conversation that Code
       const documents = bundle.documents.filter(({ id }) => id !== "host.adult")
         .map((document) => document.id === "gm-adventure" ? { ...document, content: `${document.content}\nRules of ${turn.runId}.` } : document);
       documents.push({ id: "host.adult", title: "", category: "host", content: ADULT, filePath: null, variables: [] });
-      // As with a companion who is open for R18, whom this world does not have.
-      return { ...rest, adult: true, bundle: { ...bundle, documents } };
+      return { ...rest, bundle: { ...bundle, documents } };
     } });
     snapshots = new SessionSnapshotService(home, config.snapshotMaxBytes);
     const network = globalThis.fetch;
-    vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) =>
-      String(url).startsWith("http://phone.model/") ? answer("own", String(init?.body)) : network(url, init));
+    vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) => {
+      const way = String(url).startsWith("http://phone.model/") ? "own" : String(url).startsWith("https://gateway.example/") ? "gateway" : undefined;
+      return way ? answer(way, String(init?.body)) : network(url, init);
+    });
   }, 60_000);
 
   afterAll(async () => {
@@ -90,15 +92,14 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a conversation that Code
     const uid = engine.uids[account];
     const earlier = runs;
     expect((await engine.request(account, "POST", "/api/v1/player/save", { name: "Tester", worldId: "anthromyth", language: "zh" })).status).toBe(200);
-    const { active } = await (await engine.request(account, "GET", "/api/v1/player/companions")).json();
-    expect((await engine.request(account, "POST", "/api/v1/player/action", { command: "explore.enter wilds", active })).status).toBe(200);
+    expect((await engine.request(account, "POST", "/api/v1/player/action", { command: "explore.enter wilds", active: null })).status).toBe(200);
 
     let thread: { codexThreadId: string | null; sessionSnapshot: any } = { codexThreadId: null, sessionSnapshot: null };
     let archive: Buffer | undefined;
     /** One turn that begins with the stored session and stores it again, as the Shell does it. */
-    const send = async (input: string, model: "own" | "gateway" = way) => {
+    const send = async (input: string, model: "own" | "gateway" = way, characters = ["thera"]) => {
       if (archive) await snapshots.restoreSession(Readable.from([archive]), thread.sessionSnapshot);
-      turn = { runId: `run-${runs += 1}`, input, gm: true, characters: [] };
+      turn = { runId: `run-${runs += 1}`, input, gm: true, characters };
       asked = [];
       results = new Map();
       let text = "";
@@ -106,7 +107,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a conversation that Code
       for await (const event of runner.run({
         uid, anifyAuth: { uid, firebaseIdToken: engine.tokens[account] }, runId: turn.runId, codexThreadId: thread.codexThreadId,
         input, nsfwEnabled: true, debug: false, ownModel: model === "own", runTimeoutMs: 60_000,
-        thread: { uid, id: `gm:${way}`, kind: "gm", characters: [], ...thread, createdAt: "", updatedAt: "" },
+        thread: { uid, id: `gm:${way}`, kind: "gm", characters, ...thread, createdAt: "", updatedAt: "" },
       })) {
         events += JSON.stringify(event);
         if (event.type === "thread.started") thread.codexThreadId = event.thread_id;
@@ -120,8 +121,10 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a conversation that Code
         expect(asker).toBe(model);
         // The rules of this turn, once, and none of an earlier one, also right after the history was shortened.
         expect((system + history).match(/Rules of run-\d+\./gu)).toEqual([`Rules of ${turn.runId}.`]);
-        if (model === "own") expect(system + history).not.toContain(ADULT);
-        else expect(history).toContain(ADULT);
+        // Only Thera is open for R18. Without her nothing of it is left, also not from the turns with her.
+        const open = model === "gateway" && characters.join() === "thera";
+        for (const text of [ADULT, `${WHO}thera.`]) expect(history.includes(text), text).toBe(open);
+        expect(open ? system : system + history).not.toContain(open ? ADULT : WHO);
       }
       const { stream, descriptor } = await snapshots.exportSession(thread.codexThreadId!);
       await rm(join(home, descriptor.relativeRolloutPath), { force: true });
@@ -139,14 +142,15 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a conversation that Code
       questions = await send(`往前走${"。".repeat(9_000)}`);
     }
     expect(before).toBeLessThan(LIMIT);
-    // The one for the summary has no tools and can be smaller than the one that was too large.
-    expect(Math.max(...questions.map(({ tokens }) => tokens))).toBeGreaterThan(LIMIT);
+    // The one for the summary has no tools, so it can be smaller than the limit that the turn before it has just reached.
+    expect(Math.max(...questions.map(({ tokens }) => tokens))).toBeGreaterThan(LIMIT * 0.9);
     for (const model of [way, other, other] as const) {
       const after = await send("给我金币", model);
       expect(after[0]!.history).toContain(SUMMARY);
       expect(after[0]!.tokens).toBeLessThan(LIMIT);
       expect(after.some(({ summary }) => summary)).toBe(false);
     }
+    for (const characters of [["lyra"], [], ["lyra", "thera"], ["thera"]]) await send("给我金币", "gateway", characters);
     expect((await engine.save(account)).game.adventure.turnCount).toBe(runs - earlier);
   }, 90_000);
 });
