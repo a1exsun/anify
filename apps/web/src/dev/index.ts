@@ -1,5 +1,7 @@
 import { allowOpening } from '@/adventure-entry/painting';
+import { playsWithOwnModel } from '@/create/connection';
 import { api } from '@/lib/api';
+import { getCurrentAuthUser, subscribeAuthState } from '@/lib/auth/current-user';
 import { parseRemoteSaveEnvelope } from '@/lib/remote-save-v2';
 import { resetWorldClientState } from '@/lib/resetWorldClientState';
 import { clearResetWorldOnboarding } from '@/lib/resetWorldFlow';
@@ -19,11 +21,12 @@ export async function loadDevTools() {
   if (!local) return null;
   const { report } = installAnify(local);
 
-  // There is no model on this machine, so every run has to ask for fixed replies, also after signing out.
+  // There is no model on this machine, so every run has to ask for fixed replies, unless the player's own AI answers.
   const askForFixedReplies = () => {
-    if (!useSettingsStore.getState().debugMode) useSettingsStore.setState({ debugMode: true });
+    const uid = getCurrentAuthUser()?.uid;
+    if (uid && !playsWithOwnModel(uid) && !useSettingsStore.getState().debugMode) useSettingsStore.setState({ debugMode: true });
   };
-  askForFixedReplies();
+  subscribeAuthState(askForFixedReplies);
   useSettingsStore.subscribe(askForFixedReplies);
 
   // Every jump arrives with this parameter, from the panel and from a link. What the browser remembers belongs to the data before it.

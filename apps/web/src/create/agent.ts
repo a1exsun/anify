@@ -25,6 +25,9 @@ export type AgentEvent =
 type Reply = Extract<Message, { role: 'assistant' }>['content'];
 type ToolCall = Extract<LanguageModelV4StreamPart, { type: 'tool-call' }>;
 
+/** A whole answer of the model, as the next request shows it, and the calls in it as they were written. */
+export interface CollectedReply { reply: Reply; calls: ToolCall[]; finish: string }
+
 /** For one message of the player, also when it is continued later. */
 const MAX_STEPS = 30;
 
@@ -40,7 +43,7 @@ export async function* runAgent({ model, instructions, messages, tools, signal }
   const taken = messages.slice(messages.map(({ role }) => role).lastIndexOf('user') + 1).filter(({ role }) => role === 'assistant').length;
   try {
     for (let step = taken; step < MAX_STEPS; step += 1) {
-      const { reply, calls } = yield* readReply(await model({ instructions, messages, tools: offered, signal }));
+      const { reply, calls } = yield* collectReply(await model({ instructions, messages, tools: offered, signal }));
       messages = [...messages, { role: 'assistant', content: reply }];
       if (calls.length > 0) {
         yield { type: 'reply', messages };
@@ -61,7 +64,7 @@ export async function* runAgent({ model, instructions, messages, tools, signal }
     yield { type: 'end', reason: 'limit' };
   } catch (error) {
     if (signal?.aborted) yield { type: 'end', reason: 'stopped' };
-    else yield { type: 'failed', reason: error instanceof Broken ? error.reason : failureOf(error) };
+    else yield { type: 'failed', reason: reasonOf(error) };
   }
 }
 
@@ -70,8 +73,10 @@ class Broken extends Error {
   constructor(reason: 'cut' | 'refused') { super(reason); this.reason = reason; }
 }
 
+export const reasonOf = (error: unknown): FailureReason => error instanceof Broken ? error.reason : failureOf(error);
+
 /** Collects the reply for the messages, with what each service wants to see again in the next request. */
-async function* readReply(stream: ReadableStream<LanguageModelV4StreamPart>): AsyncGenerator<AgentEvent, { reply: Reply; calls: ToolCall[] }> {
+export async function* collectReply(stream: ReadableStream<LanguageModelV4StreamPart>): AsyncGenerator<Extract<AgentEvent, { type: 'text' }>, CollectedReply> {
   const reply: Reply = [];
   const calls: ToolCall[] = [];
   const open = new Map<string, Extract<Reply[number], { type: 'text' | 'reasoning' }>>();
@@ -119,7 +124,7 @@ async function* readReply(stream: ReadableStream<LanguageModelV4StreamPart>): As
   if (finish === 'content-filter') throw new Broken('refused');
   const kept = reply.filter((part) => part.type !== 'text' || part.text);
   if (kept.length === 0 || !['stop', 'length', 'tool-calls', 'other'].includes(finish)) throw new Broken('cut');
-  return { reply: kept, calls };
+  return { reply: kept, calls, finish };
 }
 
 function parse(input: string): unknown {

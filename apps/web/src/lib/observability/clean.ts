@@ -6,7 +6,7 @@ const SEGMENTS = new Set([
   'login', 'register', 'authorize', 'create', 'intro', 'landing', 'me', 'cg', 'memories', 'adventure', 'battle', 'explore',
   'settings', 'subscription-plans', 'token-usage', 'save', 'threads', 'assets', 'sw.js', 'registerSW.js',
   'api', 'codex', 'v1', 'r2', 'ready', 'session', 'player', 'action', 'enter', 'leave', 'companions', 'media-bookmarks', 'prologue', 'rooms',
-  'worlds', 'metadata', 'runs', 'events', 'cancel', 'messages', 'user-data', 'adventure-media',
+  'worlds', 'metadata', 'runs', 'events', 'cancel', 'model', 'messages', 'user-data', 'adventure-media',
   'studio', 'drafts', 'submit',
 ]);
 

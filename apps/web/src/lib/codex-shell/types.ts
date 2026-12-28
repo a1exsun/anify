@@ -12,6 +12,8 @@ export interface CreateCodexRunRequest {
   input: string;
   nsfwEnabled?: boolean;
   debug?: boolean;
+  /** The phone of the player asks the model. */
+  ownModel?: true;
   gm: boolean;
   characters: string[];
   thread?: CodexThreadRef;
@@ -72,6 +74,8 @@ export type CodexStreamEventType =
   | "message.commentary"
   | "message.delta"
   | "message.completed"
+  /** Shell waits for the model of the player. */
+  | "model.asked"
   | "run.completed"
   | "run.failed"
   | "run.cancelled";
@@ -81,6 +85,7 @@ export interface CodexStreamEvent {
   id?: string;
   runId?: string;
   messageId?: string;
+  callId?: string;
   text?: string;
   delta?: string;
   startedAt?: string;

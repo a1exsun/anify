@@ -4,7 +4,8 @@ import type { Page } from '@playwright/test';
 
 type StreamEvent = [type: string, data: object];
 
-const frame = (id: number, [event, data]: StreamEvent) => `id: ${id}\nevent: ${event}\ndata: ${JSON.stringify({ version: 1, runId: 'e2e-run', messageId: 'e2e-message', ...data })}\n\n`;
+/** A question to the model of the player is not replayed, so it has no ID. */
+const frame = (id: number, [event, data]: StreamEvent) => `${event === 'model.asked' ? '' : `id: ${id}\n`}event: ${event}\ndata: ${JSON.stringify({ version: 1, runId: 'e2e-run', messageId: 'e2e-message', ...data })}\n\n`;
 
 /** The answer of Shell to a reader of a run, all at once. */
 export const sse = (...events: StreamEvent[]) => ({ contentType: 'text/event-stream', body: events.map((event, index) => frame(index + 1, event)).join('') });

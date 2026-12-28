@@ -427,6 +427,8 @@ export const en = {
       },
       inUse: 'In use: {{name}}',
       none: 'No connection yet.',
+      playing: 'Also use it for chats and adventures',
+      playingHint: 'Keep the game open while you wait for a reply. If you leave and come back, it asks again from the start, which can cost you once more.',
       provider: 'Service',
       getKey: 'Get a key from {{name}}',
       login: 'Sign in with OpenRouter',
@@ -869,6 +871,7 @@ export const en = {
       RUN_EXECUTION_FAILED: 'AI response failed. Please retry.',
       RUN_CANCELLED: 'AI response was cancelled.',
       RUN_INTERRUPTED: 'AI response was interrupted. Retry to resume the conversation.',
+      RUN_PHONE_AWAY: 'This turn needed your own AI, but the game was not open. Please retry.',
     },
   },
   interaction: {

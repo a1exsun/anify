@@ -4,6 +4,7 @@ import type { ListedCharacter } from '@anify/module-contract/character';
 import { expect, test, type Page } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
+import { e2eUser } from './fixtures/auth';
 import { runsOf, storeLanguage } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
 import { e2eWorld } from './fixtures/world';
@@ -114,6 +115,7 @@ test('a published character says the first words and answers in a conversation o
 });
 
 test('a draft that changed starts a new conversation, and one that cannot talk leads back to the contacts', async ({ page }) => {
+  await page.addInitScript((uid) => localStorage.setItem('anify-create-connection', JSON.stringify({ uid, using: 'openai', keys: { openai: { key: 'synthetic', model: 'm' } }, playing: true })), e2eUser.uid);
   const { studio, threads } = await open(page);
   const runs = runsOf(page);
   const close = () => page.locator('.home-container').getByText('Close', { exact: true }).tap();
@@ -125,7 +127,7 @@ test('a draft that changed starts a new conversation, and one that cannot talk l
   await page.getByRole('textbox').fill('Hello');
   await page.getByRole('textbox').press('Enter');
   await expect(page.getByText('Mind the stairs.', { exact: true })).toBeVisible();
-  expect(runs[0]!.characters).toEqual([`draft-${DRAFT}-1`]);
+  expect(runs[0]).toMatchObject({ characters: [`draft-${DRAFT}-1`], ownModel: true });
 
   await close();
   studio.version = 2;

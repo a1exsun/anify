@@ -255,6 +255,7 @@ test("stable Shell failures render concise retry guidance instead of internal co
   assert.equal(publicCodexRunFailureMessage("custom failure", "en"), "custom failure");
   assert.equal(publicCodexRunFailureMessage("RUN_QUEUE_EXHAUSTED", "zh"), "AI 响应失败，请重试。");
   assert.equal(publicCodexRunFailureMessage("RUN_TIMEOUT", "zh"), "AI 响应超时，请重试。");
+  assert.equal(publicCodexRunFailureMessage("RUN_PHONE_AWAY", "zh"), "这一轮要问你自己的 AI，但游戏没有开着，请重试。");
   assert.equal(publicCodexRunFailureMessage("RUN_INTERRUPTED", "zh"), "AI 响应已中断，请重试以恢复会话。");
 });
 

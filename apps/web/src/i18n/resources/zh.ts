@@ -427,6 +427,8 @@ export const zh = {
       },
       inUse: '正在使用：{{name}}',
       none: '还没有连接。',
+      playing: '聊天和冒险也用这个连接',
+      playingHint: '等回复时让游戏开着。切走再回来会从头再问，可能多花一次的钱。',
       provider: '服务商',
       getKey: '去 {{name}} 拿密钥',
       login: '用 OpenRouter 登录',
@@ -869,6 +871,7 @@ export const zh = {
       RUN_EXECUTION_FAILED: 'AI 响应失败，请重试。',
       RUN_CANCELLED: 'AI 响应已取消。',
       RUN_INTERRUPTED: 'AI 响应已中断，请重试以恢复会话。',
+      RUN_PHONE_AWAY: '这一轮要问你自己的 AI，但游戏没有开着，请重试。',
     },
   },
   interaction: {

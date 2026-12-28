@@ -9,7 +9,8 @@ import {
 } from "@/lib/codex-shell/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSettingsStore } from "@/stores/settingsStore";
-import { codexRunError, formatCodexRunFailure } from "@/lib/codex-shell/errors";
+import { codexRunError, formatCodexRunFailure, ownModelFailureMessage } from "@/lib/codex-shell/errors";
+import { createOwnModel } from "@/lib/codex-shell/ownModel";
 import { reportGlobalRequestError } from "@/lib/reportGlobalRequestError";
 import { hideRetriedRuns } from "@/lib/codex-shell/retried";
 import type {
@@ -101,6 +102,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
   const threadIdRef = useRef<string | null>(options.historyThreadId ?? options.thread?.id ?? null);
   const subscriptionRef = useRef<AbortController | null>(null);
   const runBusyRef = useRef(false);
+  const ownModelRef = useRef<ReturnType<typeof createOwnModel> | null>(null);
   const historyRequestRef = useRef<AbortController | null>(null);
   const earlierRequestRef = useRef<AbortController | null>(null);
   const recoveryRequestRef = useRef<AbortController | null>(null);
@@ -226,7 +228,16 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
     const updateMessage = (content: string, status: CodexConversationMessage["status"]) => {
       setMessages((current) => current.map((message) => message.id === assistantId ? { ...message, content, status } : message));
     };
+    const ownModel = ownModelRef.current = createOwnModel({
+      runId, uid,
+      onText: (delta, attempt) => updateAssistant({ type: "message.delta", messageId: attempt, delta }),
+    });
+    const leave = () => ownModel.stop();
+    controller.signal.addEventListener("abort", leave);
     const updateAssistant = (event: CodexStreamEvent) => {
+      if (event.type === "model.asked" && event.callId) {
+        ownModel.ask(event.callId).catch((error) => console.error("[useCodexConversation] The model of the player was not asked", error));
+      }
       if (event.type === "message.commentary" && typeof event.text === "string") {
         setCommentary((messages) => [...messages, event.text!]);
       }
@@ -272,6 +283,9 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
         if (!controller.signal.aborted) showFailure(finalTextRef.current, error.message);
         throw error;
       });
+      // Shell does not know what the service of the player said.
+      const reason = record.status === "failed" && ownModel.failure();
+      if (reason) record.error = ownModelFailureMessage(reason, useSettingsStore.getState().display.language);
       // Shell keeps the words of a stopped run without a marker that was cut off.
       const finalText = record.finalResponse || (record.status === "cancelled" ? "" : finalTextRef.current);
       threadIdRef.current = record.thread?.id ?? thread?.id ?? configuredThreadId ?? threadIdRef.current;
@@ -280,6 +294,8 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       await onRunCompletedRef.current?.(record, finalText);
       return record;
     } finally {
+      controller.signal.removeEventListener("abort", leave);
+      leave();
       if (subscriptionRef.current === controller) {
         subscriptionRef.current = null;
         setProgress(null);
@@ -288,7 +304,7 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
       }
       setActiveRunId((current) => current === runId ? null : current);
     }
-  }, [configuredThreadId]);
+  }, [configuredThreadId, uid]);
 
   useEffect(() => {
     subscriptionRef.current?.abort();
@@ -377,7 +393,10 @@ export function useCodexConversation(options: UseCodexConversationOptions) {
 
   // The run ends for every page that follows it, and its events tell this one.
   const stop = useMemo(() => activeRunId
-    ? () => void cancelCodexRun(activeRunId).catch((error) => reportGlobalRequestError(error, { endpoint: "/api/codex/v1/runs" }))
+    ? () => {
+      ownModelRef.current?.stop();
+      void cancelCodexRun(activeRunId).catch((error) => reportGlobalRequestError(error, { endpoint: "/api/codex/v1/runs" }));
+    }
     : undefined, [activeRunId]);
 
   const sendMessage = useCallback(async (input: string, sendOptions?: CodexSendOptions) => {

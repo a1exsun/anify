@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 
+import type { ModelAnswer, ModelQuestion } from '../../src/lib/codex-shell/question';
 import type { CreateCodexRunRequest } from '../../src/lib/codex-shell/types';
 import { createRemoteRecord, installGameApiMock, openingNarrative } from './gameApiMock.ts';
 import { createBaseSave } from './save.ts';
@@ -16,6 +17,8 @@ export interface ShellRun {
   tool?: string;
   error?: string;
   cancelled?: boolean;
+  /** What the phones said to the questions so far. */
+  answers: ModelAnswer[];
   done: boolean;
   finished: Promise<void>;
   finish: () => void;
@@ -34,6 +37,13 @@ export class Shell {
   /** Delays the answer to "is this run still active?". */
   lookup: Promise<void> = Promise.resolve();
   opening: string | null = openingNarrative;
+  /** What a run with the model of the player asks next. Without a question it ends with the last answer. */
+  question: (answers: ModelAnswer[]) => ModelQuestion | undefined = () => undefined;
+  /** Every answer that a phone sent, with the status it got. */
+  readonly answers: Array<{ callId: string; answer: ModelAnswer; status: number }> = [];
+  /** How often a phone has read a question. */
+  reads = 0;
+  private readonly told = new Set<Set<string>>();
   private readonly runs: ShellRun[] = [];
 
   readonly save: ReturnType<typeof createBaseSave>;
@@ -47,6 +57,11 @@ export class Shell {
 
   get inputs() {
     return this.posts.map(({ input }) => input);
+  }
+
+  /** Every page gets the open question once more, as after a lost connection. */
+  repeatQuestion() {
+    for (const told of this.told) told.clear();
   }
 
   get active() {
@@ -73,7 +88,7 @@ export class Shell {
   /** Start a run, as another page or device does. */
   start(threadId: string, input: string): ShellRun {
     const { promise: finished, resolve } = Promise.withResolvers<void>();
-    const run: ShellRun = { runId: `run-${this.runs.length + 1}`, threadId, createdAt: (this.runs.length + 1) * 10_000, input, text: '', done: false, finished, finish: () => {
+    const run: ShellRun = { runId: `run-${this.runs.length + 1}`, threadId, createdAt: (this.runs.length + 1) * 10_000, input, text: '', answers: [], done: false, finished, finish: () => {
       this.play(run);
       run.done = true;
       resolve();
@@ -118,7 +133,7 @@ export class Shell {
         } });
       }
       const run = this.start(thread?.id ?? (body.gm ? 'gm:new' : `character:${body.characters.join('+')}`), input);
-      if (!this.hold) run.finish();
+      if (!this.hold && !body.ownModel) run.finish();
       return route.fulfill({ status: 202, json: { runId: run.runId, status: 'queued', thread: { id: run.threadId } } });
     });
     await page.route(/\/api\/codex\/v1\/runs\/run-\d+\/cancel$/u, (route) => {
@@ -126,9 +141,40 @@ export class Shell {
       if (!run.done) run.stop();
       return route.fulfill({ json: { runId: run.runId, status: 'cancelled' } });
     });
+    await page.route(/\/api\/codex\/v1\/runs\/run-\d+\/model\/call-\d+$/u, (route) => {
+      const [, runId, callId] = /runs\/(run-\d+)\/model\/(call-\d+)$/u.exec(new URL(route.request().url()).pathname)!;
+      const run = this.runs.find((item) => item.runId === runId)!;
+      const question = !run.done && callId === `call-${run.answers.length + 1}` ? this.question(run.answers) : undefined;
+      if (route.request().method() === 'GET') this.reads++;
+      if (route.request().method() === 'GET') return question ? route.fulfill({ json: question }) : route.fulfill({ status: 409, json: { code: 'MODEL_CALL_ANSWERED' } });
+      const answer = route.request().postDataJSON() as ModelAnswer;
+      this.answers.push({ callId: callId!, answer, status: question ? 204 : 409 });
+      if (!question) return route.fulfill({ status: 409, json: { code: 'MODEL_CALL_ANSWERED' } });
+      run.answers.push(answer);
+      if ('failed' in answer) {
+        run.error = 'RUN_PROVIDER_UNAVAILABLE';
+        run.finish();
+      } else if (!this.question(run.answers)) {
+        run.finish();
+        run.text = answer.text;
+      }
+      return route.fulfill({ status: 204 });
+    });
+    const told = new Set<string>();
+    this.told.add(told);
     await page.route(/\/api\/codex\/v1\/runs\/run-\d+(?:\/events)?$/u, async (route) => {
       const [, runId, events] = /runs\/(run-\d+)(\/events)?$/u.exec(new URL(route.request().url()).pathname)!;
       const run = this.runs.find((item) => item.runId === runId)!;
+      const call = () => `${runId}/call-${run.answers.length + 1}`;
+      if (events && !route.request().headers()['last-event-id']) told.delete(call());
+      if (events && !run.done && this.question(run.answers)) {
+        // Each connection ends after one question, and the page connects again.
+        while (!run.done && told.has(call()) && !page.isClosed()) await new Promise((resolve) => setTimeout(resolve, 50));
+        if (!run.done) {
+          told.add(call());
+          return route.fulfill(sse(['run.started', { runId, startedAt: new Date(run.createdAt).toISOString() }], ['model.asked', { runId, callId: call().split('/')[1] }])).catch(() => undefined);
+        }
+      }
       await (events ? run.finished : this.lookup);
       const { done, error, cancelled, text, tool, threadId, createdAt } = run;
       const status = !done ? 'running' : cancelled ? 'cancelled' : error ? 'failed' : 'completed';

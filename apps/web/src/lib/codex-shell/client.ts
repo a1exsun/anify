@@ -1,10 +1,12 @@
 import i18n from "@/i18n";
 import { EMAIL_NOT_VERIFIED } from "@/lib/api-error";
-import { getAuthToken } from "@/lib/auth/current-user";
+import { playsWithOwnModel } from "@/create/connection";
+import { getAuthToken, getCurrentAuthUser } from "@/lib/auth/current-user";
 import { fetchFromServer } from "@/lib/fetchFromServer";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 import { decodeSseStream } from "./sse";
+import type { ModelAnswer, ModelQuestion } from "./question";
 import { isCodexActiveRunConflict, isRetryableCodexShellStatus } from "./types";
 import type {
   CodexMessageHistory,
@@ -25,6 +27,7 @@ const CODEX_STREAM_EVENT_TYPES = new Set<string>([
   "message.commentary",
   "message.delta",
   "message.completed",
+  "model.asked",
   "run.completed",
   "run.failed",
   "run.cancelled",
@@ -77,10 +80,11 @@ async function expectJson<T>(response: Response): Promise<T> {
 }
 
 export async function createCodexRun(
-  request: Omit<CreateCodexRunRequest, "debug">,
+  request: Omit<CreateCodexRunRequest, "debug" | "ownModel">,
   signal?: AbortSignal,
   idempotencyKey: string = crypto.randomUUID(),
 ): Promise<CreateCodexRunResponse> {
+  const uid = getCurrentAuthUser()?.uid;
   const response = await authorizedFetch(
     "/v1/runs",
     {
@@ -91,7 +95,8 @@ export async function createCodexRun(
       },
       body: JSON.stringify({
         ...request,
-        ...(useSettingsStore.getState().debugMode && { debug: true }),
+        // The fixed replies ask nobody.
+        ...(useSettingsStore.getState().debugMode ? { debug: true } : uid && playsWithOwnModel(uid) && { ownModel: true }),
       } satisfies CreateCodexRunRequest),
       signal,
     },
@@ -185,6 +190,37 @@ function waitForRetry(attempt: number, signal?: AbortSignal): Promise<void> {
     }, retryDelay(attempt));
     signal?.addEventListener("abort", onAbort, { once: true });
   });
+}
+
+/** Until Shell answers, because the question or the answer that the player paid for must not get lost with the connection. */
+async function insist(path: string, options: RequestInit, signal: AbortSignal): Promise<Response> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const response = await authorizedFetch(path, { ...options, signal });
+      if (!isRetryableCodexShellStatus(response.status)) return response;
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+    await waitForRetry(attempt, signal);
+  }
+}
+
+const questionPath = (runId: string, callId: string) => `/v1/runs/${encodeURIComponent(runId)}/model/${encodeURIComponent(callId)}`;
+
+/** Null when somebody else has answered or the run has ended. */
+export async function getModelQuestion(runId: string, callId: string, signal: AbortSignal): Promise<ModelQuestion | null> {
+  const response = await insist(questionPath(runId, callId), {}, signal);
+  if (response.status === 404 || response.status === 409) return null;
+  return expectJson<ModelQuestion>(response);
+}
+
+/** Whether Shell took this answer, not one of another page. */
+export async function answerModelQuestion(runId: string, callId: string, answer: ModelAnswer, signal: AbortSignal): Promise<boolean> {
+  const send = (body: ModelAnswer) => insist(questionPath(runId, callId), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, signal);
+  const { status } = await send(answer);
+  // Shell takes no such answer, so the run must not wait for another.
+  if (status === 400 || status === 413) await send({ failed: true });
+  return status === 204;
 }
 
 export async function subscribeToCodexRun(

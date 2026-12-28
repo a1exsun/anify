@@ -5,7 +5,7 @@ import { GlassButton } from '@/components/ui/glass-card';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import { currentConnection, isServiceUrl, readConnections, removeConnection, saveConnection, saveDrawing, type Connection, type Connections } from './connection';
+import { currentConnection, isServiceUrl, readConnections, removeConnection, saveConnection, saveDrawing, savePlaying, type Connection, type Connections } from './connection';
 import { DrawingSettings } from './DrawingSettings';
 import { failureOf, type FailureReason } from './failure';
 import { closeOpenRouterLogin, openRouterLogin, startOpenRouterLogin } from './openrouter';
@@ -68,6 +68,14 @@ function ConnectionForm({ uid }: { uid: string }) {
             ? t('create.connection.inUse', { name: `${current.kind === 'key' ? PROVIDERS[current.provider].name : new URL(current.baseUrl).host} · ${current.model}` })
             : t('create.connection.none')}
         </p>
+        {current && (
+          <SettingsToggle
+            label={t('create.connection.playing')}
+            description={t('create.connection.playingHint')}
+            value={Boolean(connections.playing)}
+            onChange={(playing) => setConnections(savePlaying(uid, playing))}
+          />
+        )}
         <SettingsSelect
           label={t('create.connection.kind')}
           value={kind}
