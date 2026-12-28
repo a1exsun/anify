@@ -58,6 +58,7 @@ export const draftTest = (kind: 'room' | 'world', ...pages: 'chat'[]) => base.ex
             d1_databases: [{ binding: 'CONTENT_DB', database_name: 'modules', database_id: 'modules', migrations_dir: 'migrations' }],
             kv_namespaces: [{ binding: 'WORLD_DATA', id: 'modules' }],
             r2_buckets: [{ binding: 'PUBLIC_FILES', bucket_name: 'modules' }],
+            ratelimits: [{ name: 'SAVE_LIMIT', namespace_id: '1', simple: { limit: 60, period: 60 as const } }],
             durable_objects: { bindings: [{ name: 'MODULE_DRAFT', class_name: 'ModuleDraft' }] },
             migrations: [{ tag: 'v1', new_sqlite_classes: ['ModuleDraft'] }],
           },

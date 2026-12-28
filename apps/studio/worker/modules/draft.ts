@@ -65,8 +65,14 @@ export type Trial = Pick<WorldMetadata['world'], 'coverImage'> & { worldId: stri
 /** What a player chats with to try out a character. */
 export type CharacterTrial = { characterId: string } & ListedCharacter
 
+type SavedCharacter = { version: number; character: DraftCharacter; portrait?: Uint8Array<ArrayBuffer>; portraitVersion?: number }
+
 /** A character as the page in the game reads it. The portrait is only the version it came with. */
 export type Card = { version: number; character: DraftCharacter; portrait: number | null; issues: string[]; trial: boolean }
+
+/** Where a trial is stored: its entries in WORLD_DATA and its files in the bucket. */
+type Kept = { entries: string[]; files: string[] }
+const NOTHING: Kept = { entries: [], files: [] }
 
 /** Another page saved the draft since this one read it. */
 export type Stale = { stale: true }
@@ -83,6 +89,7 @@ export class ModuleDraft extends DurableObject<Env> {
   protected arrival = 15_000
   private tail: Promise<unknown> = Promise.resolve()
   private trying?: Promise<Trial | CharacterTrial | null>
+  private leaving = false
   private waiting?: { job: string; resolve: (answer: Answer | 'unreadable') => void }
 
   /** False when the account has too many drafts. */
@@ -170,7 +177,8 @@ export class ModuleDraft extends DurableObject<Env> {
   /** Replaces a character, when it is still the version `last`. The portrait stays without a new one, and null deletes it. */
   async saveCharacter(last: number, character: DraftCharacter, portrait?: Uint8Array<ArrayBuffer> | null): Promise<Card | Stale | null> {
     if ((await this.kind()) !== 'character') return null
-    if ((await this.version()) !== last) return { stale: true }
+    const before = await this.character()
+    if (before.version !== last) return { stale: true }
     const version = last + 1
     // Without a pause in between, so everything is stored or nothing.
     await Promise.all([
@@ -178,13 +186,17 @@ export class ModuleDraft extends DurableObject<Env> {
       portrait === null && this.ctx.storage.delete(['portrait', 'portraitVersion']),
     ])
     await this.changed(character.name.zh || character.name.en, portrait === undefined ? undefined : portrait !== null)
-    return this.card()
+    // Of what was saved here, because another page may save while D1 answers.
+    const picture = portrait === undefined ? before : portrait ? { portrait, portraitVersion: version } : {}
+    return this.cardOf({ version, character, portrait: picture.portrait, portraitVersion: picture.portraitVersion })
   }
 
   /** The character without the portrait itself. */
   async card(): Promise<Card | null> {
-    if ((await this.kind()) !== 'character') return null
-    const { version, character, portrait, portraitVersion } = await this.character()
+    return (await this.kind()) === 'character' ? this.cardOf(await this.character()) : null
+  }
+
+  private cardOf({ version, character, portrait, portraitVersion }: SavedCharacter): Card {
     const forChat = this.chatIssues(character)
     const issues = portrait
       ? moduleIssues('character', character.id, new Map([['character.json', written(signed(character))], ['portrait.webp', portrait]]))
@@ -196,7 +208,7 @@ export class ModuleDraft extends DurableObject<Env> {
     return [...chatIssues(character), ...emailIssues('character.json', written(character))]
   }
 
-  private async character(): Promise<{ version: number; character: DraftCharacter; portrait?: Uint8Array<ArrayBuffer>; portraitVersion?: number }> {
+  private async character(): Promise<SavedCharacter> {
     const saved = await this.ctx.storage.get<unknown>(['version', 'character', 'portrait', 'portraitVersion'])
     return { version: 0, character: emptyCharacter(), ...Object.fromEntries(saved) }
   }
@@ -235,7 +247,7 @@ export class ModuleDraft extends DurableObject<Env> {
   }
 
   private async tryOut(kind: 'world' | 'character'): Promise<Trial | CharacterTrial | null> {
-    if ((await this.kind()) !== kind) return null
+    if ((await this.kind()) !== kind || this.leaving) return null
     return (this.trying ??= this.startTrial(kind).finally(() => (this.trying = undefined)))
   }
 
@@ -257,13 +269,31 @@ export class ModuleDraft extends DurableObject<Env> {
     return { characterId: id, ...listed }
   }
 
-  /** Stores what players try out in a place of its own, which a rule of the bucket empties after the same 30 days, and returns the entry. */
+  /** Stores what players try out in a place of its own, which a rule of the bucket empties after the same 30 days, and returns the entry. Nobody can go on with the version before. */
   private async keepTrial({ files, entry }: Publication): Promise<unknown> {
-    const place = (key: string) => key.replace('modules/', 'trials/')
+    // Another draft may hold the same picture and keep it for longer.
+    const place = (key: string) => key.replace(/^modules\/\w+\//, `trials/${this.ctx.id.name}/`)
+    const now: Kept = { entries: [entry.key], files: files.map(({ key }) => place(key)) }
+    const { entries, files: older } = (await this.ctx.storage.get<Kept>('kept')) ?? NOTHING
+    // Before anything is stored, so that a failure leaves nothing that nobody knows of.
+    await this.ctx.storage.put('kept', { entries: [...entries, ...now.entries], files: [...older, ...now.files] })
     const value = files.reduce((text, { key }) => text.replaceAll(`/r2/${key}`, `/r2/${place(key)}`), entry.value)
     await Promise.all(files.map(({ key, bytes, type, sha256 }) => this.env.PUBLIC_FILES.put(place(key), bytes, { httpMetadata: { contentType: type }, sha256 })))
     await this.env.WORLD_DATA.put(entry.key, value, { expirationTtl: LIFETIME / 1000 })
+    await this.forgetTrials(now)
     return JSON.parse(value)
+  }
+
+  /** Deletes every trial but this one. */
+  private async forgetTrials(but = NOTHING): Promise<void> {
+    const kept = await this.ctx.storage.get<Kept>('kept')
+    if (!kept) return
+    const files = kept.files.filter((name) => !but.files.includes(name))
+    await Promise.all([
+      ...kept.entries.filter((key) => !but.entries.includes(key)).map((key) => this.env.WORLD_DATA.delete(key)),
+      files.length > 0 && this.env.PUBLIC_FILES.delete(files),
+    ])
+    await this.ctx.storage.put('kept', but)
   }
 
   private async tryWorld(id: string, version: number): Promise<Trial | null> {
@@ -362,16 +392,25 @@ export class ModuleDraft extends DurableObject<Env> {
     // The author goes on with what was submitted once. Only its trial ends by itself.
     if (await this.env.CONTENT_DB.prepare("SELECT 1 FROM module_drafts WHERE id = ?1 AND state <> 'draft'").bind(this.ctx.id.name).first()) {
       await this.ctx.storage.delete('trial')
+      await this.forgetTrials()
       return this.ctx.storage.setAlarm(Date.now() + LIFETIME)
     }
     await this.remove()
   }
 
-  /** What was submitted stays in the repository. */
+  /** What was submitted stays in the repository. Nobody can go on with a trial. */
   async remove(): Promise<void> {
-    for (const page of this.phones()) page.close()
-    await this.env.CONTENT_DB.prepare('DELETE FROM module_drafts WHERE id = ?1').bind(this.ctx.id.name).run()
-    await this.ctx.storage.deleteAll()
+    // A trial that begins now would store its files after they were deleted.
+    this.leaving = true
+    try {
+      for (const page of this.phones()) page.close()
+      await this.trying?.catch(() => undefined)
+      await this.forgetTrials()
+      await this.env.CONTENT_DB.prepare('DELETE FROM module_drafts WHERE id = ?1').bind(this.ctx.id.name).run()
+      await this.ctx.storage.deleteAll()
+    } finally {
+      this.leaving = false
+    }
   }
 
   /** The open pages, the one that came last at the end. */

@@ -34,6 +34,7 @@ const worker = (name: string, vars = {}) => ({
     d1_databases: [{ binding: 'CONTENT_DB', database_name: name, database_id: name, migrations_dir: 'migrations' }],
     kv_namespaces: [{ binding: 'WORLD_DATA', id: name }],
     r2_buckets: [{ binding: 'PUBLIC_FILES', bucket_name: name }],
+    ratelimits: [{ name: 'SAVE_LIMIT', namespace_id: '1', simple: { limit: 60, period: 60 as const } }],
     durable_objects: { bindings: [{ name: 'MODULE_DRAFT', class_name: 'ImpatientModuleDraft' }, { name: 'MODULE_PUBLISHER', class_name: 'ObservedModulePublisher' }] },
     migrations: [{ tag: 'v1', new_sqlite_classes: ['ImpatientModuleDraft', 'ObservedModulePublisher'] }],
   },
@@ -794,12 +795,12 @@ it('lets players try out a finished world under a new ID for every version', asy
   await saveWorld(draft, { world: withCover(), pictures: ['pictures/cover.jpg'] })
   const [first, same] = await Promise.all([trial(), trial()]) as { worldId: string; coverImage: string }[]
   const { name, description } = testBay.locales.en.metadata.world
-  const coverImage = `/r2/trials/worlds/${createHash('sha256').update(photo).digest('hex')}.jpg`
+  const coverImage = `/r2/trials/${draft}/${createHash('sha256').update(photo).digest('hex')}.jpg`
   expect(first).toMatchObject({ worldId: `draft-${draft}-2`, name: { en: name }, description: { en: description }, coverImage })
   expect(same).toEqual(first)
   expect((await files.get(coverImage.slice('/r2/'.length)))?.httpMetadata?.contentType).toBe('image/jpeg')
   // Only a merged world gets a place that lasts.
-  expect(await files.head(coverImage.replace('/r2/trials/', 'modules/'))).toBeNull()
+  expect(await files.head(coverImage.replace(`/r2/trials/${draft}/`, 'modules/worlds/'))).toBeNull()
 
   const { keys } = await kv.list({ prefix: `trials:worlds:draft-${draft}` })
   expect(keys.map((key) => key.name)).toEqual([`trials:worlds:draft-${draft}-2`])
@@ -809,6 +810,9 @@ it('lets players try out a finished world under a new ID for every version', asy
 
   await saveWorld(draft)
   expect(await trial()).toMatchObject({ worldId: `draft-${draft}-3`, coverImage: '/background.webp' })
+  // Nobody goes on with the version before.
+  expect((await kv.list({ prefix: `trials:worlds:draft-${draft}` })).keys.map((key) => key.name)).toEqual([`trials:worlds:draft-${draft}-3`])
+  expect(await files.head(coverImage.slice('/r2/'.length))).toBeNull()
   await saveWorld(draft, { world: { ...testBay, worldId: 'other' } })
   expect(await trial()).toBe(404)
 })
@@ -1056,12 +1060,40 @@ it('lets players talk to a character that is not finished, under a new ID for ev
   await saveCharacter('maker', draft, 2, friend, webp(600, 900))
   const { characterId, portrait } = await trial()
   expect(characterId).toBe(`draft-${draft}-3`)
-  expect(portrait).toMatch(/^\/r2\/trials\/characters\/[0-9a-f]{64}\.webp$/)
+  expect(portrait).toMatch(new RegExp(`^/r2/trials/${draft}/[0-9a-f]{64}\\.webp$`))
   expect(await files.head(portrait.slice('/r2/'.length))).toMatchObject({ httpMetadata: { contentType: 'image/webp' } })
   // The draft of one kind is no trial of another.
   expect((await onStudio(`/world/${draft}/trial`)).status).toBe(404)
   await github.push({})
   await eventually(async () => expect(await kv.get(`trials:characters:${characterId}`)).not.toBeNull())
+
+  // Only the last version is left, and nothing after the draft.
+  const left = async () => (await kv.list({ prefix: `trials:characters:draft-${draft}` })).keys.map(({ name }) => name)
+  expect(await left()).toEqual([`trials:characters:${characterId}`])
+  await saveCharacter('maker', draft, 3, friend, webp(500, 900))
+  const next = await trial()
+  expect(await left()).toEqual([`trials:characters:${next.characterId}`])
+  expect(await files.head(portrait.slice('/r2/'.length))).toBeNull()
+  await saveCharacter('maker', draft, 4, friend)
+  // One that is being made while the draft goes leaves nothing either.
+  await Promise.all([trial(), ask('maker', `/${draft}`, 'DELETE')])
+  expect(await left()).toEqual([])
+  expect((await files.list({ prefix: `trials/${draft}/` })).objects).toEqual([])
+  expect(await trial()).toBe(404)
+})
+
+it('lets an account save a character sixty times in a minute', async () => {
+  const draft = await beginCharacter('typist')
+  let version = 0
+  let last = 200
+  while (last === 200 && version < 130) {
+    const { status } = await saveCharacter('typist', draft, version, friend)
+    if (status === 200) version += 1
+    last = status
+  }
+  // A new minute may begin on the way.
+  expect([last, version >= 60, version < 130]).toEqual([429, true, true])
+  expect((await saveCharacter('maker', await beginCharacter('maker'), 0, friend)).status).toBe(200)
 })
 
 it('takes a character from a player, publishes it when it is merged and takes it down when that is reverted', async () => {

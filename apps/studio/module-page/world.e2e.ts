@@ -139,7 +139,7 @@ test('pictures from a canvas, an SVG and three.js are seen, saved and published'
   expect(Object.keys(pictures).sort()).toEqual(['pictures/noise.jpg', 'pictures/sun.jpg'])
   const files = new Map(await Promise.all(Object.keys(pictures).map(async (path) => [path, new Uint8Array(await (await get(draft, path)).arrayBuffer())] as const)))
   expect(publicationIssues('tide-town', world, files)).toEqual([])
-  expect((await (await get(draft, 'trial')).json()).coverImage).toMatch(/^\/r2\/trials\/worlds\/[0-9a-f]{64}\.jpg$/)
+  expect((await (await get(draft, 'trial')).json()).coverImage).toMatch(new RegExp(`^/r2/trials/${draft.id}/[0-9a-f]{64}\\.jpg$`))
 
   // Without an author it can be tried out, but not submitted.
   expect((await draft.run(`world.author = ''`)).issues).toEqual(['world.json: author must not be empty. Submit needs it'])
@@ -211,7 +211,7 @@ test('Web shows the world in a frame, adds the photos of the player and learns w
   await page.unroute('**/draft')
   const used = await web.run(`for (const number of [2, 3, 4]) await picture('photo-' + number, null); ${cover("'pictures/photo-1.jpg'")}`)
   expect(used).toMatchObject({ issues: [], trial: true })
-  expect((await (await get(draft, 'trial')).json()).coverImage).toMatch(/^\/r2\/trials\/worlds\//)
+  expect((await (await get(draft, 'trial')).json()).coverImage).toMatch(new RegExp(`^/r2/trials/${draft.id}/`))
 
   const full = await web.run(`for (let at = 0; at < 59; at += 1) await picture('many-' + at, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>')`)
   expect(full.issues.at(-1)).toMatch(/^… and \d+ more$/)

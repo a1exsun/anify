@@ -38,9 +38,9 @@ Apps may keep the page, so give it a new `ui://` address whenever the page and t
 
 `open` begins a room or a world and returns the guide for this kind, so the instructions of the server stay short.
 
-A world is tried out as a world of its own: Studio stores the version without issues under `trials:worlds:draft-<id>-<version>`, where it
+A world is tried out as a world of its own. Only the last version that was tried out exists: the one before goes when the next one is made, and all go with the draft. Studio stores the version without issues under `trials:worlds:draft-<id>-<version>`, where it
 disappears after 30 days. Every version has another ID, so neither a cache nor a save of the last one gets in the way. Its new pictures go into
-the bucket under `trials/`, which a rule of the bucket empties after 30 days too ([self-hosting](../../../docs/self-hosting.md#1-resources)).
+the bucket under `trials/<id>/`, which a rule of the bucket empties after 30 days too ([self-hosting](../../../docs/self-hosting.md#1-resources)).
 
 In the game, Web shows a room or a world in a frame with `sandbox="allow-scripts"` and runs the code itself. Both sides check who sent a message:
 
@@ -63,7 +63,7 @@ MCP. Web reads and saves it at `/api/drafts/<id>/character` with the sign-in of 
 `character` as JSON, and `portrait`: a file replaces it, an empty text deletes it, and without the field it stays. Everything is stored or nothing:
 
 - 400 `character`: something breaks the [format](../../../packages/module-contract/src/character.ts) of a draft, such as an age below 18 or a text that is too long. `issues` begin with the field. What is only missing is saved and named in the `issues` of the answer.
-- 409 `stale`: another page saved since this version was read. 413 `too_large`: the form is too large.
+- 409 `stale`: another page saved since this version was read. 413 `too_large`: the form is too large. 429 `busy`: an account saves at most 60 times in a minute.
 
 Only the header of the portrait is read here: a WebP that can be transparent, at most 1536 pixels high and 1,000,000 bytes. The page that draws it looks whether the corners are empty.
 

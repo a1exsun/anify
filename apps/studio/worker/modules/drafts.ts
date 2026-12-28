@@ -75,6 +75,7 @@ drafts.put('/:id/character', bodyLimit({
 }), async (c) => {
   const row = await own(c.env, c.get('auth').uid, c.req.param('id'))
   if (row?.kind !== 'character') return c.json({ error: 'not_found' }, 404)
+  if (!(await c.env.SAVE_LIMIT.limit({ key: c.get('auth').uid })).success) return c.json({ error: 'busy' }, STATUS.busy)
   const form = await c.req.formData().catch(() => null)
   const refuse = (...issues: string[]) => c.json({ error: 'character', issues }, 400)
   if (!form) return refuse('source: could not be read')

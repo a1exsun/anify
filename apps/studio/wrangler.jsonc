@@ -57,6 +57,8 @@
           "remote": true,
         },
       ],
+      // Each save of a character is up to 1 MB, for each account. Nobody types so fast.
+      "ratelimits": [{ "name": "SAVE_LIMIT", "namespace_id": "21830218", "simple": { "limit": 60, "period": 60 } }],
       "durable_objects": {
         "bindings": [
           {

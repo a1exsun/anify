@@ -48,6 +48,7 @@ export const studioWorker = async (context: LocalContext, modules?: Modules['bin
   kvNamespaces: { WORLD_DATA: 'local-worlds' },
   d1Databases: { CONTENT_DB: 'local-content' },
   durableObjects: { MODULE_DRAFT: { className: 'ModuleDraft', useSQLite: true }, MODULE_PUBLISHER: { className: 'ModulePublisher', useSQLite: true } },
+  ratelimits: { SAVE_LIMIT: { namespace_id: '1', simple: { limit: 60, period: 60 } } },
   serviceBindings: {
     ANIFY_ENGINE: 'engine',
     // The Worker asks for nothing but the pages of drafts, the one for chats and the gallery.
