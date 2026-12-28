@@ -210,6 +210,23 @@ for (const minutes of [1, 11]) test(`a request that the phone cut in the backgro
   await expect(steps(page)).toHaveCount(4);
 });
 
+test('a request that was cut goes on by itself after a reload, because Safari cuts it before the page hears that it closes', async ({ page }) => {
+  const { asked } = await open(page);
+  let cut = 0;
+  await page.route('https://service.test/**', (route) => {
+    if (cut || route.request().method() !== 'POST') return route.fallback();
+    cut += 1;
+    return route.abort();
+  });
+  await page.goto(`/create/${PINK}`);
+  await say(page, '做一间粉色的卧室');
+  await expect(page.getByRole('button', { name: '重试' })).toBeVisible();
+  expect(asked).toHaveLength(0);
+  await page.reload();
+  await expect(page.getByText(/做好了。/)).toBeVisible();
+  await expect(steps(page)).toHaveCount(4);
+});
+
 for (const [model, text] of [['fail-402', '余额或额度不足'], ['fail-429', '服务商现在太忙']] as const) test(`${model} is explained, and nothing that the player said is lost`, async ({ page }) => {
   await open(page, { model });
   await page.goto(`/create/${PINK}`);

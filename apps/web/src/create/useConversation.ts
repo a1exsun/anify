@@ -69,7 +69,8 @@ export function useConversation({ uid, draftId, instructions, tools }: { uid: st
     if (workRef.current !== mine) return;
     leave();
     setFailure(reason);
-    void keep({ working: false });
+    // Safari cuts the request of a page that reloads before the page can know that it closes, so after a cut the next one goes on.
+    if (reason !== 'cut' && reason !== 'unreachable') void keep({ working: false });
     // Said at the very end.
     if (!reason && currentRef.current.waiting.length) void work();
   }
