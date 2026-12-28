@@ -1,5 +1,4 @@
 import type { DraftCharacter } from '@anify/module-contract/character';
-import { CHARACTER_LIMITS } from '@anify/module-contract/character-limits';
 import { Link } from '@tanstack/react-router';
 import { Loader2 } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -9,7 +8,7 @@ import { CharacterPortrait } from '@/components/ui/CharacterPortrait';
 import { GlassButton } from '@/components/ui/glass-card';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import { PAIRS, type Field } from './character';
+import { limitOf, PAIRS, type Field } from './character';
 import { readConnections } from './connection';
 import { FaceBox } from './FaceBox';
 import { pictureConnection } from './image';
@@ -30,16 +29,14 @@ export function CharacterPanel({ uid, card, character, wish, onWish, onClose }: 
 }) {
   const { t } = useAppI18n();
   const field = (name: Field, value: string, rows?: number) => {
-    const limit = CHARACTER_LIMITS[name.split('.')[0] as keyof typeof CHARACTER_LIMITS] as number | undefined;
     const problem = card.refused[name];
     return (
       <CardField
         key={name}
-        error={problem && t(problem === 'elsewhere' ? 'create.character.elsewhere' : `create.character.submit.problem.${problem}`)}
+        error={problem && t(problem === 'elsewhere' || problem === 'long' ? `create.character.${problem}` : `create.character.submit.problem.${problem}`, { max: limitOf(name), count: value.length })}
         hint={name === 'id' || name === 'age' || name === 'persona' ? t(`create.character.hint.${name}`) : undefined}
         label={t(`create.character.field.${name}`)}
         lang={name.split('.')[1]}
-        maxLength={limit}
         numeric={name === 'age'}
         onChange={(next) => card.change({ [name]: name !== 'age' ? next : next ? Number(next) : null })}
         rows={rows}
@@ -63,7 +60,7 @@ export function CharacterPanel({ uid, card, character, wish, onWish, onClose }: 
   );
 }
 
-function CardField({ label, hint, error, lang, value, rows, numeric, maxLength, onChange }: {
+function CardField({ label, hint, error, lang, value, rows, numeric, onChange }: {
   label: string;
   hint?: string;
   error?: string;
@@ -72,11 +69,10 @@ function CardField({ label, hint, error, lang, value, rows, numeric, maxLength, 
   /** More than one line of text. */
   rows?: number;
   numeric: boolean;
-  maxLength?: number;
   onChange: (value: string) => void;
 }) {
   const id = useId();
-  const shared = { id, lang, value, maxLength, 'aria-describedby': `${id}-note`, 'aria-invalid': error ? true : undefined };
+  const shared = { id, lang, value, 'aria-describedby': `${id}-note`, 'aria-invalid': error ? true : undefined };
   return (
     <div>
       <label className="mb-2 block text-white" htmlFor={id}>{label}</label>
@@ -88,7 +84,7 @@ function CardField({ label, hint, error, lang, value, rows, numeric, maxLength, 
             autoComplete="off"
             className={FIELD}
             inputMode={numeric ? 'numeric' : undefined}
-            maxLength={numeric ? 5 : maxLength}
+            maxLength={numeric ? 5 : undefined}
             onChange={({ target }) => onChange(numeric ? target.value.replace(/\D/g, '') : target.value)}
             type="text"
           />
@@ -136,7 +132,7 @@ function Portrait({ uid, card: { card, change, choose, deletePortrait, exchangeP
       {notice && <p className="text-amber-200" role="alert">{notice}</p>}
 
       <label className="block text-white" htmlFor={id}>{t('create.character.portrait.wish')}</label>
-      <textarea className={FIELD} id={id} maxLength={2000} onChange={({ target }) => onWish(target.value)} placeholder={t('create.character.portrait.wishHint')} rows={3} value={wish} />
+      <textarea className={FIELD} id={id} onChange={({ target }) => onWish(target.value)} placeholder={t('create.character.portrait.wishHint')} rows={3} value={wish} />
       <p className="text-white/60 [overflow-wrap:anywhere]">
         {artist ? t('create.character.portrait.artist', { name: `${artist.using === 'custom' ? new URL(artist.baseUrl).host : PROVIDERS[artist.using].name} · ${artist.model}` }) : t('create.character.portrait.noConnection')}
         {' '}

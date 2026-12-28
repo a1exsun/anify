@@ -5,7 +5,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 import { fetchFromServer } from '@/lib/fetchFromServer';
 
 import { useCardWork, type Pending } from './card-work';
-import { cardProblemsOf, ChangedElsewhere, clashesOf, fieldOf, saveChanges, valuesOf, withChanges, type Card, type Changes, type Field } from './character';
+import { cardProblemsOf, ChangedElsewhere, clashesOf, fieldOf, limitOf, saveChanges, valuesOf, withChanges, type Card, type Changes, type Field } from './character';
 import { characterTools, written } from './character-tools';
 import { readConnections } from './connection';
 import { readCard, refusalOf, writeCard } from './drafts';
@@ -112,7 +112,10 @@ export function useCharacter(uid: string, draftId: string) {
   function put(changes: Changes, portrait: Blob | null | undefined) {
     const { pending, refused } = work.shown;
     work.show({
-      refused: Object.fromEntries(Object.entries(refused).filter(([field]) => !(field in changes))),
+      refused: {
+        ...Object.fromEntries(Object.entries(refused).filter(([field]) => !(field in changes))),
+        ...Object.fromEntries(Object.entries(changes).filter(([field, value]) => typeof value === 'string' && value.length > (limitOf(field) ?? Infinity)).map(([field]) => [field, 'long' as const])),
+      },
       pending: {
         ...pending,
         changes: { ...pending.changes, ...changes },

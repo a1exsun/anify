@@ -287,6 +287,7 @@ export const zh = {
       years: '{{age}} 岁',
       leave: '名片上还有没存上的内容，现在离开可能会丢。确定离开吗？',
       elsewhere: '这一项在别处也改过。',
+      long: '太长了，还没存。最多 {{max}} 字，现在 {{count}} 字。',
       saveAgain: '再存一次',
       unsaved: {
         busy: '没能存上：存得太勤了，请过一分钟再存。你改的内容还在这里。',

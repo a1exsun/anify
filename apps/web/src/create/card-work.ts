@@ -21,8 +21,8 @@ interface Drawing {
 /** What the page shows of the work on a card. */
 interface Shown {
   pending: Pending;
-  /** What Studio does not take or somebody else changed too, by field. It is not sent again until the player changes it or says so. */
-  refused: Partial<Record<Field, CardProblem | 'elsewhere'>>;
+  /** What is too long, what Studio does not take or somebody else changed too, by field. It is not sent again until the player changes it or says so. */
+  refused: Partial<Record<Field, CardProblem | 'elsewhere' | 'long'>>;
   saving: boolean;
   failure?: 'stale' | 'busy' | 'gone' | 'other';
   drawing?: Drawing;

@@ -450,6 +450,22 @@ test('the portrait before the last one comes back until the player leaves the pa
   await expect(back).toHaveCount(0);
 });
 
+test('a text that is too long stays whole and says so, and is saved once it fits', async ({ page }) => {
+  const { studio } = await open(page, { character: MO });
+  await page.goto('/create/mo');
+  await openCard(page);
+  const persona = panel(page).getByLabel('性格', { exact: true });
+  await persona.fill('长'.repeat(9000));
+  await panel(page).getByLabel('名字（中文）').fill('沈小灯');
+  await expect(panel(page).getByText('太长了，还没存。最多 6000 字，现在 9000 字。')).toBeVisible();
+  await expect.poll(() => studio.character.name.zh).toBe('沈小灯');
+  expect((await persona.inputValue()).length).toBe(9000);
+  expect(studio.character.persona).toBe(MO.persona);
+  await persona.fill('长'.repeat(6000));
+  await expect.poll(() => studio.character.persona.length).toBe(6000);
+  await expect(panel(page).getByRole('alert')).toHaveCount(0);
+});
+
 test('a drawing of the AI goes on when the player leaves, and is neither lost nor paid for twice', async ({ page }) => {
   const { asked, drawn, held, studio } = await open(page);
   const release = Promise.withResolvers<void>();

@@ -1,4 +1,5 @@
 import type { DraftCharacter } from '@anify/module-contract/character';
+import { CHARACTER_LIMITS } from '@anify/module-contract/character-limits';
 
 /** A character as Studio holds it. */
 export interface Card {
@@ -16,6 +17,9 @@ type Pair = typeof PAIRS[number];
 export type Field = 'id' | 'age' | 'persona' | 'face' | 'figure' | `${Pair}.${'zh' | 'en'}`;
 /** Only what somebody changed, one language at a time, so that saving it leaves alone what others changed meanwhile. */
 export type Changes = Partial<Record<Field, unknown>>;
+
+/** How many characters fit into a field, if it is a text of its own. */
+export const limitOf = (field: string) => (CHARACTER_LIMITS as Record<string, number | undefined>)[field.split('.')[0]!];
 
 export function withChanges(character: DraftCharacter, changes: Changes): DraftCharacter {
   const next: Record<string, unknown> = { ...character };

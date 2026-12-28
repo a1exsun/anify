@@ -287,6 +287,7 @@ export const en = {
       years: 'Age {{age}}',
       leave: 'Something on the card is not saved and may be lost. Leave anyway?',
       elsewhere: 'This was also changed elsewhere.',
+      long: 'Too long to be saved. It can have up to {{max}} characters and has {{count}} now.',
       saveAgain: 'Save again',
       unsaved: {
         busy: 'Not saved: that was too often. Please save again in a minute. Your changes are still here.',
