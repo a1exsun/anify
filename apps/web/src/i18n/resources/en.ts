@@ -284,7 +284,7 @@ export const en = {
       try: 'Try a chat',
       byHand: 'Tap here to fill in the card yourself, or tell the AI below.',
       years: 'Age {{age}}',
-      leave: 'Something on the card is not saved and will be lost. Leave anyway?',
+      leave: 'Something on the card is not saved and may be lost. Leave anyway?',
       saveAgain: 'Save again',
       unsaved: {
         busy: 'Not saved: that was too often. Please save again in a minute. Your changes are still here.',

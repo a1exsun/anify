@@ -34,9 +34,13 @@ async function open(page: Page, { language = 'zh', model = 'fixed-reply' as stri
 
   const asked: string[] = [];
   const drawn: string[] = [];
+  /** Until the test lets it go, a drawing waits. */
+  const held = { drawing: Promise.resolve() };
   await page.route('https://service.test/**', async (route) => {
     const request = route.request();
-    if (request.method() === 'POST') (request.url().endsWith('/images/generations') ? drawn : asked).push(request.postData()!);
+    const isDrawing = request.url().endsWith('/images/generations');
+    if (request.method() === 'POST') (isDrawing ? drawn : asked).push(request.postData()!);
+    if (isDrawing) await held.drawing;
     const answer = await fakeModel(new Request(request.url(), { method: request.method(), headers: request.headers(), body: request.postData() }));
     // The player may have stopped it meanwhile.
     await answer.arrayBuffer().then((body) => route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: Buffer.from(body) })).catch(() => route.abort().catch(() => undefined));
@@ -88,7 +92,7 @@ async function open(page: Page, { language = 'zh', model = 'fixed-reply' as stri
     Object.assign(studio, { version: version + 1, character, ...picture !== null && { portrait: bytes ? Buffer.from(bytes) : null } });
     return route.fulfill({ json: card() });
   });
-  return { asked, drawn, studio };
+  return { asked, drawn, held, studio };
 }
 
 const say = async (page: Page, text: string) => { const words = page.locator('#anify-chat-message'); await words.fill(text); await words.press('Enter'); };
@@ -300,6 +304,59 @@ test('two pages on one card lose nothing: a late save goes on top of the newer c
   await page.getByRole('link', { name: '返回创作' }).click();
   await page.waitForURL('**/create');
   await expect.poll(() => studio.character.id).toBe('lamp-keeper-3');
+});
+
+test('a drawing of the AI goes on when the player leaves, and is neither lost nor paid for twice', async ({ page }) => {
+  const { asked, drawn, held, studio } = await open(page);
+  const release = Promise.withResolvers<void>();
+  held.drawing = release.promise;
+  await page.goto('/create/mo');
+  await say(page, '做一个灯塔看守');
+  await expect.poll(() => drawn.length).toBe(1);
+  // The AI goes on by itself and asks for its drawing again, which is still the same.
+  await page.getByRole('link', { name: '返回创作' }).click();
+  await page.getByRole('link', { name: /沈灯/ }).click();
+  await expect(page.getByRole('status', { name: /正在画/ })).toBeVisible();
+  await expect.poll(() => asked.length).toBe(3);
+  // It is done while nobody looks.
+  await page.getByRole('link', { name: '返回创作' }).click();
+  release.resolve();
+  await expect.poll(() => studio.portrait).toEqual(STORED);
+  await page.getByRole('link', { name: /沈灯/ }).click();
+  await expect(page.getByAltText('立绘')).toBeVisible();
+  await expect(page.getByText(/做好了。/)).toBeVisible();
+  expect(drawn).toHaveLength(1);
+});
+
+test('a drawing of the player is still there after they left and came back, and only they stop it', async ({ page }) => {
+  const { drawn, held, studio } = await open(page, { character: MO });
+  const release = Promise.withResolvers<void>();
+  held.drawing = release.promise;
+  await page.goto('/create/mo');
+  const draw = async () => {
+    await openCard(page);
+    await panel(page).getByLabel('描述想要的样子').fill('A sailor');
+    await panel(page).getByRole('button', { name: '画一张' }).click();
+  };
+  const leaveAndReturn = async () => {
+    await panel(page).getByRole('button', { name: '关闭' }).click();
+    await page.getByRole('link', { name: '返回创作' }).click();
+    await page.getByRole('link', { name: /沈灯/ }).click();
+    await openCard(page);
+    await expect(panel(page).getByRole('status')).toContainText('正在画');
+    await expect(panel(page).getByRole('button', { name: '画一张' })).toHaveCount(0);
+  };
+  await draw();
+  await leaveAndReturn();
+  await panel(page).getByRole('button', { name: '停止' }).click();
+  await expect(panel(page).getByRole('alert')).toContainText('停下了');
+  await panel(page).getByRole('button', { name: '关闭' }).click();
+  await draw();
+  await leaveAndReturn();
+  release.resolve();
+  await expect(panel(page).getByAltText('立绘')).toBeVisible();
+  expect(studio.portrait).toEqual(STORED);
+  expect(drawn).toHaveLength(2);
 });
 
 test('a drawing that could not be saved is not paid for again', async ({ page }) => {

@@ -1,0 +1,66 @@
+import { useSyncExternalStore } from 'react';
+
+import type { Card, CardProblem, Changes, Field } from './character';
+
+export interface Pending { changes: Changes; portrait?: Blob | null }
+
+interface Drawing {
+  stopper: AbortController;
+  forAi: boolean;
+  /** Why there is no portrait, in words for the player, or nothing when it is saved. Fails when it is drawn but not saved. */
+  done: Promise<string | undefined>;
+}
+
+/** What the page shows of the work on a card. */
+interface Shown {
+  pending: Pending;
+  /** What Studio does not take, by field. It is not sent again until the player changes it. */
+  refused: Partial<Record<Field, CardProblem>>;
+  saving: boolean;
+  failure?: 'stale' | 'busy' | 'gone' | 'other';
+  drawing?: Drawing;
+  /** Why there is no new portrait, or what is wrong with it, in words for the player. */
+  notice?: string;
+}
+
+/** The work on one card. It belongs to no page, because a drawing is paid for and goes on when the player leaves and comes back. */
+function createWork() {
+  const listeners = new Set<() => void>();
+  let queue: Promise<unknown> = Promise.resolve();
+  return {
+    shown: { pending: { changes: {} }, refused: {}, saving: false } as Shown,
+    /** As Studio last gave it. */
+    card: undefined as Card | undefined,
+    /** The version that the AI has seen. */
+    seen: undefined as number | undefined,
+    /** Whether a page shows it. */
+    isOpen: false,
+    /** The AI had a portrait drawn, and was stopped before it heard that it is there. */
+    unheard: false,
+    show(change: Partial<Shown>) {
+      this.shown = { ...this.shown, ...change };
+      for (const listener of listeners) listener();
+    },
+    /** One after the other. */
+    inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
+      const done = queue.then(work);
+      queue = done.catch(() => undefined);
+      return done;
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+  };
+}
+type Work = ReturnType<typeof createWork>;
+
+const works = new Map<string, Work>();
+
+export function useCardWork(uid: string, draftId: string): Work {
+  const key = `${uid} ${draftId}`;
+  const work = works.get(key) ?? createWork();
+  works.set(key, work);
+  useSyncExternalStore(work.subscribe, () => work.shown);
+  return work;
+}

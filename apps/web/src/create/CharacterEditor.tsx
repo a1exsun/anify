@@ -109,7 +109,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
         hello={saved && t(!connection ? 'create.character.alone' : saved.version > 0 ? 'create.character.lost' : 'create.character.hello')}
         startOverHint={t('create.character.startOverHint')}
         stepText={({ tool }) => t(tool === 'draw_portrait' ? 'create.character.step.draw' : 'create.character.step.edit')}
-        talk={{ ...talk, say: (words, detail) => say(words, [card.news(), detail].filter(Boolean).join('\n\n') || undefined) }}
+        talk={{ ...talk, stop: () => { card.stopAi(); talk.stop(); }, say: (words, detail) => say(words, [card.news(), detail].filter(Boolean).join('\n\n') || undefined) }}
       />
 
       {open === 'card' && character && <CharacterPanel card={card} character={character} onClose={() => setOpen(undefined)} onWish={setWish} uid={uid} wish={wish} />}
