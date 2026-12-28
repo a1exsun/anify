@@ -162,16 +162,18 @@ test('Web shows the world in a frame, adds the photos of the player and learns w
   const { worldId } = await (await get(draft, 'trial')).json()
   expect(worldId).toBe(`draft-${draft.id}-1`)
 
-  // Nothing but the world, in all of the frame, and it scrolls.
+  // Nothing but the world, in all of the frame, and it scrolls. The buttons of Web cover 52px at the top and at the bottom.
   const frame = page.frameLocator('iframe')
   await expect(frame.locator('footer')).toBeHidden()
+  expect((await frame.locator('h1').boundingBox())!.y).toBeGreaterThan(52)
   const size = await frame.locator('html').evaluate((root) => {
     scrollTo(0, root.scrollHeight)
     return { width: root.scrollWidth, scrolled: scrollY, end: innerHeight - document.querySelector('main')!.lastElementChild!.getBoundingClientRect().bottom }
   })
   expect(size.width).toBe(390)
   expect(size.scrolled).toBeGreaterThan(400)
-  expect(size.end).toBeLessThan(60)
+  expect(size.end).toBeGreaterThan(60)
+  expect(size.end).toBeLessThan(100)
 
   const photo = `await (async () => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 3000, height: 2000 })

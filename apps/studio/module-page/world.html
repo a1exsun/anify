@@ -9,9 +9,11 @@
     * { box-sizing: border-box }
     body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui; overflow-wrap: anywhere }
     main { max-width: 720px; margin: 0 auto; padding: 0 16px calc(150px + env(safe-area-inset-bottom)) }
-    main:has(+ footer[hidden]) { padding-bottom: calc(24px + env(safe-area-inset-bottom)) }
     section { margin: 0 -16px; padding: 20px 16px 4px }
     section:first-child { padding-top: 0 }
+    /* Without the footer, Web shows the page in a frame. Its buttons cover the lowest 52px, and the uppermost where a cover may be. */
+    main:has(+ footer[hidden]) { padding-bottom: 80px }
+    main:has(+ footer[hidden]) > section:first-child:not(:has(#cover)) { padding-top: 44px }
     section.new { animation: new 2.5s }
     @keyframes new { from { background: var(--new) } }
     h1 { margin: 16px 0 4px; font-size: 28px; line-height: 1.25 }
