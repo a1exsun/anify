@@ -211,6 +211,7 @@ export const zh = {
     back: '返回创作',
     backFromSettings: '回到创作',
     openFailed: '没能打开这份作品。',
+    unopened: '草稿页面没打开，请检查网络。',
     gone: '这份作品已经不在了。',
     declined: '这次没有通过审核。改好后可以再交一次。',
     declinedReason: '看原因',

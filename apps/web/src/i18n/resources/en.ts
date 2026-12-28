@@ -211,6 +211,7 @@ export const en = {
     back: 'Back to Create',
     backFromSettings: 'Back to Create',
     openFailed: 'This work could not be opened.',
+    unopened: 'The page of the draft did not open. Please check the network.',
     gone: 'This work is no longer there.',
     declined: 'It was not accepted this time. Improve it and share it again.',
     declinedReason: 'See why',

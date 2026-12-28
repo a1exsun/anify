@@ -28,14 +28,16 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
   const { t } = useAppI18n();
   const { data: draft, error, mutate } = useDraft(draftId);
   const kind = draft?.kind === 'world' ? 'world' : 'room';
-  const { frameRef, frame, page, run, addPhotos } = usePage();
+  const { frameRef, frame, page, unopened, reopen, run, addPhotos } = usePage(draft?.link);
   const talk = useConversation({ uid, draftId, instructions: draft && INSTRUCTIONS[kind] + draft.guide, tools: { run: runTool(kind, run) } });
-  const { turns, ready, connection, say } = talk;
+  const { turns, ready, connection, working, say, stop } = talk;
   const [submitting, setSubmitting] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const done = turns.filter((turn) => turn.from === 'step' && turn.ok).length;
   // The AI may have given the draft a name or a picture.
   useEffect(() => { if (done) void mutate(); }, [done, mutate]);
+  // Without its page the AI can only wait, or pay for more tries.
+  useEffect(() => { if (unopened && working) stop(); }, [unopened]);
 
   return (
     <div className="group absolute inset-0 mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-[var(--mobile-overlay-top)] pb-[calc(0.75rem+var(--mobile-safe-bottom)+var(--keyboard-inset-bottom))]">
@@ -46,13 +48,13 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
       </div>
 
       <div className="relative min-h-20 flex-[5] overflow-hidden rounded-[20px] border border-white/15 bg-black/40 shadow-[0_18px_60px_rgba(0,0,0,0.26)]">
-        {draft ? <iframe key={frame} ref={frameRef} className="size-full" sandbox="allow-scripts" src={draft.link} title={t(`create.${kind}.page`)} />
-          : error && (
-            <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center text-base text-white/80" role="alert">
-              <p>{t(refusalOf(error).error === 'not_found' ? 'create.gone' : 'create.openFailed')}</p>
-              <GlassButton className="min-h-11 px-5" onClick={() => void mutate()}>{t('common.retry')}</GlassButton>
-            </div>
-          )}
+        {draft && <iframe key={frame} ref={frameRef} className="size-full" sandbox="allow-scripts" src={draft.link} title={t(`create.${kind}.page`)} />}
+        {(draft ? unopened : error) && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 px-4 text-center text-base text-white/80" role="alert">
+            <p>{t(draft ? 'create.unopened' : refusalOf(error).error === 'not_found' ? 'create.gone' : 'create.openFailed')}</p>
+            <GlassButton className="min-h-11 px-5" onClick={() => draft ? reopen() : void mutate()}>{t('common.retry')}</GlassButton>
+          </div>
+        )}
         {/* The keyboard of a phone leaves the page of the draft little height. */}
         {kind === 'world' && page && ready && connection && (
           <button className="absolute top-2 right-2 pointer-coarse:group-has-[input:focus]:hidden" onClick={() => setChoosing(true)} type="button"><OnPage Icon={ImagePlus} text={t('create.photos.title')} /></button>
