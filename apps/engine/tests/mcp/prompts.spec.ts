@@ -42,6 +42,10 @@ test('the GM never rolls for an opening or an item, and never plays a companion 
   assert.match(gmSkill, /Do not roll a D20 for this opening-only turn/);
   assert.match(gmSkill, /Use item:.*使用道具：.*require no D20/u);
   assert.match(gmSkill, /do not fabricate any party member's speech/);
+  const companion = section(gmSkill, '## Companion adventures', '## Immersive next-scene illustrations');
+  assert.match(companion, /speaks from their own persona/);
+  assert.match(companion, /Only when there is no persona for them.*voice them yourself/, 'a withdrawn character still plays');
+  assert.match(companion, /never let the same person also appear as an NPC/);
   assert.match(gmSkill, /Never print `NO_REPLY`/);
 });
 
