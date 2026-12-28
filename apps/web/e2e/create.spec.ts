@@ -284,6 +284,7 @@ test('a room that was not accepted says so and can be shared again, and what is 
   await page.route('https://studio.test/room/*/room.json', (route) => route.fulfill({ status: 500 }), { times: 1 });
   await page.getByRole('button', { name: '交给大家用' }).click();
   await expect(panel.getByRole('alert')).toContainText('没能读到要公开的介绍');
+  await expect(panel.getByLabel('署名')).toHaveCount(0);
   await panel.getByRole('button', { name: '重试' }).click();
   // Everything that becomes public, in both languages.
   for (const text of [TEXTS.name, TEXTS.description].flatMap(Object.values)) await expect(panel.getByText(text).last()).toBeVisible();

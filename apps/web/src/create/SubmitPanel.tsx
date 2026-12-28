@@ -122,8 +122,13 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
                 <GlassButton className="min-h-11 px-4" onClick={() => void mutate()} variant="secondary">{t('common.retry')}</GlassButton>
               </div>
             ) : <p role="status">{t('common.loading')}</p>}
-            <SettingsInput error={failure && t(`create.submit.failed.${failure}`)} label={t('create.submit.author')} onChange={setAuthor} placeholder={t('create.submit.authorHint')} value={author} />
-            <SettingsToggle label={t(`${words}.agree`)} onChange={setAgreed} value={agreed} />
+            {/* Not before the texts, which would push it from under the finger. */}
+            {(card || texts) && (
+              <>
+                <SettingsInput error={failure && t(`create.submit.failed.${failure}`)} label={t('create.submit.author')} onChange={setAuthor} placeholder={t('create.submit.authorHint')} value={author} />
+                <SettingsToggle label={t(`${words}.agree`)} onChange={setAgreed} value={agreed} />
+              </>
+            )}
             <div className="flex justify-end gap-3">
               <GlassButton className="min-h-11 px-4" onClick={onClose} variant="secondary">{t('common.cancel')}</GlassButton>
               <GlassButton className="min-h-11 px-4 disabled:opacity-40" disabled={!(card || texts) || !agreed || !author.trim() || sending} onClick={() => void submit()}>{t(sending ? 'create.submit.sending' : 'create.submit.send')}</GlassButton>
