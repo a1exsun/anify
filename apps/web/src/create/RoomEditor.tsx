@@ -12,6 +12,7 @@ import { Conversation } from './Conversation';
 import { refusalOf, useDraft } from './drafts';
 import { INSTRUCTIONS, runTool } from './instructions';
 import { SubmitPanel } from './SubmitPanel';
+import { beginTrial } from './trial';
 import { useConversation } from './useConversation';
 import { useRoom } from './useRoom';
 
@@ -59,7 +60,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
                 <span className="flex items-center gap-2 text-base leading-6 text-white"><Share2 aria-hidden size={18} />{t('create.share')}</span>
               </LiquidGlass>
             </button>
-            <Link search={{ room: draftId }} state={{ fromCreate: true }} to="/explore">
+            <Link onClick={() => beginTrial(draftId)} search={{ room: draftId }} to="/explore">
               <LiquidGlass backgroundColor={ON_PICTURE} blurAmount={14} padding="10px 14px">
                 <span className="flex items-center gap-2 text-base leading-6 text-white"><DoorOpen aria-hidden size={18} />{t('create.enter')}</span>
               </LiquidGlass>

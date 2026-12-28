@@ -44,8 +44,8 @@ function ChoiceText({ name, description }: { name: string; description: string }
   );
 }
 
-/** Formal world and companion selector mounted by the `adventure:worlds` point. */
-export function AdventureEntry({ onClose }: { onClose: () => void }) {
+/** Formal world and companion selector mounted by the `adventure:worlds` point. `onLeave` takes the place of `onClose` when the player closes it without a choice. */
+export function AdventureEntry({ onClose, onLeave = onClose }: { onClose: () => void; onLeave?: () => void }) {
   const { t } = useAppI18n();
   const router = useRouter();
   const mountedRef = useRef(false);
@@ -113,7 +113,7 @@ export function AdventureEntry({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <GameOverlayPanel closeOnBackdropClick={false} onClose={onClose} title={t('adventureEntry.title')} widthClass="w-[95vw] max-w-[640px]">
+    <GameOverlayPanel closeOnBackdropClick={false} onClose={onLeave} title={t('adventureEntry.title')} widthClass="w-[95vw] max-w-[640px]">
       {/* The selector scrolls itself below the title bar. */}
       <div
         aria-busy={loading}

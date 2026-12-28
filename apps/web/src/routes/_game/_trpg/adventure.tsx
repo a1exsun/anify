@@ -15,6 +15,7 @@ import { TwoByTwoActionGrid } from "@/components/TwoByTwoActionGrid";
 import { InlineMarkdownText } from "@/components/ui/InlineMarkdownText";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { NameInitial, WorldIcon, WorldPicture } from "@/components/ui/WorldPicture";
+import { trialDraft } from "@/create/trial";
 import { useWorld } from "@/contexts/WorldContext";
 import { useCharacterChatSession } from "@/hooks/useCharacterChatSession";
 import {
@@ -689,7 +690,8 @@ function AdventurePage() {
       || save.companion
       || ended
     ) return;
-    navigate({ to: "/explore", replace: true });
+    const draftId = trialDraft();
+    navigate({ ...(draftId ? { to: "/create/$draftId", params: { draftId } } : { to: "/explore" }), replace: true });
   }, [canonicalBattle, canonicalSaveReady, currentWorld, currentWorldId, effectiveWorldId, ended, navigate, resolvedAdventureAreaId, save]);
 
   const enemyPortraitLookup = useMemo(() => {

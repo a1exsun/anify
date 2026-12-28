@@ -7,6 +7,7 @@ import { AdventureEntry } from '@/adventure-entry';
 import { useEntering } from '@/adventure-entry/useAdventureEntry';
 import { GameDock } from '@/components/GameDock';
 import { useAuth } from '@/contexts/AuthContext';
+import { trialDraft } from '@/create/trial';
 import { apartmentIssue } from '@/explore-ue/config';
 import { draftSearch } from '@/explore-ue/draft';
 import type { SceneProgress } from '@/explore-ue/bridge';
@@ -47,6 +48,7 @@ function ExplorePage() {
   const { save, isLoading, mutate } = useSave();
   const active = useLocation({ select: ({ pathname }) => pathname === '/explore' });
   const { room: draftId, world: draftWorldId } = Route.useSearch();
+  const navigate = useNavigate();
   const [attempt, retry] = useState(0);
   const [forward, setForward] = useState(false);
   const entering = useEntering();
@@ -76,7 +78,7 @@ function ExplorePage() {
           : save ? <Apartment key={`${user.uid}:${attempt}`} uid={user.uid} draftId={draftId} entryOpen={entryOpen} openEntry={reopen} url={apartmentUrl} forward={forward} retryForward={() => { setForward(true); retry(attempt + 1); }} games={paintingActions(save, getPaintingState()).canSwitch} retry={() => retry(attempt + 1)} />
             : isLoading ? <SceneStatus stage="save" /> : <Failure stage="save" code="save" retry={() => void mutate().catch(() => {})} />}
       </div>
-      {entryOpen && <AdventureEntry key={entry} onClose={() => choose({ entry, open: false })} />}
+      {entryOpen && <AdventureEntry key={entry} onClose={() => choose({ entry, open: false })} onLeave={draftWorldId && draftWorldId === trialDraft() ? () => void navigate({ to: '/create/$draftId', params: { draftId: draftWorldId } }) : undefined} />}
     </OpenEntry>
   );
 }
@@ -149,6 +151,7 @@ function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forw
 function Failure({ code, retry, stage, progress, compatible, openEntry }: { openEntry?: () => void; progress?: SceneProgress & { at: number }; compatible?: () => void; code: string; stage?: SceneStage; retry?: () => void }) {
   const { t } = useAppI18n();
   const navigate = useNavigate();
+  const madeDraft = trialDraft();
   useEffect(() => reportSceneFailure(code, stage ?? 'check'), [code, stage]);
   return (
     <div className="absolute inset-0 flex items-center justify-center overflow-auto bg-black p-4 pt-[calc(1rem+var(--ios-scroll-target,0px))] pl-16 text-white sm:pl-4" data-code={code} data-testid="explore-ue-failed" role="alert">
@@ -160,7 +163,7 @@ function Failure({ code, retry, stage, progress, compatible, openEntry }: { open
         {openEntry && <button className="mt-4 min-h-11 w-full rounded-lg bg-white px-4 text-black" onClick={openEntry} type="button">{t('adventureEntry.title')}</button>}
         <div className="mt-5 flex gap-3">
           {retry && <button className="min-h-11 flex-1 rounded-lg bg-white/25 px-3" onClick={retry} type="button">{t('exploreUe.retry')}</button>}
-          <button className="min-h-11 flex-1 rounded-lg bg-white/15 px-3" onClick={() => void navigate({ to: '/' })} type="button">{t('exploreUe.home')}</button>
+          <button className="min-h-11 flex-1 rounded-lg bg-white/15 px-3" onClick={() => void navigate(madeDraft ? { to: '/create/$draftId', params: { draftId: madeDraft } } : { to: '/' })} type="button">{t(madeDraft ? 'create.back' : 'exploreUe.home')}</button>
         </div>
       </div>
     </div>

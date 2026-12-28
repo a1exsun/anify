@@ -3,6 +3,7 @@ import { ClipboardList, Gamepad2, ListOrdered, Map, ScrollText } from 'lucide-re
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useState } from 'react';
 
+import { trialDraft } from '@/create/trial';
 import { usePanelStore } from '@/stores/panelStore';
 import type { PanelType } from '@/types';
 
@@ -59,7 +60,8 @@ export function BattleDock({
 
   const handleAnimationComplete = () => {
     if (isExiting) {
-      navigate({ to: '/' });
+      const draftId = trialDraft();
+      navigate(draftId ? { to: '/create/$draftId', params: { draftId } } : { to: '/' });
     }
   };
 
