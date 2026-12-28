@@ -3,10 +3,8 @@
 import { startGitHub } from '../../apps/studio/tests/fixtures/github.ts';
 import { KINDS, moduleFolder, written } from '../../packages/module-contract/src/modules.ts';
 import { roomKey } from '../../packages/module-contract/src/publish-room.ts';
-import { worldKey } from '../../packages/module-contract/src/publish-world.ts';
-import { characterKey } from '../../packages/module-contract/src/publish-character.ts';
 import type { PublishedCharacter } from '../../packages/module-contract/src/character.ts';
-import { isDraftWorld, TRIAL } from '../../packages/module-contract/src/trial.ts';
+import { characterKey, worldKey } from '../../packages/module-contract/src/trial.ts';
 import type { PublishedRoom } from '../../packages/module-contract/src/room.ts';
 
 const repo = 'local/anify';
@@ -33,7 +31,7 @@ export async function startModules() {
       }
       for (const { name } of (await entries.list({ prefix: 'worlds:' })).keys) {
         const { schemaVersion, worldId, author, locales } = await entries.get(name, 'json');
-        if (name !== worldKey(worldId) || isDraftWorld(worldId)) continue;
+        if (name !== worldKey(worldId)) continue;
         // A published picture is only known by its content, whose first letters become its name.
         const pictures = new Map<string, string>();
         const text = JSON.stringify({ schemaVersion, worldId, author, locales }).replace(/\/r2\/modules\/worlds\/([0-9a-f]{40})[0-9a-f]{24}(\.(?:jpg|webp))/g, (address, start, ending) => {
@@ -44,7 +42,6 @@ export async function startModules() {
         for (const [path, address] of pictures) changes[`worlds/${worldId}/${path}`] = await bytes(address);
       }
       for (const { name } of (await entries.list({ prefix: characterKey('') })).keys) {
-        if (name.startsWith(characterKey(TRIAL))) continue;
         const { portrait, ...character } = await entries.get(name, 'json') as PublishedCharacter;
         changes[`characters/${character.id}/character.json`] = written(character);
         changes[`characters/${character.id}/portrait.webp`] = await bytes(portrait!);

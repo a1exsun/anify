@@ -5,11 +5,9 @@ import { MAX_PORTRAIT_BYTES, MAX_PORTRAIT_HEIGHT } from './character-limits.ts';
 import { explain } from './issues.ts';
 import { readPicture } from './picture.ts';
 import { storedFile } from './stored-file.ts';
+import { characterKey } from './trial.ts';
 
 export const CHARACTER_FILES = ['character.json', 'portrait.webp'] as const;
-
-/** The entry of a character in WORLD_DATA. */
-export const characterKey = (id: string) => `characters:${id}`;
 
 const check = (format: z.ZodType) => (source: unknown) => explain(format.safeParse(source).error?.issues ?? [], source, 'character');
 /** What keeps a character out of a chat, or nothing. Each issue begins with its field. */

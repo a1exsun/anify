@@ -1,6 +1,6 @@
 import type { DataProvider } from '../../interfaces.ts';
 import type { WorldLocale, WorldMetadata, WorldSummary } from '@anify/module-contract';
-import { isDraftWorld } from '@anify/module-contract/trial';
+import { worldKey } from '@anify/module-contract/trial';
 import type { SaveLanguage } from '../../types/save.ts';
 import { resolveWorldDefaultAreaId } from '../../app/world/resolveWorldDefaultArea.ts';
 import { getKvText } from '../../../worker/kv-read.ts';
@@ -50,7 +50,7 @@ export class KvDataProvider implements DataProvider {
     let cursor: string | undefined;
     do {
       const page = await this.kv.list({ prefix: 'worlds:', cursor });
-      ids.push(...page.keys.flatMap(({ name }) => PUBLISHED_KEY.exec(name)?.[1] ?? []).filter((id) => !isDraftWorld(id)));
+      ids.push(...page.keys.flatMap(({ name }) => PUBLISHED_KEY.exec(name)?.[1] ?? []));
       cursor = page.list_complete ? undefined : page.cursor;
     } while (cursor);
     // shortcut: reads every published snapshot, move summaries into KV key metadata when Studio publishes dozens of worlds
@@ -79,7 +79,7 @@ export class KvDataProvider implements DataProvider {
   private async loadPublished(worldId: string): Promise<PublishedWorld | null> {
     const cached = this.cache.get(worldId);
     if (cached) return cached;
-    const text = await getKvText(this.kv, `worlds:${worldId}:published`);
+    const text = await getKvText(this.kv, worldKey(worldId));
     if (text === null) return null;
     let bundle: PublishedWorld | null;
     try { bundle = JSON.parse(text) as PublishedWorld | null; }

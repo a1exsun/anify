@@ -1,4 +1,5 @@
 import type { WorldMetadata } from '@anify/module-contract';
+import { worldKey } from '@anify/module-contract/trial';
 
 /** A small synthetic published world whose area and NPC IDs repeat across worlds, so any mix-up between saves is visible. */
 export function companionWorld(id: string, options: { prologue?: boolean } = {}): WorldMetadata {
@@ -43,5 +44,5 @@ export function companionWorld(id: string, options: { prologue?: boolean } = {})
 export function publishedWorld({ campaigns = [], author, ...metadata }: WorldMetadata, revision = 1): [string, string] {
   const locale = { metadata, campaigns, documents: {} };
   const { id } = metadata.world;
-  return [`worlds:${id}:published`, JSON.stringify({ schemaVersion: 1, worldId: id, author, revision, locales: { en: locale, zh: locale } })];
+  return [worldKey(id), JSON.stringify({ schemaVersion: 1, worldId: id, author, revision, locales: { en: locale, zh: locale } })];
 }

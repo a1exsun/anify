@@ -1,7 +1,7 @@
 import { createEmptyWorldSource, type WorldSource } from '@anify/module-contract/check'
 import { Hono } from 'hono'
 import { authMiddleware, type StudioWorkerContext } from './auth.ts'
-import { worldKey } from '@anify/module-contract/publish-world'
+import { worldKey } from '@anify/module-contract/trial'
 import { moduleIssues } from '@anify/module-contract/modules'
 import {
   ContentValidationError,

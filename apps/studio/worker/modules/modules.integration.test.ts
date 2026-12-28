@@ -801,8 +801,8 @@ it('lets players try out a finished world under a new ID for every version', asy
   // Only a merged world gets a place that lasts.
   expect(await files.head(coverImage.replace('/r2/trials/', 'modules/'))).toBeNull()
 
-  const { keys } = await kv.list({ prefix: `worlds:draft-${draft}` })
-  expect(keys.map((key) => key.name)).toEqual([`worlds:draft-${draft}-2:published`])
+  const { keys } = await kv.list({ prefix: `trials:worlds:draft-${draft}` })
+  expect(keys.map((key) => key.name)).toEqual([`trials:worlds:draft-${draft}-2`])
   expect(Math.abs(keys[0].expiration! - Date.now() / 1000 - 30 * 24 * 60 * 60)).toBeLessThan(60)
   const { worldId, revision, locales } = await kv.get(keys[0].name, 'json') as { worldId: string; revision: number; locales: typeof testBay.locales }
   expect([worldId, revision, locales.zh.metadata.world.id, locales.zh.metadata.realms[0].id]).toEqual([first.worldId, 2, first.worldId, first.worldId])
@@ -1049,8 +1049,8 @@ it('lets players talk to a character that is not finished, under a new ID for ev
   const { persona, ...listed } = friend
   const id = `draft-${draft}-2`
   expect(await trial()).toEqual({ ...listed, characterId: id, id, face: null, figure: null, portrait: null })
-  expect(await kv.get(`characters:${id}`, 'json')).toEqual({ ...listed, id, face: null, figure: null, portrait: null, persona })
-  const { keys: [{ expiration }] } = await kv.list({ prefix: `characters:${id}` })
+  expect(await kv.get(`trials:characters:${id}`, 'json')).toEqual({ ...listed, id, face: null, figure: null, portrait: null, persona })
+  const { keys: [{ expiration }] } = await kv.list({ prefix: `trials:characters:${id}` })
   expect(expiration! - Date.now() / 1000).toBeCloseTo(30 * 24 * 60 * 60, -2)
 
   await saveCharacter('maker', draft, 2, friend, webp(600, 900))
@@ -1061,7 +1061,7 @@ it('lets players talk to a character that is not finished, under a new ID for ev
   // The draft of one kind is no trial of another.
   expect((await onStudio(`/world/${draft}/trial`)).status).toBe(404)
   await github.push({})
-  await eventually(async () => expect(await kv.get(`characters:${characterId}`)).not.toBeNull())
+  await eventually(async () => expect(await kv.get(`trials:characters:${characterId}`)).not.toBeNull())
 })
 
 it('takes a character from a player, publishes it when it is merged and takes it down when that is reverted', async () => {
@@ -1089,7 +1089,7 @@ it('takes a character from a player, publishes it when it is merged and takes it
   await github.revert('test-friend', 'characters')
   await eventually(async () => expect(await kv.get('characters:test-friend')).toBeNull())
   await eventually(async () => expect(await files.head(portrait.slice('/r2/'.length))).toBeNull())
-  expect(await kv.get(`characters:${characterId}`)).not.toBeNull()
+  expect(await kv.get(`trials:characters:${characterId}`)).not.toBeNull()
 })
 
 it('says to a player when three rooms wait already, and where nothing can be made or submitted', async () => {

@@ -456,9 +456,9 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
 
     // A draft that has expired holds nobody, on the way out or into the next one.
     assert.equal((await enter('A', second)).status, 200);
-    await engine.unpublish('worlds:draft-lamp-2:published');
+    await engine.unpublish('trials:worlds:draft-lamp-2');
     assert.equal((await enter('A', third)).status, 200);
-    await engine.unpublish('worlds:draft-lamp-3:published');
+    await engine.unpublish('trials:worlds:draft-lamp-3');
     assert.equal((await leave('A', third)).status, 200);
 
     assert.deepEqual(await engine.save('A'), reality.A);

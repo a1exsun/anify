@@ -5,7 +5,7 @@ import { isRecord, join } from './issues.ts';
 import { readPicture } from './picture.ts';
 import { MODULE_ID, MODULE_ID_HINT } from './room.ts';
 import { storedFile } from './stored-file.ts';
-import { isDraftWorld, TRIAL } from './trial.ts';
+import { isDraftWorld, TRIAL, worldKey } from './trial.ts';
 
 export const MAX_PICTURES = 60;
 export const MAX_PICTURE_BYTES = 200_000;
@@ -13,9 +13,6 @@ export const MAX_PICTURE_SIDE = 1536;
 
 /** The pictures of a world by their paths, such as pictures/cover.jpg. */
 export type Pictures = ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
-
-/** The entry of a world in WORLD_DATA. */
-export const worldKey = (id: string) => `worlds:${id}:published`;
 
 /** What is wrong with one picture, or nothing. */
 export function pictureIssues(path: string, bytes: Uint8Array): string[] {

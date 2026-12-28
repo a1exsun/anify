@@ -115,7 +115,7 @@ test('a character is stored with its persona, and the list for players leaves th
   const { persona, ...listed } = published;
   assert.notEqual(persona, '');
   const tried = { ...published, id: 'draft-x-1', author: '', portrait: null };
-  const env = createEnv({ worldData: new MemoryKV({ 'characters:test-friend': JSON.stringify(published), 'characters:draft-x-1': JSON.stringify(tried), 'rooms:attic': '{}' }) });
+  const env = createEnv({ worldData: new MemoryKV({ 'characters:test-friend': JSON.stringify(published), 'trials:characters:draft-x-1': JSON.stringify(tried), 'rooms:attic': '{}' }) });
   assert.equal((await send(env, '/api/v1/characters', { token: null })).status, 401);
   assert.deepEqual(await (await send(env, '/api/v1/characters')).json(), { characters: [listed] });
 

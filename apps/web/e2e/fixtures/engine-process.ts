@@ -56,7 +56,7 @@ async function endAdventure(account: Account) {
 }
 
 async function republish(worldId: string, change: WorldChange) {
-  if (change === 'expire') return engine.unpublish(`worlds:${worldId}:published`);
+  if (change === 'expire') return engine.unpublish(`trials:worlds:${worldId}`);
   const world = companionWorld(worldId, { prologue: change === 'draft' });
   if (change === 'close') world.world.available = false;
   if (change === 'move') {

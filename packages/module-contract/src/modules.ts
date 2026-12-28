@@ -6,11 +6,12 @@ import { holdsEmail } from './email.ts';
 import { MAX_PORTRAIT_BYTES } from './character-limits.ts';
 import type { Character } from './character.ts';
 import { MAX_DEPTH, readJson } from './json.ts';
-import { CHARACTER_FILES, characterKey, publicationIssues as characterIssues, publication as characterPublication } from './publish-character.ts';
+import { CHARACTER_FILES, publicationIssues as characterIssues, publication as characterPublication } from './publish-character.ts';
 import { publicationIssues as roomIssues, publication as roomPublication, ROOM_FILES, roomKey } from './publish-room.ts';
-import { MAX_PICTURE_BYTES, MAX_PICTURES, publicationIssues as worldIssues, publication as worldPublication, worldKey } from './publish-world.ts';
+import { MAX_PICTURE_BYTES, MAX_PICTURES, publicationIssues as worldIssues, publication as worldPublication } from './publish-world.ts';
 import type { Room } from './room.ts';
 import type { StoredFile } from './stored-file.ts';
+import { characterKey, worldKey } from './trial.ts';
 
 export const KINDS = ['room', 'world', 'character'] as const;
 export type Kind = typeof KINDS[number];

@@ -1,5 +1,5 @@
 import { entryKey, folderIssues, KINDS, moduleFolder, moduleIssues, modulePublication, type Files, type Kind } from '@anify/module-contract/modules'
-import { TRIAL } from '@anify/module-contract/trial'
+import { TRIAL, worldKey } from '@anify/module-contract/trial'
 import { DurableObject } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -105,8 +105,9 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
     const down = records.filter(({ up }) => !up)
     if (down.length === 0) return
     const used = new Set(records.flatMap(({ up, files }) => (up ? files : [])))
-    // What somebody tries out, and what was published otherwise, have no record.
-    for (const key of [...(await this.listed(true)).keys()].filter((key) => !records.some(({ name }) => name === FILES + key))) {
+    // Worlds that somebody tries out, and what was published otherwise, have no record.
+    const others = [...await this.keys(worldKey(TRIAL)), ...await this.listed()].map(([key]) => key)
+    for (const key of others.filter((key) => !records.some(({ name }) => name === FILES + key))) {
       for (const [, file] of (await this.env.WORLD_DATA.get(key) ?? '').matchAll(/"\/r2\/(modules\/[^"]+)"/g)) used.add(file)
     }
     const unused = [...new Set(down.flatMap(({ files }) => files))].filter((file) => !used.has(file))
@@ -115,21 +116,24 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
     for (const { name } of down) await this.ctx.storage.delete(name)
   }
 
-  /** What players get now, by its key. What somebody tries out is none of this, unless `trials` asks for them. */
-  private async listed(trials = false): Promise<Map<string, Published>> {
+  /** What players get now, by its key. */
+  private async listed(): Promise<Map<string, Published>> {
     const found = new Map<string, Published>()
     for (const kind of KINDS) {
       const [prefix, end] = entryKey(kind, '*').split('*')
-      const hidden = kind !== 'room' && !trials ? prefix + TRIAL : undefined
-      let cursor: string | undefined
-      do {
-        const page: KVNamespaceListResult<Published> = await this.env.WORLD_DATA.list({ prefix, cursor })
-        for (const { name, metadata } of page.keys) {
-          if (name.endsWith(end) && !(hidden && name.startsWith(hidden))) found.set(name, metadata ?? {})
-        }
-        cursor = page.list_complete ? undefined : page.cursor
-      } while (cursor)
+      for (const [key, metadata] of await this.keys(prefix)) if (key.endsWith(end)) found.set(key, metadata)
     }
+    return found
+  }
+
+  private async keys(prefix: string): Promise<Array<[string, Published]>> {
+    const found: Array<[string, Published]> = []
+    let cursor: string | undefined
+    do {
+      const page: KVNamespaceListResult<Published> = await this.env.WORLD_DATA.list({ prefix, cursor })
+      found.push(...page.keys.map(({ name, metadata }): [string, Published] => [name, metadata ?? {}]))
+      cursor = page.list_complete ? undefined : page.cursor
+    } while (cursor)
     return found
   }
 

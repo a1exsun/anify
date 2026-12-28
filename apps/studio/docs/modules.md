@@ -38,7 +38,7 @@ Apps may keep the page, so give it a new `ui://` address whenever the page and t
 
 `open` begins a room or a world and returns the guide for this kind, so the instructions of the server stay short.
 
-A world is tried out as a world of its own: Studio stores the version without issues under `worlds:draft-<id>-<version>:published`, where it
+A world is tried out as a world of its own: Studio stores the version without issues under `trials:worlds:draft-<id>-<version>`, where it
 disappears after 30 days. Every version has another ID, so neither a cache nor a save of the last one gets in the way. Its new pictures go into
 the bucket under `trials/`, which a rule of the bucket empties after 30 days too ([self-hosting](../../../docs/self-hosting.md#1-resources)).
 
@@ -68,7 +68,7 @@ MCP. Web reads and saves it at `/api/drafts/<id>/character` with the sign-in of 
 Only the header of the portrait is read here: a WebP that can be transparent, at most 1536 pixels high and 1,000,000 bytes. The page that draws it looks whether the corners are empty.
 
 A character can be tried out as soon as nothing is missing but the portrait, its areas and the author. `/character/<id>/trial` stores this version under
-`characters:draft-<id>-<version>` for 30 days, with a new ID for every version, and names it. It asks for no sign-in: whoever has the ID can talk to the character and so notices what its
+`trials:characters:draft-<id>-<version>` for 30 days, with a new ID for every version, and names it. It asks for no sign-in: whoever has the ID can talk to the character and so notices what its
 persona does, but can neither read the draft itself nor change it.
 
 `characters:<id>` in KV holds the character with its persona, which the chat reads. Engine lists all of them without the persona at `/api/v1/characters`.
@@ -85,8 +85,8 @@ After each push to `dev`, the one `ModulePublisher` object compares `rooms/`, `w
 `worlds:*:published` and `characters:*` in KV. It checks and publishes what is new or changed and deletes what is gone. It looks again
 every ten minutes, because GitHub does not repeat a lost message. So a merged module reaches players within minutes, without a release, and
 **reverting the merge takes it down**: also its files, unless another module or a trial uses the same. A module that only
-[`publish-module.ts`](../../engine/scripts/publish-module.ts) published is deleted too. Two things are never deleted: the world of
-`HOME_WORLD_ID`, whose absence from `worlds/` is only logged as an error, and worlds and characters whose ID starts with `draft-`, which somebody tries out.
+[`publish-module.ts`](../../engine/scripts/publish-module.ts) published is deleted too. The world of
+`HOME_WORLD_ID` is never deleted: its absence from `worlds/` is only logged as an error. What somebody tries out has its entries under `trials:` and is left alone.
 A module that fails the check keeps its last version and gets a failed status at the commit. The check is that of the deployed Studio: a module
 that needs a newer one is published with the first push to `dev` after the release.
 

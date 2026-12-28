@@ -187,10 +187,10 @@ it('stores the pictures of a world, gives it back to the editor and removes from
 it('takes down what left dev, but never the home world or a trial, and keeps the last good version of a broken world', async () => {
   const id = 'reef'
   await kv.put('worlds:default-world:published', '{"home":true}')
-  await kv.put('worlds:draft-abc-1:published', '{"trial":true}')
+  await kv.put('trials:worlds:draft-abc-1', '{"trial":true}')
   await kv.put('worlds:by-hand:published', '{}', { metadata: { revision: 4 } })
   await github.push(folder(id, STAR_PEAK, cover))
-  await eventually(async () => expect(await discover()).toEqual(expect.arrayContaining(['default-world', 'draft-abc-1', id])))
+  await eventually(async () => expect(await discover()).toEqual(expect.arrayContaining(['default-world', id])))
   await eventually(async () => expect(await discover()).not.toContain('by-hand'))
 
   const last = await kv.get(`worlds:${id}:published`)
@@ -208,7 +208,8 @@ it('takes down what left dev, but never the home world or a trial, and keeps the
   await github.revert('default-world', 'worlds')
   await github.push(folder('other', TIDE_HARBOR, cover))
   await eventually(async () => expect(await discover()).toContain('other'))
-  expect(await discover()).toEqual(expect.arrayContaining(['default-world', 'draft-abc-1']))
+  expect(await discover()).toContain('default-world')
+  expect(await kv.get('trials:worlds:draft-abc-1')).not.toBeNull()
 })
 
 it('deletes the pictures of a world that was taken down, unless another world or a trial uses them', async () => {
@@ -233,7 +234,7 @@ it('deletes the pictures of a world that was taken down, unless another world or
   await github.push({ ...world(id, pictures[3], pictures[2]) })
   await eventually(async () => expect((await published(id))?.revision).toBe(3))
   const { source } = (await api('owner', `/worlds/${id}/published`)).body
-  await kv.put('worlds:draft-shared-1:published', JSON.stringify({ cover: `/r2/${tried}` }))
+  await kv.put('trials:worlds:draft-shared-1', JSON.stringify({ cover: `/r2/${tried}` }))
   expect(await kept()).toEqual([true, true, true, true])
 
   await github.revert(id, 'worlds')
@@ -241,7 +242,7 @@ it('deletes the pictures of a world that was taken down, unless another world or
   // The editor still names them.
   expect((await api('owner', `/worlds/${id}/source`, 'PUT', { baseRevision: 2, source })).status).toBe(200)
   expect(await submit('owner', id, 3)).toMatchObject({ status: 400, body: { issues: [expect.stringMatching(/coverImage names pictures\/\w{16}\.jpg, which does not exist/)] } })
-  await kv.delete('worlds:draft-shared-1:published')
+  await kv.delete('trials:worlds:draft-shared-1')
   await github.revert('neighbour', 'worlds')
   await eventually(async () => expect(await kept()).toEqual([false, false, true, false]))
 })

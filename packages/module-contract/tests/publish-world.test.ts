@@ -4,7 +4,7 @@ import { basename, join } from 'node:path'
 import test from 'node:test'
 import { folderIssues, moduleIssues, modulePublication, written, type Files } from '../src/modules.ts'
 import { pictureIssues, publicationIssues } from '../src/publish-world.ts'
-import { isDraftWorld } from '../src/trial.ts'
+import { characterKey, isDraftWorld, worldKey } from '../src/trial.ts'
 import { jpeg, sampleWorld } from './sample.ts'
 
 /** The sample world with these pictures, the first as its cover and the others on its areas. */
@@ -62,6 +62,8 @@ test('refuses a world whose ID is no name for its folder or belongs to a trial',
   assert.match(named('New_Bay').join(), /worldId: must be 2-40 lowercase/)
   assert.match(named('draft-x').join(), /worldId: must not start with draft-/)
   assert.deepEqual(['draft-x', 'my-draft-x', 'draft'].map(isDraftWorld), [true, false, false])
+  assert.deepEqual(['bay', 'draft-x'].map(worldKey), ['worlds:bay:published', 'trials:worlds:draft-x'])
+  assert.deepEqual(['lynn', 'draft-x'].map(characterKey), ['characters:lynn', 'trials:characters:draft-x'])
 })
 
 test('refuses folders by their names and sizes before anything is read', () => {
