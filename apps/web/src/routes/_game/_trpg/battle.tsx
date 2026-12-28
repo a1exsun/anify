@@ -17,6 +17,7 @@ import { GlassProgressBar } from '@/components/ui/glass-card';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { ItemIcon } from '@/components/ui/ItemIcon';
 import { NameInitial, WorldIcon, WorldPicture } from '@/components/ui/WorldPicture';
+import { useTriedDraft } from '@/create/useTriedDraft';
 import { useEngineBattleSession } from '@/hooks/useEngineBattleSession';
 import { useCharacterChatSession } from '@/hooks/useCharacterChatSession';
 import { useSave } from '@/hooks/useSave';
@@ -165,6 +166,7 @@ function BattlePage() {
   const { t } = useAppI18n();
   const playerAvatarUrl = usePlayerAvatar();
   const navigate = useNavigate();
+  const draftId = useTriedDraft();
   const { save } = useSave();
   const {
     currentWorld,
@@ -570,13 +572,14 @@ function BattlePage() {
 
       const area = save?.adventure?.areaId;
       if (area) navigate({ to: '/adventure', search: { area, world: effectiveWorldId ?? undefined } });
-      else navigate({ to: '/explore' });
+      else navigate(draftId ? { to: '/create/$draftId', params: { draftId } } : { to: '/explore' });
     })();
 
     return () => {
       cancelled = true;
     };
   }, [
+    draftId,
     effectiveWorldId,
     engineBattle.endState,
     navigate,
