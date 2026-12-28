@@ -12,16 +12,17 @@ import { beginDraft, type Card } from './draft.ts'
 import { submit } from './submit.ts'
 import { GUIDES, isKind, LICENCE, record } from './tools.ts'
 
-type Row = { id: string; kind: Kind; name: string; changedAt: string; hasCover: number; changed: number; state: string; pullRequest: string | null }
+type Row = { id: string; kind: Kind; name: string; changedAt: string; version: number; hasCover: number; changed: number; state: string; pullRequest: string | null }
 
-const DRAFTS = `SELECT id, kind, name, strftime('%Y-%m-%dT%H:%M:%SZ', updated_at) AS changedAt, has_cover AS hasCover, state <> 'draft' AND version > submitted_version AS changed, state, pull_request AS pullRequest
+const DRAFTS = `SELECT id, kind, name, strftime('%Y-%m-%dT%H:%M:%SZ', updated_at) AS changedAt, version, has_cover AS hasCover, state <> 'draft' AND version > submitted_version AS changed, state, pull_request AS pullRequest
   FROM module_drafts WHERE owner_uid = ?1`
 
-/** Where the picture of a draft is, for anybody who has its ID. */
-const address = (env: Env, id: string, kind: Kind) => `${env.STUDIO_ORIGIN}/${kind}/${id}/${kind === 'character' ? 'portrait.webp' : 'preview.jpg'}`
+const PICTURES = { room: 'preview.jpg', world: 'cover', character: 'portrait.webp' }
+/** Where the picture of a draft is, for anybody who has its ID. The address changes with the version, so no page shows an old one. */
+const address = (env: Env, id: string, kind: Kind, version: number) => `${env.STUDIO_ORIGIN}/${kind}/${id}/${PICTURES[kind]}?v=${version}`
 
 /** `changed` says that the draft holds something that its last submission does not. */
-const shown = (env: Env, { hasCover, changed, ...row }: Row) => ({ ...row, changed: Boolean(changed), preview: hasCover ? address(env, row.id, row.kind) : null })
+const shown = (env: Env, { hasCover, changed, version, ...row }: Row) => ({ ...row, changed: Boolean(changed), preview: hasCover ? address(env, row.id, row.kind, version) : null })
 
 /** Nothing for a draft of somebody else, just as for one that does not exist. */
 const own = (env: Env, uid: string, id: string) => env.CONTENT_DB.prepare(`${DRAFTS} AND id = ?2`).bind(uid, id).first<Row>()
@@ -60,8 +61,8 @@ drafts.get('/:id', async (c) => {
   return isOff(c.env, row.kind) ? c.json({ error: 'off' }, 503) : c.json(await opened(c.env, row))
 })
 
-/** The address of the portrait changes with the picture, so no page shows an old one. */
-const card = (env: Env, id: string, { portrait, ...rest }: Card) => ({ ...rest, portrait: portrait === null ? null : `${address(env, id, 'character')}?v=${portrait}` })
+/** Here the version is the one that the portrait came with. */
+const card = (env: Env, id: string, { portrait, ...rest }: Card) => ({ ...rest, portrait: portrait === null ? null : address(env, id, 'character', portrait) })
 
 drafts.get('/:id/character', async (c) => {
   const row = await own(c.env, c.get('auth').uid, c.req.param('id'))

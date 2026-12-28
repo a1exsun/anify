@@ -10,6 +10,7 @@ else. Worlds can also be written in the editor of Studio.
 | `POST /mcp` of Studio | The tools `open`, `run` and `submit` and the page for chats, with a Firebase token. Web offers them with its own sign-in under `/studio/mcp` |
 | `/room/<key>`, `/world/<key>` of the isolated origin | The page on the phone, the files of the draft, saving, and the WebSocket on which `run` sends its code. Studio answers 404 here |
 | `/room/<id>/…`, `/world/<id>/trial` of Studio | Only what a trial in the game reads. The trial of a world publishes the draft to try it out and names it, or answers 404 while it has issues |
+| `/world/<id>/cover` of Studio | The cover for the list of drafts, when it is a picture of the world itself. Of the pictures, the ID leads to this one alone |
 | `/character/<id>/…` of Studio | The portrait and the trial of a character |
 | `/api/drafts` of Studio | The drafts of a player for the page in the game, with a Firebase token: list, begin a room, a world or a character, open, submit and delete, and read and save a character. Web passes on `/api/studio/drafts` and nothing else of Studio. A refusal is a code in `error`, listed in `worker/modules/drafts.ts` and `submit.ts` |
 | `POST /github` of Studio | The webhook of the GitHub App |

@@ -782,6 +782,40 @@ it('keeps a world with its pictures, takes only those that are new, and stores a
   expect([saved?.kind, saved?.id, [...saved!.files.keys()]]).toEqual(['world', 'x', ['world.json']])
 })
 
+it('shows the cover of a world to whoever has its ID, and always the one of now', async () => {
+  const { id, link } = (await ask('painter-2', '', 'POST', { kind: 'world' })).body
+  keys.set(id, link.split('/').pop())
+  const [first, second] = ['pictures/first.jpg', 'pictures/second.webp']
+  const other = webp(8, 8)
+  const preview = async () => (await ask('painter-2')).body.drafts[0].preview as string | null
+  const gone = async () => expect([await preview(), (await onStudio(`/world/${id}/cover`)).status]).toEqual([null, 404])
+  await gone()
+
+  expect((await saveWorld(id, { world: withCover(first), pictures: [first, second], files: { [first]: photo, [second]: other } })).status).toBe(200)
+  expect(await preview()).toBe(`${STUDIO}/world/${id}/cover?v=1`)
+  const picture = await fetch((await preview())!)
+  expect(Buffer.from(await picture.arrayBuffer()).equals(photo)).toBe(true)
+  expect(['Content-Type', 'X-Content-Type-Options', 'Cache-Control', 'Cross-Origin-Resource-Policy'].map((name) => picture.headers.get(name))).toEqual(['image/jpeg', 'nosniff', 'no-store', 'cross-origin'])
+  // The ID leads to no other picture.
+  expect((await onStudio(`/world/${id}/${second}`)).status).toBe(404)
+
+  // Another picture, and then another one under the same name.
+  await saveWorld(id, { world: withCover(second), pictures: [first, second] })
+  expect(await preview()).toBe(`${STUDIO}/world/${id}/cover?v=2`)
+  const changed = await fetch((await preview())!)
+  expect([changed.headers.get('Content-Type'), Buffer.from(await changed.arrayBuffer()).equals(Buffer.from(other))]).toEqual(['image/webp', true])
+  await saveWorld(id, { world: withCover(first), pictures: [first], files: { [first]: photo } })
+  expect(await preview()).toBe(`${STUDIO}/world/${id}/cover?v=3`)
+
+  // One of the website, one that is missing, and none.
+  for (const path of ['/background.webp', second, '']) {
+    await saveWorld(id, { world: withCover(first), pictures: [first] })
+    expect(await preview()).not.toBeNull()
+    expect((await saveWorld(id, { world: withCover(path), pictures: [first] })).status).toBe(200)
+    await gone()
+  }
+})
+
 it('lets players try out a finished world under a new ID for every version', async () => {
   const draft = await begin('player', 'world')
   const trial = async () => {
@@ -869,7 +903,7 @@ it('gives a player their own drafts in the game, and the key to nobody else', as
   await save(draft.id, { cover: photo })
   await save(draft.id)
   const { drafts: [shown] } = (await ask('player-1')).body
-  expect(shown).toMatchObject({ id: draft.id, name: testRoom.name.zh, preview: `${STUDIO}/room/${draft.id}/preview.jpg` })
+  expect(shown).toMatchObject({ id: draft.id, name: testRoom.name.zh, preview: `${STUDIO}/room/${draft.id}/preview.jpg?v=3` })
   expect((await fetch(shown.preview)).status).toBe(200)
   expect(JSON.stringify(shown)).not.toContain(keyOf(draft.id))
 

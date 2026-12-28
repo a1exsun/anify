@@ -148,9 +148,9 @@ export class ModuleDraft extends DurableObject<Env> {
 
   /**
    * Replaces a world, when it is still the version `last`, and says which version of it each of its pictures comes from.
-   * `paths` names all pictures, and `files` brings those that are new. Nothing is stored when one is missing.
+   * `paths` names all pictures, and `files` brings those that are new. Nothing is stored when one is missing. `cover` may be any address, and counts only as one of these pictures.
    */
-  async saveWorld(last: number, name: string, world: Uint8Array, paths: string[], files: Pictures): Promise<{ missing: string[] } | { version: number; pictures: Record<string, number> } | Stale | null> {
+  async saveWorld(last: number, { name, cover }: { name: string; cover: string }, world: Uint8Array, paths: string[], files: Pictures): Promise<{ missing: string[] } | { version: number; pictures: Record<string, number> } | Stale | null> {
     if ((await this.kind()) !== 'world') return null
     const { version: current, pictures: before } = await this.world()
     if (current !== last) return { stale: true }
@@ -158,12 +158,13 @@ export class ModuleDraft extends DurableObject<Env> {
     if (missing.length > 0) return { missing }
     const version = last + 1
     const pictures = Object.fromEntries(paths.map((path) => [path, files.has(path) ? version : before[path]]))
+    const hasCover = paths.includes(cover)
     // Without a pause in between, so everything is stored or nothing.
     await Promise.all([
-      this.ctx.storage.put({ world, version, pictures, ...Object.fromEntries([...files].map(([path, bytes]) => [stored(path), bytes])) }),
+      this.ctx.storage.put({ world, version, pictures, coverPath: hasCover ? cover : null, ...Object.fromEntries([...files].map(([path, bytes]) => [stored(path), bytes])) }),
       this.ctx.storage.delete(Object.keys(before).filter((path) => !(path in pictures)).map(stored)),
     ])
-    await this.changed(version, name)
+    await this.changed(version, name, hasCover)
     return { version, pictures }
   }
 
@@ -175,6 +176,13 @@ export class ModuleDraft extends DurableObject<Env> {
 
   picture(path: string): Promise<Uint8Array<ArrayBuffer> | undefined> {
     return this.ctx.storage.get(stored(path))
+  }
+
+  /** The cover of a world with its path, when it is one of its own pictures. */
+  async worldCover(): Promise<{ path: string; picture: Uint8Array<ArrayBuffer> } | null> {
+    const path = await this.ctx.storage.get<string | null>('coverPath')
+    const picture = path && (await this.picture(path))
+    return picture ? { path, picture } : null
   }
 
   /** Replaces a character, when it is still the version `last`. The portrait stays without a new one, and null deletes it. */

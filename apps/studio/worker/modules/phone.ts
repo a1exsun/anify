@@ -140,10 +140,18 @@ worlds.get(`${KEY}/world.json`, async (c) => {
   return world ? c.body(new Uint8Array(world), 200, { 'Content-Type': 'application/json' }) : c.json({ error: 'Not found' }, 404)
 })
 
+const pictureType = (path: string) => ({ 'Content-Type': path.endsWith('.webp') ? 'image/webp' : 'image/jpeg' })
+
 worlds.get(`${KEY}/pictures/:name`, async (c) => {
   const { draft, name } = c.req.param()
   const picture = await (await byKey(c.env, draft)).picture(`pictures/${name}`)
-  return picture ? c.body(new Uint8Array(picture), 200, { 'Content-Type': name.endsWith('.webp') ? 'image/webp' : 'image/jpeg' }) : c.json({ error: 'Not found' }, 404)
+  return picture ? c.body(new Uint8Array(picture), 200, pictureType(name)) : c.json({ error: 'Not found' }, 404)
+})
+
+/** The cover for the list of drafts. Of the pictures, whoever has only the ID gets this one alone. */
+worlds.get(`${ID}/cover`, async (c) => {
+  const cover = await c.env.MODULE_DRAFT.getByName(c.req.param('draft')).worldCover()
+  return cover ? c.body(new Uint8Array(cover.picture), 200, pictureType(cover.path)) : c.json({ error: 'Not found' }, 404)
 })
 
 /** A picture of the website, which the page may show and read only from here. */
@@ -155,7 +163,7 @@ worlds.get(`${KEY}/site/:path{.+}`, async (c) => {
   }
   // Those that somebody published. The bucket also holds private files.
   const file = /^\/r2\/modules\/worlds\/[0-9a-f]{64}\.(?:jpg|webp)$/.test(path) && (await c.env.PUBLIC_FILES.get(path.slice('/r2/'.length)))
-  return file ? c.body(file.body, 200, { 'Content-Type': path.endsWith('.webp') ? 'image/webp' : 'image/jpeg' }) : c.json({ error: 'Not found' }, 404)
+  return file ? c.body(file.body, 200, pictureType(path)) : c.json({ error: 'Not found' }, 404)
 })
 
 /** Web asks for it when somebody opens the link that tries out the world. */
@@ -186,8 +194,8 @@ async function readWorld(form: FormData) {
   }
   for (const [path, content] of files) issues.push(...pictureIssues(path, content))
   const { zh, en } = record(record(source).locales)
-  const [name = ''] = [zh, en].map((locale) => record(record(record(locale).metadata).world).name).filter((value) => typeof value === 'string' && value !== '')
-  return { issues, name: String(name).slice(0, 80), world, names, files }
+  const first = (field: 'name' | 'coverImage') => [zh, en].map((locale) => record(record(record(locale).metadata).world)[field]).find((value) => typeof value === 'string' && value !== '')
+  return { issues, shown: { name: String(first('name') ?? '').slice(0, 80), cover: String(first('coverImage') ?? '') }, world, names, files }
 }
 
 worlds.put(`${KEY}/draft`, bodyLimit({
@@ -197,9 +205,9 @@ worlds.put(`${KEY}/draft`, bodyLimit({
 }), async (c) => {
   const form = await c.req.formData().catch(() => null)
   if (!form) return c.json({ issues: ['The form could not be read'] }, 400)
-  const { issues, name, world, names, files } = await readWorld(form)
+  const { issues, shown, world, names, files } = await readWorld(form)
   if (issues.length > 0) return c.json({ issues }, 400)
-  const saved = await (await byKey(c.env, c.req.param('draft'))).saveWorld(versionOf(form), name, world, names, files)
+  const saved = await (await byKey(c.env, c.req.param('draft'))).saveWorld(versionOf(form), shown, world, names, files)
   if (!saved) return c.json({ error: 'Not found' }, 404)
   if ('stale' in saved) return c.json(STALE, 409)
   if ('missing' in saved) return c.json({ issues: saved.missing.map((path) => `${path}: was never sent`) }, 400)
