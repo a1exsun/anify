@@ -6,6 +6,7 @@ import { createRemoteRecord, installGameApiMock, openPainting } from './fixtures
 import { commandsOf, runsOf } from './fixtures/page';
 import { createAdventureSession, createBaseSave, createBattleSave } from './fixtures/save';
 import { Shell } from './fixtures/shell';
+import { e2eWorld } from './fixtures/world';
 
 /** The answer of Engine to a battle command. */
 function answer(message: string, save: CoreSaveData) {
@@ -107,6 +108,18 @@ for (const { name, command, settled } of [
     if (command === 'battle.flee') await expect(page.getByTestId('adventure-page')).toBeVisible();
   });
 }
+
+const MOSS = 'moss'.padEnd(32, '0');
+for (const [whose, status, end] of [['their own', 200, `/create/${MOSS}`], ['somebody else\'s', 404, '/explore']] as const) test(`a player who loses a battle in ${whose} draft comes to ${end.replace(MOSS, 'its conversation')}`, async ({ page }) => {
+  const inDraft = { worldId: `draft-${MOSS}-3` };
+  await installGameApiMock(page, { initialSave: { ...createBattleSave(), ...inDraft }, world: { ...e2eWorld, world: { ...e2eWorld.world, id: inDraft.worldId } } });
+  await page.route(`**/api/studio/drafts/${MOSS}`, (route) => route.fulfill({ status, json: status === 200 ? { id: MOSS, kind: 'world', name: '', state: 'draft', link: 'about:blank', guide: '' } : { error: 'not_found' } }));
+  await settleBattle(page, 'battle.attack', 'You have been defeated!', createBaseSave({ ...inDraft, currentAreaId: 'town', adventure: null }));
+  await page.goto('/battle');
+  await page.getByTestId('battle-action-attack').click({ timeout: 30_000 });
+  await clickEnemy(page);
+  await expect.poll(() => new URL(page.url()).pathname).toBe(end);
+});
 
 test('a level that a turn of the story brings shows with its skills until the next turn', async ({ page }) => {
   const save = createBaseSave();

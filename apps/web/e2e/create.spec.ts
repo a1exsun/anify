@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import type { CoreSaveData } from '@/types/engine';
 import { fakeModel } from '../../../tools/local/models';
 import { e2eUser } from './fixtures/auth';
 import { installGameApiMock } from './fixtures/gameApiMock';
 import { deletesOf, PICTURE, storeLanguage } from './fixtures/page';
-import { createBaseSave } from './fixtures/save';
+import { createBaseSave, createBattleSave } from './fixtures/save';
+import { e2eWorld } from './fixtures/world';
 import { expectLocatorInViewport, expectNoHorizontalOverflow, expectNoLocatorOverlap } from './mobile-layout-assertions';
 
 /** `VITE_GAME_ORIGIN` of playwright.config.ts. */
@@ -24,7 +26,7 @@ const worldOf = (word: string, name: string, state = 'draft', more = {}) => draf
 /** What the player begins. */
 const NEW = 'n'.repeat(32);
 
-/** Stands for the page of a draft: says that it is ready and answers each run and each choice of photos. With `hold` the second one waits until the test lets it go. */
+/** Stands for the page of a draft: says that it is ready and answers each run and each choice of photos. With `hold` the second run waits until the test lets it go, and so do photos after KEEP_PHOTOS. */
 const PAGE = `<!doctype html><body style="margin:0;background:#c9929f"><script>
   const tell = (message) => parent.postMessage(message, '*');
   window.held = [];
@@ -32,7 +34,8 @@ const PAGE = `<!doctype html><body style="margin:0;background:#c9929f"><script>
     if (source !== parent) return;
     if (data.type === 'anify.draft.photos') {
       const error = data.files.length > 10 ? 'too_many' : data.files.every((file) => file instanceof File) ? window.PHOTO_ERROR : 'unreadable';
-      return tell({ type: 'anify.draft.added', id: data.id, ...(error ? { error } : { paths: data.files.map((_, at) => 'pictures/photo-' + (at + 1) + '.jpg') }), issues: ['pictures/photo-1.jpg: is not used'], trial: false });
+      const added = () => tell({ type: 'anify.draft.added', id: data.id, ...(error ? { error } : { paths: data.files.map((_, at) => 'pictures/photo-' + (at + 1) + '.jpg') }), issues: ['pictures/photo-1.jpg: is not used in world.json'], trial: false });
+      return window.KEEP_PHOTOS ? window.held.push(added) : added();
     }
     const answer = () => tell({ type: 'anify.draft.result', id: data.id, value: null, logs: [], ms: 1, issues: [], trial: true, pictures: ['/9j/AAAA'] });
     if (data.code.includes('mattress') && window.HOLD) window.held.push(answer); else answer();
@@ -43,9 +46,9 @@ const PAGE = `<!doctype html><body style="margin:0;background:#c9929f"><script>
 /** What Studio has as the name and the description of every draft. */
 const TEXTS = { version: 3, name: { zh: '粉色小卧室', en: 'Pink bedroom' }, description: { zh: '小美的房间，有一张软软的床。', en: 'The room of Mei, with a soft bed.' } };
 
-async function open(page: Page, { drafts = [draftOf('pink', '')], language = 'zh', model = 'fixed-reply' as string | null, hold = false, issues = [] as string[], version = 0 } = {}) {
+async function open(page: Page, { drafts = [draftOf('pink', '')], language = 'zh', model = 'fixed-reply' as string | null, hold = false, issues = [] as string[], version = 0, save = {} as Partial<CoreSaveData> } = {}) {
   await storeLanguage(page, language);
-  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language: language as 'zh' }) });
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language: language as 'zh', ...save }), world: { ...e2eWorld, world: { ...e2eWorld.world, id: save.worldId ?? e2eWorld.world.id } } });
   if (model) await page.addInitScript(({ uid, model }) => {
     if (window === window.top && !localStorage.getItem('anify-create-connection')) localStorage.setItem('anify-create-connection', JSON.stringify({ uid, using: 'custom', keys: {}, custom: { format: 'chat', baseUrl: 'https://service.test/v1', key: 'synthetic-key-0001', model } }));
   }, { uid: e2eUser.uid, model });
@@ -433,8 +436,88 @@ test('a world with something missing can not be tried out, and the player reads 
   await page.getByRole('link', { name: /苔镇/ }).click();
   await expect(page.getByText('世界还在，这台设备上没有之前的对话。')).toBeVisible();
   await page.getByRole('button', { name: '交给大家用' }).click();
-  await expect(page.getByTestId('game-overlay-panel').getByRole('listitem')).toHaveText(['地图还没连好', '有图片还没用上']);
+  const panel = page.getByTestId('game-overlay-panel');
+  await expect(panel.getByRole('listitem')).toHaveText(['地图还没连好', '有图片还没用上']);
+  await panel.getByRole('button', { name: '关闭' }).click();
+  await expect(panel).toHaveCount(0);
   await expect(page.getByRole('link', { name: '试玩' })).toHaveCount(0);
+  await page.getByRole('button', { name: '试玩' }).click();
+  await expect(panel.getByRole('listitem')).toHaveText(['地图还没连好', '有图片还没用上']);
+});
+
+test('nothing closes the panel while it adds photos, and the world then says that they are not used yet', async ({ page }) => {
+  // The AI has no credit, so the photos stay unused.
+  const { asked } = await open(page, { drafts: [worldOf('moss', '苔镇')], version: 2, model: 'fail-402' });
+  await page.goto(`/create/${idOf('moss')}`);
+  await page.getByRole('button', { name: '加照片' }).click();
+  await page.frames().find((frame) => frame.url().startsWith(gameOrigin))!.evaluate(() => { (window as unknown as { KEEP_PHOTOS: boolean }).KEEP_PHOTOS = true; });
+  const panel = page.getByTestId('game-overlay-panel');
+  const chooser = page.waitForEvent('filechooser');
+  await panel.getByRole('button', { name: '我有权使用，选照片' }).click();
+  await (await chooser).setFiles({ name: '0.png', mimeType: 'image/png', buffer: PICTURE.body as Buffer });
+  await expect(panel.getByRole('status')).toHaveText('正在加照片…');
+  await expect(panel.getByRole('button', { name: '关闭' })).toBeDisabled();
+  await page.mouse.click(5, 400);
+  await page.waitForTimeout(500);
+  await expect(panel).toBeVisible();
+  expect(asked).toEqual([]);
+  await letGo(page);
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText('余额或额度不足')).toBeVisible();
+  await page.getByRole('button', { name: '试玩' }).click();
+  await expect(panel.getByRole('listitem')).toHaveText(['有图片还没用上']);
+});
+
+test('a page of a draft that does not open says so, stops the AI and opens again', async ({ page }) => {
+  await page.clock.install();
+  const { asked } = await open(page, { drafts: [worldOf('moss', '苔镇')], version: 2 });
+  let broken = true;
+  await page.route(`${gameOrigin}/world/**`, (route) => broken ? route.abort() : route.fallback());
+  await page.goto(`/create/${idOf('moss')}`);
+  await say(page, '写一个风停了的山谷');
+  await expect.poll(() => asked.length).toBe(1);
+  await expect(page.locator('p:has(.animate-spin)')).toBeVisible();
+  await page.clock.runFor(31_000);
+  const alert = page.getByRole('alert').filter({ hasText: '草稿页面没打开，请检查网络。' });
+  await expect(alert).toBeVisible();
+  await expect(page.getByText('先停在这里了。')).toBeVisible();
+  // Going on without the network ends the same way.
+  await page.getByRole('button', { name: '接着做' }).click();
+  await expect.poll(() => asked.length).toBe(2);
+  await expect(alert).toHaveCount(0);
+  await page.clock.runFor(31_000);
+  await expect(alert).toBeVisible();
+  await expect(page.getByText('先停在这里了。')).toBeVisible();
+  expect(asked).toHaveLength(2);
+  expect(asked[1].text).not.toContain('endless loop');
+
+  broken = false;
+  await alert.getByRole('button', { name: '重试' }).click();
+  await expect(page.getByRole('link', { name: '试玩' })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await page.getByRole('button', { name: '接着做' }).click();
+  await expect(page.getByText(/做好了。/)).toBeVisible();
+});
+
+const { battleState, resumeCheckpoint } = createBattleSave();
+for (const [name, world, drafts, end] of [
+  ['their own draft', `draft-${NEW}-3`, [worldOf(NEW, '苔镇')], `/create/${NEW}`],
+  ['the draft of somebody else', `draft-${NEW}-3`, [], '/'],
+  ['a published world after a trial', undefined, [worldOf(NEW, '苔镇')], '/'],
+] as const) for (const [path, save] of [['adventure', {}], ['battle', { battleState, resumeCheckpoint }]] as const) test(`the way out of ${path === 'battle' ? 'a battle' : 'an adventure'} in ${name} leads to ${end === '/' ? 'the home page' : 'its conversation'}`, async ({ page }) => {
+  await open(page, { drafts: [...drafts], version: 2, save: { ...(world && { worldId: world }), currentAreaId: 'forest', ...save } });
+  // The page of a new draft is always there in the other tests.
+  if (!drafts.length) await page.route(`**/api/studio/drafts/${NEW}`, (route) => route.fulfill({ status: 404, json: { error: 'not_found' } }));
+  if (!world) {
+    await page.goto(`/create/${NEW}`);
+    await page.getByRole('link', { name: '试玩' }).click();
+    await expect(page).toHaveURL(/explore/);
+  }
+  const answer = world ? page.waitForResponse(`**/api/studio/drafts/${NEW}`) : undefined;
+  await page.goto(`/${path}`);
+  await answer;
+  await page.locator('.top-nav, [data-testid=game-top-nav-root]').locator('.lucide-gamepad-2').click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe(end);
 });
 
 test('without a connection nobody can add photos', async ({ page }) => {
