@@ -68,7 +68,7 @@ import { useMapStore } from "@/stores/mapStore";
 import { setSound, useSound } from "@/stores/sound";
 import { useAdventureViewStore } from "@/stores/adventureViewStore";
 import { usePublishedCharacters } from "@/hooks/useContacts";
-import { characterThread, isOffline, partyPeople, partySpeakers } from "@/lib/contacts";
+import { cardContact, characterThread, isOffline, type Contact, partyPeople, partySpeakers } from "@/lib/contacts";
 import { useMediaBookmarks } from "@/hooks/useMediaBookmarks";
 import type { Enemy } from "@anify/module-contract";
 import { ChoiceButtons } from "./adventure/-ChoiceButtons";
@@ -419,6 +419,13 @@ function AdventurePage() {
       : !!activePrivateMember && !activePrivateMember.offline;
   const offlineNames = (isGMTab ? [] : isTeamChatTab ? partyMembers : activePrivateMember ? [activePrivateMember] : [])
     .filter((member) => member.offline).map((member) => member.name);
+  // The world may not have the character whom the player took along, so the chat brings the picture of the card.
+  const privateContact = useMemo((): Contact | undefined => {
+    const companion = save?.companion;
+    if (!companion || activePrivateMember?.id !== companion.id) return undefined;
+    const card = publishedCharacters?.find(({ id }) => id === companion.id);
+    return { ...(card ? cardContact(companion.id, card, language) : { key: companion.id, name: companion.name, figure: null, face: null }), greeting: undefined };
+  }, [activePrivateMember?.id, language, publishedCharacters, save?.companion]);
   const {
     messages: privateChatMessages,
     earlier: privateChatEarlier,
@@ -1080,6 +1087,7 @@ function AdventurePage() {
                       />
                     ) : (
                       <CharacterChatTranscript
+                        contact={privateContact}
                         messages={privateChatMessages}
                         earlier={privateChatEarlier}
                         loading={isPrivateChatHistoryLoading}

@@ -137,6 +137,11 @@ test('takes a character along, enters once, recovers on reload, leaves and switc
   await expect(page.getByText(/^Orin answers in sea, session-\d+\.$/u)).toBeVisible();
   await expect(page.getByTestId('adventure-companion')).toContainText('Orin');
   await expect(page.getByText(/Mira/u)).toHaveCount(0);
+  // Nobody in this world is Orin, so the chat takes the picture from the card.
+  await page.route(/\/codex\/v1\/messages\?.*character%3Aorin%3Asea/u, (route) => route.fulfill({ json: { messages: [{ id: 'said', role: 'assistant', content: 'The sea is calm.' }], nextCursor: null } }));
+  await page.locator('span.sr-only').filter({ hasText: /^Orin$/u }).locator('..').click();
+  await expect(page.getByText('The sea is calm.')).toBeVisible();
+  await expect(page.getByTestId('adventure-history').getByRole('img', { name: 'Orin' })).toBeVisible();
   expect(backend.posts('/codex/v1/runs')[1].body!.thread).not.toEqual(opening.thread);
   expect(new Set(backend.posts(ENTER).map(({ key }) => key)).size).toBe(3);
   expect(JSON.stringify(backend.player('player-a').reality)).toBe(reality);
