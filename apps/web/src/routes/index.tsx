@@ -240,8 +240,8 @@ function Dashboard() {
         {contact?.draftId && (
           <div className="flex flex-col items-start gap-1 text-white" data-testid="home-draft">
             <span className="rounded-full border border-amber-300/40 bg-amber-500/60 px-3 text-base whitespace-nowrap">{t(draft?.state === "live" && draft.changed ? "home.draft.changed" : `create.state.${draft?.state ?? "draft"}`)}</span>
-            <Link className="flex min-h-11 items-center gap-1.5 rounded-xl border border-white/30 bg-black/45 px-3 text-base backdrop-blur-md" params={{ draftId: contact.draftId }} to="/create/$draftId">
-              <PencilLine aria-hidden size={18} />{t("home.draft.edit")}
+            <Link aria-label={t("home.draft.edit")} className="flex size-11 items-center justify-center rounded-full border border-white/30 bg-black/45 backdrop-blur-md" params={{ draftId: contact.draftId }} to="/create/$draftId">
+              <PencilLine aria-hidden size={20} />
             </Link>
           </div>
         )}
@@ -254,14 +254,10 @@ function Dashboard() {
           <LiquidGlass
             key={key}
             id={id}
+            label={label}
             onClick={action}
-            fullWidth
-            padding="8px 12px"
           >
-            <span className="flex flex-col items-center gap-0.5 whitespace-nowrap text-base leading-5">
-              <Icon size={24} strokeWidth={2} />
-              <span>{label}</span>
-            </span>
+            <Icon size={24} strokeWidth={2} />
           </LiquidGlass>
         ))}
       </div>

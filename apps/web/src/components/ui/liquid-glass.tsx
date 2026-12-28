@@ -14,6 +14,8 @@ export interface LiquidGlassProps {
   className?: string;
   padding?: string;
   onClick?: () => void;
+  /** The name of a button that shows only an icon. With it the element is a real button. */
+  label?: string;
   /**
    * Background color for the glass effect.
    * Default: original light glass in light mode, black glass in dark mode.
@@ -49,6 +51,7 @@ export const LiquidGlass = forwardRef<HTMLDivElement, LiquidGlassProps>(
       className = "",
       padding = "12px",
       onClick,
+      label,
       backgroundColor,
       blurAmount = 6,
       id,
@@ -148,8 +151,11 @@ export const LiquidGlass = forwardRef<HTMLDivElement, LiquidGlassProps>(
       : "radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0) 80%)";
     const shouldCenterFullWidthContent = fullWidth && fullWidthContentLayout === "center";
 
+    const Root = (label ? "button" : "div") as "div";
+
     return (
-      <div
+      <Root
+        {...(label && { "aria-label": label, type: "button" })}
         id={id}
         data-ui-surface
         data-ui-feedback={onClick ? "glass" : undefined}
@@ -321,7 +327,7 @@ export const LiquidGlass = forwardRef<HTMLDivElement, LiquidGlassProps>(
             {children}
           </div>
         </div>
-      </div>
+      </Root>
     );
   }
 );
