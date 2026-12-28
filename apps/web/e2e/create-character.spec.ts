@@ -66,7 +66,7 @@ async function open(page: Page, { language = 'zh', model = 'fixed-reply' as stri
     };
   };
   const draft = () => ({ id: 'mo', kind: 'character', name: studio.character.name.zh, changedAt: '2026-12-28T04:00:00Z', preview: card().portrait, state: studio.state, pullRequest: studio.pullRequest, link: null, guide: 'GUIDE' });
-  await page.route('https://studio.test/character/mo/portrait.webp*', (route) => route.fulfill({ contentType: 'image/webp', body: studio.portrait!, headers: { 'cross-origin-resource-policy': 'cross-origin' } }));
+  await page.route('https://studio.test/character/mo/portrait.webp*', (route) => route.fulfill({ contentType: 'image/webp', body: studio.portrait!, headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }));
   await page.route('**/api/studio/drafts', (route) => route.request().method() === 'GET' ? route.fulfill({ json: { drafts: [draft()] } })
     : (expect(route.request().postDataJSON()).toEqual({ kind: 'character' }), route.fulfill({ status: 201, json: draft() })));
   await page.route('**/api/studio/drafts/mo', (route) => route.fulfill({ json: draft() }));
@@ -245,7 +245,14 @@ test('the player has a portrait drawn from their own words, sees who draws and w
   expect(drawn).toHaveLength(5);
   expect(drawn.at(-1)).toContain('A sailor with a red scarf');
   expect(studio.saves).toEqual([1]);
-  await panel(page).getByRole('button', { name: '删掉立绘' }).click();
+  const questions: string[] = [];
+  const press = (accept: boolean) => {
+    page.once('dialog', (dialog) => { questions.push(dialog.message()); return accept ? dialog.accept() : dialog.dismiss(); });
+    return panel(page).getByRole('button', { name: '删掉立绘' }).click();
+  };
+  await press(false);
+  expect([questions.length, studio.saves.length]).toEqual([1, 1]);
+  await press(true);
   await expect.poll(() => [studio.portrait, studio.character.face, studio.character.figure]).toEqual([null, null, null]);
 });
 
@@ -417,6 +424,30 @@ test('what could not be saved without a network is saved when it is back', async
   await page.context().setOffline(false);
   await expect.poll(() => studio.character.name.zh).toBe('沈小灯');
   await expect(panel(page).getByRole('alert')).toHaveCount(0);
+});
+
+test('the portrait before the last one comes back until the player leaves the page', async ({ page }) => {
+  const { studio } = await open(page, { character: MO, portrait: true });
+  const old = Buffer.from(file('figure'));
+  await page.goto('/create/mo');
+  await openCard(page);
+  const back = panel(page).getByRole('button', { name: '换回上一张' });
+  await expect(panel(page).getByAltText('立绘')).toBeVisible();
+  await expect(back).toHaveCount(0);
+  await panel(page).getByLabel('描述想要的样子').fill('A sailor');
+  await panel(page).getByRole('button', { name: '画一张' }).click();
+  await back.click();
+  await expect.poll(() => studio.saves).toEqual([1, 2]);
+  // With its own round picture.
+  await expect.poll(() => [studio.character.face, studio.character.figure]).toEqual([FACE, FIGURE]);
+  expect(studio.portrait).toEqual(Buffer.from(cleanPortrait(new Uint8Array(old))));
+  await expect(back).toBeVisible();
+  await panel(page).getByRole('button', { name: '关闭' }).click();
+  await page.getByRole('link', { name: '返回创作' }).click();
+  await page.getByRole('link', { name: /沈灯/ }).click();
+  await openCard(page);
+  await expect(panel(page).getByAltText('立绘')).toBeVisible();
+  await expect(back).toHaveCount(0);
 });
 
 test('a drawing of the AI goes on when the player leaves, and is neither lost nor paid for twice', async ({ page }) => {

@@ -112,7 +112,7 @@ export function SaveState({ card: { failure, saving, saveAgain } }: { card: Char
 }
 
 /** Where a portrait comes from: drawn from the words of the player, or chosen on this device. The AI in the conversation draws too. */
-function Portrait({ uid, card: { card, change, choose, deletePortrait, draw, drawing, notice, stopDrawing }, character, wish, onWish }: { uid: string; card: CharacterCard; character: DraftCharacter; wish: string; onWish: (wish: string) => void }) {
+function Portrait({ uid, card: { card, change, choose, deletePortrait, exchangePortrait, draw, drawing, notice, stopDrawing }, character, wish, onWish }: { uid: string; card: CharacterCard; character: DraftCharacter; wish: string; onWish: (wish: string) => void }) {
   const { t } = useAppI18n();
   const id = useId();
   const [framing, setFraming] = useState(false);
@@ -129,6 +129,7 @@ function Portrait({ uid, card: { card, change, choose, deletePortrait, draw, dra
         <div className="flex flex-wrap items-center gap-3">
           <CharacterPortrait alt={t('create.character.portrait.head')} className="w-14 shrink-0 rounded-full border border-white/20 bg-white/10" face={face} figure={figure} show="head" src={src} />
           <GlassButton className="min-h-11 px-4" onClick={() => setFraming(!framing)} variant="secondary">{t(framing ? 'create.character.portrait.framed' : 'create.character.portrait.frame')}</GlassButton>
+          {exchangePortrait && <GlassButton className="min-h-11 px-4" disabled={drawing} onClick={() => { setFraming(false); exchangePortrait(); }} variant="secondary">{t('create.character.portrait.exchange')}</GlassButton>}
           <GlassButton className="min-h-11 px-4" disabled={drawing} onClick={() => { setFraming(false); deletePortrait(); }} variant="secondary">{t('create.character.portrait.delete')}</GlassButton>
         </div>
       )}

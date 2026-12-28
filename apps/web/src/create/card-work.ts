@@ -26,6 +26,8 @@ interface Shown {
   saving: boolean;
   failure?: 'stale' | 'busy' | 'gone' | 'other';
   drawing?: Drawing;
+  /** The portrait before the last one, while the player stays on the page. */
+  previous?: { picture: Blob; areas: Changes };
   /** Why there is no new portrait, or what is wrong with it, in words for the player. */
   notice?: string;
 }

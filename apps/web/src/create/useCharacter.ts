@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import useSWR from 'swr';
 
 import { useAppI18n } from '@/i18n/useAppI18n';
+import { fetchFromServer } from '@/lib/fetchFromServer';
 
 import { useCardWork, type Pending } from './card-work';
 import { cardProblemsOf, ChangedElsewhere, clashesOf, fieldOf, saveChanges, valuesOf, withChanges, type Card, type Changes, type Field } from './character';
@@ -42,7 +43,11 @@ export function useCharacter(uid: string, draftId: string) {
     work.show({ saving: true });
     try {
       const store = { read: () => readCard(draftId), write: (...rest: [number, Card['character'], (Blob | null)?]) => writeCard(draftId, ...rest) };
+      // Studio keeps no old picture, and one that was drawn is paid for. Without it the new one is saved all the same.
+      const old = portrait ? work.card : undefined;
+      const picture = old?.portrait && await fetchFromServer(old.portrait, { signal: AbortSignal.timeout(10_000) }).then((answer) => answer.ok ? answer.blob() : undefined).catch(() => undefined);
       const saved = work.card = await saveChanges(store, work.card ?? await store.read(), changes, known, portrait);
+      if (portrait !== undefined) work.show({ previous: old && picture ? { picture, areas: valuesOf(old.character, ['figure', 'face']) } : undefined });
       // Whoever waits for the save opens a panel with this card.
       await mutate(saved, { revalidate: false });
       return saved;
@@ -145,7 +150,7 @@ export function useCharacter(uid: string, draftId: string) {
       quietly(flushRef.current());
       work.isOpen = false;
       // React closes and opens a page once more while it is developed.
-      queueMicrotask(() => { if (!work.isOpen && !work.shown.drawing) work.show({ notice: undefined }); });
+      queueMicrotask(() => { if (!work.isOpen) work.show({ previous: undefined, notice: work.shown.drawing && work.shown.notice }); });
     };
   }, [work]);
 
@@ -238,7 +243,7 @@ export function useCharacter(uid: string, draftId: string) {
   });
 
   // The areas belong to the new portrait, which is not on the screen before it is saved.
-  const { pending, refused, saving, drawing, notice } = work.shown;
+  const { pending, refused, saving, drawing, notice, previous } = work.shown;
   const failure = work.shown.failure ?? (Object.values(refused).includes('elsewhere') ? 'elsewhere' as const : undefined);
   const { face, figure, ...texts } = pending.changes;
   const shown = card && withChanges(card.character, pending.portrait === undefined ? pending.changes : texts);
@@ -261,7 +266,14 @@ export function useCharacter(uid: string, draftId: string) {
     /** Together with the AI, but not a drawing that the player began. */
     stopAi: () => { if (work.shown.drawing?.forAi) work.shown.drawing.stopper.abort(); },
     choose: (file: Blob) => void choose(file),
+    /** Gives the portrait before this one back, which then can be exchanged again. */
+    exchangePortrait: previous && (() => {
+      work.show({ notice: undefined });
+      put(previous.areas, previous.picture);
+      quietly(flush());
+    }),
     deletePortrait() {
+      if (!window.confirm(t('create.character.portrait.deleteConfirm'))) return;
       work.show({ notice: undefined });
       put({ figure: null, face: null }, null);
       quietly(flush());
