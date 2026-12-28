@@ -60,7 +60,7 @@ export async function beginDraft(env: Env, uid: string, kind: Kind): Promise<str
 }
 
 /** What Web shows of a world before the player enters it to try it out. */
-export type Trial = Pick<WorldMetadata['world'], 'coverImage'> & { worldId: string } & Record<'name' | 'description', Record<'zh' | 'en', string>>
+export type Trial = Pick<WorldMetadata['world'], 'coverImage'> & { worldId: string; version: number } & Record<'name' | 'description', Record<'zh' | 'en', string>>
 
 /** What a player chats with to try out a character. */
 export type CharacterTrial = { characterId: string } & ListedCharacter
@@ -217,23 +217,23 @@ export class ModuleDraft extends DurableObject<Env> {
     return this.ctx.storage.get('portrait')
   }
 
-  /** The files as they are in the repository. A room may still lack its preview.jpg and a character its portrait.webp. Nothing when the draft is empty. */
-  async files(): Promise<{ kind: Kind; id: string; files: Map<string, Uint8Array<ArrayBuffer>> } | null> {
+  /** The files as they are in the repository. A room may still lack its preview.jpg and a character its portrait.webp. Nothing when the draft is empty. All of one version, because nothing else happens here while the storage answers. */
+  async files(): Promise<{ version: number; kind: Kind; id: string; files: Map<string, Uint8Array<ArrayBuffer>> } | null> {
     if ((await this.kind()) === 'room') {
       const saved = await this.read()
       if (!saved) return null
-      const { room, model, cover } = saved
-      return { kind: 'room', id: room.id, files: new Map([['room.json', written(room)], ['room.glb', model], ...(cover ? [['preview.jpg', cover] as const] : [])]) }
+      const { version, room, model, cover } = saved
+      return { version, kind: 'room', id: room.id, files: new Map([['room.json', written(room)], ['room.glb', model], ...(cover ? [['preview.jpg', cover] as const] : [])]) }
     }
     if ((await this.kind()) === 'character') {
-      const { character, portrait } = await this.character()
-      return { kind: 'character', id: character.id, files: new Map([['character.json', written(character)], ...(portrait ? [['portrait.webp', portrait] as const] : [])]) }
+      const { version, character, portrait } = await this.character()
+      return { version, kind: 'character', id: character.id, files: new Map([['character.json', written(character)], ...(portrait ? [['portrait.webp', portrait] as const] : [])]) }
     }
-    const { world, pictures } = await this.world()
+    const { version, world, pictures } = await this.world()
     if (!world) return null
     const source = JSON.parse(new TextDecoder().decode(world)) as WorldSource
     const files = await Promise.all(Object.keys(pictures).map(async (path) => [path, (await this.picture(path))!] as const))
-    return { kind: 'world', id: source.worldId, files: new Map([['world.json', written(source)], ...files]) }
+    return { version, kind: 'world', id: source.worldId, files: new Map([['world.json', written(source)], ...files]) }
   }
 
   /** Lets players enter this version of the world for 30 days. Nothing while it has issues. */
@@ -307,6 +307,7 @@ export class ModuleDraft extends DurableObject<Env> {
     const [inChinese, inEnglish] = [zh.metadata.world, en.metadata.world]
     return {
       worldId,
+      version,
       name: { zh: inChinese.name, en: inEnglish.name },
       description: { zh: inChinese.description, en: inEnglish.description },
       coverImage: inChinese.coverImage,

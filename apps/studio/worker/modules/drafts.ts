@@ -97,11 +97,12 @@ drafts.post('/:id/submit', async (c) => {
   const { uid } = c.get('auth')
   const id = c.req.param('id')
   if (!(await own(c.env, uid, id))) return c.json({ error: 'not_found' }, 404)
-  const { licence, author } = record(await c.req.json().catch(() => null))
+  const { licence, author, version } = record(await c.req.json().catch(() => null))
   if (licence !== LICENCE) return c.json({ error: 'licence' }, 400)
   const name = typeof author === 'string' ? author.trim() : ''
   if (!name || name.length > 80 || holdsEmail(name)) return c.json({ error: 'author' }, 400)
-  const result = await submit(c.env, uid, id, name)
+  if (typeof version !== 'number') return c.json({ error: 'version' }, 400)
+  const result = await submit(c.env, uid, id, { author: name, version })
   if (!('refused' in result)) return c.json(result)
   const { code, issues, pullRequests } = result.refused
   return c.json({ error: code, issues, pullRequests }, STATUS[code])
@@ -114,4 +115,4 @@ drafts.delete('/:id', async (c) => {
   return c.body(null, 204)
 })
 
-const STATUS = { not_found: 404, id_taken: 409, too_many_open: 409, issues: 422, busy: 429, no_repository: 503 } as const
+const STATUS = { not_found: 404, stale: 409, id_taken: 409, too_many_open: 409, issues: 422, busy: 429, no_repository: 503 } as const

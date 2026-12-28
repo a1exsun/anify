@@ -10,21 +10,22 @@ const MAX_PER_HOUR = 10
 
 /** Why something was not submitted: a code for a page, and the text for an AI. */
 type Refused = {
-  refused: { code: 'busy' | 'id_taken' | 'issues' | 'no_repository' | 'not_found' | 'too_many_open'; text: string; issues?: string[]; pullRequests?: string[] }
+  refused: { code: 'busy' | 'id_taken' | 'issues' | 'no_repository' | 'not_found' | 'stale' | 'too_many_open'; text: string; issues?: string[]; pullRequests?: string[] }
 }
 const incomplete = (text: string, issues = [text]): Refused => ({ refused: { code: 'issues', text, issues } })
 
-/** Offers a draft to the repository, after its owner agreed to the licence. Players get it when somebody merges it. A player in the game names the author only now. */
-export async function submit(env: ModulesEnv, uid: string, draft: string, author?: string): Promise<Refused | { state: 'live' | 'submitted'; pullRequest: string | null }> {
+/** Offers a draft to the repository, after its owner agreed to the licence. Players get it when somebody merges it. A player in the game names the author only now, and the version that they agreed to publish. */
+export async function submit(env: ModulesEnv, uid: string, draft: string, inGame?: { author: string; version: number }): Promise<Refused | { state: 'live' | 'submitted'; pullRequest: string | null }> {
   const stub = env.MODULE_DRAFT.getByName(draft)
   if (!(await stub.isOwnedBy(uid))) return { refused: { code: 'not_found', text: 'There is no such draft in this account. Call open.' } }
   const module = await stub.files()
   if (!module) return incomplete('This draft is still empty. Fill it with run first.')
-  const { kind, id, files } = module
+  const { version, kind, id, files } = module
+  if (inGame && inGame.version !== version) return { refused: { code: 'stale', text: 'The draft changed meanwhile, so nothing was submitted.' } }
   if (kind === 'room' && !files.has('preview.jpg')) return incomplete('preview.jpg is missing. Take a photo of the room with look({ from, to, cover: true }) first.')
   if (kind === 'character' && !files.has('portrait.webp')) return incomplete(NO_PORTRAIT)
   const name = `${kind}.json`
-  if (author) files.set(name, written({ ...JSON.parse(new TextDecoder().decode(files.get(name))), author }))
+  if (inGame) files.set(name, written({ ...JSON.parse(new TextDecoder().decode(files.get(name))), author: inGame.author }))
   const issues = moduleIssues(kind, id, files)
   if (issues.length > 0) return incomplete(`The ${kind} cannot be submitted yet:\n${issues.join('\n')}`, issues)
 

@@ -78,7 +78,8 @@ persona does, but can neither read the draft itself nor change it.
 
 `submit` puts the files of a draft into `rooms/<id>/`, `worlds/<id>/` or `characters/<id>/` of this repository, in one commit on the branch `module/rooms/<id>`,
 `module/worlds/<id>` or `module/characters/<id>`, and opens a pull request to `dev`. **Submit to repository** in the editor does the same with a world of the editor, and only its
-owner can. Submitting again renews both, and removes the pictures that a world no longer uses. When the pull request is merged or closed, Studio
+owner can. A player in the game agrees to publish what the panel shows, so Web sends the `version` it showed with the submission, and Studio answers 409 `stale` when the
+draft has gone on since. A room names its version in `room.json`, a world in the answer of its trial and a character with its card. Submitting again renews both, and removes the pictures that a world no longer uses. When the pull request is merged or closed, Studio
 removes the branch and notes at the draft whether it is live or was declined. An account has at most three open pull requests, submits one thing at a time and at most ten in an hour.
 [modules.yml](../../../.github/workflows/modules.yml) checks every pull request that touches `rooms/`, `worlds/` or `characters/`.
 

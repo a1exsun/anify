@@ -143,7 +143,8 @@ test('a player builds a room in a frame of Web, submits it and finds it at the d
   assert.deepEqual([error, issues], [undefined, []]);
   await page.close();
 
-  const { body: submitted } = await drafts(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author: 'Lin' });
+  const { version } = await (await fetch(`${studio}/room/${id}/room.json`)).json() as { version: number };
+  const { body: submitted } = await drafts(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author: 'Lin', version });
   assert.equal(submitted.state, 'submitted');
   await maintain(`merge/${submitted.pullRequest.split('/').pop()}`);
   await expect.poll(async () => (await engine('GET', 'rooms')).body.rooms.map(({ id, author }: { id: string; author: string }) => `${id} by ${author}`), { timeout: 15_000 }).toContain('players-room by Lin');
@@ -165,14 +166,14 @@ test('a player makes a character, can talk to it at once, and every player gets 
   form.set('portrait', new Blob([portrait]));
   // Through Web, as its page sends it.
   const saved = await fetch(`http://localhost:${PORT}/api/studio/drafts/${id}/character`, { method: 'PUT', headers: { Authorization: 'Bearer local' }, body: form });
-  const card = await saved.json() as { issues: string[]; trial: boolean; portrait: string };
+  const card = await saved.json() as { version: number; issues: string[]; trial: boolean; portrait: string };
   assert.deepEqual([saved.status, card.issues, card.trial], [200, [], true]);
   assert.equal((await fetch(card.portrait)).headers.get('Content-Type'), 'image/webp');
   const trial = await (await fetch(`${studio}/character/${id}/trial`)).json() as { characterId: string; portrait: string };
   assert.equal(trial.characterId, `draft-${id}-1`);
   assert.equal((await fetch(`http://localhost:${PORT}${trial.portrait}`)).status, 200);
 
-  const { body: submitted } = await drafts(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author: 'Lin' });
+  const { body: submitted } = await drafts(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author: 'Lin', version: card.version });
   await maintain(`merge/${submitted.pullRequest.split('/').pop()}`);
   await expect.poll(async () => (await listed()).map(({ id }) => id), { timeout: 15_000 }).toEqual(['lynn', 'lyra', 'players-friend', 'thera']);
 });
@@ -207,12 +208,12 @@ test('a player tells a world in a frame of Web, adds a photo, tries it out and s
   await page.locator('input[name="password"]').fill(account.password);
   await page.locator('input[name="password"]').press('Enter');
   await expect(page.getByTestId(`adventure-entry-world-draft-${id}-3`)).toContainText(/蕨镇|Fern Town/, { timeout: 30_000 });
-  const trial = await (await fetch(`${studio}/world/${id}/trial`)).json() as { worldId: string };
+  const trial = await (await fetch(`${studio}/world/${id}/trial`)).json() as { worldId: string; version: number };
   const active = { worldId: trial.worldId, companionId };
   await play('POST', 'adventure/enter', { ...active, language: 'zh' });
   await play('POST', 'adventure/leave', active);
 
-  const { body: submitted } = await drafts(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author: 'Lin' });
+  const { body: submitted } = await drafts(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author: 'Lin', version: trial.version });
   assert.equal(submitted.state, 'submitted');
   await maintain(`merge/${submitted.pullRequest.split('/').pop()}`);
   await expect.poll(async () => (await engine('GET', 'worlds')).body.map(({ id, author }: { id: string; author: string }) => `${id} by ${author}`), { timeout: 15_000 }).toContain('fern-town by Lin');

@@ -796,7 +796,7 @@ it('lets players try out a finished world under a new ID for every version', asy
   const [first, same] = await Promise.all([trial(), trial()]) as { worldId: string; coverImage: string }[]
   const { name, description } = testBay.locales.en.metadata.world
   const coverImage = `/r2/trials/${draft}/${createHash('sha256').update(photo).digest('hex')}.jpg`
-  expect(first).toMatchObject({ worldId: `draft-${draft}-2`, name: { en: name }, description: { en: description }, coverImage })
+  expect(first).toMatchObject({ worldId: `draft-${draft}-2`, version: 2, name: { en: name }, description: { en: description }, coverImage })
   expect(same).toEqual(first)
   expect((await files.get(coverImage.slice('/r2/'.length)))?.httpMetadata?.contentType).toBe('image/jpeg')
   // Only a merged world gets a place that lasts.
@@ -836,6 +836,9 @@ async function ask(uid: string, path = '', method = 'GET', body?: unknown) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { status: response.status, body: (response.status === 204 ? null : await response.json()) as any }
 }
+/** Submits what the draft holds now, or the version in `body`. */
+const hand = async (uid: string, id: string, body: object = {}) =>
+  ask(uid, `/${id}/submit`, 'POST', { licence, author: 'Lin', version: (await drafts.getByName(id).files())?.version ?? 0, ...body })
 /** A new draft of a player, with what a page has saved in it. */
 async function made(uid: string, room?: object) {
   const { id, link } = (await ask(uid, '', 'POST', { kind: 'room' })).body
@@ -896,7 +899,7 @@ it('deletes a draft at once, also in the page that shows it, and makes room for 
 
 it('submits a room with the name that the player gives, and says what became of it', async () => {
   const draft = await made('creator', { id: 'player-room' })
-  const send = (id: string, body: object = {}) => ask('creator', `/${id}/submit`, 'POST', { licence, author: ' Lin ', ...body })
+  const send = (id: string, body: object = {}) => hand('creator', id, { author: ' Lin ', ...body })
   expect(await send(draft, { licence: 'other' })).toEqual({ status: 400, body: { error: 'licence' } })
   for (const author of ['', '  ', 7, 'x'.repeat(81), ['lin', 'players.dev'].join('@')]) expect(await send(draft, { author }), `${author}`).toEqual({ status: 400, body: { error: 'author' } })
   expect(await send(await made('creator'))).toEqual({ status: 422, body: { error: 'issues', issues: [expect.stringContaining('still empty')] } })
@@ -913,7 +916,7 @@ it('submits a room with the name that the player gives, and says what became of 
   }
   expect(await state()).toEqual(['submitted', pull.html_url])
   const taken = await made('rival', { id: 'player-room' })
-  expect(await ask('rival', `/${taken}/submit`, 'POST', { licence, author: 'Rival' })).toEqual({ status: 409, body: { error: 'id_taken' } })
+  expect(await hand('rival', taken)).toEqual({ status: 409, body: { error: 'id_taken' } })
 
   await github.closePull(pull.number)
   expect(await state()).toEqual(['declined', pull.html_url])
@@ -944,7 +947,7 @@ it('takes a world from a player like a room, and writes the name of its author i
   expect(draft.guide).toContain('leave author empty')
   expect((await ask('teller', `/${draft.id}`)).body).toEqual(draft)
 
-  const send = (author = 'Lin') => ask('teller', `/${draft.id}/submit`, 'POST', { licence, author })
+  const send = (author = 'Lin') => hand('teller', draft.id, { author })
   expect(await send()).toEqual({ status: 422, body: { error: 'issues', issues: [expect.stringContaining('still empty')] } })
   const world = (id: string, author: string) => {
     const changed = { ...structuredClone(testBay), worldId: id, author }
@@ -1098,7 +1101,7 @@ it('lets an account save a character sixty times in a minute', async () => {
 
 it('takes a character from a player, publishes it when it is merged and takes it down when that is reverted', async () => {
   const draft = await beginCharacter('maker')
-  const send = () => ask('maker', `/${draft}/submit`, 'POST', { licence, author: 'Lin' })
+  const send = () => hand('maker', draft)
   await saveCharacter('maker', draft, 0, friend)
   expect(await send()).toEqual({ status: 422, body: { error: 'issues', issues: [expect.stringMatching(/^portrait\.webp: is missing/)] } })
   await saveCharacter('maker', draft, 1, { ...friend, figure: null, age: null }, webp(600, 900))
@@ -1124,10 +1127,40 @@ it('takes a character from a player, publishes it when it is merged and takes it
   expect(await kv.get(`trials:characters:${characterId}`)).not.toBeNull()
 })
 
+it('submits only the version that the player saw', async () => {
+  const character = async (id: string, version: number, persona: string, portrait?: Uint8Array) =>
+    expect((await saveCharacter('careful', id, version, { ...friend, id: 'seen-friend', persona }, portrait)).status).toBe(200)
+  const room = await made('careful', { id: 'seen-room' })
+  const friendly = await beginCharacter('careful')
+  const world = (await ask('careful', '', 'POST', { kind: 'world' })).body
+  keys.set(world.id, world.link.split('/').pop())
+  await character(friendly, 0, 'Seen.', webp(600, 900))
+  await saveWorld(world.id, { world: testBay })
+
+  // Another device saves while the panel is open.
+  const before = github.pulls.length
+  await character(friendly, 1, 'Never seen.')
+  await save(room, { room: { ...testRoom, author: '', id: 'seen-room' } })
+  await saveWorld(world.id, { world: testBay })
+  for (const id of [friendly, room, world.id]) {
+    expect(await hand('careful', id, { version: 1 }), id).toEqual({ status: 409, body: { error: 'stale' } })
+    for (const version of [undefined, null, '2']) expect(await hand('careful', id, { version }), id).toEqual({ status: 400, body: { error: 'version' } })
+  }
+  expect(github.pulls.length).toBe(before)
+
+  expect((await hand('careful', friendly, { version: 2 })).status).toBe(200)
+  await character(friendly, 2, 'Better.')
+
+  // One that is saved during the submission is either refused or not in it.
+  const [{ status }] = await Promise.all([hand('careful', friendly, { version: 3 }), character(friendly, 3, 'Too late.')])
+  expect([200, 409]).toContain(status)
+  if (status === 200) expect(JSON.parse(github.read('module/characters/seen-friend').get('characters/seen-friend/character.json')!.toString()).persona).toBe('Better.')
+})
+
 it('says to a player when three rooms wait already, and where nothing can be made or submitted', async () => {
   const waiting: string[] = []
-  for (const id of ['wait-one', 'wait-two', 'wait-three']) waiting.push((await ask('keen', `/${await made('keen', { id })}/submit`, 'POST', { licence, author: 'Keen' })).body.pullRequest)
-  expect(await ask('keen', `/${await made('keen', { id: 'wait-four' })}/submit`, 'POST', { licence, author: 'Keen' })).toEqual({ status: 409, body: { error: 'too_many_open', pullRequests: expect.arrayContaining(waiting) } })
+  for (const id of ['wait-one', 'wait-two', 'wait-three']) waiting.push((await hand('keen', await made('keen', { id }))).body.pullRequest)
+  expect(await hand('keen', await made('keen', { id: 'wait-four' }))).toEqual({ status: 409, body: { error: 'too_many_open', pullRequests: expect.arrayContaining(waiting) } })
   github.pulls.forEach((pull) => { pull.state = 'closed' })
 
   const on = async (name: string, path: string, method: string, body: object) => {
@@ -1138,5 +1171,5 @@ it('says to a player when three rooms wait already, and where nothing can be mad
   expect(await on('closed', '', 'POST', { kind: 'room' })).toEqual([503, { error: 'off' }])
   const [, { id }] = await on('alone', '', 'POST', { kind: 'room' })
   await (await server.getWorker('alone').getEnv()).MODULE_DRAFT.getByName(id).save(0, { ...testRoom, author: '' }, new Uint8Array(roomModel), new Uint8Array(photo))
-  expect(await on('alone', `/${id}/submit`, 'POST', { licence, author: 'Keen' })).toEqual([503, { error: 'no_repository' }])
+  expect(await on('alone', `/${id}/submit`, 'POST', { licence, author: 'Keen', version: 1 })).toEqual([503, { error: 'no_repository' }])
 })
