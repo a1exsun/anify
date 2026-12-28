@@ -75,7 +75,7 @@ export function CharacterChatTranscript({
         </div>
       ) : ready && !greeting && <p className="p-4 text-center text-base italic text-white/60">{t("chat.empty")}</p>)}
       <div className="flex flex-col gap-3">
-        {greeting && <ChatBubble contact={contact} message={{ id: "greeting", sender: contact!.key, content: greeting }} />}
+        {greeting && <ChatBubble contact={contact} message={{ id: "greeting", sender: `contact:${contact!.key}`, content: greeting }} />}
         <EarlierMessages earlier={earlier} onShift={onShift} />
         {messages.map((message) => (
           <ChatBubble key={message.id} contact={contact} message={message} />

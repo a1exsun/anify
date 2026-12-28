@@ -97,7 +97,8 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     stop: stopChat,
     historyLoading,
   } = useCharacterChatSession({
-    senderId: contact?.key,
+    // The ID of a character may be a word that the bubbles know, such as player or system.
+    senderId: contact && `contact:${contact.key}`,
     characterId: contact?.characterId,
     enabled: isHomeChatSessionEnabled,
     loadHistory: true,

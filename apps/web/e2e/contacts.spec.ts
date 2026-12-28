@@ -231,3 +231,17 @@ for (const [language, width, height, unread, retry] of [['zh', 390, 844, '没读
     await expect(again).toHaveCount(0);
   });
 }
+
+for (const id of ['player', 'system']) {
+  test(`a character with the ID ${id} speaks as a character`, async ({ page }) => {
+    await open(page, { path: '/?mode=chat' });
+    await page.route('**/api/v1/characters', (route) => route.fulfill({ json: { characters: [official('lyra'), official('lynn'), { ...official('thera'), id }] } }));
+    await page.reload();
+    await openContacts(page);
+    await panel(page).getByText(official('thera').name.en, { exact: true }).tap();
+    await page.getByRole('textbox').fill('Is anybody here?');
+    await page.getByRole('textbox').press('Enter');
+    await expect(page.locator('.home-container .bg-white.text-slate-900')).toHaveText([official('thera').greeting.en, 'Mind the stairs.']);
+    await expect(page.locator('.home-container .bg-emerald-500')).toHaveText('Is anybody here?');
+  });
+}
