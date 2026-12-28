@@ -104,7 +104,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     const seen = { text: "", commentary: [] as string[], updates: 0, error: undefined as string | undefined };
     for await (const event of runner.run({
       uid, anifyAuth: { uid, firebaseIdToken: engine.tokens[account] }, runId: `run-${runs += 1}`, codexThreadId: thread.codexThreadId,
-      input, nsfwEnabled: false, debug: true, runTimeoutMs: 60_000,
+      input, nsfwEnabled: false, debug: true, ownModel: false, runTimeoutMs: 60_000,
       thread: { uid, id: threadId, kind: threadId.startsWith("gm:") ? "gm" : "character", characters, ...thread, createdAt: "", updatedAt: "" },
     }, signal)) {
       if (event.type === "thread.started") thread.codexThreadId = event.thread_id;

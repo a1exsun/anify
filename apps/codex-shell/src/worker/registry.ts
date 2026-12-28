@@ -27,7 +27,7 @@ type TransactionalStorage = {
   transactionSync<T>(callback: () => T): T;
 };
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 const INTERNAL_TOKEN_KEY = "internal_control_token";
 
 export class DurableObjectRuntimeRegistry {
@@ -94,6 +94,7 @@ export class DurableObjectRuntimeRegistry {
         input TEXT NOT NULL,
         nsfw_enabled INTEGER NOT NULL DEFAULT 0 CHECK (nsfw_enabled IN (0, 1)),
         debug INTEGER NOT NULL DEFAULT 0 CHECK (debug IN (0, 1)),
+        own_model INTEGER NOT NULL DEFAULT 0 CHECK (own_model IN (0, 1)),
         idempotency_key TEXT NOT NULL,
         idempotency_fingerprint TEXT NOT NULL,
         created_new_thread INTEGER NOT NULL,
@@ -503,10 +504,10 @@ export class DurableObjectRuntimeRegistry {
       `
         INSERT INTO runs(
           run_id, uid, thread_id, thread_kind, characters, status,
-          codex_thread_id, session_snapshot_json, input, nsfw_enabled, debug, idempotency_key, idempotency_fingerprint,
+          codex_thread_id, session_snapshot_json, input, nsfw_enabled, debug, own_model, idempotency_key, idempotency_fingerprint,
           created_new_thread, engine_bearer_token, engine_bearer_expires_at,
           final_response, usage_json, error, created_at, updated_at, completed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       record.runId,
       record.uid,
@@ -519,6 +520,7 @@ export class DurableObjectRuntimeRegistry {
       record.input,
       record.nsfwEnabled ? 1 : 0,
       record.debug ? 1 : 0,
+      record.ownModel ? 1 : 0,
       record.idempotencyKey,
       record.idempotencyFingerprint,
       record.createdNewThread ? 1 : 0,
@@ -621,6 +623,7 @@ function rowToRun(row: Record<string, unknown> | undefined): StoredRunRecord | n
     input: String(row.input),
     nsfwEnabled: Number(row.nsfw_enabled) === 1,
     debug: Number(row.debug) === 1,
+    ownModel: Number(row.own_model) === 1,
     idempotencyKey: String(row.idempotency_key),
     idempotencyFingerprint: String(row.idempotency_fingerprint),
     createdNewThread: Number(row.created_new_thread) === 1,

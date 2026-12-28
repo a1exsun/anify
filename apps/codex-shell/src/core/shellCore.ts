@@ -1,4 +1,5 @@
 import type { ThreadEvent } from "@openai/codex-sdk";
+import { answerStream, readModelAnswer } from "./modelAnswer.js";
 import { anifyLoginRequiredPayload } from "../shared/anifyAuth.js";
 import { formatSseEvent, sseHeaders } from "../shared/sse.js";
 import { progressForSdkEvent } from "../shared/runProgress.js";
@@ -76,6 +77,15 @@ type Subscriber = {
   closed: boolean;
 };
 
+/** What the model of the player is asked. It exists only in memory: when the Worker restarts, the run has failed as well. */
+type ModelQuestion = {
+  runId: string;
+  callId: string;
+  body: string;
+  away: ReturnType<typeof setTimeout> | undefined;
+  settle: (stream?: string) => void;
+};
+
 type UploadedSnapshot = {
   pointer: SessionSnapshotPointer;
   objectWasCreated: boolean;
@@ -96,6 +106,8 @@ const DEFAULT_MESSAGE_LIMIT = 50;
 const MAX_MESSAGE_LIMIT = 100;
 const MAX_INPUT_BYTES = 32 * 1024;
 const MAX_RUN_REQUEST_BYTES = 64 * 1024;
+const MAX_MODEL_ANSWER_BYTES = 1024 * 1024;
+const PHONE_AWAY_MS = 60_000;
 const MAX_SSE_SUBSCRIBERS_PER_RUN = 8;
 const MAX_SSE_PENDING_BYTES = 256 * 1024;
 const MAX_NDJSON_LINE_BYTES = 2 * 1024 * 1024;
@@ -110,6 +122,7 @@ export class CodexShellCore {
   private readonly registry: DurableObjectRuntimeRegistry;
   private readonly subscribers = new Map<string, Set<Subscriber>>();
   private readonly runControllers = new Map<string, AbortController>();
+  private readonly questions = new Map<string, ModelQuestion>();
   private readonly exportedRuns = new Set<string>();
   private readonly runSettlements = new Map<string, RunSettlement>();
   private readonly purgingUsers = new Set<string>();
@@ -170,6 +183,10 @@ export class CodexShellCore {
       if (request.method === "GET" && eventsMatch?.[1]) {
         return this.handleRunEvents(request, eventsMatch[1], user, config);
       }
+      const modelMatch = url.pathname.match(/^\/v1\/runs\/([^/]+)\/model\/([^/]+)$/u);
+      if ((request.method === "GET" || request.method === "POST") && modelMatch?.[1] && modelMatch[2]) {
+        return await this.handleModelQuestion(request, modelMatch[1], modelMatch[2], user);
+      }
       return json({ error: "Not found." }, 404);
     } catch (error) {
       return errorResponse(error, () => this.options.getConfig().webOrigin);
@@ -223,7 +240,7 @@ export class CodexShellCore {
     try {
       await this.executeClaimedRun(claim.run, activeController.signal);
     } catch (error) {
-      const code = timedOut ? "RUN_TIMEOUT" : runErrorCode(error);
+      const code = timedOut ? "RUN_TIMEOUT" : runErrorCode(activeController.signal.reason instanceof RunExecutionError ? activeController.signal.reason : error);
       const result = await this.serializeMutation(() =>
         this.registry.failRun(runId, code, new Date().toISOString())
       );
@@ -234,6 +251,7 @@ export class CodexShellCore {
       clearTimeout(timeout);
       // Closes an answer of the container that a failed run left unread.
       activeController.abort();
+      this.questions.get(runId)?.settle();
       this.exportedRuns.delete(runId);
       const settlement = this.runSettlements.get(runId);
       await this.serializeMutation(() => {
@@ -318,6 +336,7 @@ export class CodexShellCore {
       input: run.input,
       nsfwEnabled: run.nsfwEnabled,
       debug: run.debug,
+      ownModel: run.ownModel,
       thread: run.thread,
       anifyAuth: authContextForRun(run),
       runTimeoutMs,
@@ -437,13 +456,14 @@ export class CodexShellCore {
     const threadSelection = sanitizeThreadSelection(body.thread);
     const nsfwEnabled = body.nsfwEnabled ?? false;
     const debug = body.debug ?? false;
-    const fingerprint = createIdempotencyFingerprint(body.input, body, nsfwEnabled, debug, threadSelection);
+    const ownModel = body.ownModel ?? false;
+    const fingerprint = createIdempotencyFingerprint(body.input, body, { nsfwEnabled, debug, ownModel }, threadSelection);
     const auth = anifyAuthContextFromUser(user);
     if (!auth) {
       return json(anifyLoginRequiredPayload(config.webOrigin, "Anify Firebase login required."), 401);
     }
 
-    if (!debug) {
+    if (!debug && !ownModel) {
       try {
         this.options.assertModelProvider();
       } catch (error) {
@@ -492,6 +512,7 @@ export class CodexShellCore {
       input: body.input,
       nsfwEnabled,
       debug,
+      ownModel,
       idempotencyKey,
       idempotencyFingerprint: fingerprint,
       createdNewThread: threadSelection?.mode === "new",
@@ -719,8 +740,73 @@ export class CodexShellCore {
       if (request.signal.aborted) {
         this.removeSubscriber(subscriber);
       }
+      const question = this.questions.get(runId);
+      if (question) {
+        this.enqueueChunk(subscriber, askedEvent(question));
+        this.watchForPhone(question);
+      }
     }
     return new Response(stream.readable, { status: 200, headers: sseHeaders() });
+  }
+
+  /**
+   * Takes a Chat Completions request of the container and answers with a stream that stays open until a page of the
+   * player has sent the reply. It sends a sign of life meanwhile, because Node gives up on a silent one after five minutes.
+   */
+  askPhone(runId: string, chat: string): Response {
+    if (!this.runControllers.has(runId) || !this.registry.getRun(runId)?.ownModel) return new Response(null, { status: 404 });
+    const { messages, tools = [] } = JSON.parse(chat) as { messages: unknown[]; tools?: unknown[] };
+    this.questions.get(runId)?.settle();
+    let stop: () => void;
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        const send = (text: string) => controller.enqueue(encoder.encode(text));
+        const heartbeat = setInterval(() => send(": waiting\n\n"), this.options.getConfig().heartbeatIntervalMs);
+        const question: ModelQuestion = {
+          runId, callId: crypto.randomUUID(), body: JSON.stringify({ messages, tools }), away: undefined,
+          settle: (stream) => {
+            stop();
+            if (stream) send(stream);
+            controller.close();
+          },
+        };
+        stop = () => {
+          clearInterval(heartbeat);
+          clearTimeout(question.away);
+          if (this.questions.get(runId) === question) this.questions.delete(runId);
+        };
+        this.questions.set(runId, question);
+        send(": waiting\n\n");
+        for (const subscriber of this.subscribers.get(runId) ?? []) this.enqueueChunk(subscriber, askedEvent(question));
+        this.watchForPhone(question);
+      },
+      cancel: () => stop(),
+    });
+    return new Response(body, { headers: { "content-type": "text/event-stream" } });
+  }
+
+  /** Called whenever a question comes, or the first or last page of its run. Without a page nobody would ever answer. */
+  private watchForPhone(question: ModelQuestion): void {
+    clearTimeout(question.away);
+    if (this.subscribers.has(question.runId)) return;
+    question.away = setTimeout(
+      () => this.runControllers.get(question.runId)?.abort(new RunExecutionError("RUN_PHONE_AWAY")),
+      PHONE_AWAY_MS,
+    );
+  }
+
+  private async handleModelQuestion(request: Request, runId: string, callId: string, user: FirebaseUser): Promise<Response> {
+    if (this.registry.getRun(runId)?.uid !== user.uid) return json({ error: "Run not found." }, 404);
+    const answer = request.method === "POST" ? readModelAnswer(await readJson<unknown>(request, MAX_MODEL_ANSWER_BYTES)) : undefined;
+    if (answer === null) throw new HttpError("The answer of the model has a wrong form.", 400);
+    // Looked up only now, because another page may have answered while this one was still sending.
+    const question = this.questions.get(runId);
+    if (question?.callId !== callId) {
+      return json({ error: "This question has been answered or is gone.", code: "MODEL_CALL_ANSWERED" }, 409);
+    }
+    if (!answer) return new Response(question.body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+    question.settle(answerStream(answer, question.body));
+    return new Response(null, { status: 204 });
   }
 
   private applySdkEvent(event: ThreadEvent, turn: CompletedTurnState, runId: string): PublicRunEvent | null {
@@ -936,6 +1022,8 @@ export class CodexShellCore {
     set?.delete(subscriber);
     if (set?.size === 0) {
       this.subscribers.delete(subscriber.runId);
+      const question = this.questions.get(subscriber.runId);
+      if (question) this.watchForPhone(question);
     }
   }
 
@@ -944,6 +1032,10 @@ export class CodexShellCore {
     this.mutationTail = result.then(() => undefined, () => undefined);
     return result;
   }
+}
+
+function askedEvent({ runId, callId }: ModelQuestion): string {
+  return formatSseEvent(null, { type: "model.asked", data: { version: 1, runId, callId } });
 }
 
 async function readJson<T>(request: Request, maxBytes = MAX_RUN_REQUEST_BYTES): Promise<T> {
@@ -1061,7 +1153,7 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
     throw new HttpError("Expected a JSON object.", 400);
   }
   const raw = value as Record<string, unknown>;
-  const unknownFields = Object.keys(raw).filter((key) => !["input", "gm", "characters", "thread", "nsfwEnabled", "debug"].includes(key));
+  const unknownFields = Object.keys(raw).filter((key) => !["input", "gm", "characters", "thread", "nsfwEnabled", "debug", "ownModel"].includes(key));
   if (unknownFields.length > 0) {
     throw new HttpError(`Unknown run field '${unknownFields[0]}'.`, 400);
   }
@@ -1072,7 +1164,7 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
     throw new HttpError(`input must not exceed ${MAX_INPUT_BYTES} UTF-8 bytes.`, 413);
   }
   const request: ThreadRunRequest = { input: raw.input, ...sanitizeCast(raw) };
-  for (const key of ["nsfwEnabled", "debug"] as const) {
+  for (const key of ["nsfwEnabled", "debug", "ownModel"] as const) {
     const value = raw[key];
     if (value === undefined) continue;
     if (typeof value !== "boolean") {
@@ -1080,6 +1172,7 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
     }
     request[key] = value;
   }
+  if (request.debug && request.ownModel) throw new HttpError("debug and ownModel cannot be combined.", 400);
   if (request.characters.some((id) => TRIAL_ID.test(id))) request.nsfwEnabled = false;
   if (raw.thread !== undefined) {
     const thread = sanitizeThreadSelection(raw.thread);
@@ -1150,9 +1243,9 @@ function sanitizeThreadSelection(selection: unknown): ThreadSelection | undefine
   return sanitized;
 }
 
-function createIdempotencyFingerprint(input: string, { gm, characters }: Cast, nsfwEnabled: boolean, debug: boolean, selection?: ThreadSelection): string {
+function createIdempotencyFingerprint(input: string, { gm, characters }: Cast, modes: { nsfwEnabled: boolean; debug: boolean; ownModel: boolean }, selection?: ThreadSelection): string {
   const thread = selection?.mode === "new" ? { mode: "new" as const } : selection?.id ? { id: selection.id } : null;
-  return JSON.stringify({ input, gm, characters, thread, nsfwEnabled, debug });
+  return JSON.stringify({ input, gm, characters, thread, ...modes });
 }
 
 function normalizeThreadId(value: string): string {

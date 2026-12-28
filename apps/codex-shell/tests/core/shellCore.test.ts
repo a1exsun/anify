@@ -7,13 +7,13 @@ import { baseRun, userMessage } from "../helpers/registry.js";
 const TRIAL = `draft-${"Ab_-".repeat(8)}-12`;
 
 describe("CodexShellCore resource API", () => {
-  it.each((["nsfwEnabled", "debug"] as const).flatMap((mode) => [undefined, false, true].map((value) => [mode, value] as const)))("persists %s=%s through the queue without changing visible input", async (mode, value) => {
+  it.each((["nsfwEnabled", "debug", "ownModel"] as const).flatMap((mode) => [undefined, false, true].map((value) => [mode, value] as const)))("persists %s=%s through the queue without changing visible input", async (mode, value) => {
     const harness = createCoreHarness();
     const body = { ...runBody("hello"), [mode]: value };
     expect((await harness.send(body, "user-1", "mode-retry")).status).toBe(202);
     expect(harness.registry.getRun("run-1")?.[mode]).toBe(value ?? false);
     expect((await harness.send(body, "user-1", "mode-retry")).status).toBe(202);
-    expect(harness.container.runPayloads()).toMatchObject([{ input: "hello", nsfwEnabled: false, debug: false, [mode]: value ?? false }]);
+    expect(harness.container.runPayloads()).toMatchObject([{ input: "hello", nsfwEnabled: false, debug: false, ownModel: false, [mode]: value ?? false }]);
     expect(harness.registry.listMessages("user-1", "gm:default", 10).messages[0]?.content).toBe("hello");
     const changed = await harness.core.fetch(jsonRequest("/v1/runs", {
       ...body, [mode]: !(value ?? false),
@@ -23,7 +23,7 @@ describe("CodexShellCore resource API", () => {
     expect(harness.container.runPayloads()).toHaveLength(1);
   });
 
-  it.each(["nsfwEnabled", "debug"].flatMap((mode) => [null, "true", 1, {}, []].map((value) => [mode, value] as const)))("rejects an invalid %s: %j", async (mode, value) => {
+  it.each(["nsfwEnabled", "debug", "ownModel"].flatMap((mode) => [null, "true", 1, {}, []].map((value) => [mode, value] as const)))("rejects an invalid %s: %j", async (mode, value) => {
     const harness = createCoreHarness();
     const response = await harness.core.fetch(jsonRequest("/v1/runs", { ...runBody("hello"), [mode]: value }));
     expect(response.status).toBe(400);
@@ -514,7 +514,7 @@ describe("CodexShellCore resource API", () => {
     const harness = createCoreHarness();
     const queued = baseRun({
       idempotencyKey: "repeated",
-      idempotencyFingerprint: JSON.stringify({ input: "hello", gm: true, characters: [], thread: null, nsfwEnabled: false, debug: false }),
+      idempotencyFingerprint: JSON.stringify({ input: "hello", gm: true, characters: [], thread: null, nsfwEnabled: false, debug: false, ownModel: false }),
     });
     harness.registry.createQueuedRun(queued, userMessage(queued));
     const replay = await harness.send(runBody("hello"), "user-1", "repeated");

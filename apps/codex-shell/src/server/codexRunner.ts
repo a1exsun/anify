@@ -4,6 +4,7 @@ import { CodexAppServer, type CodexAppServerOptions, type CodexClientPort } from
 import type { InternalRunRequest } from "../shared/types.js";
 import type { ModelProvider, ServerConfig } from "./config.js";
 import { startDebugModel } from "./debugModel.js";
+import { asPrivate, startOwnModel } from "./ownModel.js";
 import { SessionSnapshotService } from "./sessionSnapshots.js";
 
 export type { CodexClientPort } from "./codexAppServer.js";
@@ -78,11 +79,12 @@ export class CodexRunner {
       timedOut = true;
       abort();
     }, request.runTimeoutMs);
-    let debugModel: Awaited<ReturnType<typeof startDebugModel>> | undefined;
+    let runModel: Awaited<ReturnType<typeof startDebugModel>> | undefined;
 
     try {
-      if (request.debug) debugModel = await startDebugModel(request, this.config.modelGateway?.model);
-      const route = await this.routeFor(request, debugModel);
+      const start = request.debug ? startDebugModel : request.ownModel ? startOwnModel : undefined;
+      runModel = await start?.(request, this.config.modelGateway?.model);
+      const route = await this.routeFor(request, runModel);
       const prompts = await this.loadPrompts(request.thread.characters, controller.signal);
       const client = this.clientFor(request, prompts, route);
       const threadOptions = { ...this.threadOptions(route), workingDirectory: prompts.root };
@@ -108,13 +110,13 @@ export class CodexRunner {
     } finally {
       clearTimeout(timeout);
       signal?.removeEventListener("abort", abort);
-      await debugModel?.close();
+      await runModel?.close();
     }
   }
 
   private async routeFor(
     request: InternalRunRequest,
-    debugModel?: { provider: ModelProvider; model: string },
+    runModel?: { provider: ModelProvider; model: string },
   ): Promise<ModelRoute> {
     const config = this.config;
     const { thread, codexThreadId, uid } = request;
@@ -123,8 +125,8 @@ export class CodexRunner {
         (codexThreadId === null ? pointer != null : !codexThreadId || pointer?.codexThreadId !== codexThreadId)) {
       throw new Error("Invalid Preview session binding.");
     }
-    const adapter = debugModel?.provider ?? config.gatewayAdapter;
-    const model = debugModel?.model ?? config.modelGateway?.model;
+    const adapter = runModel?.provider ?? config.gatewayAdapter;
+    const model = runModel?.model ?? config.modelGateway?.model;
     if (!adapter || !model) throw new Error("Missing Preview model adapter.");
     if (pointer) await new SessionSnapshotService(config.codexHome, config.snapshotMaxBytes).verifyGatewaySnapshot(pointer, model);
     return { ...config, ...adapter, model };
@@ -165,7 +167,7 @@ export class CodexRunner {
       ...(kind === "gm" ? [render("host.gm", { threadId: request.thread.id })] : []),
       ...(named ? [] : voiced.map((character) => render("host.persona", { character, persona: prompts.personas[character]! }))),
       // Engine leaves this text out where the installation has none.
-      ...(request.nsfwEnabled && prompts.bundle.documents.some(({ id }) => id === "host.adult") ? [render("host.adult")] : []),
+      ...(request.nsfwEnabled && !request.ownModel && prompts.bundle.documents.some(({ id }) => id === "host.adult") ? [asPrivate(render("host.adult"))] : []),
       request.input,
     ].join("\n\n");
   }

@@ -49,6 +49,7 @@ export function baseRun(overrides: Partial<StoredRunRecord> = {}): StoredRunReco
     input: "hello",
     nsfwEnabled: false,
     debug: false,
+    ownModel: false,
     idempotencyKey: "base-run",
     idempotencyFingerprint: "base-run",
     createdNewThread: false,

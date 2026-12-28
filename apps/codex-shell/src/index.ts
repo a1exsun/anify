@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { CodexShellCore, configurationErrorResponse } from "./core/shellCore.js";
 import { anifyLoginRequiredPayload } from "./shared/anifyAuth.js";
 import { PERSONAS_PATH } from "./shared/enginePaths.js";
+import { PHONE_HOST } from "./shared/modelGateway.js";
 import type { QueuedRunMessage } from "./shared/types.js";
 import {
   allowedContainerHosts,
@@ -15,6 +16,7 @@ import {
 } from "./worker/env.js";
 import { verifyFirebaseAuthorizationHeader } from "./worker/firebaseJwt.js";
 import { engineEgress } from "./worker/engineEgress.js";
+import { phoneEgress } from "./worker/phoneEgress.js";
 import { modelEgress } from "./worker/modelEgress.js";
 import { DurableObjectRuntimeRegistry } from "./worker/registry.js";
 
@@ -61,6 +63,11 @@ export class CodexShell extends Container<WorkerEnv> {
     await this.core.failExhaustedRun(runId);
   }
 
+  /** Called only by the egress of this container, so no address of the public API leads here. */
+  async askPhone(runId: string, chat: string): Promise<Response> {
+    return this.core.askPhone(runId, chat);
+  }
+
   override onStart() {
     console.log(JSON.stringify({ code: "CODEX_SHELL_CONTAINER_STARTED" }));
   }
@@ -77,7 +84,7 @@ export class CodexShell extends Container<WorkerEnv> {
 
 // Assigned here because a static class field would bypass the Container setter that registers handlers.
 // It needs the environment while loading, so a malformed address of the gateway or of Engine stops the Worker from starting.
-CodexShell.outboundByHost = { ...engineEgress(workerEnv), ...modelEgress(workerEnv) };
+CodexShell.outboundByHost = { ...engineEgress(workerEnv), ...modelEgress(workerEnv), [PHONE_HOST]: phoneEgress };
 
 const app = new Hono<{ Bindings: WorkerEnv }>();
 
@@ -89,6 +96,8 @@ app.get("/", (c) => c.text(
     "DELETE /v1/user-data - Delete the authenticated user's shell data\n" +
     "GET /v1/runs/<RUN_ID> - Read run status\n" +
     "GET /v1/runs/<RUN_ID>/events - Stream public run events\n" +
+    "GET /v1/runs/<RUN_ID>/model/<CALL_ID> - Read a question for the model of the player\n" +
+    "POST /v1/runs/<RUN_ID>/model/<CALL_ID> - Answer it\n" +
     "GET /v1/messages?threadId=<THREAD_ID> - Read conversation history",
 ));
 app.get("/health", (c) => c.json({ ok: true }));

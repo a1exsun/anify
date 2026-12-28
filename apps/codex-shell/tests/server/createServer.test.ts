@@ -74,6 +74,7 @@ describe("createServer internal API", () => {
       ["input", ""],
       ["nsfwEnabled", undefined, null, "true", 1],
       ["debug", undefined, null, "true", 1],
+      ["ownModel", undefined, null, "true", 1],
       ["anifyAuth", null],
       ["anifyAuth.firebaseIdToken", ""],
       ["anifyAuth.uid", "", "u2"],
@@ -291,6 +292,7 @@ function internalRunPayload() {
     input: "hello",
     nsfwEnabled: false,
     debug: false,
+    ownModel: false,
     thread: {
       uid: "u1",
       id: "gm:default",

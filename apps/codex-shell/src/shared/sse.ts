@@ -1,8 +1,9 @@
-import type { PublicRunEvent } from "./types.js";
+import type { ModelAskedEvent, PublicRunEvent } from "./types.js";
 
-export function formatSseEvent(seq: number, event: PublicRunEvent): string {
+/** An event without a number leaves the last-event-id of the reader as it is. */
+export function formatSseEvent(seq: number | null, event: PublicRunEvent | ModelAskedEvent): string {
   return [
-    `id: ${seq}`,
+    ...(seq === null ? [] : [`id: ${seq}`]),
     `event: ${event.type}`,
     `data: ${JSON.stringify(event.data)}`,
     "",

@@ -58,7 +58,7 @@ describe("workerConfigFromEnv", () => {
 
   it("allows only standard HTTPS for Engine", () => {
     const hosts = (url: string) => allowedContainerHosts({ ANIFY_ENGINE_MCP_URL: url } as WorkerEnv);
-    expect(hosts("https://engine.example/mcp")).toEqual(["engine.example"]);
+    expect(hosts("https://engine.example/mcp")).toEqual(["engine.example", "phone.model"]);
     for (const url of ["http://engine.example/mcp", "https://engine.example:8443/mcp", "https://user:password@engine.example/mcp"]) {
       expect(() => hosts(url)).toThrow(/must use standard HTTPS/u);
     }
@@ -77,7 +77,7 @@ describe("Preview model gateway", () => {
     const collected = collectContainerEnv(preview, "control-token");
     expect(JSON.stringify(collected)).not.toMatch(/gateway-key/u);
     expect(collected).toMatchObject({ ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: "https://gateway.example", ANIFY_CODEX_SHELL_MODEL: "gateway-model" });
-    expect(allowedContainerHosts(preview)).toEqual(["gateway.example", "engine.example"]);
+    expect(allowedContainerHosts(preview)).toEqual(["gateway.example", "engine.example", "phone.model"]);
   });
 
   it("fails closed without its own key", () => {
@@ -105,7 +105,7 @@ describe("Preview model gateway", () => {
   it.each([undefined, "", "${MODEL_GATEWAY_URL}"])("starts for debug runs only when the gateway address is %j", (url) => {
     const env = { ...preview, ANIFY_CODEX_SHELL_MODEL_GATEWAY_URL: url, ANIFY_CODEX_SHELL_MODEL: "${MODEL_NAME}", OIY_PREVIEW_API_KEY: undefined } as unknown as WorkerEnv;
     expect(() => assertStartable(env)).not.toThrow();
-    expect(allowedContainerHosts(env)).toEqual(["engine.example"]);
+    expect(allowedContainerHosts(env)).toEqual(["engine.example", "phone.model"]);
     expect(modelEgress(env)).toEqual({});
     const config = serverConfigFromEnv({ ...SERVER_ENV, ...collectContainerEnv(env, "token") });
     expect(config.modelGateway).toBeUndefined();

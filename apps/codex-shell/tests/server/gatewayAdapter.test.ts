@@ -472,7 +472,7 @@ it("starts and resumes a character and the GM on the gateway and rejects foreign
     const gm = key === "gm";
     const seen: ThreadEvent[] = [];
     for await (const event of runner.run({
-      uid: "u", anifyAuth: { uid: "u", firebaseIdToken: "synthetic" }, runId: "run-1", codexThreadId, input: "继续", nsfwEnabled: false, debug: false, runTimeoutMs: 20_000,
+      uid: "u", anifyAuth: { uid: "u", firebaseIdToken: "synthetic" }, runId: "run-1", codexThreadId, input: "继续", nsfwEnabled: false, debug: false, ownModel: false, runTimeoutMs: 20_000,
       thread: { uid: "u", id: gm ? "gm:synthetic" : `character:${key}`, kind: gm ? "gm" : "character", characters: gm ? [] : [key], codexThreadId, sessionSnapshot, createdAt: "", updatedAt: "" },
     })) seen.push(event);
     if (seen.at(-1)?.type === "turn.failed") throw new Error("Provider turn failed");

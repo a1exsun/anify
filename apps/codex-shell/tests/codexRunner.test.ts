@@ -71,6 +71,14 @@ describe("CodexRunner", () => {
     await expect(send({ ...request, thread: { ...request.thread, kind: "character", characters: ["lynn", "nobody"] } })).rejects.toThrow("RUN_EXECUTION_FAILED");
   });
 
+  it("never gives the private instructions to the model of the player", async () => {
+    const { prompts, send } = fakeCodex();
+    await send({ ...baseRequest(null), nsfwEnabled: true });
+    await send({ ...baseRequest(null), nsfwEnabled: true, ownModel: true });
+    expect(prompts[0]).toContain(`<anify-private>${ADULT_PLACEHOLDER}</anify-private>`);
+    expect(prompts[1]).not.toContain(ADULT_PLACEHOLDER);
+  });
+
   it("runs without the adult instructions while the installation has no text for them", async () => {
     const { bundle, ...rest } = await loadPrompts();
     const documents = bundle.documents.filter(({ id }) => id !== "host.adult");
@@ -247,6 +255,7 @@ function baseRequest(codexThreadId: string | null) {
     input: "hello",
     nsfwEnabled: false,
     debug: false,
+    ownModel: false,
     thread: {
       uid: "u1",
       id: "gm:lynn:default",

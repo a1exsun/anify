@@ -36,7 +36,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("container process during
 
     const uid = engine.uids.A;
     const turn = (runId: string, input: string) => ({
-      uid, runId, codexThreadId: null, input, nsfwEnabled: false, debug: true, runTimeoutMs: 60_000,
+      uid, runId, codexThreadId: null, input, nsfwEnabled: false, debug: true, ownModel: false, runTimeoutMs: 60_000,
       anifyAuth: { uid, firebaseIdToken: engine.tokens.A },
       thread: { uid, id: "character:lynn", kind: "character", characters: ["lynn"], codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
     });

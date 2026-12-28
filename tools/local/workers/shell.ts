@@ -13,6 +13,8 @@ const NO_MODEL = '本机没有接入模型，只能用固定回复。请先打�
 
 const CONTAINERS = `
   import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+  /** Which container works on a run. */
+  export const containers = new Map();
   export class ContainerProxy extends WorkerEntrypoint {}
   export const getContainer = (binding, name) => binding.get(binding.idFromName(name));
   export class Container extends DurableObject {
@@ -21,8 +23,9 @@ const CONTAINERS = `
       const { pathname } = new URL(request.url);
       // A run that asks for the model gets the explanation as its reply, so that the page shows it.
       if (pathname === '/internal/run-stream') {
-        const { debug, runId } = await request.clone().json();
-        if (!debug) return new Response([
+        const { debug, ownModel, runId } = await request.clone().json();
+        containers.set(runId, this.ctx.id.toString());
+        if (!debug && !ownModel) return new Response([
           { type: 'thread.started', thread_id: runId },
           { type: 'item.completed', item: { id: runId, type: 'agent_message', text: ${JSON.stringify(NO_MODEL)} } },
           { type: 'turn.completed', usage: null },
@@ -35,8 +38,20 @@ const CONTAINERS = `
   }`
 
 const ENTRY = `
+  import { containers } from '@cloudflare/containers';
   import worker, { CodexShell as Shell } from './index.ts';
-  export default worker;
+  export default {
+    ...worker,
+    // Stands in for the network of the containers, through which only the model of the player is asked here.
+    fetch(request, env, ctx) {
+      const { pathname } = new URL(request.url);
+      if (!pathname.startsWith('/phone/')) return worker.fetch(request, env, ctx);
+      const containerId = containers.get(pathname.slice('/phone/'.length));
+      return containerId
+        ? Shell.outboundByHost['phone.model'](new Request('http://phone.model/' + pathname.slice('/phone/'.length), request), env, { containerId })
+        : new Response(null, { status: 404 });
+    },
+  };
   export class CodexShell extends Shell {
     constructor(ctx, env) {
       super(ctx, env);
@@ -67,7 +82,7 @@ export async function shellWorker({ root, state, origins, projectId }: Pick<Loca
   })
 
   const token = randomUUID()
-  const { child, exited, port } = await startServerProcess({ home: join(state, 'codex'), engineMcpUrl: `${origins.api}/engine/mcp`, internalToken: token })
+  const { child, exited, port } = await startServerProcess({ home: join(state, 'codex'), engineMcpUrl: `${origins.api}/engine/mcp`, internalToken: token, phoneUrl: `${origins.api}/shell/phone/` })
 
   return {
     name: 'shell',

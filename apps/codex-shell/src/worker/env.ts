@@ -1,4 +1,4 @@
-import { hasModelGateway, modelGateway } from "../shared/modelGateway.js";
+import { hasModelGateway, modelGateway, PHONE_HOST } from "../shared/modelGateway.js";
 import { configuredRunTimeoutMs } from "../shared/runTimeout.js";
 
 /** The generated types know only what wrangler.jsonc sets. These are the secrets and the overrides of a local .env. */
@@ -82,6 +82,7 @@ export function allowedContainerHosts(env: WorkerEnv): string[] {
   return [
     ...(hasModelGateway(env) ? [modelGateway(env).host] : []),
     requiredEngineHost(env.ANIFY_ENGINE_MCP_URL),
+    PHONE_HOST,
   ];
 }
 

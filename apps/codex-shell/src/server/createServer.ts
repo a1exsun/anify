@@ -196,6 +196,7 @@ function validateRunRequest(body: InternalRunRequest, maxRunTimeoutMs: number): 
   if (typeof body.input !== "string" || body.input.trim() === "") return "input is required.";
   if (typeof body.nsfwEnabled !== "boolean") return "nsfwEnabled must be a boolean.";
   if (typeof body.debug !== "boolean") return "debug must be a boolean.";
+  if (typeof body.ownModel !== "boolean") return "ownModel must be a boolean.";
   if (body.anifyAuth !== undefined) {
     if (!body.anifyAuth || typeof body.anifyAuth !== "object") return "anifyAuth must be an object.";
     if (typeof body.anifyAuth.firebaseIdToken !== "string" || body.anifyAuth.firebaseIdToken.trim() === "") return "anifyAuth.firebaseIdToken is required.";

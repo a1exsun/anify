@@ -47,6 +47,8 @@ export type ThreadRunRequest = {
   nsfwEnabled?: boolean;
   /** Replaces the model with fixed template replies. */
   debug?: boolean;
+  /** The page of the player asks the player's own provider, whose key the server never gets. */
+  ownModel?: boolean;
   thread?: ThreadSelection;
 } & Cast;
 
@@ -83,6 +85,7 @@ export type StoredRunRecord = {
   idempotencyKey: string;
   nsfwEnabled: boolean;
   debug: boolean;
+  ownModel: boolean;
   idempotencyFingerprint: string;
   createdNewThread: boolean;
   engineBearerToken: string | null;
@@ -165,6 +168,12 @@ export type PublicRunEvent =
       };
     };
 
+/** Asks the page of the player to put a question to their model. Never stored, so it has no number, and it is sent again to whoever connects before the answer. */
+export type ModelAskedEvent = {
+  type: "model.asked";
+  data: { version: 1; runId: string; callId: string };
+};
+
 export type StoredRunEvent = {
   runId: string;
   seq: number;
@@ -199,6 +208,7 @@ export type InternalRunRequest = {
   input: string;
   nsfwEnabled: boolean;
   debug: boolean;
+  ownModel: boolean;
   thread: ShellThread;
   anifyAuth: AnifyAuthContext;
   runTimeoutMs: number;

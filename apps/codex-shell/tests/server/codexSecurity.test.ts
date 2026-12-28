@@ -169,7 +169,7 @@ async function openShell(model: string, { engineStatus = 200, kind = "gm" as "gm
     async run() {
       const events: object[] = [];
       for await (const event of runner.run({
-        uid: "u", anifyAuth: { uid: "u", firebaseIdToken: token }, runId: "run-1", codexThreadId: null, input: "hello", nsfwEnabled: false, debug: false, runTimeoutMs: 20_000,
+        uid: "u", anifyAuth: { uid: "u", firebaseIdToken: token }, runId: "run-1", codexThreadId: null, input: "hello", nsfwEnabled: false, debug: false, ownModel: false, runTimeoutMs: 20_000,
         thread: { uid: "u", id: `${kind}:tools`, kind, characters: ["lynn"], codexThreadId: null, sessionSnapshot: null, createdAt: "", updatedAt: "" },
       })) events.push(event);
       return events;

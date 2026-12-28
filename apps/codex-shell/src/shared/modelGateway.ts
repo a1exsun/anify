@@ -2,6 +2,9 @@ const CHAT_PATH = "/api/v1/chat/completions";
 /** Saved with every session and compared when it resumes, so another value would refuse all saved sessions. */
 export const GATEWAY_PROVIDER = "oiy";
 
+/** Exists only inside the container network, where the Worker answers for it with what the page of the player sends. */
+export const PHONE_HOST = "phone.model";
+
 export type ModelGateway = { host: string; endpoint: string; model: string };
 
 /** Without an address, whether empty or still the placeholder of wrangler.jsonc, only debug runs work. */

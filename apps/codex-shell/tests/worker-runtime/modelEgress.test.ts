@@ -31,7 +31,7 @@ it("adds only the gateway key to the fixed request and streams the reply", async
 });
 
 it("registers only Engine and the gateway and never forwards other hosts, paths, methods or models", async () => {
-  expect(Object.keys(CodexShell.outboundByHost!)).toEqual(["engine.example", "gateway.example"]);
+  expect(Object.keys(CodexShell.outboundByHost!)).toEqual(["engine.example", "gateway.example", "phone.model"]);
   const upstream = vi.fn();
   vi.stubGlobal("fetch", upstream);
   for (const request of [
@@ -47,4 +47,17 @@ it("rejects upstream redirects so the key cannot leave the fixed host", async ()
   const response = await egress(chat());
   expect(response.status).toBe(502);
   expect(response.headers.get("location")).toBeNull();
+});
+
+it("hands a question for the page of the player to the Durable Object of the asking container only", async () => {
+  const askPhone = vi.fn(async (_runId: string, _chat: string) => new Response("data: [DONE]\n\n"));
+  const get = vi.fn((_id: string) => ({ askPhone }));
+  const phone = (request: Request) => CodexShell.outboundByHost!["phone.model"]!(
+    request, { CODEX_SHELL: { idFromString: (id: string) => id, get } } as never, { containerId: "c", className: "CodexShell" } as never);
+  expect(await (await phone(new Request("http://phone.model/run-1", { method: "POST", body: "{}" }))).text()).toBe("data: [DONE]\n\n");
+  expect(get).toHaveBeenCalledExactlyOnceWith("c");
+  expect(askPhone).toHaveBeenCalledExactlyOnceWith("run-1", "{}");
+  for (const request of [new Request("http://phone.model/run-1"), new Request("http://phone.model/", { method: "POST" })]) {
+    expect((await phone(request)).status).toBe(403);
+  }
 });

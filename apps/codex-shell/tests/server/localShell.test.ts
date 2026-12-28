@@ -11,6 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { debugReply } from "../../src/server/debugScript.js";
 import { withDescendants } from "../helpers/serverProcess.js";
 import { shellWorker } from "../../../../tools/local/workers/shell.js";
 
@@ -72,6 +73,12 @@ describe.skipIf(!existsSync("../engine/node_modules"))("the Shell of this machin
     gateway = createServer(async (request, response) => {
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(chunk);
+      if (request.url!.startsWith("/shell/")) {
+        const answer = await fetch(new URL(request.url!.slice("/shell".length), url), { method: "POST", body: Buffer.concat(chunks) });
+        response.writeHead(answer.status, { "content-type": answer.headers.get("content-type") ?? "" });
+        for await (const chunk of answer.body ?? []) response.write(chunk);
+        return void response.end();
+      }
       const path = request.url!.replace(/^\/engine/u, "");
       paths.add(request.url!);
       const { host: _host, connection: _connection, "content-length": _length, "transfer-encoding": _encoding, ...headers } = request.headers;
@@ -125,6 +132,39 @@ describe.skipIf(!existsSync("../engine/node_modules"))("the Shell of this machin
   const send = async (...args: Parameters<typeof create>) => settled(await create(...args));
   const started = (id: string) => expect.poll(async () => (await run(id)).status, { timeout: 20_000, interval: 100 }).toBe("running");
 
+  /** Plays the page of the player, whose model gives the fixed replies. Returns the questions it was asked. */
+  const sendOwn = async (input: string, thread?: string) => {
+    const gm = thread !== undefined;
+    const created = await call("POST", "/v1/runs", { input, gm, characters: gm ? [] : ["lynn"], ...(gm ? { thread: { id: thread } } : {}), ownModel: true });
+    expect(created.status).toBe(202);
+    const { runId } = created.body;
+    const events = await fetch(new URL(`/v1/runs/${runId}/events`, url), { headers: { authorization: `Bearer ${token}` } });
+    const questions: string[] = [];
+    let received = "";
+    for await (const text of events.body!.pipeThrough(new TextDecoderStream())) {
+      const parts = (received + text).split("\n\n");
+      received = parts.pop()!;
+      for (const part of parts) {
+        if (!part.startsWith("event: model.asked")) continue;
+        const { callId } = JSON.parse(part.split("data: ")[1]!);
+        const path = `/v1/runs/${runId}/model/${callId}`;
+        const { body } = await call("GET", path);
+        questions.push(JSON.stringify(body));
+        const results = body.messages.filter((message: any) => message.role === "tool" && message.tool_call_id.startsWith(`${runId}:`));
+        const { text = "", call: tool, fail } = debugReply({ runId, input, gm, characters: gm ? [] : ["lynn"] }, results.map((message: any) => message.content));
+        const answer = await fetch(new URL(path, url), {
+          method: "POST", headers: { authorization: `Bearer ${token}` },
+          body: JSON.stringify(fail ? { failed: true } : {
+            text, finish: tool ? "tool-calls" : "stop",
+            calls: tool ? [{ id: `${runId}:${results.length + 1}`, name: `mcp__anify__${tool.name}`, arguments: JSON.stringify(tool.arguments) }] : [],
+          }),
+        });
+        expect(answer.status).toBe(204);
+      }
+    }
+    return { ...await run(runId), questions };
+  };
+
   it("plays, stops, fails, waits and goes on after a restart", async () => {
     expect((await engine.request("C", "POST", "/api/v1/player/save", { name: "Tester", worldId: "anthromyth", language: "zh" })).status).toBe(200);
     expect((await call("GET", "/ready")).status).toBe(200);
@@ -141,6 +181,14 @@ describe.skipIf(!existsSync("../engine/node_modules"))("the Shell of this machin
     expect((await send("@anify-GM", gm)).finalResponse).toContain("[CHOICES: ");
     expect((await send("给我道具", gm)).finalResponse).toContain("[ITEM_GIVE: ");
     expect((await send("模拟失败", gm)).status).toBe("failed");
+
+    // The same conversations with the model of the player, and back.
+    expect(await sendOwn("你好")).toMatchObject({ status: "completed", finalResponse: expect.stringContaining("调试回复：") });
+    const own = await sendOwn("给我金币", gm);
+    expect(own).toMatchObject({ status: "completed", finalResponse: expect.stringContaining("金币") });
+    expect(own.questions.length).toBeGreaterThan(2);
+    expect(await sendOwn("模拟失败", gm)).toMatchObject({ status: "failed", error: "RUN_PROVIDER_UNAVAILABLE", questions: [expect.any(String)] });
+    expect((await send("给我道具", gm)).finalResponse).toContain("[ITEM_GIVE: ");
 
     const slow = await create("模拟慢回复", gm);
     await started(slow);
