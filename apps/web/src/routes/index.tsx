@@ -15,6 +15,7 @@ import { useCurrentWorld } from "@/contexts/WorldContext";
 import { useCharacterStore } from "@/stores/characterStore";
 import { characterPortraitOptions, selectedCharacterPortrait } from "@/lib/characterPortraits";
 import { useOutfitStore } from "@/stores/outfitStore";
+import { useDrafts } from "@/create/drafts";
 import { useSave } from "@/hooks/useSave";
 import { useAppI18n } from "@/i18n/useAppI18n";
 import { isMobileDevice } from "@/lib/deviceDetect";
@@ -39,6 +40,8 @@ function Dashboard() {
   const [showContacts, setShowContacts] = useState(false);
   const [showOutfits, setShowOutfits] = useState(false);
   const { messages, earlier, chatHistoryLoading: isHistoryLoading, chatReady, contact, draftGone, draftRenewed, readContactAgain } = useGameData();
+  const { data: drafts } = useDrafts(!!contact?.draftId);
+  const draft = drafts?.find(({ id }) => id === contact?.draftId);
   const setActiveCharacter = useCharacterStore((state) => state.setActiveCharacter);
   const [showDraftGone, setShowDraftGone] = useState(false);
   const currentWorld = useCurrentWorld();
@@ -236,7 +239,7 @@ function Dashboard() {
         {/* What a draft says is not public yet, and its author can go on with it. */}
         {contact?.draftId && (
           <div className="flex flex-col items-start gap-1 text-white" data-testid="home-draft">
-            <span className="rounded-full border border-amber-300/40 bg-amber-500/60 px-3 text-base">{t("home.draft.badge")}</span>
+            <span className="rounded-full border border-amber-300/40 bg-amber-500/60 px-3 text-base whitespace-nowrap">{t(draft?.state === "live" && draft.changed ? "home.draft.changed" : `create.state.${draft?.state ?? "draft"}`)}</span>
             <Link className="flex min-h-11 items-center gap-1.5 rounded-xl border border-white/30 bg-black/45 px-3 text-base backdrop-blur-md" params={{ draftId: contact.draftId }} to="/create/$draftId">
               <PencilLine aria-hidden size={18} />{t("home.draft.edit")}
             </Link>

@@ -20,8 +20,8 @@ const official = (id: string): ListedCharacter => {
 const DRAFT = 'A'.repeat(32);
 const DRAFT_NAME = { zh: '雾里的灯塔看守人', en: 'The Keeper of the Lighthouse in the Fog' };
 const WORDS = {
-  zh: { contacts: '通讯录', groups: ['这个世界的人', '大家做的人物', '我的草稿'], badge: '草稿 · 未提交', edit: '接着改', hello: '灯还亮着，进来吧。', gone: '这份草稿现在不能聊了' },
-  en: { contacts: 'Contacts', groups: ['In this world', 'Made by players', 'My drafts'], badge: 'Draft · not submitted', edit: 'Edit', hello: 'The light is still on. Come in.', gone: 'You cannot talk to this draft any more' },
+  zh: { contacts: '通讯录', groups: ['这个世界的人', '大家做的人物', '我的草稿'], badge: '草稿', edit: '接着改', hello: '灯还亮着，进来吧。', gone: '这份草稿现在不能聊了' },
+  en: { contacts: 'Contacts', groups: ['In this world', 'Made by players', 'My drafts'], badge: 'Draft', edit: 'Edit', hello: 'The light is still on. Come in.', gone: 'You cannot talk to this draft any more' },
 };
 
 /** Lyra and Lynn speak for people of the world, Thera is published only, and one of three drafts can talk. */
@@ -78,7 +78,7 @@ for (const [language, width, height] of [['zh', 390, 844], ['en', 390, 844], ['z
     await shot('contacts-draft');
     await draft.tap();
     const mark = page.getByTestId('home-draft');
-    await expect(mark).toContainText(words.badge);
+    await expect(mark.getByText(words.badge, { exact: true })).toBeVisible();
     await expect(page.locator('.character-wrapper img')).toHaveAttribute('src', '/r2/thera.webp');
     await expectLocatorInViewport(mark, 'mark of the draft');
     await expectNoLocatorOverlap(page.locator('.home-container').getByText(DRAFT_NAME[language], { exact: true }), page.getByTestId('home-action-menu'), 'name and the menu');
@@ -307,3 +307,19 @@ for (const [language, width, height] of [['zh', 390, 844], ['en', 320, 568]] as 
     if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/author-${language}-${width}.png` }); }
   });
 }
+
+test('the home page says what became of a draft', async ({ page }) => {
+  const { studio } = await open(page);
+  await openContacts(page);
+  await panel(page).getByText(DRAFT_NAME.en, { exact: true }).tap();
+  for (const [state, changed, words] of [['draft', false, 'Draft'], ['submitted', false, 'In review'], ['declined', false, 'Not accepted'], ['live', false, 'Live'], ['live', true, 'Live · changed']] as const) {
+    Object.assign(studio, { state, changed });
+    await page.reload();
+    await expect(page.getByTestId('home-draft').locator('span').first()).toHaveText(words);
+  }
+  // The longest one, where there is the least room.
+  await page.setViewportSize({ width: 568, height: 320 });
+  if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/side-changed-en-568.png` }); }
+  await expectNoLocatorOverlap(page.getByTestId('home-draft'), page.getByTestId('background-music-button'), 'mark of the draft and the music button');
+  await expectNoLocatorOverlap(page.getByTestId('home-draft'), page.getByTestId('home-action-menu'), 'mark of the draft and the menu');
+});

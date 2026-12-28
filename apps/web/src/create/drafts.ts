@@ -17,6 +17,8 @@ export interface ListedDraft {
   preview: string | null;
   /** What became of the last submission. The draft can always be changed further. */
   state: 'draft' | 'submitted' | 'live' | 'declined';
+  /** Whether it was changed since the last submission. */
+  changed: boolean;
   pullRequest: string | null;
 }
 
@@ -37,9 +39,9 @@ export const deleteDraft = (id: string) => request(`/${id}`, 'DELETE');
 /** `version` is the one that the player has read. Studio refuses any other. */
 export const submitDraft = (id: string, author: string, version: number) => request(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author, version }) as Promise<Pick<Draft, 'state' | 'pullRequest'>>;
 
-export function useDrafts() {
+export function useDrafts(enabled = true) {
   const uid = useAuth().user?.uid;
-  return useSWR(uid ? ['drafts', uid] : null, async () => (await request('') as { drafts: ListedDraft[] }).drafts);
+  return useSWR(enabled && uid ? ['drafts', uid] : null, async () => (await request('') as { drafts: ListedDraft[] }).drafts);
 }
 
 export function useDraft(id: string) {
