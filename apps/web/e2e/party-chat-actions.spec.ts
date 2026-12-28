@@ -134,6 +134,30 @@ for (const [language, team, offline, width, height] of [
   });
 }
 
+test('a character whom the player took along and who goes offline can no longer be talked to, and the story goes on', async ({ page }) => {
+  const save = { ...partySave('mira'), companion: { id: 'mira', name: 'Mira', description: 'Calm.' } };
+  const [mira] = speakersOf({ ...e2eWorld, characters: [{ ...lynn!, id: 'mira', characterId: 'mira', name: 'Mira' }] });
+  await installGameApiMock(page, { initialSave: save, characters: [mira!] });
+  await page.route('**/api/codex/v1/messages?**', (route) => new URL(route.request().url()).searchParams.get('threadId') !== `character:mira:${save.worldId}`
+    ? route.fallback() : route.fulfill({ json: { messages: [{ id: 'old', role: 'assistant', content: 'See you tomorrow.' }], nextCursor: null } }));
+  const runs = runsOf(page);
+  const box = page.getByRole('textbox');
+  const talk = () => page.locator('span.sr-only').filter({ hasText: /^Mira$/u }).locator('..').click();
+  await page.goto('/adventure');
+  await talk();
+  await expect(box).toBeEnabled();
+
+  await page.route('**/api/v1/characters', (route) => route.fulfill({ json: { characters: [] } }));
+  await page.reload();
+  await talk();
+  await expect(page.getByText('See you tomorrow.', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('adventure-offline')).toHaveText('Mira · Cannot chat now');
+  await expect(box).toBeDisabled();
+  await page.getByText('Adventure', { exact: true }).locator('..').click();
+  await page.getByTestId('adventure-choice-0').click();
+  await expect.poll(() => runs).toMatchObject([{ gm: true, characters: ['mira'] }]);
+});
+
 test('without the list of characters the whole team is there', async ({ page }) => {
   await installGameApiMock(page, { world: trio, initialSave: partySave('lynn', 'lyra', 'thera') });
   await page.route('**/api/v1/characters', (route) => route.fulfill({ status: 503, json: {} }));

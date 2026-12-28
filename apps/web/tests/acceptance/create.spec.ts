@@ -346,9 +346,9 @@ test('a player writes a world by talking, adds a photo, plays it, comes back, sh
   }).toPass();
 });
 
-test('the AI of the player speaks for a companion and tells the story, also after a reload, until it is switched off', async ({ page, go, origin }) => {
+test('the AI of the player speaks for a companion, at home and in the adventure, and tells the story, also after a reload, until it is switched off', async ({ page, go, origin }) => {
   const leaks: string[] = [];
-  const runs: { debug?: boolean; ownModel?: boolean }[] = [];
+  const runs: { debug?: boolean; ownModel?: boolean; thread?: { id?: string } }[] = [];
   page.on('request', (sent) => {
     if (!sent.url().includes('/__local/models/') && (sent.url() + (sent.postData() ?? '') + JSON.stringify(sent.headers())).includes(KEY)) leaks.push(new URL(sent.url()).pathname);
     if (sent.method() === 'POST' && sent.url().endsWith('/v1/runs')) runs.push(sent.postDataJSON());
@@ -360,7 +360,7 @@ test('the AI of the player speaks for a companion and tells the story, also afte
     return (await player.chat(line)).innerText();
   };
 
-  await go('adventure');
+  await go('companion');
   await connect(page, origin);
   await own.click();
   await expect(own).toHaveAttribute('aria-pressed', 'true');
@@ -379,8 +379,34 @@ test('the AI of the player speaks for a companion and tells the story, also afte
     await player.answered(60_000);
     await expect(player.story().getByText('模拟慢回复', { exact: true })).toHaveCount(1);
   });
-  expect(runs).toHaveLength(3);
+  await test.step('alone with the companion in the adventure, with a reload in the middle and a stop', async () => {
+    const open = () => page.locator('span.sr-only').filter({ hasText: /^塞拉$/u }).locator('..').click();
+    const said = (line: string) => page.getByText(line, { exact: true });
+    const reply = page.getByText('你的话我收到了。');
+    await open();
+    await player.words().fill('模拟慢回复');
+    await player.words().press('Enter');
+    await expect(player.button('停止回复')).toBeVisible();
+    await page.reload();
+    await open();
+    await expect(reply).toBeVisible({ timeout: 60_000 });
+    await expect(said('模拟慢回复')).toHaveCount(1);
+    await expect(player.words()).toBeEnabled();
+    await player.words().fill('模拟慢回复');
+    await player.words().press('Enter');
+    await player.button('停止回复').click();
+    await expect(player.words()).toBeEnabled();
+    await player.words().fill('你在吗');
+    await player.words().press('Enter');
+    await expect(reply).toHaveCount(2);
+    await page.reload();
+    await open();
+    await expect(said('你在吗')).toBeVisible();
+    await expect(reply).toHaveCount(2);
+  });
+  expect(runs).toHaveLength(6);
   for (const run of runs) expect(run).toMatchObject({ ownModel: true });
+  for (const run of runs.slice(3)) expect(run.thread?.id).toMatch(/^character:thera:[a-z0-9-]+$/);
 
   await page.goto('/settings');
   await player.button(/创作 AI/).click();
@@ -389,7 +415,8 @@ test('the AI of the player speaks for a companion and tells the story, also afte
   // The local start turns debug mode on again by itself, because no other AI is here.
   expect(await talk('我喜欢雨天吗？')).toContain('我还记得：我喜欢雨天');
   await expect(page.getByText('请记住我喜欢雨天', { exact: true })).toBeVisible();
-  expect(runs[3]).toMatchObject({ debug: true });
-  expect(runs[3]).not.toHaveProperty('ownModel');
+  await expect(page.getByText('你在吗', { exact: true })).toHaveCount(0);
+  expect(runs[6]).toMatchObject({ debug: true });
+  expect(runs[6]).not.toHaveProperty('ownModel');
   expect(leaks).toEqual([]);
 });
