@@ -66,7 +66,7 @@ Entering again restores the stored save. If the world was republished, Engine co
 
 ## Tool results
 
-A tool that reads (`anify_begin_operation`, `anify_save_get`, a recovered or refused `roll_check`) returns the whole save. A tool that writes returns `save_note` and only the fields it changed, nested like the save: `null` means removed and a list is always complete. A commit leaves out the narration the GM has just sent. If the player changed the save between the check, or the start, and the commit, the commit returns the whole save without `save_note`. Codex gives the model only `structuredContent`; `content` repeats it as compact JSON for clients that read only text.
+A tool that reads (`anify_begin_operation`, `anify_save_get`, a recovered or refused `roll_check`) returns the whole save. Only in a character chat of Shell `anify_begin_operation` returns just the operation ID and the name, profession and gender of the player. A tool that writes returns `save_note` and only the fields it changed, nested like the save: `null` means removed and a list is always complete. A commit leaves out the narration the GM has just sent. If the player changed the save between the check, or the start, and the commit, the commit returns the whole save without `save_note`. Codex gives the model only `structuredContent`; `content` repeats it as compact JSON for clients that read only text.
 
 ## Media bookmarks
 

@@ -106,6 +106,22 @@ test('a run of Shell reaches only the memories of its own characters, and memori
   for (const character of ['Ada', 'ada_b', '../ada', 'draft-Ab-12']) assert.match(await remember(null, character), /must be a character ID/, character);
 });
 
+test('a character chat of Shell learns who the player is without the save, and everybody else gets the save', async () => {
+  const env = createEnv();
+  const begin = async (operation: string, headers: Record<string, string>) => {
+    const response = await send(env, '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'anify_begin_operation', arguments: {} } }, headers: { 'x-anify-operation-id': operation, ...headers } });
+    return (await response.json() as any).result.structuredContent;
+  };
+  const chat = { 'x-anify-characters': 'lynn' };
+  assert.deepEqual(await begin('early', chat), { operation_id: 'early' }, 'nobody has a profile yet');
+  await tool(env, 'anify_save_initialize', { operation_id: 'init', name: 'Mira', profession: 'Mage', gender: 'female', other: 'Tall' });
+  assert.deepEqual(await begin('chat', chat), { operation_id: 'chat', player: { name: 'Mira', profession: 'Mage', gender: 'female' } });
+  for (const [operation, headers] of [['gm', { ...chat, 'x-anify-gm-thread-id': 'gm:one' }], ['native', {}]] as const) {
+    const result = await begin(operation, headers);
+    assert.deepEqual([result.operation_id, result.pending, result.save.profile.other], [operation, false, 'Tall']);
+  }
+});
+
 test('memories are found by the words of Chinese and English, the ones with most words first', async () => {
   const env = createEnv();
   const memories = ['玩家最喜欢的颜色是蓝色。', '我们去了北方的集市，我买了一把剑。', '玩家怕黑。', '玩家喜欢猫。', '玩家喜欢喝茶。', 'Mira likes the color blue.', 'Mira is afraid of the dark.'];

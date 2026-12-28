@@ -15,6 +15,7 @@ import {
   GmResolutionRejected,
   startAdventure,
   beginOperation,
+  forCharacterChat,
   resolveTrustedOperationId,
   getPendingTurn,
   rollCheck,
@@ -172,6 +173,7 @@ async function handleJsonRpc(
       result = authStatus(user, env);
     } else if (name === 'anify_begin_operation') {
       result = await beginOperation(user, env, trustedOperationId, bindings);
+      if (runCharacters && !gmThreadHeader?.trim()) result = forCharacterChat(result);
     } else if (name === 'anify_pending_turn_get') {
       result = await getPendingTurn(user, env, bindings);
     } else if (name === 'anify_start_adventure') {

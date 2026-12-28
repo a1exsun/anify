@@ -225,6 +225,13 @@ export async function beginOperation(
   });
 }
 
+/** A character needs the operation for a memory, and who the player is. The whole save would stay in the conversation with every turn. */
+export function forCharacterChat({ operation_id, save }: ToolResult): ToolResult {
+  if (!save) return { operation_id };
+  const { name, profession, gender } = (save as CanonicalSaveRecord).profile;
+  return { operation_id, player: { name, profession, gender } };
+}
+
 export async function resolveTrustedOperationId(
   user: AuthPayload,
   env: Env,
