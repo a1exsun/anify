@@ -101,7 +101,9 @@ test('a run of Shell reaches only the memories of its own characters, and memori
   assert.deepEqual([await search('ada', 'bo'), await remember('ada', 'bo')], Array(2).fill('This run reaches only the memories of its characters: ada.'));
   assert.equal(await search('(none)', 'ada'), 'This run reaches only the memories of its characters: (none).');
   assert.deepEqual(await search(null, 'bo'), ['Of bo.'], 'a native client names nobody, and the refused call stored nothing');
-  for (const character of ['Ada', 'ada_b', '../ada']) assert.match(await remember(null, character), /must be a character ID/, character);
+  const trial = `draft-${'Ab_-'.repeat(8)}-12`;
+  assert.equal((await remember(trial, trial)).stored, true, 'a character that somebody tries out remembers too');
+  for (const character of ['Ada', 'ada_b', '../ada', 'draft-Ab-12']) assert.match(await remember(null, character), /must be a character ID/, character);
 });
 
 test('memories are found by the words of Chinese and English, the ones with most words first', async () => {

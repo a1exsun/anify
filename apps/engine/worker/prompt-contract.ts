@@ -75,13 +75,8 @@ export function validatePromptDocuments(value: unknown): PromptDocument[] {
   return documents.sort((a, b) => a.id.localeCompare(b.id));
 }
 
-// shortcut: the personas are prompts of Engine, until characters are modules. Nothing else knows where they come from.
-export function personaDocument(documents: PromptDocument[], characterId: string): PromptDocument | undefined {
-  return documents.find(({ id }) => id === `persona.${characterId}`);
-}
-
-/** The instruction files and the personas. Everything else is for hosts and tools. */
-export const isReadable = ({ id, filePath }: PromptDocument) => filePath !== null || id.startsWith('persona.');
+/** The instruction files. Everything else is for hosts and tools. */
+export const isReadable = ({ filePath }: PromptDocument) => filePath !== null;
 
 export function renderPrompt(documents: PromptDocument[], id: string, variables: Record<string, string> = {}): string {
   const document = documents.find(d => d.id === id);

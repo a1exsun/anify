@@ -1,6 +1,8 @@
 import repositoryDocuments from '../prompts/documents.json' with { type: 'json' };
+import { TRIAL } from '@anify/module-contract/trial';
 import { getKvText } from './kv-read.ts';
-import { personaDocument, promptHash, renderPrompt, validatePromptDocuments, type PromptBundle, type PromptDocument } from './prompt-contract.ts';
+import { personaOf } from './characters.ts';
+import { isReadable, promptHash, renderPrompt, validatePromptDocuments, type PromptBundle, type PromptDocument } from './prompt-contract.ts';
 
 const PREFIX = '@anify-prompt:';
 export function promptRef(id: string, variables: Record<string, string> = {}): string {
@@ -35,8 +37,22 @@ const PERSONA_PATH = /^\/api\/v1\/personas\/([^/]+)$/;
 export async function publishedResponse(request: Request, env: Env): Promise<Response> {
   const [, characterId] = PERSONA_PATH.exec(new URL(request.url).pathname) ?? [];
   if (!characterId) return publishedPromptsResponse(request, env);
-  const persona = personaDocument((await loadPrompts(env)).documents, characterId);
-  return new Response(persona?.content ?? null, { status: persona ? 200 : 404, headers: { 'Cache-Control': 'private, no-store' } });
+  const persona = await personaOf(env.WORLD_DATA, characterId);
+  return new Response(persona, { status: persona === null ? 404 : 200, headers: { 'Cache-Control': 'private, no-store' } });
+}
+
+/** What `anify_prompt_get` returns: instruction files, and characters as `persona.<character ID>`. */
+export async function readDocuments(ids: string[], bundle: PromptBundle, env: Env): Promise<PromptDocument[]> {
+  const documents = await Promise.all([...new Set(ids)].map(async (id) => {
+    if (!id.startsWith('persona.')) return bundle.documents.find((document) => document.id === id && isReadable(document));
+    // A GM could read it here, with a save and paid tools at hand. Only Shell gets the text that nobody has reviewed, for a chat.
+    if (id.startsWith(`persona.${TRIAL}`)) return undefined;
+    const content = await personaOf(env.WORLD_DATA, id.slice('persona.'.length));
+    return content === null ? undefined : { id, title: id, category: 'character' as const, content, filePath: null, variables: [] };
+  }));
+  const unknown = ids.filter((id) => !documents.some((document) => document?.id === id));
+  if (!ids.length || unknown.length) throw new Error(`Unknown prompt ID ${unknown.map((id) => JSON.stringify(id)).join(', ') || '(none given)'}.`);
+  return documents.filter((document) => document !== undefined);
 }
 
 /** The whole bundle, or 304 while the caller has the current one. */

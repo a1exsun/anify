@@ -1,5 +1,5 @@
-import { isReadable, type PromptBundle } from './prompt-contract.ts';
-import { promptRef, loadPrompts, resolvePromptReferences } from './prompt-runtime.ts';
+import type { PromptBundle } from './prompt-contract.ts';
+import { promptRef, loadPrompts, readDocuments, resolvePromptReferences } from './prompt-runtime.ts';
 import { generateAdventureMedia, adventureMediaStatus } from './adventure-media.ts';
 import { bearerToken, resolveAuthPayloadFromToken, type AuthPayload } from './auth.ts';
 import { readUserState } from './operation-store.ts';
@@ -167,10 +167,7 @@ async function handleJsonRpc(
       : trustedOperationId;
     let result: ToolResult | null = null;
     if (name === 'anify_prompt_get') {
-      const ids = Array.isArray(args.ids) ? args.ids : [];
-      const unknown = ids.filter(id => !prompts!.documents.some(d => d.id === id && isReadable(d)));
-      if (!ids.length || unknown.length) throw new Error(`Unknown prompt ID ${unknown.map(id => JSON.stringify(id)).join(', ') || '(none given)'}.`);
-      result = { documents: prompts!.documents.filter(d => ids.includes(d.id)) };
+      result = { documents: await readDocuments(Array.isArray(args.ids) ? args.ids.map(String) : [], prompts!, env) };
     } else if (name === 'anify_auth_status') {
       result = authStatus(user, env);
     } else if (name === 'anify_begin_operation') {

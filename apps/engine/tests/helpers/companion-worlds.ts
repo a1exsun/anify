@@ -1,5 +1,6 @@
 import type { WorldMetadata } from '@anify/module-contract';
-import { worldKey } from '@anify/module-contract/trial';
+import { characterKey, worldKey } from '@anify/module-contract/trial';
+import type { PublishedCharacter } from '@anify/module-contract/character';
 
 /** A small synthetic published world whose area and NPC IDs repeat across worlds, so any mix-up between saves is visible. */
 export function companionWorld(id: string, options: { prologue?: boolean } = {}): WorldMetadata {
@@ -45,4 +46,14 @@ export function publishedWorld({ campaigns = [], author, ...metadata }: WorldMet
   const locale = { metadata, campaigns, documents: {} };
   const { id } = metadata.world;
   return [worldKey(id), JSON.stringify({ schemaVersion: 1, worldId: id, author, revision, locales: { en: locale, zh: locale } })];
+}
+
+export function publishedCharacter(id: string, changes: Partial<PublishedCharacter> = {}): [string, string] {
+  const both = (en: string, zh: string) => ({ en, zh });
+  const character: PublishedCharacter = {
+    schemaVersion: 1, id, author: 'Test author', age: 27, name: both('Ada Reed', '艾达'), title: both('Ferry pilot', '渡船人'),
+    description: both('Steers the last ferry.', '驾着最后一班渡船。'), greeting: both('Get in.', '上船吧。'), persona: 'You are calm and speak little.',
+    portrait: null, face: null, figure: null, ...changes,
+  };
+  return [characterKey(id), JSON.stringify(character)];
 }

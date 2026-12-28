@@ -109,8 +109,8 @@ type CharacterMemoryInput = {
   limit?: unknown;
 };
 
-/** The form of a module ID in packages/module-contract, but longer, because the ID of a private companion holds a UUID. */
-const CHARACTER_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
+/** A module ID as in packages/module-contract, but longer, because the ID of a private companion holds a UUID, or a character that Studio lets somebody try out. */
+const CHARACTER_ID = /^([a-z0-9][a-z0-9-]{1,63}|draft-[A-Za-z0-9_-]{32}-\d+)$/;
 
 // 500 records of this length still fit in one 2 MB row.
 export const MAX_MEMORY_LENGTH = 1000;

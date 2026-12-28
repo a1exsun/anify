@@ -80,12 +80,10 @@ test('code that runs names nothing of the official world, in its text or in its 
   assert.deepEqual(found('apps/engine/src/a.ts', 'campaign, prologue, mythology, pyrotechnics, flynn'), [])
 })
 
-test('the personas and pictures of the three characters may name them, and nothing else of their world', () => {
+test('the pictures of the three characters may name them, and nothing else of their world', () => {
   const found = (path: string, text: string) => officialWorld(path, Buffer.from(text)).length
   assert.equal(found('apps/studio/shared/gallery.ts', '"lynn", "Lyra Oravia"'), 0)
   assert.equal(found('apps/studio/shared/gallery.ts', 'anthromyth'), 1)
   assert.equal(found('apps/codex-shell/src/core/shellCore.ts', '"lynn"'), 1)
-  const prompts = 'apps/engine/prompts/documents.json'
-  assert.equal(found(prompts, '"id": "persona.lyra",\n"content": "# Lyra Oravia Persona\\nLyra of the Yingji Sect",\n'), 0)
-  assert.equal(found(prompts, '"content": "---\\nname: anify-gm-adventure\\nLyra of the Yingji Sect"'), 2)
+  assert.equal(found('apps/engine/prompts/documents.json', '"content": "---\\nname: anify-gm-adventure\\nLyra of the Yingji Sect"'), 2)
 })

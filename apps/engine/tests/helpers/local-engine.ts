@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { companionWorld, publishedWorld } from './companion-worlds.ts';
+import { companionWorld, publishedCharacter, publishedWorld } from './companion-worlds.ts';
 import { engineClient, type Account } from './engine-client.ts';
 
 // Both ship inside wrangler, which is the declared dependency.
@@ -163,7 +163,7 @@ export async function startLocalEngine(options: { port?: number; corsOrigin?: st
       publishedWorld(companionWorld('world-two', { prologue: true })),
       ...(options.worlds ?? []).map(({ key, value }) => [key, value] as const),
     ];
-    for (const [key, value] of worlds) await publish(key, value);
+    for (const [key, value] of [...worlds, publishedCharacter('lynn'), publishedCharacter('lyra')]) await publish(key, value);
     await seedEngine(runtime);
 
     const { request, tool, save } = engineClient(url, tokens);
