@@ -70,8 +70,8 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
 
       {draft?.state === 'declined' && (
         <p className="text-base leading-6 text-white/85">
-          {t('create.declined')}
-          {draft.pullRequest && <a className="ml-2 inline-block !text-white underline" href={draft.pullRequest} rel="noreferrer" target="_blank">{t('create.declinedReason')}</a>}
+          {t('create.declined')}{' '}
+          {draft.pullRequest && <a className="inline-block whitespace-nowrap !text-white underline" href={draft.pullRequest} rel="noreferrer" target="_blank">{t('create.declinedReason')}</a>}
         </p>
       )}
 
