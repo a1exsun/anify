@@ -150,6 +150,14 @@ test('the room of the repository comes back as it was', async ({ page, draft }) 
   }
 })
 
+test('a function of the AI is there in the next run when it is on globalThis, and eval does not work', async ({ page, draft }) => {
+  await open(page, draft)
+  expect((await draft.run(`globalThis.twice = (value) => value * 2`)).error).toBeUndefined()
+  expect((await draft.run(`return twice(21)`)).value).toBe(42)
+  expect((await draft.run(`return eval('1')`)).error).toContain('EvalError')
+  expect((await draft.run(`return new Function('return 1')()`)).error).toContain('EvalError')
+})
+
 test('names, groups, materials and pictures survive every reload', async ({ page, draft }) => {
   await open(page, draft)
   const describe = `

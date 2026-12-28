@@ -21,6 +21,9 @@ export const answered = (value: unknown): ToolResult => ({ isError: false, conte
 
 export const isKind = (value: unknown): value is Kind => value === 'room' || value === 'world'
 
+/** In both guides, because an AI that keeps its helpers as a text loses its first run. */
+const HELPERS = 'eval and new Function do not work here. To use a function of yours again, put it on globalThis, such as globalThis.addBox = (…) => { … }: it is still there in the next run, until the page is opened anew.'
+
 /** What the AI learns when it connects. */
 export const INSTRUCTIONS = `Build a room or a whole world for Anify together with the user, live on a page in this chat or on their phone. A room is a place in 3D that players walk around in. A world is an adventure with a map, people, enemies and quests, which a game master tells to each player. Speak the language of the user.
 
@@ -30,7 +33,9 @@ export const INSTRUCTIONS = `Build a room or a whole world for Anify together wi
 
 The code of run is the body of an async function. Between two runs the draft stays as it is, but variables do not. console.log and return give you any value. run answers with value, error, logs, ms, the pictures you looked at, and issues: what submit would refuse.`
 
-const ROOM = `In scope of run:
+const ROOM = `${HELPERS}
+
+In scope of run:
 - THREE (all of three.js), RoundedBoxGeometry, mergeGeometries
 - scene: the room, a THREE.Group. Metres, Y up, floor at y=0. Name the objects, so that you can find and change them later. Players stand inside and look around: build a floor, four walls and a ceiling, because everything that is missing is black. Make each wall, the ceiling and each piece of furniture a mesh of its own: the game gives every mesh one box to bump into, and players walk through a box that reaches around the spawn. Of the lights, only PointLight becomes part of the room: intensity in candela, usually 1 to 30, at most 100.
 - room: its room.json { schemaVersion: 1, id, name: {zh, en}, description: {zh, en}, author, spawn: {position: [x, y, z], yaw}, noCollision }. Change its fields directly. id is lowercase words with hyphens. Write name (up to 80 characters) and description (up to 500) in Chinese and in English. The spawn is where the player's feet are; yaw 0 looks to -Z and 90 to -X. noCollision lists the first letters of the names of objects that players walk through.
@@ -38,7 +43,9 @@ const ROOM = `In scope of run:
 
 Five to ten runs are usually enough. If you have the tool submit, ask which name to use as author. Otherwise the user gives it when submitting, so leave author empty. Limits: 3 MB, 100,000 triangles, 25 materials, 4 lights, no transparency, no animation.`
 
-const WORLD = `In scope of run:
+const WORLD = `${HELPERS}
+
+In scope of run:
 - world: the whole world.json { schemaVersion: 1, worldId, author, locales: { zh, en } }. Change it directly. Both languages have the same form { metadata, campaigns, documents } and the same IDs, numbers and pictures; only the texts differ, and every text is needed in both. worldId is lowercase words with hyphens and equals metadata.world.id in both languages. No ID contains a space.
 - format: the JSON Schema of one language. "translated" marks the texts, and "refersTo" the list that an ID must come from. Read the part you need, such as format.properties.metadata.properties.areas.
 - example: a finished world, or undefined if this installation has none. Read how it is done, or begin with a copy: Object.assign(world, example). Then replace its worldId, its author, both metadata.world.id, its stories and its names.
