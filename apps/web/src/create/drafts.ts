@@ -44,7 +44,11 @@ export function useDrafts() {
 
 export function useDraft(id: string) {
   const uid = useAuth().user?.uid;
-  return useSWR(uid ? ['drafts', uid, id] : null, () => request(`/${id}`) as Promise<Draft>);
+  return useSWR(uid ? ['drafts', uid, id] : null, async () => {
+    // The address of the page comes from anywhere, and with slashes it would lead to another part of Anify.
+    if (!/^[\w-]{32}$/.test(id)) throw new ApiRequestError('There is no such draft.', 404, { error: 'not_found' });
+    return await request(`/${id}`) as Draft;
+  });
 }
 
 export const readCard = (id: string) => request(`/${id}/character`) as Promise<Card>;

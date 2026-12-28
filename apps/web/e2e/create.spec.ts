@@ -13,8 +13,11 @@ const shots = process.env.ANIFY_CREATE_SCREENSHOTS;
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-const draftOf = (id: string, name: string, state = 'draft', more = {}) => ({
-  id, kind: 'room', name, state, changedAt: '2026-12-28T04:00:00Z', preview: name && `https://studio.test/room/${id}/preview.jpg`, pullRequest: null, link: `${gameOrigin}/room/${id}`, guide: 'GUIDE', ...more,
+/** As long as a real one. */
+const idOf = (word: string) => word.padEnd(32, '0');
+const PINK = idOf('pink');
+const draftOf = (word: string, name: string, state = 'draft', more = {}) => ({
+  id: idOf(word), kind: 'room', name, state, changedAt: '2026-12-28T04:00:00Z', preview: name && `https://studio.test/room/${idOf(word)}/preview.jpg`, pullRequest: null, link: `${gameOrigin}/room/${idOf(word)}`, guide: 'GUIDE', ...more,
 });
 
 /** Stands for the page of the room: says that it is ready and answers each run. With `hold` the second one waits until the test lets it go. */
@@ -75,7 +78,7 @@ const letGo = (page: Page) => expect.poll(() => page.frames().find((frame) => fr
 
 test('a page that closes during a run goes on with the answer it already has, and the AI hears that the code may have run', async ({ page }) => {
   const { asked } = await open(page, { hold: true });
-  await page.goto('/create/pink');
+  await page.goto(`/create/${PINK}`);
   await say(page, '做一间粉色的卧室');
   await expect(steps(page)).toHaveCount(1);
   await expect(page.getByText('摆上床和地毯', { exact: true })).toBeVisible();
@@ -99,12 +102,12 @@ test('a page that closes during a run goes on with the answer it already has, an
 
 test('of two pages with one conversation only one asks the AI, and the other says so until it takes over', async ({ page, context }) => {
   const first = await open(page, { hold: true });
-  await page.goto('/create/pink');
+  await page.goto(`/create/${PINK}`);
   await say(page, '做一间粉色的卧室');
   await expect(page.getByText('摆上床和地毯', { exact: true })).toBeVisible();
   const other = await context.newPage();
   const second = await open(other, { hold: true });
-  await other.goto('/create/pink');
+  await other.goto(`/create/${PINK}`);
   await expect(other.getByText('这份作品正在另一个页面里做。')).toBeVisible();
   await expect(words(other)).toBeDisabled();
   expect(second.asked).toEqual([]);
@@ -127,12 +130,12 @@ test('of two pages with one conversation only one asks the AI, and the other say
 test('a conversation that broke off long ago waits for the player before it costs anything', async ({ page }) => {
   await page.clock.install();
   const { asked } = await open(page, { hold: true });
-  await page.goto('/create/pink');
+  await page.goto(`/create/${PINK}`);
   await say(page, '做一间粉色的卧室');
   await expect(page.getByText('摆上床和地毯', { exact: true })).toBeVisible();
   await page.goto('/create');
   await page.clock.fastForward(11 * 60_000);
-  await page.goto('/create/pink');
+  await page.goto(`/create/${PINK}`);
   await expect(page.getByText('先停在这里了。')).toBeVisible();
   expect(asked).toHaveLength(2);
   await page.getByRole('button', { name: '接着做' }).click();
@@ -141,7 +144,7 @@ test('a conversation that broke off long ago waits for the player before it cost
 
 test('the player can stop at any time and go on, and a sentence in between is heard after the step', async ({ page }) => {
   const { asked } = await open(page, { hold: true });
-  await page.goto('/create/pink');
+  await page.goto(`/create/${PINK}`);
   await say(page, '做一间粉色的卧室');
   await expect(page.getByText('摆上床和地毯', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /停止/ }).click();
@@ -164,7 +167,7 @@ test('the player can stop at any time and go on, and a sentence in between is he
 test('code that never ends gives the room a new page, and the AI hears why', async ({ page }) => {
   await page.clock.install();
   const { asked } = await open(page, { hold: true });
-  await page.goto('/create/pink');
+  await page.goto(`/create/${PINK}`);
   await say(page, '做一间粉色的卧室');
   await expect(page.getByText('摆上床和地毯', { exact: true })).toBeVisible();
   await page.locator('iframe').evaluate((frame) => frame.setAttribute('data-old', ''));
@@ -181,7 +184,7 @@ test('code that never ends gives the room a new page, and the AI hears why', asy
 for (const minutes of [1, 11]) test(`a request that the phone cut in the background is ${minutes > 10 ? 'not ' : ''}sent again after ${minutes} minutes`, async ({ page }) => {
   await page.clock.install();
   const { asked } = await open(page);
-  await page.goto('/create/pink');
+  await page.goto(`/create/${PINK}`);
   const show = (hidden: boolean) => page.evaluate((hidden) => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
     document.dispatchEvent(new Event('visibilitychange'));
@@ -209,7 +212,7 @@ for (const minutes of [1, 11]) test(`a request that the phone cut in the backgro
 
 for (const [model, text] of [['fail-402', '余额或额度不足'], ['fail-429', '服务商现在太忙']] as const) test(`${model} is explained, and nothing that the player said is lost`, async ({ page }) => {
   await open(page, { model });
-  await page.goto('/create/pink');
+  await page.goto(`/create/${PINK}`);
   await say(page, '做一间粉色的卧室');
   await expect(page.getByText(text)).toBeVisible();
   await page.reload();
@@ -235,7 +238,7 @@ test('without a connection the pages lead to the settings, and the works are sti
 test('a draft is deleted only after a question, which says what stays of a room that was shared', async ({ page }) => {
   await open(page, { drafts: [draftOf('pink', '粉色小卧室'), draftOf('sea', '海边书房', 'live')] });
   const deleted = deletesOf(page);
-  await page.goto('/create/pink');
+  await page.goto(`/create/${PINK}`);
   await say(page, '做一间粉色的卧室');
   await expect(page.getByText(/做好了。/)).toBeVisible();
   await page.getByRole('link', { name: '返回创作' }).click();
@@ -250,7 +253,7 @@ test('a draft is deleted only after a question, which says what stays of a room 
   await expect(page.getByRole('link', { name: /粉色小卧室/ })).toHaveCount(0);
   await press(0, true);
   await expect(page.getByText('你的作品会出现在这里。')).toBeVisible();
-  expect(deleted).toEqual(['/api/studio/drafts/pink', '/api/studio/drafts/sea']);
+  expect(deleted).toEqual([`/api/studio/drafts/${PINK}`, `/api/studio/drafts/${idOf('sea')}`]);
   expect(asked[0]).toContain('找不回来');
   expect(asked[2]).toContain('已经交出去的房间不受影响');
   expect(await page.evaluate(() => new Promise((resolve) => {
@@ -264,8 +267,8 @@ test('a room that was not accepted says so and can be shared again, and what is 
   const pullRequest = 'https://github.com/somebody/anify/pull/7';
   const { asked } = await open(page, { drafts: [draftOf('pink', '粉色小卧室', 'declined', { pullRequest })], version: 3 });
   let refusal: object = { error: 'issues', issues: ['preview.jpg is missing. Take a photo of the room.'] };
-  await page.route('**/api/studio/drafts/pink/submit', (route) => route.fulfill({ status: 422, json: refusal }));
-  await page.goto('/create/pink');
+  await page.route(`**/api/studio/drafts/${PINK}/submit`, (route) => route.fulfill({ status: 422, json: refusal }));
+  await page.goto(`/create/${PINK}`);
   await expect(page.getByText('这次没有通过审核')).toBeVisible();
   await expect(page.getByRole('link', { name: '看原因' })).toHaveAttribute('href', pullRequest);
   await expect(page.getByText('这台设备上没有之前的对话')).toBeVisible();
@@ -299,7 +302,7 @@ test('a room that was not accepted says so and can be shared again, and what is 
 
   // Another device changed it after the player had read it.
   await page.route('https://studio.test/room/*/room.json', (route) => route.fulfill({ json: { ...TEXTS, version: 4, description: { zh: '换了一段介绍。', en: 'Another description.' } }, headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }));
-  const sent = page.waitForRequest('**/api/studio/drafts/pink/submit');
+  const sent = page.waitForRequest(`**/api/studio/drafts/${PINK}/submit`);
   refusal = { error: 'stale' };
   await panel.getByRole('button', { name: '提交', exact: true }).click();
   expect((await sent).postDataJSON().version).toBe(3);
@@ -308,9 +311,20 @@ test('a room that was not accepted says so and can be shared again, and what is 
   await expect(panel.getByRole('button', { name: '提交', exact: true })).toBeDisabled();
 });
 
+test('an address that is no draft says so and asks nothing of the rest of Anify', async ({ page }) => {
+  await open(page);
+  const asked: string[] = [];
+  page.on('request', (request) => { const { pathname } = new URL(request.url()); if (/^\/api\/(v1\/characters|studio\/drafts\/.)/.test(pathname)) asked.push(pathname); });
+  await page.goto('/create/..%2F..%2Fv1%2Fcharacters');
+  await expect(page.getByRole('alert')).toContainText('不在了');
+  expect(asked).toEqual([]);
+  await page.getByRole('link', { name: '返回创作' }).click();
+  await expect(page.getByText('粉色小卧室').or(page.getByText('还没有名字')).first()).toBeVisible();
+});
+
 test('the newest line stays in sight when two lines come right after each other, until the player scrolls up', async ({ page }) => {
   await open(page);
-  await page.goto('/create/pink');
+  await page.goto(`/create/${PINK}`);
   await say(page, '做一间粉色的卧室');
   const last = page.getByText(/做好了。/);
   await expect(last).toBeInViewport();
@@ -350,7 +364,7 @@ for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['e
   ] });
   await page.goto('/create');
   await expect(page.getByRole('link', { name: en ? /Pink bedroom/ : /粉色小卧室/ })).toBeVisible();
-  await expect.poll(() => page.locator('img[src*="/pink/preview.jpg"]').evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1);
+  await expect.poll(() => page.locator(`img[src*="/${PINK}/preview.jpg"]`).evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1);
   await expect(page.getByRole('link', { name: en ? /Moss town/ : /苔镇/ })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await shot('home');

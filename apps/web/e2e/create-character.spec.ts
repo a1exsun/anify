@@ -17,6 +17,7 @@ const file = (name: string) => readFileSync(new URL(`../../../tools/local/${name
 /** The placeholder figure as Studio keeps it. */
 const STORED = Buffer.from(cleanPortrait(new Uint8Array(file('figure'))));
 const MO = CARDS[0]![0]!.input as Partial<DraftCharacter>;
+const DRAFT = 'mo'.padEnd(32, '0');
 const FACE = { x: 0.4, y: 0.15, width: 0.2, height: 0.13 };
 const FIGURE = { x: 300 / 1024, y: 180 / 1536, width: 424 / 1024, height: 1200 / 1536 };
 
@@ -61,23 +62,23 @@ async function open(page: Page, { language = 'zh', model = 'fixed-reply' as stri
   const card = () => {
     const issues = chatIssues(studio.character);
     return {
-      version: studio.version, character: studio.character, portrait: studio.portrait && `https://studio.test/character/mo/portrait.webp?v=${studio.version}`,
+      version: studio.version, character: studio.character, portrait: studio.portrait && `https://studio.test/character/${DRAFT}/portrait.webp?v=${studio.version}`,
       issues: [...issues, ...studio.portrait ? [] : ['portrait.webp: is missing. Draw one or choose a picture first']], trial: studio.version > 0 && issues.length === 0,
     };
   };
-  const draft = () => ({ id: 'mo', kind: 'character', name: studio.character.name.zh, changedAt: '2026-12-28T04:00:00Z', preview: card().portrait, state: studio.state, pullRequest: studio.pullRequest, link: null, guide: 'GUIDE' });
-  await page.route('https://studio.test/character/mo/portrait.webp*', (route) => route.fulfill({ contentType: 'image/webp', body: studio.portrait!, headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }));
+  const draft = () => ({ id: DRAFT, kind: 'character', name: studio.character.name.zh, changedAt: '2026-12-28T04:00:00Z', preview: card().portrait, state: studio.state, pullRequest: studio.pullRequest, link: null, guide: 'GUIDE' });
+  await page.route(`https://studio.test/character/${DRAFT}/portrait.webp*`, (route) => route.fulfill({ contentType: 'image/webp', body: studio.portrait!, headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }));
   await page.route('**/api/studio/drafts', (route) => route.request().method() === 'GET' ? route.fulfill({ json: { drafts: [draft()] } })
     : (expect(route.request().postDataJSON()).toEqual({ kind: 'character' }), route.fulfill({ status: 201, json: draft() })));
-  await page.route('**/api/studio/drafts/mo', (route) => route.fulfill({ json: draft() }));
-  await page.route('**/api/studio/drafts/mo/submit', (route) => {
+  await page.route(`**/api/studio/drafts/${DRAFT}`, (route) => route.fulfill({ json: draft() }));
+  await page.route(`**/api/studio/drafts/${DRAFT}/submit`, (route) => {
     studio.submits.push(route.request().postDataJSON());
     if (studio.refusal) return route.fulfill(studio.refusal);
     if (route.request().postDataJSON().version !== studio.version) return route.fulfill({ status: 409, json: { error: 'stale' } });
     studio.state = 'submitted';
     return route.fulfill({ json: { state: 'submitted', pullRequest: 'https://github.com/somebody/anify/pull/7' } });
   });
-  await page.route('**/api/studio/drafts/mo/character', async (route) => {
+  await page.route(`**/api/studio/drafts/${DRAFT}/character`, async (route) => {
     const request = route.request();
     if (request.method() === 'GET') return route.fulfill({ json: card() });
     const form = await new Response(new Uint8Array(request.postDataBuffer()!), { headers: { 'content-type': request.headers()['content-type']! } }).formData();
@@ -106,7 +107,7 @@ test('the AI writes the card and draws the portrait, and hears what the player c
   const { asked, drawn, studio } = await open(page);
   await page.goto('/create');
   await page.getByRole('button', { name: /做一个人物/ }).click();
-  await page.waitForURL('**/create/mo');
+  await page.waitForURL(`**/create/${DRAFT}`);
   await expect(page.getByText('想做一个什么样的人物？')).toBeVisible();
   await say(page, '做一个灯塔看守');
   await expect(page.getByText(/做好了。/)).toBeVisible();
@@ -143,7 +144,7 @@ test('the AI writes the card and draws the portrait, and hears what the player c
   await page.getByRole('button', { name: '和 TA 聊聊' }).click();
   await page.waitForURL(({ pathname }) => pathname === '/');
   expect(studio.character.name.en).toBe('Little Shen Deng');
-  expect(await page.locator('html').getAttribute('data-chosen')).toContain('"draft-mo"');
+  expect(await page.locator('html').getAttribute('data-chosen')).toContain(`"draft-${DRAFT}"`);
   // The instructions and tools stay the same through the conversation, and the page of a room is not there.
   const beginnings = asked.map((body) => { const { messages, tools } = JSON.parse(body); return JSON.stringify([messages[0], tools]); });
   expect(new Set(beginnings).size).toBe(1);
@@ -223,7 +224,7 @@ test('without a connection the player fills in the card, chooses a portrait and 
 
 test('the player has a portrait drawn from their own words, sees who draws and why it failed, and can stop', async ({ page }) => {
   const { drawn, studio } = await open(page, { character: MO });
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   await openCard(page);
   const wish = panel(page).getByLabel('描述想要的样子');
   const draw = panel(page).getByRole('button', { name: '画一张' });
@@ -258,7 +259,7 @@ test('the player has a portrait drawn from their own words, sees who draws and w
 
 test('the player moves and resizes the box for the round picture', async ({ page }) => {
   const { studio } = await open(page, { character: MO, portrait: true });
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   await openCard(page);
   await panel(page).getByRole('button', { name: '调整头像' }).click();
   const box = panel(page).getByRole('button', { name: /头像的范围/ });
@@ -283,7 +284,7 @@ test('the player moves and resizes the box for the round picture', async ({ page
 test('two pages on one card lose nothing: a late save goes on top of the newer card, and one that fails says so', async ({ page }) => {
   const { studio } = await open(page, { character: MO });
   const another = () => { studio.version += 1; studio.character = { ...studio.character, title: { zh: '别处改的身份', en: studio.character.title.en } }; };
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   await openCard(page);
   const name = panel(page).getByLabel('名字（中文）');
   await expect(name).toHaveValue('沈灯');
@@ -316,7 +317,7 @@ test('two pages on one card lose nothing: a late save goes on top of the newer c
 
 test('what somebody wrote elsewhere into the same field stays until the player says otherwise', async ({ page }) => {
   const { studio } = await open(page, { character: MO });
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   await openCard(page);
   const persona = panel(page).getByLabel('性格', { exact: true });
   await expect(persona).toHaveValue(MO.persona!);
@@ -360,7 +361,7 @@ test('the AI does not write over what the player wrote while it was thinking', a
   const { asked, held, studio } = await open(page, { character: { ...MO, greeting: { zh: '你好。', en: 'Hello.' } } });
   const release = Promise.withResolvers<void>();
   held.answer = release.promise;
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   // The first script writes the whole card.
   await say(page, '做一个灯塔看守');
   await expect.poll(() => asked.length).toBe(1);
@@ -379,7 +380,7 @@ test('the AI does not write over what the player wrote while it was thinking', a
 
 test('the player publishes only what they have read', async ({ page }) => {
   const { studio } = await open(page, { character: MO, portrait: true });
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   await page.getByRole('button', { name: '交给大家用' }).click();
   const agree = panel(page).getByRole('switch').or(panel(page).getByRole('button', { name: /CC BY 4.0/ })).first();
   const send = panel(page).getByRole('button', { name: '提交', exact: true });
@@ -411,12 +412,12 @@ test('the player publishes only what they have read', async ({ page }) => {
 
 test('what could not be saved without a network is saved when it is back', async ({ page }) => {
   const { studio } = await open(page, { character: MO });
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   await openCard(page);
   await expect(panel(page).getByLabel('名字（中文）')).toHaveValue('沈灯');
   // An answer of the test would come without a network too.
   let isOffline = true;
-  await page.route('**/api/studio/drafts/mo/character', (route) => isOffline ? route.abort() : route.fallback());
+  await page.route(`**/api/studio/drafts/${DRAFT}/character`, (route) => isOffline ? route.abort() : route.fallback());
   await page.context().setOffline(true);
   await panel(page).getByLabel('名字（中文）').fill('沈小灯');
   await expect(panel(page).getByRole('alert')).toContainText('没能存上');
@@ -429,7 +430,7 @@ test('what could not be saved without a network is saved when it is back', async
 test('the portrait before the last one comes back until the player leaves the page', async ({ page }) => {
   const { studio } = await open(page, { character: MO, portrait: true });
   const old = Buffer.from(file('figure'));
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   await openCard(page);
   const back = panel(page).getByRole('button', { name: '换回上一张' });
   await expect(panel(page).getByAltText('立绘')).toBeVisible();
@@ -452,7 +453,7 @@ test('the portrait before the last one comes back until the player leaves the pa
 
 test('a text that is too long stays whole and says so, and is saved once it fits', async ({ page }) => {
   const { studio } = await open(page, { character: MO });
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   await openCard(page);
   const persona = panel(page).getByLabel('性格', { exact: true });
   await persona.fill('长'.repeat(9000));
@@ -470,7 +471,7 @@ test('a drawing of the AI goes on when the player leaves, and is neither lost no
   const { asked, drawn, held, studio } = await open(page);
   const release = Promise.withResolvers<void>();
   held.drawing = release.promise;
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   await say(page, '做一个灯塔看守');
   await expect.poll(() => drawn.length).toBe(1);
   // The AI goes on by itself and asks for its drawing again, which is still the same.
@@ -492,7 +493,7 @@ test('a drawing of the player is still there after they left and came back, and 
   const { drawn, held, studio } = await open(page, { character: MO });
   const release = Promise.withResolvers<void>();
   held.drawing = release.promise;
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   const draw = async () => {
     await openCard(page);
     await panel(page).getByLabel('描述想要的样子').fill('A sailor');
@@ -521,9 +522,9 @@ test('a drawing of the player is still there after they left and came back, and 
 
 test('a drawing that could not be saved is not paid for again', async ({ page }) => {
   const { drawn, studio } = await open(page, { character: MO });
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   let broken = true;
-  await page.route('**/api/studio/drafts/mo/character', (route) => broken && route.request().method() === 'PUT' ? route.abort() : route.fallback());
+  await page.route(`**/api/studio/drafts/${DRAFT}/character`, (route) => broken && route.request().method() === 'PUT' ? route.abort() : route.fallback());
   await openCard(page);
   await panel(page).getByLabel('描述想要的样子').fill('A sailor');
   await panel(page).getByRole('button', { name: '画一张' }).click();
@@ -537,8 +538,8 @@ test('a drawing that could not be saved is not paid for again', async ({ page })
 
 test('a picture that Studio refuses does not hold up the texts', async ({ page }) => {
   const { studio } = await open(page, { character: MO });
-  await page.goto('/create/mo');
-  await page.route('**/api/studio/drafts/mo/character', (route) => route.request().postData()?.includes('name="portrait"')
+  await page.goto(`/create/${DRAFT}`);
+  await page.route(`**/api/studio/drafts/${DRAFT}/character`, (route) => route.request().postData()?.includes('name="portrait"')
     ? route.fulfill({ status: 400, json: { error: 'character', issues: ['portrait.webp: has no transparent background'] } }) : route.fallback());
   await openCard(page);
   await choose(page, 'figure.webp', file('figure'));
@@ -601,7 +602,7 @@ for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['e
 for (const [language, width, height] of [['zh', 568, 320], ['en', 568, 320], ['en', 844, 390]] as const) test(`the portrait and the conversation both fit a phone on its side of ${width} in ${language}`, async ({ page }) => {
   await page.setViewportSize({ width, height });
   await open(page, { language, character: MO, portrait: true });
-  await page.goto('/create/mo');
+  await page.goto(`/create/${DRAFT}`);
   const portrait = page.getByAltText(language === 'en' ? 'Portrait' : '立绘');
   await expect.poll(() => portrait.evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1024);
   const seen = await page.getByRole('button', { name: language === 'en' ? 'Open the card' : '打开名片' }).boundingBox();
