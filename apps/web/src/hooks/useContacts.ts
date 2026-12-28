@@ -33,12 +33,12 @@ function useListedContacts(enabled: boolean) {
   return { ...contacts, people, characters: data, failed: !!error && !data, readAgain: () => void mutate(), settled: !!currentWorld && (!!data || !!error) };
 }
 
-/** The drafts of the player that can already talk. A published one stands among the characters, so it is not listed twice. */
+/** The drafts of the player that can already talk. A published one stands among the characters, so it is only listed again once it was changed. */
 function useDraftContacts() {
   const uid = useAuth().user?.uid;
   const { language } = useAppI18n();
   const drafts = useDrafts();
-  const wanted = drafts.data?.filter(({ kind, state }) => kind === 'character' && state !== 'live');
+  const wanted = drafts.data?.filter(({ kind, state, changed }) => kind === 'character' && (state !== 'live' || changed));
   const cards = useSWR(uid && wanted?.length ? ['draft-characters', uid, ...wanted.map(({ id, changedAt }) => `${id} ${changedAt}`)] : null, () =>
     Promise.all(wanted!.map(async ({ id }) => {
       try {

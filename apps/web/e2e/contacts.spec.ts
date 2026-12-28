@@ -323,3 +323,16 @@ test('the home page says what became of a draft', async ({ page }) => {
   await expectNoLocatorOverlap(page.getByTestId('home-draft'), page.getByTestId('background-music-button'), 'mark of the draft and the music button');
   await expectNoLocatorOverlap(page.getByTestId('home-draft'), page.getByTestId('home-action-menu'), 'mark of the draft and the menu');
 });
+
+test('a published draft is among the drafts again once it was changed', async ({ page }) => {
+  const { studio } = await open(page);
+  studio.state = 'live';
+  await page.reload();
+  await openContacts(page);
+  await expect(panel(page).getByRole('heading')).toHaveText(['In this world', 'Made by players']);
+  studio.changed = true;
+  await page.reload();
+  await openContacts(page);
+  await expect(panel(page).getByRole('heading')).toHaveText(WORDS.en.groups);
+  await expect(panel(page).getByText(DRAFT_NAME.en, { exact: true })).toBeVisible();
+});
