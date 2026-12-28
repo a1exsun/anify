@@ -87,8 +87,9 @@ type RunSettlement = {
 };
 
 const encoder = new TextEncoder();
-/** The form of a module ID in packages/module-contract, because characters become modules. */
-const CHARACTER_ID = /^[a-z0-9][a-z0-9-]{1,39}$/u;
+// The ID of a published character is a module ID as in packages/module-contract. The other form is one that Studio lets somebody try out.
+const TRIAL_ID = /^draft-[A-Za-z0-9_-]{32}-\d{1,9}$/u;
+const CHARACTER_ID = /^(?!draft-)[a-z0-9][a-z0-9-]{1,39}$/u;
 // Every persona is part of the turn, and the IDs are part of the thread ID.
 const MAX_CHARACTERS = 8;
 const DEFAULT_MESSAGE_LIMIT = 50;
@@ -1082,6 +1083,7 @@ function sanitizeRunRequest(value: unknown): ThreadRunRequest {
     }
     request[key] = value;
   }
+  if (request.characters.some((id) => TRIAL_ID.test(id))) request.nsfwEnabled = false;
   if (raw.thread !== undefined) {
     const thread = sanitizeThreadSelection(raw.thread);
     if (thread) {
@@ -1096,8 +1098,12 @@ function sanitizeCast({ gm, characters }: Record<string, unknown>): Cast {
     throw new HttpError("gm must be a boolean.", 400);
   }
   if (!Array.isArray(characters) || characters.length > MAX_CHARACTERS
-    || !characters.every((id) => typeof id === "string" && CHARACTER_ID.test(id)) || new Set(characters).size !== characters.length) {
-    throw new HttpError(`characters must be an array of at most ${MAX_CHARACTERS} different IDs of 2 to 40 lowercase letters, numbers and dashes.`, 400);
+    || !characters.every((id) => typeof id === "string" && (CHARACTER_ID.test(id) || TRIAL_ID.test(id))) || new Set(characters).size !== characters.length) {
+    throw new HttpError(`characters must be an array of at most ${MAX_CHARACTERS} different IDs of 2 to 40 lowercase letters, numbers and dashes, or IDs for trying a character out.`, 400);
+  }
+  // Nobody has reviewed its text. A GM reaches the save and paid pictures, and a group the memories of the others, which a GM reads later.
+  if ((gm || characters.length > 1) && characters.some((id) => TRIAL_ID.test(id))) {
+    throw new HttpError("A character that is not published yet speaks only alone.", 400);
   }
   if (!gm && characters.length === 0) {
     throw new HttpError("A run needs the GM or a character.", 400);

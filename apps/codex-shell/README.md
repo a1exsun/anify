@@ -252,8 +252,10 @@ memories and store one. Codex refuses every other call before it reaches Engine,
 
 A request says who speaks: `gm` is true for a turn of the GM, and `characters` names the characters by ID, with or without the GM.
 Characters are data, so no list of them exists here. An ID has the form of a module ID: 2 to 40 lowercase letters, numbers and
-dashes. The Worker asks Engine through `ENGINE_PROMPTS` whether each one exists, before it creates the run, and the container
-reads their personas the same way, one by one. Only Engine knows where a persona comes from.
+dashes. A character that somebody tries out in Studio has the ID `draft-<32 characters>-<version>`. Nobody has reviewed it yet, so it
+speaks only alone, without the GM and other characters (`400`), and `nsfwEnabled` counts as `false`. The Worker asks Engine through
+`ENGINE_PROMPTS` whether each one exists, before it creates the run, and the container reads their personas the same way, one by
+one. Only Engine knows where a persona comes from, and puts the name and age of the character in front of it.
 
 The order of the IDs does not matter. At most 8 characters fit in one turn, because every persona is part of it.
 

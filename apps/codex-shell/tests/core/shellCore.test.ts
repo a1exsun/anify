@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { authedDelete, authedGet, captureErrors, createCoreHarness, defaultRunEvents, jsonRequest, runBody } from "../helpers/coreHarness.js";
 import { baseRun, userMessage } from "../helpers/registry.js";
 
+/** A character that somebody tries out in Studio. */
+const TRIAL = `draft-${"Ab_-".repeat(8)}-12`;
+
 describe("CodexShellCore resource API", () => {
   it.each((["nsfwEnabled", "debug"] as const).flatMap((mode) => [undefined, false, true].map((value) => [mode, value] as const)))("persists %s=%s through the queue without changing visible input", async (mode, value) => {
     const harness = createCoreHarness();
@@ -371,9 +374,16 @@ describe("CodexShellCore resource API", () => {
     for (const cast of [{}, { gm: true }, { characters: ["ada"] }, { gm: "yes", characters: [] }, { gm: false, characters: [] }, { gm: true, characters: "ada" },
       ...["a", "Ada", "ada_b", "ada+bo", "../ada", "a".repeat(41), 7].map((id) => ({ gm: false, characters: [id] })),
       { gm: false, characters: ["ada", "ada"] }, { gm: false, characters: Array.from({ length: 9 }, (_, index) => `ada-${index}`) },
+      { gm: true, characters: [TRIAL] }, { gm: false, characters: ["ada", TRIAL] }, { gm: false, characters: ["draft-ada"] }, { gm: false, characters: [`${TRIAL}x`] },
       { gm: true, characters: [], plugins: ["anify-gm"] }]) expect(await refusal(cast), JSON.stringify(cast)).toEqual([400, undefined]);
     for (const gm of [true, false]) expect(await refusal({ gm, characters: ["ada", "nobody"] })).toEqual([404, "CHARACTER_NOT_FOUND"]);
     expect(harness.queued).toEqual([]);
+  });
+
+  it("lets a player try a character out, and never for adults only", async () => {
+    const harness = createCoreHarness();
+    expect((await harness.send({ ...runBody("hello", [TRIAL]), nsfwEnabled: true })).status).toBe(202);
+    expect(harness.container.runPayloads()).toMatchObject([{ nsfwEnabled: false, thread: { characters: [TRIAL] } }]);
   });
 
   it("keeps a conversation with the characters it began with", async () => {
