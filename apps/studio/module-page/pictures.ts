@@ -15,9 +15,12 @@ function paint(source: Drawable, scale: number): HTMLCanvasElement {
   canvas.width = Math.max(1, Math.round(width * scale))
   canvas.height = Math.max(1, Math.round(height * scale))
   const context = canvas.getContext('2d')!
+  context.drawImage(source, 0, 0, canvas.width, canvas.height)
+  // Otherwise an image of which the browser draws nothing would become a white picture without a word.
+  if (source instanceof HTMLImageElement && context.getImageData(0, 0, canvas.width, canvas.height).data.every((value) => value === 0)) throw new Error('The picture is empty: nothing in it can be seen')
+  context.globalCompositeOperation = 'destination-over'
   context.fillStyle = '#fff'
   context.fillRect(0, 0, canvas.width, canvas.height)
-  context.drawImage(source, 0, 0, canvas.width, canvas.height)
   return canvas
 }
 const fitting = ({ width, height }: { width: number; height: number }) => Math.min(1, MAX_PICTURE_SIDE / Math.max(width, height))

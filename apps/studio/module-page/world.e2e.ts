@@ -30,6 +30,7 @@ const hugePng = (() => {
   const header = Buffer.from([0, 0, 0x1f, 0x41, 0, 0, 0x1f, 0x41, 1, 0, 0, 0, 0])
   return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.alloc(8001 * 1002))), chunk('IEND', Buffer.alloc(0))])
 })()
+const RED = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="#f00"/></svg>'
 const get = async ({ link }: Draft, path: string) => fetch(`${link}/${path}`)
 const cover = (path: string) => `for (const { metadata } of Object.values(world.locales)) metadata.world.coverImage = ${path}`
 
@@ -93,6 +94,31 @@ test('an older page takes over what a newer one changed, also before it adds a p
   expect(Object.keys((await (await get(draft, 'draft')).json()).pictures)).toEqual(['pictures/photo-1.jpg'])
 })
 
+test('an image of which nothing is drawn is refused instead of saved as a white picture', async ({ page, draft }) => {
+  await open(page, draft)
+  const missed = await draft.run(`
+    const { drawImage } = CanvasRenderingContext2D.prototype
+    CanvasRenderingContext2D.prototype.drawImage = () => undefined
+    try {
+      await picture('sun', '${RED}')
+    } finally {
+      CanvasRenderingContext2D.prototype.drawImage = drawImage
+    }`)
+  expect(missed.error).toContain('The picture is empty')
+  expect((await draft.run(`await picture('sun', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>')`)).error).toContain('The picture is empty')
+  expect((await get(draft, 'pictures/sun.jpg')).status).toBe(404)
+
+  // What is transparent in a picture is still white.
+  const half = await draft.run(`await picture('sun', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="10" height="10" fill="#00f"/></svg>'); await look('pictures/sun.jpg')`)
+  const colours = await page.evaluate(async (data) => {
+    const picture = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${data}`)).blob())
+    const context = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height }).getContext('2d')!
+    context.drawImage(picture, 0, 0)
+    return [0.25, 0.75].map((at) => [...context.getImageData(picture.width * at, picture.height / 2, 1, 1).data.slice(0, 3)].map((value) => Math.round(value / 255)))
+  }, half.pictures[0].toString('base64'))
+  expect(colours).toEqual([[0, 0, 1], [1, 1, 1]])
+})
+
 test('pictures from a canvas, an SVG and three.js are seen, saved and published', async ({ page, draft }) => {
   await open(page, draft)
   const drawn = await draft.run(`${COPY}
@@ -129,7 +155,7 @@ test('pictures from a canvas, an SVG and three.js are seen, saved and published'
     context.drawImage(image, 0, 0, 1, 1)
     return [image.width / image.height, ...context.getImageData(0, 0, 1, 1).data.slice(0, 3)]
   })), drawn.pictures.slice(1, 3).map((picture) => picture.toString('base64')))
-  const near = (seen: number[], wanted: number[]) => seen.forEach((value, at) => expect(Math.abs(value - wanted[at])).toBeLessThan(12))
+  const near = (seen: number[], wanted: number[]) => seen.forEach((value, at) => expect(Math.abs(value - wanted[at]), `${seen} is near ${wanted}`).toBeLessThan(12))
   near(colours[0], [2, 0, 0, 255])
   near(colours[1], [1.5, 255, 0, 0])
   expect(drawn.pictures).toHaveLength(4)
@@ -150,7 +176,7 @@ test('pictures from a canvas, an SVG and three.js are seen, saved and published'
   // They come back, and a picture with an old name is the new one.
   await page.reload()
   await expect(page.getByRole('status')).toHaveText('Connected, waiting for the AI')
-  const again = await draft.run(`await look('pictures/sun.jpg'); await picture('sun', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>'); await look('pictures/sun.jpg')`)
+  const again = await draft.run(`await look('pictures/sun.jpg'); await picture('sun', '${RED}'); await look('pictures/sun.jpg')`)
   expect(again.issues).toEqual([])
   expect(again.pictures[0].equals(again.pictures[1])).toBe(false)
 })
@@ -203,7 +229,7 @@ test('Web shows the world in a frame, adds the photos of the player and learns w
   // Another page is faster, so this one takes over its change first.
   const other = await context.newPage()
   await open(other, draft)
-  await draft.run(`world.locales.en.metadata.world.name = 'Newer Town'; await picture('photo-3', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>')`)
+  await draft.run(`world.locales.en.metadata.world.name = 'Newer Town'; await picture('photo-3', '${RED}')`)
   await other.close()
   expect(await web.photos(`[${photo}]`)).toMatchObject({ paths: ['pictures/photo-4.jpg'] })
   expect((await web.run('return world.locales.en.metadata.world.name')).value).toBe('Newer Town')
@@ -215,7 +241,7 @@ test('Web shows the world in a frame, adds the photos of the player and learns w
   expect(used).toMatchObject({ issues: [], trial: true })
   expect((await (await get(draft, 'trial')).json()).coverImage).toMatch(new RegExp(`^/r2/trials/${draft.id}/`))
 
-  const full = await web.run(`for (let at = 0; at < 59; at += 1) await picture('many-' + at, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>')`)
+  const full = await web.run(`for (let at = 0; at < 59; at += 1) await picture('many-' + at, '${RED}')`)
   expect(full.issues.at(-1)).toMatch(/^… and \d+ more$/)
   expect(await refused(`[${photo}]`)).toBe('full')
 })
@@ -223,7 +249,7 @@ test('Web shows the world in a frame, adds the photos of the player and learns w
 test('mistakes are told, also those that nobody waited for', async ({ page, draft }) => {
   await open(page, draft)
   const errorOf = async (code: string) => (await draft.run(code)).error
-  expect(await errorOf(`await picture('Big Name', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>')`)).toContain('lowercase letters')
+  expect(await errorOf(`await picture('Big Name', '${RED}')`)).toContain('lowercase letters')
   expect(await errorOf(`await picture('sun', '<svg><path></svg>')`)).toContain('The text is no SVG')
   expect(await errorOf(`await look('/secret.webp')`)).toContain('There is no picture /secret.webp')
   expect(await errorOf(`await look('1', '2', '3', '4', '5')`)).toContain('at most 4 pictures')
