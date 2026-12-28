@@ -27,6 +27,31 @@ export function withChanges(character: DraftCharacter, changes: Changes): DraftC
   return next as DraftCharacter;
 }
 
+const at = (character: DraftCharacter, path: Field): unknown => {
+  const [field, language] = path.split('.') as [keyof DraftCharacter, 'zh'?];
+  return language ? (character[field] as Record<string, string>)[language] : character[field];
+};
+/** The value of each field, by which a later change from elsewhere is noticed. */
+export const valuesOf = (character: DraftCharacter, fields: string[]): Changes => Object.fromEntries(fields.map((field) => [field, at(character, field as Field)]));
+
+/** The areas come from JSON, and so with their numbers in any order. */
+const plain = (value: unknown) => value !== null && typeof value === 'object' ? Object.entries(value).sort().join() : value;
+const isSame = (one: unknown, other: unknown) => plain(one) === plain(other);
+/** Which of the changes are for fields that hold something new to whoever made them. The same change in both places is not. */
+const clashesOf = (character: DraftCharacter, changes: Changes, ...known: Changes[]): Field[] => (Object.keys(changes) as Field[])
+  .filter((field) => ![changes, ...known].some((values) => field in values && isSame(at(character, field), values[field])));
+
+/** Somebody else changed the same fields. Nothing is saved, and the card is as it is now. */
+export class ChangedElsewhere extends Error {
+  readonly card: Card;
+  readonly fields: Field[];
+  constructor(card: Card, fields: Field[]) {
+    super('changed elsewhere');
+    this.card = card;
+    this.fields = fields;
+  }
+}
+
 interface Store {
   read: () => Promise<Card>;
   /** Without a portrait the old one stays, and null deletes it. */
@@ -35,14 +60,19 @@ interface Store {
 
 const isStale = (error: unknown) => (error as { payload?: { error?: string } } | null)?.payload?.error === 'stale';
 
-/** Saves on top of the card. When another page was faster, the same changes go once more on top of what that one saved. */
-export async function saveChanges({ read, write }: Store, { version, character }: Card, changes: Changes, portrait?: Blob | null): Promise<Card> {
+/** Saves on top of the card. When another page was faster, the same changes go once more on top of what that one saved.
+ * `known` holds what each of the fields was when somebody began to change it, and what they may have saved since. */
+export async function saveChanges({ read, write }: Store, card: Card, changes: Changes, known: Changes[], portrait?: Blob | null): Promise<Card> {
+  const send = (card: Card) => {
+    const clashes = clashesOf(card.character, changes, ...known);
+    if (clashes.length) throw new ChangedElsewhere(card, clashes);
+    return write(card.version, withChanges(card.character, changes), portrait);
+  };
   try {
-    return await write(version, withChanges(character, changes), portrait);
+    return await send(card);
   } catch (error) {
     if (!isStale(error)) throw error;
-    const newer = await read();
-    return write(newer.version, withChanges(newer.character, changes), portrait);
+    return send(await read());
   }
 }
 

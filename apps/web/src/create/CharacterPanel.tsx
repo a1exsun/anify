@@ -35,7 +35,7 @@ export function CharacterPanel({ uid, card, character, wish, onWish, onClose }: 
     return (
       <CardField
         key={name}
-        error={problem && t(`create.character.submit.problem.${problem}`)}
+        error={problem && t(problem === 'elsewhere' ? 'create.character.elsewhere' : `create.character.submit.problem.${problem}`)}
         hint={name === 'id' || name === 'age' || name === 'persona' ? t(`create.character.hint.${name}`) : undefined}
         label={t(`create.character.field.${name}`)}
         lang={name.split('.')[1]}
@@ -101,12 +101,12 @@ function CardField({ label, hint, error, lang, value, rows, numeric, maxLength, 
 }
 
 /** Says when something the player changed is not saved, with a way to try again. */
-export function SaveState({ card: { failure, saving, flush } }: { card: CharacterCard }) {
+export function SaveState({ card: { failure, saving, saveAgain } }: { card: CharacterCard }) {
   const { t } = useAppI18n();
   return failure && (
     <div className="flex flex-wrap items-center justify-between gap-3 text-base leading-6 text-amber-200" role="alert">
       <p className="min-w-40 flex-1">{t(`create.character.unsaved.${failure}`)}</p>
-      {failure !== 'gone' && <GlassButton className="min-h-11 px-4" disabled={saving} onClick={() => void flush().catch(() => undefined)}>{t('create.character.saveAgain')}</GlassButton>}
+      {failure !== 'gone' && <GlassButton className="min-h-11 px-4" disabled={saving} onClick={saveAgain}>{t('create.character.saveAgain')}</GlassButton>}
     </div>
   );
 }

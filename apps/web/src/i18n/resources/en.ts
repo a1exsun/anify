@@ -285,10 +285,12 @@ export const en = {
       byHand: 'Tap here to fill in the card yourself, or tell the AI below.',
       years: 'Age {{age}}',
       leave: 'Something on the card is not saved and may be lost. Leave anyway?',
+      elsewhere: 'This was also changed elsewhere.',
       saveAgain: 'Save again',
       unsaved: {
         busy: 'Not saved: that was too often. Please save again in a minute. Your changes are still here.',
         stale: 'Not saved: another page is changing this card. Your changes are still here.',
+        elsewhere: 'Something was also changed elsewhere, so yours is not saved yet. “Save again” puts yours in its place.',
         gone: 'Not saved: this work is no longer there.',
         other: 'Not saved. Please check your connection. Your changes are still here.',
       },

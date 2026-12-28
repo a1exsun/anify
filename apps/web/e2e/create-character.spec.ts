@@ -306,6 +306,48 @@ test('two pages on one card lose nothing: a late save goes on top of the newer c
   await expect.poll(() => studio.character.id).toBe('lamp-keeper-3');
 });
 
+test('what somebody wrote elsewhere into the same field stays until the player says otherwise', async ({ page }) => {
+  const { studio } = await open(page, { character: MO });
+  await page.goto('/create/mo');
+  await openCard(page);
+  const persona = panel(page).getByLabel('性格', { exact: true });
+  await expect(persona).toHaveValue(MO.persona!);
+  const tablet = `${MO.persona} And a long story from the tablet.`;
+  studio.others = [() => { studio.version += 1; studio.character = { ...studio.character, persona: tablet }; }];
+  await persona.fill(`${MO.persona}!`);
+  await panel(page).getByLabel('名字（中文）').fill('沈小灯');
+  await expect(panel(page).getByText('这一项在别处也改过。')).toBeVisible();
+  // The other changes are saved as ever, and more words make no difference.
+  await expect.poll(() => studio.character.name.zh).toBe('沈小灯');
+  await persona.fill(`${MO.persona}!!`);
+  await expect(panel(page).getByText('这一项在别处也改过。')).toBeVisible();
+  await expect(persona).toHaveValue(`${MO.persona}!!`);
+  expect(studio.character.persona).toBe(tablet);
+  await panel(page).getByRole('button', { name: '再存一次' }).click();
+  await expect.poll(() => studio.character.persona).toBe(`${MO.persona}!!`);
+  await expect(panel(page).getByRole('alert')).toHaveCount(0);
+
+  // Studio has it, but the answer gets lost, and so does the next request, while the player types on.
+  const lost = ['half', undefined];
+  await page.route('**/api/studio/drafts/*/character', async (route) => {
+    if (route.request().method() !== 'PUT' || !lost.length) return route.fallback();
+    const persona = lost.shift();
+    if (persona) {
+      studio.version += 1;
+      studio.character = { ...studio.character, persona };
+    }
+    await route.abort();
+  });
+  await persona.fill('half');
+  await expect(panel(page).getByRole('alert')).toContainText('没能存上');
+  await persona.fill('half and');
+  await expect.poll(() => lost.length).toBe(0);
+  await expect(panel(page).getByRole('alert')).toContainText('没能存上');
+  await persona.fill('half and whole');
+  await expect.poll(() => studio.character.persona).toBe('half and whole');
+  await expect(panel(page).getByRole('alert')).toHaveCount(0);
+});
+
 test('a drawing of the AI goes on when the player leaves, and is neither lost nor paid for twice', async ({ page }) => {
   const { asked, drawn, held, studio } = await open(page);
   const release = Promise.withResolvers<void>();

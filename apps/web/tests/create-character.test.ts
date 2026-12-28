@@ -5,7 +5,7 @@ import { emptyCharacter } from '@anify/module-contract/character';
 import { chatIssues, draftIssues } from '@anify/module-contract/publish-character';
 
 import { CARDS } from '../../../tools/local/character-script.ts';
-import { cardProblemsOf, saveChanges, withChanges, type Card, type Changes } from '../src/create/character.ts';
+import { cardProblemsOf, ChangedElsewhere, saveChanges, valuesOf, withChanges, type Card, type Changes } from '../src/create/character.ts';
 import { characterTools, written } from '../src/create/character-tools.ts';
 import { faceIn, portraitPart } from '../src/lib/portrait-part.ts';
 
@@ -29,15 +29,37 @@ test('a change that comes too late is saved on top of the newer card, one langua
       if (version !== stored.version) throw refusal('stale');
       return stored = { ...stored, version: version + 1, character };
     },
-  }, card(3, { 'name.zh': '旧名', 'name.en': 'Old' }), { 'name.zh': '新名' });
+  }, card(3, { 'name.zh': '旧名', 'name.en': 'Old' }), { 'name.zh': '新名' }, [{ 'name.zh': '旧名' }]);
   assert.deepEqual(writes, [3, 4]);
   assert.deepEqual([saved.version, saved.character.name, saved.character.age], [5, { zh: '新名', en: 'Changed on another page' }, 30]);
+});
+
+test('what changed elsewhere since somebody began is not overwritten, wherever it is noticed', async () => {
+  const long = card(4, { persona: 'A long text from the tablet' });
+  const face = { x: 0.1, y: 0.2, width: 0.3, height: 0.4 };
+  const save = (from: Card, changes: Changes, ...known: Changes[]) => saveChanges({
+    read: async () => long,
+    write: async (version, character) => { if (version !== 4) throw refusal('stale'); return { ...long, character }; },
+  }, from, changes, known);
+  for (const from of [card(3), long]) {
+    await assert.rejects(save(from, { persona: 'short', age: 20 }, { persona: '', age: null }), (error: ChangedElsewhere) => {
+      assert.deepEqual([error.fields, error.card], [['persona'], long]);
+      return true;
+    });
+  }
+  // The same words in both places, and an area whose numbers come in another order, are no clash.
+  await save(card(3), { persona: 'A long text from the tablet' }, { persona: '' });
+  // Nor is what this page may have saved itself, when the answer got lost.
+  await save(card(3), { persona: 'A long text from the tablet!' }, { persona: '' }, { persona: 'A long text from the tablet' });
+  const { x, y, width, height } = face;
+  await save({ ...long, character: withChanges(long.character, { face: { height, width, y, x } }) }, { face: { ...face, x: 0.5 } }, { face });
+  assert.deepEqual(valuesOf(withChanges(emptyCharacter(), { 'name.en': 'Lamp', face }), ['name.en', 'face']), { 'name.en': 'Lamp', face });
 });
 
 test('a change is tried only twice, and other refusals not again', async () => {
   for (const [code, times] of [['stale', 2], ['character', 1], ['busy', 1]] as const) {
     let writes = 0;
-    await assert.rejects(saveChanges({ read: async () => card(9), write: async () => { writes += 1; throw refusal(code); } }, card(1), { age: 20 }), { message: code });
+    await assert.rejects(saveChanges({ read: async () => card(9), write: async () => { writes += 1; throw refusal(code); } }, card(1), { age: 20 }, [{ age: null }]), { message: code });
     assert.equal(writes, times);
   }
 });

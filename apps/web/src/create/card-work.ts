@@ -2,7 +2,14 @@ import { useSyncExternalStore } from 'react';
 
 import type { Card, CardProblem, Changes, Field } from './character';
 
-export interface Pending { changes: Changes; portrait?: Blob | null }
+export interface Pending {
+  changes: Changes;
+  /** What those fields were when the change began. */
+  before: Changes;
+  /** All that was sent without an answer, so that Studio may have any of it. */
+  tried?: Changes[];
+  portrait?: Blob | null;
+}
 
 interface Drawing {
   stopper: AbortController;
@@ -14,8 +21,8 @@ interface Drawing {
 /** What the page shows of the work on a card. */
 interface Shown {
   pending: Pending;
-  /** What Studio does not take, by field. It is not sent again until the player changes it. */
-  refused: Partial<Record<Field, CardProblem>>;
+  /** What Studio does not take or somebody else changed too, by field. It is not sent again until the player changes it or says so. */
+  refused: Partial<Record<Field, CardProblem | 'elsewhere'>>;
   saving: boolean;
   failure?: 'stale' | 'busy' | 'gone' | 'other';
   drawing?: Drawing;
@@ -28,7 +35,7 @@ function createWork() {
   const listeners = new Set<() => void>();
   let queue: Promise<unknown> = Promise.resolve();
   return {
-    shown: { pending: { changes: {} }, refused: {}, saving: false } as Shown,
+    shown: { pending: { changes: {}, before: {} }, refused: {}, saving: false } as Shown,
     /** As Studio last gave it. */
     card: undefined as Card | undefined,
     /** The version that the AI has seen. */

@@ -4,7 +4,7 @@ import useSWR from 'swr';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
 import { useCardWork, type Pending } from './card-work';
-import { cardProblemsOf, fieldOf, saveChanges, withChanges, type Card, type Changes } from './character';
+import { cardProblemsOf, ChangedElsewhere, fieldOf, saveChanges, valuesOf, withChanges, type Card, type Changes, type Field } from './character';
 import { characterTools, written } from './character-tools';
 import { readConnections } from './connection';
 import { readCard, refusalOf, writeCard } from './drafts';
@@ -17,7 +17,7 @@ const PAUSE = 1000;
 /** Studio does not take the picture, so it is gone. */
 class PortraitRefused extends Error {}
 
-const isEmpty = ({ changes, portrait }: Pending) => portrait === undefined && Object.keys(changes).length === 0;
+const isEmpty = ({ changes, portrait }: Pick<Pending, 'changes' | 'portrait'>) => portrait === undefined && Object.keys(changes).length === 0;
 
 /** The card of a character. What the player changes shows at once and is saved after a pause, one save after the other.
  * It stays here until Studio has it, so nothing gets lost when a save fails. */
@@ -30,11 +30,11 @@ export function useCharacter(uid: string, draftId: string) {
   const pauseRef = useRef(0);
 
   /** Only in its turn. */
-  async function save(changes: Changes, portrait?: Blob | null): Promise<Card> {
+  async function save(changes: Changes, known: Changes[], portrait?: Blob | null): Promise<Card> {
     work.show({ saving: true });
     try {
       const store = { read: () => readCard(draftId), write: (...rest: [number, Card['character'], (Blob | null)?]) => writeCard(draftId, ...rest) };
-      const saved = work.card = await saveChanges(store, work.card ?? await store.read(), changes, portrait);
+      const saved = work.card = await saveChanges(store, work.card ?? await store.read(), changes, known, portrait);
       // Whoever waits for the save opens a panel with this card.
       await mutate(saved, { revalidate: false });
       return saved;
@@ -49,33 +49,44 @@ export function useCharacter(uid: string, draftId: string) {
     return work.inTurn(async () => {
       let isRefused = false;
       for (;;) {
-        const { portrait, changes } = work.shown.pending;
-        const sent = Object.fromEntries(Object.entries(changes).filter(([field]) => !(field in work.shown.refused)));
+        const { pending: { changes, before, tried = [], ...pending }, refused } = work.shown;
+        const sent = Object.fromEntries(Object.entries(changes).filter(([field]) => !(field in refused)));
+        // A new portrait goes together with its areas.
+        const portrait = 'figure' in refused ? undefined : pending.portrait;
         if (isEmpty({ changes: sent, portrait })) {
           work.show({ failure: undefined });
           if (isRefused) throw new PortraitRefused();
           return isEmpty(work.shown.pending);
         }
         try {
-          await save(sent, portrait);
+          const { character } = await save(sent, [before, ...tried], portrait);
           work.show({ failure: undefined });
           // The player may have typed on meanwhile.
           const { pending } = work.shown;
           work.show({ pending: {
             changes: Object.fromEntries(Object.entries(pending.changes).filter(([field, value]) => !(field in sent) || sent[field] !== value)),
-            portrait: pending.portrait === portrait ? undefined : pending.portrait,
+            before: { ...pending.before, ...valuesOf(character, Object.keys(sent)) },
+            portrait: portrait !== undefined && pending.portrait === portrait ? undefined : pending.portrait,
           } });
         } catch (error) {
+          if (error instanceof ChangedElsewhere) {
+            work.card = error.card;
+            await mutate(error.card, { revalidate: false });
+            const fields = portrait !== undefined && error.fields.some((field) => field === 'face' || field === 'figure') ? [...error.fields, 'face', 'figure'] : error.fields;
+            work.show({ refused: { ...work.shown.refused, ...Object.fromEntries(fields.map((field) => [field, 'elsewhere'])) } });
+            continue;
+          }
           const { error: code, issues = [] } = refusalOf(error);
           if (code === 'too_large' || (code === 'character' && issues.some((issue) => cardProblemsOf([issue])[0] === 'portrait'))) {
             // It would only be refused again, and hold up everything else.
-            const { face, figure, ...rest } = work.shown.pending.changes;
-            work.show({ pending: { changes: rest }, notice: t('create.character.portrait.refused') });
+            const { changes: { face, figure, ...rest }, before, tried } = work.shown.pending;
+            work.show({ pending: { changes: rest, before, tried }, notice: t('create.character.portrait.refused') });
             isRefused = true;
             continue;
           }
           const wrong = code === 'character' ? issues.filter((issue) => fieldOf(issue) in sent) : [];
           if (wrong.length === 0) {
+            if (code === undefined) work.show({ pending: { ...work.shown.pending, tried: [...tried, sent] } });
             work.show({ failure: code === 'stale' || code === 'busy' ? code : code === 'not_found' ? 'gone' : 'other' });
             throw error;
           }
@@ -89,8 +100,24 @@ export function useCharacter(uid: string, draftId: string) {
     const { pending, refused } = work.shown;
     work.show({
       refused: Object.fromEntries(Object.entries(refused).filter(([field]) => !(field in changes))),
-      pending: { changes: { ...pending.changes, ...changes }, portrait: portrait === undefined ? pending.portrait : portrait },
+      pending: {
+        ...pending,
+        changes: { ...pending.changes, ...changes },
+        before: { ...pending.before, ...valuesOf(work.card!.character, Object.keys(changes).filter((field) => !(field in pending.changes))) },
+        portrait: portrait === undefined ? pending.portrait : portrait,
+      },
     });
+  }
+
+  /** The player has read that something changed elsewhere, and wants their own. */
+  function saveAgain() {
+    const { pending, refused } = work.shown;
+    const isMine = (field: string) => refused[field as Field] === 'elsewhere';
+    work.show({
+      refused: Object.fromEntries(Object.entries(refused).filter(([field]) => !isMine(field))),
+      pending: { ...pending, before: { ...pending.before, ...valuesOf(work.card!.character, Object.keys(refused).filter(isMine)) } },
+    });
+    quietly(flush());
   }
 
   const quietly = (saved: Promise<unknown>) => { saved.catch(() => undefined); };
@@ -153,11 +180,11 @@ export function useCharacter(uid: string, draftId: string) {
       const { seen } = work;
       let saved: Card;
       try {
-        saved = isLook ? await readCard(draftId) : await save(changes);
+        saved = isLook ? await readCard(draftId) : await save(changes, [valuesOf((work.card ??= await readCard(draftId)).character, Object.keys(changes))]);
       } catch (error) {
         const { error: code, issues = [] } = refusalOf(error);
         throw new Error(code === 'character' ? `Nothing was saved, because:\n${issues.join('\n')}`
-          : code === 'stale' ? 'Nothing was saved, because somebody changes this card on another page right now. Try again.'
+          : code === 'stale' || error instanceof ChangedElsewhere ? 'Nothing was saved, because somebody changes this card on another page right now. Try again.'
             : code === 'busy' ? 'Nothing was saved, because this account saved too often within a minute. Ask the player to go on in a minute.'
               : code === 'not_found' ? 'Nothing was saved, because the player deleted this card. Stop here.' : 'Nothing was saved, because Anify could not be reached. Try once more, then tell the player.');
       }
@@ -186,7 +213,8 @@ export function useCharacter(uid: string, draftId: string) {
   });
 
   // The areas belong to the new portrait, which is not on the screen before it is saved.
-  const { pending, refused, saving, failure, drawing, notice } = work.shown;
+  const { pending, refused, saving, drawing, notice } = work.shown;
+  const failure = work.shown.failure ?? (Object.values(refused).includes('elsewhere') ? 'elsewhere' as const : undefined);
   const { face, figure, ...texts } = pending.changes;
   const shown = card && withChanges(card.character, pending.portrait === undefined ? pending.changes : texts);
 
@@ -202,7 +230,7 @@ export function useCharacter(uid: string, draftId: string) {
       window.clearTimeout(pauseRef.current);
       pauseRef.current = window.setTimeout(() => quietly(flushRef.current()), PAUSE);
     },
-    flush,
+    flush, saveAgain,
     draw: (description: string) => { if (!work.shown.drawing) quietly(draw(description, false)); },
     stopDrawing: () => work.shown.drawing?.stopper.abort(),
     /** Together with the AI, but not a drawing that the player began. */
