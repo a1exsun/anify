@@ -167,7 +167,13 @@ function useEnd(turns: Turn[]) {
   useLayoutEffect(() => {
     const list = endRef.current!.parentElement!;
     const viewport = list.parentElement!;
-    const scrolled = () => { atEndRef.current = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 48; };
+    let top = viewport.scrollTop;
+    const scrolled = () => {
+      // This is heard late, and the list may have grown since. So only a way up leaves the end.
+      if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 48) atEndRef.current = true;
+      else if (viewport.scrollTop < top) atEndRef.current = false;
+      top = viewport.scrollTop;
+    };
     viewport.addEventListener('scroll', scrolled);
     const sizes = new ResizeObserver(follow);
     sizes.observe(viewport);

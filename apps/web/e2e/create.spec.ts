@@ -298,6 +298,31 @@ test('a room that was not accepted says so and can be shared again, and what is 
   await expect(panel.getByRole('alert')).toContainText('也不能带邮箱');
 });
 
+test('the newest line stays in sight when two lines come right after each other, until the player scrolls up', async ({ page }) => {
+  await open(page);
+  await page.goto('/create/pink');
+  await say(page, '做一间粉色的卧室');
+  const last = page.getByText(/做好了。/);
+  await expect(last).toBeInViewport();
+  await expect(words(page)).toBeEnabled();
+  /** The list grows, and grows again after it was scrolled but before that is heard. */
+  const grow = () => last.evaluate((line) => new Promise<void>((resolve) => requestAnimationFrame(() => {
+    const more = (height: number) => { line.style.paddingTop = `${parseFloat(line.style.paddingTop || '0') + height}px`; };
+    more(100);
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => { more(100); requestAnimationFrame(() => requestAnimationFrame(() => resolve())); };
+    port2.postMessage(null);
+  })));
+  const below = () => last.evaluate((line) => { let list = line.parentElement!; while (list.scrollHeight <= list.clientHeight || getComputedStyle(list).overflowY === 'visible') list = list.parentElement!; return list.scrollHeight - list.scrollTop - list.clientHeight; });
+  for (let time = 0; time < 5; time += 1) await grow();
+  await expect.poll(below).toBeLessThan(48);
+  await last.hover();
+  await page.mouse.wheel(0, -300);
+  await expect.poll(below).toBeGreaterThan(200);
+  await grow();
+  expect(await below()).toBeGreaterThan(400);
+});
+
 test('the twenty-first work is refused in words', async ({ page }) => {
   await open(page, { drafts: Array.from({ length: 20 }, (_, at) => draftOf(`room${at}`, `房间 ${at}`)) });
   await page.goto('/create');
