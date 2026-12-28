@@ -28,9 +28,10 @@ async function connect(page: Page, origin: string) {
   await button('保存并使用').click();
 }
 
+// Without WebGPU the page of the apartment refuses, and the stand-in needs none.
+test.beforeEach(({ page }) => page.addInitScript(() => { if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} }); }));
+
 test('a player builds a room by talking, walks in, comes back, shares it and finds it at the door', async ({ page, go, origin, request, browserName }) => {
-  // Without it the page of the apartment refuses, and the stand-in needs none.
-  await page.addInitScript(() => { if (!('gpu' in navigator)) Object.defineProperty(navigator, 'gpu', { value: {} }); });
   if (browserName === 'webkit') await page.setViewportSize({ width: 320, height: 568 });
   const leaks: string[] = [];
   const said: string[] = [];
