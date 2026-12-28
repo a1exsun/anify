@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 
-import { createCompanion, enterWorld, loopbackOnly, openEntry, openRoute, openWorlds, switchUser } from './fixtures/adventureEntry';
+import { chooseCharacter, enterWorld, loopbackOnly, openEntry, openRoute, openWorlds, switchUser } from './fixtures/adventureEntry';
 import { AdventureBackend } from './fixtures/adventureEntryMock';
 import { storeLanguage } from './fixtures/page';
 
@@ -8,7 +8,6 @@ test.use(loopbackOnly);
 
 const ENTER = '/player/adventure/enter';
 const LEAVE = '/player/adventure/leave';
-const COMPANIONS = '/player/companions';
 const BOOKMARKS = '/player/media-bookmarks';
 
 let backend: AdventureBackend;
@@ -20,11 +19,11 @@ test.beforeEach(async ({ context }) => {
 
 test.afterEach(() => backend.assertIsolated());
 
-/** Reality opens its selector and the player makes a companion there. */
+/** Reality opens its selector and the player chooses who comes along. */
 async function openWithMira(page: Page) {
   await page.goto('/explore');
   await openEntry(page);
-  await createCompanion(page, 'Mira');
+  await chooseCharacter(page, 'mira');
 }
 
 /** Mira is in the sky, and nothing is played yet. */
@@ -41,9 +40,7 @@ async function playInSky(page: Page) {
 
 /** A refusal reads the real state once. The page it opens reads the save again only when the last read is over two seconds old. */
 function expectOneReload(requests: AdventureBackend['requests']) {
-  const reads = requests.map(({ path }) => path).filter((path) => path === '/player/save' || path === COMPANIONS);
-  expect(reads[0]).toBe(COMPANIONS);
-  expect([1, 2]).toContain(reads.filter((path) => path === '/player/save').length);
+  expect([1, 2]).toContain(requests.filter(({ path }) => path === '/player/save').length);
 }
 
 /** The page still shows reality while Engine is in a world; the refusal of any other action makes the page read its real save. */
@@ -68,14 +65,18 @@ async function leaveFromAdventure(page: Page) {
   await expect(page).toHaveURL(/\/explore$/u);
 }
 
-test('creates a companion, enters once, recovers on reload, leaves and switches worlds without leaks', async ({ page }) => {
+test('takes a character along, enters once, recovers on reload, leaves and switches worlds without leaks', async ({ page }) => {
   const reality = JSON.stringify(backend.player('player-a').save);
   await page.goto('/explore');
   await openEntry(page);
-  await expect(page.getByTestId('adventure-entry-companions-empty')).toBeVisible();
+  // Whoever is a person of the chosen world comes first, whatever the order of the list.
+  const people = page.getByTestId(/^adventure-entry-character-/u);
+  await expect(people).toContainText(['Mira', 'Orin', 'Lynn', 'Lyra']);
+  await page.getByTestId('adventure-entry-world-sky').click();
+  await expect(people).toContainText(['Lynn', 'Lyra', 'Mira', 'Orin']);
+  // The name and the picture can be those of anybody, so the author stands beside whoever is not of this world.
+  await expect(people.filter({ hasText: 'by Test author' })).toHaveCount(2);
   await expect(page.getByTestId('adventure-entry-enter')).toBeDisabled();
-  await createCompanion(page, '  Mira  ', '  A patient cartographer.  ');
-  expect(backend.posts(COMPANIONS).map(({ body }) => body)).toEqual([{ name: 'Mira', description: 'A patient cartographer.' }]);
 
   // Cancelling only closes the panel: nothing is written and the page stays.
   await page.getByRole('button', { name: 'Close' }).click();
@@ -83,7 +84,7 @@ test('creates a companion, enters once, recovers on reload, leaves and switches 
   await expect(page).toHaveURL(/\/explore$/u);
   expect(backend.posts(ENTER)).toEqual([]);
   await openEntry(page);
-  await page.getByTestId('adventure-entry-companion-companion-1').click();
+  await page.getByTestId('adventure-entry-character-mira').click();
 
   const navigation = () => page.evaluate(() => [history.length, (window as { hostCloses?: number }).hostCloses]);
   const [entries, closes] = await navigation();
@@ -99,16 +100,17 @@ test('creates a companion, enters once, recovers on reload, leaves and switches 
   const firstNarrative = await narrative.textContent();
   // With a kept key, Shell would answer the next adventure in this area with this run.
   expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('anify.adventure-run')))).toEqual([]);
-  expect(backend.posts(ENTER).map(({ body }) => body)).toEqual([{ worldId: 'sky', companionId: 'companion-1', language: 'en' }]);
+  expect(backend.posts(ENTER).map(({ body }) => body)).toEqual([{ worldId: 'sky', characterId: 'mira', language: 'en' }]);
 
-  // Only the private companion joins: no public NPC tab and no NPC in the run.
+  // Nobody else joins, and the chat with Mira is not the one at home.
   await expect(page.getByTestId('adventure-companion')).toContainText('Mira');
+  await expect(page.locator('span.sr-only').filter({ hasText: /^Mira$/u })).toHaveCount(1);
   await expect(page.getByRole('button', { name: /Lynn|Lyra/u })).toHaveCount(0);
   const opening = backend.posts('/codex/v1/runs')[0].body!;
-  expect([opening.gm, opening.characters]).toEqual([true, []]);
+  expect([opening.gm, opening.characters]).toEqual([true, ['mira']]);
   expect(opening.thread).toEqual({ id: expect.stringMatching(/^gm:reserved-/u) });
   const threads = backend.requests.filter(({ path }) => path === '/codex/v1/messages').map(({ query }) => query.get('threadId')!);
-  expect(threads.filter((id) => !id.startsWith('gm:'))).toEqual([]);
+  expect([...new Set(threads.filter((id) => !id.startsWith('gm:')))]).toEqual(['character:mira:sky']);
 
   // A forged URL cannot move the player, and reloading resumes the same thread without a new run.
   await page.goto('/adventure?world=sea&area=training-grove');
@@ -122,14 +124,14 @@ test('creates a companion, enters once, recovers on reload, leaves and switches 
 
   // The same world and companion resume their own thread instead of opening a second adventure.
   await openEntry(page);
-  await page.getByTestId('adventure-entry-companion-companion-1').click();
+  await page.getByTestId('adventure-entry-character-mira').click();
   await enterWorld(page, 'sky');
   await expect(narrative).toHaveText(firstNarrative!);
   expect(backend.posts('/codex/v1/runs')).toHaveLength(1);
   await leaveFromAdventure(page);
 
   await openEntry(page);
-  await createCompanion(page, 'Orin');
+  await chooseCharacter(page, 'orin');
   await enterWorld(page, 'sea');
   await startAdventure(page, 'sea');
   await expect(page.getByText(/^Orin answers in sea, session-\d+\.$/u)).toBeVisible();
@@ -193,7 +195,7 @@ test('a bookmark still being saved when the player leaves is cancelled and never
   await page.getByRole('button', { name: /save/iu }).first().click();
   await expect.poll(() => backend.posts(BOOKMARKS).length).toBe(1);
   expect(backend.posts(BOOKMARKS)[0].body).toEqual({
-    active: { worldId: 'sky', companionId: 'companion-1' }, saved: true,
+    active: { worldId: 'sky', characterId: 'mira' }, saved: true,
     sourceSessionId: backend.player('player-a').save.adventure!.sessionId, taskId: expect.any(String),
   });
   const cancelled = page.waitForEvent('requestfailed', (request) => request.url().includes(BOOKMARKS));
@@ -255,7 +257,7 @@ test('a bookmark follows only the list Engine returns, and an unknown outcome is
   await expect(page.getByRole('alert')).toContainText('not available right now');
   await expect(page.getByTestId('memory-empty')).toHaveCount(0);
   // The list of the world another device switched to never appears under this one: the page moves there first.
-  backend.switchFromAnotherDevice('player-a', { worldId: 'sea', companionId: 'companion-1' });
+  backend.switchFromAnotherDevice('player-a', { worldId: 'sea', characterId: 'mira' });
   await page.getByTestId('memory-retry').click();
   await expect(page.getByTestId('memory-empty')).toBeVisible();
   await expect.poll(() => page.evaluate(async () => (await import('/src/lib/remote-save-v2.ts' as string)).getRemoteSaveRecord()?.game.worldId)).toBe('sea');
@@ -360,7 +362,7 @@ test('entering again after leaving is a new request even when the answer to the 
   expect(backend.posts(LEAVE)).toHaveLength(1);
 
   await openEntry(page);
-  await page.getByTestId('adventure-entry-companion-companion-1').click();
+  await page.getByTestId('adventure-entry-character-mira').click();
   await enterWorld(page, 'sky');
   await expect(page.getByTestId('adventure-destination')).toContainText('You and Mira are in Training Town.');
   const enters = backend.posts(ENTER);
@@ -368,20 +370,19 @@ test('entering again after leaving is a new request even when the answer to the 
   expect(enters[1].key).not.toBe(enters[0].key);
 });
 
-test('a retry and a continuation that cannot be read say so and can be repeated', async ({ page }) => {
+test('a retry that cannot read the save says so and can be repeated', async ({ page }) => {
   await openWithMira(page);
   backend.lose(`POST ${ENTER}`, 'committed');
   await enterWorld(page, 'sky');
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Request failed');
-  backend.refuse(`GET ${COMPANIONS}`, 503, 'list_read_failed');
-  await page.getByTestId('adventure-entry-retry').click();
-  await expect(alert).toContainText('list_read_failed');
-  await page.getByTestId('adventure-entry-retry').click();
-  await expect(alert).toHaveCount(0);
   backend.refuse('GET /player/save', 503, 'save_read_failed');
-  await page.getByTestId('adventure-entry-continue').click();
+  await page.getByTestId('adventure-entry-retry').click();
   await expect(alert).toContainText('save_read_failed');
+  // Engine did enter, so the page of reality goes, and its selector with it.
+  await page.getByTestId('adventure-entry-retry').click();
+  await expect(page.getByTestId('adventure-entry')).toHaveCount(0);
+  await openEntry(page);
   await page.getByTestId('adventure-entry-continue').click();
   await expect(page.getByTestId('adventure-destination')).toContainText('You and Mira');
   expect(backend.posts(ENTER)).toHaveLength(1);
@@ -407,16 +408,14 @@ test('accounts are isolated, including a response that arrives after switching a
   const otherPage = await other.newPage();
   await otherPage.goto('/explore');
   await openEntry(otherPage);
-  await expect(otherPage.getByTestId('adventure-entry-companions-empty')).toBeVisible();
-  // Even when a tampered list offers another account's companion, the refusal is final and visible.
-  backend.faults.set(`GET ${COMPANIONS}`, (route) => route.fulfill({ json: {
-    companions: backend.player('player-a').companions, active: null,
-  } }));
-  await otherPage.reload();
-  await openEntry(otherPage);
-  await otherPage.getByTestId('adventure-entry-companion-companion-1').click();
+  // Mira is taken down while the list still names her.
+  await chooseCharacter(otherPage, 'mira');
+  const { characters } = backend;
+  backend.characters = characters.filter(({ id }) => id !== 'mira');
   await enterWorld(otherPage, 'sky');
   await expect(otherPage.getByRole('alert')).toHaveText(/This world or companion is not available\./u);
+  await expect(otherPage.getByTestId('adventure-entry-character-mira')).toHaveCount(0);
+  backend.characters = characters;
   await expect(otherPage).toHaveURL(/\/explore$/u);
   expect(backend.player('player-b').reality).toBeNull();
   await other.close();
@@ -430,10 +429,10 @@ test('accounts are isolated, including a response that arrives after switching a
   await cancelled;
   release();
   await openEntry(page);
-  await expect(page.getByTestId('adventure-entry-companions-empty')).toBeVisible();
+  await expect(page.getByTestId('adventure-entry-character-mira')).toBeVisible();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page).toHaveURL(/\/explore$/u);
-  await expect(page.getByText(/Mira/u)).toHaveCount(0);
 
   // Nothing cancels the read of a save, so its answer can still arrive for the account that has left.
   const read = Promise.withResolvers<void>();
@@ -522,27 +521,23 @@ test('a reloaded adventure keeps its own world when the default world answers be
 });
 
 test('leaving targets the adventure this page shows, never one another device switched to', async ({ page }) => {
-  await openWithMira(page);
-  await createCompanion(page, 'Orin');
-  await page.getByTestId('adventure-entry-companion-companion-1').click();
-  await enterWorld(page, 'sky');
+  await enterSky(page);
   await expect(page.getByTestId('adventure-destination')).toContainText('You and Mira');
 
-  backend.switchFromAnotherDevice('player-a', { worldId: 'sea', companionId: 'companion-2' });
+  backend.switchFromAnotherDevice('player-a', { worldId: 'sea', characterId: 'orin' });
   await page.getByTestId('adventure-destination-leave').click();
   await expect(page.getByTestId('adventure-destination')).toContainText('You and Orin');
   await expect(page.getByTestId('adventure-destination').getByRole('alert')).toContainText('The adventure state changed.');
-  expect(backend.posts(LEAVE).map(({ body }) => body)).toEqual([{ worldId: 'sky', companionId: 'companion-1' }]);
+  expect(backend.posts(LEAVE).map(({ body }) => body)).toEqual([{ worldId: 'sky', characterId: 'mira' }]);
   expect(backend.player('player-a').save.worldId).toBe('sea');
 });
 
 test('a refused entry from a stale page keeps its reason through the remount, routes and panels but not another account', async ({ page }) => {
   await openWithMira(page);
-  await createCompanion(page, 'Orin');
   await page.getByTestId('adventure-entry-world-sea').click();
-  await page.getByTestId('adventure-entry-companion-companion-2').click();
+  await page.getByTestId('adventure-entry-character-orin').click();
 
-  backend.switchFromAnotherDevice('player-a', { worldId: 'sky', companionId: 'companion-1' });
+  backend.switchFromAnotherDevice('player-a', { worldId: 'sky', characterId: 'mira' });
   const before = backend.requests.length;
   await page.getByTestId('adventure-entry-enter').click();
   // The panel is gone with the reality page it was opened on, but the reason is not.
@@ -550,7 +545,7 @@ test('a refused entry from a stale page keeps its reason through the remount, ro
   const notice = page.getByTestId('adventure-refusal-notice');
   await expect(notice).toContainText('Your last action did not take effect');
   await expect(notice).toContainText('Leave the current world before entering another one.');
-  expect(backend.posts(ENTER).map(({ body }) => body)).toEqual([{ worldId: 'sea', companionId: 'companion-2', language: 'en' }]);
+  expect(backend.posts(ENTER).map(({ body }) => body)).toEqual([{ worldId: 'sea', characterId: 'orin', language: 'en' }]);
   expectOneReload(backend.requests.slice(before));
   expect(backend.player('player-a').save.worldId).toBe('sky');
   // The apartment stays open, and its painting now leads to the adventure that is active.
@@ -572,7 +567,7 @@ test('a refused entry from a stale page keeps its reason through the remount, ro
   await switchUser(page, 'player-b');
   await expect(notice).toHaveCount(0);
   await openEntry(page);
-  await expect(page.getByTestId('adventure-entry-companions-empty')).toBeVisible();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(backend.posts(ENTER)).toHaveLength(1);
   expect(backend.posts(LEAVE)).toHaveLength(0);
@@ -597,7 +592,7 @@ test('an area refused because another device returned to reality explains itself
   await expect(page.getByText('请求失败')).toHaveCount(0);
   const after = backend.requests.slice(before);
   expect(after.filter(({ method }) => method === 'POST').map(({ path, body }) => [path, body])).toEqual([
-    ['/player/action', { command: 'explore.enter forest', active: { worldId: 'sky', companionId: 'companion-1' } }],
+    ['/player/action', { command: 'explore.enter forest', active: { worldId: 'sky', characterId: 'mira' } }],
   ]);
   expectOneReload(after);
   expect(JSON.stringify(backend.player('player-a').save)).toBe(reality);
@@ -660,7 +655,7 @@ test('a GM turn refused with 429 is explained only to the account and save that 
   expect(backend.posts(RUNS)).toHaveLength(sent + 3);
 
   // Back in the same save, the turn is unchanged and can be played.
-  backend.switchFromAnotherDevice('player-a', { worldId: 'sky', companionId: 'companion-1' });
+  backend.switchFromAnotherDevice('player-a', { worldId: 'sky', characterId: 'mira' });
   await page.goto('/adventure');
   await expect(choice).toBeEnabled();
   expect(backend.player('player-a').save.adventure!.turnCount).toBe(turnCount);
@@ -679,7 +674,7 @@ test('a write aimed at a slot another tab left is refused, resynchronized and ne
   const otherTab = await context.newPage();
   await otherTab.goto('/explore');
   await openEntry(otherTab);
-  await otherTab.getByTestId('adventure-entry-companion-companion-1').click();
+  await otherTab.getByTestId('adventure-entry-character-mira').click();
   await enterWorld(otherTab, 'sky');
   await startAdventure(otherTab, 'sky');
 
@@ -688,7 +683,7 @@ test('a write aimed at a slot another tab left is refused, resynchronized and ne
   await page.getByTestId('adventure-entry-continue').click();
   await expect(page).toHaveURL(/\/adventure\?.*world=sky/u);
   await expect(page.getByTestId('adventure-companion')).toContainText('Mira');
-  expect(backend.posts('/player/action').map(({ body }) => body!.active)).toEqual([null, { worldId: 'sky', companionId: 'companion-1' }, null]);
+  expect(backend.posts('/player/action').map(({ body }) => body!.active)).toEqual([null, { worldId: 'sky', characterId: 'mira' }, null]);
   expect(backend.player('player-a').reality!.player.gold).toBe(90);
   expect(backend.player('player-a').save.player.gold).toBe(100);
 });
@@ -697,9 +692,13 @@ test('shows empty and failed lists in Chinese and recovers on retry', async ({ p
   await storeLanguage(page, 'zh');
   backend.player('player-a').save.language = 'zh';
   backend.worlds = [];
+  const { characters } = backend;
+  backend.characters = [];
   await page.goto('/explore');
   await openEntry(page);
   await expect(page.getByText('暂时没有可进入的世界，请稍后再来。')).toBeVisible();
+  await expect(page.getByText('现在还没有可以同行的人物，请稍后再来。')).toBeVisible();
+  backend.characters = characters;
 
   backend.worlds = ['sky'];
   backend.refuse('GET /worlds', 500, 'world_list_failed');
@@ -713,9 +712,12 @@ test('shows empty and failed lists in Chinese and recovers on retry', async ({ p
 
 test('fits a 320x568 phone with long names', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
+  const [mira] = backend.characters;
+  const both = (text: string) => ({ zh: text, en: text });
+  backend.characters = [{ ...mira, name: both('M'.repeat(40)), description: both('Patient. '.repeat(55)), author: 'A'.repeat(80) }];
   await page.goto('/explore');
   await openEntry(page);
-  await createCompanion(page, 'M'.repeat(40), 'Patient. '.repeat(55));
+  await chooseCharacter(page, 'mira');
   await expect(page.getByRole('button', { name: 'Close' })).toBeInViewport();
   const entry = page.getByTestId('adventure-entry');
   expect(await entry.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
@@ -733,12 +735,11 @@ test('fits a 320x568 phone with long names', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('a panel keeps its height and the focused field in view when the phone keyboard opens', async ({ page }) => {
+test('a panel keeps its height and its content in place when the phone keyboard opens', async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 812 });
   await page.goto('/explore');
   await openEntry(page);
-  const field = page.getByRole('textbox').nth(1);
-  await field.focus();
+  const field = page.getByTestId('adventure-entry-world-sea');
   const panel = page.getByTestId('game-overlay-panel');
   await expect.poll(async () => (await panel.boundingBox())!.height).toBe(609);
   const before = await field.boundingBox();
@@ -750,15 +751,4 @@ test('a panel keeps its height and the focused field in view when the phone keyb
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--mobile-viewport-height'))).toBe('416px');
   expect((await panel.boundingBox())!.height).toBe(609);
   expect(await field.boundingBox()).toEqual(before);
-});
-
-test('a player with too many companions reads the limit, and the page does not say that the save has changed', async ({ page }) => {
-  await openWithMira(page);
-  backend.refuse('POST /player/companions', 403, 'companion_limit');
-  await page.getByTestId('adventure-entry-create-open').click();
-  await page.getByRole('textbox').nth(0).fill('Extra');
-  await page.getByRole('textbox').nth(1).fill('One too many.');
-  await page.getByTestId('adventure-entry-create-submit').click();
-  await expect(page.getByRole('alert')).toContainText('You already have 20 companions');
-  await expect(page.getByTestId('adventure-refusal-notice')).toHaveCount(0);
 });

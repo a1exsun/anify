@@ -14,7 +14,7 @@ const item: MediaBookmark = {
 };
 
 test('a bookmark list names its save, keeps lost media and rejects anything malformed', () => {
-  const active = { worldId: 'sky', companionId: 'one' };
+  const active = { worldId: 'sky', characterId: 'one' };
   const lost = { ...item, summary: '', url: null };
   assert.deepEqual(parseMediaBookmarks({ active, items: [item, lost] }), { active, items: [item, lost] });
   assert.deepEqual(parseMediaBookmarks({ active: null, items: [] }), { active: null, items: [] });

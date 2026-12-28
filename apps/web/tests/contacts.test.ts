@@ -4,7 +4,7 @@ import type { Character } from '@anify/module-contract';
 import type { ListedCharacter } from '@anify/module-contract/character';
 
 import { splitCharacterReplyBlocksBySpeaker } from '../src/lib/codex-shell/output.ts';
-import { defaultContact, draftKey, draftOf, listContacts, partySpeakers } from '../src/lib/contacts.ts';
+import { characterThread, defaultContact, draftKey, draftOf, listContacts, partyPeople, partySpeakers } from '../src/lib/contacts.ts';
 
 const person = (id: string, characterId?: string) => ({ id, characterId, name: `World ${id}`, greeting: 'From the world.', portrait: `/world/${id}.png` }) as Character;
 const area = { x: 0, y: 0, width: 1, height: 1 };
@@ -40,6 +40,21 @@ test('a person whose character is not published is offline, but nobody is while 
   const unknown = listContacts(people, undefined, 'en');
   assert.deepEqual(unknown.world.map(({ offline }) => offline), [false, false]);
   assert.equal(defaultContact(unknown.world, people[0])?.key, 'gone');
+});
+
+test('the character whom the player took along is one of the party, as the person of the world who is that character or else by the ID of the card', () => {
+  const people = [person('lynn_tale', 'lynn'), person('odo')];
+  const along = (id: string) => partyPeople(people, { id, name: 'Along', description: '' }, [character('odo')]).map(({ id, characterId, name, portrait }) => [id, characterId, name, portrait]);
+  assert.deepEqual(along('lynn'), [['lynn_tale', 'lynn', 'World lynn_tale', '/world/lynn_tale.png'], ['odo', undefined, 'World odo', '/world/odo.png']]);
+  // Somebody else of this world has the same ID, but nobody can talk to them.
+  assert.deepEqual(along('odo'), [['odo', 'odo', 'Along', '/r2/odo.webp'], ['lynn_tale', 'lynn', 'World lynn_tale', '/world/lynn_tale.png']]);
+  assert.equal(partyPeople(people, undefined, []), people);
+});
+
+test('an adventure with a character has a conversation of its own in every world', () => {
+  assert.equal(characterThread(['lynn', 'lyra']), 'character:lynn+lyra');
+  assert.equal(characterThread(['lynn'], { worldId: 'sky' }), 'character:lynn');
+  assert.equal(characterThread(['lynn'], { worldId: 'sky', companion: { id: 'lynn', name: '', description: '' } }), 'character:lynn:sky');
 });
 
 test('a group reply may name its speakers by their cards, and each line goes to the right one', () => {

@@ -1,4 +1,4 @@
-import type { Character } from "@anify/module-contract";
+import type { partyPeople } from "./contacts.ts";
 
 export interface BattleDisplayAlly {
   id: string;
@@ -11,7 +11,7 @@ export interface BattleDisplayAlly {
 
 export function buildBattleDisplayAllies(
   partyCharacterIds: readonly string[],
-  characters: readonly Character[],
+  characters: ReturnType<typeof partyPeople>,
 ): BattleDisplayAlly[] {
   const charactersById = new Map(characters.map((character) => [character.id, character]));
 

@@ -4,8 +4,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { AdventureEntryError, createMutationGate } from '@/adventure-entry/mutation-gate';
 import { dismissRefusal, showRefusal } from '@/adventure-entry/refusal-notice';
 import { errorCode } from '@/adventure-entry/refusals';
-import { reloadActiveSlot } from '@/adventure-entry/sync';
-import { useSave } from '@/hooks/useSave';
+import { reloadSave, useSave } from '@/hooks/useSave';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { getCurrentAuthUser } from '@/lib/auth/current-user';
@@ -25,7 +24,7 @@ async function readBookmarks(scope: string, signal?: AbortSignal): Promise<Media
   if (getCurrentAuthUser()?.uid !== uid) throw new Error('Discarded a request for a previous authenticated user.');
   const { active, items } = parseMediaBookmarks(await api.request(BOOKMARKS_PATH, { signal, suppressGlobalError: true }));
   // Another page or device may have switched; its list must not appear in the save shown here.
-  if (active?.worldId !== shown?.worldId || active?.companionId !== shown?.companionId) throw new AdventureEntryError('outOfSync');
+  if (active?.worldId !== shown?.worldId || active?.characterId !== shown?.characterId) throw new AdventureEntryError('outOfSync');
   return items;
 }
 
@@ -52,7 +51,7 @@ export function useMediaBookmarks() {
       // Links expire after 15 to 30 minutes, and focus covers a page that slept past a refresh.
       refreshInterval: (items) => (items?.length ? REFRESH_MS : 0),
       revalidateOnFocus: true,
-      onError: (cause) => { if (errorCode(cause) === 'outOfSync') void reloadActiveSlot().catch(() => undefined); },
+      onError: (cause) => { if (errorCode(cause) === 'outOfSync') void reloadSave().catch(() => undefined); },
     },
   );
 
@@ -78,7 +77,7 @@ export function useMediaBookmarks() {
       const code = errorCode(cause);
       if (code) showRefusal(uid, code);
       else reportGlobalRequestError(cause, { endpoint: BOOKMARKS_PATH });
-      if (code === 'outOfSync' || code === 'sessionChanged') void reloadActiveSlot().catch(() => undefined);
+      if (code === 'outOfSync' || code === 'sessionChanged') void reloadSave().catch(() => undefined);
       void mutate();
     } finally {
       setPendingTaskId(null);

@@ -318,10 +318,7 @@ test('a player writes a world by talking, adds a photo, plays it, comes back, sh
   });
   await test.step('into the world and back to the same conversation', async () => {
     await trial.click();
-    await entry.getByTestId('adventure-entry-create').getByRole('textbox').first().fill('小满');
-    await entry.getByTestId('adventure-entry-create').getByRole('textbox').last().fill('冷静的向导，说话简短。');
-    await entry.getByTestId('adventure-entry-create-submit').click();
-    await entry.getByTestId(/^adventure-entry-companion-/).filter({ hasText: '小满' }).click();
+    await entry.getByTestId('adventure-entry-character-thera').click();
     await entry.getByTestId('adventure-entry-enter').click();
     await page.waitForURL(path('/adventure'));
     await expect(page.getByRole('button', { name: '无风岭' })).toBeVisible();

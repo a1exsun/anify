@@ -32,11 +32,13 @@ type Command =
   | { command: 'lose'; taskId: string; kind: Kind };
 
 const helper = (name: string) => import(pathToFileURL(`${process.cwd()}/tests/helpers/${name}.ts`).href);
-const { startLocalEngine }: { startLocalEngine(options: { port: number }): Promise<Engine> } = await helper('local-engine');
-const { companionWorld, publishedWorld }: { companionWorld(id: string, options?: { prologue?: boolean }): World; publishedWorld(world: World, revision: number): [string, string] } = await helper('companion-worlds');
+const { startLocalEngine }: { startLocalEngine(options: { port: number; worlds: { key: string; value: string }[] }): Promise<Engine> } = await helper('local-engine');
+const { companionWorld, publishedCharacter, publishedWorld }: { publishedCharacter(id: string, changes: Record<string, unknown>): [string, string]; companionWorld(id: string, options?: { prologue?: boolean }): World; publishedWorld(world: World, revision: number): [string, string] } = await helper('companion-worlds');
 const { completeMedia }: { completeMedia(engine: Engine, account: Account, kind: Kind): Promise<FinishedMedia> } = await helper('engine-client');
 
-const engine = await startLocalEngine({ port: 0 });
+// Beside the characters of the fixture, one whom none of its worlds has.
+const [key, value] = publishedCharacter('mira', { name: { zh: 'Mira', en: 'Mira' } });
+const engine = await startLocalEngine({ port: 0, worlds: [{ key, value }] });
 const original = { A: await engine.seedReality('A'), B: await engine.seedReality('B') };
 
 // The fixture calls a render finished as soon as it is in this list, so keeping it out leaves the real task running.

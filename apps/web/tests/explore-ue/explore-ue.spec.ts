@@ -1,6 +1,6 @@
 import { devices, expect, test as base, type Page } from '@playwright/test';
 
-import { createCompanion, enterWorld, openRoute, switchUser } from '../../e2e/fixtures/adventureEntry.ts';
+import { chooseCharacter, enterWorld, openRoute, switchUser } from '../../e2e/fixtures/adventureEntry.ts';
 import { AdventureBackend } from '../../e2e/fixtures/adventureEntryMock.ts';
 import { storeLanguage } from '../../e2e/fixtures/page.ts';
 import { e2eWorld } from '../../e2e/fixtures/world.ts';
@@ -80,7 +80,7 @@ test('pauses the same scene while the selector or a game panel is open and resum
 
 async function enter(page: Page) {
   await page.getByTestId(WORLDS).click();
-  await createCompanion(page, 'Mira');
+  await chooseCharacter(page, 'mira');
   await enterWorld(page, 'sky');
 }
 
@@ -302,13 +302,14 @@ test('unloads on entry without loading a second time, and lets the painting resu
   await expect.poll(() => scene.control()).toEqual({ alive: 1, opened: opened + 2 });
 });
 
-test('an entry that fails after its save arrived brings the scene back', async ({ page, scene }) => {
+test('an entry that fails after its save arrived brings the scene back', async ({ page, scene, backend }) => {
   await explore(page);
   const { opened } = await scene.control();
-  // The list still names no active adventure, so the save that arrives with it does not fit.
-  await page.route('**/api/v1/player/adventure/enter', async (route) => {
-    await page.route('**/api/v1/player/companions', (list) => list.fulfill({ json: { active: null, companions: [] } }));
-    await route.fallback();
+  // Another device goes on to the next world at once, so the save that arrives does not fit.
+  backend.faults.set('POST /player/adventure/enter', async (route, commit) => {
+    await commit();
+    backend.switchFromAnotherDevice('player-a', { worldId: 'sea', characterId: 'mira' });
+    await route.fulfill({ json: { active: { worldId: 'sky', characterId: 'mira' } } });
   });
   await enter(page);
   await expect.poll(async () => (await scene.control()).opened).toBe(opened + 1);
@@ -371,7 +372,7 @@ test('offers a retry after a lost GPU and returns home when asked', async ({ pag
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('a scene that fails behind the painting leaves what the player is writing, and the failure waits until it is closed', async ({ page }) => {
+test('a scene that fails behind the painting leaves what the player is choosing, and the failure waits until it is closed', async ({ page }) => {
   await explore(page);
   const entry = page.getByTestId('adventure-entry');
   const close = page.getByRole('button', { name: 'Close', exact: true });
@@ -383,16 +384,15 @@ test('a scene that fails behind the painting leaves what the player is writing, 
   await expect(page.getByTestId(WORLDS)).toBeFocused();
 
   await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
-  const fields = page.getByTestId('adventure-entry-create').getByRole('textbox');
-  await fields.first().fill('Mira');
-  await fields.last().pressSequentially('Keeps the ');
+  await chooseCharacter(page, 'mira');
+  await expect(page.getByRole('radio', { name: 'Mira' })).toBeChecked();
   await send(page, { type: 'anify.scene.failed', code: 'gpu-lost' });
   const card = page.getByTestId('explore-ue-failed');
   await expect(card).toHaveAttribute('data-code', 'gpu-lost');
-  // The player writes on without a new click.
-  await page.keyboard.type('lamp.');
-  await expect(fields.first()).toHaveValue('Mira');
-  await expect(fields.last()).toHaveValue('Keeps the lamp.');
+  // The player goes on with the keys, without a new click.
+  await expect(page.getByRole('radio', { name: 'Mira' })).toBeChecked();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('radio', { name: 'Orin' })).toBeChecked();
   await close.click();
   await expect(entry).toHaveCount(0);
   await card.getByRole('button', { name: 'Try again' }).click();
@@ -601,7 +601,7 @@ test('the shop is in the Dock only in a town that has one, and the second press 
   await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
-  await createCompanion(page, 'Mira');
+  await chooseCharacter(page, 'mira');
   await enterWorld(page, 'sky');
   await expect(page).toHaveURL(/\/adventure/u);
   // Every world begins in its town.

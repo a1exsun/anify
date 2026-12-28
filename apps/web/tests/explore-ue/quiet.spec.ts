@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 
-import { createCompanion, enterWorld } from '../../e2e/fixtures/adventureEntry.ts';
+import { chooseCharacter, enterWorld } from '../../e2e/fixtures/adventureEntry.ts';
 import { buildGame } from '../../games/build.ts';
 import { test, ue } from './table.ts';
 
@@ -38,7 +38,7 @@ test('nothing sounds on the way of a new player through home, the apartment, a g
 
   await page.goto('/explore');
   await ue(page).getByRole('button', { name: 'Art adventure' }).click();
-  await createCompanion(page, 'Mira');
+  await chooseCharacter(page, 'mira');
   await enterWorld(page, 'sky');
   await page.getByRole('button', { name: 'Practice Forest' }).click();
   await page.getByTestId('adventure-quick-actions-toggle').click();

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { createCompanion, enterWorld, loopbackOnly, openEntry, openRoute, openWorlds, switchUser } from './fixtures/adventureEntry';
+import { chooseCharacter, enterWorld, loopbackOnly, openEntry, openRoute, openWorlds, switchUser } from './fixtures/adventureEntry';
 import { AdventureBackend } from './fixtures/adventureEntryMock';
 import { EngineFixture } from './fixtures/engineFixture';
 import { PICTURE } from './fixtures/page';
@@ -30,7 +30,7 @@ test.afterEach(async ({ context }) => {
 async function enterWithMira(page: Page, world: string) {
   await page.goto('/settings');
   await openEntry(page);
-  await createCompanion(page, 'Mira');
+  await chooseCharacter(page, 'mira');
   await enterWorld(page, world);
 }
 
@@ -38,7 +38,7 @@ test('plays a companion adventure in its own save and returns to an unchanged re
   await page.goto('/settings');
   await openEntry(page);
   await expect(page.getByTestId('adventure-entry-world-world-one')).toContainText('World world-one');
-  await createCompanion(page, 'Mira');
+  await chooseCharacter(page, 'mira');
   await enterWorld(page, 'world-one');
   await expect(page.getByTestId('adventure-destination')).toContainText('You and Mira are in Town.');
   const entered = (await engine.save(A)).game;
@@ -51,7 +51,7 @@ test('plays a companion adventure in its own save and returns to an unchanged re
   expect(playing.adventure!.partyCharacterIds).toEqual([playing.companion!.id]);
   expect(backend.posts('/codex/v1/runs').map(({ body }) => body!.thread)).toEqual([{ id: playing.adventure!.gmThreadId }]);
   expect(backend.posts('/player/action').map(({ body }) => body!.active)).toEqual([
-    { worldId: 'world-one', companionId: playing.companion!.id },
+    { worldId: 'world-one', characterId: 'mira' },
   ]);
 
   await page.goto('/adventure?world=world-two&area=origin');
@@ -65,11 +65,11 @@ test('plays a companion adventure in its own save and returns to an unchanged re
   const otherPage = await other.newPage();
   await otherPage.goto('/settings');
   await openEntry(otherPage);
-  await expect(otherPage.getByTestId('adventure-entry-companions-empty')).toBeVisible();
-  const foreign = await engine.request(B, 'POST', '/api/v1/player/adventure/enter', {
-    worldId: 'world-one', companionId: playing.companion!.id, language: 'en',
-  }, 'foreign-entry');
-  expect(foreign).toEqual({ status: 404, json: { error: 'companion_not_found' } });
+  await expect(otherPage.getByTestId('adventure-entry-character-mira')).toBeVisible();
+  await expect(otherPage.getByTestId('adventure-entry-active')).toHaveCount(0);
+  expect(await engine.request(B, 'POST', '/api/v1/player/adventure/enter', {
+    worldId: 'world-one', characterId: 'nobody', language: 'en',
+  }, 'unknown-entry')).toEqual({ status: 404, json: { error: 'character_not_found' } });
   expect(await engine.save(B)).toEqual(engine.original.B);
   await other.close();
 
@@ -85,21 +85,19 @@ test('starts an adventure on its reserved thread and refuses writes for a slot a
   await expect(page.getByText('Mira opens world-two.')).toBeVisible();
   // The turn has to settle first, because its own read of the save would already notice the other device.
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
-  const { companion, adventure } = (await engine.save(A)).game;
+  const { adventure } = (await engine.save(A)).game;
   expect(backend.posts('/codex/v1/runs').map(({ body }) => body!.thread)).toEqual([{ id: adventure!.gmThreadId }]);
 
-  const companionId = companion!.id;
   const act = (action: string, worldId: string, attempt = '') => engine.request(A, 'POST', `/api/v1/player/adventure/${action}`, {
-    worldId, companionId, language: 'en',
+    worldId, characterId: 'mira', language: 'en',
   }, `other-device-${action}-${worldId}${attempt}`);
   expect((await act('leave', 'world-two')).status).toBe(200);
   expect((await act('enter', 'world-one')).status).toBe(200);
 
   await openWorlds(page);
-  await expect(page.getByTestId('adventure-entry-active')).toContainText('World world-one');
   await page.getByTestId('adventure-entry-leave').click();
   await expect(page.getByTestId('adventure-destination')).toContainText('You and Mira are in Town.');
-  expect(backend.posts('/player/adventure/leave')).toEqual([]);
+  expect(backend.posts('/player/adventure/leave').map(({ body }) => body)).toEqual([{ worldId: 'world-two', characterId: 'mira' }]);
   expect((await engine.save(A)).game.worldId).toBe('world-one');
 
   // The page shows world-one; another device returns to reality before the player picks an area.
@@ -115,7 +113,7 @@ test('starts an adventure on its reserved thread and refuses writes for a slot a
   await openRoute(page, '/settings');
   await openEntry(page);
   await page.getByTestId('adventure-entry-world-world-two').click();
-  await page.getByTestId(`adventure-entry-companion-${companionId}`).click();
+  await chooseCharacter(page, 'mira');
   expect((await act('enter', 'world-one', '-again')).status).toBe(200);
   const entries = backend.posts('/player/adventure/enter').length;
   const reads = backend.requests.length;
@@ -124,8 +122,8 @@ test('starts an adventure on its reserved thread and refuses writes for a slot a
   await expect(page.getByTestId('adventure-entry')).toHaveCount(0);
   expect(backend.posts('/player/adventure/enter')).toHaveLength(entries + 1);
   expect(backend.requests.slice(reads).filter(({ method }) => method === 'GET').map(({ path }) => path))
-    .toEqual(expect.arrayContaining(['/player/save', '/player/companions']));
-  expect((await engine.save(A)).game).toMatchObject({ worldId: 'world-one', companion: { id: companionId } });
+    .toContain('/player/save');
+  expect((await engine.save(A)).game).toMatchObject({ worldId: 'world-one', companion: { id: 'mira' } });
 });
 
 test('an icon of the world reaches the backpack as a picture, also when the GM copies it to an item of its own', async ({ page }) => {
@@ -169,7 +167,7 @@ test('a closed or moved world keeps the save, explains the conflict and lets the
   await expect(page.getByTestId('adventure-entry-world-world-two')).toBeVisible();
   await expect(page.getByTestId('adventure-entry-world-world-one')).toHaveCount(0);
   expect(await engine.request(A, 'POST', '/api/v1/player/adventure/enter', {
-    worldId: 'world-one', companionId: stored.companion!.id, language: 'en',
+    worldId: 'world-one', characterId: 'mira', language: 'en',
   }, 'closed-entry')).toEqual({ status: 404, json: { error: 'world_not_available' } });
 });
 
@@ -217,7 +215,7 @@ test('keeps real finished media per save and account through reloads, sessions a
   // A companion adventure starts with its own empty list.
   await openRoute(page, '/settings');
   await openEntry(page);
-  await createCompanion(page, 'Mira');
+  await chooseCharacter(page, 'mira');
   await enterWorld(page, 'world-one');
   await expect(page.getByTestId('adventure-destination')).toBeVisible();
   await openRoute(page, '/memories');
@@ -381,9 +379,7 @@ test('a save whose answer was lost is retried with its key, but saving again aft
 
 test('a lost save keeps its key while another save writes and reads its own list', async ({ page }) => {
   const media = await engine.completeMedia(A, 'image');
-  const created = await engine.request(A, 'POST', '/api/v1/player/companions', { name: 'Mira', description: 'Calm.' }, 'prepare-companion');
-  const companionId = (created.json as { companion: { id: string } }).companion.id;
-  const active = { worldId: 'world-one', companionId };
+  const active = { worldId: 'world-one', characterId: 'mira' };
   expect((await engine.request(A, 'POST', '/api/v1/player/adventure/enter', { ...active, language: 'en' }, 'prepare-enter')).status).toBe(200);
   const other = await engine.completeMedia(A, 'image');
   expect((await engine.request(A, 'POST', '/api/v1/player/adventure/leave', active, 'prepare-leave')).status).toBe(200);
@@ -410,7 +406,7 @@ test('a lost save keeps its key while another save writes and reads its own list
 
   await openRoute(page, '/settings');
   await openEntry(page);
-  await page.getByTestId(`adventure-entry-companion-${companionId}`).click();
+  await chooseCharacter(page, 'mira');
   await enterWorld(page, 'world-one');
   await expect(page).toHaveURL(/world=world-one/u);
   await toggle.click();

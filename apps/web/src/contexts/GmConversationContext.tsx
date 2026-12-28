@@ -62,9 +62,9 @@ function GmSession({ children }: { children: ReactNode }) {
   const ready = !!save && !isLoading && !error && currentWorld?.world.id === save.worldId
     && (!save.companion || !!threadId);
   const characters = useMemo(() => {
-    // A private companion has no persona; the GM voices it, so no public NPC may join instead.
-    const party = save?.companion ? []
-      : adventure?.partyCharacterIds ?? currentWorld?.world.initialPartyCharacterIds ?? [];
+    // The party has nobody else then.
+    if (save?.companion) return [save.companion.id];
+    const party = adventure?.partyCharacterIds ?? currentWorld?.world.initialPartyCharacterIds ?? [];
     const ids = party.flatMap(id => {
       return currentWorld?.characters.find(character => character.id === id)?.characterId ?? [];
     });

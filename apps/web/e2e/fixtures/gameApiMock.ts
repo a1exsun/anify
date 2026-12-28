@@ -166,7 +166,6 @@ export async function installGameApiMock(page: Page, options: InstallGameApiMock
     currentSave.resumeCheckpoint = { ...currentSave.resumeCheckpoint, stateNode: 'adventure.await_choice' };
     return json(route, envelope());
   });
-  await page.route('**/api/v1/player/companions', (route) => json(route, { companions: [], active: null }));
   await page.route('**/api/v1/player/media-bookmarks', (route) => json(route, { active: null, items: [] }));
   await page.route('**/api/v1/player/action', (route) => {
     const body = route.request().postDataJSON() as { command?: string };

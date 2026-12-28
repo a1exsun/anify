@@ -11,14 +11,8 @@ export async function openEntry(page: Page) {
   await expect(page.getByTestId('adventure-entry')).toHaveAttribute('aria-busy', 'false');
 }
 
-export async function createCompanion(page: Page, name: string, description = `${name} is calm.`) {
-  const open = page.getByTestId('adventure-entry-create-open');
-  if (await open.isVisible()) await open.click();
-  await page.getByRole('textbox').nth(0).fill(name);
-  await page.getByRole('textbox').nth(1).fill(description);
-  await page.getByTestId('adventure-entry-create-submit').click();
-  await expect(page.getByTestId('adventure-entry-create')).toHaveCount(0);
-}
+/** Who comes along, by the ID of the published character. */
+export const chooseCharacter = (page: Page, id: string) => page.getByTestId(`adventure-entry-character-${id}`).click();
 
 export async function enterWorld(page: Page, world: string) {
   await page.getByTestId(`adventure-entry-world-${world}`).click();

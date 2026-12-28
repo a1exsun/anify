@@ -73,8 +73,9 @@ export interface AdventureSession {
   choices: string[];
 }
 
-/** A teammate the player created; it is private to their save and never part of public world metadata. */
+/** The published character the player took along, as it was on entering. */
 export interface AdventureCompanion {
+  /** The ID in the chat service, also in a world that has this person under an ID of its own. */
   id: string;
   name: string;
   description: string;

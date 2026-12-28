@@ -3,6 +3,7 @@ import type { Area, ListedCharacter } from '@anify/module-contract/character';
 import { TRIAL } from '@anify/module-contract/trial';
 
 import type { AppLanguage } from '@/i18n/types';
+import type { AdventureCompanion, CoreSaveData } from '@/types/engine';
 
 /** Somebody who can stand on the home page: a person of the world, a published character or a draft of the player. */
 export interface Contact {
@@ -65,11 +66,24 @@ export function defaultContact(contacts: readonly Contact[], defaultPerson: Char
   return talking.find(({ person }) => person && person === defaultPerson) ?? talking[0];
 }
 
+type PartyPerson = Pick<Character, 'id' | 'characterId' | 'name' | 'aliases' | 'portrait' | 'battle'>;
+
+/** Everybody who can be in the party of a save. The party names the character whom the player took along by the ID in the chat service, unless this world has that person. */
+export function partyPeople(people: readonly Character[], companion: AdventureCompanion | undefined, published: readonly ListedCharacter[] | undefined): readonly PartyPerson[] {
+  if (!companion || people.some(({ characterId }) => characterId === companion.id)) return people;
+  const portrait = published?.find(({ id }) => id === companion.id)?.portrait ?? undefined;
+  return [{ id: companion.id, characterId: companion.id, name: companion.name, portrait }, ...people.filter(({ id }) => id !== companion.id)];
+}
+
+/** The conversation with these characters. In an adventure with a character of the player it is one of its own, so that no story comes up at home. */
+export const characterThread = (characterIds: readonly string[], save?: Pick<CoreSaveData, 'worldId' | 'companion'> | null): string =>
+  ['character', characterIds.join('+'), ...save?.companion ? [save.worldId] : []].join(':');
+
 /**
  * The names by which a model may begin the words of each member of the party. It also knows the names on the cards of the characters.
  * A name in the world goes before the same one on the card of somebody else.
  */
-export function partySpeakers(party: readonly Character[], published: readonly ListedCharacter[]): { id: string; aliases: string[] }[] {
+export function partySpeakers(party: readonly PartyPerson[], published: readonly ListedCharacter[]): { id: string; aliases: string[] }[] {
   const speakers = party.map(({ id, characterId, name, aliases = [] }) => ({ id, characterId, aliases: [name, ...characterId ? [characterId] : [], ...aliases] }));
   const taken = new Set(speakers.flatMap(({ aliases }) => aliases.map((alias) => alias.toLocaleLowerCase())));
   return speakers.map(({ id, characterId, aliases }) => {

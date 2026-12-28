@@ -68,7 +68,7 @@ import { useMapStore } from "@/stores/mapStore";
 import { setSound, useSound } from "@/stores/sound";
 import { useAdventureViewStore } from "@/stores/adventureViewStore";
 import { usePublishedCharacters } from "@/hooks/useContacts";
-import { isOffline, partySpeakers } from "@/lib/contacts";
+import { characterThread, isOffline, partyPeople, partySpeakers } from "@/lib/contacts";
 import { useMediaBookmarks } from "@/hooks/useMediaBookmarks";
 import type { Enemy } from "@anify/module-contract";
 import { ChoiceButtons } from "./adventure/-ChoiceButtons";
@@ -314,9 +314,8 @@ function AdventurePage() {
   const { data: publishedCharacters, error: publishedCharactersError } = usePublishedCharacters(true);
   const partyMembers = useMemo<PartyChatNpc[]>(() => {
     if (!canonicalSaveReady) return [];
-    if (save?.companion) return [];
-    const characters = currentWorld?.characters ?? [];
-    const party = (storyAdventure ? storyAdventure.partyCharacterIds : currentWorld?.world.initialPartyCharacterIds ?? [])
+    const characters = partyPeople(currentWorld?.characters ?? [], save?.companion, publishedCharacters);
+    const party = (storyAdventure ? storyAdventure.partyCharacterIds : save?.companion ? [] : currentWorld?.world.initialPartyCharacterIds ?? [])
       .flatMap((id) => characters.find((character) => character.id === id && character.characterId) ?? []);
     const speakers = partySpeakers(party, publishedCharacters ?? []);
     return party.map((character, index) => ({
@@ -336,7 +335,7 @@ function AdventurePage() {
   );
   // Who is there decides which conversation of the team this is.
   const teamKnown = partyChatIds.length > 0 && !!(publishedCharacters || publishedCharactersError);
-  const groupThreadId = partyChatIds.length > 0 ? `character:${partyChatIds.join("+")}` : null;
+  const groupThreadId = partyChatIds.length > 0 ? characterThread(partyChatIds, save) : null;
   // Without the world of the save a turn would be dropped without a word.
   const gmChatAvailable = canonicalSaveReady && gmConversation.ready && !ended && (
     !!save?.adventure
@@ -430,6 +429,7 @@ function AdventurePage() {
   } = useCharacterChatSession({
     senderId: activePrivateMember?.id,
     characterId: activePrivateMember?.characterId,
+    save,
   });
   const adventureItemsById = useMemo(() => itemMetadataById(
     [...(currentWorld?.items ?? []), ...(currentWorld?.equipment ?? [])],

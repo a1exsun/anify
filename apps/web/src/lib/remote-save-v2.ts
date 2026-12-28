@@ -57,13 +57,13 @@ export function getRemoteSaveSignal(): AbortSignal {
 
 export interface ActiveAdventure {
   worldId: string;
-  companionId: string;
+  characterId: string;
 }
 
 /** The adventure slot the page currently shows; Engine refuses a write aimed at any other slot. */
 export function getActiveAdventure(): ActiveAdventure | null {
   const game = currentRecord?.game;
-  return game?.companion ? { worldId: game.worldId, companionId: game.companion.id } : null;
+  return game?.companion ? { worldId: game.worldId, characterId: game.companion.id } : null;
 }
 
 let painting: PaintingState = {};

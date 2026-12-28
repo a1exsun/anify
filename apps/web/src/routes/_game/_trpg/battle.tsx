@@ -24,7 +24,7 @@ import { useCharacterChatSession } from '@/hooks/useCharacterChatSession';
 import { useSave } from '@/hooks/useSave';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { usePublishedCharacters } from '@/hooks/useContacts';
-import { isOffline } from '@/lib/contacts';
+import { isOffline, partyPeople } from '@/lib/contacts';
 import { buildBattleDisplayAllies } from '@/lib/battle-display-allies';
 import { usePlayerAvatar } from '@/hooks/usePlayerAvatar';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
@@ -202,12 +202,13 @@ function BattlePage() {
 
   const party = session?.party ?? [];
   const enemy = session?.enemies[0] ?? null;
+  const { data: publishedCharacters } = usePublishedCharacters(true);
   const displayAllies = useMemo(
     () => buildBattleDisplayAllies(
       save?.adventure?.partyCharacterIds ?? [],
-      currentWorld?.characters ?? [],
+      partyPeople(currentWorld?.characters ?? [], save?.companion, publishedCharacters),
     ),
-    [currentWorld?.characters, save?.adventure?.partyCharacterIds],
+    [currentWorld?.characters, publishedCharacters, save?.adventure?.partyCharacterIds, save?.companion],
   );
   const enemyPortraitLookup = useMemo(() => {
     const lookup = new Map<string, string>();
@@ -243,11 +244,11 @@ function BattlePage() {
   const [focusedPortraitId, setFocusedPortraitId] = useState<string | null>(null);
   const [focusedAllyPortraitId, setFocusedAllyPortraitId] = useState<string | null>(null);
   const activeAllyCharacter = displayAllies.find((character) => character.id === focusedAllyPortraitId);
-  const { data: publishedCharacters } = usePublishedCharacters(true);
   const allyOffline = !!activeAllyCharacter && isOffline(activeAllyCharacter.characterId, publishedCharacters);
   const allyConversation = useCharacterChatSession({
     senderId: activeAllyCharacter?.id,
     characterId: activeAllyCharacter?.characterId,
+    save,
     loadHistory: true,
   });
   const [viewportWidth, setViewportWidth] = useState(() => (typeof window === 'undefined' ? 1024 : window.innerWidth));

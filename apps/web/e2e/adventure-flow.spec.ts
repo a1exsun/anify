@@ -135,7 +135,6 @@ for (const [own, reality, stays] of [
   await page.route('**/api/v1/worlds/*/metadata*', (route) => route.fulfill({ json: { ...e2eWorld, isHome: false, world: { ...e2eWorld.world, id: new URL(route.request().url()).pathname.split('/').at(-2) } } }));
   await page.route(`**/api/studio/drafts/${MOSS}`, (route) => route.fulfill({ status, json: status === 200 ? { id: MOSS, kind: 'world', name: '', state: 'draft', link: 'about:blank', guide: '' } : { error: 'not_found' } }));
   let left = false;
-  await page.route('**/api/v1/player/companions', (route) => route.fulfill({ json: { companions: [companion], active: left ? null : { worldId: world, companionId: companion.id } } }));
   await page.route('**/api/v1/player/save', (route) => route.fulfill({ json: { initialized: true, record: createRemoteRecord(left ? reality : resting), pending: false, prologue: 'completed' } }));
   await page.route('**/api/v1/player/adventure/leave', (route) => {
     left = true;

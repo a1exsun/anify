@@ -41,7 +41,7 @@ The Playwright suite in `e2e/main-flows.spec.ts` covers:
 
 ## Companion adventures
 
-`e2e/adventure-entry.spec.ts` covers the world and companion selector against an in-process backend. `e2e/adventure-entry-engine.spec.ts` and `e2e/adventure-notices.spec.ts` run the same Web against the real Engine of `apps/engine`, so its dependencies have to be installed.
+`e2e/adventure-entry.spec.ts` covers the selector of a world and of the character who comes along against an in-process backend. `e2e/adventure-entry-engine.spec.ts` and `e2e/adventure-notices.spec.ts` run the same Web against the real Engine of `apps/engine`, so its dependencies have to be installed.
 
 Both block every request that is not loopback, replace Firebase authentication with a fake account, and fail on any unmocked API call. Codex Shell is always simulated. In the two Engine files, media tasks, files, signed links and bookmarks come from that Engine; its own fixture only stands in for the renderer.
 

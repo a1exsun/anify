@@ -174,7 +174,6 @@ for (const kind of ['room', 'world']) test(`a new player who opens the link of a
     worldId: 'draft-lamp-1', name: { zh: '灯之世界', en: 'Lamp world' }, description: { zh: '测试', en: 'Test' },
   } }));
   await page.route('**/api/v1/worlds?*', (route) => route.fulfill({ json: [] }));
-  await page.route('**/api/v1/player/companions', (route) => route.fulfill({ json: { companions: [], active: null } }));
 
   await page.goto(`/explore?${kind}=${DRAFT}`);
   await page.getByRole('link', { name: 'Create one' }).click();

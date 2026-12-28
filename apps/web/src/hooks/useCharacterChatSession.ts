@@ -3,8 +3,10 @@ import { useCallback, useMemo } from "react";
 import { mutateSave } from "@/hooks/useSave";
 import { useCodexConversation } from "@/hooks/useCodexConversation";
 import { CodexShellError } from "@/lib/codex-shell/client";
+import { characterThread } from "@/lib/contacts";
 import { reportGlobalRequestError } from "@/lib/reportGlobalRequestError";
 import i18n from "@/i18n";
+import type { CoreSaveData } from "@/types/engine";
 
 export interface CharacterChatMessage {
   id: string;
@@ -20,6 +22,8 @@ interface UseCharacterChatSessionOptions {
   senderId?: string;
   /** The ID of the character in the chat service. */
   characterId?: string;
+  /** The save of the adventure in which they talk. */
+  save?: CoreSaveData | null;
   enabled?: boolean;
   loadHistory?: boolean;
   /** Asked when Shell refuses a message with 404, because it does not know the character. True: the player knows why already. */
@@ -36,10 +40,12 @@ export function useCharacterChatSession(options: UseCharacterChatSessionOptions)
   const characterId = options.characterId?.trim() ?? "";
   const sessionEnabled = (options.enabled ?? true) && !!characterId;
   const onNotFound = options.onNotFound;
-  const threadId = characterId ? `character:${characterId}` : null;
+  const threadId = characterId ? characterThread([characterId], options.save) : null;
+  const thread = useMemo(() => threadId ? { id: threadId } : undefined, [threadId]);
 
   const conversation = useCodexConversation({
     characters: characterId ? [characterId] : [],
+    thread,
     historyThreadId: threadId,
     enabled: sessionEnabled,
     loadHistory: options.loadHistory,

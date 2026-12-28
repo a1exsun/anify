@@ -7,10 +7,9 @@ import { ApiRequestError } from '@/lib/api-error';
 import { createIdempotencyKey } from '@/lib/idempotency';
 import { reportGlobalRequestError } from '@/lib/reportGlobalRequestError';
 import { showRefusal } from '@/adventure-entry/refusal-notice';
-import { reloadActiveSlot } from '@/adventure-entry/sync';
 import { getActiveAdventure, getRemoteSaveSignal, setRemoteSaveRecord, type RemoteSaveRecordV2 } from '@/lib/remote-save-v2';
 import type { ActionResult, CoreSaveData } from '@/types/engine';
-import { mutateSave } from './useSave';
+import { mutateSave, reloadSave } from './useSave';
 
 function applyCanonicalActionResult(result: ActionResult, expectedUid: string): ActionResult {
   const record = result.data?.record as RemoteSaveRecordV2 | undefined;
@@ -73,7 +72,7 @@ export function useGameEngine() {
           if (isActiveSlotMismatch(error)) {
             // Reading the real slot can replace this page, so the reason is shown outside it.
             showRefusal(expectedUid, 'outOfSync');
-            await reloadActiveSlot();
+            await reloadSave();
             explained = true;
             throw new Error(t('adventureEntry.error.outOfSync'));
           }

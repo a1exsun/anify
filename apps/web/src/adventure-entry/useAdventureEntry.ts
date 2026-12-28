@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGmConversation } from '@/contexts/GmConversationContext';
 import { useWorld } from '@/contexts/WorldContext';
+import { usePublishedCharacters } from '@/hooks/useContacts';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { api } from '@/lib/api';
 import { ApiRequestError } from '@/lib/api-error';
@@ -13,13 +14,13 @@ import { fetchFromServer } from '@/lib/fetchFromServer';
 import { reloadSave } from '@/hooks/useSave';
 import { freshOpening } from './painting';
 import { getActiveAdventure, getPaintingState, getRemoteSaveRecord, getRemoteSaveSignal, parseRemoteSaveEnvelope } from '@/lib/remote-save-v2';
-import type { AdventureCompanion, CoreSaveData } from '@/types/engine';
+import type { CoreSaveData } from '@/types/engine';
 import type { WorldSummary } from '@anify/module-contract';
+import type { ListedCharacter } from '@anify/module-contract/character';
 import { AdventureEntryError, createMutationGate, type MutationStatus } from './mutation-gate';
 import { dismissRefusal, showRefusal } from './refusal-notice';
 import { errorCode } from './refusals';
-import { parseCompanion, parseWorlds, type CompanionsState } from './responses';
-import { COMPANIONS_PATH, fetchCompanions, getCompanionsKey, reloadActiveSlot } from './sync';
+import { parseWorlds } from './responses';
 
 // Entering or leaving remounts the whole GM session subtree, so progress must outlive components.
 const useMutationStatus = create<MutationStatus>(() => ({ signature: null, busy: false, error: null }));
@@ -61,14 +62,13 @@ export interface AdventureEntryState {
   worlds: WorldSummary[];
   /** The world of the link, or null when it cannot be tried. */
   draft: WorldSummary | null | undefined;
-  companions: AdventureCompanion[];
-  active: CompanionsState['active'];
+  /** Everybody who can come along. Undefined until the list has been read. */
+  characters: ListedCharacter[] | undefined;
   loading: boolean;
   busy: boolean;
   error: string | null;
-  createCompanion: (input: { name: string; description: string }) => Promise<AdventureCompanion>;
-  /** Resolves once the save and companions match Engine; entering the active adventure only resynchronizes. */
-  enter: (input: { worldId: string; companionId: string }) => Promise<void>;
+  /** Resolves once the page has the save of that adventure. */
+  enter: (input: { worldId: string; characterId: string }) => Promise<void>;
   startPrologue: () => Promise<string>;
   leave: () => Promise<void>;
   retry: () => void;
@@ -79,12 +79,11 @@ export function useAdventureEntry(draftId?: string): AdventureEntryState {
   const { user } = useAuth();
   const { loadWorld } = useWorld();
   const { streaming } = useGmConversation();
-  const { cache, mutate } = useSWRConfig();
+  const { mutate } = useSWRConfig();
   const status = useMutationStatus();
   const uid = user?.uid ?? null;
   const worldsPath = `/v1/worlds?language=${language}`;
   const worldsKey = uid ? `${worldsPath}#${uid}` : null;
-  const companionsKey = uid ? getCompanionsKey(uid) : null;
 
   const worlds = useSWR(
     worldsKey,
@@ -98,15 +97,15 @@ export function useAdventureEntry(draftId?: string): AdventureEntryState {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await response.json() as DraftTrial;
   });
-  // Another device may have switched a moment ago, so every opening reads the active slot again.
-  const companions = useSWR(companionsKey, fetchCompanions, { revalidateOnFocus: false, dedupingInterval: 0 });
+  const characters = usePublishedCharacters(true);
 
   const { mutate: reloadTrial } = trial;
+  const { mutate: reloadCharacters } = characters;
   const refreshLists = useCallback(() => {
     void mutate(worldsKey);
-    void mutate(companionsKey);
+    void reloadCharacters();
     void reloadTrial();
-  }, [companionsKey, mutate, reloadTrial, worldsKey]);
+  }, [mutate, reloadCharacters, reloadTrial, worldsKey]);
 
   const perform = useCallback(async <T,>(
     signature: string,
@@ -127,54 +126,26 @@ export function useAdventureEntry(draftId?: string): AdventureEntryState {
       // The page no longer shows its real slot; resynchronize and let the player decide again.
       if (uid && (errorCode(error) === 'outOfSync' || (error instanceof ApiRequestError && error.status === 409))) {
         showRefusal(uid, errorCode(error) ?? 'outOfSync');
-        void reloadActiveSlot().catch(() => undefined);
+        void reloadSave().catch(() => undefined);
       }
       throw error;
     }
   }, [refreshLists, uid]);
 
-  const readCompanions = useCallback(async () => {
-    const cached = companionsKey ? cache.get(companionsKey)?.data as CompanionsState | undefined : undefined;
-    return cached ?? fetchCompanions();
-  }, [cache, companionsKey]);
-
-  const synchronize = useCallback(async (
-    matches: (active: CompanionsState['active'], save: CoreSaveData | null) => boolean,
-  ) => {
-    const { active, save } = await reloadActiveSlot();
+  const synchronize = useCallback(async (matches: (save: CoreSaveData | null) => boolean) => {
+    const save = await reloadSave();
     const signal = getRemoteSaveSignal();
     if (save) await loadWorld(save.worldId);
     // The account or save may have changed again while the world loaded.
-    if (signal.aborted || !matches(active, save)) throw new AdventureEntryError('outOfSync');
+    if (signal.aborted || !matches(save)) throw new AdventureEntryError('outOfSync');
   }, [loadWorld]);
 
-  const createCompanion = useCallback((input: { name: string; description: string }) => {
-    const name = input.name.trim();
-    const description = input.description.trim();
-    return perform(`create:${JSON.stringify([name, description])}`, async (key, signal) => {
-      if (!name || name.length > 40 || !description || description.length > 500) {
-        throw new AdventureEntryError('invalidCompanion');
-      }
-      return parseCompanion(await post(COMPANIONS_PATH, { name, description }, key, signal));
-    }, async (companion) => {
-      await mutate(companionsKey, (current?: CompanionsState) => ({
-        active: current?.active ?? null,
-        companions: [...(current?.companions ?? []).filter(({ id }) => id !== companion.id), companion],
-      }), { revalidate: false });
-    });
-  }, [companionsKey, mutate, perform]);
-
-  const enter = useCallback(({ worldId, companionId }: { worldId: string; companionId: string }) => (
-    perform(`enter:${worldId}:${companionId}:${language}`, async (key, signal) => {
+  const enter = useCallback(({ worldId, characterId }: { worldId: string; characterId: string }) => (
+    perform(`enter:${worldId}:${characterId}:${language}`, async (key, signal) => {
       if (streaming) throw new AdventureEntryError('turnRunning');
-      const { active } = await readCompanions();
-      if (active?.worldId === worldId && active.companionId === companionId) return;
-      await post('/v1/player/adventure/enter', { worldId, companionId, language }, key, signal);
-    }, () => synchronize((active, save) => (
-      active?.worldId === worldId && active.companionId === companionId
-      && save?.worldId === worldId && save.companion?.id === companionId
-    )))
-  ), [language, perform, readCompanions, streaming, synchronize]);
+      await post('/v1/player/adventure/enter', { worldId, characterId, language }, key, signal);
+    }, () => synchronize((save) => save?.worldId === worldId && save.companion?.id === characterId))
+  ), [language, perform, streaming, synchronize]);
 
   const startPrologue = useCallback(() => perform('prologue', async (key, signal) => {
     if (streaming) throw new AdventureEntryError('turnRunning');
@@ -194,29 +165,18 @@ export function useAdventureEntry(draftId?: string): AdventureEntryState {
     const shown = getActiveAdventure();
     return perform(`leave:${JSON.stringify(shown)}`, async (key, signal) => {
       if (streaming) throw new AdventureEntryError('turnRunning');
-      const { active } = await readCompanions();
-      if (!active) return;
-      if (active.worldId !== shown?.worldId || active.companionId !== shown.companionId) {
-        throw new AdventureEntryError('outOfSync');
-      }
-      await post('/v1/player/adventure/leave', { ...shown }, key, signal);
-    }, () => synchronize((active, save) => !active && !save?.companion));
-  }, [perform, readCompanions, streaming, synchronize]);
+      if (shown) await post('/v1/player/adventure/leave', { ...shown }, key, signal);
+    }, () => synchronize((save) => !save?.companion));
+  }, [perform, streaming, synchronize]);
 
   const retry = useCallback(() => {
-    void mutate(worldsKey);
-    void reloadTrial();
+    refreshLists();
     // A write whose answer was lost may have changed the save, which decides what the selector offers.
-    void run(`${uid}:retry`, async () => {
-      const state = await fetchCompanions();
-      await mutate(companionsKey, state, { revalidate: false });
-      // Publishing the save of another adventure remounts the page and closes the selector; continuing it does that.
-      if (!state.active) await reloadSave();
-    }, () => undefined).catch(() => undefined);
-  }, [companionsKey, mutate, reloadTrial, uid, worldsKey]);
+    void run(`${uid}:retry`, reloadSave, () => undefined).catch(() => undefined);
+  }, [refreshLists, uid]);
 
   const ownStatus = uid && status.signature?.startsWith(`${uid}:`) ? status : null;
-  const cause = ownStatus?.error ?? companions.error ?? worlds.error ?? trial.error;
+  const cause = ownStatus?.error ?? characters.error ?? worlds.error ?? trial.error;
   const code = errorCode(cause);
   let error: string | null = null;
   if (code) {
@@ -225,7 +185,6 @@ export function useAdventureEntry(draftId?: string): AdventureEntryState {
     error = t('adventureEntry.error.requestFailed', { message: cause instanceof Error ? cause.message : String(cause) });
   }
 
-  const active = companions.data?.active ?? null;
   const draft = trial.data && {
     id: trial.data.worldId,
     name: t('exploreUe.draft', { name: trial.data.name[language] }),
@@ -239,14 +198,12 @@ export function useAdventureEntry(draftId?: string): AdventureEntryState {
   return {
     worlds: [...(draft ? [draft] : []), ...(worlds.data ?? [])],
     draft,
-    companions: companions.data?.companions ?? [],
-    active,
-    // The way back to reality must not wait for the world list.
+    characters: characters.data,
     busy: !!ownStatus?.busy,
-    loading: !!ownStatus?.busy || companions.isLoading || companions.isValidating || trial.isValidating || (worlds.isLoading && !active),
+    // The way back to reality must not wait for the lists.
+    loading: !!ownStatus?.busy || trial.isValidating || ((worlds.isLoading || characters.isLoading) && !getActiveAdventure()),
     error,
     startPrologue,
-    createCompanion,
     enter,
     leave,
     retry,

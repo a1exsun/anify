@@ -28,11 +28,11 @@ function isBookmark(value: unknown): value is MediaBookmark {
 /** Returns the save the list belongs to as well, because Engine answers for whichever save is active. */
 export function parseMediaBookmarks(value: unknown): { active: ActiveAdventure | null; items: MediaBookmark[] } {
   const { active, items } = (value ?? {}) as { active?: ActiveAdventure | null; items?: unknown };
-  if ((active !== null && (typeof active?.worldId !== 'string' || typeof active.companionId !== 'string'))
+  if ((active !== null && (typeof active?.worldId !== 'string' || typeof active.characterId !== 'string'))
     || !Array.isArray(items) || !items.every(isBookmark)) {
     throw new Error('Engine returned invalid media bookmarks.');
   }
-  return { active: active && { worldId: active.worldId, companionId: active.companionId }, items };
+  return { active: active && { worldId: active.worldId, characterId: active.characterId }, items };
 }
 
 /** Keep links that stay valid until the next refresh, so a playing video does not restart. */

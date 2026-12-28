@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { createCompanion } from '../../e2e/fixtures/adventureEntry.ts';
+import { chooseCharacter } from '../../e2e/fixtures/adventureEntry.ts';
 import { AdventureBackend } from '../../e2e/fixtures/adventureEntryMock.ts';
 import { EngineFixture } from '../../e2e/fixtures/engineFixture.ts';
 
@@ -55,7 +55,7 @@ test('the link of a draft leads into its world, after a change into the new vers
   await openLink(page);
   await expect(entry(page).getByTestId(/^adventure-entry-world-/)).toContainText(['Draft: Lamp world', 'World anthromyth', 'World world-one', 'World world-two']);
   await expect(page.getByRole('radio', { name: 'Draft: Lamp world' })).toBeChecked();
-  await createCompanion(page, 'Mira');
+  await chooseCharacter(page, 'mira');
   await page.getByTestId('adventure-entry-enter').click();
   await expect(page.getByText('Mira opens draft-lamp-1.')).toBeVisible();
   await expect(page.getByTestId('adventure-choice-0')).toBeEnabled();
@@ -101,28 +101,27 @@ test('a draft is entered on a phone that cannot run the scene, also after the pa
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(entry(page)).toHaveCount(0);
   await page.getByTestId('explore-ue-failed').getByRole('button', { name: 'Worlds and companions' }).click();
-  await createCompanion(page, 'Mira');
+  await chooseCharacter(page, 'mira');
   await page.getByTestId('adventure-entry-enter').click();
   await expect(page.getByText('Mira opens draft-lamp-1.')).toBeVisible();
 });
 
-test('a scene that fails behind the panel leaves what the player is writing', async ({ page }) => {
+test('a scene that fails behind the panel leaves what the player has chosen', async ({ page }) => {
   await engine.republish('draft-lamp-1', 'draft');
   await openLink(page);
   await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-state', 'playable');
   await expect(page.getByTestId('explore-ue')).toHaveAttribute('data-paused', 'true');
-  const name = page.getByTestId('adventure-entry-create').getByRole('textbox').first();
-  await name.fill('Mira');
+  await chooseCharacter(page, 'mira');
   await page.frameLocator('iframe').locator('body').evaluate(() => (
     (window as unknown as { send: (message: unknown) => void }).send({ type: 'anify.scene.failed', code: 'gpu-lost' })));
   await expect(page.getByTestId('explore-ue-failed')).toHaveAttribute('data-code', 'gpu-lost');
-  await expect(name).toHaveValue('Mira');
+  await expect(page.getByRole('radio', { name: 'Mira' })).toBeChecked();
 });
 
 test('a draft waits for the adventure that is running in a published world', async ({ page }) => {
   await engine.republish('draft-lamp-1', 'draft');
   await openLink(page);
-  await createCompanion(page, 'Mira');
+  await chooseCharacter(page, 'mira');
   await page.getByTestId('adventure-entry-world-world-one').click();
   await page.getByTestId('adventure-entry-enter').click();
   await expect(page.getByTestId('adventure-destination')).toBeVisible();

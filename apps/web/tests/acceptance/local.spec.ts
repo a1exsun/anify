@@ -256,14 +256,11 @@ test('the ending stays until the player returns to the apartment, where a compan
   await expect(entry.getByTestId(/^adventure-entry-world-/).first()).toBeVisible();
   // The prologue of the player is over, so it can neither go on nor start again.
   await expect(entry.getByTestId(/^adventure-entry-(continue|prologue)$/)).toHaveCount(0);
-  await entry.getByTestId('adventure-entry-create').getByRole('textbox').first().fill('小满');
-  await entry.getByTestId('adventure-entry-create').getByRole('textbox').last().fill('冷静的向导，说话简短。');
-  await page.getByTestId('adventure-entry-create-submit').click();
-  await entry.getByTestId(/^adventure-entry-companion-/).filter({ hasText: '小满' }).click();
+  await entry.getByTestId('adventure-entry-character-thera').click();
   await entry.getByTestId(/^adventure-entry-world-/).first().click();
   await page.getByTestId('adventure-entry-enter').click();
   await page.waitForURL(path('/adventure'));
-  await expect(page.getByTestId('adventure-companion')).toContainText('小满');
+  await expect(page.getByTestId('adventure-companion')).toContainText('塞拉');
   await player.canChoose();
 });
 
@@ -330,7 +327,7 @@ test('signing out closes the account, and the adventure is still there after sig
 
 test('a companion plays its prologue, wins the battle, and an ending it was not there for leads to the next area', async ({ page, player, go }) => {
   await go('companion');
-  await expect(page.getByTestId('adventure-companion')).toContainText('小满');
+  await expect(page.getByTestId('adventure-companion')).toContainText('塞拉');
   for (let step = 1; step <= 5; step++) await player.turn();
   await player.act();
   await player.winBattle();

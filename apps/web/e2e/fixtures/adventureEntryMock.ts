@@ -1,6 +1,7 @@
 import { expect, type BrowserContext, type Route } from '@playwright/test';
 
-import type { AdventureCompanion, CoreSaveData } from '@/types/engine';
+import type { CoreSaveData } from '@/types/engine';
+import type { ListedCharacter } from '@anify/module-contract/character';
 import type { EngineFixture } from './engineFixture.ts';
 import { createRemoteRecord, fulfillWithHost } from './gameApiMock.ts';
 import { MEDIA_ORIGIN } from './page.ts';
@@ -11,9 +12,8 @@ import { e2eWorld, speakersOf } from './world.ts';
 interface Player {
   save: CoreSaveData;
   reality: CoreSaveData | null;
-  /** Engine keeps one save per world and companion. */
+  /** Engine keeps one save per world and character. */
   slots: Map<string, CoreSaveData>;
-  companions: AdventureCompanion[];
   receipts: Map<string, { body: string; response: unknown }>;
   /** Kept per save, newest first, like Engine. */
   bookmarks: Map<string, Array<{ taskId: string; sourceSessionId: string; createdAt: string }>>;
@@ -29,6 +29,13 @@ export interface RecordedRequest {
 }
 
 type Fault = (route: Route, commit: () => Promise<void>) => Promise<void>;
+
+/** Two published characters whom no world of the tests has. */
+const travellers = (['mira', 'orin'] as const).map((id): ListedCharacter => {
+  const name = id === 'mira' ? 'Mira' : 'Orin';
+  const both = (text: string) => ({ zh: text, en: text });
+  return { schemaVersion: 1, id, author: 'Test author', age: 30, name: both(name), title: both('Traveller'), description: both(`${name} is calm.`), greeting: both('Hello.'), portrait: null, face: null, figure: null };
+});
 
 const MEDIA_INPUT = /^\$anify-adventure-(image|video)$/u;
 
@@ -72,6 +79,7 @@ export class AdventureBackend {
   readonly remoteAttempts: string[] = [];
   readonly unmocked: string[] = [];
   worlds: string[] = ['sky', 'sea'];
+  characters: ListedCharacter[] = [...travellers, ...speakersOf(e2eWorld)];
   readonly unreadableWorlds = new Set<string>();
   /** Runs instead of the next response for a path; calling `commit` applies the request first. */
   readonly faults = new Map<string, Fault>();
@@ -98,7 +106,6 @@ export class AdventureBackend {
         save: createBaseSave({ worldId: 'anthromyth', currentAreaId: 'town', adventure: null }),
         reality: null,
         slots: new Map(),
-        companions: [],
         receipts: new Map(),
         bookmarks: new Map(),
       };
@@ -180,7 +187,7 @@ export class AdventureBackend {
     const key = request.headers()['idempotency-key'];
     this.requests.push({ uid, method, path, query: url.searchParams, key, body });
 
-    const onEngine = this.engine && /^\/(?:worlds|player|adventure-media)(?:\/|$)/u.test(path) ? this.engine : null;
+    const onEngine = this.engine && /^\/(?:worlds|player|characters|adventure-media)(?:\/|$)/u.test(path) ? this.engine : null;
     const respond = async () => {
       if (onEngine) return onEngine.request(uid, method, `${url.pathname}${url.search}`, body, key);
       const [status, json] = this.dispatch(uid, method, path, url.searchParams, body ?? {}, key);
@@ -249,9 +256,8 @@ export class AdventureBackend {
     if (path === '/player/save' && method === 'GET') {
       return [200, { initialized: true, record: { ...createRemoteRecord(player.save), uid } }];
     }
-    if (path === '/player/companions' && method === 'GET') return [200, this.companionState(player)];
     if (path === '/player/action') {
-      if (JSON.stringify(body.active) !== JSON.stringify(this.companionState(player).active)) {
+      if (JSON.stringify(body.active) !== JSON.stringify(this.active(player))) {
         return [409, { error: 'active_slot_mismatch' }];
       }
       const command = String(body.command);
@@ -267,14 +273,14 @@ export class AdventureBackend {
     }
     // Every draft that a test opens belongs to somebody else.
     if (path.startsWith('/api/studio/drafts/') && method === 'GET') return [404, { error: 'not_found' }];
-    if (path === '/characters') return [200, { characters: speakersOf(e2eWorld) }];
+    if (path === '/characters') return [200, { characters: this.characters }];
     if (path === '/player/media-bookmarks' && method === 'GET') {
-      return [200, { active: this.companionState(player).active, items: this.bookmarks(player).map((item) => {
+      return [200, { active: this.active(player), items: this.bookmarks(player).map((item) => {
         const { kind, summary, url } = this.media(item.sourceSessionId)[0];
         return { ...item, kind, summary, url };
       }) }];
     }
-    if (path === '/player/companions' || path === '/player/media-bookmarks' || path.startsWith('/player/adventure/')) {
+    if (path === '/player/media-bookmarks' || path.startsWith('/player/adventure/')) {
       const receipt = player.receipts.get(key ?? '');
       if (receipt) return receipt.body === JSON.stringify(body) ? [200, receipt.response] : [500, { error: 'receipt_mismatch' }];
       const [status, response] = this.mutate(player, path, body);
@@ -287,27 +293,27 @@ export class AdventureBackend {
   }
 
   /** Leave whatever is active, then enter the target; `null` only returns to reality. */
-  switchFromAnotherDevice(uid: string, target: { worldId: string; companionId: string } | null): void {
+  switchFromAnotherDevice(uid: string, target: { worldId: string; characterId: string } | null): void {
     const player = this.player(uid);
-    const { active } = this.companionState(player);
+    const active = this.active(player);
     if (active) expect(this.mutate(player, '/player/adventure/leave', { ...active })[0]).toBe(200);
     if (target) expect(this.mutate(player, '/player/adventure/enter', { ...target })[0]).toBe(200);
   }
 
-  private companionState(player: Player) {
+  private active(player: Player) {
     const { companion, worldId } = player.save;
-    return { companions: player.companions, active: companion ? { worldId, companionId: companion.id } : null };
+    return companion ? { worldId, characterId: companion.id } : null;
   }
 
   private bookmarks(player: Player) {
-    const slot = JSON.stringify(this.companionState(player).active);
+    const slot = JSON.stringify(this.active(player));
     if (!player.bookmarks.has(slot)) player.bookmarks.set(slot, []);
     return player.bookmarks.get(slot)!;
   }
 
   private bookmark(player: Player, { active, sourceSessionId, taskId, saved, ...extra }: Record<string, unknown>): [number, unknown] {
     if (active === undefined || Object.keys(extra).length > 0) return [400, { error: 'invalid_media_bookmark' }];
-    if (JSON.stringify(active) !== JSON.stringify(this.companionState(player).active)) return [409, { error: 'active_slot_mismatch' }];
+    if (JSON.stringify(active) !== JSON.stringify(this.active(player))) return [409, { error: 'active_slot_mismatch' }];
     const items = this.bookmarks(player);
     const index = items.findIndex((item) => item.taskId === taskId);
     if (!saved) {
@@ -321,30 +327,27 @@ export class AdventureBackend {
 
   private mutate(player: Player, path: string, body: Record<string, unknown>): [number, unknown] {
     if (path === '/player/media-bookmarks') return this.bookmark(player, body);
-    if (path === '/player/companions') {
-      const companion = { id: `companion-${++this.nextId}`, name: body.name as string, description: body.description as string };
-      player.companions.push(companion);
-      return [200, { companion }];
-    }
     if (path === '/player/adventure/enter') {
-      const companion = player.companions.find(({ id }) => id === body.companionId);
-      if (!companion) return [404, { error: 'companion_not_found' }];
+      const character = this.characters.find(({ id }) => id === body.characterId);
+      if (!character) return [404, { error: 'character_not_found' }];
+      const language = body.language as 'en' | 'zh';
+      const companion = { id: character.id, name: character.name[language ?? 'en'], description: character.description[language ?? 'en'] };
       if (!this.worlds.includes(body.worldId as string)) return [404, { error: 'world_not_available' }];
       if (player.reality) return [409, { error: 'adventure_active' }];
       player.reality = player.save;
       const stored = player.slots.get(`${body.worldId}:${companion.id}`);
       if (stored) {
         player.save = stored;
-        return [200, { active: { worldId: body.worldId, companionId: companion.id } }];
+        return [200, { active: { worldId: body.worldId, characterId: companion.id } }];
       }
       player.save = createBaseSave({
         worldId: body.worldId as string, currentAreaId: 'town', companion, adventure: null,
-        language: body.language as 'en' | 'zh',
+        language,
       });
-      return [200, { active: { worldId: body.worldId, companionId: companion.id } }];
+      return [200, { active: { worldId: body.worldId, characterId: companion.id } }];
     }
-    if (!player.reality && player.slots.has(`${body.worldId}:${body.companionId}`)) return [200, { active: null }];
-    if (!player.reality || body.worldId !== player.save.worldId || body.companionId !== player.save.companion!.id) {
+    if (!player.reality && player.slots.has(`${body.worldId}:${body.characterId}`)) return [200, { active: null }];
+    if (!player.reality || body.worldId !== player.save.worldId || body.characterId !== player.save.companion!.id) {
       return [409, { error: 'adventure_mismatch' }];
     }
     player.slots.set(`${player.save.worldId}:${player.save.companion!.id}`, player.save);

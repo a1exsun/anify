@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { AdventureEntryError, createMutationGate, type MutationStatus } from '../src/adventure-entry/mutation-gate.ts';
 import { errorCode } from '../src/adventure-entry/refusals.ts';
-import { parseCompanion, parseCompanions, parseWorlds } from '../src/adventure-entry/responses.ts';
+import { parseWorlds } from '../src/adventure-entry/responses.ts';
 import { en } from '../src/i18n/resources/en.ts';
 import { zh } from '../src/i18n/resources/zh.ts';
 import { ApiRequestError } from '../src/lib/api-error.ts';
@@ -148,7 +148,7 @@ test('a success in another save or account never releases a lost attempt, and on
 
 test('Engine refusals name a reason the player can act on', () => {
   const refusal = (status: number, error: string) => errorCode(new ApiRequestError(error, status, { error }));
-  assert.equal(refusal(404, 'companion_not_found'), 'unavailable');
+  assert.equal(refusal(404, 'character_not_found'), 'unavailable');
   assert.equal(refusal(404, 'world_not_available'), 'unavailable');
   assert.equal(refusal(409, 'world_revision_conflict'), 'worldChanged');
   assert.equal(refusal(409, 'pending_turn'), 'turnRunning');
@@ -162,14 +162,6 @@ test('responses are validated and only available worlds are offered', () => {
   assert.deepEqual(parseWorlds([]), []);
   assert.deepEqual(parseWorlds([world, { ...world, id: 'x', available: false }]).map(({ id }) => id), ['w']);
   assert.throws(() => parseWorlds({ data: [world] }));
-  const companion = { id: 'c', name: 'C', description: 'D' };
-  const active = { worldId: 'w', companionId: 'c' };
-  assert.deepEqual(parseCompanions({ companions: [companion], active }), { companions: [companion], active });
-  assert.equal(parseCompanions({ companions: [], active: null }).active, null);
-  assert.throws(() => parseCompanions({ companions: [], active: undefined }));
-  assert.throws(() => parseCompanions({ companions: [{ id: 'c' }], active: null }));
-  assert.deepEqual(parseCompanion({ companion }), companion);
-  assert.throws(() => parseCompanion(companion));
 });
 
 function record(uid: string, worldId: string, companionId?: string): RemoteSaveRecordV2 {
@@ -211,7 +203,7 @@ test('map position and opening keys never cross an account, world or companion',
       assert.equal(signal.aborted, true, label);
       assert.equal(getRemoteSaveSignal().aborted, false, label);
       const companion = next?.game.companion;
-      assert.deepEqual(getActiveAdventure(), companion ? { worldId: next.game.worldId, companionId: companion.id } : null);
+      assert.deepEqual(getActiveAdventure(), companion ? { worldId: next.game.worldId, characterId: companion.id } : null);
     }
   } finally {
     setRemoteSaveRecord(null);
