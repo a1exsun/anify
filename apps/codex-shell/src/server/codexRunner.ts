@@ -4,7 +4,7 @@ import { CodexAppServer, type CodexAppServerOptions, type CodexClientPort } from
 import type { InternalRunRequest } from "../shared/types.js";
 import type { ModelProvider, ServerConfig } from "./config.js";
 import { startDebugModel } from "./debugModel.js";
-import { asPrivate, startOwnModel } from "./ownModel.js";
+import { asPrivate, startOwnModel, withoutMarks } from "./ownModel.js";
 import { SessionSnapshotService } from "./sessionSnapshots.js";
 
 export type { CodexClientPort } from "./codexAppServer.js";
@@ -156,31 +156,47 @@ export class CodexRunner {
   private promptFor(request: InternalRunRequest, prompts: RuntimePrompts): string {
     const render = (id: string, variables: Record<string, string> = {}) => renderPrompt(prompts.bundle, id, variables);
     const { kind, characters } = request.thread;
-    const named = namedSkill(request);
+    return [
+      render("host.revision", { revision: prompts.bundle.hash.slice(0, 12) }),
+      render("host.turn", { characters: characters.join(", ") || "none", operationId: request.runId }),
+      ...(kind === "gm" ? [render("host.gm", { threadId: request.thread.id })] : []),
+      // Engine leaves this text out where the installation has none.
+      ...(request.nsfwEnabled && !request.ownModel && prompts.bundle.documents.some(({ id }) => id === "host.adult") ? [asPrivate(render("host.adult"))] : []),
+      withoutMarks(request.input),
+    ].join("\n\n");
+  }
+
+  /**
+   * The workflow and the personas. Codex takes them anew with every turn and sends them once with every question, also
+   * after it has shortened the history. As part of the turns, every earlier turn would bring its own copy along.
+   */
+  private baseInstructions(request: InternalRunRequest, prompts: RuntimePrompts): string {
+    const render = (id: string, variables: Record<string, string> = {}) => renderPrompt(prompts.bundle, id, variables);
+    const { kind, characters } = request.thread;
     const voiced = characters.filter((character) => prompts.personas[character] !== undefined);
     // The GM goes on without the voices of the others. In a chat somebody would be missing.
     if (kind === "character" && voiced.length < characters.length) throw new Error("A character of this chat is not published any more.");
+    const { name, content } = promptSkill(prompts, kind === "gm");
     return [
+      render("host.base"),
       render("host.revision", { revision: prompts.bundle.hash.slice(0, 12) }),
-      ...(named ? [] : [render("host.skill", { skill: promptSkill(prompts, kind === "gm").name })]),
-      render("host.turn", { characters: characters.join(", ") || "none", operationId: request.runId }),
-      ...(kind === "gm" ? [render("host.gm", { threadId: request.thread.id })] : []),
-      ...(named ? [] : voiced.map((character) => render("host.persona", { character, persona: prompts.personas[character]! }))),
-      // Engine leaves this text out where the installation has none.
-      ...(request.nsfwEnabled && !request.ownModel && prompts.bundle.documents.some(({ id }) => id === "host.adult") ? [asPrivate(render("host.adult"))] : []),
-      request.input,
+      ...(namedSkill(request) ? [] : [render("host.skill", { skill: name })]),
+      content,
+      ...voiced.map((character) => render("host.persona", { character, persona: withoutMarks(prompts.personas[character]!) })),
     ].join("\n\n");
   }
 
   private clientFor(request: InternalRunRequest, prompts: RuntimePrompts, config: ModelRoute): CodexClientPort {
+    const baseInstructions = this.baseInstructions(request, prompts);
     if (this.client) {
       return this.client;
     }
+    const named = namedSkill(request);
     const options: CodexAppServerOptions = {
       env: codexEnvFromConfig(config, process.env),
       config: codexConfigForRun(config, request),
-      baseInstructions: renderPrompt(prompts.bundle, "host.base") + "\n" + renderPrompt(prompts.bundle, "host.revision", { revision: prompts.bundle.hash.slice(0, 12) }),
-      skillInputs: [promptSkill(prompts, request.thread.kind === "gm", namedSkill(request))],
+      baseInstructions,
+      skillInputs: named ? [promptSkill(prompts, true, named)] : [],
     };
     return new CodexAppServer(options);
   }
@@ -206,7 +222,7 @@ export function codexEnvFromConfig(
 /** @internal Exported only for focused runtime configuration tests. */
 export function codexConfigForRun(
   config: Pick<ModelRoute, "engineMcpUrl" | "modelReasoningEffort" | "modelProvider" | "modelProviderBaseUrl" | "modelProviderName">,
-  { anifyAuth, runId, thread, debug }: Pick<InternalRunRequest, "anifyAuth" | "runId" | "debug"> & { thread: Pick<InternalRunRequest["thread"], "id" | "kind" | "characters"> },
+  { anifyAuth, runId, thread, debug, ownModel, runTimeoutMs }: Pick<InternalRunRequest, "anifyAuth" | "runId" | "debug" | "ownModel" | "runTimeoutMs"> & { thread: Pick<InternalRunRequest["thread"], "id" | "kind" | "characters"> },
 ): NonNullable<CodexOptions["config"]> {
   if (!/^[A-Za-z0-9._:-]{1,128}$/u.test(runId)) throw new Error("Invalid operation id.");
   if (thread.kind === "gm" && !/^gm:[A-Za-z0-9:._+-]{1,157}$/u.test(thread.id)) throw new Error("Invalid GM thread id.");
@@ -224,6 +240,8 @@ export function codexConfigForRun(
   }
   // Codex would cut the middle out of a longer tool result, such as the text of a campaign.
   codexConfig.tool_output_token_limit = 20_000;
+  // Codex takes an unknown model for a large one and would shorten only at 244800 tokens, more than many models of players can read.
+  if (ownModel) codexConfig.model_auto_compact_token_limit = 80_000;
   codexConfig.mcp_servers = {
     anify: {
       default_tools_approval_mode: "approve",
@@ -252,6 +270,8 @@ export function codexConfigForRun(
       request_max_retries: 0,
       stream_max_retries: 0,
       supports_websockets: false,
+      // The page sends a reply in one piece, and Codex would give up after five silent minutes.
+      ...(ownModel ? { stream_idle_timeout_ms: runTimeoutMs } : {}),
     },
   };
   return codexConfig;

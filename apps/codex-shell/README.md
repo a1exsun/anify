@@ -230,17 +230,18 @@ The bearer is retained only in the owning Durable Object while a queued/running 
 is cleared on every terminal state. It never enters Queue or R2. Each Engine MCP call also receives
 `x-anify-operation-id` from the Shell `runId`, allowing Engine to deduplicate mutating workflow
 stages across retries. The verified JWT expiry is stored beside the queued bearer and claim requires
-it to cover the 300-second execution envelope plus 30 seconds; otherwise the run fails as
+it to cover the execution envelope (300 seconds, or 630 with the model of the player) plus 30 seconds; otherwise the run fails as
 `RUN_AUTH_EXPIRED` before Codex starts.
 
 Codex runs as the unprivileged container user with `approvalPolicy:never`.
-The one workflow of a turn is resolved through native `skills/list` and attached as a `skill` item
-in `turn/start`, alongside the text invocation. A missing or disabled skill is
+The workflow of the GM or of a character chat and the personas are the instructions of the thread (`baseInstructions`). Codex takes the
+current ones with every start and resume and sends them once with every question, also after it has shortened the history. Only a
+media request such as `$anify-adventure-image` adds a skill to the turn: it is resolved through native `skills/list` and attached as a `skill` item
+in `turn/start`. A missing or disabled one is
 rejected; see the [native app-server skill contract](https://learn.chatgpt.com/docs/app-server#start-a-turn-invoke-a-skill).
 The model has the tools of Engine and a few harmless ones of Codex, such as updating its plan. It cannot run commands,
 read or write files, view images, edit code, search the Web or start agents: every turn runs without an
-environment (`environments: []`), and `CODEX_RUNTIME_FEATURES` switches off the rest. The body of the skill and the personas
-are part of the turn, and the model reads any other document by its ID with `anify_prompt_get`.
+environment (`environments: []`), and `CODEX_RUNTIME_FEATURES` switches off the rest. The model reads any other document by its ID with `anify_prompt_get`.
 `tests/server/codexSecurity.test.ts` compares the whole tool list that the real Codex sends, so an update of `@openai/codex`
 that adds a tool fails there. The installed local plugin remains enabled. Container egress is default-deny and HTTPS inspection permits only the configured
 model-provider and Engine hosts. Every internal HTTP route requires a per-shard control token that is generated once and persisted in
@@ -449,7 +450,8 @@ Cancels the user's runs, deletes their threads, messages and snapshots, and retu
 
 A run with `ownModel: true` does not use the gateway. Its page asks the provider that the player has connected, so the key, the
 address and the name of that model never reach the server. The player's provider reads the whole conversation, so the R18
-instruction is left out, also where earlier turns of the thread had it (`src/server/ownModel.ts`).
+instruction is left out, also where earlier turns of the thread had it (`src/server/ownModel.ts`). This keeps back only its
+own words: what the usual model has said about it, in a reply or in the summary of a shortened conversation, stays in the history.
 
 ```text
 GET  /v1/runs/:runId/model/:callId
@@ -461,12 +463,19 @@ POST /v1/runs/:runId/model/:callId
 2. Every page on the event stream gets `model.asked` with `{ version: 1, runId, callId }`. It has no `id` and is not stored. A page that
    connects before the answer gets it at once.
 3. `GET` returns `{ messages, tools }` in the form of Chat Completions, as often as asked until the answer.
-4. `POST` takes the complete reply, at most 1 MiB: `{ text, calls: [{ id, name, arguments }], finish }` with `finish` as `stop`, `length` or
-   `tool-calls`, or `{ failed: true }`, which fails the run as `RUN_PROVIDER_UNAVAILABLE`. The first answer gets `204`. Any other form gets
+4. `POST` takes the complete reply, at most 1 MiB: `{ text, calls: [{ name, arguments }], finish }` with `finish` as `stop`, `length` or
+   `tool-calls`, or `{ failed: true }`, which fails the run as `RUN_PROVIDER_UNAVAILABLE`. The first answer gets `204`. Any other form, or more than 32 calls, gets
    `400` and leaves the question open.
+5. Shell names the calls `<callId>_<index>`, counted from 0. It replaces other characters than letters, digits, `_` and `-` in the name of a tool, cuts
+   it to 64, and takes arguments that are not a JSON object as `{}`, because a badly written call would stay in the conversation and make the next provider refuse it.
+   Codex or Engine tells the model what was wrong.
 
-A question that is answered or gone gets `409 MODEL_CALL_ANSWERED`, and the run of somebody else `404`. The time limit of the run is the only one for an answer, but
-a question during which no page is on the event stream for 60 seconds fails the run as `RUN_PHONE_AWAY`. Another model never steps in.
+A question that is answered or gone gets `409 MODEL_CALL_ANSWERED`, and the run of somebody else `404`. A run has ten minutes instead of the usual limit. It fails earlier as `RUN_PHONE_AWAY` when a question waits for
+four minutes without any page on the event stream, or for 60 seconds with a page there that does not `GET` it. A page that connects gets
+the question again, and the 60 seconds start anew unless a page that stayed has read it.
+Codex shortens the conversation at about 80000 tokens instead of 244800, because it does not know how much the model of the player can read. It counts one
+token for three bytes, as the page does not report the real number.
+Another model never steps in.
 The same thread can change between this model and the usual one with every run.
 
 ## Public SSE protocol

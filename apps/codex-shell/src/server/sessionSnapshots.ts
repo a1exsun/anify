@@ -13,7 +13,8 @@ import { GATEWAY_PROVIDER } from "../shared/modelGateway.js";
 import { tidyRollout } from "./tidyRollout.js";
 import type { SessionExportDescriptor, SessionSnapshotPointer } from "../shared/types.js";
 
-const FIRST_LINE_MAX_BYTES = 64 * 1024;
+// It holds the instructions of the thread: the workflow of the GM and up to eight personas of 6000 characters.
+const FIRST_LINE_MAX_BYTES = 512 * 1024;
 const UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const THREAD_ID_RE = new RegExp(`^${UUID_PATTERN}$`, "iu");
 const ROLLOUT_PATH_RE = new RegExp(

@@ -84,5 +84,5 @@ export function promptSkill({ bundle, root }: Omit<RuntimePrompts, "personas">, 
     ? filePath?.startsWith("skills/") && content.startsWith(`---\nname: ${named}\n`)
     : id === (gm ? "gm-adventure" : "character.chat"));
   if (!doc?.filePath) throw new Error(`Published skill unavailable: ${named ?? (gm ? "gm-adventure" : "character.chat")}`);
-  return { name: doc.filePath.split("/").at(-2)!, path: join(root, ".agents", doc.filePath) };
+  return { name: doc.filePath.split("/").at(-2)!, path: join(root, ".agents", doc.filePath), content: doc.content };
 }
