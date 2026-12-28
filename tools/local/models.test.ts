@@ -143,3 +143,20 @@ test('one fixed figure is drawn for every wish, and fails on request', async () 
   const models = await fetch(`${origin}/__local/models/v1/images/models`);
   assert.equal((await models.json() as { data: { id: string }[] }).data[0]!.id, 'fixed-figure');
 });
+
+test('a page that leaves while a reply ends does not end the local start', async () => {
+  const { path, headers, body, user } = FORMATS.chat!;
+  const uncaught: Error[] = [];
+  const hear = (error: Error) => uncaught.push(error);
+  process.on('uncaughtException', hear);
+  await Promise.all(Array.from({ length: 20 }, async () => {
+    const left = new AbortController();
+    const reply = await fetch(`${origin}/__local/models/v1${path}`, { method: 'POST', headers, body: JSON.stringify({ model: 'fixed-reply', stream: true, ...body(user('Hi')) }), signal: left.signal });
+    const reader = reply.body!.pipeThrough(new TextDecoderStream()).getReader();
+    while (!(await reader.read()).value?.includes('[DONE]'));
+    left.abort();
+  }));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  process.off('uncaughtException', hear);
+  assert.deepEqual(uncaught, []);
+});

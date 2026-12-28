@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
+import { ReadableStream as WebStream } from 'node:stream/web';
 
 const DEFAULT_MODEL = 'gpt-6.3-astra';
 /** How long a conversation may wait for the page, which runs the tools. */
@@ -322,7 +323,8 @@ export function createCodex(webOrigin: string, [program, ...args]: string[] = ['
     // Only now, so that a refusal has a status of its own.
     const { value, done } = await events.next();
     if (done) throw stopped();
-    return new Response(encode(value, events) as unknown as ReadableStream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } });
+    // Not the generator itself, see models.ts.
+    return new Response(WebStream.from(encode(value, events)) as ReadableStream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } });
   }
 
   return {

@@ -3,6 +3,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { ReadableStream as WebStream } from 'node:stream/web';
 import { setTimeout as wait } from 'node:timers/promises';
 import { RUNS } from './room-script.ts';
 
@@ -189,5 +190,6 @@ export async function fakeModel(request: Request): Promise<Response> {
 
   const hasRun = list(body.tools).some((tool) => (tool.name ?? tool.function?.name) === 'run');
   const events = ENCODERS[format](replyTo(history, hasRun), body.model);
-  return new Response(stream(events, failure === 'cut') as unknown as ReadableStream, { headers: { ...headers, 'content-type': 'text/event-stream' } });
+  // Not the generator itself: Node ends the whole process when the page leaves during the last piece of one.
+  return new Response(WebStream.from(stream(events, failure === 'cut')) as ReadableStream, { headers: { ...headers, 'content-type': 'text/event-stream' } });
 }
