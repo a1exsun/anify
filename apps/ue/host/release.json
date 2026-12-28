@@ -1,11 +1,11 @@
 {
-  "version": "89e1720849f7",
+  "version": "2531fe3d3334",
   "sources": {
     "AnifyUE.uproject": "a660efcf0b0d7f6ec2aef58bcd4bea8c0cfb881f",
-    "Build": "8cbe13ac4610e6d4cca56ca29db9231da09499b4",
+    "Build": "60fececc0a82fa9b853d0baccd16da1a9c715e14",
     "Config": "838cb0b2edf443e0761e0796517a6044eab5ff54",
     "Content": "0c8dc142a2bae2591b74ec0a16cce1c118645539",
-    "Source": "94cea6b7a5dca4f906bcfe6cc2ffd6bcabd8cdf4"
+    "Source": "f0c3c902ab8e0c3c6992112395cb1cb912ba5cc9"
   },
   "files": {
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.js": {
@@ -17,12 +17,12 @@
       "sha256": "5b0ca5744635d91343bb5da1fa1664d2610487c63b3fda2557ab484438dd4803"
     },
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.wasm": {
-      "size": 145169427,
-      "sha256": "50f2d525f8e8c283d1daa7627767eb91acd0cf556b7611df6d8d3ad167b75ecf"
+      "size": 145169907,
+      "sha256": "9869ff81926df1d47abb77502a6d8bf6de5e2baf287b61d1e374ab63ac9fb751"
     },
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.wasm.br": {
-      "size": 26704450,
-      "sha256": "478fd655df582c7a9b932c8b678b3490346a76534ddcb78b4a16241ef321e5b6"
+      "size": 26714178,
+      "sha256": "266a5486dec7c2838694e3e6def4888bfe3368b37ad91e2e3972daf60f432b26"
     },
     "AnifyUE/Content/Paks/AnifyUE-Wasm.pak": {
       "size": 9288312,
@@ -142,15 +142,15 @@
     },
     "parts.json": {
       "size": 49620,
-      "sha256": "04caa7071357ef9be9a75e044e578dbbb1bd2d9aa3d6736e80c4ccbced8fb5d4"
+      "sha256": "b91cd1e5bb2525b290652df2a6e11ceda360267883987c95ad4f80bd8afd5776"
     },
     "scene-bridge.js": {
-      "size": 16001,
-      "sha256": "446d5434bf655f569293c3158a4e2ff4e3d0f0d209f055e797d428429b5179f2"
+      "size": 16478,
+      "sha256": "34bf013e15d1ce993c7b3ebea00d7bb4fbb68ece15294309dc263612c0263692"
     },
     "scene-bridge.js.br": {
-      "size": 4888,
-      "sha256": "900b2fa60b34bdb12f6183c017939640d9ad70243d7eb2ad66ddb55cbdeb71b0"
+      "size": 4994,
+      "sha256": "ec44ef01aee5db69c2a029cc3f8009c801bc5e6546ec4d7940b29fa3a3751976"
     },
     "scene-hosts.json": {
       "size": 16,
@@ -166,7 +166,7 @@
     },
     "wasm-cache.json": {
       "size": 2281,
-      "sha256": "1a5e1391d43d3fec23fb2c2e8cc7e75b69aaf7464146b8eb9428715951ce2094"
+      "sha256": "21ae76251049b2ce650b84924c650250e0ddf6a3207c41637a20ca86e856c4fc"
     },
     "wasm-compat.js": {
       "size": 104579,
