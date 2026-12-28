@@ -31,11 +31,14 @@ function parse(address: unknown, origin: string): URL | undefined {
   try { return new URL(address as string, origin); } catch { return undefined; }
 }
 
-/** Our own address as its path. Another site only as its name, because paths there hold the ID of the account. */
+/** Another site has no name here, because it can be the server at home that a player connected. Breadcrumbs are cleaned twice, and as an address this stays the same. */
+const EXTERNAL = 'external:';
+
+/** Our own address as its path. */
 function cleanUrl(address: unknown, origin: string): string {
   const url = parse(address, origin);
   if (!url) return '';
-  if (url.origin !== origin) return `${url.protocol}//${url.host}`;
+  if (url.origin !== origin) return EXTERNAL;
   return url.pathname.split('/').map((part) => (!part || SEGMENTS.has(part) ? part : ':id')).join('/');
 }
 

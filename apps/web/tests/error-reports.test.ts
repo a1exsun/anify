@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { ErrorEvent } from '@sentry/browser';
 
-import { cleanEvent } from '../src/lib/observability/clean.ts';
+import { cleanBreadcrumb, cleanEvent } from '../src/lib/observability/clean.ts';
 
 const origin = 'https://web.test';
 const SECRET = 'Alicia';
@@ -46,9 +46,14 @@ test('an event keeps the line of the code and nothing about the player', () => {
   assert.deepEqual(clean.tags, { stage: 'table', seconds: 3 });
   assert.deepEqual(clean.breadcrumbs!.map(({ data }) => data), [
     { method: 'POST', status_code: 500, url: '/api/v1/worlds/:id/metadata' },
-    { method: 'GET', status_code: undefined, url: 'https://storage.test' },
+    { method: 'GET', status_code: undefined, url: 'external:' },
     { method: 'GET', status_code: undefined, url: '/api/codex/v1/runs/:id/events' },
     { from: '/explore/:id', to: '/settings' },
   ]);
+  // The page cleans each request when it happens and again with the event.
+  const home = { category: 'fetch', data: { method: 'POST', url: `https://${SECRET}.home.test:8443/v1/images/generations` } };
+  const once = cleanBreadcrumb(home, origin)!;
+  assert.equal(once.data!.url, 'external:');
+  assert.deepEqual(cleanBreadcrumb(once, origin), once);
   assert.deepEqual([clean.environment, clean.release, clean.level], ['preview', 'sha', 'error']);
 });
