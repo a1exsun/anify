@@ -61,6 +61,7 @@ async function open(page: Page, { drafts = [draftOf('pink', '')], language = 'zh
     await answer.arrayBuffer().then((body) => route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: Buffer.from(body) })).catch(() => route.abort().catch(() => undefined));
   });
   await page.route('https://studio.test/room/*/preview.jpg', (route) => route.fulfill({ ...PICTURE, headers: { 'cross-origin-resource-policy': 'cross-origin' } }));
+  await page.route('https://studio.test/world/*/cover*', (route) => route.fulfill({ ...PICTURE, headers: { 'cross-origin-resource-policy': 'cross-origin' } }));
   for (const address of ['room/*/room.json', 'world/*/trial']) await page.route(`https://studio.test/${address}`, (route) => route.fulfill({ json: { ...TEXTS, worldId: `draft-${route.request().url().split('/').at(-2)}-3` }, headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }));
   for (const kind of ['room', 'world']) await page.route(`${gameOrigin}/${kind}/**`, (route) => route.fulfill({
     contentType: 'text/html', headers: { 'cross-origin-embedder-policy': 'require-corp', 'cross-origin-resource-policy': 'cross-origin' },
@@ -540,11 +541,13 @@ for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['e
   const shot = async (name: string) => { if (shots) await page.screenshot({ path: `${shots}/${name}-${language}-${width}.png` }); };
   await open(page, { language, version: 3, drafts: [
     draftOf('pink', en ? 'Pink bedroom' : '粉色小卧室', 'declined', { pullRequest: 'https://github.com/somebody/anify/pull/7' }),
-    worldOf('moss', en ? 'Moss town' : '苔镇', 'submitted'), draftOf('new', ''),
+    worldOf('moss', en ? 'Moss town' : '苔镇', 'submitted', { preview: `https://studio.test/world/${idOf('moss')}/cover?v=3` }), draftOf('new', ''),
   ] });
   await page.goto('/create');
   await expect(page.getByRole('link', { name: en ? /Pink bedroom/ : /粉色小卧室/ })).toBeVisible();
-  await expect.poll(() => page.locator(`img[src*="/${PINK}/preview.jpg"]`).evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1);
+  const widthOf = (path: string) => page.locator(`img[src*="/${path}"]`).evaluate((picture: HTMLImageElement) => picture.naturalWidth);
+  await expect.poll(() => widthOf(`${PINK}/preview.jpg`)).toBe(1);
+  await expect.poll(() => widthOf(`${idOf('moss')}/cover`)).toBe(1);
   await expectNoHorizontalOverflow(page);
   await shot('home');
   await page.getByRole('link', { name: en ? /Pink bedroom/ : /粉色小卧室/ }).click();
@@ -584,6 +587,7 @@ for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['e
   await page.getByTestId('game-overlay-panel').getByRole('button', { name: en ? 'Close' : '关闭' }).click();
   await share.click();
   await expect(page.getByText(TEXTS.description.en)).toBeVisible();
+  await expect.poll(() => widthOf(`${idOf('moss')}/cover`)).toBe(1);
   await page.waitForTimeout(300);
   await shot('world-submit');
 });

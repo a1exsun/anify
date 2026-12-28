@@ -436,7 +436,7 @@ test('a second ready, a second load, a closed port and a timeout each end the se
 test('the page may frame only configured game origins and Firebase sign-in', () => {
   const policy = (frameOrigins: string[], context?: object) => (pagePolicyPlugin({ frameOrigins, authDomain: 'auth.test', mediaOrigin: 'https://engine.test', avatarBucket: 'bucket', studioOrigin: 'https://studio.test' })
     .transformIndexHtml as unknown as (html: string, context?: object) => { attrs: { content: string } }[])('', context)[0].attrs.content;
-  const sources = `img-src 'self' data: blob: https://engine.test https://firebasestorage.googleapis.com/v0/b/bucket/ https://lh3.googleusercontent.com https://studio.test/room/ https://studio.test/character/; media-src 'self' data: blob: https://engine.test`;
+  const sources = `img-src 'self' data: blob: https://engine.test https://firebasestorage.googleapis.com/v0/b/bucket/ https://lh3.googleusercontent.com https://studio.test/room/ https://studio.test/world/ https://studio.test/character/; media-src 'self' data: blob: https://engine.test`;
   assert.equal(policy([]), sources);
   assert.equal(policy([ORIGIN]),
     `frame-src https://auth.test ${ORIGIN}; ${sources}`);
