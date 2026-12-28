@@ -275,3 +275,18 @@ test('a draft that changed during the chat says so and starts anew, and the word
   await input.press('Enter');
   await expect(page.getByTestId('global-request-error')).toBeVisible();
 });
+
+for (const [language, width, height] of [['zh', 568, 320], ['en', 568, 320], ['en', 844, 390]] as const) {
+  test(`a long name stays beside the buttons on a phone on its side, in ${language} on ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, { language });
+    await openContacts(page, language);
+    await panel(page).getByText(DRAFT_NAME[language], { exact: true }).tap();
+    const menu = page.getByTestId('home-action-menu');
+    const name = page.locator('.home-container').getByText(DRAFT_NAME[language], { exact: true });
+    await expectNoLocatorOverlap(name, menu, 'name and the menu');
+    await expectNoLocatorOverlap(page.getByTestId('home-draft'), menu, 'mark of the draft and the menu');
+    await expectLocatorInViewport(menu, 'menu');
+    if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/side-${language}-${width}.png` }); }
+  });
+}

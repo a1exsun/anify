@@ -136,12 +136,14 @@ function Dashboard() {
   const characterProgress = save?.characterStats.levelProgress ?? 0;
   return (
     <div className="home-container">
+      {/* The status on the left takes the width that the buttons on the right leave. */}
+      <div className="pointer-events-none fixed inset-x-4 top-4 z-50 flex items-start justify-between gap-3 *:pointer-events-auto">
       {/* Left side status indicators */}
-      <div className="fixed left-4 top-4 z-50 flex flex-col gap-4 items-start">
+      <div className="flex min-w-0 flex-col gap-4 items-start">
         {/* Character Name */}
         {/* The debug badge ends 4px below the top of this column. */}
-        <div className="relative top-1 flex items-center gap-2">
-          <div className="flex w-8 items-center justify-center">
+        <div className="relative top-1 flex max-w-full items-center gap-2">
+          <div className="flex w-8 shrink-0 items-center justify-center">
             <Sparkles
               size={26}
               className="text-purple-400"
@@ -150,8 +152,7 @@ function Dashboard() {
             />
           </div>
           <span
-            // Players give long names, which stay beside the buttons on the right.
-            className="line-clamp-2 max-w-[calc(100vw-11rem)] text-lg italic font-bold tracking-wider text-white [overflow-wrap:anywhere]"
+            className="line-clamp-2 min-w-0 text-lg italic font-bold tracking-wider text-white [overflow-wrap:anywhere]"
             style={{
               fontFamily: 'Georgia, serif',
               WebkitTextStroke: '0.5px rgba(180, 180, 180, 0.6)',
@@ -244,7 +245,7 @@ function Dashboard() {
       </div>
 
       {/* Right side menu buttons. A row on a phone on its side, where the notch takes the touches in the middle of the edge. */}
-      <div className="fixed right-4 top-4 z-50 flex flex-col gap-3 [@media_(orientation:landscape)_and_(max-height:500px)]:flex-row">
+      <div className="relative flex shrink-0 flex-col gap-3 [@media_(orientation:landscape)_and_(max-height:500px)]:flex-row">
         <span aria-hidden="true" className="pointer-events-none absolute inset-0" data-testid="home-action-menu" />
         {scopedMenuItems.map(({ key, icon: Icon, label, action, id }) => (
           <LiquidGlass
@@ -260,6 +261,7 @@ function Dashboard() {
             </span>
           </LiquidGlass>
         ))}
+      </div>
       </div>
 
       {/* Character display */}
