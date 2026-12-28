@@ -121,9 +121,14 @@ for (const [whose, status, end] of [['their own', 200, `/create/${MOSS}`], ['som
   await expect.poll(() => new URL(page.url()).pathname).toBe(end);
 });
 
-for (const [where, world, status, end] of [
+for (const [own, reality, stays] of [
+  ['', createBaseSave({ currentAreaId: 'town', adventure: null }), undefined],
+  [', with an adventure of their own,', createBaseSave(), '/adventure'],
+  [', with a battle of their own,', createBattleSave(), '/battle'],
+] as const) for (const [where, world, status, home] of [
   ['their own draft', `draft-${MOSS}-3`, 200, `/create/${MOSS}`], ['somebody else\'s draft', `draft-${MOSS}-3`, 404, '/explore'], ['a published world', 'sea', 404, '/explore'],
-] as const) test(`a player who leaves the adventure in ${where} for good comes to ${end.replace(MOSS, 'its conversation')}`, async ({ page }) => {
+] as const) test(`a player who leaves the adventure in ${where} for good${own} comes to ${(home === '/explore' && stays || home).replace(MOSS, 'its conversation')}`, async ({ page }) => {
+  const end = home === '/explore' && stays || home;
   const companion = { id: 'mira', name: 'Mira', description: 'Calm.' };
   const resting = createBaseSave({ worldId: world, companion, currentAreaId: 'town', adventure: null });
   await installGameApiMock(page, { initialSave: resting });
@@ -131,20 +136,26 @@ for (const [where, world, status, end] of [
   await page.route(`**/api/studio/drafts/${MOSS}`, (route) => route.fulfill({ status, json: status === 200 ? { id: MOSS, kind: 'world', name: '', state: 'draft', link: 'about:blank', guide: '' } : { error: 'not_found' } }));
   let left = false;
   await page.route('**/api/v1/player/companions', (route) => route.fulfill({ json: { companions: [companion], active: left ? null : { worldId: world, companionId: companion.id } } }));
-  await page.route('**/api/v1/player/save', (route) => route.fulfill({ json: { initialized: true, record: createRemoteRecord(left ? createBaseSave({ currentAreaId: 'town', adventure: null }) : resting), pending: false, prologue: 'completed' } }));
+  await page.route('**/api/v1/player/save', (route) => route.fulfill({ json: { initialized: true, record: createRemoteRecord(left ? reality : resting), pending: false, prologue: 'completed' } }));
   await page.route('**/api/v1/player/adventure/leave', (route) => {
     left = true;
     return route.fulfill({ json: { active: null } });
   });
   const visited: string[] = [];
   page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) visited.push(new URL(frame.url()).pathname); });
+  // Only the player's own adventure has choices here.
+  await page.addInitScript(() => new MutationObserver(() => {
+    if (document.querySelector('[data-testid="adventure-choice-0"]')) document.documentElement.dataset.ownAdventure = 'shown';
+  }).observe(document, { childList: true, subtree: true }));
   await page.goto('/adventure');
   await page.getByTestId('adventure-destination-leave').click();
-  await expect(page.getByTestId('adventure-page')).toHaveCount(0);
+  if (end === '/adventure') await expect(page.getByTestId('adventure-choice-0')).toBeVisible();
+  else await expect(page.getByTestId('adventure-page')).toHaveCount(0);
   await expect.poll(() => new URL(page.url()).pathname).toBe(end);
   // The page that was left could still send the player on.
   await page.waitForTimeout(500);
-  expect([...new Set(visited)]).toEqual(['/adventure', end]);
+  expect([...new Set(visited)]).toEqual([...new Set(['/adventure', end])]);
+  if (home !== '/explore') expect(await page.evaluate(() => document.documentElement.dataset.ownAdventure), 'not even for a moment').toBeUndefined();
 });
 
 test('a level that a turn of the story brings shows with its skills until the next turn', async ({ page }) => {

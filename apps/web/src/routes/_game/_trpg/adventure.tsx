@@ -1,3 +1,4 @@
+import { isDraftWorld } from "@anify/module-contract/trial";
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { BookOpen, Expand, Film, Gift, Globe, Image as ImageIcon, LayoutGrid, Loader2, ScrollText, Shrink, Sparkles, Swords, Users, Volume2, VolumeX, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -120,7 +121,7 @@ interface PartyChatTab {
 }
 
 export const Route = createFileRoute("/_game/_trpg/adventure")({
-  component: AdventurePage,
+  component: Adventure,
   validateSearch: (search: Record<string, unknown>): AdventureSearch => ({
     area: typeof search.area === "string" ? search.area : undefined,
     world: typeof search.world === "string" ? search.world : undefined,
@@ -263,6 +264,18 @@ function buildPartyDisplayMessages(
   });
 }
 
+function Adventure() {
+  const navigate = useNavigate();
+  const { save } = useSave();
+  const draftId = useTriedDraft();
+  // The address still has the draft, but the save is the player's own again: only that of an adventure in another world has a companion.
+  const endedTrial = save && !save.companion && !isDraftWorld(save.worldId) ? draftId : undefined;
+  useEffect(() => {
+    if (endedTrial) navigate({ to: "/create/$draftId", params: { draftId: endedTrial }, replace: true });
+  }, [endedTrial, navigate]);
+  return endedTrial ? null : <AdventurePage />;
+}
+
 function AdventurePage() {
   const { t, language } = useAppI18n();
   const { area: areaId, world: worldId } = useSearch({ from: "/_game/_trpg/adventure" });
@@ -274,7 +287,6 @@ function AdventurePage() {
   } = useSave();
   const gmConversation = useGmConversation();
   const navigate = useNavigate();
-  const draftId = useTriedDraft();
 
   const [showQuickActions, setShowQuickActions] = useState(false);
   const [showAdventureEntry, setShowAdventureEntry] = useState(false);
@@ -692,8 +704,8 @@ function AdventurePage() {
       || save.companion
       || ended
     ) return;
-    navigate({ ...(draftId ? { to: "/create/$draftId", params: { draftId } } : { to: "/explore" }), replace: true });
-  }, [canonicalBattle, canonicalSaveReady, currentWorld, currentWorldId, draftId, effectiveWorldId, ended, navigate, resolvedAdventureAreaId, save]);
+    navigate({ to: "/explore", replace: true });
+  }, [canonicalBattle, canonicalSaveReady, currentWorld, currentWorldId, effectiveWorldId, ended, navigate, resolvedAdventureAreaId, save]);
 
   const enemyPortraitLookup = useMemo(() => {
     const lookup = new Map<string, string>();
