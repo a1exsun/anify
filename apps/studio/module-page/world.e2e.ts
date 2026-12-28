@@ -55,7 +55,7 @@ test('a world grows from nothing, shows what is missing and can be tried out whe
 
   const first = await (await get(draft, 'trial')).json()
   expect(first).toEqual({
-    worldId: expect.stringMatching(/^draft-.{32}-2$/), name: { zh: '潮镇', en: 'Tide Town' },
+    worldId: expect.stringMatching(/^draft-.{32}-2$/), version: 2, name: { zh: '潮镇', en: 'Tide Town' },
     description: { zh: expect.any(String), en: expect.any(String) }, coverImage: '/background.webp',
   })
   expect(await (await get(draft, 'trial')).json()).toEqual(first)
