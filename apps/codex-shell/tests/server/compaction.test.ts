@@ -69,7 +69,8 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a conversation that Code
       const documents = bundle.documents.filter(({ id }) => id !== "host.adult")
         .map((document) => document.id === "gm-adventure" ? { ...document, content: `${document.content}\nRules of ${turn.runId}.` } : document);
       documents.push({ id: "host.adult", title: "", category: "host", content: ADULT, filePath: null, variables: [] });
-      return { ...rest, bundle: { ...bundle, documents } };
+      // As with a companion who is open for R18, whom this world does not have.
+      return { ...rest, adult: true, bundle: { ...bundle, documents } };
     } });
     snapshots = new SessionSnapshotService(home, config.snapshotMaxBytes);
     const network = globalThis.fetch;
@@ -138,7 +139,8 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a conversation that Code
       questions = await send(`往前走${"。".repeat(9_000)}`);
     }
     expect(before).toBeLessThan(LIMIT);
-    expect(questions.find(({ summary }) => summary)!.tokens).toBeGreaterThan(LIMIT);
+    // The one for the summary has no tools and can be smaller than the one that was too large.
+    expect(Math.max(...questions.map(({ tokens }) => tokens))).toBeGreaterThan(LIMIT);
     for (const model of [way, other, other] as const) {
       const after = await send("给我金币", model);
       expect(after[0]!.history).toContain(SUMMARY);

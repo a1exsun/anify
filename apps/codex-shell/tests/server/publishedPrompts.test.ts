@@ -63,8 +63,8 @@ it('gives a character chat its own skill and the persona of each character, whic
   expect(await readFile(promptSkill(first, false).path, 'utf8')).toContain('Shared chat');
   expect(promptSkill(first, true).name).toBe('anify-gm-adventure');
   expect((await source.load(['ada', 'nobody'], signal)).personas).toEqual({ ada: 'I am ada.' });
-  // Everybody must be open for R18. Who is unknown or says nothing is not, and the GM alone has nobody to ask.
+  // Somebody must be there, and everybody open for R18. Who is unknown or says nothing is not.
   const adult = async (...ids: string[]) => (await source.load(ids, signal)).adult;
-  expect(await Promise.all([adult(), adult('ada'), adult('ada', 'cy'), adult('bo'), adult('closed'), adult('ada', 'closed'), adult('ada', 'nobody')])).toEqual([true, true, true, false, false, false, false]);
+  expect(await Promise.all([adult(), adult('ada'), adult('ada', 'cy'), adult('bo'), adult('closed'), adult('ada', 'closed'), adult('ada', 'nobody')])).toEqual([false, true, true, false, false, false, false]);
   await expect(source.load(['broken'], signal)).rejects.toThrow('Persona of broken unavailable (500)');
 });

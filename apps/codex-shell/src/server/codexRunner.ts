@@ -163,8 +163,8 @@ export class CodexRunner {
       render("host.revision", { revision: prompts.bundle.hash.slice(0, 12) }),
       render("host.turn", { characters: characters.join(", ") || "none", operationId: request.runId }),
       ...(kind === "gm" ? [render("host.gm", { threadId: request.thread.id })] : []),
-      // One character who is not open for R18 is enough to leave it out. Engine leaves it out where the installation has none.
-      ...(request.nsfwEnabled && prompts.adult && !request.ownModel && prompts.bundle.documents.some(({ id }) => id === "host.adult") ? [asPrivate(render("host.adult"))] : []),
+      // Nobody to answer for it, or one character who is not open for R18, is enough to leave it out. Engine leaves it out where the installation has none.
+      ...(request.nsfwEnabled && prompts.adult && !request.ownModel && prompts.bundle.documents.some(({ id }) => id === "host.adult") ? [asPrivate(`${render("host.adult")}\n\n${render("host.adult-who", { characters: characters.join(", ") })}`)] : []),
       withoutMarks(request.input),
     ].join("\n\n");
   }

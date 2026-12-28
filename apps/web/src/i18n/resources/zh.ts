@@ -614,7 +614,7 @@ export const zh = {
       debugModeDesc: '用固定回复，不调用 AI',
       storyModeTitle: '故事模式',
       r18Enabled: '开启R18模式',
-      r18Description: '让冒险故事和角色对话采用成人向风格，只在同行或聊天的人物都开放 R18 时有效。开启或关闭都会要求重置世界。',
+      r18Description: '让冒险故事和角色对话采用成人向风格，要有人物同行或聊天，而且他们都开放 R18 才有效。开启或关闭都会要求重置世界。',
       r18ResetTitle: '切换R18模式',
       r18EnableConfirm: '开启R18模式会重置世界。{{deletes}}',
       r18DisableConfirm: '关闭R18模式会重置世界。{{deletes}}',

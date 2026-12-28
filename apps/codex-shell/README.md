@@ -337,10 +337,10 @@ A malformed or repeated ID, or nobody to speak, gets `400`. A character that doe
 run is created.
 
 `nsfwEnabled` is an optional boolean (default `false`), persisted with the queued run.
-When enabled, Shell adds an explicit R18 (adults-only) narrative instruction to every turn whose characters are all open for
+When enabled, Shell adds an explicit R18 (adults-only) narrative instruction to every turn that has characters who are all open for
 R18. Their authors decide that, and Engine says it in the `X-Anify-Adult` header of each persona. One character who is closed, or whom
-Engine does not know, is enough to leave the instruction out, in a chat, in a group and in a turn of the GM. The GM alone has nobody to
-ask, so the setting of the player is enough. When such a turn resumes a thread, the model also does not get the instruction of the earlier turns
+Engine does not know, is enough to leave the instruction out, in a chat, in a group and in a turn of the GM. The GM alone never gets it, because
+nobody answers for the characters of the world. `host.adult-who` follows it and names the only ones who may take part: these characters and the player. When such a turn resumes a thread, the model also does not get the instruction of the earlier turns
 (`startWithoutPrivate`), because the characters of a GM thread can change. What was told in those turns stays in the history. The instruction never goes to the
 model of the player. Web requires a world reset, including deletion of all Shell threads, before changing this preference. The
 instruction is not added to visible user messages.

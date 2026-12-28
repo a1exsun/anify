@@ -31,7 +31,9 @@ keeps its own text in the KV namespace `WORLD_DATA` under `prompts:private`, as 
 { "host.adult": "…" }
 ```
 
-It replaces only documents that are placeholders here. Without it, Engine leaves `host.adult` out and the setting for adult
+`host.adult-who` is public. Shell puts it behind this text and names in it who may take part.
+
+The private text replaces only documents that are placeholders here. Without it, Engine leaves `host.adult` out and the setting for adult
 content changes nothing. If KV cannot be read or the value is invalid, reading prompts fails, because a placeholder must never
 reach a model. Engine never puts the text into a log or an error. To set it, write the JSON to a file outside the repository and run this in
 `apps/engine`, with [the settings filled in](../../../docs/self-hosting.md#2-fill-in-the-settings):

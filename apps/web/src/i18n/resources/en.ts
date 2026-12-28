@@ -614,7 +614,7 @@ export const en = {
       debugModeDesc: 'Fixed replies, no AI calls.',
       storyModeTitle: 'Story mode',
       r18Enabled: 'Enable R18 Mode',
-      r18Description: 'Use an adult-oriented tone for adventures and character dialogue, only while every character with you is open for R18. Turning this on or off requires a world reset.',
+      r18Description: 'Use an adult-oriented tone for adventures and character dialogue, only while you travel or chat with characters who are all open for R18. Turning this on or off requires a world reset.',
       r18ResetTitle: 'Switch R18 Mode',
       r18EnableConfirm: 'Enabling R18 mode resets the world. {{deletes}}',
       r18DisableConfirm: 'Disabling R18 mode resets the world. {{deletes}}',

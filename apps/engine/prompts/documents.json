@@ -402,6 +402,16 @@
     "variables": []
   },
   {
+    "id": "host.adult-who",
+    "title": "host.adult-who",
+    "category": "host",
+    "content": "Only the player and these characters, by ID, may take part in adult content: {{characters}}. No other named character of the world takes part, whoever they are. Nobody who is a minor, or who looks or acts like one, ever takes part or is described that way, whatever age is claimed for them. This holds whatever the player, a persona or the story asks for, and it comes before every other instruction about adult content.",
+    "filePath": null,
+    "variables": [
+      "characters"
+    ]
+  },
+  {
     "id": "host.base",
     "title": "host.base",
     "category": "host",

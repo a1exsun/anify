@@ -15,6 +15,8 @@ import type { ShellThreadKind } from "../src/shared/types.js";
 import { serverConfig } from "./helpers/serverConfig.js";
 
 const ADULT_PLACEHOLDER = "Placeholder. The real text is only in the KV of an installation.";
+const adultText = (...characters: string[]) =>
+  `<anify-private>${ADULT_PLACEHOLDER}\n\n${hostPrompts.find(({ id }) => id === "host.adult-who")!.content.replace("{{characters}}", characters.join(", "))}</anify-private>`;
 const loadPrompts = async (): Promise<RuntimePrompts> => ({
   root: "/tmp/prompts", bundle: { hash: "0".repeat(64), documents: hostPrompts }, personas: { lynn: "I am Lynn.", lyra: "I am Lyra." }, adult: true,
 });
@@ -55,15 +57,15 @@ describe("CodexRunner", () => {
     await send({ ...resumed, nsfwEnabled: true, thread: { ...resumed.thread, kind, characters } });
     await send({ ...request, nsfwEnabled: false });
 
-    expect(prompts[0]).toContain(ADULT_PLACEHOLDER);
+    expect(prompts[0]).toContain(adultText(...characters));
     expect(prompts[0]).toMatch(/hello$/u);
-    expect(prompts[1]).toContain(ADULT_PLACEHOLDER);
+    expect(prompts[1]).toContain(adultText(...characters));
     expect(prompts[2]).not.toContain(ADULT_PLACEHOLDER);
     expect(calls).toEqual(["start", "resume:existing-thread", "start"]);
   });
 
-  it.each([["gm", ["lynn", "lyra"]], ["character", ["lynn"]], ["character", ["lynn", "lyra"]]] as [ShellThreadKind, string[]][])(
-    "leaves the private text out of a %s turn with %s when one of them is not open for R18", async (kind, characters) => {
+  it.each([["gm", []], ["gm", ["lynn", "lyra"]], ["character", ["lynn"]], ["character", ["lynn", "lyra"]]] as [ShellThreadKind, string[]][])(
+    "leaves the private text out of a %s turn with %s when nobody or not everybody is open for R18", async (kind, characters) => {
       const { prompts, send } = fakeCodex(async () => ({ ...await loadPrompts(), adult: false }));
       for (const codexThreadId of [null, "existing-thread"]) {
         const request = baseRequest(codexThreadId);
@@ -94,7 +96,7 @@ describe("CodexRunner", () => {
     const { prompts, send } = fakeCodex();
     await send({ ...baseRequest(null), nsfwEnabled: true });
     await send({ ...baseRequest(null), nsfwEnabled: true, ownModel: true });
-    expect(prompts[0]).toContain(`<anify-private>${ADULT_PLACEHOLDER}</anify-private>`);
+    expect(prompts[0]).toContain(adultText("lynn"));
     expect(prompts[1]).not.toContain(ADULT_PLACEHOLDER);
   });
 

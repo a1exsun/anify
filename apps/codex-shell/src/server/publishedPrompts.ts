@@ -5,7 +5,7 @@ import { PERSONAS_PATH, PROMPTS_PATH } from "../shared/enginePaths.js";
 
 type PromptDocument = { id: string; title: string; category: string; content: string; filePath: string | null; variables: string[] };
 export type PromptBundle = { hash: string; documents: PromptDocument[] };
-/** `personas` holds the text of each character of the run whom Engine knows, by ID. `adult` says whether the authors of all of them opened them for R18. */
+/** `personas` holds the text of each character of the run whom Engine knows, by ID. `adult` says whether there is any and the authors of all of them opened them for R18. */
 export type RuntimePrompts = { bundle: PromptBundle; root: string; personas: Record<string, string>; adult: boolean };
 
 export function renderPrompt(bundle: PromptBundle, id: string, variables: Record<string, string> = {}): string {
@@ -26,7 +26,7 @@ export class PublishedPrompts {
     return {
       ...published,
       personas: Object.fromEntries(personas.flatMap(([id, persona]) => persona ? [[id, persona.text]] : [])),
-      adult: personas.every(([, persona]) => persona?.adult),
+      adult: personas.length > 0 && personas.every(([, persona]) => persona?.adult),
     };
   }
 
