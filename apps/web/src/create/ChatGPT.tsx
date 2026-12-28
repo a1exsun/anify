@@ -26,7 +26,8 @@ export function ChatGPTAccount({ account: { email, problem, accounts }, onChange
     await work().catch(() => setFailed(true));
     setBusy(false);
   };
-  const login = () => act(async () => location.assign(await loginAddress(id)));
+  // The debug tools show the page in a frame, where no sign-in may open.
+  const login = () => act(async () => window.top!.location.assign(await loginAddress(id)));
   const logout = () => act(async () => {
     await leave();
     onLogout();

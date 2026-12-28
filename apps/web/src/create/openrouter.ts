@@ -9,14 +9,16 @@ export const openRouterLogin = () => login;
 export const closeOpenRouterLogin = () => { login = null; };
 
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+/** The debug tools show the page in a frame, where no sign-in may open. */
+const framed = () => window !== window.top;
 const secret = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
 /** Leaves for OpenRouter, which sends the player back to the settings with a code. */
 export async function startOpenRouterLogin(): Promise<void> {
   const [state, verifier] = [secret(), secret()];
   const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ state, verifier }));
-  window.location.assign(`https://openrouter.ai/auth?${new URLSearchParams({
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ state, verifier, framed: framed() }));
+  window.top!.location.assign(`https://openrouter.ai/auth?${new URLSearchParams({
     callback_url: `${window.location.origin}/settings`, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: 'Anify',
   })}`);
 }
@@ -24,7 +26,9 @@ export async function startOpenRouterLogin(): Promise<void> {
 /** Runs before anything else on the page, so that nothing sees the code in the address. */
 export function catchOpenRouterReturn(): void {
   if (window.location.pathname !== '/settings') return;
-  const pending = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null') as { state: string; verifier: string } | null;
+  const pending = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null') as { state: string; verifier: string; framed: boolean } | null;
+  // The address reaches the window around the frame first, and the code works only once.
+  if (pending && pending.framed !== framed()) return;
   sessionStorage.removeItem(STORAGE_KEY);
   const query = new URLSearchParams(window.location.search);
   const code = query.get('code');

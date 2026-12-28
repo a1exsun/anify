@@ -4,6 +4,7 @@ import { expect, test, type Page, type Request as PageRequest } from '@playwrigh
 
 import { fakeModel } from '../../../tools/local/models';
 import { installGameApiMock } from './fixtures/gameApiMock';
+import { installLocalGateway } from './fixtures/local';
 import { storeLanguage } from './fixtures/page';
 import { createBaseSave } from './fixtures/save';
 import { expectNoHorizontalOverflow } from './mobile-layout-assertions';
@@ -205,6 +206,24 @@ test('a sign-in with OpenRouter comes back to the settings with a key and leaves
   await expect(page.getByText('It works.')).toBeVisible();
   await useButton(page).click();
   await expect(page.getByText('In use: OpenRouter · fixed-reply')).toBeVisible();
+});
+
+test('beside the debug tools the whole window goes to OpenRouter, and the page in the frame gets the key', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await installLocalGateway(page);
+  const seen = await serveOpenRouter(page, (state) => `?code=synthetic-code&state=${state}`);
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language: 'en' }) });
+  await storeLanguage(page, 'en');
+  await page.goto('/settings?section=connection');
+  const app = page.frameLocator('iframe[name="anify-page"]');
+  await app.getByRole('button', { name: 'OpenRouter sign-in' }).click();
+  const left = page.waitForRequest('https://openrouter.ai/auth?**');
+  await app.getByRole('button', { name: 'Sign in with OpenRouter' }).click();
+  expect((await left).frame()).toBe(page.mainFrame());
+  await expect(app.getByText('••••••••0001')).toBeInViewport();
+  await expect(page.getByTestId('dev-panel')).toBeVisible();
+  await expect(page).toHaveURL(/\/settings$/u);
+  expect(seen.exchange!.code).toBe('synthetic-code');
 });
 
 for (const [name, answer, failed] of [['an answer to another sign-in', '?code=synthetic-code&state=other', 1], ['a refusal', '', 0]] as const) {

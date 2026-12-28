@@ -156,6 +156,20 @@ test('a player signs in with ChatGPT, builds a room with the plan, and signs out
   await leaveChatGPT(page);
 });
 
+test('beside the debug tools the whole window goes to ChatGPT, and the page in the frame shows who is signed in', async ({ page, go }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await go('home');
+  await page.goto('/settings?section=connection');
+  const app = page.frameLocator('iframe[name="anify-page"]');
+  await app.getByRole('button', { name: 'ChatGPT', exact: true }).click();
+  await app.getByRole('button', { name: '用 ChatGPT 继续' }).click();
+  await app.getByRole('button', { name: '知道了' }).click();
+  await expect(app.getByText('first@example.com')).toBeInViewport();
+  await expect(page.getByTestId('dev-panel')).toBeVisible();
+  await app.getByRole('button', { name: '退出登录' }).click();
+  await expect(app.getByRole('button', { name: '用 ChatGPT 继续' })).toBeVisible();
+});
+
 test('a ChatGPT plan also speaks for a companion, who remembers with a tool, and plays a turn of the adventure', async ({ page, go }) => {
   const runs: { ownModel?: boolean }[] = [];
   const asked: number[] = [];
