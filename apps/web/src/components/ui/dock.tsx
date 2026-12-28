@@ -1,22 +1,20 @@
-import { useGSAP } from "@gsap/react";
-import { gsap } from "gsap";
-import { motion, type MotionProps, type MotionValue, useMotionValue, useSpring, useTransform } from "motion/react";
+import { Link, type LinkProps } from "@tanstack/react-router";
+import type { LucideIcon } from "lucide-react";
+import { motion, type MotionValue, useMotionValue, useSpring, useTransform } from "motion/react";
 import React, { useEffect, useRef, useState } from "react";
 
 import { isMobileDevice } from "../../lib/deviceDetect";
 import { cn } from "../../lib/utils";
 
-gsap.registerPlugin(useGSAP);
-
 interface DockProps {
   children: React.ReactNode;
   className?: string;
-  clickFeedback?: boolean;
 }
 
 const ICON_SIZE = 40;
 const MAGNIFICATION = 50;
 const MAGNIFICATION_DISTANCE = 140;
+const ACTIVE_GRADIENT_ID = "dock-icon-active";
 
 function getIsMobileDockDevice() {
   if (typeof window === "undefined") {
@@ -62,7 +60,6 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(
     {
       children,
       className,
-      clickFeedback = false,
       ...props
     },
     ref,
@@ -91,7 +88,6 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(
         if (React.isValidElement<DockIconProps>(child) && child.type === DockIcon) {
           return React.cloneElement(child, {
             ...child.props,
-            clickFeedback,
             disableMagnification: isMobile,
             mouseX,
           });
@@ -105,12 +101,23 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(
         onMouseLeave={isMobile ? undefined : () => mouseX.set(Infinity)}
         onMouseMove={isMobile ? undefined : (e) => mouseX.set(e.pageX)}
         ref={ref}
+        data-ui-feedback="off"
         {...props}
         className={cn(
           "relative mx-auto flex h-[58px] w-max items-center justify-center rounded-2xl p-2 gap-(--dock-gap) bg-white/[0.06] dark:bg-black/[0.42] backdrop-blur-[6px]",
           className,
         )}
       >
+        <svg className="absolute" height="0" width="0">
+          <defs>
+            <linearGradient id={ACTIVE_GRADIENT_ID} gradientUnits="userSpaceOnUse" x1="12" x2="12" y1="2" y2="22">
+              <stop offset="11%" stopColor="#ffb60b" />
+              <stop offset="55%" stopColor="#FFFF00" />
+              <stop offset="88%" stopColor="#e5e4e2" />
+              <stop offset="100%" stopColor="#FFFFFF" />
+            </linearGradient>
+          </defs>
+        </svg>
         <span style={borderStyle} />
         <span style={borderStyle2} />
         {renderChildren()}
@@ -121,29 +128,26 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(
 
 Dock.displayName = "Dock";
 
-interface DockIconProps extends Omit<MotionProps & React.HTMLAttributes<HTMLDivElement>, "children"> {
-  children?: React.ReactNode;
-  className?: string;
-  clickFeedback?: boolean;
+interface DockIconProps {
+  Icon: LucideIcon;
+  /** Read by screen readers only: the Dock shows icons without names. */
+  label: string;
+  active?: boolean;
+  /** The icon in the middle is larger. */
+  center?: boolean;
+  id?: string;
+  onClick?: () => void;
+  /** Makes the icon a link, which is active on its own page. */
+  to?: LinkProps["to"];
   disableMagnification?: boolean;
   mouseX?: MotionValue<number>;
 }
 
-const DockIcon = ({
-  children,
-  className,
-  clickFeedback = false,
-  disableMagnification,
-  mouseX,
-  onClickCapture,
-  ...props
-}: DockIconProps) => {
+/** 40px round, and 44px for a tap. The press only makes the icon smaller. */
+const CONTROL = "relative flex size-full cursor-pointer items-center justify-center rounded-full [-webkit-tap-highlight-color:transparent] after:absolute after:-inset-0.5 focus-visible:outline-2 focus-visible:outline-amber-200 [&>svg]:transition-[scale] [&>svg]:duration-150 active:[&>svg]:scale-90";
+
+const DockIcon = ({ Icon, active = false, center = false, disableMagnification, id, label, mouseX, onClick, to }: DockIconProps) => {
   const ref = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const glowRef = useRef<HTMLSpanElement>(null);
-  const sheenRef = useRef<HTMLSpanElement>(null);
-  const clickAnimationRef = useRef<gsap.core.Timeline | null>(null);
-  const padding = Math.max(6, ICON_SIZE * 0.2);
   const defaultMouseX = useMotionValue(Infinity);
 
   const distanceCalc = useTransform(mouseX ?? defaultMouseX, (val: number) => {
@@ -162,60 +166,14 @@ const DockIcon = ({
     stiffness: 150,
   });
 
-  useGSAP(() => {
-    if (!clickFeedback) return;
-    const media = gsap.matchMedia();
-    media.add({ reduce: "(prefers-reduced-motion: reduce)", motion: "(prefers-reduced-motion: no-preference)" }, (context) => {
-      const timeline = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
-      clickAnimationRef.current = timeline;
-      timeline.fromTo(glowRef.current, { opacity: 0 }, { opacity: 0.9, duration: 0.12 }, 0)
-        .to(glowRef.current, { opacity: 0, duration: 0.45 }, 0.25);
-      if (!context.conditions?.reduce) {
-        timeline.to(contentRef.current, { scale: 0.88, y: 1, duration: 0.09 }, 0)
-          .to(contentRef.current, { scale: 1, y: 0, duration: 0.48, ease: "back.out(2.4)" }, 0.09)
-          .fromTo(sheenRef.current, { xPercent: -100, opacity: 0 }, { xPercent: 100, duration: 0.65 }, 0.04)
-          .to(sheenRef.current, { opacity: 1, duration: 0.12 }, 0.04)
-          .to(sheenRef.current, { opacity: 0, duration: 0.2 }, 0.49);
-      }
-      return () => { clickAnimationRef.current = null; };
-    });
-    return () => media.revert();
-  }, { scope: ref, dependencies: [clickFeedback], revertOnUpdate: true });
+  const className = cn(CONTROL, center && "[&>svg]:scale-130 active:[&>svg]:scale-115");
+  const icon = (isActive: boolean) => <Icon aria-hidden style={{ stroke: isActive ? `url(#${ACTIVE_GRADIENT_ID})` : "white" }} />;
 
   return (
-    <motion.div
-      className={cn(
-        "flex aspect-square cursor-pointer items-center justify-center rounded-full",
-        clickFeedback && "relative",
-        disableMagnification && "hover:bg-muted-foreground transition-colors",
-        className,
-      )}
-      ref={ref}
-      style={{ height: scaleSize, padding, width: scaleSize }}
-      data-ui-feedback={clickFeedback ? "off" : undefined}
-      {...props}
-      onClickCapture={(event) => {
-        // Replay the context-owned timeline without delaying the button or link action.
-        clickAnimationRef.current?.restart();
-        onClickCapture?.(event);
-      }}
-    >
-      {clickFeedback && (
-        <>
-          <span
-            ref={glowRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-[inherit] bg-indigo-200/15 opacity-0 shadow-[0_0_20px_rgba(165,180,252,0.3),inset_0_0_0_1px_rgba(224,231,255,0.35)]"
-          />
-          <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-            <span
-              ref={sheenRef}
-              className="absolute inset-0 opacity-0 bg-[linear-gradient(110deg,transparent_20%,rgba(165,180,252,0.12)_40%,rgba(255,255,255,0.3)_50%,rgba(196,181,253,0.12)_60%,transparent_80%)]"
-            />
-          </span>
-        </>
-      )}
-      <div ref={contentRef}>{children}</div>
+    <motion.div className="shrink-0" id={id} ref={ref} style={{ height: scaleSize, width: scaleSize }}>
+      {to
+        ? <Link activeOptions={{ exact: to === "/" }} aria-label={label} className={className} to={to}>{({ isActive }) => icon(isActive)}</Link>
+        : <button aria-label={label} className={className} onClick={onClick} type="button">{icon(active)}</button>}
     </motion.div>
   );
 };

@@ -4,6 +4,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useState } from 'react';
 
 import { useTriedDraft } from '@/create/useTriedDraft';
+import { useAppI18n } from '@/i18n/useAppI18n';
+import { cn } from '@/lib/utils';
 import { usePanelStore } from '@/stores/panelStore';
 import type { PanelType } from '@/types';
 
@@ -24,12 +26,15 @@ export function BattleDock({
   battleLogContent,
   timelineContent,
 }: BattleDockProps) {
+  const { t } = useAppI18n();
   const navigate = useNavigate();
   const draftId = useTriedDraft();
   const [isExiting, setIsExiting] = useState(false);
   const openPanelStore = usePanelStore((state) => state.openPanel);
   const closePanel = usePanelStore((state) => state.closePanel);
   const activePanel = usePanelStore((state) => state.activePanel);
+
+  const sectionContent = activeSection === 'timeline' ? timelineContent : activeSection === 'battle-log' ? battleLogContent : null;
 
   const closeLocalSection = () => {
     onActiveSectionChange(null);
@@ -43,15 +48,6 @@ export function BattleDock({
   const toggleSection = (section: BattleDockSection) => {
     closePanel();
     onActiveSectionChange(activeSection === section ? null : section);
-  };
-
-  const iconStroke = (target: BattleDockSection | PanelType) => {
-    const isActive =
-      target === 'timeline' || target === 'battle-log'
-        ? activeSection === target
-        : activePanel === target;
-
-    return isActive ? 'url(#battle-dock-gradient)' : 'white';
   };
 
   const handleGoHome = () => {
@@ -76,80 +72,29 @@ export function BattleDock({
       transition={{ type: 'spring', stiffness: 300, damping: 30 }}
       onAnimationComplete={handleAnimationComplete}
     >
-      <svg height="0" style={{ position: 'absolute' }} width="0">
-        <defs>
-          <linearGradient
-            id="battle-dock-gradient"
-            gradientUnits="userSpaceOnUse"
-            x1="12"
-            x2="12"
-            y1="2"
-            y2="22"
-          >
-            <stop offset="11%" stopColor="#ffb60b" />
-            <stop offset="55%" stopColor="#FFFF00" />
-            <stop offset="88%" stopColor="#e5e4e2" />
-            <stop offset="100%" stopColor="#FFFFFF" />
-          </linearGradient>
-        </defs>
-      </svg>
-
       <Dock>
-        <DockIcon data-ui-feedback="glass" onClick={() => toggleSection('timeline')}>
-          <div className="flex size-full cursor-pointer items-center justify-center">
-            <ListOrdered style={{ stroke: iconStroke('timeline') }} />
-          </div>
-          <AnimatePresence initial={false}>
-            {activeSection === 'timeline' && timelineContent ? (
-              <motion.div
-                animate={{ opacity: 1, y: 0 }}
-                className="pointer-events-auto absolute left-0 top-full z-10 mt-3 rounded-2xl border border-white/20 bg-stone-950/90 px-4 py-3 shadow-xl"
-                data-testid="battle-dock-list"
-                exit={{ opacity: 0, y: -8 }}
-                initial={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.18, ease: 'easeOut' }}
-              >
-                {timelineContent}
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </DockIcon>
+        <DockIcon Icon={ListOrdered} active={activeSection === 'timeline'} label={t('battle.dock.timeline')} onClick={() => toggleSection('timeline')} />
+        <DockIcon Icon={ScrollText} active={activeSection === 'battle-log'} label={t('battle.dock.log')} onClick={() => toggleSection('battle-log')} />
+        <DockIcon Icon={Gamepad2} active center label={t(draftId ? 'create.back' : 'home.dock.home')} onClick={handleGoHome} />
+        <DockIcon Icon={ClipboardList} active={activePanel === 'tasks'} label={t('panel.game.tasks')} onClick={() => openPanel('tasks')} />
+        <DockIcon Icon={Map} active={activePanel === 'map'} label={t('panel.game.map')} onClick={() => openPanel('map')} />
 
-        <DockIcon data-ui-feedback="glass" onClick={() => toggleSection('battle-log')}>
-          <div className="flex size-full cursor-pointer items-center justify-center">
-            <ScrollText style={{ stroke: iconStroke('battle-log') }} />
-          </div>
-          <AnimatePresence initial={false}>
-            {activeSection === 'battle-log' && battleLogContent ? (
-              <motion.div
-                animate={{ opacity: 1, y: 0 }}
-                className="pointer-events-auto absolute left-0 top-full z-10 mt-3 w-full rounded-2xl border border-white/20 bg-stone-950/90 px-4 py-3 shadow-xl"
-                data-testid="battle-dock-list"
-                exit={{ opacity: 0, y: -8 }}
-                initial={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.18, ease: 'easeOut' }}
-              >
-                {battleLogContent}
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </DockIcon>
-
-        <DockIcon data-ui-feedback="glass" className="scale-130" onClick={handleGoHome}>
-          <Gamepad2 style={{ stroke: 'url(#battle-dock-gradient)' }} />
-        </DockIcon>
-
-        <DockIcon data-ui-feedback="glass" onClick={() => openPanel('tasks')}>
-          <div className="flex size-full cursor-pointer items-center justify-center">
-            <ClipboardList style={{ stroke: iconStroke('tasks') }} />
-          </div>
-        </DockIcon>
-
-        <DockIcon data-ui-feedback="glass" onClick={() => openPanel('map')}>
-          <div className="flex size-full cursor-pointer items-center justify-center">
-            <Map style={{ stroke: iconStroke('map') }} />
-          </div>
-        </DockIcon>
+        <AnimatePresence initial={false}>
+          {sectionContent && (
+            <motion.div
+              key={activeSection}
+              animate={{ opacity: 1, y: 0 }}
+              className={cn('pointer-events-auto absolute left-0 top-full z-10 mt-3 rounded-2xl border border-white/20 bg-stone-950/90 px-4 py-3 shadow-xl', activeSection === 'battle-log' && 'w-full')}
+              data-testid="battle-dock-list"
+              exit={{ opacity: 0, y: -8 }}
+              initial={{ opacity: 0, y: -8 }}
+              onClick={closeLocalSection}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+            >
+              {sectionContent}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </Dock>
     </motion.nav>
   );

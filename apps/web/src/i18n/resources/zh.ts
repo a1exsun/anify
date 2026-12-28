@@ -857,6 +857,7 @@ export const zh = {
   },
   battle: {
     loadingScene: '加载战斗场景中...',
+    dock: { timeline: '行动顺序', log: '战斗记录' },
     skill: {
       cooldownLabel: '冷却 {{turns}} 回合',
       mpCostLabel: 'MP {{cost}}',

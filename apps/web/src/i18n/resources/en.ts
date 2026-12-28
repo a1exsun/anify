@@ -857,6 +857,7 @@ export const en = {
   },
   battle: {
     loadingScene: 'Loading battle scene...',
+    dock: { timeline: 'Turn order', log: 'Battle log' },
     skill: {
       cooldownLabel: 'CD {{turns}}',
       mpCostLabel: 'MP {{cost}}',
