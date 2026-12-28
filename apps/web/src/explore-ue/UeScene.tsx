@@ -62,6 +62,8 @@ export function UeScene({ adapter, url, draftId, games, paused, menuOpen, onMenu
   const connectionRef = useRef<SceneConnection | null>(null);
   const downloadRef = useRef<AbortController>(null);
   const onFailRef = useRef(onFail);
+  // Whoever comes to try out a draft stands at the door that leads to it, also after a reload.
+  const startRef = useRef(draftId && 'solace:rooms');
   const doorsRef = useRef(doors);
   useEffect(() => {
     onFailRef.current = onFail;
@@ -84,7 +86,7 @@ export function UeScene({ adapter, url, draftId, games, paused, menuOpen, onMenu
       frame: frameRef.current!,
       hostWindow: window,
       sceneOrigin: new URL(url).origin,
-      anchorId: lastAnchors.get(anchorKey) ?? null,
+      anchorId: startRef.current ?? lastAnchors.get(anchorKey) ?? null,
       onProgress,
       onConnected,
       onPlayable: () => { setPlayable(true); onPlayable(); },

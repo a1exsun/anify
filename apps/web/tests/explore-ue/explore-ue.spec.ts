@@ -189,7 +189,7 @@ test('the door lists every one of a hundred rooms and opens the last', async ({ 
 
 const DRAFT = 'Ab-_'.repeat(8);
 
-test('the link of a draft puts its room first at the door, beside the published room with the same ID', async ({ page }) => {
+test('the link of a draft starts at the door, where its room is first, beside the published room with the same ID', async ({ page }) => {
   await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [roomOf('pink', '粉色房间', 'Pink room')] } }));
   await page.route('**/r2/modules/rooms/pink.glb', (route) => route.fulfill({ body: Buffer.from([7]) }));
   const draft = `https://studio.test/room/${DRAFT}`;
@@ -198,6 +198,7 @@ test('the link of a draft puts its room first at the door, beside the published 
   await page.route(`${draft}/room.glb`, (route) => route.fulfill({ headers, body: Buffer.from([9]) }));
   await explore(page, `?room=${DRAFT}`);
   const scene = ueFrame(page);
+  expect((await received(page))[0]).toMatchObject({ type: 'anify.scene.start', anchorId: 'solace:rooms' });
   await expect(scene.getByRole('button', { name: /Pink room/ })).toHaveText(['Draft: Pink room', 'Pink room']);
   for (const name of ['Draft: Pink room', 'Pink room']) {
     await scene.getByRole('button', { name, exact: true }).click();
@@ -205,6 +206,13 @@ test('the link of a draft puts its room first at the door, beside the published 
     await scene.getByRole('button', { name: '回公寓' }).click();
   }
   expect(await rooms(page)).toEqual([['room:draft:pink', 9], ['room:pink', 7]]);
+  // Back from Studio with the same draft, the last place in the apartment does not count.
+  await send(page, { type: 'anify.scene.anchor', anchorId: 'balcony' });
+  await openRoute(page, '/settings');
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await openRoute(page, `/explore?room=${DRAFT}`);
+  await expect(ue(page)).toHaveAttribute('data-state', 'playable');
+  expect((await received(page))[0]).toMatchObject({ type: 'anify.scene.start', anchorId: 'solace:rooms' });
 });
 
 test('the apartment opens as usual for a draft that Studio does not have, and asks nothing for a wrong link', async ({ page }) => {
