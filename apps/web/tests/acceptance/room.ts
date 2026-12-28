@@ -70,17 +70,31 @@ Object.assign(room, { id: 'check-room', author: 'Anify', name: { zh: '${NAME}', 
 room.spawn.position = [1.2, 0, 1.2]
 ${LOOK}`;
 
-/** Builds a room on the page that a phone has open, changes it, and gives the draft, whose ID only lets players try it out. */
-export async function buildRoom(call: Call): Promise<string> {
-  const open = async (args: object) => {
-    const { isError, content: [{ text }] } = await call('open', args);
-    if (!isError) return JSON.parse(text) as { draft: string; link: string };
-    // Nobody can delete a draft before its 30 days, so an account that has all it may have goes on with the oldest of this check.
-    const mine = (JSON.parse(/\[.*\]$/s.exec(text)?.[0] ?? '[]') as { draft: string; kind: string; name: string }[]).findLast(({ kind, name }) => kind === 'room' && name === NAME);
-    if (!mine) throw new Error(text);
-    return JSON.parse((await call('open', { draft: mine.draft })).content[0].text) as { draft: string; link: string };
-  };
-  const { draft, link } = await open({ kind: 'room' });
+/** Begins a draft and gives its ID, which only lets players try it out, and the link that changes it. */
+export async function beginRoom(call: Call): Promise<{ draft: string; link: string }> {
+  const { isError, content: [{ text }] } = await call('open', { kind: 'room' });
+  if (isError) throw new Error(text);
+  return JSON.parse(text);
+}
+
+/** Deletes every draft of this check, as the page for creating does, and `own` even when the AI had not named it yet. */
+export async function deleteRooms(page: Page, web: string, own?: string): Promise<void> {
+  const url = `${web}/api/studio/drafts`;
+  const listing = page.waitForRequest(url);
+  await page.goto(`${web}/create`);
+  // Not with the requests of Playwright, which write the token into their errors.
+  const headers = { Authorization: (await (await listing).allHeaders()).authorization! };
+  const answer = await fetch(url, { headers });
+  if (!answer.ok) throw new Error(`The list of drafts answered ${answer.status}`);
+  const { drafts } = await answer.json() as { drafts: { id: string; name: string }[] };
+  for (const { id } of drafts.filter(({ id, name }) => id === own || name === NAME)) {
+    const { ok, status } = await fetch(`${url}/${id}`, { method: 'DELETE', headers });
+    if (!ok) throw new Error(`Deleting a draft answered ${status}`);
+  }
+}
+
+/** Builds the room on the page that a phone has open, and changes it. */
+export async function buildRoom(call: Call, { draft, link }: { draft: string; link: string }): Promise<void> {
   // The settings of the runner are for the browser of the player.
   const browser = await webkit.launch({ channel: undefined, headless: true, args: [] });
   try {
@@ -104,7 +118,6 @@ export async function buildRoom(call: Call): Promise<string> {
   } finally {
     await browser.close();
   }
-  return draft;
 }
 
 /** The door of the draft, without the apartment: the small stand-in of the local start takes the place of the scene and shows what Web gives it. */

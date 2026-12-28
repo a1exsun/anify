@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { createPlayer, path, type Player } from './player.ts';
-import { buildRoom, connectStudio, expectDoor, withoutKeys } from './room.ts';
+import { beginRoom, buildRoom, connectStudio, deleteRooms, expectDoor, withoutKeys } from './room.ts';
 
 // Shows that the deployment and its settings work: every service answers, with a real account and the real scene. Whether the
 // game itself is right is the business of local.spec.ts, which plays all of it before a release.
@@ -58,9 +58,25 @@ test('debug mode is on before anything is sent, and a character answers', async 
 });
 
 // Before the apartment, whose service worker would answer in place of the stand-in for the scene.
+let draft: string | undefined;
+// Here and not in the test, so that it also runs after a failure or a timeout.
+test.afterEach(async ({ baseURL }) => {
+  if (!draft) return;
+  const own = draft;
+  draft = undefined;
+  await withoutKeys(() => deleteRooms(page, new URL(baseURL!).origin, own));
+});
 test('a program signs in, changes a room on the page of a phone and gets its photo, and the draft stands at the door', async ({ baseURL }) => {
   const web = new URL(baseURL!).origin;
-  await withoutKeys(async () => expectDoor(page, web, await buildRoom(await connectStudio(page, web))));
+  await withoutKeys(async () => {
+    const call = await connectStudio(page, web);
+    // What an earlier run could not delete would fill the 20 drafts of the account.
+    await deleteRooms(page, web);
+    const room = await beginRoom(call);
+    draft = room.draft;
+    await buildRoom(call, room);
+    await expectDoor(page, web, draft);
+  });
 });
 
 test('the apartment opens, and its painting leads through the pictures of the opening into the adventure, which takes a step', async () => {
