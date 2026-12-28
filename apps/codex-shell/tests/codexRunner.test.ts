@@ -62,6 +62,15 @@ describe("CodexRunner", () => {
     expect(calls).toEqual(["start", "resume:existing-thread", "start"]);
   });
 
+  it("lets the GM go on without the voice of a character whom Engine does not know, but no chat", async () => {
+    const { prompts, send } = fakeCodex();
+    const request = baseRequest(null);
+    await send({ ...request, thread: { ...request.thread, kind: "gm", characters: ["lynn", "nobody"] } });
+    expect(prompts[0]).toContain("I am Lynn.");
+    expect(prompts[0]!.match(/<persona>/gu)).toHaveLength(1);
+    await expect(send({ ...request, thread: { ...request.thread, kind: "character", characters: ["lynn", "nobody"] } })).rejects.toThrow("RUN_EXECUTION_FAILED");
+  });
+
   it("runs without the adult instructions while the installation has no text for them", async () => {
     const { bundle, ...rest } = await loadPrompts();
     const documents = bundle.documents.filter(({ id }) => id !== "host.adult");

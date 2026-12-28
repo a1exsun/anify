@@ -5,7 +5,7 @@ import { PERSONAS_PATH, PROMPTS_PATH } from "../shared/enginePaths.js";
 
 type PromptDocument = { id: string; title: string; category: string; content: string; filePath: string | null; variables: string[] };
 export type PromptBundle = { hash: string; documents: PromptDocument[] };
-/** `personas` holds the text of each character of the run, by ID. */
+/** `personas` holds the text of each character of the run whom Engine knows, by ID. */
 export type RuntimePrompts = { bundle: PromptBundle; root: string; personas: Record<string, string> };
 
 export function renderPrompt(bundle: PromptBundle, id: string, variables: Record<string, string> = {}): string {
@@ -22,12 +22,13 @@ export class PublishedPrompts {
   constructor(private readonly engineMcpUrl: string, private readonly codexHome: string) {}
 
   async load(characters: string[], signal: AbortSignal): Promise<RuntimePrompts> {
-    const [published, personas] = await Promise.all([this.loadBundle(signal), Promise.all(characters.map(async (id) => [id, await this.loadPersona(id, signal)]))]);
-    return { ...published, personas: Object.fromEntries(personas) };
+    const [published, personas] = await Promise.all([this.loadBundle(signal), Promise.all(characters.map(async (id) => [id, await this.loadPersona(id, signal)] as const))]);
+    return { ...published, personas: Object.fromEntries(personas.filter((entry): entry is [string, string] => entry[1] !== null)) };
   }
 
-  private async loadPersona(characterId: string, signal: AbortSignal): Promise<string> {
+  private async loadPersona(characterId: string, signal: AbortSignal): Promise<string | null> {
     const response = await fetch(new URL(`.${PERSONAS_PATH}${characterId}`, this.engineMcpUrl), { signal });
+    if (response.status === 404) return null;
     if (!response.ok) throw new Error(`Persona of ${characterId} unavailable (${response.status}).`);
     return response.text();
   }

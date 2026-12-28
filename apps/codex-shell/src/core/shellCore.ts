@@ -145,7 +145,8 @@ export class CodexShellCore {
       if (request.method === "POST" && url.pathname === "/v1/runs") {
         const body = sanitizeRunRequest(await readJson<unknown>(request, MAX_RUN_REQUEST_BYTES));
         const idempotencyKey = sanitizeIdempotencyKey(request.headers.get("idempotency-key"));
-        await Promise.all(body.characters.map(async (id) => {
+        // An adventure goes on without a member of the party whom nobody publishes any more.
+        if (!body.gm) await Promise.all(body.characters.map(async (id) => {
           if (!await this.options.characterExists(id)) throw new HttpError(`No character has the ID '${id}'.`, 404, "CHARACTER_NOT_FOUND");
         }));
         return await this.serializeMutation(() => this.handleCreateRun(body, idempotencyKey, user, config));
@@ -603,12 +604,8 @@ export class CodexShellCore {
     }
 
     const existing = this.registry.getThread(uid, threadId);
-    if (existing) {
-      if (existing.characters.join() !== characters.join()) {
-        throw new HttpError("Thread belongs to other characters.", 409);
-      }
-      return existing;
-    }
+    // The party of an adventure may change, for example with a new version of its world.
+    if (existing) return { ...existing, characters };
     return {
       uid,
       id: threadId,

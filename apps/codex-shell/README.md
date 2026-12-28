@@ -253,9 +253,9 @@ memories and store one. Codex refuses every other call before it reaches Engine,
 A request says who speaks: `gm` is true for a turn of the GM, and `characters` names the characters by ID, with or without the GM.
 Characters are data, so no list of them exists here. An ID has the form of a module ID: 2 to 40 lowercase letters, numbers and
 dashes. A character that somebody tries out in Studio has the ID `draft-<32 characters>-<version>`. Nobody has reviewed it yet, so it
-speaks only alone, without the GM and other characters (`400`), and `nsfwEnabled` counts as `false`. The Worker asks Engine through
-`ENGINE_PROMPTS` whether each one exists, before it creates the run, and the container reads their personas the same way, one by
-one. Only Engine knows where a persona comes from, and puts the name and age of the character in front of it.
+speaks only alone, without the GM and other characters (`400`), and `nsfwEnabled` counts as `false`. For a chat, the Worker asks
+Engine through `ENGINE_PROMPTS` whether each one exists, before it creates the run. The container reads their personas the same way,
+one by one. The GM goes on without the voice of a character whom Engine does not know. Only Engine knows where a persona comes from, and puts the name and age of the character in front of it.
 
 The order of the IDs does not matter. At most 8 characters fit in one turn, because every persona is part of it.
 
@@ -264,7 +264,7 @@ The order of the IDs does not matter. At most 8 characters fit in one turn, beca
   In a group one model speaks for all of them, so it reaches the memories of each.
 - A GM run without `thread` uses `gm:default`, or `gm:<id>:<id>:default` with characters.
 - `{ "thread": { "mode": "new" } }` creates `gm:<uuid>`.
-- `{ "thread": { "id": "gm:<id>" } }` resumes an existing GM logical thread with the same characters.
+- `{ "thread": { "id": "gm:<id>" } }` resumes an existing GM logical thread. The characters may differ from those of the turn before; those of this request count.
 - Only one run may be active on a logical thread. Another one gets `409 THREAD_RUN_ACTIVE`.
 - Only one run may be active per user. A run on another thread meanwhile gets `429 RUN_CAPACITY_REACHED`.
 - Concurrent `mode:new` openings with the same user and characters return the first active run instead of allocating duplicate adventure threads.
@@ -330,7 +330,7 @@ Content-Type: application/json
 ```
 
 `gm` and `characters` are required, see [Characters and threads](#characters-and-threads). `characters` may be empty for the GM alone.
-A malformed or repeated ID, or nobody to speak, gets `400`. A character that does not exist gets `404 CHARACTER_NOT_FOUND`, and no
+A malformed or repeated ID, or nobody to speak, gets `400`. A character that does not exist gets `404 CHARACTER_NOT_FOUND` in a chat without the GM, and no
 run is created.
 
 `nsfwEnabled` is an optional boolean (default `false`), persisted with the queued run.

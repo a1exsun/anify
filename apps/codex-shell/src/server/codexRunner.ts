@@ -155,12 +155,15 @@ export class CodexRunner {
     const render = (id: string, variables: Record<string, string> = {}) => renderPrompt(prompts.bundle, id, variables);
     const { kind, characters } = request.thread;
     const named = namedSkill(request);
+    const voiced = characters.filter((character) => prompts.personas[character] !== undefined);
+    // The GM goes on without the voices of the others. In a chat somebody would be missing.
+    if (kind === "character" && voiced.length < characters.length) throw new Error("A character of this chat is not published any more.");
     return [
       render("host.revision", { revision: prompts.bundle.hash.slice(0, 12) }),
       ...(named ? [] : [render("host.skill", { skill: promptSkill(prompts, kind === "gm").name })]),
       render("host.turn", { characters: characters.join(", ") || "none", operationId: request.runId }),
       ...(kind === "gm" ? [render("host.gm", { threadId: request.thread.id })] : []),
-      ...(named ? [] : characters.map((character) => render("host.persona", { character, persona: prompts.personas[character]! }))),
+      ...(named ? [] : voiced.map((character) => render("host.persona", { character, persona: prompts.personas[character]! }))),
       // Engine leaves this text out where the installation has none.
       ...(request.nsfwEnabled && prompts.bundle.documents.some(({ id }) => id === "host.adult") ? [render("host.adult")] : []),
       request.input,

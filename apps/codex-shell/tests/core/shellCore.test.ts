@@ -376,7 +376,7 @@ describe("CodexShellCore resource API", () => {
       { gm: false, characters: ["ada", "ada"] }, { gm: false, characters: Array.from({ length: 9 }, (_, index) => `ada-${index}`) },
       { gm: true, characters: [TRIAL] }, { gm: false, characters: ["ada", TRIAL] }, { gm: false, characters: ["draft-ada"] }, { gm: false, characters: [`${TRIAL}x`] },
       { gm: true, characters: [], plugins: ["anify-gm"] }]) expect(await refusal(cast), JSON.stringify(cast)).toEqual([400, undefined]);
-    for (const gm of [true, false]) expect(await refusal({ gm, characters: ["ada", "nobody"] })).toEqual([404, "CHARACTER_NOT_FOUND"]);
+    expect(await refusal({ gm: false, characters: ["ada", "nobody"] })).toEqual([404, "CHARACTER_NOT_FOUND"]);
     expect(harness.queued).toEqual([]);
   });
 
@@ -386,13 +386,17 @@ describe("CodexShellCore resource API", () => {
     expect(harness.container.runPayloads()).toMatchObject([{ nsfwEnabled: false, thread: { characters: [TRIAL] } }]);
   });
 
-  it("keeps a conversation with the characters it began with", async () => {
+  it("goes on with an adventure whose party changed or holds somebody who is not published", async () => {
     const harness = createCoreHarness();
     const thread = { id: "gm:save-1" };
-    expect((await harness.send({ ...runBody("hello", ["lynn"], true), thread })).status).toBe(202);
-    expect((await harness.send({ ...runBody("hello", ["thera"], true), thread })).status).toBe(409);
+    for (const characters of [["lynn"], ["nobody", "thera"], []]) {
+      expect((await harness.send({ ...runBody("hello", characters, true), thread })).status).toBe(202);
+      await harness.drain();
+    }
+    const runs = harness.container.runPayloads() as { codexThreadId: string | null; thread: { id: string; characters: string[] } }[];
+    expect(runs.map((run) => [run.thread.id, run.thread.characters])).toEqual([["gm:save-1", ["lynn"]], ["gm:save-1", ["nobody", "thera"]], ["gm:save-1", []]]);
+    expect(runs.map(({ codexThreadId }) => codexThreadId !== null)).toEqual([false, true, true]);
     expect((await harness.send({ ...runBody("hello"), thread: { id: "character:lynn" } })).status).toBe(400);
-    expect(harness.container.runPayloads()).toHaveLength(1);
   });
 
   it("cancels for the player even when the container does not answer", async () => {

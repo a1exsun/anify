@@ -53,7 +53,7 @@ it('gives a character chat its own skill and the persona of each character, whic
     { ...doc(''), id: 'character.chat', filePath: 'skills/anify-character-chat/SKILL.md', content: '---\nname: anify-character-chat\ndescription: Chat\n---\nShared chat' }];
   vi.stubGlobal('fetch', vi.fn(async (url: URL) => {
     const id = /^\/api\/v1\/personas\/(.+)$/.exec(url.pathname)?.[1];
-    return !id ? Response.json(bundle(documents)) : id === 'nobody' ? new Response(null, { status: 404 }) : new Response(`I am ${id}.`);
+    return !id ? Response.json(bundle(documents)) : id === 'nobody' ? new Response(null, { status: 404 }) : id === 'broken' ? new Response(null, { status: 500 }) : new Response(`I am ${id}.`);
   }));
   const source = new PublishedPrompts('https://engine.test/mcp', await home());
   const { signal } = new AbortController();
@@ -62,5 +62,6 @@ it('gives a character chat its own skill and the persona of each character, whic
   expect([first.personas, second.personas]).toEqual([{ ada: 'I am ada.', bo: 'I am bo.' }, { bo: 'I am bo.' }]);
   expect(await readFile(promptSkill(first, false).path, 'utf8')).toContain('Shared chat');
   expect(promptSkill(first, true).name).toBe('anify-gm-adventure');
-  await expect(source.load(['nobody'], signal)).rejects.toThrow('Persona of nobody unavailable (404)');
+  expect((await source.load(['ada', 'nobody'], signal)).personas).toEqual({ ada: 'I am ada.' });
+  await expect(source.load(['broken'], signal)).rejects.toThrow('Persona of broken unavailable (500)');
 });
