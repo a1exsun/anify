@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { GameOverlayPanel } from '@/components/GameOverlayPanel';
 import { SettingsInput, SettingsToggle } from '@/components/settings';
@@ -11,13 +11,15 @@ import { cardProblemsOf, PAIRS, type Card } from './character';
 import { refusalOf, submitDraft, useTexts, type Draft } from './drafts';
 import { problemsOf } from './room';
 
-const FAILURES = ['author', 'too_many_open', 'busy', 'no_repository', 'off'] as const;
+const FAILURES = ['author', 'too_many_open', 'busy', 'no_repository', 'off', 'stale'] as const;
 const TAKEN = 'The id belongs to a work of somebody else. Choose another id.';
 
 interface SubmitPanelProps {
   draft: Draft;
   /** Of a character, whose texts become public with it. */
   card?: Card;
+  /** Reads the card anew. */
+  onStale?: () => void;
   /** What the draft still lacks. */
   issues: string[];
   onClose: () => void;
@@ -29,7 +31,7 @@ interface SubmitPanelProps {
 }
 
 /** Only the player hands a draft over: the AI has no tool for it. */
-export function SubmitPanel({ draft, card, issues: known, onClose, onFix, onEdit, onSubmitted }: SubmitPanelProps) {
+export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFix, onEdit, onSubmitted }: SubmitPanelProps) {
   const { t, language } = useAppI18n();
   const words = card ? 'create.character.submit' : 'create.submit';
   const { data: texts, error: unread, mutate } = useTexts(draft);
@@ -40,17 +42,33 @@ export function SubmitPanel({ draft, card, issues: known, onClose, onFix, onEdit
   const [failure, setFailure] = useState<typeof FAILURES[number] | 'other'>();
   const [result, setResult] = useState<Pick<Draft, 'state' | 'pullRequest'>>();
 
+  const { version } = card ?? texts ?? {};
+  const readRef = useRef(version);
+  // The player agreed to publish what was here before.
+  useEffect(() => {
+    if (readRef.current !== undefined && version !== readRef.current) {
+      setAgreed(false);
+      setIssues(known);
+      setFailure('stale');
+    }
+    readRef.current = version;
+  }, [version]);
+
   async function submit() {
     setSending(true);
     setFailure(undefined);
     try {
-      setResult(await submitDraft(draft.id, author.trim()));
+      setResult(await submitDraft(draft.id, author.trim(), version!));
       onSubmitted();
     } catch (error) {
       const refusal = refusalOf(error);
       if (refusal.error === 'issues') setIssues(refusal.issues ?? []);
       else if (refusal.error === 'id_taken') setIssues([TAKEN]);
-      else setFailure(FAILURES.find((code) => code === refusal.error) ?? 'other');
+      else if (refusal.error === 'stale') {
+        setAgreed(false);
+        setFailure('stale');
+        if (onStale) onStale(); else await mutate();
+      } else setFailure(FAILURES.find((code) => code === refusal.error) ?? 'other');
     }
     setSending(false);
   }

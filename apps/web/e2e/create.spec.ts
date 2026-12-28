@@ -30,7 +30,7 @@ const ROOM = `<!doctype html><body style="margin:0;background:#c9929f"><script>
 </script>`;
 
 /** What Studio has as the name and the description of every draft. */
-const TEXTS = { name: { zh: '粉色小卧室', en: 'Pink bedroom' }, description: { zh: '小美的房间，有一张软软的床。', en: 'The room of Mei, with a soft bed.' } };
+const TEXTS = { version: 3, name: { zh: '粉色小卧室', en: 'Pink bedroom' }, description: { zh: '小美的房间，有一张软软的床。', en: 'The room of Mei, with a soft bed.' } };
 
 async function open(page: Page, { drafts = [draftOf('pink', '')], language = 'zh', model = 'fixed-reply' as string | null, hold = false, issues = [] as string[], version = 0 } = {}) {
   await storeLanguage(page, language);
@@ -283,7 +283,7 @@ test('a room that was not accepted says so and can be shared again, and what is 
   await expect(panel.getByRole('alert')).toContainText('没能读到要公开的介绍');
   await panel.getByRole('button', { name: '重试' }).click();
   // Everything that becomes public, in both languages.
-  for (const text of Object.values(TEXTS).flatMap(Object.values)) await expect(panel.getByText(text).last()).toBeVisible();
+  for (const text of [TEXTS.name, TEXTS.description].flatMap(Object.values)) await expect(panel.getByText(text).last()).toBeVisible();
   await panel.getByRole('button', { name: '关闭' }).click();
   await submit();
   await expect(panel.getByRole('listitem')).toHaveText(['还没有封面图']);
@@ -296,6 +296,16 @@ test('a room that was not accepted says so and can be shared again, and what is 
   refusal = { error: 'author' };
   await submit();
   await expect(panel.getByRole('alert')).toContainText('也不能带邮箱');
+
+  // Another device changed it after the player had read it.
+  await page.route('https://studio.test/room/*/room.json', (route) => route.fulfill({ json: { ...TEXTS, version: 4, description: { zh: '换了一段介绍。', en: 'Another description.' } }, headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }));
+  const sent = page.waitForRequest('**/api/studio/drafts/pink/submit');
+  refusal = { error: 'stale' };
+  await panel.getByRole('button', { name: '提交', exact: true }).click();
+  expect((await sent).postDataJSON().version).toBe(3);
+  await expect(panel.getByRole('alert')).toContainText('内容刚刚改过了');
+  await expect(panel.getByText('换了一段介绍。')).toBeVisible();
+  await expect(panel.getByRole('button', { name: '提交', exact: true })).toBeDisabled();
 });
 
 test('the newest line stays in sight when two lines come right after each other, until the player scrolls up', async ({ page }) => {

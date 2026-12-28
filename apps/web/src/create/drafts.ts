@@ -34,7 +34,8 @@ const request = (path: string, method = 'GET', body?: object) => api.request(`/s
 
 export const beginDraft = (kind: 'room' | 'character') => request('', 'POST', { kind }) as Promise<Draft>;
 export const deleteDraft = (id: string) => request(`/${id}`, 'DELETE');
-export const submitDraft = (id: string, author: string) => request(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author }) as Promise<Pick<Draft, 'state' | 'pullRequest'>>;
+/** `version` is the one that the player has read. Studio refuses any other. */
+export const submitDraft = (id: string, author: string, version: number) => request(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author, version }) as Promise<Pick<Draft, 'state' | 'pullRequest'>>;
 
 export function useDrafts() {
   const uid = useAuth().user?.uid;
@@ -62,6 +63,6 @@ export function useTexts({ id, kind, changedAt }: Draft) {
   return useSWR(kind === 'room' && ['draft-texts', id, changedAt], async () => {
     const response = await fetchFromServer(`${import.meta.env.VITE_STUDIO_ORIGIN}/room/${id}/room.json`, { cache: 'no-store' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return await response.json() as { name: Both; description: Both };
+    return await response.json() as { version: number; name: Both; description: Both };
   });
 }

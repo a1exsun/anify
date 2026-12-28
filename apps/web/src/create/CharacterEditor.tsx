@@ -121,6 +121,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
           onClose={() => setOpen(undefined)}
           onEdit={() => setOpen('card')}
           onFix={connection && ((issues) => { setOpen(undefined); say(t('create.character.submit.say'), [card.news(), `Submitting this character was refused:\n${issues.join('\n')}`].filter(Boolean).join('\n\n')); })}
+          onStale={card.reload}
           onSubmitted={() => void mutate()}
         />
       )}

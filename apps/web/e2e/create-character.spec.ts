@@ -73,6 +73,7 @@ async function open(page: Page, { language = 'zh', model = 'fixed-reply' as stri
   await page.route('**/api/studio/drafts/mo/submit', (route) => {
     studio.submits.push(route.request().postDataJSON());
     if (studio.refusal) return route.fulfill(studio.refusal);
+    if (route.request().postDataJSON().version !== studio.version) return route.fulfill({ status: 409, json: { error: 'stale' } });
     studio.state = 'submitted';
     return route.fulfill({ json: { state: 'submitted', pullRequest: 'https://github.com/somebody/anify/pull/7' } });
   });
@@ -217,7 +218,7 @@ test('without a connection the player fills in the card, chooses a portrait and 
   await send.click();
   await expect(panel(page).getByText('交上去了！')).toBeVisible();
   expect(studio.character.id).toBe('lamp-keeper-2');
-  expect(studio.submits.at(-1)).toEqual({ licence: 'CC-BY-4.0', author: '旅人' });
+  expect(studio.submits.at(-1)).toEqual({ licence: 'CC-BY-4.0', author: '旅人', version: studio.version });
 });
 
 test('the player has a portrait drawn from their own words, sees who draws and why it failed, and can stop', async ({ page }) => {
@@ -367,6 +368,38 @@ test('the AI does not write over what the player wrote while it was thinking', a
   // It hears what stayed and what the player wrote.
   expect(asked[1]).toContain('greeting.zh, persona changed since you last saw the card');
   expect(asked[1]).toContain('这句是我写的。');
+});
+
+test('the player publishes only what they have read', async ({ page }) => {
+  const { studio } = await open(page, { character: MO, portrait: true });
+  await page.goto('/create/mo');
+  await page.getByRole('button', { name: '交给大家用' }).click();
+  const agree = panel(page).getByRole('switch').or(panel(page).getByRole('button', { name: /CC BY 4.0/ })).first();
+  const send = panel(page).getByRole('button', { name: '提交', exact: true });
+  await panel(page).getByLabel('署名').fill('旅人');
+  await agree.click();
+  studio.version += 1;
+  studio.character = { ...studio.character, persona: '别处改过的性格。' };
+  await send.click();
+  await expect(panel(page).getByText(/内容刚刚改过了/)).toBeVisible();
+  await expect(panel(page).getByText('别处改过的性格。')).toBeAttached();
+  await expect(send).toBeDisabled();
+  expect(studio.state).toBe('draft');
+  // It also counts when the page itself hears of the change.
+  await agree.click();
+  await expect(send).toBeEnabled();
+  studio.version += 1;
+  studio.character = { ...studio.character, persona: '又改了一次。' };
+  // It reads again when the player comes back, but not every time.
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(panel(page).getByText('又改了一次。')).toBeAttached({ timeout: 500 });
+  }).toPass();
+  await expect(send).toBeDisabled();
+  await agree.click();
+  await send.click();
+  await expect(panel(page).getByText('交上去了！')).toBeVisible();
+  expect(studio.submits.map((submit) => (submit as { version: number }).version)).toEqual([1, 3]);
 });
 
 test('a drawing of the AI goes on when the player leaves, and is neither lost nor paid for twice', async ({ page }) => {

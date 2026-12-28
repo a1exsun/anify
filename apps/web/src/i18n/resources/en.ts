@@ -263,6 +263,7 @@ export const en = {
         busy: 'That was too often. Please try again in a while.',
         no_repository: 'Sharing is not available here for now.',
         off: 'Sharing is not available here for now.',
+        stale: 'This has just changed and was not submitted. Please read it above once more, then agree again.',
         other: 'It was not submitted. Please try again.',
       },
       sent: 'Submitted! Once it is approved, this room appears at the door of the apartment.',
