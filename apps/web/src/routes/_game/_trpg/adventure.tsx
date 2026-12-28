@@ -15,7 +15,7 @@ import { TwoByTwoActionGrid } from "@/components/TwoByTwoActionGrid";
 import { InlineMarkdownText } from "@/components/ui/InlineMarkdownText";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { NameInitial, WorldIcon, WorldPicture } from "@/components/ui/WorldPicture";
-import { trialDraft } from "@/create/trial";
+import { useTriedDraft } from "@/create/useTriedDraft";
 import { useWorld } from "@/contexts/WorldContext";
 import { useCharacterChatSession } from "@/hooks/useCharacterChatSession";
 import {
@@ -274,6 +274,7 @@ function AdventurePage() {
   } = useSave();
   const gmConversation = useGmConversation();
   const navigate = useNavigate();
+  const draftId = useTriedDraft();
 
   const [showQuickActions, setShowQuickActions] = useState(false);
   const [showAdventureEntry, setShowAdventureEntry] = useState(false);
@@ -670,14 +671,15 @@ function AdventurePage() {
 
   useEffect(() => {
     // A running battle has already sent the player to its page; a second change of page would undo that.
-    if (canonicalBattle || !resolvedAdventureAreaId || !effectiveWorldId) return;
+    // A companion that rests in a town has no area, but the address still says which world the player leaves.
+    if (canonicalBattle || !effectiveWorldId || (!resolvedAdventureAreaId && !save?.companion)) return;
     if (areaId === resolvedAdventureAreaId && worldId === effectiveWorldId) return;
     navigate({
       to: "/adventure",
       search: { area: resolvedAdventureAreaId, world: effectiveWorldId },
       replace: true,
     });
-  }, [areaId, canonicalBattle, effectiveWorldId, navigate, resolvedAdventureAreaId, worldId]);
+  }, [areaId, canonicalBattle, effectiveWorldId, navigate, resolvedAdventureAreaId, save?.companion, worldId]);
 
   useEffect(() => {
     if (
@@ -690,9 +692,8 @@ function AdventurePage() {
       || save.companion
       || ended
     ) return;
-    const draftId = trialDraft();
     navigate({ ...(draftId ? { to: "/create/$draftId", params: { draftId } } : { to: "/explore" }), replace: true });
-  }, [canonicalBattle, canonicalSaveReady, currentWorld, currentWorldId, effectiveWorldId, ended, navigate, resolvedAdventureAreaId, save]);
+  }, [canonicalBattle, canonicalSaveReady, currentWorld, currentWorldId, draftId, effectiveWorldId, ended, navigate, resolvedAdventureAreaId, save]);
 
   const enemyPortraitLookup = useMemo(() => {
     const lookup = new Map<string, string>();

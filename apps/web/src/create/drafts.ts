@@ -44,13 +44,13 @@ export function useDrafts(enabled = true) {
   return useSWR(enabled && uid ? ['drafts', uid] : null, async () => (await request('') as { drafts: ListedDraft[] }).drafts);
 }
 
-export function useDraft(id: string) {
+export function useDraft(id?: string) {
   const uid = useAuth().user?.uid;
-  return useSWR(uid ? ['drafts', uid, id] : null, async () => {
+  return useSWR(uid && id ? ['drafts', uid, id] : null, async () => {
     // The address of the page comes from anywhere, and with slashes it would lead to another part of Anify.
-    if (!/^[\w-]{32}$/.test(id)) throw new ApiRequestError('There is no such draft.', 404, { error: 'not_found' });
+    if (!/^[\w-]{32}$/.test(id!)) throw new ApiRequestError('There is no such draft.', 404, { error: 'not_found' });
     return await request(`/${id}`) as Draft;
-  });
+  }, { shouldRetryOnError: (error) => refusalOf(error).error !== 'not_found' });
 }
 
 export const readCard = (id: string) => request(`/${id}/character`) as Promise<Card>;

@@ -3,7 +3,7 @@ import { Backpack, ClipboardList, Gamepad2, type LucideIcon, Map, Store, User } 
 import { motion } from "motion/react";
 import { useState } from "react";
 
-import { trialDraft } from "@/create/trial";
+import { useTriedDraft } from "@/create/useTriedDraft";
 import { useTownShop } from "@/hooks/useTownShop";
 import { useAppI18n } from "@/i18n/useAppI18n";
 
@@ -22,6 +22,7 @@ interface GameDockProps {
 export function GameDock({ inline = false }: GameDockProps) {
   const { t } = useAppI18n();
   const navigate = useNavigate();
+  const draftId = useTriedDraft();
   const [isExiting, setIsExiting] = useState(false);
   const isE2E = isE2EMode();
   const openPanel = usePanelStore((state) => state.openPanel);
@@ -43,7 +44,6 @@ export function GameDock({ inline = false }: GameDockProps) {
 
   const handleAnimationComplete = () => {
     if (isExiting) {
-      const draftId = trialDraft();
       navigate(draftId ? { to: "/create/$draftId", params: { draftId } } : { to: "/" });
     }
   };

@@ -265,6 +265,8 @@ export class AdventureBackend {
       const record: Record<string, unknown> = { ...createRemoteRecord(player.save), uid };
       return [200, { success: true, message: 'Done.', stateChanged: true, data: { record, save: record.game } }];
     }
+    // Every draft that a test opens belongs to somebody else.
+    if (path.startsWith('/api/studio/drafts/') && method === 'GET') return [404, { error: 'not_found' }];
     if (path === '/characters') return [200, { characters: speakersOf(e2eWorld) }];
     if (path === '/player/media-bookmarks' && method === 'GET') {
       return [200, { active: this.companionState(player).active, items: this.bookmarks(player).map((item) => {

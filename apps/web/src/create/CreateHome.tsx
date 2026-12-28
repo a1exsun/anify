@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Loader2, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { GlassBadge, GlassButton, GlassCard, GlassContainer } from '@/components/ui/glass-card';
 import { WorldPicture } from '@/components/ui/WorldPicture';
@@ -14,7 +14,6 @@ import { ConnectionLink } from './ConnectionLink';
 import { forgetConversation } from './conversations';
 import { beginDraft, deleteDraft, refusalOf, useDrafts, type ListedDraft } from './drafts';
 import { KIND_ICONS } from './kinds';
-import { endTrial } from './trial';
 
 const STATE_STYLES: Record<ListedDraft['state'], string> = {
   draft: '',
@@ -24,7 +23,6 @@ const STATE_STYLES: Record<ListedDraft['state'], string> = {
 };
 
 export function CreateHome() {
-  useEffect(endTrial, []);
   const { t } = useAppI18n();
   const navigate = useNavigate();
   const { data: drafts, error, mutate } = useDrafts();

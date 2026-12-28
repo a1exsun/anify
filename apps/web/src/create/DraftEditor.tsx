@@ -13,7 +13,6 @@ import { refusalOf, useDraft } from './drafts';
 import { INSTRUCTIONS, runTool } from './instructions';
 import { PhotoPanel } from './PhotoPanel';
 import { SubmitPanel } from './SubmitPanel';
-import { beginTrial } from './trial';
 import { useConversation } from './useConversation';
 import { usePage } from './usePage';
 
@@ -61,7 +60,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
         {page && ready && (
           <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-between gap-2 whitespace-nowrap pointer-coarse:group-has-[input:focus]:hidden [&>*]:pointer-events-auto">
             {(page.built || done > 0) && <button onClick={() => setSubmitting(true)} type="button"><OnPage Icon={Share2} text={t('create.share')} /></button>}
-            {page.trial && <Link className="ml-auto" onClick={() => beginTrial(draftId)} search={{ [kind]: draftId }} to="/explore"><OnPage Icon={kind === 'room' ? DoorOpen : Play} text={t(`create.${kind}.try`)} /></Link>}
+            {page.trial && <Link className="ml-auto" search={{ [kind]: draftId }} to="/explore"><OnPage Icon={kind === 'room' ? DoorOpen : Play} text={t(`create.${kind}.try`)} /></Link>}
           </div>
         )}
       </div>
