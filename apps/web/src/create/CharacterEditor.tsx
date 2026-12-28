@@ -74,17 +74,13 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
               </button>
               {ready && saved.version > 0 && (
                 // The keyboard of a phone leaves the card little height.
-                <div className="flex justify-between gap-2 whitespace-nowrap p-2 pt-0 pointer-coarse:group-has-[input:focus]:hidden">
-                  <button onClick={() => afterSaving(() => setOpen('submit'))} type="button">
-                    <LiquidGlass blurAmount={14} padding="10px 14px">
-                      <span className="flex items-center gap-2 text-base leading-6 text-white"><Share2 aria-hidden size={18} />{t('create.share')}</span>
-                    </LiquidGlass>
+                <div className="flex justify-between gap-2 p-2 pt-0 pointer-coarse:group-has-[input:focus]:hidden">
+                  <button aria-label={t('create.share')} onClick={() => afterSaving(() => setOpen('submit'))} type="button">
+                    <LiquidGlass blurAmount={14}><Share2 aria-hidden size={20} /></LiquidGlass>
                   </button>
                   {saved.trial && (
-                    <button onClick={() => afterSaving(() => void tryCharacter(draftId))} type="button">
-                      <LiquidGlass blurAmount={14} padding="10px 14px">
-                        <span className="flex items-center gap-2 text-base leading-6 text-white"><MessageCircle aria-hidden size={18} />{t('create.character.try')}</span>
-                      </LiquidGlass>
+                    <button aria-label={t('create.character.try')} onClick={() => afterSaving(() => void tryCharacter(draftId))} type="button">
+                      <LiquidGlass blurAmount={14}><MessageCircle aria-hidden size={20} /></LiquidGlass>
                     </button>
                   )}
                 </div>

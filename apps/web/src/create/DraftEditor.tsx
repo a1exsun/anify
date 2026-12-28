@@ -39,7 +39,8 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
   // Without its page the AI can only wait, or pay for more tries.
   useEffect(() => { if (unopened && working) stop(); }, [unopened]);
 
-  const enter = <OnPage Icon={kind === 'room' ? DoorOpen : Play} text={t(`create.${kind}.try`)} />;
+  const enterName = t(`create.${kind}.try`);
+  const enter = <OnPage Icon={kind === 'room' ? DoorOpen : Play} />;
   return (
     <div className="group absolute inset-0 mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-[var(--mobile-overlay-top)] pb-[calc(0.75rem+var(--mobile-safe-bottom)+var(--keyboard-inset-bottom))]">
       <div className="flex items-center gap-1">
@@ -58,14 +59,14 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
         )}
         {/* The keyboard of a phone leaves the page of the draft little height. */}
         {kind === 'world' && page && ready && connection && (
-          <button className="absolute top-2 right-2 pointer-coarse:group-has-[input:focus]:hidden" onClick={() => setChoosing(true)} type="button"><OnPage Icon={ImagePlus} text={t('create.photos.title')} /></button>
+          <button aria-label={t('create.photos.title')} className="absolute top-2 right-2 pointer-coarse:group-has-[input:focus]:hidden" onClick={() => setChoosing(true)} type="button"><OnPage Icon={ImagePlus} /></button>
         )}
         {page && ready && (
-          <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-between gap-2 whitespace-nowrap pointer-coarse:group-has-[input:focus]:hidden [&>*]:pointer-events-auto">
-            {(page.built || done > 0) && <button onClick={() => setSubmitting(true)} type="button"><OnPage Icon={Share2} text={t('create.share')} /></button>}
-            {page.trial ? <Link className="ml-auto" search={{ [kind]: draftId }} to="/explore">{enter}</Link>
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-between gap-2 pointer-coarse:group-has-[input:focus]:hidden [&>*]:pointer-events-auto">
+            {(page.built || done > 0) && <button aria-label={t('create.share')} onClick={() => setSubmitting(true)} type="button"><OnPage Icon={Share2} /></button>}
+            {page.trial ? <Link aria-label={enterName} className="ml-auto" search={{ [kind]: draftId }} to="/explore">{enter}</Link>
               // The panel says what is still missing.
-              : (page.built || done > 0) && <button className="ml-auto" onClick={() => setSubmitting(true)} type="button">{enter}</button>}
+              : (page.built || done > 0) && <button aria-label={enterName} className="ml-auto" onClick={() => setSubmitting(true)} type="button">{enter}</button>}
           </div>
         )}
       </div>
@@ -108,10 +109,6 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
   );
 }
 
-function OnPage({ Icon, text }: { Icon: LucideIcon; text: string }) {
-  return (
-    <LiquidGlass backgroundColor={ON_PICTURE} blurAmount={14} padding="10px 14px">
-      <span className="flex items-center gap-2 text-base leading-6 text-white"><Icon aria-hidden size={18} />{text}</span>
-    </LiquidGlass>
-  );
+function OnPage({ Icon }: { Icon: LucideIcon }) {
+  return <LiquidGlass backgroundColor={ON_PICTURE} blurAmount={14}><Icon aria-hidden size={20} /></LiquidGlass>;
 }
