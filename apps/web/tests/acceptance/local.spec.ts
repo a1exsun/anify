@@ -208,6 +208,25 @@ test('the prologue goes through the seven steps of its world to its ending', asy
   });
 });
 
+test('an adventure goes on when a character of the party is taken down, and one begins without it', async ({ page, player, go, request }) => {
+  await go('adventure');
+  await player.turn();
+  await expect(await request.get('/__local/revert/lyra', { maxRetries: 1 })).toBeOK();
+  await expect.poll(async () => (await (await request.get('/api/v1/characters', { headers: { Authorization: 'Bearer local' }, maxRetries: 1 })).json()).characters.map(({ id }: { id: string }) => id)).not.toContain('lyra');
+  await player.turn();
+  await page.reload();
+  await player.canChoose();
+  await player.turn();
+
+  await player.resetSave();
+  await player.createSave();
+  await page.goto('/explore');
+  await player.button('绘画冒险').click();
+  await player.button('开始序章').click();
+  await player.watchOpening();
+  await player.turn();
+});
+
 test('a battle can be won, and its gold is in the bag', async ({ page, player, go }) => {
   await go('battle');
   await page.waitForURL(path('/battle'));
