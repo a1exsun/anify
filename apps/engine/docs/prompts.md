@@ -15,7 +15,8 @@ entry points.
 
 Personas are not in this file. `worker/characters.ts` is the only code that knows where they come from: the entry of a
 [published character](../README.md#rooms-worlds-and-characters) in `WORLD_DATA`. It puts the name, title, age and description in
-front of what the author wrote, and turns every `<` into `‹`, because the text of a stranger must not leave its place in the turn. Shell reads the result at `/api/v1/personas/<character ID>` of `PublishedPrompts`, and a native client as
+front of what the author wrote, and turns every `<` into `‹`, because the text of a stranger must not leave its place in the turn. Shell reads the result at `/api/v1/personas/<character ID>` of `PublishedPrompts`, where
+the header `X-Anify-Adult` says whether the author opened the character for R18, and a native client as
 `persona.<character ID>` with `anify_prompt_get`, which does not know the characters that somebody tries out in Studio. A damaged entry is like no entry, and the log says `ANIFY_CHARACTER_INVALID`.
 
 Prompt text is data, never executable template code. The check covers required slots, variables, skill names and file paths. Tool

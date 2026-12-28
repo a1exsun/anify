@@ -3,6 +3,7 @@
   "id": "thera",
   "author": "Anify",
   "age": 20,
+  "adult": true,
   "name": {
     "zh": "塞拉",
     "en": "Thera Valeria"

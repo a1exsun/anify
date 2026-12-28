@@ -139,6 +139,15 @@ test('Shell gets the persona of one character by ID, and learns when nobody has 
   await assert.rejects(tool(env, 'anify_prompt_get', { ids: ['persona.ada', 'persona.nobody'] }), /Unknown prompt ID "persona\.nobody"\./);
 });
 
+test('Shell learns whether a character is open for R18, which it is only when its author said so', async () => {
+  const [key, value] = publishedCharacter('ada');
+  for (const [adult, open] of [[true, 'true'], [false, 'false'], [undefined, 'false'], ['true', 'false'], [1, 'false']]) {
+    const env = withCharacters([key, JSON.stringify({ ...JSON.parse(value), adult })]);
+    assert.equal((await persona(env, 'ada')).headers.get('x-anify-adult'), open, JSON.stringify(adult));
+  }
+  assert.equal((await persona(withCharacters(), 'ada')).headers.get('x-anify-adult'), 'false');
+});
+
 test('only Shell reads a character that somebody tries out', async () => {
   const id = `draft-${'Ab_-'.repeat(8)}-12`;
   const env = withCharacters(publishedCharacter(id));

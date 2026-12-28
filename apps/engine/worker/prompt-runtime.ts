@@ -33,12 +33,12 @@ function withPrivateTexts(json: string): PromptDocument[] {
 
 const PERSONA_PATH = /^\/api\/v1\/personas\/([^/]+)$/;
 
-/** What Shell reads: the persona of one character, or 404 where nobody has this ID, and the whole bundle on every other path. */
+/** What Shell reads: the persona of one character with whether it is open for R18, or 404 where nobody has this ID, and the whole bundle on every other path. */
 export async function publishedResponse(request: Request, env: Env): Promise<Response> {
   const [, characterId] = PERSONA_PATH.exec(new URL(request.url).pathname) ?? [];
   if (!characterId) return publishedPromptsResponse(request, env);
   const persona = await personaOf(env.WORLD_DATA, characterId);
-  return new Response(persona, { status: persona === null ? 404 : 200, headers: { 'Cache-Control': 'private, no-store' } });
+  return new Response(persona?.text, { status: persona ? 200 : 404, headers: { 'Cache-Control': 'private, no-store', 'X-Anify-Adult': String(persona?.adult ?? false) } });
 }
 
 /** What `anify_prompt_get` returns: instruction files, and characters as `persona.<character ID>`. */
@@ -47,8 +47,8 @@ export async function readDocuments(ids: string[], bundle: PromptBundle, env: En
     if (!id.startsWith('persona.')) return bundle.documents.find((document) => document.id === id && isReadable(document));
     // A GM could read it here, with a save and paid tools at hand. Only Shell gets the text that nobody has reviewed, for a chat.
     if (id.startsWith(`persona.${TRIAL}`)) return undefined;
-    const content = await personaOf(env.WORLD_DATA, id.slice('persona.'.length));
-    return content === null ? undefined : { id, title: id, category: 'character' as const, content, filePath: null, variables: [] };
+    const persona = await personaOf(env.WORLD_DATA, id.slice('persona.'.length));
+    return persona ? { id, title: id, category: 'character' as const, content: persona.text, filePath: null, variables: [] } : undefined;
   }));
   const unknown = ids.filter((id) => !documents.some((document) => document?.id === id));
   if (!ids.length || unknown.length) throw new Error(`Unknown prompt ID ${unknown.map((id) => JSON.stringify(id)).join(', ') || '(none given)'}.`);

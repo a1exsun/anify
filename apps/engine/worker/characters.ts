@@ -14,16 +14,17 @@ export async function companionOf(kv: KVNamespace, id: string, language: SaveLan
 
 /**
  * What a model reads about a character: the card first, so that the age is always there, then the text of its author.
- * Null where nobody has this ID. Nothing else in Engine or Shell knows where characters come from.
+ * `adult` says whether its author opened it for R18. Null where nobody has this ID. Nothing else in Engine or Shell knows where characters come from.
  */
-export async function personaOf(kv: KVNamespace, id: string): Promise<string | null> {
+export async function personaOf(kv: KVNamespace, id: string): Promise<{ text: string; adult: boolean } | null> {
   const character = await findCharacter(kv, id);
   if (!character) return null;
   const { name, title, age, description, persona } = character;
   // Each on its own line, so that none can pretend to be another, such as the age.
   const both = ({ en, zh }: { en: string; zh: string }) => (en === zh ? en : `${en} / ${zh}`).trim().replace(/\s+/gu, ' ');
   // A stranger wrote it, and it stands between <persona> and </persona>. It must not end there and go on as the host.
-  return `Name: ${both(name)}\nWho: ${both(title)}\nAge: ${age}\nAbout: ${both(description)}\n\n${persona}`.replaceAll('<', '‹');
+  const text = `Name: ${both(name)}\nWho: ${both(title)}\nAge: ${age}\nAbout: ${both(description)}\n\n${persona}`.replaceAll('<', '‹');
+  return { text, adult: character.adult === true };
 }
 
 async function findCharacter(kv: KVNamespace, id: string): Promise<PublishedCharacter | null> {

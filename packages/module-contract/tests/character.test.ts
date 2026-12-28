@@ -21,6 +21,7 @@ test('a character is an adult with every text, inside the limits', () => {
     [{ figure: { x: 0.5, y: 0, width: 0.6, height: 1 } }, `figure: ${area}`],
     [{ figure: { x: 0, y: 0, width: 0, height: 1 } }, `figure: ${area}`],
     [{ author: '' }, 'author: must not be empty'],
+    [{ adult: 'yes' }, 'adult: Invalid input: expected boolean, received string'],
     [{ health: 100 }, 'health is not part of the character format'],
     [{ greeting: undefined }, 'greeting is required'],
   ] as const) assert.deepEqual(issuesOf(change), expected, JSON.stringify(change))
@@ -82,6 +83,7 @@ test('a folder is published as one entry with the text for the model', async () 
   const value = JSON.parse(entry.value) as PublishedCharacter
   assert.deepEqual(value, { ...testCharacter(), portrait: `/r2/${portrait.key}` })
   assert.equal(JSON.parse((await publication({ ...testCharacter(), face: null })).entry.value).portrait, null)
+  assert.equal(JSON.parse((await publication({ ...testCharacter(), adult: true })).entry.value).adult, true)
 
   files.set('character.json', new TextEncoder().encode(JSON.stringify({ ...testCharacter(), persona: `Write to ${['somebody', 'players.dev'].join('@')}` })))
   assert.deepEqual(moduleIssues('character', 'test-friend', files), ['character.json: holds an email address; remove it, because everybody could read it'])

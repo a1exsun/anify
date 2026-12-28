@@ -29,6 +29,8 @@ export const character = z.strictObject({
   greeting: texts(word, LIMITS.greeting),
   /** Only the model reads it, so one language is enough. */
   persona: word(LIMITS.persona),
+  /** Whether the author opens the character for R18, for which its age and its portrait must both look like an adult. Without it, it is closed. */
+  adult: z.boolean().optional(),
   /** The face, for a round picture. */
   face: area,
   /** The person without the empty space around, for the big picture. */
