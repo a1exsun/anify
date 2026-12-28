@@ -18,8 +18,8 @@ export async function session(request: Request, env: Env): Promise<Response> {
   const authorization = request.headers.get('Authorization') || ''
   if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization)) return reply(401)
   if (!env.SESSION_KEY) return reply(503)
-  // A Service Binding reaches Engine whatever the host in the address. Engine verifies Firebase. Never relay the player's data or place the token in a URL.
-  const verified = await env.ENGINE.fetch('https://engine/api/v1/player/companions', {
+  // A Service Binding reaches Engine whatever the host in the address. Engine verifies Firebase, and answers 200 to a player without a save too. Never relay the player's data or place the token in a URL.
+  const verified = await env.ENGINE.fetch('https://engine/api/v1/player/save', {
     headers: { Authorization: authorization }, redirect: 'manual',
   })
   await verified.body?.cancel()

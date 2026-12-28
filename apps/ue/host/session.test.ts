@@ -8,7 +8,7 @@ const SESSION_KEY = 'key'
 const WEB_ORIGIN = 'https://web.test'
 const now = () => Math.floor(Date.now() / 1000)
 const engine = (answer: () => Response, seen: unknown[] = []) => ({
-  SESSION_KEY, WEB_ORIGIN, ENGINE: { fetch: async (_url: string, init: unknown) => { seen.push(init); return answer() } },
+  SESSION_KEY, WEB_ORIGIN, ENGINE: { fetch: async (url: string, init: object) => { seen.push({ url, ...init }); return answer() } },
 }) as unknown as Env
 const ok = () => Response.json({})
 const ask = (env: Env, method = 'POST') => session(new Request('https://scene.test/session', { method, headers: { Origin: WEB_ORIGIN, Authorization: 'Bearer aaa.bbb.ccc' } }), env)
@@ -38,7 +38,9 @@ test('a new session lasts 15 minutes and stays on this host', async () => {
 test('only a JSON answer of Engine to the token of this player opens a session', async () => {
   const seen: unknown[] = []
   await ask(engine(ok, seen))
-  assert.deepEqual(seen, [{ headers: { Authorization: 'Bearer aaa.bbb.ccc' }, redirect: 'manual' }])
+  assert.deepEqual(seen, [{ url: 'https://engine/api/v1/player/save', headers: { Authorization: 'Bearer aaa.bbb.ccc' }, redirect: 'manual' }])
+  // This player has signed in but has no save yet.
+  assert.equal((await ask(engine(() => Response.json({ initialized: false, record: null })))).status, 204)
   for (const answer of [() => Response.json({}, { status: 500 }), () => Response.json({}, { status: 302 }), () => new Response('<html>'), () => new Response(null)]) {
     const refused = await ask(engine(answer))
     assert.deepEqual([refused.status, refused.headers.get('Set-Cookie')], [401, null])
