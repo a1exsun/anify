@@ -5,11 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ReadableStream as WebStream } from 'node:stream/web';
 import { setTimeout as wait } from 'node:timers/promises';
+import { CARDS, type Call } from './character-script.ts';
 import { RUNS } from './room-script.ts';
 
 type Format = 'responses' | 'chat' | 'messages';
 type Item = { kind: 'user' | 'call' | 'result'; id?: string; text: string; pictures: number };
-type Reply = { text: string; run?: { note: string; code: string } };
+type Reply = { text: string; call?: { name: string; input: object } };
+const ROOM = RUNS.map((runs): Call[] => runs.map(({ zh, en, code }) => ({ zh, en, name: 'run', input: { code } })));
 type Event = [name: string, data: Record<string, unknown> | string];
 
 /** Asks for a failure, as the name of the model or anywhere in the last message: a status, a stream that breaks off, or 20 seconds of silence. */
@@ -48,19 +50,20 @@ function historyOf(format: Format, body: any): Item[] {
 }
 
 /** The next reply follows from the history alone, so a conversation goes on after a reload. */
-function replyTo(history: Item[], hasRun: boolean): Reply {
+function replyTo(history: Item[], script?: Call[][]): Reply {
   // A picture that a page passes on in a message of its own is no new wish, and one that failed was never answered.
   const wishes = history.filter(({ kind, text, pictures }) => kind === 'user' && text && !pictures && !/\bfail-(\d|cut)/.test(text));
   const last = wishes.at(-1);
-  const chinese = /\p{Script=Han}/u.test(last?.text ?? '');
+  // The page of a character adds its card, which holds both languages.
+  const chinese = /\p{Script=Han}/u.test(last?.text.split('The card is now')[0] ?? '');
   const say = (zh: string, en: string) => chinese ? zh : en;
-  if (!hasRun) return { text: say('固定回复：连接正常。', 'Fixed reply: the connection works.') };
-  const runs = RUNS[wishes.length - 1];
-  if (!runs) return { text: say('固定的剧本到这里就结束了，请重新开始一次对话。', 'The fixed script ends here. Please start a new conversation.') };
-  // A run that broke off is done once more.
+  if (!script) return { text: say('固定回复：连接正常。', 'Fixed reply: the connection works.') };
+  const calls = script[wishes.length - 1];
+  if (!calls) return { text: say('固定的剧本到这里就结束了，请重新开始一次对话。', 'The fixed script ends here. Please start a new conversation.') };
+  // A call that broke off is done once more.
   const since = history.slice(history.indexOf(last!) + 1);
-  const next = runs[since.filter(({ kind, text }) => kind === 'result' && !text.startsWith('This broke off')).length];
-  if (next) return { text: `${next[chinese ? 'zh' : 'en']}${say('。', '.')}`, run: { note: next[chinese ? 'zh' : 'en'], code: next.code } };
+  const next = calls[since.filter(({ kind, text }) => kind === 'result' && !text.startsWith('This broke off')).length];
+  if (next) return { text: `${next[chinese ? 'zh' : 'en']}${say('。', '.')}`, call: { name: next.name, input: next.name === 'run' ? { note: next[chinese ? 'zh' : 'en'], ...next.input } : next.input } };
   const pictures = since.reduce((sum, item) => sum + item.pictures, 0);
   return { text: say(`做好了。${pictures ? `我一共看了 ${pictures} 张照片，` : ''}还想改哪里就告诉我。`, `Done. ${pictures ? `I looked at ${pictures} photos. ` : ''}Tell me what else to change.`) };
 }
@@ -69,12 +72,12 @@ function replyTo(history: Item[], hasRun: boolean): Reply {
 const pieces = (text: string, size: number) => Array.from({ length: Math.ceil([...text].length / size) }, (_, at) => [...text].slice(at * size, (at + 1) * size).join(''));
 
 const ENCODERS: Record<Format, (reply: Reply, model: string) => Event[]> = {
-  responses({ text, run }, model) {
+  responses({ text, call }, model) {
     const message = { type: 'message', id: `msg_${randomUUID()}`, role: 'assistant' };
-    const call = { type: 'function_call', id: `fc_${randomUUID()}`, call_id: `call_${randomUUID()}`, name: 'run' };
-    const input = JSON.stringify(run);
+    const item = { type: 'function_call', id: `fc_${randomUUID()}`, call_id: `call_${randomUUID()}`, name: call?.name };
+    const input = JSON.stringify(call?.input);
     const part = { type: 'output_text', text, annotations: [] };
-    const output = [{ ...message, status: 'completed', content: [part] }, ...(run ? [{ ...call, status: 'completed', arguments: input }] : [])];
+    const output = [{ ...message, status: 'completed', content: [part] }, ...(call ? [{ ...item, status: 'completed', arguments: input }] : [])];
     const response = { id: `resp_${randomUUID()}`, object: 'response', created_at: Math.floor(Date.now() / 1000), model };
     const at = { item_id: message.id, output_index: 0, content_index: 0 };
     const events: Record<string, unknown>[] = [
@@ -85,10 +88,10 @@ const ENCODERS: Record<Format, (reply: Reply, model: string) => Event[]> = {
       { type: 'response.output_text.done', ...at, text },
       { type: 'response.content_part.done', ...at, part },
       { type: 'response.output_item.done', output_index: 0, item: output[0] },
-      ...(run ? [
-        { type: 'response.output_item.added', output_index: 1, item: { ...call, status: 'in_progress', arguments: '' } },
-        ...pieces(input, 80).map((delta) => ({ type: 'response.function_call_arguments.delta', item_id: call.id, output_index: 1, delta })),
-        { type: 'response.function_call_arguments.done', item_id: call.id, output_index: 1, arguments: input },
+      ...(call ? [
+        { type: 'response.output_item.added', output_index: 1, item: { ...item, status: 'in_progress', arguments: '' } },
+        ...pieces(input, 80).map((delta) => ({ type: 'response.function_call_arguments.delta', item_id: item.id, output_index: 1, delta })),
+        { type: 'response.function_call_arguments.done', item_id: item.id, output_index: 1, arguments: input },
         { type: 'response.output_item.done', output_index: 1, item: output[1] },
       ] : []),
       { type: 'response.completed', response: {
@@ -98,22 +101,22 @@ const ENCODERS: Record<Format, (reply: Reply, model: string) => Event[]> = {
     ];
     return events.map((event, sequence_number) => [String(event.type), { ...event, sequence_number }]);
   },
-  chat({ text, run }, model) {
+  chat({ text, call }, model) {
     const base = { id: `chatcmpl-${randomUUID()}`, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model };
     const chunk = (delta: object, finish_reason: string | null = null): Event => ['', { ...base, choices: [{ index: 0, delta, finish_reason }] }];
     return [
       chunk({ role: 'assistant', content: '' }),
       ...pieces(text, 3).map((content) => chunk({ content })),
-      ...(run ? [
-        chunk({ tool_calls: [{ index: 0, id: `call_${randomUUID()}`, type: 'function', function: { name: 'run', arguments: '' } }] }),
-        ...pieces(JSON.stringify(run), 80).map((part) => chunk({ tool_calls: [{ index: 0, function: { arguments: part } }] })),
+      ...(call ? [
+        chunk({ tool_calls: [{ index: 0, id: `call_${randomUUID()}`, type: 'function', function: { name: call.name, arguments: '' } }] }),
+        ...pieces(JSON.stringify(call.input), 80).map((part) => chunk({ tool_calls: [{ index: 0, function: { arguments: part } }] })),
       ] : []),
-      chunk({}, run ? 'tool_calls' : 'stop'),
+      chunk({}, call ? 'tool_calls' : 'stop'),
       ['', { ...base, choices: [], usage: { prompt_tokens: usage.input, completion_tokens: usage.output, total_tokens: usage.input + usage.output } }],
       ['', '[DONE]'],
     ];
   },
-  messages({ text, run }, model) {
+  messages({ text, call }, model) {
     const block = (index: number, content_block: object, deltas: object[]) => [
       { type: 'content_block_start', index, content_block },
       ...deltas.map((delta) => ({ type: 'content_block_delta', index, delta })),
@@ -125,9 +128,9 @@ const ENCODERS: Record<Format, (reply: Reply, model: string) => Event[]> = {
         usage: { input_tokens: usage.input, output_tokens: 1 },
       } },
       ...block(0, { type: 'text', text: '' }, pieces(text, 3).map((part) => ({ type: 'text_delta', text: part }))),
-      ...(run ? block(1, { type: 'tool_use', id: `toolu_${randomUUID()}`, name: 'run', input: {} },
-        pieces(JSON.stringify(run), 80).map((part) => ({ type: 'input_json_delta', partial_json: part }))) : []),
-      { type: 'message_delta', delta: { stop_reason: run ? 'tool_use' : 'end_turn', stop_sequence: null }, usage: { output_tokens: usage.output } },
+      ...(call ? block(1, { type: 'tool_use', id: `toolu_${randomUUID()}`, name: call.name, input: {} },
+        pieces(JSON.stringify(call.input), 80).map((part) => ({ type: 'input_json_delta', partial_json: part }))) : []),
+      { type: 'message_delta', delta: { stop_reason: call ? 'tool_use' : 'end_turn', stop_sequence: null }, usage: { output_tokens: usage.output } },
       { type: 'message_stop' },
     ].map((event) => [event.type, event]);
   },
@@ -188,8 +191,8 @@ export async function fakeModel(request: Request): Promise<Response> {
   if (Number(failure)) return fail(Number(failure), `The fixed reply ${failure} from ${body.model}.`);
   if (failure === 'slow') await wait(20_000, undefined, { signal: request.signal });
 
-  const hasRun = list(body.tools).some((tool) => (tool.name ?? tool.function?.name) === 'run');
-  const events = ENCODERS[format](replyTo(history, hasRun), body.model);
+  const tools = list(body.tools).map((tool) => tool.name ?? tool.function?.name);
+  const events = ENCODERS[format](replyTo(history, tools.includes('run') ? ROOM : tools.includes('edit_card') ? CARDS : undefined), body.model);
   // Not the generator itself: Node ends the whole process when the page leaves during the last piece of one.
   return new Response(WebStream.from(stream(events, failure === 'cut')) as ReadableStream, { headers: { ...headers, 'content-type': 'text/event-stream' } });
 }
