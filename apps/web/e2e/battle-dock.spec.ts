@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { clickEnemy } from './fixtures/battle';
 import { installGameApiMock } from './fixtures/gameApiMock';
-import { createBattleSave } from './fixtures/save';
+import { createBaseSave, createBattleSave } from './fixtures/save';
 import { expectLocatorInViewport, expectNoLocatorOverlap } from './mobile-layout-assertions';
 
 test('the battle dock is visible while the portraits load and after they arrive', async ({ page }) => {
@@ -70,3 +70,22 @@ for (const [list, name] of [['turn order', 'Turn order'], ['battle log', 'Battle
     expect(strongest, 'out of 255').toBeLessThan(40);
   });
 }
+
+test('the Dock stays in one place between the apartment, the adventure and a battle', async ({ page }) => {
+  const places = new Map<string, unknown[]>();
+  for (const path of ['/explore', '/adventure', '/battle']) {
+    // The forest has no shop, so the Dock has five icons everywhere.
+    await installGameApiMock(page, { initialSave: path === '/battle' ? createBattleSave() : createBaseSave({ currentAreaId: 'forest' }) });
+    await page.goto(path);
+    const nav = page.getByTestId(/top-nav-root$/);
+    await expect(nav).toHaveCSS('opacity', '1');
+    for (const [width, height] of [[390, 844], [320, 568], [844, 390], [1440, 900]] as const) {
+      await page.setViewportSize({ width, height });
+      // It slides in first.
+      await expect(nav).toHaveCSS('transform', 'none');
+      const size = `${width}x${height}`;
+      places.set(size, [...places.get(size) ?? [], await nav.locator(':scope > div').boundingBox()]);
+    }
+  }
+  for (const [size, [apartment, ...others]] of places) expect(others, size).toEqual([apartment, apartment]);
+});

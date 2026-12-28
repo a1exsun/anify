@@ -13,12 +13,7 @@ import type { PanelType } from "@/types";
 
 import { Dock, DockIcon } from "./ui/dock";
 
-interface GameDockProps {
-  /** Render in the page flow instead of floating over the top edge. */
-  inline?: boolean;
-}
-
-export function GameDock({ inline = false }: GameDockProps) {
+export function GameDock() {
   const { t } = useAppI18n();
   const navigate = useNavigate();
   const draftId = useTriedDraft();
@@ -44,7 +39,7 @@ export function GameDock({ inline = false }: GameDockProps) {
 
   return (
     <motion.nav
-      className={inline ? undefined : "top-nav"}
+      className="top-nav"
       data-testid="game-top-nav-root"
       style={{ zIndex: 9999 }}
       initial={isE2E ? false : { y: -100, opacity: 0 }}

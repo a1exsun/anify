@@ -476,6 +476,7 @@ function AdventurePage() {
   }
   const selectedMedia = media.tasks.find((task) => task.task_id === selectedMediaTaskId && task.status === 'completed');
   const isChatCollapsed = !!selectedMedia;
+  const showDock = !isChatCollapsed && !immersiveModeEnabled;
   const latestInputIndex = messages.map((message) => message.type).lastIndexOf('choice');
   const storyReady = gmConversation.ready && !gmConversation.historyLoading && !media.historyLoading;
   const { viewportRef, inputRef, responseRef, storyRef, onShift } = useAdventureScroll({
@@ -1046,8 +1047,9 @@ function AdventurePage() {
         />,
         pageRoot,
       )}
-      <div className="absolute inset-0 z-[6] mx-auto flex max-w-2xl flex-col gap-2 px-4 pt-[var(--mobile-dock-top)] pb-[var(--mobile-dock-bottom)]">
-        {!isChatCollapsed && !immersiveModeEnabled && <GameDock inline />}
+      {/* The Dock lies over the page, 58px high. The page starts 6px below the edge, which leaves the gap between the two. */}
+      <div className={`absolute inset-0 z-[6] mx-auto flex max-w-2xl flex-col gap-2 px-4 pb-[var(--mobile-dock-bottom)] ${showDock ? "pt-[calc(var(--mobile-dock-top)+58px)]" : "pt-[var(--mobile-dock-top)]"}`}>
+        {showDock && <GameDock />}
         {!isChatCollapsed && (
         <div className={`mt-auto flex h-[25dvh] min-h-0 transition-[flex-grow] duration-300 ${immersiveModeEnabled ? "grow-0" : "grow"}`}>
           <LiquidGlass
