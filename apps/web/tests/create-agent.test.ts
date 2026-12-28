@@ -46,6 +46,18 @@ test('every picture of one run reaches the model', async () => {
   }
 });
 
+test('a Claude is asked to charge less for what it has read before, and nobody else gets the field', async () => {
+  const cached = async (connection: Connection) => {
+    const { length } = requests;
+    await play(connection, [say('hello')]);
+    return requests.slice(length).map(({ body }) => body.cache_control?.type);
+  };
+  assert.deepEqual([...new Set(await cached(service('messages')))], ['ephemeral']);
+  assert.deepEqual([...new Set(await cached({ kind: 'key', provider: 'openrouter', key: KEY, model: 'anthropic/claude-fixed' }))], ['ephemeral']);
+  assert.deepEqual([...new Set(await cached({ kind: 'key', provider: 'openrouter', key: KEY, model: 'openai/gpt-fixed' }))], [undefined]);
+  for (const format of ['chat', 'responses'] as const) assert.deepEqual([...new Set(await cached(service(format)))], [undefined]);
+});
+
 describe('with the fixed replies', { concurrency: true }, () => {
   for (const format of FORMATS) {
     test(`${format}: the model works with the tool, sees every picture and goes on after the next message`, async () => {

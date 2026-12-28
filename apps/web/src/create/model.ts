@@ -56,6 +56,9 @@ export async function connect(connection: Connection): Promise<Model> {
   const endpoint: Endpoint = connection.kind === 'key' ? { ...PROVIDERS[connection.provider], key: connection.key } : connection;
   const vision = connection.vision !== false;
   const model = await openInterface(endpoint, connection.model);
+  // Each request repeats the conversation. Other services charge less for that by themselves, a Claude only when it is asked to, also behind OpenRouter.
+  const cache = { type: 'ephemeral' };
+  const routed = connection.kind === 'key' && connection.provider === 'openrouter' && /^~?anthropic\//u.test(connection.model);
 
   return async ({ instructions, messages, tools, signal }) => {
     const { stream } = await model.doStream({
@@ -65,7 +68,7 @@ export async function connect(connection: Connection): Promise<Model> {
       // The SDK would stop a Claude that it does not know yet after 4096, in the middle of the code of a room.
       maxOutputTokens: endpoint.format === 'messages' ? 16_000 : undefined,
       // The service keeps nothing of the conversation.
-      providerOptions: { openai: { store: false } },
+      providerOptions: { openai: { store: false }, anthropic: { cacheControl: cache }, ...routed && { service: { cache_control: cache } } },
     });
     return stream;
   };
