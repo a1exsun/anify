@@ -1,7 +1,7 @@
 // The drafts of a player, for the page in the game where they build them. Web passes the requests on.
 import { holdsEmail } from '@anify/module-contract/email'
 import type { Kind } from '@anify/module-contract/modules'
-import { draftIssues, portraitIssues } from '@anify/module-contract/publish-character'
+import { cleanPortrait, draftIssues, portraitIssues } from '@anify/module-contract/publish-character'
 import type { DraftCharacter } from '@anify/module-contract/character'
 import { MAX_PORTRAIT_BYTES } from '@anify/module-contract/character-limits'
 import { Hono } from 'hono'
@@ -85,7 +85,7 @@ drafts.put('/:id/character', bodyLimit({
   } catch { /* Refused below. */ }
   const file = form.get('portrait')
   // Nothing keeps the last portrait, and an empty text deletes it.
-  const portrait = file === null ? undefined : file === '' ? null : new Uint8Array(await new Response(file).arrayBuffer())
+  const portrait = file === null ? undefined : file === '' ? null : cleanPortrait(new Uint8Array(await new Response(file).arrayBuffer()))
   const issues = [...draftIssues(source), ...(portrait ? portraitIssues(portrait) : [])]
   if (issues.length > 0) return refuse(...issues)
   const saved = await c.env.MODULE_DRAFT.getByName(row.id).saveCharacter(Number(form.get('version') ?? NaN), source as DraftCharacter, portrait)

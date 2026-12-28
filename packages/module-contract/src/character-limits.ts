@@ -5,4 +5,5 @@ export const CHARACTER_LIMITS = { author: 80, name: 80, title: 80, description: 
 /** Every character is an adult. */
 export const MIN_AGE = 18;
 export const MAX_PORTRAIT_BYTES = 1_000_000;
+export const MAX_PORTRAIT_WIDTH = 1536;
 export const MAX_PORTRAIT_HEIGHT = 1536;

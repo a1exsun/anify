@@ -65,7 +65,8 @@ MCP. Web reads and saves it at `/api/drafts/<id>/character` with the sign-in of 
 - 400 `character`: something breaks the [format](../../../packages/module-contract/src/character.ts) of a draft, such as an age below 18 or a text that is too long. `issues` begin with the field. What is only missing is saved and named in the `issues` of the answer.
 - 409 `stale`: another page saved since this version was read. 413 `too_large`: the form is too large. 429 `busy`: an account saves at most 60 times in a minute.
 
-Only the header of the portrait is read here: a WebP that can be transparent, at most 1536 pixels high and 1,000,000 bytes. The page that draws it looks whether the corners are empty.
+The portrait is checked but not decoded: one whole WebP that can be transparent, at most 1536 pixels wide and high and 1,000,000 bytes. Saving drops what a camera or a service wrote beside the picture, such as a place or a
+prompt, and a pull request that still holds any of it is refused. The page that draws the portrait looks whether the corners are empty.
 
 A character can be tried out as soon as nothing is missing but the portrait, its areas and the author. `/character/<id>/trial` stores this version under
 `trials:characters:draft-<id>-<version>` for 30 days, with a new ID for every version, and names it. It asks for no sign-in: whoever has the ID can talk to the character and so notices what its

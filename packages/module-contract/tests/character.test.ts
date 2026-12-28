@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { emptyCharacter, type PublishedCharacter } from '../src/character.ts'
 import { entryKey, moduleIssues, modulePublication } from '../src/modules.ts'
-import { chatIssues, draftIssues, portraitIssues, publication, publicationIssues } from '../src/publish-character.ts'
+import { webpOf } from '../src/picture.ts'
+import { chatIssues, cleanPortrait, draftIssues, portraitIssues, publication, publicationIssues } from '../src/publish-character.ts'
 import { jpeg, sampleCharacter, testCharacter, webp } from './sample.ts'
 
 const issuesOf = (change: Record<string, unknown>, id = 'test-friend') => publicationIssues(id, { ...testCharacter(), ...change }, webp(600, 900))
@@ -39,20 +40,35 @@ test('a draft may be empty but not wrong, and a chat needs neither a portrait no
   assert.deepEqual(chatIssues({ ...testCharacter(), age: null, persona: '' }), ['age: must be a whole number from 18', 'persona: must not be empty'])
 })
 
-test('a portrait is a transparent WebP of a small size', () => {
-  assert.deepEqual(portraitIssues(webp(600, 1536)), [])
-  // The first bytes of what cwebp makes of a picture that is lossless with and without a transparent part, and of a lossy one.
-  const [clear, opaque, lossy] = ['524946461a000000574542505650384c0d0000002f40811e10', '524946461a000000574542505650384c0d0000002f40811e00', '52494646260000005745425056503820180000003001009d012a41017b00'].map((hex) => Buffer.from(hex, 'hex')) as [Buffer, Buffer, Buffer]
-  assert.deepEqual(portraitIssues(clear), [])
+test('a portrait is one whole transparent WebP of a small size and nothing else', () => {
+  assert.deepEqual(portraitIssues(webp(1536, 1536)), [])
+  /** Lossless, where the image itself says whether it is transparent. */
+  const lossless = (alpha: number) => webpOf([{ name: 'VP8L', data: Buffer.from([0x2f, 0x40, 0x81, 0x1e, alpha, 0, 0, 0, 0, 0, 0]) }])
+  assert.deepEqual(portraitIssues(lossless(0x10)), [])
+  const part = (name: string, text = 'GPS 1.23') => ({ name, data: Buffer.from(text) })
+  const wide = webpOf([{ name: 'VP8X', data: Buffer.from([0x10, 0, 0, 0, 255, 255, 255, 131, 3, 0]) }, part('ALPH'), { name: 'VP8 ', data: Buffer.from([0x30, 1, 0, 0x9d, 1, 0x2a, 88, 2, 132, 3]) }])
   for (const [bytes, issue] of [
-    [opaque, 'has no transparent background'],
-    [lossy, 'has no transparent background'],
+    [lossless(0), 'has no transparent background'],
     [webp(600, 900, false), 'has no transparent background'],
     [webp(600, 1537), 'is 1537 pixels high; the maximum is 1536'],
+    [webp(1537, 900), 'is 1537 pixels wide; the maximum is 1536'],
+    [wide, 'is damaged'],
+    [webp(600, 900).subarray(0, 30), 'is damaged'],
+    [webp(600, 900).subarray(0, -2), 'is damaged'],
+    [Buffer.concat([webp(600, 900), Buffer.from('more')]), 'is damaged'],
+    [webp(600, 900, true, part('ANMF')), 'is an animation; it must be one picture'],
+    [webp(600, 900, true, part('EXIF'), part('XMP ')), 'holds more than the picture: "EXIF", "XMP "'],
     [jpeg(600, 900), 'is a JPEG picture; it must be a WebP'],
     [Buffer.from('text'), 'is no picture; it must be a WebP'],
-    [Buffer.concat([webp(600, 900), Buffer.alloc(1_000_000)]), 'is 1000030 bytes; the maximum is 1000000'],
+    [webp(600, 900, true, { name: 'ALPH', data: Buffer.alloc(1_000_000) }), 'is 1000068 bytes; the maximum is 1000000'],
   ] as const) assert.deepEqual(portraitIssues(bytes), [`portrait.webp: ${issue}`])
+
+  // What a camera or a service wrote beside the picture goes before a draft keeps it, also from the bits that announce it.
+  const taken = new Uint8Array(webp(600, 900, true, part('EXIF', 'odd'), part('XMP '), part('ICCP'), part('????')))
+  taken[20]! |= 0x2c
+  assert.deepEqual(Buffer.from(cleanPortrait(taken)), webp(600, 900))
+  assert.match(portraitIssues(cleanPortrait(new Uint8Array(webp(600, 900, true, part('ANMF')))))[0]!, /animation/)
+  assert.equal(cleanPortrait(taken.subarray(1)).length, taken.length - 1)
 })
 
 test('a folder is published as one entry with the text for the model', async () => {

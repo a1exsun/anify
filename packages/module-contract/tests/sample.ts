@@ -1,5 +1,6 @@
 import type { Character } from '../src/character.ts'
 import type { WorldSource } from '../src/check.ts'
+import { webpOf } from '../src/picture.ts'
 
 // A room, a world and a character for the tests of every package, so that no test needs a folder of rooms/ or worlds/.
 
@@ -50,14 +51,15 @@ export function sampleRoom() {
   return { 'room.json': Buffer.from(JSON.stringify(room)), 'room.glb': pack(model), 'preview.jpg': jpeg(8, 8) }
 }
 
-/** The header of a WebP, which says by one bit whether the picture can be transparent. */
-export function webp(width: number, height: number, alpha = true): Buffer {
-  const bytes = Buffer.alloc(30)
-  bytes.write('RIFF\x16\0\0\0WEBPVP8X\x0a\0\0\0', 'latin1')
-  bytes[20] = alpha ? 0x10 : 0
-  bytes.writeUIntLE(width - 1, 24, 3)
-  bytes.writeUIntLE(height - 1, 27, 3)
-  return bytes
+const chunk = (name: string, data: Uint8Array) => ({ name, data })
+/** A WebP with the headers that the checks read, such as cwebp writes them, and nothing behind them. */
+export function webp(width: number, height: number, alpha = true, ...more: ReturnType<typeof chunk>[]): Buffer {
+  const head = Buffer.alloc(10)
+  head[0] = alpha ? 0x10 : 0
+  head.writeUIntLE(width - 1, 4, 3)
+  head.writeUIntLE(height - 1, 7, 3)
+  const image = Buffer.from([0x30, 1, 0, 0x9d, 1, 0x2a, width & 255, width >> 8, height & 255, height >> 8])
+  return Buffer.from(webpOf([chunk('VP8X', head), ...(alpha ? [chunk('ALPH', Buffer.alloc(3))] : []), chunk('VP8 ', image), ...more]))
 }
 
 export const testCharacter = () => ({
