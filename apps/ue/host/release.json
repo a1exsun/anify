@@ -1,28 +1,28 @@
 {
-  "version": "2531fe3d3334",
+  "version": "b6799d033091",
   "sources": {
     "AnifyUE.uproject": "a660efcf0b0d7f6ec2aef58bcd4bea8c0cfb881f",
-    "Build": "60fececc0a82fa9b853d0baccd16da1a9c715e14",
+    "Build": "37823008b0fa781853c07c15b4bcf2fdc028b83b",
     "Config": "838cb0b2edf443e0761e0796517a6044eab5ff54",
     "Content": "0c8dc142a2bae2591b74ec0a16cce1c118645539",
-    "Source": "f0c3c902ab8e0c3c6992112395cb1cb912ba5cc9"
+    "Source": "281592ed7a36666b096e8ae741b841d11e2a82a4"
   },
   "files": {
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.js": {
-      "size": 258851,
-      "sha256": "2d15e3e853788c849b3e97f5d683b38c594df97451aac87386dbd5365d8a774c"
+      "size": 258912,
+      "sha256": "9a580e091998dc7380e192c3daec2753dc9daca7ff21232a991926ba7ea5aa90"
     },
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.js.br": {
-      "size": 51230,
-      "sha256": "5b0ca5744635d91343bb5da1fa1664d2610487c63b3fda2557ab484438dd4803"
+      "size": 51329,
+      "sha256": "753bf817d77c2a9c6154161dc6db002a12c8807ca89f0004043666881eab838c"
     },
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.wasm": {
-      "size": 145169907,
-      "sha256": "9869ff81926df1d47abb77502a6d8bf6de5e2baf287b61d1e374ab63ac9fb751"
+      "size": 145170884,
+      "sha256": "0d3a010313995dc5f003b8fd5f876278799cbf8517aeab51496e0d4878724a69"
     },
     "AnifyUE/Binaries/Wasm/AnifyUE-Wasm-Shipping.wasm.br": {
-      "size": 26714178,
-      "sha256": "266a5486dec7c2838694e3e6def4888bfe3368b37ad91e2e3972daf60f432b26"
+      "size": 26694331,
+      "sha256": "27fb90aeea43041d86e0c4bb68638615765cfb1420dfc594d364f46e4ef39036"
     },
     "AnifyUE/Content/Paks/AnifyUE-Wasm.pak": {
       "size": 9288312,
@@ -142,15 +142,15 @@
     },
     "parts.json": {
       "size": 49620,
-      "sha256": "b91cd1e5bb2525b290652df2a6e11ceda360267883987c95ad4f80bd8afd5776"
+      "sha256": "3cf1329bc714ab34346e47d6790064ca848616c25334c99e279bc8c9fc7a2fa1"
     },
     "scene-bridge.js": {
-      "size": 16478,
-      "sha256": "34bf013e15d1ce993c7b3ebea00d7bb4fbb68ece15294309dc263612c0263692"
+      "size": 22128,
+      "sha256": "8411a91aae4e3ce36e481f825c7eb619eea32743293ed1d921181ffb96e3e08d"
     },
     "scene-bridge.js.br": {
-      "size": 4994,
-      "sha256": "ec44ef01aee5db69c2a029cc3f8009c801bc5e6546ec4d7940b29fa3a3751976"
+      "size": 6772,
+      "sha256": "6308bfee4eb38ee2ed691591659aaaa8ee5c49f991a05acc9b660fc8b619d6de"
     },
     "scene-hosts.json": {
       "size": 16,
@@ -166,7 +166,7 @@
     },
     "wasm-cache.json": {
       "size": 2281,
-      "sha256": "21ae76251049b2ce650b84924c650250e0ddf6a3207c41637a20ca86e856c4fc"
+      "sha256": "5b098589d325f6c9804d1229ddbf59b51471b3773c4d5d79140734f271888b30"
     },
     "wasm-compat.js": {
       "size": 104579,
