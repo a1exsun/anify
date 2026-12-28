@@ -175,8 +175,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("the Shell of this machin
     // Without a model the page still gets an answer that says what to do, and the conversation stays usable.
     expect((await send("你好", undefined, false)).finalResponse).toContain("请先打开调试模式");
 
-    const { active } = await (await engine.request("C", "GET", "/api/v1/player/companions")).json();
-    expect((await engine.request("C", "POST", "/api/v1/player/action", { command: "explore.enter wilds", active })).status).toBe(200);
+    expect((await engine.request("C", "POST", "/api/v1/player/action", { command: "explore.enter wilds", active: null })).status).toBe(200);
     const gm = "gm:local";
     expect((await send("@anify-GM", gm)).finalResponse).toContain("[CHOICES: ");
     expect((await send("给我道具", gm)).finalResponse).toContain("[ITEM_GIVE: ");

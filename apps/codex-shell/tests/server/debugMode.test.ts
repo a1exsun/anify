@@ -135,8 +135,7 @@ describe.skipIf(!existsSync("../engine/node_modules"))("a debug run without a co
     expect(response.status, (await response.clone().text()).slice(0, 200)).toBe(200);
   };
   const act = async (account: Account, command: string) => {
-    const { active } = await (await engine.request(account, "GET", "/api/v1/player/companions")).json();
-    const response = await engine.request(account, "POST", "/api/v1/player/action", { command, active });
+    const response = await engine.request(account, "POST", "/api/v1/player/action", { command, active: null });
     expect(response.status, (await response.clone().text()).slice(0, 200)).toBe(200);
   };
   const win = async (account: Account) => {

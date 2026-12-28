@@ -22,14 +22,14 @@ const skip = homeWorld().empty;
 
 let local: ChildProcess;
 let browser: Browser;
-let companionId: string;
+/** Comes along on every trial. */
+const characterId = 'lynn';
 before(async () => {
   if (skip) return;
   local = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url)), '--port', String(PORT), '--reset'], { stdio: ['ignore', 'pipe', 'inherit'] });
   for await (const line of createInterface(local.stdout!)) if (line.includes('Ctrl+C')) break;
   browser = await chromium.launch({ args: ['--mute-audio'] });
   await play('POST', 'save', { name: 'Tester', language: 'en' });
-  companionId = (await play('POST', 'companions', { name: 'Friend', description: 'Comes along.' })).companion.id;
 });
 after(async () => {
   if (skip) return;
@@ -210,7 +210,7 @@ test('a player tells a world in a frame of Web, adds a photo, tries it out and s
   await page.locator('input[name="password"]').press('Enter');
   await expect(page.getByTestId(`adventure-entry-world-draft-${id}-3`)).toContainText(/蕨镇|Fern Town/, { timeout: 30_000 });
   const trial = await (await fetch(`${studio}/world/${id}/trial`)).json() as { worldId: string; version: number };
-  const active = { worldId: trial.worldId, companionId };
+  const active = { worldId: trial.worldId, characterId };
   await play('POST', 'adventure/enter', { ...active, language: 'zh' });
   await play('POST', 'adventure/leave', active);
 
@@ -271,7 +271,7 @@ test('a world that is written, submitted and merged in Studio can be played at o
   assert.equal((await engine('GET', `worlds/${worldId}/metadata`)).body.author, 'Tester');
   await page.close();
 
-  const active = { worldId, companionId };
+  const active = { worldId, characterId };
   await play('POST', 'adventure/enter', { ...active, language: 'en' });
   await play('POST', 'action', { active, command: 'explore.enter woods' });
   const { game } = (await play('GET', 'save')).record;
@@ -314,7 +314,7 @@ test('a world that a program writes on the phone is tried out, merged with its p
   assert.deepEqual([trial.worldId, trial.name.zh], [`draft-${draft}-2`, '苔镇']);
   const cover = await fetch(`${api}/engine${trial.coverImage}`);
   assert.deepEqual([cover.status, cover.headers.get('content-type')], [200, 'image/jpeg']);
-  const active = { worldId: trial.worldId, companionId };
+  const active = { worldId: trial.worldId, characterId };
   await play('POST', 'adventure/enter', { ...active, language: 'zh' });
   assert.equal((await play('GET', 'save')).record.game.worldId, trial.worldId);
   await play('POST', 'adventure/leave', active);
@@ -323,7 +323,7 @@ test('a world that a program writes on the phone is tried out, merged with its p
   assert.ok(!(await listed()).includes('moss-town'));
   await maintain(`merge/${pullRequest.split('/').at(-1)}`);
   await expect.poll(listed).toContain('moss-town');
-  await play('POST', 'adventure/enter', { worldId: 'moss-town', companionId, language: 'zh' });
+  await play('POST', 'adventure/enter', { worldId: 'moss-town', characterId, language: 'zh' });
   await maintain('revert/moss-town');
   await expect.poll(listed).not.toContain('moss-town');
   await phone.close();

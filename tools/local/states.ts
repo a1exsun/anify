@@ -71,7 +71,10 @@ async function signIn({ origins, account, homeWorldId }: LocalContext) {
   };
   const engine = '/engine/api/v1';
   const game = async () => (await call('GET', `${engine}/player/save`)).record.game;
-  const active = async () => (await call('GET', `${engine}/player/companions`)).active;
+  const active = async () => {
+    const { companion, worldId } = await game();
+    return companion ? { worldId, characterId: companion.id } : null;
+  };
   const action = async (command: string) => call('POST', `${engine}/player/action`, { command, active: await active() });
   const world = async (id: string) => call('GET', `${engine}/worlds/${id}/metadata?language=zh`);
 
@@ -88,8 +91,8 @@ async function signIn({ origins, account, homeWorldId }: LocalContext) {
   const say = async (input: string, wanted?: string) => {
     const { adventure, companion, pendingGmThreadId, worldId } = await game();
     const { characters, world: { initialPartyCharacterIds } } = await world(worldId);
-    const party: string[] = companion ? [] : adventure?.partyCharacterIds ?? initialPartyCharacterIds ?? [];
-    const speakers = party.flatMap((id) => characters.find((character: { id: string }) => character.id === id)?.characterId ?? []);
+    const party: string[] = adventure?.partyCharacterIds ?? initialPartyCharacterIds ?? [];
+    const speakers: string[] = companion ? [companion.id] : party.flatMap((id) => characters.find((character: { id: string }) => character.id === id)?.characterId ?? []);
     const id = adventure?.gmThreadId ?? pendingGmThreadId;
     await run(input, { gm: true, characters: [...new Set(speakers.sort())] }, id ? { id } : { mode: 'new' }, wanted);
   };
@@ -141,8 +144,11 @@ async function signIn({ origins, account, homeWorldId }: LocalContext) {
       }
     },
     async enterAsCompanion() {
-      const { companion } = await call('POST', `${engine}/player/companions`, { name: '小满', description: '冷静的向导，说话简短。' });
-      await call('POST', `${engine}/player/adventure/enter`, { worldId: homeWorldId, companionId: companion.id, language: 'zh' });
+      const { characters } = await call('GET', `${engine}/characters`);
+      const { characters: people } = await world(homeWorldId);
+      // Somebody whom this world does not have, where there is one.
+      const { id } = characters.find(({ id }: { id: string }) => !people.some(({ characterId }: { characterId?: string }) => characterId === id)) ?? characters[0];
+      await call('POST', `${engine}/player/adventure/enter`, { worldId: homeWorldId, characterId: id, language: 'zh' });
       await open();
     },
   };

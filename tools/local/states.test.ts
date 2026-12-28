@@ -131,7 +131,7 @@ const STEPS: Record<string, { page: string; go: (page: Page) => Promise<void> }>
     await turn(page, '继续向前');
   } },
   companion: { page: '/adventure', async go(page) {
-    await expect(page.getByTestId('adventure-companion')).toContainText('小满');
+    await expect(page.getByTestId('adventure-companion')).toContainText('塞拉');
     await canChoose(page);
     await turn(page);
   } },
