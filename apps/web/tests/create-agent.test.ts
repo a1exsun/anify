@@ -124,6 +124,46 @@ describe('with the fixed replies', { concurrency: true }, () => {
   });
 });
 
+test('a conversation goes back and forth between a ChatGPT plan and other services, and each gets back only what it added itself', async () => {
+  // Each thinks before it answers, and refuses the thoughts and the namespace of another one.
+  const thought = (url: string) => `thought-of-${new URL(url).host.replaceAll(/\W/gu, '-')}`;
+  const plain = globalThis.fetch;
+  const sent: { host: string; own: number }[] = [];
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    const text = String(init!.body);
+    const thoughts = text.match(/thought-of-[\w-]+/gu) ?? [];
+    const isPlan = url.includes('/__local/chatgpt/');
+    if (thoughts.some((found) => found !== thought(url)) || (!isPlan && text.includes('"namespace"'))) return new Response('{"error":{"message":"The encrypted content could not be verified."}}', { status: 400 });
+    sent.push({ host: new URL(url).host, own: thoughts.length });
+    // The local start puts the sign-in into the request.
+    const reply = await (await plain(input, isPlan ? { ...init, headers: { authorization: 'Bearer local' } } : init)).text();
+    const events = url.endsWith('/messages') ? [
+      { type: 'content_block_start', index: 9, content_block: { type: 'thinking', thinking: '' } }, { type: 'content_block_delta', index: 9, delta: { type: 'thinking_delta', thinking: 'Hm' } },
+      { type: 'content_block_delta', index: 9, delta: { type: 'signature_delta', signature: thought(url) } }, { type: 'content_block_stop', index: 9 },
+    ] : ['added', 'done'].map((state) => ({ type: `response.output_item.${state}`, output_index: 9, item: { type: 'reasoning', id: `rs_${thought(url)}`, summary: [], encrypted_content: thought(url) } }));
+    // After the first event, which opens the reply.
+    const [first, ...rest] = reply.split('\n\n');
+    const thinking = events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}`);
+    const signed = [first, ...thinking, ...rest].join('\n\n');
+    return new Response(isPlan ? signed.replaceAll('"type":"function_call"', '"type":"function_call","namespace":"anify"') : signed, { headers: { 'content-type': 'text/event-stream' } });
+  };
+  try {
+    const plan = { kind: 'chatgpt', format: 'responses', baseUrl: 'http://localhost:5173/__local/chatgpt/v1', key: '', model: 'fixed-reply' } as const;
+    const [openai, claude] = [service('responses'), service('messages')];
+    let messages = [say('做一间粉色的卧室')];
+    for (const connection of [openai, plan, claude, plan, openai]) {
+      // The page keeps the messages as JSON.
+      const { events, messages: next } = await play(connection, JSON.parse(JSON.stringify(messages)), { until: ({ type }) => type === 'step' });
+      assert.deepEqual(events.filter(({ type }) => type === 'failed'), [], connection.kind);
+      messages = next;
+    }
+    assert.deepEqual(sent.map(({ own }) => own > 0), [false, false, false, true, true], 'its own thoughts come back to each');
+  } finally {
+    globalThis.fetch = plain;
+  }
+});
+
 test('the model reads why its tool failed, and may use it 30 times for one message', async () => {
   let turns = 0;
   const model = async () => new ReadableStream({ start(controller) {

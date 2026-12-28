@@ -1,4 +1,4 @@
-import type { LanguageModelV4, LanguageModelV4FunctionTool, LanguageModelV4Prompt, LanguageModelV4StreamPart } from '@ai-sdk/provider';
+import type { JSONObject, LanguageModelV4, LanguageModelV4FunctionTool, LanguageModelV4Prompt, LanguageModelV4StreamPart } from '@ai-sdk/provider';
 
 import type { Connection } from './connection.ts';
 import { failureOf, type FailureReason } from './failure.ts';
@@ -38,6 +38,15 @@ function withoutPictures(messages: Message[], vision: boolean): Message[] {
   });
 }
 
+/** What a service adds to its replies, such as its encrypted thoughts, is of use to that service alone, and another one that speaks the same interface refuses it. So it is kept under the address. */
+const signed = (baseUrl: string) => new TransformStream<LanguageModelV4StreamPart, LanguageModelV4StreamPart>({
+  transform(part, controller) {
+    controller.enqueue('providerMetadata' in part && part.providerMetadata ? { ...part, providerMetadata: { [baseUrl]: part.providerMetadata as JSONObject } } : part);
+  },
+});
+const ownOnly = (messages: Message[], baseUrl: string) => messages.map((message) => message.role !== 'assistant' ? message
+  : { ...message, content: message.content.map((part) => ({ ...part, providerOptions: part.providerOptions?.[baseUrl] as typeof part.providerOptions })) });
+
 /** Each interface is a file of its own, so that a player loads only one. */
 async function openInterface({ format, baseUrl: baseURL, key: apiKey }: Endpoint, model: string): Promise<LanguageModelV4> {
   if (format === 'messages') {
@@ -60,7 +69,8 @@ export async function connect(connection: Connection): Promise<Model> {
   const cache = { type: 'ephemeral' };
   const routed = connection.kind === 'key' && connection.provider === 'openrouter' && /^~?anthropic\//u.test(connection.model);
 
-  return async ({ instructions, messages, tools, signal }) => {
+  return async ({ instructions, messages: all, tools, signal }) => {
+    const messages = ownOnly(all, endpoint.baseUrl);
     const { stream } = await model.doStream({
       prompt: [{ role: 'system', content: instructions }, ...vision && endpoint.format !== 'chat' ? messages : withoutPictures(messages, vision)],
       tools,
@@ -70,7 +80,7 @@ export async function connect(connection: Connection): Promise<Model> {
       // The service keeps nothing of the conversation.
       providerOptions: { openai: { store: false }, anthropic: { cacheControl: cache }, ...routed && { service: { cache_control: cache } } },
     });
-    return stream;
+    return stream.pipeThrough(signed(endpoint.baseUrl));
   };
 }
 
