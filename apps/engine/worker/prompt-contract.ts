@@ -24,7 +24,7 @@ const REQUIRED_FILES: Record<string, string> = {
 
 // Runtime slots are code contracts. Their wording is in prompts/documents.json.
 const REQUIRED_PROMPTS: Record<string, string[]> = {
-  'host.base': [], 'host.adult': [], 'host.skill': ['skill'],
+  'host.base': [], 'host.adult': [],
   'host.turn': ['characters', 'operationId'], 'host.persona': ['character', 'persona'], 'host.gm': ['threadId'], 'host.revision': ['revision'],
   'gm-adventure': [], 'prologue': [], 'character.chat': [], 'adventure-image': [], 'adventure-video': [],
   'installer': [],

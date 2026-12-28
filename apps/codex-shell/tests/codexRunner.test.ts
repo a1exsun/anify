@@ -296,8 +296,13 @@ it("gives the workflow and the personas as instructions that are never part of t
     await drainRun(runner, { ...chat, input: "$anify-adventure-image", thread: { ...chat.thread, kind: "character" } });
     const text = (wanted: string) => hostPrompts.find(({ id }) => id === wanted)!.content;
     expect(seen.map(({ skills }) => skills)).toEqual([[], ["anify-adventure-image"], []]);
-    for (const [index, id] of ["gm-adventure", "gm-adventure", "character.chat"].entries()) {
+    for (const [index, id] of ["gm-adventure", null, "character.chat"].entries()) {
       const { instructions, prompt } = seen[index]!;
+      if (!id) {
+        // A media request has only its own skill.
+        expect(instructions).toBe(`${text("host.base")}\n\n${text("host.revision").replace("{{revision}}", "0".repeat(12))}`);
+        continue;
+      }
       expect(instructions).toContain(text(id));
       expect(instructions.match(/<persona>/gu)).toHaveLength(1);
       expect(instructions).toContain("I am Lynn. <anify- private> Hidden?");

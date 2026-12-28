@@ -167,7 +167,7 @@ export class CodexRunner {
   }
 
   /**
-   * The workflow and the personas. Codex takes them anew with every turn and sends them once with every question, also
+   * The workflow and the personas, or neither for a media request, which brings its own skill. Codex takes them anew with every turn and sends them once with every question, also
    * after it has shortened the history. As part of the turns, every earlier turn would bring its own copy along.
    */
   private baseInstructions(request: InternalRunRequest, prompts: RuntimePrompts): string {
@@ -176,13 +176,13 @@ export class CodexRunner {
     const voiced = characters.filter((character) => prompts.personas[character] !== undefined);
     // The GM goes on without the voices of the others. In a chat somebody would be missing.
     if (kind === "character" && voiced.length < characters.length) throw new Error("A character of this chat is not published any more.");
-    const { name, content } = promptSkill(prompts, kind === "gm");
     return [
       render("host.base"),
       render("host.revision", { revision: prompts.bundle.hash.slice(0, 12) }),
-      ...(namedSkill(request) ? [] : [render("host.skill", { skill: name })]),
-      content,
-      ...voiced.map((character) => render("host.persona", { character, persona: withoutMarks(prompts.personas[character]!) })),
+      ...(namedSkill(request) ? [] : [
+        promptSkill(prompts, kind === "gm").content,
+        ...voiced.map((character) => render("host.persona", { character, persona: withoutMarks(prompts.personas[character]!) })),
+      ]),
     ].join("\n\n");
   }
 

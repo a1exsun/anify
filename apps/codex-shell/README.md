@@ -236,7 +236,7 @@ it to cover the execution envelope (300 seconds, or 630 with the model of the pl
 Codex runs as the unprivileged container user with `approvalPolicy:never`.
 The workflow of the GM or of a character chat and the personas are the instructions of the thread (`baseInstructions`). Codex takes the
 current ones with every start and resume and sends them once with every question, also after it has shortened the history. Only a
-media request such as `$anify-adventure-image` adds a skill to the turn: it is resolved through native `skills/list` and attached as a `skill` item
+media request such as `$anify-adventure-image` has neither and adds a skill to the turn instead: it is resolved through native `skills/list` and attached as a `skill` item
 in `turn/start`. A missing or disabled one is
 rejected; see the [native app-server skill contract](https://learn.chatgpt.com/docs/app-server#start-a-turn-invoke-a-skill).
 The model has the tools of Engine and a few harmless ones of Codex, such as updating its plan. It cannot run commands,
