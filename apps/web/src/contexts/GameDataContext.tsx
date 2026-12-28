@@ -34,6 +34,8 @@ interface GameDataContextType {
   contact: Contact | undefined;
   /** Whether nobody can talk to the chosen draft any more. */
   draftGone: boolean;
+  /** Whether a new version of the draft has just begun a new conversation. */
+  draftRenewed: boolean;
   /** Only while the chosen one could not be read. */
   readContactAgain: (() => void) | undefined;
   /** Current chat session messages */
@@ -56,7 +58,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
   const { save, record } = useSave();
   const isHome = location.pathname === "/";
   const isHomeChatSessionEnabled = isHome && chatMode !== "off";
-  const { contact, asking, gone: draftGone, readAgain: readContactAgain } = useActiveContact(isHome, isHomeChatSessionEnabled);
+  const { contact, asking, gone: draftGone, renewed: draftRenewed, renew, readAgain: readContactAgain } = useActiveContact(isHome, isHomeChatSessionEnabled);
 
   const character = React.useMemo<GameCharacter | null>(() => {
     const playerStats = save?.player;
@@ -102,6 +104,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     characterId: contact?.characterId,
     enabled: isHomeChatSessionEnabled,
     loadHistory: true,
+    onNotFound: renew,
   });
   const chatReady = isHomeChatSessionEnabled && Boolean(contact?.characterId) && !contact?.offline && !historyLoading;
   const chatHistoryLoading = historyLoading || (isHomeChatSessionEnabled && asking);
@@ -122,6 +125,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     () => ({
       contact,
       draftGone,
+      draftRenewed,
       readContactAgain,
       messages,
       earlier,
@@ -133,7 +137,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
       sendMessage,
       clearMessages,
     }),
-    [contact, draftGone, readContactAgain, messages, earlier, chatStreaming, stopChat, chatReady, chatHistoryLoading, character, sendMessage, clearMessages]
+    [contact, draftGone, draftRenewed, readContactAgain, messages, earlier, chatStreaming, stopChat, chatReady, chatHistoryLoading, character, sendMessage, clearMessages]
   );
 
   return (

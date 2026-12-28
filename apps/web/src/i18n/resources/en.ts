@@ -720,7 +720,7 @@ export const en = {
     loadingEarlier: 'Loading earlier messages...',
     earlierFailed: 'Could not load earlier messages: {{reason}}',
     offline: 'Cannot chat now',
-    draft: { badge: 'Draft · not submitted', edit: 'Edit' },
+    draft: { badge: 'Draft · not submitted', edit: 'Edit', renewed: 'The draft was changed, so the chat starts from the beginning.' },
     menu: {
       create: 'Create',
       contacts: 'Contacts',

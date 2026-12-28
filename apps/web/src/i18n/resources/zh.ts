@@ -720,7 +720,7 @@ export const zh = {
     loadingEarlier: '正在加载更早的内容...',
     earlierFailed: '没能加载更早的内容：{{reason}}',
     offline: '现在不能聊天',
-    draft: { badge: '草稿 · 未提交', edit: '接着改' },
+    draft: { badge: '草稿 · 未提交', edit: '接着改', renewed: '草稿已更新，对话从头开始。' },
     menu: {
       create: '创作',
       contacts: '通讯录',

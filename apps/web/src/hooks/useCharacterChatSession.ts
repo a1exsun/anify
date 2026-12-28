@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 
 import { mutateSave } from "@/hooks/useSave";
 import { useCodexConversation } from "@/hooks/useCodexConversation";
+import { CodexShellError } from "@/lib/codex-shell/client";
 import { reportGlobalRequestError } from "@/lib/reportGlobalRequestError";
 import i18n from "@/i18n";
 
@@ -21,6 +22,8 @@ interface UseCharacterChatSessionOptions {
   characterId?: string;
   enabled?: boolean;
   loadHistory?: boolean;
+  /** Asked when Shell refuses a message with 404, because it does not know the character. True: the player knows why already. */
+  onNotFound?: () => Promise<boolean>;
 }
 
 interface SendCharacterChatOptions {
@@ -32,6 +35,7 @@ export function useCharacterChatSession(options: UseCharacterChatSessionOptions)
   const senderId = options.senderId?.trim() ?? "";
   const characterId = options.characterId?.trim() ?? "";
   const sessionEnabled = (options.enabled ?? true) && !!characterId;
+  const onNotFound = options.onNotFound;
   const threadId = characterId ? `character:${characterId}` : null;
 
   const conversation = useCodexConversation({
@@ -66,6 +70,7 @@ export function useCharacterChatSession(options: UseCharacterChatSessionOptions)
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
+      if (error instanceof CodexShellError && error.status === 404 && await onNotFound?.()) return;
       reportGlobalRequestError(error, { endpoint: "/api/codex/v1/runs" });
       conversation.appendMessage({
         role: "system",
@@ -73,7 +78,7 @@ export function useCharacterChatSession(options: UseCharacterChatSessionOptions)
         status: "error",
       });
     }
-  }, [conversation.appendMessage, conversation.sendMessage, sessionEnabled]);
+  }, [conversation.appendMessage, conversation.sendMessage, onNotFound, sessionEnabled]);
 
   return {
     messages,

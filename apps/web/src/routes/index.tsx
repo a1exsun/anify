@@ -38,7 +38,7 @@ function Dashboard() {
   const isMobileLaunchDevice = isMobileDevice();
   const [showContacts, setShowContacts] = useState(false);
   const [showOutfits, setShowOutfits] = useState(false);
-  const { messages, earlier, chatHistoryLoading: isHistoryLoading, chatReady, contact, draftGone, readContactAgain } = useGameData();
+  const { messages, earlier, chatHistoryLoading: isHistoryLoading, chatReady, contact, draftGone, draftRenewed, readContactAgain } = useGameData();
   const setActiveCharacter = useCharacterStore((state) => state.setActiveCharacter);
   const [showDraftGone, setShowDraftGone] = useState(false);
   const currentWorld = useCurrentWorld();
@@ -270,6 +270,7 @@ function Dashboard() {
       {/* Chat messages container - only visible in text mode */}
       {chatMode === "text" && (
         <ChatPanelLayout onClose={() => setChatMode("off")}>
+          {draftRenewed && <p className="pb-3 text-center text-base text-white/80" role="status">{t("home.draft.renewed")}</p>}
           <CharacterChatTranscript
             messages={messages}
             earlier={earlier}

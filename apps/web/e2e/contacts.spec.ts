@@ -245,3 +245,32 @@ for (const id of ['player', 'system']) {
     await expect(page.locator('.home-container .bg-emerald-500')).toHaveText('Is anybody here?');
   });
 }
+
+test('a draft that changed during the chat says so and starts anew, and the words of the player stay', async ({ page }) => {
+  const { studio } = await open(page, { path: '/?mode=chat' });
+  const runs = runsOf(page);
+  let known = 1;
+  await page.route('**/api/codex/v1/runs', (route) => {
+    const [id] = (route.request().postDataJSON() as { characters: string[] }).characters;
+    return id === `draft-${DRAFT}-${known}` ? route.fallback() : route.fulfill({ status: 404, json: { error: `No character has the ID '${id}'.`, code: 'CHARACTER_NOT_FOUND' } });
+  });
+  const input = page.getByRole('textbox');
+  await openContacts(page);
+  await panel(page).getByText(DRAFT_NAME.en, { exact: true }).tap();
+  await expect(input).toBeEnabled();
+  studio.version = known = 2;
+  await input.fill('Hello');
+  await input.press('Enter');
+  await expect(page.getByText('The draft was changed, so the chat starts from the beginning.', { exact: true })).toBeVisible();
+  await expect(page.getByText('No character has the ID', { exact: false })).toHaveCount(0);
+  await expect(input).toHaveValue('Hello');
+  await input.press('Enter');
+  await expect(page.getByText('Mind the stairs.', { exact: true })).toBeVisible();
+  expect(runs.map(({ characters }) => characters)).toEqual([[`draft-${DRAFT}-1`], [`draft-${DRAFT}-2`]]);
+
+  // Studio has no newer one, so the reason is shown.
+  known = 3;
+  await input.fill('Hello');
+  await input.press('Enter');
+  await expect(page.getByTestId('global-request-error')).toBeVisible();
+});
