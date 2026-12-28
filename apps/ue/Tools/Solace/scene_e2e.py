@@ -147,6 +147,9 @@ class Play:
     def layer(self):
         return self.scene.evaluate("document.getElementById('ask-mouse').innerText")
 
+    def paint(self):
+        self.scene.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+
     def until(self, check, what, timeout=5):
         end = time.time() + timeout
         while not check():
@@ -479,11 +482,12 @@ def capture(play):
     keys, page = play.page.keyboard, play.page
     play.enter([ADVENTURE, *GAMES], "solace:painting")
     play.until(play.layer, "no layer over a scene without the mouse")
-    assert play.layer().split() == "点击画面或按 WASD 继续 按住 Left Alt 显示鼠标 · Esc 打开菜单".split(), play.layer()
     first = play.scene.evaluate("layers[0]")
     assert first["cover"] == "lifted" and first["wanted"], f"the layer came too early: {first}"
     page.evaluate("frame.focus()")
-    page.wait_for_timeout(200)
+    play.until(lambda: play.layer().split("\n")[0] == "点击画面或按 WASD 继续", "the layer does not name the keys")
+    assert play.layer().endswith("之后按住 Left Alt 显示鼠标，按 Esc 打开菜单"), play.layer()
+    play.paint()
     asked = play.shot("zh")
     for key in ("f", "h", "Tab", "Escape", "Control"):
         keys.press(key)
@@ -495,6 +499,7 @@ def capture(play):
     assert through < .5 and not play.locked() and not play.log("activate") and not play.log("menu"), f"the layer let something through: {through}"
     page.evaluate("say('language', {language: 'en'})")
     play.until(lambda: play.layer().startswith("Click the scene or press WASD"), "no English")
+    play.paint()
     play.shot("en")
     for width, language in ((320, "en"), (320, "zh")):
         page.evaluate("([w, l]) => { document.documentElement.style.setProperty('--w', w + 'px'); say('language', {language: l}); }", [width, language])
@@ -593,7 +598,11 @@ def pointer(play):
     play.until(play.layer, "no layer after the focus went to the host")
     assert page.evaluate("hits") == 1 and not play.locked(), "the scene took the mouse away from the host"
     keys.up("Alt")
+    play.until(lambda: play.layer().split("\n")[0] == "点击画面继续", "the layer names keys that go to the host")
+    play.paint()
     play.shot("alt-host")
+    page.evaluate("frame.focus()")
+    play.until(lambda: play.layer().split("\n")[0] == "点击画面或按 WASD 继续", "the layer does not name the keys again")
     page.mouse.click(640, 400)
     play.until(play.locked, "a click did not take the mouse back")
     page.wait_for_timeout(400)

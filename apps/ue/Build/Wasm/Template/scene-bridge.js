@@ -108,8 +108,9 @@ export function encodeScene(points, anchorId) {
 // The keys that walk: W A S D and the arrows, by the code that UE reads.
 const WALK = [87, 65, 83, 68, 37, 38, 39, 40];
 const HINT = {
-  zh: ['点击画面或按 WASD 继续', '按住 Left Alt 显示鼠标 · Esc 打开菜单'],
-  en: ['Click the scene or press WASD to continue', 'Hold Left Alt to free the mouse · Esc for the menu'],
+  zh: {keys: '点击画面或按 WASD 继续', click: '点击画面继续', then: '之后按住 Left Alt 显示鼠标，按 Esc 打开菜单'},
+  en: {keys: 'Click the scene or press WASD to continue', click: 'Click the scene to continue',
+    then: 'Then hold Left Alt to free the mouse, or press Esc for the menu'},
 };
 
 /**
@@ -159,7 +160,8 @@ function askForMouse(canvas, {isLive, needsNoMouse, language}) {
       canvas.classList.toggle('asks-mouse', show);
       if (show) relay('keyup', held.values());
     }
-    const lines = show ? HINT[language()] : [];
+    const hint = HINT[language()];
+    const lines = show ? [document.hasFocus() ? hint.keys : hint.click, hint.then] : []; // no key arrives without the focus
     if (layer.textContent === lines.join('')) return;
     layer.lang = language();
     layer.replaceChildren(...lines.map(line => Object.assign(document.createElement('p'), {textContent: line})));

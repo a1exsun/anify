@@ -456,10 +456,18 @@ test('a walking key takes the mouse and then walks, and under the layer nothing 
   p.playable();
   await appear();
   assert.deepEqual([p.layer.attributes.role, p.layer.lang, p.layer.lines.map(line => line.textContent)],
-    ['status', 'zh', ['点击画面或按 WASD 继续', '按住 Left Alt 显示鼠标 · Esc 打开菜单']]);
+    ['status', 'zh', ['点击画面或按 WASD 继续', '之后按住 Left Alt 显示鼠标，按 Esc 打开菜单']]);
   await p.say({type: 'anify.scene.language', v: 1, language: 'en'});
   await appear();
-  assert.match(p.layer.textContent, /^Click the scene or press WASD/);
+  const lines = () => p.layer.lines.map(line => line.textContent);
+  const then = 'Then hold Left Alt to free the mouse, or press Esc for the menu';
+  assert.deepEqual(lines(), ['Click the scene or press WASD to continue', then]);
+  page.focused = false; // no key arrives while the focus is in the host
+  await appear();
+  assert.deepEqual(lines(), ['Click the scene to continue', then]);
+  page.focused = true;
+  await appear();
+  assert.deepEqual(lines(), ['Click the scene or press WASD to continue', then]);
   for (const key of [F, {key: 'Escape', keyCode: 27}, {...W, ctrlKey: true}, {...D, metaKey: true}]) {
     assert.equal(p.press('keydown', key).defaultPrevented, false); // the shortcuts of the browser still work
     p.press('keyup', key);
