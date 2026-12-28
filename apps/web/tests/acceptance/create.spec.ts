@@ -156,7 +156,8 @@ test('a player signs in with ChatGPT, builds a room with the plan, and signs out
   await leaveChatGPT(page);
 });
 
-test('beside the debug tools the whole window goes to ChatGPT, and the page in the frame shows who is signed in', async ({ page, go }) => {
+test('beside the debug tools the whole window goes to ChatGPT, and the page in the frame shows who is signed in', async ({ page, go, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright waits without end for a page in a frame to come to rest there.');
   await page.setViewportSize({ width: 1280, height: 800 });
   await go('home');
   await page.goto('/settings?section=connection');
