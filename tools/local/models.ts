@@ -6,12 +6,13 @@ import { readFileSync } from 'node:fs';
 import { ReadableStream as WebStream } from 'node:stream/web';
 import { setTimeout as wait } from 'node:timers/promises';
 import { CARDS, type Call } from './character-script.ts';
-import { RUNS } from './room-script.ts';
+import { RUNS as ROOM, type Run } from './room-script.ts';
+import { RUNS as WORLD } from './world-script.ts';
 
 type Format = 'responses' | 'chat' | 'messages';
 type Item = { kind: 'user' | 'call' | 'result'; id?: string; text: string; pictures: number };
 type Reply = { text: string; call?: { name: string; input: object } };
-const ROOM = RUNS.map((runs): Call[] => runs.map(({ zh, en, code }) => ({ zh, en, name: 'run', input: { code } })));
+const callsOf = (script: Run[][]) => script.map((runs): Call[] => runs.map(({ zh, en, code }) => ({ zh, en, name: 'run', input: { code } })));
 type Event = [name: string, data: Record<string, unknown> | string];
 
 /** Asks for a failure, as the name of the model or anywhere in the last message: a status, a stream that breaks off, or 20 seconds of silence. */
@@ -191,8 +192,11 @@ export async function fakeModel(request: Request): Promise<Response> {
   if (Number(failure)) return fail(Number(failure), `The fixed reply ${failure} from ${body.model}.`);
   if (failure === 'slow') await wait(20_000, undefined, { signal: request.signal });
 
-  const tools = list(body.tools).map((tool) => tool.name ?? tool.function?.name);
-  const events = ENCODERS[format](replyTo(history, tools.includes('run') ? ROOM : tools.includes('edit_card') ? CARDS : undefined), body.model);
+  const tools = list(body.tools).map((tool) => tool.function ?? tool);
+  const run = tools.find(({ name }) => name === 'run');
+  // What the page says about its tool tells a world from a room.
+  const script = run ? callsOf(/\bworld\b/.test(run.description) ? WORLD : ROOM) : tools.some(({ name }) => name === 'edit_card') ? CARDS : undefined;
+  const events = ENCODERS[format](replyTo(history, script), body.model);
   // Not the generator itself: Node ends the whole process when the page leaves during the last piece of one.
   return new Response(WebStream.from(stream(events, failure === 'cut')) as ReadableStream, { headers: { ...headers, 'content-type': 'text/event-stream' } });
 }

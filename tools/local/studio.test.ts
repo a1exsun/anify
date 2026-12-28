@@ -9,7 +9,8 @@ import { after, before, test } from 'node:test';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { sampleWorld, testCharacter } from '../../packages/module-contract/tests/sample.ts';
 import { homeWorld } from './context.ts';
-import { RUNS } from './room-script.ts';
+import { RUNS as ROOM } from './room-script.ts';
+import { RUNS as WORLD } from './world-script.ts';
 
 const PORT = Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6110) + 30;
 const studio = `http://localhost:${PORT + 1}`;
@@ -333,8 +334,8 @@ test('the room of the fixed replies is built on the real page, has nothing left 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
   await phone.goto(link);
   await expect(phone.getByRole('status')).toHaveText('已连接，等 AI 动手');
-  for (const [part, { length }] of RUNS.entries()) {
-    for (const [step, { code }] of RUNS[part]!.entries()) {
+  for (const [part, { length }] of ROOM.entries()) {
+    for (const [step, { code }] of ROOM[part]!.entries()) {
       const done = await call('run', { draft, code });
       assert.deepEqual([done.error, done.issues, done.pictures], [undefined, [], 1], `run ${part + 1}.${step + 1} of ${length}`);
       if (process.env.ANIFY_STATES_SCREENSHOTS) await writeFile(`${process.env.ANIFY_STATES_SCREENSHOTS}/room-${part + 1}-${step + 1}.jpg`, Buffer.from(done.content[1].data, 'base64'));
@@ -342,4 +343,19 @@ test('the room of the fixed replies is built on the real page, has nothing left 
   }
   assert.match((await call('submit', { draft, licence: 'CC-BY-4.0' })).pullRequest, /\/pull\/\d+$/);
   await phone.close();
+});
+
+test('the world of the fixed replies can be tried out on the real page, also with a photo of the player', { skip }, async () => {
+  const { body: { link } } = await drafts('', 'POST', { kind: 'world' });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
+  await page.goto(`http://localhost:${PORT}/login`);
+  const ask = await framed(page, link);
+  for (const [part, runs] of WORLD.entries()) {
+    if (part) assert.deepEqual((await ask('photos', "{ files: [await (await fetch('/background.webp')).blob()] }")).paths, ['pictures/photo-1.jpg']);
+    const done = [];
+    for (const { code } of runs) done.push(await ask('run', JSON.stringify({ code })));
+    assert.deepEqual(done.map(({ error }) => error), runs.map(() => undefined));
+    assert.deepEqual([done.at(-1).issues, done.at(-1).trial, done.at(-1).pictures.length], [[], true, 1]);
+  }
+  await page.close();
 });

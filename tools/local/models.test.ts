@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createGateway } from './gateway.ts';
 import { RUNS } from './room-script.ts';
+import { RUNS as WORLD } from './world-script.ts';
 
 const origin = `http://localhost:${Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6110) + 40}`;
 const PICTURE = 'data:image/png;base64,AAAA';
@@ -115,6 +116,12 @@ for (const [name, format] of Object.entries(FORMATS)) {
     assert.match((await next({ ...format, tools: [] }, wish)).text, /connection works/);
   });
 }
+
+test('a page that writes a world gets the script for worlds', async () => {
+  const format = FORMATS.messages!;
+  const turn = await next({ ...format, tools: [{ name: 'run', description: 'Runs JavaScript in the world.' }] }, format.user('写一个山谷'));
+  assert.equal(turn.run?.code, WORLD[0]![0]!.code);
+});
 
 test('a page of another origin may read the models and send its key', async () => {
   const preflight = await fetch(`${origin}/__local/models/v1/messages`, { method: 'OPTIONS', headers: { 'access-control-request-headers': 'authorization,x-api-key' } });

@@ -1,7 +1,7 @@
 // What the fixed replies build: a bedroom in four runs after the first message, and a warmer light after the second.
 // The code follows the guide for rooms in apps/studio/worker/modules/tools.ts, and studio.test.ts runs it in the real page.
 
-type Run = { zh: string; en: string; code: string };
+export type Run = { zh: string; en: string; code: string };
 
 const FURNITURE = `const add = (name, geometry, color, ...at) => {
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.85 }))
