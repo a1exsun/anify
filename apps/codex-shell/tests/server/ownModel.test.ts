@@ -22,3 +22,23 @@ it("asks the host of the page and leaves out private text of earlier turns, also
   expect(asked[0]!.url).toBe("http://phone.model/run-1");
   expect(asked[0]!.messages.map(({ content }) => content)).toEqual(["Turn  hello  there", "Turn ", " hello ", "plain"]);
 });
+
+it("waits for an answer as long as the run may take, not only the usual two minutes", async () => {
+  let answer!: (response: Response) => void;
+  const asked = vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; }));
+  vi.stubGlobal("fetch", asked);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const { provider, close } = await startOwnModel({ runId: "run-1", runTimeoutMs: 600_000 });
+  try {
+    const response = network(`${provider.modelProviderBaseUrl}/responses`, {
+      method: "POST", headers: { authorization: `Bearer ${provider.modelProviderApiKey}`, "content-type": "application/json" }, body: JSON.stringify({ input: [] }),
+    });
+    while (!asked.mock.calls.length) await new Promise(setImmediate);
+    vi.advanceTimersByTime(590_000);
+    answer(new Response('data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n', { headers: { "content-type": "text/event-stream" } }));
+    expect(await (await response).text()).toContain("response.completed");
+  } finally {
+    vi.useRealTimers();
+    await close();
+  }
+});

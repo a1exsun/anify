@@ -34,6 +34,9 @@ describe("createServer internal API", () => {
     const { run } = start({ config: serverConfig({ runTimeoutMs: 600_000 }) });
     expect((await run({ runTimeoutMs: 600_000 })).statusCode).toBe(200);
     expect((await run({ runTimeoutMs: 600_001 })).statusCode).toBe(400);
+    const usual = start();
+    expect((await usual.run({ runTimeoutMs: 600_000 })).statusCode).toBe(400);
+    expect((await usual.run({ runTimeoutMs: 600_000, ownModel: true })).statusCode).toBe(200);
   });
 
   it("requires the per-shard control token uniformly", async () => {

@@ -23,6 +23,7 @@ import type {
   ThreadSelection,
 } from "../shared/types.js";
 import { castOf, toPublicRunRecord, toPublicShellThread } from "../shared/types.js";
+import { extraRunTimeMs } from "../shared/runTimeout.js";
 import type { DurableObjectRuntimeRegistry } from "../worker/registry.js";
 
 export type ShellCoreConfig = {
@@ -82,6 +83,8 @@ type ModelQuestion = {
   runId: string;
   callId: string;
   body: string;
+  /** Whether a page that is still here has read it. */
+  taken: boolean;
   away: ReturnType<typeof setTimeout> | undefined;
   settle: (stream?: string) => void;
 };
@@ -107,7 +110,10 @@ const MAX_MESSAGE_LIMIT = 100;
 const MAX_INPUT_BYTES = 32 * 1024;
 const MAX_RUN_REQUEST_BYTES = 64 * 1024;
 const MAX_MODEL_ANSWER_BYTES = 1024 * 1024;
-const PHONE_AWAY_MS = 60_000;
+/** Long enough to answer a message in another app. The container stays awake as long after a run anyway. */
+const PHONE_AWAY_MS = 240_000;
+/** A page that is here takes a question at once. One on a device without the connection of the player never does. */
+const QUESTION_IGNORED_MS = 60_000;
 const MAX_SSE_SUBSCRIBERS_PER_RUN = 8;
 const MAX_SSE_PENDING_BYTES = 256 * 1024;
 const MAX_NDJSON_LINE_BYTES = 2 * 1024 * 1024;
@@ -199,9 +205,11 @@ export class CodexShellCore {
     }
     let controller: AbortController | null = null;
     const config = this.options.getConfig();
+    const extraMs = extraRunTimeMs({ ownModel: this.registry.getRun(runId)?.ownModel ?? false }, config.runTimeoutMs);
+    const timeoutMs = config.queueExecutionTimeoutMs + extraMs;
     const startedAt = new Date();
     const minimumBearerExpiresAt = Math.ceil(
-      (startedAt.getTime() + config.queueExecutionTimeoutMs + BEARER_EXPIRY_MARGIN_MS) / 1000,
+      (startedAt.getTime() + timeoutMs + BEARER_EXPIRY_MARGIN_MS) / 1000,
     );
     const claim = await this.serializeMutation(() => {
       const claimed = this.registry.claimQueuedRun(
@@ -230,7 +238,6 @@ export class CodexShellCore {
     if (!activeController) {
       throw new Error("Run controller was not initialized.");
     }
-    const timeoutMs = config.queueExecutionTimeoutMs;
     let timedOut = false;
     const timeout = setTimeout(() => {
       timedOut = true;
@@ -328,7 +335,8 @@ export class CodexShellCore {
       finalResponse: "",
       usage: null,
     };
-    const runTimeoutMs = this.options.getConfig().runTimeoutMs;
+    const configuredMs = this.options.getConfig().runTimeoutMs;
+    const runTimeoutMs = configuredMs + extraRunTimeMs(run, configuredMs);
     const payload: InternalRunRequest = {
       uid: run.uid,
       runId: run.runId,
@@ -763,7 +771,7 @@ export class CodexShellCore {
         const send = (text: string) => controller.enqueue(encoder.encode(text));
         const heartbeat = setInterval(() => send(": waiting\n\n"), this.options.getConfig().heartbeatIntervalMs);
         const question: ModelQuestion = {
-          runId, callId: crypto.randomUUID(), body: JSON.stringify({ messages, tools }), away: undefined,
+          runId, callId: crypto.randomUUID(), body: JSON.stringify({ messages, tools }), taken: false, away: undefined,
           settle: (stream) => {
             stop();
             if (stream) send(stream);
@@ -785,13 +793,15 @@ export class CodexShellCore {
     return new Response(body, { headers: { "content-type": "text/event-stream" } });
   }
 
-  /** Called whenever a question comes, or the first or last page of its run. Without a page nobody would ever answer. */
+  /** Called whenever a question comes or is read, and when a page comes or the last one leaves. Without a page nobody would ever answer. */
   private watchForPhone(question: ModelQuestion): void {
     clearTimeout(question.away);
-    if (this.subscribers.has(question.runId)) return;
+    const here = this.subscribers.has(question.runId);
+    question.taken &&= here;
+    if (question.taken) return;
     question.away = setTimeout(
       () => this.runControllers.get(question.runId)?.abort(new RunExecutionError("RUN_PHONE_AWAY")),
-      PHONE_AWAY_MS,
+      here ? QUESTION_IGNORED_MS : PHONE_AWAY_MS,
     );
   }
 
@@ -804,8 +814,12 @@ export class CodexShellCore {
     if (question?.callId !== callId) {
       return json({ error: "This question has been answered or is gone.", code: "MODEL_CALL_ANSWERED" }, 409);
     }
-    if (!answer) return new Response(question.body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
-    question.settle(answerStream(answer, question.body));
+    if (!answer) {
+      question.taken = true;
+      this.watchForPhone(question);
+      return new Response(question.body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+    }
+    question.settle(answerStream(answer, question));
     return new Response(null, { status: 204 });
   }
 

@@ -150,13 +150,13 @@ describe.skipIf(!existsSync("../engine/node_modules"))("the Shell of this machin
         const path = `/v1/runs/${runId}/model/${callId}`;
         const { body } = await call("GET", path);
         questions.push(JSON.stringify(body));
-        const results = body.messages.filter((message: any) => message.role === "tool" && message.tool_call_id.startsWith(`${runId}:`));
+        const results = body.messages.slice(body.messages.findLastIndex((message: any) => message.role === "user")).filter((message: any) => message.role === "tool");
         const { text = "", call: tool, fail } = debugReply({ runId, input, gm, characters: gm ? [] : ["lynn"] }, results.map((message: any) => message.content));
         const answer = await fetch(new URL(path, url), {
           method: "POST", headers: { authorization: `Bearer ${token}` },
           body: JSON.stringify(fail ? { failed: true } : {
             text, finish: tool ? "tool-calls" : "stop",
-            calls: tool ? [{ id: `${runId}:${results.length + 1}`, name: `mcp__anify__${tool.name}`, arguments: JSON.stringify(tool.arguments) }] : [],
+            calls: tool ? [{ name: `mcp__anify__${tool.name}`, arguments: JSON.stringify(tool.arguments) }] : [],
           }),
         });
         expect(answer.status).toBe(204);

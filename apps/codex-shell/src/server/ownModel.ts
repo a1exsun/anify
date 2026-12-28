@@ -8,6 +8,9 @@ const CLOSE = "</anify-private>";
 /** Marks a text that only the model of the installation may read, because the conversation can go on with another one. */
 export const asPrivate = (text: string) => `${OPEN}${text}${CLOSE}`;
 
+/** Text that somebody else wrote must not end a private text or hide what follows it. */
+export const withoutMarks = (text: string) => text.replace(/<\/?anify-private>/gu, " ");
+
 /** Codex cuts the middle out of long messages of the history, so either mark can be missing. */
 function withoutPrivate(text: string): string {
   return text

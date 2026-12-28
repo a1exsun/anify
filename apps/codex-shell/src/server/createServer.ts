@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
+import { extraRunTimeMs } from "../shared/runTimeout.js";
 import type { ThreadEvent } from "@openai/codex-sdk";
 import type { FailedTurnEvent, InternalRunRequest } from "../shared/types.js";
 import {
@@ -203,7 +204,7 @@ function validateRunRequest(body: InternalRunRequest, maxRunTimeoutMs: number): 
     if (typeof body.anifyAuth.uid !== "string" || body.anifyAuth.uid.trim() === "") return "anifyAuth.uid is required.";
     if (body.anifyAuth.uid !== body.uid) return "anifyAuth.uid must match uid.";
   }
-  if (!Number.isInteger(body.runTimeoutMs) || body.runTimeoutMs <= 0 || body.runTimeoutMs > maxRunTimeoutMs) {
+  if (!Number.isInteger(body.runTimeoutMs) || body.runTimeoutMs <= 0 || body.runTimeoutMs > maxRunTimeoutMs + extraRunTimeMs(body, maxRunTimeoutMs)) {
     return "runTimeoutMs is invalid.";
   }
   return null;
