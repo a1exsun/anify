@@ -141,6 +141,7 @@ test('a draft that changed starts a new conversation, and one that cannot talk l
   await chat();
   await expect(page.getByTestId('global-request-error')).toBeVisible();
   await expect(page.getByRole('textbox')).toBeDisabled();
+  await expect(page.locator('.character-wrapper img')).toHaveAttribute('src', '/r2/thera.webp');
   studio.status = 200;
   await page.getByTestId('global-request-error').getByRole('button', { name: 'Retry' }).tap();
   await expect(page.getByRole('textbox')).toBeEnabled();

@@ -76,6 +76,8 @@ interface Answer {
   question: string | null;
   draftId: string;
   trial: Trial | null | undefined;
+  /** Whether there was no answer. The last picture stays, but nobody knows which version to talk to. */
+  failed?: boolean;
   /** Whether the draft was changed since the last answer, which begins a new conversation. */
   renewed: boolean;
 }
@@ -99,7 +101,7 @@ function useTrial(draftId: string | undefined, home: boolean, chatting: boolean)
     }, (error: unknown) => {
       if (controller.signal.aborted) return;
       reportGlobalRequestError(error, { endpoint: TRIAL_ENDPOINT, retry: () => setAttempt((count) => count + 1) });
-      setAnswer({ question, draftId, trial: undefined, renewed: false });
+      setAnswer((last) => ({ question, draftId, trial: last?.draftId === draftId ? last.trial : undefined, failed: true, renewed: false }));
     });
     return () => {
       controller.abort();
@@ -119,7 +121,8 @@ function useTrial(draftId: string | undefined, home: boolean, chatting: boolean)
     setAnswer((last) => last?.draftId === draftId ? answered(last, last.question, draftId, newest) : last);
     return true;
   }, [characterId, draftId]);
-  return { asking, trial: trial ?? undefined, gone: !asking && trial === null, renewed: !asking && answer?.draftId === draftId && !!answer?.renewed, renew };
+  const failed = answer?.draftId === draftId && !!answer?.failed;
+  return { ready: !asking && !failed, asking, trial: trial ?? undefined, gone: !asking && !failed && trial === null, renewed: !asking && answer?.draftId === draftId && !!answer?.renewed, renew };
 }
 
 interface ActiveContact {
@@ -141,14 +144,14 @@ export function useActiveContact(home: boolean, chatting: boolean): ActiveContac
   const { world, published, people, characters, failed, readAgain, settled } = useListedContacts(home);
   const draftId = draftOf(key);
   const unread = settled && failed && !!key && !draftId && !world.some((candidate) => candidate.key === key);
-  const { trial, asking, gone, renewed, renew } = useTrial(draftId, home, chatting);
+  const { trial, ready, asking, gone, renewed, renew } = useTrial(draftId, home, chatting);
   const contact = useMemo((): Contact | undefined => {
-    if (draftId) return trial && { ...cardContact(draftKey(draftId), trial, language), characterId: asking ? undefined : trial.characterId, draftId };
+    if (draftId) return trial && { ...cardContact(draftKey(draftId), trial, language), characterId: ready ? trial.characterId : undefined, draftId };
     if (!settled || unread) return undefined;
     const first = people.find(({ id }) => id === currentWorld?.world.defaultCharacter);
     const contacts = [...world, ...published];
     return contacts.find((candidate) => candidate.key === key)
       ?? defaultContact(contacts, first) ?? (first ? personContact(first, characters, language) : contacts[0]);
-  }, [asking, characters, currentWorld, draftId, key, language, people, published, settled, trial, unread, world]);
+  }, [characters, currentWorld, draftId, key, language, people, published, ready, settled, trial, unread, world]);
   return { contact, asking, gone, renewed, renew, readAgain: unread ? readAgain : undefined };
 }
