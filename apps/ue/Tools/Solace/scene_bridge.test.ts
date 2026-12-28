@@ -7,10 +7,11 @@ import {URL} from 'node:url';
 type Point = {pointId: string; kind: string; title: string};
 type Message = {type: string; v: number; [field: string]: unknown};
 type Canvas = {
+  requestPointerLock?(): Promise<void>; classList?: {toggle(name: string, on: boolean): void};
   focuses: number; focus(): void; cancelled: number; cancelSolaceTouches(): void; setSolaceTop?(top: number): void;
   solaceScene?: {bind(memory: SharedArrayBuffer, state: number, text: number, size: number): void; activate(id: string): boolean;
     take(memory: SharedArrayBuffer, plan: number, planSize: number, model: number, modelSize: number): boolean;
-    staged(ok: boolean): void; menu(open: boolean): void; pick(id: string): void; button(key: string): void; leave(): boolean};
+    staged(ok: boolean): void; menu(open: boolean): void; gamepad(used: boolean): void; pick(id: string): void; button(key: string): void; leave(): boolean};
 };
 type Bridge = {
   connect(canvas: Canvas): Promise<boolean>;
@@ -20,7 +21,7 @@ type Bridge = {
 type Page = {
   ready: [Message, string, [MessagePort]][]; body: {dataset: Record<string, string>}; focused: boolean; canvas: Canvas; mutate?(): void;
   window: EventTarget & {
-    Module: {ueAudioContext?: unknown; ueWebExitingLock?: boolean};
+    Module: {ueAudioContext?: unknown; ueWebExitingLock?: boolean; ueWebPageWanted?: boolean; ueWebPage?: {lock(): void}; ueWebLockRefusedEnd?(): void};
     restartPage(reason: string, detail: object): unknown; ueOnWebGPUDeviceLost(): void;
   };
 };
@@ -401,5 +402,153 @@ test('a stalled canvas reports the cover and actual renderer without arbitrary e
   p.bind();
   await new Promise(resolve => setTimeout(resolve, 1100));
   assert.deepEqual(p.progress, [{type: 'anify.scene.progress', v: 1, cover: 'level', tier: 'forward', bound: true, frame: false}]);
+  p.port.close();
+});
+
+type Key = {key: string; keyCode: number; repeat?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean};
+const W = {key: 'w', keyCode: 87}, D = {key: 'd', keyCode: 68}, F = {key: 'f', keyCode: 70}, ALT = {key: 'Alt', keyCode: 18, altKey: true};
+
+/** A playable scene that wants the mouse, with a browser that gives the lock when `grant` is called, and an engine that writes down what reaches it. */
+async function openWithMouse() {
+  class Keyboard extends Event {
+    constructor(type: string, init: object) {
+      super(type, {cancelable: true});
+      for (const name of ['key', 'keyCode', 'repeat', 'ctrlKey', 'metaKey', 'altKey']) Object.assign(this, {[name]: (init as Record<string, unknown>)[name]});
+    }
+  }
+  const element = () => ({lines: [] as {textContent: string}[], attributes: {} as Record<string, string>, id: '', lang: '',
+    setAttribute(name: string, value: string) { this.attributes[name] = value; }, replaceChildren(...lines: {textContent: string}[]) { this.lines = lines; },
+    get textContent() { return this.lines.map(line => line.textContent).join(''); }, set textContent(_) {}});
+  const appended: ReturnType<typeof element>[] = [];
+  const doc = Object.assign(new EventTarget(), document, {
+    head: {append() {}}, createElement: (tag: string) => tag === 'p' ? {textContent: ''} : element(),
+    exitPointerLock() { doc.pointerLockElement = null; doc.dispatchEvent(new Event('pointerlockchange')); },
+  });
+  Object.assign(page.body, {append: (added: ReturnType<typeof element>) => appended.push(added)});
+  Object.assign(globalThis, {document: doc, KeyboardEvent: Keyboard});
+  page.focused = true;
+  let asks = 0;
+  Object.assign(page.canvas, {classList: {toggle() {}}, requestPointerLock: async () => { asks++; }});
+  const p = await open();
+  const engine: string[] = [];
+  for (const type of ['keydown', 'keyup', 'mousedown', 'mousemove', 'wheel'])
+    window.addEventListener(type, event => engine.push(type + ((event as Event & Partial<Key>).key ? ' ' + (event as Event & Partial<Key>).key : '')), true);
+  // The engine page sets up its lock on the first click anywhere, and UE says when it wants the mouse.
+  doc.addEventListener('click', () => { window.Module.ueWebPage ??= {lock: () => { page.canvas.requestPointerLock!().catch(() => {}); }}; }, true);
+  window.Module.ueWebPageWanted = true;
+  await p.say(start());
+  const playable = () => {
+    p.bind();
+    page.body.dataset.cover = 'lifted';
+    window.dispatchEvent(new Event('ue-first-canvas-frame'));
+  };
+  return {...p, playable, layer: appended[0]!, asks: () => asks,
+    /** What has reached the engine since the last call. */
+    engine: () => engine.splice(0),
+    grant() { doc.pointerLockElement = page.canvas; doc.dispatchEvent(new Event('pointerlockchange')); },
+    lose() { doc.exitPointerLock(); },
+    press(type: 'keydown' | 'keyup', key: Key) { const event = new Keyboard(type, key); window.dispatchEvent(event); return event; }};
+}
+const appear = () => new Promise(resolve => setTimeout(resolve, 450));
+
+test('a walking key takes the mouse and then walks, and under the layer nothing else reaches the game', async () => {
+  const p = await openWithMouse();
+  p.playable();
+  await appear();
+  assert.deepEqual([p.layer.attributes.role, p.layer.lang, p.layer.lines.map(line => line.textContent)],
+    ['status', 'zh', ['点击画面或按 WASD 继续', '按住 Left Alt 显示鼠标 · Esc 打开菜单']]);
+  await p.say({type: 'anify.scene.language', v: 1, language: 'en'});
+  await appear();
+  assert.match(p.layer.textContent, /^Click the scene or press WASD/);
+  for (const key of [F, {key: 'Escape', keyCode: 27}, {...W, ctrlKey: true}, {...D, metaKey: true}]) {
+    assert.equal(p.press('keydown', key).defaultPrevented, false); // the shortcuts of the browser still work
+    p.press('keyup', key);
+  }
+  assert.equal(p.press('keydown', {key: 'Tab', keyCode: 9}).defaultPrevented, true); // the focus stays in the frame
+  p.press('keyup', {key: 'Tab', keyCode: 9});
+  for (const type of ['mousemove', 'wheel']) window.dispatchEvent(new Event(type));
+  assert.equal(p.asks(), 0);
+  assert.ok(p.engine().every(entry => entry.startsWith('keyup')));
+
+  p.press('keydown', W);
+  p.press('keydown', {...W, repeat: true});
+  assert.equal(p.asks(), 1);
+  assert.deepEqual(p.engine(), []);
+  await appear(); // the browser refused it, as after Escape, and the next key or click asks again
+  p.press('keydown', D);
+  p.press('keyup', D);
+  window.dispatchEvent(new Event('mousedown'));
+  assert.equal(p.asks(), 3);
+  assert.deepEqual(p.engine(), ['keyup d']);
+  p.grant();
+  assert.deepEqual(p.engine(), ['keydown w']);
+  assert.equal(p.layer.textContent, '');
+  p.press('keyup', W);
+  p.press('keydown', F);
+  p.press('keydown', W);
+  assert.deepEqual(p.engine(), ['keyup w', 'keydown f', 'keydown w']);
+  assert.equal(p.asks(), 3);
+
+  p.lose(); // with W down: UE must not walk on under the layer
+  await appear();
+  assert.notEqual(p.layer.textContent, '');
+  assert.deepEqual(p.engine().sort(), ['keyup f', 'keyup w']);
+  p.port.close();
+});
+
+test('the layer stays away while the mouse is not missing', async () => {
+  const p = await openWithMouse();
+  const hidden = async (why: string) => { await appear(); assert.equal(p.layer.textContent, '', why); };
+  await hidden('before the scene is playable');
+  p.press('keydown', W);
+  p.press('keyup', W);
+  assert.equal(p.asks(), 0);
+  p.playable();
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(p.layer.textContent, '', 'the lock may still come back by itself');
+  await p.say({type: 'anify.scene.pause', v: 1});
+  await hidden('the host paused the scene');
+  p.press('keydown', W);
+  p.press('keyup', W);
+  assert.equal(p.asks(), 0);
+  await p.say({type: 'anify.scene.resume', v: 1});
+  p.scene.gamepad(true);
+  await hidden('the player uses a gamepad');
+  p.scene.gamepad(false);
+  window.Module.ueWebPageWanted = false;
+  await hidden('a menu, a table, a touch or Left Alt: UE does not want the mouse');
+  window.Module.ueWebPageWanted = true;
+  await appear();
+  assert.notEqual(p.layer.textContent, '');
+  window.ueOnWebGPUDeviceLost();
+  await hidden('the scene has failed');
+  p.engine();
+  p.press('keydown', F);
+  assert.deepEqual(p.engine(), ['keydown f']);
+  p.port.close();
+});
+
+test('Left Alt frees the mouse for the host too: no menu of the browser, no lock without the focus, no key left down', async () => {
+  const p = await openWithMouse();
+  let ended = 0;
+  window.Module.ueWebLockRefusedEnd = () => { ended++; };
+  p.playable();
+  p.grant();
+  for (const key of [ALT, {key: 'ArrowLeft', keyCode: 37, altKey: true}]) assert.equal(p.press('keydown', key).defaultPrevented, true);
+  assert.equal(p.press('keydown', {...F, altKey: true}).defaultPrevented, false);
+  p.press('keydown', W);
+  p.lose();
+  window.dispatchEvent(new Event('blur')); // the host has the focus now, and no keyup comes
+  await assert.rejects(page.canvas.requestPointerLock!(), {name: 'WrongDocumentError'});
+  assert.equal(p.asks(), 0);
+  await appear();
+  assert.notEqual(p.layer.textContent, '');
+  p.engine();
+  window.dispatchEvent(new Event('mousedown'));
+  assert.equal(p.asks(), 1);
+  window.dispatchEvent(new Event('blur')); // under the layer UE must not take this for a lost lock and open its menu
+  assert.equal(ended, 2);
+  p.grant();
+  assert.deepEqual(p.engine(), []);
   p.port.close();
 });

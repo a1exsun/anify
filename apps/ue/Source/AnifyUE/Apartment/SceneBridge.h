@@ -41,6 +41,8 @@ namespace SceneBridge
 	void ReportStaged(bool bOk);
 	/** A menu lies over the scene, or none does any more. */
 	void ReportMenu(bool bOpen);
+	/** The player took up a gamepad, which needs no mouse, or put it down. */
+	void ReportGamepad(bool bUsed);
 	void Pick(const FString& Id);
 	/** Hands a key to the buttons that the page draws for a game: "previous", "next", "press", or "away" when the player goes back to the pieces. */
 	void Button(const TCHAR* Key);
@@ -56,6 +58,7 @@ namespace SceneBridge
 	extern FString LastPicked;
 	extern FString LastButton;
 	extern bool bEnglish;
+	extern bool bGamepad;
 	extern TArray<bool> MenuReports;
 #endif
 }

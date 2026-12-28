@@ -8,7 +8,7 @@
 
 | 位置 | 职责 |
 | --- | --- |
-| [scene-bridge.js](../Build/Wasm/Template/scene-bridge.js) | 核对父源、交出唯一端口、校验每条消息、静音、释放指针锁和触点、上报 `playable` 与 `failed`、禁止自行重载 |
+| [scene-bridge.js](../Build/Wasm/Template/scene-bridge.js) | 核对父源、交出唯一端口、校验每条消息、静音、捕获和释放鼠标、释放触点、上报 `playable` 与 `failed`、禁止自行重载 |
 | [wasm-gate.js](../Build/Wasm/Template/wasm-gate.js) | 只有在 iframe 内才加载桥。内嵌竖屏不显示横屏提示，iPhone 内嵌不要求主屏安装。内嵌时隐藏场景页自己的加载步骤、标题、进度条和声音提示，由宿主显示；直接打开场景页时照常显示 |
 | [SceneBridge](../Source/AnifyUE/Apartment/SceneBridge.cpp) | 与页面共用的信箱，安全落点表 |
 | [SceneEntrance](../Source/AnifyUE/Apartment/SceneEntrance.cpp) | 空间入口：距离、朝向、所在一侧、标牌 |
@@ -95,6 +95,17 @@ iPhone 从主屏幕打开时，状态栏会盖住 iframe 的顶部，而 iframe 
 
 场景的设置、「游戏柜」或「房间」菜单打开时，场景发 `anify.scene.menu`，字段只有 `open`，值是 `true`。都关上时发 `false`，不管是玩家关的，还是因为暂停、开桌子或换房间关的。只在变化时发，所以宿主在 `start` 之后先当作关着。宿主用它收起自己盖在场景上的按钮。
 
+## 鼠标
+
+场景要用鼠标转视角，但浏览器只在玩家点击画面或按键之后才交出鼠标，在宿主页面上的点击不算。内嵌时由场景页自己处理，宿主不用发消息：
+
+- 场景需要鼠标却没有捕获时，盖一层半透明提示，按宿主给的语言显示。这时键盘和鼠标都传不到引擎，触点、手柄和浏览器自己的快捷键照常。
+- 点击画面，或按 `W A S D`、方向键，就捕获。按着不放的移动键会接着走。玩家按 `Esc` 离开后，Chrome 约 1.3 秒内不肯再给，这时提示留着，再按一次或再点一次就好。
+- 可玩之前、宿主暂停时、菜单打开时、牌桌上、按住 `Left Alt` 时、用触屏或手柄时都没有提示。鼠标会自己回来时（松开 `Left Alt`、暂停结束），等 0.3 秒还没回来才显示。
+- 按住 `Left Alt` 放出鼠标，可以点宿主的按钮。点了以后焦点在宿主，场景收不到松开，所以当作已经松开，显示提示，也不会把鼠标抢回来。
+
+宿主盖住场景的内容关闭后，要让 iframe 重新得到焦点（`frame.focus()`），鼠标才会自己回来，移动键也才有用。Safari 不认脚本给的焦点，玩家要先点一下画面。没有指针锁的浏览器不显示提示。
+
 ## 语言
 
 宿主在 `start` 之后发 `anify.scene.language`，字段只有 `language`，值是 `zh` 或 `en`。没收到之前是中文。随时可以再发，屏幕上的文字立即改变，不用重新打开设置。点位标题由宿主给，场景不翻译。
@@ -156,15 +167,17 @@ python3 -B Tools/Solace/scene_server.py <导出目录>/Wasm --host-origin http:/
 node --run test
 "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/AnifyUE.uproject" /Game/Solace/Lvl_Solace -game -nullrhi \
   -unattended -nop4 -nosplash -ExecCmds="Automation RunTests Anify.Apartment.SceneBridge; Quit"
-# 服务需另外允许各场景所用的宿主端口，例如 19179 到 19181、19183 和 19184。guard 使用未列入的端口。
+# 服务需另外允许各场景所用的宿主端口，例如 19179 到 19181、19183 到 19186。guard 使用未列入的端口。
 python Tools/Solace/scene_e2e.py painting <输出目录> --host-port 19179
 python Tools/Solace/scene_e2e.py cabinet <输出目录> --host-port 19180
 python Tools/Solace/scene_e2e.py room <输出目录> --host-port 19183
 python Tools/Solace/stage_sample.py <样例目录>
 python Tools/Solace/scene_e2e.py table <输出目录> --host-port 19184 --table <样例目录>
 python Tools/Solace/scene_e2e.py desktop <输出目录> --host-port 19181
+python Tools/Solace/scene_e2e.py capture <输出目录> --host-port 19185
+python Tools/Solace/scene_e2e.py pointer <输出目录> --host-port 19186 --table <样例目录>
 python Tools/Solace/scene_e2e.py guard <输出目录> --host-port 19182
 ```
 
-浏览器验收只用真实触点、键盘和鼠标，测试宿主自带契约的最小实现。自动化结果以日志里的 `Result=` 为准，进程退出码不可靠。
+浏览器验收用真实触点、键盘和鼠标，测试宿主自带契约的最小实现。手柄和指针锁由测试模拟：真的指针锁会抢走这台电脑正在用的鼠标，没有窗口的浏览器也一样。模拟没装上时测试立即停止。自动化结果以日志里的 `Result=` 为准，进程退出码不可靠。
 

@@ -13,6 +13,7 @@ namespace SceneBridge
 	FString LastPicked;
 	FString LastButton;
 	bool bEnglish = false;
+	bool bGamepad = false;
 	TArray<bool> MenuReports;
 #endif
 
@@ -144,6 +145,18 @@ namespace SceneBridge
 		MAIN_THREAD_EM_ASM({
 			Module['canvas'].solaceScene?.menu($0 !== 0);
 		}, int32(bOpen));
+#endif
+	}
+
+	void ReportGamepad(bool bUsed)
+	{
+#if WITH_DEV_AUTOMATION_TESTS
+		bGamepad = bUsed;
+#endif
+#if defined(__EMSCRIPTEN__)
+		MAIN_THREAD_EM_ASM({
+			Module['canvas'].solaceScene?.gamepad($0 !== 0);
+		}, int32(bUsed));
 #endif
 	}
 

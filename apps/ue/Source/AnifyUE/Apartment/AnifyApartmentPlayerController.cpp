@@ -599,6 +599,7 @@ void AAnifyApartmentPlayerController::SetActiveInputDevice(EAnifyInputDeviceType
 		TouchWidget->ResetInput();
 	}
 	ActiveInputDevice = Device;
+	SceneBridge::ReportGamepad(Device == EAnifyInputDeviceType::Gamepad);
 	if (bWasTouch || IsTouchInput())
 	{
 		bAltCursorMode = false;

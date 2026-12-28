@@ -98,6 +98,13 @@ bool FSceneBridgeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Closed after the pause"), Reports([PC] { PC->SetScenePaused(false); }), {});
 	PC->OfferScenePoints({});
 
+	// The page asks for the mouse unless the player uses a gamepad.
+	Key(EKeys::Gamepad_DPad_Left, IE_Pressed);
+	TestTrue(TEXT("The page hears of the gamepad"), SceneBridge::bGamepad);
+	Key(EKeys::W, IE_Pressed);
+	Key(EKeys::W, IE_Released);
+	TestFalse(TEXT("The page hears of the keyboard"), SceneBridge::bGamepad);
+
 	const FVector Place = Visitor->GetActorLocation();
 	const FRotator View(-7, 71, 0);
 	PC->SetControlRotation(View);

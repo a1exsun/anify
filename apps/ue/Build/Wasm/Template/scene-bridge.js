@@ -105,9 +105,109 @@ export function encodeScene(points, anchorId) {
   return new TextEncoder().encode([anchorId, ...points.map(p => p.pointId + '\t' + p.title)].join('\n') + '\n');
 }
 
+// The keys that walk: W A S D and the arrows, by the code that UE reads.
+const WALK = [87, 65, 83, 68, 37, 38, 39, 40];
+const HINT = {
+  zh: ['点击画面或按 WASD 继续', '按住 Left Alt 显示鼠标 · Esc 打开菜单'],
+  en: ['Click the scene or press WASD to continue', 'Hold Left Alt to free the mouse · Esc for the menu'],
+};
+
+/**
+ * While the scene wants the mouse and does not have it, a walking key takes it as a click does. A dimmed layer says so, and under
+ * it no key and no mouse reaches UE. Touches pass, so a player may change to them.
+ */
+function askForMouse(canvas, {isLive, needsNoMouse, language}) {
+  if (!canvas.requestPointerLock) return; // an iPad with a keyboard could never lift the layer
+  // Chrome also gives the lock to a frame without the focus. A player who has just clicked a button of the host needs the mouse there.
+  let away = false;
+  const request = canvas.requestPointerLock.bind(canvas);
+  canvas.requestPointerLock = async options => {
+    if (away) throw new DOMException('The focus is in the host.', 'WrongDocumentError');
+    return request(options);
+  };
+  const layer = document.createElement('div');
+  layer.id = 'ask-mouse';
+  layer.setAttribute('role', 'status');
+  const style = document.createElement('style');
+  style.textContent = `#ask-mouse{position:fixed;inset:0;z-index:3;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+    padding:24px;box-sizing:border-box;color:#fff;font:600 22px/1.4 system-ui,sans-serif;text-align:center;text-wrap:balance}
+    #ask-mouse:not(:empty){background:#000a}#ask-mouse p{margin:0}#ask-mouse p+p{font-size:15px;font-weight:400}
+    canvas.asks-mouse{cursor:pointer !important}`;
+  document.head.append(style);
+  document.body.append(layer);
+
+  const held = new Map(); // the first keydown of each key that is down
+  let shown = false, lackingSince, relaying = false;
+  const isLacking = () => isLive() && !!window.Module?.ueWebPageWanted && !document.pointerLockElement;
+  const lock = () => {
+    document.dispatchEvent(new Event('click')); // the engine page sets up its lock on the first click, and a key is none
+    window.Module.ueWebPage.lock();
+  };
+  const relay = (type, events) => {
+    relaying = true;
+    for (const event of events) window.dispatchEvent(new KeyboardEvent(type, event));
+    relaying = false;
+  };
+
+  function update() {
+    // A lock that comes back by itself takes a moment after the scene wants it.
+    if (isLacking() && !needsNoMouse()) lackingSince ??= performance.now();
+    else lackingSince = undefined;
+    const show = performance.now() - lackingSince >= 300;
+    if (show !== shown) {
+      shown = show;
+      canvas.classList.toggle('asks-mouse', show);
+      if (show) relay('keyup', held.values());
+    }
+    const lines = show ? HINT[language()] : [];
+    if (layer.textContent === lines.join('')) return;
+    layer.lang = language();
+    layer.replaceChildren(...lines.map(line => Object.assign(document.createElement('p'), {textContent: line})));
+  }
+  const timer = setInterval(update, 100);
+  document.addEventListener('pointerlockchange', () => {
+    update();
+    if (document.pointerLockElement) relay('keydown', WALK.flatMap(code => held.get(code) ?? []));
+  });
+
+  // These run before the listeners of the engine, which starts later.
+  function onKey(event) {
+    if (relaying) return;
+    away = false;
+    // Windows opens the menu of the browser on Alt and goes back a page on Alt with an arrow.
+    if (event.key === 'Alt' || (event.altKey && event.key.startsWith('Arrow'))) event.preventDefault();
+    // While Command is down, macOS reports no key that comes up.
+    if (event.type === 'keyup') return void (event.key === 'Meta' ? held.clear() : held.delete(event.keyCode));
+    if (!held.has(event.keyCode) && !event.metaKey) held.set(event.keyCode, event);
+    const takes = isLacking() && WALK.includes(event.keyCode) && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (takes && !event.repeat) lock();
+    if (!takes && !shown) return;
+    event.stopImmediatePropagation();
+    // The engine page keeps Tab from leaving the frame, but when it loads later than this it no longer hears of the key.
+    if (event.key === 'Tab') event.preventDefault();
+  }
+  function onMouse(event) {
+    if (event.type === 'mousedown') away = false; // the focus follows only after this event
+    if (!shown) return;
+    event.stopImmediatePropagation();
+    if (event.type === 'mousedown') lock();
+  }
+  for (const type of ['keydown', 'keyup']) window.addEventListener(type, onKey, true);
+  for (const type of ['mousedown', 'mousemove', 'wheel']) window.addEventListener(type, onMouse, true);
+  window.addEventListener('focus', () => { away = false; });
+  window.addEventListener('blur', () => {
+    away = true;
+    held.clear();
+    // The engine opens the menu when the focus goes after a refused lock. The layer already says what to do, and a menu would
+    // take the button away that the player clicks in the host.
+    window.Module?.ueWebLockRefusedEnd?.();
+  });
+  window.addEventListener('pagehide', () => clearInterval(timer), {once: true});
+}
+
 function openScene(canvas, origin) {
   const {port1: port, port2} = new MessageChannel();
-  let started = false, paused = false, english = false, playable = false, ended = false, frame = false;
+  let started = false, paused = false, english = false, playable = false, ended = false, frame = false, gamepad = false;
   let allowed = new Set(), touchable = new Set(), parcels = [], mailbox, pending, failure, lastUse = -Infinity, lastButton = -Infinity;
   let sound = false, muted, muteTimer;
 
@@ -116,6 +216,8 @@ function openScene(canvas, origin) {
   const focus = canvas.focus.bind(canvas);
   canvas.focus = () => { if (document.hasFocus() || navigator.userActivation?.isActive) focus(); };
   window.addEventListener('focus', () => canvas.focus());
+
+  askForMouse(canvas, {isLive: () => playable && !paused && !ended, needsNoMouse: () => gamepad, language: () => english ? 'en' : 'zh'});
 
   const send = (type, body) => {
     if (!ended) port.postMessage({type: 'anify.scene.' + type, v: 1, ...body});
@@ -309,6 +411,10 @@ function openScene(canvas, origin) {
     /** The host hides its own controls while a menu of the scene is open. */
     menu(open) {
       send('menu', {open});
+    },
+    /** Whether the player uses a gamepad. */
+    gamepad(used) {
+      gamepad = used;
     },
     /** Only a piece that the latest show lets the player choose. */
     pick(id) {

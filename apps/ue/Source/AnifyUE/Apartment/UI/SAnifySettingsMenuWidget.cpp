@@ -365,6 +365,7 @@ void SAnifySettingsMenuWidget::Construct(const FArguments& InArgs)
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("跳跃"), TEXT("Space"), TEXT("A / ✕")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("蹲伏"), TEXT("C"), TEXT("右摇杆按下 R3")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("交互"), TEXT("F"), TEXT("B / ◯")) ]
+								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("捕获鼠标"), TEXT("点击画面 / 移动键"), TEXT("—")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("解锁鼠标指针"), TEXT("按住 Left Alt"), TEXT("—")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("隐藏/显示 HUD"), TEXT("H"), TEXT("View / Share")) ]
 								+ SVerticalBox::Slot().AutoHeight() [ BuildControlGuideRow(TEXT("打开/关闭菜单"), TEXT("Esc / Tab"), TEXT("Start / Options")) ]

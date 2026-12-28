@@ -65,6 +65,8 @@ namespace SceneText
 			{TEXT("十字键 ←"), FText::FromString(TEXT("D-pad ←"))},
 			{TEXT("右摇杆按下 R3"), FText::FromString(TEXT("Press right stick"))},
 			{TEXT("交互"), FText::FromString(TEXT("Interact"))},
+			{TEXT("捕获鼠标"), FText::FromString(TEXT("Capture the mouse"))},
+			{TEXT("点击画面 / 移动键"), FText::FromString(TEXT("Click / Movement keys"))},
 			{TEXT("解锁鼠标指针"), FText::FromString(TEXT("Free the pointer"))},
 			{TEXT("按住 Left Alt"), FText::FromString(TEXT("Hold Left Alt"))},
 			{TEXT("隐藏/显示 HUD"), FText::FromString(TEXT("Hide / show HUD"))},
