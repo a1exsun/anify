@@ -326,7 +326,7 @@ export const zh = {
         changeArtist: '换一个',
         noConnection: '还没有选好由谁来画。',
         draw: '画一张',
-        drawing: '正在画，要等一会儿…',
+        drawing: '正在画，要等一会儿。画完前别切走。',
         busy: '上一张还没画完。',
         stop: '停止',
         stopped: '停下了。这张可能已经扣费。',

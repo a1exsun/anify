@@ -476,7 +476,7 @@ test('a drawing of the AI goes on when the player leaves, and is neither lost no
   // The AI goes on by itself and asks for its drawing again, which is still the same.
   await page.getByRole('link', { name: '返回创作' }).click();
   await page.getByRole('link', { name: /沈灯/ }).click();
-  await expect(page.getByRole('status', { name: /正在画/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '画完前别切走' })).toBeVisible();
   await expect.poll(() => asked.length).toBe(3);
   // It is done while nobody looks.
   await page.getByRole('link', { name: '返回创作' }).click();
@@ -503,7 +503,7 @@ test('a drawing of the player is still there after they left and came back, and 
     await page.getByRole('link', { name: '返回创作' }).click();
     await page.getByRole('link', { name: /沈灯/ }).click();
     await openCard(page);
-    await expect(panel(page).getByRole('status')).toContainText('正在画');
+    await expect(panel(page).getByRole('status')).toContainText('画完前别切走');
     await expect(panel(page).getByRole('button', { name: '画一张' })).toHaveCount(0);
   };
   await draw();

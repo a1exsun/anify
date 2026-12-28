@@ -326,7 +326,7 @@ export const en = {
         changeArtist: 'Change',
         noConnection: 'Nobody is chosen to draw yet.',
         draw: 'Draw one',
-        drawing: 'Drawing, this takes a while…',
+        drawing: 'Drawing, this takes a while. Do not switch to another app until it is done.',
         busy: 'The last one is still being drawn.',
         stop: 'Stop',
         stopped: 'Stopped. You may have been charged for this one.',

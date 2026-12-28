@@ -61,7 +61,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
               <span className="relative flex w-[40%] shrink-0 items-end justify-center overflow-hidden pt-2">
                 {saved.portrait ? <CharacterPortrait alt={t('create.character.portrait.title')} className="h-full shrink-0" face={character.face} figure={character.figure} src={saved.portrait} />
                   : <span className="m-auto size-20 rounded-full border border-white/20 bg-white/10"><NameInitial name={text(character.name)} /></span>}
-                {drawing && <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white"><Loader2 aria-label={t('create.character.portrait.drawing')} className="animate-spin" size={28} role="status" /></span>}
+                {drawing && <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white"><Loader2 aria-hidden className="animate-spin" size={28} /></span>}
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-1 overflow-y-auto p-3 text-base leading-6 text-white/80 [overflow-wrap:anywhere]">
                 <span className="font-semibold text-white">{name}</span>
@@ -97,6 +97,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
       </div>
 
       {open !== 'card' && <SaveState card={card} />}
+      {open !== 'card' && drawing && <p className="text-base leading-6 text-white/85" role="status">{t('create.character.portrait.drawing')}</p>}
       {open !== 'card' && card.notice && <p className="text-base leading-6 text-amber-200" role="alert">{card.notice}</p>}
       {draft?.state === 'declined' && (
         <p className="text-base leading-6 text-white/85">
