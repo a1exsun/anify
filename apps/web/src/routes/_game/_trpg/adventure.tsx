@@ -65,7 +65,7 @@ import { useMapStore } from "@/stores/mapStore";
 import { setSound, useSound } from "@/stores/sound";
 import { useAdventureViewStore } from "@/stores/adventureViewStore";
 import { usePublishedCharacters } from "@/hooks/useContacts";
-import { partySpeakers } from "@/lib/contacts";
+import { isOffline, partySpeakers } from "@/lib/contacts";
 import { useMediaBookmarks } from "@/hooks/useMediaBookmarks";
 import type { Enemy } from "@anify/module-contract";
 import { ChoiceButtons } from "./adventure/-ChoiceButtons";
@@ -107,6 +107,8 @@ interface PartyChatNpc {
   characterId: string;
   name: string;
   replyAliases: string[];
+  /** Whether nobody answers, so that only the earlier private chat can be read. */
+  offline: boolean;
   avatar?: string;
 }
 
@@ -294,7 +296,7 @@ function AdventurePage() {
     [currentWorld, save?.currentAreaId, save?.worldId],
   );
 
-  const { data: publishedCharacters } = usePublishedCharacters(true);
+  const { data: publishedCharacters, error: publishedCharactersError } = usePublishedCharacters(true);
   const partyMembers = useMemo<PartyChatNpc[]>(() => {
     if (!canonicalSaveReady) return [];
     if (save?.companion) return [];
@@ -307,14 +309,18 @@ function AdventurePage() {
       characterId: character.characterId!,
       name: character.name,
       replyAliases: speakers[index]!.aliases,
+      offline: isOffline(character.characterId!, publishedCharacters),
       avatar: character.portrait,
     }));
   }, [canonicalSaveReady, currentWorld?.characters, currentWorld?.world.initialPartyCharacterIds, storyAdventure?.partyCharacterIds, save?.companion, publishedCharacters]);
 
+  const teamMembers = useMemo(() => partyMembers.filter((member) => !member.offline), [partyMembers]);
   const partyChatIds = useMemo(
-    () => [...new Set(partyMembers.map((member) => member.characterId))].sort(),
-    [partyMembers],
+    () => [...new Set(teamMembers.map((member) => member.characterId))].sort(),
+    [teamMembers],
   );
+  // Who is there decides which conversation of the team this is.
+  const teamKnown = partyChatIds.length > 0 && !!(publishedCharacters || publishedCharactersError);
   const groupThreadId = partyChatIds.length > 0 ? `character:${partyChatIds.join("+")}` : null;
   // Without the world of the save a turn would be dropped without a word.
   const gmChatAvailable = canonicalSaveReady && gmConversation.ready && !ended && (
@@ -384,7 +390,7 @@ function AdventurePage() {
   const groupConversation = useCodexConversation({
     characters: partyChatIds,
     historyThreadId: groupThreadId,
-    enabled: partyChatIds.length > 0,
+    enabled: teamKnown,
     onRunCompleted: refreshCanonicalSave,
   });
 
@@ -395,8 +401,10 @@ function AdventurePage() {
   const activeChatAvailable = isGMTab
     ? gmChatAvailable
     : isTeamChatTab
-      ? partyChatIds.length > 0
-      : !!activePrivateMember;
+      ? teamKnown
+      : !!activePrivateMember && !activePrivateMember.offline;
+  const offlineNames = (isGMTab ? [] : isTeamChatTab ? partyMembers : activePrivateMember ? [activePrivateMember] : [])
+    .filter((member) => member.offline).map((member) => member.name);
   const {
     messages: privateChatMessages,
     earlier: privateChatEarlier,
@@ -507,8 +515,8 @@ function AdventurePage() {
   const streamingText = streamingOutput.text;
 
   const activePartyChatMessages = useMemo(
-    () => buildPartyDisplayMessages(groupConversation.messages, partyMembers),
-    [groupConversation.messages, partyMembers],
+    () => buildPartyDisplayMessages(groupConversation.messages, teamMembers),
+    [groupConversation.messages, teamMembers],
   );
 
   useEffect(() => {
@@ -619,7 +627,7 @@ function AdventurePage() {
       name: t("adventure.page.gmTab"),
       icon: <BookOpen size={18} strokeWidth={2} />,
     }];
-    if (partyMembers.length > 1) {
+    if (teamMembers.length > 1) {
       tabs.push({
         id: ALL_CHAT_TAB_ID,
         name: t("adventure.npc.all.name"),
@@ -642,7 +650,7 @@ function AdventurePage() {
       ),
     })));
     return tabs;
-  }, [partyMembers, t]);
+  }, [partyMembers, teamMembers, t]);
 
   useEffect(() => {
     if (!chatTabs.some((tab) => tab.id === activeChatTab)) setActiveChatTab(GM_TAB_ID);
@@ -1042,6 +1050,11 @@ function AdventurePage() {
                   </div>
                 ) : !isGMTab ? (
                   <>
+                    {offlineNames.length > 0 && (
+                      <p className="text-center text-base text-white/70 [overflow-wrap:anywhere]" data-testid="adventure-offline">
+                        {offlineNames.map((name) => <span className="block" key={name}>{name} · {t("home.offline")}</span>)}
+                      </p>
+                    )}
                     {isTeamChatTab ? (
                       <CharacterChatTranscript
                         messages={activePartyChatMessages}
@@ -1362,6 +1375,7 @@ function AdventurePage() {
                   bottomInset={false}
                   className="gap-2"
                   value={inputValue}
+                  placeholder={activePrivateMember?.offline ? t("home.offline") : undefined}
                   disabled={!canonicalSaveReady
                     || !activeChatAvailable
                     || activeChatStreaming

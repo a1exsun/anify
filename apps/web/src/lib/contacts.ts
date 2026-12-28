@@ -32,13 +32,17 @@ type Card = Pick<ListedCharacter, 'name' | 'greeting' | 'portrait' | 'figure' | 
 export const cardContact = (key: string, { name, greeting, portrait, figure, face }: Card, language: AppLanguage): Contact =>
   ({ key, name: name[language], greeting: greeting[language], portrait, figure, face });
 
-/** The world names a person, and the character who speaks for them brings the picture and the first words. Nobody is offline while `published` is not known. */
+/** Whether nobody answers under this ID. Nobody is offline while `published` is not known. */
+export const isOffline = (characterId: string, published: readonly ListedCharacter[] | undefined): boolean =>
+  !!published && !published.some(({ id }) => id === characterId);
+
+/** The world names a person, and the character who speaks for them brings the picture and the first words. */
 export function personContact(person: Character, published: readonly ListedCharacter[] | undefined, language: AppLanguage): Contact {
   const { id, characterId, name, greeting, portrait } = person;
   const character = published?.find((candidate) => candidate.id === characterId);
   return {
     ...(character ? cardContact(id, character, language) : { greeting, portrait, figure: null, face: null }),
-    key: characterId ?? id, characterId, name, person, offline: !!published && !!characterId && !character,
+    key: characterId ?? id, characterId, name, person, offline: !!characterId && isOffline(characterId, published),
   };
 }
 

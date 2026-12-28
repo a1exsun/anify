@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { createRemoteRecord, installGameApiMock } from './fixtures/gameApiMock';
-import { createAdventureSession, createBaseSave } from './fixtures/save';
+import { runsOf, storeLanguage } from './fixtures/page';
+import { createAdventureSession, createBaseSave, createBattleSave } from './fixtures/save';
 import { streamRun } from './fixtures/stream';
+import { e2eWorld, speakersOf } from './fixtures/world';
+import { expectNoHorizontalOverflow } from './mobile-layout-assertions';
 
 const groupThreadId = 'character:lynn+lyra';
 
@@ -88,4 +91,76 @@ test('team actions split from streaming dialogue and render identically after re
   await page.getByText('Team Chat', { exact: true }).locator('..').click();
   await expect(page.locator('p').filter({ hasText: /^(Hello\.|lifts the lantern|Look here\.|nods|I see\.)$/u }))
     .toHaveText(['Hello.', 'lifts the lantern', 'Look here.', 'nods', 'I see.']);
+});
+
+const [lynn, lyra] = e2eWorld.characters;
+const trio = { ...e2eWorld, characterAffection: { ...e2eWorld.characterAffection, thera: { level: 1, progress: 0 } }, characters: [lynn!, lyra!, { ...lyra!, id: 'thera', characterId: 'thera', name: 'Thera' }] };
+const partySave = (...partyCharacterIds: string[]) => createBaseSave({ adventure: createAdventureSession({ choices: ['Advance'], partyCharacterIds }) });
+
+for (const [language, team, offline, width, height] of [
+  ['zh', '队伍聊天', '现在不能聊天', 390, 844], ['en', 'Team Chat', 'Cannot chat now', 390, 844], ['zh', '队伍聊天', '现在不能聊天', 320, 568], ['en', 'Team Chat', 'Cannot chat now', 320, 568],
+] as const) {
+  test(`the team goes on without a member who is not published, and the page says so, in ${language} on ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await storeLanguage(page, language);
+    await installGameApiMock(page, { world: trio, initialSave: { ...partySave('lynn', 'lyra', 'thera'), language }, characters: speakersOf(trio).filter(({ id }) => id !== 'lyra'), codexOutput: 'Thera: This way.' });
+    const threads = new Set<string>();
+    await page.route('**/api/codex/v1/messages?**', (route) => {
+      const threadId = new URL(route.request().url()).searchParams.get('threadId')!;
+      threads.add(threadId);
+      if (!threadId.startsWith('character:')) return route.fallback();
+      return route.fulfill({ json: { messages: threadId === 'character:lyra' ? [{ id: 'old', role: 'assistant', content: 'See you tomorrow.' }] : [], nextCursor: null } });
+    });
+    const runs = runsOf(page);
+    const shot = async (name: string) => { if (process.env.ANIFY_CONTACTS_SCREENSHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.ANIFY_CONTACTS_SCREENSHOTS}/${name}-${language}-${width}.png` }); } };
+    await page.goto('/adventure?world=e2e-world&area=forest');
+    await page.getByText(team, { exact: true }).locator('..').click();
+    await expect(page.getByTestId('adventure-offline')).toHaveText(`Lyra · ${offline}`);
+    await page.getByRole('textbox').fill('Where to?');
+    await page.getByRole('textbox').press('Enter');
+    await expect(page.getByText('This way.', { exact: true })).toBeVisible();
+    expect(runs.at(-1)!.characters).toEqual(['lynn', 'thera']);
+    await expectNoHorizontalOverflow(page);
+    await shot('team-offline');
+
+    await page.locator('span.sr-only').filter({ hasText: /^Lyra$/u }).locator('..').click();
+    await expect(page.getByText('See you tomorrow.', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('adventure-offline')).toHaveText(`Lyra · ${offline}`);
+    await expect(page.getByRole('textbox')).toBeDisabled();
+    await expect(page.getByRole('textbox')).toHaveAttribute('placeholder', offline);
+    await shot('member-offline');
+    // No conversation of the whole team was opened before the page knew who is there.
+    expect([...threads].filter((id) => id.includes('+'))).toEqual(['character:lynn+thera']);
+  });
+}
+
+test('without the list of characters the whole team is there', async ({ page }) => {
+  await installGameApiMock(page, { world: trio, initialSave: partySave('lynn', 'lyra', 'thera') });
+  await page.route('**/api/v1/characters', (route) => route.fulfill({ status: 503, json: {} }));
+  const runs = runsOf(page);
+  await page.goto('/adventure?world=e2e-world&area=forest');
+  await page.getByText('Team Chat', { exact: true }).locator('..').click();
+  await page.getByRole('textbox').fill('Where to?');
+  await page.getByRole('textbox').press('Enter');
+  await expect.poll(() => runs.at(-1)?.characters).toEqual(['lynn', 'lyra', 'thera']);
+  await expect(page.getByTestId('adventure-offline')).toHaveCount(0);
+});
+
+test('one member alone has no team chat', async ({ page }) => {
+  await installGameApiMock(page, { initialSave: partySave('lynn', 'lyra'), characters: speakersOf(e2eWorld).filter(({ id }) => id === 'lynn') });
+  await page.goto('/adventure?world=e2e-world&area=forest');
+  await expect(page.locator('span.sr-only').filter({ hasText: /^Lyra$/u })).toHaveCount(1);
+  await expect(page.getByText('Team Chat', { exact: true })).toHaveCount(0);
+});
+
+test('an ally in battle who is not published cannot be written to', async ({ page }) => {
+  const [width, height] = [320, 568];
+  await page.setViewportSize({ width, height });
+  await installGameApiMock(page, { initialSave: createBattleSave(), characters: [] });
+  await page.goto('/battle');
+  await expect(page.getByTestId('battle-enemy-status')).toBeInViewport({ ratio: 0.9, timeout: 30_000 });
+  // The ally on the left.
+  await page.mouse.click(width / 2 - height * 0.123, height * 0.44);
+  await expect(page.getByRole('textbox')).toHaveAttribute('placeholder', 'Cannot chat now');
+  await expect(page.getByRole('textbox')).toBeDisabled();
 });

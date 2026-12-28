@@ -21,6 +21,8 @@ import { useEngineBattleSession } from '@/hooks/useEngineBattleSession';
 import { useCharacterChatSession } from '@/hooks/useCharacterChatSession';
 import { useSave } from '@/hooks/useSave';
 import { useAppI18n } from '@/i18n/useAppI18n';
+import { usePublishedCharacters } from '@/hooks/useContacts';
+import { isOffline } from '@/lib/contacts';
 import { buildBattleDisplayAllies } from '@/lib/battle-display-allies';
 import { usePlayerAvatar } from '@/hooks/usePlayerAvatar';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
@@ -238,6 +240,8 @@ function BattlePage() {
   const [focusedPortraitId, setFocusedPortraitId] = useState<string | null>(null);
   const [focusedAllyPortraitId, setFocusedAllyPortraitId] = useState<string | null>(null);
   const activeAllyCharacter = displayAllies.find((character) => character.id === focusedAllyPortraitId);
+  const { data: publishedCharacters } = usePublishedCharacters(true);
+  const allyOffline = !!activeAllyCharacter && isOffline(activeAllyCharacter.characterId, publishedCharacters);
   const allyConversation = useCharacterChatSession({
     senderId: activeAllyCharacter?.id,
     characterId: activeAllyCharacter?.characterId,
@@ -1144,7 +1148,8 @@ function BattlePage() {
             <ChatInput
               bare
               value={battleInput}
-              disabled={!focusedAllyPortraitId || allyConversation.streaming}
+              disabled={!focusedAllyPortraitId || allyOffline || allyConversation.streaming}
+              placeholder={allyOffline ? t('home.offline') : undefined}
               onChange={setBattleInput}
               onSend={handleBattleDialogueSend}
               onStop={allyConversation.stop}
