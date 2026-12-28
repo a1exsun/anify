@@ -56,7 +56,7 @@ async function open(page: Page, { language = 'en' as 'zh' | 'en', path = '/', wo
 }
 
 const panel = (page: Page) => page.getByTestId('game-overlay-panel');
-const openContacts = (page: Page, language: 'zh' | 'en' = 'en') => page.getByText(WORDS[language].contacts, { exact: true }).locator('..').tap();
+const openContacts = (page: Page, language: 'zh' | 'en' = 'en') => page.getByRole('button', { name: WORDS[language].contacts, exact: true }).tap();
 
 for (const [language, width, height] of [['zh', 390, 844], ['en', 390, 844], ['zh', 320, 568], ['en', 320, 568]] as const) {
   test(`three groups of contacts and a draft on the home page fit in ${language} on ${width} pixels`, async ({ page }) => {
@@ -86,7 +86,7 @@ for (const [language, width, height] of [['zh', 390, 844], ['en', 390, 844], ['z
     await expectNoLocatorOverlap(mark, page.getByTestId('home-action-menu'), 'mark of the draft and the menu');
     await expectNoHorizontalOverflow(page);
     await shot('draft');
-    await page.locator('.home-container').getByText(language === 'zh' ? '对话' : 'Dialogue', { exact: true }).tap();
+    await page.getByRole('button', { name: language === 'zh' ? '对话' : 'Dialogue', exact: true }).tap();
     await expect(page.getByText(words.hello, { exact: true })).toBeVisible();
     await expect(page.getByRole('textbox')).toBeEnabled();
     await expectNoLocatorOverlap(mark, page.getByTestId('home-action-menu'), 'mark of the draft and the menu');
@@ -118,8 +118,8 @@ test('a draft that changed starts a new conversation, and one that cannot talk l
   await page.addInitScript((uid) => localStorage.setItem('anify-create-connection', JSON.stringify({ uid, using: 'openai', keys: { openai: { key: 'synthetic', model: 'm' } }, playing: true })), e2eUser.uid);
   const { studio, threads } = await open(page);
   const runs = runsOf(page);
-  const close = () => page.locator('.home-container').getByText('Close', { exact: true }).tap();
-  const chat = () => page.locator('.home-container').getByText('Dialogue', { exact: true }).tap();
+  const close = () => page.getByRole('button', { name: 'Close', exact: true }).tap();
+  const chat = () => page.getByRole('button', { name: 'Dialogue', exact: true }).tap();
   await openContacts(page);
   await panel(page).getByText(DRAFT_NAME.en, { exact: true }).tap();
   await expect(page.getByTestId('home-draft')).toBeVisible();

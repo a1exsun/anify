@@ -213,7 +213,7 @@ test('the middle of the battle dock goes home, where the settings and the own pa
   const commands = commandsOf(page);
   await installGameApiMock(page, { initialSave: createBattleSave() });
   await page.goto('/battle');
-  await page.getByTestId('battle-top-nav-root').locator('svg.lucide-gamepad-2').click();
+  await page.getByTestId('battle-top-nav-root').getByRole('button', { name: 'Home' }).click();
   await expect(page).toHaveURL(/:\d+\/$/u);
   expect(commands).not.toContainEqual(expect.objectContaining({ command: 'battle.flee' }));
   const dock = page.getByTestId('bottom-nav-root');
@@ -244,7 +244,7 @@ test('an ended story stays to be read, and its home button leads home', async ({
   await page.clock.fastForward(1_500);
   await expect(page.getByText('Returned to town.', { exact: true })).toBeVisible();
   await expect(page.getByTestId('adventure-chat-input').getByRole('textbox')).toBeDisabled();
-  await page.getByTestId('game-top-nav-root').locator('svg.lucide-gamepad-2').click();
+  await page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Home' }).click();
   await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
   await expect(page).toHaveURL(/:\d+\/$/u);
 });

@@ -44,7 +44,7 @@ test('a card of the contacts shows the whole name of a character on a screen 320
   await page.setViewportSize({ width: 320, height: 568 });
   await installGameApiMock(page, { world: { ...e2eWorld, characters: e2eWorld.characters.map((character) => ({ ...character, name: 'Lyra Oravia' })) } });
   await page.goto('/');
-  await page.getByText('Contacts', { exact: true }).locator('..').click();
+  await page.getByRole('button', { name: 'Contacts', exact: true }).click();
   const name = page.getByTestId('game-overlay-panel').getByText('Lyra Oravia', { exact: true }).first();
   await expect(name).toBeVisible();
   expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
@@ -218,8 +218,8 @@ for (const [stored, language, word, wrong] of [['en', 'zh', '通讯录', 'Contac
   test(`a phone that stored ${stored} shows a save in ${language} without a word of ${stored} before it`, async ({ page }) => {
     await storeLanguage(page, stored);
     await page.addInitScript((text) => {
-      new MutationObserver(() => { if (document.body?.innerText.includes(text)) document.documentElement.dataset.flashed = 'true'; })
-        .observe(document, { childList: true, characterData: true, subtree: true });
+      new MutationObserver(() => { if (document.querySelector(`[aria-label="${text}"]`)) document.documentElement.dataset.flashed = 'true'; })
+        .observe(document, { attributeFilter: ['aria-label'], childList: true, subtree: true });
     }, wrong);
     await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language }) });
     // The names of the world come in the language that is asked for.
@@ -235,7 +235,7 @@ for (const [stored, language, word, wrong] of [['en', 'zh', '通讯录', 'Contac
     await early;
     expect((await page.locator('body').innerText()).trim()).toBe('');
     answer();
-    await expect(page.getByText(word, { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: word, exact: true })).toBeVisible();
     await expect(page.locator('html')).not.toHaveAttribute('data-flashed');
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('anify-settings')!).state.display.language)).toBe(language);
 
@@ -250,7 +250,7 @@ test('a save that never answers does not keep the page away, and its language st
   const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
   await page.route('**/api/v1/player/save', async (route) => { await answered; await route.fallback(); });
   await page.goto('/');
-  await expect(page.getByText('Contacts', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Contacts', exact: true })).toBeVisible();
   answer();
-  await expect(page.getByText('通讯录', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '通讯录', exact: true })).toBeVisible();
 });

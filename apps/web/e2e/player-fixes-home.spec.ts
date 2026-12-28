@@ -85,7 +85,7 @@ test('the cross of a panel and of the map can be tapped 44 pixels wide and high'
     return [[1, 22], [43, 22], [22, 1], [22, 43]].every(([right, down]) => element.parentElement!.contains(document.elementFromPoint(left + right!, top + down!)));
   });
   await page.goto('/');
-  await page.getByText('Contacts', { exact: true }).locator('..').tap();
+  await page.getByRole('button', { name: 'Contacts', exact: true }).tap();
   const panel = page.getByTestId('game-overlay-panel');
   const cross = panel.getByRole('button', { name: 'Close', exact: true }).locator('svg');
   await expect.poll(() => tappable(cross)).toBe(true);

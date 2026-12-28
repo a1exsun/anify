@@ -107,7 +107,7 @@ test('a new version waits for the page where a message is being typed and sent, 
   await page.goto('/login');
   await signIn(page);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await page.locator('.home-container').getByText('Dialogue', { exact: true }).locator('xpath=..').click();
+  await page.getByRole('button', { name: 'Dialogue', exact: true }).click();
   const input = page.locator('#anify-chat-message');
   await input.fill('half a sen');
 

@@ -71,7 +71,7 @@ const STEPS: Record<string, { page: string; go: (page: Page) => Promise<void> }>
   } },
   home: { page: '/', async go(page) {
     await expect(page.locator('#dock-explore')).toBeVisible();
-    await page.getByText('对话', { exact: true }).click();
+    await page.getByRole('button', { name: '对话', exact: true }).click();
     await expect(page.locator('#anify-chat-message')).toBeEnabled();
   } },
   chat: { page: '/', async go(page) {
@@ -173,7 +173,7 @@ test('a quest brings a level that teaches a skill, and the next battle is won wi
   await page.goto(`${web}/__local/go/adventure`);
   await canChoose(page);
   // Before the battle, because the experience of a lucky check there could bring the level first.
-  await page.getByTestId('game-top-nav-root').locator('svg.lucide-clipboard-list').click();
+  await page.getByTestId('game-top-nav-root').getByRole('button', { name: '任务' }).click();
   await page.getByTestId('tasks-panel').getByRole('button', { name: '领取' }).click();
   await expect(page.getByTestId('tasks-panel').getByRole('button', { name: '领取' })).toHaveCount(0);
   // The panel closes with a tap beside it.

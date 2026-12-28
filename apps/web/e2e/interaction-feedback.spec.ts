@@ -38,7 +38,7 @@ test('portal controls animate once while dedicated dock and chat animations stay
   await page.goto('/adventure');
   await page.getByText('Team Chat', { exact: true }).locator('..').click();
   await expect(frame(page)).toHaveCSS('opacity', '0');
-  await page.getByTestId('game-top-nav-root').locator('svg.lucide-backpack').click();
+  await page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Inventory' }).click();
   // The panel grows while it opens, and with it the tab that is measured below.
   await expect(page.getByTestId('game-overlay-panel')).toHaveCSS('transform', 'none');
   await expect(frame(page)).toHaveCSS('opacity', '0');

@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { installGameApiMock } from './fixtures/gameApiMock';
-import { storeLanguage } from './fixtures/page';
 import { createBaseSave, createBattleSave } from './fixtures/save';
 import { expectLocatorInViewport, expectNoLocatorOverlap } from './mobile-layout-assertions';
 
@@ -30,37 +29,6 @@ test('every tab of the inventory and of the character is in view', async ({ page
   }
 });
 
-for (const [language, dock, menu] of [
-  ['en', ['Home', 'Album', 'Play', 'Me', 'Settings'], ['Contacts', 'Outfits', 'Dialogue']],
-  ['zh', ['首页', '回忆', '游玩', '我的', '设置'], ['通讯录', '换装', '对话']],
-] as const) {
-  test(`the icons of the home page carry their names in one line in ${language}`, async ({ page }) => {
-    await storeLanguage(page, language);
-    await installGameApiMock(page, { initialSave: createBaseSave({ language, currentAreaId: 'town' }) });
-    await page.goto('/');
-    const bar = page.getByTestId('bottom-nav-root');
-    await onBothPhones(page, async () => {
-      let right = 0;
-      for (const name of dock) {
-        const item = bar.getByRole(name === dock[2] ? 'button' : 'link', { name, exact: true });
-        await expectLocatorInViewport(item, name);
-        const text = item.getByText(name, { exact: true });
-        expect(await lines(text), name).toBe(1);
-        const box = (await text.boundingBox())!;
-        expect(box.x, `${name} beside the name before it`).toBeGreaterThan(right + 3);
-        right = box.x + box.width;
-      }
-      const edge = (await bar.locator(':scope > div').boundingBox())!;
-      expect(right, 'names inside the dock').toBeLessThan(edge.x + edge.width);
-      for (const name of menu) {
-        const text = page.getByText(name, { exact: true });
-        await expectLocatorInViewport(text, name);
-        expect(await lines(text), name).toBe(1);
-      }
-    });
-  });
-}
-
 test('a battle names the player and the enemy in full', async ({ page }) => {
   const initialSave = createBattleSave();
   initialSave.battleState!.enemies[0]!.name = 'Corrupted Forest Wolf';
@@ -72,7 +40,7 @@ test('a battle names the player and the enemy in full', async ({ page }) => {
     expect(await lines(status.getByText('Corrupted Forest Wolf', { exact: true }))).toBe(1);
   });
 
-  await page.getByTestId('battle-top-nav-root').locator('.cursor-pointer.rounded-full').first().click();
+  await page.getByTestId('battle-top-nav-root').getByRole('button', { name: 'Turn order' }).click();
   const order = page.getByTestId('battle-dock-list');
   await expect(order.getByText('E2E Player').first()).toBeVisible();
   const enemy = order.getByText('Corrupted Forest Wolf').first();

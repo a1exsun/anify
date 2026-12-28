@@ -297,7 +297,7 @@ test('the player reads back to the first step, page by page, while the text on s
   await expect(messages.nth(120)).toHaveText('Go on');
   const all = await messages.allTextContents();
   expect(all.slice(0, 120)).toEqual(steps.flatMap(step => [`Choice ${step}`, `Story ${step}.`]));
-  await page.getByTestId('game-top-nav-root').locator('svg.lucide-gamepad-2').click();
+  await page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Home' }).click();
   await expect(page).toHaveURL(url => url.pathname === '/');
   await page.goBack();
   await expect(messages).toHaveText(all);

@@ -534,7 +534,7 @@ for (const [name, world, drafts, end] of [
   const answer = world ? page.waitForResponse(`**/api/studio/drafts/${NEW}`) : undefined;
   await page.goto(`/${path}`);
   await answer;
-  await page.locator('.top-nav, [data-testid=game-top-nav-root]').locator('.lucide-gamepad-2').click();
+  await page.getByTestId(/top-nav-root$/).getByRole('button', { name: end === '/' ? '首页' : '返回创作' }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe(end);
 });
 

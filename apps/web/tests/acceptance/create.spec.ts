@@ -97,7 +97,7 @@ test('a player builds a room by talking, walks in, comes back, shares it and fin
     await expect(doors(page).getByRole('status')).toHaveText('在房间里');
     await doors(page).getByRole('button', { name: '回公寓' }).click();
     await visit(page, '草稿：暖暖的卧室');
-    await page.getByTestId('game-top-nav-root').locator('.lucide-gamepad-2').click();
+    await page.getByTestId('game-top-nav-root').getByRole('button', { name: '返回创作' }).click();
     await page.waitForURL(path(`/create/${draft}`));
     await expect(steps(page)).toHaveCount(5);
   });
@@ -337,7 +337,7 @@ test('a player writes a world by talking, adds a photo, plays it, comes back, sh
     await entry.getByTestId('adventure-entry-enter').click();
     await page.waitForURL(path('/adventure'));
     await expect(page.getByRole('button', { name: '无风岭' })).toBeVisible();
-    await page.getByTestId('game-top-nav-root').locator('.lucide-gamepad-2').click();
+    await page.getByTestId('game-top-nav-root').getByRole('button', { name: '返回创作' }).click();
     await page.waitForURL(path(`/create/${draft}`));
     await expect(steps(page)).toHaveCount(5);
     // Leaving the adventure for good leads here too.

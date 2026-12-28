@@ -25,7 +25,7 @@ const broken = (page: Page) => page.locator(`img[src="${GONE}"]`);
 
 test('a picture of the world that does not load looks like a missing one, also beside a chat', async ({ page }) => {
   await openWorld(page, '/');
-  await page.getByText('Contacts', { exact: true }).locator('..').click();
+  await page.getByRole('button', { name: 'Contacts', exact: true }).click();
   await expect(page.getByTestId('game-overlay-panel').getByText('L', { exact: true })).toHaveCount(2);
   await expect(broken(page)).toHaveCount(0);
 

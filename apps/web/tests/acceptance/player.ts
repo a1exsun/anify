@@ -17,7 +17,7 @@ function sceneError(line: string) {
 /** What a player does and sees, the same on Preview and on this machine. */
 export function createPlayer(page: Page, { ownAi = false } = {}) {
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
-  const menu = (name: string) => page.locator('.home-container').getByText(name, { exact: true }).locator('xpath=..');
+  const menu = (name: string) => page.locator('.home-container').getByRole('button', { name, exact: true });
   const panel = () => page.getByTestId('game-overlay-panel');
   const story = () => page.getByTestId('adventure-message');
   const response = () => page.getByTestId('adventure-response');

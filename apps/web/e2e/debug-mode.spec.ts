@@ -110,7 +110,7 @@ test('no fixed layer spans the top or bottom edge or holds the dock on iOS in de
     }
     // The media query for the browser is copied too. A panel over the whole page, also a dark one inside it, stops short of both edges.
     const layer = page.locator(path === '/' ? 'body > .fixed.inset-0' : '.fixed.inset-0[class*="bg-black/"]');
-    if (path === '/') await page.getByText('Contacts', { exact: true }).locator('..').click();
+    if (path === '/') await page.getByRole('button', { name: 'Contacts', exact: true }).click();
     else if (path === '/settings') await page.locator('input[type=file]').setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: Buffer.from('') });
     else continue;
     expect(await layer.evaluate((element) => { const { top, bottom } = element.getBoundingClientRect(); return [top, innerHeight - bottom]; }), path).toEqual([6, 6]);

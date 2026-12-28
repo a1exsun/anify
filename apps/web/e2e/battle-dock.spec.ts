@@ -29,7 +29,7 @@ test('the battle dock is visible while the portraits load and after they arrive'
   await expect(dock).toBeInViewport({ ratio: 1 });
 });
 
-for (const [list, icon] of [['turn order', 0], ['battle log', 1]] as const) {
+for (const [list, name] of [['turn order', 'Turn order'], ['battle log', 'Battle log']] as const) {
   test(`the ${list} covers the name and bars of the enemy behind it`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     const initialSave = createBattleSave();
@@ -39,7 +39,7 @@ for (const [list, icon] of [['turn order', 0], ['battle log', 1]] as const) {
     const status = page.getByTestId('battle-enemy-status');
     // Looking at the enemy lifts its name up to the dock.
     await clickEnemy(page);
-    await page.getByTestId('battle-top-nav-root').locator('.cursor-pointer.rounded-full').nth(icon).click();
+    await page.getByTestId('battle-top-nav-root').getByRole('button', { name }).click();
     const panel = page.getByTestId('battle-dock-list');
     await expect(panel).toHaveCSS('opacity', '1');
     await page.waitForTimeout(1_000);

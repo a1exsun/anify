@@ -83,7 +83,7 @@ test('home chat reads back to its first message, stays there when a reply arrive
   // A page still on its way when the character changes belongs to nobody.
   await toTop();
   await expect.poll(() => reads.at(-1)).toBe('character:lyra@20');
-  await page.getByText('Contacts', { exact: true }).locator('..').click();
+  await page.getByRole('button', { name: 'Contacts', exact: true }).click();
   await page.getByText('Lynn', { exact: true }).first().click();
   await expectFrom('Lynn', 71);
   release();
@@ -120,7 +120,7 @@ test('home chat reads back to its first message, stays there when a reply arrive
   await page.route('**/api/codex/v1/runs', async (route) => { await accepted; await route.fallback(); });
   await page.getByRole('textbox').fill('Sleep well.');
   await page.getByRole('textbox').press('Enter');
-  await page.getByText('Contacts', { exact: true }).locator('..').click();
+  await page.getByRole('button', { name: 'Contacts', exact: true }).click();
   await page.getByText('Lyra', { exact: true }).first().click();
   await expectFrom('Lyra', 71);
   accept();
@@ -229,7 +229,7 @@ test('adventure dock returns home and preserves the adventure for resuming', asy
   await page.goto('/adventure?world=e2e-world&area=forest');
   await expect(page.getByTestId('adventure-choice-0')).toHaveText(initialSave.adventure!.choices[0]);
 
-  await page.getByTestId('game-top-nav-root').locator('svg.lucide-gamepad-2').click();
+  await page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Home' }).click();
   await expect(page).toHaveURL(/\/$/u);
   await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
   await page.reload();
@@ -315,7 +315,7 @@ test('the map opens from the dock, shows the places of the realm and closes agai
   await installGameApiMock(page);
   await page.goto('/adventure?world=e2e-world&area=forest');
 
-  await page.getByTestId('game-top-nav-root').locator('svg.lucide-map').click();
+  await page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Map' }).click();
 
   const map = page.getByTestId('map-panel');
   await expect(map.getByText('Map: E2E Training World')).toBeVisible();
