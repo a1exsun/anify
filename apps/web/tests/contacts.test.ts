@@ -3,7 +3,8 @@ import test from 'node:test';
 import type { Character } from '@anify/module-contract';
 import type { ListedCharacter } from '@anify/module-contract/character';
 
-import { defaultContact, draftKey, draftOf, listContacts } from '../src/lib/contacts.ts';
+import { splitCharacterReplyBlocksBySpeaker } from '../src/lib/codex-shell/output.ts';
+import { defaultContact, draftKey, draftOf, listContacts, partySpeakers } from '../src/lib/contacts.ts';
 
 const person = (id: string, characterId?: string) => ({ id, characterId, name: `World ${id}`, greeting: 'From the world.', portrait: `/world/${id}.png` }) as Character;
 const area = { x: 0, y: 0, width: 1, height: 1 };
@@ -39,4 +40,19 @@ test('a person whose character is not published is offline, but nobody is while 
   const unknown = listContacts(people, undefined, 'en');
   assert.deepEqual(unknown.world.map(({ offline }) => offline), [false, false]);
   assert.equal(defaultContact(unknown.world, people[0])?.key, 'gone');
+});
+
+test('a group reply may name its speakers by their cards, and each line goes to the right one', () => {
+  const named = (id: string, zh: string, en: string) => ({ ...character(id), name: { zh, en } });
+  const party = [{ ...person('guide', 'lynn'), name: 'Lynn' }, { ...person('scholar', 'lyra'), name: 'Lyra' }];
+  const cards = [named('lynn', '琳·泰尔', 'Lynn Tale'), named('lyra', '莱拉·奥拉维亚', 'Lyra Oravia')];
+  const split = (text: string, published = cards) => splitCharacterReplyBlocksBySpeaker(text, partySpeakers(party, published));
+  assert.deepEqual(split('Lyra Oravia: Wait.\nLynn: Why?\n莱拉·奥拉维亚：听。\n琳·泰尔: 好。'), [
+    { speakerId: 'scholar', text: 'Wait.' }, { speakerId: 'guide', text: 'Why?' }, { speakerId: 'scholar', text: '听。' }, { speakerId: 'guide', text: '好。' },
+  ]);
+  // The card of one may bear the name that the other has in this world.
+  assert.deepEqual(split('Lyra: Here.\nLynn: There.', [named('lynn', '琳', 'Lyra'), named('lyra', '莱拉', 'Lynn')]), [
+    { speakerId: 'scholar', text: 'Here.' }, { speakerId: 'guide', text: 'There.' },
+  ]);
+  assert.deepEqual(split('Lyra: Here.', []), [{ speakerId: 'scholar', text: 'Here.' }]);
 });

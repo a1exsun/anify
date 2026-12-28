@@ -17,7 +17,7 @@ import { useGlobalRequestErrorStore } from '@/stores/globalRequestErrorStore';
 const NOBODY: never[] = [];
 
 /** `data` stays undefined when the list could not be read, which says nothing about anybody. */
-function usePublishedCharacters(enabled: boolean) {
+export function usePublishedCharacters(enabled: boolean) {
   const uid = useAuth().user?.uid;
   return useSWR(enabled && uid ? ['characters', uid] : null, async () =>
     (await api.request('/v1/characters', { cache: 'no-store', suppressGlobalError: true }) as { characters: ListedCharacter[] }).characters, { revalidateOnFocus: false });

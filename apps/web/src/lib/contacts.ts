@@ -58,3 +58,18 @@ export function defaultContact(contacts: readonly Contact[], defaultPerson: Char
   const talking = contacts.filter(({ offline }) => !offline);
   return talking.find(({ person }) => person && person === defaultPerson) ?? talking[0];
 }
+
+/**
+ * The names by which a model may begin the words of each member of the party. It also knows the names on the cards of the characters.
+ * A name in the world goes before the same one on the card of somebody else.
+ */
+export function partySpeakers(party: readonly Character[], published: readonly ListedCharacter[]): { id: string; aliases: string[] }[] {
+  const speakers = party.map(({ id, characterId, name, aliases = [] }) => ({ id, characterId, aliases: [name, ...characterId ? [characterId] : [], ...aliases] }));
+  const taken = new Set(speakers.flatMap(({ aliases }) => aliases.map((alias) => alias.toLocaleLowerCase())));
+  return speakers.map(({ id, characterId, aliases }) => {
+    const card = published.find((character) => character.id === characterId);
+    const added = card ? [...new Set([card.name.zh, card.name.en])].filter((name) => !taken.has(name.toLocaleLowerCase())) : [];
+    for (const name of added) taken.add(name.toLocaleLowerCase());
+    return { id, aliases: [...aliases, ...added] };
+  });
+}

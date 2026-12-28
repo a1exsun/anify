@@ -64,6 +64,8 @@ import { reportGlobalRequestError } from "@/lib/reportGlobalRequestError";
 import { useMapStore } from "@/stores/mapStore";
 import { setSound, useSound } from "@/stores/sound";
 import { useAdventureViewStore } from "@/stores/adventureViewStore";
+import { usePublishedCharacters } from "@/hooks/useContacts";
+import { partySpeakers } from "@/lib/contacts";
 import { useMediaBookmarks } from "@/hooks/useMediaBookmarks";
 import type { Enemy } from "@anify/module-contract";
 import { ChoiceButtons } from "./adventure/-ChoiceButtons";
@@ -292,21 +294,22 @@ function AdventurePage() {
     [currentWorld, save?.currentAreaId, save?.worldId],
   );
 
+  const { data: publishedCharacters } = usePublishedCharacters(true);
   const partyMembers = useMemo<PartyChatNpc[]>(() => {
     if (!canonicalSaveReady) return [];
     if (save?.companion) return [];
     const characters = currentWorld?.characters ?? [];
-    return (storyAdventure ? storyAdventure.partyCharacterIds : currentWorld?.world.initialPartyCharacterIds ?? [])
-      .map((characterId) => characters.find((character) => character.id === characterId))
-      .filter((character) => !!character?.characterId)
-      .map((character) => ({
-        id: character!.id,
-        characterId: character!.characterId!,
-        name: character!.name,
-        replyAliases: [character!.name, character!.characterId!, ...character!.aliases ?? []],
-        avatar: character!.portrait,
-      }));
-  }, [canonicalSaveReady, currentWorld?.characters, currentWorld?.world.initialPartyCharacterIds, storyAdventure?.partyCharacterIds, save?.companion]);
+    const party = (storyAdventure ? storyAdventure.partyCharacterIds : currentWorld?.world.initialPartyCharacterIds ?? [])
+      .flatMap((id) => characters.find((character) => character.id === id && character.characterId) ?? []);
+    const speakers = partySpeakers(party, publishedCharacters ?? []);
+    return party.map((character, index) => ({
+      id: character.id,
+      characterId: character.characterId!,
+      name: character.name,
+      replyAliases: speakers[index]!.aliases,
+      avatar: character.portrait,
+    }));
+  }, [canonicalSaveReady, currentWorld?.characters, currentWorld?.world.initialPartyCharacterIds, storyAdventure?.partyCharacterIds, save?.companion, publishedCharacters]);
 
   const partyChatIds = useMemo(
     () => [...new Set(partyMembers.map((member) => member.characterId))].sort(),
