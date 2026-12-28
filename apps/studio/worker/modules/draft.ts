@@ -60,10 +60,13 @@ export async function beginDraft(env: Env, uid: string, kind: Kind): Promise<str
 }
 
 /** What Web shows of a world before the player enters it to try it out. */
-export type Trial = Pick<WorldMetadata['world'], 'coverImage'> & { worldId: string; version: number } & Record<'name' | 'description', Record<'zh' | 'en', string>>
+type WorldTrial = Pick<WorldMetadata['world'], 'coverImage'> & { worldId: string } & Record<'name' | 'description', Record<'zh' | 'en', string>>
+export type Trial = WorldTrial & { version: number }
 
 /** What a player chats with to try out a character. */
 export type CharacterTrial = { characterId: string } & ListedCharacter
+
+type Tried = { version: number; trial: WorldTrial | CharacterTrial }
 
 type SavedCharacter = { version: number; character: DraftCharacter; portrait?: Uint8Array<ArrayBuffer>; portraitVersion?: number }
 
@@ -88,7 +91,7 @@ export class ModuleDraft extends DurableObject<Env> {
   /** How long a run waits for a page, because an AI calls it right after open, while the app still loads the page. */
   protected arrival = 15_000
   private tail: Promise<unknown> = Promise.resolve()
-  private trying?: Promise<Trial | CharacterTrial | null>
+  private trying?: Promise<Tried | null>
   private leaving = false
   private waiting?: { job: string; resolve: (answer: Answer | 'unreadable') => void }
 
@@ -237,29 +240,32 @@ export class ModuleDraft extends DurableObject<Env> {
   }
 
   /** Lets players enter this version of the world for 30 days. Nothing while it has issues. */
-  trial(): Promise<Trial | null> {
-    return this.tryOut('world') as Promise<Trial | null>
+  async trial(): Promise<Trial | null> {
+    const tried = await this.tryOut('world')
+    return tried && { ...(tried.trial as WorldTrial), version: tried.version }
   }
 
   /** Lets players talk to this version of the character for 30 days. Nothing while something is missing that a chat needs. */
-  characterTrial(): Promise<CharacterTrial | null> {
-    return this.tryOut('character') as Promise<CharacterTrial | null>
+  async characterTrial(): Promise<CharacterTrial | null> {
+    return ((await this.tryOut('character'))?.trial as CharacterTrial | undefined) ?? null
   }
 
-  private async tryOut(kind: 'world' | 'character'): Promise<Trial | CharacterTrial | null> {
+  private async tryOut(kind: 'world' | 'character'): Promise<Tried | null> {
     if ((await this.kind()) !== kind || this.leaving) return null
     return (this.trying ??= this.startTrial(kind).finally(() => (this.trying = undefined)))
   }
 
-  private async startTrial(kind: 'world' | 'character'): Promise<Trial | CharacterTrial | null> {
+  private async startTrial(kind: 'world' | 'character'): Promise<Tried | null> {
     const version = await this.version()
-    const last = await this.ctx.storage.get<{ version: number; trial: Trial | CharacterTrial }>('trial')
-    if (last?.version === version) return last.trial
+    const last = await this.ctx.storage.get<Tried>('trial')
+    if (last?.version === version) return last
     // A new ID for every version, so no cache and no save of an earlier one gets in the way.
     const id = `${TRIAL}${this.ctx.id.name}-${version}`
     const trial = kind === 'world' ? await this.tryWorld(id, version) : await this.tryCharacter(id)
-    if (trial) await this.ctx.storage.put('trial', { version, trial })
-    return trial
+    if (!trial) return null
+    const tried = { version, trial }
+    await this.ctx.storage.put('trial', tried)
+    return tried
   }
 
   private async tryCharacter(id: string): Promise<CharacterTrial | null> {
@@ -296,7 +302,7 @@ export class ModuleDraft extends DurableObject<Env> {
     await this.ctx.storage.put('kept', but)
   }
 
-  private async tryWorld(id: string, version: number): Promise<Trial | null> {
+  private async tryWorld(id: string, version: number): Promise<WorldTrial | null> {
     const saved = await this.files()
     if (!saved) return null
     const { 'world.json': world, ...others } = Object.fromEntries(saved.files)
@@ -307,7 +313,6 @@ export class ModuleDraft extends DurableObject<Env> {
     const [inChinese, inEnglish] = [zh.metadata.world, en.metadata.world]
     return {
       worldId,
-      version,
       name: { zh: inChinese.name, en: inEnglish.name },
       description: { zh: inChinese.description, en: inEnglish.description },
       coverImage: inChinese.coverImage,

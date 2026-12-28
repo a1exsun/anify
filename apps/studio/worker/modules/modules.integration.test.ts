@@ -798,6 +798,9 @@ it('lets players try out a finished world under a new ID for every version', asy
   const coverImage = `/r2/trials/${draft}/${createHash('sha256').update(photo).digest('hex')}.jpg`
   expect(first).toMatchObject({ worldId: `draft-${draft}-2`, version: 2, name: { en: name }, description: { en: description }, coverImage })
   expect(same).toEqual(first)
+  // One that was tried out before the answer named its version can be submitted as well.
+  await drafts.getByName(draft).forgetVersionOfTrial()
+  expect(await trial()).toEqual(first)
   expect((await files.get(coverImage.slice('/r2/'.length)))?.httpMetadata?.contentType).toBe('image/jpeg')
   // Only a merged world gets a place that lasts.
   expect(await files.head(coverImage.replace(`/r2/trials/${draft}/`, 'modules/worlds/'))).toBeNull()
