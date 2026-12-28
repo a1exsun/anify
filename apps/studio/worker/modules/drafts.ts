@@ -12,15 +12,16 @@ import { beginDraft, type Card } from './draft.ts'
 import { submit } from './submit.ts'
 import { GUIDES, isKind, LICENCE, record } from './tools.ts'
 
-type Row = { id: string; kind: Kind; name: string; changedAt: string; hasCover: number; state: string; pullRequest: string | null }
+type Row = { id: string; kind: Kind; name: string; changedAt: string; hasCover: number; changed: number; state: string; pullRequest: string | null }
 
-const DRAFTS = `SELECT id, kind, name, strftime('%Y-%m-%dT%H:%M:%SZ', updated_at) AS changedAt, has_cover AS hasCover, state, pull_request AS pullRequest
+const DRAFTS = `SELECT id, kind, name, strftime('%Y-%m-%dT%H:%M:%SZ', updated_at) AS changedAt, has_cover AS hasCover, state <> 'draft' AND version > submitted_version AS changed, state, pull_request AS pullRequest
   FROM module_drafts WHERE owner_uid = ?1`
 
 /** Where the picture of a draft is, for anybody who has its ID. */
 const address = (env: Env, id: string, kind: Kind) => `${env.STUDIO_ORIGIN}/${kind}/${id}/${kind === 'character' ? 'portrait.webp' : 'preview.jpg'}`
 
-const shown = (env: Env, { hasCover, ...row }: Row) => ({ ...row, preview: hasCover ? address(env, row.id, row.kind) : null })
+/** `changed` says that the draft holds something that its last submission does not. */
+const shown = (env: Env, { hasCover, changed, ...row }: Row) => ({ ...row, changed: Boolean(changed), preview: hasCover ? address(env, row.id, row.kind) : null })
 
 /** Nothing for a draft of somebody else, just as for one that does not exist. */
 const own = (env: Env, uid: string, id: string) => env.CONTENT_DB.prepare(`${DRAFTS} AND id = ?2`).bind(uid, id).first<Row>()

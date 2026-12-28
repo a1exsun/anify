@@ -139,7 +139,7 @@ export class ModuleDraft extends DurableObject<Env> {
       model2: model.slice(HALF_MODEL),
       ...(cover && { cover }),
     })
-    await this.changed(room.name.zh || room.name.en, cover ? true : undefined)
+    await this.changed(version, room.name.zh || room.name.en, cover ? true : undefined)
     return { version }
   }
 
@@ -160,7 +160,7 @@ export class ModuleDraft extends DurableObject<Env> {
       this.ctx.storage.put({ world, version, pictures, ...Object.fromEntries([...files].map(([path, bytes]) => [stored(path), bytes])) }),
       this.ctx.storage.delete(Object.keys(before).filter((path) => !(path in pictures)).map(stored)),
     ])
-    await this.changed(name)
+    await this.changed(version, name)
     return { version, pictures }
   }
 
@@ -185,7 +185,7 @@ export class ModuleDraft extends DurableObject<Env> {
       this.ctx.storage.put({ version, character, ...(portrait && { portrait, portraitVersion: version }) }),
       portrait === null && this.ctx.storage.delete(['portrait', 'portraitVersion']),
     ])
-    await this.changed(character.name.zh || character.name.en, portrait === undefined ? undefined : portrait !== null)
+    await this.changed(version, character.name.zh || character.name.en, portrait === undefined ? undefined : portrait !== null)
     // Of what was saved here, because another page may save while D1 answers.
     const picture = portrait === undefined ? before : portrait ? { portrait, portraitVersion: version } : {}
     return this.cardOf({ version, character, portrait: picture.portrait, portraitVersion: picture.portraitVersion })
@@ -314,9 +314,9 @@ export class ModuleDraft extends DurableObject<Env> {
     }
   }
 
-  private async changed(name: string, hasCover?: boolean): Promise<void> {
+  private async changed(version: number, name: string, hasCover?: boolean): Promise<void> {
     await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
-    await this.env.CONTENT_DB.prepare('UPDATE module_drafts SET name = ?2, has_cover = COALESCE(?3, has_cover), updated_at = CURRENT_TIMESTAMP WHERE id = ?1').bind(this.ctx.id.name, name, hasCover === undefined ? null : Number(hasCover)).run()
+    await this.env.CONTENT_DB.prepare('UPDATE module_drafts SET name = ?2, has_cover = COALESCE(?3, has_cover), version = MAX(version, ?4), updated_at = CURRENT_TIMESTAMP WHERE id = ?1').bind(this.ctx.id.name, name, hasCover === undefined ? null : Number(hasCover), version).run()
   }
 
   async read(): Promise<{ version: number; room: DraftRoom; model: Uint8Array<ArrayBuffer>; cover?: Uint8Array<ArrayBuffer> } | null> {

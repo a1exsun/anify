@@ -38,7 +38,7 @@ export async function submit(env: ModulesEnv, uid: string, draft: string, inGame
   if ('refused' in result) return result
   const { pullRequest } = result
   const state = pullRequest ? 'submitted' : 'live'
-  await env.CONTENT_DB.prepare('UPDATE module_drafts SET state = ?2, pull_request = ?3 WHERE id = ?1').bind(draft, state, pullRequest).run()
+  await env.CONTENT_DB.prepare('UPDATE module_drafts SET state = ?2, pull_request = ?3, submitted_version = ?4 WHERE id = ?1').bind(draft, state, pullRequest, version).run()
   return { state, pullRequest }
 }
 

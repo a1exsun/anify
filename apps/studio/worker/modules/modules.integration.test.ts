@@ -855,7 +855,7 @@ it('gives a player their own drafts in the game, and the key to nobody else', as
   keys.set(draft.id, draft.link.split('/').pop())
   const { link, guide, ...listed } = draft
   expect(status).toBe(201)
-  expect(listed).toEqual({ id: expect.stringMatching(/^[\w-]{32}$/), kind: 'room', name: '', changedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/), preview: null, state: 'draft', pullRequest: null })
+  expect(listed).toEqual({ id: expect.stringMatching(/^[\w-]{32}$/), kind: 'room', name: '', changedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/), preview: null, changed: false, state: 'draft', pullRequest: null })
   expect(link).toMatch(new RegExp(`^${ISOLATED}/room/[\\w-]{43}$`))
   expect(guide).toContain('leave author empty')
   expect((await ask('player-1', `/${draft.id}`)).body).toEqual(draft)
@@ -1127,7 +1127,11 @@ it('takes a character from a player, publishes it when it is merged and takes it
   expect(await kv.get(`trials:characters:${characterId}`)).not.toBeNull()
 })
 
-it('submits only the version that the player saw', async () => {
+it('submits only the version that the player saw, and tells which drafts changed after that', async () => {
+  const shown = async (id: string) => {
+    const { state, changed } = (await ask('careful')).body.drafts.find((draft: { id: string }) => draft.id === id)
+    return [state, changed]
+  }
   const character = async (id: string, version: number, persona: string, portrait?: Uint8Array) =>
     expect((await saveCharacter('careful', id, version, { ...friend, id: 'seen-friend', persona }, portrait)).status).toBe(200)
   const room = await made('careful', { id: 'seen-room' })
@@ -1145,16 +1149,33 @@ it('submits only the version that the player saw', async () => {
   for (const id of [friendly, room, world.id]) {
     expect(await hand('careful', id, { version: 1 }), id).toEqual({ status: 409, body: { error: 'stale' } })
     for (const version of [undefined, null, '2']) expect(await hand('careful', id, { version }), id).toEqual({ status: 400, body: { error: 'version' } })
+    expect(await shown(id)).toEqual(['draft', false])
   }
   expect(github.pulls.length).toBe(before)
 
   expect((await hand('careful', friendly, { version: 2 })).status).toBe(200)
+  expect(await shown(friendly)).toEqual(['submitted', false])
+  await github.merge(github.pulls.length)
+  expect(await shown(friendly)).toEqual(['live', false])
   await character(friendly, 2, 'Better.')
+  expect(await shown(friendly)).toEqual(['live', true])
+  expect((await hand('careful', friendly, { version: 3 })).status).toBe(200)
+  expect(await shown(friendly)).toEqual(['submitted', false])
+  for (const [id, change] of [
+    [room, () => save(room, { room: { ...testRoom, author: '', id: 'seen-room' } })],
+    [world.id, () => saveWorld(world.id, { world: testBay })],
+  ] as const) {
+    expect((await hand('careful', id)).status, id).toBe(200)
+    expect(await shown(id)).toEqual(['submitted', false])
+    await change()
+    expect(await shown(id)).toEqual(['submitted', true])
+  }
 
-  // One that is saved during the submission is either refused or not in it.
+  // One that is saved during the submission is either refused or not in it, and counts as changed.
   const [{ status }] = await Promise.all([hand('careful', friendly, { version: 3 }), character(friendly, 3, 'Too late.')])
   expect([200, 409]).toContain(status)
   if (status === 200) expect(JSON.parse(github.read('module/characters/seen-friend').get('characters/seen-friend/character.json')!.toString()).persona).toBe('Better.')
+  expect((await shown(friendly))[1]).toBe(true)
 })
 
 it('says to a player when three rooms wait already, and where nothing can be made or submitted', async () => {
