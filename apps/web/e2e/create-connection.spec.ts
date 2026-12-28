@@ -219,6 +219,78 @@ for (const [name, answer, failed] of [['an answer to another sign-in', '?code=sy
   });
 }
 
+/** The local start, with a sign-in that comes back at once. */
+async function serveChatGPT(page: Page, accounts: { id: string; email: string }[] = []) {
+  const local = { state: { email: null as string | null, accounts } as { email: string | null; accounts: object[]; problem?: string }, logins: [] as object[], problem: undefined as string | undefined };
+  await page.route('**/__local/chatgpt/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace('/__local/chatgpt', '');
+    if (path === '/login') {
+      local.logins.push(request.postDataJSON());
+      return route.fulfill({ json: { url: 'https://auth.openai.com/api/accounts/authorize?state=synthetic' } });
+    }
+    if (path === '/logout') local.state = { email: null, accounts: [{ id: 'oaiapp_1', email: 'me@example.com' }] };
+    if (path === '/account' || path === '/logout') return route.fulfill({ json: local.state });
+    if (path === '/v1/models') return route.fulfill({ json: { data: [{ id: 'gpt-fixed', display_name: 'GPT Fixed' }, { id: 'fail-429', display_name: 'GPT Limit' }] } });
+    if (request.postData()!.includes('fail-429')) return route.fulfill({ status: 429, json: { error: { code: 'subscription_sharing_usage_limit_exceeded', message: 'No.' } } });
+    // The local start needs no key from the page.
+    const answer = await fakeModel(new Request(request.url(), { method: 'POST', headers: { authorization: 'Bearer local' }, body: request.postData() }));
+    return route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: Buffer.from(await answer.arrayBuffer()) });
+  });
+  await page.route('https://auth.openai.com/**', (route) => {
+    local.state = local.problem ? { email: null, accounts, problem: local.problem } : { email: 'me@example.com', accounts: [{ id: 'oaiapp_1', email: 'me@example.com' }] };
+    return route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(`${new URL(page.url()).origin}/settings?section=connection#chatgpt`)})</script>` });
+  });
+  return local;
+}
+const continueButton = (page: Page) => page.getByRole('button', { name: 'Continue with ChatGPT' });
+
+test('in the local start a ChatGPT plan is used after a sign-in, with one welcome, its limits in words and a way out', async ({ page }) => {
+  const local = await serveChatGPT(page);
+  await openSettings(page);
+  const kinds = page.getByRole('group', { name: 'Connect with' }).getByRole('button');
+  await expect(kinds).toHaveText(['ChatGPT', 'Your own API key', 'OpenRouter sign-in', 'Custom address']);
+  await kinds.first().click();
+  await continueButton(page).click();
+  await expect(page.getByText("You're using your ChatGPT plan")).toBeVisible();
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(page.getByText('me@example.com')).toBeVisible();
+  expect(local.logins).toEqual([{}]);
+
+  const model = page.getByRole('combobox', { name: 'Model', exact: true });
+  await model.selectOption('GPT Limit');
+  await testButton(page).click();
+  await expect(page.getByText('A usage limit of ChatGPT is reached')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Manage usage' })).toHaveAttribute('href', 'https://chatgpt.com/settings/usage');
+  await model.selectOption('GPT Fixed');
+  await testButton(page).click();
+  await expect(page.getByText('It works.')).toBeVisible();
+  await useButton(page).click();
+  await expect(page.getByText('In use: ChatGPT · gpt-fixed')).toBeVisible();
+  await expect(page.getByText('A ChatGPT plan can not draw.')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'In use' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Got it' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByText('No connection yet.')).toBeVisible();
+  // The account is known now, and another one can be chosen.
+  const account = page.getByRole('combobox', { name: 'ChatGPT account' });
+  await expect(account).toHaveValue('oaiapp_1');
+  local.problem = 'declined';
+  await continueButton(page).click();
+  await expect(page.getByRole('alert')).toContainText('was not allowed to use your ChatGPT plan');
+  expect(local.logins).toEqual([{}, { account: 'oaiapp_1' }]);
+});
+
+test('without the local start nobody is offered a ChatGPT plan', async ({ page }) => {
+  await page.route('**/__local/chatgpt/**', (route) => route.fulfill({ status: 404, json: { error: 'Not found' } }));
+  const asked = page.waitForResponse('**/__local/chatgpt/account');
+  await openSettings(page);
+  await asked;
+  await expect(page.getByRole('group', { name: 'Connect with' }).getByRole('button')).toHaveText(['Your own API key', 'OpenRouter sign-in', 'Custom address']);
+});
+
 test('the keys of another account are gone once somebody else is signed in', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('anify-create-connection', JSON.stringify({ uid: 'somebody-else', using: 'openai', keys: { openai: { key: 'synthetic', model: 'm' } } })));
   await openSettings(page);
@@ -285,6 +357,31 @@ for (const language of ['zh', 'en']) {
       await shot('custom');
       await page.getByPlaceholder('https://').fill('https://own.test/v1');
       await shot('custom-models');
+    });
+
+    test(`the ChatGPT plan fits a phone ${width} pixels wide in ${language}`, async ({ page }) => {
+      const zh = language === 'zh';
+      await page.setViewportSize({ width, height });
+      await serveChatGPT(page, [{ id: 'oaiapp_1', email: 'a-rather-long-address-of-somebody@example.com' }]);
+      await openSettings(page, language);
+      const shot = async (name: string) => {
+        await expectNoHorizontalOverflow(page);
+        if (shots) await page.screenshot({ path: `${shots}/${language}-${width}-chatgpt-${name}.png`, animations: 'disabled' });
+      };
+      await page.getByRole('button', { name: 'ChatGPT', exact: true }).click();
+      const button = page.getByRole('button', { name: zh ? '用 ChatGPT 继续' : 'Continue with ChatGPT' });
+      await button.scrollIntoViewIfNeeded();
+      await shot('out');
+      await button.click();
+      const welcome = page.getByRole('button', { name: zh ? '知道了' : 'Got it' });
+      await expect(welcome).toBeInViewport();
+      await shot('welcome');
+      await welcome.click();
+      await page.getByRole('combobox', { name: zh ? '模型' : 'Model', exact: true }).selectOption('GPT Limit');
+      await page.getByRole('button', { name: zh ? '测试连接' : 'Test connection' }).click();
+      await expect(page.getByText(zh ? 'ChatGPT 的用量到上限了' : 'A usage limit of ChatGPT is reached')).toBeVisible();
+      await page.getByText('me@example.com').scrollIntoViewIfNeeded();
+      await shot('in');
     });
   }
 }

@@ -164,9 +164,17 @@ test('the words of real services lead to the right reason', () => {
     [400, '{"error":{"message":"Unknown parameter: foo"}}', 'request'],
     [400, '{"error":{"message":"This model\'s maximum context length is 128000 tokens."}}', 'long'],
     [503, '<html>', 'service'],
+    [429, '{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"See your plan and billing."}}', 'usage'],
+    [403, '{"error":{"code":"subscription_sharing_user_not_eligible","message":"No."}}', 'plan'],
+    [403, '{"error":{"code":"chatgpt_refused","message":"Not in this region."}}', 'plan'],
+    [401, '{"error":{"code":"chatgpt_signed_out","message":"Nobody is signed in to ChatGPT."}}', 'login'],
+    [503, '{"error":{"code":"subscription_sharing_usage_unavailable","message":"No."}}', 'service'],
+    [400, '{"error":{"code":"subscription_sharing_unsupported_capability","message":"The model does not support this image."}}', 'request'],
   ];
   for (const [status, body, reason] of cases) assert.equal(failureOf(new ServiceError(status, body)), reason, body);
   assert.equal(failureOf(new TypeError('Failed to fetch')), 'unreachable');
+  // Within a stream the SDK keeps the code beside the words.
+  assert.equal(failureOf(Object.assign(new Error('No.'), { code: 'subscription_sharing_usage_limit_exceeded' })), 'usage');
 });
 
 test('the list has the models that can chat, and says which can see when the service knows', async () => {

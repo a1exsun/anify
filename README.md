@@ -45,6 +45,14 @@ node --run dev    # 几秒后打开 http://localhost:5173
 
 创作 AI 在本机也只有固定回复：`http://localhost:5173/__local/models/v1` 是一个假服务商，支持 OpenAI Responses、Chat Completions 和 Anthropic Messages，密钥填任意值。它按 `tools/local/room-script.ts` 分几次搭一间卧室，按 `tools/local/world-script.ts` 写一个风停了的山谷，加了照片就把照片用进去。在设置里打开“聊天和冒险也用这个连接”再关掉调试模式，它也扮演主持人和人物，回复和调试模式一样。要看出错的样子，把模型选成 `fail-401`、`fail-402`、`fail-404`、`fail-429`、`fail-500`、`fail-cut`（中途断开）或 `fail-slow`（20 秒后才回）。它也画图，每次都是同一个占位小人；画图的模型另有 `fail-refused`（以违反规则为由拒绝）和 `fail-opaque`（背景不透明）。
 
+有 ChatGPT 付费套餐的开发者可以不用 API Key 就试真的模型，用的是套餐里包含的额度，**每次对话都会用掉一些**：
+
+1. 运行 `node --run dev`，登录后打开“设置”里的“创作 AI”，连接方式选“ChatGPT”，点“用 ChatGPT 继续”。
+2. 在 OpenAI 的页面登录，选好工作区，允许 Anify 使用 ChatGPT 套餐。完成后自动回到设置页。
+3. 选一个模型，点“测试连接”，再点“保存并使用”。
+
+它走 OpenAI 给本机工具的[正式授权](https://developers.openai.com/siwc/token-sharing-open-source)，只在本机版里有：公开的网站要先向 OpenAI 申请。登录要在运行它的这台电脑的浏览器里做，地址用 `localhost`。令牌存在 `.local/<端口>/chatgpt.json`，只有你的系统账号能读，网页拿不到，`--reset` 也不会删它。要断开，在同一个地方点“退出登录”。用量到上限时会停下并说明，不会改用别的付费方式。套餐不能画图，立绘要另选一个服务。出错的编号打印在终端里。
+
 `rooms/` 里的房间每次启动都会检查并发布，可以从公寓进去。改了房间的文件，重新运行这条命令就能看到；没通过检查时，启动会停下并写明原因。自己加一间，见[不用 AI 加房间或世界](CONTRIBUTING.md#不用-ai-加房间或世界)。
 
 创作台在 http://localhost:5174 ，用同一个账号登录。在那里提交一个世界，再像下面的房间一样合并它的 PR，就能在本机的冒险里选到。

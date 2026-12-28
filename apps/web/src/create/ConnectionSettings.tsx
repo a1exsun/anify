@@ -5,14 +5,16 @@ import { GlassButton } from '@/components/ui/glass-card';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import { currentConnection, isServiceUrl, readConnections, removeConnection, saveConnection, saveDrawing, savePlaying, type Connection, type Connections } from './connection';
+import { ChatGPTAccount } from './ChatGPT';
+import { currentConnection, isServiceUrl, nameOf, readConnections, removeConnection, saveConnection, saveDrawing, savePlaying, type Connection, type Connections } from './connection';
 import { DrawingSettings } from './DrawingSettings';
 import { failureOf, type FailureReason } from './failure';
 import { closeOpenRouterLogin, openRouterLogin, startOpenRouterLogin } from './openrouter';
 import { ModelChoice } from './ModelChoice';
+import { PLAN_ADDRESS, usePlan } from './plan';
 import { loadModels, PROVIDERS, type Endpoint, type Format, type ListedModel, type ProviderId } from './providers';
 
-type Kind = 'key' | 'openrouter' | 'custom';
+type Kind = 'chatgpt' | 'key' | 'openrouter' | 'custom';
 
 const FORMATS: { value: Format; label: string }[] = [
   { value: 'chat', label: 'OpenAI Chat Completions' },
@@ -20,7 +22,7 @@ const FORMATS: { value: Format; label: string }[] = [
   { value: 'messages', label: 'Anthropic Messages' },
 ];
 
-const kindOf = (using: Connections['using']): Kind => using === 'custom' || using === 'openrouter' ? using : 'key';
+const kindOf = (using: Connections['using']): Kind => using === 'custom' || using === 'chatgpt' || using === 'openrouter' ? using : 'key';
 
 /** Where the player chooses who does the work while they create. */
 export function ConnectionSettings() {
@@ -31,7 +33,10 @@ export function ConnectionSettings() {
 function ConnectionForm({ uid }: { uid: string }) {
   const { t } = useAppI18n();
   const [connections, setConnections] = useState(() => readConnections(uid));
-  const [kind, setKind] = useState<Kind>(() => openRouterLogin() ? 'openrouter' : kindOf(connections.using));
+  const { data: account, mutate: readAccount } = usePlan();
+  const [chosen, setKind] = useState<Kind>(() => openRouterLogin() ? 'openrouter' : location.hash === '#chatgpt' ? 'chatgpt' : kindOf(connections.using));
+  // Only the local start has it.
+  const kind = chosen === 'chatgpt' && !account ? 'key' : chosen;
   const [provider, setProvider] = useState<ProviderId>(() => kindOf(connections.using) === 'key' ? connections.using as ProviderId ?? 'openai' : 'openai');
   const [login, setLogin] = useState<'waiting' | 'failed' | null>(() => openRouterLogin() && 'waiting');
   const loginRef = useRef<HTMLDivElement>(null);
@@ -57,7 +62,7 @@ function ConnectionForm({ uid }: { uid: string }) {
 
   const current = currentConnection(connections);
   const target = kind === 'key' ? provider : kind;
-  const saved = target === 'custom' ? connections.custom : connections.keys[target];
+  const saved = target === 'custom' || target === 'chatgpt' ? connections[target] : connections.keys[target];
 
   return (
     <div className="space-y-6">
@@ -65,7 +70,7 @@ function ConnectionForm({ uid }: { uid: string }) {
         <p className="text-base text-white/50">{t('create.connection.privacy')}</p>
         <p className="py-3 text-base text-white" role="status">
           {current
-            ? t('create.connection.inUse', { name: `${current.kind === 'key' ? PROVIDERS[current.provider].name : new URL(current.baseUrl).host} · ${current.model}` })
+            ? t('create.connection.inUse', { name: `${nameOf(current)} · ${current.model}` })
             : t('create.connection.none')}
         </p>
         {current && (
@@ -80,7 +85,7 @@ function ConnectionForm({ uid }: { uid: string }) {
           label={t('create.connection.kind')}
           value={kind}
           onChange={(value) => setKind(value as Kind)}
-          options={(['key', 'openrouter', 'custom'] as const).map((value) => ({ value, label: t(`create.connection.kinds.${value}`) }))}
+          options={([...account ? ['chatgpt' as const] : [], 'key', 'openrouter', 'custom'] as const).map((value) => ({ value, label: t(`create.connection.kinds.${value}`) }))}
           variant="buttons"
         />
         {kind === 'key' && (
@@ -101,17 +106,36 @@ function ConnectionForm({ uid }: { uid: string }) {
             {login === 'failed' && <p className="text-base text-amber-200" role="alert">{t('create.connection.loginFailed')}</p>}
           </div>
         )}
-        <ServiceForm
-          key={`${target} ${saved?.key}`}
-          target={target}
-          saved={saved}
-          current={current}
-          onSave={(connection) => setConnections(saveConnection(uid, connection))}
-          onRemove={() => setConnections(removeConnection(uid, target))}
-        />
+        {target === 'chatgpt' ? (
+          <>
+            <ChatGPTAccount account={account!} onChange={() => void readAccount()} onLogout={() => setConnections(removeConnection(uid, 'chatgpt'))} />
+            {account!.email && <PlanForm key={account!.email} saved={saved?.model} current={current} onSave={(connection) => setConnections(saveConnection(uid, connection))} />}
+          </>
+        ) : (
+          <ServiceForm
+            key={`${target} ${saved?.key}`}
+            target={target}
+            saved={saved}
+            current={current}
+            onSave={(connection) => setConnections(saveConnection(uid, connection))}
+            onRemove={() => setConnections(removeConnection(uid, target))}
+          />
+        )}
       </SettingsGroup>
       <DrawingSettings connections={connections} onChange={(drawing) => setConnections(saveDrawing(uid, drawing))} />
     </div>
+  );
+}
+
+/** The local start knows who is signed in, so only the model is left to choose. */
+function PlanForm({ saved = '', current, onSave }: { saved?: string; current: Connection | undefined; onSave: (connection: Connection) => void }) {
+  const [model, setModel] = useState(saved);
+  const endpoint = { format: 'responses' as const, baseUrl: `${location.origin}${PLAN_ADDRESS}/v1`, key: '' };
+  return (
+    <>
+      <ModelField endpoint={endpoint} path="/models" model={model} blind={false} onChange={setModel} />
+      <TryAndUse connection={model.trim() ? { kind: 'chatgpt', ...endpoint, model: model.trim() } : null} current={current} onUse={onSave} />
+    </>
   );
 }
 

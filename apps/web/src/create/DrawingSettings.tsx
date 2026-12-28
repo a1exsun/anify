@@ -24,6 +24,7 @@ export function DrawingSettings({ connections, onChange }: { connections: Connec
       <p className="py-3 text-base text-white" role="status">
         {current ? t('create.drawing.inUse', { name: `${nameOf(current.using)} · ${current.model}` }) : t(able.length > 0 ? 'create.drawing.choose' : 'create.drawing.none')}
       </p>
+      {connections.using === 'chatgpt' && <p className="pb-3 text-base text-white/50">{t('create.drawing.notChatGPT')}</p>}
       {able.length > 0 && (
         <SettingsSelect
           label={t('create.drawing.using')}

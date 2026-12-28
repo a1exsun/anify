@@ -1,4 +1,4 @@
-import type { Endpoint, ProviderId } from './providers.ts';
+import { PROVIDERS, type Endpoint, type ProviderId } from './providers.ts';
 
 interface Chosen {
   key: string;
@@ -11,7 +11,9 @@ interface Chosen {
 /** Who answers while the player creates. */
 export type Connection =
   | { kind: 'key'; provider: ProviderId } & Chosen
-  | { kind: 'custom' } & Endpoint & Chosen;
+  | { kind: 'custom' } & Endpoint & Chosen
+  /** The plan of the player, only in the local start, which keeps the sign-in and has an address of its own for it. */
+  | { kind: 'chatgpt' } & Endpoint & Chosen;
 
 /** Who draws, with a key that is already here. */
 export interface Drawing {
@@ -21,9 +23,10 @@ export interface Drawing {
 
 export interface Connections {
   /** Missing until the player has set one up. Anify offers none of its own. */
-  using?: 'custom' | ProviderId;
+  using?: 'custom' | 'chatgpt' | ProviderId;
   keys: Partial<Record<ProviderId, Chosen>>;
   custom?: Endpoint & Chosen;
+  chatgpt?: Endpoint & Chosen;
   /** Missing until the player chooses. */
   drawing?: Drawing;
   /** Whether the connection also answers in the chats and the adventures. */
@@ -35,13 +38,16 @@ const STORAGE_KEY = 'anify-create-connection';
 
 export function readConnections(uid: string): Connections {
   const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Connections & { uid: string } | null;
-  return stored?.uid === uid ? { using: stored.using, keys: stored.keys, custom: stored.custom, drawing: stored.drawing, playing: stored.playing } : { keys: {} };
+  return stored?.uid === uid ? { using: stored.using, keys: stored.keys, custom: stored.custom, chatgpt: stored.chatgpt, drawing: stored.drawing, playing: stored.playing } : { keys: {} };
 }
 
-export function currentConnection({ using, keys, custom }: Connections): Connection | undefined {
+export function currentConnection({ using, keys, custom, chatgpt }: Connections): Connection | undefined {
   if (using === 'custom') return { kind: 'custom', ...custom! };
+  if (using === 'chatgpt') return { kind: 'chatgpt', ...chatgpt! };
   return using && { kind: 'key', provider: using, ...keys[using]! };
 }
+
+export const nameOf = (connection: Connection) => connection.kind === 'key' ? PROVIDERS[connection.provider].name : connection.kind === 'chatgpt' ? 'ChatGPT' : new URL(connection.baseUrl).host;
 
 function write(uid: string, connections: Connections): Connections {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ uid, ...connections }));
@@ -52,7 +58,7 @@ function write(uid: string, connections: Connections): Connections {
 export function saveConnection(uid: string, connection: Connection): Connections {
   const stored = readConnections(uid);
   const { kind, ...chosen } = connection;
-  if (kind === 'custom') return write(uid, { ...stored, using: 'custom', custom: chosen as Endpoint & Chosen });
+  if (kind !== 'key') return write(uid, { ...stored, using: kind, [kind]: chosen as Endpoint & Chosen });
   const { provider, key, model, vision } = connection;
   return write(uid, { ...stored, using: model ? provider : stored.using, keys: { ...stored.keys, [provider]: { key, model, vision } } });
 }
@@ -71,11 +77,12 @@ export function playsWithOwnModel(uid: string): boolean {
   return Boolean(connections.playing && connections.using);
 }
 
-export function removeConnection(uid: string, which: 'custom' | ProviderId): Connections {
-  const { using, keys, custom, drawing, playing } = readConnections(uid);
+export function removeConnection(uid: string, which: 'custom' | 'chatgpt' | ProviderId): Connections {
+  const { using, keys, custom, chatgpt, drawing, playing } = readConnections(uid);
   const { [which as ProviderId]: _removed, ...rest } = keys;
   return write(uid, {
     using: using === which ? undefined : using, keys: rest, custom: which === 'custom' ? undefined : custom,
+    chatgpt: which === 'chatgpt' ? undefined : chatgpt,
     drawing: drawing?.using === which ? undefined : drawing,
     // The next connection may cost something else, so the player decides again.
     playing: using === which ? undefined : playing,

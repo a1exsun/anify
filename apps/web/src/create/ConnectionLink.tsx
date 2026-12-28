@@ -4,8 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import type { Connection } from './connection';
-import { PROVIDERS } from './providers';
+import { nameOf, type Connection } from './connection';
 
 /** Who answers while the player creates. Leads to its settings. */
 export function ConnectionLink({ connection }: { connection?: Connection }) {
@@ -15,7 +14,7 @@ export function ConnectionLink({ connection }: { connection?: Connection }) {
       <LiquidGlass padding="10px 10px 10px 14px">
         <span className="flex max-w-40 items-center gap-2 text-base leading-6 text-white">
           <span aria-hidden className={`size-2 shrink-0 rounded-full ${connection ? 'bg-emerald-400' : 'bg-amber-300'}`} />
-          <span className="truncate">{!connection ? t('create.noConnection') : connection.kind === 'key' ? PROVIDERS[connection.provider].name : new URL(connection.baseUrl).host}</span>
+          <span className="truncate">{connection ? nameOf(connection) : t('create.noConnection')}</span>
           <ChevronRight aria-hidden className="shrink-0 text-white/60" size={18} />
         </span>
       </LiquidGlass>

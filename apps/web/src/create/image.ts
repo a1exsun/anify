@@ -9,7 +9,7 @@ export interface PictureConnection extends Drawing {
 }
 
 /** Nobody looks at a picture here, but a service may draw in another format than webp. */
-type PictureFailure = Exclude<FailureReason, 'images'> | 'webp';
+type PictureFailure = Exclude<FailureReason, 'images' | 'login' | 'plan' | 'usage'> | 'webp';
 
 export class PictureError extends Error {
   readonly reason: PictureFailure;
@@ -85,6 +85,6 @@ function reasonOf(error: unknown): PictureFailure {
   // OpenAI says moderation_blocked, and OpenRouter tells what it flagged or blocked.
   if (error instanceof ServiceError && [400, 403].includes(error.statusCode) && /moderation|safety|content.?policy|flagged|blocked/iu.test(error.responseBody)) return 'refused';
   const reason = failureOf(error);
-  // Any complaint here speaks of images, not only that of a model that can not see one.
-  return reason === 'images' ? 'request' : reason;
+  // Any complaint here speaks of images, not only that of a model that can not see one. A ChatGPT plan draws nothing.
+  return reason === 'images' || reason === 'login' || reason === 'plan' || reason === 'usage' ? 'request' : reason;
 }

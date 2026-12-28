@@ -122,6 +122,31 @@ test('a player builds a room by talking, walks in, comes back, shares it and fin
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(/\/room\/[\w-]{43}/);
 });
 
+test('a player signs in with ChatGPT, builds a room with the plan, and signs out again', async ({ page, go }) => {
+  await go('home');
+  await page.goto('/settings?section=connection');
+  await button(page, 'ChatGPT').click();
+  await button(page, '用 ChatGPT 继续').click();
+  await button(page, '知道了').click();
+  await expect(page.getByText('first@example.com')).toBeVisible();
+  await page.getByRole('combobox', { name: '模型' }).selectOption('Fixed Reply');
+  await button(page, '测试连接').click();
+  await expect(page.getByText('可以用。')).toBeVisible();
+  await button(page, '保存并使用').click();
+  await page.goto('/create');
+  await page.getByRole('button', { name: /做一间新房间/ }).click();
+  await expect(page.getByText('正在用 ChatGPT 套餐')).toBeVisible();
+  await say(page, '做一间粉色的卧室');
+  await expect(page.getByText(/做好了。/)).toBeVisible({ timeout: 60_000 });
+  await expect(steps(page)).toHaveCount(4);
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(/access-|refresh-/);
+
+  await page.goto('/settings?section=connection');
+  await button(page, '退出登录').click();
+  await expect(button(page, '用 ChatGPT 继续')).toBeVisible();
+  await expect(page.getByText('还没有连接')).toBeVisible();
+});
+
 test('a player makes a character by talking, chats with it, shares it, and finds it in the contacts and beside a world that still plays', async ({ page, go, origin, request }) => {
   const shot = async (name: string) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
   const button = (name: string) => page.getByRole('button', { name, exact: true });

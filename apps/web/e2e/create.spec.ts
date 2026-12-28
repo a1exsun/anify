@@ -251,6 +251,23 @@ for (const [model, text] of [['fail-402', '余额或额度不足'], ['fail-429',
   await expect(page.getByText(text)).toBeVisible();
 });
 
+for (const width of [390, 320]) test(`a conversation on ${width} pixels says that it uses the ChatGPT plan, and at its limit leads to the usage first`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 568 });
+  await page.addInitScript((uid) => localStorage.setItem('anify-create-connection', JSON.stringify({ uid, using: 'chatgpt', keys: {}, chatgpt: { format: 'responses', baseUrl: `${location.origin}/__local/chatgpt/v1`, key: '', model: 'gpt-fixed' } })), e2eUser.uid);
+  await open(page);
+  await page.route('**/__local/chatgpt/v1/responses', (route) => route.fulfill({ status: 429, json: { error: { code: 'subscription_sharing_usage_limit_exceeded', message: 'No.' } } }));
+  await page.goto(`/create/${PINK}`);
+  await expect(page.getByText('正在用 ChatGPT 套餐')).toBeVisible();
+  await say(page, '做一间粉色的卧室');
+  await expect(page.getByText('ChatGPT 的用量到上限了')).toBeVisible();
+  const usage = page.getByRole('link', { name: '管理用量' });
+  await expect(usage).toHaveCount(2);
+  for (const link of await usage.all()) await expect(link).toHaveAttribute('href', 'https://chatgpt.com/settings/usage');
+  await expect(page.getByRole('button', { name: '重试' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  if (shots) await page.screenshot({ path: `${shots}/chatgpt-limit-${width}.png`, animations: 'disabled' });
+});
+
 test('without a connection the pages lead to the settings, and the works are still there', async ({ page }) => {
   await open(page, { model: null, drafts: [draftOf('pink', '粉色小卧室')] });
   await page.goto('/create');

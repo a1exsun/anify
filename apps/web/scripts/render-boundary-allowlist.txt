@@ -18,5 +18,6 @@ src/lib/player-avatar.ts | Player avatar helpers use Firebase Storage and browse
 src/lib/resetWorldClientState.ts | World reset utility clears persisted localStorage keys for world-specific state.
 src/lib/account/billing.ts | Billing adapter reads the plan catalog and talks to the Stripe extension through Firestore.
 src/create/connection.ts | The keys of the player for creation services stay in browser storage and nowhere else.
+src/create/plan.ts | Asks the local start of this repository about the ChatGPT plan, and keeps that the welcome was read. No build has it.
 src/create/providers.ts | Creation requests go from the browser straight to the service of the player, never through Anify.
 src/lib/observability/sceneRecord.ts | Notes that the page is in the scene, so that the next page knows how it ended.

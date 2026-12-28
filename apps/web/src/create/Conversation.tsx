@@ -7,6 +7,7 @@ import { ChatBubble } from '@/components/chat/ChatBubble';
 import { GlassButton } from '@/components/ui/glass-card';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
+import { ManageUsage, PlanLine } from './ChatGPT';
 import type { Turn } from './converse';
 import type { Talk } from './useConversation';
 
@@ -48,7 +49,8 @@ export function Conversation({ talk, hello, startOverHint, stepText }: Conversat
                 {t(!failure ? 'create.unfinished' : failure === 'limit' ? 'create.limit' : `create.failure.${failure}`)}
                 {failure === 'long' && ` ${startOverHint}`}
               </p>
-              <GlassButton className="min-h-11 px-4" onClick={failure === 'long' ? startOver : failure === 'limit' ? () => say(t('create.goOn')) : goOn}>
+              {failure === 'usage' && <ManageUsage className="min-h-11 content-center px-4" />}
+              <GlassButton className="min-h-11 px-4" variant={failure === 'usage' ? 'secondary' : 'primary'} onClick={failure === 'long' ? startOver : failure === 'limit' ? () => say(t('create.goOn')) : goOn}>
                 {t(failure === 'long' ? 'create.startOver' : !failure || failure === 'limit' ? 'create.goOn' : 'common.retry')}
               </GlassButton>
             </div>
@@ -58,6 +60,7 @@ export function Conversation({ talk, hello, startOverHint, stepText }: Conversat
       </div>
 
       <div className="pl-12 md:pl-0">
+        {connection?.kind === 'chatgpt' && <PlanLine />}
         <ChatInput
           bare
           bottomInset={false}

@@ -25,6 +25,15 @@ test('nothing is used before there is a model, or once its key is removed', () =
   assert.doesNotMatch(JSON.stringify(localStorage.getItem('anify-create-connection')), /synthetic/);
 });
 
+test('a ChatGPT plan is used beside the keys, and signing out leaves them', () => {
+  const plan = { kind: 'chatgpt', format: 'responses', baseUrl: 'http://localhost:5173/__local/chatgpt/v1', key: '', model: 'gpt' } as const;
+  saveConnection('a', claude);
+  assert.deepEqual(currentConnection(saveConnection('a', plan)), plan);
+  assert.equal(readConnections('a').keys.anthropic?.key, 'synthetic-1');
+  assert.equal(currentConnection(removeConnection('a', 'chatgpt')), undefined);
+  assert.equal(readConnections('a').chatgpt, undefined);
+});
+
 test('who draws is forgotten with the key or the address that it used, and only then', () => {
   saveConnection('a', claude);
   saveConnection('a', { ...claude, provider: 'openai' });
