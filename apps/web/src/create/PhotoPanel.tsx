@@ -23,7 +23,7 @@ export function PhotoPanel({ onAdd, onClose }: { onAdd: (files: File[]) => Promi
   }
 
   return (
-    <GameOverlayPanel closeOnBackdropClick={!adding} fitContentHeight onClose={onClose} title={t('create.photos.title')} widthClass="w-[92vw] max-w-[460px]">
+    <GameOverlayPanel fitContentHeight locked={adding} onClose={onClose} title={t('create.photos.title')} widthClass="w-[92vw] max-w-[460px]">
       <div className="space-y-4 text-base leading-6 text-white/80">
         <p>{t('create.photos.rights')}</p>
         {failure && <p className="text-amber-200" role="alert">{t(`create.photos.failed.${failure}`)}</p>}

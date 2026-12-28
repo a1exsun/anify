@@ -13,6 +13,8 @@ interface GameOverlayPanelProps {
   closeOnBackdropClick?: boolean;
   /** Fit panel height to content instead of forcing a tall viewport panel */
   fitContentHeight?: boolean;
+  /** For now nothing closes the panel, neither the cross nor the backdrop */
+  locked?: boolean;
   onClose: () => void;
   /** Panel vertical position: center or top offset */
   position?: "center" | "top";
@@ -22,16 +24,17 @@ interface GameOverlayPanelProps {
   widthClass?: string;
 }
 
-function CloseButton({ onClick }: { onClick: () => void }) {
+function CloseButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
   const { t } = useAppI18n();
   return (
     <button
       type="button"
       data-ui-feedback="subtle"
       aria-label={t("common.close")}
+      disabled={disabled}
       onClick={onClick}
       // 44px to tap, in a row that stays 32px high and keeps the cross at its right edge.
-      className="-my-1.5 -mr-[15px] ml-auto flex h-11 w-11 shrink-0 items-center justify-center text-white/55 transition-colors hover:text-white/80 active:text-white"
+      className="-my-1.5 -mr-[15px] ml-auto flex h-11 w-11 shrink-0 items-center justify-center text-white/55 transition-colors hover:text-white/80 active:text-white disabled:pointer-events-none disabled:opacity-30"
     >
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
         <path d="M3 3L11 11M3 11L11 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -50,6 +53,7 @@ export function GameOverlayPanel({
   children,
   closeOnBackdropClick = true,
   fitContentHeight = false,
+  locked = false,
   onClose,
   position = "center",
   title,
@@ -82,7 +86,7 @@ export function GameOverlayPanel({
       {isVisible && (
         <motion.div
           className={`fixed inset-0 z-[1100] flex justify-center ${positionClass}`}
-          onClick={closeOnBackdropClick ? handleClose : undefined}
+          onClick={closeOnBackdropClick && !locked ? handleClose : undefined}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -127,7 +131,7 @@ export function GameOverlayPanel({
                     <span className="min-w-0 flex-1 text-base font-semibold tracking-[0.03em] text-white/95">
                       {title}
                     </span>
-                    <CloseButton onClick={handleClose} />
+                    <CloseButton disabled={locked} onClick={handleClose} />
                   </div>
                 )}
 
