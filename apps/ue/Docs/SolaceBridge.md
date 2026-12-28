@@ -31,7 +31,7 @@
 
 房间是一个 glb 加出生点，运行时加载，不用重新打包，格式见 [room.ts](../../../packages/module-contract/src/room.ts)。
 
-1. 玩家用门，场景发 `activate`，门上的提示变成「正在打开…」。宿主不暂停场景，下载 glb 后发 `anify.scene.room`，字段是 `pointId`、`spawn`、`noCollision` 和 `model`。`model` 是 ArrayBuffer，用 transfer 交出；下载失败时是 `null`。
+1. 玩家用门，场景发 `activate`，门上的提示变成「正在打开…」。玩家专门为某一间而来时，宿主可以发 `anify.scene.open`，字段只有 `pointId`，效果和玩家在门上点了那一间一样。那一间不在列表里、正在等另一间、玩家已在房间里或牌桌上时，场景不理会。场景暂停时，恢复后再处理。宿主不暂停场景，下载 glb 后发 `anify.scene.room`，字段是 `pointId`、`spawn`、`noCollision` 和 `model`。`model` 是 ArrayBuffer，用 transfer 交出；下载失败时是 `null`。
 2. 页面把字节数写进信箱，引擎下一帧分配内存，再由 `take` 把字节拷进去。
 3. [RoomGlb](../Source/AnifyUE/Apartment/RoomGlb.cpp) 把文件当作不可信内容解析，每个偏移先查范围，上限与 `checkRoom` 相同。[SceneRoom](../Source/AnifyUE/Apartment/SceneRoom.cpp) 在城市下方 2 公里处建出房间。
 4. 玩家和公寓里的角色一起过去，场景上报 `anchor`，值就是 `pointId`。文件被拒绝、没有地方站或下载失败时，玩家留在门前，提示「房间没能打开，再试一次」。连续选了几间时只认最后一间。场景暂停期间送到的房间，恢复后再进。玩家已经离开公寓时不再拉进房间。

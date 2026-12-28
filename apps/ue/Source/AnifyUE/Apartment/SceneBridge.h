@@ -34,7 +34,7 @@ namespace SceneBridge
 	void ReportAnchor(const TCHAR* Id);
 	/**
 	 * Takes the next thing the page hands over, with its JSON and model:
-	 * "room" with pointId, spawn and noCollision, "stage" with the names of the seats, "show" as FStageShow reads it, and "leave".
+	 * "open" with pointId, "room" with pointId, spawn and noCollision, "stage" with the names of the seats, "show" as FStageShow reads it, and "leave".
 	 * A model is empty after a failed download, and where none belongs.
 	 */
 	bool ReceiveParcel(FString& Kind, FString& Text, TArray<uint8>& Model);

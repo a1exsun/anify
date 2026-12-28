@@ -5,7 +5,7 @@ const ANCHOR_ID = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 const MAX_POINTS = 512;
 const MAX_TITLE = 80;
 const MAX_MODEL = 3 * 1024 * 1024;
-const KEYS = {start: ['anchorId', 'points'], points: ['points'], room: ['pointId', 'spawn', 'noCollision', 'model'],
+const KEYS = {start: ['anchorId', 'points'], points: ['points'], open: ['pointId'], room: ['pointId', 'spawn', 'noCollision', 'model'],
   stage: ['pointId', 'model', 'seats'], show: ['ms', 'objects', 'seats'], leave: [], insets: ['top'], language: ['language'], sound: ['on'], pause: [], resume: []};
 const MAX_OBJECTS = 300;
 const MAX_HAND = 14;
@@ -75,6 +75,8 @@ export function parseHostMessage(data) {
   if (!Object.hasOwn(KEYS, kind) || data.v !== 1 || !hasKeys(data, ['type', 'v', ...KEYS[kind]])) return null;
   if (kind === 'leave') return {kind, plan: encode(kind, {}), model: modelBytes(null)};
   if (!KEYS[kind].length) return {kind};
+  if (kind === 'open') return typeof data.pointId === 'string' && POINT_ID.room.test(data.pointId)
+    ? {kind, plan: encode(kind, {pointId: data.pointId}), model: modelBytes(null)} : null;
   if (kind === 'room') return parseRoom(data);
   if (kind === 'stage') return parseStage(data);
   if (kind === 'show') return parseShow(data);
@@ -149,15 +151,17 @@ function openScene(canvas, origin) {
   }
 
   // UE makes space for the first parcel in its next frame and calls take. A room waits for the end of a pause, a table does not:
-  // the host keeps the scene covered until the table stands.
+  // the host keeps the scene covered until the table stands. The door has to know the list before it can open a room of it.
   function offer() {
     const [next] = parcels;
-    const ready = next && !(paused && next.kind === 'room');
+    const early = next?.kind === 'open' && (pending || Atomics.load(mailbox.state, 1));
+    if (early) setTimeout(offer, 50);
+    const ready = next && !early && !(paused && (next.kind === 'room' || next.kind === 'open'));
     Atomics.store(mailbox.state, 3, ready ? next.model.length : 0);
     Atomics.store(mailbox.state, 2, ready ? next.plan.length : 0);
   }
   // What a later message replaces while it still waits.
-  const REPLACES = {room: ['room'], show: ['show'], stage: ['stage', 'show', 'leave'], leave: ['stage', 'show', 'leave']};
+  const REPLACES = {open: ['open'], room: ['room'], show: ['show'], stage: ['stage', 'show', 'leave'], leave: ['stage', 'show', 'leave']};
 
   // The page and the audio device both resume a suspended context on a click, a key or a tab switch.
   // Block resume() itself while the host holds the scene or the player has the sound off, also for a context created meanwhile.
@@ -217,7 +221,7 @@ function openScene(canvas, origin) {
     } else if (message.plan) {
       if (message.kind === 'stage' && (!mailbox || !allowed.has(message.pointId))) return send('staged', {ok: false});
       if (!mailbox) return; // nobody has used a door yet
-      if (message.kind !== 'room') touchable = message.touchable ?? new Set();
+      if (message.kind !== 'room' && message.kind !== 'open') touchable = message.touchable ?? new Set();
       parcels = [...parcels.filter(({kind}) => !REPLACES[message.kind].includes(kind)), message];
       offer();
     } else if (message.kind === 'insets') {

@@ -125,9 +125,13 @@ channel.port1.onmessage = ({ data }) => {
   }
   if (data.type === 'anify.scene.show') show(data);
   if (data.type === 'anify.scene.leave') table.hidden = true;
+  if (data.type === 'anify.scene.open' && !points.hidden && table.hidden && place.textContent !== '正在打开…') {
+    [...points.children].find(({ dataset }) => dataset.id === data.pointId)?.click();
+  }
   if (data.points) points.replaceChildren(...data.points.map(({ pointId, kind, title }) => {
     const button = document.createElement('button');
     button.textContent = title;
+    button.dataset.id = pointId;
     button.onclick = () => {
       if (kind === 'room' && pointId !== 'room:new') place.textContent = '正在打开…';
       send({ type: 'anify.scene.activate', pointId });

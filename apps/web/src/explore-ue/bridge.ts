@@ -39,6 +39,9 @@ export type HostToScene =
   | { type: 'anify.scene.insets'; v: 1; top: number }
   /** The language of the scene's own texts. Sent after `start` and when the player changes it. */
   | { type: 'anify.scene.language'; v: 1; language: AppLanguage }
+  /** Use the door for the player, who came for this room. The scene answers with `activate`, as if they had chosen it there. It ignores a room
+   * that is not in the list, and any while another is on its way, inside a room and at a table. */
+  | { type: 'anify.scene.open'; v: 1; pointId: string }
   | SceneRoom
   /** Build the table of a game and seat the player there. `pointId` is the game. */
   | ({ type: 'anify.scene.stage'; v: 1; pointId: string } & Stage)

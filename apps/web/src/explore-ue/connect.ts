@@ -30,6 +30,8 @@ export interface SceneConnection {
   setInsetTop: (top: number) => void;
   setLanguage: (language: AppLanguage) => void;
   setSound: (on: boolean) => void;
+  /** Has the scene use its door to a room of the list, which comes back as `onActivate`. */
+  useDoor: (pointId: string) => void;
   /** Hands the model over, so the caller cannot use it afterwards. */
   openRoom: (room: Omit<SceneRoom, 'type' | 'v'>) => void;
   /** Seats the player at the table of a game until the returned function is called. */
@@ -163,6 +165,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
       sound = next;
       send({ type: 'anify.scene.sound', v: SCENE_BRIDGE_VERSION, on: next });
     },
+    useDoor: (pointId) => send({ type: 'anify.scene.open', v: SCENE_BRIDGE_VERSION, pointId }),
     openRoom: (room) => send({ type: 'anify.scene.room', v: SCENE_BRIDGE_VERSION, ...room }, room.model ? [room.model] : []),
     openTable: (next) => {
       table = next;

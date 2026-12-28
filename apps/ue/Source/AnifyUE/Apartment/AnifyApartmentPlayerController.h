@@ -62,6 +62,8 @@ public:
 	// Requests from the embedding page
 	void OfferScenePoints(const TArray<FScenePoint>& Points);
 	void OpenScenePoint(const FString& PointId);
+	/** Opens a room of the door for a player who came for it, unless they are already busy. */
+	void UseDoor(const FString& PointId);
 	void SetScenePaused(bool bPause);
 	bool EnterAt(const FString& StandId);
 	/** The page's answer to OpenScenePoint for a room. An empty model is a failed download. */

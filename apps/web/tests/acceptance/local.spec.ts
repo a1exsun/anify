@@ -139,7 +139,8 @@ test('a room that a program built is visited as a draft, stands at the door once
     const opened = phone.waitForEvent('popup');
     await phone.getByRole('link', { name: '进公寓试玩' }).click();
     const trial = await opened;
-    await visit(trial, '草稿：夜房间');
+    await createPlayer(trial).apartment(() => trial.waitForURL(path('/explore')));
+    await expect(doors(trial).getByRole('status')).toHaveText('在房间里');
     await trial.close();
     await phone.close();
   });

@@ -120,7 +120,7 @@ export async function buildRoom(call: Call, { draft, link }: { draft: string; li
   }
 }
 
-/** The door of the draft, without the apartment: the small stand-in of the local start takes the place of the scene and shows what Web gives it. */
+/** The way into the draft and its door, without the apartment: the small stand-in of the local start takes the place of the scene and shows what Web gives it. */
 export async function expectDoor(page: Page, web: string, draft: string): Promise<void> {
   // Web asks the host of the scene for a session first.
   await page.route((url) => url.pathname === '/session', async (route) => {
@@ -136,9 +136,10 @@ export async function expectDoor(page: Page, web: string, draft: string): Promis
   const model = page.waitForResponse((response) => response.url().endsWith(`/room/${draft}/room.glb`));
   await page.goto(`${web}/explore?room=${draft}`);
   const doors = page.frameLocator('[data-testid=explore-ue] iframe');
-  await doors.getByRole('button', { name: `草稿：${NAME}`, exact: true }).click();
   expect((await model).ok(), 'the model of the draft').toBe(true);
   await expect(doors.getByRole('status')).toHaveText('在房间里');
+  await doors.getByRole('button', { name: '回公寓' }).click();
+  await expect(doors.getByRole('button', { name: `草稿：${NAME}`, exact: true })).toBeVisible();
   await page.goto(`${web}/settings`);
   await page.unrouteAll();
 }

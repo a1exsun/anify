@@ -64,6 +64,7 @@ export function UeScene({ adapter, url, draftId, games, paused, menuOpen, onMenu
   const onFailRef = useRef(onFail);
   // Whoever comes to try out a draft stands at the door that leads to it, also after a reload.
   const startRef = useRef(draftId && 'solace:rooms');
+  const enteredRef = useRef(false);
   const doorsRef = useRef(doors);
   useEffect(() => {
     onFailRef.current = onFail;
@@ -132,6 +133,13 @@ export function UeScene({ adapter, url, draftId, games, paused, menuOpen, onMenu
       ...(import.meta.env.VITE_STUDIO_ORIGIN ? [{ pointId: BUILD_ROOM_POINT, title: t('exploreUe.buildRoom'), kind: 'room' as const }] : []),
     ]);
   }, [adapter, points, doors, suspended, t]);
+
+  // After the effect above has put the draft at the door. Only once, so nobody who has left the room is pulled back in.
+  useEffect(() => {
+    if (!playable || suspended || !points || !draft || enteredRef.current) return;
+    enteredRef.current = true;
+    connectionRef.current?.useDoor(`room:draft:${draft.id}`);
+  }, [playable, suspended, points, draft]);
 
   const seated = table !== undefined;
   // After the layout effect above has let the scene go on. Every show makes a new table object, but its callbacks stay good.

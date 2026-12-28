@@ -168,6 +168,26 @@ test('a fetched room reaches UE whole, the latest one wins, and a failed or over
   p.port.close();
 });
 
+test('a room that the host opens for the player waits for the list that names it and for the end of a pause', async () => {
+  const p = await open(), say = (pointId: unknown) => ({type: 'anify.scene.open', v: 1, pointId});
+  for (const bad of [GAME, 'room:Pink', null, undefined]) assert.equal(parseHostMessage(say(bad)), null);
+  p.bind();
+  await p.say(start([]));
+  await p.say({type: 'anify.scene.points', v: 1, points: [pink]});
+  await p.say(say(pink.pointId));
+  assert.equal(p.read(), '\n');
+  assert.equal(p.take(), null);
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.equal(p.take(), null);
+  assert.equal(p.read(), '\nroom:pink-room\t粉色房间\n');
+  await p.say({type: 'anify.scene.pause', v: 1});
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.equal(p.take(), null);
+  await p.say({type: 'anify.scene.resume', v: 1});
+  assert.deepEqual(p.take(), ['open', {pointId: pink.pointId}, 0]);
+  p.port.close();
+});
+
 const tile = {id: 't1', piece: 'tile-1', at: [0, 0.01, 0], turn: [-90, 0, 0], touch: true};
 const show = (objects: unknown = [tile], extra = {}) => ({type: 'anify.scene.show', v: 1, ms: 200, objects, seats: [], ...extra});
 const stage = (extra = {}) => ({type: 'anify.scene.stage', v: 1, pointId: GAME, model: new ArrayBuffer(8), seats: [{name: '阿澄'}], ...extra});

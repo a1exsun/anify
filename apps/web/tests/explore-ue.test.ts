@@ -123,6 +123,16 @@ test('forwards activation only for a listed point while the scene is running', a
   scene.close();
 });
 
+test('has the scene use its door to a room', async () => {
+  const scene = setup();
+  const { received } = scene.ready();
+  scene.connection.useDoor('room:draft:pink-room');
+  await settle();
+  assert.deepEqual(received.slice(3), [{ type: 'anify.scene.open', v: 1, pointId: 'room:draft:pink-room' }]);
+  scene.connection.dispose();
+  scene.close();
+});
+
 test('hands the model of a room over to the running scene only', async () => {
   const scene = setup();
   const { received } = scene.ready();

@@ -67,6 +67,8 @@ test('a player builds a room by talking, walks in, comes back, shares it and fin
   await test.step('into the room and back to the same conversation', async () => {
     await page.getByRole('link', { name: '走进去' }).click();
     await createPlayer(page).apartment(() => page.waitForURL(path('/explore')));
+    await expect(doors(page).getByRole('status')).toHaveText('在房间里');
+    await doors(page).getByRole('button', { name: '回公寓' }).click();
     await visit(page, '草稿：暖暖的卧室');
     await page.getByTestId('game-top-nav-root').locator('.lucide-gamepad-2').click();
     await page.waitForURL(path(`/create/${draft}`));

@@ -373,6 +373,12 @@ void AAnifyApartmentPlayerController::Tick(float DeltaTime)
 			if (!Plan.Parse(Text)) Model.Reset();
 			ReceiveRoom(Plan, Model);
 		}
+		else if (Kind == TEXT("open"))
+		{
+			FSceneRoomPlan Plan;
+			Plan.Parse(Text); // only names the room
+			UseDoor(Plan.PointId);
+		}
 		else if (Kind == TEXT("stage")) SceneBridge::ReportStaged(OpenStage(ReadNames(Text), Model).IsEmpty());
 		else if (Kind == TEXT("show")) ShowStage(Text);
 		else if (Kind == TEXT("leave")) CloseStage();
@@ -710,6 +716,13 @@ void AAnifyApartmentPlayerController::OpenScenePoint(const FString& PointId)
 	// The page answers only the last of several requests.
 	Opening = PointId;
 	Door->SetStatus(TEXT("正在打开…"));
+}
+
+void AAnifyApartmentPlayerController::UseDoor(const FString& PointId)
+{
+	if (!Opening.IsEmpty() || GetStage() || IsInRoom() || !Door
+		|| !Door->GetPoints().ContainsByPredicate([&](const FScenePoint& Point) { return Point.Id == PointId; })) return;
+	OpenScenePoint(PointId);
 }
 
 void AAnifyApartmentPlayerController::SetScenePaused(bool bPause)
