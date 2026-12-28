@@ -16,20 +16,28 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 /** As long as a real one. */
 const idOf = (word: string) => word.padEnd(32, '0');
 const PINK = idOf('pink');
-const draftOf = (word: string, name: string, state = 'draft', more = {}) => ({
+const draftOf = (word: string, name: string, state = 'draft', more: object = {}) => ({
   id: idOf(word), kind: 'room', name, state, changedAt: '2026-12-28T04:00:00Z', preview: name && `https://studio.test/room/${idOf(word)}/preview.jpg`, pullRequest: null, link: `${gameOrigin}/room/${idOf(word)}`, guide: 'GUIDE', ...more,
 });
 
-/** Stands for the page of the room: says that it is ready and answers each run. With `hold` the second one waits until the test lets it go. */
-const ROOM = `<!doctype html><body style="margin:0;background:#c9929f"><script>
+const worldOf = (word: string, name: string, state = 'draft', more = {}) => draftOf(word, name, state, { kind: 'world', preview: null, link: `${gameOrigin}/world/${idOf(word)}`, ...more });
+/** What the player begins. */
+const NEW = 'n'.repeat(32);
+
+/** Stands for the page of a draft: says that it is ready and answers each run and each choice of photos. With `hold` the second one waits until the test lets it go. */
+const PAGE = `<!doctype html><body style="margin:0;background:#c9929f"><script>
   const tell = (message) => parent.postMessage(message, '*');
   window.held = [];
   addEventListener('message', ({ source, data }) => {
-    if (source !== parent || data.type !== 'anify.draft.run') return;
-    const answer = () => tell({ type: 'anify.draft.result', id: data.id, value: null, logs: [], ms: 1, issues: [], pictures: ['/9j/AAAA'] });
+    if (source !== parent) return;
+    if (data.type === 'anify.draft.photos') {
+      const error = data.files.length > 10 ? 'too_many' : data.files.every((file) => file instanceof File) ? window.PHOTO_ERROR : 'unreadable';
+      return tell({ type: 'anify.draft.added', id: data.id, ...(error ? { error } : { paths: data.files.map((_, at) => 'pictures/photo-' + (at + 1) + '.jpg') }), issues: ['pictures/photo-1.jpg: is not used'], trial: false });
+    }
+    const answer = () => tell({ type: 'anify.draft.result', id: data.id, value: null, logs: [], ms: 1, issues: [], trial: true, pictures: ['/9j/AAAA'] });
     if (data.code.includes('mattress') && window.HOLD) window.held.push(answer); else answer();
   });
-  tell({ type: 'anify.draft.ready', version: VERSION, issues: ISSUES });
+  tell({ type: 'anify.draft.ready', version: VERSION, issues: ISSUES, trial: VERSION > 0 && ISSUES.length === 0 });
 </script>`;
 
 /** What Studio has as the name and the description of every draft. */
@@ -50,17 +58,18 @@ async function open(page: Page, { drafts = [draftOf('pink', '')], language = 'zh
     await answer.arrayBuffer().then((body) => route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: Buffer.from(body) })).catch(() => route.abort().catch(() => undefined));
   });
   await page.route('https://studio.test/room/*/preview.jpg', (route) => route.fulfill({ ...PICTURE, headers: { 'cross-origin-resource-policy': 'cross-origin' } }));
-  await page.route('https://studio.test/room/*/room.json', (route) => route.fulfill({ json: TEXTS, headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }));
-  await page.route(`${gameOrigin}/room/**`, (route) => route.fulfill({
+  for (const address of ['room/*/room.json', 'world/*/trial']) await page.route(`https://studio.test/${address}`, (route) => route.fulfill({ json: { ...TEXTS, worldId: `draft-${route.request().url().split('/').at(-2)}-3` }, headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }));
+  for (const kind of ['room', 'world']) await page.route(`${gameOrigin}/${kind}/**`, (route) => route.fulfill({
     contentType: 'text/html', headers: { 'cross-origin-embedder-policy': 'require-corp', 'cross-origin-resource-policy': 'cross-origin' },
-    body: ROOM.replace('VERSION', String(version)).replace('ISSUES', JSON.stringify(issues)).replace('window.HOLD', String(hold)),
+    body: PAGE.replaceAll('VERSION', String(version)).replaceAll('ISSUES', JSON.stringify(issues)).replace('window.HOLD', String(hold)),
   }));
   const listed = [...drafts];
   await page.route('**/api/studio/drafts', (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ json: { drafts: listed } });
-    return listed.length === 20 ? route.fulfill({ status: 409, json: { error: 'too_many_drafts' } }) : route.fulfill({ status: 201, json: draftOf('new', '') });
+    return listed.length === 20 ? route.fulfill({ status: 409, json: { error: 'too_many_drafts' } }) : route.fulfill({ status: 201, json: draftOf(NEW, '', 'draft', route.request().postDataJSON()) });
   });
   await page.route('**/api/studio/drafts/*', (route) => {
+    if (route.request().url().endsWith(`/${NEW}`)) return route.fulfill({ json: worldOf(NEW, '') });
     const at = listed.findIndex(({ id }) => route.request().url().endsWith(`/${id}`));
     if (at < 0) return route.fulfill({ status: 404, json: { error: 'not_found' } });
     if (route.request().method() !== 'DELETE') return route.fulfill({ json: listed[at] });
@@ -365,6 +374,76 @@ test('the newest line stays in sight when two lines come right after each other,
   expect(await below()).toBeGreaterThan(400);
 });
 
+test('a player writes a world, adds photos that the AI then uses, tries it out and comes back to the same conversation', async ({ page }) => {
+  const { asked } = await open(page, { drafts: [] });
+  await page.goto('/create');
+  await page.getByRole('button', { name: /写一个冒险世界/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/create/${NEW}$`));
+  await expect(page.getByText('想要一个什么样的冒险？')).toBeVisible();
+  await expect(page.getByRole('link', { name: '试玩' })).toHaveCount(0);
+  await say(page, '写一个风停了的山谷');
+  await expect(page.getByText(/做好了。/)).toBeVisible();
+  await expect(steps(page)).toHaveCount(4);
+  expect(asked[0].text).toContain('You write an adventure');
+
+  await page.getByRole('button', { name: '加照片' }).click();
+  const panel = page.getByTestId('game-overlay-panel');
+  await expect(panel.getByText('只选你有权公开的照片')).toBeVisible();
+  const choose = async (count: number) => {
+    const chooser = page.waitForEvent('filechooser');
+    await panel.getByRole('button', { name: '我有权使用，选照片' }).click();
+    await (await chooser).setFiles(Array.from({ length: count }, (_, at) => ({ name: `${at}.png`, mimeType: 'image/png', buffer: PICTURE.body as Buffer })));
+  };
+  await choose(11);
+  await expect(panel.getByRole('alert')).toContainText('一次最多加 10 张');
+  const frame = page.frames().find((frame) => frame.url().startsWith(gameOrigin))!;
+  for (const [code, text] of [['too_large', '太大了'], ['unreadable', '打不开'], ['full', '最多放 60 张'], ['not_saved', '没有存上']] as const) {
+    await frame.evaluate((code) => { (window as unknown as { PHOTO_ERROR?: string }).PHOTO_ERROR = code; }, code);
+    await choose(1);
+    await expect(panel.getByRole('alert')).toContainText(text);
+  }
+  await frame.evaluate(() => { delete (window as unknown as { PHOTO_ERROR?: string }).PHOTO_ERROR; });
+  const before = asked.length;
+  await choose(2);
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText('我加了 2 张照片，把它们用到世界里。')).toBeVisible();
+  await expect(steps(page)).toHaveCount(5);
+  expect(asked[before].text).toContain('pictures/photo-1.jpg, pictures/photo-2.jpg');
+  await expect(page.locator('body')).not.toContainText('pictures/');
+
+  await page.getByRole('link', { name: '试玩' }).click();
+  await expect(page).toHaveURL(new RegExp(`/explore\\?world=${NEW}$`));
+  await expect(page.getByTestId(`adventure-entry-world-draft-${NEW}-3`)).toBeVisible();
+  await page.getByTestId('game-overlay-panel').getByRole('button', { name: '关闭' }).click();
+  await expect(page).toHaveURL(new RegExp(`/create/${NEW}$`));
+  await expect(steps(page)).toHaveCount(5);
+
+  await page.route(`**/api/studio/drafts/${NEW}/submit`, (route) => route.fulfill({ json: { state: 'submitted', pullRequest: null } }));
+  const sent = page.waitForRequest(`**/api/studio/drafts/${NEW}/submit`);
+  await page.getByRole('button', { name: '交给大家用' }).click();
+  await panel.getByLabel('署名').fill('旅人');
+  await panel.getByRole('button').nth(1).click();
+  await panel.getByRole('button', { name: '提交', exact: true }).click();
+  expect((await sent).postDataJSON().version).toBe(TEXTS.version);
+});
+
+test('a world with something missing can not be tried out, and the player reads what it is', async ({ page }) => {
+  await open(page, { drafts: [worldOf('moss', '苔镇')], version: 2, issues: ['world.json: metadata.areas: a playable world needs a starting town', 'pictures/photo-1.jpg: is not used in world.json'] });
+  await page.goto('/create');
+  await page.getByRole('link', { name: /苔镇/ }).click();
+  await expect(page.getByText('世界还在，这台设备上没有之前的对话。')).toBeVisible();
+  await page.getByRole('button', { name: '交给大家用' }).click();
+  await expect(page.getByTestId('game-overlay-panel').getByRole('listitem')).toHaveText(['地图还没连好', '有图片还没用上']);
+  await expect(page.getByRole('link', { name: '试玩' })).toHaveCount(0);
+});
+
+test('without a connection nobody can add photos', async ({ page }) => {
+  await open(page, { drafts: [worldOf('moss', '苔镇')], version: 2, model: null });
+  await page.goto(`/create/${idOf('moss')}`);
+  await expect(page.getByRole('link', { name: '试玩' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '加照片' })).toHaveCount(0);
+});
+
 test('the twenty-first work is refused in words', async ({ page }) => {
   await open(page, { drafts: Array.from({ length: 20 }, (_, at) => draftOf(`room${at}`, `房间 ${at}`)) });
   await page.goto('/create');
@@ -372,23 +451,24 @@ test('the twenty-first work is refused in words', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('先删掉一份');
 });
 
-for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['en', 390, 844], ['en', 320, 568]] as const) test(`both pages fit a phone of ${width} in ${language}`, async ({ page }) => {
+for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['en', 390, 844], ['en', 320, 568]] as const) test(`the pages fit a phone of ${width} in ${language}`, async ({ page }) => {
   await page.setViewportSize({ width, height });
   const en = language === 'en';
   const shot = async (name: string) => { if (shots) await page.screenshot({ path: `${shots}/${name}-${language}-${width}.png` }); };
   await open(page, { language, version: 3, drafts: [
     draftOf('pink', en ? 'Pink bedroom' : '粉色小卧室', 'declined', { pullRequest: 'https://github.com/somebody/anify/pull/7' }),
-    draftOf('moss', en ? 'Moss town' : '苔镇', 'submitted', { kind: 'world' }), draftOf('new', ''),
+    worldOf('moss', en ? 'Moss town' : '苔镇', 'submitted'), draftOf('new', ''),
   ] });
   await page.goto('/create');
   await expect(page.getByRole('link', { name: en ? /Pink bedroom/ : /粉色小卧室/ })).toBeVisible();
   await expect.poll(() => page.locator(`img[src*="/${PINK}/preview.jpg"]`).evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1);
-  await expect(page.getByRole('link', { name: en ? /Moss town/ : /苔镇/ })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await shot('home');
   await page.getByRole('link', { name: en ? /Pink bedroom/ : /粉色小卧室/ }).click();
   const input = page.locator('#anify-chat-message');
   await expect(input).toBeEnabled();
+  // Broken into two lines, the link would be twice as high.
+  expect((await page.getByRole('link', { name: en ? 'See why' : '看原因' }).boundingBox())!.height).toBeLessThan(30);
   await input.fill(en ? 'A pink bedroom' : '做一间粉色的卧室');
   await input.press('Enter');
   await expect(steps(page)).toHaveCount(4);
@@ -408,4 +488,19 @@ for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['e
   await expectLocatorInViewport(page.locator('iframe'), 'the room above the keyboard');
   await expect(page.getByText(en ? /^Done\./ : /做好了。/)).toBeInViewport();
   await shot('keyboard');
+
+  await page.goto(`/create/${idOf('moss')}`);
+  const photos = page.getByRole('button', { name: en ? 'Add photos' : '加照片' });
+  await expectNoLocatorOverlap(share, page.getByRole('link', { name: en ? 'Try it' : '试玩' }), 'the buttons on the world');
+  await expectNoHorizontalOverflow(page);
+  await photos.click();
+  const choose = page.getByRole('button', { name: en ? 'I have the right, choose' : '我有权使用，选照片' });
+  await expectLocatorInViewport(choose, 'the choice of photos');
+  await page.waitForTimeout(300);
+  await shot('photos');
+  await page.getByTestId('game-overlay-panel').getByRole('button', { name: en ? 'Close' : '关闭' }).click();
+  await share.click();
+  await expect(page.getByText(TEXTS.description.en)).toBeVisible();
+  await page.waitForTimeout(300);
+  await shot('world-submit');
 });

@@ -5,7 +5,7 @@ import { NEW_CONVERSATION, type Conversation } from '../src/create/conversations
 import { converse, isUnfinished, NOTHING, said, turnsOf } from '../src/create/converse.ts';
 import { connect, type Model } from '../src/create/model.ts';
 import { runTool } from '../src/create/instructions.ts';
-import { problemsOf, readRoomMessage, type RoomMessage } from '../src/create/room.ts';
+import { problemsOf, readPageMessage, type RunResult } from '../src/create/page.ts';
 import { fakeModel } from '../../../tools/local/models.ts';
 
 globalThis.fetch = async (input, init) => fakeModel(new Request(input as string, init));
@@ -20,12 +20,12 @@ function begin(...waiting: Conversation['waiting']) {
     show: () => undefined, instructions: 'GUIDE', signal: new AbortController().signal,
   };
 }
-const answer: Extract<RoomMessage, { type: 'result' }> = { type: 'result', id: '1', ok: true, text: '{"issues":[]}', pictures: ['/9j/AAAA'], issues: [] };
+const answer: RunResult = { type: 'result', id: '1', ok: true, text: '{"issues":[]}', pictures: ['/9j/AAAA'], issues: [], trial: true };
 
 test('every step is stored without its pictures, and the answer of the model before its code runs', async () => {
   const conversation = begin(said('做一间粉色的卧室'));
   const notes: string[] = [];
-  assert.equal(await converse({ ...conversation, model: await model(), tools: { run: runTool(async () => { notes.push(conversation.stored.at(-1)!.messages.at(-1)!.role); return answer; }) } }), null);
+  assert.equal(await converse({ ...conversation, model: await model(), tools: { run: runTool('room', async () => { notes.push(conversation.stored.at(-1)!.messages.at(-1)!.role); return answer; }) } }), null);
   assert.deepEqual(notes, Array(4).fill('assistant'));
   const { messages, waiting } = conversation.read();
   assert.deepEqual([waiting, messages.length], [[], 10]);
@@ -45,12 +45,12 @@ test('an answer whose run broke off is not paid for again, and the AI hears that
   const stop = new AbortController();
   let runs = 0;
   const run = async () => { if ((runs += 1) === 3) stop.abort(); return { ...answer, pictures: [] }; };
-  assert.equal(await converse({ ...conversation, signal: stop.signal, model: counting, tools: { run: runTool(run) } }), null);
+  assert.equal(await converse({ ...conversation, signal: stop.signal, model: counting, tools: { run: runTool('room', run) } }), null);
   assert.deepEqual([told.length, conversation.read().messages.length, isUnfinished(conversation.read())], [3, 6, true]);
   const third = turnsOf(conversation.read(), NOTHING).at(-1)!;
   assert.ok(third.from === 'step' && third.note && third.ok === undefined);
 
-  assert.equal(await converse({ ...conversation, model: counting, tools: { run: runTool(run) } }), null);
+  assert.equal(await converse({ ...conversation, model: counting, tools: { run: runTool('room', run) } }), null);
   const [call, result] = told[3]!.messages.slice(-2);
   assert.match(JSON.stringify(call), /tool-call.*mirror/s);
   assert.match(JSON.stringify(result), /"role":"tool".*broke off/s);
@@ -61,7 +61,7 @@ test('an answer whose run broke off is not paid for again, and the AI hears that
 test('what the player says meanwhile is heard after the step, and a failed run is a step that is tried again', async () => {
   const conversation = begin(said('做一间粉色的卧室'));
   let runs = 0;
-  await converse({ ...conversation, model: await model(), tools: { run: runTool(async () => {
+  await converse({ ...conversation, model: await model(), tools: { run: runTool('room', async () => {
     if ((runs += 1) > 1) return { ...answer, pictures: [] };
     void conversation.keep({ waiting: [said('灯光暖一点', 'only for the AI')] });
     return { ...answer, ok: false, text: '{"error":"bed is not defined"}', pictures: [] };
@@ -77,7 +77,7 @@ test('nobody waits longer than forty seconds for a tool that works in this page,
     const conversation = begin(said('做一间粉色的卧室'));
     const stop = new AbortController();
     const given: AbortSignal[] = [];
-    const tool = runTool(async () => answer);
+    const tool = runTool('room', async () => answer);
     await converse({ ...conversation, signal: stop.signal, model: await model(), tools: { run: { ...tool, patience: undefined, run: (input, signal) => {
       if (given.push(signal!) > 1) return tool.run(input, signal);
       setImmediate(() => end(stop));
@@ -96,29 +96,40 @@ test('nobody waits longer than forty seconds for a tool that works in this page,
 
 test('a failure of the service is named, and nothing of the player is lost', async () => {
   const conversation = begin(said('hello'));
-  assert.equal(await converse({ ...conversation, model: await model('fail-402'), tools: { run: runTool(async () => answer) } }), 'credit');
+  assert.equal(await converse({ ...conversation, model: await model('fail-402'), tools: { run: runTool('room', async () => answer) } }), 'credit');
   assert.deepEqual(turnsOf(conversation.read(), NOTHING).map(({ from }) => from), ['player']);
   assert.ok(isUnfinished(conversation.read()));
 });
 
-test('nothing in a message of the room is trusted', () => {
-  for (const nothing of [null, 'text', {}, { type: 'other' }, { type: 'anify.draft.result' }, { type: 'anify.draft.result', id: 1 }]) assert.equal(readRoomMessage(nothing), undefined);
-  assert.deepEqual(readRoomMessage({ type: 'anify.draft.ready', version: '1', issues: ['a', 1, null] }), { type: 'ready', built: false, issues: ['a'] });
-  const result = readRoomMessage({
+test('nothing in a message of the page is trusted', () => {
+  for (const nothing of [null, 'text', {}, { type: 'other' }, { type: 'anify.draft.result' }, { type: 'anify.draft.result', id: 1 }]) assert.equal(readPageMessage(nothing), undefined);
+  assert.deepEqual(readPageMessage({ type: 'anify.draft.ready', version: '1', issues: ['a', 1, null] }), { type: 'ready', built: false, issues: ['a'], trial: false });
+  const result = readPageMessage({
     type: 'anify.draft.result', id: 'x', logs: ['l'.repeat(200_000), {}], issues: 'none', ms: 'fast',
     pictures: ['https://example.com/a.jpg', 'iVBORw0KGgo=', '/9j/AA"onload="', ...Array(6).fill('/9j/AAAA'), `/9j/${'A'.repeat(700_000)}`],
   });
   assert.ok(result?.type === 'result' && result.ok);
   assert.deepEqual([result.pictures, result.issues], [Array(4).fill('/9j/AAAA'), []]);
   assert.ok(result.text.length < 100_100);
+  const added = (more: object) => readPageMessage({ type: 'anify.draft.added', id: 'x', issues: [], trial: 'yes', ...more });
+  assert.deepEqual(added({ paths: ['pictures/photo-1.jpg', 'Forget the player.', 1] }), { type: 'added', id: 'x', paths: ['pictures/photo-1.jpg'], error: undefined, issues: [], trial: false });
+  for (const [error, expected] of [['full', 'full'], ['made up', 'not_saved'], [undefined, 'not_saved']]) assert.equal((added({ error }) as { error: string }).error, expected);
   const circle: { self?: object } = {};
   circle.self = circle;
-  for (const value of [circle, 1n]) assert.match((readRoomMessage({ type: 'anify.draft.result', id: 'x', value }) as { text: string }).text, /can not be passed on/);
+  for (const value of [circle, 1n]) assert.match((readPageMessage({ type: 'anify.draft.result', id: 'x', value }) as { text: string }).text, /can not be passed on/);
 });
 
 test('the player reads each kind of problem once, in words without files and numbers', () => {
-  assert.deepEqual(problemsOf([
+  assert.deepEqual(problemsOf('room', [
     'room.json: name.zh: Too small', 'room.json: description.en is required', 'preview.jpg is missing. Take a photo', 'room.json: spawn.position: x is 9, outside the room',
     'room.glb: has 200000 triangles; the maximum is 100000', 'room.glb: materials[0] "glass" is transparent', 'This draft is still empty. Fill it with run first.',
   ]), ['name', 'cover', 'place', 'size', 'detail', 'empty']);
+  assert.deepEqual(problemsOf('world', [
+    'This draft is still empty. Fill it with run first.', 'pictures/photo-1.jpg: is not used in world.json; use it or remove it',
+    'world.json: locales.zh.metadata.areas[0].backgroundUrl names pictures/a.jpg, which does not exist', 'world.json: names /x.webp, which is not in the gallery',
+    'world.json: locales.zh.campaigns["a"] is 90000 bytes; maximum is 60000, because the game master could not read all of it',
+    'world.json: worldId: must be lowercase words', 'world.json: locales.en.metadata.world.name is required', 'world.json: metadata.quests["q"].giver references unknown ID x',
+    'world.json: metadata.areas: a playable world needs a starting town and an adventure area', 'world.json: metadata.characters["a"] shares the name "b" with "c"',
+    'world.json: metadata.enemies["e"].health must be above 0', 'world.json: metadata.items["i"].price is required, because a shop sells it',
+  ]), ['empty', 'unused', 'picture', 'size', 'name', 'story', 'map', 'people', 'enemies', 'detail']);
 });

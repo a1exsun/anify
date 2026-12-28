@@ -23,7 +23,7 @@ export interface ListedDraft {
 }
 
 export interface Draft extends ListedDraft {
-  /** Whoever has it can change the draft: only for the frame of the room, never stored or shown. */
+  /** Whoever has it can change the draft: only for the frame that shows it, never stored or shown. */
   link: string;
   guide: string;
 }
@@ -34,7 +34,7 @@ export const refusalOf = (error: unknown): { error?: string; issues?: string[]; 
 
 const request = (path: string, method = 'GET', body?: object) => api.request(`/studio/drafts${path}`, { method, body: body instanceof FormData ? body : body && JSON.stringify(body), suppressGlobalError: true });
 
-export const beginDraft = (kind: 'room' | 'character') => request('', 'POST', { kind }) as Promise<Draft>;
+export const beginDraft = (kind: Draft['kind']) => request('', 'POST', { kind }) as Promise<Draft>;
 export const deleteDraft = (id: string) => request(`/${id}`, 'DELETE');
 /** `version` is the one that the player has read. Studio refuses any other. */
 export const submitDraft = (id: string, author: string, version: number) => request(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author, version }) as Promise<Pick<Draft, 'state' | 'pullRequest'>>;
@@ -66,8 +66,8 @@ export function writeCard(id: string, version: number, character: DraftCharacter
 type Both = Record<'zh' | 'en', string>;
 /** What the AI wrote as the name and the description, which become public. From Studio, because the page of the draft runs the code of the AI. */
 export function useTexts({ id, kind, changedAt }: Draft) {
-  return useSWR(kind === 'room' && ['draft-texts', id, changedAt], async () => {
-    const response = await fetchFromServer(`${import.meta.env.VITE_STUDIO_ORIGIN}/room/${id}/room.json`, { cache: 'no-store' });
+  return useSWR(kind !== 'character' && ['draft-texts', id, changedAt], async () => {
+    const response = await fetchFromServer(`${import.meta.env.VITE_STUDIO_ORIGIN}/${kind}/${id}/${kind === 'room' ? 'room.json' : 'trial'}`, { cache: 'no-store' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await response.json() as { version: number; name: Both; description: Both };
   });

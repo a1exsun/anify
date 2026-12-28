@@ -28,7 +28,7 @@ After a change to `wrangler.jsonc`, `node --run cf-typegen` updates the types of
 | --- | --- |
 | `src/routes` | The pages, one file for each address |
 | `src/components`, `src/hooks`, `src/stores`, `src/lib` | Parts of the pages, their state, and the calls to the other services |
-| `src/create` | Creating in the game: the AI that a player connects, the conversation with it, and the pages where it builds a room. The conversation stays in this browser, by account and draft, after every step |
+| `src/create` | Creating in the game: the AI that a player connects, the conversation with it, and the pages where it builds a room or writes a world, with photos of the player. The conversation stays in this browser, by account and draft, after every step |
 | `src/adventure-entry` | The way into an adventure from anywhere |
 | `src/explore-ue` | The frame of the apartment, see its [README](src/explore-ue/README.md) |
 | `src/game-host` | The frame of the mini-games, see its [README](src/game-host/README.md) |

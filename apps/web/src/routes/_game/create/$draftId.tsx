@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 
 import { CharacterEditor } from '@/create/CharacterEditor';
+import { DraftEditor } from '@/create/DraftEditor';
 import { useDraft } from '@/create/drafts';
-import { RoomEditor } from '@/create/RoomEditor';
 
 export const Route = createFileRoute('/_game/create/$draftId')({
   component: EditorPage,
@@ -10,7 +10,7 @@ export const Route = createFileRoute('/_game/create/$draftId')({
 
 function EditorPage() {
   const { draftId } = Route.useParams();
-  // The page of a room also says that a draft is still loading or not there.
-  const Editor = useDraft(draftId).data?.kind === 'character' ? CharacterEditor : RoomEditor;
+  // The other one also says that a draft is still loading or not there.
+  const Editor = useDraft(draftId).data?.kind === 'character' ? CharacterEditor : DraftEditor;
   return <Editor key={draftId} draftId={draftId} />;
 }

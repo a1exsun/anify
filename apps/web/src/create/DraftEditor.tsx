@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { ChevronLeft, DoorOpen, Share2 } from 'lucide-react';
+import { ChevronLeft, DoorOpen, ImagePlus, Play, Share2, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { GlassButton } from '@/components/ui/glass-card';
@@ -11,29 +11,31 @@ import { ConnectionLink } from './ConnectionLink';
 import { Conversation } from './Conversation';
 import { refusalOf, useDraft } from './drafts';
 import { INSTRUCTIONS, runTool } from './instructions';
+import { PhotoPanel } from './PhotoPanel';
 import { SubmitPanel } from './SubmitPanel';
 import { beginTrial } from './trial';
 import { useConversation } from './useConversation';
-import { useRoom } from './useRoom';
+import { usePage } from './usePage';
 
-/** On the bright picture of a room, as dark as the music button on the scene. */
+/** On the bright picture of a draft, as dark as the music button on the scene. */
 const ON_PICTURE = 'rgba(8, 10, 14, 0.62)';
 
-export function RoomEditor({ draftId }: { draftId: string }) {
+export function DraftEditor({ draftId }: { draftId: string }) {
   const { user } = useAuth();
   return user && <Editor key={user.uid} draftId={draftId} uid={user.uid} />;
 }
 
 function Editor({ draftId, uid }: { draftId: string; uid: string }) {
   const { t } = useAppI18n();
-  const { data, error, mutate } = useDraft(draftId);
-  const draft = data?.kind === 'room' ? data : undefined;
-  const { frameRef, frame, room, run } = useRoom();
-  const talk = useConversation({ uid, draftId, instructions: draft && INSTRUCTIONS + draft.guide, tools: { run: runTool(run) } });
+  const { data: draft, error, mutate } = useDraft(draftId);
+  const kind = draft?.kind === 'world' ? 'world' : 'room';
+  const { frameRef, frame, page, run, addPhotos } = usePage();
+  const talk = useConversation({ uid, draftId, instructions: draft && INSTRUCTIONS[kind] + draft.guide, tools: { run: runTool(kind, run) } });
   const { turns, ready, connection, say } = talk;
   const [submitting, setSubmitting] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const done = turns.filter((turn) => turn.from === 'step' && turn.ok).length;
-  // The AI may have given the room a name or a picture.
+  // The AI may have given the draft a name or a picture.
   useEffect(() => { if (done) void mutate(); }, [done, mutate]);
 
   return (
@@ -45,26 +47,21 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
       </div>
 
       <div className="relative min-h-20 flex-[5] overflow-hidden rounded-[20px] border border-white/15 bg-black/40 shadow-[0_18px_60px_rgba(0,0,0,0.26)]">
-        {draft ? <iframe key={frame} ref={frameRef} className="size-full" sandbox="allow-scripts" src={draft.link} title={t('create.room')} />
-          : (error || data) && (
+        {draft ? <iframe key={frame} ref={frameRef} className="size-full" sandbox="allow-scripts" src={draft.link} title={t(`create.${kind}.page`)} />
+          : error && (
             <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center text-base text-white/80" role="alert">
-              <p>{t(data || refusalOf(error).error === 'not_found' ? 'create.gone' : 'create.openFailed')}</p>
+              <p>{t(refusalOf(error).error === 'not_found' ? 'create.gone' : 'create.openFailed')}</p>
               <GlassButton className="min-h-11 px-5" onClick={() => void mutate()}>{t('common.retry')}</GlassButton>
             </div>
           )}
-        {draft && ready && (room?.built || done > 0) && (
-          // The keyboard of a phone leaves the room little height.
+        {/* The keyboard of a phone leaves the page of the draft little height. */}
+        {kind === 'world' && page && ready && connection && (
+          <button className="absolute top-2 right-2 pointer-coarse:group-has-[input:focus]:hidden" onClick={() => setChoosing(true)} type="button"><OnPage Icon={ImagePlus} text={t('create.photos.title')} /></button>
+        )}
+        {page && ready && (
           <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-between gap-2 whitespace-nowrap pointer-coarse:group-has-[input:focus]:hidden [&>*]:pointer-events-auto">
-            <button onClick={() => setSubmitting(true)} type="button">
-              <LiquidGlass backgroundColor={ON_PICTURE} blurAmount={14} padding="10px 14px">
-                <span className="flex items-center gap-2 text-base leading-6 text-white"><Share2 aria-hidden size={18} />{t('create.share')}</span>
-              </LiquidGlass>
-            </button>
-            <Link onClick={() => beginTrial(draftId)} search={{ room: draftId }} to="/explore">
-              <LiquidGlass backgroundColor={ON_PICTURE} blurAmount={14} padding="10px 14px">
-                <span className="flex items-center gap-2 text-base leading-6 text-white"><DoorOpen aria-hidden size={18} />{t('create.enter')}</span>
-              </LiquidGlass>
-            </Link>
+            {(page.built || done > 0) && <button onClick={() => setSubmitting(true)} type="button"><OnPage Icon={Share2} text={t('create.share')} /></button>}
+            {page.trial && <Link className="ml-auto" onClick={() => beginTrial(draftId)} search={{ [kind]: draftId }} to="/explore"><OnPage Icon={kind === 'room' ? DoorOpen : Play} text={t(`create.${kind}.try`)} /></Link>}
           </div>
         )}
       </div>
@@ -77,21 +74,40 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
       )}
 
       <Conversation
-        hello={room && t(room.built ? 'create.lost' : 'create.hello')}
-        startOverHint={t('create.startOverHint')}
-        stepText={({ note }) => note || t('create.step')}
+        hello={page && t(`create.${kind}.${page.built ? 'lost' : 'hello'}`)}
+        startOverHint={t(`create.${kind}.startOverHint`)}
+        stepText={({ note }) => note || t(`create.${kind}.step`)}
         talk={talk}
       />
 
       {submitting && draft && (
         <SubmitPanel
           draft={draft}
-          issues={room?.issues ?? []}
+          issues={page?.issues ?? []}
           onClose={() => setSubmitting(false)}
-          onFix={(issues) => { setSubmitting(false); say(t('create.submit.say'), `Submitting this room was refused:\n${issues.join('\n')}`); }}
+          onFix={(issues) => { setSubmitting(false); say(t(`create.${kind}.submit.say`), `Submitting this ${kind} was refused:\n${issues.join('\n')}`); }}
           onSubmitted={() => void mutate()}
         />
       )}
+      {choosing && (
+        <PhotoPanel
+          onAdd={async (files) => {
+            const { paths, error } = await addPhotos(files);
+            if (error) return error;
+            setChoosing(false);
+            say(t('create.photos.say', { count: paths.length }), `The photos are ${paths.join(', ')}. Look at each and use all of them in the world.`);
+          }}
+          onClose={() => setChoosing(false)}
+        />
+      )}
     </div>
+  );
+}
+
+function OnPage({ Icon, text }: { Icon: LucideIcon; text: string }) {
+  return (
+    <LiquidGlass backgroundColor={ON_PICTURE} blurAmount={14} padding="10px 14px">
+      <span className="flex items-center gap-2 text-base leading-6 text-white"><Icon aria-hidden size={18} />{text}</span>
+    </LiquidGlass>
   );
 }

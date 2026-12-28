@@ -9,10 +9,15 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 
 import { cardProblemsOf, PAIRS, type Card } from './character';
 import { refusalOf, submitDraft, useTexts, type Draft } from './drafts';
-import { problemsOf } from './room';
+import { KIND_ICONS } from './kinds';
+import { problemsOf } from './page';
 
 const FAILURES = ['author', 'too_many_open', 'busy', 'no_repository', 'off', 'stale'] as const;
-const TAKEN = 'The id belongs to a work of somebody else. Choose another id.';
+const TAKEN = {
+  room: 'The id in room.json belongs to a room of somebody else. Choose another id.',
+  world: 'The worldId belongs to a world of somebody else. Choose another one, also for metadata.world.id in both languages and for the realm with the same id.',
+  character: 'The id belongs to a character of somebody else. Choose another id.',
+};
 
 interface SubmitPanelProps {
   draft: Draft;
@@ -33,7 +38,8 @@ interface SubmitPanelProps {
 /** Only the player hands a draft over: the AI has no tool for it. */
 export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFix, onEdit, onSubmitted }: SubmitPanelProps) {
   const { t, language } = useAppI18n();
-  const words = card ? 'create.character.submit' : 'create.submit';
+  const { kind } = draft;
+  const Icon = KIND_ICONS[kind];
   const { data: texts, error: unread, mutate } = useTexts(draft);
   const [author, setAuthor] = useState('');
   const [agreed, setAgreed] = useState(false);
@@ -63,7 +69,7 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
     } catch (error) {
       const refusal = refusalOf(error);
       if (refusal.error === 'issues') setIssues(refusal.issues ?? []);
-      else if (refusal.error === 'id_taken') setIssues([TAKEN]);
+      else if (refusal.error === 'id_taken') setIssues([TAKEN[kind]]);
       else if (refusal.error === 'stale') {
         setAgreed(false);
         setFailure('stale');
@@ -78,7 +84,7 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
       <div className="space-y-4 text-base leading-6 text-white/80">
         {result ? (
           <>
-            <p role="status">{t(`${words}.${result.pullRequest ? 'sent' : 'same'}`)}</p>
+            <p role="status">{t(`create.${kind}.submit.${result.pullRequest ? 'sent' : 'same'}`)}</p>
             <div className="flex items-center justify-end gap-4">
               {result.pullRequest && <a className="min-h-11 content-center text-white underline" href={result.pullRequest} rel="noreferrer" target="_blank">{t('create.submit.progress')}</a>}
               <GlassButton className="min-h-11 px-4" onClick={onClose}>{t('common.close')}</GlassButton>
@@ -88,9 +94,9 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
           <>
             <p>{t('create.submit.notYet')}</p>
             <ul className="list-disc space-y-1 pl-5 text-white">
-              {(issues[0] === TAKEN ? [t(`${words}.problem.id_taken`)]
-                : card ? cardProblemsOf(issues).map((problem) => t(`create.character.submit.problem.${problem}`))
-                  : problemsOf(issues).map((problem) => t(`create.submit.problem.${problem}`))).map((problem) => <li key={problem}>{problem}</li>)}
+              {(issues[0] === TAKEN[kind] ? [t(`create.${kind}.submit.problem.id_taken`)]
+                : kind === 'character' ? cardProblemsOf(issues).map((problem) => t(`create.character.submit.problem.${problem}`))
+                  : problemsOf(kind, issues).map((problem) => t(`create.${kind}.submit.problem.${problem}`))).map((problem) => <li key={problem}>{problem}</li>)}
             </ul>
             <div className="flex flex-wrap justify-end gap-3">
               <GlassButton className="min-h-11 px-4" onClick={onClose} variant="secondary">{t('common.cancel')}</GlassButton>
@@ -102,10 +108,14 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
           <>
             <div className="flex items-center gap-3">
               {card ? card.portrait && <CharacterPortrait alt="" className="w-20 shrink-0 rounded-full border border-white/20 bg-white/10" face={card.character.face} figure={card.character.figure} show="head" src={card.portrait} />
-                : <WorldPicture alt="" className="aspect-4/3 w-24 shrink-0 rounded-lg border border-white/10 object-cover" src={draft.preview} />}
+                : (
+                  <span className="flex aspect-4/3 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-black/30 text-white/40">
+                    <WorldPicture alt="" className="size-full object-cover" fallback={<Icon aria-hidden size={28} />} src={draft.preview} />
+                  </span>
+                )}
               <p className="min-w-0 text-lg font-semibold text-white">{card ? card.character.name[language] : draft.name}</p>
             </div>
-            <p>{t(`${words}.body`)}</p>
+            <p>{t(`create.${kind}.submit.body`)}</p>
             {card && <ul className="list-disc space-y-1 pl-5 text-white">{(['adult', 'invented', 'own'] as const).map((rule) => <li key={rule}>{t(`create.character.submit.rule.${rule}`)}</li>)}</ul>}
             {card ? <PublicCard character={card.character} /> : texts ? (
               <dl className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3">
@@ -126,7 +136,7 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
             {(card || texts) && (
               <>
                 <SettingsInput error={failure && t(`create.submit.failed.${failure}`)} label={t('create.submit.author')} onChange={setAuthor} placeholder={t('create.submit.authorHint')} value={author} />
-                <SettingsToggle label={t(`${words}.agree`)} onChange={setAgreed} value={agreed} />
+                <SettingsToggle label={t(`create.${kind}.submit.agree`)} onChange={setAgreed} value={agreed} />
               </>
             )}
             <div className="flex justify-end gap-3">
