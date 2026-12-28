@@ -134,11 +134,14 @@ export function useCharacter(uid: string, draftId: string) {
   useEffect(() => {
     work.isOpen = true;
     const leave = () => { if (document.hidden) quietly(flushRef.current()); };
+    const online = () => quietly(flushRef.current());
     document.addEventListener('visibilitychange', leave);
+    window.addEventListener('online', online);
     // Something may be left from the last visit.
     if (!isEmpty(work.shown.pending)) quietly(flushRef.current());
     return () => {
       document.removeEventListener('visibilitychange', leave);
+      window.removeEventListener('online', online);
       quietly(flushRef.current());
       work.isOpen = false;
       // React closes and opens a page once more while it is developed.

@@ -402,6 +402,23 @@ test('the player publishes only what they have read', async ({ page }) => {
   expect(studio.submits.map((submit) => (submit as { version: number }).version)).toEqual([1, 3]);
 });
 
+test('what could not be saved without a network is saved when it is back', async ({ page }) => {
+  const { studio } = await open(page, { character: MO });
+  await page.goto('/create/mo');
+  await openCard(page);
+  await expect(panel(page).getByLabel('名字（中文）')).toHaveValue('沈灯');
+  // An answer of the test would come without a network too.
+  let isOffline = true;
+  await page.route('**/api/studio/drafts/mo/character', (route) => isOffline ? route.abort() : route.fallback());
+  await page.context().setOffline(true);
+  await panel(page).getByLabel('名字（中文）').fill('沈小灯');
+  await expect(panel(page).getByRole('alert')).toContainText('没能存上');
+  isOffline = false;
+  await page.context().setOffline(false);
+  await expect.poll(() => studio.character.name.zh).toBe('沈小灯');
+  await expect(panel(page).getByRole('alert')).toHaveCount(0);
+});
+
 test('a drawing of the AI goes on when the player leaves, and is neither lost nor paid for twice', async ({ page }) => {
   const { asked, drawn, held, studio } = await open(page);
   const release = Promise.withResolvers<void>();
