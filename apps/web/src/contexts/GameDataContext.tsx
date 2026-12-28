@@ -34,6 +34,8 @@ interface GameDataContextType {
   contact: Contact | undefined;
   /** Whether nobody can talk to the chosen draft any more. */
   draftGone: boolean;
+  /** Only while the chosen one could not be read. */
+  readContactAgain: (() => void) | undefined;
   /** Current chat session messages */
   messages: CharacterChatMessage[];
   earlier: EarlierHistory;
@@ -54,7 +56,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
   const { save, record } = useSave();
   const isHome = location.pathname === "/";
   const isHomeChatSessionEnabled = isHome && chatMode !== "off";
-  const { contact, asking, gone: draftGone } = useActiveContact(isHome, isHomeChatSessionEnabled);
+  const { contact, asking, gone: draftGone, readAgain: readContactAgain } = useActiveContact(isHome, isHomeChatSessionEnabled);
 
   const character = React.useMemo<GameCharacter | null>(() => {
     const playerStats = save?.player;
@@ -119,6 +121,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
     () => ({
       contact,
       draftGone,
+      readContactAgain,
       messages,
       earlier,
       chatStreaming,
@@ -129,7 +132,7 @@ export function GameDataProvider({ children }: { children: React.ReactNode }) {
       sendMessage,
       clearMessages,
     }),
-    [contact, draftGone, messages, earlier, chatStreaming, stopChat, chatReady, chatHistoryLoading, character, sendMessage, clearMessages]
+    [contact, draftGone, readContactAgain, messages, earlier, chatStreaming, stopChat, chatReady, chatHistoryLoading, character, sendMessage, clearMessages]
   );
 
   return (

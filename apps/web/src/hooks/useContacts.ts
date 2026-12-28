@@ -27,10 +27,10 @@ export function usePublishedCharacters(enabled: boolean) {
 function useListedContacts(enabled: boolean) {
   const { language } = useAppI18n();
   const { currentWorld } = useWorld();
-  const { data, error } = usePublishedCharacters(enabled);
+  const { data, error, mutate } = usePublishedCharacters(enabled);
   const people = currentWorld?.characters ?? NOBODY;
   const contacts = useMemo(() => listContacts(people, data, language), [people, data, language]);
-  return { ...contacts, people, characters: data, failed: !!error && !data, settled: !!currentWorld && (!!data || !!error) };
+  return { ...contacts, people, characters: data, failed: !!error && !data, readAgain: () => void mutate(), settled: !!currentWorld && (!!data || !!error) };
 }
 
 /** The drafts of the player that can already talk. A published one stands among the characters, so it is not listed twice. */
@@ -101,21 +101,30 @@ function useTrial(draftId: string | undefined, home: boolean, chatting: boolean)
   return { asking, trial: trial ?? undefined, gone: !asking && trial === null };
 }
 
+interface ActiveContact {
+  contact: Contact | undefined;
+  asking: boolean;
+  gone: boolean;
+  /** Only while the list with the chosen one could not be read: nobody takes their place then, or the player would talk to somebody else. */
+  readAgain?: () => void;
+}
+
 /** The one on the home page. Without a choice, or when the chosen one has left, somebody who can talk stands there. */
-export function useActiveContact(home: boolean, chatting: boolean): { contact: Contact | undefined; asking: boolean; gone: boolean } {
+export function useActiveContact(home: boolean, chatting: boolean): ActiveContact {
   const key = useCharacterStore((state) => state.activeCharacterId);
   const { language } = useAppI18n();
   const { currentWorld } = useWorld();
-  const { world, published, people, characters, settled } = useListedContacts(home);
+  const { world, published, people, characters, failed, readAgain, settled } = useListedContacts(home);
   const draftId = draftOf(key);
+  const unread = settled && failed && !!key && !draftId && !world.some((candidate) => candidate.key === key);
   const { trial, asking, gone } = useTrial(draftId, home, chatting);
   const contact = useMemo((): Contact | undefined => {
     if (draftId) return trial && { ...cardContact(draftKey(draftId), trial, language), characterId: asking ? undefined : trial.characterId, draftId };
-    if (!settled) return undefined;
+    if (!settled || unread) return undefined;
     const first = people.find(({ id }) => id === currentWorld?.world.defaultCharacter);
     const contacts = [...world, ...published];
     return contacts.find((candidate) => candidate.key === key)
       ?? defaultContact(contacts, first) ?? (first ? personContact(first, characters, language) : contacts[0]);
-  }, [asking, characters, currentWorld, draftId, key, language, people, published, settled, trial, world]);
-  return { contact, asking, gone };
+  }, [asking, characters, currentWorld, draftId, key, language, people, published, settled, trial, unread, world]);
+  return { contact, asking, gone, readAgain: unread ? readAgain : undefined };
 }

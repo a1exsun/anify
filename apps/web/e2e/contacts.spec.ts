@@ -30,16 +30,15 @@ async function open(page: Page, { language = 'en' as 'zh' | 'en', path = '/', wo
   await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language }), world, characters: published.map(official), codexOutput: 'Mind the stairs.' });
   await page.route('**/r2/*.webp', (route) => route.fulfill({ contentType: 'image/webp', body: readFileSync(new URL(`../../../characters/${new URL(route.request().url()).pathname.slice(4, -5)}/portrait.webp`, import.meta.url)) }));
   const card = { ...official('thera'), id: '', author: '', name: DRAFT_NAME, greeting: { zh: WORDS.zh.hello, en: WORDS.en.hello } };
-  const drafts = [[DRAFT, 'character', 'draft'], ['unfinished', 'character', 'draft'], ['published', 'character', 'live'], ['room', 'room', 'draft']]
-    .map(([id, kind, state]) => ({ id, kind, state, name: 'x', changedAt: '2026-12-28T04:00:00Z', preview: null, pullRequest: null }));
   const read: string[] = [];
-  await page.route('**/api/studio/drafts', (route) => route.fulfill({ json: { drafts } }));
+  const studio = { version: 1, status: 200, asked: 0, read, state: 'draft', changed: false };
+  await page.route('**/api/studio/drafts', (route) => route.fulfill({ json: { drafts: [[DRAFT, 'character', studio.state], ['unfinished', 'character', 'draft'], ['published', 'character', 'live'], ['room', 'room', 'draft']]
+    .map(([id, kind, state]) => ({ id, kind, state, name: 'x', changedAt: '2026-12-28T04:00:00Z', changed: id === DRAFT && studio.changed, preview: null, pullRequest: null })) } }));
   await page.route('**/api/studio/drafts/*/character', (route) => {
     const id = route.request().url().split('/').at(-2)!;
     read.push(id);
     return route.fulfill({ json: { version: 1, character: card, portrait: '/r2/thera.webp', issues: [], trial: id === DRAFT } });
   });
-  const studio = { version: 1, status: 200, asked: 0, read };
   await page.route(`https://studio.test/character/${DRAFT}/trial`, (route) => {
     studio.asked++;
     const characterId = `draft-${DRAFT}-${studio.version}`;
@@ -206,3 +205,29 @@ test('without the published characters the people of the world are still there, 
   await expect(panel(page).getByRole('status')).toHaveText('Some characters could not be loaded. Open this again later.');
   await expect(panel(page).getByRole('heading')).toHaveText(['In this world', 'My drafts']);
 });
+
+for (const [language, width, height, unread, retry] of [['zh', 390, 844, '没读到这个人物', '重试'], ['en', 320, 568, 'Failed to load', 'Retry']] as const) {
+  test(`nobody takes the place of a chosen character while the list cannot be read, in ${language} on ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, { language, path: '/?mode=chat' });
+    const home = page.locator('.home-container');
+    await openContacts(page, language);
+    await panel(page).getByText(official('thera').name[language], { exact: true }).tap();
+    await expect(page.getByText(official('thera').greeting[language], { exact: true })).toBeVisible();
+    let broken = true;
+    await page.route('**/api/v1/characters', (route) => broken ? route.fulfill({ status: 503, json: {} }) : route.fallback());
+    await page.reload();
+    await expect(home.getByText(unread, { exact: true })).toBeVisible();
+    await expect(page.locator('.character-wrapper img')).toHaveCount(0);
+    await expect(page.getByRole('textbox')).toBeDisabled();
+    const again = home.getByRole('button', { name: retry, exact: true });
+    await expectNoLocatorOverlap(again, page.getByTestId('home-action-menu'), 'button and the menu');
+    await expectNoHorizontalOverflow(page);
+    if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/unread-${language}-${width}.png` }); }
+    broken = false;
+    await again.tap();
+    await expect(page.getByText(official('thera').greeting[language], { exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox')).toBeEnabled();
+    await expect(again).toHaveCount(0);
+  });
+}

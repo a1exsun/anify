@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { BookUser, Hammer, Heart, MessageCircle, PencilLine, Phone, Shirt, Sparkles, Star, X } from "lucide-react";
+import { BookUser, Hammer, Heart, MessageCircle, PencilLine, Phone, RotateCw, Shirt, Sparkles, Star, X } from "lucide-react";
 
 import { ContactsModal } from "@/components/ContactsModal";
 import { OutfitModal } from "@/components/OutfitModal";
@@ -38,7 +38,7 @@ function Dashboard() {
   const isMobileLaunchDevice = isMobileDevice();
   const [showContacts, setShowContacts] = useState(false);
   const [showOutfits, setShowOutfits] = useState(false);
-  const { messages, earlier, chatHistoryLoading: isHistoryLoading, chatReady, contact, draftGone } = useGameData();
+  const { messages, earlier, chatHistoryLoading: isHistoryLoading, chatReady, contact, draftGone, readContactAgain } = useGameData();
   const setActiveCharacter = useCharacterStore((state) => state.setActiveCharacter);
   const [showDraftGone, setShowDraftGone] = useState(false);
   const currentWorld = useCurrentWorld();
@@ -111,7 +111,7 @@ function Dashboard() {
   const scopedMenuItems = chatMode === "off" ? normalModeMenuItems.filter((item) => !(isMobileLaunchDevice && item.key === "voice")) : baseMenuItems;
 
   // Character data from store (with fallbacks)
-  const characterName = contact?.name ?? t("home.unselectedCharacter");
+  const characterName = contact?.name ?? t(readContactAgain ? "home.unreadCharacter" : "home.unselectedCharacter");
   const person = contact?.person;
   const portraitOptions = characterPortraitOptions(
     contact && { id: person?.id ?? contact.key, live2d: person?.live2d, portrait: contact.portrait },
@@ -221,6 +221,12 @@ function Dashboard() {
             />
           </div>
         </div>
+
+        {readContactAgain && (
+          <button className="flex min-h-11 items-center gap-1.5 rounded-xl border border-white/30 bg-black/45 px-3 text-base text-white backdrop-blur-md" onClick={readContactAgain} type="button">
+            <RotateCw aria-hidden size={18} />{t("common.retry")}
+          </button>
+        )}
 
         {contact?.offline && (
           <span className="rounded-full border border-white/30 bg-black/60 px-3 text-base text-white" data-testid="home-offline">{t("home.offline")}</span>

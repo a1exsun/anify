@@ -714,6 +714,7 @@ export const en = {
   home: {
     dock: { home: 'Home', memories: 'Album', explore: 'Play', me: 'Me', settings: 'Settings' },
     unselectedCharacter: 'No character selected',
+    unreadCharacter: 'Failed to load',
     characterImageAlt: 'Character portrait',
     syncingConversation: 'Syncing conversation...',
     loadingEarlier: 'Loading earlier messages...',
