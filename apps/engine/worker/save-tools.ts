@@ -1,5 +1,6 @@
 import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
 import type { AuthPayload } from './auth.ts';
+import { CHARACTER_ID } from './characters.ts';
 import { dispatchCanonicalGameAction, initializeCanonicalGame } from './game-runtime.ts';
 import { readUserCharacterMemories, readUserState, requireOperationId, runOperationStage } from './operation-store.ts';
 import { changedFields, PARTIAL_SAVE } from './canonical-save.ts';
@@ -109,8 +110,8 @@ type CharacterMemoryInput = {
   limit?: unknown;
 };
 
-/** A module ID as in packages/module-contract, but longer, because the ID of a private companion holds a UUID, or a character that Studio lets somebody try out. */
-const CHARACTER_ID = /^([a-z0-9][a-z0-9-]{1,63}|draft-[A-Za-z0-9_-]{32}-\d+)$/;
+/** A character that Studio lets somebody try out. */
+const TRIED_CHARACTER_ID = /^draft-[A-Za-z0-9_-]{32}-\d+$/;
 
 // 500 records of this length still fit in one 2 MB row.
 export const MAX_MEMORY_LENGTH = 1000;
@@ -188,7 +189,7 @@ export async function searchCharacterMemory(
  */
 function memoryOwner(value: unknown, runCharacters: string[] | null): string {
   const id = requiredString(value, 'character');
-  if (!CHARACTER_ID.test(id)) throw new Error('character must be a character ID, such as "tea-master", not a name.');
+  if (!CHARACTER_ID.test(id) && !TRIED_CHARACTER_ID.test(id)) throw new Error('character must be a character ID, such as "tea-master", not a name.');
   if (runCharacters && !runCharacters.includes(id)) throw new Error(`This run reaches only the memories of its characters: ${runCharacters.join(', ')}.`);
   return id;
 }

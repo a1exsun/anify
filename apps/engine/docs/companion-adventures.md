@@ -1,6 +1,6 @@
 # Companion adventures
 
-A player creates private companions and enters any published world with one of them. Reality remains the single save created by `POST /save`; every world and companion pair has its own separate save.
+A player enters any published world with any published character, one of `GET /api/v1/characters`. Reality remains the single save created by `POST /save`; every pair of world and character has its own separate save, with memories of its own that never mix with those of the chats at home.
 
 ## Apartment painting
 
@@ -29,17 +29,14 @@ All routes are under `/api/v1/player` and need a Firebase bearer. Writes need an
 | Route | Body | Result |
 | --- | --- | --- |
 | `POST /prologue` | `{ "active": null }` | Current player save envelope after opening the painting |
-| `GET /companions` | | `{ companions: [{ id, name, description }], active: { worldId, companionId } \| null }` |
-| `POST /companions` | `{ name, description }`, trimmed, 1-40 and 1-500 characters | `{ companion }` with an Engine-generated ID; at most 20 for an account, and none can be deleted alone |
-| `POST /adventure/enter` | `{ worldId, companionId, language }` | Read `GET /save` and `GET /companions` again |
-| `POST /adventure/leave` | `{ worldId, companionId }` | Read `GET /save` and `GET /companions` again |
+| `POST /adventure/enter` | `{ worldId, characterId, language }` | `{ active }`. Read `GET /save` again |
+| `POST /adventure/leave` | `{ worldId, characterId }` | `{ active: null }`. Read `GET /save` again |
 
-`POST /action` requires `active`, the save the page was showing, in the shape `GET /companions` returns; `null` means reality. If it is not the active save, Engine answers 409 and writes nothing.
+`POST /action` requires `active`, the save the page was showing, as `{ worldId, characterId }` from its `game.worldId` and `game.companion.id`; `null` means reality, which has no `game.companion`. If it is not the active save, Engine answers 409 and writes nothing.
 
 | Status | `error` | Meaning |
 | --- | --- | --- |
-| 403 | `companion_limit` | The account already has 20 companions. |
-| 404 | `companion_not_found` | Not this player's companion. Foreign and unknown IDs are indistinguishable. |
+| 404 | `character_not_found` | Entering: no published character has this ID. One that is only tried out in Studio counts as none. |
 | 404 | `world_not_available` | Entering: not published, malformed, closed or without a playable start. Inside an adventure: the publication no longer exists. Nothing is written and the player can leave. |
 | 409 | `active_slot_mismatch` | The request was made for a save that is no longer active. |
 | 409 | `slot_changed` | The key, operation, thread or session belongs to another save, or the player switched while the request ran. |
@@ -54,15 +51,17 @@ All routes are under `/api/v1/player` and need a Firebase bearer. Writes need an
 
 `readUserState` returns `{ version, active, worldRevision, save, pending }`. `active === null` is the only test for reality: an entered adventure is active before its first opening, while `save.game.adventure` is still null. `version` is account-wide and increases with every commit, including switches.
 
-The reality save stays in its original `user_state` row and is not written during an adventure. Each adventure keeps its save, pending turn, published revision and character memories. A save keeps the memories of at most 100 characters: the last 500 of each, with at most 1000 characters of text in one. Engine refuses a longer memory or another character and says why. Relations, inventory and the turn log are part of the save. `DELETE /save` removes everything, including companions and adventures.
+The reality save stays in its original `user_state` row and is not written during an adventure. Each adventure keeps its save, pending turn, published revision and character memories. A save keeps the memories of at most 100 characters: the last 500 of each, with at most 1000 characters of text in one. Engine refuses a longer memory or another character and says why. Relations, inventory and the turn log are part of the save. `DELETE /save` removes everything, including adventures.
 
 When the database of an account opens, Engine permanently deletes every stored save that `isCanonicalSave` does not accept, together with its pending turn, memories, bookmarks and receipts, and logs `UNREADABLE_SAVE_DROPPED`. The player starts that save anew and keeps the others. So a stricter check there deletes saves.
 
-`POST /save` creates reality once. A retry with the same key returns the original response without writing; any other request while a save exists is refused, whether it comes from a stale landing page or a double click. `anify_save_initialize` with `force: true` still replaces reality after the player authorizes it, and keeps companions and adventures.
+`POST /save` creates reality once. A retry with the same key returns the original response without writing; any other request while a save exists is refused, whether it comes from a stale landing page or a double click. `anify_save_initialize` with `force: true` still replaces reality after the player authorizes it, and keeps the adventures.
 
 Reality exists only in the world of `HOME_WORLD_ID`. Both entries default to it and refuse every other world, published or not; `force` does not change that.
 
-Entering again restores the stored save. If the world was republished, Engine continues when the saved location still exists and otherwise reports `world_revision_conflict` without changing the save. Leaving does not need the world: if it was closed, republished or removed, even a pending turn does not hold the player, and it stays with that save. A failed KV read is not a removal: it answers 500 `internal_error` without writing, and a player with a pending turn retries leaving.
+Entering again restores the stored save. If the world was republished, Engine continues when the saved location still exists and otherwise reports `world_revision_conflict` without changing the save. Entering also copies the name and description of the character again, in the language of the save. A character that is withdrawn while the player is inside changes nothing in Engine: the save stays, the player can go on and leave, and without a persona the GM voices them. After leaving, entering again needs the character to be published.
+
+Leaving does not need the world: if it was closed, republished or removed, even a pending turn does not hold the player, and it stays with that save. A failed KV read is not a removal: it answers 500 `internal_error` without writing, and a player with a pending turn retries leaving.
 
 ## Tool results
 
@@ -93,7 +92,9 @@ A run can outlive the save it was started for. Engine binds operation IDs, GM th
 
 To cover a run whose first call arrives late, `explore.enter` and an unbound prologue write `save.game.pendingGmThreadId`. A companion adventure that a client without a thread starts, such as native Codex, keeps it until a Shell run binds it. Web must start that run with `thread: { id: pendingGmThreadId }` instead of `mode: "new"`. A companion adventure accepts no other Shell thread.
 
-`save.game.companion` holds the companion and `adventure.partyCharacterIds` contains only its ID; the world's initial party does not join. MCP results that carry the whole save, start an adventure or roll a check add `party` with both identities, and Engine appends them to image and video prompts. World metadata never contains companions.
+`save.game.companion` is `{ id, name, description }`, where `id` is always the character ID. `adventure.partyCharacterIds` contains only the companion; the world's initial party does not join. If a character of the world names the companion as its `characterId`, the companion is that person, and the party contains the ID that the world gives them. Otherwise it contains the character ID.
+
+During an adventure, MCP results that carry the whole save, start it or roll a check add `party` with both identities, and Engine appends them to image and video prompts. `party.companion.id` is the ID in the party, under which their relation is stored, and `party.companion.characterId` the character ID, under which their persona and memories are.
 
 ## Isolated local fixture
 

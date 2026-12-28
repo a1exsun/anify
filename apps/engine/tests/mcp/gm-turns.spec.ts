@@ -419,8 +419,7 @@ test('a checked turn ends with its adventure, so the player can go on to a compa
   assert.equal((await player(env, 'GET', 'save')).body.pending, false);
   assert.deepEqual(await tool(env, 'anify_pending_turn_get'), { pending: false, turn: null });
   await refuseCommit(env, check.operation_id);
-  const { companion } = (await player(env, 'POST', 'companions', { name: 'Mo', description: 'Quiet.' })).body;
-  const slot = { worldId: 'anthromyth', companionId: companion.id };
+  const slot = { worldId: 'anthromyth', characterId: 'lynn' };
   const entered = await player(env, 'POST', 'adventure/enter', { ...slot, language: 'en' });
   assert.equal(entered.status, 200, JSON.stringify(entered.body));
   assert.equal((await player(env, 'POST', 'adventure/leave', slot)).status, 200);

@@ -6,7 +6,7 @@ import { runOperationStage, withUserStateStub, type UserStateStageContext } from
 import { userStateNamespace } from '../helpers/user-state-fixture.ts';
 
 // Interleavings that need an exact moment; the real Worker runs in tests/mcp/media-bookmarks.spec.ts.
-const SLOT = { worldId: 'world-one', companionId: 'companion-1' };
+const SLOT = { worldId: 'world-one', characterId: 'mo' };
 const TASK = '00000000-0000-4000-8000-000000000001';
 const game = (sessionId: string) => ({ game: { adventure: { sessionId, gmThreadId: null } } }) as unknown as NonNullable<UserStateStageContext['save']>;
 const job = { task_id: TASK, adventure_session_id: 'session-1', kind: 'image', status: 'completed', summary: 'A pier.', prompt: 'secret', asset_key: 'private/1.png' } as MediaJob;

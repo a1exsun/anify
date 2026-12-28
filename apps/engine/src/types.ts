@@ -165,7 +165,7 @@ export interface PlayerCompanion {
  * Extended SaveData with fields the core engine needs.
  */
 export interface CoreSaveData extends SaveData {
-  /** The player's own companion in a companion adventure; world metadata never contains it. */
+  /** The published character whom the player took into this world, by its character ID and in the language of the save. */
   companion?: PlayerCompanion;
   narrative: NarrativeState;
   language: SaveLanguage;

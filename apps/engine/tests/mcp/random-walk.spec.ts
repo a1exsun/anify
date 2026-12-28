@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WorldMetadata } from '@anify/module-contract';
 import { parseCanonicalSaveReplacement } from '../../worker/canonical-save.ts';
-import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
+import { companionWorld, publishedCharacter, publishedWorld } from '../helpers/companion-worlds.ts';
 import { anthromyth, CHECK, createEnv, createSave, MemoryKV, PASSAGE, player, scene, state, tool, UID, WOLF } from '../helpers/engine-env.ts';
 
 // Players do ordinary things in any order, in Web and in native Codex. Whatever they did, Web must still find a way on.
@@ -30,9 +30,8 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
     t.mock.method(Math, 'random', random);
     for (const method of ['log', 'warn', 'error'] as const) t.mock.method(console, method, () => {});
     const pick = <T>(values: T[]) => values[Math.floor(random() * values.length)]!;
-    const env = createEnv({ worldData: new MemoryKV(Object.fromEntries(worlds.map((world) => publishedWorld(world)))) });
+    const env = createEnv({ worldData: new MemoryKV(Object.fromEntries([publishedCharacter('mo'), ...worlds.map((world) => publishedWorld(world))])) });
     await createSave(env);
-    const companionId = (await player(env, 'POST', 'companions', { name: 'Mo', description: 'Quiet.' })).body.companion.id;
     const now = async () => {
       const { save, active, pending } = await state(env);
       return { game: save!.game, active, pending, areaId: active ? 'wilds' : PASSAGE };
@@ -77,7 +76,7 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       reward: () => run(true, 'investigate', { ending: { gold: 5, items: [{ itemId: pick(['healing-potion', 'iron-sword']), quantity: 1 }] } }),
       end: () => run(true, 'investigate', { ending: { choices: [], adventureEnd: { reason: 'death' } } }),
       enter: async () => command(`explore.enter ${(await now()).areaId}`),
-      join: () => player(env, 'POST', 'adventure/enter', { worldId: pick(['world-one', 'world-calm', 'world-tale']), companionId, language: 'en' }),
+      join: () => player(env, 'POST', 'adventure/enter', { worldId: pick(['world-one', 'world-calm', 'world-tale']), characterId: 'mo', language: 'en' }),
       leave: async () => player(env, 'POST', 'adventure/leave', (await now()).active ?? {}),
       drop: async () => command(`inventory.drop ${pick((await now()).game.inventory)?.itemId ?? 'potion'} 1`),
       equip: () => command(`character.${pick(['equip', 'unequip'])} iron-sword`),

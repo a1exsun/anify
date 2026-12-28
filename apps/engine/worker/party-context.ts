@@ -1,16 +1,19 @@
 import type { CanonicalSaveRecord } from './canonical-save.ts';
 
-/** Who the GM plays with in a companion adventure; undefined in reality, where world characters form the party. */
+/** Who the GM plays with in a running companion adventure; undefined in reality, where world characters form the party. */
 export function partyContext(save: CanonicalSaveRecord) {
-  const { companion, narrative } = save.game;
-  if (!companion) return undefined;
+  const { companion, narrative, adventure } = save.game;
+  if (!companion || !adventure) return undefined;
   const { name, gender, profession, other } = save.profile;
+  const id = adventure.partyCharacterIds[0]!;
   return {
     player: { name, gender, profession, other },
     companion: {
       ...companion,
-      relationship: 'private companion created by this player',
-      relation: narrative.characterRelations[companion.id] ?? null,
+      // As with a character of the world: `id` is who they are in this world, and `characterId` who they are everywhere.
+      id,
+      characterId: companion.id,
+      relation: narrative.characterRelations[id] ?? null,
     },
   };
 }

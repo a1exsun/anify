@@ -99,11 +99,10 @@ test('an admin edit of an active companion adventure cannot change whose adventu
   const env = createEnv();
   const reality = await openAdventure(env);
   allowAdmin(env);
-  const { companion } = (await player(env, 'POST', 'companions', { name: 'Mo', description: 'Quiet.' })).body;
-  const slot = { worldId: 'anthromyth', companionId: companion.id };
+  const slot = { worldId: 'anthromyth', characterId: 'lynn' };
   assert.equal((await player(env, 'POST', 'adventure/enter', { ...slot, language: 'en' })).status, 200);
   const before = await state(env);
-  for (const record of [reality, { ...before.save, game: { ...before.save!.game, companion: { ...companion, description: 'Forged.' } } }]) {
+  for (const record of [reality, { ...before.save, game: { ...before.save!.game, companion: { ...before.save!.game.companion, description: 'Forged.' } } }]) {
     assert.deepEqual(await replaceSave(env, record), { status: 409, body: { error: 'save_slot_mismatch' } });
   }
   // A stale page is refused before anything is recorded: not even the account version or a receipt changes.

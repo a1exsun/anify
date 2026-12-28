@@ -4,12 +4,11 @@ import { isDraftWorld } from '@anify/module-contract/trial';
 import { isCanonicalSave, type CanonicalSaveRecord } from './canonical-save.ts';
 import type { MediaKind } from './media-model.ts';
 import type { PendingTurn } from './operation-store.ts';
-import type { PlayerCompanion } from '../src/types.ts';
 
-/** One companion adventure save: a published world played with one of the player's own companions. */
+/** One companion adventure save: a published world played with a published character. */
 export interface AdventureSlot {
   worldId: string;
-  companionId: string;
+  characterId: string;
 }
 
 export interface UserStateSnapshot {
@@ -52,7 +51,6 @@ export interface UserStateCommitInput {
   /** Operation, GM thread and session keys that belong to the active save. */
   bindings?: string[];
   switch_to?: { slot: AdventureSlot; world_revision: number; save_json?: string } | { slot: null };
-  companion?: PlayerCompanion;
   media_bookmark?: MediaBookmark & { saved: boolean };
   /** Drop the active save's bookmarks because its progress is being replaced. */
   clear_media_bookmarks?: boolean;
@@ -83,13 +81,13 @@ const MAX_REMEMBERED_CHARACTERS = 100;
 
 // JSON keeps the pair collision-free whatever characters a world ID contains.
 function slotKey(slot: AdventureSlot | null): string {
-  return slot ? JSON.stringify([slot.worldId, slot.companionId]) : REALITY;
+  return slot ? JSON.stringify([slot.worldId, slot.characterId]) : REALITY;
 }
 
 function parseSlot(key: string): AdventureSlot | null {
   if (key === REALITY) return null;
-  const [worldId, companionId] = JSON.parse(key) as [string, string];
-  return { worldId, companionId };
+  const [worldId, characterId] = JSON.parse(key) as [string, string];
+  return { worldId, characterId };
 }
 
 export class UserStateDO extends DurableObject {
@@ -115,11 +113,6 @@ export class UserStateDO extends DurableObject {
       CREATE TABLE IF NOT EXISTS character_memories (
         character TEXT PRIMARY KEY,
         records_json TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS companions (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        description TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS active_slot (
         singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
@@ -201,14 +194,6 @@ export class UserStateDO extends DurableObject {
     this.ctx.storage.sql.exec('INSERT OR REPLACE INTO slot_bindings (key, slot) VALUES (?, ?)', key, slot);
   }
 
-  /** The player's companions together with the active adventure they were read under. */
-  getCompanionsJson(): string {
-    return JSON.stringify({
-      companions: this.ctx.storage.sql.exec('SELECT id, name, description FROM companions ORDER BY rowid').toArray(),
-      active: parseSlot(this.activeKey()),
-    });
-  }
-
   /** The active save's media bookmarks, newest first, together with the save they belong to. */
   getMediaBookmarksJson(): string {
     const active = this.activeKey();
@@ -267,7 +252,7 @@ export class UserStateDO extends DurableObject {
       );
       this.ctx.storage.sql.exec('DELETE FROM character_memories');
       this.ctx.storage.sql.exec('DELETE FROM operation_receipts');
-      for (const table of ['companions', 'adventure_slots', 'slot_memories', 'slot_bindings', 'media_bookmarks']) {
+      for (const table of ['adventure_slots', 'slot_memories', 'slot_bindings', 'media_bookmarks']) {
         this.ctx.storage.sql.exec(`DELETE FROM ${table}`);
       }
       this.ctx.storage.sql.exec("UPDATE active_slot SET slot = ''");
@@ -339,10 +324,6 @@ export class UserStateDO extends DurableObject {
             active, update.character, update.records_json,
           );
         }
-      }
-      if (input.companion) {
-        const { id, name, description } = input.companion;
-        this.ctx.storage.sql.exec('INSERT INTO companions (id, name, description) VALUES (?, ?, ?)', id, name, description);
       }
       if (input.clear_media_bookmarks) this.ctx.storage.sql.exec('DELETE FROM media_bookmarks WHERE slot = ?', active);
       if (input.media_bookmark) {

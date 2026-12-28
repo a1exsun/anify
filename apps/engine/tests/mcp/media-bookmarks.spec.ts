@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { after, before, describe } from 'node:test';
+import { publishedCharacter } from '../helpers/companion-worlds.ts';
 import { completeMedia, type Account } from '../helpers/engine-client.ts';
 import { startLocalEngine } from '../helpers/local-engine.ts';
 
@@ -7,7 +8,7 @@ import { startLocalEngine } from '../helpers/local-engine.ts';
 describe('media bookmarks on isolated storage', { concurrency: false }, () => {
   let engine: Awaited<ReturnType<typeof startLocalEngine>>;
   const API = '/api/v1/player';
-  type Slot = { worldId: string; companionId: string };
+  type Slot = { worldId: string; characterId: string };
   type Media = Awaited<ReturnType<typeof completeMedia>>;
 
   before(async () => {
@@ -29,7 +30,13 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
     assert.equal(result.status, 200, JSON.stringify(result.body));
     return result.body;
   };
-  const companion = async (account: Account): Promise<string> => (await ok(account, 'POST', '/companions', { name: 'Mo', description: 'A cartographer.' })).companion.id;
+  let companions = 0;
+  /** A character nobody has taken along yet. */
+  const companion = async (): Promise<string> => {
+    const id = `friend-${++companions}`;
+    await engine.publish(...publishedCharacter(id));
+    return id;
+  };
   const enter = (account: Account, slot: Slot) => ok(account, 'POST', '/adventure/enter', { ...slot, language: 'en' });
   const leave = (account: Account, slot: Slot) => ok(account, 'POST', '/adventure/leave', slot);
   const list = (account: Account) => ok(account, 'GET', '/media-bookmarks');
@@ -43,8 +50,8 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
   const pending = async (account: Account) => (await engine.tool(account, 'anify_pending_turn_get')).turn;
 
   test('each save of each account keeps its own bookmarks through switches and a restart', async () => {
-    const [mo, kai] = [await companion('A'), await companion('A')];
-    const slots = [{ worldId: 'world-one', companionId: mo }, { worldId: 'world-one', companionId: kai }, { worldId: 'world-two', companionId: mo }];
+    const [mo, kai] = [await companion(), await companion()];
+    const slots = [{ worldId: 'world-one', characterId: mo }, { worldId: 'world-one', characterId: kai }, { worldId: 'world-two', characterId: mo }];
     const reality = { A: await media('A'), B: await media('B', 'video') };
     for (const account of ['A', 'B'] as const) {
       assert.deepEqual(await list(account), { active: null, items: [] });
@@ -85,7 +92,7 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
   });
 
   test('an older session of the same save stays listed and removable but accepts nothing new', async () => {
-    const slot = { worldId: 'world-one', companionId: await companion('A') };
+    const slot = { worldId: 'world-one', characterId: await companion() };
     await enter('A', slot);
     const [first, unsaved] = [await media('A'), await media('A', 'video')];
     assert.deepEqual(await set('A', first, true), SAVED);
@@ -137,7 +144,7 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
       assert.deepEqual(await set('B', { ...foreign, sourceSessionId: mine.sourceSessionId }, saved), missing);
       assert.deepEqual(await send({ saved, taskId: crypto.randomUUID() }), missing);
     }
-    assert.deepEqual(await send({ active: { worldId: 'world-one', companionId: 'companion-x' } }), conflict('active_slot_mismatch'));
+    assert.deepEqual(await send({ active: { worldId: 'world-one', characterId: 'nobody' } }), conflict('active_slot_mismatch'));
     for (const active of [undefined, 'reality', {}, { worldId: 'world-one' }]) assert.deepEqual(await send({ active }), { status: 400, body: { error: 'invalid_active' } });
     for (const change of [{ title: 'Mine' }, { url: 'https://x.invalid' }, { uid: engine.uids.A }, { saved: 'yes' }, { taskId: '../x' }, { sourceSessionId: '' }]) {
       assert.deepEqual(await send(change), { status: 400, body: { error: 'invalid_media_bookmark' } });
@@ -170,7 +177,7 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
   });
 
   test('requests racing a switch either land in their own save or nowhere', async () => {
-    const slot = { worldId: 'world-one', companionId: await companion('A') };
+    const slot = { worldId: 'world-one', characterId: await companion() };
     await enter('A', slot);
     const made = await media('A');
     for (let round = 0; round < 5; round += 1) {
@@ -188,7 +195,7 @@ describe('media bookmarks on isolated storage', { concurrency: false }, () => {
 
   test('a reset drops every relation and no late or replayed request restores one', async () => {
     await ok('C', 'POST', '/save', { name: 'Player C', language: 'en' });
-    const slot = { worldId: 'world-one', companionId: await companion('C') };
+    const slot = { worldId: 'world-one', characterId: await companion() };
     const old = await media('C');
     await set('C', old, true, 'first');
     await enter('C', slot);

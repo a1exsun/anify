@@ -36,7 +36,7 @@ export function userStateObject(db = new DatabaseSync(':memory:')) {
 }
 
 const RPC_METHODS = ['getSnapshotJson', 'getReceiptJson', 'getCharacterMemories', 'clearUserData', 'commitStageJson',
-  'isBoundElsewhere', 'getCompanionsJson', 'getSlotJson', 'getMediaBookmarksJson'] as const;
+  'isBoundElsewhere', 'getSlotJson', 'getMediaBookmarksJson'] as const;
 
 /** One isolated UserStateDO per uid, reached through asynchronous calls as over RPC. */
 export function userStateNamespace() {

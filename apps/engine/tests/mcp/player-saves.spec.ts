@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
+import { companionWorld, publishedCharacter, publishedWorld } from '../helpers/companion-worlds.ts';
 import {
   allowAdmin, anthromyth, CHECK, commit, createEnv, createSave, MemoryKV, openAdventure, PASSAGE, player, refusal, replaceSave,
   send, start, state, tool, UID, WOLF,
@@ -197,7 +197,7 @@ test('HTTP and MCP agree on post-acceptance kills, reward replay and origin retu
 
 /** A player with progress in reality and in a companion adventure; `active` is the save being played. */
 async function twoSaves(active: 'reality' | 'adventure') {
-  const env = createEnv({ worldData: new MemoryKV(Object.fromEntries(['anthromyth', 'world-one'].map((id) => publishedWorld(companionWorld(id))))) });
+  const env = createEnv({ worldData: new MemoryKV(Object.fromEntries([publishedCharacter('mo'), ...['anthromyth', 'world-one'].map((id) => publishedWorld(companionWorld(id)))])) });
   const db = env.USER_STATE as unknown as { reload(): void };
   const post = async (path: string, body: unknown, key?: string) => {
     const answer = await player(env, 'POST', path, body, key);
@@ -206,8 +206,7 @@ async function twoSaves(active: 'reality' | 'adventure') {
   };
   await post('save', { name: 'Mira', language: 'en' });
   await tool(env, 'anify_memory_remember', { operation_id: 'chat', character: 'lynn', memory: 'Mira likes tea.' });
-  const { companion } = await post('companions', { name: 'Mo', description: 'Quiet.' });
-  const slot = { worldId: 'world-one', companionId: companion.id };
+  const slot = { worldId: 'world-one', characterId: 'mo' };
   const enter = () => post('adventure/enter', { ...slot, language: 'en' });
   await enter();
   await post('action', { command: 'inventory.drop potion 1', active: slot }, 'drop-in-adventure');
@@ -287,8 +286,18 @@ test('an unreadable companion save puts the player back into an untouched realit
   assert.equal((await state(env)).save!.game.inventory[0]!.quantity, 4, 'the old receipt is gone with its save');
 });
 
+test('an adventure with a companion of the player\'s own making counts as none, and reality stays', async () => {
+  const { env, post, enter, reopenWith } = await twoSaves('adventure');
+  await reopenWith((save) => { save.game.companion = { id: `companion-${crypto.randomUUID()}`, name: 'Mo', description: 'Quiet.' }; });
+  const now = await state(env);
+  assert.deepEqual([now.active, now.save!.game.worldId], [null, 'anthromyth']);
+  await post('action', { command: 'inventory.drop potion 1', active: null });
+  await enter();
+  assert.equal((await state(env)).save!.game.inventory[0]!.quantity, 5, 'a new adventure');
+});
+
 test('a world storage failure inside an adventure is an error, not a closed world, and writes nothing', async () => {
-  const worldData = new MemoryKV(Object.fromEntries(['anthromyth', 'world-one'].map((id) => publishedWorld(companionWorld(id)))));
+  const worldData = new MemoryKV(Object.fromEntries([publishedCharacter('mo'), ...['anthromyth', 'world-one'].map((id) => publishedWorld(companionWorld(id)))]));
   const read = worldData.get.bind(worldData);
   let failing = false;
   worldData.get = async (key) => {
@@ -298,8 +307,7 @@ test('a world storage failure inside an adventure is an error, not a closed worl
   const env = createEnv({ worldData });
   const post = (path: string, body: unknown) => player(env, 'POST', path, body);
   assert.equal((await post('save', { name: 'Mira', language: 'en' })).status, 200);
-  const { companion } = (await post('companions', { name: 'Mo', description: 'Quiet.' })).body;
-  const slot = { worldId: 'world-one', companionId: companion.id };
+  const slot = { worldId: 'world-one', characterId: 'mo' };
   assert.equal((await post('adventure/enter', { ...slot, language: 'en' })).status, 200);
   await start(env, { area_id: 'wilds' });
   await commit(env, 'opening');

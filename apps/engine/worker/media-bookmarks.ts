@@ -43,7 +43,7 @@ export async function listMediaBookmarks(env: Env, uid: string, origin: string) 
             : null,
         };
       }));
-      // A switch, reset or cancel during the media reads shows up here: sessions and companions are never reused.
+      // A switch, reset or cancel during the media reads shows up here: sessions are never reused.
       const current = await stub.getMediaBookmarksJson();
       if (current === stored) return { active, items };
       stored = current;

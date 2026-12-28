@@ -1,5 +1,6 @@
 import { calculatePlayerCharacterStats } from '../src/character-stats.ts';
 import type { CoreSaveData } from '../src/types.ts';
+import { CHARACTER_ID } from './characters.ts';
 import type { StoredTurnEntry } from './turn-entry.ts';
 
 export interface CanonicalPlayerProfile {
@@ -147,7 +148,14 @@ function isCoreSave(value: unknown): value is Record<string, unknown> {
     && isObject(value.storyProgress)
     && isObject(narrative)
     && value.battleState !== undefined
-    && isAdventure(value.adventure);
+    && isAdventure(value.adventure)
+    && isCompanion(value.companion);
+}
+
+/** Only a published character comes along, so an adventure with anybody else cannot go on. */
+function isCompanion(value: unknown): boolean {
+  return value === undefined || (isObject(value) && typeof value.id === 'string' && CHARACTER_ID.test(value.id)
+    && typeof value.name === 'string' && typeof value.description === 'string');
 }
 
 /** Engine counts the steps of a prologue, so an adventure without its count cannot go on. */

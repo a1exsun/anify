@@ -1,30 +1,25 @@
-// Companion adventures: each published world played with one of the player's own companions keeps its own save.
+// Companion adventures: each published world played with each published character keeps its own save.
 
 import { isDraftWorld } from '@anify/module-contract/trial';
 import { KvDataProvider } from '../src/adapters/server/KvDataProvider.ts';
 import type { SaveLanguage } from '../src/types.ts';
 import type { CanonicalSaveRecord } from './canonical-save.ts';
+import { companionOf } from './characters.ts';
 import { assertFitsWorld, initializeCanonicalGame } from './game-runtime.ts';
-import { runOperationStage, sameSlot, StateConflict, type UserStateNamespace, type UserStateStageContext } from './operation-store.ts';
+import { runOperationStage, sameSlot, StateConflict, type UserStateNamespace } from './operation-store.ts';
 import type { AdventureSlot } from './user-state-do.ts';
 
 type SlotRequest = { namespace: UserStateNamespace; worldData: KVNamespace; uid: string; operationId: string; slot: AdventureSlot };
 
-/** A world, companion or media task this player cannot use; unknown and foreign IDs are indistinguishable. */
+/** A world, character or media task this player cannot use; unknown and foreign tasks are indistinguishable. */
 export class NotAvailable extends Error {
-  readonly code: 'companion_not_found' | 'world_not_available' | 'media_not_found';
+  readonly code: 'character_not_found' | 'world_not_available' | 'media_not_found';
 
   constructor(code: NotAvailable['code']) {
     super(code);
     this.name = 'NotAvailable';
     this.code = code;
   }
-}
-
-async function requireOwnedCompanion(state: UserStateStageContext, companionId: string) {
-  const companion = (await state.getCompanions()).find((entry) => entry.id === companionId);
-  if (!companion) throw new NotAvailable('companion_not_found');
-  return companion;
 }
 
 export async function enterAdventureSlot(input: SlotRequest & { language: SaveLanguage }): Promise<{ active: AdventureSlot }> {
@@ -37,7 +32,6 @@ export async function enterAdventureSlot(input: SlotRequest & { language: SaveLa
     scope: 'switch',
     arguments: { ...slot, language },
     execute: async (state) => {
-      const companion = await requireOwnedCompanion(state, slot.companionId);
       if (sameSlot(state.active, slot)) return { active: slot };
       // A trial is over as soon as the player enters another world, also in the middle of a turn or a battle.
       const inDraft = state.active !== null && isDraftWorld(state.active.worldId);
@@ -47,6 +41,8 @@ export async function enterAdventureSlot(input: SlotRequest & { language: SaveLa
       const provider = new KvDataProvider(input.worldData);
       const published = await provider.findEnterableWorld(slot.worldId, language);
       if (!published) throw new NotAvailable('world_not_available');
+      const companion = await companionOf(input.worldData, slot.characterId, language);
+      if (!companion) throw new NotAvailable('character_not_found');
 
       const existing = await state.getSlot(slot);
       let save: CanonicalSaveRecord | undefined;
@@ -57,10 +53,10 @@ export async function enterAdventureSlot(input: SlotRequest & { language: SaveLa
         });
       } else {
         assertFitsWorld(existing.save.game, published.world);
-        if (existing.save.game.language !== language) {
-          save = existing.save;
-          save.game.language = language;
-        }
+        save = existing.save;
+        save.game.language = language;
+        // The card may have been republished, and it is kept in the language of the save.
+        save.game.companion = companion;
       }
       state.switchTo({ slot, worldRevision: published.revision, save });
       return { active: slot };
@@ -78,7 +74,6 @@ export async function leaveAdventureSlot(input: SlotRequest): Promise<{ active: 
     scope: 'switch',
     arguments: { ...slot },
     execute: async (state) => {
-      await requireOwnedCompanion(state, slot.companionId);
       if (!state.active && await state.getSlot(slot)) return { active: null };
       if (!sameSlot(state.active, slot)) throw new StateConflict('adventure_mismatch', 'This companion adventure is not active.');
       if (state.pending && !isDraftWorld(slot.worldId)) {

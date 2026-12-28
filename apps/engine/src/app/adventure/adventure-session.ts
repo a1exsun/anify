@@ -94,7 +94,7 @@ export function startAdventureSession(
     return { success: false, message: `${target.name} is not adjacent to ${origin.name}.` };
   }
 
-  // A companion adventure is the player and their own companion only, never the world's initial NPC party.
+  // A companion adventure is the player and the character they took along only, never the world's initial NPC party.
   const initialParty = save.companion || world.world.initialPartyCharacterIds === undefined ? [] : world.world.initialPartyCharacterIds;
   if (!Array.isArray(initialParty)
     || new Set(initialParty).size !== initialParty.length
@@ -105,6 +105,9 @@ export function startAdventureSession(
   if (prologue && prologue.areaId !== target.id) {
     return { success: false, message: `${origin.name} only leads into the prologue.` };
   }
+  const { companion } = save;
+  // Somebody who lives in this world joins as that person, so that they are not there twice.
+  const party = companion ? [world.characters.find(({ characterId }) => characterId === companion.id)?.id ?? companion.id] : [...initialParty];
   const now = new Date().toISOString();
   const adventure: AdventureSession = {
     sessionId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -113,7 +116,7 @@ export function startAdventureSession(
     // The prologue starts with its written opening already committed.
     phase: prologue ? 'active' : 'opening',
     prologueStep: prologue ? 0 : null,
-    partyCharacterIds: save.companion ? [save.companion.id] : [...initialParty],
+    partyCharacterIds: party,
     gmThreadId,
     startedAt: now,
     turnCount: prologue ? 1 : 0,

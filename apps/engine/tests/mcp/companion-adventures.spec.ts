@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test, { after, before, describe } from 'node:test';
-import type { Account } from '../helpers/engine-client.ts';
+import { activeSlot, type Account } from '../helpers/engine-client.ts';
 import { assertLocalOnly, startLocalEngine } from '../helpers/local-engine.ts';
 import { sampleWorld } from '../../../../packages/module-contract/tests/sample.ts';
-import { companionWorld, publishedWorld } from '../helpers/companion-worlds.ts';
+import { companionWorld, publishedCharacter, publishedWorld } from '../helpers/companion-worlds.ts';
 
 // Everything here runs the real Worker and Durable Objects in workerd, on temporary storage with outbound requests refused.
 describe('companion adventures on isolated storage', { concurrency: false }, () => {
   let engine: Awaited<ReturnType<typeof startLocalEngine>>;
   const reality = {} as Record<Account, any>;
   const API = '/api/v1/player';
-  type Slot = { worldId: string; companionId: string };
+  type Slot = { worldId: string; characterId: string };
 
   before(async () => {
     engine = await startLocalEngine();
@@ -31,23 +31,25 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.equal(result.status, 200, JSON.stringify(result.body));
     return result.body;
   };
-  const companion = async (account: Account, name = 'Mo', description = 'A quiet cartographer with a brass eye.') =>
-    (await ok(account, 'POST', '/companions', { name, description })).companion as { id: string; name: string; description: string };
+  let companions = 0;
+  /** A published character whom nobody has taken along yet, as a save holds it. */
+  const companion = async (description = 'A quiet cartographer with a brass eye.') => {
+    const id = `friend-${++companions}`;
+    await engine.publish(...publishedCharacter(id, { name: { en: 'Mo', zh: '小墨' }, description: { en: description, zh: '安静的制图师。' } }));
+    return { id, name: 'Mo', description };
+  };
   const enter = (account: Account, slot: Slot, key?: string) => call(account, 'POST', '/adventure/enter', { ...slot, language: 'en' }, key);
   const leave = (account: Account, slot: Slot, key?: string) => call(account, 'POST', '/adventure/leave', slot, key);
-  const active = async (account: Account) => (await ok(account, 'GET', '/companions')).active;
-  /** Everything a player can read, for proving that a rejected request changed nothing. */
-  const visible = async (account: Account) => ({ save: await engine.save(account), companions: await ok(account, 'GET', '/companions') });
   const rejected = async (account: Account, status: number, error: string, run: () => ReturnType<typeof call>) => {
-    const unchanged = await visible(account);
+    const unchanged = await engine.save(account);
     assert.deepEqual(await run(), { status, body: { error } });
-    assert.deepEqual(await visible(account), unchanged);
+    assert.deepEqual(await engine.save(account), unchanged);
   };
 
   test('two worlds and reality keep separate saves through retries, double clicks and restarts', async () => {
-    const mo = await companion('A');
-    const one = { worldId: 'world-one', companionId: mo.id };
-    const two = { worldId: 'world-two', companionId: mo.id };
+    const mo = await companion();
+    const one = { worldId: 'world-one', characterId: mo.id };
+    const two = { worldId: 'world-two', characterId: mo.id };
 
     const retries = await Promise.all([enter('A', one, 'enter-one'), enter('A', one, 'enter-one'), enter('A', one, 'enter-one-click-2'), enter('A', one, 'enter-one-click-3')]);
     for (const result of retries) assert.deepEqual(result, { status: 200, body: { active: one } });
@@ -84,60 +86,84 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.deepEqual(await engine.save('B'), reality.B);
   });
 
-  test('another account cannot use or detect a companion or its saves', async () => {
-    const mo = await companion('A');
-    const slot = { worldId: 'world-one', companionId: mo.id };
+  test('only a published character comes along, and only into the save of the player who took them', async () => {
+    const mo = await companion();
+    const slot = { worldId: 'world-one', characterId: mo.id };
     assert.equal((await enter('A', slot)).status, 200);
-    const before = await visible('A');
-    const unknown = { worldId: 'world-one', companionId: `companion-${crypto.randomUUID()}` };
-    for (const target of [slot, unknown, { worldId: 'world-one', companionId: 'lynn_tale' }]) {
-      await rejected('B', 404, 'companion_not_found', () => enter('B', target));
-      await rejected('B', 404, 'companion_not_found', () => leave('B', target));
-      await rejected('B', 409, 'active_slot_mismatch', () => call('B', 'POST', '/action', { command: 'inventory.drop potion 1', active: target }));
+    const before = await engine.save('A');
+    const [draft, tried] = publishedCharacter('draft-friend-1');
+    await engine.publish(draft, tried);
+    await engine.publish(...publishedCharacter('damaged', { age: 12 }));
+    // A world character is no published character, and one that is only tried out is not published.
+    for (const characterId of ['nobody', 'lynn_tale', 'draft-friend-1', 'damaged', `companion-${crypto.randomUUID()}`, 'x'.repeat(600)]) {
+      await rejected('B', 404, 'character_not_found', () => enter('B', { worldId: 'world-one', characterId }));
     }
-    assert.doesNotMatch(JSON.stringify(await visible('B')), new RegExp(`${mo.id}|brass eye`));
-    assert.deepEqual(await visible('A'), before);
+    await rejected('B', 400, 'invalid_adventure', () => call('B', 'POST', '/adventure/enter', { worldId: 'world-one', companionId: mo.id, language: 'en' }));
+    await rejected('B', 409, 'adventure_mismatch', () => leave('B', slot));
+    await rejected('B', 409, 'active_slot_mismatch', () => call('B', 'POST', '/action', { command: 'inventory.drop potion 1', active: slot }));
+    assert.deepEqual(await engine.save('A'), before);
     assert.equal((await leave('A', slot)).status, 200);
   });
 
-  test('public world content never contains a private companion', async () => {
-    const mo = await companion('A', 'Secret Mo', 'Only the owner may read this.');
-    const slot = { worldId: 'world-one', companionId: mo.id };
+  test('the card of the companion follows its publication and the language on entry, and a withdrawn character holds nobody', async () => {
+    const mo = await companion();
+    const slot = { worldId: 'world-one', characterId: mo.id };
+    const saved = async () => (await engine.save('A')).game.companion;
     assert.equal((await enter('A', slot)).status, 200);
-    for (const path of ['/api/v1/worlds?language=zh', '/api/v1/worlds/world-one/metadata']) {
-      assert.doesNotMatch(await (await engine.request('B', 'GET', path)).text(), /Secret Mo|companion-|Only the owner/);
-    }
+    await ok('A', 'POST', '/action', { command: 'inventory.drop potion 1', active: slot });
+    assert.deepEqual(await saved(), mo);
+    assert.equal((await leave('A', slot)).status, 200);
+    await ok('A', 'POST', '/adventure/enter', { ...slot, language: 'zh' });
+    assert.deepEqual(await saved(), { id: mo.id, name: '小墨', description: '安静的制图师。' });
+
+    // Withdrawn while the player is inside: the game goes on and the player can leave. Coming back takes a published character.
+    const [key, value] = publishedCharacter(mo.id);
+    await engine.unpublish(key);
+    await ok('A', 'POST', '/action', { command: 'inventory.drop potion 1', active: slot });
+    assert.equal((await enter('A', slot)).status, 200, 'the player is there already');
+    const { thread, started } = await openAdventure('A', slot);
+    assert.equal(started.party.companion.name, '小墨');
+    const { operation_id } = await check('A', { thread });
+    await engine.tool('A', 'anify_apply_gm_resolution', turn(operation_id), { thread });
+    const progress = await engine.save('A');
+    assert.equal((await leave('A', slot)).status, 200);
+    await rejected('A', 404, 'character_not_found', () => enter('A', slot));
+    await engine.publish(key, value);
+    assert.equal((await enter('A', slot)).status, 200);
+    const back = await engine.save('A');
+    assert.deepEqual(back.game.companion, { id: mo.id, name: 'Ada Reed', description: 'Steers the last ferry.' });
+    assert.deepEqual([back.turn_log, back.game.inventory, back.game.adventure], [progress.turn_log, progress.game.inventory, progress.game.adventure]);
     assert.equal((await leave('A', slot)).status, 200);
   });
 
-  test('companion input is trimmed, bounded and never chooses its own ID', async () => {
-    const longest = await companion('B', ` ${'n'.repeat(40)} `, ` ${'d'.repeat(500)} `);
-    assert.deepEqual([longest.name.length, longest.description.length], [40, 500]);
-    const spoofed = await ok('B', 'POST', '/companions', { id: 'lynn_tale', name: 'Lynn', description: 'Same name as an NPC.' });
-    assert.match(spoofed.companion.id, /^companion-[0-9a-f-]{36}$/);
-    for (const body of [null, [], {}, { name: ' ', description: 'x' }, { name: 'x', description: ' ' }, { name: 'n'.repeat(41), description: 'x' }, { name: 'x', description: 'd'.repeat(501) }, { name: 1, description: 'x' }]) {
-      await rejected('B', 400, 'invalid_companion', () => call('B', 'POST', '/companions', body));
-    }
-    await rejected('B', 400, 'invalid_idempotency_key', () => call('B', 'POST', '/companions', { name: 'x', description: 'x' }, ''));
-    const first = await ok('B', 'POST', '/companions', { name: 'Once', description: 'x' }, 'create-once');
-    assert.deepEqual(await ok('B', 'POST', '/companions', { name: 'Once', description: 'x' }, 'create-once'), first);
-    await rejected('B', 409, 'idempotency_key_reused', () => call('B', 'POST', '/companions', { name: 'Other', description: 'x' }, 'create-once'));
-    assert.equal((await engine.request('A', 'GET', `${API}/companions`, undefined, { authorization: '' })).status, 401);
-  });
+  test('a companion who lives in the world is that person and not there twice', async () => {
+    const world = companionWorld('home-of-lynn');
+    world.characters[0]!.characterId = 'lynn';
+    await engine.publish(...publishedWorld(world));
+    const [own, other] = ['lynn', 'lyra'].map((characterId) => ({ worldId: 'home-of-lynn', characterId }));
+    assert.equal((await enter('A', own)).status, 200);
+    const { thread, started } = await openAdventure('A', own);
+    assert.equal(started.save.game.companion, undefined, 'the start leaves out what it did not change');
+    assert.deepEqual(started.save.game.adventure.partyCharacterIds, ['lynn_tale']);
+    assert.deepEqual([started.party.companion.id, started.party.companion.characterId], ['lynn_tale', 'lynn']);
+    assert.equal((await engine.save('A')).game.companion.id, 'lynn');
+    const first = await check('A', { thread });
+    await engine.tool('A', 'anify_apply_gm_resolution', { ...turn(first.operation_id),
+      resolution: { ...turn('').resolution, relationChanges: [{ characterId: 'lynn_tale', favorability: 7, summary: 'Old friends.' }] } }, { thread });
+    const second = await check('A', { thread });
+    assert.equal(second.party.companion.relation.favorability, 7);
+    await engine.tool('A', 'anify_apply_gm_resolution', turn(second.operation_id), { thread });
+    assert.equal((await leave('A', own)).status, 200);
 
-  test('an account keeps at most 20 companions, and a retry of the last one still answers', async () => {
-    const { companions } = await ok('C', 'GET', '/companions');
-    for (let count = companions.length; count < 19; count++) await companion('C', `Friend ${count}`);
-    const body = { name: 'Last', description: 'x' };
-    const last = await ok('C', 'POST', '/companions', body, 'create-last');
-    await rejected('C', 403, 'companion_limit', () => call('C', 'POST', '/companions', { name: 'Extra', description: 'x' }));
-    assert.deepEqual(await ok('C', 'POST', '/companions', body, 'create-last'), last);
+    assert.equal((await enter('A', other)).status, 200);
+    assert.deepEqual((await openAdventure('A', other)).started.save.game.adventure.partyCharacterIds, ['lyra']);
+    assert.equal((await leave('A', other)).status, 200);
   });
 
   test('a second device with a stale view is refused with no side effect', async () => {
-    const mo = await companion('A');
-    const one = { worldId: 'world-one', companionId: mo.id };
-    const two = { worldId: 'world-two', companionId: mo.id };
+    const mo = await companion();
+    const one = { worldId: 'world-one', characterId: mo.id };
+    const two = { worldId: 'world-two', characterId: mo.id };
     const drop = (slot: Slot | null, key?: string) => call('A', 'POST', '/action', { command: 'inventory.drop potion 1', active: slot }, key);
 
     assert.equal((await enter('A', one, 'stale-enter')).status, 200);
@@ -160,13 +186,12 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
   });
 
   test('concurrent entries into different worlds select exactly one', async () => {
-    const mo = await companion('A');
-    const slots = ['world-one', 'world-two'].map((worldId) => ({ worldId, companionId: mo.id }));
+    const mo = await companion();
+    const slots = ['world-one', 'world-two'].map((worldId) => ({ worldId, characterId: mo.id }));
     const results = await Promise.all(slots.map((slot) => enter('A', slot)));
     assert.deepEqual(results.map(({ status }) => status).sort(), [200, 409]);
     const winner = slots[results.findIndex(({ status }) => status === 200)]!;
-    assert.deepEqual(await active('A'), winner);
-    assert.equal((await engine.save('A')).game.worldId, winner.worldId);
+    assert.deepEqual(activeSlot(await engine.save('A')), winner);
     assert.equal((await leave('A', winner)).status, 200);
   });
 
@@ -190,7 +215,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     resolution: { type: 'adventure', narrative, choices: ['One', 'Two', 'Three'] } });
   /** Every tool that reads or writes a save, called by a run that belongs to another save. */
   const assertRunRefused = async (account: Account, run: { thread?: string; operation?: string }) => {
-    const unchanged = await visible(account);
+    const unchanged = await engine.save(account);
     const operation_id = run.operation ?? crypto.randomUUID();
     for (const [name, args] of [
       ['anify_save_get', {}], ['anify_pending_turn_get', {}], ['anify_begin_operation', {}],
@@ -206,13 +231,13 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     ] as const) {
       await assert.rejects(engine.tool(account, name, args, run), /switched to another save/, name);
     }
-    assert.deepEqual(await visible(account), unchanged);
+    assert.deepEqual(await engine.save(account), unchanged);
   };
 
   test('a run that first reaches Engine after the player switched cannot read or change the new save', async () => {
-    const mo = await companion('A');
-    const one = { worldId: 'world-one', companionId: mo.id };
-    const two = { worldId: 'world-two', companionId: mo.id };
+    const mo = await companion();
+    const one = { worldId: 'world-one', characterId: mo.id };
+    const two = { worldId: 'world-two', characterId: mo.id };
 
     assert.equal((await enter('A', one)).status, 200);
     await ok('A', 'POST', '/action', { command: 'explore.enter wilds', active: one });
@@ -245,8 +270,8 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
   });
 
   test('Web continues a companion adventure that native Codex started, on the thread Engine reserved', async () => {
-    const mo = await companion('A');
-    const one = { worldId: 'world-one', companionId: mo.id };
+    const mo = await companion();
+    const one = { worldId: 'world-one', characterId: mo.id };
     assert.equal((await enter('A', one)).status, 200);
     await ok('A', 'POST', '/action', { command: 'explore.enter wilds', active: one });
     const thread = (await engine.save('A')).game.pendingGmThreadId;
@@ -264,14 +289,14 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
   });
 
   test('the GM plays with the player and companion only, and no turn crosses saves', async () => {
-    const mo = await companion('A');
-    const one = { worldId: 'world-one', companionId: mo.id };
-    const two = { worldId: 'world-two', companionId: mo.id };
+    const mo = await companion();
+    const one = { worldId: 'world-one', characterId: mo.id };
+    const two = { worldId: 'world-two', characterId: mo.id };
     assert.equal((await enter('A', one)).status, 200);
     const { thread, operation, started } = await openAdventure('A', one);
     assert.deepEqual(started.save.game.adventure.partyCharacterIds, [mo.id]);
     const party = { player: { name: 'Player A', gender: '', profession: '', other: '' },
-      companion: { ...mo, relationship: 'private companion created by this player', relation: null } };
+      companion: { ...mo, characterId: mo.id, relation: null } };
     assert.deepEqual(started.party, party);
 
     const checked = await check('A', { thread });
@@ -300,19 +325,19 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
   });
 
   async function assertRunRefusedWithout(checked: string, opening: string, sessionId: string) {
-    const unchanged = await visible('A');
+    const unchanged = await engine.save('A');
     for (const id of [checked, opening]) {
       await assert.rejects(engine.tool('A', 'anify_apply_gm_resolution', turn(id)), /switched to another save/);
       await assert.rejects(engine.tool('A', 'anify_game_action', { operation_id: id, command: 'inventory.drop potion 1' }), /switched to another save/);
     }
     await assert.rejects(engine.tool('A', 'roll_check', { adventure_session_id: sessionId, revision: 1, action: 'Act', action_kind: 'general', ability: 'INT', dc: 10, stakes: 'None' }), /switched to another save/);
     await assert.rejects(engine.tool('A', 'anify_save_initialize', { operation_id: crypto.randomUUID(), name: 'X', profession: 'X', gender: 'X', force: true }), /companion adventure is active/);
-    assert.deepEqual(await visible('A'), unchanged);
+    assert.deepEqual(await engine.save('A'), unchanged);
   }
 
   test('the image model receives both identities in the actual render request', async () => {
-    const mo = await companion('A', 'Mo', 'A tall fox with a red scarf.');
-    const one = { worldId: 'world-one', companionId: mo.id };
+    const mo = await companion('A tall fox with a red scarf.');
+    const one = { worldId: 'world-one', characterId: mo.id };
     assert.equal((await enter('A', one)).status, 200);
     const { thread } = await openAdventure('A', one);
     const sessionId = (await engine.save('A')).game.adventure.sessionId;
@@ -336,8 +361,8 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
   });
 
   test('character memories of the same character stay in the save they were made in', async () => {
-    const twins = [await companion('A', 'Twin'), await companion('A', 'Twin')];
-    const slots = [{ worldId: 'world-one', companionId: twins[0]!.id }, { worldId: 'world-one', companionId: twins[1]!.id }, { worldId: 'world-two', companionId: twins[0]!.id }];
+    const twins = [await companion(), await companion()];
+    const slots = [{ worldId: 'world-one', characterId: twins[0]!.id }, { worldId: 'world-one', characterId: twins[1]!.id }, { worldId: 'world-two', characterId: twins[0]!.id }];
     const recall = async (character = 'lynn') => (await engine.tool('A', 'anify_memory_search', { character })).memories.map(({ memory }: { memory: string }) => memory);
     const inReality = await recall();
     assert.deepEqual(inReality, ['Reality memory A.']);
@@ -345,7 +370,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
       assert.equal((await enter('A', slot)).status, 200);
       assert.deepEqual(await recall(), []);
       await engine.tool('A', 'anify_memory_remember', { operation_id: `twin-${index}`, character: 'lynn', memory: `Memory ${index}.` });
-      await engine.tool('A', 'anify_memory_remember', { operation_id: `twin-own-${index}`, character: slot.companionId, memory: `Own ${index}.` });
+      await engine.tool('A', 'anify_memory_remember', { operation_id: `twin-own-${index}`, character: slot.characterId, memory: `Own ${index}.` });
       assert.equal((await leave('A', slot)).status, 200);
       await assert.rejects(engine.tool('A', 'anify_memory_remember', { operation_id: `twin-${index}`, character: 'lynn', memory: `Memory ${index}.` }), /switched to another save/);
       assert.deepEqual(await recall(), inReality);
@@ -354,7 +379,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     for (const [index, slot] of slots.entries()) {
       assert.equal((await enter('A', slot)).status, 200);
       assert.deepEqual(await recall(), [`Memory ${index}.`]);
-      assert.deepEqual(await recall(slot.companionId), [`Own ${index}.`]);
+      assert.deepEqual(await recall(slot.characterId), [`Own ${index}.`]);
       assert.equal((await leave('A', slot)).status, 200);
     }
     assert.deepEqual(await recall(), inReality);
@@ -372,8 +397,8 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     };
     const close = (world: ReturnType<typeof companionWorld>) => { world.world.available = false; };
     const listed = async () => (await (await engine.request('B', 'GET', '/api/v1/worlds?language=en')).json() as Array<{ id: string }>).some(({ id }) => id === 'seasonal');
-    const mo = await companion('B');
-    const slot = { worldId: 'seasonal', companionId: mo.id };
+    const mo = await companion();
+    const slot = { worldId: 'seasonal', characterId: mo.id };
 
     await publish(1, close);
     assert.equal(await listed(), false);
@@ -425,8 +450,8 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.doesNotMatch(await (await engine.request('A', 'GET', '/api/v1/worlds?language=en')).text(), /draft-/);
     assert.equal((await engine.request('A', 'GET', '/api/v1/worlds/draft-lamp-1/metadata')).status, 200);
 
-    const mo = await companion('A');
-    const [first, second, third, formal] = [...drafts, 'world-one'].map((worldId) => ({ worldId, companionId: mo.id }));
+    const mo = await companion();
+    const [first, second, third, formal] = [...drafts, 'world-one'].map((worldId) => ({ worldId, characterId: mo.id }));
     const drop = (slot: Slot) => ok('A', 'POST', '/action', { command: 'inventory.drop potion 1', active: slot });
     const potions = async () => (await engine.save('A')).game.inventory[0].quantity;
     assert.equal((await enter('A', formal)).status, 200);
@@ -468,7 +493,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
   });
 
   test('a world of the repository is listed in both languages and played with a companion', async () => {
-    const mo = await companion('A');
+    const mo = await companion();
     const { worldId, locales } = sampleWorld();
     const key = `worlds:${worldId}:published`;
     await engine.publish(key, JSON.stringify({ ...sampleWorld(), revision: 1 }));
@@ -476,7 +501,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
       const listed = await (await engine.request('A', 'GET', `/api/v1/worlds?language=${language}`)).json() as Array<{ id: string; name: string }>;
       assert.equal(listed.find(({ id }) => id === worldId)?.name, locales[language].metadata.world.name);
     }
-    const slot = { worldId, companionId: mo.id };
+    const slot = { worldId, characterId: mo.id };
     assert.equal((await enter('A', slot)).status, 200);
     // Its prologue opens on entry, so there is an adventure to resume and none to start.
     const thread = (await engine.save('A')).game.pendingGmThreadId as string;
@@ -494,11 +519,11 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     const pendingTurn = async () => (await engine.tool('C', 'anify_pending_turn_get')).turn;
     const initialize = (args: Record<string, unknown> = {}) => engine.tool('C', 'anify_save_initialize', { operation_id: crypto.randomUUID(), name: 'X', profession: 'X', gender: 'X', ...args });
     const refuseOtherWorlds = async () => {
-      const unchanged = [await visible('C'), await pendingTurn()];
+      const unchanged = [await engine.save('C'), await pendingTurn()];
       for (const world_id of ['world-one', 'world-two', 'unpublished', '', null]) {
         for (const force of [false, true]) await assert.rejects(initialize({ world_id, force }), /Reality exists only in anthromyth/);
       }
-      assert.deepEqual([await visible('C'), await pendingTurn()], unchanged);
+      assert.deepEqual([await engine.save('C'), await pendingTurn()], unchanged);
     };
     // Open worlds are no way around entering them with a companion.
     for (const worldId of ['world-one', 'world-two', 'unpublished', '']) await rejected('C', 409, 'world_switch_requires_enter', () => create(undefined, { worldId }));
@@ -518,8 +543,8 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
       else assert.deepEqual([status, body], [409, { error: 'save_already_initialized' }]);
     }
 
-    const mo = await companion('C');
-    const one = { worldId: 'world-one', companionId: mo.id };
+    const mo = await companion();
+    const one = { worldId: 'world-one', characterId: mo.id };
     assert.equal((await enter('C', one)).status, 200);
     await ok('C', 'POST', '/action', { command: 'inventory.drop potion 2', active: one });
     const adventure = await engine.save('C');
@@ -549,7 +574,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
     assert.deepEqual(await engine.save('C'), adventure);
     assert.equal((await leave('C', one)).status, 200);
 
-    // An authorized GM replacement renews reality but keeps companions and their adventures.
+    // An authorized GM replacement renews reality but keeps the adventures.
     await initialize({ name: 'Renewed', world_id: 'anthromyth', force: true });
     assert.equal((await engine.save('C')).profile.name, 'Renewed');
     assert.equal((await enter('C', one)).status, 200);
@@ -558,7 +583,7 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
 
     // Settings resets with DELETE, after which the landing page creates again.
     await ok('C', 'DELETE', '/save');
-    assert.deepEqual(await visible('C'), { save: null, companions: { companions: [], active: null } });
+    assert.equal(await engine.save('C'), null);
     assert.equal((await create('after-reset')).status, 200);
     await rejected('C', 409, 'save_already_initialized', () => create(winner));
   });
@@ -566,8 +591,8 @@ describe('companion adventures on isolated storage', { concurrency: false }, () 
   test('a player inside a world whose publication disappears can leave with a pending turn and lose nothing', async () => {
     const [key, value] = publishedWorld(companionWorld('vanishing'));
     await engine.publish(key, value);
-    const mo = await companion('A');
-    const slot = { worldId: 'vanishing', companionId: mo.id };
+    const mo = await companion();
+    const slot = { worldId: 'vanishing', characterId: mo.id };
     assert.equal((await enter('A', slot)).status, 200);
     const { thread } = await openAdventure('A', slot);
     const checked = await check('A', { thread });
@@ -635,8 +660,7 @@ test('the painting preserves a bound reality adventure through companion play an
   assert.equal(original.record.game.adventure.gmThreadId, thread);
   assert.equal(original.prologue, 'resume');
   assert.equal(original.pending, false);
-  const { companion } = await (await post('companions', { name: 'Mo', description: 'A cartographer.' })).json() as any;
-  const slot = { worldId: 'world-two', companionId: companion.id };
+  const slot = { worldId: 'world-two', characterId: 'lyra' };
   assert.equal((await post('adventure/enter', { ...slot, language: 'en' })).status, 200);
   const other = await get();
   assert.equal(other.prologue, 'unavailable');

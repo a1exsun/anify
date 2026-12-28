@@ -45,7 +45,7 @@ test('a refresh that does not commit leaves no receipt, and a stale write change
   assert.equal(await stub.getReceiptJson('stale', 'test'), null);
 });
 
-const SLOT = { worldId: 'world-one', companionId: 'companion-1' };
+const SLOT = { worldId: 'world-one', characterId: 'mo' };
 // The storage layer treats canonical data as opaque JSON; only the thread and session it binds on a switch matter here.
 const savedGame = (marker: string) => ({ marker, game: { adventure: { sessionId: `session-${marker}`, gmThreadId: `gm:${marker}` } } }) as unknown as NonNullable<UserStateStageContext['save']>;
 
@@ -91,9 +91,9 @@ test('a write in flight while the player switches saves is refused instead of re
   await assert.rejects(readUserState(namespace, 'user', ['session:session-one']), { code: 'slot_changed' });
 });
 
-test('slot keys cannot collide through separators inside world or companion IDs', async () => {
+test('slot keys cannot collide through separators inside world or character IDs', async () => {
   const namespace = userStateNamespace();
-  const slots = [{ worldId: 'a', companionId: 'b","c' }, { worldId: 'a","b', companionId: 'c' }, { worldId: 'a|b', companionId: 'c' }, { worldId: 'a', companionId: 'b|c' }];
+  const slots = [{ worldId: 'a', characterId: 'b","c' }, { worldId: 'a","b', characterId: 'c' }, { worldId: 'a|b', characterId: 'c' }, { worldId: 'a', characterId: 'b|c' }];
   for (const [index, slot] of slots.entries()) await switchSave(namespace, `fill-${index}`, { slot, worldRevision: 1, save: savedGame(String(index)) });
   for (const [index, slot] of slots.entries()) {
     await switchSave(namespace, `read-${index}`, { slot, worldRevision: 1 });
@@ -114,7 +114,7 @@ test('operations, memories and bookmarks stay with their save, and clearing the 
   assert.equal(object.isBoundElsewhere('["op:play"]'), true, 'a receipt of reality cannot replay into an adventure');
   assert.equal((db.prepare('SELECT save_json FROM user_state').get() as { save_json: string }).save_json, JSON.stringify(save));
   object.clearUserData();
-  for (const table of ['companions', 'adventure_slots', 'slot_memories', 'slot_bindings', 'media_bookmarks', 'operation_receipts', 'character_memories']) {
+  for (const table of ['adventure_slots', 'slot_memories', 'slot_bindings', 'media_bookmarks', 'operation_receipts', 'character_memories']) {
     assert.equal((db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number }).count, 0, table);
   }
   assert.equal(JSON.parse(object.getSnapshotJson()).active, null);

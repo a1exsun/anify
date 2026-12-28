@@ -26,6 +26,10 @@ export function engineClient(url: URL, tokens: Record<Account, string>) {
   return { request, tool, save };
 }
 
+/** The adventure that a save belongs to, or null in reality. */
+export const activeSlot = (record: any): { worldId: string; characterId: string } | null =>
+  record?.game.companion ? { worldId: record.game.worldId, characterId: record.game.companion.id } : null;
+
 /**
  * Finish one new media task in the account's active save through the ordinary GM tools, opening an adventure if none runs.
  * A prologue is played up to the step that unlocks this kind, so it yields the fixed file.
@@ -34,10 +38,10 @@ export async function completeMedia(client: ReturnType<typeof engineClient>, acc
   const { request, tool, save } = client;
   const resolve = (operation_id: string) => tool(account, 'anify_apply_gm_resolution', { operation_id,
     resolution: { type: 'adventure', narrative: 'A synthetic scene.', choices: ['One', 'Two', 'Three'] } }, { thread });
-  const { active } = await (await request(account, 'GET', '/api/v1/player/companions')).json() as { active: unknown };
   const record = await save(account);
   assert.ok(record, `Account ${account} has no save yet.`);
   let { game } = record;
+  const active = activeSlot(record);
   if (!game.adventure) {
     if (!game.pendingGmThreadId) {
       const entered = await request(account, 'POST', '/api/v1/player/action', { command: 'explore.enter wilds', active });

@@ -1,6 +1,5 @@
 import type { CanonicalSaveRecord } from './canonical-save.ts';
 import type { AdventureSlot, MediaBookmark, UserStateCommitInput, UserStateDO, UserStateSnapshot } from './user-state-do.ts';
-import type { PlayerCompanion } from '../src/types.ts';
 
 export interface PendingTurn {
   kind: 'resolution';
@@ -27,8 +26,6 @@ export interface UserStateStageContext {
   opening(): Promise<'opened' | 'attached' | null>;
   getCharacterMemories<T>(character: string): Promise<T[]>;
   setCharacterMemories(character: string, records: unknown[]): void;
-  getCompanions(): Promise<PlayerCompanion[]>;
-  addCompanion(companion: PlayerCompanion): void;
   getMediaBookmarks(): Promise<MediaBookmark[]>;
   setMediaBookmark(bookmark: MediaBookmark, saved: boolean): void;
   clearMediaBookmarks(): void;
@@ -39,7 +36,7 @@ export interface UserStateStageContext {
 
 type UserStateStub = Pick<DurableObjectStub<UserStateDO>,
   'getSnapshotJson' | 'getReceiptJson' | 'getCharacterMemories' | 'clearUserData' | 'commitStageJson'
-  | 'isBoundElsewhere' | 'getCompanionsJson' | 'getSlotJson' | 'getMediaBookmarksJson'>;
+  | 'isBoundElsewhere' | 'getSlotJson' | 'getMediaBookmarksJson'>;
 
 export type UserStateNamespace = {
   getByName(uid: string): UserStateStub;
@@ -78,7 +75,7 @@ export class StateConflict extends Error {
 }
 
 export function sameSlot(left: AdventureSlot | null, right: AdventureSlot | null): boolean {
-  return left?.worldId === right?.worldId && left?.companionId === right?.companionId;
+  return left?.worldId === right?.worldId && left?.characterId === right?.characterId;
 }
 
 // Runs after the read it protects: a run from another save must not see or change the active one.
@@ -175,13 +172,6 @@ export async function readUserState(
   });
 }
 
-export async function readCompanions(
-  namespace: UserStateNamespace,
-  uid: string,
-): Promise<{ companions: PlayerCompanion[]; active: AdventureSlot | null }> {
-  return withUserStateStub(namespace, uid, async (stub) => JSON.parse(await stub.getCompanionsJson()));
-}
-
 export async function readUserCharacterMemories<T>(
   namespace: UserStateNamespace,
   uid: string,
@@ -205,8 +195,8 @@ export async function runOperationStage<T>(input: {
   shouldCommit?: (result: T) => boolean;
   /** Answers a used stage that is called again with other arguments; without an answer the call is refused. */
   onReused?: (first: T) => T | undefined;
-  /** `save` acts on one save and never retries into another; `switch` changes the active save; `account` ignores it. */
-  scope?: 'save' | 'switch' | 'account';
+  /** `save` acts on one save and never retries into another; `switch` changes the active save. */
+  scope?: 'save' | 'switch';
   /** GM thread and adventure session keys the request came from. */
   bindings?: string[];
   /** The save the client believes is active. */
@@ -215,7 +205,7 @@ export async function runOperationStage<T>(input: {
   return withUserStateStub(input.namespace, input.uid, async (stub) => {
     const inputJson = stableJson(input.arguments);
     const scope = input.scope ?? 'save';
-    const bindings = scope === 'account' ? [] : [`op:${input.operationId}`, ...(input.bindings ?? [])];
+    const bindings = [`op:${input.operationId}`, ...(input.bindings ?? [])];
     let started: AdventureSlot | null | undefined;
 
     for (let attempt = 0; attempt < MAX_COMMIT_ATTEMPTS; attempt += 1) {
@@ -244,7 +234,6 @@ export async function runOperationStage<T>(input: {
       const originalSaveJson = JSON.stringify(snapshot.save);
       const originalPendingJson = JSON.stringify(snapshot.pending);
       const memoryUpdates = new Map<string, unknown[]>();
-      let companion: PlayerCompanion | undefined;
       let mediaBookmark: UserStateCommitInput['media_bookmark'];
       let clearBookmarks = false;
       let switchTarget: UserStateCommitInput['switch_to'];
@@ -263,8 +252,6 @@ export async function runOperationStage<T>(input: {
         setCharacterMemories: (character, records) => {
           memoryUpdates.set(character, records);
         },
-        getCompanions: async () => JSON.parse(await stub.getCompanionsJson()).companions,
-        addCompanion: (added) => { companion = added; },
         getMediaBookmarks: async () => JSON.parse(await stub.getMediaBookmarksJson()).bookmarks,
         setMediaBookmark: (bookmark, saved) => { mediaBookmark = { ...bookmark, saved }; },
         clearMediaBookmarks: () => { clearBookmarks = true; },
@@ -295,7 +282,6 @@ export async function runOperationStage<T>(input: {
         })),
         bindings,
         switch_to: switchTarget,
-        companion,
         media_bookmark: mediaBookmark,
         ...(clearBookmarks ? { clear_media_bookmarks: true } : {}),
       } satisfies UserStateCommitInput))) as { status: 'committed' | 'replayed' | 'conflict' | 'slot_changed'; result_json?: string };

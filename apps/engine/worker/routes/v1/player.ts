@@ -14,7 +14,6 @@ import {
   startCanonicalAdventure,
 } from '../../game-runtime.ts';
 import {
-  readCompanions,
   readUserState,
   withUserStateStub,
   requireIdempotencyKey,
@@ -32,8 +31,7 @@ const app = new Hono<PlayerEnv>();
 
 app.use('*', authMiddleware);
 app.onError((error, c) => {
-  // Not 409 for the limit: Web reads that as a save that changed elsewhere.
-  if (error instanceof StateConflict) return c.json({ error: error.code }, error.code === 'companion_limit' ? 403 : 409);
+  if (error instanceof StateConflict) return c.json({ error: error.code }, 409);
   if (error instanceof PublishedWorldNotFound) return c.json({ error: 'world_not_available' }, 404);
   if (error instanceof NotAvailable) return c.json({ error: error.code }, 404);
   console.error('[player-api] unhandled request error', {
@@ -208,38 +206,6 @@ app.post('/action', async (c) => {
   return c.json(response);
 });
 
-app.get('/companions', async (c) => {
-  c.header('Cache-Control', 'private, no-store');
-  return c.json(await readCompanions(c.env.USER_STATE, c.var.auth.uid));
-});
-
-const MAX_COMPANIONS = 20;
-
-app.post('/companions', async (c) => {
-  const body = await c.req.json<{ name?: unknown; description?: unknown } | null>().catch(() => null);
-  const name = typeof body?.name === 'string' ? body.name.trim() : '';
-  const description = typeof body?.description === 'string' ? body.description.trim() : '';
-  if (!name || name.length > 40 || !description || description.length > 500) return c.json({ error: 'invalid_companion' }, 400);
-  const operationId = requestIdempotencyKey(c.req.header('Idempotency-Key'));
-  if (!operationId) return c.json({ error: 'invalid_idempotency_key' }, 400);
-  return c.json(await runOperationStage({
-    namespace: c.env.USER_STATE,
-    uid: c.var.auth.uid,
-    operationId,
-    stage: 'companion-create',
-    scope: 'account',
-    arguments: { name, description },
-    execute: async (state) => {
-      if ((await state.getCompanions()).length >= MAX_COMPANIONS) {
-        throw new StateConflict('companion_limit', `An account has at most ${MAX_COMPANIONS} companions.`);
-      }
-      const companion = { id: `companion-${crypto.randomUUID()}`, name, description };
-      state.addCompanion(companion);
-      return { companion };
-    },
-  }));
-});
-
 app.post('/adventure/:action{enter|leave}', async (c) => {
   const body = await c.req.json<{ language?: unknown } | null>().catch(() => null);
   const slot = parseActive(body);
@@ -283,9 +249,9 @@ app.post('/media-bookmarks', async (c) => {
 /** The save a request was made for; null means reality and undefined means malformed. */
 function parseActive(value: unknown): AdventureSlot | null | undefined {
   if (value === null) return null;
-  const { worldId, companionId } = (value ?? {}) as Partial<AdventureSlot>;
-  return typeof worldId === 'string' && worldId && typeof companionId === 'string' && companionId
-    ? { worldId, companionId }
+  const { worldId, characterId } = (value ?? {}) as Partial<AdventureSlot>;
+  return typeof worldId === 'string' && worldId && typeof characterId === 'string' && characterId
+    ? { worldId, characterId }
     : undefined;
 }
 
