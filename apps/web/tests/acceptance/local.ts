@@ -4,7 +4,6 @@ import { rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
 
-import { startFakeOpenAI } from '../../../../tools/local/fake-openai.ts';
 import { createPlayer, type Player } from './player.ts';
 
 const FIRST_PORT = Number(process.env.ANIFY_LOCAL_TEST_PORT ?? 6200);
@@ -14,14 +13,15 @@ export const ACCOUNT = ['player@anify.test', 'anify-local'] as const;
 export const test = base.extend<{ untrusted: string[]; player: Player; go: (state: string) => Promise<void> }, { origin: string }>({
   origin: [async ({}, use, { parallelIndex }) => {
     const port = String(FIRST_PORT + parallelIndex * 5);
-    const main = fileURLToPath(new URL('../../../../tools/local/main.ts', import.meta.url));
+    const program = (name: string) => fileURLToPath(new URL(`../../../../tools/local/${name}`, import.meta.url));
     // Nobody signs in to the real ChatGPT here, and a reset keeps the sign-in of an earlier run.
-    const openai = await startFakeOpenAI();
+    const openai = spawn(process.execPath, [program('fake-openai.ts')], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const [openaiOrigin] = await once(openai.stdout, 'data');
     rmSync(new URL(`../../../../.local/${port}/chatgpt.json`, import.meta.url), { force: true });
-    const local = spawn(process.execPath, [main, '--port', port, '--reset'], {
+    const local = spawn(process.execPath, [program('main.ts'), '--port', port, '--reset'], {
       stdio: ['ignore', 'pipe', 'pipe'],
       // Always the stand-in page, whose buttons the tests press, also beside a web package that was built here.
-      env: { ...process.env, ANIFY_LOCAL_OPENAI: openai.origin, ANIFY_LOCAL_SCENE: fileURLToPath(new URL('../../../../tools/local/scene', import.meta.url)) },
+      env: { ...process.env, ANIFY_LOCAL_OPENAI: String(openaiOrigin).trim(), ANIFY_LOCAL_SCENE: program('scene') },
     });
     let output = '';
     for (const stream of [local.stdout, local.stderr]) stream.on('data', (chunk) => { output += chunk; });
@@ -34,7 +34,7 @@ export const test = base.extend<{ untrusted: string[]; player: Player; go: (stat
     await use(`http://localhost:${port}`);
     local.kill('SIGINT');
     if (local.exitCode === null) await once(local, 'exit');
-    openai.close();
+    openai.kill();
   }, { scope: 'worker', timeout: 60_000 }],
 
   baseURL: ({ origin }, use) => use(origin),

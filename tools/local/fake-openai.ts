@@ -113,3 +113,6 @@ export async function startFakeOpenAI() {
     close() { server.close(); server.closeAllConnections(); },
   };
 }
+
+// The tests of the web start it as a program, because their checks run without the packages of this folder.
+if (import.meta.main) console.log((await startFakeOpenAI()).origin);
