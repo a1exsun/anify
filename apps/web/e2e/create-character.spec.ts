@@ -597,3 +597,19 @@ for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['e
   await expectNoHorizontalOverflow(page);
   await shot('submit');
 });
+
+for (const [language, width, height] of [['zh', 568, 320], ['en', 568, 320], ['en', 844, 390]] as const) test(`the portrait and the conversation both fit a phone on its side of ${width} in ${language}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await open(page, { language, character: MO, portrait: true });
+  await page.goto('/create/mo');
+  const portrait = page.getByAltText(language === 'en' ? 'Portrait' : '立绘');
+  await expect.poll(() => portrait.evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1024);
+  const seen = await page.getByRole('button', { name: language === 'en' ? 'Open the card' : '打开名片' }).boundingBox();
+  expect(seen!.height).toBeGreaterThan(100);
+  const input = page.locator('#anify-chat-message');
+  await expect(input).toBeEnabled();
+  await expectLocatorInViewport(input, 'the input');
+  await expectLocatorInViewport(page.getByRole('button', { name: language === 'en' ? 'Share' : '交给大家用' }), 'the button to submit');
+  await expectNoHorizontalOverflow(page);
+  if (shots) await page.screenshot({ path: `${shots}/character-side-${language}-${width}.png` });
+});
