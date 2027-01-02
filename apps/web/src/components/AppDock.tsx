@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { CircleUserRound, Gamepad2, Home, Images, Settings } from "lucide-react";
+import { Gamepad2, Hammer, Home, Images, Settings } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 
@@ -36,7 +36,7 @@ export function AppDock() {
         <DockIcon Icon={Home} label={t("home.dock.home")} to="/" />
         <DockIcon Icon={Images} label={t("home.dock.memories")} to="/memories" />
         <DockIcon Icon={Gamepad2} center id="dock-explore" label={t("home.dock.explore")} onClick={handleGoExplore} />
-        <DockIcon Icon={CircleUserRound} id="dock-me" label={t("home.dock.me")} to="/me" />
+        <DockIcon Icon={Hammer} label={t("home.dock.create")} to="/create" />
         <DockIcon Icon={Settings} label={t("home.dock.settings")} to="/settings" />
       </Dock>
     </motion.nav>

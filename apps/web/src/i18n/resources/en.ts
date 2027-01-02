@@ -793,7 +793,7 @@ export const en = {
     sp: 'SP',
   },
   home: {
-    dock: { home: 'Home', memories: 'Album', explore: 'Play', me: 'Me', settings: 'Settings' },
+    dock: { home: 'Home', memories: 'Album', explore: 'Play', create: 'Create', settings: 'Settings' },
     unselectedCharacter: 'No character selected',
     unreadCharacter: 'Failed to load',
     characterImageAlt: 'Character portrait',
@@ -803,7 +803,6 @@ export const en = {
     offline: 'Cannot chat now',
     draft: { changed: 'Live · changed', edit: 'Edit', renewed: 'The draft was changed, so the chat starts from the beginning.' },
     menu: {
-      create: 'Create',
       contacts: 'Contacts',
       outfit: 'Outfits',
       dialogue: 'Dialogue',

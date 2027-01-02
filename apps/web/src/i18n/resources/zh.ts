@@ -793,7 +793,7 @@ export const zh = {
     sp: 'SP',
   },
   home: {
-    dock: { home: '首页', memories: '回忆', explore: '游玩', me: '我的', settings: '设置' },
+    dock: { home: '首页', memories: '回忆', explore: '游玩', create: '创作', settings: '设置' },
     unselectedCharacter: '未选择角色',
     unreadCharacter: '没读到这个人物',
     characterImageAlt: '角色展示',
@@ -803,7 +803,6 @@ export const zh = {
     offline: '现在不能聊天',
     draft: { changed: '已上线 · 又改过', edit: '接着改', renewed: '草稿已更新，对话从头开始。' },
     menu: {
-      create: '创作',
       contacts: '通讯录',
       outfit: '换装',
       dialogue: '对话',

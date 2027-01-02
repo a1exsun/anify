@@ -20,8 +20,8 @@ test('warms once on a signed-in settings visit without blocking navigation or re
   await response;
   await expect(page.getByText('/api/codex/ready', { exact: true })).toHaveCount(0);
 
-  await page.getByTestId('bottom-nav-root').locator('a[href="/me"]').click();
-  await expect(page).toHaveURL(/\/me$/u);
+  await page.getByTestId('bottom-nav-root').locator('a[href="/memories"]').click();
+  await expect(page).toHaveURL(/\/memories$/u);
   expect(requests).toBe(1);
 
   await page.reload();

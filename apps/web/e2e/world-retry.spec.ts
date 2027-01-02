@@ -53,8 +53,8 @@ test('the next page reads the world again after the notice was closed', async ({
   await page.route(HOME_WORLD, (route) => failures-- > 0 ? route.abort() : route.fallback());
   await page.goto('/');
   await notice(page).getByRole('button', { name: 'Dismiss request error', exact: true }).click({ timeout: 30_000 });
-  await page.locator('#dock-me a').click();
-  await expect(page).toHaveURL(/\/me/u);
+  await page.getByTestId('bottom-nav-root').locator('a[href="/memories"]').click();
+  await expect(page).toHaveURL(/\/memories/u);
   await page.goBack();
   await expect(page.locator('.character-wrapper img')).toBeVisible();
 });

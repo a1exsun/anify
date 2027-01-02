@@ -209,7 +209,7 @@ test('a failed attempt to flee is said while an ally is selected', async ({ page
   await expect(page.getByTestId('battle-dialogue').getByText('Failed to flee!')).toBeVisible();
 });
 
-test('the middle of the battle dock goes home, where the settings and the own page open, and keeps the battle', async ({ page }) => {
+test('the middle of the battle dock goes home, where the settings and the page for creating open, and keeps the battle', async ({ page }) => {
   const commands = commandsOf(page);
   await installGameApiMock(page, { initialSave: createBattleSave() });
   await page.goto('/battle');
@@ -220,9 +220,9 @@ test('the middle of the battle dock goes home, where the settings and the own pa
   await dock.locator('a[href="/settings"]').click();
   await page.getByRole('button', { name: 'Developer' }).click();
   await expect(page.getByRole('button', { name: 'Reset World', exact: true })).toBeVisible();
-  await dock.locator('a[href="/me"]').click();
-  await expect(page.getByTestId('equipment-tab')).toBeVisible();
-  await expect(page).toHaveURL(/\/me(?:\?|$)/u);
+  await dock.locator('a[href="/create"]').click();
+  await expect(page.getByRole('heading', { name: 'Create', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/create$/u);
   await openPainting(page);
   await page.getByTestId('adventure-entry-continue').click();
   await expect(page.getByTestId('battle-enemy')).toHaveText('Training Wolf');

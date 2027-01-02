@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { BookUser, Hammer, Heart, MessageCircle, PencilLine, Phone, RotateCw, Shirt, Sparkles, Star, X } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { BookUser, Heart, MessageCircle, PencilLine, Phone, RotateCw, Shirt, Sparkles, Star, X } from "lucide-react";
 
 import { ContactsModal } from "@/components/ContactsModal";
 import { OutfitModal } from "@/components/OutfitModal";
@@ -33,7 +33,6 @@ export const Route = createFileRoute("/")({
 
 function Dashboard() {
   const { t } = useAppI18n();
-  const navigate = useNavigate();
   const { setChatMode, chatMode } = useChatMode();
   const { mode } = Route.useSearch();
   const isMobileLaunchDevice = isMobileDevice();
@@ -91,7 +90,6 @@ function Dashboard() {
     { key: "outfit", icon: Shirt, label: t("home.menu.outfit"), action: () => setShowOutfits(true) },
     { key: "dialogue", icon: MessageCircle, label: t("home.menu.dialogue"), action: enterTextMode },
     { key: "voice", icon: Phone, label: t("home.menu.voiceCall"), action: enterVoiceMode, id: "voice-call-button" },
-    { key: "create", icon: Hammer, label: t("home.menu.create"), action: () => void navigate({ to: "/create" }) },
   ];
 
   // Voice mode menu items
