@@ -1,2 +1,2 @@
 /** Available panel types in the game */
-export type PanelType = 'shop' | 'storage' | 'tasks' | 'character' | 'inventory' | 'map';
+export type PanelType = 'me' | 'shop' | 'storage' | 'tasks' | 'character' | 'inventory' | 'map';

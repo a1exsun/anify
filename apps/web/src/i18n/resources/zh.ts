@@ -1139,6 +1139,7 @@ export const zh = {
       },
     },
     game: {
+      me: '我的',
       map: '地图',
       shop: '商店',
       tasks: '任务',

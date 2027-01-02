@@ -6,12 +6,14 @@ import { GameOverlayPanel } from '../GameOverlayPanel';
 
 import { CharacterPanel } from './CharacterPanel';
 import { InventoryPanel } from './InventoryPanel';
+import { MePanel } from './MePanel';
 import { ShopPanel } from './ShopPanel';
 
 import { TasksPanel } from './TasksPanel';
 import { GAME_DOCK_PANEL_SIZE_CLASS } from './panelSize';
 
 const PANEL_COMPONENTS: Partial<Record<PanelType, React.ComponentType>> = {
+  me: MePanel,
   shop: ShopPanel,
   tasks: TasksPanel,
   character: CharacterPanel,
@@ -19,6 +21,7 @@ const PANEL_COMPONENTS: Partial<Record<PanelType, React.ComponentType>> = {
 };
 
 const PANEL_TITLE_KEYS: Partial<Record<PanelType, string>> = {
+  me: 'panel.game.me',
   shop: 'panel.game.shop',
   tasks: 'panel.game.tasks',
   character: 'panel.game.character',

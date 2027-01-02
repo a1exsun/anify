@@ -10,12 +10,9 @@ import {
   EquipmentTab,
   GrimoireTab,
   InventoryTab,
+  PlayerCard,
 } from "@/components/me";
 import { GlassContainer } from "@/components/ui/glass-card";
-import { PlayerAvatar } from "@/components/ui/PlayerAvatar";
-import { useGameData } from "@/contexts/GameDataContext";
-import { usePlayerAvatar } from "@/hooks/usePlayerAvatar";
-import { useAppI18n } from "@/i18n/useAppI18n";
 
 const VALID_CATEGORIES: MeCategoryId[] = ['character', 'inventory'];
 const CHARACTER_TABS: CharacterSubTabId[] = ['stats', 'equipment', 'grimoire'];
@@ -51,11 +48,8 @@ export const Route = createFileRoute("/me")({
 });
 
 function MePage() {
-  const { t } = useAppI18n();
   const navigate = useNavigate();
   const { cat, tab } = useSearch({ from: "/me" });
-  const { character } = useGameData();
-  const playerAvatarUrl = usePlayerAvatar();
 
   const activeCategory: MeCategoryId = cat || 'character';
   const activeSubTab = tab || DEFAULT_SUB_TAB[activeCategory];
@@ -101,18 +95,7 @@ function MePage() {
 
   return (
     <GlassContainer>
-      {/* Character info bar */}
-      <div className="flex items-center gap-4 mb-6 p-4 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xl">
-        <PlayerAvatar src={playerAvatarUrl} size="md" />
-        <div className="flex-1">
-          <div className="text-lg font-semibold text-white">{character?.name || t("me.adventurer")}</div>
-          <div className="flex items-center gap-4 text-base text-white/60">
-            <span>{t("common.levelPrefix")}{character?.level || 1}</span>
-            <span>•</span>
-            <span>{t("me.adventurer")}</span>
-          </div>
-        </div>
-      </div>
+      <div className="mb-6"><PlayerCard /></div>
 
       {/* Tabs */}
       <div className="mb-4">

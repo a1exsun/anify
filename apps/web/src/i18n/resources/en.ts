@@ -1139,6 +1139,7 @@ export const en = {
       },
     },
     game: {
+      me: 'Me',
       map: 'Map',
       shop: 'Shop',
       tasks: 'Quests',
