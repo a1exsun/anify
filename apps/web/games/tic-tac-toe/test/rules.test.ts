@@ -33,6 +33,6 @@ test("a model of boxes is a glb that the scene can load", () => {
     place: [{ size: [2, 0.1, 2], at: [0, -0.05, 0], color: "#804020" }],
     piece: [{ size: [0.1, 0.1, 0.02], at: [0, 1, 0], lean: 45, color: "#ffffff" }],
   }));
-  const room = { schemaVersion: 1, id: "test", name: { zh: "a", en: "a" }, description: { zh: "a", en: "a" }, author: "a", spawn: { position: [0, 0, 0], yaw: 0 } };
+  const room = { schemaVersion: 1, id: "test", place: { type: "town" }, name: { zh: "a", en: "a" }, description: { zh: "a", en: "a" }, author: "a", spawn: { position: [0, 0, 0], yaw: 0 } };
   assert.deepEqual(checkRoom(room, glb), []);
 });
