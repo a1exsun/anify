@@ -4,6 +4,7 @@
 #include "AnifySuite.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -11,6 +12,7 @@
 #include "EngineUtils.h"
 #include "Misc/AutomationTest.h"
 #include "RoomGlb.h"
+#include "SceneEntrance.h"
 #include "SceneRoom.h"
 #include "SceneStage.h"
 
@@ -103,6 +105,26 @@ bool FRoomVisitTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The door names the room"), Says(TEXT("粉色房间")));
 	PC->ReceiveRoom(Read(Text), Glb);
 	TestFalse(TEXT("Nobody asked for this room"), PC->IsInRoom());
+
+	// The table for creating a scene has its own point, which the door does not count.
+	const TArray<FScenePoint> Both = {{TEXT("room:test"), FText::FromString(TEXT("粉色房间"))}, {TEXT("room:new"), FText::FromString(TEXT("做一间自己的房间"))}};
+	PC->EnterAt(TEXT("solace:bench"));
+	TestTrue(TEXT("Without its point the table offers nothing"), PC->GetInteractionPrompt().IsEmpty());
+	PC->OfferScenePoints(Both);
+	TActorIterator<ASceneBench> Bench(World);
+	const auto Signed = [&] { Bench->Tick(0); return Bench->FindComponentByClass<UWidgetComponent>()->IsVisible(); };
+	TestFalse(TEXT("The prompt takes the place of the sign"), Signed());
+	Visitor->SetActorLocation(FVector(150, 400, 92));
+	TestTrue(TEXT("The table does not hide its own sign"), Signed());
+	PC->EnterAt(TEXT("solace:bench"));
+	TestEqual(TEXT("The table says what the page calls it"), PC->GetInteractionPrompt().Text.ToString(), Both[1].Title.ToString());
+	FScenePageInput Use;
+	Use.Pressed = EScenePress::Interact;
+	PC->ApplyPageInput(Use, .016f);
+	TestEqual(TEXT("The page opens it"), SceneBridge::LastActivated, FString(TEXT("room:new")));
+	PC->EnterAt(TEXT("room:test"));
+	TestTrue(TEXT("The door lists one room and waits for none"), Says(TEXT("进入房间")) && Says(TEXT("粉色房间")));
+	PC->OfferScenePoints({Both[0]});
 	SceneBridge::LastActivated.Empty();
 	PC->UseDoor(TEXT("room:other"));
 	TestTrue(TEXT("The page opens only a room of the list"), SceneBridge::LastActivated.IsEmpty() && !Says(TEXT("正在打开")));

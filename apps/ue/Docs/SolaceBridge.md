@@ -26,11 +26,11 @@
 | `adventure:worlds` | 走廊墙上的月夜大画。从出生点向右转约 90 度 | 提示「进入画中」，直接打开 |
 | `game:<ID>` | 客厅南墙电车模型下的陈列柜。从出生点向左转约 80 度，前行约一米 | 一款时提示「开始游戏」直接打开，多款时发 `list`，由宿主列出 |
 | `room:<编号>`，试玩草稿是 `room:draft:<编号>` | 琴房南墙的门。从出生点出走廊右转，约四米 | 一间时提示「进入房间」，多间时发 `list`，由宿主列出。见下节 |
-| `room:new` | 同一扇门，排在列表最后 | 打开网页的创作页 `/create`，公寓随之关闭，不会收到房间 |
+| `room:new`，种类是 `create` | 餐厅进门右手边的工作台，台上有一个小房间模型。从出生点向南，进门就到 | 提示就是点位的标题，直接打开网页的场景创作页，公寓随之关闭，不会收到房间 |
 
 没有对应点位时，入口没有标牌、提示，也不能触发。入口成为当前提示时，它的标牌隐藏。
 
-落点 ID：`solace:home`、`solace:painting`、`solace:cabinet`、`solace:rooms`、`solace:gallery`、`solace:entry`、`solace:lobby`、`solace:park`。玩家在地面走到 1.2 米内即上报。宿主带回的 ID 不在表内或该处被占用时，留在原出生点。`room:` 开头的 ID 一律落在 `solace:rooms`，因为房间的模型要重新下载。
+落点 ID：`solace:home`、`solace:painting`、`solace:cabinet`、`solace:bench`、`solace:rooms`、`solace:gallery`、`solace:entry`、`solace:lobby`、`solace:park`。玩家在地面走到 1.2 米内即上报。宿主带回的 ID 不在表内或该处被占用时，留在原出生点。`room:` 开头的 ID 一律落在 `solace:rooms`，因为房间的模型要重新下载。
 
 ## 房间
 
@@ -183,12 +183,13 @@ python3 -B Tools/Solace/scene_server.py <导出目录>/Wasm --host-origin http:/
 node --run test
 "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/AnifyUE.uproject" /Game/Solace/Lvl_Solace -game -nullrhi \
   -unattended -nop4 -nosplash -ExecCmds="Automation RunTests Anify.Apartment.SceneBridge; Quit"
-# 服务需另外允许各场景所用的宿主端口，例如 19179 到 19181、19183 到 19188。guard 使用未列入的端口。
+# 服务需另外允许各场景所用的宿主端口，例如 19179 到 19181、19183 到 19189。guard 使用未列入的端口。
 python Tools/Solace/scene_e2e.py painting <输出目录> --host-port 19179
 python Tools/Solace/scene_e2e.py cabinet <输出目录> --host-port 19180
 python Tools/Solace/scene_e2e.py room <输出目录> --host-port 19183
 python Tools/Solace/stage_sample.py <样例目录>
 python Tools/Solace/scene_e2e.py table <输出目录> --host-port 19184 --table <样例目录>
+python Tools/Solace/scene_e2e.py create <输出目录> --host-port 19189
 python Tools/Solace/scene_e2e.py chair <输出目录> --host-port 19187 --table <样例目录>
 python Tools/Solace/scene_e2e.py chair <输出目录> --host-port 19188 --table <样例目录> --size 1440x900
 python Tools/Solace/scene_e2e.py desktop <输出目录> --host-port 19181

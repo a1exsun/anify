@@ -10,6 +10,7 @@ namespace SceneText
 			{TEXT("绘画冒险"), FText::FromString(TEXT("Painted Adventures"))},
 			{TEXT("游戏柜"), FText::FromString(TEXT("Game Cabinet"))},
 			{TEXT("房间"), FText::FromString(TEXT("Rooms"))},
+			{TEXT("创作场景"), FText::FromString(TEXT("Create a scene"))},
 			{TEXT("乘坐摩天轮"), FText::FromString(TEXT("Ride the Ferris wheel"))},
 			{TEXT("敲钟"), FText::FromString(TEXT("Ring the bell"))},
 			{TEXT("放球"), FText::FromString(TEXT("Drop the ball"))},

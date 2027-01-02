@@ -19,6 +19,7 @@ SEA = "game:0123456789abcdef0123456789abcdef"
 HILL = "game:fedcba9876543210fedcba9876543210"
 ADVENTURE = dict(pointId="adventure:worlds", kind="adventure", title="绘画冒险")
 ROOM = dict(pointId="room:pink-room", kind="room", title="粉色房间")
+CREATE = dict(pointId="room:new", kind="create", title="做一间自己的房间")
 GAMES = [dict(pointId=SEA, kind="game", title="星海拾贝"), dict(pointId=HILL, kind="game", title="山径小跑")]
 
 HOST = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
@@ -39,7 +40,7 @@ function enter(scene, points, anchorId) {
     port = event.ports[0];
     port.onmessage = ({data}) => {
       log.push(data);
-      if (data.type === 'anify.scene.activate' && data.pointId.startsWith('room:')) openRoom(data.pointId);
+      if (data.type === 'anify.scene.activate' && data.pointId.startsWith('room:') && data.pointId !== 'room:new') openRoom(data.pointId);
       else if (data.type === 'anify.scene.activate') { say('pause'); cover.hidden = false; close.focus(); }
     };
     say('start', {points, anchorId});
@@ -367,7 +368,7 @@ def room(play):
     play.say("resume")
     assert play.wait("anchor", 3)["anchorId"] == "solace:rooms"
     play.page.wait_for_timeout(1100)
-    play.say("points", points=[ROOM, dict(pointId="room:new", kind="room", title="做一间自己的房间")])
+    play.say("points", points=[ROOM, CREATE, dict(pointId="room:draft:pink-room", kind="room", title="粉色房间（草稿）")])
     play.page.wait_for_timeout(300)
     play.use()
     assert play.wait("list")["kind"] == "room"
@@ -381,6 +382,29 @@ def room(play):
     assert play.wait("anchor", 5)["anchorId"] == "solace:rooms"
     play.page.wait_for_timeout(500)
     play.shot("home")
+
+
+def create(play):
+    """Find the table for creating a scene from the start, hand it to the host, and come back to it."""
+    play.enter([ADVENTURE, ROOM, CREATE, *GAMES])
+    play.route(-105, (134, 120), (100, 180), (100, 335), (30, 400), (-75, 262))
+    play.shot("sign-and-table")
+    place = play.prompt()
+    assert place["text"] == CREATE["title"] and .1 < place["x"] < .9 and .1 < place["y"] < .9, place
+    play.use()
+    assert play.wait("activate") == {"type": "anify.scene.activate", "v": 1, "pointId": "room:new"}
+    play.page.click("#close")
+    play.page.wait_for_timeout(600)
+    anchor = play.log("anchor")[-1]["anchorId"]
+    assert anchor == "solace:bench", anchor
+    play.say("points", points=[ADVENTURE, ROOM, *GAMES])
+    play.page.wait_for_timeout(300)
+    assert play.prompt()["text"] is None, "the table offers something without its point"
+
+    play.page.evaluate("leave()")
+    play.enter([CREATE], anchor)
+    assert play.prompt()["text"] == CREATE["title"]
+    play.shot("return")
 
 
 def chair(play):
@@ -743,7 +767,7 @@ def guard(play):
     assert difference(start, play.shot("standalone-walk")) > 2
 
 
-SCENARIOS = dict(painting=painting, cabinet=cabinet, room=room, chair=chair, table=table, desktop=desktop, capture=capture, pointer=pointer, guard=guard)
+SCENARIOS = dict(painting=painting, cabinet=cabinet, room=room, create=create, chair=chair, table=table, desktop=desktop, capture=capture, pointer=pointer, guard=guard)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -762,7 +786,7 @@ if __name__ == "__main__":
     with sync_playwright() as pw:
         # Emulated density breaks the size of a cross-process frame, so the browser itself runs at double density.
         size = tuple(int(n) for n in args.size.split("x")) if args.scenario == "chair" else None
-        phone = args.scenario in ("painting", "cabinet", "room", "table") or bool(size and size[0] < size[1])
+        phone = args.scenario in ("painting", "cabinet", "room", "create", "table") or bool(size and size[0] < size[1])
         args.size, args.density = (size or (430, 932), 2) if phone else (size or (1280, 800), 1)
         chrome = pw.chromium.launch(channel="chrome", args=["--no-proxy-server", "--mute-audio"] + (
             ["--force-device-scale-factor=2", "--window-size=520,1100", "--touch-events=enabled"] if phone else []))

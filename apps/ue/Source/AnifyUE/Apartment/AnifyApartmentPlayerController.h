@@ -179,6 +179,8 @@ private:
 	TObjectPtr<class ASceneEntrance> Cabinet;
 	UPROPERTY(Transient)
 	TObjectPtr<ASceneEntrance> Door;
+	UPROPERTY(Transient)
+	TObjectPtr<ASceneEntrance> Bench;
 	/** The door back, while the player is in a room. */
 	UPROPERTY(Transient)
 	TObjectPtr<ASceneEntrance> Exit;

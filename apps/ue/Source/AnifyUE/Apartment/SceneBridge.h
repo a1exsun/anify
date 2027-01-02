@@ -9,7 +9,9 @@ struct FScenePoint
 	FString Id;
 	FText Title;
 	bool IsGame() const { return Id.StartsWith(TEXT("game:"), ESearchCase::CaseSensitive); }
-	bool IsRoom() const { return Id.StartsWith(TEXT("room:"), ESearchCase::CaseSensitive); }
+	/** Leads to the page where a player creates a scene. It brings no room. */
+	bool IsCreate() const { return Id.Equals(TEXT("room:new"), ESearchCase::CaseSensitive); }
+	bool IsRoom() const { return Id.StartsWith(TEXT("room:"), ESearchCase::CaseSensitive) && !IsCreate(); }
 };
 
 /** What the player can use now. */

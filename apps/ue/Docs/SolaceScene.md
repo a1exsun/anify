@@ -19,7 +19,7 @@
 | `Tools/Solace/studio/` | 每组家具的建模和绘图脚本，定稿在 `Tools/Solace/Models/` |
 | `Tools/Solace/harbour/` | 港城的建模和绘图脚本，以及导入 UE 的部分 |
 | `Tools/Solace/level.py` | 导入全部资产并生成关卡 |
-| `Tools/Solace/door.py`、`room.py` | 通往房间的门，以及运行时加载的房间所用的材质 |
+| `Tools/Solace/door.py`、`bench.py`、`room.py` | 通往房间的门、创作场景的工作台，以及运行时加载的房间所用的材质 |
 
 ```bash
 BL=/Applications/Blender.app/Contents/MacOS/Blender
@@ -42,10 +42,11 @@ python3 "$H/afterrain.py" && python3 "$H/vesper.py" && python3 "$H/sprays.py"
   -script="$PWD/Tools/Solace/level.py" -AllowCommandletRendering -unattended -nosplash
 ```
 
-房间的门和房间材质不在关卡里，单独生成，不用重建整套公寓：
+房间的门、工作台和房间材质不在关卡里，单独生成，不用重建整套公寓：
 
 ```bash
 "$BL" -b --factory-startup --python-exit-code 1 -P Tools/Solace/door.py
+"$BL" -b --factory-startup --python-exit-code 1 -P Tools/Solace/bench.py
 "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/AnifyUE.uproject" -run=pythonscript \
   -script="$PWD/Tools/Solace/room.py" -AllowCommandletRendering -unattended -nosplash
 ```

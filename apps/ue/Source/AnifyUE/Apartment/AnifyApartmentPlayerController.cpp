@@ -132,6 +132,9 @@ void AAnifyApartmentPlayerController::BeginPlay()
 		// The bare wall of the music room, a few steps from the start.
 		Door = GetWorld()->SpawnActor<ASceneDoor>(FVector(466, 360, 0), FRotator(0, -90, 0));
 		Door->Dress(TEXT("房间"), Scale);
+		// The empty wall of the dining room, to the right behind the opening from the lounge.
+		Bench = GetWorld()->SpawnActor<ASceneBench>(FVector(-75, 262, 0), FRotator(0, 90, 0));
+		Bench->Dress(TEXT("创作场景"), Scale);
 	}
 	ApplySettingsToWorld();
 
@@ -714,7 +717,7 @@ FScenePrompt AAnifyApartmentPlayerController::GetInteractionPrompt() const
 	if (Wheel.IsValid() && Wheel->CanRide(*Character)) return {SceneText::Get(TEXT("乘坐摩天轮"))};
 	if (Chime.IsValid() && Chime->CanRing(*Character)) return {SceneText::Get(TEXT("敲钟")), Chime->GetHandle()};
 	if (Roller.IsValid() && Roller->CanRoll(*Character)) return {SceneText::Get(TEXT("放球")), Roller->GetHandle()};
-	for (const ASceneEntrance* Entrance : {Painting.Get(), Cabinet.Get(), Door.Get(), Exit.Get()})
+	for (const ASceneEntrance* Entrance : {Painting.Get(), Cabinet.Get(), Door.Get(), Bench.Get(), Exit.Get()})
 	{
 		if (Entrance && Entrance->CanUse(*Character)) return Entrance->Prompt();
 	}
@@ -724,15 +727,16 @@ FScenePrompt AAnifyApartmentPlayerController::GetInteractionPrompt() const
 
 void AAnifyApartmentPlayerController::OfferScenePoints(const TArray<FScenePoint>& Points)
 {
-	if (!Painting || !Cabinet || !Door) return;
-	Painting->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return !Point.IsGame() && !Point.IsRoom(); }));
+	if (!Painting || !Cabinet || !Door || !Bench) return;
+	Painting->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return !Point.IsGame() && !Point.IsRoom() && !Point.IsCreate(); }));
 	Cabinet->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return Point.IsGame(); }));
 	Door->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return Point.IsRoom(); }));
+	Bench->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return Point.IsCreate(); }));
 }
 
 void AAnifyApartmentPlayerController::OpenScenePoint(const FString& PointId)
 {
-	if (!SceneBridge::Activate(PointId) || !PointId.StartsWith(TEXT("room:"), ESearchCase::CaseSensitive)) return;
+	if (!SceneBridge::Activate(PointId) || !FScenePoint{PointId}.IsRoom()) return;
 	// The page answers only the last of several requests.
 	Opening = PointId;
 	Door->SetStatus(TEXT("正在打开…"));
@@ -1245,7 +1249,7 @@ void AAnifyApartmentPlayerController::OnInteract()
 		if (Wheel.IsValid() && Wheel->Use(*AptChar)) return;
 		if (Chime.IsValid() && Chime->Use(*AptChar)) return;
 		if (Roller.IsValid() && Roller->Use(*AptChar)) return;
-		for (const ASceneEntrance* Entrance : {Painting.Get(), Cabinet.Get(), Door.Get(), Exit.Get()})
+		for (const ASceneEntrance* Entrance : {Painting.Get(), Cabinet.Get(), Door.Get(), Bench.Get(), Exit.Get()})
 		{
 			if (!Entrance || !Entrance->CanUse(*AptChar)) continue;
 			if (Entrance == Exit) LeaveRoom();

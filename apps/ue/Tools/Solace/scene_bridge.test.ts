@@ -381,11 +381,15 @@ test('activate carries a listed id only, once, and never while paused', async ()
   p.port.close();
 });
 
-test('the entry that explains how to build a room reaches the page, and UE waits for no room', async () => {
+test('the point for creating a scene is a kind of its own and no room', async () => {
+  const create = {pointId: 'room:new', kind: 'create', title: '做一间自己的房间'};
+  for (const bad of [{...create, kind: 'room'}, {...create, pointId: 'room:newer'}, {...pink, kind: 'create'}]) assert.equal(parseHostMessage(start([bad])), null, JSON.stringify(bad));
+  assert.equal(parseHostMessage({type: 'anify.scene.open', v: 1, pointId: 'room:new'}), null);
   const p = await open();
   p.bind();
-  await p.say(start([pink, {pointId: 'room:new', kind: 'room', title: '做一间自己的房间'}]));
-  assert.equal(p.scene.activate('room:new'), false);
+  await p.say(start([pink, create]));
+  assert.equal(p.read(), '\nroom:pink-room\t粉色房间\nroom:new\t做一间自己的房间\n');
+  assert.equal(p.scene.activate('room:new'), true);
   await settle();
   assert.deepEqual(p.inbox, [{type: 'anify.scene.activate', v: 1, pointId: 'room:new'}]);
   p.port.close();

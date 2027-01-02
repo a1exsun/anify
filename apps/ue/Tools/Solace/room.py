@@ -1,6 +1,6 @@
-"""Import what the rooms loaded at run time need: their material, and the door that leads to them.
+"""Import what the rooms loaded at run time need: their material, the door that leads to them, and the table for creating one.
 
-Run door.py in Blender first, then
+Run door.py and bench.py in Blender first, then
 UnrealEditor-Cmd AnifyUE.uproject -run=pythonscript -script=<this file> -AllowCommandletRendering
 """
 
@@ -60,9 +60,8 @@ def room_material():
     assert assets.save_loaded_asset(mat, only_if_is_dirty=False)
 
 
-def door():
+def furniture(name):
     """The finishes are the apartment's own, so only the mesh is new. The importer makes one simple hull to bump into."""
-    name = "SM_RoomDoor"
     task = u.AssetImportTask()
     task.filename = os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()), "Intermediate", "Solace", "meshes", name + ".fbx")
     task.destination_path, task.destination_name = DEST, name
@@ -88,4 +87,5 @@ def door():
 
 if __name__ == "__main__":
     room_material()
-    door()
+    for piece in ("SM_RoomDoor", "SM_SceneBench"):
+        furniture(piece)

@@ -279,6 +279,7 @@ namespace SceneBridge
 			{TEXT("solace:home"), {134, 120, 92}, -105},
 			{TEXT("solace:painting"), {270, 165, 92}, -90},
 			{TEXT("solace:cabinet"), {-90, 125, 92}, 90},
+			{TEXT("solace:bench"), {-75, 380, 92}, -90},
 			{TEXT("solace:rooms"), {466, 250, 92}, 90},
 			{TEXT("solace:gallery"), {650, 500, 92}, 0},
 			{TEXT("solace:entry"), {1290, -23, 92}, 0},

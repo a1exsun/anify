@@ -1,6 +1,7 @@
 // Embedded play. wasm-gate.js loads this only inside a frame. The contract, version 1, is
 // src/explore-ue/bridge.ts in apps/web: this page hands its parent one port, and everything else uses it.
-const POINT_ID = {adventure: /^adventure:worlds$/, game: /^game:[0-9a-f]{32}$/, room: /^room:(draft:)?[a-z0-9][a-z0-9-]{1,39}$/};
+const POINT_ID = {adventure: /^adventure:worlds$/, game: /^game:[0-9a-f]{32}$/, create: /^room:new$/,
+  room: /^room:(?!new$)(draft:)?[a-z0-9][a-z0-9-]{1,39}$/};
 const ANCHOR_ID = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 const MAX_POINTS = 512;
 const MAX_TITLE = 80;
@@ -444,13 +445,13 @@ function openScene(canvas, origin) {
       checkCover();
       watchPrompt();
     },
-    /** True when the page now opens it. UE then waits for a room, but room:new opens a panel of the page and brings none. */
+    /** True when the page now opens it. UE then waits for a room, if it is one. */
     activate(pointId) {
       const now = performance.now();
       if (paused || !allowed.has(pointId) || now - lastUse < 1000) return false;
       lastUse = now;
       send('activate', {pointId});
-      return pointId !== 'room:new';
+      return true;
     },
     /** Copies the first parcel into UE's memory. False when it is no longer the one UE made space for. */
     take(buffer, plan, planSize, model, modelSize) {

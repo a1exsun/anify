@@ -69,24 +69,37 @@ FScenePrompt ASceneEntrance::Prompt() const
 	const FScenePoint& First = Points[0];
 	if (Points.Num() > 1)
 		return {FText::Format(SceneText::Get(First.IsRoom() ? TEXT("挑选房间  ·  {0} 间") : TEXT("挑选游戏  ·  {0} 款")), FText::AsNumber(Points.Num())), At};
+	if (First.IsCreate()) return {First.Title, At};
 	if (First.Id.IsEmpty()) return {SceneText::Get(TEXT("回公寓")), At};
 	return {FText::Format(SceneText::Get(First.IsRoom() ? TEXT("进入房间  ·  {0}") : First.IsGame() ? TEXT("开始游戏  ·  {0}") : TEXT("进入画中  ·  {0}")), First.Title), At};
 }
 
-ASceneDoor::ASceneDoor()
+ASceneProp::ASceneProp()
 {
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	Body->SetupAttachment(GetRootComponent());
 	Body->SetCollisionProfileName(TEXT("BlockAll"));
 	Body->SetGenerateOverlapEvents(false);
+}
+
+void ASceneProp::BeginPlay()
+{
+	Super::BeginPlay();
+	Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Mesh));
+}
+
+ASceneDoor::ASceneDoor()
+{
+	Mesh = TEXT("/Game/Rooms/SM_RoomDoor.SM_RoomDoor");
 	Marker->SetRelativeLocation(FVector(0, 0, 150));
 	Handle = FVector(11.5, 33, 109); // the lever in Tools/Solace/door.py
 }
 
-void ASceneDoor::BeginPlay()
+ASceneBench::ASceneBench()
 {
-	Super::BeginPlay();
-	Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Rooms/SM_RoomDoor.SM_RoomDoor")));
+	Mesh = TEXT("/Game/Rooms/SM_SceneBench.SM_SceneBench");
+	Marker->SetRelativeLocation(FVector(5, 0, 198));
+	Handle = FVector(30, -14, 108); // the little room in Tools/Solace/bench.py
 }
 
 void ASceneEntrance::Tick(float DeltaSeconds)
@@ -98,7 +111,7 @@ void ASceneEntrance::Tick(float DeltaSeconds)
 	if (Visitor)
 	{
 		const FVector Eye = Visitor->GetPawnViewLocation();
-		const FVector Front = GetActorLocation() + GetActorForwardVector() * 40;
+		const FVector Front = Marker->GetComponentLocation() + GetActorForwardVector() * 40;
 		const FVector P = Eye - GetActorLocation();
 		// The page shows the prompt in place of the sign.
 		bSeen = !CanUse(*Visitor) && (P | GetActorForwardVector()) > 0 && P.SizeSquared() < FMath::Square(650.) &&

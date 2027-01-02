@@ -37,18 +37,39 @@ private:
 	const TCHAR* Status = TEXT("");
 };
 
-/** The door between the apartment and the rooms. Its origin is the middle of the threshold. */
+/** An entrance with a body of its own, which stands at a wall and whose origin is on the floor there. */
+UCLASS(Abstract, NotPlaceable, Transient)
+class ASceneProp : public ASceneEntrance
+{
+	GENERATED_BODY()
+
+public:
+	ASceneProp();
+
+protected:
+	virtual void BeginPlay() override;
+
+	const TCHAR* Mesh = nullptr;
+	UPROPERTY()
+	TObjectPtr<class UStaticMeshComponent> Body;
+};
+
+/** The door between the apartment and the rooms. */
 UCLASS(NotPlaceable, Transient)
-class ASceneDoor : public ASceneEntrance
+class ASceneDoor : public ASceneProp
 {
 	GENERATED_BODY()
 
 public:
 	ASceneDoor();
+};
 
-protected:
-	virtual void BeginPlay() override;
+/** The table with a small room in the making, where a player goes to create a scene. */
+UCLASS(NotPlaceable, Transient)
+class ASceneBench : public ASceneProp
+{
+	GENERATED_BODY()
 
-	UPROPERTY()
-	TObjectPtr<class UStaticMeshComponent> Body;
+public:
+	ASceneBench();
 };
