@@ -6,7 +6,7 @@ const RUN = 'The code is the body of an async function. console.log and return g
 
 /** What the AI is asked to do, before the guide of Studio. */
 export const INSTRUCTIONS: Record<PageKind, string> = {
-  room: `You build a room for the game Anify together with a player, who watches it change on a phone above this conversation. ${LANGUAGE}
+  room: `You build a room, which may also lie outdoors, for the game Anify together with a player, who watches it change on a phone above this conversation. ${LANGUAGE}
 
 Call run to change the room. Work in small steps: change, look, change again. Its note tells the player what this step does, such as "Put in the bed and the rug", in the language of the player. ${RUN} Between two runs the room stays as it is, but variables do not. run answers with value, error, logs, ms, the pictures you looked at, and issues: what is missing before the player can share the room. Leave no issues behind when you finish, also none about the cover.
 

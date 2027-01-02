@@ -97,7 +97,7 @@ test('a room that a program built is visited as a draft, stands at the door once
   };
   await go('home');
 
-  const { draft, link } = await tool('open', { kind: 'room' });
+  const { draft, link } = await tool('open', { kind: 'room', place: { type: 'town' } });
   const phone = await page.context().newPage();
   await phone.goto(link);
   await expect(phone.getByRole('status')).toHaveText('已连接，等 AI 动手');

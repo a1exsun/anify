@@ -1,4 +1,5 @@
 import type { DraftCharacter } from '@anify/module-contract/character';
+import type { Apartment, Place } from '@anify/module-contract/place';
 import useSWR from 'swr';
 
 import { useAuth } from '@/contexts/AuthContext';
@@ -20,6 +21,8 @@ export interface ListedDraft {
   /** Whether it was changed since the last submission. */
   changed: boolean;
   pullRequest: string | null;
+  /** Where a room stands. Null for the other kinds, and for a room from before places were chosen. */
+  place: Place | null;
 }
 
 export interface Draft extends ListedDraft {
@@ -34,7 +37,9 @@ export const refusalOf = (error: unknown): { error?: string; issues?: string[]; 
 
 const request = (path: string, method = 'GET', body?: object) => api.request(`/studio/drafts${path}`, { method, body: body instanceof FormData ? body : body && JSON.stringify(body), suppressGlobalError: true });
 
-export const beginDraft = (kind: Draft['kind']) => request('', 'POST', { kind }) as Promise<Draft>;
+export const beginDraft = (kind: Draft['kind'], place?: Place) => request('', 'POST', { kind, place }) as Promise<Draft>;
+/** This takes no apartment yet. Only submitting does. */
+export const placeDraft = (id: string, place: Place) => request(`/${id}/place`, 'PUT', place);
 export const deleteDraft = (id: string) => request(`/${id}`, 'DELETE');
 /** `version` is the one that the player has read. Studio refuses any other. */
 export const submitDraft = (id: string, author: string, version: number) => request(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author, version }) as Promise<Pick<Draft, 'state' | 'pullRequest'>>;
@@ -53,6 +58,12 @@ export function useDraft(id?: string) {
   }, { shouldRetryOnError: (error) => refusalOf(error).error !== 'not_found' });
 }
 
+/** `room` is the ID of the room behind the door if it belongs to this player. */
+export function useTakenApartments() {
+  const uid = useAuth().user?.uid;
+  return useSWR(uid ? ['taken-apartments', uid] : null, async () => (await request('/apartments') as { taken: (Omit<Apartment, 'type'> & { room: string | null })[] }).taken);
+}
+
 export const readCard = (id: string) => request(`/${id}/character`) as Promise<Card>;
 export function writeCard(id: string, version: number, character: DraftCharacter, files: CardFiles = {}) {
   const form = new FormData();
@@ -68,6 +79,6 @@ export function useTexts({ id, kind, changedAt }: Draft) {
   return useSWR(kind !== 'character' && ['draft-texts', id, changedAt], async () => {
     const response = await fetchFromServer(`${import.meta.env.VITE_STUDIO_ORIGIN}/${kind}/${id}/${kind === 'room' ? 'room.json' : 'trial'}`, { cache: 'no-store' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return await response.json() as { version: number; name: Both; description: Both };
+    return await response.json() as { /** Of a room. */ id?: string; version: number; name: Both; description: Both };
   });
 }

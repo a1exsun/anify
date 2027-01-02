@@ -56,7 +56,7 @@ export function Works({ kind }: { kind?: ListedDraft['kind'] }) {
   );
 }
 
-function DraftCard({ draft: { id, kind, name, changedAt, preview, state }, onDelete }: { draft: ListedDraft; onDelete: () => void }) {
+function DraftCard({ draft: { id, kind, name, changedAt, preview, state, place }, onDelete }: { draft: ListedDraft; onDelete: () => void }) {
   const { t } = useAppI18n();
   const Icon = KIND_ICONS[kind];
   const content = (
@@ -67,7 +67,10 @@ function DraftCard({ draft: { id, kind, name, changedAt, preview, state }, onDel
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-base font-semibold text-white">{name || t('create.unnamed')}</span>
         <span className="mt-1 flex flex-col items-start gap-0.5 text-base text-white/60">
-          <GlassBadge className={cn('px-2 py-0', STATE_STYLES[state])}>{t(`create.state.${state}`)}</GlassBadge>
+          <span className="flex flex-wrap gap-1">
+            <GlassBadge className={cn('px-2 py-0', STATE_STYLES[state])}>{t(`create.state.${state}`)}</GlassBadge>
+            {place && <GlassBadge className="px-2 py-0">{t(`create.place.${place.type}.name`)}{place.type === 'apartment' && ` ${place.unit}`}</GlassBadge>}
+          </span>
           {formatDate(changedAt)}
         </span>
       </span>

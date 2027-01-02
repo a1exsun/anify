@@ -9,7 +9,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 
 import { ConnectionLink } from './ConnectionLink';
 import { Conversation } from './Conversation';
-import { refusalOf, useDraft } from './drafts';
+import { placeDraft, refusalOf, useDraft } from './drafts';
 import { INSTRUCTIONS, runTool } from './instructions';
 import { KIND_PATHS } from './kinds';
 import { PhotoPanel } from './PhotoPanel';
@@ -92,6 +92,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
           issues={page?.issues ?? []}
           onClose={() => setSubmitting(false)}
           onFix={(issues) => { setSubmitting(false); say(t(`create.${kind}.submit.say`), `Submitting this ${kind} was refused:\n${issues.join('\n')}`); }}
+          onPlace={async (place) => { await placeDraft(draftId, place); await mutate(); }}
           onSubmitted={() => void mutate()}
         />
       )}

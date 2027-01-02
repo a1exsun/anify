@@ -69,10 +69,12 @@ test('a player builds a room by talking, walks in, comes back, shares it and fin
   await connect(page, origin);
   await page.getByRole('link', { name: '回到创作' }).click();
 
-  await page.getByRole('button', { name: /做一间新房间/ }).click();
+  await page.getByRole('link', { name: /创作场景/ }).click();
+  await page.getByText('街道、广场和小店').click();
+  await page.getByRole('button', { name: '开始做场景' }).click();
   await page.waitForURL(({ pathname }) => /^\/create\/[\w-]{32}$/.test(pathname));
   const draft = new URL(page.url()).pathname.split('/').pop()!;
-  await expect(page.getByText('想要一间什么样的房间？')).toBeVisible();
+  await expect(page.getByText('想要一个什么样的场景？')).toBeVisible();
   await expect(button(page, '发布')).toHaveCount(0);
 
   await test.step('the first sentence, with a reload in the middle', async () => {
@@ -147,7 +149,9 @@ test('a player signs in with ChatGPT, builds a room with the plan, and signs out
   await go('home');
   await connectChatGPT(page);
   await page.goto('/create');
-  await page.getByRole('button', { name: /做一间新房间/ }).click();
+  await page.getByRole('link', { name: /创作场景/ }).click();
+  await page.getByText('街道、广场和小店').click();
+  await page.getByRole('button', { name: '开始做场景' }).click();
   await expect(page.getByText('正在用 ChatGPT 套餐')).toBeVisible();
   await say(page, '做一间粉色的卧室');
   await expect(page.getByText(/做好了。/)).toBeVisible({ timeout: 60_000 });

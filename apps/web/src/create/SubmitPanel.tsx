@@ -1,3 +1,4 @@
+import { BUILDINGS, type Place } from '@anify/module-contract/place';
 import { useEffect, useRef, useState } from 'react';
 
 import { GameOverlayPanel } from '@/components/GameOverlayPanel';
@@ -8,9 +9,10 @@ import { WorldPicture } from '@/components/ui/WorldPicture';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
 import { cardProblemsOf, megabytes, PAIRS, type Card } from './character';
-import { refusalOf, submitDraft, useTexts, type Draft } from './drafts';
+import { refusalOf, submitDraft, useTakenApartments, useTexts, type Draft } from './drafts';
 import { KIND_ICONS } from './kinds';
 import { problemsOf } from './page';
+import { PlacePicker } from './PlacePicker';
 
 const FAILURES = ['author', 'too_many_open', 'busy', 'no_repository', 'off', 'stale'] as const;
 const TAKEN = {
@@ -32,11 +34,13 @@ interface SubmitPanelProps {
   onFix?: (issues: string[]) => void;
   /** Lets the player fill in what is missing. */
   onEdit?: () => void;
+  /** Keeps another place for a room. */
+  onPlace?: (place: Place) => Promise<void>;
   onSubmitted: () => void;
 }
 
 /** Only the player hands a draft over: the AI has no tool for it. */
-export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFix, onEdit, onSubmitted }: SubmitPanelProps) {
+export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFix, onEdit, onPlace, onSubmitted }: SubmitPanelProps) {
   const { t, language } = useAppI18n();
   const { kind } = draft;
   const Icon = KIND_ICONS[kind];
@@ -46,6 +50,7 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
   const [sending, setSending] = useState(false);
   const [issues, setIssues] = useState(known);
   const [failure, setFailure] = useState<typeof FAILURES[number] | 'other'>();
+  const [placing, setPlacing] = useState<'asked' | 'taken'>();
   const [result, setResult] = useState<Pick<Draft, 'state' | 'pullRequest'>>();
 
   const { version } = card ?? texts ?? {};
@@ -70,6 +75,7 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
       const refusal = refusalOf(error);
       if (refusal.error === 'issues') setIssues(refusal.issues ?? []);
       else if (refusal.error === 'id_taken') setIssues([TAKEN[kind]]);
+      else if (refusal.error === 'unit_taken') setPlacing('taken');
       else if (refusal.error === 'stale') {
         setAgreed(false);
         setFailure('stale');
@@ -133,6 +139,7 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
                 <GlassButton className="min-h-11 px-4" onClick={() => void mutate()} variant="secondary">{t('common.retry')}</GlassButton>
               </div>
             ) : <p role="status">{t('common.loading')}</p>}
+            {kind === 'room' && onPlace && texts && <PlaceOfRoom key={placing} choosing={placing} onChoose={setPlacing} onPlace={onPlace} place={draft.place} room={texts.id} />}
             {/* Not before the texts, which would push it from under the finger. */}
             {(card || texts) && (
               <>
@@ -142,12 +149,62 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
             )}
             <div className="flex justify-end gap-3">
               <GlassButton className="min-h-11 px-4" onClick={onClose} variant="secondary">{t('common.cancel')}</GlassButton>
-              <GlassButton className="min-h-11 px-4 disabled:opacity-40" disabled={!(card || texts) || !agreed || !author.trim() || sending} onClick={() => void submit()}>{t(sending ? 'create.submit.sending' : 'create.submit.send')}</GlassButton>
+              <GlassButton className="min-h-11 px-4 disabled:opacity-40" disabled={!(card || texts) || (kind === 'room' && (!draft.place || Boolean(placing))) || !agreed || !author.trim() || sending} onClick={() => void submit()}>{t(sending ? 'create.submit.sending' : 'create.submit.send')}</GlassButton>
             </div>
           </>
         )}
       </div>
     </GameOverlayPanel>
+  );
+}
+
+/** Where a room stands, and the choice of another place, which Studio keeps at once. */
+function PlaceOfRoom({ place, room, choosing = place ? undefined : 'asked', onChoose, onPlace }: {
+  place: Place | null;
+  room?: string;
+  choosing?: 'asked' | 'taken';
+  onChoose: (choosing?: 'asked') => void;
+  onPlace: (place: Place) => Promise<void>;
+}) {
+  const { t, language } = useAppI18n();
+  const { mutate: readTaken } = useTakenApartments();
+  const [next, setNext] = useState(place ?? undefined);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const choiceRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (choosing !== 'taken') return;
+    void readTaken();
+    // The player pressed the button far below it.
+    choiceRef.current!.scrollIntoView({ block: 'start' });
+  }, [choosing, readTaken]);
+
+  async function save() {
+    setSaving(true);
+    setFailed(false);
+    try {
+      await onPlace(next!);
+      onChoose(undefined);
+    } catch {
+      setFailed(true);
+    }
+    setSaving(false);
+  }
+
+  if (!choosing) return (
+    <div className="flex items-center justify-between gap-3">
+      <p className="min-w-0"><span className="block text-white/60">{t('create.place.label')}</span><span className="text-white">{place!.type === 'apartment' ? `${BUILDINGS[place!.building].name[language]} ${place!.unit}` : t(`create.place.${place!.type}.name`)}</span></p>
+      <GlassButton className="min-h-11 shrink-0 px-4" onClick={() => onChoose('asked')} variant="secondary">{t('create.place.change')}</GlassButton>
+    </div>
+  );
+  return (
+    <section ref={choiceRef} className="space-y-3">
+      <h3 className="font-semibold text-white">{t('create.place.title')}</h3>
+      {choosing === 'taken' && <p className="text-amber-200" role="alert">{t('create.place.lost')}</p>}
+      <PlacePicker onChange={setNext} room={room} value={next} />
+      {failed && <p className="text-amber-200" role="alert">{t('create.place.unsaved')}</p>}
+      <GlassButton className="min-h-11 w-full disabled:opacity-40" disabled={!next || saving || (choosing === 'taken' && next === place)} onClick={() => void save()}>{t('create.place.save')}</GlassButton>
+    </section>
   );
 }
 

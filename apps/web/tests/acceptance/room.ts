@@ -72,7 +72,7 @@ ${LOOK}`;
 
 /** Begins a draft and gives its ID, which only lets players try it out, and the link that changes it. */
 export async function beginRoom(call: Call): Promise<{ draft: string; link: string }> {
-  const { isError, content: [{ text }] } = await call('open', { kind: 'room' });
+  const { isError, content: [{ text }] } = await call('open', { kind: 'room', place: { type: 'apartment', building: 'first', unit: 101 } });
   if (isError) throw new Error(text);
   return JSON.parse(text);
 }
