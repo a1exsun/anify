@@ -1119,7 +1119,6 @@ export const en = {
     places: { games: 'Games', rooms: 'Rooms', empty: 'Nothing here yet.' },
     touch: { move: 'Move', sprint: 'Sprint', jump: 'Jump', crouch: 'Crouch', gait: 'Walk / run' },
     draft: 'Draft: {{name}}',
-    buildRoom: 'Build a room of your own',
     phase: { loading: 'Preparing resources', engine: 'Starting engine', level: 'Loading apartment', ready: 'Preparing display', click: 'Click to start', lifted: 'Checking frame and controls' },
     forward: 'Retry with forward rendering', underMinute: 'Less than a minute remaining (estimated)', minutes: 'About {{minutes}} min remaining', unknownTime: 'Estimate unavailable',
     stage: { save: 'Reading save', session: 'Checking apartment access', connecting: 'Connecting to the apartment', firstFrame: 'Connected, waiting for the first frame', playable: 'Engine reported ready' },

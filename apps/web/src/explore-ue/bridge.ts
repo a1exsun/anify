@@ -15,15 +15,16 @@ import type { SceneSettings } from './sceneSettings.ts';
  * 3. Removing the iframe ends the session. There is no shutdown message.
  */
 export const SCENE_BRIDGE_VERSION = 1;
-/** Stands last at the door and opens a panel that explains how to build a room. No room may have this ID. */
-export const BUILD_ROOM_POINT = 'room:new';
+/** The only point of kind `create`. No room may have this ID. */
+export const CREATE_POINT = 'room:new';
 /** UE ignores a longer list as a whole. The same number is in scene-bridge.js and SceneBridge.cpp of apps/ue. */
 export const MAX_SCENE_POINTS = 512;
 
 export interface ScenePoint {
   pointId: string;
-  /** A `room` opens inside the scene. The others, and `BUILD_ROOM_POINT`, open a panel of Web, which pauses the scene. */
-  kind: 'adventure' | 'game' | 'room';
+  /** The door lists each `room`, which opens inside the scene. `create` has a place of its own and leaves the apartment for the page where the
+   * player makes a scene. The others open a panel of Web, which pauses the scene. */
+  kind: 'adventure' | 'game' | 'room' | 'create';
   title: string;
 }
 

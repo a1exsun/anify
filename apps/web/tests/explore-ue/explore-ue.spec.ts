@@ -49,7 +49,7 @@ test('isolates the page and gives the scene display points only', async ({ page,
   await explore(page);
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   await expect(ueFrame(page).locator('#isolated')).toHaveText('true');
-  const points = [{ pointId: GAME, kind: 'game', title: 'Test game' }, { pointId: 'adventure:worlds', kind: 'adventure', title: 'Art adventure' }, { pointId: 'room:new', kind: 'room', title: 'Build a room of your own' }];
+  const points = [{ pointId: GAME, kind: 'game', title: 'Test game' }, { pointId: 'adventure:worlds', kind: 'adventure', title: 'Art adventure' }, { pointId: 'room:new', kind: 'create', title: 'Create a scene' }];
   // The list comes with the start message, or right after it when the scene was faster.
   const start = { type: 'anify.scene.start', v: 1, points, anchorId: null };
   const after = [{ type: 'anify.scene.insets', v: 1, top: 0 }, { type: 'anify.scene.language', v: 1, language: 'en' },
@@ -159,7 +159,7 @@ test('opens a room inside the scene without a pause and leads back to the painti
   expect(await rooms(page)).toEqual([['room:pink', null], ['room:pink', 7]]);
 });
 
-for (const [language, title] of [['en', 'Build a room of your own'], ['zh', '做一间自己的房间']] as const) test(`the last entry at the door leads to the page for creating in ${language}, without a room for the scene to wait for`, async ({ page, backend }) => {
+for (const [language, title] of [['en', 'Create a scene'], ['zh', '创作场景']] as const) test(`the place for creating leads to the page for a scene in ${language}, without a room for the scene to wait for`, async ({ page, backend }) => {
   backend.player('player-a').save.language = language;
   await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [roomOf('pink', '粉色房间', 'Pink room')] } }));
   await page.route('**/api/studio/drafts', (route) => route.fulfill({ json: { drafts: [] } }));
@@ -171,7 +171,7 @@ for (const [language, title] of [['en', 'Build a room of your own'], ['zh', '做
   expect((await received(page) as { language?: string }[]).findLast((message) => message.language)?.language).toBe(language);
   await scene.getByRole('button', { name: title }).click();
   await expect(page).toHaveURL(/\/create\/scene$/);
-  await expect(page.getByRole('heading', { name: language === 'en' ? 'Create a scene' : '创作场景' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
@@ -619,7 +619,7 @@ test('a door with several rooms shows them on the page, and the chosen one opens
   await explore(page);
   await ueFrame(page).getByRole('button', { name: 'Door' }).click();
   const list = page.getByTestId('explore-rooms').getByRole('button');
-  await expect(list).toHaveText(['Attic', 'Pink room', 'Build a room of your own']);
+  await expect(list).toHaveText(['Attic', 'Pink room']);
   await list.nth(1).click();
   await expect(ueFrame(page).getByRole('status')).toHaveText('在房间里');
   await send(page, { type: 'anify.scene.menu' });

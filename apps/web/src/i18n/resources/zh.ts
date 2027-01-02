@@ -1119,7 +1119,6 @@ export const zh = {
     places: { games: '小游戏', rooms: '房间', empty: '这里还没有内容。' },
     touch: { move: '移动', sprint: '冲刺', jump: '跳跃', crouch: '蹲下', gait: '走 / 跑' },
     draft: '草稿：{{name}}',
-    buildRoom: '做一间自己的房间',
     phase: { loading: '正在准备资源', engine: '正在启动引擎', level: '正在加载公寓', ready: '正在准备画面', click: '请点击画面开始', lifted: '正在确认画面与交互' },
     forward: '使用前向渲染重试', underMinute: '预计剩余不足 1 分钟', minutes: '预计剩余约 {{minutes}} 分钟', unknownTime: '剩余时间暂无法估算',
     stage: { save: '正在读取存档', session: '正在验证公寓访问权限', connecting: '正在连接公寓页面', firstFrame: '场景已连接，等待首帧', playable: '引擎已报告可操作' },

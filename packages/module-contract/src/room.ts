@@ -18,7 +18,7 @@ export const signed = <T extends object>(module: T) => ({ ...module, author: (mo
 
 export const room = z.strictObject({
   schemaVersion: z.literal(1),
-  /** Short enough for the scene, whose anchor room:<id> has at most 64 characters. room:new is the entry at the door that explains how to build one. */
+  /** Short enough for the scene, whose anchor room:<id> has at most 64 characters. room:new is the place in the apartment where the player starts to make a scene. */
   id: z.string().regex(MODULE_ID, MODULE_ID_HINT).refine((id) => id !== 'new', 'must not be "new"'),
   name: z.strictObject({ zh: word(NAME), en: word(NAME) }),
   description: z.strictObject({ zh: word(DESCRIPTION), en: word(DESCRIPTION) }),

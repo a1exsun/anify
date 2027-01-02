@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { fetchFromServer } from '@/lib/fetchFromServer';
 import { useSound } from '@/stores/sound';
 
-import { BUILD_ROOM_POINT, type SceneDevice, type SceneProgress, type ScenePrompt } from './bridge.ts';
+import { CREATE_POINT, type SceneDevice, type SceneProgress, type ScenePrompt } from './bridge.ts';
 import { connectScene, type SceneConnection, type SceneError } from './connect.ts';
 import { panelKey } from './panelKeys.ts';
 import { PlacesPanel } from './PlacesPanel.tsx';
@@ -74,7 +74,6 @@ export function UeScene({ adapter, url, draftId, games, paused, sheet, onSheet, 
     ...(draft ? [{ pointId: `room:draft:${draft.id}`, title: t('exploreUe.draft', { name: draft.name[language] }), room: draft }] : []),
     ...rooms.map((room) => ({ pointId: `room:${room.id}`, title: room.name[language], room })),
   ], [draft, rooms, language, t]);
-  const buildRoom = useMemo(() => import.meta.env.VITE_STUDIO_ORIGIN ? [{ pointId: BUILD_ROOM_POINT, title: t('exploreUe.buildRoom') }] : [], [t]);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const connectionRef = useRef<SceneConnection | null>(null);
   const downloadRef = useRef<AbortController>(null);
@@ -124,7 +123,7 @@ export function UeScene({ adapter, url, draftId, games, paused, sheet, onSheet, 
         if (door) return void openRoom(pointId, door.room);
         // A room that is still on its way must not open behind the game.
         downloadRef.current?.abort();
-        if (pointId === BUILD_ROOM_POINT) return void navigate({ to: '/create/scene' });
+        if (pointId === CREATE_POINT) return void navigate({ to: '/create/scene' });
         // UE must stop at once, not when the overlay appears after a request.
         connection.setPaused(true);
         setDispatching(true);
@@ -170,9 +169,9 @@ export function UeScene({ adapter, url, draftId, games, paused, sheet, onSheet, 
     connectionRef.current?.setPoints([
       ...points,
       ...doors.map(({ pointId, title }) => ({ pointId, title, kind: 'room' as const })),
-      ...buildRoom.map((point) => ({ ...point, kind: 'room' as const })),
+      ...(import.meta.env.VITE_STUDIO_ORIGIN ? [{ pointId: CREATE_POINT, title: t('create.room.title'), kind: 'create' as const }] : []),
     ]);
-  }, [adapter, points, doors, buildRoom, suspended]);
+  }, [adapter, points, doors, suspended, t]);
 
   // After the effect above has put the draft at the door. Only once, so nobody who has left the room is pulled back in.
   useEffect(() => {
@@ -257,8 +256,8 @@ export function UeScene({ adapter, url, draftId, games, paused, sheet, onSheet, 
       {!active && sheet === 'rooms' && (
         <PlacesPanel
           kind="rooms"
-          places={[...doors.map(({ pointId, title, room }) => ({ pointId, title, picture: room.preview })), ...buildRoom]}
-          onChoose={(pointId) => pointId === BUILD_ROOM_POINT ? void navigate({ to: '/create/scene' }) : leaveSheet((connection) => connection.useDoor(pointId))}
+          places={doors.map(({ pointId, title, room }) => ({ pointId, title, picture: room.preview }))}
+          onChoose={(pointId) => leaveSheet((connection) => connection.useDoor(pointId))}
           onClose={() => leaveSheet()}
         />
       )}

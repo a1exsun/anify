@@ -156,7 +156,7 @@ test('a room that a program built is visited as a draft, stands at the door once
   await expect(await request.get('/__local/revert/night-room', { maxRetries: 1 })).toBeOK();
   await expect.poll(published).toEqual(['pink-room']);
   await player.apartment(() => page.goto('/explore'));
-  await expect(doors(page).getByRole('button', { name: /房间/ })).toHaveText(['粉色房间', '做一间自己的房间']);
+  await expect(doors(page).getByRole('button', { name: /房间$/ })).toHaveText(['粉色房间']);
 });
 
 test('the prologue goes through the seven steps of its world to its ending', async ({ page, player, go }) => {

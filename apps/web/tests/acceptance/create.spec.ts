@@ -113,8 +113,8 @@ test('a player builds a room by talking, walks in, comes back, shares it and fin
   await createPlayer(page).apartment(() => page.goto('/explore'));
   await visit(page, '暖暖的卧室');
   await doors(page).getByRole('button', { name: '回公寓' }).click();
-  await doors(page).getByRole('button', { name: '做一间自己的房间' }).click();
-  await page.waitForURL(path('/create'));
+  await doors(page).getByRole('button', { name: '创作场景' }).click();
+  await page.waitForURL(path('/create/scene'));
 
   expect(leaks, 'the key goes only to the service, and only in a header').toEqual([]);
   expect(said.filter((line) => line.includes(KEY))).toEqual([]);
