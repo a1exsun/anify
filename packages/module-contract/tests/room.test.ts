@@ -25,6 +25,14 @@ const issuesOf = (change: (parts: RoomParts) => void) => {
   return checkRoom(parts.room, pack(parts))
 }
 
+test('a room stands in a town, in the wilderness or in one of 29 free apartments on 30 floors', () => {
+  const allowed = (place: unknown) => issuesOf(({ room }) => { room.place = place }).length === 0
+  assert.deepEqual([allowed({ type: 'town' }), allowed({ type: 'wild' })], [true, true])
+  const free = Array.from({ length: 4000 }, (_, unit) => unit).filter((unit) => allowed({ type: 'apartment', building: 'first', unit }))
+  assert.deepEqual([free.length, free[0], free[1], free.at(-1), free.includes(1201)], [29, 101, 201, 3001, false])
+  assert.equal(allowed({ type: 'apartment', building: 'first', unit: '1301' }), false)
+})
+
 test('accepts a room at every limit', () => {
   assert.deepEqual(issuesOf(() => {}), [])
   assert.deepEqual(issuesOf((parts) => {
@@ -67,6 +75,10 @@ const invalid: [says: string, change: (parts: RoomParts) => void][] = [
   ['room.json: id: must be 2-40 lowercase', ({ room }) => { room.id = 'a'.repeat(41) }],
   ['room.json: name.en is required', ({ room }) => { delete room.name.en }],
   ['room.json: script is not part of the room format', ({ room }) => { room.script = 'alert(1)' }],
+  ['room.json: place is required', ({ room }) => { delete room.place }],
+  ['room.json: place.type: ', ({ room }) => { room.place = { type: 'castle' } }],
+  ['room.json: place.unit is not part of the room format', ({ room }) => { room.place.unit = 1301 }],
+  ['room.json: place.building: ', ({ room }) => { room.place = { type: 'apartment', building: 'second', unit: 1301 } }],
   ['room.json: noCollision[0]: must not be empty', ({ room }) => { room.noCollision = [''] }],
   ['room.json: noCollision: no object has a name that begins with "rugg", "Rug"; the objects are "floor", "rug"', ({ room }) => { room.noCollision = ['rug', 'rugg', 'Rug'] }],
   ['room.json: noCollision: no object has a name that begins with "rug"; the objects have no names', ({ gltf }) => { for (const node of gltf.nodes) delete node.name }],

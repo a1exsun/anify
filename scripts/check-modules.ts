@@ -1,6 +1,10 @@
-// Checks the rooms, worlds and characters that a pull request adds or changes. HEAD is its merge, whose first parent is the branch it goes to.
+// Checks the rooms, worlds and characters that a pull request adds or changes. HEAD is its merge, whose first parent is the branch it goes to. No two rooms may have the same apartment.
 import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readJson } from '../packages/module-contract/src/json.ts'
+import type { Room } from '../packages/module-contract/src/room.ts'
 
 const KINDS = ['rooms/', 'worlds/', 'characters/']
 
@@ -19,11 +23,30 @@ export function changedModules(root: string): Map<string, boolean> {
   }))
 }
 
+/** The apartments that more than one folder in rooms/ has, also one that this pull request leaves alone. */
+export function sharedApartments(root: string): string[] {
+  const rooms = join(root, 'rooms')
+  const found = new Map<string, string[]>()
+  for (const id of readdirSync(rooms)) {
+    const file = join(rooms, id, 'room.json')
+    // What else is wrong with it, the check of its folder says.
+    const place = existsSync(file) ? (readJson(readFileSync(file)) as Partial<Room> | undefined)?.place : undefined
+    if (place?.type !== 'apartment') continue
+    const door = `${place.building} ${place.unit}`
+    found.set(door, [...(found.get(door) ?? []), id])
+  }
+  return [...found].filter(([, ids]) => ids.length > 1).map(([door, ids]) => `The apartment ${JSON.stringify(door)} belongs to more than one room: ${ids.map((id) => JSON.stringify(id)).join(', ')}`)
+}
+
 if (import.meta.main) {
   const root = fileURLToPath(new URL('..', import.meta.url))
   for (const [folder, ordinary] of changedModules(root)) {
     if (!ordinary) console.error(`${JSON.stringify(folder)} must hold only ordinary files, no programs and no links`)
     // It says itself what is wrong.
     if (!ordinary || spawnSync(process.execPath, ['apps/engine/scripts/publish-module.ts', folder], { cwd: root, stdio: 'inherit' }).status !== 0) process.exitCode = 1
+  }
+  for (const issue of sharedApartments(root)) {
+    console.error(issue)
+    process.exitCode = 1
   }
 }

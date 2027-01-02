@@ -12,6 +12,7 @@
     "./check-character-model": "./src/check-character-model.ts",
     "./email": "./src/email.ts",
     "./modules": "./src/modules.ts",
+    "./place": "./src/place.ts",
     "./publish-character": "./src/publish-character.ts",
     "./publish-room": "./src/publish-room.ts",
     "./publish-world": "./src/publish-world.ts",

@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
-import { changedModules } from './check-modules.ts'
+import { changedModules, sharedApartments } from './check-modules.ts'
 
 test('finds every room, world and character that a pull request adds or changes, whatever its files are called', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'anify-check-modules-'))
@@ -53,4 +53,22 @@ test('finds every room, world and character that a pull request adds or changes,
     write('worlds/new/world.json')
     chmodSync(join(root, 'worlds/new/world.json'), 0o755)
   }), { 'worlds/new': false })
+})
+
+test('names the rooms that have the same apartment, and no room of this repository does', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'anify-check-modules-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const write = (id: string, text: string) => {
+    mkdirSync(join(root, 'rooms', id), { recursive: true })
+    writeFileSync(join(root, 'rooms', id, 'room.json'), text)
+  }
+  const at = (unit: number) => JSON.stringify({ place: { type: 'apartment', building: 'first', unit } })
+  write('a', at(1101))
+  write('b', at(1301))
+  for (const [id, text] of Object.entries({ c: '{"place":{"type":"town"}}', d: '{"place":{"type":"town"}}', e: 'null', f: '{', g: '{}' })) write(id, text)
+  writeFileSync(join(root, 'rooms/LICENSE'), '')
+  assert.deepEqual(sharedApartments(root), [])
+  write('b\n', at(1101))
+  assert.deepEqual(sharedApartments(root), ['The apartment "first 1101" belongs to more than one room: "a", "b\\n"'])
+  assert.deepEqual(sharedApartments(join(import.meta.dirname, '..')), [])
 })

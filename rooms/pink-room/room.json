@@ -7,6 +7,7 @@
     "en": "A pink bedroom with an arched headboard, a string of lights, a round rug, a dressing table and a wardrobe. The window looks out on clouds and cherry blossoms."
   },
   "author": "Anify",
+  "place": { "type": "apartment", "building": "first", "unit": 1101 },
   "spawn": { "position": [0.75, 0, 1.35], "yaw": 12 },
   "noCollision": ["rug"]
 }

@@ -8,7 +8,7 @@ export const LIGHTS = 'KHR_lights_punctual'
 /** The parts of a small room without an issue. */
 export const roomParts = () => ({
   room: {
-    schemaVersion: 1, id: 'test-room', name: { zh: '房间', en: 'Room' }, description: { zh: '测试', en: 'Test' }, author: 'Anify',
+    schemaVersion: 1, id: 'test-room', name: { zh: '房间', en: 'Room' }, description: { zh: '测试', en: 'Test' }, author: 'Anify', place: { type: 'town' },
     spawn: { position: [0, 0, 1], yaw: 0 }, noCollision: ['rug'],
   } as Record<string, any>,
   // A floor of 4 by 4 metres, lifted by 2 and lowered by 2 again, so that a mistake in either matrix shows.
