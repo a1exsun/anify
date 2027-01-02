@@ -21,9 +21,8 @@ const content: [string, RegExp][] = [
 ]
 const fileType = /(^|\/)(LICENSE[^/]*|Dockerfile|commit-msg|pre-push|\.(docker|git|prettier)ignore|\.gitattributes|\.lfsconfig|\.node-version|\.prettierrc)$|\.(ts|tsx|js|css|html|svg|py|sh|sql|json|jsonc|rules|yml|yaml|md|txt|png|jpg|webp|woff2|glb|mp4|sb|h|cpp|cs|ini|uproject|uasset|umap|blend|npy|mid|mei)$/
 const maxBytes = 2_000_000
-const roomModel = /^rooms\/[^/]+\/room\.glb$/
-// MAX_MODEL_BYTES of packages/module-contract, whose packages may not be installed where this runs.
-const maxModelBytes = 3 * 1024 * 1024
+/** The models of rooms and characters have limits of their own: MAX_MODEL_BYTES and CHARACTER_MODEL of packages/module-contract, whose packages may not be installed where this runs. */
+const models: [RegExp, number][] = [[/^rooms\/[^/]+\/room\.glb$/, 3 * 1024 * 1024], [/^characters\/[^/]+\/model\.glb$/, 8 * 1024 * 1024]]
 /** Harmless text that looks like a leak, allowed only in the files that need it. */
 const containerHome = /\/home\/codex\b/g
 const googleSigner = /securetoken@system\.gserviceaccount\.com/g
@@ -77,7 +76,7 @@ export function inspect(path: string, bytes: Buffer, size = bytes.length): strin
   const text = bytes.toString('latin1').replace(allowed[path] ?? /$^/, '')
   return [
     ...(privateName.test(path) ? ['private file name'] : fileType.test(path) ? [] : ['file type is not in the list fileType of scripts/hygiene.ts']),
-    ...(size > (roomModel.test(path) ? maxModelBytes : maxBytes) ? ['large file'] : []),
+    ...(size > (models.find(([pattern]) => pattern.test(path))?.[1] ?? maxBytes) ? ['large file'] : []),
     ...content.filter(([, pattern]) => pattern.test(text)).map(([label]) => label),
     // The lock file quotes deprecation notices of npm packages, which name their authors.
     ...(path !== 'pnpm-lock.yaml' && holdsEmail(text) ? ['email address'] : []),

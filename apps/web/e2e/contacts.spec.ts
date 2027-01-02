@@ -16,7 +16,7 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 
 const sample = (id: string): ListedCharacter => {
   const { persona: _, ...card } = JSON.parse(readFileSync(new URL(`../../../characters/${id}/character.json`, import.meta.url), 'utf8')) as ListedCharacter & { persona: string };
-  return { ...card, portrait: `/r2/${id}.webp` };
+  return { ...card, portrait: `/r2/${id}.webp`, model: null };
 };
 const DRAFT = 'A'.repeat(32);
 const DRAFT_NAME = { zh: '雾里的灯塔看守人', en: 'The Keeper of the Lighthouse in the Fog' };

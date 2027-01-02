@@ -1,13 +1,16 @@
-// What becomes of the two files of a character when it is published or tried out. The command of Engine and the Worker of Studio both use this.
+// What becomes of the files of a character when it is published or tried out. The command of Engine and the Worker of Studio both use this.
 import type { z } from 'zod';
 import { character, chatCharacter, draftCharacter, type ChatCharacter, type PublishedCharacter } from './character.ts';
 import { MAX_PORTRAIT_BYTES, MAX_PORTRAIT_HEIGHT, MAX_PORTRAIT_WIDTH } from './character-limits.ts';
+import { characterModelIssues } from './check-character-model.ts';
 import { explain } from './issues.ts';
 import { readPicture, webpChunks, webpOf, type Chunk } from './picture.ts';
 import { storedFile } from './stored-file.ts';
 import { characterKey } from './trial.ts';
 
 export const CHARACTER_FILES = ['character.json', 'portrait.webp'] as const;
+/** The 3D model, which a character may go without. */
+export const MODEL_FILE = 'model.glb';
 
 const check = (format: z.ZodType) => (source: unknown) => explain(format.safeParse(source).error?.issues ?? [], source, 'character');
 /** What keeps a character out of a chat, or nothing. Each issue begins with its field. */
@@ -70,15 +73,15 @@ export function portraitIssues(bytes: Uint8Array): string[] {
 }
 
 /** What keeps these files from being published as the character of this folder, or nothing. */
-export function publicationIssues(folder: string, source: unknown, portrait: Uint8Array): string[] {
+export function publicationIssues(folder: string, source: unknown, portrait: Uint8Array, model?: Uint8Array): string[] {
   const issues = finalIssues(source);
   if ((source as { id?: unknown } | null)?.id !== folder) issues.push(`id: must be the name of its folder, ${folder}`);
-  return [...issues, ...portraitIssues(portrait)];
+  return [...issues, ...portraitIssues(portrait), ...(model ? characterModelIssues(model) : [])];
 }
 
-/** What to store for a character without issues: its portrait under a name that follows from its content, and its entry in WORLD_DATA. */
-export async function publication(source: ChatCharacter, portrait?: Uint8Array<ArrayBuffer>) {
-  const files = portrait ? [await storedFile('character', 'portrait.webp', portrait)] : [];
-  const value: PublishedCharacter = { ...source, portrait: files[0] ? `/r2/${files[0].key}` : null };
-  return { files, entry: { key: characterKey(source.id), value: JSON.stringify(value) } };
+/** What to store for a character without issues: its portrait and its 3D model under names that follow from their content, and its entry in WORLD_DATA. */
+export async function publication(source: ChatCharacter, portrait?: Uint8Array<ArrayBuffer>, model?: Uint8Array<ArrayBuffer>) {
+  const [picture, figure] = await Promise.all([portrait && storedFile('character', 'portrait.webp', portrait), model && storedFile('character', MODEL_FILE, model)]);
+  const value: PublishedCharacter = { ...source, portrait: picture ? `/r2/${picture.key}` : null, model: figure ? `/r2/${figure.key}` : null };
+  return { files: [picture, figure].filter((file) => file !== undefined), entry: { key: characterKey(source.id), value: JSON.stringify(value) } };
 }

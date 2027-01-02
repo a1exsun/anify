@@ -35,7 +35,7 @@ export const roomParts = () => ({
 })
 export type RoomParts = ReturnType<typeof roomParts>
 
-export function pack({ gltf, binary }: Pick<RoomParts, 'gltf' | 'binary'>): Buffer {
+export function pack({ gltf, binary }: { gltf: object; binary: Uint8Array }): Buffer {
   const json = Buffer.from(JSON.stringify(gltf))
   const text = Buffer.concat([json, Buffer.alloc(-json.length & 3, ' ')])
   const word = (...values: number[]) => Buffer.from(new Uint32Array(values).buffer)
@@ -69,8 +69,48 @@ export const testCharacter = () => ({
   face: { x: 0.4, y: 0.05, width: 0.2, height: 0.15 }, figure: { x: 0.1, y: 0, width: 0.8, height: 1 },
 }) satisfies Character
 
-/** The two files of the folder characters/test-friend. */
+/** The two files that the folder characters/test-friend must have. */
 export const sampleCharacter = () => ({ 'character.json': Buffer.from(JSON.stringify(testCharacter())), 'portrait.webp': webp(600, 900) })
+
+/** The parts of a model of a character without an issue: one triangle on one bone, which the animation Idle turns. */
+export const figureParts = () => {
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const pieces: Uint8Array[] = [
+    new Uint8Array(new Float32Array([-0.2, 0, 0, 0.2, 0, 0, 0, 1.7, 0]).buffer), new Uint8Array(12), new Uint8Array(new Uint8Array(12).map((_, at) => at % 4 ? 0 : 255)),
+    new Uint8Array(new Uint16Array([0, 1, 2, 0]).buffer), new Uint8Array(new Float32Array(identity).buffer), new Uint8Array(new Float32Array([0, 1]).buffer),
+    new Uint8Array(new Float32Array([0, 0, 0, 1, 0, 1, 0, 0]).buffer), webp(16, 16), new Uint8Array(new Uint32Array([2]).buffer),
+  ]
+  const bufferViews: Record<string, any>[] = []
+  let length = 0
+  for (const piece of pieces) {
+    bufferViews.push({ buffer: 0, byteOffset: length, byteLength: piece.length })
+    length += piece.length
+  }
+  return {
+    gltf: {
+      asset: { version: '2.0' },
+      extensionsUsed: ['EXT_texture_webp', 'KHR_materials_unlit'],
+      scenes: [{ nodes: [0, 1] }],
+      nodes: [{ name: 'body', mesh: 0, skin: 0 }, { name: 'hip' }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0, JOINTS_0: 1, WEIGHTS_0: 2 }, indices: 3, material: 0, targets: [{ POSITION: 7 }] }] }],
+      materials: [{ name: 'skin', alphaMode: 'BLEND', extensions: { KHR_materials_unlit: {} }, pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+      textures: [{ extensions: { EXT_texture_webp: { source: 0 } } }],
+      images: [{ name: 'face', mimeType: 'image/webp', bufferView: 7 }],
+      skins: [{ joints: [1], inverseBindMatrices: 4 }],
+      animations: [{ name: 'Idle', channels: [{ sampler: 0, target: { node: 1, path: 'rotation' } }], samplers: [{ input: 5, output: 6 }] }],
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }, { bufferView: 1, componentType: 5121, count: 3, type: 'VEC4' },
+        { bufferView: 2, componentType: 5121, count: 3, type: 'VEC4', normalized: true }, { bufferView: 3, componentType: 5123, count: 3, type: 'SCALAR' },
+        { bufferView: 4, componentType: 5126, count: 1, type: 'MAT4' }, { bufferView: 5, componentType: 5126, count: 2, type: 'SCALAR' }, { bufferView: 6, componentType: 5126, count: 2, type: 'VEC4' },
+        // As Blender writes an expression: nothing but the one corner that moves.
+        { componentType: 5126, count: 3, type: 'VEC3', sparse: { count: 1, indices: { bufferView: 8, componentType: 5125 }, values: { bufferView: 0, byteOffset: 24 } } },
+      ],
+      bufferViews,
+      buffers: [{ byteLength: length }],
+    } as Record<string, any>,
+    binary: Buffer.concat(pieces),
+  }
+}
 
 type LocaleData = Record<'metadata', Record<string, any>> & { campaigns: any[]; documents: Record<string, string> }
 /** The world of the folder worlds/test-bay: a town between two places for adventures, with a short prologue and one campaign. */

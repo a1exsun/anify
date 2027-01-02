@@ -10,7 +10,7 @@ const person = (id: string, characterId?: string) => ({ id, characterId, name: `
 const area = { x: 0, y: 0, width: 1, height: 1 };
 const character = (id: string): ListedCharacter => ({
   schemaVersion: 1, id, author: 'Somebody', age: 20, name: { zh: `${id}中`, en: `${id} en` }, title: { zh: '', en: '' }, description: { zh: '', en: '' },
-  greeting: { zh: '你好。', en: 'Hello.' }, face: area, figure: area, portrait: `/r2/${id}.webp`,
+  greeting: { zh: '你好。', en: 'Hello.' }, face: area, figure: area, portrait: `/r2/${id}.webp`, model: null,
 });
 
 test('everybody stands in one list in the order of the published characters, with their author, and nobody comes twice', () => {

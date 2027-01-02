@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { emptyCharacter, type PublishedCharacter } from '../src/character.ts'
-import { entryKey, moduleIssues, modulePublication } from '../src/modules.ts'
+import { CHARACTER_MODEL } from '../src/character-limits.ts'
+import { entryKey, folderIssues, moduleIssues, modulePublication } from '../src/modules.ts'
 import { webpOf } from '../src/picture.ts'
 import { chatIssues, cleanPortrait, draftIssues, portraitIssues, publication, publicationIssues } from '../src/publish-character.ts'
-import { jpeg, sampleCharacter, testCharacter, webp } from './sample.ts'
+import { figureParts, jpeg, pack, sampleCharacter, testCharacter, webp } from './sample.ts'
 
 const issuesOf = (change: Record<string, unknown>, id = 'test-friend') => publicationIssues(id, { ...testCharacter(), ...change }, webp(600, 900))
 
@@ -81,12 +82,33 @@ test('a folder is published as one entry with the text for the model', async () 
   assert.equal(portrait.type, 'image/webp')
   assert.equal(entry.key, entryKey('character', 'test-friend'))
   const value = JSON.parse(entry.value) as PublishedCharacter
-  assert.deepEqual(value, { ...testCharacter(), portrait: `/r2/${portrait.key}` })
+  assert.deepEqual(value, { ...testCharacter(), portrait: `/r2/${portrait.key}`, model: null })
   assert.equal(JSON.parse((await publication({ ...testCharacter(), face: null })).entry.value).portrait, null)
   assert.equal(JSON.parse((await publication({ ...testCharacter(), adult: true })).entry.value).adult, true)
 
   files.set('character.json', new TextEncoder().encode(JSON.stringify({ ...testCharacter(), persona: `Write to ${['somebody', 'players.dev'].join('@')}` })))
   assert.deepEqual(moduleIssues('character', 'test-friend', files), ['character.json: holds an email address; remove it, because everybody could read it'])
   files.delete('portrait.webp')
-  assert.deepEqual(moduleIssues('character', 'test-friend', files), ['must hold exactly character.json, portrait.webp'])
+  assert.deepEqual(moduleIssues('character', 'test-friend', files), [FOLDER])
+})
+
+const FOLDER = 'must hold exactly character.json, portrait.webp and, if there is a 3D model, model.glb'
+
+test('a folder may also hold a 3D model, which has a size of its own and is published with the rest', async () => {
+  const files = new Map(Object.entries({ ...sampleCharacter(), 'model.glb': pack(figureParts()) }).map(([name, bytes]) => [name, new Uint8Array(bytes)]))
+  assert.deepEqual(moduleIssues('character', 'test-friend', files), [])
+  const { files: stored, entry } = await modulePublication('character', files, 1)
+  const model = stored[1]!
+  assert.match(model.key, /^modules\/characters\/[0-9a-f]{64}\.glb$/)
+  assert.deepEqual([model.name, model.type, JSON.parse(entry.value).model], ['model.glb', 'model/gltf-binary', `/r2/${model.key}`])
+
+  const sizes = (model: number) => folderIssues('character', new Map([['character.json', 9], ['portrait.webp', 1_000_000], ['model.glb', model]]))
+  assert.deepEqual(sizes(CHARACTER_MODEL.bytes), [])
+  assert.deepEqual(sizes(CHARACTER_MODEL.bytes + 1), [`model.glb: is ${CHARACTER_MODEL.bytes + 1} bytes; the maximum is ${CHARACTER_MODEL.bytes}`])
+  assert.deepEqual(folderIssues('character', new Map([['character.json', 9], ['portrait.webp', 9], ['room.glb', 9]])), [FOLDER])
+
+  files.set('model.glb', new Uint8Array(pack({ ...figureParts(), gltf: { ...figureParts().gltf, asset: { version: '2.0', copyright: ['somebody', 'players.dev'].join('@') } } })))
+  assert.deepEqual(moduleIssues('character', 'test-friend', files), ['model.glb: holds an email address; remove it, because everybody could read it'])
+  files.set('model.glb', new Uint8Array(9))
+  assert.match(moduleIssues('character', 'test-friend', files).join(), /^model\.glb: is not a glTF/)
 })

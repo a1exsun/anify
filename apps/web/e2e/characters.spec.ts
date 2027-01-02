@@ -12,7 +12,7 @@ test.use({ hasTouch: true, isMobile: true });
 
 const characters = ['lyra', 'lynn', 'thera'].map((id): ListedCharacter => {
   const { persona: _, ...card } = JSON.parse(readFileSync(new URL(`../../../characters/${id}/character.json`, import.meta.url), 'utf8')) as ListedCharacter & { persona: string };
-  return { ...card, portrait: `/r2/${id}.webp` };
+  return { ...card, portrait: `/r2/${id}.webp`, model: null };
 });
 
 for (const [language, width, height] of [['zh', 390, 844], ['en', 320, 568]] as const) {

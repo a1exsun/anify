@@ -1,4 +1,4 @@
-// The format of a character: character.json, beside its picture portrait.webp.
+// The format of a character: character.json, beside its picture portrait.webp and, if it has one, its 3D model model.glb.
 import { z } from 'zod';
 import { CHARACTER_LIMITS as LIMITS, MIN_AGE } from './character-limits.ts';
 import { author, draftAuthor, MODULE_ID, MODULE_ID_HINT, text, word } from './room.ts';
@@ -55,8 +55,8 @@ export type Area = z.infer<typeof area>;
 export type Character = z.infer<typeof character>;
 export type ChatCharacter = z.infer<typeof chatCharacter>;
 export type DraftCharacter = z.infer<typeof draftCharacter>;
-/** A character as WORLD_DATA holds it, with the address of its portrait. Only one that is tried out may lack the portrait and the areas. */
-export interface PublishedCharacter extends ChatCharacter { portrait: string | null }
+/** A character as WORLD_DATA holds it, with the addresses of its portrait and its 3D model. Only one that is tried out may lack the portrait and the areas. */
+export interface PublishedCharacter extends ChatCharacter { portrait: string | null; model: string | null }
 /** The same as Engine lists it, without the long text for the model. */
 export type ListedCharacter = Omit<PublishedCharacter, 'persona'>;
 

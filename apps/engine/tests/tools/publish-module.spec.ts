@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import type { PublishedCharacter } from '@anify/module-contract/character';
 import type { PublishedRoom } from '@anify/module-contract/room';
-import { sampleCharacter, sampleRoom, sampleWorld } from '../../../../packages/module-contract/tests/sample.ts';
+import { figureParts, pack, sampleCharacter, sampleRoom, sampleWorld } from '../../../../packages/module-contract/tests/sample.ts';
 import { createEnv, MemoryKV, send } from '../helpers/engine-env.ts';
 
 const engine = join(import.meta.dirname, '../..');
@@ -107,14 +107,17 @@ test('a world is stored with its pictures and the next revision', async (t) => {
 test('a character is stored with its persona, and the list for players leaves that out', async (t) => {
   const { character, step, calls, kept, remove } = workspace();
   t.after(remove);
+  writeFileSync(join(character, 'model.glb'), pack(figureParts()));
   assert.match(step([character, '--write']), /^0 characters:test-friend is published\.\n$/u);
   const published = JSON.parse(kept('characters:test-friend')) as PublishedCharacter;
   assert.match(published.portrait!, /^\/r2\/modules\/characters\/[0-9a-f]{64}\.webp$/u);
-  assert.deepEqual(published, { ...JSON.parse(readFileSync(join(character, 'character.json'), 'utf8')), portrait: published.portrait });
+  assert.deepEqual(published, { ...JSON.parse(readFileSync(join(character, 'character.json'), 'utf8')), portrait: published.portrait, model: published.model });
+  assert.match(published.model!, /^\/r2\/modules\/characters\/[0-9a-f]{64}\.glb$/u);
+  assert.ok(calls().some((call) => call.endsWith('.glb --content-type model/gltf-binary --remote')), calls().join('\n'));
 
   const { persona, ...listed } = published;
   assert.notEqual(persona, '');
-  const tried = { ...published, id: 'draft-x-1', author: '', portrait: null };
+  const tried = { ...published, id: 'draft-x-1', author: '', portrait: null, model: null };
   const env = createEnv({ worldData: new MemoryKV({ 'characters:test-friend': JSON.stringify(published), 'trials:characters:draft-x-1': JSON.stringify(tried), 'characters:broken': '{', 'characters:empty': 'null', 'characters:other': JSON.stringify(published), 'rooms:broken': '{', 'rooms:attic': '{}' }) });
   const lines: object[] = [];
   for (const method of ['error', 'warn'] as const) t.mock.method(console, method, (line: string) => { lines.push(JSON.parse(line)); });

@@ -112,6 +112,8 @@ The door of the apartment leads to the published rooms, an adventure starts in a
 - `worlds/<id>/` with `world.json`, such as [lantern-bay](../../worlds/lantern-bay), in the format of [world.ts](../../packages/module-contract/src/world.ts), and up to
   60 pictures `pictures/<name>.jpg` or `.webp` of its own, each at most 200,000 bytes and 1536 pixels a side. `world.json` names them by that path. Other paths start with `/` and are files of the website.
 - `characters/<id>/` with `character.json` and `portrait.webp`, such as [lynn](../../characters/lynn), in the format of [character.ts](../../packages/module-contract/src/character.ts).
+  It may also hold a 3D model `model.glb`: glTF 2.0 binary with one person in metres, Y up, feet at the origin, facing +Z, everything inside the file, at most 8 MB and 100,000 triangles. An animation named `Idle` is what plays.
+  The other limits are in [character-limits.ts](../../packages/module-contract/src/character-limits.ts).
   `/api/v1/characters` lists them without the persona, which only the entry in KV holds.
 
 ```sh

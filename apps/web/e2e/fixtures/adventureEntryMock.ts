@@ -34,7 +34,7 @@ type Fault = (route: Route, commit: () => Promise<void>) => Promise<void>;
 const travellers = (['mira', 'orin'] as const).map((id): ListedCharacter => {
   const name = id === 'mira' ? 'Mira' : 'Orin';
   const both = (text: string) => ({ zh: text, en: text });
-  return { schemaVersion: 1, id, author: 'Test author', age: 30, name: both(name), title: both('Traveller'), description: both(`${name} is calm.`), greeting: both('Hello.'), portrait: id === 'mira' ? null : '/assets/characters/Lyra-Oravia.webp', face: null, figure: null };
+  return { schemaVersion: 1, id, author: 'Test author', age: 30, name: both(name), title: both('Traveller'), description: both(`${name} is calm.`), greeting: both('Hello.'), portrait: id === 'mira' ? null : '/assets/characters/Lyra-Oravia.webp', model: null, face: null, figure: null };
 });
 
 const MEDIA_INPUT = /^\$anify-adventure-(image|video)$/u;

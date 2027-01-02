@@ -3,10 +3,10 @@ import { isPicturePath } from './asset.ts';
 import { MAX_MODEL_BYTES } from './check-room.ts';
 import type { WorldSource } from './check.ts';
 import { holdsEmail } from './email.ts';
-import { MAX_PORTRAIT_BYTES } from './character-limits.ts';
+import { CHARACTER_MODEL, MAX_PORTRAIT_BYTES } from './character-limits.ts';
 import type { Character } from './character.ts';
 import { MAX_DEPTH, readJson } from './json.ts';
-import { CHARACTER_FILES, publicationIssues as characterIssues, publication as characterPublication } from './publish-character.ts';
+import { CHARACTER_FILES, MODEL_FILE, publicationIssues as characterIssues, publication as characterPublication } from './publish-character.ts';
 import { publicationIssues as roomIssues, publication as roomPublication, ROOM_FILES, roomKey } from './publish-room.ts';
 import { MAX_PICTURE_BYTES, MAX_PICTURES, publicationIssues as worldIssues, publication as worldPublication } from './publish-world.ts';
 import type { Room } from './room.ts';
@@ -34,7 +34,8 @@ export function folderIssues(kind: Kind, sizes: ReadonlyMap<string, number>): st
   const names = [...sizes.keys()];
   if (kind !== 'world') {
     const wanted = kind === 'room' ? ROOM_FILES : CHARACTER_FILES;
-    if (names.length !== wanted.length || wanted.some((name) => !sizes.has(name))) return [`must hold exactly ${wanted.join(', ')}`];
+    const optional = kind === 'character' && sizes.has(MODEL_FILE) ? 1 : 0;
+    if (names.length !== wanted.length + optional || wanted.some((name) => !sizes.has(name))) return [`must hold exactly ${wanted.join(', ')}${kind === 'character' ? ` and, if there is a 3D model, ${MODEL_FILE}` : ''}`];
   } else {
     if (!sizes.has('world.json')) return ['must hold world.json'];
     const other = names.filter((name) => name !== 'world.json' && !isPicturePath(name));
@@ -43,7 +44,7 @@ export function folderIssues(kind: Kind, sizes: ReadonlyMap<string, number>): st
   }
   return [...sizes].flatMap(([name, size]) => {
     // world.json is counted without its spaces later on.
-    const maximum = kind === 'character' ? MAX_PORTRAIT_BYTES : isPicturePath(name) ? MAX_PICTURE_BYTES : MAX_MODEL_BYTES;
+    const maximum = kind === 'character' ? (name === MODEL_FILE ? CHARACTER_MODEL.bytes : MAX_PORTRAIT_BYTES) : isPicturePath(name) ? MAX_PICTURE_BYTES : MAX_MODEL_BYTES;
     return size > maximum ? [`${name}: is ${size} bytes; the maximum is ${maximum}`] : [];
   });
 }
@@ -61,7 +62,7 @@ export function moduleIssues(kind: Kind, id: string, files: Files): string[] {
   return [
     ...(kind === 'room' ? roomIssues(id, data, files.get('room.glb')!, files.get('preview.jpg')!)
       : kind === 'world' ? worldIssues(id, data, picturesOf(files))
-      : characterIssues(id, data, files.get('portrait.webp')!)),
+      : characterIssues(id, data, files.get('portrait.webp')!, files.get(MODEL_FILE))),
     // The checks of the repository would refuse the pull request, which the author does not see.
     ...[...files].flatMap(([path, bytes]) => emailIssues(path, bytes)),
   ];
@@ -70,6 +71,6 @@ export function moduleIssues(kind: Kind, id: string, files: Files): string[] {
 /** What to store for a folder without issues. Only worlds count their revisions. */
 export async function modulePublication(kind: Kind, files: Files, revision: number): Promise<Publication> {
   if (kind === 'room') return roomPublication(readJson(files.get('room.json')!) as Room, files.get('room.glb')!, files.get('preview.jpg')!);
-  if (kind === 'character') return characterPublication(readJson(files.get('character.json')!) as Character, files.get('portrait.webp')!);
+  if (kind === 'character') return characterPublication(readJson(files.get('character.json')!) as Character, files.get('portrait.webp')!, files.get(MODEL_FILE));
   return worldPublication(readJson(files.get('world.json')!) as WorldSource, picturesOf(files), revision);
 }

@@ -42,9 +42,10 @@ export async function startModules() {
         for (const [path, address] of pictures) changes[`worlds/${worldId}/${path}`] = await bytes(address);
       }
       for (const { name } of (await entries.list({ prefix: characterKey('') })).keys) {
-        const { portrait, ...character } = await entries.get(name, 'json') as PublishedCharacter;
+        const { portrait, model, ...character } = await entries.get(name, 'json') as PublishedCharacter;
         changes[`characters/${character.id}/character.json`] = written(character);
         changes[`characters/${character.id}/portrait.webp`] = await bytes(portrait!);
+        if (model) changes[`characters/${character.id}/model.glb`] = await bytes(model);
       }
       github.connect(new URL('/github', await runtime.unsafeGetDirectURL('studio')).href);
       await github.push(changes);

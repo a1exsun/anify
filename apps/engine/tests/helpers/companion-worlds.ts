@@ -53,7 +53,7 @@ export function publishedCharacter(id: string, changes: Partial<PublishedCharact
   const character: PublishedCharacter = {
     schemaVersion: 1, id, author: 'Test author', age: 27, name: both('Ada Reed', '艾达'), title: both('Ferry pilot', '渡船人'),
     description: both('Steers the last ferry.', '驾着最后一班渡船。'), greeting: both('Get in.', '上船吧。'), persona: 'You are calm and speak little.',
-    portrait: null, face: null, figure: null, ...changes,
+    portrait: null, model: null, face: null, figure: null, ...changes,
   };
   return [characterKey(id), JSON.stringify(character)];
 }
