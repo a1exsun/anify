@@ -5,6 +5,7 @@ import { emptyCharacter, type ChatCharacter, type DraftCharacter, type ListedCha
 import { emailIssues, moduleIssues, written, type Kind, type Publication } from '@anify/module-contract/modules'
 import { chatIssues, MODEL_FILE, publication as characterPublication } from '@anify/module-contract/publish-character'
 import { publication, publicationIssues, type Pictures } from '@anify/module-contract/publish-world'
+import type { Place } from '@anify/module-contract/place'
 import { TRIAL } from '@anify/module-contract/trial'
 import { signed, type DraftRoom } from '@anify/module-contract/room'
 import { DurableObject } from 'cloudflare:workers'
@@ -66,11 +67,22 @@ export async function draftId(key: string): Promise<string> {
   return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))).slice(0, 32)
 }
 
-/** The ID of a new empty draft, or null when the account has too many. */
-export async function beginDraft(env: Env, uid: string, kind: Kind): Promise<string | null> {
+/** Where the player wants the room of a draft to stand, or null when they have not chosen yet. */
+export async function placeOf(env: Env, id: string): Promise<Place | null> {
+  const place = await env.CONTENT_DB.prepare('SELECT place FROM module_drafts WHERE id = ?1').bind(id).first<string>('place')
+  return place && JSON.parse(place)
+}
+
+/** Another place than the submitted one is a change of the draft. This takes no apartment yet. */
+export async function putPlace(env: Env, id: string, place: Place): Promise<void> {
+  await env.CONTENT_DB.prepare('UPDATE module_drafts SET submitted_version = IIF(place IS ?2, submitted_version, version - 1), place = ?2 WHERE id = ?1').bind(id, JSON.stringify(place)).run()
+}
+
+/** The ID of a new empty draft, or null when the account has too many. A room needs a place. */
+export async function beginDraft(env: Env, uid: string, kind: Kind, place?: Place): Promise<string | null> {
   const key = newKey()
   const id = await draftId(key)
-  return await env.MODULE_DRAFT.getByName(id).create(uid, kind, key) ? id : null
+  return await env.MODULE_DRAFT.getByName(id).create(uid, kind, key, place) ? id : null
 }
 
 /** What Web shows of a world before the player enters it to try it out. */
@@ -113,14 +125,14 @@ export class ModuleDraft extends DurableObject<Env> {
   private waiting?: { job: string; resolve: (answer: Answer | 'unreadable') => void }
 
   /** False when the account has too many drafts. */
-  async create(uid: string, kind: Kind, key: string): Promise<boolean> {
+  async create(uid: string, kind: Kind, key: string, place?: Place): Promise<boolean> {
     await this.ctx.storage.put({ kind, key })
     // First, so that a draft without its row disappears too.
     await this.ctx.storage.setAlarm(Date.now() + LIFETIME)
     const { meta } = await this.env.CONTENT_DB.prepare(
-      `INSERT INTO module_drafts (id, kind, owner_uid)
-       SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM module_drafts WHERE owner_uid = ?3) < ?4`
-    ).bind(this.ctx.id.name, kind, uid, MAX_DRAFTS).run()
+      `INSERT INTO module_drafts (id, kind, owner_uid, place)
+       SELECT ?1, ?2, ?3, ?5 WHERE (SELECT COUNT(*) FROM module_drafts WHERE owner_uid = ?3) < ?4`
+    ).bind(this.ctx.id.name, kind, uid, MAX_DRAFTS, place ? JSON.stringify(place) : null).run()
     if (!meta.changes) await this.ctx.storage.deleteAll()
     return meta.changes > 0
   }

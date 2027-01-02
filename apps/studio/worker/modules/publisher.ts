@@ -1,14 +1,17 @@
 import { entryKey, folderIssues, KINDS, moduleFolder, moduleIssues, modulePublication, type Files, type Kind } from '@anify/module-contract/modules'
+import type { Place } from '@anify/module-contract/place'
+import type { Room } from '@anify/module-contract/room'
 import { TRIAL, worldKey } from '@anify/module-contract/trial'
 import { DurableObject } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { release, settle } from './apartments.ts'
 import { BRANCH, connectModules, isSigned, type ModulesEnv, type PullRequest } from './github.ts'
 
 type Modules = NonNullable<Awaited<ReturnType<typeof connectModules>>>
 
-/** What players get of a module: the version of its folder in Git, which is missing when it was published otherwise, how often it was published, and the last commit with a version that was refused. */
-type Published = { tree?: string; revision?: number; refused?: string }
+/** What players get of a module: the version of its folder in Git, which is missing when it was published otherwise, how often it was published, the last commit with a version that was refused, and where a room stands. */
+type Published = { tree?: string; revision?: number; refused?: string; place?: Place }
 
 /** Before the key of a module: the names of all its files in the bucket. */
 const FILES = 'files:'
@@ -34,6 +37,8 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
   }
 
   private async publish(modules: Modules): Promise<void> {
+    // Before dev, so that one which is merged meanwhile still counts as open.
+    const open = [...(await modules.pullRequests()).values()].map(({ html_url }) => html_url)
     const commit = await modules.head(BRANCH)
     const wanted = new Map<string, { kind: Kind; id: string; sha: string }>()
     for (const kind of KINDS) {
@@ -85,7 +90,8 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
       // Every version, because the files of the last ones are still in the bucket.
       const kept = (await this.ctx.storage.get<string[]>(FILES + key)) ?? []
       await this.ctx.storage.put(FILES + key, [...new Set([...kept, ...stored.map((file) => file.key)])])
-      await this.ctx.storage.put('done', done.set(key, published))
+      const place = kind === 'room' ? (JSON.parse(new TextDecoder().decode(files.get('room.json'))) as Room).place : undefined
+      await this.ctx.storage.put('done', done.set(key, { ...published, place }))
       await this.env.WORLD_DATA.put(entry.key, entry.value, { metadata: published })
     }
     for (const [key, module] of wanted) await attempt(() => update(key, module))
@@ -97,6 +103,8 @@ export class ModulePublisher extends DurableObject<ModulesEnv> {
       })
     }
     if (failures.length > 0) throw new AggregateError(failures, failures.join('\n'))
+    // Not after a failure, because what was merged and could not be published yet would look as if nobody had it.
+    await settle(this.env, [...done].flatMap(([key, { tree, place }]) => (tree && place?.type === 'apartment' ? [{ ...place, room: key.slice(entryKey('room', '').length) }] : [])), open)
   }
 
   /** Deletes the files of the modules that were taken down, but for those that something else uses too. */
@@ -160,6 +168,8 @@ pushes.post('/', bodyLimit({ maxSize: 25 * 1024 * 1024 }), async (c) => {
   if (event === 'push' && ref === `refs/heads/${BRANCH}`) await c.env.MODULE_PUBLISHER.getByName('modules').request()
   if (event === 'pull_request' && action === 'closed') {
     await c.env.CONTENT_DB.prepare('UPDATE module_drafts SET state = ?2 WHERE pull_request = ?1').bind(pull_request.html_url, pull_request.merged ? 'live' : 'declined').run()
+    // After a merge the publisher finds the room on dev.
+    if (!pull_request.merged) await release(c.env, pull_request.html_url)
     await (await connectModules(c.env))?.clean(pull_request)
   }
   return c.body(null, 202)

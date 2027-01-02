@@ -53,7 +53,10 @@ let drafts: DurableObjectNamespace<ImpatientModuleDraft>
 let publisher: DurableObjectStub<ObservedModulePublisher>
 
 const { 'room.json': roomText, 'room.glb': roomModel, 'preview.jpg': photo } = sampleRoom()
-const testRoom = JSON.parse(roomText.toString())
+const { place: _, ...testRoom } = JSON.parse(roomText.toString())
+/** Where a room stands that has no door of its own. */
+const wild = { type: 'wild' }
+const at = (unit: number) => ({ type: 'apartment', building: 'first', unit })
 
 async function rpc(uid: string, method: string, params: object = {}) {
   const response = await onStudio('/mcp', {
@@ -75,7 +78,7 @@ function opened(result: ToolResult) {
   keys.set(answer.draft, answer.link.split('/').pop())
   return answer
 }
-const begin = async (uid: string, kind = 'room') => opened(await call(uid, 'open', { kind })).draft as string
+const begin = async (uid: string, kind = 'room', place: object = wild) => opened(await call(uid, 'open', { kind, ...(kind === 'room' && { place }) })).draft as string
 
 /** The version of a draft, as a page reads it before a change. */
 async function versionOf(path: string): Promise<number> {
@@ -294,7 +297,7 @@ it('says why rooms and worlds are off where the isolated origin is missing or on
   await server.getWorker('closed').applyD1Migrations('CONTENT_DB')
   const token = await firebaseToken('early')
   for (const name of ['open', 'run', 'submit']) {
-    const response = await server.getWorker('closed').fetch('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { kind: 'room' } } }) })
+    const response = await server.getWorker('closed').fetch('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { kind: 'room', place: wild } } }) })
     const { result } = await response.json() as { result: ToolResult }
     expect([result.isError, textOf(result)], name).toEqual([true, expect.stringContaining('GAME_ORIGIN')])
   }
@@ -430,7 +433,7 @@ it('limits the runs of a draft and the drafts of an account, and forgets a draft
   expect((await read(draft, 'room.glb')).status).toBe(404)
   expect((await onIsolated(`/room/${keyOf(draft)}`)).status).toBe(404)
   expect(await db.prepare('SELECT 1 FROM module_drafts WHERE id = ?').bind(draft).first()).toBeNull()
-  expect((await call('busy', 'open', { kind: 'room' })).isError).toBe(false)
+  expect((await call('busy', 'open', { kind: 'room', place: wild })).isError).toBe(false)
 })
 
 const licence = 'CC-BY-4.0'
@@ -441,7 +444,7 @@ async function finished(uid: string, id: string, change = {}) {
   return draft
 }
 const submit = (uid: string, draft: string) => call(uid, 'submit', { draft, licence })
-const roomFiles = (id: string, room: object = { ...testRoom, id }) => ({
+const roomFiles = (id: string, room: object = { ...testRoom, id, place: wild }) => ({
   [`rooms/${id}/room.json`]: Buffer.from(JSON.stringify(room)),
   [`rooms/${id}/room.glb`]: roomModel,
   [`rooms/${id}/preview.jpg`]: photo,
@@ -473,7 +476,7 @@ it('names the files of a room where no repository is set up', async () => {
     const response = await alone.fetch('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })
     return textOf((await response.json() as { result: ToolResult }).result)
   }
-  const { draft, link } = JSON.parse(await tool('open', { kind: 'room' }))
+  const { draft, link } = JSON.parse(await tool('open', { kind: 'room', place: wild }))
   const stub = (await alone.getEnv()).MODULE_DRAFT.getByName(draft)
   await stub.save(0, testRoom, new Uint8Array(roomModel), new Uint8Array(photo))
   const answer = await tool('submit', { draft, licence })
@@ -510,7 +513,7 @@ it('opens one pull request for a room, renews it, and gives players the room whi
   // The addresses that the command of Engine writes too, which its own test checks.
   const key = (name: 'room.glb' | 'preview.jpg') => `modules/rooms/${createHash('sha256').update(sampleRoom()[name]).digest('hex')}.${name.split('.')[1]}`
   expect(await kv.get('rooms:blue-room', 'json')).toEqual({
-    ...testRoom, id: 'blue-room', name: { zh: '蓝', en: 'Bluer' }, model: `/r2/${key('room.glb')}`, preview: `/r2/${key('preview.jpg')}`,
+    ...testRoom, id: 'blue-room', name: { zh: '蓝', en: 'Bluer' }, place: wild, model: `/r2/${key('room.glb')}`, preview: `/r2/${key('preview.jpg')}`,
   })
   expect((await kv.getWithMetadata('rooms:blue-room')).metadata).toEqual({ tree: expect.stringMatching(/^[0-9a-f]{40}$/), revision: 1 })
   const stored = (await files.get(key('room.glb')))!
@@ -670,7 +673,7 @@ it('skips a wrong room, says so at the commit, and removes every room that is no
   expect(textOf(await submit('calm', await finished('calm', 'by-hand')))).toContain('belongs to another room')
   const before = await kv.get('rooms:first')
   await github.push({
-    ...roomFiles('first', { ...testRoom, id: 'other' }),
+    ...roomFiles('first', { ...testRoom, id: 'other', place: wild }),
     ...roomFiles('Wrong'),
     ...roomFiles('extra'), 'rooms/extra/run.js': Buffer.from('1'),
     ...roomFiles('fourth'),
@@ -731,7 +734,7 @@ const withCover = (path = 'pictures/cover.jpg') => {
 it('begins only a room or a world, each with its guide and its own address', async () => {
   expect(textOf(await call('worlds', 'open'))).toContain('"room" or a "world"')
   expect((await call('worlds', 'open', { kind: 'planet' })).isError).toBe(true)
-  const room = opened(await call('worlds', 'open', { kind: 'room' }))
+  const room = opened(await call('worlds', 'open', { kind: 'room', place: wild }))
   const world = opened(await call('worlds', 'open', { kind: 'world' }))
   expect(room).toMatchObject({ kind: 'room', link: `${ISOLATED}/room/${keyOf(room.draft)}`, guide: expect.stringContaining('PointLight') })
   expect(world).toMatchObject({ kind: 'world', link: `${ISOLATED}/world/${keyOf(world.draft)}`, guide: expect.stringContaining('fight(') })
@@ -878,8 +881,8 @@ async function ask(uid: string, path = '', method = 'GET', body?: unknown) {
 const hand = async (uid: string, id: string, body: object = {}) =>
   ask(uid, `/${id}/submit`, 'POST', { licence, author: 'Lin', version: (await drafts.getByName(id).files())?.version ?? 0, ...body })
 /** A new draft of a player, with what a page has saved in it. */
-async function made(uid: string, room?: object) {
-  const { id, link } = (await ask(uid, '', 'POST', { kind: 'room' })).body
+async function made(uid: string, room?: object, place: object = wild) {
+  const { id, link } = (await ask(uid, '', 'POST', { kind: 'room', place })).body
   keys.set(id, link.split('/').pop())
   if (room) expect((await save(id, { room: { ...testRoom, author: '', ...room }, cover: photo })).status).toBe(200)
   return id as string
@@ -889,11 +892,11 @@ it('gives a player their own drafts in the game, and the key to nobody else', as
   expect((await onStudio('/api/drafts')).status).toBe(401)
   expect(await ask('player-1')).toEqual({ status: 200, body: { drafts: [] } })
   expect(await ask('player-1', '', 'POST', { kind: 'planet' })).toEqual({ status: 400, body: { error: 'kind' } })
-  const { status, body: draft } = await ask('player-1', '', 'POST', { kind: 'room' })
+  const { status, body: draft } = await ask('player-1', '', 'POST', { kind: 'room', place: wild })
   keys.set(draft.id, draft.link.split('/').pop())
   const { link, guide, ...listed } = draft
   expect(status).toBe(201)
-  expect(listed).toEqual({ id: expect.stringMatching(/^[\w-]{32}$/), kind: 'room', name: '', changedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/), preview: null, changed: false, state: 'draft', pullRequest: null })
+  expect(listed).toEqual({ id: expect.stringMatching(/^[\w-]{32}$/), kind: 'room', name: '', changedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/), preview: null, changed: false, state: 'draft', pullRequest: null, place: wild })
   expect(link).toMatch(new RegExp(`^${ISOLATED}/room/[\\w-]{43}$`))
   expect(guide).toContain('leave author empty')
   expect((await ask('player-1', `/${draft.id}`)).body).toEqual(draft)
@@ -921,7 +924,7 @@ it('gives a player their own drafts in the game, and the key to nobody else', as
 it('deletes a draft at once, also in the page that shows it, and makes room for another', async () => {
   const draft = await made('cleaner', {})
   for (let count = 1; count < 20; count += 1) await made('cleaner')
-  expect(await ask('cleaner', '', 'POST', { kind: 'room' })).toEqual({ status: 409, body: { error: 'too_many_drafts' } })
+  expect(await ask('cleaner', '', 'POST', { kind: 'room', place: wild })).toEqual({ status: 409, body: { error: 'too_many_drafts' } })
   const socket = new WebSocket(`${ISOLATED.replace('http', 'ws')}/room/${keyOf(draft)}/socket`)
   await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }))
   const closed = new Promise((resolve) => { socket.onclose = resolve })
@@ -932,7 +935,7 @@ it('deletes a draft at once, also in the page that shows it, and makes room for 
   expect((await onStudio(`/room/${draft}/room.json`)).status).toBe(404)
   expect((await save(draft, { version: 1 })).status).toBe(404)
   expect((await ask('cleaner', `/${draft}`, 'DELETE')).status).toBe(404)
-  expect((await ask('cleaner', '', 'POST', { kind: 'room' })).status).toBe(201)
+  expect((await ask('cleaner', '', 'POST', { kind: 'room', place: wild })).status).toBe(201)
 }, 15_000)
 
 it('submits a room with the name that the player gives, and says what became of it', async () => {
@@ -1061,7 +1064,7 @@ it('keeps a character with or without a portrait, although it has issues, and st
 
 it('gives a character to its owner alone, and to no page that runs code', async () => {
   const draft = await beginCharacter('maker')
-  const room = (await ask('maker', '', 'POST', { kind: 'room' })).body.id
+  const room = (await ask('maker', '', 'POST', { kind: 'room', place: wild })).body.id
   const none = { status: 404, body: { error: 'not_found' } }
   for (const [uid, id] of [['thief', draft], ['thief', 'x'.repeat(32)], ['maker', room]]) {
     expect(await ask(uid, `/${id}/character`), uid).toEqual(none)
@@ -1072,7 +1075,7 @@ it('gives a character to its owner alone, and to no page that runs code', async 
     expect(textOf(await call('maker', name, args)), name).toContain('no such draft')
   }
   expect(textOf(await call('maker', 'open', { kind: 'character' }))).toContain('"room" or a "world"')
-  expect(JSON.parse(textOf(await call('maker', 'open', { kind: 'room' }))).otherDrafts.map(({ kind }: { kind: string }) => kind)).not.toContain('character')
+  expect(JSON.parse(textOf(await call('maker', 'open', { kind: 'room', place: wild }))).otherDrafts.map(({ kind }: { kind: string }) => kind)).not.toContain('character')
   // Characters need no address of their own for code.
   const closed = await server.getWorker('closed')
   await closed.applyD1Migrations('CONTENT_DB')
@@ -1292,8 +1295,141 @@ it('says to a player when three rooms wait already, and where nothing can be mad
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return [response.status, await response.json() as any] as const
   }
-  expect(await on('closed', '', 'POST', { kind: 'room' })).toEqual([503, { error: 'off' }])
-  const [, { id }] = await on('alone', '', 'POST', { kind: 'room' })
+  expect(await on('closed', '', 'POST', { kind: 'room', place: wild })).toEqual([503, { error: 'off' }])
+  const [, { id }] = await on('alone', '', 'POST', { kind: 'room', place: wild })
   await (await server.getWorker('alone').getEnv()).MODULE_DRAFT.getByName(id).save(0, { ...testRoom, author: '' }, new Uint8Array(roomModel), new Uint8Array(photo))
   expect(await on('alone', `/${id}/submit`, 'POST', { licence, author: 'Keen', version: 1 })).toEqual([503, { error: 'no_repository' }])
+})
+
+/** The door numbers that somebody has, each with the room in it if that belongs to this player. */
+const doors = async (uid: string) => Object.fromEntries((await ask(uid, '/apartments')).body.taken.map(({ unit, room }: { unit: number; room: string | null }) => [unit, room]))
+
+it('keeps a player choosing where a room stands, and submits it only with a place', async () => {
+  for (const place of [undefined, {}, { type: 'castle' }, at(1201), at(102), { ...at(1301), floor: 1 }, { ...wild, unit: 1301 }]) {
+    expect(await ask('mover', '', 'POST', { kind: 'room', place }), JSON.stringify(place)).toEqual({ status: 400, body: { error: 'place' } })
+  }
+  const draft = await made('mover', { id: 'moving-room' }, at(2901))
+  const guide = async () => (await ask('mover', `/${draft}`)).body.guide
+  expect(await guide()).toContain('four walls and a ceiling')
+  expect(await ask('mover', `/${draft}/place`, 'PUT', at(1201))).toEqual({ status: 400, body: { error: 'place' } })
+  for (const [uid, id] of [['thief', draft], ['mover', await beginCharacter('mover')]]) expect((await ask(uid, `/${id}/place`, 'PUT', wild)).status).toBe(404)
+  expect((await ask('mover', `/${draft}/place`, 'PUT', { type: 'town' })).status).toBe(204)
+  expect((await ask('mover', `/${draft}`)).body.place).toEqual({ type: 'town' })
+  expect(await guide()).toContain('a place in a town')
+  // The AI cannot choose it.
+  expect(await (await save(draft, { room: { ...testRoom, place: wild } })).text()).toContain('place')
+
+  // As a draft from before places were chosen.
+  await db.prepare('UPDATE module_drafts SET place = NULL WHERE id = ?').bind(draft).run()
+  expect(await hand('mover', draft)).toEqual({ status: 400, body: { error: 'place' } })
+  await ask('mover', `/${draft}/place`, 'PUT', wild)
+  const { body: { pullRequest } } = await hand('mover', draft)
+  expect(JSON.parse(github.read('module/rooms/moving-room').get('rooms/moving-room/room.json')!.toString()).place).toEqual(wild)
+  expect(github.pulls.at(-1)!.body).toContain('Place: Wilderness')
+  const changed = async () => (await ask('mover', `/${draft}`)).body.changed
+  await ask('mover', `/${draft}/place`, 'PUT', wild)
+  expect(await changed()).toBe(false)
+  await ask('mover', `/${draft}/place`, 'PUT', at(2901))
+  expect(await changed()).toBe(true)
+  expect((await hand('mover', draft)).body.pullRequest).toBe(pullRequest)
+  expect([await changed(), (await doors('mover'))[2901]]).toEqual([false, 'moving-room'])
+  await github.closePull(github.pulls.length)
+})
+
+it('gives an apartment to one of two players who submit at once, and to the other when it is free again', async () => {
+  const players = ['left', 'right']
+  const own = Object.fromEntries(await Promise.all(players.map(async (uid) => [uid, await made(uid, { id: `${uid}-room` }, at(2501))])))
+  // A draft alone takes nothing.
+  expect(await doors('left')).not.toHaveProperty('2501')
+  const answers = await Promise.all(players.map((uid) => hand(uid, own[uid])))
+  const winner = players[answers.findIndex(({ status }) => status === 200)]
+  const loser = players.find((uid) => uid !== winner)!
+  expect(answers[players.indexOf(loser)]).toEqual({ status: 409, body: { error: 'unit_taken' } })
+  expect(await doors(winner)).toMatchObject({ 1201: null, 2501: `${winner}-room` })
+  // Others only learn that somebody is there.
+  expect((await doors(loser))[2501]).toBeNull()
+  const pull = github.pulls.at(-1)!
+  // Again in the same apartment.
+  expect((await hand(winner, own[winner])).body.pullRequest).toBe(pull.html_url)
+  // Somewhere else, so the first one is free.
+  await ask(winner, `/${own[winner]}/place`, 'PUT', at(2601))
+  expect((await hand(winner, own[winner])).status).toBe(200)
+  expect(await doors(winner)).not.toHaveProperty('2501')
+  expect((await hand(loser, own[loser])).status).toBe(200)
+  // A fork closes a pull request with the same branch.
+  await github.deliver('pull_request', { action: 'closed', pull_request: { ...pull, html_url: 'https://github.test/fork', head: { ...pull.head, repo: null } } })
+  expect(await doors(winner)).toMatchObject({ 2501: null, 2601: `${winner}-room` })
+  await github.closePull(pull.number)
+  expect(await doors(winner)).not.toHaveProperty('2601')
+  await github.closePull(github.pulls.length)
+  expect(await doors(winner)).not.toHaveProperty('2501')
+})
+
+it('leaves no apartment taken when the pull request cannot be opened', async () => {
+  const draft = await made('unlucky', { id: 'unlucky-room' }, at(2401))
+  github.hooks.before = async (path) => { if (path.endsWith('/git/commits')) throw new Error('Broken') }
+  expect((await onStudio(`/api/drafts/${draft}/submit`, { method: 'POST', headers: { Authorization: `Bearer ${await firebaseToken('unlucky')}` }, body: JSON.stringify({ licence, author: 'Lin', version: 1 }) })).status).toBe(500)
+  github.hooks.before = async () => {}
+  expect(await doors('unlucky')).not.toHaveProperty('2401')
+})
+
+it('keeps the apartment of a published room until it is taken down or has moved, whoever published it', async () => {
+  const draft = await made('settler', { id: 'settled-room' }, at(2301))
+  await hand('settler', draft)
+  await github.push(roomFiles('of-the-house', { ...testRoom, id: 'of-the-house', place: at(2101) }))
+  await eventually(async () => expect(await doors('settler')).toMatchObject({ 2301: 'settled-room', 2101: null }))
+  expect(await hand('guest', await made('guest', { id: 'guest-room' }, at(2101)))).toEqual({ status: 409, body: { error: 'unit_taken' } })
+
+  await github.merge(github.pulls.length)
+  const isLiveAt = (unit: number) => eventually(async () => {
+    expect((await kv.get('rooms:settled-room', 'json') as { place: unknown } | null)?.place).toEqual(at(unit))
+    expect(await db.prepare('SELECT unit FROM module_apartments WHERE module_id = ? AND published').bind('settled-room').all().then(({ results }) => results)).toEqual([{ unit }])
+  })
+  await isLiveAt(2301)
+  // While a move waits for its review, both are taken, and a refusal frees only the new one.
+  await ask('settler', `/${draft}/place`, 'PUT', at(2201))
+  await hand('settler', draft)
+  expect(await doors('settler')).toMatchObject({ 2301: 'settled-room', 2201: 'settled-room' })
+  await github.closePull(github.pulls.length)
+  expect(await doors('settler')).toMatchObject({ 2301: 'settled-room' })
+  expect(await doors('settler')).not.toHaveProperty('2201')
+  await hand('settler', draft)
+  await github.merge(github.pulls.length)
+  await isLiveAt(2201)
+  await eventually(async () => expect(await doors('settler')).not.toHaveProperty('2301'))
+
+  await github.revert('settled-room')
+  await eventually(async () => expect(await doors('settler')).not.toHaveProperty('2201'))
+
+  // GitHub never told of the end of a pull request.
+  await hand('settler', draft)
+  github.pulls.at(-1)!.state = 'closed'
+  await publisher.request()
+  await eventually(async () => expect((await publisher.next())! - Date.now()).toBeGreaterThan(9 * 60_000))
+  expect(await doors('settler')).toHaveProperty('2201')
+  await db.prepare('UPDATE module_apartments SET claimed_at = claimed_at - 600').run()
+  await publisher.request()
+  await eventually(async () => expect(await doors('settler')).not.toHaveProperty('2201'))
+  await github.revert('of-the-house')
+  await eventually(async () => expect(await doors('settler')).not.toHaveProperty('2101'))
+})
+
+it('tells an AI how to name a place, and which apartments are taken', async () => {
+  const refused = async (args: object) => {
+    const result = await call('agent', 'open', { kind: 'room', ...args })
+    expect(result.isError).toBe(true)
+    return textOf(result)
+  }
+  expect(await refused({})).toMatch(/Ask the user where the room stands.*"town".*101, 201 and so on up to 3001.*taken: 1201/)
+  expect(await refused({ place: at(7) })).toContain('"apartment"')
+  const draft = await begin('agent', 'room', at(1901))
+  await save(draft, { room: { ...testRoom, id: 'agent-room' }, cover: photo })
+  expect((await submit('agent', draft)).isError).toBe(false)
+  expect(await refused({ place: at(1901) })).toContain('The apartment 1901 is taken')
+  expect(textOf(await call('agent', 'submit', { draft, licence, place: at(1201) }))).toContain('say it with place')
+  expect((await call('agent', 'submit', { draft, licence, place: { type: 'town' } })).isError).toBe(false)
+  expect(opened(await call('agent', 'open', { draft }))).toMatchObject({ place: { type: 'town' }, guide: expect.stringContaining('a place in a town') })
+  expect(await doors('agent')).not.toHaveProperty('1901')
+  expect(textOf(await call('agent', 'submit', { draft: await begin('agent', 'world'), licence, place: wild }))).toContain('Only a room has a place')
+  await github.closePull(github.pulls.length)
 })

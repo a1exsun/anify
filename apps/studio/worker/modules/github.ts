@@ -3,6 +3,7 @@ import { isPicturePath } from '@anify/module-contract'
 import type { Character } from '@anify/module-contract/character'
 import type { WorldSource } from '@anify/module-contract/check'
 import { moduleFolder, type Files, type Kind } from '@anify/module-contract/modules'
+import { placeText, type Place } from '@anify/module-contract/place'
 import { MODEL_FILE } from '@anify/module-contract/publish-character'
 import type { Room } from '@anify/module-contract/room'
 import { importPKCS8, SignJWT } from 'jose'
@@ -13,7 +14,8 @@ export type ModulesEnv = Env & { GITHUB_APP_ID?: string; GITHUB_APP_KEY?: string
 export const BRANCH = 'dev'
 const PREFIX = 'module/'
 type Entry = { path: string; mode: string; type: string; sha: string; size?: number }
-export type Module = { kind: Kind; id: string; files: Files }
+/** Only a room has a place. */
+export type Module = { kind: Kind; id: string; files: Files; place?: Place }
 export type PullRequest = { number: number; state: string; merged?: boolean; html_url: string; head: { ref: string; sha: string; repo: { full_name: string } | null } }
 
 class GitHubError extends Error {
@@ -49,8 +51,8 @@ function describe({ kind, id, files }: Module, repo: string, commit: string): { 
   const licence = '[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)'
   const write = (name: string, ...parts: string[]) => ({ title: `${kind[0].toUpperCase()}${kind.slice(1)}: ${plain(name)}`, body: `${parts.join('\n\n')}\n` })
   if (kind === 'room') {
-    const { name, description, author } = data as Room
-    return write(name.en, picture('preview.jpg'), quoted(name.zh, description.zh), quoted(name.en, description.en), quoted(`Author: ${author}`), `License: ${licence}`)
+    const { name, description, author, place } = data as Room
+    return write(name.en, picture('preview.jpg'), quoted(name.zh, description.zh), quoted(name.en, description.en), quoted(`Place: ${placeText(place)}`), quoted(`Author: ${author}`), `License: ${licence}`)
   }
   /** Ours keep their copyright. */
   const unless = `License: ${licence}, unless [${kind}s/LICENSE](https://github.com/${repo}/blob/${BRANCH}/${kind}s/LICENSE) names this ${kind}`

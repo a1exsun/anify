@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { checkRoom } from '@anify/module-contract/check'
+import { placed } from '@anify/module-contract/room'
 import { expect } from '@playwright/test'
 import { draftTest, frameIn, goOn, open, openNewer, type Draft } from './harness.ts'
 
@@ -8,6 +9,11 @@ const test = draftTest('room')
 
 const room = new URL('../../../rooms/pink-room/', import.meta.url)
 const file = (name: string) => readFileSync(new URL(name, room))
+/** What a draft holds of room.json, without the place that the player chose. */
+const inDraft = () => {
+  const { place: _, ...rest } = JSON.parse(file('room.json').toString())
+  return rest
+}
 
 async function save({ link }: Draft, room: string, model: Uint8Array) {
   const form = new FormData()
@@ -160,14 +166,14 @@ test('a photo from outside looks into the room, and one mesh with all the walls 
 
 test('the room of the repository comes back as it was', async ({ page, draft }) => {
   test.skip(!existsSync(room), 'This installation has other rooms.')
-  await save(draft, file('room.json').toString(), file('room.glb'))
+  await save(draft, JSON.stringify(inDraft()), file('room.glb'))
   await open(page, draft)
   for (let round = 0; round < 3; round += 1) {
     const { issues, value } = await draft.run('return room')
     expect(issues).toEqual([])
-    expect(value).toEqual(JSON.parse(file('room.json').toString()))
+    expect(value).toEqual(inDraft())
     const saved = (await download(draft, 'room.glb'))!
-    expect(checkRoom(value, saved)).toEqual([])
+    expect(checkRoom(placed(value as object), saved)).toEqual([])
     expect(outline(saved)).toEqual(outline(file('room.glb')))
     await page.reload()
     await expect(page.getByRole('status')).toHaveText('Connected, waiting for the AI')

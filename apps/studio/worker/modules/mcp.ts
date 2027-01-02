@@ -1,11 +1,14 @@
 // The MCP server for the AI of a user: Streamable HTTP without sessions, one JSON answer for each request.
+import type { Place } from '@anify/module-contract/place'
+import { place as placeFormat } from '@anify/module-contract/room'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { authMiddleware, type StudioWorkerContext } from '../auth.ts'
 import { separateOrigin } from '../../shared/isolated-origin.ts'
-import { beginDraft, MAX_DRAFTS } from './draft.ts'
+import { takenApartments } from './apartments.ts'
+import { beginDraft, MAX_DRAFTS, placeOf, putPlace } from './draft.ts'
 import { submit } from './submit.ts'
-import { answered, CHAT_PAGE, failed, GUIDES, INSTRUCTIONS, LICENCE, record, TOOLS, type ToolResult } from './tools.ts'
+import { answered, CHAT_PAGE, failed, guideOf, INSTRUCTIONS, LICENCE, PLACES, record, TOOLS, type ToolResult } from './tools.ts'
 
 const isDraftId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{32}$/.test(value)
 
@@ -17,25 +20,43 @@ const ownsBuilt = async (env: Env, uid: string, draft: string): Promise<boolean>
 }
 const NO_DRAFT = 'There is no such draft in this account.'
 
-async function open(env: Env, uid: string, wanted: unknown, wantedKind: unknown): Promise<ToolResult> {
+/** The place that an AI names, or nothing when it has another form. */
+const readPlace = (value: unknown): Place | undefined => placeFormat.safeParse(value).data
+const NO_PLACE = `Ask the user where the room stands, and say it with place: ${PLACES}.`
+
+async function open(env: Env, uid: string, wanted: unknown, wantedKind: unknown, wantedPlace: unknown): Promise<ToolResult> {
   let draft = wanted
   let kind = wantedKind
   if (draft === undefined) {
     if (!isBuilt(kind)) return failed('Say with kind whether to begin a "room" or a "world".')
-    draft = await beginDraft(env, uid, kind) ?? undefined
+    const place = kind === 'room' ? readPlace(wantedPlace) : undefined
+    if (kind === 'room') {
+      const taken = (await takenApartments(env, uid)).map(({ unit }) => unit)
+      if (!place) return failed(`${NO_PLACE} These door numbers are taken: ${taken.join(', ')}.`)
+      if (place.type === 'apartment' && taken.includes(place.unit)) return failed(`The apartment ${place.unit} is taken, as are ${taken.join(', ')}. Ask the user for a different one.`)
+    }
+    draft = await beginDraft(env, uid, kind, place) ?? undefined
   } else if (!isDraftId(draft) || !(await ownsBuilt(env, uid, draft))) {
     return failed(`${NO_DRAFT} Leave draft out to begin a new one.`)
   } else kind = await env.MODULE_DRAFT.getByName(draft).kind()
   const { results } = await env.CONTENT_DB.prepare(
     "SELECT id AS draft, kind, name, updated_at AS changed FROM module_drafts WHERE owner_uid = ?1 AND id IS NOT ?2 AND kind <> 'character' ORDER BY updated_at DESC"
   ).bind(uid, draft ?? null).all()
-  return isDraftId(draft) && isBuilt(kind)
-    ? answered({ draft, kind, link: await env.MODULE_DRAFT.getByName(draft).link(), otherDrafts: results, guide: GUIDES[kind] })
-    : failed(`This account already has ${MAX_DRAFTS} drafts, which is the limit and includes its characters. Continue one of these: ${JSON.stringify(results)}`)
+  if (isDraftId(draft) && isBuilt(kind)) {
+    const place = await placeOf(env, draft)
+    return answered({ draft, kind, ...(kind === 'room' && { place }), link: await env.MODULE_DRAFT.getByName(draft).link(), otherDrafts: results, guide: guideOf(kind, place) })
+  }
+  return failed(`This account already has ${MAX_DRAFTS} drafts, which is the limit and includes its characters. Continue one of these: ${JSON.stringify(results)}`)
 }
 
-async function offerDraft(env: Env, uid: string, draft: string, licence: unknown): Promise<ToolResult> {
+async function offerDraft(env: Env, uid: string, draft: string, licence: unknown, wantedPlace: unknown): Promise<ToolResult> {
   if (licence !== LICENCE) return failed(`Tell the user that everything in the draft becomes public under CC BY 4.0, also the name of the author. If they agree, call submit with licence "${LICENCE}".`)
+  if (wantedPlace !== undefined) {
+    if (await env.MODULE_DRAFT.getByName(draft).kind() !== 'room') return failed('Only a room has a place. Call submit without it.')
+    const place = readPlace(wantedPlace)
+    if (!place) return failed(NO_PLACE)
+    await putPlace(env, draft, place)
+  }
   const result = await submit(env, uid, draft)
   if ('refused' in result) return failed(result.refused.text)
   return result.pullRequest
@@ -43,13 +64,13 @@ async function offerDraft(env: Env, uid: string, draft: string, licence: unknown
     : answered({ next: 'Nothing was submitted, because exactly this is already in the game.' })
 }
 
-async function call(env: Env, uid: string, name: unknown, { draft, kind, code, licence }: Record<string, unknown>): Promise<ToolResult | null> {
+async function call(env: Env, uid: string, name: unknown, { draft, kind, place, code, licence }: Record<string, unknown>): Promise<ToolResult | null> {
   if (name !== 'open' && name !== 'run' && name !== 'submit') return null
   if (!separateOrigin(env)) return failed('Rooms and worlds are off, because this Studio has no separate address for their pages. Whoever runs it has to set GAME_ORIGIN.')
-  if (name === 'open') return open(env, uid, draft, kind)
+  if (name === 'open') return open(env, uid, draft, kind, place)
   if (!isDraftId(draft)) return failed('draft must be the ID that open returned.')
   if (!(await ownsBuilt(env, uid, draft))) return failed(`${NO_DRAFT} Call open.`)
-  if (name === 'submit') return offerDraft(env, uid, draft, licence)
+  if (name === 'submit') return offerDraft(env, uid, draft, licence, place)
   if (typeof code !== 'string' || !code.trim()) return failed('code must be JavaScript.')
   return env.MODULE_DRAFT.getByName(draft).run(uid, code)
 }

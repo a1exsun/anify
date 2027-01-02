@@ -12,7 +12,7 @@ else. Worlds can also be written in the editor of Studio.
 | `/room/<id>/…`, `/world/<id>/trial` of Studio | Only what a trial in the game reads. The trial of a world publishes the draft to try it out and names it, or answers 404 while it has issues |
 | `/world/<id>/cover` of Studio | The cover for the list of drafts, when it is a picture of the world itself. Of the pictures, the ID leads to this one alone |
 | `/character/<id>/…` of Studio | The portrait and the trial of a character |
-| `/api/drafts` of Studio | The drafts of a player for the page in the game, with a Firebase token: list, begin a room, a world or a character, open, submit and delete, and read and save a character. Web passes on `/api/studio/drafts` and nothing else of Studio. A refusal is a code in `error`, listed in `worker/modules/drafts.ts` and `submit.ts` |
+| `/api/drafts` of Studio | The drafts of a player for the page in the game, with a Firebase token: list, begin a room, a world or a character, open, submit and delete, read and save a character, and [choose where a room stands](#places). Web passes on `/api/studio/drafts` and nothing else of Studio. A refusal is a code in `error`, listed in `worker/modules/drafts.ts` and `submit.ts` |
 | `POST /github` of Studio | The webhook of the GitHub App |
 
 The isolated origin is the [site](../README.md#isolated-site) that also serves the games, `GAME_ORIGIN`, so code that an AI wrote never runs on the site where people
@@ -37,7 +37,7 @@ the same files and the same WebSocket as the page on the phone. `chatPage` in `w
 accepts, and declares the same one to the app, which blocks all others. In other apps `open` just gives the link.
 Apps may keep the page, so give it a new `ui://` address whenever the page and the Worker stop understanding their older versions.
 
-`open` begins a room or a world and returns the guide for this kind, so the instructions of the server stay short.
+`open` begins a room or a world and returns the guide for this kind, so the instructions of the server stay short. For a room, it needs a [place](#places), and the guide follows from that.
 
 A world is tried out as a world of its own. Only the last version that was tried out exists: the one before goes when the next one is made, and all go with the draft. Studio stores the version without issues under `trials:worlds:draft-<id>-<version>`, where it
 disappears after 30 days. Every version has another ID, so neither a cache nor a save of the last one gets in the way. Its new pictures go into
@@ -80,6 +80,23 @@ persona does, but can neither read the draft itself nor change it.
 both say whether it is on, because the review allows it only when the portrait and the age both look like an adult.
 
 `characters:<id>` in KV holds the character with its persona, which the chat reads. Engine lists all of them without the persona at `/api/v1/characters`.
+
+## Places
+
+Every room stands in a town, in the wilderness or in an apartment, which [place.ts](../../../packages/module-contract/src/place.ts) lists: `{ type: 'town' }`, `{ type: 'wild' }` or
+`{ type: 'apartment', building: 'first', unit: 1301 }`. The player chooses it, never the AI. So a draft keeps it in D1 and not in the room that `run` changes, and `submit` writes it into `room.json`.
+
+| Request | For |
+| --- | --- |
+| `POST /api/drafts` with `{ kind: 'room', place }` | Begin a room there. 400 `place` if it has another form |
+| `PUT /api/drafts/<id>/place` with the place itself | Choose again, at any time |
+| `GET /api/drafts/apartments` | `{ taken: [{ building, unit, room }] }`. `room` is the ID of the room in it if that belongs to the player who asks, otherwise null |
+| `place` of the tools `open` and `submit` | The same over the MCP: where a new room stands, and where it moves |
+
+No two rooms have the same apartment. A draft takes none. Submitting does, in one statement before the pull request is opened, and answers 409 `unit_taken` when another room was faster, or 400 `place` when a
+draft from before has none. The table `module_apartments` keeps an apartment for as long as an open pull request offers the room there or players get it there, also for rooms that did not come from Studio. It is free again when the
+pull request is closed without a merge, when the room is submitted with another place, or when the room is taken out of `dev`. `ModulePublisher` compares the table with both after every push and every ten minutes.
+[check-modules.ts](../../../scripts/check-modules.ts) refuses a pull request after which two rooms would share one.
 
 ## Submitted modules
 

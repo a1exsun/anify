@@ -1,7 +1,8 @@
 import type { WorldSource } from '@anify/module-contract/check'
 import { entryKey, moduleFolder, moduleIssues, written, type Files, type Kind } from '@anify/module-contract/modules'
 import { MAX_PICTURES } from '@anify/module-contract/publish-world'
-import { NO_PORTRAIT } from './draft.ts'
+import { claim, giveUp, keep } from './apartments.ts'
+import { NO_PORTRAIT, placeOf } from './draft.ts'
 import { BRANCH, connectModules, type Module, type ModulesEnv } from './github.ts'
 
 const MAX_OPEN = 3
@@ -10,7 +11,7 @@ const MAX_PER_HOUR = 10
 
 /** Why something was not submitted: a code for a page, and the text for an AI. */
 type Refused = {
-  refused: { code: 'busy' | 'id_taken' | 'issues' | 'no_repository' | 'not_found' | 'stale' | 'too_many_open'; text: string; issues?: string[]; pullRequests?: string[] }
+  refused: { code: 'busy' | 'id_taken' | 'issues' | 'no_repository' | 'not_found' | 'place' | 'stale' | 'too_many_open' | 'unit_taken'; text: string; issues?: string[]; pullRequests?: string[] }
 }
 const incomplete = (text: string, issues = [text]): Refused => ({ refused: { code: 'issues', text, issues } })
 
@@ -24,12 +25,15 @@ export async function submit(env: ModulesEnv, uid: string, draft: string, inGame
   if (inGame && inGame.version !== version) return { refused: { code: 'stale', text: 'The draft changed meanwhile, so nothing was submitted.' } }
   if (kind === 'room' && !files.has('preview.jpg')) return incomplete('preview.jpg is missing. Take a photo of the room with look({ from, to, cover: true }) first.')
   if (kind === 'character' && !files.has('portrait.webp')) return incomplete(NO_PORTRAIT)
+  const place = (kind === 'room' && await placeOf(env, draft)) || undefined
+  if (kind === 'room' && !place) return { refused: { code: 'place', text: 'The room has no place yet. Ask the user where it stands, then call submit with place.' } }
   const name = `${kind}.json`
-  if (inGame) files.set(name, written({ ...JSON.parse(new TextDecoder().decode(files.get(name))), author: inGame.author }))
+  const chosen = { ...(inGame && { author: inGame.author }), ...(place && { place }) }
+  files.set(name, written({ ...JSON.parse(new TextDecoder().decode(files.get(name))), ...chosen }))
   const issues = moduleIssues(kind, id, files)
   if (issues.length > 0) return incomplete(`The ${kind} cannot be submitted yet:\n${issues.join('\n')}`, issues)
 
-  const result = await offer(env, uid, module)
+  const result = await offer(env, uid, { kind, id, files, place })
   if (!result) {
     const link = await stub.link()
     const links = link ? [...files.keys()].map((name) => `${link}/${name}`) : []
@@ -64,7 +68,7 @@ export async function offer(env: ModulesEnv, uid: string, module: Module, isOwn 
 
 /** One at a time for each account, or its pull requests could not be counted. */
 async function propose(env: ModulesEnv, uid: string, module: Module, isOwn: boolean): ReturnType<typeof offer> {
-  const { kind, id } = module
+  const { kind, id, place } = module
   const modules = await connectModules(env)
   if (!modules) return null
   const owner = await ownerOf(env, kind, id)
@@ -83,7 +87,19 @@ async function propose(env: ModulesEnv, uid: string, module: Module, isOwn: bool
   await env.CONTENT_DB.prepare('INSERT OR IGNORE INTO module_owners (kind, module_id, owner_uid) VALUES (?1, ?2, ?3)').bind(kind, id, uid).run()
   // Another account may have been faster.
   if (await ownerOf(env, kind, id) !== uid) return taken(kind, id)
-  return { pullRequest: await modules.propose(module, open) }
+  if (place?.type === 'apartment' && !(await claim(env, id, place, open?.html_url ?? null))) {
+    return { refused: { code: 'unit_taken', text: `Another room has the apartment ${place.unit}. Ask the user for a different one, then call submit again with place.` } }
+  }
+  try {
+    const pullRequest = await modules.propose(module, open)
+    // Without one dev has the room just like this, and an open one still offers what it did.
+    if (place && pullRequest) await keep(env, id, place, pullRequest)
+    return { pullRequest }
+  } catch (error) {
+    // An open one may have got the new place already, so that one stays taken with the old.
+    if (place) await giveUp(env, id)
+    throw error
+  }
 }
 
 /** The files of a world from the editor. One that was published names its own pictures by their addresses in the bucket, so they come back from there. */

@@ -84,7 +84,7 @@ export const draftTest = (kind: 'room' | 'world', ...pages: 'chat'[]) => base.ex
       return ((await response.json()) as { result: any }).result
     }
     const call = async (name: string, args: object) => (await ask('tools/call', { name, arguments: args })).content as { text: string; data: string }[]
-    const [{ text }] = await call('open', { kind })
+    const [{ text }] = await call('open', { kind, ...(kind === 'room' && { place: { type: 'wild' } }) })
     const { draft, link } = JSON.parse(text)
     await provide({
       id: draft,

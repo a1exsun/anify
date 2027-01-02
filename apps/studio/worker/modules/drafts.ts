@@ -2,20 +2,23 @@
 import { holdsEmail } from '@anify/module-contract/email'
 import { characterModelIssues } from '@anify/module-contract/check-character-model'
 import { emailIssues, type Kind } from '@anify/module-contract/modules'
+import type { Place } from '@anify/module-contract/place'
 import { cleanPortrait, draftIssues, MODEL_FILE, portraitIssues } from '@anify/module-contract/publish-character'
 import type { DraftCharacter } from '@anify/module-contract/character'
+import { place as placeFormat } from '@anify/module-contract/room'
 import { CHARACTER_MODEL, MAX_PORTRAIT_BYTES } from '@anify/module-contract/character-limits'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { StudioWorkerContext } from '../auth.ts'
 import { separateOrigin } from '../../shared/isolated-origin.ts'
-import { beginDraft, type Card } from './draft.ts'
+import { takenApartments } from './apartments.ts'
+import { beginDraft, putPlace, type Card } from './draft.ts'
 import { submit } from './submit.ts'
-import { GUIDES, isKind, LICENCE, record } from './tools.ts'
+import { guideOf, isKind, LICENCE, record } from './tools.ts'
 
-type Row = { id: string; kind: Kind; name: string; changedAt: string; version: number; hasCover: number; changed: number; state: string; pullRequest: string | null }
+type Row = { id: string; kind: Kind; name: string; changedAt: string; version: number; hasCover: number; changed: number; state: string; pullRequest: string | null; place: string | null }
 
-const DRAFTS = `SELECT id, kind, name, strftime('%Y-%m-%dT%H:%M:%SZ', updated_at) AS changedAt, version, has_cover AS hasCover, state <> 'draft' AND version > submitted_version AS changed, state, pull_request AS pullRequest
+const DRAFTS = `SELECT id, kind, name, strftime('%Y-%m-%dT%H:%M:%SZ', updated_at) AS changedAt, version, has_cover AS hasCover, state <> 'draft' AND version > submitted_version AS changed, state, pull_request AS pullRequest, place
   FROM module_drafts WHERE owner_uid = ?1`
 
 const PICTURES = { room: 'preview.jpg', world: 'cover', character: 'portrait.webp' }
@@ -23,13 +26,16 @@ const PICTURES = { room: 'preview.jpg', world: 'cover', character: 'portrait.web
 const address = (env: Env, id: string, kind: Kind, version: number) => `${env.STUDIO_ORIGIN}/${kind}/${id}/${PICTURES[kind]}?v=${version}`
 
 /** `changed` says that the draft holds something that its last submission does not. */
-const shown = (env: Env, { hasCover, changed, version, ...row }: Row) => ({ ...row, changed: Boolean(changed), preview: hasCover ? address(env, row.id, row.kind, version) : null })
+const shown = (env: Env, { hasCover, changed, version, place, ...row }: Row) => ({ ...row, place: place === null ? null : JSON.parse(place) as Place, changed: Boolean(changed), preview: hasCover ? address(env, row.id, row.kind, version) : null })
 
 /** Nothing for a draft of somebody else, just as for one that does not exist. */
 const own = (env: Env, uid: string, id: string) => env.CONTENT_DB.prepare(`${DRAFTS} AND id = ?2`).bind(uid, id).first<Row>()
 
 /** With the link that changes the draft, so only for its owner. */
-const opened = async (env: Env, row: Row) => ({ ...shown(env, row), link: await env.MODULE_DRAFT.getByName(row.id).link(), guide: GUIDES[row.kind] })
+const opened = async (env: Env, row: Row) => {
+  const draft = shown(env, row)
+  return { ...draft, link: await env.MODULE_DRAFT.getByName(row.id).link(), guide: guideOf(row.kind, draft.place) }
+}
 
 /** Characters run no code, so they need no address of their own. */
 const isOff = (env: Env, kind: Kind) => kind !== 'character' && !separateOrigin(env)
@@ -49,17 +55,31 @@ drafts.get('/', async (c) => {
 
 drafts.post('/', async (c) => {
   const { uid } = c.get('auth')
-  const { kind } = record(await c.req.json().catch(() => null))
+  const { kind, place } = record(await c.req.json().catch(() => null))
   if (!isKind(kind)) return c.json({ error: 'kind' }, 400)
+  const chosen = kind === 'room' ? placeFormat.safeParse(place) : undefined
+  if (chosen?.error) return c.json({ error: 'place' }, 400)
   if (isOff(c.env, kind)) return c.json({ error: 'off' }, 503)
-  const id = await beginDraft(c.env, uid, kind)
+  const id = await beginDraft(c.env, uid, kind, chosen?.data)
   return id ? c.json(await opened(c.env, (await own(c.env, uid, id))!), 201) : c.json({ error: 'too_many_drafts' }, 409)
 })
+
+/** For the choice of a door. What a draft names is not taken before it is submitted. */
+drafts.get('/apartments', async (c) => c.json({ taken: await takenApartments(c.env, c.get('auth').uid) }))
 
 drafts.get('/:id', async (c) => {
   const row = await own(c.env, c.get('auth').uid, c.req.param('id'))
   if (!row) return c.json({ error: 'not_found' }, 404)
   return isOff(c.env, row.kind) ? c.json({ error: 'off' }, 503) : c.json(await opened(c.env, row))
+})
+
+drafts.put('/:id/place', async (c) => {
+  const row = await own(c.env, c.get('auth').uid, c.req.param('id'))
+  if (row?.kind !== 'room') return c.json({ error: 'not_found' }, 404)
+  const { data: place } = placeFormat.safeParse(await c.req.json().catch(() => null))
+  if (!place) return c.json({ error: 'place' }, 400)
+  await putPlace(c.env, row.id, place)
+  return c.body(null, 204)
 })
 
 /** Here the version is the one that the portrait came with. */
@@ -134,4 +154,4 @@ drafts.delete('/:id', async (c) => {
   return c.body(null, 204)
 })
 
-const STATUS = { not_found: 404, stale: 409, id_taken: 409, too_many_open: 409, issues: 422, busy: 429, no_repository: 503 } as const
+const STATUS = { place: 400, not_found: 404, stale: 409, id_taken: 409, unit_taken: 409, too_many_open: 409, issues: 422, busy: 429, no_repository: 503 } as const
