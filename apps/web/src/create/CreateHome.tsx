@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Loader2, Trash2 } from 'lucide-react';
+import { ChevronLeft, Loader2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { GlassBadge, GlassButton, GlassCard, GlassContainer } from '@/components/ui/glass-card';
@@ -62,7 +62,10 @@ export function CreateHome() {
     <GlassContainer>
       <div className="mx-auto w-full max-w-2xl space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold text-white">{t('create.title')}</h1>
+          <div className="flex items-center gap-1">
+            <Link aria-label={t('create.toCharacters')} className="-ml-3 flex size-11 shrink-0 items-center justify-center" to="/characters"><ChevronLeft aria-hidden className="text-white" size={24} /></Link>
+            <h1 className="text-xl font-semibold text-white">{t('create.title')}</h1>
+          </div>
           {connection && <ConnectionLink connection={connection} />}
         </div>
         <p className="text-base leading-6 text-white/75">{t('create.intro')}</p>

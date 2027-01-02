@@ -220,7 +220,8 @@ test('the middle of the battle dock goes home, where the settings and the page f
   await dock.locator('a[href="/settings"]').click();
   await page.getByRole('button', { name: 'Developer' }).click();
   await expect(page.getByRole('button', { name: 'Reset World', exact: true })).toBeVisible();
-  await dock.locator('a[href="/create"]').click();
+  await dock.locator('a[href="/characters"]').click();
+  await page.getByRole('link', { name: 'Create your own' }).click();
   await expect(page.getByRole('heading', { name: 'Create', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/create$/u);
   await openPainting(page);

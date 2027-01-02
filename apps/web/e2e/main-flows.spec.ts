@@ -264,7 +264,8 @@ test('home navigation keeps settings accessible during a pending adventure', asy
   await expect(page.getByRole('button', { name: 'Reset World', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/settings$/u);
 
-  await page.getByTestId('bottom-nav-root').locator('a[href="/create"]').click();
+  await page.getByTestId('bottom-nav-root').locator('a[href="/characters"]').click();
+  await page.getByRole('link', { name: 'Create your own' }).click();
   await expect(page.getByRole('heading', { name: 'Create', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/create$/u);
 

@@ -21,6 +21,7 @@ import { Route as UserTokenUsageRouteImport } from './routes/_user/token-usage'
 import { Route as UserSubscriptionPlansRouteImport } from './routes/_user/subscription-plans'
 import { Route as UserSettingsRouteImport } from './routes/_user/settings'
 import { Route as GameMemoriesRouteImport } from './routes/_game/memories'
+import { Route as GameCharactersRouteImport } from './routes/_game/characters'
 import { Route as GameCgRouteImport } from './routes/_game/cg'
 import { Route as AuthRegisterRouteImport } from './routes/_auth/register'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
@@ -87,6 +88,11 @@ const GameMemoriesRoute = GameMemoriesRouteImport.update({
   path: '/memories',
   getParentRoute: () => GameRoute,
 } as any)
+const GameCharactersRoute = GameCharactersRouteImport.update({
+  id: '/characters',
+  path: '/characters',
+  getParentRoute: () => GameRoute,
+} as any)
 const GameCgRoute = GameCgRouteImport.update({
   id: '/cg',
   path: '/cg',
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof AuthLoginRoute
   '/register': typeof AuthRegisterRoute
   '/cg': typeof GameCgRoute
+  '/characters': typeof GameCharactersRoute
   '/memories': typeof GameMemoriesRoute
   '/settings': typeof UserSettingsRoute
   '/subscription-plans': typeof UserSubscriptionPlansRoute
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/login': typeof AuthLoginRoute
   '/register': typeof AuthRegisterRoute
   '/cg': typeof GameCgRoute
+  '/characters': typeof GameCharactersRoute
   '/memories': typeof GameMemoriesRoute
   '/settings': typeof UserSettingsRoute
   '/subscription-plans': typeof UserSubscriptionPlansRoute
@@ -179,6 +187,7 @@ export interface FileRoutesById {
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/register': typeof AuthRegisterRoute
   '/_game/cg': typeof GameCgRoute
+  '/_game/characters': typeof GameCharactersRoute
   '/_game/memories': typeof GameMemoriesRoute
   '/_user/settings': typeof UserSettingsRoute
   '/_user/subscription-plans': typeof UserSubscriptionPlansRoute
@@ -200,6 +209,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/cg'
+    | '/characters'
     | '/memories'
     | '/settings'
     | '/subscription-plans'
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/cg'
+    | '/characters'
     | '/memories'
     | '/settings'
     | '/subscription-plans'
@@ -241,6 +252,7 @@ export interface FileRouteTypes {
     | '/_auth/login'
     | '/_auth/register'
     | '/_game/cg'
+    | '/_game/characters'
     | '/_game/memories'
     | '/_user/settings'
     | '/_user/subscription-plans'
@@ -349,6 +361,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GameMemoriesRouteImport
       parentRoute: typeof GameRoute
     }
+    '/_game/characters': {
+      id: '/_game/characters'
+      path: '/characters'
+      fullPath: '/characters'
+      preLoaderRoute: typeof GameCharactersRouteImport
+      parentRoute: typeof GameRoute
+    }
     '/_game/cg': {
       id: '/_game/cg'
       path: '/cg'
@@ -422,6 +441,7 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
 interface GameRouteChildren {
   GameCgRoute: typeof GameCgRoute
+  GameCharactersRoute: typeof GameCharactersRoute
   GameMemoriesRoute: typeof GameMemoriesRoute
   GameTrpgAdventureRoute: typeof GameTrpgAdventureRoute
   GameTrpgBattleRoute: typeof GameTrpgBattleRoute
@@ -432,6 +452,7 @@ interface GameRouteChildren {
 
 const GameRouteChildren: GameRouteChildren = {
   GameCgRoute: GameCgRoute,
+  GameCharactersRoute: GameCharactersRoute,
   GameMemoriesRoute: GameMemoriesRoute,
   GameTrpgAdventureRoute: GameTrpgAdventureRoute,
   GameTrpgBattleRoute: GameTrpgBattleRoute,
