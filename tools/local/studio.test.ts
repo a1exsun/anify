@@ -124,7 +124,7 @@ async function framed(page: Page, link: string) {
 }
 
 test('a player builds a room in a frame of Web, submits it and finds it at the door after the merge', { skip }, async () => {
-  const { status, body: { id, link } } = await drafts('', 'POST', { kind: 'room' });
+  const { status, body: { id, link } } = await drafts('', 'POST', { kind: 'room', place: { type: 'apartment', building: 'first', unit: 201 } });
   assert.equal(status, 201);
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   // The real page of Web, whose headers decide what a frame may show.
@@ -148,7 +148,7 @@ test('a player builds a room in a frame of Web, submits it and finds it at the d
   const { body: submitted } = await drafts(`/${id}/submit`, 'POST', { licence: 'CC-BY-4.0', author: 'Lin', version });
   assert.equal(submitted.state, 'submitted');
   await maintain(`merge/${submitted.pullRequest.split('/').pop()}`);
-  await expect.poll(async () => (await engine('GET', 'rooms')).body.rooms.map(({ id, author }: { id: string; author: string }) => `${id} by ${author}`), { timeout: 15_000 }).toContain('players-room by Lin');
+  await expect.poll(async () => (await engine('GET', 'rooms')).body.rooms.map(({ id, author, place }: { id: string; author: string; place: { unit?: number } }) => `${id} by ${author} in ${place.unit}`), { timeout: 15_000 }).toContain('players-room by Lin in 201');
   assert.equal((await drafts()).body.drafts.find((draft: { id: string }) => draft.id === id).state, 'live');
 });
 
@@ -330,7 +330,7 @@ test('a world that a program writes on the phone is tried out, merged with its p
 });
 
 test('the room of the fixed replies is built on the real page, has nothing left to correct and can be submitted', { skip }, async () => {
-  const { draft, link } = await call('open', { kind: 'room' });
+  const { draft, link } = await call('open', { kind: 'room', place: { type: 'apartment', building: 'first', unit: 101 } });
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
   await phone.goto(link);
   await expect(phone.getByRole('status')).toHaveText('已连接，等 AI 动手');

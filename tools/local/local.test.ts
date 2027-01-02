@@ -194,7 +194,7 @@ test('a program reaches the page of a room with the printed address and token', 
     });
     return (await answer.json() as { result: { content: { text: string }[] } }).result.content[0]!.text;
   };
-  const { draft, link } = JSON.parse(await call('open', { kind: 'room' })) as { draft: string; link: string };
+  const { draft, link } = JSON.parse(await call('open', { kind: 'room', place: { type: 'apartment', building: 'first', unit: 101 } })) as { draft: string; link: string };
   // On the site of the games. Studio does not know the key.
   assert.match(link, new RegExp(`^http://127\\.0\\.0\\.1:${PORT + 4}/room/[\\w-]{43}$`));
   assert.equal((await fetch(`http://localhost:${PORT + 1}${new URL(link).pathname}`)).status, 404);
