@@ -50,10 +50,10 @@ test('another character can be chosen on the home page, answers in chat and reme
   await expect(page.locator('#dock-explore')).toBeVisible();
 });
 
-test('the apartment opens from the home page, its four panels work, a room can be visited and its painting starts the prologue', async ({ page, player, go }) => {
+test('the apartment opens from the home page, its panels work, a room can be visited and its painting starts the prologue', async ({ page, player, go }) => {
   await go('home');
   await player.apartment(() => page.locator('#dock-explore').click());
-  for (const name of ['角色', '背包', '任务', '地图']) {
+  for (const name of ['我的', '背包', '地图']) {
     await player.button(name).click();
     const opened = name === '地图' ? page.getByTestId('map-panel') : player.panel();
     await expect(opened).toBeVisible();

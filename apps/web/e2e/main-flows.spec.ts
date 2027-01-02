@@ -188,11 +188,11 @@ for (const [name, pictures] of [['has no pictures', []], ['has pictures that do 
 }
 
 test('a quest names the thing that it gives instead of its id', async ({ page }) => {
-  await installGameApiMock(page, { initialSave: createTownSave({ pendingQuestOffers: [{
+  await installGameApiMock(page, { initialSave: createBaseSave({ pendingQuestOffers: [{
     id: 'hunt', name: 'Wolf hunt', description: '', category: 'side', objectives: [],
     rewards: [{ type: 'equipment', id: 'iron-sword', amount: 1 }, { type: 'item', id: 'not-in-this-world', amount: 2 }],
   }] }) });
-  await page.goto('/adventure');
+  await page.goto('/adventure?world=e2e-world&area=forest');
   await page.getByRole('button', { name: 'Quests', exact: true }).click();
   await expect(page.getByTestId('tasks-panel')).toContainText('1 Equipment (Iron Sword)');
   await expect(page.getByTestId('tasks-panel')).toContainText('2 Item (not-in-this-world)');
