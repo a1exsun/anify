@@ -1,13 +1,11 @@
 // Checks a room: room.json against room.ts, and room.glb against what the scene can load and a phone can draw.
 import { z } from 'zod';
-import { explain, MAX_ISSUES } from './issues.ts';
-import { MAX_DEPTH, readJson } from './json.ts';
-import { readPicture } from './picture.ts';
+import { called, extensions, gltf as shared, list, MAX_NODES, name, NO_GLB, openGlb, pictureIssues, sizeIssues, textureInfo, viewBytes, viewOf, walk } from './glb.ts';
+import { explain } from './issues.ts';
 import { room as roomFormat, type Room } from './room.ts';
 
 export const MAX_MODEL_BYTES = 3 * 1024 * 1024;
 const MAX_PREVIEW_BYTES = 100_000;
-const MAX_NODES = 4096;
 const MAX_TRIANGLES = 100_000;
 const MAX_VERTICES = 3 * MAX_TRIANGLES;
 const MAX_MATERIALS = 25;
@@ -25,65 +23,19 @@ const LIGHTS = 'KHR_lights_punctual';
 /** How far the floor may be below the spawn, and above it because of rounding. */
 const [MAX_DROP, MAX_SINK] = [0.5, 0.1];
 
-const index = z.int().nonnegative();
-const count = z.int().positive();
-const numbers = (length: number) => z.array(z.number()).length(length).optional();
-const extensions = z.record(z.string(), z.unknown()).optional();
-const name = z.string().optional();
-const list = <T extends z.ZodType>(entry: T) => z.array(entry).default([]);
-const textureInfo = z.object({ extensions, index: index.optional() }).optional();
-
-/** The part of glTF that matters here. Fields that are not listed are ignored, as in the scene. */
-const gltf = z.object({
-  extensionsUsed: list(z.string()),
-  extensionsRequired: list(z.string()),
+/** What only a room asks of its glTF. */
+const gltf = shared.extend({
   animations: list(z.unknown()),
   skins: list(z.unknown()),
-  scene: index.default(0),
-  scenes: list(z.object({ nodes: list(index) })),
-  nodes: list(z.object({
-    name, extensions, mesh: index.optional(), children: list(index),
-    matrix: numbers(16), translation: numbers(3), rotation: numbers(4), scale: numbers(3),
-  })),
-  meshes: list(z.object({
-    primitives: z.array(z.object({
-      extensions, mode: index.default(4), material: index.optional(), indices: index.optional(), attributes: z.record(z.string(), index),
-    })).min(1),
-  })),
   materials: list(z.object({
     name, extensions, alphaMode: z.string().default('OPAQUE'), emissiveTexture: textureInfo,
     pbrMetallicRoughness: z.object({ baseColorTexture: textureInfo }).optional(),
   })),
-  textures: list(z.object({ extensions, source: index.optional() })),
-  images: list(z.object({ name, uri: z.unknown().optional(), bufferView: index.optional() })),
-  accessors: list(z.object({
-    bufferView: index.optional(), byteOffset: index.default(0), componentType: z.int(), count, type: z.string(), sparse: z.unknown().optional(),
-  })),
-  bufferViews: list(z.object({ extensions, buffer: index, byteOffset: index.default(0), byteLength: count, byteStride: count.optional() })),
-  buffers: list(z.object({ uri: z.unknown().optional() })),
   extensions: z.object({ [LIGHTS]: z.object({ lights: list(z.object({ type: z.string(), intensity: z.number().default(1) })) }).optional() }).optional(),
 });
 type Gltf = z.infer<typeof gltf>;
 type Point = [number, number, number];
 type Shape = { points: Point[]; indices: number[] };
-
-const called = (kind: string, at: number, entry?: { name?: string }) => `${kind}[${at}]${entry?.name ? ` "${entry.name}"` : ''}`;
-const viewOf = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-
-/** The JSON and the binary chunk, or nothing when this is no glTF 2.0 binary file. */
-function open(glb: Uint8Array): { json: unknown; binary: Uint8Array } | undefined {
-  const data = viewOf(glb);
-  try {
-    const end = 20 + data.getUint32(12, true);
-    const binary = glb.subarray(end + 8, end + 8 + data.getUint32(end, true));
-    if (data.getUint32(0, true) !== 0x46546c67 || data.getUint32(4, true) !== 2 || data.getUint32(16, true) !== 0x4e4f534a
-      || data.getUint32(end + 4, true) !== 0x004e4942 || binary.length !== data.getUint32(end, true)) return undefined;
-    const json = readJson(glb.subarray(20, end));
-    return json === undefined ? undefined : { json, binary };
-  } catch {
-    return undefined;
-  }
-}
 
 function fileIssues(file: Gltf, binary: Uint8Array): string[] {
   const issues: string[] = [];
@@ -112,24 +64,8 @@ function fileIssues(file: Gltf, binary: Uint8Array): string[] {
   if (file.skins.length) issues.push(`has ${file.skins.length} skins; none are allowed`);
   if (file.buffers.length !== 1 || file.buffers[0]!.uri !== undefined) issues.push('must hold all its data in the one binary chunk, without other files');
 
-  let pixels = 0;
-  file.images.forEach((image, at) => {
-    const label = called('images', at, image);
-    const bytes = image.uri === undefined ? viewBytes(file, binary, image.bufferView) : undefined;
-    if (!bytes) return issues.push(`${label} must be stored inside room.glb`);
-    const { kind, size } = readPicture(bytes) ?? {};
-    if (!size || kind === 'WebP') return issues.push(`${label} is not a PNG or JPEG picture`);
-    if (Math.max(...size) > MAX_IMAGE_SIDE || Math.min(...size) < 1) issues.push(`${label} is ${size.join('×')} pixels; each side must be 1 to ${MAX_IMAGE_SIDE}`);
-    pixels += size[0] * size[1];
-  });
-  if (pixels > MAX_PIXELS) issues.push(`has ${pixels} pixels in all its pictures; the maximum is ${MAX_PIXELS}, such as one of 2048×2048 or four of 1024×1024`);
+  issues.push(...pictureIssues(file, binary, { within: 'room.glb', kinds: ['PNG', 'JPEG'], side: MAX_IMAGE_SIDE, pixels: MAX_PIXELS, such: 'one of 2048×2048 or four of 1024×1024' }));
   return issues;
-}
-
-function viewBytes(file: Gltf, binary: Uint8Array, at?: number): Uint8Array | undefined {
-  const view = file.bufferViews[at ?? -1];
-  return view && view.buffer === 0 && view.byteOffset + view.byteLength <= binary.length
-    ? binary.subarray(view.byteOffset, view.byteOffset + view.byteLength) : undefined;
 }
 
 /** The numbers of an accessor, or nothing when it has another type or leaves the file. */
@@ -200,15 +136,9 @@ interface Placed { name: string; matrix: number[]; shapes: Shape[] }
 function placeNodes(file: Gltf, binary: Uint8Array): { issues: string[]; placed: Placed[] } {
   const issues: string[] = [];
   const drawn: { label: string; name: string; matrix: number[]; mesh: number }[] = [];
-  const seen = new Set<number>();
   let lights = 0;
-  const waiting = (file.scenes[file.scene]?.nodes ?? []).map((at) => ({ at, parent: IDENTITY }));
-  for (let next = waiting.pop(); next && issues.length < MAX_ISSUES; next = waiting.pop()) {
-    const node = file.nodes[next.at];
-    const label = called('nodes', next.at, node);
-    if (!node || seen.has(next.at)) { issues.push(node ? `${label} is in the scene more than once` : `${label} does not exist`); continue; }
-    seen.add(next.at);
-    const matrix = multiply(next.parent, localMatrix(node));
+  walk(file, issues, IDENTITY, (node, label, parent) => {
+    const matrix = multiply(parent, localMatrix(node));
     const [a, b, c, , d, e, f, , g, h, i] = matrix as [number, number, number, number, number, number, number, number, number, number, number];
     if (!(Math.abs(a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e)) > 1e-12)) issues.push(`${label} is scaled to nothing`);
     if (node.mesh !== undefined) drawn.push({ label, name: node.name ?? '', matrix, mesh: node.mesh });
@@ -219,27 +149,13 @@ function placeNodes(file: Gltf, binary: Uint8Array): { issues: string[]; placed:
       else issues.push(light ? `${label} is a light of type ${light.type}; only point is allowed` : `${label} uses a light that does not exist`);
       if (light && (light.intensity < 0 || light.intensity > MAX_CANDELA)) issues.push(`${label} shines with an intensity of ${light.intensity} candela; it must be 0 to ${MAX_CANDELA}. Blender writes candela only with the lighting mode Unitless, and otherwise values that are hundreds of times larger`);
     }
-    for (const at of node.children) waiting.push({ at, parent: matrix });
-  }
+    return matrix;
+  });
   if (lights > MAX_LIGHTS) issues.push(`has ${lights} lights; the maximum is ${MAX_LIGHTS}`);
   if (!drawn.length && !issues.length) issues.push('shows nothing');
 
-  // Counted before anything is read, because a small file can use one large mesh thousands of times.
-  const countOf = (at?: number) => file.accessors[at ?? -1]?.count ?? 0;
-  const sizes = file.meshes.map(({ primitives }) => ({
-    triangles: primitives.reduce((sum, { indices }) => sum + countOf(indices) / 3, 0),
-    vertices: primitives.reduce((sum, { attributes }) => sum + countOf(attributes.POSITION), 0),
-  }));
-  let small = true;
-  for (const [unit, maximum] of [['triangles', MAX_TRIANGLES], ['vertices', MAX_VERTICES]] as const) {
-    const sizeOf = ({ mesh }: { mesh: number }) => sizes[mesh]?.[unit] ?? 0;
-    const total = drawn.reduce((sum, node) => sum + sizeOf(node), 0);
-    if (total <= maximum) continue;
-    small = false;
-    const largest = drawn.reduce((a, b) => sizeOf(b) > sizeOf(a) ? b : a);
-    issues.push(`has ${Math.ceil(total)} ${unit}; the maximum is ${maximum}, and the most are in ${largest.label} with ${Math.ceil(sizeOf(largest))}`);
-  }
-  if (!small) return { issues, placed: [] };
+  const large = sizeIssues(file, drawn, { triangles: MAX_TRIANGLES, vertices: MAX_VERTICES });
+  if (large.length) return { issues: [...issues, ...large], placed: [] };
 
   const meshes = new Map<number, Shape[] | string>();
   const placed: Placed[] = [];
@@ -300,8 +216,8 @@ export function checkRoom(source: unknown, glb: Uint8Array): string[] {
   const issues = explain(error?.issues ?? [], source, 'room').map((issue) => `room.json: ${issue}`);
   const refuse = (found: string[]) => [...issues, ...found.map((issue) => `room.glb: ${issue}`)];
   if (glb.length > MAX_MODEL_BYTES) return refuse([`is ${glb.length} bytes; the maximum is ${MAX_MODEL_BYTES}`]);
-  const opened = open(glb);
-  if (!opened) return refuse([`is not a glTF 2.0 binary file with one JSON and one binary chunk, or its JSON nests more than ${MAX_DEPTH} levels`]);
+  const opened = openGlb(glb);
+  if (!opened) return refuse([NO_GLB]);
   const parsed = gltf.safeParse(opened.json);
   if (!parsed.success) return refuse(explain(parsed.error.issues, opened.json, 'glTF'));
   // Before anything else, because a small file can name the same picture thousands of times.
