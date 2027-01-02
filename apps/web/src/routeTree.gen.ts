@@ -26,6 +26,10 @@ import { Route as GameCgRouteImport } from './routes/_game/cg'
 import { Route as AuthRegisterRouteImport } from './routes/_auth/register'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as GameCreateIndexRouteImport } from './routes/_game/create/index'
+import { Route as GameCreateWorldRouteImport } from './routes/_game/create/world'
+import { Route as GameCreateSceneRouteImport } from './routes/_game/create/scene'
+import { Route as GameCreateGameRouteImport } from './routes/_game/create/game'
+import { Route as GameCreateCharactersRouteImport } from './routes/_game/create/characters'
 import { Route as GameCreateDraftIdRouteImport } from './routes/_game/create/$draftId'
 import { Route as GameTrpgExploreRouteImport } from './routes/_game/_trpg/explore'
 import { Route as GameTrpgBattleRouteImport } from './routes/_game/_trpg/battle'
@@ -113,6 +117,26 @@ const GameCreateIndexRoute = GameCreateIndexRouteImport.update({
   path: '/create/',
   getParentRoute: () => GameRoute,
 } as any)
+const GameCreateWorldRoute = GameCreateWorldRouteImport.update({
+  id: '/create/world',
+  path: '/create/world',
+  getParentRoute: () => GameRoute,
+} as any)
+const GameCreateSceneRoute = GameCreateSceneRouteImport.update({
+  id: '/create/scene',
+  path: '/create/scene',
+  getParentRoute: () => GameRoute,
+} as any)
+const GameCreateGameRoute = GameCreateGameRouteImport.update({
+  id: '/create/game',
+  path: '/create/game',
+  getParentRoute: () => GameRoute,
+} as any)
+const GameCreateCharactersRoute = GameCreateCharactersRouteImport.update({
+  id: '/create/characters',
+  path: '/create/characters',
+  getParentRoute: () => GameRoute,
+} as any)
 const GameCreateDraftIdRoute = GameCreateDraftIdRouteImport.update({
   id: '/create/$draftId',
   path: '/create/$draftId',
@@ -152,6 +176,10 @@ export interface FileRoutesByFullPath {
   '/battle': typeof GameTrpgBattleRoute
   '/explore': typeof GameTrpgExploreRoute
   '/create/$draftId': typeof GameCreateDraftIdRoute
+  '/create/characters': typeof GameCreateCharactersRoute
+  '/create/game': typeof GameCreateGameRoute
+  '/create/scene': typeof GameCreateSceneRoute
+  '/create/world': typeof GameCreateWorldRoute
   '/create/': typeof GameCreateIndexRoute
 }
 export interface FileRoutesByTo {
@@ -172,6 +200,10 @@ export interface FileRoutesByTo {
   '/battle': typeof GameTrpgBattleRoute
   '/explore': typeof GameTrpgExploreRoute
   '/create/$draftId': typeof GameCreateDraftIdRoute
+  '/create/characters': typeof GameCreateCharactersRoute
+  '/create/game': typeof GameCreateGameRoute
+  '/create/scene': typeof GameCreateSceneRoute
+  '/create/world': typeof GameCreateWorldRoute
   '/create': typeof GameCreateIndexRoute
 }
 export interface FileRoutesById {
@@ -196,6 +228,10 @@ export interface FileRoutesById {
   '/_game/_trpg/battle': typeof GameTrpgBattleRoute
   '/_game/_trpg/explore': typeof GameTrpgExploreRoute
   '/_game/create/$draftId': typeof GameCreateDraftIdRoute
+  '/_game/create/characters': typeof GameCreateCharactersRoute
+  '/_game/create/game': typeof GameCreateGameRoute
+  '/_game/create/scene': typeof GameCreateSceneRoute
+  '/_game/create/world': typeof GameCreateWorldRoute
   '/_game/create/': typeof GameCreateIndexRoute
 }
 export interface FileRouteTypes {
@@ -218,6 +254,10 @@ export interface FileRouteTypes {
     | '/battle'
     | '/explore'
     | '/create/$draftId'
+    | '/create/characters'
+    | '/create/game'
+    | '/create/scene'
+    | '/create/world'
     | '/create/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -238,6 +278,10 @@ export interface FileRouteTypes {
     | '/battle'
     | '/explore'
     | '/create/$draftId'
+    | '/create/characters'
+    | '/create/game'
+    | '/create/scene'
+    | '/create/world'
     | '/create'
   id:
     | '__root__'
@@ -261,6 +305,10 @@ export interface FileRouteTypes {
     | '/_game/_trpg/battle'
     | '/_game/_trpg/explore'
     | '/_game/create/$draftId'
+    | '/_game/create/characters'
+    | '/_game/create/game'
+    | '/_game/create/scene'
+    | '/_game/create/world'
     | '/_game/create/'
   fileRoutesById: FileRoutesById
 }
@@ -396,6 +444,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GameCreateIndexRouteImport
       parentRoute: typeof GameRoute
     }
+    '/_game/create/world': {
+      id: '/_game/create/world'
+      path: '/create/world'
+      fullPath: '/create/world'
+      preLoaderRoute: typeof GameCreateWorldRouteImport
+      parentRoute: typeof GameRoute
+    }
+    '/_game/create/scene': {
+      id: '/_game/create/scene'
+      path: '/create/scene'
+      fullPath: '/create/scene'
+      preLoaderRoute: typeof GameCreateSceneRouteImport
+      parentRoute: typeof GameRoute
+    }
+    '/_game/create/game': {
+      id: '/_game/create/game'
+      path: '/create/game'
+      fullPath: '/create/game'
+      preLoaderRoute: typeof GameCreateGameRouteImport
+      parentRoute: typeof GameRoute
+    }
+    '/_game/create/characters': {
+      id: '/_game/create/characters'
+      path: '/create/characters'
+      fullPath: '/create/characters'
+      preLoaderRoute: typeof GameCreateCharactersRouteImport
+      parentRoute: typeof GameRoute
+    }
     '/_game/create/$draftId': {
       id: '/_game/create/$draftId'
       path: '/create/$draftId'
@@ -447,6 +523,10 @@ interface GameRouteChildren {
   GameTrpgBattleRoute: typeof GameTrpgBattleRoute
   GameTrpgExploreRoute: typeof GameTrpgExploreRoute
   GameCreateDraftIdRoute: typeof GameCreateDraftIdRoute
+  GameCreateCharactersRoute: typeof GameCreateCharactersRoute
+  GameCreateGameRoute: typeof GameCreateGameRoute
+  GameCreateSceneRoute: typeof GameCreateSceneRoute
+  GameCreateWorldRoute: typeof GameCreateWorldRoute
   GameCreateIndexRoute: typeof GameCreateIndexRoute
 }
 
@@ -458,6 +538,10 @@ const GameRouteChildren: GameRouteChildren = {
   GameTrpgBattleRoute: GameTrpgBattleRoute,
   GameTrpgExploreRoute: GameTrpgExploreRoute,
   GameCreateDraftIdRoute: GameCreateDraftIdRoute,
+  GameCreateCharactersRoute: GameCreateCharactersRoute,
+  GameCreateGameRoute: GameCreateGameRoute,
+  GameCreateSceneRoute: GameCreateSceneRoute,
+  GameCreateWorldRoute: GameCreateWorldRoute,
   GameCreateIndexRoute: GameCreateIndexRoute,
 }
 

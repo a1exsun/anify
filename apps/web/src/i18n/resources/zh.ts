@@ -225,7 +225,10 @@ export const zh = {
     limit: '做了很多步，先做到这里。',
     goOn: '接着做',
     startOver: '清掉对话，重新说',
+    game: { title: '创作小游戏', about: '做一款能在公寓里玩的小游戏', soon: '开发中', coming: '开发中，敬请期待' },
     room: {
+      title: '创作场景',
+      about: '搭一间能走进去的房间',
       new: '做一间新房间',
       newHint: '从一句话开始',
       page: '房间，可以用手指转着看',
@@ -254,6 +257,8 @@ export const zh = {
       },
     },
     world: {
+      title: '创作冒险世界',
+      about: '写地方、人物和故事',
       new: '写一个冒险世界',
       newHint: '地方、人物和故事，说一句就开始',
       page: '冒险世界，可以上下滑着看',
@@ -322,6 +327,8 @@ export const zh = {
       progress: '看审核进度',
     },
     character: {
+      title: '创作角色',
+      about: '做一个能陪你聊天的人物',
       new: '做一个人物',
       newHint: '和 AI 一起想，也可以自己填名片',
       hello: '想做一个什么样的人物？说一句话，我就先写一版名片。',

@@ -29,6 +29,7 @@ import { isResetWorldOnboardingPending } from "@/lib/resetWorldFlow";
 import { installMobileViewportMetrics } from "@/lib/mobileViewport";
 import { AppNotices } from "@/components/AppNotices";
 import { InteractionFeedback } from "@/components/ui/InteractionFeedback";
+import { isDraftPage } from "@/create/kinds";
 import { isLoginPath } from "@/explore-ue/config";
 import { afterOnboarding, draftSearch } from "@/explore-ue/draft";
 import { isolationConfigured } from "@/explore-ue/scenes";
@@ -309,7 +310,7 @@ function RootLayout({ isAuthPage }: { isAuthPage: boolean }) {
   React.useEffect(() => installMobileViewportMetrics(), []);
 
   // The page of a draft has its input there.
-  const showAppDock = isSceneBackgroundRoute && !location.pathname.startsWith("/create/");
+  const showAppDock = isSceneBackgroundRoute && !isDraftPage(location.pathname);
 
   // Show ChatInput on home page when in voice or text mode, unless nobody would answer
   const showChatInput = isHomePage && isChatMode && !contact?.offline;

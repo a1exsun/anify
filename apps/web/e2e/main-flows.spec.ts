@@ -266,8 +266,8 @@ test('home navigation keeps settings accessible during a pending adventure', asy
 
   await page.getByTestId('bottom-nav-root').locator('a[href="/characters"]').click();
   await page.getByRole('link', { name: 'Create your own' }).click();
-  await expect(page.getByRole('heading', { name: 'Create', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/create$/u);
+  await expect(page.getByRole('heading', { name: 'Create a character', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/create\/characters$/u);
 
   await page.locator('#dock-explore').click();
   await expect(page).toHaveURL(/\/explore$/u);

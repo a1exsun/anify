@@ -124,7 +124,7 @@ export function UeScene({ adapter, url, draftId, games, paused, sheet, onSheet, 
         if (door) return void openRoom(pointId, door.room);
         // A room that is still on its way must not open behind the game.
         downloadRef.current?.abort();
-        if (pointId === BUILD_ROOM_POINT) return void navigate({ to: '/create' });
+        if (pointId === BUILD_ROOM_POINT) return void navigate({ to: '/create/scene' });
         // UE must stop at once, not when the overlay appears after a request.
         connection.setPaused(true);
         setDispatching(true);
@@ -258,7 +258,7 @@ export function UeScene({ adapter, url, draftId, games, paused, sheet, onSheet, 
         <PlacesPanel
           kind="rooms"
           places={[...doors.map(({ pointId, title, room }) => ({ pointId, title, picture: room.preview })), ...buildRoom]}
-          onChoose={(pointId) => pointId === BUILD_ROOM_POINT ? void navigate({ to: '/create' }) : leaveSheet((connection) => connection.useDoor(pointId))}
+          onChoose={(pointId) => pointId === BUILD_ROOM_POINT ? void navigate({ to: '/create/scene' }) : leaveSheet((connection) => connection.useDoor(pointId))}
           onClose={() => leaveSheet()}
         />
       )}

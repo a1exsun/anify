@@ -225,7 +225,10 @@ export const en = {
     limit: 'That was a lot of steps, so here is a short break.',
     goOn: 'Go on',
     startOver: 'Clear the conversation',
+    game: { title: 'Create a game', about: 'A small game to play in the apartment', soon: 'Coming soon', coming: 'In the making. Stay tuned.' },
     room: {
+      title: 'Create a scene',
+      about: 'A room that you can walk into',
       new: 'Make a new room',
       newHint: 'One sentence is enough to start',
       page: 'The room. Drag to look around',
@@ -254,6 +257,8 @@ export const en = {
       },
     },
     world: {
+      title: 'Create an adventure world',
+      about: 'Places, people and a story',
       new: 'Write an adventure world',
       newHint: 'Name a place, a person or a story to start',
       page: 'The adventure world. Scroll to read it',
@@ -322,6 +327,8 @@ export const en = {
       progress: 'Follow the review',
     },
     character: {
+      title: 'Create a character',
+      about: 'Somebody to talk to',
       new: 'Make a character',
       newHint: 'Think one up with the AI, or fill in the card yourself',
       hello: 'What character would you like? Say it in one sentence and I write a first card.',

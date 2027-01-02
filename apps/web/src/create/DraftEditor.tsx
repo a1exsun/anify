@@ -11,6 +11,7 @@ import { ConnectionLink } from './ConnectionLink';
 import { Conversation } from './Conversation';
 import { refusalOf, useDraft } from './drafts';
 import { INSTRUCTIONS, runTool } from './instructions';
+import { KIND_PATHS } from './kinds';
 import { PhotoPanel } from './PhotoPanel';
 import { SubmitPanel } from './SubmitPanel';
 import { useConversation } from './useConversation';
@@ -44,7 +45,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
   return (
     <div className="group absolute inset-0 mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-[var(--mobile-overlay-top)] pb-[calc(0.75rem+var(--mobile-safe-bottom)+var(--keyboard-inset-bottom))]">
       <div className="flex items-center gap-1">
-        <Link aria-label={t('create.back')} className="-ml-3 flex size-11 shrink-0 items-center justify-center text-white/80" to="/create"><ChevronLeft aria-hidden className="text-white" size={24} /></Link>
+        <Link aria-label={t('create.back')} className="-ml-3 flex size-11 shrink-0 items-center justify-center text-white/80" to={draft ? KIND_PATHS[kind] : '/create'}><ChevronLeft aria-hidden className="text-white" size={24} /></Link>
         <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-white">{draft && (draft.name || t('create.unnamed'))}</h1>
         <ConnectionLink connection={connection} />
       </div>

@@ -8,6 +8,7 @@ import { CharacterPortrait } from '@/components/ui/CharacterPortrait';
 import { GlassButton, GlassCard, GlassContainer } from '@/components/ui/glass-card';
 import { NameInitial } from '@/components/ui/WorldPicture';
 import { usePublishedCharacters } from '@/hooks/useContacts';
+import { KIND_PATHS } from '@/create/kinds';
 import { useAppI18n } from '@/i18n/useAppI18n';
 import { useCharacterStore } from '@/stores/characterStore';
 
@@ -36,7 +37,7 @@ function CharactersPage() {
         <h1 className="text-xl font-semibold text-white">{t('characters.title')}</h1>
         <p className="text-base leading-6 text-white/75">{t('characters.intro')}</p>
 
-        <Link className="flex items-center gap-4 rounded-xl border border-amber-300/50 bg-amber-500/25 p-4 backdrop-blur-xl transition hover:bg-amber-500/35" to="/create">
+        <Link className="flex items-center gap-4 rounded-xl border border-amber-300/50 bg-amber-500/25 p-4 backdrop-blur-xl transition hover:bg-amber-500/35" to={KIND_PATHS.character}>
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-amber-200/40 bg-amber-400/25 text-white"><Hammer aria-hidden size={24} /></span>
           <span className="min-w-0 flex-1">
             <span className="block text-lg font-semibold text-white">{t('characters.create')}</span>

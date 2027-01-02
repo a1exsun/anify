@@ -24,7 +24,7 @@ for (const [language, width, height] of [['zh', 390, 844], ['en', 320, 568]] as 
     await page.goto('/');
     await page.getByTestId('bottom-nav-root').getByRole('link', { name: language === 'zh' ? '角色广场' : 'Characters' }).tap();
 
-    const create = page.locator('a[href="/create"]');
+    const create = page.locator('a[href="/create/characters"]');
     await expectLocatorInViewport(create, 'way to creating');
     const cards = page.getByRole('listitem').getByRole('button');
     await expect(cards).toHaveCount(3);

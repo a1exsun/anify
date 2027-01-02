@@ -170,8 +170,8 @@ for (const [language, title] of [['en', 'Build a room of your own'], ['zh', '做
   // The language of the save can come after the start.
   expect((await received(page) as { language?: string }[]).findLast((message) => message.language)?.language).toBe(language);
   await scene.getByRole('button', { name: title }).click();
-  await expect(page).toHaveURL(/\/create$/);
-  await expect(page.getByRole('heading', { name: language === 'en' ? 'My works' : '我的作品' })).toBeVisible();
+  await expect(page).toHaveURL(/\/create\/scene$/);
+  await expect(page.getByRole('heading', { name: language === 'en' ? 'Create a scene' : '创作场景' })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
