@@ -3,6 +3,7 @@ import { isPicturePath } from '@anify/module-contract'
 import type { Character } from '@anify/module-contract/character'
 import type { WorldSource } from '@anify/module-contract/check'
 import { moduleFolder, type Files, type Kind } from '@anify/module-contract/modules'
+import { MODEL_FILE } from '@anify/module-contract/publish-character'
 import type { Room } from '@anify/module-contract/room'
 import { importPKCS8, SignJWT } from 'jose'
 
@@ -56,7 +57,9 @@ function describe({ kind, id, files }: Module, repo: string, commit: string): { 
   if (kind === 'character') {
     const { name, title, description, greeting, age, persona, adult, author } = data as Character
     const [chinese, english] = (['zh', 'en'] as const).map((language) => quoted(...[name, title, description, greeting].map((text) => text[language])))
-    return write(name.en, picture('portrait.webp'), quoted(`Age: ${age}`, `R18: ${adult ? 'on' : 'off'}`), chinese, english, quoted(persona), quoted(`Author: ${author}`), unless)
+    // GitHub does not draw it, so the reviewer opens it elsewhere.
+    const model = files.has(MODEL_FILE) ? [`[3D model](https://raw.githubusercontent.com/${repo}/${commit}/${moduleFolder(kind, id)}/${MODEL_FILE})`] : []
+    return write(name.en, picture('portrait.webp'), ...model, quoted(`Age: ${age}`, `R18: ${adult ? 'on' : 'off'}`), chinese, english, quoted(persona), quoted(`Author: ${author}`), unless)
   }
   const { author, locales: { zh, en } } = data as WorldSource
   const [chinese, english] = [zh, en].map(({ metadata }) => metadata.world as { name: string; description: string; coverImage?: string })

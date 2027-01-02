@@ -2,7 +2,7 @@
 
 The AI of a user builds a room or a world live on the user's phone, and [a character](#characters) in the game. All are only data in the format of `packages/module-contract`: a room is
 `room.json`, `room.glb` and `preview.jpg`, a world is `world.json` and its `pictures/`,
-a character is `character.json` and `portrait.webp`. The code that the AI writes runs on that phone and nowhere
+a character is `character.json`, `portrait.webp` and, if it has a 3D model, `model.glb`. The code that the AI writes runs on that phone and nowhere
 else. Worlds can also be written in the editor of Studio.
 
 | Address | For |
@@ -60,14 +60,17 @@ while it has no issues. Here `issues` name a missing `preview.jpg` but no missin
 
 A character runs no code, so its draft has no key in any address and no page of its own, needs no isolated origin and does not exist for the tools of the
 MCP. Web reads and saves it at `/api/drafts/<id>/character` with the sign-in of its owner, and offers its AI the two tools that the guide names:
-`edit_card` and `draw_portrait`. `GET` answers `{ version, character, portrait, issues, trial }`. `PUT` takes a form with `version`, the whole
-`character` as JSON, and `portrait`: a file replaces it, an empty text deletes it, and without the field it stays. Everything is stored or nothing:
+`edit_card` and `draw_portrait`. `GET` answers `{ version, character, portrait, model, issues, trial }`, where `model` is the size of the 3D model in bytes, or null. `PUT` takes a form with `version`, the whole
+`character` as JSON, and the files `portrait` and `model`: a file replaces the last one, an empty text deletes it, and without the field it stays. Everything is stored or nothing:
 
 - 400 `character`: something breaks the [format](../../../packages/module-contract/src/character.ts) of a draft, such as an age below 18 or a text that is too long. `issues` begin with the field. What is only missing is saved and named in the `issues` of the answer.
 - 409 `stale`: another page saved since this version was read. 413 `too_large`: the form is too large. 429 `busy`: an account saves at most 60 times in a minute.
 
 The portrait is checked but not decoded: one whole WebP that can be transparent, at most 1536 pixels wide and high and 1,000,000 bytes. Saving drops what a camera or a service wrote beside the picture, such as a place or a
 prompt, and a pull request that still holds any of it is refused. The page that draws the portrait looks whether the corners are empty.
+
+The 3D model is optional: glTF 2.0 binary with one person in metres, Y up, feet at the origin, facing +Z, everything inside the file, at most 8 MB and 100,000 triangles. An animation named `Idle` is what plays.
+The [check](../../../packages/module-contract/src/check-character-model.ts) reads its JSON, the sizes and whether all data lies inside the file, but unpacks no mesh. Only the owner gets the model of a draft, at `/api/drafts/<id>/model.glb`; a trial makes it public with the rest.
 
 A character can be tried out as soon as nothing is missing but the portrait, its areas and the author. `/character/<id>/trial` stores this version under
 `trials:characters:draft-<id>-<version>` for 30 days, with a new ID for every version, and names it. It asks for no sign-in: whoever has the ID can talk to the character and so notices what its

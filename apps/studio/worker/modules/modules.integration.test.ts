@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { emptyCharacter } from '../../../../packages/module-contract/src/character.ts'
-import { jpeg, sampleRoom, sampleWorld, testCharacter, webp } from '../../../../packages/module-contract/tests/sample.ts'
+import { CHARACTER_MODEL } from '../../../../packages/module-contract/src/character-limits.ts'
+import { figureParts, jpeg, pack, sampleRoom, sampleWorld, testCharacter, webp } from '../../../../packages/module-contract/tests/sample.ts'
 import { buildPage } from '../../module-page/build.ts'
 import { firebaseToken, keySet, PROJECT } from '../../tests/fixtures/firebase.ts'
 import { startGitHub } from '../../tests/fixtures/github.ts'
@@ -1006,12 +1007,12 @@ it('takes a world from a player like a room, and writes the name of its author i
   await eventually(async () => expect(await kv.get('worlds:told-bay:published', 'json')).toMatchObject({ author: 'Lin' }))
 })
 
-/** What a player saves of a character. Without a portrait the last one stays, and an empty text deletes it. */
-async function saveCharacter(uid: string, draft: string, version: number, character: unknown, portrait?: Uint8Array | '') {
+/** What a player saves of a character. Without a portrait or a model the last one stays, and an empty text deletes it. */
+async function saveCharacter(uid: string, draft: string, version: number, character: unknown, portrait?: Uint8Array | '', model?: Uint8Array | '') {
   const form = new FormData()
   form.set('version', String(version))
   form.set('character', JSON.stringify(character))
-  if (portrait !== undefined) form.set('portrait', portrait === '' ? '' : new Blob([new Uint8Array(portrait)]))
+  for (const [name, file] of Object.entries({ portrait, model })) if (file !== undefined) form.set(name, file === '' ? '' : new Blob([new Uint8Array(file)]))
   const response = await onStudio(`/api/drafts/${draft}/character`, { method: 'PUT', headers: { Authorization: `Bearer ${await firebaseToken(uid)}` }, body: form })
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { status: response.status, body: await response.json() as any }
@@ -1040,11 +1041,11 @@ it('keeps a character with or without a portrait, although it has issues, and st
     status: 400, body: { error: 'character', issues: ['age: must be at least 18', 'title.zh: must have at most 80 characters', 'extra is not part of the character format'] },
   })
   expect((await saveCharacter('maker', draft.id, 1, friend, jpeg(600, 900))).body.issues).toEqual(['portrait.webp: is a JPEG picture; it must be a WebP'])
-  expect((await saveCharacter('maker', draft.id, 1, friend, Buffer.alloc(1_300_000))).body).toEqual({ error: 'too_large' })
+  expect((await saveCharacter('maker', draft.id, 1, friend, Buffer.alloc(CHARACTER_MODEL.bytes + 1_300_000))).body).toEqual({ error: 'too_large' })
   expect(await read()).toEqual(saved.body)
 
   const { body: whole } = await saveCharacter('maker', draft.id, 1, friend, webp(600, 900))
-  expect(whole).toEqual({ version: 2, character: friend, portrait: `${STUDIO}/character/${draft.id}/portrait.webp?v=2`, issues: [], trial: true })
+  expect(whole).toEqual({ version: 2, character: friend, portrait: `${STUDIO}/character/${draft.id}/portrait.webp?v=2`, model: null, issues: [], trial: true })
   const preview = async () => (await ask('maker')).body.drafts[0].preview
   const picture = await fetch(await preview())
   expect([picture.status, picture.headers.get('Content-Type'), picture.headers.get('Cache-Control')]).toEqual([200, 'image/webp', 'no-store'])
@@ -1092,8 +1093,8 @@ it('lets players talk to a character that is not finished, under a new ID for ev
   expect(ready).toBe(true)
   const { persona, ...listed } = friend
   const id = `draft-${draft}-2`
-  expect(await trial()).toEqual({ ...listed, characterId: id, id, face: null, figure: null, portrait: null })
-  expect(await kv.get(`trials:characters:${id}`, 'json')).toEqual({ ...listed, id, face: null, figure: null, portrait: null, persona })
+  expect(await trial()).toEqual({ ...listed, characterId: id, id, face: null, figure: null, portrait: null, model: null })
+  expect(await kv.get(`trials:characters:${id}`, 'json')).toEqual({ ...listed, id, face: null, figure: null, portrait: null, model: null, persona })
   const { keys: [{ expiration }] } = await kv.list({ prefix: `trials:characters:${id}` })
   expect(expiration! - Date.now() / 1000).toBeCloseTo(30 * 24 * 60 * 60, -2)
 
@@ -1120,6 +1121,71 @@ it('lets players talk to a character that is not finished, under a new ID for ev
   expect(await left()).toEqual([])
   expect((await files.list({ prefix: `trials/${draft}/` })).objects).toEqual([])
   expect(await trial()).toBe(404)
+})
+
+/** A model of exactly this size, whose content tells it from others. */
+function figure(size: number, mark: number): Buffer {
+  const { gltf, binary } = figureParts()
+  const least = pack({ gltf, binary }).length
+  return pack({ gltf, binary: Buffer.concat([binary, Buffer.alloc(size - least, mark)]) })
+}
+
+it('keeps the largest 3D model of a character whole, for its owner alone, until it is replaced or deleted', async () => {
+  const draft = await beginCharacter('sculptor')
+  const model = async (uid = 'sculptor') => onStudio(`/api/drafts/${draft}/model.glb`, { headers: { Authorization: `Bearer ${await firebaseToken(uid)}` } })
+  const isNow = async (expected: Buffer) => expect(Buffer.from(await (await model()).arrayBuffer()).equals(expected)).toBe(true)
+  const [large, small] = [figure(CHARACTER_MODEL.bytes, 7), figure(1_600_000, 8)]
+  expect((await model()).status).toBe(404)
+  expect((await saveCharacter('sculptor', draft, 0, friend, webp(600, 900), large)).body).toMatchObject({ version: 1, model: large.length, issues: [] })
+  await isNow(large)
+  expect((await model()).headers.get('Content-Type')).toBe('model/gltf-binary')
+  expect([(await model('thief')).status, (await onStudio(`/api/drafts/${draft}/model.glb`)).status, (await onStudio(`/character/${draft}/model.glb`)).status]).toEqual([404, 401, 404])
+
+  // None of these changes anything.
+  const gltf = { ...figureParts().gltf, asset: { version: '2.0', copyright: ['somebody', 'players.dev'].join('@') } }
+  for (const [file, issue] of [
+    [figure(CHARACTER_MODEL.bytes + 4, 7), /^model\.glb: is 8388612 bytes; the maximum is 8388608$/], [Buffer.from('glTF'), /^model\.glb: is not a glTF/], [pack({ ...figureParts(), gltf }), /^model\.glb: holds an email address/],
+  ] as const) expect((await saveCharacter('sculptor', draft, 1, friend, undefined, file)).body).toEqual({ error: 'character', issues: [expect.stringMatching(issue)] })
+  expect((await saveCharacter('sculptor', draft, 0, friend, undefined, small)).body).toEqual({ error: 'stale' })
+  expect((await saveCharacter('sculptor', draft, 1, friend)).body).toMatchObject({ version: 2, model: large.length })
+  await isNow(large)
+
+  const tried = async () => await (await onStudio(`/character/${draft}/trial`)).json() as { model: string | null }
+  const { model: address } = await tried()
+  expect(address).toMatch(new RegExp(`^/r2/trials/${draft}/[0-9a-f]{64}\\.glb$`))
+  expect(await files.head(address!.slice('/r2/'.length))).toMatchObject({ size: large.length, httpMetadata: { contentType: 'model/gltf-binary' } })
+
+  // Nothing of the longer one stays behind it.
+  expect((await saveCharacter('sculptor', draft, 2, friend, undefined, small)).body.model).toBe(small.length)
+  await isNow(small)
+  expect((await saveCharacter('sculptor', draft, 3, friend, undefined, '')).body).toMatchObject({ model: null, portrait: expect.stringMatching(/v=1$/) })
+  expect((await model()).status).toBe(404)
+  expect((await tried()).model).toBeNull()
+  expect(await files.head(address!.slice('/r2/'.length))).toBeNull()
+})
+
+it('publishes the 3D model of a character through its pull request and takes it back with a later one', async () => {
+  const draft = await beginCharacter('sculptor')
+  const made = { ...friend, id: 'solid-friend' }
+  const large = figure(CHARACTER_MODEL.bytes, 9)
+  const path = 'characters/solid-friend/model.glb'
+  const listed = async () => (await kv.get('characters:solid-friend', 'json')) as { model: string | null } | null
+  await saveCharacter('sculptor', draft, 0, made, webp(610, 900), large)
+  expect((await hand('sculptor', draft)).status).toBe(200)
+  expect(github.pulls.at(-1)!.body).toContain(`/${path})`)
+  expect(github.read('module/characters/solid-friend').get(path)!.equals(large)).toBe(true)
+  await github.merge(github.pulls.length)
+  await eventually(async () => expect((await listed())?.model).toMatch(/^\/r2\/modules\/characters\/[0-9a-f]{64}\.glb$/))
+  const stored = await files.get((await listed())!.model!.slice('/r2/'.length))
+  expect(stored!.httpMetadata).toMatchObject({ contentType: 'model/gltf-binary' })
+  expect(Buffer.from(await stored!.arrayBuffer()).equals(large)).toBe(true)
+
+  await saveCharacter('sculptor', draft, 1, made, undefined, '')
+  expect((await hand('sculptor', draft)).status).toBe(200)
+  expect(github.pulls.at(-1)!.body).not.toContain('model.glb')
+  expect([...github.read('module/characters/solid-friend').keys()].filter((name) => name.startsWith('characters/solid-friend/'))).toEqual(['characters/solid-friend/character.json', 'characters/solid-friend/portrait.webp'])
+  await github.merge(github.pulls.length)
+  await eventually(async () => expect((await listed())?.model).toBeNull())
 })
 
 it('lets an account save a character sixty times in a minute', async () => {

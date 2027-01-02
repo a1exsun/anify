@@ -1,9 +1,10 @@
 // The drafts of a player, for the page in the game where they build them. Web passes the requests on.
 import { holdsEmail } from '@anify/module-contract/email'
-import type { Kind } from '@anify/module-contract/modules'
-import { cleanPortrait, draftIssues, portraitIssues } from '@anify/module-contract/publish-character'
+import { characterModelIssues } from '@anify/module-contract/check-character-model'
+import { emailIssues, type Kind } from '@anify/module-contract/modules'
+import { cleanPortrait, draftIssues, MODEL_FILE, portraitIssues } from '@anify/module-contract/publish-character'
 import type { DraftCharacter } from '@anify/module-contract/character'
-import { MAX_PORTRAIT_BYTES } from '@anify/module-contract/character-limits'
+import { CHARACTER_MODEL, MAX_PORTRAIT_BYTES } from '@anify/module-contract/character-limits'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { StudioWorkerContext } from '../auth.ts'
@@ -70,9 +71,22 @@ drafts.get('/:id/character', async (c) => {
   return saved ? c.json(card(c.env, row.id, saved)) : c.json({ error: 'not_found' }, 404)
 })
 
+/** Only for its owner, because whoever has the ID could take the model of a character that nobody has published. */
+drafts.get(`/:id/${MODEL_FILE}`, async (c) => {
+  const row = await own(c.env, c.get('auth').uid, c.req.param('id'))
+  const model = row?.kind === 'character' && (await c.env.MODULE_DRAFT.getByName(row.id).model())
+  return model ? c.body(model, 200, { 'Content-Type': 'model/gltf-binary' }) : c.json({ error: 'not_found' }, 404)
+})
+
+/** A file of the form. Nothing keeps the last one, and an empty text deletes it. */
+async function fileIn(form: FormData, name: string): Promise<Uint8Array<ArrayBuffer> | null | undefined> {
+  const file = form.get(name)
+  return file === null ? undefined : file === '' ? null : new Uint8Array(await new Response(file).arrayBuffer())
+}
+
 drafts.put('/:id/character', bodyLimit({
-  // The portrait, the card and what the form adds around them.
-  maxSize: MAX_PORTRAIT_BYTES + 256 * 1024,
+  // The portrait, the 3D model, the card and what the form adds around them.
+  maxSize: MAX_PORTRAIT_BYTES + CHARACTER_MODEL.bytes + 256 * 1024,
   onError: (c) => c.json({ error: 'too_large' }, 413),
 }), async (c) => {
   const row = await own(c.env, c.get('auth').uid, c.req.param('id'))
@@ -85,12 +99,15 @@ drafts.put('/:id/character', bodyLimit({
   try {
     source = JSON.parse(String(form.get('character')))
   } catch { /* Refused below. */ }
-  const file = form.get('portrait')
-  // Nothing keeps the last portrait, and an empty text deletes it.
-  const portrait = file === null ? undefined : file === '' ? null : cleanPortrait(new Uint8Array(await new Response(file).arrayBuffer()))
-  const issues = [...draftIssues(source), ...(portrait ? portraitIssues(portrait) : [])]
+  const [picture, model] = [await fileIn(form, 'portrait'), await fileIn(form, 'model')]
+  const portrait = picture && cleanPortrait(picture)
+  const issues = [
+    ...draftIssues(source),
+    ...(portrait ? portraitIssues(portrait) : []),
+    ...(model ? [...characterModelIssues(model), ...emailIssues(MODEL_FILE, model)] : []),
+  ]
   if (issues.length > 0) return refuse(...issues)
-  const saved = await c.env.MODULE_DRAFT.getByName(row.id).saveCharacter(Number(form.get('version') ?? NaN), source as DraftCharacter, portrait)
+  const saved = await c.env.MODULE_DRAFT.getByName(row.id).saveCharacter(Number(form.get('version') ?? NaN), source as DraftCharacter, { portrait, model })
   if (!saved) return c.json({ error: 'not_found' }, 404)
   return 'stale' in saved ? c.json({ error: 'stale' }, 409) : c.json(card(c.env, row.id, saved))
 })

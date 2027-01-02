@@ -1,8 +1,9 @@
 import type { WorldLocale, WorldMetadata } from '@anify/module-contract'
-import type { WorldSource } from '@anify/module-contract/check'
+import { MAX_MODEL_BYTES, type WorldSource } from '@anify/module-contract/check'
+import { CHARACTER_MODEL } from '@anify/module-contract/character-limits'
 import { emptyCharacter, type ChatCharacter, type DraftCharacter, type ListedCharacter, type PublishedCharacter } from '@anify/module-contract/character'
 import { emailIssues, moduleIssues, written, type Kind, type Publication } from '@anify/module-contract/modules'
-import { chatIssues, publication as characterPublication } from '@anify/module-contract/publish-character'
+import { chatIssues, MODEL_FILE, publication as characterPublication } from '@anify/module-contract/publish-character'
 import { publication, publicationIssues, type Pictures } from '@anify/module-contract/publish-world'
 import { TRIAL } from '@anify/module-contract/trial'
 import { signed, type DraftRoom } from '@anify/module-contract/room'
@@ -14,8 +15,21 @@ import { trialWorld } from './trial.ts'
 export const MAX_DRAFTS = 20
 const MAX_RUNS = 200
 const LIFETIME = 30 * 24 * 60 * 60 * 1000
-// One stored value holds at most 2 MB, and a model is at most 3 MB.
-const HALF_MODEL = 1.5 * 1024 * 1024
+// One stored value holds at most 2 MB, so the model of a room or a character is kept in parts.
+const MODEL_PART = 1.5 * 1024 * 1024
+const MODEL_PARTS = Array.from({ length: Math.ceil(Math.max(MAX_MODEL_BYTES, CHARACTER_MODEL.bytes) / MODEL_PART) }, (_, at) => `model${at + 1}`)
+/** Every part, also the empty ones, so that nothing of a longer model before stays. */
+const partsOf = (model: Uint8Array) => Object.fromEntries(MODEL_PARTS.map((name, at) => [name, model.slice(at * MODEL_PART, (at + 1) * MODEL_PART)]))
+function modelOf(saved: Map<string, unknown>): Uint8Array<ArrayBuffer> {
+  const parts = MODEL_PARTS.flatMap((name) => (saved.get(name) as Uint8Array | undefined) ?? [])
+  const model = new Uint8Array(parts.reduce((sum, { length }) => sum + length, 0))
+  let at = 0
+  for (const part of parts) {
+    model.set(part, at)
+    at += part.length
+  }
+  return model
+}
 /** The one issue that the page of a character and submit find apart from the form of its files. */
 export const NO_PORTRAIT = 'portrait.webp: is missing. Draw one or choose a picture first'
 const MAX_ANSWER = 4_000_000
@@ -68,10 +82,13 @@ export type CharacterTrial = { characterId: string } & ListedCharacter
 
 type Tried = { version: number; trial: WorldTrial | CharacterTrial }
 
-type SavedCharacter = { version: number; character: DraftCharacter; portrait?: Uint8Array<ArrayBuffer>; portraitVersion?: number }
+type SavedCharacter = { version: number; character: DraftCharacter; portrait?: Uint8Array<ArrayBuffer>; portraitVersion?: number; modelBytes?: number }
 
-/** A character as the page in the game reads it. The portrait is only the version it came with. */
-export type Card = { version: number; character: DraftCharacter; portrait: number | null; issues: string[]; trial: boolean }
+/** What becomes of a file of a character: nothing keeps the last one, and null deletes it. */
+type NewFile = Uint8Array<ArrayBuffer> | null | undefined
+
+/** A character as the page in the game reads it. The portrait is only the version it came with, and the 3D model its size in bytes. */
+export type Card = { version: number; character: DraftCharacter; portrait: number | null; model: number | null; issues: string[]; trial: boolean }
 
 /** Where a trial is stored: its entries in WORLD_DATA and its files in the bucket. */
 type Kept = { entries: string[]; files: string[] }
@@ -138,8 +155,7 @@ export class ModuleDraft extends DurableObject<Env> {
     await this.ctx.storage.put({
       version,
       room,
-      model1: model.slice(0, HALF_MODEL),
-      model2: model.slice(HALF_MODEL),
+      ...partsOf(model),
       ...(cover && { cover }),
     })
     await this.changed(version, room.name.zh || room.name.en, cover ? true : undefined)
@@ -185,34 +201,36 @@ export class ModuleDraft extends DurableObject<Env> {
     return picture ? { path, picture } : null
   }
 
-  /** Replaces a character, when it is still the version `last`. The portrait stays without a new one, and null deletes it. */
-  async saveCharacter(last: number, character: DraftCharacter, portrait?: Uint8Array<ArrayBuffer> | null): Promise<Card | Stale | null> {
+  /** Replaces a character, when it is still the version `last`. */
+  async saveCharacter(last: number, character: DraftCharacter, { portrait, model }: { portrait?: NewFile; model?: NewFile } = {}): Promise<Card | Stale | null> {
     if ((await this.kind()) !== 'character') return null
     const before = await this.character()
     if (before.version !== last) return { stale: true }
     const version = last + 1
     // Without a pause in between, so everything is stored or nothing.
     await Promise.all([
-      this.ctx.storage.put({ version, character, ...(portrait && { portrait, portraitVersion: version }) }),
+      this.ctx.storage.put({ version, character, ...(portrait && { portrait, portraitVersion: version }), ...(model && { modelBytes: model.length, ...partsOf(model) }) }),
       portrait === null && this.ctx.storage.delete(['portrait', 'portraitVersion']),
+      model === null && this.ctx.storage.delete(['modelBytes', ...MODEL_PARTS]),
     ])
     await this.changed(version, character.name.zh || character.name.en, portrait === undefined ? undefined : portrait !== null)
     // Of what was saved here, because another page may save while D1 answers.
     const picture = portrait === undefined ? before : portrait ? { portrait, portraitVersion: version } : {}
-    return this.cardOf({ version, character, portrait: picture.portrait, portraitVersion: picture.portraitVersion })
+    return this.cardOf({ version, character, portrait: picture.portrait, portraitVersion: picture.portraitVersion, modelBytes: model === undefined ? before.modelBytes : model?.length })
   }
 
-  /** The character without the portrait itself. */
+  /** The character without the portrait and the 3D model themselves. */
   async card(): Promise<Card | null> {
     return (await this.kind()) === 'character' ? this.cardOf(await this.character()) : null
   }
 
-  private cardOf({ version, character, portrait, portraitVersion }: SavedCharacter): Card {
+  /** The model is not read for it, because it is checked before it is saved. */
+  private cardOf({ version, character, portrait, portraitVersion, modelBytes }: SavedCharacter): Card {
     const forChat = this.chatIssues(character)
     const issues = portrait
       ? moduleIssues('character', character.id, new Map([['character.json', written(signed(character))], ['portrait.webp', portrait]]))
       : [...forChat, NO_PORTRAIT]
-    return { version, character, portrait: portraitVersion ?? null, issues, trial: version > 0 && forChat.length === 0 }
+    return { version, character, portrait: portraitVersion ?? null, model: modelBytes ?? null, issues, trial: version > 0 && forChat.length === 0 }
   }
 
   private chatIssues(character: DraftCharacter): string[] {
@@ -220,12 +238,18 @@ export class ModuleDraft extends DurableObject<Env> {
   }
 
   private async character(): Promise<SavedCharacter> {
-    const saved = await this.ctx.storage.get<unknown>(['version', 'character', 'portrait', 'portraitVersion'])
+    const saved = await this.ctx.storage.get<unknown>(['version', 'character', 'portrait', 'portraitVersion', 'modelBytes'])
     return { version: 0, character: emptyCharacter(), ...Object.fromEntries(saved) }
   }
 
   portrait(): Promise<Uint8Array<ArrayBuffer> | undefined> {
     return this.ctx.storage.get('portrait')
+  }
+
+  /** The 3D model of a character, if it has one. */
+  async model(): Promise<Uint8Array<ArrayBuffer> | undefined> {
+    const model = modelOf(await this.ctx.storage.get<unknown>(MODEL_PARTS))
+    return model.length > 0 ? model : undefined
   }
 
   /** The files as they are in the repository. A room may still lack its preview.jpg and a character its portrait.webp. Nothing when the draft is empty. All of one version, because nothing else happens here while the storage answers. */
@@ -237,8 +261,8 @@ export class ModuleDraft extends DurableObject<Env> {
       return { version, kind: 'room', id: room.id, files: new Map([['room.json', written(room)], ['room.glb', model], ...(cover ? [['preview.jpg', cover] as const] : [])]) }
     }
     if ((await this.kind()) === 'character') {
-      const { version, character, portrait } = await this.character()
-      return { version, kind: 'character', id: character.id, files: new Map([['character.json', written(character)], ...(portrait ? [['portrait.webp', portrait] as const] : [])]) }
+      const [{ version, character, portrait }, model] = await Promise.all([this.character(), this.model()])
+      return { version, kind: 'character', id: character.id, files: new Map([['character.json', written(character)], ...(portrait ? [['portrait.webp', portrait] as const] : []), ...(model ? [[MODEL_FILE, model] as const] : [])]) }
     }
     const { version, world, pictures } = await this.world()
     if (!world) return null
@@ -277,9 +301,9 @@ export class ModuleDraft extends DurableObject<Env> {
   }
 
   private async tryCharacter(id: string): Promise<CharacterTrial | null> {
-    const { version, character, portrait } = await this.character()
+    const [{ version, character, portrait }, model] = await Promise.all([this.character(), this.model()])
     if (version === 0 || this.chatIssues(character).length > 0) return null
-    const { persona: _, ...listed } = await this.keepTrial(await characterPublication({ ...character, id } as ChatCharacter, portrait)) as PublishedCharacter
+    const { persona: _, ...listed } = await this.keepTrial(await characterPublication({ ...character, id } as ChatCharacter, portrait, model)) as PublishedCharacter
     return { characterId: id, ...listed }
   }
 
@@ -333,13 +357,9 @@ export class ModuleDraft extends DurableObject<Env> {
   }
 
   async read(): Promise<{ version: number; room: DraftRoom; model: Uint8Array<ArrayBuffer>; cover?: Uint8Array<ArrayBuffer> } | null> {
-    const saved = await this.ctx.storage.get<unknown>(['version', 'room', 'model1', 'model2', 'cover'])
+    const saved = await this.ctx.storage.get<unknown>(['version', 'room', ...MODEL_PARTS, 'cover'])
     if (!saved.has('room')) return null
-    const [first, second] = [saved.get('model1'), saved.get('model2')] as Uint8Array[]
-    const model = new Uint8Array(first.length + second.length)
-    model.set(first)
-    model.set(second, first.length)
-    return { version: saved.get('version') as number, room: saved.get('room') as DraftRoom, model, cover: saved.get('cover') as Uint8Array<ArrayBuffer> | undefined }
+    return { version: saved.get('version') as number, room: saved.get('room') as DraftRoom, model: modelOf(saved), cover: saved.get('cover') as Uint8Array<ArrayBuffer> | undefined }
   }
 
   /** Runs the code of the owner's AI on the page, one after the other. */
