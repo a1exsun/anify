@@ -105,7 +105,7 @@ const choose = (page: Page, name: string, buffer: Buffer, mimeType = 'image/webp
 
 test('the AI writes the card and draws the portrait, and hears what the player changed by hand', async ({ page }) => {
   const { asked, drawn, studio } = await open(page);
-  await page.goto('/create');
+  await page.goto('/create/characters');
   await page.getByRole('button', { name: /做一个人物/ }).click();
   await page.waitForURL(`**/create/${DRAFT}`);
   await expect(page.getByText('想做一个什么样的人物？')).toBeVisible();
@@ -153,7 +153,7 @@ test('the AI writes the card and draws the portrait, and hears what the player c
 
 test('without a connection the player fills in the card, chooses a portrait and submits both', async ({ page }) => {
   const { studio } = await open(page, { model: null });
-  await page.goto('/create');
+  await page.goto('/create/characters');
   await page.getByRole('button', { name: /做一个人物/ }).click();
   await expect(page.getByText('没连接 AI 也能做')).toBeVisible();
   await openCard(page);
@@ -190,7 +190,7 @@ test('without a connection the player fills in the card, chooses a portrait and 
   }
 
   await panel(page).getByRole('button', { name: '关闭' }).click();
-  await page.getByRole('button', { name: '交给大家用' }).click();
+  await page.getByRole('button', { name: '发布' }).click();
   await expect(panel(page).getByRole('listitem')).toHaveText(['还没有能用的立绘']);
   await expect(panel(page).getByRole('button', { name: '让 AI 补好' })).toHaveCount(0);
   await panel(page).getByRole('button', { name: '自己改' }).click();
@@ -206,12 +206,12 @@ test('without a connection the player fills in the card, chooses a portrait and 
   await expect(panel(page).getByRole('alert')).toHaveCount(0);
   await panel(page).getByRole('button', { name: '关闭' }).click();
 
-  await page.getByRole('button', { name: '交给大家用' }).click();
+  await page.getByRole('button', { name: '发布' }).click();
   for (const text of [MO.name!.en, MO.description!.zh, MO.description!.en, MO.greeting!.zh, MO.greeting!.en, MO.persona!]) await expect(panel(page).getByText(text, { exact: true })).toBeAttached();
   await expect(panel(page).getByRole('listitem')).toHaveText([/成年人/, /不是真实存在/, /不是照搬/]);
   await expect(panel(page).getByRole('definition').first()).toHaveText('已打开');
   await panel(page).getByLabel('署名').fill('旅人');
-  const send = panel(page).getByRole('button', { name: '提交', exact: true });
+  const send = panel(page).getByRole('button', { name: '提交审核', exact: true });
   await expect(send).toBeDisabled();
   await panel(page).getByRole('switch').or(panel(page).getByRole('button', { name: /CC BY 4.0/ })).first().click();
   studio.refusal = { status: 409, json: { error: 'id_taken' } };
@@ -222,11 +222,11 @@ test('without a connection the player fills in the card, chooses a portrait and 
   // At once, without a pause for the save.
   await field('编号').fill('lamp-keeper-2');
   await panel(page).getByRole('button', { name: '关闭' }).click();
-  await page.getByRole('button', { name: '交给大家用' }).click();
+  await page.getByRole('button', { name: '发布' }).click();
   await panel(page).getByLabel('署名').fill('旅人');
   await panel(page).getByRole('switch').or(panel(page).getByRole('button', { name: /CC BY 4.0/ })).first().click();
   await send.click();
-  await expect(panel(page).getByText('交上去了！')).toBeVisible();
+  await expect(panel(page).getByText('已经提交！')).toBeVisible();
   expect(studio.character.id).toBe('lamp-keeper-2');
   expect(studio.submits.at(-1)).toEqual({ licence: 'CC-BY-4.0', author: '旅人', version: studio.version });
 });
@@ -390,9 +390,9 @@ test('the AI does not write over what the player wrote while it was thinking', a
 test('the player publishes only what they have read', async ({ page }) => {
   const { studio } = await open(page, { character: MO, portrait: true });
   await page.goto(`/create/${DRAFT}`);
-  await page.getByRole('button', { name: '交给大家用' }).click();
+  await page.getByRole('button', { name: '发布' }).click();
   const agree = panel(page).getByRole('switch').or(panel(page).getByRole('button', { name: /CC BY 4.0/ })).first();
-  const send = panel(page).getByRole('button', { name: '提交', exact: true });
+  const send = panel(page).getByRole('button', { name: '提交审核', exact: true });
   await panel(page).getByLabel('署名').fill('旅人');
   await agree.click();
   studio.version += 1;
@@ -415,7 +415,7 @@ test('the player publishes only what they have read', async ({ page }) => {
   await expect(send).toBeDisabled();
   await agree.click();
   await send.click();
-  await expect(panel(page).getByText('交上去了！')).toBeVisible();
+  await expect(panel(page).getByText('已经提交！')).toBeVisible();
   expect(studio.submits.map((submit) => (submit as { version: number }).version)).toEqual([1, 3]);
 });
 
@@ -578,7 +578,7 @@ for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['e
   await expect.poll(() => portrait.evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1024);
   const input = page.locator('#anify-chat-message');
   await expect(input).toBeEnabled();
-  const share = page.getByRole('button', { name: en ? 'Share' : '交给大家用' });
+  const share = page.getByRole('button', { name: en ? 'Publish' : '发布' });
   await expectLocatorInViewport(share, 'the button to submit');
   await expectLocatorInViewport(input, 'the input');
   await expectNoHorizontalOverflow(page);
@@ -628,7 +628,7 @@ for (const [language, width, height] of [['zh', 568, 320], ['en', 568, 320], ['e
   const input = page.locator('#anify-chat-message');
   await expect(input).toBeEnabled();
   await expectLocatorInViewport(input, 'the input');
-  await expectLocatorInViewport(page.getByRole('button', { name: language === 'en' ? 'Share' : '交给大家用' }), 'the button to submit');
+  await expectLocatorInViewport(page.getByRole('button', { name: language === 'en' ? 'Publish' : '发布' }), 'the button to submit');
   await expectNoHorizontalOverflow(page);
   if (shots) await page.screenshot({ path: `${shots}/character-side-${language}-${width}.png` });
 });

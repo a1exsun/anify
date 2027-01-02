@@ -270,7 +270,7 @@ for (const width of [390, 320]) test(`a conversation on ${width} pixels says tha
 
 test('without a connection the pages lead to the settings, and the works are still there', async ({ page }) => {
   await open(page, { model: null, drafts: [draftOf('pink', '粉色小卧室')] });
-  await page.goto('/create');
+  await page.goto('/create/scene');
   await expect(page.getByRole('link', { name: /粉色小卧室/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /做一间新房间/ })).toHaveCount(0);
   await page.getByRole('link', { name: /粉色小卧室/ }).click();
@@ -278,6 +278,7 @@ test('without a connection the pages lead to the settings, and the works are sti
   await page.getByRole('link', { name: '还没有连接' }).click();
   await expect(page.getByText('还没有连接。')).toBeVisible();
   await page.getByRole('link', { name: '回到创作' }).click();
+  await page.getByRole('link', { name: /创作场景/ }).click();
   await page.getByRole('button', { name: '去设置' }).click();
   await expect(page.getByText('还没有连接。')).toBeVisible();
 });
@@ -322,14 +323,14 @@ test('a room that was not accepted says so and can be shared again, and what is 
 
   const panel = page.getByTestId('game-overlay-panel');
   const submit = async () => {
-    await page.getByRole('button', { name: '交给大家用' }).click();
+    await page.getByRole('button', { name: '发布' }).click();
     await panel.getByLabel('署名').fill('旅人');
     await panel.getByText('我同意按 CC BY 4.0').click();
-    if (await panel.getByRole('button', { name: '提交', exact: true }).isDisabled()) await panel.getByRole('button').nth(1).click();
-    await panel.getByRole('button', { name: '提交', exact: true }).click();
+    if (await panel.getByRole('button', { name: '提交审核', exact: true }).isDisabled()) await panel.getByRole('button').nth(1).click();
+    await panel.getByRole('button', { name: '提交审核', exact: true }).click();
   };
   await page.route('https://studio.test/room/*/room.json', (route) => route.fulfill({ status: 500 }), { times: 1 });
-  await page.getByRole('button', { name: '交给大家用' }).click();
+  await page.getByRole('button', { name: '发布' }).click();
   await expect(panel.getByRole('alert')).toContainText('没能读到要公开的介绍');
   await expect(panel.getByLabel('署名')).toHaveCount(0);
   await panel.getByRole('button', { name: '重试' }).click();
@@ -339,7 +340,7 @@ test('a room that was not accepted says so and can be shared again, and what is 
   await submit();
   await expect(panel.getByRole('listitem')).toHaveText(['还没有封面图']);
   await panel.getByRole('button', { name: '让 AI 补好' }).click();
-  await expect(page.getByText('把还差的地方补好，让这间房可以交给大家用。')).toBeVisible();
+  await expect(page.getByText('把还差的地方补好，让这间房可以发布。')).toBeVisible();
   await expect(page.getByText(/做好了。/)).toBeVisible();
   expect(asked[0].text).toContain('preview.jpg is missing');
   await expect(page.locator('body')).not.toContainText('preview.jpg');
@@ -352,11 +353,11 @@ test('a room that was not accepted says so and can be shared again, and what is 
   await page.route('https://studio.test/room/*/room.json', (route) => route.fulfill({ json: { ...TEXTS, version: 4, description: { zh: '换了一段介绍。', en: 'Another description.' } }, headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } }));
   const sent = page.waitForRequest(`**/api/studio/drafts/${PINK}/submit`);
   refusal = { error: 'stale' };
-  await panel.getByRole('button', { name: '提交', exact: true }).click();
+  await panel.getByRole('button', { name: '提交审核', exact: true }).click();
   expect((await sent).postDataJSON().version).toBe(3);
   await expect(panel.getByRole('alert')).toContainText('内容刚刚改过了');
   await expect(panel.getByText('换了一段介绍。')).toBeVisible();
-  await expect(panel.getByRole('button', { name: '提交', exact: true })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: '提交审核', exact: true })).toBeDisabled();
 });
 
 test('an address that is no draft says so and asks nothing of the rest of Anify', async ({ page }) => {
@@ -397,7 +398,7 @@ test('the newest line stays in sight when two lines come right after each other,
 
 test('a player writes a world, adds photos that the AI then uses, tries it out and comes back to the same conversation', async ({ page }) => {
   const { asked } = await open(page, { drafts: [] });
-  await page.goto('/create');
+  await page.goto('/create/world');
   await page.getByRole('button', { name: /写一个冒险世界/ }).click();
   await expect(page).toHaveURL(new RegExp(`/create/${NEW}$`));
   await expect(page.getByText('想要一个什么样的冒险？')).toBeVisible();
@@ -441,10 +442,10 @@ test('a player writes a world, adds photos that the AI then uses, tries it out a
 
   await page.route(`**/api/studio/drafts/${NEW}/submit`, (route) => route.fulfill({ json: { state: 'submitted', pullRequest: null } }));
   const sent = page.waitForRequest(`**/api/studio/drafts/${NEW}/submit`);
-  await page.getByRole('button', { name: '交给大家用' }).click();
+  await page.getByRole('button', { name: '发布' }).click();
   await panel.getByLabel('署名').fill('旅人');
   await panel.getByRole('button').nth(1).click();
-  await panel.getByRole('button', { name: '提交', exact: true }).click();
+  await panel.getByRole('button', { name: '提交审核', exact: true }).click();
   expect((await sent).postDataJSON().version).toBe(TEXTS.version);
 });
 
@@ -453,7 +454,7 @@ test('a world with something missing can not be tried out, and the player reads 
   await page.goto('/create');
   await page.getByRole('link', { name: /苔镇/ }).click();
   await expect(page.getByText('世界还在，这台设备上没有之前的对话。')).toBeVisible();
-  await page.getByRole('button', { name: '交给大家用' }).click();
+  await page.getByRole('button', { name: '发布' }).click();
   const panel = page.getByTestId('game-overlay-panel');
   await expect(panel.getByRole('listitem')).toHaveText(['地图还没连好', '有图片还没用上']);
   await panel.getByRole('button', { name: '关闭' }).click();
@@ -547,7 +548,7 @@ test('without a connection nobody can add photos', async ({ page }) => {
 
 test('the twenty-first work is refused in words', async ({ page }) => {
   await open(page, { drafts: Array.from({ length: 20 }, (_, at) => draftOf(`room${at}`, `房间 ${at}`)) });
-  await page.goto('/create');
+  await page.goto('/create/scene');
   await page.getByRole('button', { name: /做一间新房间/ }).click();
   await expect(page.getByRole('alert')).toContainText('先删掉一份');
 });
@@ -578,7 +579,7 @@ for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['e
   await expect(page.getByText(en ? /^Done\./ : /做好了。/)).toBeInViewport();
   await expectNoHorizontalOverflow(page);
   await expect(input).not.toBeFocused();
-  const share = page.getByRole('button', { name: en ? 'Share' : '交给大家用' });
+  const share = page.getByRole('button', { name: en ? 'Publish' : '发布' });
   const enter = page.getByRole('link', { name: en ? 'Walk in' : '走进去' });
   await expectLocatorInViewport(input, 'the input');
   await expectNoLocatorOverlap(share, enter, 'the buttons on the room');
@@ -607,4 +608,20 @@ for (const [language, width, height] of [['zh', 390, 844], ['zh', 320, 568], ['e
   await expect.poll(() => widthOf(`${idOf('moss')}/cover`)).toBe(1);
   await page.waitForTimeout(300);
   await shot('world-submit');
+});
+
+test('creating has a page for each kind with the works of that kind, and games are still to come', async ({ page }) => {
+  await open(page, { drafts: [draftOf('pink', '粉色小卧室'), worldOf(idOf('moss'), '苔镇')] });
+  const works = page.getByRole('link', { name: /粉色小卧室|苔镇/ });
+  await page.goto('/create');
+  await expect(works).toHaveCount(2);
+  for (const [name, path, count] of [['创作角色', 'characters', 0], ['创作场景', 'scene', 1], ['创作冒险世界', 'world', 1], ['创作小游戏', 'game', 0]] as const) {
+    await page.getByRole('link', { name }).click();
+    await expect(page).toHaveURL(new RegExp(`/create/${path}$`));
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(works).toHaveCount(count);
+    await expect(page.getByTestId('bottom-nav-root')).toBeVisible();
+    if (path === 'game') await expect(page.getByText('开发中，敬请期待')).toBeVisible();
+    await page.getByRole('link', { name: '返回创作' }).click();
+  }
 });

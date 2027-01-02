@@ -36,15 +36,15 @@ async function connect(page: Page, origin: string) {
 
 /** Hands the draft over, and merges it as a maintainer does. */
 async function share(page: Page, request: APIRequestContext, shot: (name: string) => Promise<void>) {
-  await button(page, '交给大家用').click();
+  await button(page, '发布').click();
   const panel = createPlayer(page).panel();
   // The names come from Studio and push the switch down.
   await expect(panel.locator('dl')).toBeVisible();
-  await expect(panel.getByRole('button', { name: '提交', exact: true })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: '提交审核', exact: true })).toBeDisabled();
   await panel.getByLabel('署名').fill('旅人');
   await panel.getByRole('switch').or(panel.getByRole('button', { name: /CC BY 4.0/ })).first().click();
   await shot('3-sharing');
-  await panel.getByRole('button', { name: '提交', exact: true }).click();
+  await panel.getByRole('button', { name: '提交审核', exact: true }).click();
   const review = panel.getByRole('link', { name: '看审核进度' });
   await expect(review).toHaveAttribute('href', /\/pull\/\d+$/);
   await shot('4-shared');
@@ -73,7 +73,7 @@ test('a player builds a room by talking, walks in, comes back, shares it and fin
   await page.waitForURL(({ pathname }) => /^\/create\/[\w-]{32}$/.test(pathname));
   const draft = new URL(page.url()).pathname.split('/').pop()!;
   await expect(page.getByText('想要一间什么样的房间？')).toBeVisible();
-  await expect(button(page, '交给大家用')).toHaveCount(0);
+  await expect(button(page, '发布')).toHaveCount(0);
 
   await test.step('the first sentence, with a reload in the middle', async () => {
     await say(page, '做一间粉色的卧室');
@@ -106,7 +106,7 @@ test('a player builds a room by talking, walks in, comes back, shares it and fin
   });
   await expect(async () => {
     await page.goto('/create');
-    await expect(page.getByText('已上线')).toBeVisible({ timeout: 2000 });
+    await expect(page.getByText('已发布')).toBeVisible({ timeout: 2000 });
   }).toPass();
   await expect.poll(() => page.locator('img[src*="preview.jpg"]').evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBeGreaterThan(100);
   await shot('5-list');
@@ -257,19 +257,19 @@ test('a player makes a character by talking, chats with it, shares it, and finds
   await test.step('sharing', async () => {
     await page.reload();
     await expect(steps).toHaveCount(3);
-    await button('交给大家用').click();
+    await button('发布').click();
     await expect(panel.getByText('灯九点亮，不等人。')).toBeAttached();
     await panel.getByLabel('署名').fill('旅人');
     await panel.getByRole('switch').or(panel.getByRole('button', { name: /CC BY 4.0/ })).first().click();
     await shot('character-2-sharing');
-    await panel.getByRole('button', { name: '提交', exact: true }).click();
+    await panel.getByRole('button', { name: '提交审核', exact: true }).click();
     const review = panel.getByRole('link', { name: '看审核进度' });
     await expect(review).toHaveAttribute('href', /\/pull\/\d+$/);
     await expect(await request.get(`/__local/merge/${/\d+$/.exec((await review.getAttribute('href'))!)![0]}`, { maxRetries: 1 })).toBeOK();
   });
   await expect(async () => {
     await page.goto('/create');
-    await expect(page.getByText('已上线')).toBeVisible({ timeout: 2000 });
+    await expect(page.getByText('已发布')).toBeVisible({ timeout: 2000 });
   }).toPass();
   await expect(page.getByRole('link', { name: /沈小灯/ })).toBeVisible();
   await expect.poll(() => page.locator('img[src*="portrait.webp"]').evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBe(1024);
@@ -351,7 +351,7 @@ test('a player writes a world by talking, adds a photo, plays it, comes back, sh
   await test.step('sharing', () => share(page, request, shot));
   await expect(async () => {
     await page.goto('/create');
-    await expect(page.getByText('已上线')).toBeVisible({ timeout: 2000 });
+    await expect(page.getByText('已发布')).toBeVisible({ timeout: 2000 });
   }).toPass();
   await shot('5-list');
   await expect(async () => {
