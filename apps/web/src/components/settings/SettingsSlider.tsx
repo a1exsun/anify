@@ -5,6 +5,10 @@ interface SettingsSliderProps {
   value: number;
   onChange: (value: number) => void;
   icon?: ReactNode;
+  min?: number;
+  max?: number;
+  step?: number;
+  format?: (value: number) => string;
 }
 
 export function SettingsSlider({
@@ -12,6 +16,10 @@ export function SettingsSlider({
   value,
   onChange,
   icon,
+  min = 0,
+  max = 100,
+  step = 1,
+  format = (shown) => `${shown}%`,
 }: SettingsSliderProps) {
   return (
     <div className="space-y-2 py-3 border-b border-white/5 last:border-0">
@@ -20,15 +28,15 @@ export function SettingsSlider({
           {icon && <span>{icon}</span>}
           {label}
         </span>
-        <span className="text-white font-medium">{value}%</span>
+        <span className="text-white font-medium">{format(value)}</span>
       </div>
       <input
         type="range"
-        min={0}
-        max={100}
-        step={1}
+        min={min}
+        max={max}
+        step={step}
         value={value}
-        onChange={(e) => onChange(parseInt(e.target.value))}
+        onChange={(e) => onChange(Number(e.target.value))}
         className="w-full h-2 bg-white/10 rounded-full appearance-none cursor-pointer
           [&::-webkit-slider-thumb]:appearance-none
           [&::-webkit-slider-thumb]:w-4

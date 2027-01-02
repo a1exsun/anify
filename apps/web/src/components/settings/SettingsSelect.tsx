@@ -11,6 +11,8 @@ interface SettingsSelectProps {
   options: SettingsSelectOption[];
   disabled?: boolean;
   variant?: 'select' | 'buttons';
+  /** Of the buttons. */
+  columns?: 2 | 3 | 4;
 }
 
 export function SettingsSelect({
@@ -21,6 +23,7 @@ export function SettingsSelect({
   options,
   disabled = false,
   variant = 'select',
+  columns = 2,
 }: SettingsSelectProps) {
   return (
     <div className="py-3 border-b border-white/5 last:border-0">
@@ -32,7 +35,8 @@ export function SettingsSelect({
       </div>
       {variant === 'buttons' ? (
         <div
-          className="grid grid-cols-2 gap-2"
+          className="grid gap-2"
+          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
           role="group"
           aria-label={label}
         >
@@ -46,7 +50,7 @@ export function SettingsSelect({
                 disabled={disabled}
                 aria-pressed={isActive}
                 onClick={() => onChange(option.value)}
-                className={`rounded-xl border px-4 py-3 text-base font-medium transition ${
+                className={`rounded-xl border px-2 py-3 text-base font-medium transition ${
                   isActive
                     ? 'border-white/40 bg-white/20 text-white shadow-[0_8px_30px_rgba(255,255,255,0.08)]'
                     : 'border-white/10 bg-white/5 text-white/72 hover:bg-white/10 hover:text-white'
