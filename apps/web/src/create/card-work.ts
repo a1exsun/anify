@@ -1,14 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
-import type { Card, CardProblem, Changes, Field } from './character';
+import type { Card, CardFiles, CardProblem, Changes, Field, ModelProblem } from './character';
 
-export interface Pending {
+export interface Pending extends CardFiles {
   changes: Changes;
   /** What those fields were when the change began. */
   before: Changes;
   /** All that was sent without an answer, so that Studio may have any of it. */
   tried?: Changes[];
-  portrait?: Blob | null;
 }
 
 interface Drawing {
@@ -30,6 +29,8 @@ interface Shown {
   previous?: { picture: Blob; areas: Changes };
   /** Why there is no new portrait, or what is wrong with it, in words for the player. */
   notice?: string;
+  /** What is wrong with the 3D model that the player chose last. It was not saved. */
+  modelProblems?: ModelProblem[];
 }
 
 /** The work on one card. It belongs to no page, because a drawing is paid for and goes on when the player leaves and comes back. */

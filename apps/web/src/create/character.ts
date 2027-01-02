@@ -6,6 +6,8 @@ export interface Card {
   version: number;
   character: DraftCharacter;
   portrait: string | null;
+  /** The size of the 3D model in bytes. */
+  model: number | null;
   /** What still keeps it from being submitted, in words for the AI. */
   issues: string[];
   /** Whether players can already talk to it. */
@@ -56,21 +58,23 @@ export class ChangedElsewhere extends Error {
   }
 }
 
+/** The new files of a card. Without one the old one stays, and null deletes it. */
+export interface CardFiles { portrait?: Blob | null; model?: Blob | null }
+
 interface Store {
   read: () => Promise<Card>;
-  /** Without a portrait the old one stays, and null deletes it. */
-  write: (version: number, character: DraftCharacter, portrait?: Blob | null) => Promise<Card>;
+  write: (version: number, character: DraftCharacter, files?: CardFiles) => Promise<Card>;
 }
 
 const isStale = (error: unknown) => (error as { payload?: { error?: string } } | null)?.payload?.error === 'stale';
 
 /** Saves on top of the card. When another page was faster, the same changes go once more on top of what that one saved.
  * `known` holds what each of the fields was when somebody began to change it, and what they may have saved since. */
-export async function saveChanges({ read, write }: Store, card: Card, changes: Changes, known: Changes[], portrait?: Blob | null): Promise<Card> {
+export async function saveChanges({ read, write }: Store, card: Card, changes: Changes, known: Changes[], files?: CardFiles): Promise<Card> {
   const send = (card: Card) => {
     const clashes = clashesOf(card.character, changes, ...known);
     if (clashes.length) throw new ChangedElsewhere(card, clashes);
-    return write(card.version, withChanges(card.character, changes), portrait);
+    return write(card.version, withChanges(card.character, changes), files);
   };
   try {
     return await send(card);
@@ -81,7 +85,7 @@ export async function saveChanges({ read, write }: Store, card: Card, changes: C
 }
 
 const PROBLEMS = ['id', 'age', ...PAIRS, 'persona', 'face'] as const;
-export type CardProblem = typeof PROBLEMS[number] | 'portrait' | 'email' | 'detail';
+export type CardProblem = typeof PROBLEMS[number] | 'portrait' | 'model' | 'email' | 'detail';
 
 /** Studio begins each issue with its field. */
 export const fieldOf = (issue: string) => /^[\w.]*/.exec(issue)![0];
@@ -90,5 +94,22 @@ export const fieldOf = (issue: string) => /^[\w.]*/.exec(issue)![0];
 export const cardProblemsOf = (issues: string[]): CardProblem[] => [...new Set(issues.map((issue): CardProblem => {
   if (issue.includes('email address')) return 'email';
   const [field] = fieldOf(issue).split('.');
-  return field === 'figure' ? 'portrait' : [...PROBLEMS, 'portrait' as const].find((name) => name === field) ?? 'detail';
+  return field === 'figure' ? 'portrait' : [...PROBLEMS, 'portrait' as const, 'model' as const].find((name) => name === field) ?? 'detail';
 }))];
+
+const MODEL_PROBLEMS = [
+  [/^model\.glb: is \d+ bytes/, 'large'],
+  [/is not a glTF|without other files|inside model\.glb/, 'file'],
+  [/uses the extension/, 'extension'],
+  [/triangles;|vertices;|bytes of /, 'heavy'],
+  [/images\[|pixels/, 'picture'],
+  [/email address/, 'email'],
+] as const;
+export type ModelProblem = typeof MODEL_PROBLEMS[number][1] | 'damaged';
+
+/** What is wrong with a 3D model, for the words under create.character.model.problem. */
+export const modelProblemsOf = (issues: string[]): ModelProblem[] =>
+  [...new Set(issues.map((issue): ModelProblem => MODEL_PROBLEMS.find(([pattern]) => pattern.test(issue))?.[1] ?? 'damaged'))];
+
+/** A size as a phone shows it, and never nothing. */
+export const megabytes = (bytes: number): string => Math.max(0.1, bytes / 1024 / 1024).toFixed(1);

@@ -1,3 +1,4 @@
+import { CHARACTER_MODEL } from '@anify/module-contract/character-limits';
 import { useEffect, useRef } from 'react';
 import useSWR from 'swr';
 
@@ -5,7 +6,7 @@ import { useAppI18n } from '@/i18n/useAppI18n';
 import { fetchFromServer } from '@/lib/fetchFromServer';
 
 import { useCardWork, type Pending } from './card-work';
-import { cardProblemsOf, ChangedElsewhere, clashesOf, fieldOf, limitOf, saveChanges, valuesOf, withChanges, type Card, type Changes, type Field } from './character';
+import { cardProblemsOf, ChangedElsewhere, clashesOf, fieldOf, limitOf, modelProblemsOf, saveChanges, valuesOf, withChanges, type Card, type CardFiles, type Changes, type Field } from './character';
 import { characterTools, written } from './character-tools';
 import { readConnections } from './connection';
 import { readCard, refusalOf, writeCard } from './drafts';
@@ -14,9 +15,17 @@ import { drawPortrait, measurePortrait } from './portrait';
 
 /** Long enough that a word is typed to its end, and that Studio does not refuse the saves, of which it takes about sixty a minute. */
 const PAUSE = 1000;
+/** How the issues of Studio about the 3D model begin. */
+const MODEL_FILE = 'model.glb';
 
-/** Studio does not take the picture, so it is gone. */
-class PortraitRefused extends Error {}
+/** Studio does not take these files, so they are gone. */
+class FilesRefused extends Error {
+  readonly files: ReadonlySet<keyof CardFiles>;
+  constructor(files: ReadonlySet<keyof CardFiles>) {
+    super('refused');
+    this.files = files;
+  }
+}
 
 function reasonForAi(error: unknown): Error {
   const { error: code, issues = [] } = refusalOf(error);
@@ -26,7 +35,7 @@ function reasonForAi(error: unknown): Error {
         : code === 'not_found' ? 'Nothing was saved, because the player deleted this card. Stop here.' : 'Nothing was saved, because Anify could not be reached. Try once more, then tell the player.');
 }
 
-const isEmpty = ({ changes, portrait }: Pick<Pending, 'changes' | 'portrait'>) => portrait === undefined && Object.keys(changes).length === 0;
+const isEmpty = ({ changes, portrait, model }: Pick<Pending, 'changes' | keyof CardFiles>) => portrait === undefined && model === undefined && Object.keys(changes).length === 0;
 
 /** The card of a character. What the player changes shows at once and is saved after a pause, one save after the other.
  * It stays here until Studio has it, so nothing gets lost when a save fails. */
@@ -39,15 +48,15 @@ export function useCharacter(uid: string, draftId: string) {
   const pauseRef = useRef(0);
 
   /** Only in its turn. */
-  async function save(changes: Changes, known: Changes[], portrait?: Blob | null): Promise<Card> {
+  async function save(changes: Changes, known: Changes[], files: CardFiles = {}): Promise<Card> {
     work.show({ saving: true });
     try {
-      const store = { read: () => readCard(draftId), write: (...rest: [number, Card['character'], (Blob | null)?]) => writeCard(draftId, ...rest) };
+      const store = { read: () => readCard(draftId), write: (...rest: [number, Card['character'], CardFiles?]) => writeCard(draftId, ...rest) };
       // Studio keeps no old picture, and one that was drawn is paid for. Without it the new one is saved all the same.
-      const old = portrait ? work.card : undefined;
+      const old = files.portrait ? work.card : undefined;
       const picture = old?.portrait && await fetchFromServer(old.portrait, { signal: AbortSignal.timeout(10_000) }).then((answer) => answer.ok ? answer.blob() : undefined).catch(() => undefined);
-      const saved = work.card = await saveChanges(store, work.card ?? await store.read(), changes, known, portrait);
-      if (portrait !== undefined) work.show({ previous: old && picture ? { picture, areas: valuesOf(old.character, ['figure', 'face']) } : undefined });
+      const saved = work.card = await saveChanges(store, work.card ?? await store.read(), changes, known, files);
+      if (files.portrait !== undefined) work.show({ previous: old && picture ? { picture, areas: valuesOf(old.character, ['figure', 'face']) } : undefined });
       // Whoever waits for the save opens a panel with this card.
       await mutate(saved, { revalidate: false });
       return saved;
@@ -60,26 +69,29 @@ export function useCharacter(uid: string, draftId: string) {
   const flush = () => {
     window.clearTimeout(pauseRef.current);
     return work.inTurn(async () => {
-      let isRefused = false;
+      const lost = new Set<keyof CardFiles>();
       for (;;) {
         const { pending: { changes, before, tried = [], ...pending }, refused } = work.shown;
         const sent = Object.fromEntries(Object.entries(changes).filter(([field]) => !(field in refused)));
         // A new portrait goes together with its areas.
         const portrait = 'figure' in refused ? undefined : pending.portrait;
-        if (isEmpty({ changes: sent, portrait })) {
+        const { model } = pending;
+        if (isEmpty({ changes: sent, portrait, model })) {
           work.show({ failure: undefined });
-          if (isRefused) throw new PortraitRefused();
+          if (lost.size > 0) throw new FilesRefused(lost);
           return isEmpty(work.shown.pending);
         }
         try {
-          const { character } = await save(sent, [before, ...tried], portrait);
+          const { character } = await save(sent, [before, ...tried], { portrait, model });
           work.show({ failure: undefined });
           // The player may have typed on meanwhile.
           const { pending } = work.shown;
           work.show({ pending: {
             changes: Object.fromEntries(Object.entries(pending.changes).filter(([field, value]) => !(field in sent) || sent[field] !== value)),
             before: { ...pending.before, ...valuesOf(character, Object.keys(sent)) },
-            portrait: portrait !== undefined && pending.portrait === portrait ? undefined : pending.portrait,
+            // Another file may have been chosen meanwhile.
+            portrait: pending.portrait === portrait ? undefined : pending.portrait,
+            model: pending.model === model ? undefined : pending.model,
           } });
         } catch (error) {
           if (error instanceof ChangedElsewhere) {
@@ -90,11 +102,17 @@ export function useCharacter(uid: string, draftId: string) {
             continue;
           }
           const { error: code, issues = [] } = refusalOf(error);
-          if (code === 'too_large' || (code === 'character' && issues.some((issue) => cardProblemsOf([issue])[0] === 'portrait'))) {
-            // It would only be refused again, and hold up everything else.
-            const { changes: { face, figure, ...rest }, before, tried } = work.shown.pending;
-            work.show({ pending: { changes: rest, before, tried }, notice: t('create.character.portrait.refused') });
-            isRefused = true;
+          // What Studio does not take would only be refused again, and hold up everything else.
+          if (portrait !== undefined && (code === 'too_large' || (code === 'character' && issues.some((issue) => cardProblemsOf([issue])[0] === 'portrait')))) {
+            const { changes: { face, figure, ...rest }, portrait: _, ...others } = work.shown.pending;
+            work.show({ pending: { ...others, changes: rest }, notice: t('create.character.portrait.refused') });
+            lost.add('portrait');
+            continue;
+          }
+          const aboutModel = code === 'character' ? issues.filter((issue) => fieldOf(issue) === MODEL_FILE) : [];
+          if (model !== undefined && (code === 'too_large' || aboutModel.length > 0)) {
+            work.show({ pending: { ...work.shown.pending, model: undefined }, modelProblems: code === 'too_large' ? ['large'] : modelProblemsOf(aboutModel) });
+            lost.add('model');
             continue;
           }
           const wrong = code === 'character' ? issues.filter((issue) => fieldOf(issue) in sent) : [];
@@ -109,7 +127,7 @@ export function useCharacter(uid: string, draftId: string) {
     });
   };
 
-  function put(changes: Changes, portrait: Blob | null | undefined) {
+  function put(changes: Changes, files: CardFiles = {}) {
     const { pending, refused } = work.shown;
     work.show({
       refused: {
@@ -117,10 +135,9 @@ export function useCharacter(uid: string, draftId: string) {
         ...Object.fromEntries(Object.entries(changes).filter(([field, value]) => typeof value === 'string' && value.length > (limitOf(field) ?? Infinity)).map(([field]) => [field, 'long' as const])),
       },
       pending: {
-        ...pending,
+        ...pending, ...files,
         changes: { ...pending.changes, ...changes },
         before: { ...pending.before, ...valuesOf(work.card!.character, Object.keys(changes).filter((field) => !(field in pending.changes))) },
-        portrait: portrait === undefined ? pending.portrait : portrait,
       },
     });
   }
@@ -153,7 +170,7 @@ export function useCharacter(uid: string, draftId: string) {
       quietly(flushRef.current());
       work.isOpen = false;
       // React closes and opens a page once more while it is developed.
-      queueMicrotask(() => { if (!work.isOpen) work.show({ previous: undefined, notice: work.shown.drawing && work.shown.notice }); });
+      queueMicrotask(() => { if (!work.isOpen) work.show({ previous: undefined, notice: work.shown.drawing && work.shown.notice, modelProblems: undefined }); });
     };
   }, [work]);
 
@@ -168,10 +185,10 @@ export function useCharacter(uid: string, draftId: string) {
         : drawn.flaw ? t(`create.portrait.${drawn.flaw}`) : undefined;
       work.show({ notice: words });
       if ('failed' in drawn) return words;
-      put({ figure: drawn.figure, face: drawn.face }, drawn.picture);
+      put({ figure: drawn.figure, face: drawn.face }, { portrait: drawn.picture });
       return flush().then(() => undefined, (error) => {
-        if (error instanceof PortraitRefused) return t('create.character.portrait.refused');
-        throw error;
+        if (!(error instanceof FilesRefused)) throw error;
+        return error.files.has('portrait') ? t('create.character.portrait.refused') : undefined;
       });
     };
     const done = finish().finally(() => work.show({ drawing: undefined }));
@@ -186,7 +203,16 @@ export function useCharacter(uid: string, draftId: string) {
     const measured = head.startsWith('RIFF') && head.endsWith('WEBP') ? await measurePortrait(file).catch(() => ({ failed: 'webp' as const })) : { failed: 'webp' as const };
     if ('failed' in measured) return work.show({ notice: t(`create.character.chosen.${measured.failed}`) });
     if (measured.flaw) work.show({ notice: t(`create.character.chosen.${measured.flaw}`) });
-    put({ figure: measured.figure, face: measured.face }, file);
+    put({ figure: measured.figure, face: measured.face }, { portrait: file });
+    quietly(flush());
+  }
+
+  async function chooseModel(file: File) {
+    // Studio looks at the rest, but these two need no upload.
+    const problem = file.size > CHARACTER_MODEL.bytes ? 'large' : await file.slice(0, 4).text() !== 'glTF' ? 'file' : undefined;
+    work.show({ modelProblems: problem && [problem] });
+    if (problem) return;
+    put({}, { model: file });
     quietly(flush());
   }
 
@@ -259,7 +285,7 @@ export function useCharacter(uid: string, draftId: string) {
     /** Something would be lost with the page. */
     isUnsaved: Boolean(drawing) || !isEmpty(pending),
     change(changes: Changes) {
-      put(changes, undefined);
+      put(changes);
       window.clearTimeout(pauseRef.current);
       pauseRef.current = window.setTimeout(() => quietly(flushRef.current()), PAUSE);
     },
@@ -272,13 +298,24 @@ export function useCharacter(uid: string, draftId: string) {
     /** Gives the portrait before this one back, which then can be exchanged again. */
     exchangePortrait: previous && (() => {
       work.show({ notice: undefined });
-      put(previous.areas, previous.picture);
+      put(previous.areas, { portrait: previous.picture });
       quietly(flush());
     }),
     deletePortrait() {
       if (!window.confirm(t('create.character.portrait.deleteConfirm'))) return;
       work.show({ notice: undefined });
-      put({ figure: null, face: null }, null);
+      put({ figure: null, face: null }, { portrait: null });
+      quietly(flush());
+    },
+    /** What is wrong with the 3D model that was chosen last. */
+    modelProblems: work.shown.modelProblems,
+    /** The 3D model that Studio does not have yet. */
+    newModel: pending.model,
+    chooseModel: (file: File) => void chooseModel(file),
+    deleteModel() {
+      if (!window.confirm(t('create.character.model.deleteConfirm'))) return;
+      work.show({ modelProblems: undefined });
+      put({}, { model: null });
       quietly(flush());
     },
     /** The card for the next message to the AI, when it has not seen this version. */

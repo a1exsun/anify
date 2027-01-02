@@ -7,7 +7,7 @@ import { GlassButton } from '@/components/ui/glass-card';
 import { WorldPicture } from '@/components/ui/WorldPicture';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import { cardProblemsOf, PAIRS, type Card } from './character';
+import { cardProblemsOf, megabytes, PAIRS, type Card } from './character';
 import { refusalOf, submitDraft, useTexts, type Draft } from './drafts';
 import { KIND_ICONS } from './kinds';
 import { problemsOf } from './page';
@@ -116,6 +116,7 @@ export function SubmitPanel({ draft, card, issues: known, onStale, onClose, onFi
               <p className="min-w-0 text-lg font-semibold text-white">{card ? card.character.name[language] : draft.name}</p>
             </div>
             <p>{t(`create.${kind}.submit.body`)}</p>
+            {typeof card?.model === 'number' && <p>{t('create.character.submit.model', { size: megabytes(card.model) })}</p>}
             {card && <ul className="list-disc space-y-1 pl-5 text-white">{(['adult', 'invented', 'own'] as const).map((rule) => <li key={rule}>{t(`create.character.submit.rule.${rule}`)}</li>)}</ul>}
             {card ? <PublicCard character={card.character} /> : texts ? (
               <dl className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3">

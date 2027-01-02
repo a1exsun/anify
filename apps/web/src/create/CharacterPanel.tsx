@@ -9,7 +9,7 @@ import { CharacterPortrait } from '@/components/ui/CharacterPortrait';
 import { GlassButton } from '@/components/ui/glass-card';
 import { useAppI18n } from '@/i18n/useAppI18n';
 
-import { limitOf, PAIRS, type Field } from './character';
+import { limitOf, megabytes, PAIRS, type Field } from './character';
 import { readConnections } from './connection';
 import { FaceBox } from './FaceBox';
 import { pictureConnection } from './image';
@@ -51,6 +51,7 @@ export function CharacterPanel({ uid, card, character, wish, onWish, onClose }: 
       <div className="space-y-5 text-base leading-6 text-white/80">
         <SaveState card={card} />
         <Portrait card={card} character={character} onWish={onWish} uid={uid} wish={wish} />
+        <Model card={card} />
         {PAIRS.slice(0, 2).map((name) => (['zh', 'en'] as const).map((language) => field(`${name}.${language}`, character[name][language])))}
         {field('age', character.age?.toString() ?? '')}
         <SettingsToggle description={t('create.character.hint.adult')} label={t('create.character.field.adult')} onChange={(adult) => card.change({ adult })} value={character.adult ?? false} />
@@ -149,24 +150,47 @@ function Portrait({ uid, card: { card, change, choose, deletePortrait, exchangeP
         ) : (
           <>
             <GlassButton className="min-h-11 px-4 disabled:opacity-40" disabled={!artist || !wish.trim()} onClick={() => { setFraming(false); draw(wish); }}>{t('create.character.portrait.draw')}</GlassButton>
-            <label className="flex min-h-11 cursor-pointer items-center rounded-lg border border-white/20 bg-white/10 px-4 font-medium text-white focus-within:ring-2 focus-within:ring-white/40 hover:bg-white/20">
-              {t('create.character.portrait.choose')}
-              <input
-                accept="image/webp"
-                className="sr-only"
-                onChange={({ target }) => {
-                  const [file] = target.files!;
-                  // The same file can be chosen again.
-                  target.value = '';
-                  if (!file) return;
-                  setFraming(false);
-                  choose(file);
-                }}
-                type="file"
-              />
-            </label>
+            <FileButton accept="image/webp" label={t('create.character.portrait.choose')} onChoose={(file) => { setFraming(false); choose(file); }} />
           </>
         )}
+      </div>
+    </section>
+  );
+}
+
+function FileButton({ accept, label, onChoose }: { accept: string; label: string; onChoose: (file: File) => void }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center rounded-lg border border-white/20 bg-white/10 px-4 font-medium text-white focus-within:ring-2 focus-within:ring-white/40 hover:bg-white/20">
+      {label}
+      <input
+        accept={accept}
+        className="sr-only"
+        onChange={({ target }) => {
+          const [file] = target.files!;
+          // The same file can be chosen again.
+          target.value = '';
+          if (file) onChoose(file);
+        }}
+        type="file"
+      />
+    </label>
+  );
+}
+
+/** The 3D model, which a character may go without. It is not drawn here. */
+function Model({ card: { card, chooseModel, deleteModel, failure, modelProblems, newModel } }: { card: CharacterCard }) {
+  const { t } = useAppI18n();
+  const size = card?.model ?? null;
+  return (
+    <section aria-label={t('create.character.model.title')} className="space-y-3">
+      <h2 className="text-white">{t('create.character.model.title')}</h2>
+      {newModel && !failure ? <p className="flex items-center gap-2 text-white [overflow-wrap:anywhere]" role="status"><Loader2 aria-hidden className="shrink-0 animate-spin" size={18} />{t('create.character.model.saving', { name: (newModel as File).name })}</p>
+        : size !== null && <p className="text-white">{t('create.character.model.there', { size: megabytes(size) })}</p>}
+      {modelProblems?.map((problem) => <p key={problem} className="text-amber-200" role="alert">{t(`create.character.model.problem.${problem}`)}</p>)}
+      <p className="text-white/60">{t('create.character.model.hint')}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <FileButton accept=".glb,model/gltf-binary" label={t(size === null ? 'create.character.model.choose' : 'create.character.model.replace')} onChoose={chooseModel} />
+        {size !== null && <GlassButton className="min-h-11 px-4" onClick={deleteModel} variant="secondary">{t('create.character.model.delete')}</GlassButton>}
       </div>
     </section>
   );

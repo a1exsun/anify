@@ -2,14 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { emptyCharacter } from '@anify/module-contract/character';
+import { characterModelIssues } from '@anify/module-contract/check-character-model';
 import { chatIssues, draftIssues } from '@anify/module-contract/publish-character';
 
 import { CARDS } from '../../../tools/local/character-script.ts';
-import { cardProblemsOf, ChangedElsewhere, saveChanges, valuesOf, withChanges, type Card, type Changes } from '../src/create/character.ts';
+import { figureParts, pack } from '../../../packages/module-contract/tests/sample.ts';
+import { cardProblemsOf, ChangedElsewhere, modelProblemsOf, saveChanges, valuesOf, withChanges, type Card, type Changes } from '../src/create/character.ts';
 import { characterTools, written } from '../src/create/character-tools.ts';
 import { faceIn, portraitPart } from '../src/lib/portrait-part.ts';
 
-const card = (version: number, changes: Changes = {}): Card => ({ version, character: withChanges(emptyCharacter(), changes), portrait: null, issues: [], trial: false });
+const card = (version: number, changes: Changes = {}): Card => ({ version, character: withChanges(emptyCharacter(), changes), portrait: null, model: null, issues: [], trial: false });
 const refusal = (error: string) => Object.assign(new Error(error), { payload: { error } });
 
 /** What edit_card would save. */
@@ -93,6 +95,22 @@ test('the AI sees its fields and whether there is a portrait, but neither its ad
 test('the issues of Studio become words for the player', () => {
   assert.deepEqual(cardProblemsOf(chatIssues(emptyCharacter())), ['id', 'age', 'name', 'title', 'description', 'greeting', 'persona']);
   assert.deepEqual(cardProblemsOf(['portrait.webp: is missing. Draw one', 'figure: must be', 'face: must be', 'character.json: holds an email address; remove it', 'something new']), ['portrait', 'face', 'email', 'detail']);
+});
+
+test('what is wrong with a 3D model becomes words for the player too', () => {
+  const problems = (change: (parts: ReturnType<typeof figureParts>) => void) => {
+    const parts = figureParts();
+    change(parts);
+    return modelProblemsOf(characterModelIssues(pack(parts)));
+  };
+  assert.deepEqual(modelProblemsOf(characterModelIssues(Buffer.alloc(9_000_000))), ['large']);
+  assert.deepEqual(modelProblemsOf(['model.glb: holds an email address; remove it']), ['email']);
+  assert.deepEqual(problems(({ gltf }) => { gltf.buffers[0].uri = 'body.bin'; }), ['file']);
+  assert.deepEqual(problems(({ gltf }) => { gltf.extensionsUsed = ['KHR_draco_mesh_compression']; }), ['extension']);
+  assert.deepEqual(problems(({ gltf }) => { gltf.accessors[3].count = 600_000; }), ['heavy', 'damaged']);
+  assert.deepEqual(problems(({ gltf }) => { gltf.images[0].bufferView = 0; }), ['picture']);
+  assert.deepEqual(problems(({ gltf }) => { gltf.skins[0].joints = [9]; }), ['damaged']);
+  assert.deepEqual(cardProblemsOf(['model.glb: shows nothing']), ['model']);
 });
 
 test('the fixed script makes a card that is ready for a chat', async () => {

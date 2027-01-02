@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 
 import { emptyCharacter, type DraftCharacter } from '@anify/module-contract/character';
+import { characterModelIssues } from '@anify/module-contract/check-character-model';
 import { chatIssues, cleanPortrait, draftIssues, portraitIssues } from '@anify/module-contract/publish-character';
 import { expect, test, type Page } from '@playwright/test';
 
+import { figureParts, pack } from '../../../packages/module-contract/tests/sample';
 import { CARDS } from '../../../tools/local/character-script';
 import { fakeModel } from '../../../tools/local/models';
 import { e2eUser } from './fixtures/auth';
@@ -51,6 +53,7 @@ async function open(page: Page, { language = 'zh', model = 'fixed-reply' as stri
     version: Object.keys(character).length || portrait ? 1 : 0,
     character: { ...emptyCharacter(), ...character, ...portrait && { face: FACE, figure: FIGURE } } as DraftCharacter,
     portrait: portrait ? file('figure') : null as Buffer | null,
+    model: null as Buffer | null,
     state: 'draft', pullRequest: null as string | null,
     /** Versions that a page tried to save on. */
     saves: [] as number[],
@@ -62,7 +65,7 @@ async function open(page: Page, { language = 'zh', model = 'fixed-reply' as stri
   const card = () => {
     const issues = chatIssues(studio.character);
     return {
-      version: studio.version, character: studio.character, portrait: studio.portrait && `https://studio.test/character/${DRAFT}/portrait.webp?v=${studio.version}`,
+      version: studio.version, character: studio.character, portrait: studio.portrait && `https://studio.test/character/${DRAFT}/portrait.webp?v=${studio.version}`, model: studio.model?.length ?? null,
       issues: [...issues, ...studio.portrait ? [] : ['portrait.webp: is missing. Draw one or choose a picture first']], trial: studio.version > 0 && issues.length === 0,
     };
   };
@@ -89,9 +92,11 @@ async function open(page: Page, { language = 'zh', model = 'fixed-reply' as stri
     const character = JSON.parse(form.get('character') as string) as DraftCharacter;
     const picture = form.get('portrait');
     const bytes = picture instanceof Blob ? cleanPortrait(new Uint8Array(await picture.arrayBuffer())) : undefined;
-    const issues = [...draftIssues(character), ...bytes ? portraitIssues(bytes) : []];
+    const shape = form.get('model');
+    const model = shape instanceof Blob ? Buffer.from(await shape.arrayBuffer()) : undefined;
+    const issues = [...draftIssues(character), ...bytes ? portraitIssues(bytes) : [], ...model ? characterModelIssues(model) : []];
     if (issues.length) return route.fulfill({ status: 400, json: { error: 'character', issues } });
-    Object.assign(studio, { version: version + 1, character, ...picture !== null && { portrait: bytes ? Buffer.from(bytes) : null } });
+    Object.assign(studio, { version: version + 1, character, ...picture !== null && { portrait: bytes ? Buffer.from(bytes) : null }, ...shape !== null && { model: model ?? null } });
     return route.fulfill({ json: card() });
   });
   return { asked, drawn, held, studio };
@@ -101,7 +106,8 @@ const say = async (page: Page, text: string) => { const words = page.locator('#a
 const steps = (page: Page) => page.locator('p:has(.lucide-check)');
 const panel = (page: Page) => page.getByTestId('game-overlay-panel');
 const openCard = (page: Page) => page.getByRole('button', { name: '打开名片' }).click();
-const choose = (page: Page, name: string, buffer: Buffer, mimeType = 'image/webp') => panel(page).locator('input[type=file]').setInputFiles({ name, mimeType, buffer });
+const choose = (page: Page, name: string, buffer: Buffer, mimeType = 'image/webp') => panel(page).locator('input[type=file][accept="image/webp"]').setInputFiles({ name, mimeType, buffer });
+const chooseModel = (page: Page, name: string, buffer: Buffer) => panel(page).getByLabel('glb 文件').setInputFiles({ name, mimeType: 'model/gltf-binary', buffer });
 
 test('the AI writes the card and draws the portrait, and hears what the player changed by hand', async ({ page }) => {
   const { asked, drawn, studio } = await open(page);
@@ -631,4 +637,52 @@ for (const [language, width, height] of [['zh', 568, 320], ['en', 568, 320], ['e
   await expectLocatorInViewport(page.getByRole('button', { name: language === 'en' ? 'Publish' : '发布' }), 'the button to submit');
   await expectNoHorizontalOverflow(page);
   if (shots) await page.screenshot({ path: `${shots}/character-side-${language}-${width}.png` });
+});
+
+test('the player adds a 3D model, learns what is wrong with one, reads that it becomes public, and removes it again', async ({ page }) => {
+  const { studio } = await open(page, { character: MO, portrait: true });
+  const [glb, draco] = [pack(figureParts()), pack({ ...figureParts(), gltf: { ...figureParts().gltf, extensionsRequired: ['KHR_draco_mesh_compression'] } })];
+  await page.goto(`/create/${DRAFT}`);
+  await openCard(page);
+  const model = panel(page).getByRole('region', { name: '3D 模型' });
+  await expect(model.getByRole('button', { name: '删掉 3D 模型' })).toHaveCount(0);
+  // Without an upload.
+  await chooseModel(page, 'photo.glb', file('figure'));
+  await expect(model.getByRole('alert')).toContainText('不是完整的 glb 文件');
+  await chooseModel(page, 'large.glb', Buffer.concat([glb, Buffer.alloc(8 * 1024 * 1024)]));
+  await expect(model.getByRole('alert')).toContainText('最大 8 MB');
+  expect(studio.saves).toEqual([]);
+  // Studio finds the rest. What the player wrote together with it is saved all the same.
+  await panel(page).getByLabel('名字（中文）').fill('沈小灯');
+  await chooseModel(page, 'draco.glb', draco);
+  await expect(model.getByRole('alert')).toContainText('Draco');
+  await expect.poll(() => studio.character.name.zh).toBe('沈小灯');
+  expect(studio.model).toBeNull();
+
+  await chooseModel(page, 'keeper.glb', glb);
+  await expect(model.getByText('已经有 3D 模型，0.1 MB。')).toBeVisible();
+  await expect(model.getByRole('alert')).toHaveCount(0);
+  expect(studio.model).toEqual(glb);
+  await model.scrollIntoViewIfNeeded();
+  await expectNoHorizontalOverflow(page);
+  if (shots) await page.screenshot({ path: `${shots}/character-model.png` });
+  // A later change leaves it alone.
+  await panel(page).getByLabel('名字（中文）').fill('沈大灯');
+  await expect.poll(() => studio.character.name.zh).toBe('沈大灯');
+  expect(studio.model).toEqual(glb);
+
+  const isPublic = panel(page).getByText('3D 模型（0.1 MB）也会公开，别人可以下载。');
+  await panel(page).getByRole('button', { name: '关闭' }).click();
+  await page.getByRole('button', { name: '发布' }).click();
+  await expect(isPublic).toBeVisible();
+  await panel(page).getByRole('button', { name: '取消' }).click();
+  await openCard(page);
+  page.once('dialog', (dialog) => dialog.accept());
+  await panel(page).getByRole('button', { name: '删掉 3D 模型' }).click();
+  await expect.poll(() => studio.model).toBeNull();
+  await panel(page).getByRole('button', { name: '关闭' }).click();
+  await page.getByRole('button', { name: '发布' }).click();
+  await expect(panel(page).getByLabel('署名')).toBeVisible();
+  await expect(isPublic).toHaveCount(0);
+  expect(studio.portrait).not.toBeNull();
 });

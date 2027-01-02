@@ -99,6 +99,7 @@ function Editor({ draftId, uid }: { draftId: string; uid: string }) {
           {open !== 'card' && <SaveState card={card} />}
           {open !== 'card' && drawing && <p className="text-base leading-6 text-white/85" role="status">{t('create.character.portrait.drawing')}</p>}
           {open !== 'card' && card.notice && <p className="text-base leading-6 text-amber-200" role="alert">{card.notice}</p>}
+          {open !== 'card' && card.modelProblems?.map((problem) => <p key={problem} className="text-base leading-6 text-amber-200" role="alert">{t(`create.character.model.problem.${problem}`)}</p>)}
           {draft?.state === 'declined' && (
             <p className="text-base leading-6 text-white/85">
               {t('create.declined')}

@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { ApiRequestError } from '@/lib/api-error';
 import { fetchFromServer } from '@/lib/fetchFromServer';
 
-import type { Card } from './character';
+import type { Card, CardFiles } from './character';
 
 export interface ListedDraft {
   id: string;
@@ -54,12 +54,11 @@ export function useDraft(id?: string) {
 }
 
 export const readCard = (id: string) => request(`/${id}/character`) as Promise<Card>;
-/** Without a portrait the old one stays, and null deletes it. */
-export function writeCard(id: string, version: number, character: DraftCharacter, portrait?: Blob | null) {
+export function writeCard(id: string, version: number, character: DraftCharacter, files: CardFiles = {}) {
   const form = new FormData();
   form.set('version', String(version));
   form.set('character', JSON.stringify(character));
-  if (portrait !== undefined) form.set('portrait', portrait ?? '');
+  for (const name of ['portrait', 'model'] as const) if (files[name] !== undefined) form.set(name, files[name] ?? '');
   return request(`/${id}/character`, 'PUT', form) as Promise<Card>;
 }
 
