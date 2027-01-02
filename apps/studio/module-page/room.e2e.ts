@@ -404,3 +404,23 @@ test('no other site can frame the draft, and the page takes no message of anothe
   expect(await refused.heard()).toEqual([])
   expect(outline((await download(draft, 'room.glb'))!).tree).toHaveLength(3)
 })
+
+test('a place under the open sky, built as its guide says, has no issue', async ({ page, draft }) => {
+  await open(page, draft)
+  const { error, issues, pictures } = await draft.run(`${BUILD}
+    scene.clear()
+    add('ground', new THREE.BoxGeometry(50, 0.1, 50), '#7f8f6a', 0, -0.05, 0)
+    const shine = (name, geometry, color, ...at) => {
+      add(name, geometry, color, ...at)
+      scene.getObjectByName(name).material.emissive.set(color)
+    }
+    for (const side of [-1, 1]) {
+      shine('sky x ' + side, new THREE.BoxGeometry(0.1, 20, 50), '#9cc7e8', side * 25, 10, 0)
+      shine('sky z ' + side, new THREE.BoxGeometry(50, 20, 0.1), '#9cc7e8', 0, 10, side * 25)
+      add('house ' + side, new THREE.BoxGeometry(5, 5, 6), '#c98f6b', side * 6, 2.5, -4)
+    }
+    shine('sky above', new THREE.BoxGeometry(50, 0.1, 50), '#7fb4e0', 0, 20, 0)
+    shine('hill', new THREE.BoxGeometry(30, 4, 0.1), '#6f9a86', 0, 2, -24)
+    look({ from: [0, 1.6, 6], to: [0, 2, -6], cover: true })`)
+  expect([error, issues, pictures.length]).toEqual([undefined, [], 1])
+})
