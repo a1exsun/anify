@@ -16,13 +16,14 @@ Portions of this software are copyright © The FreeType Project (http://www.free
 
 `firebase` and `@firebase/*` are under the Apache License, Version 2.0. Its text is at the end of `/licenses.txt`.
 
-## react-three-fiber and Workbox
+## react-three-fiber, meshoptimizer and Workbox
 
-These npm packages reach the build without their license text: `@react-three/fiber`, and Workbox, which the service worker contains.
+These reach the build without their license text: `@react-three/fiber`, the decoder of meshoptimizer, which `three` contains, and Workbox, which the service worker contains.
 
 MIT License
 
 Copyright (c) 2019-2025 Poimandres
+Copyright (c) 2016-2024 Arseny Kapoulkine
 Copyright 2018 Google LLC
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

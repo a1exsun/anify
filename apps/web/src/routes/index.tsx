@@ -6,6 +6,7 @@ import { ContactsModal } from "@/components/ContactsModal";
 import { OutfitModal } from "@/components/OutfitModal";
 import { CharacterChatTranscript } from "@/components/CharacterChatTranscript";
 import { ChatPanelLayout } from "@/components/ChatPanelLayout";
+import { CharacterModel } from "@/components/ui/CharacterModel";
 import { CharacterPortrait } from "@/components/ui/CharacterPortrait";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { WorldPicture } from "@/components/ui/WorldPicture";
@@ -19,6 +20,7 @@ import { useDrafts } from "@/create/drafts";
 import { useSave } from "@/hooks/useSave";
 import { useAppI18n } from "@/i18n/useAppI18n";
 import { isMobileDevice } from "@/lib/deviceDetect";
+import { cn } from "@/lib/utils";
 
 type SearchParams = {
   mode?: "voice" | "chat";
@@ -121,11 +123,15 @@ function Dashboard() {
     person?.portrait === contact?.portrait ? undefined : person?.portrait,
   );
   const portrait = selectedCharacterPortrait(portraitOptions, equippedOutfitId);
+  const picture = portrait && !portrait.id && contact?.figure
+    ? <CharacterPortrait alt={t("home.characterImageAlt")} className="h-full" face={contact.face} figure={contact.figure} src={portrait.imageUrl} />
+    : <WorldPicture alt={t("home.characterImageAlt")} src={portrait?.imageUrl} />;
+  // An outfit is only a picture, so it takes the place of the model when the player puts it on.
+  const model = portrait?.id ? null : contact?.model;
   const poster = (
-    <div className="character-wrapper">
-      {portrait && !portrait.id && contact?.figure
-        ? <CharacterPortrait alt={t("home.characterImageAlt")} className="h-full" face={contact.face} figure={contact.figure} src={portrait.imageUrl} />
-        : <WorldPicture alt={t("home.characterImageAlt")} src={portrait?.imageUrl} />}
+    // Somebody with a model stands on the ground.
+    <div className={cn("character-wrapper", model && "animate-none!")}>
+      {model ? <CharacterModel alt={t("home.characterImageAlt")} key={model} src={model}>{picture}</CharacterModel> : picture}
     </div>
   );
   const affection = person ? currentWorld?.characterAffection[person.id] : undefined;

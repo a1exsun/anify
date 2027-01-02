@@ -50,7 +50,7 @@ function useDraftContacts() {
       }
     })), { keepPreviousData: true });
   const contacts = (cards.data ?? NOBODY).flatMap((card): Contact[] =>
-    card?.trial ? [{ ...cardContact(draftKey(card.id), { ...card.character, portrait: card.portrait }, language), draftId: card.id }] : []);
+    card?.trial ? [{ ...cardContact(draftKey(card.id), { ...card.character, portrait: card.portrait, model: null }, language), draftId: card.id }] : []);
   return { contacts, failed: !!(drafts.error ?? cards.error) };
 }
 

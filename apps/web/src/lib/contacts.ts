@@ -14,6 +14,8 @@ export interface Contact {
   name: string;
   greeting?: string;
   portrait?: string | null;
+  /** The address of the 3D model, which the home page shows in place of the portrait. */
+  model?: string | null;
   figure: Area | null;
   face: Area | null;
   /** Who this is in the world, with the outfits and the affection there. */
@@ -30,10 +32,10 @@ export interface Contact {
 export const draftKey = (draftId: string): string => `${TRIAL}${draftId}`;
 export const draftOf = (key: string | null): string | undefined => key?.startsWith(TRIAL) ? key.slice(TRIAL.length) : undefined;
 
-type Card = Pick<ListedCharacter, 'name' | 'greeting' | 'portrait' | 'figure' | 'face'>;
+type Card = Pick<ListedCharacter, 'name' | 'greeting' | 'portrait' | 'model' | 'figure' | 'face'>;
 
-export const cardContact = (key: string, { name, greeting, portrait, figure, face }: Card, language: AppLanguage): Contact =>
-  ({ key, name: name[language], greeting: greeting[language], portrait, figure, face });
+export const cardContact = (key: string, { name, greeting, portrait, model, figure, face }: Card, language: AppLanguage): Contact =>
+  ({ key, name: name[language], greeting: greeting[language], portrait, model, figure, face });
 
 /** Whether nobody answers under this ID. Nobody is offline while `published` is not known. */
 export const isOffline = (characterId: string, published: readonly ListedCharacter[] | undefined): boolean =>
