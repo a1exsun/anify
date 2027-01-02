@@ -83,14 +83,12 @@ export function AdventureEntry({ onClose, onLeave = onClose }: { onClose: () => 
   // Another draft, or the next version of this one, ends the trial that is running.
   const replaces = !!draft && !!active && isDraftWorld(active.worldId) && active.worldId !== draft.id;
   const choosing = replaces || (!active && !!actions?.canSwitch);
-  // Only for the order and the names, so a world that cannot be read says nothing here.
+  // Only for the names, so a world that cannot be read says nothing here.
   const { data: chosen } = useSWR(choosing && worldId ? ['people', worldId, language] : null, () => loadWorldMetadata(worldId!), { revalidateOnFocus: false });
-  const people = useMemo(() => {
-    const contacts = listContacts(chosen?.characters ?? [], characters, language);
-    return [...contacts.world.filter(({ offline }) => !offline), ...contacts.published].map((contact) => ({
+  const people = useMemo(() =>
+    listContacts(chosen?.characters ?? [], characters, language).filter(({ offline }) => !offline).map((contact) => ({
       ...contact, id: contact.characterId!, description: characters?.find(({ id }) => id === contact.characterId)?.description[language] ?? '',
-    }));
-  }, [characters, chosen, language]);
+    })), [characters, chosen, language]);
   const companion = characters && people.find(({ id }) => id === characterId);
 
   // The hook publishes every failure through `error`, so handlers only continue on success.

@@ -14,23 +14,23 @@ const shots = process.env.ANIFY_CONTACTS_SCREENSHOTS;
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-const official = (id: string): ListedCharacter => {
+const sample = (id: string): ListedCharacter => {
   const { persona: _, ...card } = JSON.parse(readFileSync(new URL(`../../../characters/${id}/character.json`, import.meta.url), 'utf8')) as ListedCharacter & { persona: string };
   return { ...card, portrait: `/r2/${id}.webp` };
 };
 const DRAFT = 'A'.repeat(32);
 const DRAFT_NAME = { zh: '雾里的灯塔看守人', en: 'The Keeper of the Lighthouse in the Fog' };
 const WORDS = {
-  zh: { contacts: '通讯录', groups: ['这个世界的人', '大家做的人物', '我的草稿'], badge: '草稿', edit: '接着改', hello: '灯还亮着，进来吧。', gone: '这份草稿现在不能聊了' },
-  en: { contacts: 'Contacts', groups: ['In this world', 'Made by players', 'My drafts'], badge: 'Draft', edit: 'Edit', hello: 'The light is still on. Come in.', gone: 'You cannot talk to this draft any more' },
+  zh: { contacts: '通讯录', groups: ['角色', '我的草稿'], badge: '草稿', edit: '接着改', hello: '灯还亮着，进来吧。', gone: '这份草稿现在不能聊了' },
+  en: { contacts: 'Contacts', groups: ['Characters', 'My drafts'], badge: 'Draft', edit: 'Edit', hello: 'The light is still on. Come in.', gone: 'You cannot talk to this draft any more' },
 };
 
 /** Lyra and Lynn speak for people of the world, Thera is published only, and one of three drafts can talk. */
 async function open(page: Page, { language = 'en' as 'zh' | 'en', path = '/', world = e2eWorld, published = ['lyra', 'lynn', 'thera'] } = {}) {
   await storeLanguage(page, language);
-  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language }), world, characters: published.map(official), codexOutput: 'Mind the stairs.' });
+  await installGameApiMock(page, { initialSave: createBaseSave({ currentAreaId: 'town', language }), world, characters: published.map(sample), codexOutput: 'Mind the stairs.' });
   await page.route('**/r2/*.webp', (route) => route.fulfill({ contentType: 'image/webp', body: readFileSync(new URL(`../../../characters/${new URL(route.request().url()).pathname.slice(4, -5)}/portrait.webp`, import.meta.url)) }));
-  const card = { ...official('thera'), id: '', author: '', name: DRAFT_NAME, greeting: { zh: WORDS.zh.hello, en: WORDS.en.hello } };
+  const card = { ...sample('thera'), id: '', author: '', name: DRAFT_NAME, greeting: { zh: WORDS.zh.hello, en: WORDS.en.hello } };
   const read: string[] = [];
   const studio = { version: 1, status: 200, asked: 0, read, state: 'draft', changed: false };
   await page.route('**/api/studio/drafts', (route) => route.fulfill({ json: { drafts: [[DRAFT, 'character', studio.state], ['unfinished', 'character', 'draft'], ['published', 'character', 'live'], ['room', 'room', 'draft']]
@@ -59,7 +59,7 @@ const panel = (page: Page) => page.getByTestId('game-overlay-panel');
 const openContacts = (page: Page, language: 'zh' | 'en' = 'en') => page.getByRole('button', { name: WORDS[language].contacts, exact: true }).tap();
 
 for (const [language, width, height] of [['zh', 390, 844], ['en', 390, 844], ['zh', 320, 568], ['en', 320, 568]] as const) {
-  test(`three groups of contacts and a draft on the home page fit in ${language} on ${width} pixels`, async ({ page }) => {
+  test(`the characters, the drafts and a draft on the home page fit in ${language} on ${width} pixels`, async ({ page }) => {
     const words = WORDS[language];
     await page.setViewportSize({ width, height });
     const { studio } = await open(page, { language });
@@ -99,19 +99,19 @@ test('a published character says the first words and answers in a conversation o
   const { threads } = await open(page, { path: '/?mode=chat' });
   const runs = runsOf(page);
   // The person of the world greets with the words of the character who speaks for them.
-  await expect(page.getByText(official('lyra').greeting.en, { exact: true })).toBeVisible();
+  await expect(page.getByText(sample('lyra').greeting.en, { exact: true })).toBeVisible();
   await openContacts(page);
   await panel(page).getByText('Thera', { exact: false }).first().tap();
-  await expect(page.getByText(official('thera').greeting.en, { exact: true })).toBeVisible();
-  await expect(page.getByText(official('lyra').greeting.en, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(sample('thera').greeting.en, { exact: true })).toBeVisible();
+  await expect(page.getByText(sample('lyra').greeting.en, { exact: true })).toHaveCount(0);
   await page.getByRole('textbox').fill('Is anybody here?');
   await page.getByRole('textbox').press('Enter');
   await expect(page.getByText('Mind the stairs.', { exact: true })).toBeVisible();
-  await expect(page.getByText(official('thera').greeting.en, { exact: true })).toHaveCount(1);
+  await expect(page.getByText(sample('thera').greeting.en, { exact: true })).toHaveCount(1);
   expect(runs[0]!.characters).toEqual(['thera']);
   expect([...new Set(threads)]).toEqual(['character:lyra', 'character:thera']);
   await page.reload();
-  await expect(page.getByText(official('thera').greeting.en, { exact: true })).toBeVisible();
+  await expect(page.getByText(sample('thera').greeting.en, { exact: true })).toBeVisible();
 });
 
 test('a draft that changed starts a new conversation, and one that cannot talk leads back to the contacts', async ({ page }) => {
@@ -206,7 +206,7 @@ test('without the published characters the people of the world are still there, 
   await openContacts(page);
   await expect(panel(page).getByText('Cannot chat now')).toHaveCount(0);
   await expect(panel(page).getByRole('status')).toHaveText('Some characters could not be loaded. Open this again later.');
-  await expect(panel(page).getByRole('heading')).toHaveText(['In this world', 'My drafts']);
+  await expect(panel(page).getByRole('heading')).toHaveText(['Characters', 'My drafts']);
 });
 
 for (const [language, width, height, unread, retry] of [['zh', 390, 844, '没读到这个人物', '重试'], ['en', 320, 568, 'Failed to load', 'Retry']] as const) {
@@ -215,8 +215,8 @@ for (const [language, width, height, unread, retry] of [['zh', 390, 844, '没读
     await open(page, { language, path: '/?mode=chat' });
     const home = page.locator('.home-container');
     await openContacts(page, language);
-    await panel(page).getByText(official('thera').name[language], { exact: true }).tap();
-    await expect(page.getByText(official('thera').greeting[language], { exact: true })).toBeVisible();
+    await panel(page).getByText(sample('thera').name[language], { exact: true }).tap();
+    await expect(page.getByText(sample('thera').greeting[language], { exact: true })).toBeVisible();
     let broken = true;
     await page.route('**/api/v1/characters', (route) => broken ? route.fulfill({ status: 503, json: {} }) : route.fallback());
     await page.reload();
@@ -229,7 +229,7 @@ for (const [language, width, height, unread, retry] of [['zh', 390, 844, '没读
     if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/unread-${language}-${width}.png` }); }
     broken = false;
     await again.tap();
-    await expect(page.getByText(official('thera').greeting[language], { exact: true })).toBeVisible();
+    await expect(page.getByText(sample('thera').greeting[language], { exact: true })).toBeVisible();
     await expect(page.getByRole('textbox')).toBeEnabled();
     await expect(again).toHaveCount(0);
   });
@@ -238,13 +238,13 @@ for (const [language, width, height, unread, retry] of [['zh', 390, 844, '没读
 for (const id of ['player', 'system']) {
   test(`a character with the ID ${id} speaks as a character`, async ({ page }) => {
     await open(page, { path: '/?mode=chat' });
-    await page.route('**/api/v1/characters', (route) => route.fulfill({ json: { characters: [official('lyra'), official('lynn'), { ...official('thera'), id }] } }));
+    await page.route('**/api/v1/characters', (route) => route.fulfill({ json: { characters: [sample('lyra'), sample('lynn'), { ...sample('thera'), id }] } }));
     await page.reload();
     await openContacts(page);
-    await panel(page).getByText(official('thera').name.en, { exact: true }).tap();
+    await panel(page).getByText(sample('thera').name.en, { exact: true }).tap();
     await page.getByRole('textbox').fill('Is anybody here?');
     await page.getByRole('textbox').press('Enter');
-    await expect(page.locator('.home-container .bg-white.text-slate-900')).toHaveText([official('thera').greeting.en, 'Mind the stairs.']);
+    await expect(page.locator('.home-container .bg-white.text-slate-900')).toHaveText([sample('thera').greeting.en, 'Mind the stairs.']);
     await expect(page.locator('.home-container .bg-emerald-500')).toHaveText('Is anybody here?');
   });
 }
@@ -294,18 +294,18 @@ for (const [language, width, height] of [['zh', 568, 320], ['en', 568, 320], ['e
 }
 
 for (const [language, width, height] of [['zh', 390, 844], ['en', 320, 568]] as const) {
-  test(`the contacts name who made a character, in ${language} on ${width} pixels`, async ({ page }) => {
+  test(`the contacts name who made each character, in ${language} on ${width} pixels`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, { language });
     const author = 'Somebody with a very long name of eighty characters, the most that a name can be';
-    await page.route('**/api/v1/characters', (route) => route.fulfill({ json: { characters: [official('lyra'), official('lynn'), { ...official('thera'), id: 'other-lyra', name: official('lyra').name, author }] } }));
+    await page.route('**/api/v1/characters', (route) => route.fulfill({ json: { characters: [sample('lyra'), sample('lynn'), { ...sample('thera'), id: 'other-lyra', name: sample('lyra').name, author }] } }));
     await page.reload();
     await openContacts(page, language);
     const by = panel(page).getByText(language === 'zh' ? /^作者：/u : /^By /u);
-    await expect(by).toHaveText([`${language === 'zh' ? '作者：' : 'By '}${author}`]);
-    await by.scrollIntoViewIfNeeded();
+    await expect(by).toHaveText(['Anify', 'Anify', author].map((name) => `${language === 'zh' ? '作者：' : 'By '}${name}`));
+    await by.last().scrollIntoViewIfNeeded();
     // One line, or a long one would push the name out of the card.
-    expect((await by.boundingBox())!.height).toBeLessThan(30);
+    expect((await by.last().boundingBox())!.height).toBeLessThan(30);
     if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/author-${language}-${width}.png` }); }
   });
 }
@@ -331,7 +331,7 @@ test('a published draft is among the drafts again once it was changed', async ({
   studio.state = 'live';
   await page.reload();
   await openContacts(page);
-  await expect(panel(page).getByRole('heading')).toHaveText(['In this world', 'Made by players']);
+  await expect(panel(page).getByRole('heading')).toHaveText(['Characters']);
   studio.changed = true;
   await page.reload();
   await openContacts(page);

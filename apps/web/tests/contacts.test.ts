@@ -13,15 +13,16 @@ const character = (id: string): ListedCharacter => ({
   greeting: { zh: '你好。', en: 'Hello.' }, face: area, figure: area, portrait: `/r2/${id}.webp`,
 });
 
-test('who speaks for a person of the world is listed there alone, with the picture and the greeting of the character', () => {
-  const { world, published } = listContacts([person('lynn_tale', 'lynn'), person('twin', 'lynn'), person('silent'), person('old', 'gone')], [character('lynn'), character('odo')], 'zh');
-  assert.deepEqual(world.map(({ key, name, greeting, portrait }) => [key, name, greeting, portrait]), [
-    ['lynn', 'World lynn_tale', '你好。', '/r2/lynn.webp'],
+test('everybody stands in one list in the order of the published characters, with their author, and nobody comes twice', () => {
+  const contacts = listContacts([person('lynn_tale', 'lynn'), person('twin', 'lynn'), person('silent'), person('old', 'gone')], [character('abe'), character('lynn'), character('odo')], 'zh');
+  assert.deepEqual(contacts.map(({ key, name, greeting, portrait, author }) => [key, name, greeting, portrait, author]), [
+    ['abe', 'abe中', '你好。', '/r2/abe.webp', 'Somebody'],
+    ['lynn', 'World lynn_tale', '你好。', '/r2/lynn.webp', 'Somebody'],
+    ['odo', 'odo中', '你好。', '/r2/odo.webp', 'Somebody'],
     // Engine has no such character any more, so the world still says how they look.
-    ['gone', 'World old', 'From the world.', '/world/old.png'],
+    ['gone', 'World old', 'From the world.', '/world/old.png', undefined],
   ]);
-  assert.deepEqual(published.map(({ key, characterId, name }) => [key, characterId, name]), [['odo', 'odo', 'odo中']]);
-  assert.equal(listContacts([], [character('odo')], 'en').published[0]!.greeting, 'Hello.');
+  assert.equal(listContacts([], [character('odo')], 'en')[0]!.greeting, 'Hello.');
 });
 
 test('only the choice of a draft leads to one', () => {
@@ -32,14 +33,14 @@ test('only the choice of a draft leads to one', () => {
 
 test('a person whose character is not published is offline, but nobody is while the list is unknown', () => {
   const people = [person('lynn_tale', 'gone'), person('lyra_oravia', 'lyra')];
-  const { world, published } = listContacts(people, [character('lyra'), character('odo')], 'en');
-  assert.deepEqual(world.map(({ key, offline }) => [key, offline]), [['gone', true], ['lyra', false]]);
-  assert.equal(defaultContact([...world, ...published], people[0])?.key, 'lyra');
-  assert.equal(defaultContact(listContacts([people[0]!], [character('odo')], 'en').published, people[0])?.key, 'odo');
-  assert.equal(defaultContact(world.slice(0, 1), people[0]), undefined);
+  const contacts = listContacts(people, [character('lyra'), character('odo')], 'en');
+  assert.deepEqual(contacts.map(({ key, offline }) => [key, !!offline]), [['lyra', false], ['odo', false], ['gone', true]]);
+  assert.equal(defaultContact(contacts, people[0])?.key, 'lyra');
+  assert.equal(defaultContact(listContacts([people[0]!], [character('odo')], 'en'), people[0])?.key, 'odo');
+  assert.equal(defaultContact(contacts.slice(2), people[0]), undefined);
   const unknown = listContacts(people, undefined, 'en');
-  assert.deepEqual(unknown.world.map(({ offline }) => offline), [false, false]);
-  assert.equal(defaultContact(unknown.world, people[0])?.key, 'gone');
+  assert.deepEqual(unknown.map(({ offline }) => offline), [false, false]);
+  assert.equal(defaultContact(unknown, people[0])?.key, 'gone');
 });
 
 test('the character whom the player took along is one of the party, as the person of the world who is that character or else by the ID of the card', () => {

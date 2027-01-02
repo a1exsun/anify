@@ -814,8 +814,7 @@ export const en = {
   overlay: {
     contacts: {
       title: 'Contacts',
-      world: 'In this world',
-      published: 'Made by players',
+      characters: 'Characters',
       drafts: 'My drafts',
       draft: 'Draft',
       author: 'By {{name}}',

@@ -30,7 +30,7 @@ function useListedContacts(enabled: boolean) {
   const { data, error, mutate } = usePublishedCharacters(enabled);
   const people = currentWorld?.characters ?? NOBODY;
   const contacts = useMemo(() => listContacts(people, data, language), [people, data, language]);
-  return { ...contacts, people, characters: data, failed: !!error && !data, readAgain: () => void mutate(), settled: !!currentWorld && (!!data || !!error) };
+  return { contacts, people, characters: data, failed: !!error && !data, readAgain: () => void mutate(), settled: !!currentWorld && (!!data || !!error) };
 }
 
 /** The drafts of the player that can already talk. A published one stands among the characters, so it is only listed again once it was changed. */
@@ -57,7 +57,7 @@ function useDraftContacts() {
 export function useContacts() {
   const listed = useListedContacts(true);
   const drafts = useDraftContacts();
-  return { world: listed.world, published: listed.published, drafts: drafts.contacts, failed: listed.failed || drafts.failed };
+  return { characters: listed.contacts, drafts: drafts.contacts, failed: listed.failed || drafts.failed };
 }
 
 type Trial = ListedCharacter & { characterId: string };
@@ -141,17 +141,16 @@ export function useActiveContact(home: boolean, chatting: boolean): ActiveContac
   const key = useCharacterStore((state) => state.activeCharacterId);
   const { language } = useAppI18n();
   const { currentWorld } = useWorld();
-  const { world, published, people, characters, failed, readAgain, settled } = useListedContacts(home);
+  const { contacts, people, characters, failed, readAgain, settled } = useListedContacts(home);
   const draftId = draftOf(key);
-  const unread = settled && failed && !!key && !draftId && !world.some((candidate) => candidate.key === key);
+  const unread = settled && failed && !!key && !draftId && !contacts.some((candidate) => candidate.key === key);
   const { trial, ready, asking, gone, renewed, renew } = useTrial(draftId, home, chatting);
   const contact = useMemo((): Contact | undefined => {
     if (draftId) return trial && { ...cardContact(draftKey(draftId), trial, language), characterId: ready ? trial.characterId : undefined, draftId };
     if (!settled || unread) return undefined;
     const first = people.find(({ id }) => id === currentWorld?.world.defaultCharacter);
-    const contacts = [...world, ...published];
     return contacts.find((candidate) => candidate.key === key)
       ?? defaultContact(contacts, first) ?? (first ? personContact(first, characters, language) : contacts[0]);
-  }, [characters, currentWorld, draftId, key, language, people, published, ready, settled, trial, unread, world]);
+  }, [characters, contacts, currentWorld, draftId, key, language, people, ready, settled, trial, unread]);
   return { contact, asking, gone, renewed, renew, readAgain: unread ? readAgain : undefined };
 }

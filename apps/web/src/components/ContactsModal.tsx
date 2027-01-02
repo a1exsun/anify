@@ -25,7 +25,7 @@ function CharacterCard({
   cardRef,
 }: CharacterCardProps) {
   const { t } = useAppI18n();
-  const { name, portrait, figure, face, person } = contact;
+  const { name, portrait, figure, face } = contact;
   const initial = <NameInitial name={name} className="text-5xl" />;
   return (
     <div
@@ -60,24 +60,6 @@ function CharacterCard({
 
       {/* Bottom gradient info area */}
       <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3">
-        {/* Affinity bar */}
-        {person && (
-          <div
-            className="mb-2 h-1 overflow-hidden rounded-full bg-white/20"
-            style={{
-              boxShadow: "inset 0 0 4px rgba(244,114,182,0.3)",
-            }}
-          >
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-pink-400 to-pink-500"
-              style={{
-                width: `${person.baseFavorability}%`,
-                boxShadow: "0 0 6px rgba(244,114,182,0.6)",
-              }}
-            />
-          </div>
-        )}
-
         {/* Name */}
         <span
           className="block break-words font-semibold text-white"
@@ -103,14 +85,13 @@ interface ContactsModalProps {
 
 export function ContactsModal({ draftGone, onClose }: ContactsModalProps) {
   const { t } = useAppI18n();
-  const { world, published, drafts, failed } = useContacts();
+  const { characters, drafts, failed } = useContacts();
   const { contact } = useGameData();
   const setActiveCharacter = useCharacterStore((state) => state.setActiveCharacter);
   const activeCardRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const groups = [
-    { title: t("overlay.contacts.world"), contacts: world },
-    { title: t("overlay.contacts.published"), contacts: published },
+    { title: t("overlay.contacts.characters"), contacts: characters },
     { title: t("overlay.contacts.drafts"), contacts: drafts },
   ].filter(({ contacts }) => contacts.length > 0);
   const activeShown = groups.some(({ contacts }) => contacts.some(({ key }) => key === contact?.key));

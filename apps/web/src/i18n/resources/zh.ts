@@ -814,8 +814,7 @@ export const zh = {
   overlay: {
     contacts: {
       title: '通讯录',
-      world: '这个世界的人',
-      published: '大家做的人物',
+      characters: '角色',
       drafts: '我的草稿',
       draft: '草稿',
       author: '作者：{{name}}',

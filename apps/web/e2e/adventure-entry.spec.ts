@@ -69,13 +69,13 @@ test('takes a character along, enters once, recovers on reload, leaves and switc
   const reality = JSON.stringify(backend.player('player-a').save);
   await page.goto('/explore');
   await openEntry(page);
-  // Whoever is a person of the chosen world comes first, whatever the order of the list.
+  // One list in one order, whoever made them and whichever world is chosen.
   const people = page.getByTestId(/^adventure-entry-character-/u);
   await expect(people).toContainText(['Mira', 'Orin', 'Lynn', 'Lyra']);
   await page.getByTestId('adventure-entry-world-sky').click();
-  await expect(people).toContainText(['Lynn', 'Lyra', 'Mira', 'Orin']);
-  // The name and the picture can be those of anybody, so the author stands beside whoever is not of this world.
-  await expect(people.filter({ hasText: 'by Test author' })).toHaveCount(2);
+  await expect(people).toContainText(['Mira', 'Orin', 'Lynn', 'Lyra']);
+  // The name and the picture can be those of anybody, so the author stands beside everybody.
+  await expect(people).toContainText(['By Test author', 'By Test author', 'By Anify', 'By Anify']);
   await expect(page.getByTestId('adventure-entry-enter')).toBeDisabled();
 
   // Cancelling only closes the panel: nothing is written and the page stays.

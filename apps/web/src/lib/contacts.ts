@@ -20,7 +20,7 @@ export interface Contact {
   person?: Character;
   /** Whether the world names a character who is not published, so that only the earlier chat can be read. */
   offline?: boolean;
-  /** Who made a character that is not of this world: anybody can use the name and the picture of somebody else. */
+  /** Who made the character, because anybody can use the name and the picture of somebody else. A draft has nobody here. */
   author?: string;
   /** Only for a draft, which its author can go on with. */
   draftId?: string;
@@ -45,19 +45,18 @@ export function personContact(person: Character, published: readonly ListedChara
   const character = published?.find((candidate) => candidate.id === characterId);
   return {
     ...(character ? cardContact(id, character, language) : { greeting, portrait, figure: null, face: null }),
-    key: characterId ?? id, characterId, name, person, offline: !!characterId && isOffline(characterId, published),
+    key: characterId ?? id, characterId, name, person, author: character?.author, offline: !!characterId && isOffline(characterId, published),
   };
 }
 
-/** Everybody but the drafts. Who speaks for a person of the world is listed there alone. */
-export function listContacts(people: readonly Character[], published: readonly ListedCharacter[] | undefined, language: AppLanguage) {
-  const world = people
+/** Everybody but the drafts, in the order of the published list, whoever made them. Then come the people of the world whose character is not in it. */
+export function listContacts(people: readonly Character[], published: readonly ListedCharacter[] | undefined, language: AppLanguage): Contact[] {
+  const named = people
     .filter(({ characterId }, index) => characterId && people.findIndex((other) => other.characterId === characterId) === index)
     .map((person) => personContact(person, published, language));
-  const others = (published ?? [])
-    .filter(({ id }) => !world.some(({ characterId }) => characterId === id))
-    .map((character) => ({ ...cardContact(character.id, character, language), characterId: character.id, author: character.author }));
-  return { world, published: others };
+  const listed = (published ?? []).map((character) => named.find(({ characterId }) => characterId === character.id)
+    ?? { ...cardContact(character.id, character, language), characterId: character.id, author: character.author });
+  return [...listed, ...named.filter((contact) => !listed.includes(contact))];
 }
 
 /** Without a choice: the default of the world, or else the first who can talk. Only when nobody can, the default stands there anyway. */
