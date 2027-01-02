@@ -4,26 +4,31 @@
 
 消息契约是版本 1，字段和校验见 [scene-bridge.js](../Build/Wasm/Template/scene-bridge.js)，网站的宿主实现见 [bridge.ts](../../web/src/explore-ue/bridge.ts)，最小的宿主实现见 [scene_e2e.py](../Tools/Solace/scene_e2e.py)。
 
+## 谁画界面
+
+盖在场景上的界面全部由宿主画：移动和视角控件、动作按钮、互动提示、设置、游戏和房间的列表。场景只画 3D 画面、远处入口的标牌、牌桌上的名牌和按钮，以及左上角的帧率。
+
 ## 两层分工
 
 | 位置 | 职责 |
 | --- | --- |
-| [scene-bridge.js](../Build/Wasm/Template/scene-bridge.js) | 核对父源、交出唯一端口、校验每条消息、静音、捕获和释放鼠标、释放触点、上报 `playable` 与 `failed`、禁止自行重载 |
+| [scene-bridge.js](../Build/Wasm/Template/scene-bridge.js) | 核对父源、交出唯一端口、校验每条消息、静音、捕获和释放鼠标、释放触点、上报 `playable` 与 `failed`、禁止自行重载，把宿主控件的操作写进信箱，提示有变化时才上报 |
 | [wasm-gate.js](../Build/Wasm/Template/wasm-gate.js) | 只有在 iframe 内才加载桥。内嵌竖屏不显示横屏提示，iPhone 内嵌不要求主屏安装。内嵌时隐藏场景页自己的加载步骤、标题、进度条和声音提示，由宿主显示；直接打开场景页时照常显示 |
 | [SceneBridge](../Source/AnifyUE/Apartment/SceneBridge.cpp) | 与页面共用的信箱，安全落点表 |
 | [SceneEntrance](../Source/AnifyUE/Apartment/SceneEntrance.cpp) | 空间入口：距离、朝向、所在一侧、标牌 |
-| [AnifyApartmentPlayerController](../Source/AnifyUE/Apartment/AnifyApartmentPlayerController.cpp) | 复用公寓的交互提示与 F、手柄 B、触屏按钮，暂停和恢复 |
+| [AnifyApartmentPlayerController](../Source/AnifyUE/Apartment/AnifyApartmentPlayerController.cpp) | 键鼠、手柄和宿主控件走同一套操作，找出当前能用的东西，暂停和恢复 |
+| [SceneChair](../Source/AnifyUE/Apartment/SceneChair.cpp) | 书房电脑前坐下和起身的镜头 |
 
 ## 入口与落点
 
 | 内容 | 陈设 | 操作 |
 | --- | --- | --- |
 | `adventure:worlds` | 走廊墙上的月夜大画。从出生点向右转约 90 度 | 提示「进入画中」，直接打开 |
-| `game:<ID>` | 客厅南墙电车模型下的陈列柜。从出生点向左转约 80 度，前行约一米 | 一款时提示「开始游戏」直接打开，多款时先出「游戏柜」菜单 |
-| `room:<编号>`，试玩草稿是 `room:draft:<编号>` | 琴房南墙的门。从出生点出走廊右转，约四米 | 一间时提示「进入房间」，多间时先出「房间」菜单。见下节 |
+| `game:<ID>` | 客厅南墙电车模型下的陈列柜。从出生点向左转约 80 度，前行约一米 | 一款时提示「开始游戏」直接打开，多款时发 `list`，由宿主列出 |
+| `room:<编号>`，试玩草稿是 `room:draft:<编号>` | 琴房南墙的门。从出生点出走廊右转，约四米 | 一间时提示「进入房间」，多间时发 `list`，由宿主列出。见下节 |
 | `room:new` | 同一扇门，排在列表最后 | 打开网页的创作页 `/create`，公寓随之关闭，不会收到房间 |
 
-没有对应点位时，入口没有标牌、提示，也不能触发。
+没有对应点位时，入口没有标牌、提示，也不能触发。入口成为当前提示时，它的标牌隐藏。
 
 落点 ID：`solace:home`、`solace:painting`、`solace:cabinet`、`solace:rooms`、`solace:gallery`、`solace:entry`、`solace:lobby`、`solace:park`。玩家在地面走到 1.2 米内即上报。宿主带回的 ID 不在表内或该处被占用时，留在原出生点。`room:` 开头的 ID 一律落在 `solace:rooms`，因为房间的模型要重新下载。
 
@@ -35,7 +40,7 @@
 2. 页面把字节数写进信箱，引擎下一帧分配内存，再由 `take` 把字节拷进去。
 3. [RoomGlb](../Source/AnifyUE/Apartment/RoomGlb.cpp) 把文件当作不可信内容解析，每个偏移先查范围，上限与 `checkRoom` 相同。[SceneRoom](../Source/AnifyUE/Apartment/SceneRoom.cpp) 在城市下方 2 公里处建出房间。
 4. 玩家和公寓里的角色一起过去，场景上报 `anchor`，值就是 `pointId`。文件被拒绝、没有地方站或下载失败时，玩家留在门前，提示「房间没能打开，再试一次」。连续选了几间时只认最后一间。场景暂停期间送到的房间，恢复后再进。玩家已经离开公寓时不再拉进房间。
-5. 出生点背后有一扇同样的门，设置菜单里也有「回公寓」。离开时释放房间的网格和贴图，公寓一直保留。
+5. 出生点背后有一扇同样的门，宿主也可以发 `exit`。离开时释放房间的网格和贴图，公寓一直保留。
 
 碰撞是每个节点一个盒子。盒子把出生点包在里面的节点不挡人，例如把四面墙做成一个节点；这时只有房间的外沿挡人。
 
@@ -91,9 +96,44 @@
 
 iPhone 从主屏幕打开时，状态栏会盖住 iframe 的顶部，而 iframe 自己量到的安全区是 0。宿主在 `start` 之后发 `anify.scene.insets`，字段只有 `top`：被盖住的高度，CSS 像素，0 到 200。场景把它加到自己量到的上边距，上方的控件一起下移。高度变了就再发一次，暂停时也有效。目前只有 iPhone 会处理。
 
-## 菜单
+## 宿主的控件
 
-场景的设置、「游戏柜」或「房间」菜单打开时，场景发 `anify.scene.menu`，字段只有 `open`，值是 `true`。都关上时发 `false`，不管是玩家关的，还是因为暂停、开桌子或换房间关的。只在变化时发，所以宿主在 `start` 之后先当作关着。宿主用它收起自己盖在场景上的按钮。
+都在 `start` 之后发，只有列出的字段。
+
+| 消息 | 字段 | 作用 |
+| --- | --- | --- |
+| `move` | `x`、`y` | 摇杆，向右和向前，各 -1 到 1，长度不超过 1。一直有效到下一条，松手发两个 0。死区由宿主处理，场景按 65 毫秒平滑 |
+| `look` | `x`、`y` | 向右和向上转的角度，单位是度，各在 ±360 内。引擎下一帧取走之前会累加，再乘灵敏度和反转，没有平滑 |
+| `press` | `key`、`down` | `jump`、`sprint` 按住有效；`interact`、`crouch`、`gait` 只看按下 |
+| `settings` | `settings` | `yaw`、`pitch`（0.2 到 3）、`fov`（65 到 105）、`invertX`、`invertY`、`walk`、`quality`（0、1、2）、`fps`（0、30、60、120）、`vsync`，一个都不能少 |
+| `reset` | 无 | 回到起点，在房间里是回到房间的入口 |
+| `exit` | 无 | 从房间回公寓 |
+| `stand` | 无 | 从电脑前起身 |
+
+- 暂停时、牌桌上和坐着时不理会 `move`、`look` 和 `press`。暂停会松开所有按住的控件，恢复后要重新按。
+- `settings` 由宿主保存，场景不存。暂停时也有效。没收到之前用 [默认值](../Source/AnifyUE/Apartment/AnifyApartmentTypes.h)。`walk` 的值变了才改变走跑，玩家自己切换过的不会被别的设置改回去。
+- `reset`、`exit` 和 `stand` 在暂停时先记下，恢复后执行，和 `resume` 谁先谁后都可以。
+- 收到不为零的 `move` 或 `look`，场景就当作玩家在用触屏。
+
+场景发给宿主：
+
+| 消息 | 字段 | 含义 |
+| --- | --- | --- |
+| `device` | `device` | `keys`、`gamepad` 或 `touch`。`playable` 之后发一次，以后变了再发 |
+| `prompt` | `text`、`x`、`y` | 现在能用什么，以及那件东西在画面里的位置，从左上角量起，0 到 1。东西在画面外时停在边上；在玩家背后，或者玩家就在轿厢里、没有按钮可指时，是中间偏下的 (0.5, 0.6)。没有东西可用、暂停、牌桌上和坐着时，`text` 是 `null`，位置是 0 |
+| `list` | `kind` | 玩家用了陈列柜（`game`）或门（`room`），里面不止一个。宿主列出来让玩家选，选了房间发 `open`，选了游戏自己打开 |
+| `menu` | 无 | 玩家按了 `Esc`、`Tab` 或手柄 Start，要打开设置 |
+| `seated` | 无 | 坐下了，电脑屏幕铺满整个画面 |
+
+没有牌桌的暂停里，手柄仍然归场景接收，用 `button` 转给宿主：十字键左和上是 `previous`，右和下是 `next`，`A` 是 `press`，`B` 和 Start 是 `back`。键盘由宿主自己接。
+
+位置每帧由引擎写进共享内存，[scene-bridge.js](../Build/Wasm/Template/scene-bridge.js) 在 `requestAnimationFrame` 里读，变了才发，不会每帧阻塞引擎。
+
+## 电脑前的椅子
+
+列表里有游戏时，书房的椅子提示「坐下来玩」。用了以后镜头先坐下，约 0.9 秒，再推近到屏幕铺满画面，约 1.1 秒，任何宽高比都一样，然后发 `seated`。角色没有身体，所以只移动镜头，玩家还站在原来的地方。
+
+`stand` 用 0.7 秒回到原来站的位置和朝向，坐到一半也可以。没有暂停时，玩家按 `Esc`、`F` 或手柄 `B` 也会起身。坐着时可以开牌桌，收走后回到屏幕的画面。
 
 ## 鼠标
 
@@ -101,44 +141,20 @@ iPhone 从主屏幕打开时，状态栏会盖住 iframe 的顶部，而 iframe 
 
 - 场景需要鼠标却没有捕获时，盖一层半透明提示，按宿主给的语言显示。这时键盘和鼠标都传不到引擎，触点、手柄和浏览器自己的快捷键照常。
 - 点击画面，或按 `W A S D`、方向键，就捕获。按着不放的移动键会接着走。玩家按 `Esc` 离开后，Chrome 约 1.3 秒内不肯再给，这时提示留着，再按一次或再点一次就好。
-- 可玩之前、宿主暂停时、菜单打开时、牌桌上、按住 `Left Alt` 时、用触屏或手柄时都没有提示。鼠标会自己回来时（松开 `Left Alt`、暂停结束），等 0.3 秒还没回来才显示。
+- 可玩之前、宿主暂停时、牌桌上、坐在电脑前时、按住 `Left Alt` 时、用触屏或手柄时都没有提示。鼠标会自己回来时（松开 `Left Alt`、暂停结束），等 0.3 秒还没回来才显示。
 - 按住 `Left Alt` 放出鼠标，可以点宿主的按钮。点了以后焦点在宿主，场景收不到松开，所以当作已经松开，显示提示，也不会把鼠标抢回来。
 
 宿主盖住场景的内容关闭后，要让 iframe 重新得到焦点（`frame.focus()`），鼠标才会自己回来，移动键也才有用。Safari 不认脚本给的焦点，玩家要先点一下画面。没有指针锁的浏览器不显示提示。
 
 ## 语言
 
-宿主在 `start` 之后发 `anify.scene.language`，字段只有 `language`，值是 `zh` 或 `en`。没收到之前是中文。随时可以再发，屏幕上的文字立即改变，不用重新打开设置。点位标题由宿主给，场景不翻译。
+宿主在 `start` 之后发 `anify.scene.language`，字段只有 `language`，值是 `zh` 或 `en`。没收到之前是中文。随时可以再发，屏幕上的文字和提示立即改变。点位标题由宿主给，场景不翻译。
 
-代码里写中文，英文在 [SceneText.cpp](../Source/AnifyUE/Apartment/SceneText.cpp) 的对照表里。加一条新文字时两边一起加，`node --run test` 会查出漏掉的。设置面板里那行角色诊断不翻译。
+代码里写中文，英文在 [SceneText.cpp](../Source/AnifyUE/Apartment/SceneText.cpp) 的对照表里。加一条新文字时两边一起加，`node --run test` 会查出漏掉的。
 
 ## 声音
 
 内嵌时场景默认没有声音，琴键地板和钟都不响。宿主发 `anify.scene.sound`，字段只有 `on`：`true` 放开，`false` 再关上。网站按玩家的声音开关发。暂停时一律静音，恢复后按最后一次的 `on`。直接打开场景页时没有这个开关。
-
-## 触屏操作区域
-
-场景的触屏按钮画在画面里，宿主自己的按钮要避开下面这些区域。数值是 CSS 像素，横向和纵向都从最近的屏幕边量起，按 iframe 占满屏幕、没有安全区计算。有安全区时，上下两侧的控件会再向内移同样的距离。暂停时这些控件会隐藏。
-
-| 控件 | 320 宽：位置 | 320 宽：大小（宽×高） | 390 宽：位置 | 390 宽：大小（宽×高） |
-|---|---|---|---|---|
-| 移动摇杆（左下） | 左 15，下 13 | 53×53 | 左 23，下 19 | 79×79 |
-| 视角摇杆（右下） | 右 15，下 13 | 53×53 | 右 23，下 19 | 79×79 |
-| 冲刺、跳跃（右下第一排） | 右 7，下 76 | 72×26 | 右 10，下 113 | 107×39 |
-| 走／跑、蹲伏（第二排） | 右 7，下 106 | 62×23 | 右 10，下 158 | 92×34 |
-| 互动提示（第三排，靠近物件时出现） | 右 7，下 132 | 高 23，最宽 132 | 右 10，下 197 | 高 34，最宽 196 |
-| 设置（右上） | 右 7，上 6 | 26×23 | 右 10，上 8 | 38×34 |
-| 帧率（左上，只显示不可点） | 左 5，上 5 | 约 24×10 | 左 8，上 8 | 约 35×14 |
-
-摇杆的可按范围比图案大一圈：以图案中心为圆心，320 宽时半径 34，390 宽时半径 51。宿主需要空出的整块区域如下：
-
-| 屏幕角 | 320 宽（宽×高） | 390 宽（宽×高） |
-|---|---|---|
-| 左下 | 76×73 | 113×109 |
-| 右下 | 139×156 | 206×231 |
-| 右上 | 33×29 | 48×42 |
-
-其他宽度可以换算：控件的大小和边距都与画面短边的平方成正比，短边为 `s` 时，用 390 宽的数值乘以 `(s ÷ 390)²`。这是触屏画布每个 CSS 像素对应 2 个画布像素时的结果。改动 [触屏控件](../Source/AnifyUE/Apartment/UI/SAnifyApartmentTouchWidget.cpp) 的尺寸后，要重新截图测量并更新这里。
 
 ## 失败与重试
 
@@ -167,17 +183,19 @@ python3 -B Tools/Solace/scene_server.py <导出目录>/Wasm --host-origin http:/
 node --run test
 "$UE_ROOT/Engine/Binaries/Mac/UnrealEditor-Cmd" "$PWD/AnifyUE.uproject" /Game/Solace/Lvl_Solace -game -nullrhi \
   -unattended -nop4 -nosplash -ExecCmds="Automation RunTests Anify.Apartment.SceneBridge; Quit"
-# 服务需另外允许各场景所用的宿主端口，例如 19179 到 19181、19183 到 19186。guard 使用未列入的端口。
+# 服务需另外允许各场景所用的宿主端口，例如 19179 到 19181、19183 到 19188。guard 使用未列入的端口。
 python Tools/Solace/scene_e2e.py painting <输出目录> --host-port 19179
 python Tools/Solace/scene_e2e.py cabinet <输出目录> --host-port 19180
 python Tools/Solace/scene_e2e.py room <输出目录> --host-port 19183
 python Tools/Solace/stage_sample.py <样例目录>
 python Tools/Solace/scene_e2e.py table <输出目录> --host-port 19184 --table <样例目录>
+python Tools/Solace/scene_e2e.py chair <输出目录> --host-port 19187 --table <样例目录>
+python Tools/Solace/scene_e2e.py chair <输出目录> --host-port 19188 --table <样例目录> --size 1440x900
 python Tools/Solace/scene_e2e.py desktop <输出目录> --host-port 19181
 python Tools/Solace/scene_e2e.py capture <输出目录> --host-port 19185
 python Tools/Solace/scene_e2e.py pointer <输出目录> --host-port 19186 --table <样例目录>
 python Tools/Solace/scene_e2e.py guard <输出目录> --host-port 19182
 ```
 
-浏览器验收用真实触点、键盘和鼠标，测试宿主自带契约的最小实现。手柄和指针锁由测试模拟：真的指针锁会抢走这台电脑正在用的鼠标，没有窗口的浏览器也一样。模拟没装上时测试立即停止。自动化结果以日志里的 `Result=` 为准，进程退出码不可靠。
+浏览器验收用宿主消息、真实触点、键盘和鼠标，测试宿主自带契约的最小实现。手柄和指针锁由测试模拟：真的指针锁会抢走这台电脑正在用的鼠标，没有窗口的浏览器也一样。模拟没装上时测试立即停止。自动化结果以日志里的 `Result=` 为准，进程退出码不可靠。
 

@@ -1,4 +1,4 @@
-"""Play a staged build inside a local test host: real touches and keys, no calls into UE.
+"""Play a staged build inside a local test host: its messages, real touches and keys, no calls into UE.
 
 Start scene_server.py with --host-origin http://localhost:<host-port> first. Scenarios are independent and may run
 side by side with different --host-port values, all of which the server has to allow.
@@ -7,6 +7,7 @@ side by side with different --host-port values, all of which the server has to a
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+from math import atan2, degrees, hypot
 from pathlib import Path
 import threading
 import time
@@ -121,10 +122,12 @@ class Play:
         self.width, self.height = args.size
         page.evaluate("([w, h]) => { const s = document.documentElement.style;"
                       "s.setProperty('--w', w + 'px'); s.setProperty('--h', h + 'px'); }", args.size)
-        self.unit = .856  # CSS pixels per HUD unit on a 430-pixel phone at double density
 
     def check_stand_in(self, frame):
         assert frame.evaluate("window.standIn?.isIn() ?? false"), "no stand-in for pointer lock: a click could take the real mouse"
+
+    def say(self, kind, **body):
+        self.page.evaluate("([kind, body]) => say(kind, body)", [kind, body])
 
     def page_text(self, frame):
         """The engine page's own text that would show: start-up steps, title and bar, sound prompt and notes."""
@@ -178,31 +181,43 @@ class Play:
         self.session.send("Input.dispatchTouchEvent", {"type": "touch" + event, "touchPoints": [
             dict(x=x, y=y, id=i) for i, (x, y) in enumerate(points)]})
 
-    def stick(self, right, dx, dy, seconds):
-        unit = self.unit  # both sticks sit 88 and 82 units from their corner
-        x, y = (self.width - 88 * unit if right else 88 * unit), self.height - 82 * unit
-        self.touch("Start", [(x, y)])
-        self.touch("Move", [(x + dx * 44 * unit, y + dy * 44 * unit)])
-        self.page.wait_for_timeout(seconds * 1000)
-        self.touch("End")
+    def turn(self, right, up=0):
+        """Degrees, in steps as a finger makes them."""
+        steps = max(1, round(max(abs(right), abs(up)) / 5))
+        for _ in range(steps):
+            self.say("look", x=right / steps, y=up / steps)
+            self.page.wait_for_timeout(16)
         self.page.wait_for_timeout(350)
+
+    def walk(self, x, y, seconds):
+        self.say("move", x=x, y=y)
+        self.page.wait_for_timeout(seconds * 1000)
+        self.say("move", x=0, y=0)
+        self.page.wait_for_timeout(350)
+
+    def route(self, yaw, *places):
+        """Walk through places in cm of the level, whose y grows to the south, and look at the last one. Nothing reports where the player is."""
+        for (x, y), (to_x, to_y) in zip(places, places[1:]):
+            way = degrees(atan2(to_y - y, to_x - x))
+            self.turn((way - yaw + 180) % 360 - 180)
+            yaw = way
+            if (to_x, to_y) != places[-1]:
+                self.walk(0, 1, hypot(to_x - x, to_y - y) / 165 + .1)
 
     def tap(self, x, y):
         self.touch("Start", [(x, y)])
         self.page.wait_for_timeout(60)
         self.touch("End")
 
-    def tap_prompt(self):
-        self.tap(self.width - 60 * self.unit, self.height - 304 * self.unit)
+    def use(self):
+        """A tap on the prompt that the host draws."""
+        self.say("press", key="interact", down=True)
+        self.say("press", key="interact", down=False)
         self.page.wait_for_timeout(200)
 
-    def choice(self, index):
-        """Centre of a row in the game menu of two, with the back button as the third."""
-        return self.width / 2, self.height / 2 + (-25, 31, 93)[index] * self.unit
-
-    def home_button(self):
-        """The way out of a room, first in the bottom row of the settings."""
-        return self.width / 2 - 178 * self.unit, self.height / 2 + 264 * self.unit
+    def prompt(self):
+        """What the host would show now: text and place."""
+        return (self.log("prompt") or [dict(text=None, x=0, y=0)])[-1]
 
     def audio(self):
         return self.scene.evaluate("window.Module?.ueAudioContext?.state")
@@ -213,26 +228,47 @@ def difference(a, b):
 
 
 def painting(play):
-    """From the normal start, turn to the painting and open the adventure by touch."""
+    """From the normal start, turn to the painting, follow its prompt and open the adventure."""
     play.enter([ADVENTURE, *GAMES])
     ready = play.log("ready")
     assert ready == [{"type": "anify.scene.ready", "v": 1, "ports": 1}], ready
-    play.tap_prompt()  # facing the kitchen, there is nothing to open
-    play.stick(True, 1, 0, 1.55)
+    assert play.wait("device")["device"] == "touch"
+    play.tap(play.width / 2, play.height / 2)  # the first touch starts the sound
+    play.use()  # facing the kitchen, there is nothing to open
+    play.turn(90)
+    assert "绘画冒险" in play.prompt()["text"], play.prompt()
+    here = play.prompt()
+    play.turn(8, -8)
+    there = play.prompt()
+    assert there["x"] < here["x"] - .1 and there["y"] < here["y"] - .05, f"the prompt does not follow the painting: {here} {there}"
+    play.turn(-8, 8)
+    again = play.prompt()
+    assert abs(again["x"] - here["x"]) < .01 and abs(again["y"] - here["y"]) < .01, f"{here} {again}"
     before = play.shot("prompt")
     assert not play.log("activate")
     assert play.audio() == "running", play.audio()
-    play.tap_prompt()
+
+    look = dict(yaw=1, pitch=1, fov=78, invertX=False, invertY=False, walk=False, quality=0, fps=120, vsync=True)
+    play.say("settings", settings={**look, "fov": 105})
+    play.page.wait_for_timeout(500)
+    wide = difference(before, play.shot("wide"))
+    assert wide > 5, f"the field of view stayed: {wide}"
+    play.say("settings", settings=look)
+    play.page.wait_for_timeout(500)
+    play.use()
     assert play.wait("activate") == {"type": "anify.scene.activate", "v": 1, "pointId": "adventure:worlds"}
+    play.page.wait_for_timeout(200)
+    assert play.prompt()["text"] is None, "the prompt stayed during the pause"
 
     # Uncover the paused scene without resuming it: nothing the player does may reach it.
     play.page.wait_for_timeout(700)
     play.page.evaluate("cover.hidden = true")
     frozen = play.shot("paused")
     assert play.audio() == "suspended"
-    play.stick(False, 0, -1, .5)
-    play.stick(True, 1, 0, .5)
-    play.tap_prompt()
+    play.walk(0, 1, .5)
+    play.turn(30)
+    play.use()
+    play.tap(play.width / 2, play.height / 2)
     assert play.audio() == "suspended", "a touch resumed the sound"
     moved = difference(frozen, play.shot("paused-after-input"))
     # Temporal antialiasing alone stays near .1. The last check shows what the same push does in play.
@@ -245,34 +281,30 @@ def painting(play):
     assert play.audio() == "running"
     same = difference(before, play.shot("resumed"))
     assert same < 1.5, f"the view did not return: {same}"
-    play.tap_prompt()
+    play.use()
     play.wait("activate", 2)
     play.page.click("#close")
     play.page.wait_for_timeout(1100)
 
-    # A stick held into the pause must not keep walking or turning afterwards.
-    unit, w, h = play.unit, play.width, play.height
-    play.touch("Start", [(w - 88 * unit, h - 82 * unit)])
-    play.touch("Move", [(w - 44 * unit, h - 82 * unit)])
+    # A stick held into the pause must not keep walking afterwards.
+    play.say("move", x=0, y=-1)
     play.page.wait_for_timeout(200)
-    play.page.evaluate("say('pause')")
+    play.say("pause")
     play.page.wait_for_timeout(400)
     held = play.shot("held")
-    play.page.evaluate("say('resume')")
+    play.say("resume")
     play.page.wait_for_timeout(600)
     drift = difference(held, play.shot("held-resumed"))
-    play.touch("End")
-    assert drift < 1.5, f"a stale touch kept turning: {drift}"
+    assert drift < 1.5, f"a stale stick kept walking: {drift}"
 
-    play.page.evaluate("say('points', {points: []})")
+    play.say("points", points=[])
     play.page.wait_for_timeout(1100)
     empty = play.shot("withdrawn")
-    play.tap_prompt()
-    play.page.wait_for_timeout(300)
-    assert len(play.log("activate")) == 2
-    play.stick(True, 1, 0, .5)
+    play.use()
+    assert len(play.log("activate")) == 2 and play.prompt()["text"] is None
+    play.turn(30)
     moved = difference(empty, play.shot("turned"))
-    assert moved > 5, f"the stick did nothing after the pauses: {moved}"
+    assert moved > 5, f"the drag did nothing after the pauses: {moved}"
 
     # The page's own recovery is a reload. Inside a host it has to report and stay.
     assert play.scene.evaluate("restartPage('pipeline-deferred', {why: 'pipeline', from: 'deferred'}, '')") is False
@@ -286,73 +318,118 @@ def painting(play):
 
 
 def cabinet(play):
-    """Walk to the game shelves, choose from the menu by touch, then leave and come back."""
+    """Walk to the game shelves, hand several games to the host as a list, then leave and come back to a single one."""
     play.enter([ADVENTURE, *GAMES])
-    play.stick(True, -1, 0, 1.42)
-    play.stick(False, 0, -1, .8)
+    play.turn(-85)
+    play.walk(0, 1, .8)
     play.shot("prompt")
-    play.tap_prompt()
-    play.page.wait_for_timeout(400)
-    play.shot("menu")
+    play.use()
+    assert play.wait("list") == {"type": "anify.scene.list", "v": 1, "kind": "game"}
     assert not play.log("activate")
-    play.tap(*play.choice(1))
-    assert play.wait("activate")["pointId"] == HILL
-    play.page.click("#close")
-    play.page.wait_for_timeout(1100)
-    play.tap_prompt()
-    play.page.wait_for_timeout(400)
-    play.tap(*play.choice(2))  # back
-    play.page.wait_for_timeout(400)
-    play.shot("menu-closed")
-    assert len(play.log("activate")) == 1
     anchor = play.log("anchor")[-1]["anchorId"]
     assert anchor == "solace:cabinet", anchor
 
     play.page.evaluate("leave()")
     play.enter(GAMES[:1], anchor)
     play.shot("return")
-    play.tap_prompt()  # a single game opens without the menu
+    play.use()
     assert play.wait("activate")["pointId"] == SEA
 
 
 def room(play):
-    """Return to the door, fail once, enter, push against a wall, and leave by the door and by the settings."""
+    """Return to the door, fail once, enter, push against a wall, and leave by the door and by the host's button."""
     play.enter([ROOM], "room:pink-room")
     door = play.shot("door")
     play.page.evaluate("broken = true")
-    play.tap_prompt()
+    play.use()
     play.wait("activate")
     play.page.wait_for_timeout(1100)
     assert difference(door, play.shot("failed")) < 2, "a failed download moved the player"
     play.page.evaluate("broken = false")
-    play.tap_prompt()
+    play.use()
     assert play.wait("anchor", 2)["anchorId"] == ROOM["pointId"]
     play.page.wait_for_timeout(800)
     inside = play.shot("inside")
     assert difference(door, inside) > 5
-    play.stick(True, 1, 0, 1.55)  # past the resident, who stands before the player and sways
-    play.stick(False, 0, -1, 3)
+    play.turn(90)  # past the resident, who stands before the player and sways
+    play.walk(0, 1, 3)
     wall = play.shot("wall")
     assert difference(inside, wall) > 2, "the player did not walk"
-    play.stick(False, 0, -1, 1.5)
+    play.walk(0, 1, 1.5)
     stopped = difference(wall, play.shot("wall-pushed"))
     assert stopped < 1.5, f"the wall let the player through: {stopped}"
 
-    play.tap(play.width - 29 * play.unit, 25 * play.unit)  # settings
-    play.page.wait_for_timeout(500)
-    play.shot("settings")
-    play.tap(*play.home_button())
+    # The host asks from its settings, which hold the scene.
+    play.say("pause")
+    play.say("exit")
+    play.page.wait_for_timeout(300)
+    assert len(play.log("anchor")) == 2, "the player left during the pause"
+    play.say("resume")
     assert play.wait("anchor", 3)["anchorId"] == "solace:rooms"
     play.page.wait_for_timeout(1100)
-    play.tap_prompt()
+    play.say("points", points=[ROOM, dict(pointId="room:new", kind="room", title="做一间自己的房间")])
+    play.page.wait_for_timeout(300)
+    play.use()
+    assert play.wait("list")["kind"] == "room"
+    play.say("open", pointId=ROOM["pointId"])
     assert play.wait("anchor", 4)["anchorId"] == ROOM["pointId"]
     play.page.wait_for_timeout(500)
-    play.stick(True, 1, 0, 3.05)  # half a turn at 60 degrees a second, to the door behind the spawn
+    play.turn(180)  # to the door behind the spawn
+    assert play.prompt()["text"] == "回公寓", play.prompt()
     play.shot("way-back")
-    play.tap_prompt()
+    play.use()
     assert play.wait("anchor", 5)["anchorId"] == "solace:rooms"
     play.page.wait_for_timeout(500)
     play.shot("home")
+
+
+def chair(play):
+    """Walk to the study, sit down at the computer until its display fills the frame, and stand up again."""
+    play.enter(GAMES[:1], "solace:gallery")
+    play.route(0, (650, 500), (240, 500), (214, 780), (214, 900), (150, 1060), (150, 1230), (60, 1275), (-40, 1160))
+    place = play.prompt()
+    assert place["text"] == "坐下来玩", "the player did not find the chair"
+    size = f"{play.width}x{play.height}"
+    start = play.shot(f"{size}-1-start")
+    play.use()
+    # Screenshots take longer than the movement allows, so each one holds the scene for a moment.
+    for name, wait in (("2-seat", 600), ("3-push", 550)):
+        play.page.wait_for_timeout(wait)
+        play.say("pause")
+        play.page.wait_for_timeout(250)
+        play.shot(f"{size}-{name}")
+        play.say("resume")
+    assert not play.log("seated")
+    assert play.wait("seated") == {"type": "anify.scene.seated", "v": 1}
+    play.page.wait_for_timeout(300)
+    full = play.shot(f"{size}-4-full")
+    play.walk(0, 1, .5)
+    play.turn(30)
+    play.use()
+    still = difference(full, play.shot(f"{size}-4-after-input"))
+    assert still < 1.5, f"the seated player moved: {still}"
+    assert play.prompt()["text"] is None
+    play.say("pause")
+    play.say("stand")
+    play.say("resume")
+    play.page.wait_for_timeout(1300)
+    back = difference(start, play.shot(f"{size}-5-stood-up"))
+    assert back < 2, f"the player does not look as before: {back}"
+    again = play.prompt()
+    assert again["text"] == place["text"] and abs(again["x"] - place["x"]) < .01 and abs(again["y"] - place["y"]) < .01, f"{place} {again}"
+    assert len(play.log("seated")) == 1
+
+    # A table opened at the computer gives way to the display again.
+    play.use()
+    play.wait("seated", 2, timeout=5)
+    play.page.evaluate("log.push({type: 'anify.scene.activate', v: 1, pointId: '" + SEA + "'}); openTable()")
+    assert play.wait("staged")["ok"]
+    play.page.wait_for_timeout(1200)
+    assert difference(full, play.shot(f"{size}-6-table")) > 5
+    play.say("leave")
+    play.page.wait_for_timeout(1200)
+    shown = difference(full, play.shot(f"{size}-7-display-again"))
+    assert shown < 2, f"the display did not come back: {shown}"
 
 
 def table(play):
@@ -361,7 +438,7 @@ def table(play):
     held = [o["id"] for o in show["objects"] if "hand" in o]
     play.enter(GAMES[:1], "solace:cabinet")
     shelves = play.shot("shelves")
-    play.tap_prompt()
+    play.use()
     play.wait("activate")
     play.page.evaluate("openTable()")  # the scene is paused and covered, as while the game loads
     assert play.wait("staged") == {"type": "anify.scene.staged", "v": 1, "ok": True}
@@ -406,7 +483,7 @@ def table(play):
     play.page.wait_for_timeout(1500)
     left = difference(shelves, play.shot("left"))
     assert left < 2, f"the player is not at the shelves: {left}"
-    play.tap_prompt()
+    play.use()
     play.wait("activate", 2)
     play.page.evaluate("openTable()")
     assert play.wait("staged", 2)["ok"], "a second game does not open"
@@ -445,19 +522,10 @@ def desktop(play):
     play.page.mouse.click(640, 400)
     play.page.wait_for_timeout(400)
     keys.press("f")
-    play.page.mouse.move(60, 60)  # off the card, so only the keyboard focus is marked
-    play.page.wait_for_timeout(400)
-    play.shot("menu")
-    assert not play.layer(), "the layer lies over the menu of games"
-    keys.press("Escape")
-    play.page.wait_for_timeout(400)
-    play.shot("menu-escaped")
+    assert play.wait("list")["kind"] == "game"
     assert not play.log("activate")
-    keys.press("f")
-    play.page.wait_for_timeout(400)
-    keys.press("ArrowDown")
-    keys.press("Enter")
-    assert play.wait("activate")["pointId"] == HILL
+    keys.press("Tab")
+    assert play.wait("menu") == {"type": "anify.scene.menu", "v": 1}
 
     play.page.evaluate("leave()")
     play.enter([ADVENTURE], "solace:lobby")
@@ -525,35 +593,27 @@ def capture(play):
     stuck = difference(walked, play.shot("stopped"))
     assert stuck < .5, f"the key stayed down: {stuck}"
 
-    # The browser ends the lock on Escape, and UE opens the menu, which needs no mouse. Closed at once, the browser still refuses.
+    # The browser ends the lock on Escape, and the host opens its settings. Closed at once, the browser still refuses the mouse.
     play.scene.evaluate("layers.length = 0; standIn.escape()")
     play.wait("menu")
-    keys.press("Escape")
-    play.wait("menu", 2)
-    keys.press("s")
-    play.until(play.layer, "no layer after a refusal")
-    assert play.scene.evaluate("standIn.log.at(-1)") == "SecurityError" and not play.locked()
-    # A button of the host takes the focus. That is no lost lock, so no menu opens and the host keeps its button.
+    play.say("pause")
+    page.wait_for_timeout(600)
+    assert not play.scene.evaluate("layers.length"), "the layer lies under the settings of the host"
+    play.say("resume")
+    page.evaluate("frame.focus()")
+    play.until(play.layer, "no layer after the settings")
+    assert not play.locked()
+    # A button of the host takes the focus. That is no lost lock, so the scene asks for no settings and the host keeps its button.
     page.evaluate("site.hidden = false")
     page.click("#site")
     page.wait_for_timeout(600)
-    assert page.evaluate("hits") == 1 and len(play.log("menu")) == 2, "the scene opened its menu when the player used the host"
+    assert page.evaluate("hits") == 1 and len(play.log("menu")) == 1, "the scene asked for the settings when the player used the host"
     page.evaluate("frame.focus()")
     page.wait_for_timeout(1300)
     keys.press("ArrowUp")
     play.until(play.locked, "the next key did not take the mouse")
     page.wait_for_timeout(300)
-    assert not play.layer()
-    play.scene.evaluate("layers.length = 0; standIn.escape()")
-    play.wait("menu", 3)
-    page.wait_for_timeout(600)
-    play.shot("settings")
-    assert not play.scene.evaluate("layers.length"), "the layer lies over the menu"
-    page.wait_for_timeout(800)
-    keys.press("Escape")
-    play.wait("menu", 4)
-    keys.press("w")
-    play.until(play.locked, "no lock after the menu was closed")
+    assert not play.layer() and len(play.log("menu")) == 1
 
     # The lock comes back by itself after a panel of the host.
     play.scene.evaluate("layers.length = 0")
@@ -626,6 +686,7 @@ def pointer(play):
     here = play.shot("gamepad")
     page.wait_for_timeout(700)
     assert difference(here, play.shot("gamepad-walked")) > 2, "the gamepad did not walk"
+    assert play.log("device")[-1]["device"] == "gamepad"
     play.scene.evaluate(push, [0, -1])
     page.wait_for_timeout(700)
     assert not play.layer()
@@ -634,6 +695,16 @@ def pointer(play):
     play.until(play.layer, "no layer after the gamepad was put down")
     keys.press("w")
     play.until(play.locked, "no lock after the gamepad was put down")
+
+    # While the host holds the scene, it hears the gamepad from here.
+    play.say("pause")
+    for button, key in ((13, "next"), (12, "previous"), (0, "press"), (1, "back")):
+        page.wait_for_timeout(100)
+        count = len(play.log("button"))
+        play.scene.evaluate(push, [0, button])
+        assert play.wait("button", count + 1)["key"] == key
+        play.scene.evaluate(push, [0, -1])
+    play.say("resume")
 
     page.evaluate("leave()")
     play.enter(GAMES[:1], "solace:cabinet")
@@ -672,7 +743,7 @@ def guard(play):
     assert difference(start, play.shot("standalone-walk")) > 2
 
 
-SCENARIOS = dict(painting=painting, cabinet=cabinet, room=room, table=table, desktop=desktop, capture=capture, pointer=pointer, guard=guard)
+SCENARIOS = dict(painting=painting, cabinet=cabinet, room=room, chair=chair, table=table, desktop=desktop, capture=capture, pointer=pointer, guard=guard)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -681,7 +752,8 @@ if __name__ == "__main__":
     parser.add_argument("--scene", default="http://127.0.0.1:19178")
     parser.add_argument("--host-port", type=int, default=19179)
     parser.add_argument("--room", type=Path, default=Path(__file__).resolve().parents[4] / "rooms/pink-room")
-    parser.add_argument("--table", type=Path, help="folder from stage_sample.py, for the table and pointer scenarios")
+    parser.add_argument("--table", type=Path, help="folder from stage_sample.py, for the chair, table and pointer scenarios")
+    parser.add_argument("--size", default="390x844", help="of the frame in the chair scenario")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     host = ThreadingHTTPServer(("127.0.0.1", args.host_port), HostPage)
@@ -689,12 +761,13 @@ if __name__ == "__main__":
     threading.Thread(target=host.serve_forever, daemon=True).start()
     with sync_playwright() as pw:
         # Emulated density breaks the size of a cross-process frame, so the browser itself runs at double density.
-        phone = args.scenario in ("painting", "cabinet", "room", "table")
-        args.size, args.density = ((430, 932), 2) if phone else ((1280, 800), 1)
+        size = tuple(int(n) for n in args.size.split("x")) if args.scenario == "chair" else None
+        phone = args.scenario in ("painting", "cabinet", "room", "table") or bool(size and size[0] < size[1])
+        args.size, args.density = (size or (430, 932), 2) if phone else (size or (1280, 800), 1)
         chrome = pw.chromium.launch(channel="chrome", args=["--no-proxy-server", "--mute-audio"] + (
             ["--force-device-scale-factor=2", "--window-size=520,1100", "--touch-events=enabled"] if phone else []))
         context = chrome.new_context(no_viewport=True, has_touch=True) if phone else \
-            chrome.new_context(viewport=dict(width=1280, height=800))
+            chrome.new_context(viewport=dict(width=args.size[0], height=args.size[1]))
         context.add_init_script(WATCH)
         page = context.new_page()
         messages = []

@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "SceneBridge.h"
 #include "MeridianShuttle.generated.h"
 
 class ACharacter;
@@ -33,7 +34,7 @@ class AMeridianShuttle : public AActor
 public:
 	AMeridianShuttle();
 	void Tick(float DeltaSeconds) override;
-	FText Prompt(const ACharacter& Visitor) const;
+	FScenePrompt Prompt(const ACharacter& Visitor) const;
 	bool Use(const ACharacter& Visitor);
 
 protected:

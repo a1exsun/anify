@@ -56,6 +56,11 @@ bool AMeridianRoller::CanRoll(const APawn& Visitor) const
 		P.Z > 0 && P.Z < 133 && Visitor.GetBaseAimRotation().Vector().X > .48;
 }
 
+FVector AMeridianRoller::GetHandle() const
+{
+	return Ball->GetComponentLocation();
+}
+
 bool AMeridianRoller::Use(const APawn& Visitor)
 {
 	if (!CanRoll(Visitor)) return false;

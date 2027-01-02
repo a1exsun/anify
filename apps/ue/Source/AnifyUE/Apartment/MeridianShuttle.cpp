@@ -46,13 +46,16 @@ AMeridianShuttle::EAction AMeridianShuttle::Action(const ACharacter& Visitor) co
 		? EAction::Call : EAction::None;
 }
 
-FText AMeridianShuttle::Prompt(const ACharacter& Visitor) const
+FScenePrompt AMeridianShuttle::Prompt(const ACharacter& Visitor) const
 {
 	switch (Action(Visitor))
 	{
-	case EAction::Call: return SceneText::Get(Line.Call);
-	case EAction::Boarded: return SceneText::Get(bAtEnd ? Line.Inbound : Line.Outbound);
-	default: return FText::GetEmpty();
+	case EAction::Call:
+		// The closed gate at the stop where the visitor waits.
+		return {SceneText::Get(Line.Call), GetActorLocation() + (bAtEnd ? FVector::ZeroVector : Line.Destination) +
+			FVector(bAtEnd ? Line.StartGateX : Line.EndGateX, 0, 125)};
+	case EAction::Boarded: return {SceneText::Get(bAtEnd ? Line.Inbound : Line.Outbound)};
+	default: return {};
 	}
 }
 

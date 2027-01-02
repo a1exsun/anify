@@ -12,9 +12,6 @@
 #include "SceneRoom.h"
 #include "SceneStage.h"
 #include "SceneText.h"
-#include "UI/SAnifyApartmentTouchWidget.h"
-#include "UI/SAnifySettingsMenuWidget.h"
-#include "UI/SSceneMenuWidget.h"
 #include "UI/SSceneStageWidget.h"
 
 #include "Engine/Engine.h"
@@ -30,8 +27,6 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
-#include "Kismet/KismetSystemLibrary.h"
-#include "Misc/ConfigCacheIni.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Serialization/JsonReader.h"
@@ -52,8 +47,6 @@
 
 namespace
 {
-	constexpr TCHAR AnifyApartmentConfigSection[] = TEXT("/Script/AnifyUE.AnifyApartmentSettings");
-
 #if defined(__EMSCRIPTEN__)
 	std::atomic<uint32> WebInsets{0};
 #endif
@@ -87,6 +80,11 @@ namespace
 		}
 		return Names;
 	}
+
+	const TCHAR* DeviceName(EAnifyInputDeviceType Device)
+	{
+		return Device == EAnifyInputDeviceType::Touch ? TEXT("touch") : Device == EAnifyInputDeviceType::Gamepad ? TEXT("gamepad") : TEXT("keys");
+	}
 }
 
 AAnifyApartmentPlayerController::AAnifyApartmentPlayerController()
@@ -118,7 +116,6 @@ void AAnifyApartmentPlayerController::BeginPlay()
 #elif PLATFORM_IOS
 	bPhoneDisplay = true;
 #endif
-	LoadSettingsFromConfig();
 	if (bSolaceDisplay)
 	{
 		if (TActorIterator<ASolaceTransit> It(GetWorld()); It) Transit = *It;
@@ -147,7 +144,12 @@ void AAnifyApartmentPlayerController::BeginPlay()
 		MountUI();
 		RefreshInputMode();
 	}
-	if (bSolaceDisplay) SceneBridge::Open();
+	if (bSolaceDisplay)
+	{
+		// scene-bridge.js keeps the device until the scene is playable, which needs the mailbox.
+		SceneBridge::ReportDevice(DeviceName(ActiveInputDevice));
+		SceneBridge::Open();
+	}
 }
 
 void AAnifyApartmentPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -347,11 +349,6 @@ void AAnifyApartmentPlayerController::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	FrameStage();
 	if (!bSolaceDisplay) return;
-	if (const bool bOpen = bSettingsMenuOpen || bGameMenuOpen; bOpen != bMenuReported)
-	{
-		bMenuReported = bOpen;
-		SceneBridge::ReportMenu(bOpen);
-	}
 #if PLATFORM_WASM
 	SetScenePaused(SceneBridge::IsPaused());
 	TArray<FScenePoint> Points;
@@ -366,7 +363,8 @@ void AAnifyApartmentPlayerController::Tick(float DeltaTime)
 	TArray<uint8> Model;
 	if (SceneBridge::ReceiveParcel(Kind, Text, Model))
 	{
-		if (Kind == TEXT("room"))
+		if (Kind == TEXT("settings")) ReceiveSettings(Text);
+		else if (Kind == TEXT("room"))
 		{
 			FSceneRoomPlan Plan;
 			// A plan without a usable spawn fails like a missing model.
@@ -383,6 +381,12 @@ void AAnifyApartmentPlayerController::Tick(float DeltaTime)
 		else if (Kind == TEXT("show")) ShowStage(Text);
 		else if (Kind == TEXT("leave")) CloseStage();
 	}
+	if (const int32 Commands = bScenePaused ? 0 : SceneBridge::TakeCommands())
+	{
+		if (Commands & ESceneCommand::Stand) StandUp();
+		if (Commands & ESceneCommand::Exit && !GetStage()) LeaveRoom();
+		if (Commands & ESceneCommand::Reset && !GetStage()) ResetPlayerPosition();
+	}
 	const ACharacter* Visitor = GetCharacter();
 	if (!bScenePaused && Visitor && Visitor->GetCharacterMovement()->IsMovingOnGround())
 	{
@@ -394,6 +398,15 @@ void AAnifyApartmentPlayerController::Tick(float DeltaTime)
 		}
 	}
 #endif
+	if (FSceneChair* Chair = GetChair(); Chair && Chair->IsUsed() && !bScenePaused && !GetStage())
+	{
+		if (Chair->Advance(DeltaTime)) SceneBridge::ReportSeated();
+		if (!Chair->IsUsed())
+		{
+			bIgnoreNextMouseMove = true;
+			RefreshInputMode();
+		}
+	}
 }
 
 void AAnifyApartmentPlayerController::PlayerTick(float DeltaTime)
@@ -427,13 +440,13 @@ static int32 Sideways(const FKey& Key)
 bool AAnifyApartmentPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
 	// A held key moves on, but it never chooses twice.
-	const bool bStageKey = GetStage() && !Params.Key.IsAxis1D() && !Params.Key.IsAxis2D() &&
+	const bool bChooses = !Params.Key.IsAxis1D() && !Params.Key.IsAxis2D() &&
 		(Params.Event == IE_Pressed || (Params.Event == IE_Repeat && Sideways(Params.Key)));
 	// Releases still pass, so a key held into the pause cannot stay down.
 	if (bScenePaused && Params.Event != IE_Released)
 	{
-		// The page reads the keyboard itself while it covers the table, but only the scene hears the gamepad.
-		if (bStageKey && Params.Key.IsGamepadKey()) StageKey(Params.Key);
+		// The page reads the keyboard itself while it holds the scene, but only the scene hears the gamepad.
+		if (bChooses && Params.Key.IsGamepadKey()) PausedKey(Params.Key);
 		return true;
 	}
 
@@ -461,25 +474,30 @@ bool AAnifyApartmentPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		}
 	}
 
-	// Allow Gamepad B / Circle or Escape to close an open menu cleanly
-	if ((bSettingsMenuOpen || bGameMenuOpen) && Params.Event == IE_Pressed)
-	{
-		if (Params.Key == EKeys::Escape || Params.Key == EKeys::Gamepad_Special_Right || Params.Key == EKeys::Gamepad_FaceButton_Right)
-		{
-			SetSettingsMenuOpen(false);
-			SetGameMenuOpen(false);
-			return true;
-		}
-	}
-
 	// The stick axes still pass, for the right stick.
 	if (GetStage() && !Params.Key.IsAxis1D() && !Params.Key.IsAxis2D() && Params.Event != IE_Released)
 	{
-		if (bStageKey) StageKey(Params.Key);
+		if (bChooses) StageKey(Params.Key);
+		return true;
+	}
+
+	if (const FSceneChair* Chair = GetChair(); Chair && Chair->IsUsed() && Params.Event == IE_Pressed &&
+		(Params.Key == EKeys::Escape || Params.Key == EKeys::F || Params.Key == EKeys::Gamepad_FaceButton_Right))
+	{
+		StandUp();
 		return true;
 	}
 
 	return Super::InputKey(Params);
+}
+
+void AAnifyApartmentPlayerController::PausedKey(const FKey& Key) const
+{
+	const int32 Step = Sideways(Key);
+	if (Step < 0 || Key == EKeys::Gamepad_DPad_Up) SceneBridge::Button(TEXT("previous"));
+	else if (Step > 0 || Key == EKeys::Gamepad_DPad_Down) SceneBridge::Button(TEXT("next"));
+	else if (Key == EKeys::Gamepad_FaceButton_Bottom) SceneBridge::Button(TEXT("press"));
+	else if (!GetStage() && (Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Gamepad_Special_Right)) SceneBridge::Button(TEXT("back"));
 }
 
 void AAnifyApartmentPlayerController::StageKey(const FKey& Key)
@@ -488,14 +506,9 @@ void AAnifyApartmentPlayerController::StageKey(const FKey& Key)
 	const int32 Step = Sideways(Key);
 	const bool bPress = Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom;
 	const bool bUp = Key == EKeys::Up || Key == EKeys::Gamepad_DPad_Up, bDown = Key == EKeys::Down || Key == EKeys::Gamepad_DPad_Down;
-	// The page draws the buttons of a game and marks one of them. Under its panel, and without a piece to choose, there is nothing else.
+	// The page draws the buttons of a game and marks one of them. Without a piece to choose there is nothing else.
 	const bool bPieces = Stage->HasChoice();
-	if (bScenePaused)
-	{
-		if (Step || bUp || bDown) SceneBridge::Button(Step < 0 || bUp ? TEXT("previous") : TEXT("next"));
-		else if (bPress) SceneBridge::Button(TEXT("press"));
-	}
-	else if ((Step || bPress) && (Stage->bOnButtons || !bPieces))
+	if ((Step || bPress) && (Stage->bOnButtons || !bPieces))
 	{
 		Stage->bOnButtons = true;
 		SceneBridge::Button(bPress ? TEXT("press") : Step < 0 ? TEXT("previous") : TEXT("next"));
@@ -549,17 +562,14 @@ FString AAnifyApartmentPlayerController::OpenStage(const TArray<FString>& Names,
 	auto* Suite = GetWorld()->GetAuthGameMode<AAnifySuiteMode>();
 	if (!Suite) return TEXT("no apartment");
 	CloseStage();
-	SetSettingsMenuOpen(false);
-	SetGameMenuOpen(false);
 	if (const FString Error = Suite->OpenStage(Glb, Names); !Error.IsEmpty())
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Stage refused: %s"), *Error);
 		return Error;
 	}
 	FrameStage();
-	if (TouchWidget)
+	if (HUDViewportContainer)
 	{
-		TouchWidget->ResetInput();
 		StageWidget = SNew(SSceneStageWidget).PlayerController(this).Stage(Suite->GetStage())
 			.Scale_UObject(this, &AAnifyApartmentPlayerController::GetStageScale);
 		GEngine->GameViewport->AddViewportWidgetContent(StageWidget.ToSharedRef(), 15);
@@ -594,12 +604,8 @@ void AAnifyApartmentPlayerController::SetActiveInputDevice(EAnifyInputDeviceType
 	}
 
 	const bool bWasTouch = IsTouchInput();
-	if (bWasTouch && TouchWidget)
-	{
-		TouchWidget->ResetInput();
-	}
 	ActiveInputDevice = Device;
-	SceneBridge::ReportGamepad(Device == EAnifyInputDeviceType::Gamepad);
+	SceneBridge::ReportDevice(DeviceName(Device));
 	if (bWasTouch || IsTouchInput())
 	{
 		bAltCursorMode = false;
@@ -610,101 +616,115 @@ void AAnifyApartmentPlayerController::SetActiveInputDevice(EAnifyInputDeviceType
 void AAnifyApartmentPlayerController::PostProcessInput(float DeltaTime, bool bGamePaused)
 {
 	Super::PostProcessInput(DeltaTime, bGamePaused);
-	if (!bGamePaused && TouchWidget)
-	{
-		TouchWidget->ApplyInput(DeltaTime);
-	}
+	if (!bGamePaused) ApplyPageInput(SceneBridge::TakePageInput(), DeltaTime);
 }
 
-void AAnifyApartmentPlayerController::FlushPressedKeys()
+void AAnifyApartmentPlayerController::ApplyPageInput(const FScenePageInput& Input, float DeltaTime)
 {
-	if (TouchWidget)
+	// What is down on the page when something blocks it has to go down again afterwards.
+	const int32 Pressed = IsInputBlocked() ? 0 : Input.Pressed;
+	const int32 Held = Pressed | (IsInputBlocked() ? 0 : Input.Held & PageHeld);
+	const int32 Released = PageHeld & ~Held;
+	PageHeld = Held & (EScenePress::Jump | EScenePress::Sprint);
+	if (Released & EScenePress::Jump) OnJumpCompleted();
+	if (Released & EScenePress::Sprint) OnSprintCompleted();
+	if (IsInputBlocked() || Input.Move.IsNearlyZero(.001)) PageMove = FVector2D::ZeroVector;
+	if (IsInputBlocked()) return;
+
+	// The page draws its stick for a finger, and UE never sees that finger.
+	if (!Input.Move.IsZero() || !Input.Look.IsZero()) SetActiveInputDevice(EAnifyInputDeviceType::Touch);
+	if (!Input.Move.IsNearlyZero(.001) && DeltaTime > 0)
 	{
-		TouchWidget->ResetInput();
+		// A first-order response of 65 ms. The mean over the frame keeps the way the same at every frame rate.
+		const double Step = DeltaTime / .065, Alpha = 1 - FMath::Exp(-Step);
+		const FVector2D Change = Input.Move - PageMove;
+		PageMove += Change * Alpha;
+		ApplyMove(Input.Move - Change * (Alpha / Step));
 	}
-	Super::FlushPressedKeys();
+	// The legacy controller scales are +2.5 for yaw and -2.5 for pitch.
+	if (!Input.Look.IsZero()) ApplyLook(Input.Look * FVector2D(1, -1) / 2.5);
+
+	if (Pressed & EScenePress::Jump) OnJumpStarted();
+	if (Pressed & EScenePress::Sprint) OnSprintStarted();
+	if (Pressed & EScenePress::Crouch) OnCrouchToggle();
+	if (Pressed & EScenePress::Gait) OnWalkRunToggle();
+	if (Pressed & EScenePress::Interact) OnInteract();
 }
 
-FText AAnifyApartmentPlayerController::GetInteractionPrompt() const
+bool AAnifyApartmentPlayerController::IsInputBlocked() const
 {
-	if (const auto* Character = Cast<AAnifyApartmentCharacter>(GetPawn()))
-	{
-		if (Transit.IsValid())
-		{
-			const FText Prompt = Transit->Prompt(*Character);
-			if (!Prompt.IsEmpty()) return Prompt;
-		}
-		for (const auto& Shuttle : Shuttles)
-		{
-			if (!Shuttle.IsValid()) continue;
-			const FText Prompt = Shuttle->Prompt(*Character);
-			if (!Prompt.IsEmpty()) return Prompt;
-		}
-		if (Wheel.IsValid() && Wheel->CanRide(*Character)) return SceneText::Get(TEXT("乘坐摩天轮"));
-		if (Chime.IsValid() && Chime->CanRing(*Character)) return SceneText::Get(TEXT("敲钟"));
-		if (Roller.IsValid() && Roller->CanRoll(*Character)) return SceneText::Get(TEXT("放球"));
-		for (const ASceneEntrance* Entrance : {Painting.Get(), Cabinet.Get(), Door.Get(), Exit.Get()})
-		{
-			if (Entrance && Entrance->CanUse(*Character)) return Entrance->Prompt();
-		}
-	}
-	return FText::GetEmpty();
+	const FSceneChair* Chair = GetChair();
+	return bScenePaused || GetStage() || (Chair && Chair->IsUsed());
 }
 
-void AAnifyApartmentPlayerController::SetSettingsMenuOpen(bool bOpen)
+FSceneChair* AAnifyApartmentPlayerController::GetChair() const
 {
-	if (bSettingsMenuOpen == bOpen)
-	{
-		return;
-	}
-
-	if (bOpen && TouchWidget)
-	{
-		TouchWidget->ResetInput();
-	}
-	bSettingsMenuOpen = bOpen;
-	if (bSettingsMenuOpen)
-	{
-		bAltCursorMode = false;
-	}
-
-	if (SettingsViewportContainer.IsValid())
-	{
-		SettingsViewportContainer->SetVisibility(bSettingsMenuOpen ? EVisibility::Visible : EVisibility::Collapsed);
-		if (bSettingsMenuOpen)
-		{
-			SettingsWidget->RefreshFromController();
-		}
-	}
-
-	RefreshInputMode();
+	auto* Visitor = Cast<AAnifySuiteVisitor>(GetPawn());
+	return Visitor ? &Visitor->Chair : nullptr;
 }
 
-void AAnifyApartmentPlayerController::ToggleSettingsMenu()
+bool AAnifyApartmentPlayerController::CanSit(const APawn& Visitor) const
 {
-	if (bGameMenuOpen || bScenePaused) return SetGameMenuOpen(false);
-	SetSettingsMenuOpen(!bSettingsMenuOpen);
+	return Cabinet && !Cabinet->GetPoints().IsEmpty() && FSceneChair::InReach(Visitor);
 }
 
-void AAnifyApartmentPlayerController::SetGameMenuOpen(bool bOpen, const ASceneEntrance* From)
+void AAnifyApartmentPlayerController::StandUp()
 {
-	if (bGameMenuOpen == bOpen || !GameMenuWidget)
+	if (FSceneChair* Chair = GetChair()) Chair->Stand();
+}
+
+void AAnifyApartmentPlayerController::UpdateCameraManager(float DeltaSeconds)
+{
+	Super::UpdateCameraManager(DeltaSeconds);
+	// Here the camera has its place for this frame, so the prompt keeps to its object while the player turns.
+	if (bSolaceDisplay) ShowPrompt();
+}
+
+void AAnifyApartmentPlayerController::ShowPrompt() const
+{
+	const FScenePrompt Prompt = GetInteractionPrompt();
+	FVector2D Place = FVector2D::ZeroVector, Pixel;
+	if (!Prompt.IsEmpty())
 	{
-		return;
+		int32 Width, Height;
+		GetViewportSize(Width, Height);
+		// A cabin around the player, and a thing behind them, are shown a little below the middle.
+		Place = {.5, .6};
+		if (Prompt.At && Width > 0 && Height > 0 && ProjectWorldLocationToScreen(*Prompt.At, Pixel))
+			Place = {FMath::Clamp(Pixel.X / Width, 0., 1.), FMath::Clamp(Pixel.Y / Height, 0., 1.)};
 	}
-	TouchWidget->ResetInput();
-	bGameMenuOpen = bOpen;
-	bAltCursorMode = false;
-	if (bOpen) GameMenuWidget->SetPoints((From ? From : Cabinet.Get())->GetPoints());
-	GameMenuViewportContainer->SetVisibility(bOpen ? EVisibility::Visible : EVisibility::Collapsed);
-	RefreshInputMode();
+	SceneBridge::ReportPrompt(Prompt.Text, Place);
+}
+
+FScenePrompt AAnifyApartmentPlayerController::GetInteractionPrompt() const
+{
+	const auto* Character = Cast<AAnifyApartmentCharacter>(GetPawn());
+	if (!Character || IsInputBlocked()) return {};
+	if (Transit.IsValid())
+	{
+		const FScenePrompt Prompt = Transit->Prompt(*Character);
+		if (!Prompt.IsEmpty()) return Prompt;
+	}
+	for (const auto& Shuttle : Shuttles)
+	{
+		if (!Shuttle.IsValid()) continue;
+		const FScenePrompt Prompt = Shuttle->Prompt(*Character);
+		if (!Prompt.IsEmpty()) return Prompt;
+	}
+	if (Wheel.IsValid() && Wheel->CanRide(*Character)) return {SceneText::Get(TEXT("乘坐摩天轮"))};
+	if (Chime.IsValid() && Chime->CanRing(*Character)) return {SceneText::Get(TEXT("敲钟")), Chime->GetHandle()};
+	if (Roller.IsValid() && Roller->CanRoll(*Character)) return {SceneText::Get(TEXT("放球")), Roller->GetHandle()};
+	for (const ASceneEntrance* Entrance : {Painting.Get(), Cabinet.Get(), Door.Get(), Exit.Get()})
+	{
+		if (Entrance && Entrance->CanUse(*Character)) return Entrance->Prompt();
+	}
+	if (CanSit(*Character)) return {SceneText::Get(TEXT("坐下来玩")), FSceneChair::Back};
+	return {};
 }
 
 void AAnifyApartmentPlayerController::OfferScenePoints(const TArray<FScenePoint>& Points)
 {
 	if (!Painting || !Cabinet || !Door) return;
-	// An open menu may list a point that has just been withdrawn.
-	SetGameMenuOpen(false);
 	Painting->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return !Point.IsGame() && !Point.IsRoom(); }));
 	Cabinet->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return Point.IsGame(); }));
 	Door->Offer(Points.FilterByPredicate([](const FScenePoint& Point) { return Point.IsRoom(); }));
@@ -712,7 +732,6 @@ void AAnifyApartmentPlayerController::OfferScenePoints(const TArray<FScenePoint>
 
 void AAnifyApartmentPlayerController::OpenScenePoint(const FString& PointId)
 {
-	SetGameMenuOpen(false);
 	if (!SceneBridge::Activate(PointId) || !PointId.StartsWith(TEXT("room:"), ESearchCase::CaseSensitive)) return;
 	// The page answers only the last of several requests.
 	Opening = PointId;
@@ -721,7 +740,8 @@ void AAnifyApartmentPlayerController::OpenScenePoint(const FString& PointId)
 
 void AAnifyApartmentPlayerController::UseDoor(const FString& PointId)
 {
-	if (!Opening.IsEmpty() || GetStage() || IsInRoom() || !Door
+	const FSceneChair* Chair = GetChair();
+	if (!Opening.IsEmpty() || GetStage() || IsInRoom() || !Door || (Chair && Chair->IsUsed())
 		|| !Door->GetPoints().ContainsByPredicate([&](const FScenePoint& Point) { return Point.Id == PointId; })) return;
 	OpenScenePoint(PointId);
 }
@@ -732,8 +752,6 @@ void AAnifyApartmentPlayerController::SetScenePaused(bool bPause)
 	auto* Visitor = Cast<AAnifyApartmentCharacter>(GetPawn());
 	if (bPause)
 	{
-		SetSettingsMenuOpen(false);
-		SetGameMenuOpen(false);
 		bAltCursorMode = false;
 		if (Visitor)
 		{
@@ -770,6 +788,7 @@ void AAnifyApartmentPlayerController::SetScenePaused(bool bPause)
 		}
 	}
 	RefreshInputMode();
+	if (bPause) ShowPrompt(); // the camera stands still until the end of the pause, and with it the next report
 }
 
 bool AAnifyApartmentPlayerController::EnterAt(const FString& StandId)
@@ -798,8 +817,9 @@ void AAnifyApartmentPlayerController::ReceiveRoom(const FSceneRoomPlan& Plan, TC
 	if (Opening.IsEmpty() || Plan.PointId != Opening || !Visitor) return;
 	Opening.Empty();
 	// Whoever has left the home in the meantime, perhaps on a ride, is not pulled into the room. The lift is 16 m from the door.
-	// Whoever plays at a table stays there too.
-	const bool bWaiting = !GetStage() && FVector::Dist(Visitor->GetActorLocation(), Door->GetActorLocation()) < 1550;
+	// Whoever plays at a table or sits at the computer stays there too.
+	const FSceneChair* Chair = GetChair();
+	const bool bWaiting = !GetStage() && !(Chair && Chair->IsUsed()) && FVector::Dist(Visitor->GetActorLocation(), Door->GetActorLocation()) < 1550;
 	Door->SetStatus(!bWaiting || EnterRoom(Plan, Glb) ? TEXT("") : TEXT("房间没能打开，再试一次"));
 	if (!IsInRoom()) return;
 	LastStand = nullptr;
@@ -810,8 +830,6 @@ bool AAnifyApartmentPlayerController::EnterRoom(const FSceneRoomPlan& Plan, TCon
 {
 	auto* Suite = GetWorld()->GetAuthGameMode<AAnifySuiteMode>();
 	if (!Suite || Suite->GetRoom()) return false;
-	SetSettingsMenuOpen(false);
-	SetGameMenuOpen(false);
 	if (const FString Error = Suite->EnterRoom(Glb, Plan); !Error.IsEmpty())
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Room refused: %s"), *Error);
@@ -826,7 +844,6 @@ bool AAnifyApartmentPlayerController::EnterRoom(const FSceneRoomPlan& Plan, TCon
 void AAnifyApartmentPlayerController::LeaveRoom()
 {
 	if (!IsInRoom()) return;
-	SetSettingsMenuOpen(false);
 	Exit = nullptr;
 	if (!EnterAt(TEXT("solace:rooms"))) CastChecked<AAnifyApartmentCharacter>(GetPawn())->ResetToEntryway(CachedEntrywayTransform);
 	GetWorld()->GetAuthGameMode<AAnifySuiteMode>()->LeaveRoom();
@@ -875,28 +892,21 @@ static FAutoConsoleCommandWithWorldAndArgs ShowCommand(TEXT("Anify.Show"), TEXT(
 	}));
 #endif
 
-void AAnifyApartmentPlayerController::ToggleHUDVisibility()
+void AAnifyApartmentPlayerController::ReceiveSettings(const FString& Text)
 {
-	bHUDVisible = !bHUDVisible;
-}
-
-void AAnifyApartmentPlayerController::UpdateSettings(const FAnifyApartmentSettingsData& NewSettings)
-{
+	TSharedPtr<FJsonObject> Root;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root) return;
 	const auto Previous = SettingsData;
-	SettingsData = NewSettings;
+	SettingsData.YawSensitivity = Root->GetNumberField(TEXT("yaw"));
+	SettingsData.PitchSensitivity = Root->GetNumberField(TEXT("pitch"));
+	SettingsData.CameraFOV = Root->GetNumberField(TEXT("fov"));
+	SettingsData.bInvertX = Root->GetBoolField(TEXT("invertX"));
+	SettingsData.bInvertY = Root->GetBoolField(TEXT("invertY"));
+	SettingsData.bDefaultWalkMode = Root->GetBoolField(TEXT("walk"));
+	SettingsData.GraphicsQuality = Root->GetIntegerField(TEXT("quality"));
+	SettingsData.FrameRateLimit = Root->GetIntegerField(TEXT("fps"));
+	SettingsData.bVSync = Root->GetBoolField(TEXT("vsync"));
 	ApplySettingsToWorld(&Previous);
-	SaveSettingsToConfig();
-}
-
-void AAnifyApartmentPlayerController::ResetSettingsToDefault()
-{
-	SettingsData = FAnifyApartmentSettingsData();
-	ApplySettingsToWorld();
-	SaveSettingsToConfig();
-	if (SettingsWidget.IsValid())
-	{
-		SettingsWidget->RefreshFromController();
-	}
 }
 
 void AAnifyApartmentPlayerController::ResetPlayerPosition()
@@ -908,57 +918,20 @@ void AAnifyApartmentPlayerController::ResetPlayerPosition()
 		AptChar->ResetToEntryway(Room ? Room->GetEntry() : CachedEntrywayTransform);
 		if (Suite && !Room) Suite->FaceResident();
 	}
-	SetSettingsMenuOpen(false);
-}
-
-void AAnifyApartmentPlayerController::QuitApplication()
-{
-	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
-}
-
-void AAnifyApartmentPlayerController::LoadSettingsFromConfig()
-{
-	if (!GConfig)
+	if (FSceneChair* Chair = GetChair(); Chair && Chair->IsUsed())
 	{
-		return;
+		Chair->Leave();
+		RefreshInputMode();
 	}
-
-	GConfig->GetFloat(AnifyApartmentConfigSection, TEXT("YawSensitivity"), SettingsData.YawSensitivity, GGameUserSettingsIni);
-	GConfig->GetFloat(AnifyApartmentConfigSection, TEXT("PitchSensitivity"), SettingsData.PitchSensitivity, GGameUserSettingsIni);
-	GConfig->GetFloat(AnifyApartmentConfigSection, TEXT("GamepadTurnRate"), SettingsData.GamepadTurnRate, GGameUserSettingsIni);
-	GConfig->GetBool(AnifyApartmentConfigSection, TEXT("bInvertX"), SettingsData.bInvertX, GGameUserSettingsIni);
-	GConfig->GetBool(AnifyApartmentConfigSection, TEXT("bInvertY"), SettingsData.bInvertY, GGameUserSettingsIni);
-	GConfig->GetFloat(AnifyApartmentConfigSection, TEXT("CameraFOV"), SettingsData.CameraFOV, GGameUserSettingsIni);
-	GConfig->GetBool(AnifyApartmentConfigSection, TEXT("bDefaultWalkMode"), SettingsData.bDefaultWalkMode, GGameUserSettingsIni);
-
-	if (UGameUserSettings* GUS = UGameUserSettings::GetGameUserSettings())
-	{
-		SettingsData.bVSync = GUS->IsVSyncEnabled();
-	}
-}
-
-void AAnifyApartmentPlayerController::SaveSettingsToConfig() const
-{
-	if (!GConfig)
-	{
-		return;
-	}
-
-	GConfig->SetFloat(AnifyApartmentConfigSection, TEXT("YawSensitivity"), SettingsData.YawSensitivity, GGameUserSettingsIni);
-	GConfig->SetFloat(AnifyApartmentConfigSection, TEXT("PitchSensitivity"), SettingsData.PitchSensitivity, GGameUserSettingsIni);
-	GConfig->SetFloat(AnifyApartmentConfigSection, TEXT("GamepadTurnRate"), SettingsData.GamepadTurnRate, GGameUserSettingsIni);
-	GConfig->SetBool(AnifyApartmentConfigSection, TEXT("bInvertX"), SettingsData.bInvertX, GGameUserSettingsIni);
-	GConfig->SetBool(AnifyApartmentConfigSection, TEXT("bInvertY"), SettingsData.bInvertY, GGameUserSettingsIni);
-	GConfig->SetFloat(AnifyApartmentConfigSection, TEXT("CameraFOV"), SettingsData.CameraFOV, GGameUserSettingsIni);
-	GConfig->SetBool(AnifyApartmentConfigSection, TEXT("bDefaultWalkMode"), SettingsData.bDefaultWalkMode, GGameUserSettingsIni);
-	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
 void AAnifyApartmentPlayerController::ApplySettingsToWorld(const FAnifyApartmentSettingsData* Previous)
 {
 	if (AAnifyApartmentCharacter* AptChar = Cast<AAnifyApartmentCharacter>(GetPawn()))
 	{
-		AptChar->ApplyCameraAndControlSettings(SettingsData);
+		AptChar->SetFieldOfView(SettingsData.CameraFOV);
+		// The player may have changed the gait with a key since. Another setting leaves it as it is.
+		if (!Previous || Previous->bDefaultWalkMode != SettingsData.bDefaultWalkMode) AptChar->SetWalking(SettingsData.bDefaultWalkMode);
 	}
 
 	// Changing a camera slider must not reapply scalability or rebuild shadow targets.
@@ -976,7 +949,6 @@ void AAnifyApartmentPlayerController::ApplySettingsToWorld(const FAnifyApartment
 			GUS->SetVSyncEnabled(SettingsData.bVSync);
 			GUS->SetFrameRateLimit(static_cast<float>(FMath::Max(0, SettingsData.FrameRateLimit)));
 			GUS->ApplyNonResolutionSettings();
-			GUS->SaveSettings();
 		}
 	}
 	if (bPresetChanged)
@@ -1014,14 +986,6 @@ void AAnifyApartmentPlayerController::RefreshInputMode()
 		FInputModeGameAndUI Mode;
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 		Mode.SetHideCursorDuringCapture(false);
-		if (bSettingsMenuOpen && SettingsWidget.IsValid())
-		{
-			Mode.SetWidgetToFocus(SettingsWidget);
-		}
-		else if (bGameMenuOpen)
-		{
-			Mode.SetWidgetToFocus(GameMenuWidget->GetFirstChoice());
-		}
 		SetInputMode(Mode);
 	}
 	else if (IsTouchInput() || bAltCursorMode)
@@ -1083,98 +1047,44 @@ float AAnifyApartmentPlayerController::GetStageScale() const
 
 void AAnifyApartmentPlayerController::MountUI()
 {
-	if (!GEngine || !GEngine->GameViewport)
+	if (!bSolaceDisplay || !GEngine || !GEngine->GameViewport)
 	{
 		return;
 	}
 
-	TSharedRef<SWidget> Counter = SNullWidget::NullWidget;
-	if (bSolaceDisplay)
-	{
-		FrameWindowStart = FPlatformTime::Seconds();
-		Counter = SNew(SBox)
-			.HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(12, 12, 0, 0))
-			.Visibility_Lambda([this]() { return bHUDVisible ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-			[
-				SAssignNew(FrameRateText, STextBlock)
-				.Text(FText::FromString(TEXT("— FPS")))
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
-				.ColorAndOpacity(FLinearColor(0.12f, 1.f, 0.22f))
-				.ShadowOffset(FVector2D(1, 1)).ShadowColorAndOpacity(FLinearColor::Black)
-			];
-	}
+	FrameWindowStart = FPlatformTime::Seconds();
 	HUDViewportContainer = SNew(SSafeZone)
+		.Visibility(EVisibility::HitTestInvisible)
 		.Padding_UObject(this, &AAnifyApartmentPlayerController::GetWebSafeArea)
 		[
 			SNew(SDPIScaler)
 			.DPIScale_UObject(this, &AAnifyApartmentPlayerController::GetUIScale)
 			[
-				SAssignNew(TouchWidget, SAnifyApartmentTouchWidget)
-				.PlayerController(this)
+				SNew(SBox)
+				.HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(12, 12, 0, 0))
+				.Visibility_Lambda([this]() { return bHUDVisible ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 				[
-					Counter
+					SAssignNew(FrameRateText, STextBlock)
+					.Text(FText::FromString(TEXT("— FPS")))
+					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
+					.ColorAndOpacity(FLinearColor(0.12f, 1.f, 0.22f))
+					.ShadowOffset(FVector2D(1, 1)).ShadowColorAndOpacity(FLinearColor::Black)
 				]
 			]
 		];
 	GEngine->GameViewport->AddViewportWidgetContent(HUDViewportContainer.ToSharedRef(), 10);
-
-	SettingsViewportContainer = SNew(SSafeZone)
-		.Padding_UObject(this, &AAnifyApartmentPlayerController::GetWebSafeArea)
-		[
-			SNew(SDPIScaler)
-			.DPIScale_UObject(this, &AAnifyApartmentPlayerController::GetUIScale)
-			[
-				SAssignNew(SettingsWidget, SAnifySettingsMenuWidget).PlayerController(this)
-			]
-		];
-	SettingsViewportContainer->SetVisibility(EVisibility::Collapsed);
-	GEngine->GameViewport->AddViewportWidgetContent(SettingsViewportContainer.ToSharedRef(), 25);
-
-	if (!bSolaceDisplay) return;
-	GameMenuViewportContainer = SNew(SSafeZone)
-		.Padding_UObject(this, &AAnifyApartmentPlayerController::GetWebSafeArea)
-		[
-			SNew(SDPIScaler)
-			.DPIScale_UObject(this, &AAnifyApartmentPlayerController::GetUIScale)
-			[
-				SAssignNew(GameMenuWidget, SSceneMenuWidget).PlayerController(this)
-			]
-		];
-	GameMenuViewportContainer->SetVisibility(EVisibility::Collapsed);
-	GEngine->GameViewport->AddViewportWidgetContent(GameMenuViewportContainer.ToSharedRef(), 20);
 }
 
 void AAnifyApartmentPlayerController::UnmountUI()
 {
-	if (TouchWidget)
-	{
-		TouchWidget->ResetInput();
-	}
 	if (GEngine && GEngine->GameViewport)
 	{
-		if (HUDViewportContainer.IsValid())
-		{
-			GEngine->GameViewport->RemoveViewportWidgetContent(HUDViewportContainer.ToSharedRef());
-		}
-		if (SettingsViewportContainer.IsValid())
-		{
-			GEngine->GameViewport->RemoveViewportWidgetContent(SettingsViewportContainer.ToSharedRef());
-		}
+		if (HUDViewportContainer) GEngine->GameViewport->RemoveViewportWidgetContent(HUDViewportContainer.ToSharedRef());
 		if (StageWidget) GEngine->GameViewport->RemoveViewportWidgetContent(StageWidget.ToSharedRef());
-		if (GameMenuViewportContainer.IsValid())
-		{
-			GEngine->GameViewport->RemoveViewportWidgetContent(GameMenuViewportContainer.ToSharedRef());
-		}
 	}
-
 	HUDViewportContainer.Reset();
 	FrameRateText.Reset();
-	TouchWidget.Reset();
-	SettingsViewportContainer.Reset();
-	SettingsWidget.Reset();
-	GameMenuViewportContainer.Reset();
 	StageWidget.Reset();
-	GameMenuWidget.Reset();
 }
 
 void AAnifyApartmentPlayerController::OnMove(const FInputActionValue& Value)
@@ -1304,7 +1214,6 @@ void AAnifyApartmentPlayerController::OnWalkRunToggle()
 	if (AAnifyApartmentCharacter* AptChar = Cast<AAnifyApartmentCharacter>(GetPawn()))
 	{
 		AptChar->ToggleWalkRun();
-		SettingsData.bDefaultWalkMode = (AptChar->GetCurrentGait() == EAnifyGaitMode::Walk);
 	}
 }
 
@@ -1340,9 +1249,17 @@ void AAnifyApartmentPlayerController::OnInteract()
 		{
 			if (!Entrance || !Entrance->CanUse(*AptChar)) continue;
 			if (Entrance == Exit) LeaveRoom();
-			else if (Entrance->GetPoints().Num() > 1) SetGameMenuOpen(true, Entrance);
+			else if (Entrance->GetPoints().Num() > 1) SceneBridge::ReportList(Entrance == Door ? TEXT("room") : TEXT("game"));
 			else OpenScenePoint(Entrance->GetPoints()[0].Id);
 			return;
+		}
+		if (FSceneChair* Chair = GetChair(); Chair && CanSit(*AptChar))
+		{
+			AptChar->StopSprint();
+			AptChar->StopJumpInput();
+			bAltCursorMode = false;
+			Chair->Sit();
+			RefreshInputMode();
 		}
 	}
 }
@@ -1369,13 +1286,5 @@ void AAnifyApartmentPlayerController::OnCursorModeCompleted()
 
 void AAnifyApartmentPlayerController::OnPauseMenuPressed()
 {
-	ToggleSettingsMenu();
-}
-
-void AAnifyApartmentPlayerController::OnToggleHUDPressed()
-{
-	if (!IsInputBlocked())
-	{
-		ToggleHUDVisibility();
-	}
+	if (!IsInputBlocked()) SceneBridge::ReportMenu();
 }

@@ -3,6 +3,7 @@
 
 #include "AnifyApartmentCharacter.h"
 #include "AnifyApartmentGameMode.h"
+#include "SceneChair.h"
 #include "Engine/EngineCustomTimeStep.h"
 #include "AnifySuite.generated.h"
 
@@ -28,6 +29,7 @@ class AAnifySuiteVisitor : public AAnifyApartmentCharacter
 public:
 	AAnifySuiteVisitor();
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
+	FSceneChair Chair;
 };
 
 UCLASS()

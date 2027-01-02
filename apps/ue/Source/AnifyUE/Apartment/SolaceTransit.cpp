@@ -107,13 +107,34 @@ ASolaceTransit::EAction ASolaceTransit::Action(const FVector& P) const
 	return EAction::None;
 }
 
-FText ASolaceTransit::Prompt(const APawn& Visitor) const
+FScenePrompt ASolaceTransit::Prompt(const APawn& Visitor) const
 {
-	switch (Action(Visitor.GetActorLocation()))
+	const FVector P = Visitor.GetActorLocation();
+	// The buttons of Tools/Solace/harbour/tower.py.
+	switch (Action(P))
 	{
-	case EAction::Call: return SceneText::Get(TEXT("呼叫电梯"));
-	case EAction::Board: return SceneText::Get(bAtHome ? TEXT("1F  ·  一楼大堂") : TEXT("12F  ·  回家"));
-	default: return FText::GetEmpty();
+	case EAction::Call:
+		return {SceneText::Get(TEXT("呼叫电梯")), AtLanding(P, true) ? FVector(1929, 81, 117.5) : FVector(2231, -127, Lobby + 117.5)};
+	case EAction::Board:
+	{
+		// Each corner of the cabin has both buttons. Take the corner that the visitor looks at.
+		const FVector Eye = Visitor.GetPawnViewLocation(), View = Visitor.GetControlRotation().Vector();
+		FVector Best = FVector::ZeroVector;
+		double Most = -2;
+		for (const int32 End : {-1, 1})
+		{
+			for (const int32 Side : {-1, 1})
+			{
+				const FVector Button = Cabin->GetComponentLocation() + FVector(End * 112, Side * 95.2 + End * (bAtHome ? 5.2 : -5.2), 140);
+				const double Facing = (Button - Eye).GetSafeNormal() | View;
+				if (Facing <= Most) continue;
+				Most = Facing;
+				Best = Button;
+			}
+		}
+		return {SceneText::Get(bAtHome ? TEXT("1F  ·  一楼大堂") : TEXT("12F  ·  回家")), Best};
+	}
+	default: return {};
 	}
 }
 

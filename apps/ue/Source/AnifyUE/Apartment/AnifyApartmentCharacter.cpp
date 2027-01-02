@@ -208,14 +208,9 @@ void AAnifyApartmentCharacter::ResetToEntryway(const FTransform& EntryTransform)
 	}
 }
 
-void AAnifyApartmentCharacter::ApplyCameraAndControlSettings(const FAnifyApartmentSettingsData& Settings)
+void AAnifyApartmentCharacter::SetFieldOfView(float Degrees)
 {
-	if (FollowCamera)
-	{
-		FollowCamera->FieldOfView = FMath::Clamp(Settings.CameraFOV, 60.0f, 110.0f);
-	}
-
-	bWalkModeToggled = Settings.bDefaultWalkMode;
+	FollowCamera->FieldOfView = Degrees;
 }
 
 void AAnifyApartmentCharacter::UpdateGaitAndSpeed(float DeltaSeconds)

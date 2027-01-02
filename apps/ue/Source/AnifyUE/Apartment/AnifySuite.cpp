@@ -52,6 +52,7 @@ void AAnifySuiteVisitor::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult
 		// crops portrait to 24 degrees horizontally. Frame for ~46 degrees on a tall phone.
 		OutResult.AspectRatio = .88f;
 	}
+	if (Height > 0) Chair.Look(OutResult, double(Width) / Height);
 }
 
 AAnifySuiteMode::AAnifySuiteMode()

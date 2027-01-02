@@ -19,6 +19,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	bool CanRing(const APawn& Visitor) const;
 	bool Use(const APawn& Visitor);
+	FVector GetHandle() const;
 
 	UPROPERTY(EditInstanceOnly, Category="Sound")
 	TObjectPtr<USoundBase> Chord;

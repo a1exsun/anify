@@ -51,6 +51,11 @@ bool AMeridianChime::CanRing(const APawn& Visitor) const
 		P.Z > 0 && P.Z < 138 && (Visitor.GetBaseAimRotation().Vector() | -P.GetSafeNormal2D()) > .3;
 }
 
+FVector AMeridianChime::GetHandle() const
+{
+	return Cedar->GetComponentLocation();
+}
+
 bool AMeridianChime::Use(const APawn& Visitor)
 {
 	if (!CanRing(Visitor)) return false;

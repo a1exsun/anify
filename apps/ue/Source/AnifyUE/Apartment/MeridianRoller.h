@@ -18,6 +18,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	bool CanRoll(const APawn& Visitor) const;
 	bool Use(const APawn& Visitor);
+	FVector GetHandle() const;
 	int32 LastScore() const { return Score; }
 
 private:

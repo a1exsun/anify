@@ -6,7 +6,12 @@ const MAX_POINTS = 512;
 const MAX_TITLE = 80;
 const MAX_MODEL = 3 * 1024 * 1024;
 const KEYS = {start: ['anchorId', 'points'], points: ['points'], open: ['pointId'], room: ['pointId', 'spawn', 'noCollision', 'model'],
-  stage: ['pointId', 'model', 'seats'], show: ['ms', 'objects', 'seats'], leave: [], insets: ['top'], language: ['language'], sound: ['on'], pause: [], resume: []};
+  stage: ['pointId', 'model', 'seats'], show: ['ms', 'objects', 'seats'], leave: [], insets: ['top'], language: ['language'], sound: ['on'], pause: [], resume: [],
+  settings: ['settings'], move: ['x', 'y'], look: ['x', 'y'], press: ['key', 'down'], reset: [], exit: [], stand: []};
+// Bits that SceneBridge.h names too.
+const PRESS = {interact: 1, jump: 2, sprint: 4, crouch: 8, gait: 16};
+const HELD = PRESS.jump | PRESS.sprint;
+const COMMAND = {reset: 1, exit: 2, stand: 4};
 const MAX_OBJECTS = 300;
 const MAX_HAND = 14;
 const MAX_SEATS = 3;
@@ -28,6 +33,7 @@ function clean(text, max) {
 
 const isName = value => typeof value === 'string' && /^\P{Cc}{1,64}$/u.test(value);
 const isTriple = (value, limit) => Array.isArray(value) && value.length === 3 && value.every(n => typeof n === 'number' && Math.abs(n) <= limit);
+const isWithin = (value, low, high) => typeof value === 'number' && value >= low && value <= high;
 const encode = (kind, body) => new TextEncoder().encode(kind + '\n' + JSON.stringify(body));
 // A model that is missing or too large still reaches UE, which then reports the failure.
 const modelBytes = model => new Uint8Array(model && model.byteLength <= MAX_MODEL ? model : 0);
@@ -69,7 +75,15 @@ function parseShow({ms, objects, seats}) {
   return {kind: 'show', touchable, plan: encode('show', {ms, objects, seats: words}), model: modelBytes(null)};
 }
 
-/** Returns {kind, points?, anchorId?, pointId?, touchable?, plan?, model?, top?, language?, on?}, or null when any part of the message is off contract. */
+function parseSettings(settings) {
+  const {yaw, pitch, fov, invertX, invertY, walk, quality, fps, vsync} = Object(settings);
+  return hasKeys(settings, ['yaw', 'pitch', 'fov', 'invertX', 'invertY', 'walk', 'quality', 'fps', 'vsync']) &&
+    isWithin(yaw, 0.2, 3) && isWithin(pitch, 0.2, 3) && isWithin(fov, 65, 105) && [0, 1, 2].includes(quality) && [0, 30, 60, 120].includes(fps) &&
+    [invertX, invertY, walk, vsync].every(value => typeof value === 'boolean')
+    ? {kind: 'settings', plan: encode('settings', settings), model: modelBytes(null)} : null;
+}
+
+/** Returns {kind, points?, anchorId?, pointId?, touchable?, plan?, model?, top?, language?, on?, x?, y?, key?, down?}, or null when any part of the message is off contract. */
 export function parseHostMessage(data) {
   const kind = typeof data?.type === 'string' && data.type.startsWith('anify.scene.') ? data.type.slice(12) : '';
   if (!Object.hasOwn(KEYS, kind) || data.v !== 1 || !hasKeys(data, ['type', 'v', ...KEYS[kind]])) return null;
@@ -78,6 +92,11 @@ export function parseHostMessage(data) {
   if (kind === 'open') return typeof data.pointId === 'string' && POINT_ID.room.test(data.pointId)
     ? {kind, plan: encode(kind, {pointId: data.pointId}), model: modelBytes(null)} : null;
   if (kind === 'room') return parseRoom(data);
+  if (kind === 'settings') return parseSettings(data.settings);
+  // A little more than 1, because the length of a full push is rounded.
+  if (kind === 'move') return isWithin(data.x, -1, 1) && isWithin(data.y, -1, 1) && Math.hypot(data.x, data.y) <= 1.001 ? {kind, x: data.x, y: data.y} : null;
+  if (kind === 'look') return isWithin(data.x, -360, 360) && isWithin(data.y, -360, 360) ? {kind, x: data.x, y: data.y} : null;
+  if (kind === 'press') return typeof data.key === 'string' && Object.hasOwn(PRESS, data.key) && typeof data.down === 'boolean' ? {kind, key: data.key, down: data.down} : null;
   if (kind === 'stage') return parseStage(data);
   if (kind === 'show') return parseShow(data);
   if (kind === 'insets') return typeof data.top === 'number' && data.top >= 0 && data.top <= MAX_INSET ? {kind, top: data.top} : null;
@@ -209,9 +228,10 @@ function askForMouse(canvas, {isLive, needsNoMouse, language}) {
 
 function openScene(canvas, origin) {
   const {port1: port, port2} = new MessageChannel();
-  let started = false, paused = false, english = false, playable = false, ended = false, frame = false, gamepad = false;
+  let started = false, paused = false, english = false, playable = false, ended = false, frame = false, device = 'keys';
   let allowed = new Set(), touchable = new Set(), parcels = [], mailbox, pending, failure, lastUse = -Infinity, lastButton = -Infinity;
   let sound = false, muted, muteTimer;
+  let promptText = '', prompted = '0';
 
   // The engine page focuses the canvas as soon as it can play, without any gesture, and Chrome reports that as a policy
   // violation. Take the keyboard only when the player acts in the scene or the host has focused this frame.
@@ -219,7 +239,7 @@ function openScene(canvas, origin) {
   canvas.focus = () => { if (document.hasFocus() || navigator.userActivation?.isActive) focus(); };
   window.addEventListener('focus', () => canvas.focus());
 
-  askForMouse(canvas, {isLive: () => playable && !paused && !ended, needsNoMouse: () => gamepad, language: () => english ? 'en' : 'zh'});
+  askForMouse(canvas, {isLive: () => playable && !paused && !ended, needsNoMouse: () => device === 'gamepad', language: () => english ? 'en' : 'zh'});
 
   const send = (type, body) => {
     if (!ended) port.postMessage({type: 'anify.scene.' + type, v: 1, ...body});
@@ -265,7 +285,31 @@ function openScene(canvas, origin) {
     Atomics.store(mailbox.state, 2, ready ? next.plan.length : 0);
   }
   // What a later message replaces while it still waits.
-  const REPLACES = {open: ['open'], room: ['room'], show: ['show'], stage: ['stage', 'show', 'leave'], leave: ['stage', 'show', 'leave']};
+  const REPLACES = {settings: ['settings'], open: ['open'], room: ['room'], show: ['show'], stage: ['stage', 'show', 'leave'], leave: ['stage', 'show', 'leave']};
+
+  // The controls of the host. UE reads them once a frame, so turns add up and a short tap is not lost.
+  function control({kind, x, y, key, down}) {
+    const {state} = mailbox;
+    if (kind === 'move') Atomics.store(state, 5, Math.round(x * 32767) << 16 | Math.round(y * 32767) & 0xffff);
+    else if (kind === 'look') {
+      Atomics.add(state, 6, Math.round(x * 1000));
+      Atomics.add(state, 7, Math.round(y * 1000));
+    } else if (down) {
+      Atomics.or(state, 8, PRESS[key] & HELD);
+      Atomics.or(state, 9, PRESS[key]);
+    } else Atomics.and(state, 8, ~PRESS[key]);
+  }
+
+  // UE moves the place of the prompt in memory with each frame. Post it only when it has changed.
+  function watchPrompt() {
+    if (ended) return;
+    requestAnimationFrame(watchPrompt);
+    const place = promptText ? Atomics.load(mailbox.state, 11) : 0;
+    const next = promptText + place;
+    if (!playable || next === prompted) return;
+    prompted = next;
+    send('prompt', {text: promptText || null, x: (place >>> 16) / 65535, y: (place & 0xffff) / 65535});
+  }
 
   // The page and the audio device both resume a suspended context on a click, a key or a tab switch.
   // Block resume() itself while the host holds the scene or the player has the sound off, also for a context created meanwhile.
@@ -297,6 +341,8 @@ function openScene(canvas, origin) {
     paused = value;
     if (mailbox) {
       Atomics.store(mailbox.state, 0, +paused);
+      // A pause lets go of everything.
+      if (paused) for (const index of [5, 6, 7, 8, 9]) Atomics.store(mailbox.state, index, 0);
       offer();
     }
     syncSound();
@@ -324,10 +370,12 @@ function openScene(canvas, origin) {
       deliver();
     } else if (message.plan) {
       if (message.kind === 'stage' && (!mailbox || !allowed.has(message.pointId))) return send('staged', {ok: false});
-      if (!mailbox) return; // nobody has used a door yet
-      if (message.kind !== 'room' && message.kind !== 'open') touchable = message.touchable ?? new Set();
-      parcels = [...parcels.filter(({kind}) => !REPLACES[message.kind].includes(kind)), message];
-      offer();
+      if (!mailbox && message.kind !== 'settings') return; // nobody has used a door yet
+      if (!['room', 'open', 'settings'].includes(message.kind)) touchable = message.touchable ?? new Set();
+      const rest = parcels.filter(({kind}) => !REPLACES[message.kind].includes(kind));
+      // A room that waits for the end of a pause must not hold up the settings.
+      parcels = message.kind === 'settings' ? [message, ...rest] : [...rest, message];
+      if (mailbox) offer();
     } else if (message.kind === 'insets') {
       canvas.setSolaceTop?.(message.top); // only the gate of an iPhone has it
     } else if (message.kind === 'language') {
@@ -336,8 +384,12 @@ function openScene(canvas, origin) {
     } else if (message.kind === 'sound') {
       sound = message.on;
       syncSound();
-    } else {
+    } else if (Object.hasOwn(COMMAND, message.kind)) {
+      if (mailbox) Atomics.or(mailbox.state, 10, COMMAND[message.kind]);
+    } else if (message.kind === 'pause' || message.kind === 'resume') {
       setPaused(message.kind === 'pause');
+    } else if (mailbox && !paused) {
+      control(message);
     }
   };
 
@@ -350,6 +402,7 @@ function openScene(canvas, origin) {
       report();
       playable = true;
       send('playable');
+      send('device', {device});
     }
   }
   new MutationObserver(checkCover).observe(document.body, {attributes: true, attributeFilter: ['data-cover']});
@@ -383,11 +436,13 @@ function openScene(canvas, origin) {
   // Called by SceneBridge.cpp.
   return {
     bind(buffer, state, text, size) {
-      mailbox = {state: new Int32Array(buffer, state, 5), text: new Uint8Array(buffer, text, size)};
+      mailbox = {state: new Int32Array(buffer, state, 12), text: new Uint8Array(buffer, text, size)};
       Atomics.store(mailbox.state, 0, +paused);
       Atomics.store(mailbox.state, 4, +english);
       deliver();
+      offer();
       checkCover();
+      watchPrompt();
     },
     /** True when the page now opens it. UE then waits for a room, but room:new opens a panel of the page and brings none. */
     activate(pointId) {
@@ -410,13 +465,26 @@ function openScene(canvas, origin) {
     staged(ok) {
       send('staged', {ok});
     },
-    /** The host hides its own controls while a menu of the scene is open. */
-    menu(open) {
-      send('menu', {open});
+    /** The player wants the settings, which the host draws. */
+    menu() {
+      send('menu');
     },
-    /** Whether the player uses a gamepad. */
-    gamepad(used) {
-      gamepad = used;
+    /** What the player uses: "keys", "gamepad" or "touch". */
+    device(name) {
+      device = name;
+      if (playable) send('device', {device});
+    },
+    /** What the player can use now, empty for nothing. Its place is in the memory. */
+    prompt(text) {
+      promptText = text;
+    },
+    /** The host lets the player choose one of several games or rooms. */
+    list(kind) {
+      send('list', {kind});
+    },
+    /** The display of the computer fills the frame. */
+    seated() {
+      send('seated');
     },
     /** Only a piece that the latest show lets the player choose. */
     pick(id) {

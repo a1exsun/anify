@@ -29,8 +29,7 @@ ASceneEntrance::ASceneEntrance()
 
 void ASceneEntrance::Dress(const TCHAR* Name, TAttribute<float> Scale)
 {
-	static const FSlateRoundedBoxBrush Plate(FLinearColor(.035f, .075f, .09f, .82f), 12.f,
-		FLinearColor(.99f, .83f, .51f, .85f), 1.5f);
+	static const FSlateRoundedBoxBrush Plate(FLinearColor(1, 1, 1, .1f), 12.f, FLinearColor(1, 1, 1, .45f), 1.f);
 	Marker->SetSlateWidget(
 		SNew(SDPIScaler)
 		.Visibility(EVisibility::HitTestInvisible)
@@ -43,7 +42,7 @@ void ASceneEntrance::Dress(const TCHAR* Name, TAttribute<float> Scale)
 				SNew(STextBlock)
 				.Text(SceneText::Live(Name))
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 13))
-				.ColorAndOpacity(FLinearColor(.99f, .86f, .6f))
+				.ColorAndOpacity(FLinearColor::White)
 			]
 		]);
 }
@@ -63,14 +62,15 @@ bool ASceneEntrance::CanUse(const APawn& Visitor) const
 		P.SizeSquared2D() < FMath::Square(190.) && (Visitor.GetControlRotation().Vector() | -P.GetSafeNormal2D()) > .5;
 }
 
-FText ASceneEntrance::Prompt() const
+FScenePrompt ASceneEntrance::Prompt() const
 {
-	if (*Status) return SceneText::Get(Status);
+	const FVector At = GetActorTransform().TransformPosition(Handle);
+	if (*Status) return {SceneText::Get(Status), At};
 	const FScenePoint& First = Points[0];
 	if (Points.Num() > 1)
-		return FText::Format(SceneText::Get(First.IsRoom() ? TEXT("挑选房间  ·  {0} 间") : TEXT("挑选游戏  ·  {0} 款")), FText::AsNumber(Points.Num()));
-	if (First.Id.IsEmpty()) return SceneText::Get(TEXT("回公寓"));
-	return FText::Format(SceneText::Get(First.IsRoom() ? TEXT("进入房间  ·  {0}") : First.IsGame() ? TEXT("开始游戏  ·  {0}") : TEXT("进入画中  ·  {0}")), First.Title);
+		return {FText::Format(SceneText::Get(First.IsRoom() ? TEXT("挑选房间  ·  {0} 间") : TEXT("挑选游戏  ·  {0} 款")), FText::AsNumber(Points.Num())), At};
+	if (First.Id.IsEmpty()) return {SceneText::Get(TEXT("回公寓")), At};
+	return {FText::Format(SceneText::Get(First.IsRoom() ? TEXT("进入房间  ·  {0}") : First.IsGame() ? TEXT("开始游戏  ·  {0}") : TEXT("进入画中  ·  {0}")), First.Title), At};
 }
 
 ASceneDoor::ASceneDoor()
@@ -80,6 +80,7 @@ ASceneDoor::ASceneDoor()
 	Body->SetCollisionProfileName(TEXT("BlockAll"));
 	Body->SetGenerateOverlapEvents(false);
 	Marker->SetRelativeLocation(FVector(0, 0, 150));
+	Handle = FVector(11.5, 33, 109); // the lever in Tools/Solace/door.py
 }
 
 void ASceneDoor::BeginPlay()
@@ -99,7 +100,8 @@ void ASceneEntrance::Tick(float DeltaSeconds)
 		const FVector Eye = Visitor->GetPawnViewLocation();
 		const FVector Front = GetActorLocation() + GetActorForwardVector() * 40;
 		const FVector P = Eye - GetActorLocation();
-		bSeen = (P | GetActorForwardVector()) > 0 && P.SizeSquared() < FMath::Square(650.) &&
+		// The page shows the prompt in place of the sign.
+		bSeen = !CanUse(*Visitor) && (P | GetActorForwardVector()) > 0 && P.SizeSquared() < FMath::Square(650.) &&
 			!GetWorld()->LineTraceTestByChannel(Eye, Front, ECC_Visibility, FCollisionQueryParams(NAME_None, false, Visitor));
 	}
 	if (Marker->IsVisible() != bSeen) Marker->SetVisibility(bSeen);

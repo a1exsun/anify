@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "SceneBridge.h"
 #include "SolaceTransit.generated.h"
 
 class UBoxComponent;
@@ -18,7 +19,7 @@ class ASolaceTransit : public AActor
 public:
 	ASolaceTransit();
 	virtual void Tick(float DeltaSeconds) override;
-	FText Prompt(const APawn& Visitor) const;
+	FScenePrompt Prompt(const APawn& Visitor) const;
 	bool Use(const APawn& Visitor);
 	bool IsFrontDoorClosed() const { return Swing == 0; }
 

@@ -11,14 +11,11 @@
 class UInputMappingContext;
 class UInputAction;
 struct FInputActionValue;
-class SAnifySettingsMenuWidget;
-class SAnifyApartmentTouchWidget;
-class SSceneMenuWidget;
 class SWidget;
 
 /**
  * PlayerController for the apartment scene.
- * Routes keyboard, gamepad and touch input to the apartment character and hosts the Slate UI.
+ * Routes the keyboard, the gamepad and the controls of the embedding page to the apartment character, and tells the page what the player can use.
  */
 UCLASS()
 class ANIFYUE_API AAnifyApartmentPlayerController : public APlayerController
@@ -34,32 +31,25 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual void PlayerTick(float DeltaTime) override;
 	virtual void PostProcessInput(float DeltaTime, bool bGamePaused) override;
-	virtual void FlushPressedKeys() override;
+	virtual void UpdateCameraManager(float DeltaSeconds) override;
 	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 
-	// Settings & UI queries
+	// Settings and state
 	const FAnifyApartmentSettingsData& GetSettings() const { return SettingsData; }
 	bool IsTouchInput() const { return ActiveInputDevice == EAnifyInputDeviceType::Touch; }
-	FText GetInteractionPrompt() const;
-	bool IsSettingsMenuOpen() const { return bSettingsMenuOpen; }
-	bool IsGameMenuOpen() const { return bGameMenuOpen; }
-	/** A menu, a table game or the embedding page has the player's attention. */
-	bool IsInputBlocked() const { return bSettingsMenuOpen || bGameMenuOpen || bScenePaused || GetStage(); }
+	FScenePrompt GetInteractionPrompt() const;
+	/** The embedding page, a table game or the computer has the player's attention. */
+	bool IsInputBlocked() const;
 	void ApplySolacePreset(int32 Index) const;
-	bool IsHUDVisible() const { return bHUDVisible; }
 
-	// Actions invoked by input or Slate UI
-	void SetSettingsMenuOpen(bool bOpen);
-	void ToggleSettingsMenu();
-	/** Lists the points of an entrance, or of the cabinet when none is given. */
-	void SetGameMenuOpen(bool bOpen, const class ASceneEntrance* From = nullptr);
-	void ToggleHUDVisibility();
-	void UpdateSettings(const FAnifyApartmentSettingsData& NewSettings);
-	void ResetSettingsToDefault();
 	void ResetPlayerPosition();
-	void QuitApplication();
 
 	// Requests from the embedding page
+	/** Takes the "settings" message, which scene-bridge.js has checked. */
+	void ReceiveSettings(const FString& Text);
+	void ApplyPageInput(const FScenePageInput& Input, float DeltaTime);
+	/** Gets up from the computer, also while the page holds the scene. */
+	void StandUp();
 	void OfferScenePoints(const TArray<FScenePoint>& Points);
 	void OpenScenePoint(const FString& PointId);
 	/** Opens a room of the door for a player who came for it, unless they are already busy. */
@@ -82,10 +72,14 @@ public:
 	void PickPiece(const FString& Id);
 
 private:
-	friend class SAnifyApartmentTouchWidget;
 	friend class SSceneStageWidget;
 
 	void StageKey(const FKey& Key);
+	/** Hands a key of the gamepad to the page, which holds the scene and hears no gamepad. */
+	void PausedKey(const FKey& Key) const;
+	class FSceneChair* GetChair() const;
+	bool CanSit(const APawn& Visitor) const;
+	void ShowPrompt() const;
 	/** Back to the pieces, if there is one to choose. */
 	void LeaveButtons();
 	void FrameStage() const;
@@ -101,8 +95,6 @@ private:
 	void ApplyLook(FVector2D Delta);
 
 	void BuildRuntimeInputMappings();
-	void LoadSettingsFromConfig();
-	void SaveSettingsToConfig() const;
 	void ApplySettingsToWorld(const FAnifyApartmentSettingsData* Previous = nullptr);
 	void RefreshInputMode();
 	void MountUI();
@@ -122,7 +114,7 @@ private:
 	void OnCursorModeStarted();
 	void OnCursorModeCompleted();
 	void OnPauseMenuPressed();
-	void OnToggleHUDPressed();
+	void OnToggleHUDPressed() { bHUDVisible = !bHUDVisible; }
 
 	// Runtime Enhanced Input assets
 	UPROPERTY(Transient)
@@ -167,9 +159,6 @@ private:
 #endif
 	EAnifyInputDeviceType ActiveInputDevice = EAnifyInputDeviceType::KeyboardMouse;
 
-	bool bSettingsMenuOpen = false;
-	bool bGameMenuOpen = false;
-	bool bMenuReported = false;
 	bool bScenePaused = false;
 	/** The pointer moved over the host page. Its first move back in the scene is a jump, not a look. */
 	bool bIgnoreNextMouseMove = false;
@@ -203,11 +192,10 @@ private:
 
 	FTransform CachedEntrywayTransform;
 
-	TSharedPtr<SAnifyApartmentTouchWidget> TouchWidget;
+	/** The stick of the page after smoothing, and the buttons that are down there. */
+	FVector2D PageMove = FVector2D::ZeroVector;
+	int32 PageHeld = 0;
+
 	TSharedPtr<SWidget> HUDViewportContainer;
-	TSharedPtr<SAnifySettingsMenuWidget> SettingsWidget;
-	TSharedPtr<SWidget> SettingsViewportContainer;
-	TSharedPtr<SSceneMenuWidget> GameMenuWidget;
-	TSharedPtr<SWidget> GameMenuViewportContainer;
 	TSharedPtr<SWidget> StageWidget;
 };

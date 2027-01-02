@@ -11,7 +11,7 @@ type Canvas = {
   focuses: number; focus(): void; cancelled: number; cancelSolaceTouches(): void; setSolaceTop?(top: number): void;
   solaceScene?: {bind(memory: SharedArrayBuffer, state: number, text: number, size: number): void; activate(id: string): boolean;
     take(memory: SharedArrayBuffer, plan: number, planSize: number, model: number, modelSize: number): boolean;
-    staged(ok: boolean): void; menu(open: boolean): void; gamepad(used: boolean): void; pick(id: string): void; button(key: string): void; leave(): boolean};
+    staged(ok: boolean): void; menu(): void; device(name: string): void; prompt(text: string): void; list(kind: string): void; seated(): void; pick(id: string): void; button(key: string): void; leave(): boolean};
 };
 type Bridge = {
   connect(canvas: Canvas): Promise<boolean>;
@@ -31,6 +31,7 @@ declare global {
   var location: {ancestorOrigins?: string[]};
   var document: {pointerLockElement: unknown};
   var gpuFallbackKey: string;
+  var requestAnimationFrame: (run: () => void) => unknown;
 }
 
 const source = new URL('../../Build/Wasm/Template/scene-bridge.js', import.meta.url);
@@ -60,6 +61,7 @@ beforeEach(() => {
     document: {body, hasFocus: () => page.focused, readyState: 'complete', referrer: '', hidden: false, pointerLockElement: null,
       exitPointerLock(this: {pointerLockElement: unknown}) { this.pointerLockElement = null; }},
     fetch: async () => ({json: async () => ({origins: [HOST]})}),
+    requestAnimationFrame: (run: () => void) => setTimeout(() => { if (page.window === window) run(); }, 5).unref(),
     MutationObserver: class { constructor(run: () => void) { page.mutate = run; } observe() {} },
   });
 });
@@ -70,9 +72,9 @@ async function open() {
   assert.deepEqual([message, origin], [{type: 'anify.scene.ready', v: 1}, HOST]);
   const inbox: Message[] = [], progress: Message[] = [];
   port.onmessage = ({data}: MessageEvent) => (data.type === 'anify.scene.progress' ? progress : inbox).push(data);
-  const memory = new SharedArrayBuffer(40000), state = new Int32Array(memory, 0, 5);
+  const memory = new SharedArrayBuffer(40000), state = new Int32Array(memory, 0, 12);
   const read = () => {
-    const text = new TextDecoder().decode(new Uint8Array(memory, 20, state[1]).slice());
+    const text = new TextDecoder().decode(new Uint8Array(memory, 48, state[1]).slice());
     state[1] = 0;
     return text;
   };
@@ -85,7 +87,7 @@ async function open() {
       const [kind, json] = new TextDecoder().decode(new Uint8Array(memory, 33000, planSize).slice()).split('\n');
       return [kind, JSON.parse(json!), modelSize];
     },
-    bind() { page.canvas.solaceScene!.bind(memory, 0, 20, 32768); },
+    bind() { page.canvas.solaceScene!.bind(memory, 0, 48, 32768); },
     async say(data: Message) { port.postMessage(data); await settle(); }};
 }
 
@@ -282,15 +284,82 @@ test('the language of the page reaches UE, also when it comes before UE binds', 
   p.port.close();
 });
 
-test('the host learns when a menu opens and closes, also when a pause closes it', async () => {
+const play = (p: {bind(): void}) => { p.bind(); page.body.dataset.cover = 'lifted'; window.dispatchEvent(new Event('ue-first-canvas-frame')); };
+
+test('the prompt follows its object and is posted only when it has changed', async () => {
   const p = await open();
   await p.say(start());
+  p.scene.device('touch');
+  play(p);
+  const at = (x: number, y: number) => { p.state[11] = Math.round(x * 65535) << 16 | Math.round(y * 65535); };
+  at(1, 0);
+  p.scene.prompt('敲钟');
+  await settle();
+  at(0.25, 1);
+  await settle();
+  await settle();
+  p.scene.prompt('');
+  await settle();
+  p.scene.list('room');
+  p.scene.menu();
+  p.scene.seated();
+  p.scene.device('gamepad');
+  await settle();
+  const near = (value: unknown) => typeof value === 'number' ? Math.round(value * 1000) / 1000 : value;
+  assert.deepEqual(p.inbox.map(({type, v, ...rest}) => [type.slice(12), v, ...Object.values(rest).map(near)]), [
+    ['playable', 1], ['device', 1, 'touch'], ['prompt', 1, '敲钟', 1, 0], ['prompt', 1, '敲钟', 0.25, 1], ['prompt', 1, null, 0, 0],
+    ['list', 1, 'room'], ['menu', 1], ['seated', 1], ['device', 1, 'gamepad']]);
+  p.port.close();
+});
+
+test('the controls of the host add up until UE reads them, and a pause lets go of them but keeps what the settings asked for', async () => {
+  const p = await open(), say = (kind: string, body = {}) => p.say({type: 'anify.scene.' + kind, v: 1, ...body});
+  for (const bad of [['move', {x: 1, y: 1}], ['move', {x: 0}], ['move', {x: NaN, y: 0}], ['look', {x: '1', y: 0}], ['look', {x: Infinity, y: 0}], ['press', {key: 'fly', down: true}],
+    ['press', {key: 'toString', down: true}], ['press', {key: 'jump', down: 1}], ['reset', {now: true}]] as const) assert.equal(parseHostMessage({type: 'anify.scene.' + bad[0], v: 1, ...bad[1]}), null, JSON.stringify(bad));
+  await say('start', {points: [], anchorId: null});
+  await say('move', {x: 1, y: 0}); // UE has not bound its memory
   p.bind();
-  p.scene.menu(true);
+  await say('move', {x: -0.6, y: 0.8});
+  assert.deepEqual([p.state[5]! >> 16, p.state[5]! << 16 >> 16], [-19660, 26214]);
+  await say('look', {x: 1.5, y: -2});
+  await say('look', {x: 0.25, y: 0.5});
+  assert.deepEqual([p.state[6], p.state[7]], [1750, -1500]);
+  await say('press', {key: 'jump', down: true});
+  await say('press', {key: 'sprint', down: true});
+  await say('press', {key: 'jump', down: false});
+  await say('press', {key: 'interact', down: true});
+  await say('press', {key: 'interact', down: false});
+  assert.deepEqual([p.state[8], p.state[9]], [4, 7]);
+  await say('pause');
+  await say('look', {x: 9, y: 9});
+  await say('press', {key: 'gait', down: true});
+  assert.deepEqual([...p.state.slice(5, 11)], [0, 0, 0, 0, 0, 0]);
+  await say('stand');
+  await say('reset');
+  await say('resume');
+  await say('exit');
+  assert.equal(p.state[10], 7);
+  p.port.close();
+});
+
+test('the settings reach UE before anything that waits, also in a pause and when they come before UE binds', async () => {
+  const settings = {yaw: 1, pitch: 0.2, fov: 105, invertX: false, invertY: true, walk: false, quality: 2, fps: 0, vsync: true};
+  const say = (change = {}) => ({type: 'anify.scene.settings', v: 1, settings: {...settings, ...change}});
+  for (const bad of [{yaw: 0.1}, {pitch: 3.1}, {fov: 60}, {fov: '90'}, {invertX: 0}, {quality: 3}, {quality: 0.5}, {fps: 90}, {vsync: null}, {extra: 1}])
+    assert.equal(parseHostMessage(say(bad)), null, JSON.stringify(bad));
+  assert.equal(parseHostMessage({type: 'anify.scene.settings', v: 1, settings: null}), null);
+  const p = await open();
+  await p.say(start([pink]));
+  await p.say(say({fov: 70}));
+  await p.say(say());
+  p.bind();
+  assert.deepEqual(p.take(), ['settings', settings, 0]);
+  assert.equal(p.take(), null);
   await p.say({type: 'anify.scene.pause', v: 1});
-  p.scene.menu(false);
-  await p.say({type: 'anify.scene.resume', v: 1});
-  assert.deepEqual(p.inbox, [true, false].map(open => ({type: 'anify.scene.menu', v: 1, open})));
+  await p.say({type: 'anify.scene.room', v: 1, pointId: pink.pointId, spawn: {position: [0, 0, 1], yaw: 90}, noCollision: [], model: null});
+  await p.say(say({quality: 0}));
+  assert.deepEqual(p.take(), ['settings', {...settings, quality: 0}, 0]);
+  assert.equal(p.take(), null);
   p.port.close();
 });
 
@@ -383,7 +452,7 @@ test('playable needs UE, a first frame and a lifted cover; failures end the sess
   p.bind();
   await settle();
   assert.deepEqual(p.progress.at(-1), {type: 'anify.scene.progress', v: 1, cover: 'lifted', tier: 'unknown', frame: true, bound: true});
-  assert.deepEqual(p.inbox, [{type: 'anify.scene.playable', v: 1}]);
+  assert.deepEqual(p.inbox, [{type: 'anify.scene.playable', v: 1}, {type: 'anify.scene.device', v: 1, device: 'keys'}]);
   const stored: Record<string, string> = {};
   Object.defineProperty(globalThis, 'sessionStorage', {configurable: true, value: {setItem(key: string, value: string) { stored[key] = value; }}});
   globalThis.gpuFallbackKey = 'ue.AnifyUE.gpuFallback';
@@ -391,7 +460,7 @@ test('playable needs UE, a first frame and a lifted cover; failures end the sess
   assert.deepEqual(stored, {'ue.AnifyUE.gpuFallback': '{"from":"deferred"}'});
   window.ueOnWebGPUDeviceLost();
   await settle();
-  assert.deepEqual(p.inbox.slice(1), [{type: 'anify.scene.failed', v: 1, code: 'load'}]);
+  assert.deepEqual(p.inbox.slice(2), [{type: 'anify.scene.failed', v: 1, code: 'load'}]);
   p.port.close();
 });
 
@@ -520,9 +589,9 @@ test('the layer stays away while the mouse is not missing', async () => {
   p.press('keyup', W);
   assert.equal(p.asks(), 0);
   await p.say({type: 'anify.scene.resume', v: 1});
-  p.scene.gamepad(true);
+  p.scene.device('gamepad');
   await hidden('the player uses a gamepad');
-  p.scene.gamepad(false);
+  p.scene.device('keys');
   window.Module.ueWebPageWanted = false;
   await hidden('a menu, a table, a touch or Left Alt: UE does not want the mouse');
   window.Module.ueWebPageWanted = true;

@@ -29,7 +29,7 @@ enum class EAnifyInputDeviceType : uint8
 };
 
 /**
- * Persisted player settings for camera, controls, display, and apartment ambiance.
+ * Player settings for camera, controls and display. The embedding page keeps them.
  */
 USTRUCT(BlueprintType)
 struct FAnifyApartmentSettingsData
@@ -57,7 +57,7 @@ struct FAnifyApartmentSettingsData
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Controls")
 	bool bDefaultWalkMode = false;
 
-	/** Index into the presets of the player controller: 0=Standard, 1=High, 2=Ultra */
+	/** Index into the presets of the player controller, from 0 to 2. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Display")
 	int32 GraphicsQuality = 0;
 

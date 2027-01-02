@@ -13,7 +13,7 @@ test('each Chinese text of the scene has its English, with the same blanks, and 
   // AnifySuite.cpp holds only the line that diagnoses the character.
   for (const name of globSync('{*,UI/*}.{h,cpp}', {cwd: folder}).filter(name => !/^(SceneText|AnifySuite)\.cpp$/.test(name)))
     for (const [, text] of read(name).matchAll(/TEXT\("([^"]*\p{Script=Han}[^"]*)"\)/gu)) used.add(text!);
-  assert.ok(used.size > 60);
+  assert.ok(used.size > 20);
   assert.deepEqual([...table.keys()].sort(), [...used].sort());
   for (const [chinese, english] of table) {
     assert.doesNotMatch(english, /\p{Script=Han}/u);

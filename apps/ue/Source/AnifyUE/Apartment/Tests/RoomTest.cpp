@@ -96,7 +96,7 @@ bool FRoomVisitTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A refusal moves nobody"), !PC->IsInRoom() && Visitor->GetActorLocation().Equals(Home, 1.) && SunShines());
 
 	// The door offers the room, waits for the page and can be tried again.
-	const auto Says = [PC](const TCHAR* Part) { return PC->GetInteractionPrompt().ToString().Contains(Part); };
+	const auto Says = [PC](const TCHAR* Part) { return PC->GetInteractionPrompt().Text.ToString().Contains(Part); };
 	TestTrue(TEXT("Someone who was in a room returns to the door"), PC->EnterAt(TEXT("room:test")));
 	TestTrue(TEXT("No room, no prompt"), PC->GetInteractionPrompt().IsEmpty());
 	PC->OfferScenePoints({{TEXT("room:test"), FText::FromString(TEXT("粉色房间"))}});
@@ -274,7 +274,7 @@ bool FStageTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Nor does one that the page opens"), SceneBridge::LastActivated.IsEmpty());
 	PC->CloseStage();
 	TestTrue(TEXT("Back in the apartment"), !PC->GetStage() && !PC->IsInputBlocked() && PC->GetViewTarget() == PC->GetPawn() && SunShines());
-	TestFalse(TEXT("Nor afterwards"), PC->GetInteractionPrompt().ToString().Contains(TEXT("正在打开")));
+	TestFalse(TEXT("Nor afterwards"), PC->GetInteractionPrompt().Text.ToString().Contains(TEXT("正在打开")));
 
 	// A piece of 1001 triangles.
 	const FString Triangle = TEXT("{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"indices\":2}");

@@ -44,7 +44,8 @@ public:
 
 	void ResetToEntryway(const FTransform& EntryTransform);
 
-	void ApplyCameraAndControlSettings(const FAnifyApartmentSettingsData& Settings);
+	void SetFieldOfView(float Degrees);
+	void SetWalking(bool bWalk) { bWalkModeToggled = bWalk; }
 
 	UFUNCTION(BlueprintPure, Category = "Locomotion")
 	EAnifyGaitMode GetCurrentGait() const { return CurrentGait; }

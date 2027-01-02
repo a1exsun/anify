@@ -13,16 +13,22 @@ namespace SceneBridge
 	FString LastPicked;
 	FString LastButton;
 	bool bEnglish = false;
-	bool bGamepad = false;
-	TArray<bool> MenuReports;
+	FString LastDevice;
+	FString LastPrompt;
+	FVector2D LastPromptAt = FVector2D::ZeroVector;
+	FString LastList;
+	int32 Menus = 0;
+	int32 Seated = 0;
 #endif
 
 #if defined(__EMSCRIPTEN__)
 	namespace
 	{
-		// The page writes these from the browser thread: pause flag, the unread byte count of Inbox, and those of the next
-		// parcel's text and model. The last one is 1 when the page speaks English.
-		std::atomic<int32> State[5]{};
+		// The page writes these from the browser thread: 0 pause flag, 1 the unread byte count of Inbox, 2 and 3 those of the next
+		// parcel's text and model, 4 is 1 when the page speaks English, 5 the stick as two signed halves of 32767, right in the
+		// upper one, 6 and 7 thousandths of a degree to turn right and up, 8 the held and 9 the pressed buttons, 10 commands.
+		// UE takes 6, 7, 9 and 10 by setting them to 0, and writes 11: the place of the prompt as two halves of 65535, x in the upper one.
+		std::atomic<int32> State[12]{};
 		// 512 points of at most 51 ASCII and 320 title bytes each, plus the anchor line.
 		ANSICHAR Inbox[196608];
 	}
@@ -136,27 +142,94 @@ namespace SceneBridge
 #endif
 	}
 
-	void ReportMenu(bool bOpen)
+	FScenePageInput TakePageInput()
 	{
-#if WITH_DEV_AUTOMATION_TESTS
-		MenuReports.Add(bOpen);
-#endif
+		FScenePageInput Input;
 #if defined(__EMSCRIPTEN__)
-		MAIN_THREAD_EM_ASM({
-			Module['canvas'].solaceScene?.menu($0 !== 0);
-		}, int32(bOpen));
+		const int32 Stick = State[5].load();
+		Input.Move = FVector2D(Stick >> 16, int16(Stick & 0xffff)) / 32767.;
+		const int32 Right = State[6].exchange(0), Up = State[7].exchange(0);
+		Input.Look = FVector2D(Right, Up) / 1000.;
+		Input.Held = State[8].load();
+		Input.Pressed = State[9].exchange(0);
+#endif
+		return Input;
+	}
+
+	int32 TakeCommands()
+	{
+#if defined(__EMSCRIPTEN__)
+		return State[10].exchange(0);
+#else
+		return 0;
 #endif
 	}
 
-	void ReportGamepad(bool bUsed)
+	void ReportDevice(const TCHAR* Device)
 	{
 #if WITH_DEV_AUTOMATION_TESTS
-		bGamepad = bUsed;
+		LastDevice = Device;
 #endif
 #if defined(__EMSCRIPTEN__)
 		MAIN_THREAD_EM_ASM({
-			Module['canvas'].solaceScene?.gamepad($0 !== 0);
-		}, int32(bUsed));
+			Module['canvas'].solaceScene?.device(UTF8ToString($0));
+		}, double(UPTRINT(TCHAR_TO_UTF8(Device))));
+#endif
+	}
+
+	void ReportPrompt(const FText& Text, FVector2D At)
+	{
+#if WITH_DEV_AUTOMATION_TESTS
+		LastPrompt = Text.ToString();
+		LastPromptAt = At;
+#endif
+#if defined(__EMSCRIPTEN__)
+		// The place changes with each step and goes through the memory. The page is called only for another text.
+		State[11].store(int32(uint32(FMath::RoundToInt(At.X * 65535)) << 16 | uint32(FMath::RoundToInt(At.Y * 65535))));
+		static FString Shown;
+		if (const FString Next = Text.ToString(); !Next.Equals(Shown, ESearchCase::CaseSensitive))
+		{
+			Shown = Next;
+			MAIN_THREAD_EM_ASM({
+				Module['canvas'].solaceScene?.prompt(UTF8ToString($0));
+			}, double(UPTRINT(TCHAR_TO_UTF8(*Shown))));
+		}
+#endif
+	}
+
+	void ReportList(const TCHAR* Kind)
+	{
+#if WITH_DEV_AUTOMATION_TESTS
+		LastList = Kind;
+#endif
+#if defined(__EMSCRIPTEN__)
+		MAIN_THREAD_EM_ASM({
+			Module['canvas'].solaceScene?.list(UTF8ToString($0));
+		}, double(UPTRINT(TCHAR_TO_UTF8(Kind))));
+#endif
+	}
+
+	void ReportMenu()
+	{
+#if WITH_DEV_AUTOMATION_TESTS
+		++Menus;
+#endif
+#if defined(__EMSCRIPTEN__)
+		MAIN_THREAD_EM_ASM({
+			Module['canvas'].solaceScene?.menu();
+		});
+#endif
+	}
+
+	void ReportSeated()
+	{
+#if WITH_DEV_AUTOMATION_TESTS
+		++Seated;
+#endif
+#if defined(__EMSCRIPTEN__)
+		MAIN_THREAD_EM_ASM({
+			Module['canvas'].solaceScene?.seated();
+		});
 #endif
 	}
 

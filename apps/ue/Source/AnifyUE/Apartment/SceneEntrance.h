@@ -21,13 +21,16 @@ public:
 	void Offer(TArray<FScenePoint> InPoints);
 	const TArray<FScenePoint>& GetPoints() const { return Points; }
 	bool CanUse(const APawn& Visitor) const;
-	FText Prompt() const;
+	FScenePrompt Prompt() const;
 	/** Said instead of the usual prompt while a room is on its way or has failed. Takes a literal. */
 	void SetStatus(const TCHAR* Text) { Status = Text; }
 
 protected:
 	UPROPERTY()
 	TObjectPtr<class UWidgetComponent> Marker;
+
+	/** Where a hand goes to use it, seen from the origin. */
+	FVector Handle = FVector::ZeroVector;
 
 private:
 	TArray<FScenePoint> Points;
