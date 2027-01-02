@@ -326,7 +326,7 @@ test('two pages on one card lose nothing: a late save goes on top of the newer c
   await panel(page).getByLabel('编号').fill('lamp-keeper-3');
   await panel(page).getByRole('button', { name: '关闭' }).click();
   await page.getByRole('link', { name: '返回创作' }).click();
-  await page.waitForURL('**/create');
+  await page.waitForURL('**/create/characters');
   await expect.poll(() => studio.character.id).toBe('lamp-keeper-3');
 });
 
