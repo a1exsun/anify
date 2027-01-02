@@ -81,7 +81,7 @@ claude mcp add --transport http anify-studio http://localhost:5174/mcp --header 
 - `packages/module-contract`：世界和房间的格式，类型和发布检查都由它得出，各应用直接引用源文件
 - `rooms`：玩家能进的房间，每个文件夹一个，大多由作者的 AI 通过创作台提交，见[说明](apps/studio/docs/modules.md)。`pink-room` 是由代码生成的示例，规格写在 `packages/module-contract/src/room.ts`
 - `worlds`：玩家能进的冒险世界，每个文件夹一个，里面是 `world.json` 和自带的图片。`lantern-bay` 是示例，规格写在 `packages/module-contract/src/world.ts`
-- `characters`：玩家能聊天的人物，每个文件夹一个，里面是 `character.json` 和透明背景的立绘。`lynn`、`lyra`、`thera` 是官方的三个，规格写在 `packages/module-contract/src/character.ts`
+- `characters`：玩家能聊天的人物，每个文件夹一个，里面是 `character.json` 和透明背景的立绘。`lynn`、`lyra`、`thera` 是示例，规格写在 `packages/module-contract/src/character.ts`
 - `tools/local`：上面的一条命令，在一个进程里启动各个 Worker、登录和网页
 
 ## 提交
