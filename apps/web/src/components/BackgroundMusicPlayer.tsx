@@ -97,7 +97,7 @@ export function BackgroundMusicPlayer() {
       title={buttonLabel}
       onClick={() => setSound(!sound)}
       // Above the movement stick of the scene, or beside it on a phone on its side, where the notch above the stick takes the touches.
-      style={exploring ? { bottom: "calc(var(--mobile-control-bottom) + 120px + 0.75rem)" } : undefined}
+      style={exploring ? { bottom: "calc(var(--mobile-control-bottom) + var(--scene-stick) + 0.75rem)" } : undefined}
       className={`background-music-button pointer-events-auto fixed left-3 z-[10010] border-0 bg-transparent p-0 text-white transition hover:scale-[1.04] active:scale-95 ${exploring ? "[@media_(orientation:landscape)_and_(max-height:500px)]:left-52 [@media_(orientation:landscape)_and_(max-height:500px)]:bottom-(--music-button-bottom)!" : ""}`}
     >
       <LiquidGlass

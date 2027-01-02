@@ -31,6 +31,7 @@ function CloseButton({ disabled, onClick }: { disabled: boolean; onClick: () => 
       type="button"
       data-ui-feedback="subtle"
       aria-label={t("common.close")}
+      data-panel-close
       disabled={disabled}
       onClick={onClick}
       // 44px to tap, in a row that stays 32px high and keeps the cross at its right edge.
@@ -106,6 +107,7 @@ export function GameOverlayPanel({
           {/* Panel */}
           <motion.div
             className={`relative z-10 mx-4 will-change-transform mobile-overlay-frame ${widthClass} ${heightClass}`}
+            data-panel
             data-testid="game-overlay-panel"
             onClick={(e) => e.stopPropagation()}
             initial={{ scale: 0.97, opacity: 0 }}

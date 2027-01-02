@@ -1081,6 +1081,15 @@ export const en = {
     } satisfies Record<Refusal['code'], string>,
   },
   exploreUe: {
+    settings: {
+      camera: 'Camera and controls', yaw: 'Horizontal sensitivity', pitch: 'Vertical sensitivity', fov: 'Field of view', invertX: 'Invert horizontal look', invertY: 'Invert vertical look', walk: 'Walk by default',
+      display: 'Display', quality: 'Quality', qualities: { 0: 'Standard', 1: 'High', 2: 'Very high' }, fps: 'Frame rate limit', auto: 'Auto', vsync: 'VSync',
+      keys: 'Keys', reset: 'Back to start', exit: 'Back to the apartment', defaults: 'Restore defaults',
+      action: { move: 'Move', look: 'Look around', interact: 'Interact', sprint: 'Sprint', jump: 'Jump', crouch: 'Crouch', gait: 'Walk / run', capture: 'Capture the mouse', pointer: 'Free the mouse', menu: 'Settings' },
+      key: { move: 'W A S D|Left stick', look: 'Move the mouse|Right stick', interact: 'F|B / ◯', sprint: 'Shift / right click|RB / L3', jump: 'Space|A / ✕', crouch: 'C|Press right stick', gait: 'Ctrl / Caps|D-pad ←', capture: 'Click the picture|—', pointer: 'Hold left Alt|—', menu: 'Esc / Tab|Start' },
+    },
+    places: { games: 'Games', rooms: 'Rooms', empty: 'Nothing here yet.' },
+    touch: { move: 'Move', sprint: 'Sprint', jump: 'Jump', crouch: 'Crouch', gait: 'Walk / run' },
     draft: 'Draft: {{name}}',
     buildRoom: 'Build a room of your own',
     phase: { loading: 'Preparing resources', engine: 'Starting engine', level: 'Loading apartment', ready: 'Preparing display', click: 'Click to start', lifted: 'Checking frame and controls' },

@@ -16,6 +16,12 @@ A room opens inside the scene instead. After `activate` with `room:<id>` the pag
 
 A game at the table works in the same way. `openTable` sends the model and the opponents, the scene answers `staged`, and from then on it gets each `show` and sends `pick`. A scene without `staged` or with `ok: false` gives the apartment back. `leave` from the scene only asks the page, which confirms with the player first.
 
+## Controls
+
+The page draws every control over the picture, and the scene draws none. `ExploreDock` opens its panels over the scene and pauses it. `SceneSettingsPanel` keeps the settings on the device and sends them with each change. `prompt` carries the place of the thing that the player can use, and its button follows it. `seated` and `list` open the games of the computer and of a cabinet, or the rooms behind a door; the games of the computer stay until the player closes them, and then `stand` lets the player get up.
+
+With `device: touch` the page lays a movement stick, round buttons and the drag that turns the camera over the picture. In a pause the gamepad goes through the open panel with `button`.
+
 ## Isolation and sign-in
 
 UE needs shared memory, so a configured build isolates every document except `/login` and `/register`. `scripts/explore-ue-vite.ts` sends the headers locally and writes `_headers` for the Worker. Three rules keep sign-in working:

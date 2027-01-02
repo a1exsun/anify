@@ -3,9 +3,11 @@ import type { Room } from '@anify/module-contract/room';
 import type { TableKey } from '../game-host/runtime.ts';
 import type { Show, Stage } from '../game-host/stage.ts';
 import type { AppLanguage } from '../i18n/types.ts';
+import type { SceneSettings } from './sceneSettings.ts';
 
 /**
  * Contract between the explore page and one embedded UE page. UE receives display points only: no identity, token or save.
+ * The page draws every control over the picture, and UE draws none.
  *
  * 1. The UE page posts `ready` to `window.parent` exactly once, transferring one MessagePort. `targetOrigin` is the Web
  *    origin from the page's own allowlist, never `*`.
@@ -39,6 +41,20 @@ export type HostToScene =
   | { type: 'anify.scene.insets'; v: 1; top: number }
   /** The language of the scene's own texts. Sent after `start` and when the player changes it. */
   | { type: 'anify.scene.language'; v: 1; language: AppLanguage }
+  /** Sent after `start` and on every change, also during a pause. The page keeps them. */
+  | { type: 'anify.scene.settings'; v: 1; settings: SceneSettings }
+  /** The stick of the page: right and forward, at most 1 long. It holds until the next one. Like `look` and `press` it does nothing in a pause, at a table and at the computer. */
+  | { type: 'anify.scene.move'; v: 1; x: number; y: number }
+  /** The camera goes this many degrees right and up, before the settings of the player. */
+  | { type: 'anify.scene.look'; v: 1; x: number; y: number }
+  /** `jump` and `sprint` hold until `down` is false. The others act on `true`. */
+  | { type: 'anify.scene.press'; v: 1; key: SceneAction; down: boolean }
+  /** Back to where the apartment or the room begins. */
+  | { type: 'anify.scene.reset'; v: 1 }
+  /** Out of a room. */
+  | { type: 'anify.scene.exit'; v: 1 }
+  /** Get up from the computer. */
+  | { type: 'anify.scene.stand'; v: 1 }
   /** Use the door for the player, who came for this room. The scene answers with `activate`, as if they had chosen it there. It ignores a room
    * that is not in the list, and any while another is on its way, inside a room and at a table. */
   | { type: 'anify.scene.open'; v: 1; pointId: string }
@@ -59,6 +75,21 @@ export interface SceneRoom {
   model: ArrayBuffer | null;
 }
 
+export type SceneAction = 'interact' | 'jump' | 'sprint' | 'crouch' | 'gait';
+/** What the player holds, which decides the controls and the hints of the page. */
+export type SceneDevice = 'keys' | 'gamepad' | 'touch';
+/** `back` closes what covers the scene. */
+export type SceneKey = TableKey | 'back';
+
+/** What the player can use now. The place is a part of the frame, from its top left corner. */
+export interface ScenePrompt {
+  type: 'anify.scene.prompt';
+  v: 1;
+  text: string | null;
+  x: number;
+  y: number;
+}
+
 export type SceneFailure = 'unsupported' | 'load' | 'gpu-lost' | 'crashed';
 
 export interface SceneProgress {
@@ -73,6 +104,7 @@ export interface SceneProgress {
 /** UE to host. */
 export type SceneToHost =
   | SceneProgress
+  | ScenePrompt
   /** The first real frame is on screen and input works. */
   | { type: 'anify.scene.playable'; v: 1 }
   /** The player used a point from the current list. */
@@ -83,17 +115,24 @@ export type SceneToHost =
   | { type: 'anify.scene.staged'; v: 1; ok: boolean }
   /** The player chose an object that has `touch`. */
   | { type: 'anify.scene.pick'; v: 1; id: string }
-  /** A key or the gamepad for the buttons that the host draws. The focus stays in the scene. Also sent during a pause. */
-  | { type: 'anify.scene.button'; v: 1; key: TableKey }
-  /** The settings or the menu of games and rooms opened, or both are closed. Sent when that changes, so a scene starts closed. */
-  | { type: 'anify.scene.menu'; v: 1; open: boolean }
+  /** A key or the gamepad for the buttons that the host draws. The focus stays in the scene. In a pause only the gamepad sends it. */
+  | { type: 'anify.scene.button'; v: 1; key: SceneKey }
+  /** Sent once when the scene is playable, and when it changes. */
+  | { type: 'anify.scene.device'; v: 1; device: SceneDevice }
+  /** The player asks for the settings. */
+  | { type: 'anify.scene.menu'; v: 1 }
+  /** The player used a cabinet or a door with more than one choice. */
+  | { type: 'anify.scene.list'; v: 1; kind: 'game' | 'room' }
+  /** The player sits at the computer and its display fills the frame, until `stand`. */
+  | { type: 'anify.scene.seated'; v: 1 }
   /** The player wants to leave the table. The host asks first, and then sends its own `leave`. */
   | { type: 'anify.scene.leave'; v: 1 }
   /** Terminal. UE must report this instead of reloading itself. */
   | { type: 'anify.scene.failed'; v: 1; code: SceneFailure };
 
 const FAILURES: readonly string[] = ['unsupported', 'load', 'gpu-lost', 'crashed'] satisfies SceneFailure[];
-const KEYS: readonly string[] = ['previous', 'next', 'press', 'away'] satisfies TableKey[];
+const KEYS: readonly string[] = ['previous', 'next', 'press', 'away', 'back'] satisfies SceneKey[];
+const DEVICES: readonly string[] = ['keys', 'gamepad', 'touch'] satisfies SceneDevice[];
 const ANCHOR_ID = /^[a-z0-9][a-z0-9:_-]{0,63}$/;
 
 function hasShape(value: unknown, type: string, key?: string, kind = 'string'): value is Record<string, unknown> {
@@ -114,11 +153,16 @@ export function parseSceneMessage(value: unknown): SceneToHost | null {
       && typeof p.bound === 'boolean' && typeof p.frame === 'boolean'
       && ['loading', 'engine', 'level', 'ready', 'click', 'lifted'].includes(p.cover ?? '')
       && ['unknown', 'desktop', 'deferred', 'mobile', 'forward'].includes(p.tier ?? '')) return p as SceneProgress;
+    const prompt = value as Partial<ScenePrompt>;
+    if (prompt.type === 'anify.scene.prompt' && prompt.v === 1 && Object.keys(prompt).length === 5
+      && (prompt.text === null || typeof prompt.text === 'string') && Number.isFinite(prompt.x) && Number.isFinite(prompt.y)) return prompt as ScenePrompt;
   }
   if (hasShape(value, 'anify.scene.playable') || hasShape(value, 'anify.scene.leave')
     || hasShape(value, 'anify.scene.activate', 'pointId') || hasShape(value, 'anify.scene.pick', 'id')
-    || hasShape(value, 'anify.scene.staged', 'ok', 'boolean') || hasShape(value, 'anify.scene.menu', 'open', 'boolean')) return value as SceneToHost;
+    || hasShape(value, 'anify.scene.staged', 'ok', 'boolean') || hasShape(value, 'anify.scene.menu') || hasShape(value, 'anify.scene.seated')) return value as SceneToHost;
   if (hasShape(value, 'anify.scene.anchor', 'anchorId') && ANCHOR_ID.test(value.anchorId as string)) return value as SceneToHost;
+  if (hasShape(value, 'anify.scene.device', 'device') && DEVICES.includes(value.device as string)) return value as SceneToHost;
+  if (hasShape(value, 'anify.scene.list', 'kind') && ['game', 'room'].includes(value.kind as string)) return value as SceneToHost;
   if (hasShape(value, 'anify.scene.button', 'key') && KEYS.includes(value.key as string)) return value as SceneToHost;
   if (hasShape(value, 'anify.scene.failed', 'code') && FAILURES.includes(value.code as string)) return value as SceneToHost;
   return null;

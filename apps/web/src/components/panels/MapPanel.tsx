@@ -66,6 +66,7 @@ export function MapPanel() {
     <AnimatePresence>
       <motion.div
         className="fixed inset-0 z-[1100] flex flex-col px-2 pt-[var(--mobile-overlay-top)] pb-[var(--mobile-overlay-bottom)] sm:p-4"
+        data-panel
         data-testid="map-panel"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -93,6 +94,7 @@ export function MapPanel() {
             {/* Floating close button */}
             <button
               className="absolute top-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 backdrop-blur-sm transition-colors after:absolute after:-inset-1.5 active:bg-black/60"
+              data-panel-close
               data-testid="map-panel-close"
               aria-label={t('common.close')}
               onClick={handleClose}

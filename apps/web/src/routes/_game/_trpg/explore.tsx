@@ -5,7 +5,7 @@ import { paintingActions } from '@/adventure-entry/painting';
 import { getPaintingState, getRemoteSaveRecord } from '@/lib/remote-save-v2';
 import { AdventureEntry } from '@/adventure-entry';
 import { useEntering } from '@/adventure-entry/useAdventureEntry';
-import { GameDock } from '@/components/GameDock';
+import { ExploreDock } from '@/components/ExploreDock';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTriedDraft } from '@/create/useTriedDraft';
 import { apartmentIssue } from '@/explore-ue/config';
@@ -16,7 +16,7 @@ import type { SceneError } from '@/explore-ue/connect';
 import { apartmentUrl } from '@/explore-ue/scenes';
 import { startApartmentSession } from '@/explore-ue/session';
 import { SceneStatus, type SceneStage } from '@/explore-ue/SceneStatus';
-import { UeScene } from '@/explore-ue/UeScene';
+import { UeScene, type SceneSheet } from '@/explore-ue/UeScene';
 import { createGameHostAdapter, GameHost, PointDirectory, useTable } from '@/game-host';
 import { useSave } from '@/hooks/useSave';
 import { useAppI18n } from '@/i18n/useAppI18n';
@@ -109,10 +109,10 @@ function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forw
   }, [historyKey]);
   const [error, fail] = useState<SceneError | `session-${string}` | null>(null);
   const gamePanelOpen = usePanelStore((state) => state.activePanel !== null);
+  const closePanel = usePanelStore((state) => state.closePanel);
   const panelOpen = gamePanelOpen || entryOpen;
   const [overlayOpen, setOverlayOpen] = useState(false);
-  // A menu of the scene covers the picture, and the buttons of the page would lie on it.
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [sheet, setSheet] = useState<SceneSheet>();
   // The table of a game takes the whole screen, and the game has buttons of its own.
   const seated = useTable() !== undefined;
   const [opened] = useState(Date.now);
@@ -139,12 +139,13 @@ function Apartment({ uid, draftId, entryOpen, openEntry, url, retry, games, forw
     <div className="relative size-full overflow-hidden bg-black">
       {stage !== 'session' && <>
         <GameHost adapter={adapter} />
-        <UeScene adapter={adapter} draftId={draftId} onProgress={report} onConnected={connected} onPlayable={playable} menuOpen={menuOpen} onMenu={setMenuOpen} games={games} onFail={fail} paused={overlayOpen || panelOpen} url={sceneUrl} />
+        <UeScene adapter={adapter} draftId={draftId} onProgress={report} onConnected={connected} onPlayable={playable} sheet={sheet} onSheet={setSheet} games={games} onFail={fail} paused={overlayOpen || panelOpen} url={sceneUrl} />
         {/* Stays behind the painting, which gives the focus back to its button. */}
-        {!seated && !menuOpen && !gamePanelOpen && <PointDirectory adapter={adapter} games={games} />}
+        {!seated && !sheet && !gamePanelOpen && <PointDirectory adapter={adapter} games={games} />}
       </>}
-      {!overlayOpen && !panelOpen && !seated && !menuOpen && <SceneStatus progress={progress} samples={samples} start={start} stage={stage} retry={retry} />}
-      {!seated && <GameDock />}
+      {!overlayOpen && !panelOpen && !seated && !sheet && <SceneStatus progress={progress} samples={samples} start={start} stage={stage} retry={retry} />}
+      {/* The display of the computer fills the screen. */}
+      {!seated && sheet !== 'computer' && <ExploreDock settingsOpen={sheet === 'settings'} onPanel={() => setSheet(undefined)} onSettings={() => { closePanel(); setSheet('settings'); }} />}
     </div>
   );
 }

@@ -1081,6 +1081,15 @@ export const zh = {
     } satisfies Record<Refusal['code'], string>,
   },
   exploreUe: {
+    settings: {
+      camera: '视角与操控', yaw: '水平灵敏度', pitch: '垂直灵敏度', fov: '视野范围', invertX: '反转水平视角', invertY: '反转垂直视角', walk: '默认漫步',
+      display: '画面', quality: '画质', qualities: { 0: '标准', 1: '高', 2: '极高' }, fps: '帧率上限', auto: '自动', vsync: '垂直同步',
+      keys: '键位参考', reset: '回到起点', exit: '回公寓', defaults: '恢复默认',
+      action: { move: '移动', look: '转视角', interact: '交互', sprint: '冲刺', jump: '跳跃', crouch: '蹲下', gait: '走 / 跑', capture: '锁定鼠标', pointer: '放开鼠标', menu: '设置' },
+      key: { move: 'W A S D|左摇杆', look: '移动鼠标|右摇杆', interact: 'F|B / ◯', sprint: 'Shift / 右键|RB / L3', jump: '空格|A / ✕', crouch: 'C|按下右摇杆', gait: 'Ctrl / Caps|十字键 ←', capture: '点击画面|—', pointer: '按住左 Alt|—', menu: 'Esc / Tab|Start' },
+    },
+    places: { games: '小游戏', rooms: '房间', empty: '这里还没有内容。' },
+    touch: { move: '移动', sprint: '冲刺', jump: '跳跃', crouch: '蹲下', gait: '走 / 跑' },
     draft: '草稿：{{name}}',
     buildRoom: '做一间自己的房间',
     phase: { loading: '正在准备资源', engine: '正在启动引擎', level: '正在加载公寓', ready: '正在准备画面', click: '请点击画面开始', lifted: '正在确认画面与交互' },

@@ -22,7 +22,7 @@
   <strong>替代画面，不是真的公寓</strong>
   <p>Stand-in, not the real apartment. apps/ue/README.md</p>
   <p>共享内存 Shared memory: <span id="isolated"></span></p>
-  <button id="menu" aria-pressed="false">场景菜单 Scene menu</button>
+  <div id="asks"></div>
   <div id="points"></div>
   <p id="place" role="status"></p>
   <button id="leave" hidden>回公寓</button>
@@ -36,20 +36,27 @@ const channel = new MessageChannel();
 document.getElementById('isolated').textContent = String(crossOriginIsolated && new SharedArrayBuffer(8).byteLength === 8);
 window.received = [];
 window.send = (message) => channel.port1.postMessage({ v: 1, ...message });
-const [points, place, leave, table, menu] = ['points', 'place', 'leave', 'table', 'menu'].map((id) => document.getElementById(id));
+const [points, place, leave, table, asks] = ['points', 'place', 'leave', 'table', 'asks'].map((id) => document.getElementById(id));
 function enter(room) {
   points.hidden = Boolean(room);
   leave.hidden = !room;
   place.textContent = room ? '在房间里' : '';
   send({ type: 'anify.scene.anchor', anchorId: room ?? 'solace:rooms' });
 }
-// Stands for the settings and the menu of games and rooms. A pause, a table and a room close it.
-function setMenu(open) {
-  if (menu.ariaPressed === String(open)) return;
-  menu.ariaPressed = String(open);
-  send({ type: 'anify.scene.menu', open });
-}
-menu.onclick = () => setMenu(menu.ariaPressed === 'false');
+// What the player asks for with the keys and at the things of the apartment.
+asks.replaceChildren(...Object.entries({
+  '设置 Settings': { type: 'anify.scene.menu' },
+  '坐到电脑前 Computer': { type: 'anify.scene.seated' },
+  '游戏柜 Cabinet': { type: 'anify.scene.list', kind: 'game' },
+  '房间门 Door': { type: 'anify.scene.list', kind: 'room' },
+  '走到椅子旁 Chair': { type: 'anify.scene.prompt', text: '坐下来玩 Sit down and play', x: 0.3, y: 0.45 },
+  '换成触屏 Touch': { type: 'anify.scene.device', device: 'touch' },
+}).map(([name, message]) => {
+  const ask = document.createElement('button');
+  ask.textContent = name;
+  ask.onclick = () => send(message);
+  return ask;
+}));
 // The table of a game from above, 1.3 metres wide, and the hand in the lowest quarter as in the scene.
 let seats, focused, onButtons = false;
 const pieces = () => [...table.querySelectorAll('button')];
@@ -111,7 +118,8 @@ leave.onclick = () => enter(null);
 channel.port1.onmessage = ({ data }) => {
   received.push(data);
   document.getElementById('log').textContent = received.map(({ type }) => type.slice(12)).join(' ');
-  if (['pause', 'stage', 'room'].includes(data.type.slice(12))) setMenu(false);
+  if (data.type === 'anify.scene.press' && data.key === 'interact') send({ type: 'anify.scene.seated' });
+  if (data.type === 'anify.scene.exit') enter(null);
   if (data.type === 'anify.scene.room') {
     if (data.model?.byteLength) enter(data.pointId);
     else place.textContent = '门打不开，请再试一次';

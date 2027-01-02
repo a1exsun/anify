@@ -7,6 +7,7 @@ import { isLoginPath, parseUeSceneUrl, apartmentIssue } from '../src/explore-ue/
 import { connectScene, type SceneError } from '../src/explore-ue/connect.ts';
 
 const ORIGIN = 'http://127.0.0.1:19178';
+const SETTINGS = { yaw: 1, pitch: 1, fov: 78, invertX: false, invertY: false, walk: false, quality: 0 as const, fps: 120 as const, vsync: true };
 const WORLDS = { pointId: 'adventure:worlds', kind: 'adventure' as const, title: '绘画冒险' };
 
 function setup(anchorId: string | null = null, played?: () => void) {
@@ -20,10 +21,16 @@ function setup(anchorId: string | null = null, played?: () => void) {
     hostWindow: hostWindow as unknown as Window,
     sceneOrigin: ORIGIN,
     anchorId,
+    settings: SETTINGS,
     onPlayable: () => { events.push('playable'); played?.(); },
     onActivate: (pointId) => events.push(`activate ${pointId}`),
     onAnchor: (id) => events.push(`anchor ${id}`),
-    onMenu: (open) => events.push(`menu ${open}`),
+    onDevice: (device) => events.push(`device ${device}`),
+    onPrompt: ({ text, x, y }) => events.push(`prompt ${text} ${x} ${y}`),
+    onButton: (key) => events.push(`button ${key}`),
+    onMenu: () => events.push('menu'),
+    onList: (kind) => events.push(`list ${kind}`),
+    onSeated: () => events.push('seated'),
     onFail: (error) => failures.push(error),
   });
   const channels: MessageChannel[] = [];
@@ -59,7 +66,7 @@ test('accepts ready only from the exact frame, origin, version and one port', as
   assert.deepEqual(rejected.map(({ received }) => received), [[], [], [], [], [], []]);
   const { received } = scene.ready();
   await settle();
-  assert.deepEqual(received, [{ type: 'anify.scene.start', v: 1, points: [], anchorId: null }, { type: 'anify.scene.insets', v: 1, top: 0 }, { type: 'anify.scene.language', v: 1, language: 'en' }]);
+  assert.deepEqual(received, [{ type: 'anify.scene.start', v: 1, points: [], anchorId: null }, { type: 'anify.scene.insets', v: 1, top: 0 }, { type: 'anify.scene.language', v: 1, language: 'en' }, { type: 'anify.scene.settings', v: 1, settings: SETTINGS }]);
   scene.ready();
   assert.deepEqual(scene.failures, ['protocol']);
   scene.close();
@@ -83,10 +90,11 @@ test('sends display points, the stored anchor and each change of the pause, the 
   scene.connection.setSound(false);
   scene.connection.setPoints([...Array.from({ length: 520 }, (_, i) => ({ kind: 'game' as const, title: 'Game', pointId: String(i) })), WORLDS]);
   await settle();
-  assert.deepEqual(received.slice(0, 9), [
+  assert.deepEqual(received.slice(0, 10), [
     { type: 'anify.scene.start', v: 1, points: [WORLDS], anchorId: 'balcony' },
     { type: 'anify.scene.insets', v: 1, top: 62 },
     { type: 'anify.scene.language', v: 1, language: 'zh' },
+    { type: 'anify.scene.settings', v: 1, settings: SETTINGS },
     { type: 'anify.scene.sound', v: 1, on: true },
     { type: 'anify.scene.pause', v: 1 },
     { type: 'anify.scene.resume', v: 1 },
@@ -94,8 +102,8 @@ test('sends display points, the stored anchor and each change of the pause, the 
     { type: 'anify.scene.language', v: 1, language: 'en' },
     { type: 'anify.scene.sound', v: 1, on: false },
   ]);
-  assert.equal((received[9] as { points: unknown[] }).points.length, 512);
-  assert.deepEqual((received[9] as { points: unknown[] }).points.at(-1), WORLDS);
+  assert.equal((received[10] as { points: unknown[] }).points.length, 512);
+  assert.deepEqual((received[10] as { points: unknown[] }).points.at(-1), WORLDS);
   scene.close();
 });
 
@@ -123,12 +131,44 @@ test('forwards activation only for a listed point while the scene is running', a
   scene.close();
 });
 
+test('passes on the controls of the page, and what the player asks for while nothing covers the scene', async () => {
+  const scene = setup();
+  const { port, received } = scene.ready();
+  scene.connection.move(0.6, 0.8);
+  scene.connection.look(-4, 2);
+  scene.connection.press('jump', true);
+  scene.connection.go('stand');
+  scene.connection.setSettings({ ...SETTINGS, fov: 90 });
+  const say = (type: string, body = {}) => port.postMessage({ type: `anify.scene.${type}`, v: 1, ...body });
+  say('device', { device: 'touch' });
+  say('prompt', { text: 'Sit down', x: 0.5, y: 0.25 });
+  say('prompt', { text: null, x: 0, y: 0 });
+  say('menu');
+  say('list', { kind: 'room' });
+  await settle();
+  scene.connection.setPaused(true);
+  say('menu');
+  say('list', { kind: 'game' });
+  say('seated');
+  say('button', { key: 'back' });
+  await settle();
+  assert.deepEqual(scene.events, ['device touch', 'prompt Sit down 0.5 0.25', 'prompt null 0 0', 'menu', 'list room', 'seated', 'button back']);
+  assert.deepEqual(received.slice(4, -1), [
+    { type: 'anify.scene.move', v: 1, x: 0.6, y: 0.8 },
+    { type: 'anify.scene.look', v: 1, x: -4, y: 2 },
+    { type: 'anify.scene.press', v: 1, key: 'jump', down: true },
+    { type: 'anify.scene.stand', v: 1 },
+    { type: 'anify.scene.settings', v: 1, settings: { ...SETTINGS, fov: 90 } },
+  ]);
+  scene.close();
+});
+
 test('has the scene use its door to a room', async () => {
   const scene = setup();
   const { received } = scene.ready();
   scene.connection.useDoor('room:draft:pink-room');
   await settle();
-  assert.deepEqual(received.slice(3), [{ type: 'anify.scene.open', v: 1, pointId: 'room:draft:pink-room' }]);
+  assert.deepEqual(received.slice(4), [{ type: 'anify.scene.open', v: 1, pointId: 'room:draft:pink-room' }]);
   scene.connection.dispose();
   scene.close();
 });
@@ -142,14 +182,14 @@ test('hands the model of a room over to the running scene only', async () => {
   assert.equal(model.byteLength, 0);
   scene.connection.openRoom({ ...room, model: null });
   await settle();
-  assert.deepEqual(received.slice(3), [
+  assert.deepEqual(received.slice(4), [
     { type: 'anify.scene.room', v: 1, ...room, model: new Uint8Array([1, 2, 3]).buffer },
     { type: 'anify.scene.room', v: 1, ...room, model: null },
   ]);
   scene.connection.dispose();
   scene.connection.openRoom({ ...room, model: null });
   await settle();
-  assert.equal(received.length, 5);
+  assert.equal(received.length, 6);
   scene.close();
 });
 
@@ -181,8 +221,8 @@ test('seats the player at the table of a game until the game ends', async () => 
   say('leave');
   await settle();
   assert.deepEqual([heard, scene.events], [[true, 'a', 'leave', 'press'], []]);
-  // After the start, the insets and the language.
-  assert.deepEqual(received.slice(3), [
+  // After the start, the insets, the language and the settings.
+  assert.deepEqual(received.slice(4), [
     { type: 'anify.scene.stage', v: 1, pointId: table.pointId, model: table.model, seats: table.seats },
     { type: 'anify.scene.show', v: 1, ...show },
     { type: 'anify.scene.show', v: 1, ...show, objects: [{ id: 'a', piece: 'x', at: [0, 0, 0] }] }, { type: 'anify.scene.pause', v: 1 }, { type: 'anify.scene.leave', v: 1 },
@@ -199,7 +239,7 @@ test('ends once on a reported failure, a second document or a flood', async () =
   navigated.frame.dispatchEvent(new Event('load'));
   const flooded = setup();
   const { port } = flooded.ready();
-  for (let index = 0; index < 40; index += 1) port.postMessage({ type: 'anify.scene.playable', v: 1 });
+  for (let index = 0; index < 240; index += 1) port.postMessage({ type: 'anify.scene.playable', v: 1 });
   await settle();
   assert.deepEqual([reported.failures, navigated.failures, flooded.failures], [['gpu-lost'], ['navigation'], ['protocol']]);
   [reported, navigated, flooded].forEach(({ close }) => close());
@@ -245,7 +285,8 @@ test('ignores scene messages with extra keys or unknown values', () => {
     null, 'anify.scene.playable', { type: 'anify.scene.playable', v: 1, uid: 'x' }, { type: 'anify.scene.activate', v: 1 },
     { type: 'anify.scene.activate', v: 1, pointId: 1 }, { type: 'anify.scene.anchor', v: 1, anchorId: '../x' },
     { type: 'anify.scene.failed', v: 1, code: 'other' }, { type: 'anify.scene.unknown', v: 1 },
-    { type: 'anify.scene.menu', v: 1 }, { type: 'anify.scene.menu', v: 1, open: 'true' }, { type: 'anify.scene.menu', v: 1, open: true, menu: 'settings' },
+    { type: 'anify.scene.menu', v: 1, open: true }, { type: 'anify.scene.list', v: 1, kind: 'adventure' }, { type: 'anify.scene.device', v: 1, device: 'pen' },
+    { type: 'anify.scene.prompt', v: 1, text: 'Sit', x: '0', y: 0 }, { type: 'anify.scene.prompt', v: 1, text: 'Sit', x: 0, y: NaN },
   ]) assert.equal(parseSceneMessage(value), null);
 });
 

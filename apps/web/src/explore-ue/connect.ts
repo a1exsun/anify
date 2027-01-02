@@ -1,25 +1,34 @@
 import type { HostTable } from '../game-host/runtime.ts';
 import type { Show } from '../game-host/stage.ts';
 import type { AppLanguage } from '../i18n/types.ts';
-import { isSceneReady, MAX_SCENE_POINTS, parseSceneMessage, SCENE_BRIDGE_VERSION, type HostToScene, type SceneFailure, type ScenePoint, type SceneProgress, type SceneRoom } from './bridge.ts';
+import { isSceneReady, MAX_SCENE_POINTS, parseSceneMessage, SCENE_BRIDGE_VERSION, type HostToScene, type SceneAction, type SceneDevice, type SceneFailure, type SceneKey, type ScenePoint, type SceneProgress, type ScenePrompt, type SceneRoom } from './bridge.ts';
+import type { SceneSettings } from './sceneSettings.ts';
 
 export type SceneError = SceneFailure | 'timeout' | 'first-frame-timeout' | 'navigation' | 'protocol' | 'disconnected';
 
 const READY_TIMEOUT_MS = 30_000;
 const FIRST_FRAME_TIMEOUT_MS = 180_000;
-const MAX_MESSAGES_PER_SECOND = 30;
+/** The prompt moves with every frame, at most 120 times a second. */
+const MAX_MESSAGES_PER_SECOND = 200;
 
 interface ConnectSceneOptions {
   frame: Pick<HTMLIFrameElement, 'contentWindow' | 'addEventListener' | 'removeEventListener'>;
   hostWindow: Pick<Window, 'addEventListener' | 'removeEventListener'>;
   sceneOrigin: string;
   anchorId: string | null;
+  settings: SceneSettings;
   onProgress?: (progress: SceneProgress) => void;
   onConnected?: () => void;
   onPlayable: () => void;
   onActivate: (pointId: string) => void;
   onAnchor: (anchorId: string) => void;
-  onMenu: (open: boolean) => void;
+  onDevice: (device: SceneDevice) => void;
+  onPrompt: (prompt: ScenePrompt) => void;
+  /** A key for the panel that covers the scene. */
+  onButton: (key: SceneKey) => void;
+  onMenu: () => void;
+  onList: (kind: 'game' | 'room') => void;
+  onSeated: () => void;
   /** Called at most once, after every listener, timer and the port are released. */
   onFail: (error: SceneError) => void;
 }
@@ -30,6 +39,12 @@ export interface SceneConnection {
   setInsetTop: (top: number) => void;
   setLanguage: (language: AppLanguage) => void;
   setSound: (on: boolean) => void;
+  setSettings: (settings: SceneSettings) => void;
+  move: (x: number, y: number) => void;
+  look: (x: number, y: number) => void;
+  press: (key: SceneAction, down: boolean) => void;
+  /** Without an answer: back to the start, out of the room, up from the computer. */
+  go: (where: 'reset' | 'exit' | 'stand') => void;
   /** Has the scene use its door to a room of the list, which comes back as `onActivate`. */
   useDoor: (pointId: string) => void;
   /** Hands the model over, so the caller cannot use it afterwards. */
@@ -49,6 +64,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
   let insetTop = 0;
   let language: AppLanguage = 'en';
   let sound = false;
+  let settings = options.settings;
   let table: HostTable | null = null;
   let loads = 0;
   let disposed = false;
@@ -99,12 +115,19 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
         clearTimeout(timer);
         return options.onPlayable();
       case 'anify.scene.anchor': return options.onAnchor(message.anchorId);
-      case 'anify.scene.menu': return options.onMenu(message.open);
+      case 'anify.scene.device': return options.onDevice(message.device);
+      case 'anify.scene.prompt': return options.onPrompt(message);
+      // The list is the only way up, so it waits behind whatever covers the scene.
+      case 'anify.scene.seated': return options.onSeated();
+      case 'anify.scene.menu': return paused ? undefined : options.onMenu();
+      case 'anify.scene.list': return paused ? undefined : options.onList(message.kind);
       case 'anify.scene.failed': return fail(message.code);
       case 'anify.scene.staged': return table?.onReady(message.ok);
       case 'anify.scene.pick': return paused ? undefined : table?.onPick(message.id);
       // The question before leaving pauses the scene, and it has buttons too.
-      case 'anify.scene.button': return table?.onButton(message.key);
+      case 'anify.scene.button': 
+        if (!table) return options.onButton(message.key);
+        return message.key === 'back' ? undefined : table.onButton(message.key);
       case 'anify.scene.leave': return paused ? undefined : table?.onLeave();
       case 'anify.scene.activate':
         // A message sent before UE saw the pause or a shorter list must not open anything.
@@ -129,6 +152,7 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
     send({ type: 'anify.scene.start', v: SCENE_BRIDGE_VERSION, points, anchorId });
     send({ type: 'anify.scene.insets', v: SCENE_BRIDGE_VERSION, top: insetTop });
     send({ type: 'anify.scene.language', v: SCENE_BRIDGE_VERSION, language });
+    send({ type: 'anify.scene.settings', v: SCENE_BRIDGE_VERSION, settings });
     if (sound) send({ type: 'anify.scene.sound', v: SCENE_BRIDGE_VERSION, on: true });
     if (paused) send({ type: 'anify.scene.pause', v: SCENE_BRIDGE_VERSION });
   };
@@ -165,6 +189,15 @@ export function connectScene(options: ConnectSceneOptions): SceneConnection {
       sound = next;
       send({ type: 'anify.scene.sound', v: SCENE_BRIDGE_VERSION, on: next });
     },
+    setSettings: (next) => {
+      if (settings === next) return;
+      settings = next;
+      send({ type: 'anify.scene.settings', v: SCENE_BRIDGE_VERSION, settings });
+    },
+    move: (x, y) => send({ type: 'anify.scene.move', v: SCENE_BRIDGE_VERSION, x, y }),
+    look: (x, y) => send({ type: 'anify.scene.look', v: SCENE_BRIDGE_VERSION, x, y }),
+    press: (key, down) => send({ type: 'anify.scene.press', v: SCENE_BRIDGE_VERSION, key, down }),
+    go: (where) => send({ type: `anify.scene.${where}`, v: SCENE_BRIDGE_VERSION }),
     useDoor: (pointId) => send({ type: 'anify.scene.open', v: SCENE_BRIDGE_VERSION, pointId }),
     openRoom: (room) => send({ type: 'anify.scene.room', v: SCENE_BRIDGE_VERSION, ...room }, room.model ? [room.model] : []),
     openTable: (next) => {

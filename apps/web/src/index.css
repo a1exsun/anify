@@ -346,7 +346,7 @@ body.bg-transparent {
   }
 }
 
-/* Top Nav - 用于 GameDock */
+/* Top Nav - 用于 TopDock */
 .top-nav {
   position: fixed;
   top: 0;
@@ -379,6 +379,8 @@ body.bg-transparent {
   --mobile-control-bottom: calc(1.25rem + var(--mobile-safe-bottom));
   --music-button-bottom: calc(0.75rem + var(--mobile-safe-bottom));
   --dock-page-room: calc(var(--mobile-dock-bottom) + 58px + 1rem);
+  /* The stick of the apartment, and above or beside it the music button. */
+  --scene-stick: min(120px, 28vmin);
   --mobile-control-side: calc(1rem + var(--mobile-safe-left));
   --mobile-action-side: calc(1rem + var(--mobile-safe-right));
   --mobile-overlay-top: calc(0.75rem + var(--mobile-safe-top));

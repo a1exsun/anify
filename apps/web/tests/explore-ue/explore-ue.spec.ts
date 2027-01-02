@@ -52,7 +52,8 @@ test('isolates the page and gives the scene display points only', async ({ page,
   const points = [{ pointId: GAME, kind: 'game', title: 'Test game' }, { pointId: 'adventure:worlds', kind: 'adventure', title: 'Art adventure' }, { pointId: 'room:new', kind: 'room', title: 'Build a room of your own' }];
   // The list comes with the start message, or right after it when the scene was faster.
   const start = { type: 'anify.scene.start', v: 1, points, anchorId: null };
-  const after = [{ type: 'anify.scene.insets', v: 1, top: 0 }, { type: 'anify.scene.language', v: 1, language: 'en' }];
+  const after = [{ type: 'anify.scene.insets', v: 1, top: 0 }, { type: 'anify.scene.language', v: 1, language: 'en' },
+    { type: 'anify.scene.settings', v: 1, settings: { yaw: 1, pitch: 1, fov: 78, invertX: false, invertY: false, walk: false, quality: 0, fps: 120, vsync: true } }];
   expect([[start, ...after], [{ ...start, points: [] }, ...after, { type: 'anify.scene.points', v: 1, points }]]).toContainEqual(await received(page));
   const frame = page.locator('iframe');
   await expect(frame).toHaveCount(1);
@@ -68,13 +69,13 @@ test('pauses the same scene while the selector or a game panel is open and resum
   await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
   await expect(page.getByTestId('adventure-entry')).toBeVisible();
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
-  await expect(ueFrame(page).locator('#log')).toHaveText(/^start insets language( points)? pause$/);
+  await expect(ueFrame(page).locator('#log')).toHaveText(/^start insets language settings( points)? pause$/);
   await page.getByRole('button', { name: /^(Close|关闭)$/ }).click();
   await expect(page.getByTestId('adventure-entry')).toHaveCount(0);
   await expect(ue(page)).toHaveAttribute('data-paused', 'false');
-  await expect(ueFrame(page).locator('#log')).toHaveText(/^start insets language( points)? pause resume points$/);
+  await expect(ueFrame(page).locator('#log')).toHaveText(/^start insets language settings( points)? pause resume points$/);
   expect(await scene.control()).toEqual({ alive: 1, opened });
-  await page.getByRole('button', { name: /^(Character|角色)$/ }).click();
+  await page.getByRole('button', { name: 'Me', exact: true }).click();
   await expect(ue(page)).toHaveAttribute('data-paused', 'true');
 });
 
@@ -497,16 +498,17 @@ for (const language of ['zh', 'en'] as const) test(`shows whole names in the lis
   await expect(entries).toHaveCount(7);
   const list = page.locator('nav').filter({ has: entries.first() });
   const diagnostics = page.getByRole('button', { name: /^(Scene diagnostics|场景诊断)$/ });
-  // The corners with the touch buttons of the scene, from the table in apps/ue/Docs/SolaceBridge.md: 113x109 left and 206x231 right at 390, by the square of the short side.
+  await send(page, { type: 'anify.scene.device', device: 'touch' });
   for (const [width, height] of [[390, 844], [360, 640], [320, 568], [844, 390]] as const) await test.step(`${width}x${height}`, async () => {
     await page.setViewportSize({ width, height });
     await expectNoLocatorOverlap(list, diagnostics, 'list and diagnostics');
     await expectNoLocatorOverlap(list, page.getByTestId('background-music-button'), 'list and music button');
     await expectNoLocatorOverlap(list, page.getByTestId('game-top-nav-root').locator(':scope > div'), 'list and dock');
-    const box = (await list.boundingBox())!;
-    const scale = (Math.min(width, height) / 390) ** 2;
-    expect(box.y + box.height, 'list above the movement stick').toBeLessThanOrEqual(height - 109 * scale);
-    expect(box.x + box.width <= width - 206 * scale || box.y + box.height <= height - 231 * scale, 'list clear of the buttons on the right').toBe(true);
+    for (const control of [page.getByTestId('touch-move'), ...await page.getByTestId('touch-look').getByRole('button').all()]) {
+      await expectLocatorInViewport(control, 'touch control');
+      await expectNoLocatorOverlap(list, control, 'list and touch control');
+      await expectNoLocatorOverlap(page.getByTestId('background-music-button'), control, 'music button and touch control');
+    }
     for (const entry of await entries.all()) {
       const text = entry.locator('span');
       expect(await text.evaluate((node) => node.scrollWidth <= node.clientWidth), 'no part of the name is cut').toBe(true);
@@ -522,93 +524,172 @@ for (const language of ['zh', 'en'] as const) test(`shows whole names in the lis
   });
 });
 
-test('a menu of the scene and every panel take the list and the diagnostics button away, and a menu the focus with them', async ({ page }) => {
+test('the Dock of the apartment opens four panels over the scene, which take the buttons of the page away and give the focus back', async ({ page }) => {
   await explore(page);
   const list = page.locator('[data-testid^="explore-point-"]');
   const diagnostics = page.getByRole('button', { name: 'Scene diagnostics' });
-  const menu = ueFrame(page).getByRole('button', { name: 'Scene menu' });
-  const focused = () => page.evaluate(() => document.activeElement?.tagName);
   const shown = async (count: number) => {
     await expect(list).toHaveCount(count * 2);
     await expect(diagnostics).toHaveCount(count);
   };
   await shown(1);
-  // A gamepad opens the menu while a button of the page has the focus.
-  for (const button of [list.first(), diagnostics]) {
-    await button.focus();
-    await send(page, { type: 'anify.scene.menu', open: true });
-    await shown(0);
-    await expect.poll(focused).toBe('IFRAME');
-    await send(page, { type: 'anify.scene.menu', open: false });
-    await shown(1);
-    expect(await focused()).toBe('IFRAME');
+  const dock = page.getByTestId('game-top-nav-root').getByRole('button');
+  expect(await dock.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))).toEqual(['Me', 'Inventory', 'Home', 'Map', 'Settings']);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectLocatorInViewport(page.getByTestId('game-top-nav-root').locator(':scope > div'), `dock at ${width}px`);
   }
-  await menu.click();
-  await shown(0);
-  // The painting opens over the page and pauses the scene, which closes its menu.
-  await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
-  await expect(ue(page)).toHaveAttribute('data-paused', 'true');
-  await expect(menu).toHaveAttribute('aria-pressed', 'false');
-  await page.getByRole('button', { name: /^(Close|关闭)$/ }).click();
-  await expect(ue(page)).toHaveAttribute('data-paused', 'false');
-  await shown(1);
-  const dock = page.getByTestId('game-top-nav-root');
-  for (const name of ['Character', 'Inventory', 'Shop', 'Quests', 'Map']) {
-    await dock.getByRole('button', { name }).click();
-    const panel = page.getByTestId('game-overlay-panel').or(page.getByTestId('map-panel')).first();
+  for (const at of [0, 1, 3, 4]) {
+    await dock.nth(at).click();
+    const panel = page.locator('[data-panel]');
     await expect(panel).toBeVisible();
     // Dark enough to read on a bright scene.
     await expect(panel.locator('[data-ui-surface]').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.7)');
+    await expect(ue(page)).toHaveAttribute('data-paused', 'true');
     await shown(0);
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.keyboard.press('Escape');
     await shown(1);
-    await expect.poll(focused).toBe('IFRAME');
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('IFRAME');
   }
 });
 
-test('the shop is in the Dock only in a town that has one, and the second press of a double tap buys nothing more', async ({ page, backend }) => {
-  const { save } = backend.player('player-a');
-  save.player.gold = 25;
-  save.inventory = [];
+test('the settings of the scene reach it at once, stay on the device and lead back to the start', async ({ page }) => {
   await explore(page);
-  const shop = page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Shop' });
-  const fits = async () => {
-    for (const width of [320, 390]) {
-      await page.setViewportSize({ width, height: 844 });
-      await expectLocatorInViewport(page.getByTestId('game-top-nav-root').locator(':scope > div'), `dock at ${width}px`);
-      // The corners of 44px around the middle of every icon take the tap, and no neighbour does.
-      for (const button of await page.getByTestId('game-top-nav-root').getByRole('button').all()) {
-        expect(await button.evaluate((element) => {
-          const { x, y, width, height } = element.getBoundingClientRect();
-          return [-21, 21].flatMap((dx) => [-21, 21].map((dy) => element.contains(document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy))));
-        }), `${await button.getAttribute('aria-label')} at ${width}px`).toEqual([true, true, true, true]);
-      }
-    }
-  };
-  await fits();
-  // As wide as with five icons, clear of the settings button of the scene in the corner.
-  expect((await page.getByTestId('game-top-nav-root').locator(':scope > div').boundingBox())!.width).toBe(280);
-  await shop.click();
-  await page.getByTestId('shop-buy-healing-potion').dblclick({ delay: 120 });
-  await expect(page.getByTestId('shop-gold')).toHaveText('15');
-  await expect(page.getByTestId('shop-buy-healing-potion')).toBeEnabled();
-  await expect(page.getByTestId('shop-buy-return-scroll')).toBeDisabled();
-  expect(backend.posts('/player/action')).toHaveLength(1);
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Inventory' }).click();
-  await page.getByRole('button', { name: 'Consumables' }).click();
-  await expect(page.getByTestId('game-overlay-panel')).toContainText('Healing Potion');
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  const last = async (type: string) => (await received(page) as { type: string; settings?: object }[]).findLast((message) => message.type === `anify.scene.${type}`);
+  await send(page, { type: 'anify.scene.menu' });
+  const panel = page.getByTestId('game-overlay-panel');
+  await expect(panel).toContainText('Keys');
+  await panel.getByRole('slider', { name: 'Field of view' }).fill('90');
+  await panel.getByRole('button', { name: 'Very high' }).click();
+  await expect.poll(() => last('settings')).toMatchObject({ settings: { fov: 90, quality: 2 } });
+  await send(page, { type: 'anify.scene.button', key: 'back' });
+  await expect(ue(page)).toHaveAttribute('data-paused', 'false');
+  await send(page, { type: 'anify.scene.menu' });
+  await expect(panel).toBeVisible();
+  // The gamepad goes through the panel too, whose first button is the cross.
+  for (const key of ['next', 'next', 'press']) await send(page, { type: 'anify.scene.button', key });
+  await expect(panel).toHaveCount(0);
+  await expect.poll(() => last('reset')).toBeTruthy();
+  await expect(ueFrame(page).locator('#log')).toHaveText(/resume points reset$/);
 
-  await ueFrame(page).getByRole('button', { name: 'Art adventure' }).click();
-  await chooseCharacter(page, 'mira');
-  await enterWorld(page, 'sky');
-  await expect(page).toHaveURL(/\/adventure/u);
+  await explore(page);
+  expect(await last('settings')).toMatchObject({ settings: { fov: 90, quality: 2 } });
+  await send(page, { type: 'anify.scene.device', device: 'touch' });
+  await send(page, { type: 'anify.scene.menu' });
+  await expect(panel).not.toContainText('Keys');
+  await panel.getByRole('button', { name: 'Restore defaults' }).click();
+  await expect.poll(() => last('settings')).toMatchObject({ settings: { fov: 78, quality: 0 } });
+});
+
+test('the chair leads to the games of the computer, which are back after a game until the player gets up', async ({ page }) => {
+  await explore(page);
+  const scene = ueFrame(page);
+  await scene.getByRole('button', { name: 'Chair' }).click();
+  const prompt = page.getByRole('button', { name: 'Sit down and play' });
+  // Its key for the keys, and its middle at the place that the scene gave.
+  await expect(prompt).toHaveText(/^F/);
+  const { width, height } = page.viewportSize()!;
+  const middle = async () => {
+    const { x, y, width: w, height: h } = (await prompt.boundingBox())!;
+    return [Math.round(x + w / 2), Math.round(y + h / 2)];
+  };
+  expect(await middle()).toEqual([width * 0.3, height * 0.45].map(Math.round));
+  await send(page, { type: 'anify.scene.prompt', text: 'Sit down and play', x: 0.6, y: 0.5 });
+  await expect.poll(middle).toEqual([width * 0.6, height * 0.5].map(Math.round));
+  await prompt.click();
+  const games = page.getByTestId('explore-games');
+  await expect(games.getByRole('button')).toHaveText(['Test game']);
+  await expect(page.getByTestId('game-top-nav-root')).toHaveCount(0);
+  await expect(prompt).toHaveCount(0);
+  await games.getByRole('button').click();
+  await expect(page.getByTestId('game-host').getByRole('status')).toHaveCount(0);
+  await expect(games).toHaveCount(0);
+  await page.getByTestId('game-host').getByRole('button').first().click();
+  await page.getByRole('alertdialog').getByRole('button').first().click();
+  await expect(games).toBeVisible();
+  await expect(ue(page)).toHaveAttribute('data-paused', 'true');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(scene.locator('#log')).toHaveText(/resume points stand$/);
+  await expect(page.getByTestId('game-top-nav-root')).toBeVisible();
+});
+
+test('a door with several rooms shows them on the page, and the chosen one opens through the door', async ({ page }) => {
+  await page.route('**/api/v1/rooms', (route) => route.fulfill({ json: { rooms: [roomOf('attic', '阁楼', 'Attic'), roomOf('pink', '粉色房间', 'Pink room')] } }));
+  await page.route('**/r2/modules/rooms/*.glb', (route) => route.fulfill({ body: Buffer.from([7]) }));
+  await explore(page);
+  await ueFrame(page).getByRole('button', { name: 'Door' }).click();
+  const list = page.getByTestId('explore-rooms').getByRole('button');
+  await expect(list).toHaveText(['Attic', 'Pink room', 'Build a room of your own']);
+  await list.nth(1).click();
+  await expect(ueFrame(page).getByRole('status')).toHaveText('在房间里');
+  await send(page, { type: 'anify.scene.menu' });
+  await page.getByRole('button', { name: 'Back to the apartment' }).click();
+  await expect(ueFrame(page).getByRole('button', { name: 'Pink room' })).toBeVisible();
+});
+
+test('on a phone the stick walks, a round button holds and a drag anywhere else turns the camera under a stick of its own', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await explore(page);
+  await expect(page.getByTestId('touch-look')).toHaveCount(0);
+  await send(page, { type: 'anify.scene.device', device: 'touch' });
+  const sent = async () => (await received(page) as { type: string; v: number }[]).filter(({ type }) => /\.(move|look|press)$/.test(type)).map(({ type, v: _, ...body }) => ({ [type.slice(12)]: body }));
+  const stick = (await page.getByTestId('touch-move').boundingBox())!;
+  await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(stick.x + stick.width / 2, stick.y - 100);
+  await page.mouse.up();
+  const rest = { move: { x: 0, y: 0 } };
+  await expect.poll(async () => (await sent()).slice(-2)).toEqual([{ move: { x: expect.closeTo(0, 1), y: expect.closeTo(1, 1) } }, rest]);
+
+  const before = (await sent()).length;
+  const jump = page.getByRole('button', { name: 'Jump' });
+  await jump.hover();
+  await page.mouse.down();
+  await page.mouse.up();
+  const look = page.getByTestId('touch-look-stick');
+  await expect(look).toHaveCount(0);
+  await page.mouse.move(200, 400);
+  await page.mouse.down();
+  await expect(look).toBeVisible();
+  const { x, y, width, height } = (await look.boundingBox())!;
+  expect([x + width / 2, y + height / 2]).toEqual([200, 400]);
+  await page.mouse.move(240, 380);
+  await page.mouse.up();
+  await expect(look).toHaveCount(0);
+  await expect.poll(async () => (await sent()).slice(before)).toEqual([{ press: { key: 'jump', down: true } }, { press: { key: 'jump', down: false } }, { look: { x: 10, y: 5 } }]);
+
+  // A panel takes the controls away, also under a finger.
+  await page.mouse.move(stick.x + 10, stick.y + 10);
+  await page.mouse.down();
+  await send(page, { type: 'anify.scene.seated' });
+  await expect(page.getByTestId('touch-look')).toHaveCount(0);
+  await page.mouse.up();
+  expect((await sent()).at(-1)).toEqual(rest);
+});
+
+test('the shop is in the Dock of an adventure only in a town that has one, and the second press of a double tap buys nothing more', async ({ page, backend }) => {
+  await explore(page);
+  await enterSky(page);
+  const shop = page.getByTestId('game-top-nav-root').getByRole('button', { name: 'Shop' });
   // Every world begins in its town.
   await expect(shop).toBeVisible();
-  await fits();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectLocatorInViewport(page.getByTestId('game-top-nav-root').locator(':scope > div'), `dock at ${width}px`);
+    // The corners of 44px around the middle of every icon take the tap, and no neighbour does.
+    for (const button of await page.getByTestId('game-top-nav-root').getByRole('button').all()) {
+      expect(await button.evaluate((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return [-21, 21].flatMap((dx) => [-21, 21].map((dy) => element.contains(document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy))));
+      }), `${await button.getAttribute('aria-label')} at ${width}px`).toEqual([true, true, true, true]);
+    }
+  }
   await shop.click();
-  await expect(page.getByTestId('shop-panel')).toBeVisible();
+  const gold = Number(await page.getByTestId('shop-gold').textContent());
+  const posts = backend.posts('/player/action').length;
+  await page.getByTestId('shop-buy-healing-potion').dblclick({ delay: 120 });
+  await expect(page.getByTestId('shop-gold')).toHaveText(String(gold - 10));
+  expect(backend.posts('/player/action')).toHaveLength(posts + 1);
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByTestId('adventure-destination-forest').click();
   await expect(shop).toHaveCount(0);
