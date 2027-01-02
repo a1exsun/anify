@@ -56,10 +56,10 @@ test('an app that uses a package of this repository is deployed with it', () => 
 })
 
 test('Engine and Web take only types from the world format, so that zod stays out of what they ship', () => {
-  // The mark of a trial and the limits of a character are the exceptions, because their files need no other.
-  for (const file of ['trial', 'character-limits']) assert.doesNotMatch(read(`packages/module-contract/src/${file}.ts`), /import|from/)
+  // The mark of a trial, the limits of a character and the list of places are the exceptions, because their files need no other.
+  for (const file of ['trial', 'character-limits', 'place']) assert.doesNotMatch(read(`packages/module-contract/src/${file}.ts`), /\bimport\b|\bfrom ['"]/)
   const users = execFileSync('git', ['grep', '-l', '@anify/module-contract', '--', 'apps/engine/src', 'apps/engine/worker', 'apps/web/src', 'apps/web/server', 'apps/web/worker'], { cwd: root, encoding: 'utf8' }).trim().split('\n')
-  for (const path of users) for (const [statement] of read(path).matchAll(/^(?:import|export)\b[^'"]*['"]@anify\/module-contract(?!\/(?:trial|character-limits)['"])/gm)) assert.match(statement, /^(import|export) type /, path)
+  for (const path of users) for (const [statement] of read(path).matchAll(/^(?:import|export)\b[^'"]*['"]@anify\/module-contract(?!\/(?:trial|character-limits|place)['"])/gm)) assert.match(statement, /^(import|export) type /, path)
 })
 
 test('the lock file holds only registry packages with integrity', () => {
